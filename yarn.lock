@@ -2099,7 +2099,7 @@ __metadata:
     markuplint: "npm:5.6.1"
     semver: "npm:^7.8.6"
     vscode-jsonrpc: "npm:10.0.1"
-    vscode-languageserver: "npm:^11.0.0"
+    vscode-languageserver: "npm:^11.0.1"
     vscode-languageserver-textdocument: "npm:^1.0.16"
   bin:
     markuplint-language-server: ./bin/markuplint-language-server.mjs
@@ -11327,8 +11327,8 @@ __metadata:
     glob: "npm:14.0.6"
     mocha: "npm:12.0.3"
     typescript: "npm:6.0.3"
-    vscode-languageclient: "npm:11.0.0"
-    vscode-languageserver: "npm:11.0.0"
+    vscode-languageclient: "npm:11.0.1"
+    vscode-languageserver: "npm:11.0.1"
   languageName: unknown
   linkType: soft
 
@@ -17253,13 +17253,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vscode-jsonrpc@npm:10.0.0":
-  version: 10.0.0
-  resolution: "vscode-jsonrpc@npm:10.0.0"
-  checksum: 10c0/c8a4b44d753e850bc61686c45eeb43d894d14751c6074ea3fa97d44903b01e4ffb498028d20468ade6ace4fe4555ba6ee764a2d1af50bdaed175c8be00449cab
-  languageName: node
-  linkType: hard
-
 "vscode-jsonrpc@npm:10.0.1":
   version: 10.0.1
   resolution: "vscode-jsonrpc@npm:10.0.1"
@@ -17267,25 +17260,25 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vscode-languageclient@npm:11.0.0":
-  version: 11.0.0
-  resolution: "vscode-languageclient@npm:11.0.0"
+"vscode-languageclient@npm:11.0.1":
+  version: 11.0.1
+  resolution: "vscode-languageclient@npm:11.0.1"
   dependencies:
     minimatch: "npm:^10.2.6"
     semver: "npm:^7.8.1"
-    vscode-languageserver-protocol: "npm:3.18.5"
+    vscode-languageserver-protocol: "npm:3.18.6"
     vscode-languageserver-textdocument: "npm:1.0.16"
-  checksum: 10c0/8c28c0cdfbeb237de66879b7db70522bc99cdb257ca15f83c8c34f1d22fd0e2376404053468a77a5e9edb885e08483db3a5aa88c42a83e12010cb5396aed15e5
+  checksum: 10c0/27b7dad1de0473fc6614caf0c4f26addd425ffa00ecc38a0d843320902e572867f63f6a00fee341d2b120d1859eb21a898d8769f5434c821edca0e906ab9106d
   languageName: node
   linkType: hard
 
-"vscode-languageserver-protocol@npm:3.18.5":
-  version: 3.18.5
-  resolution: "vscode-languageserver-protocol@npm:3.18.5"
+"vscode-languageserver-protocol@npm:3.18.6":
+  version: 3.18.6
+  resolution: "vscode-languageserver-protocol@npm:3.18.6"
   dependencies:
-    vscode-jsonrpc: "npm:10.0.0"
-    vscode-languageserver-types: "npm:3.18.5"
-  checksum: 10c0/d5ca0dff85619d15557629bce33a745d2662a2c6ef43d0c4dd41ea6407bb2c3ee5a01c1e4e1c25a89d1c413926dc50ae38131122112606391c3a062fa1f08882
+    vscode-jsonrpc: "npm:10.0.1"
+    vscode-languageserver-types: "npm:3.18.6"
+  checksum: 10c0/c061dbfbb4b1fbabd6d1f84d9b4d0c8d826458a3efb009f9d0c1c5da7105b274127a848fcfcd0e9b61d31a81f1a822aaafad41b5900a4f7d403d52d199c2afbf
   languageName: node
   linkType: hard
 
@@ -17296,21 +17289,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vscode-languageserver-types@npm:3.18.5":
-  version: 3.18.5
-  resolution: "vscode-languageserver-types@npm:3.18.5"
-  checksum: 10c0/de783b4c3d22908e5e4b0434548aa7935771d2a2514f65706f7746b859fdd755ee8aedae020f81e8416c4a87f2b131d2b43124b9010baed957c4b4a661726cfa
+"vscode-languageserver-types@npm:3.18.6":
+  version: 3.18.6
+  resolution: "vscode-languageserver-types@npm:3.18.6"
+  checksum: 10c0/854854dc0bdeaedb640a18ec8d022058f5b70108c6a6a109c8295632c7bbd31d411f758c49141480d7bd8427e05ab25b0d194f00597d1fac55932d38ed605721
   languageName: node
   linkType: hard
 
-"vscode-languageserver@npm:11.0.0, vscode-languageserver@npm:^11.0.0":
-  version: 11.0.0
-  resolution: "vscode-languageserver@npm:11.0.0"
+"vscode-languageserver@npm:11.0.1, vscode-languageserver@npm:^11.0.1":
+  version: 11.0.1
+  resolution: "vscode-languageserver@npm:11.0.1"
   dependencies:
-    vscode-languageserver-protocol: "npm:3.18.5"
+    vscode-languageserver-protocol: "npm:3.18.6"
   bin:
     installServerIntoExtension: bin/installServerIntoExtension
-  checksum: 10c0/1112cf27e9679164f307742015f27fb860ecbaac73e2a76856ae3cf3f4849e186c5c69e3aa305b3fe7fd2cab16f32a8cf3664ca515e87af9db1fdfba6ffea730
+  checksum: 10c0/8e10bd00426d12fce6640c74f6c80ca0edfb3c34ba39a973ff1fbe146bf934ff6f2863abc6570a918789dfd053d95d6d959c387efde6acdb8f0bcd397e670f60
   languageName: node
   linkType: hard
 
