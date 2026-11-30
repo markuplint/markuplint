@@ -1,8 +1,8 @@
 # nu-validator Benchmark Summary
 
-- generated: 2026-11-24T01:14:51.730Z
+- generated: 2026-11-30T02:56:33.675Z
 - submodule: `f84563f28898457af3cb76ec8c820cf17a2174c4`
-- nu-validator: `ghcr.io/validator/validator@sha256:f10441aee7dcea043d2153b0a8bbce13dafeafc8a3680b69b88b83ba5b9880f5`
+- nu-validator: `ghcr.io/validator/validator@sha256:2dd4135ca29ec0ebf40d8cc34041214f43a516396384283ea92c98e67a3cd5e2`
 - markuplint: `5.6.1`
 - node: `26.13.1`
 
@@ -39,16 +39,16 @@
 
 | Rule | Count |
 | --- | ---: |
-| no-unknown-attr | 741 |
-| no-invalid-attr-value | 524 |
-| permitted-contents | 510 |
-| no-obsolete-attr | 337 |
+| no-unknown-attr | 736 |
+| no-invalid-attr-value | 518 |
+| permitted-contents | 507 |
+| no-obsolete-attr | 331 |
 | require-accessible-name | 194 |
-| no-deprecated-attr | 166 |
+| no-deprecated-attr | 174 |
 | role-supports-aria-prop | 111 |
 | require-owned-elements | 47 |
 | link-types | 34 |
-| require-attr | 22 |
+| require-attr | 25 |
 
 > `nu-only` entries are candidates for markuplint coverage work **after** verifying the relevant spec paragraph. `nu-over` entries are already confirmed nu-validator over-detection via `excluded-ids.json`. `ml-only` is informational; audit the spec before acting on any individual row.
 

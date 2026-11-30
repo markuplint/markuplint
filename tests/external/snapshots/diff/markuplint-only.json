@@ -5595,7 +5595,7 @@
 			"path": "html-svg/fonts-glyph-03-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-disallowed-attr",
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
 				"no-obsolete-attr",
 				"no-unknown-attr",
@@ -7267,7 +7267,7 @@
 			"path": "html-svg/struct-cond-02-t-haswarn.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-disallowed-attr",
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
 				"no-obsolete-attr",
 				"no-unknown-attr",
@@ -7347,61 +7347,49 @@
 			"path": "html-svg/struct-dom-02-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-invalid-attr-value",
-				"no-obsolete-attr",
-				"no-unknown-attr",
-				"permitted-contents"
+				"no-stray-head-or-body-tag",
+				"permitted-contents",
+				"require-attr"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-03-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-invalid-attr-value",
-				"no-obsolete-attr",
-				"no-unknown-attr",
-				"permitted-contents"
+				"parse-error"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-04-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-invalid-attr-value",
-				"no-obsolete-attr",
-				"no-unknown-attr",
-				"permitted-contents"
+				"parse-error"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-05-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-invalid-attr-value",
-				"no-obsolete-attr",
-				"no-unknown-attr",
-				"permitted-contents"
+				"parse-error"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-06-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-invalid-attr-value",
-				"no-obsolete-attr",
-				"no-unknown-attr",
-				"permitted-contents"
+				"no-stray-head-or-body-tag",
+				"permitted-contents",
+				"require-attr"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-07-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-deprecated-attr",
-				"no-invalid-attr-value",
-				"no-obsolete-attr",
+				"no-stray-head-or-body-tag",
 				"no-unknown-attr",
-				"permitted-contents"
+				"permitted-contents",
+				"require-attr"
 			]
 		},
 		{
@@ -7992,7 +7980,7 @@
 			"path": "html-svg/styling-css-05-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-disallowed-attr",
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
 				"no-obsolete-attr",
 				"no-unknown-attr",
@@ -8384,7 +8372,7 @@
 			"path": "html-svg/text-intro-05-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-disallowed-attr",
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
 				"no-obsolete-attr",
 				"no-unknown-attr",
@@ -8395,7 +8383,7 @@
 			"path": "html-svg/text-intro-06-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-disallowed-attr",
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
 				"no-obsolete-attr",
 				"no-unknown-attr",
@@ -8406,7 +8394,7 @@
 			"path": "html-svg/text-intro-07-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-disallowed-attr",
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
 				"no-unknown-attr",
 				"permitted-contents"
@@ -8426,7 +8414,7 @@
 			"path": "html-svg/text-intro-10-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-disallowed-attr",
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
 				"no-obsolete-attr",
 				"no-unknown-attr",
@@ -8437,7 +8425,7 @@
 			"path": "html-svg/text-intro-11-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-disallowed-attr",
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
 				"no-obsolete-attr",
 				"no-unknown-attr",
@@ -8448,7 +8436,7 @@
 			"path": "html-svg/text-intro-12-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-disallowed-attr",
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
 				"no-obsolete-attr",
 				"no-unknown-attr",
