@@ -4589,13 +4589,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@textlint/module-interop@npm:^14.0.0":
-  version: 14.8.4
-  resolution: "@textlint/module-interop@npm:14.8.4"
-  checksum: 10c0/ae1084f198972170511d873d99e67adaca28118a0638ba04b68ae4fc64fc879d7b5af144977cd074d4f5540f4c90fcd6dcfb3a1381e2cd4efffc74bdee47fdea
-  languageName: node
-  linkType: hard
-
 "@textlint/regexp-string-matcher@npm:^1.0.2, @textlint/regexp-string-matcher@npm:^1.1.0":
   version: 1.1.1
   resolution: "@textlint/regexp-string-matcher@npm:1.1.1"
@@ -11293,7 +11286,7 @@ __metadata:
     textlint-filter-rule-comments: "npm:1.3.0"
     textlint-rule-preset-ja-spacing: "npm:3.1.0"
     textlint-rule-preset-ja-technical-writing: "npm:12.1.0"
-    textlint-rule-preset-japanese: "npm:10.0.4"
+    textlint-rule-preset-japanese: "npm:10.1.0"
     textlint-rule-preset-jtf-style: "npm:3.1.0"
     ts-node: "npm:10.9.2"
     tsx: "npm:4.23.15"
@@ -16001,18 +15994,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"textlint-rule-max-ten@npm:^5.0.0":
-  version: 5.0.0
-  resolution: "textlint-rule-max-ten@npm:5.0.0"
-  dependencies:
-    kuromojin: "npm:^3.0.0"
-    sentence-splitter: "npm:^5.0.0"
-    textlint-rule-helper: "npm:^2.3.1"
-    textlint-util-to-string: "npm:^3.3.4"
-  checksum: 10c0/750876282b449e916f7f8b69fa3f1edd6bd6e2fcff007d6050cf1cfa430e604ab345f28769b7f99854a5e300169a4adcf304c4c60012412ac2a4683aacc64166
-  languageName: node
-  linkType: hard
-
 "textlint-rule-max-ten@npm:^5.0.1":
   version: 5.0.1
   resolution: "textlint-rule-max-ten@npm:5.0.1"
@@ -16025,32 +16006,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"textlint-rule-no-double-negative-ja@npm:^2.0.1":
-  version: 2.0.1
-  resolution: "textlint-rule-no-double-negative-ja@npm:2.0.1"
-  dependencies:
-    kuromojin: "npm:^3.0.0"
-  checksum: 10c0/4e7bb8132540ed3c7320aefe62c9229fae3f8f3aa9f24046d7807279056a490ae9c1d977de9b55fea3c758356407bfdeb208db5b36fc4c7d19bd19b293a1b91b
-  languageName: node
-  linkType: hard
-
 "textlint-rule-no-double-negative-ja@npm:^2.0.2":
   version: 2.0.2
   resolution: "textlint-rule-no-double-negative-ja@npm:2.0.2"
   dependencies:
     kuromojin: "npm:^3.1.0"
   checksum: 10c0/a446feb952eb5c45c586f2d450d5f338355665d5836747f588fe3ae3c0e09d2f790afd6bb892f2867f6a22971761f6d0b10d9ec8fe66fc1cbec80280895a9538
-  languageName: node
-  linkType: hard
-
-"textlint-rule-no-doubled-conjunction@npm:^3.0.0":
-  version: 3.0.1
-  resolution: "textlint-rule-no-doubled-conjunction@npm:3.0.1"
-  dependencies:
-    kuromojin: "npm:^3.0.0"
-    sentence-splitter: "npm:^5.0.0"
-    textlint-rule-helper: "npm:^2.3.1"
-  checksum: 10c0/aad2405684964228e6d9fb74118da4cf38468c4d99d1ee32ce0c8ad931393a7dcc4594377c3ff60f35d6954d4e6b835a56fd386248a5c6a5ab5ace38aee0df26
   languageName: node
   linkType: hard
 
@@ -16062,18 +16023,6 @@ __metadata:
     sentence-splitter: "npm:^5.1.0"
     textlint-rule-helper: "npm:^2.6.0"
   checksum: 10c0/2be479ec1c5a31b80dd04abc9a1095ed75b1f124650819f40bcf9e8e4051d564d3a7150895ae0b17224e398f1e9da05ca19e6aa96712b8193506fbafb03be2c8
-  languageName: node
-  linkType: hard
-
-"textlint-rule-no-doubled-conjunctive-particle-ga@npm:^3.0.0":
-  version: 3.0.0
-  resolution: "textlint-rule-no-doubled-conjunctive-particle-ga@npm:3.0.0"
-  dependencies:
-    kuromojin: "npm:^3.0.0"
-    sentence-splitter: "npm:^5.0.0"
-    textlint-rule-helper: "npm:^2.3.1"
-    textlint-util-to-string: "npm:^3.3.4"
-  checksum: 10c0/e6bb928c30c5ff91fc660d35aaa463157e546c89a0ac12160d9e7da952efaa23396572ced023982199da26ad50132b6a89c168ecfc6a958380baf8a621dc5642
   languageName: node
   linkType: hard
 
@@ -16089,18 +16038,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"textlint-rule-no-doubled-joshi@npm:^5.0.0":
-  version: 5.1.1
-  resolution: "textlint-rule-no-doubled-joshi@npm:5.1.1"
-  dependencies:
-    kuromojin: "npm:^3.0.0"
-    sentence-splitter: "npm:^5.0.0"
-    textlint-rule-helper: "npm:^2.3.1"
-    textlint-util-to-string: "npm:^3.3.4"
-  checksum: 10c0/133daf8488366217df0544a441635ec72bb0579366aab5cf38cc9c625b3e87974b71b097b6d8babeffed81fa5637d120bfa1714ee75aef93805cbd2d6851c10b
-  languageName: node
-  linkType: hard
-
 "textlint-rule-no-doubled-joshi@npm:^5.1.2":
   version: 5.1.2
   resolution: "textlint-rule-no-doubled-joshi@npm:5.1.2"
@@ -16110,16 +16047,6 @@ __metadata:
     textlint-rule-helper: "npm:^2.6.0"
     textlint-util-to-string: "npm:^3.3.4"
   checksum: 10c0/ed3754e8de1fe6328b458657b36d93f11ff699b0754e20c6242a0629e389303e15c4ae9e9b1c256cbc01f37585050f1b233178195e115115189547fbe7b32ae4
-  languageName: node
-  linkType: hard
-
-"textlint-rule-no-dropping-the-ra@npm:^3.0.0":
-  version: 3.0.0
-  resolution: "textlint-rule-no-dropping-the-ra@npm:3.0.0"
-  dependencies:
-    kuromojin: "npm:^3.0.0"
-    textlint-rule-helper: "npm:^2.1.1"
-  checksum: 10c0/4aa41af62816751a00d2deca25bf1d1e21dcfa62803d92fe80879f581c1b827cf8169bf26e30aab8cb2bfb87ab1cdba5b6c710f0c0da5fa4d20cd1b23b50875c
   languageName: node
   linkType: hard
 
@@ -16163,7 +16090,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"textlint-rule-no-mix-dearu-desumasu@npm:^6.0.0, textlint-rule-no-mix-dearu-desumasu@npm:^6.0.4":
+"textlint-rule-no-mix-dearu-desumasu@npm:^6.0.4":
   version: 6.0.4
   resolution: "textlint-rule-no-mix-dearu-desumasu@npm:6.0.4"
   dependencies:
@@ -16180,13 +16107,6 @@ __metadata:
     match-index: "npm:^1.0.3"
     textlint-rule-helper: "npm:^2.3.0"
   checksum: 10c0/84d0dbe0341df9f5dc8e79111c63c114c280e19e8e68dc3e14adc80d6eb6a69a435856698ee25086f562ecbefd009f8d790bae90a581875d332a76a217628b8e
-  languageName: node
-  linkType: hard
-
-"textlint-rule-no-zero-width-spaces@npm:^1.0.1":
-  version: 1.0.1
-  resolution: "textlint-rule-no-zero-width-spaces@npm:1.0.1"
-  checksum: 10c0/65dd2dd368ecbc3d1560703eaaae891ba492a468187707e9d221dab087b44c7b2469d6ab1daed3409f716d2b66bb9f296994e49d3f52ca3025d0fa68b6699ea0
   languageName: node
   linkType: hard
 
@@ -16248,24 +16168,24 @@ __metadata:
   languageName: node
   linkType: hard
 
-"textlint-rule-preset-japanese@npm:10.0.4":
-  version: 10.0.4
-  resolution: "textlint-rule-preset-japanese@npm:10.0.4"
+"textlint-rule-preset-japanese@npm:10.1.0":
+  version: 10.1.0
+  resolution: "textlint-rule-preset-japanese@npm:10.1.0"
   dependencies:
     "@textlint-rule/textlint-rule-no-invalid-control-character": "npm:^3.0.0"
-    "@textlint/module-interop": "npm:^14.0.0"
-    textlint-rule-max-ten: "npm:^5.0.0"
-    textlint-rule-no-double-negative-ja: "npm:^2.0.1"
-    textlint-rule-no-doubled-conjunction: "npm:^3.0.0"
-    textlint-rule-no-doubled-conjunctive-particle-ga: "npm:^3.0.0"
-    textlint-rule-no-doubled-joshi: "npm:^5.0.0"
-    textlint-rule-no-dropping-the-ra: "npm:^3.0.0"
+    "@textlint/module-interop": "npm:^16.1.2"
+    textlint-rule-max-ten: "npm:^5.0.1"
+    textlint-rule-no-double-negative-ja: "npm:^2.0.2"
+    textlint-rule-no-doubled-conjunction: "npm:^3.0.2"
+    textlint-rule-no-doubled-conjunctive-particle-ga: "npm:^3.0.1"
+    textlint-rule-no-doubled-joshi: "npm:^5.1.2"
+    textlint-rule-no-dropping-the-ra: "npm:^3.0.1"
     textlint-rule-no-kangxi-radicals: "npm:^0.2.2"
-    textlint-rule-no-mix-dearu-desumasu: "npm:^6.0.0"
+    textlint-rule-no-mix-dearu-desumasu: "npm:^6.0.4"
     textlint-rule-no-nfd: "npm:^2.0.2"
-    textlint-rule-no-zero-width-spaces: "npm:^1.0.1"
-    textlint-rule-sentence-length: "npm:^5.0.0"
-  checksum: 10c0/3efe5dbb6a9d3d499ea4d9d6bfdd5ec4183267b75625032d468c031acc066ec508ecd59f2ca7d6dd96016cc63b3ba5cf681ccceb533d7b87217eb937505f9b78
+    textlint-rule-no-zero-width-spaces: "npm:^1.0.2"
+    textlint-rule-sentence-length: "npm:^5.2.1"
+  checksum: 10c0/ea338150e159d74507ecaeffb200a520b5e3de7a2c2ab17711b14f67c04232ca9842641ee50d4f0153b9c13d6a845b7960392310791874987e23e86a611fb1fe
   languageName: node
   linkType: hard
 
@@ -16308,7 +16228,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"textlint-rule-sentence-length@npm:^5.0.0, textlint-rule-sentence-length@npm:^5.2.1":
+"textlint-rule-sentence-length@npm:^5.2.1":
   version: 5.2.1
   resolution: "textlint-rule-sentence-length@npm:5.2.1"
   dependencies:
