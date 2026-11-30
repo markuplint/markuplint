@@ -1,6 +1,6 @@
 {
 	"name": "@markuplint/pretenders",
-	"version": "5.6.1",
+	"version": "5.7.0",
 	"description": "It loads components and then creates the pretenders data from them.",
 	"repository": {
 		"type": "git",
@@ -29,21 +29,21 @@
 		"clean": "tsc --build --clean tsconfig.build.json"
 	},
 	"dependencies": {
-		"@markuplint/ml-ast": "5.6.0",
-		"@markuplint/ml-config": "5.6.1",
-		"@markuplint/parser-utils": "5.6.1",
-		"@markuplint/shared": "5.6.0",
+		"@markuplint/ml-ast": "5.7.0",
+		"@markuplint/ml-config": "5.7.0",
+		"@markuplint/parser-utils": "5.7.0",
+		"@markuplint/shared": "5.7.0",
 		"es-module-lexer": "^3.0.5",
 		"glob": "^14.0.6",
 		"meow": "^14.1.0",
 		"typescript": "~6.0.3"
 	},
 	"devDependencies": {
-		"@markuplint/astro-parser": "5.6.1",
-		"@markuplint/jsx-parser": "5.6.1",
-		"@markuplint/mdx-parser": "5.6.1",
-		"@markuplint/svelte-parser": "5.6.1",
-		"@markuplint/vue-parser": "5.6.1"
+		"@markuplint/astro-parser": "5.7.0",
+		"@markuplint/jsx-parser": "5.7.0",
+		"@markuplint/mdx-parser": "5.7.0",
+		"@markuplint/svelte-parser": "5.7.0",
+		"@markuplint/vue-parser": "5.7.0"
 	},
 	"peerDependencies": {
 		"@markuplint/astro-parser": "^5.4.0",

@@ -3,6 +3,33 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **html-spec:** cite the section that defines each element on the first line of its source ([56022c1](https://github.com/markuplint/markuplint/commit/56022c1e92b6ec23ef6de086f4b20d8f5557b475))
+* **html-spec:** do not require aria-valuemin / aria-valuemax of separator in ARIA 1.1 ([1091f14](https://github.com/markuplint/markuplint/commit/1091f14c1641f721c27db563277bc1beae780521)), closes [#4946](https://github.com/markuplint/markuplint/issues/4946)
+* **html-spec:** extract the contenteditable row of ARIA in HTML ([912988b](https://github.com/markuplint/markuplint/commit/912988b69afa31cb92b50c823e39d032269d4fa0)), closes [#3896](https://github.com/markuplint/markuplint/issues/3896)
+* **html-spec:** flag async and defer of the SVG script element as non-standard ([0beb553](https://github.com/markuplint/markuplint/commit/0beb5535bf215482c1148d1f3cd5ff93ba91346d)), closes [#3961](https://github.com/markuplint/markuplint/issues/3961) [#4678](https://github.com/markuplint/markuplint/issues/4678)
+* **html-spec:** follow the HTML Standard for switch, for, fetchpriority and privateToken ([ce4bfb8](https://github.com/markuplint/markuplint/commit/ce4bfb8708ede1b3d6cc1657155a4605b688675c))
+* **html-spec:** give SVG and MathML elements the attributes of any element, not those of HTML ([96af7d8](https://github.com/markuplint/markuplint/commit/96af7d8ad8b67d6d03f7b155542003f31a9bf3eb))
+* **html-spec:** leave an attributes value that is not an object as it is ([2c4eee6](https://github.com/markuplint/markuplint/commit/2c4eee6987dead742d913bb57792b4de5fd897a7))
+* **html-spec:** make the content model of svg:script the character data that SVG 2 says ([151c032](https://github.com/markuplint/markuplint/commit/151c032acfda55c8877f3de028f5f70c654ed7dd))
+* **rules:** read an escaped auto in sizes as auto and disallow auto in imagesizes ([9c89fd5](https://github.com/markuplint/markuplint/commit/9c89fd5c3536618249990975363503fcb11de0c6))
+
+### Features
+
+* compare the index of the HTML Standard with the data in the spec citation watch ([5bc33ce](https://github.com/markuplint/markuplint/commit/5bc33ce591cd25817cba68be2a711bbc153f5587)), closes [#4817](https://github.com/markuplint/markuplint/issues/4817)
+* **html-spec:** add the customelementregistry global attribute ([032fcbe](https://github.com/markuplint/markuplint/commit/032fcbe9b24df6ac013109f8288f083f9df48f85))
+* **html-spec:** add the MathML a element ([a87d565](https://github.com/markuplint/markuplint/commit/a87d5653369d9160c90d3bafdb8dda0209846fc8)), closes [#4726](https://github.com/markuplint/markuplint/issues/4726)
+* **html-spec:** write the attribute names in the sources instead of taking them from MDN ([22fd97f](https://github.com/markuplint/markuplint/commit/22fd97fb2af2d928749aaa0c0770c6c175371fed)), closes [#4678](https://github.com/markuplint/markuplint/issues/4678)
+* **html-spec:** write the flags of the specifications, read the others from BCD ([3d60fe2](https://github.com/markuplint/markuplint/commit/3d60fe2987c533b1051c597d1f7db6c44cd9f210))
+
+### Performance Improvements
+
+* **html-spec:** stop shipping the descriptions copied from MDN and the W3C ([a08a10c](https://github.com/markuplint/markuplint/commit/a08a10ce36d8052b6eada034233293de251f9b27))
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 **Note:** Version bump only for package @markuplint/html-spec

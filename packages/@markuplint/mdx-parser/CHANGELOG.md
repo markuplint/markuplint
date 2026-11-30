@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* decode a string attribute of JSX and of MDX by their own rules ([36c2e8c](https://github.com/markuplint/markuplint/commit/36c2e8ca630ffab380b2ae881b56af0ee53e28a2))
+* follow foreignObject only in JSX, MDX and Svelte ([81531d7](https://github.com/markuplint/markuplint/commit/81531d72b56e5d3db8d14be8989ae6e02e77acc5))
+* **mdx-parser:** hand over the text as Markdown reads it ([5e0b0e1](https://github.com/markuplint/markuplint/commit/5e0b0e19cb93ae55007207a29656a345a92b584c))
+
+### Features
+
+* **mdx-parser:** keep the last of two attributes of one name ([c4e21f1](https://github.com/markuplint/markuplint/commit/c4e21f16b30c968d1cfb6515229ba0aa8a562261))
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 **Note:** Version bump only for package @markuplint/mdx-parser

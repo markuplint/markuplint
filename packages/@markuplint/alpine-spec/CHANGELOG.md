@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **alpine-spec:** read `x-bind="obj"` as a spread and `x-html` as an inner HTML attribute ([f41b355](https://github.com/markuplint/markuplint/commit/f41b355edfc16d2b78cfee373a6ba9a560610e83))
+* **alpine-spec:** render the new boolean names as strings ([3f78475](https://github.com/markuplint/markuplint/commit/3f78475c4d3ad30bafcd46825b29e7b0fa735ee0)), closes [#4678](https://github.com/markuplint/markuplint/issues/4678) [#4678](https://github.com/markuplint/markuplint/issues/4678)
+
+### Features
+
+* **alpine-spec:** render customelementregistry with its value as Alpine does ([094e4b8](https://github.com/markuplint/markuplint/commit/094e4b8893a8e326c00024a82d5bddb3b20c979e))
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 **Note:** Version bump only for package @markuplint/alpine-spec

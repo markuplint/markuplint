@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **react-spec:** read `dangerouslySetInnerHTML` as an attribute that replaces the children ([f248db9](https://github.com/markuplint/markuplint/commit/f248db9f63e0bdd4e91d4b13d95be07ff1747e05))
+* **react-spec:** render webkitdirectory as React does ([f2e6dfb](https://github.com/markuplint/markuplint/commit/f2e6dfb484df4a7a5216b81091814fb5d433e4e8)), closes [#4678](https://github.com/markuplint/markuplint/issues/4678) [#4678](https://github.com/markuplint/markuplint/issues/4678)
+
+### Features
+
+* **react-spec:** drop a boolean on customelementregistry as React does ([a51c7a3](https://github.com/markuplint/markuplint/commit/a51c7a32407a06ff646268dab8adcda098840061))
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 **Note:** Version bump only for package @markuplint/react-spec

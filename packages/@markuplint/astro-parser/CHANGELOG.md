@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **astro-parser:** declare set:html as an attribute that replaces the children with markup ([c95f8f5](https://github.com/markuplint/markuplint/commit/c95f8f587a7553e719373a0a13107038d8f138dc)), closes [#4847](https://github.com/markuplint/markuplint/issues/4847)
+* **astro-parser:** give a component the last of two attributes as written, and merge class:list ([8b95b9f](https://github.com/markuplint/markuplint/commit/8b95b9f0aca3674189f0433147482799a7b259b0)), closes [#4929](https://github.com/markuplint/markuplint/issues/4929)
+* **astro-parser:** render webkitdirectory as a string ([b08db41](https://github.com/markuplint/markuplint/commit/b08db41c2874dd31df89f64cdbc7c2b59bfbd94d)), closes [#4678](https://github.com/markuplint/markuplint/issues/4678) [#4678](https://github.com/markuplint/markuplint/issues/4678)
+* follow foreignObject only in JSX, MDX and Svelte ([81531d7](https://github.com/markuplint/markuplint/commit/81531d72b56e5d3db8d14be8989ae6e02e77acc5))
+* give the component scanners the encoding of an annotation-xml ([064d75e](https://github.com/markuplint/markuplint/commit/064d75e24c42119cc83d78a4acca7c89c31d1ec9))
+
+### Features
+
+* **astro-parser:** render customelementregistry as a string as Astro does ([fe9eb85](https://github.com/markuplint/markuplint/commit/fe9eb853a34c21a28b3f13deb68561158a039dac))
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 **Note:** Version bump only for package @markuplint/astro-parser

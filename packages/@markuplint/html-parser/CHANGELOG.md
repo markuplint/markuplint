@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **html-parser:** close body and html at their first end tag ([bfd1626](https://github.com/markuplint/markuplint/commit/bfd1626429a7307ebb1368ad0487df447691ad52)), closes [#4862](https://github.com/markuplint/markuplint/issues/4862)
+* **html-parser:** do not report an end tag that the parser processed as an orphaned one ([3135370](https://github.com/markuplint/markuplint/commit/3135370591481644fe3d3c960f1271e90ca3b09e)), closes [#4832](https://github.com/markuplint/markuplint/issues/4832) [#4835](https://github.com/markuplint/markuplint/issues/4835)
+* **html-parser:** make the element that the parser makes again a ghost element ([b3fd8a2](https://github.com/markuplint/markuplint/commit/b3fd8a22f12ab4c4557143d731df8a6b8bbb55bd))
+* **html-parser:** own the end tags that parse5 records, and pair one of a remade element ([54c822d](https://github.com/markuplint/markuplint/commit/54c822db14af9cc7313347b88cfe2b643aae31d8)), closes [#4923](https://github.com/markuplint/markuplint/issues/4923)
+* **html-parser:** pair `</html>` with html in a frameset document ([284df5d](https://github.com/markuplint/markuplint/commit/284df5dae0935fb76b11337ab3cb6fbf88df3766)), closes [#4755](https://github.com/markuplint/markuplint/issues/4755)
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 **Note:** Version bump only for package @markuplint/html-parser

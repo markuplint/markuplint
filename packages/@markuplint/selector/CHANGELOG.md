@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* compare keywords ASCII case-insensitively in the types and the selector ([c8fd929](https://github.com/markuplint/markuplint/commit/c8fd929cd03b5f72dc6aa817e774621802444969))
+* satisfy oxlint 1.93 no-useless-undefined rule ([c1dfacf](https://github.com/markuplint/markuplint/commit/c1dfacf3628f99febb0ba09d87d0dc907aada6ef))
+* **selector:** match has name for an element whose name may be in a branch ([d56f12d](https://github.com/markuplint/markuplint/commit/d56f12d8f41589bfeda076234547faf8f00000cc))
+* **selector:** match no attribute that another of its name overrides ([769e0af](https://github.com/markuplint/markuplint/commit/769e0af082c5783a7598dc3ac701fb0356d930d2)), closes [#4933](https://github.com/markuplint/markuplint/issues/4933)
+* **selector:** split the value of [att~=val] on ASCII white space only ([0ba00dc](https://github.com/markuplint/markuplint/commit/0ba00dc920865cf964fc79f1cd87bdfaa6065510))
+* **selector:** take the data of a text as given in isInterElementWhitespace ([8d6ccbb](https://github.com/markuplint/markuplint/commit/8d6ccbb5181e46c5b6e5573ab4852707bfbe0fe2)), closes [#32](https://github.com/markuplint/markuplint/issues/32) [#32](https://github.com/markuplint/markuplint/issues/32) [#x20](https://github.com/markuplint/markuplint/issues/x20)
+* **selector:** treat an aria-labelledby that may refer to an unknown id as a name in :aria() ([3796d4a](https://github.com/markuplint/markuplint/commit/3796d4af22920c434517a3e990b41c58e8719f98)), closes [#4893](https://github.com/markuplint/markuplint/issues/4893)
+
+### Features
+
+* **shared:** decode an attribute value with where each character is written ([bb62c9e](https://github.com/markuplint/markuplint/commit/bb62c9e43de9700732767e549409da274860d29d))
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 **Note:** Version bump only for package @markuplint/selector

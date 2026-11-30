@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Features
+
+* **config-presets:** enable the aria-owns rules in the a11y preset ([3433f5f](https://github.com/markuplint/markuplint/commit/3433f5fd9c9bc6e695332c5f16b7a8f2b4efac72))
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 **Note:** Version bump only for package @markuplint/config-presets

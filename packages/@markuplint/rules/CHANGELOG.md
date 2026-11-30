@@ -3,6 +3,63 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **html-spec:** extract the contenteditable row of ARIA in HTML ([912988b](https://github.com/markuplint/markuplint/commit/912988b69afa31cb92b50c823e39d032269d4fa0)), closes [#3896](https://github.com/markuplint/markuplint/issues/3896)
+* **html-spec:** give SVG and MathML elements the attributes of any element, not those of HTML ([96af7d8](https://github.com/markuplint/markuplint/commit/96af7d8ad8b67d6d03f7b155542003f31a9bf3eb))
+* **rules:** allow aria-required, aria-disabled and aria-readonly without the native attribute ([f32265f](https://github.com/markuplint/markuplint/commit/f32265f27ca06d5a1585d210b9f1e684b8307ddd)), closes [#4892](https://github.com/markuplint/markuplint/issues/4892)
+* **rules:** check a fragment link and a usemap in a whole document only ([97863d8](https://github.com/markuplint/markuplint/commit/97863d87494013b7ff7abe7bd61e01177339678b))
+* **rules:** compare a value with the implicit value of the role in no-default-aria-value ([f322820](https://github.com/markuplint/markuplint/commit/f322820ad9596245abd633988abcb5d296b0c30f)), closes [#4821](https://github.com/markuplint/markuplint/issues/4821)
+* **rules:** compare an ARIA value with its native attribute by type, and contenteditable ([b87589c](https://github.com/markuplint/markuplint/commit/b87589ce2d01a79d48833825a57f3fafd6ca703d)), closes [#4912](https://github.com/markuplint/markuplint/issues/4912) [#4903](https://github.com/markuplint/markuplint/issues/4903)
+* **rules:** compare with what the element has without the attribute in no-default-aria-value ([1237176](https://github.com/markuplint/markuplint/commit/1237176b496f653ea3047ac998d8466d277edd20))
+* **rules:** do not ask for aria-valuemin / aria-valuemax of separator in ARIA 1.1 ([a0e1824](https://github.com/markuplint/markuplint/commit/a0e18243c7c2fe0abdf307afefb0cc49708c98f0)), closes [#4946](https://github.com/markuplint/markuplint/issues/4946)
+* **rules:** do not judge an element whose role is not known until it is rendered ([238e3ce](https://github.com/markuplint/markuplint/commit/238e3cefb5815f08b9efd7be38a317e5904bfdb5))
+* **rules:** do not judge by a name that is not known until it is rendered ([4400aaf](https://github.com/markuplint/markuplint/commit/4400aaf5905cf5d2852ea54ef347b22164e899a8)), closes [#4893](https://github.com/markuplint/markuplint/issues/4893)
+* **rules:** do not keep the documents that the table rules have searched ([28d0c7b](https://github.com/markuplint/markuplint/commit/28d0c7bd7fafa79c9e9c0c5de3ea66e6487cd8b9))
+* **rules:** do not report a reference that a file that is a part of a page cannot tell ([64c9ab5](https://github.com/markuplint/markuplint/commit/64c9ab574707a6f71851cc3a7f47449cec212be6))
+* **rules:** do not report a reference that an element the markup does not tell may satisfy ([23352dc](https://github.com/markuplint/markuplint/commit/23352dcf321376fd2a0d88483db15cd8cc511af0)), closes [#4790](https://github.com/markuplint/markuplint/issues/4790)
+* **rules:** do not report a reference that an id that is not known may satisfy ([556aea6](https://github.com/markuplint/markuplint/commit/556aea610617e00278acd80e023cfaf527cca75a))
+* **rules:** do not report an element below a template that Vue renders away ([637a83a](https://github.com/markuplint/markuplint/commit/637a83ac80fa0fc7ccbd4ffcd62de6c0c3a63343)), closes [#4744](https://github.com/markuplint/markuplint/issues/4744)
+* **rules:** do not report an element whose name may be in a branch of a conditional block ([a39af15](https://github.com/markuplint/markuplint/commit/a39af15f713a8add6c9df68f50d3646a3296f90c)), closes [#4580](https://github.com/markuplint/markuplint/issues/4580)
+* **rules:** follow the end tag of an element whose start tag is omitted ([8e5e1bf](https://github.com/markuplint/markuplint/commit/8e5e1bf20edb13bb467ddd293d2fe553c885d104))
+* **rules:** read an ARIA value as the computed ARIA props read it ([a670ad2](https://github.com/markuplint/markuplint/commit/a670ad2223893a908a3e7e3c278b56182f737ddc))
+* **rules:** read an escaped auto in sizes as auto and disallow auto in imagesizes ([9c89fd5](https://github.com/markuplint/markuplint/commit/9c89fd5c3536618249990975363503fcb11de0c6))
+* **rules:** read no token from a white-space-only aria-labelledby in require-accessible-name ([a4ae6a1](https://github.com/markuplint/markuplint/commit/a4ae6a17f6da4072d19f5ea9db13c1ccd087114a)), closes [#4851](https://github.com/markuplint/markuplint/issues/4851)
+* **rules:** read sizes auto by the grammar and require its literal form on img ([4ea5937](https://github.com/markuplint/markuplint/commit/4ea5937dd83e92aa0bdf6d3e52344099bf74576c))
+* **rules:** read the attribute values that the DOM has ([a3227cb](https://github.com/markuplint/markuplint/commit/a3227cbe05fe4e8cea89ef62d3b1ba039791b21e)), closes [#99](https://github.com/markuplint/markuplint/issues/99) [#116](https://github.com/markuplint/markuplint/issues/116) [#32](https://github.com/markuplint/markuplint/issues/32) [#4927](https://github.com/markuplint/markuplint/issues/4927)
+* **rules:** read the decoded characters of a text ([eee0517](https://github.com/markuplint/markuplint/commit/eee051735a66c691c26c52ad0ebe875be663bde1)), closes [#32](https://github.com/markuplint/markuplint/issues/32)
+* **rules:** read the ownership of aria-owns in the owned elements and the parent role ([56bbaae](https://github.com/markuplint/markuplint/commit/56bbaae07b8987a4dce31ee56ada2ee8eb65a381))
+* **rules:** read values and texts as HTML defines them ([f819d15](https://github.com/markuplint/markuplint/commit/f819d15c6b991d4556e84a5b0f35f242318544f2)), closes [#4911](https://github.com/markuplint/markuplint/issues/4911)
+* **rules:** report a value of a boolean attribute that is neither empty nor its name ([c67b2cd](https://github.com/markuplint/markuplint/commit/c67b2cd25f0720cdae82f403fdd300e408634bc7)), closes [#4678](https://github.com/markuplint/markuplint/issues/4678)
+* **rules:** report aria-placeholder, aria-valuemax and aria-valuemin beside their native attribute ([34d8ebc](https://github.com/markuplint/markuplint/commit/34d8ebc657aec4966d24da692494c9975671389c))
+* **rules:** report content after the end of body wherever the parser puts it ([6514e83](https://github.com/markuplint/markuplint/commit/6514e832c905c85081e180abd1a6c660350b5303)), closes [#4922](https://github.com/markuplint/markuplint/issues/4922)
+* **rules:** resolve the ids of the elements a pretender declares ([2e32d68](https://github.com/markuplint/markuplint/commit/2e32d68bf4ade71a7a9f326325ae487c79f450a8)), closes [#4791](https://github.com/markuplint/markuplint/issues/4791)
+* **rules:** skip a native attribute in no-default-aria-value only where it applies ([ccc0e7f](https://github.com/markuplint/markuplint/commit/ccc0e7fc2c2c298155701e8c54fe992b0281c483))
+* **rules:** split token lists on ASCII white space, count only a labelledby that gives text ([c48edec](https://github.com/markuplint/markuplint/commit/c48edecb55a725e805b08e85e63afe6507d15f5d)), closes [#4879](https://github.com/markuplint/markuplint/issues/4879) [#4867](https://github.com/markuplint/markuplint/issues/4867) [#4873](https://github.com/markuplint/markuplint/issues/4873)
+* **rules:** take non-ASCII white space only for text in the naming sources ([561c06e](https://github.com/markuplint/markuplint/commit/561c06e463f836098a5104775c6f3c7336143ec6))
+* **rules:** take only ASCII white space for white space in the wai-aria checkings ([ecff0d3](https://github.com/markuplint/markuplint/commit/ecff0d3321ade6e0e598a39fe60ba4e06ccc34e1))
+* **rules:** take the elements a pretender declares into aria-owns and the names they give ([7fc06eb](https://github.com/markuplint/markuplint/commit/7fc06eb1c86ea29193900f1d9c53393fa5d4f5fd)), closes [#4914](https://github.com/markuplint/markuplint/issues/4914)
+* **rules:** take the end tag of html that closed body in no-content-after-body ([9ebf3ea](https://github.com/markuplint/markuplint/commit/9ebf3eac4b7856cac9307d59caaa1a29a7e4e205))
+* satisfy oxlint 1.93 no-useless-undefined rule ([c1dfacf](https://github.com/markuplint/markuplint/commit/c1dfacf3628f99febb0ba09d87d0dc907aada6ef))
+* **types:** check the paths of URLs with an authority and the lone surrogates in check-url ([d1cc282](https://github.com/markuplint/markuplint/commit/d1cc282c2fb70b779cefd142bca369fdd639346c))
+* **types:** report a Windows drive letter only as the host of a file URL ([d368090](https://github.com/markuplint/markuplint/commit/d3680902b6a414a6e32af3cbd580031c77f8d2c9))
+* **types:** report the code points that are not URL code points, and a drive letter as a file host ([53466d2](https://github.com/markuplint/markuplint/commit/53466d2ac8eb330cf8fca6a67332bcbe3d199f8e))
+
+### Features
+
+* add yarn spec-baseline to measure the spec data and to record what every rule says ([d259dd7](https://github.com/markuplint/markuplint/commit/d259dd7dd52d0ad17833436f41667789e62bd7a8))
+* **html-spec:** add the MathML a element ([a87d565](https://github.com/markuplint/markuplint/commit/a87d5653369d9160c90d3bafdb8dda0209846fc8)), closes [#4726](https://github.com/markuplint/markuplint/issues/4726)
+* **rules:** add three rules for the author requirements of aria-owns ([984bde3](https://github.com/markuplint/markuplint/commit/984bde3f06d8d16c23b32a6ca6cf860f94a05bf7))
+* **rules:** report a deprecation that depends on the element and a value that differs ([c118bb5](https://github.com/markuplint/markuplint/commit/c118bb5eeff3ca04b1235bcf2e7cbbf797248d3c))
+* **rules:** report the status flags of SVG and MathML elements and attributes ([94187f1](https://github.com/markuplint/markuplint/commit/94187f1615b914ded8797e6a6ac50f595a6f3b25))
+
+### Reverts
+
+* **types:** restore the drive-letter check of file URLs ([1a36a3d](https://github.com/markuplint/markuplint/commit/1a36a3d559a53e6193f406eedd7c6905baf1bfd6))
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 ### Bug Fixes

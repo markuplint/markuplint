@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* decode a string attribute of JSX and of MDX by their own rules ([36c2e8c](https://github.com/markuplint/markuplint/commit/36c2e8ca630ffab380b2ae881b56af0ee53e28a2))
+* follow foreignObject only in JSX, MDX and Svelte ([81531d7](https://github.com/markuplint/markuplint/commit/81531d72b56e5d3db8d14be8989ae6e02e77acc5))
+* **jsx-parser:** hand over the text as JSX decodes it ([faf110e](https://github.com/markuplint/markuplint/commit/faf110e0a20643dca8c9a8599f025935a419a872))
+* **jsx-parser:** pass the options of parseCodeFragment through ([17d1107](https://github.com/markuplint/markuplint/commit/17d110744559c7314e095027ee19783a2deec99e))
+
+### Features
+
+* **jsx-parser:** keep the last of two attributes of one name ([d502b89](https://github.com/markuplint/markuplint/commit/d502b89782a402bb7423a4d9b1a0b59540f3ece6))
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 **Note:** Version bump only for package @markuplint/jsx-parser

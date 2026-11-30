@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Features
+
+* **svelte-spec:** render customelementregistry with its value as Svelte does ([5a98929](https://github.com/markuplint/markuplint/commit/5a98929ddaec0a89fc83ae2ba70953f3671922f0))
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 ### Bug Fixes

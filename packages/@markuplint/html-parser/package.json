@@ -1,6 +1,6 @@
 {
 	"name": "@markuplint/html-parser",
-	"version": "5.6.1",
+	"version": "5.7.0",
 	"description": "HTML parser for markuplint",
 	"repository": {
 		"type": "git",
@@ -28,8 +28,8 @@
 		"clean": "tsc --build --clean tsconfig.build.json"
 	},
 	"dependencies": {
-		"@markuplint/ml-ast": "5.6.0",
-		"@markuplint/parser-utils": "5.6.1",
+		"@markuplint/ml-ast": "5.7.0",
+		"@markuplint/parser-utils": "5.7.0",
 		"parse5": "~8.1.1",
 		"type-fest": "^6.0.3"
 	}

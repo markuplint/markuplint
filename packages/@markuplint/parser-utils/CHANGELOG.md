@@ -3,6 +3,27 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **parser-utils:** build the tree of foreign content and of a text as the HTML parser does ([4aa969c](https://github.com/markuplint/markuplint/commit/4aa969c7c49289ea8215ff4486b664ba78caf177)), closes [#4934](https://github.com/markuplint/markuplint/issues/4934) [#4935](https://github.com/markuplint/markuplint/issues/4935) [#4921](https://github.com/markuplint/markuplint/issues/4921)
+* **parser-utils:** drop the offset spaces of an embedded parse from MLASTText#data too ([2196d47](https://github.com/markuplint/markuplint/commit/2196d4721b094a0c44ce29bb8cf47551f5184232))
+* **parser-utils:** follow the integration points of the language, and close a foreign element by /> ([e073e89](https://github.com/markuplint/markuplint/commit/e073e89ee10fc8819cd222844a624aa343da722a))
+* **parser-utils:** keep MLASTText#data the data of raw when joining or trimming text ([73a1c2f](https://github.com/markuplint/markuplint/commit/73a1c2fa6871fe4641106adb6475bf9440706817))
+* **parser-utils:** keep the node that has a pair when a parser reports a tag twice ([cb2864a](https://github.com/markuplint/markuplint/commit/cb2864aa4d08270e79587593666ea37b02f7c33a))
+* **parser-utils:** pair a ghost element with the end tag that the parser finds ([5e28f58](https://github.com/markuplint/markuplint/commit/5e28f582cbef595eb4518e9491535766ca7cb4fa))
+* **parser-utils:** read a block of a template language in a start tag as a spread attribute ([62849b8](https://github.com/markuplint/markuplint/commit/62849b8209f14d8f60db2d3d3bfcca7bf6d336cc)), closes [#4846](https://github.com/markuplint/markuplint/issues/4846)
+* **parser-utils:** take no component for an integration point, and read encoding in braces ([8a7e9d2](https://github.com/markuplint/markuplint/commit/8a7e9d260c1be0cdf65032c62342b73f6557023e))
+* **svelte-parser:** follow the integration points of the HTML parser ([f1a8215](https://github.com/markuplint/markuplint/commit/f1a8215370e9c893f105c28f6f638b0a4c4ba862))
+
+### Features
+
+* **parser-utils:** carry how a language decodes and keeps the attributes of a component ([b2c5a3a](https://github.com/markuplint/markuplint/commit/b2c5a3a38f84d1f31353f3e5822d38492a2e2e9e))
+* **parser-utils:** let a parser declare templateContent ([cdc4eee](https://github.com/markuplint/markuplint/commit/cdc4eee70b611bbe41af4d99683912ab32b1826e))
+* **parser-utils:** take the duplicateAttrPrecedence option of a parser ([9ebddd1](https://github.com/markuplint/markuplint/commit/9ebddd11dc31bdec03f65aff34a78e1e1ae1bf4c))
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 **Note:** Version bump only for package @markuplint/parser-utils

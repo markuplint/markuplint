@@ -3,6 +3,43 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **ml-core:** count a Vue kebab-case tag and a declared innerHTML among what may hold an unknown id ([c09e323](https://github.com/markuplint/markuplint/commit/c09e323c8f592e1de907698c1fb3cedc38e5afd9)), closes [#4845](https://github.com/markuplint/markuplint/issues/4845)
+* **ml-core:** decode the character references of a text node ([f0f8076](https://github.com/markuplint/markuplint/commit/f0f8076b0aa249d13d9eda15c3b49b060e9a055e)), closes [#32](https://github.com/markuplint/markuplint/issues/32) [#32](https://github.com/markuplint/markuplint/issues/32) [#32](https://github.com/markuplint/markuplint/issues/32) [#4897](https://github.com/markuplint/markuplint/issues/4897)
+* **ml-core:** do not decode again the value of an attribute that a pretender makes ([87942cb](https://github.com/markuplint/markuplint/commit/87942cb6c77a981e2183482589249a639488fe67))
+* **ml-core:** follow the integration points of the language ([a659391](https://github.com/markuplint/markuplint/commit/a659391453b6d2e35ed17609f98b5abcf036e27e))
+* **ml-core:** give no isContentEditable to an element outside the HTML namespace ([7a31a00](https://github.com/markuplint/markuplint/commit/7a31a002f9be9249454202a545bf1e8b468ca263))
+* **ml-core:** let an attribute that the framework merges decide where it is written first ([1d6ec80](https://github.com/markuplint/markuplint/commit/1d6ec8056ae0bcb706d38888d6846ca71e124335))
+* **ml-core:** name an SVG or MathML element in HTML as the HTML parser does ([c55bcc8](https://github.com/markuplint/markuplint/commit/c55bcc8509c3616d0cbada3b3bf71cf47a544c38))
+* **ml-core:** put the elements a pretender declares into the id lookup of its tree ([62311ae](https://github.com/markuplint/markuplint/commit/62311ae0340553bede04aa3dcfbbdaab9ff5d58c))
+* **ml-core:** read a CDATA section of foreign content as written ([14125bd](https://github.com/markuplint/markuplint/commit/14125bdc944c4da437d56661374a78299c08639e)), closes [#65](https://github.com/markuplint/markuplint/issues/65) [#65](https://github.com/markuplint/markuplint/issues/65)
+* **ml-core:** read aria-hidden as browsers do, and locate repeated tokens of a joined list ([bcb83ae](https://github.com/markuplint/markuplint/commit/bcb83aea25f60ae47bb076d8875b5e12024e89c9))
+* **ml-core:** read foreign content and integration points as the HTML parser does ([da31081](https://github.com/markuplint/markuplint/commit/da31081a8a581aecc0b311bc64538f6709a34f2a))
+* **ml-core:** read one attribute of two of one name in every lookup ([7ff31c0](https://github.com/markuplint/markuplint/commit/7ff31c0ca13b8f99ccd6a10fc532435e726aa11b)), closes [#4824](https://github.com/markuplint/markuplint/issues/4824)
+* **ml-core:** read the integration point of an element by its own name and encoding ([9bb4bb7](https://github.com/markuplint/markuplint/commit/9bb4bb7d2c1d95dc3583946a9ef7bc90b07cca26))
+* **ml-core:** read the value and the attribute of a name that the DOM has ([99221be](https://github.com/markuplint/markuplint/commit/99221be5fbea6fc8701d5c8fbb1b2f19b7cce9e5)), closes [#4939](https://github.com/markuplint/markuplint/issues/4939) [#4928](https://github.com/markuplint/markuplint/issues/4928)
+* **ml-core:** read what the framework renders away, and the chains of v-if, as they render ([130a988](https://github.com/markuplint/markuplint/commit/130a988f5d4e12b13b3c893827f465ede507b68b))
+* **ml-core:** split class names and token lists on ASCII white space only ([0000f95](https://github.com/markuplint/markuplint/commit/0000f95a2fcc94c6b35905c9c6fa936a5461c408))
+* **ml-core:** take a computed name of non-ASCII white space only for a name ([edd03d7](https://github.com/markuplint/markuplint/commit/edd03d71995f5d034c2f7955e7d82e7860286e46))
+* **ml-core:** take a spread after contenteditable as one that may override it ([f9f2a96](https://github.com/markuplint/markuplint/commit/f9f2a96f1b05b39cbc4b70fbc429fba16bcdd449))
+* **ml-core:** take only ASCII white space for white space in isWhitespace and isEmpty ([db227f9](https://github.com/markuplint/markuplint/commit/db227f9bafe57606c4c82a278ec0ec1e0b291044))
+* **ml-core:** take what a component holds as not known to be editable ([055870a](https://github.com/markuplint/markuplint/commit/055870a845cea50fb27b500e41a6e9a4d4709e6e))
+* **ml-core:** tell an element that may have a name from one that has none ([d2af8ff](https://github.com/markuplint/markuplint/commit/d2af8fff1146b5126655bafa369237f42780ea18))
+* **ml-core:** treat an element whose aria-labelledby may refer to an unknown id as possibly named ([688ea2b](https://github.com/markuplint/markuplint/commit/688ea2b4174b2a3ebd8d429ad60e7c9383cc3b88)), closes [#4893](https://github.com/markuplint/markuplint/issues/4893)
+
+### Features
+
+* **ml-core:** add `MLAttr#isSpread` and read it in `MLElement#hasSpreadAttr` ([9f96703](https://github.com/markuplint/markuplint/commit/9f96703088cd600f35654450f812482b1eff4085))
+* **ml-core:** add `MLElement#treeMayHoldUnknownId` for the tree that may hold an unknown id ([cbaa409](https://github.com/markuplint/markuplint/commit/cbaa409d8353e8dbd52af8339a8313e0ea8dcffa))
+* **ml-core:** implement MLElement#isContentEditable ([d842983](https://github.com/markuplint/markuplint/commit/d842983cd29f7aa386d2796c28c26191e3fa608f))
+* **ml-core:** tell the elements a component renders, and whether a referenced text is known ([e24cd47](https://github.com/markuplint/markuplint/commit/e24cd47d13fdcb3bea79488fb4882441a94a7fd0))
+* **ml-core:** tell whether the element satisfies a required ARIA property ([d5e1226](https://github.com/markuplint/markuplint/commit/d5e12262e9a3ababcebe6290b02e0a97579bcf96))
+* **shared:** decode an attribute value with where each character is written ([bb62c9e](https://github.com/markuplint/markuplint/commit/bb62c9e43de9700732767e549409da274860d29d))
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 ### Bug Fixes

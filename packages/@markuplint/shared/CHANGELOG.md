@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **shared:** add isValidInteger and isValidFloatingPointNumber ([b1d3d11](https://github.com/markuplint/markuplint/commit/b1d3d114acfa5154c7b436bed79c1c12ef4ed102))
+* **shared:** decode a numeric reference of an MDX attribute as parse-entities does ([94ce9ec](https://github.com/markuplint/markuplint/commit/94ce9ec4dc2e03f476b5c4821f9ce8a04f3ab3b2)), closes [#128](https://github.com/markuplint/markuplint/issues/128) [#1](https://github.com/markuplint/markuplint/issues/1)
+* **shared:** decode a numeric reference of MDX as micromark does ([fb784c8](https://github.com/markuplint/markuplint/commit/fb784c811640093fa85904396c1452d44859ec4d))
+* **shared:** decode a reference to a surrogate to U+FFFD ([357b1db](https://github.com/markuplint/markuplint/commit/357b1db66bb0bf56f4f05074c9d2573825da1cba)), closes [#xD800](https://github.com/markuplint/markuplint/issues/xD800)
+
+### Features
+
+* **shared:** add hasText and trim ASCII white space in linear time ([3d89a4c](https://github.com/markuplint/markuplint/commit/3d89a4c45b5f3cf8efe7abb90505f88c75e1aa92))
+* **shared:** add splitOnAsciiWhitespace and trimAsciiWhitespace ([feba16d](https://github.com/markuplint/markuplint/commit/feba16d4521204a00c1fee30f00ccb413320e4fa))
+* **shared:** decode an attribute value with where each character is written ([bb62c9e](https://github.com/markuplint/markuplint/commit/bb62c9e43de9700732767e549409da274860d29d))
+* **shared:** read a number as a browser reads a floating-point or a dimension value ([c49ec94](https://github.com/markuplint/markuplint/commit/c49ec94f5b0a1457b2f037e9f96facfbf45b7731))
+
+
 # [5.6.0](https://github.com/markuplint/markuplint/compare/v5.5.0...v5.6.0) (2026-11-12)
 
 **Note:** Version bump only for package @markuplint/shared

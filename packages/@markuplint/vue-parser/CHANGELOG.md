@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* follow foreignObject only in JSX, MDX and Svelte ([81531d7](https://github.com/markuplint/markuplint/commit/81531d72b56e5d3db8d14be8989ae6e02e77acc5))
+* give the component scanners the encoding of an annotation-xml ([064d75e](https://github.com/markuplint/markuplint/commit/064d75e24c42119cc83d78a4acca7c89c31d1ec9))
+* **vue-parser:** declare templateContent and the behavior of v-if and v-for ([da41d7e](https://github.com/markuplint/markuplint/commit/da41d7ed496541a18d09a9104b7a98d13a2d86cf))
+* **vue-parser:** hand over the text as the compiler of Vue reads it ([3816ec3](https://github.com/markuplint/markuplint/commit/3816ec35b0fe581145e3ebd5f318bfd49783d1a4))
+
+### Features
+
+* **vue-parser:** keep the first of two attributes of one key ([bfde66c](https://github.com/markuplint/markuplint/commit/bfde66cea48b99c7cae112b1a6c21b1dd055b7d5))
+* **vue-parser:** say that the built-in components render what they are given ([59e1209](https://github.com/markuplint/markuplint/commit/59e12093dac00e2412b7e7976e756baf8abee7e2))
+* **vue-parser:** say whether a template is rendered away and which slot it passes to ([e2d2040](https://github.com/markuplint/markuplint/commit/e2d2040233c37304a659684faeaffa8214349d76))
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 **Note:** Version bump only for package @markuplint/vue-parser

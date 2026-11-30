@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **vscode:** update vscode-languageclient to v11 and require VS Code 1.123 ([de6a269](https://github.com/markuplint/markuplint/commit/de6a269066524c2a3b6b0caf93588223fd791391)), closes [#4669](https://github.com/markuplint/markuplint/issues/4669)
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 **Note:** Version bump only for package markuplint-vscode
