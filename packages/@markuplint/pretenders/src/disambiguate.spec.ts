@@ -38,6 +38,85 @@ describe('disambiguatePretenders', () => {
 		expect(result[0]!.as).toStrictEqual({ element: 'button', slots: true, inheritAttrs: true });
 	});
 
+	describe('a template file whose filename-derived name collides with an import', () => {
+		let tmpDir: string;
+
+		beforeEach(async () => {
+			tmpDir = await mkdtemp(path.join(os.tmpdir(), 'disambiguate-template-'));
+		});
+
+		afterEach(async () => {
+			await rm(tmpDir, { recursive: true, force: true });
+			clearExportTableCache();
+		});
+
+		test('keeps the imported .astro component, not the lint target page itself', async () => {
+			const page = path.join(tmpDir, 'pages', 'foo', 'index.astro');
+			const component = path.join(tmpDir, 'components', 'Foo.astro');
+			await mkdir(path.dirname(page), { recursive: true });
+			await mkdir(path.dirname(component), { recursive: true });
+			await writeFile(component, '---\n---\n<li />\n');
+			const sourceCode = `---\nimport Foo from '../../components/Foo.astro';\n---\n<ul><Foo /></ul>\n`;
+			await writeFile(page, sourceCode);
+			const pretenders: Pretender[] = [
+				{ selector: 'Foo', as: 'ul', filePath: `${page}:1:1` },
+				{ selector: 'Foo', as: 'li', filePath: `${component}:1:1` },
+			];
+
+			const result = await disambiguatePretenders(pretenders, { filePath: page, sourceCode });
+			expect(result).toHaveLength(1);
+			expect(result[0]!.as).toBe('li');
+			expect(result[0]!.filePath).toBe(`${component}:1:1`);
+		});
+
+		test('drops the .astro lint target own candidate when it has no import of that name', async () => {
+			const page = path.join(tmpDir, 'pages', 'foo', 'index.astro');
+			const elsewhere = path.join(tmpDir, 'components', 'Foo.astro');
+			await mkdir(path.dirname(page), { recursive: true });
+			const sourceCode = `---\n---\n<ul><Foo /></ul>\n`;
+			await writeFile(page, sourceCode);
+			const pretenders: Pretender[] = [
+				{ selector: 'Foo', as: 'ul', filePath: `${page}:1:1` },
+				{ selector: 'Foo', as: 'li', filePath: `${elsewhere}:1:1` },
+			];
+
+			const result = await disambiguatePretenders(pretenders, { filePath: page, sourceCode });
+			expect(result.map(p => p.as)).toStrictEqual(['li']);
+		});
+
+		test('keeps a Vue filename self-reference when the file does not import that name', async () => {
+			const filePath = path.join(tmpDir, 'Button.vue');
+			const elsewhere = path.join(tmpDir, 'components', 'Button.vue');
+			const sourceCode = `<template><Button>x</Button></template>\n`;
+			await writeFile(filePath, sourceCode);
+			const pretenders: Pretender[] = [
+				{ selector: 'Button', as: 'button', filePath: `${filePath}:1:1` },
+				{ selector: 'Button', as: 'div', filePath: `${elsewhere}:1:1` },
+			];
+
+			const result = await disambiguatePretenders(pretenders, { filePath, sourceCode });
+			expect(result).toHaveLength(1);
+			expect(result[0]!.as).toBe('button');
+		});
+
+		test('prefers a Vue import over the filename self-reference', async () => {
+			const filePath = path.join(tmpDir, 'Button.vue');
+			const imported = path.join(tmpDir, 'components', 'Button.vue');
+			await mkdir(path.dirname(imported), { recursive: true });
+			await writeFile(imported, '<template><div /></template>\n');
+			const sourceCode = `<script setup>\nimport Button from './components/Button.vue';\n</script>\n<template><Button /></template>\n`;
+			await writeFile(filePath, sourceCode);
+			const pretenders: Pretender[] = [
+				{ selector: 'Button', as: 'button', filePath: `${filePath}:1:1` },
+				{ selector: 'Button', as: 'div', filePath: `${imported}:1:1` },
+			];
+
+			const result = await disambiguatePretenders(pretenders, { filePath, sourceCode });
+			expect(result).toHaveLength(1);
+			expect(result[0]!.as).toBe('div');
+		});
+	});
+
 	test('resolves via a named import to the file it actually imports', async () => {
 		const filePath = abs('c.tsx');
 		const sourceCode = await readFile(filePath, 'utf8');
