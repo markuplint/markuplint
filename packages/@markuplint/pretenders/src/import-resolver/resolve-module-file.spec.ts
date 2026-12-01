@@ -27,6 +27,26 @@ describe('resolveModuleFile', () => {
 		expect(resolved).toBe(normalizePath(path.resolve(fixtureDir, 'with-alias', 'src', 'components', 'Button.tsx')));
 	});
 
+	test.each([
+		['.vue', 'Widget.vue'],
+		['.astro', 'Widget.astro'],
+		['.svelte', 'Widget.svelte'],
+	] as const)(
+		'resolves a tsconfig `paths` alias to a %s file that TypeScript module resolution cannot follow',
+		(_ext, fileName) => {
+			const importer = path.resolve(fixtureDir, 'with-alias', 'src', 'pages', 'Page.tsx');
+			const resolved = resolveModuleFile(importer, `@/components/${fileName}`);
+			expect(resolved).toBe(normalizePath(path.resolve(fixtureDir, 'with-alias', 'src', 'components', fileName)));
+		},
+	);
+
+	test('resolves a tsconfig `paths` alias without an extension to a template file', () => {
+		const importer = path.resolve(fixtureDir, 'with-alias', 'src', 'pages', 'Page.tsx');
+		const resolved = resolveModuleFile(importer, '@/components/Widget');
+		// TypeScript would not find .vue; the filesystem fallback must, in extension order.
+		expect(resolved).toBe(normalizePath(path.resolve(fixtureDir, 'with-alias', 'src', 'components', 'Widget.vue')));
+	});
+
 	test('resolves a relative specifier pointing at a .vue file', () => {
 		const importer = path.resolve(fixtureDir, 'vue-relative', 'importer.tsx');
 		const resolved = resolveModuleFile(importer, './Button.vue');
@@ -43,6 +63,123 @@ describe('resolveModuleFile', () => {
 		const importer = path.resolve(fixtureDir, 'relative', 'importer.tsx');
 		const resolved = resolveModuleFile(importer, './does-not-exist');
 		expect(resolved).toBeNull();
+	});
+});
+
+describe('resolveModuleFile: jsconfig.json and project references', () => {
+	let tmpDir: string;
+
+	beforeEach(async () => {
+		tmpDir = await mkdtemp(path.join(os.tmpdir(), 'resolve-module-file-config-'));
+		clearModuleResolutionCaches();
+	});
+
+	afterEach(async () => {
+		await rm(tmpDir, { recursive: true, force: true });
+		clearModuleResolutionCaches();
+	});
+
+	test('resolves a `paths` alias from jsconfig.json when no tsconfig.json is present', async () => {
+		await writeFile(
+			path.join(tmpDir, 'jsconfig.json'),
+			JSON.stringify({ compilerOptions: { baseUrl: '.', paths: { '@/*': ['src/*'] } } }),
+		);
+		await mkdir(path.join(tmpDir, 'src', 'components'), { recursive: true });
+		await writeFile(path.join(tmpDir, 'src', 'components', 'Button.vue'), '<template><button /></template>');
+		const importer = path.join(tmpDir, 'src', 'pages', 'Page.jsx');
+		await mkdir(path.dirname(importer), { recursive: true });
+		await writeFile(importer, "import Button from '@/components/Button.vue';");
+
+		expect(resolveModuleFile(importer, '@/components/Button.vue')).toBe(
+			normalizePath(path.join(tmpDir, 'src', 'components', 'Button.vue')),
+		);
+	});
+
+	test('uses the referenced project that includes the importer for `paths`', async () => {
+		await writeFile(
+			path.join(tmpDir, 'tsconfig.json'),
+			JSON.stringify({
+				files: [],
+				references: [{ path: './tsconfig.app.json' }, { path: './tsconfig.node.json' }],
+			}),
+		);
+		await writeFile(
+			path.join(tmpDir, 'tsconfig.app.json'),
+			JSON.stringify({
+				compilerOptions: { composite: true, baseUrl: '.', paths: { '@/*': ['src/*'] } },
+				include: ['src/**/*'],
+			}),
+		);
+		await writeFile(
+			path.join(tmpDir, 'tsconfig.node.json'),
+			JSON.stringify({
+				compilerOptions: { composite: true, baseUrl: '.', paths: { '@node/*': ['scripts/*'] } },
+				include: ['scripts/**/*'],
+			}),
+		);
+		await mkdir(path.join(tmpDir, 'src', 'components'), { recursive: true });
+		await writeFile(path.join(tmpDir, 'src', 'components', 'Card.vue'), '<template><div /></template>');
+		const importer = path.join(tmpDir, 'src', 'pages', 'index.astro');
+		await mkdir(path.dirname(importer), { recursive: true });
+		await writeFile(importer, "---\nimport Card from '@/components/Card.vue';\n---\n");
+
+		expect(resolveModuleFile(importer, '@/components/Card.vue')).toBe(
+			normalizePath(path.join(tmpDir, 'src', 'components', 'Card.vue')),
+		);
+	});
+
+	test("resolves a directory-form project reference to that directory's tsconfig.json", async () => {
+		await writeFile(
+			path.join(tmpDir, 'tsconfig.json'),
+			JSON.stringify({ files: [], references: [{ path: './app' }] }),
+		);
+		await mkdir(path.join(tmpDir, 'app', 'src', 'components'), { recursive: true });
+		await writeFile(
+			path.join(tmpDir, 'app', 'tsconfig.json'),
+			JSON.stringify({
+				compilerOptions: { composite: true, baseUrl: '.', paths: { '@/*': ['src/*'] } },
+				include: ['src/**/*'],
+			}),
+		);
+		await writeFile(path.join(tmpDir, 'app', 'src', 'components', 'Tile.vue'), '<template><div /></template>');
+		const importer = path.join(tmpDir, 'app', 'src', 'pages', 'index.astro');
+		await mkdir(path.dirname(importer), { recursive: true });
+		await writeFile(importer, "---\nimport Tile from '@/components/Tile.vue';\n---\n");
+
+		expect(resolveModuleFile(importer, '@/components/Tile.vue')).toBe(
+			normalizePath(path.join(tmpDir, 'app', 'src', 'components', 'Tile.vue')),
+		);
+	});
+
+	test('prefers a nearer jsconfig.json over a distant tsconfig.json', async () => {
+		await writeFile(path.join(tmpDir, 'tsconfig.json'), JSON.stringify({ compilerOptions: {} }));
+		const nested = path.join(tmpDir, 'web');
+		await mkdir(path.join(nested, 'src', 'components'), { recursive: true });
+		await writeFile(
+			path.join(nested, 'jsconfig.json'),
+			JSON.stringify({ compilerOptions: { baseUrl: '.', paths: { '@/*': ['src/*'] } } }),
+		);
+		await writeFile(path.join(nested, 'src', 'components', 'Chip.vue'), '<template><span /></template>');
+		const importer = path.join(nested, 'src', 'pages', 'Page.jsx');
+		await mkdir(path.dirname(importer), { recursive: true });
+		await writeFile(importer, "import Chip from '@/components/Chip.vue';");
+
+		expect(resolveModuleFile(importer, '@/components/Chip.vue')).toBe(
+			normalizePath(path.join(nested, 'src', 'components', 'Chip.vue')),
+		);
+	});
+
+	test('resolves a bare specifier under `baseUrl` to a template file', async () => {
+		await writeFile(path.join(tmpDir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { baseUrl: '.' } }));
+		await mkdir(path.join(tmpDir, 'ui'), { recursive: true });
+		await writeFile(path.join(tmpDir, 'ui', 'Icon.svelte'), '<span />');
+		const importer = path.join(tmpDir, 'src', 'App.tsx');
+		await mkdir(path.dirname(importer), { recursive: true });
+		await writeFile(importer, "import Icon from 'ui/Icon.svelte';");
+
+		expect(resolveModuleFile(importer, 'ui/Icon.svelte')).toBe(
+			normalizePath(path.join(tmpDir, 'ui', 'Icon.svelte')),
+		);
 	});
 });
 
@@ -178,21 +315,53 @@ describe('isPackageSpecifier', () => {
 		expect(isPackageSpecifier(importer, 'ui-lib')).toBe(false);
 	});
 
-	test('does not take a bare specifier for a package when the tsconfig only delegates with `references`', async () => {
+	test("does not take a bare specifier for a package when a referenced project's `paths` match it", async () => {
 		await writeFile(
 			path.join(tmpDir, 'tsconfig.json'),
 			JSON.stringify({ files: [], references: [{ path: './tsconfig.app.json' }] }),
 		);
 		await writeFile(
 			path.join(tmpDir, 'tsconfig.app.json'),
-			JSON.stringify({ compilerOptions: { composite: true, paths: { 'components/*': ['./src/*'] } } }),
+			JSON.stringify({
+				compilerOptions: { composite: true, paths: { 'components/*': ['./src/*'] } },
+				include: ['src/**/*'],
+			}),
 		);
+		await mkdir(path.dirname(importer), { recursive: true });
+		await writeFile(importer, 'export {};');
 		expect(isPackageSpecifier(importer, 'components/Button.vue')).toBe(false);
 	});
 
-	test('does not take a bare specifier for a package when a jsconfig.json is near', async () => {
+	test('takes a package name when no referenced project includes the importer and none aliases it', async () => {
+		await writeFile(
+			path.join(tmpDir, 'tsconfig.json'),
+			JSON.stringify({ files: [], references: [{ path: './tsconfig.app.json' }] }),
+		);
+		await writeFile(
+			path.join(tmpDir, 'tsconfig.app.json'),
+			JSON.stringify({
+				compilerOptions: { composite: true, paths: { 'components/*': ['./src/*'] } },
+				include: ['src/**/*'],
+			}),
+		);
+		const outside = path.join(tmpDir, 'e2e', 'spec.tsx');
+		await mkdir(path.dirname(outside), { recursive: true });
+		await writeFile(outside, 'export {};');
+		expect(isPackageSpecifier(outside, 'ui-lib')).toBe(true);
+		expect(isPackageSpecifier(outside, 'components/Button.vue')).toBe(false);
+	});
+
+	test('takes a bare specifier for a package when a jsconfig.json has no `paths` or `baseUrl`', async () => {
 		await writeFile(path.join(tmpDir, 'jsconfig.json'), JSON.stringify({ compilerOptions: {} }));
-		expect(isPackageSpecifier(importer, 'ui-lib')).toBe(false);
+		expect(isPackageSpecifier(importer, 'ui-lib')).toBe(true);
+	});
+
+	test('does not take a specifier for a package when a jsconfig.json `paths` pattern matches it', async () => {
+		await writeFile(
+			path.join(tmpDir, 'jsconfig.json'),
+			JSON.stringify({ compilerOptions: { paths: { 'widgets/*': ['./ui/*'] } } }),
+		);
+		expect(isPackageSpecifier(importer, 'widgets/Button.vue')).toBe(false);
 	});
 
 	test('does not take a specifier for a package when it has a `..` segment', async () => {
