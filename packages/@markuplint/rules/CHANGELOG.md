@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
+
+### Bug Fixes
+
+* **rules:** use HTML computed heading level in no-skipped-heading-level ([e9cf6c8](https://github.com/markuplint/markuplint/commit/e9cf6c830c80973b108c5767a0a2c38f8ac92b0c))
+
+### Features
+
+* **rules:** compare heading levels with aria-level and top headings ([6e28213](https://github.com/markuplint/markuplint/commit/6e282133bb8c9d9567c0e73d56046784da5e7cc5)), closes [#5015](https://github.com/markuplint/markuplint/issues/5015) [#5016](https://github.com/markuplint/markuplint/issues/5016) [#5017](https://github.com/markuplint/markuplint/issues/5017) [#5018](https://github.com/markuplint/markuplint/issues/5018)
+
+
 # [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
 
 ### Bug Fixes

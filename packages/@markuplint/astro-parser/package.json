@@ -1,6 +1,6 @@
 {
 	"name": "@markuplint/astro-parser",
-	"version": "5.7.0",
+	"version": "5.8.0",
 	"description": "astro parser for markuplint",
 	"repository": {
 		"type": "git",
@@ -33,7 +33,7 @@
 	},
 	"dependencies": {
 		"@markuplint/ml-ast": "5.7.0",
-		"@markuplint/parser-utils": "5.7.0",
+		"@markuplint/parser-utils": "5.8.0",
 		"astro-eslint-parser": "^3.2.0"
 	}
 }

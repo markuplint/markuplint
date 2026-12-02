@@ -1,6 +1,6 @@
 {
 	"name": "@markuplint/rules",
-	"version": "5.7.0",
+	"version": "5.8.0",
 	"description": "Built-in rules of markuplint",
 	"repository": {
 		"type": "git",
@@ -31,11 +31,11 @@
 		"./lib/permitted-contents/debug.js": "./lib/permitted-contents/debug.browser.js"
 	},
 	"dependencies": {
-		"@markuplint/html-spec": "5.7.0",
-		"@markuplint/ml-config": "5.7.0",
-		"@markuplint/ml-core": "5.7.0",
-		"@markuplint/ml-spec": "5.7.0",
-		"@markuplint/selector": "5.7.0",
+		"@markuplint/html-spec": "5.8.0",
+		"@markuplint/ml-config": "5.8.0",
+		"@markuplint/ml-core": "5.8.0",
+		"@markuplint/ml-spec": "5.8.0",
+		"@markuplint/selector": "5.8.0",
 		"@markuplint/shared": "5.7.0",
 		"@markuplint/types": "5.7.0",
 		"@mdn/browser-compat-data": "^8.1.10",

@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
+
+### Bug Fixes
+
+* **pretenders:** resolve path aliases for templates and match by binding ([eebd036](https://github.com/markuplint/markuplint/commit/eebd036df8b9109f83eef79e0df7278091d78331)), closes [#4988](https://github.com/markuplint/markuplint/issues/4988) [#4989](https://github.com/markuplint/markuplint/issues/4989)
+* **rules:** use HTML computed heading level in no-skipped-heading-level ([e9cf6c8](https://github.com/markuplint/markuplint/commit/e9cf6c830c80973b108c5767a0a2c38f8ac92b0c))
+
+### Features
+
+* **config-presets:** enable heading-levels-match-aria in a11y ([2440492](https://github.com/markuplint/markuplint/commit/24404921f9f9916fd25ea9bbedc0d58cd3306084))
+* **i18n:** add sentences for level-1 heading diagnostics ([6b23c22](https://github.com/markuplint/markuplint/commit/6b23c22d5e23c18c986038ffcfc258334dab7470))
+* **ml-spec:** add HTML computed heading level and offset ([8e99be4](https://github.com/markuplint/markuplint/commit/8e99be460bcfa9754803b6c4c6607dd7fbcf20b3))
+* **rules:** compare heading levels with aria-level and top headings ([6e28213](https://github.com/markuplint/markuplint/commit/6e282133bb8c9d9567c0e73d56046784da5e7cc5)), closes [#5015](https://github.com/markuplint/markuplint/issues/5015) [#5016](https://github.com/markuplint/markuplint/issues/5016) [#5017](https://github.com/markuplint/markuplint/issues/5017) [#5018](https://github.com/markuplint/markuplint/issues/5018)
+
+
 # [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
 
 ### Bug Fixes
