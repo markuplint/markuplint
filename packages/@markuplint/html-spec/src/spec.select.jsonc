@@ -2,9 +2,26 @@
 // https://www.w3.org/TR/html-aria/#el-select
 {
 	"contentModel": {
+		// @see https://html.spec.whatwg.org/multipage/form-elements.html#the-select-element
+		// > Zero or one button elements if the select is a drop-down box, followed by zero or more option elements, optgroup elements, hr elements, script-supporting elements, noscript elements, or div elements.
+		// List box (multiple, or display size > 1): no button — the default omits the optional button slot.
 		"contents": [
 			{
-				"zeroOrMore": ["option", "optgroup", "hr", "#script-supporting"]
+				"zeroOrMore": ["option", "optgroup", "hr", "noscript", "div", "#script-supporting"]
+			}
+		],
+		"conditional": [
+			{
+				// Drop-down only. Display-size / multiple matching mirrors the ARIA conditions below.
+				"condition": ":not([multiple]):display-size(<= 1)",
+				"contents": [
+					{
+						"optional": "button"
+					},
+					{
+						"zeroOrMore": ["option", "optgroup", "hr", "noscript", "div", "#script-supporting"]
+					}
+				]
 			}
 		]
 	},

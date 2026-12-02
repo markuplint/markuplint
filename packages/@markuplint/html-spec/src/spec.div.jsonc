@@ -35,6 +35,16 @@
 						"zeroOrMore": ["dd", ":model(script-supporting)"]
 					}
 				]
+			},
+			{
+				// @see https://html.spec.whatwg.org/multipage/grouping-content.html#the-div-element
+				// > Otherwise, if the element is a descendant of an option element, an optgroup element, or a select element: transparent.
+				"condition": ":is(select, optgroup, option) div",
+				"contents": [
+					{
+						"transparent": "*"
+					}
+				]
 			}
 		]
 	},
