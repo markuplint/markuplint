@@ -1,4 +1,5 @@
 import { createRule } from '@markuplint/ml-core';
+import { getComputedHeadingLevel } from '@markuplint/ml-spec';
 
 import meta from './meta.js';
 
@@ -9,9 +10,13 @@ import meta from './meta.js';
  * Per HTML LS §4.3.11, the constraint applies only to a heading "following
  * another heading lead". A document whose first heading is at any level
  * (e.g., an article fragment starting with h3) has no lead, so it is
- * unaffected and never fires on the first heading.
+ * unaffected and never fires on the first heading. The level compared is the
+ * HTML computed heading level (native rank plus `headingoffset` /
+ * `headingreset`), not the tag-name rank alone and not the accessibility-exposed
+ * level (`aria-level`).
  *
  * @see https://html.spec.whatwg.org/multipage/sections.html#headings-and-outlines-2
+ * @see https://html.spec.whatwg.org/multipage/sections.html#heading-levels-and-offsets
  */
 export default createRule<boolean, null>({
 	meta: meta,
@@ -23,7 +28,11 @@ export default createRule<boolean, null>({
 		const headings = document.deepQuerySelectorAll('h1, h2, h3, h4, h5, h6');
 		const prevLevelOfTree = new Map<object, number>();
 		for (const heading of headings) {
-			const level = Number.parseInt(heading.nodeName.slice(1));
+			// The selector is only h1–h6; null is a defensive guard if a non-heading matched.
+			const level = getComputedHeadingLevel(heading);
+			if (level === null) {
+				continue;
+			}
 			const root = heading.getRootNode();
 			const prevLevel = prevLevelOfTree.get(root);
 

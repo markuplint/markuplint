@@ -11,6 +11,8 @@ Warns for skipped heading levels.
 
 Cite: [HTML Living Standard 4.3.11 Headings and outlines](https://html.spec.whatwg.org/multipage/sections.html#headings-and-outlines-2:~:text=Each%20heading%20following%20another%20heading%20lead%20in%20the%20outline%20must%20have%20a%20heading%20level%20that%20is%20less%20than%2C%20equal%20to%2C%20or%201%20greater%20than%20lead%27s%20heading%20level.)
 
+The heading level compared here is the [HTML computed heading level](https://html.spec.whatwg.org/multipage/sections.html#heading-levels-and-offsets) (the native rank of `h1`–`h6` plus `headingoffset` / `headingreset` on inclusive ancestors), not the tag name alone and not the accessibility-exposed level. Explicit `aria-level` is ignored for this rule.
+
 <!-- prettier-ignore-end -->
 
 ❌ Examples of **incorrect** code for this rule
@@ -21,12 +23,24 @@ Cite: [HTML Living Standard 4.3.11 Headings and outlines](https://html.spec.what
 <h4>Heading 3</h4>
 ```
 
+```html
+<h1>Title</h1>
+<section headingoffset="2">
+  <h1>Section<!-- computed level 3: SKIPPED --></h1>
+</section>
+```
+
 ✅ Examples of **correct** code for this rule
 
 ```html
 <h1>Heading 1</h1>
 <h2>Heading 2</h2>
 <h3>Heading 3</h3>
+```
+
+```html
+<h1 headingoffset="1">Title</h1>
+<h3>Section<!-- computed levels 2 then 3 --></h3>
 ```
 
 The constraint applies only to a heading that _follows another heading lead_. A document (or fragment) whose first heading is at any level has no lead, so it is correct. The content of a `template` element and a declarative shadow root are trees of their own, where it is not known from the markup where they are inserted, so the headings of each tree are a sequence of their own. In React and Vue, the children of a `template` element without a directive are in the tree of the document.
