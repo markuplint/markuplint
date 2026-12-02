@@ -2014,7 +2014,7 @@ __metadata:
     "@markuplint/pretenders": "npm:5.8.0"
     "@markuplint/selector": "npm:5.8.0"
     "@markuplint/shared": "npm:5.7.0"
-    "@types/node": "npm:24.19.2"
+    "@types/node": "npm:24.19.3"
     cosmiconfig: "npm:^10.0.1"
     debug: "npm:^4.4.3"
     glob: "npm:^14.0.6"
@@ -5093,7 +5093,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/node@npm:24.19.2, @types/node@npm:^24.19.2":
+"@types/node@npm:24.19.3":
+  version: 24.19.3
+  resolution: "@types/node@npm:24.19.3"
+  dependencies:
+    undici-types: "npm:>=7.24.0 <7.24.7"
+  checksum: 10c0/f1074f4827f622406fefc7e96a7760a963f99a0771e029cff81d07fb642e1b06521ae66df49290aed6a38ce4c9d98d7fa45ac3431ca73556d2fbf3da905e39da
+  languageName: node
+  linkType: hard
+
+"@types/node@npm:^24.19.2":
   version: 24.19.2
   resolution: "@types/node@npm:24.19.2"
   dependencies:
