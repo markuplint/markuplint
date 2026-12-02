@@ -1,6 +1,6 @@
 {
 	"name": "@markuplint/pretenders",
-	"version": "5.7.0",
+	"version": "5.8.0",
 	"description": "It loads components and then creates the pretenders data from them.",
 	"repository": {
 		"type": "git",
@@ -30,8 +30,8 @@
 	},
 	"dependencies": {
 		"@markuplint/ml-ast": "5.7.0",
-		"@markuplint/ml-config": "5.7.0",
-		"@markuplint/parser-utils": "5.7.0",
+		"@markuplint/ml-config": "5.8.0",
+		"@markuplint/parser-utils": "5.8.0",
 		"@markuplint/shared": "5.7.0",
 		"es-module-lexer": "^3.0.5",
 		"glob": "^14.0.6",
@@ -39,11 +39,11 @@
 		"typescript": "~6.0.3"
 	},
 	"devDependencies": {
-		"@markuplint/astro-parser": "5.7.0",
-		"@markuplint/jsx-parser": "5.7.0",
-		"@markuplint/mdx-parser": "5.7.0",
-		"@markuplint/svelte-parser": "5.7.0",
-		"@markuplint/vue-parser": "5.7.0"
+		"@markuplint/astro-parser": "5.8.0",
+		"@markuplint/jsx-parser": "5.8.0",
+		"@markuplint/mdx-parser": "5.8.0",
+		"@markuplint/svelte-parser": "5.8.0",
+		"@markuplint/vue-parser": "5.8.0"
 	},
 	"peerDependencies": {
 		"@markuplint/astro-parser": "^5.4.0",

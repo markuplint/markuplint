@@ -47503,6 +47503,7 @@
 				"samp",
 				"script",
 				"select",
+				"selectedcontent",
 				"slot",
 				"small",
 				"span",
@@ -48573,7 +48574,23 @@
 			"contentModel": {
 				"contents": [
 					{
-						"oneOrMore": ":model(phrasing):not(:model(interactive), :has(:model(interactive)))"
+						"oneOrMore": ":model(phrasing):not(selectedcontent, :model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+					}
+				],
+				"conditional": [
+					{
+						"condition": "select > :scope:first-child",
+						"contents": [
+							{
+								"zeroOrMore": ":model(phrasing):not(selectedcontent, :model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+							},
+							{
+								"optional": "selectedcontent"
+							},
+							{
+								"zeroOrMore": ":model(phrasing):not(selectedcontent, :model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+							}
+						]
 					}
 				]
 			},
@@ -48596,6 +48613,11 @@
 					"treeitem"
 				],
 				"conditions": {
+					"select > button:first-child": {
+						"implicitRole": false,
+						"permittedRoles": false,
+						"properties": false
+					},
 					"[popovertarget]": {
 						"properties": {
 							"global": true,
@@ -49218,6 +49240,14 @@
 							},
 							{
 								"zeroOrMore": ["dd", ":model(script-supporting)"]
+							}
+						]
+					},
+					{
+						"condition": ":is(select, optgroup, option) div",
+						"contents": [
+							{
+								"transparent": "*"
 							}
 						]
 					}
@@ -52490,7 +52520,10 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": "option"
+						"optional": "legend"
+					},
+					{
+						"zeroOrMore": ["option", "noscript", "div", "#script-supporting"]
 					}
 				]
 			},
@@ -52511,7 +52544,7 @@
 			"attributes": {
 				"label": {
 					"type": "NoEmptyAny",
-					"required": true
+					"required": ":not(:has(> legend))"
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/form-elements.html#the-optgroup-element"
@@ -52521,7 +52554,11 @@
 			"contentModel": {
 				"contents": [
 					{
-						"require": "#nonEmptyText"
+						"zeroOrMore": [
+							"#text",
+							"div",
+							":model(phrasing):not(selectedcontent, :model(interactive), :has(:model(interactive), datalist, object, [tabindex]))"
+						]
 					}
 				],
 				"conditional": [
@@ -52530,7 +52567,7 @@
 						"contents": false
 					},
 					{
-						"condition": "label",
+						"condition": "[label]:not([value])",
 						"contents": [
 							{
 								"optional": "#text"
@@ -53254,7 +53291,20 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": ["option", "optgroup", "hr", "#script-supporting"]
+						"zeroOrMore": ["option", "optgroup", "hr", "noscript", "div", "#script-supporting"]
+					}
+				],
+				"conditional": [
+					{
+						"condition": ":not([multiple]):display-size(<= 1)",
+						"contents": [
+							{
+								"optional": "button"
+							},
+							{
+								"zeroOrMore": ["option", "optgroup", "hr", "noscript", "div", "#script-supporting"]
+							}
+						]
 					}
 				]
 			},
@@ -53344,6 +53394,31 @@
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/form-elements.html#the-select-element"
+		},
+		{
+			"name": "selectedcontent",
+			"contentModel": {
+				"contents": false
+			},
+			"aria": {
+				"implicitRole": "generic",
+				"permittedRoles": true,
+				"namingProhibited": true,
+				"conditions": {
+					"select selectedcontent": {
+						"implicitRole": false,
+						"permittedRoles": false,
+						"properties": false
+					}
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {},
+			"cite": "https://html.spec.whatwg.org/multipage/form-elements.html#the-selectedcontent-element"
 		},
 		{
 			"name": "slot",

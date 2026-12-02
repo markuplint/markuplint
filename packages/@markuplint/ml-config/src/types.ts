@@ -304,10 +304,11 @@ export type Pretender = {
 	 * Where the component is declared, as `<path>:<line>:<column>`: not where a component
 	 * it renders is, however many it wraps.
 	 *
-	 * Matching a pretender to an element is by `selector` alone. When several entries share
-	 * a selector, though, the lint of a file keeps the one declared in the file that its
-	 * import of that name resolves to (`disambiguatePretenders` of `@markuplint/pretenders`);
-	 * an entry without `filePath` can never be told apart that way.
+	 * `MLElement.pretending()` matches by `selector` alone. Before that, the lint of a file
+	 * runs `disambiguatePretenders` of `@markuplint/pretenders`, which keeps the entry whose
+	 * `filePath` / `localName` agree with the file's binding of that name (and drops a
+	 * Svelte/Astro file's own filename-derived entry when it has no such binding). An entry
+	 * without `filePath` can never be told apart that way and stays matched by `selector` only.
 	 *
 	 * `@markuplint/pretenders` scanners emit `<path>` relative to the JSON file this entry
 	 * will be written into, not the scan-time cwd, so it stays resolvable regardless of

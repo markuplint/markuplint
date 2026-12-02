@@ -65,6 +65,7 @@ export * from './algorithm/html/is-nothing-content-model.js';
 export * from './algorithm/html/is-palpable-elements.js';
 export * from './algorithm/html/is-void-element.js';
 export { getSelectDisplaySize, parseNonNegativeInteger } from './algorithm/html/select-display-size.js';
+export { getComputedHeadingLevel, getComputedHeadingOffset } from './algorithm/html/computed-heading-level.js';
 
 // Shared utilities
 export * from './utils/get-attr-specs.js';

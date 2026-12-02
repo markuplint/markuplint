@@ -21,6 +21,7 @@ import ConsistentTableRowLength from './consistent-table-row-length/index.js';
 import ElementSupportsAriaProp from './element-supports-aria-prop/index.js';
 import FormAttrReferencesForm from './form-attr-references-form/index.js';
 import HeadElementOrder from './head-element-order/index.js';
+import HeadingLevelsMatchAria from './heading-levels-match-aria/index.js';
 import InputListReferencesDatalist from './input-list-references-datalist/index.js';
 import ItempropRequiresItemscope from './itemprop-requires-itemscope/index.js';
 import LabelForReferencesLabelable from './label-for-references-labelable/index.js';
@@ -137,6 +138,7 @@ const rules = {
 	'element-supports-aria-prop': ElementSupportsAriaProp,
 	'form-attr-references-form': FormAttrReferencesForm,
 	'head-element-order': HeadElementOrder,
+	'heading-levels-match-aria': HeadingLevelsMatchAria,
 	'input-list-references-datalist': InputListReferencesDatalist,
 	'itemprop-requires-itemscope': ItempropRequiresItemscope,
 	'label-for-references-labelable': LabelForReferencesLabelable,

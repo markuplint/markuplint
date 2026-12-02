@@ -159,6 +159,80 @@ test('[no-skipped-heading-level-009] Descending then ascending fires only on the
 	]);
 });
 
+test('[no-skipped-heading-level-018] headingoffset that skips a computed level is reported', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<h1>Title</h1><section headingoffset="2"><h1>Section</h1></section>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 42,
+			message: 'Heading levels must not be skipped',
+			raw: '<h1>',
+		},
+	]);
+});
+
+test('[no-skipped-heading-level-019] own headingoffset that fills the step is not reported', async () => {
+	const { violations } = await mlRuleTest(rule, '<h1 headingoffset="1">Title</h1><h3>Section</h3>');
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-skipped-heading-level-020] without headingreset an outer offset that skips is reported', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<h1>a</h1><div headingoffset="3"><section><h2>b</h2></section></div>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 43,
+			message: 'Heading levels must not be skipped',
+			raw: '<h2>',
+		},
+	]);
+});
+
+test('[no-skipped-heading-level-021] headingreset stops an outer offset from causing a skip', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<h1>a</h1><div headingoffset="3"><section headingreset><h2>b</h2></section></div>',
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-skipped-heading-level-022] headingoffset inside a declarative shadow root is used in that tree', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<div><template shadowrootmode="open"><h1>a</h1><section headingoffset="2"><h1>b</h1></section></template></div>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 75,
+			message: 'Heading levels must not be skipped',
+			raw: '<h1>',
+		},
+	]);
+});
+
+test('[no-skipped-heading-level-023] aria-level does not change the compared level', async () => {
+	const { violations } = await mlRuleTest(rule, '<h1>a</h1><h3 aria-level="2">b</h3>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 11,
+			message: 'Heading levels must not be skipped',
+			raw: '<h3 aria-level="2">',
+		},
+	]);
+});
+
 describe('Markdown parser', () => {
 	test('[no-skipped-heading-level-010] HTML headings in Markdown: h1 then h3 skips h2', async () => {
 		const { violations } = await mlRuleTest(rule, '<h1>Heading 1</h1>\n\n<h3>Heading 3</h3>\n', {

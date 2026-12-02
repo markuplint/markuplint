@@ -1,7 +1,10 @@
 import type { Element } from '@markuplint/ml-core';
+import type { ARIAVersion, MLMLSpec } from '@markuplint/ml-spec';
 
 import { createRule } from '@markuplint/ml-core';
+import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
 
+import { isHeadingForLandmarkLabel } from '../heading-level.js';
 import { computeLandmarkRolesOfEachTree } from '../landmark-roles/roles.js';
 import meta from './meta.js';
 
@@ -14,6 +17,9 @@ import type { Roles } from '../landmark-roles/roles.js';
  * APG's Landmark Regions practice. The former rule's `labelEachArea` option
  * gated this check; disabling this rule entirely is how to opt out now.
  *
+ * A descendant counts as a heading for the `aria-labelledby` labeling path when
+ * its computed role is `heading` (native `h1`–`h6` and pretenders included).
+ *
  * @see https://www.w3.org/WAI/ARIA/apg/practices/landmark-regions/
  */
 export default createRule<boolean>({
@@ -23,6 +29,8 @@ export default createRule<boolean>({
 		if (document.isFragment) {
 			return;
 		}
+
+		const ariaVersion = document.ruleCommonSettings?.ariaVersion ?? ARIA_RECOMMENDED_VERSION;
 
 		// Landmarks are counted by tree: the content of a `template` element is a tree of its own
 		for (const roles of computeLandmarkRolesOfEachTree(document)) {
@@ -38,7 +46,7 @@ export default createRule<boolean>({
 						continue;
 					}
 
-					if (!hasLabel(el)) {
+					if (!hasLabel(el, document.specs, ariaVersion)) {
 						report({
 							scope: el,
 							message: t('Require {0}', t('unique {0}', 'accessible name')),
@@ -53,14 +61,22 @@ export default createRule<boolean>({
 /**
  * Checks whether an element has an accessible label via `aria-label` or `aria-labelledby`.
  *
+ * A heading descendant plus `[aria-labelledby]` counts as labeled without resolving the id
+ * reference: the reference may be satisfied outside what this tree shows.
+ *
  * @param el - The landmark element to check.
+ * @param specs - The document specs
+ * @param ariaVersion - The ARIA version used to resolve roles
  * @returns `true` if the element has an accessible name, `false` otherwise.
  */
 function hasLabel(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<boolean>,
+	specs: MLMLSpec,
+	ariaVersion: ARIAVersion,
 ) {
-	const hasHeading = el.querySelectorAll('h1, h2, h3, h4, h5, h6').length > 0;
+	const candidates = el.querySelectorAll('h1, h2, h3, h4, h5, h6, [role]');
+	const hasHeading = [...candidates].some(child => isHeadingForLandmarkLabel(child, specs, ariaVersion));
 	if (hasHeading && el.matches('[aria-labelledby]')) {
 		return true;
 	}

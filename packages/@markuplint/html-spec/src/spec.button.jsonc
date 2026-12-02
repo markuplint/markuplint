@@ -2,9 +2,32 @@
 // https://www.w3.org/TR/html-aria/#el-button
 {
 	"contentModel": {
+		// @see https://html.spec.whatwg.org/multipage/form-elements.html#the-button-element
+		// > Phrasing content, but there must be no interactive content descendant and no descendant with the tabindex attribute specified.
+		// selectedcontent is Phrasing but only valid as a descendant of this first-child case; exclude it from the default.
 		"contents": [
 			{
-				"oneOrMore": ":model(phrasing):not(:model(interactive), :has(:model(interactive)))"
+				"oneOrMore": ":model(phrasing):not(selectedcontent, :model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+			}
+		],
+		"conditional": [
+			{
+				// @see https://html.spec.whatwg.org/multipage/form-elements.html#the-button-element
+				// > If the element is the first child of a select element, then it may also have one descendant selectedcontent element.
+				// Empty is allowed here (zeroOrMore); the default above stays oneOrMore.
+				// Sibling slots cap selectedcontent at one; a nested descendant beyond that is not expressible in a sequential content model.
+				"condition": "select > :scope:first-child",
+				"contents": [
+					{
+						"zeroOrMore": ":model(phrasing):not(selectedcontent, :model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+					},
+					{
+						"optional": "selectedcontent"
+					},
+					{
+						"zeroOrMore": ":model(phrasing):not(selectedcontent, :model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+					}
+				]
 			}
 		]
 	},
@@ -100,6 +123,13 @@
 			"treeitem"
 		],
 		"conditions": {
+			// @see https://www.w3.org/TR/html-aria/#el-button
+			// > If the button is the first child of a select element: No role or aria-* attributes
+			"select > button:first-child": {
+				"implicitRole": false,
+				"permittedRoles": false,
+				"properties": false
+			},
 			// HTML LS Popover API: a button that triggers a popover via the
 			// popovertarget attribute manages the expanded/collapsed state
 			// automatically, so authors must not also set aria-expanded.

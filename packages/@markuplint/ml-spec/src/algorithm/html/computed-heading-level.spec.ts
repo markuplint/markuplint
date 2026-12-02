@@ -1,0 +1,121 @@
+import { createJSDOMElement } from '@markuplint/test-tools';
+import { describe, expect, test } from 'vitest';
+
+import { getComputedHeadingLevel, getComputedHeadingOffset } from './computed-heading-level.js';
+
+describe('getComputedHeadingOffset', () => {
+	test('is 0 when no ancestor has headingoffset', () => {
+		const h1 = createJSDOMElement('<div><h1></h1></div>', 'h1');
+		expect(getComputedHeadingOffset(h1)).toBe(0);
+	});
+
+	test('accumulates headingoffset from inclusive ancestors', () => {
+		const h1 = createJSDOMElement('<section headingoffset="2"><h1></h1></section>', 'h1');
+		expect(getComputedHeadingOffset(h1)).toBe(2);
+	});
+
+	test('includes the heading element own headingoffset', () => {
+		const h1 = createJSDOMElement('<h1 headingoffset="1"></h1>');
+		expect(getComputedHeadingOffset(h1)).toBe(1);
+	});
+
+	test('sums nested offsets', () => {
+		const h1 = createJSDOMElement(
+			'<div headingoffset="1"><section headingoffset="2"><h1></h1></section></div>',
+			'h1',
+		);
+		expect(getComputedHeadingOffset(h1)).toBe(3);
+	});
+
+	test('stops after processing an ancestor with headingreset', () => {
+		const h1 = createJSDOMElement(
+			'<div headingoffset="3"><section headingreset headingoffset="1"><h1></h1></section></div>',
+			'h1',
+		);
+		expect(getComputedHeadingOffset(h1)).toBe(1);
+	});
+
+	test('treats a parse failure of headingoffset as zero', () => {
+		const h1 = createJSDOMElement('<section headingoffset="abc"><h1></h1></section>', 'h1');
+		expect(getComputedHeadingOffset(h1)).toBe(0);
+	});
+
+	test('treats a missing headingoffset value as zero contribution', () => {
+		const h1 = createJSDOMElement('<section headingoffset><h1></h1></section>', 'h1');
+		expect(getComputedHeadingOffset(h1)).toBe(0);
+	});
+
+	test('crosses from a shadow root to its host', () => {
+		const host = createJSDOMElement('<div headingoffset="2"></div>');
+		const shadowRoot = host.attachShadow({ mode: 'open' });
+		const h1 = host.ownerDocument.createElement('h1');
+		shadowRoot.append(h1);
+		expect(getComputedHeadingOffset(h1)).toBe(2);
+	});
+
+	test('does not leave the content of a template into the host tree', () => {
+		const template = createJSDOMElement(
+			'<div headingoffset="4"><template><h1></h1></template></div>',
+			'template',
+		) as HTMLTemplateElement;
+		const h1 = template.content.querySelector('h1');
+		expect(h1).not.toBeNull();
+		expect(getComputedHeadingOffset(h1!)).toBe(0);
+	});
+
+	test('ignores headingoffset on a non-HTML ancestor', () => {
+		const h1 = createJSDOMElement(
+			'<section headingoffset="1"><svg headingoffset="4"><foreignObject><h1></h1></foreignObject></svg></section>',
+			'h1',
+		);
+		expect(getComputedHeadingOffset(h1)).toBe(1);
+	});
+
+	test('headingreset on the heading itself stops outer offsets', () => {
+		const h1 = createJSDOMElement('<div headingoffset="5"><h1 headingreset></h1></div>', 'h1');
+		expect(getComputedHeadingOffset(h1)).toBe(0);
+	});
+
+	test('author-range overflow still adds when parsing succeeds', () => {
+		const h1 = createJSDOMElement('<div headingoffset="100"><h1></h1></div>', 'h1');
+		expect(getComputedHeadingOffset(h1)).toBe(100);
+	});
+});
+
+describe('getComputedHeadingLevel', () => {
+	test('is the native rank when there is no offset', () => {
+		expect(getComputedHeadingLevel(createJSDOMElement('<h3></h3>'))).toBe(3);
+	});
+
+	test('adds the computed offset to the native rank', () => {
+		const h1 = createJSDOMElement('<section headingoffset="2"><h1></h1></section>', 'h1');
+		expect(getComputedHeadingLevel(h1)).toBe(3);
+	});
+
+	test('adds the heading own offset', () => {
+		expect(getComputedHeadingLevel(createJSDOMElement('<h1 headingoffset="1"></h1>'))).toBe(2);
+	});
+
+	test('caps the result at 9', () => {
+		const h6 = createJSDOMElement('<div headingoffset="8"><h6></h6></div>', 'h6');
+		expect(getComputedHeadingLevel(h6)).toBe(9);
+	});
+
+	test('caps author-range overflow at 9', () => {
+		const h1 = createJSDOMElement('<div headingoffset="100"><h1></h1></div>', 'h1');
+		expect(getComputedHeadingLevel(h1)).toBe(9);
+	});
+
+	test('headingreset on the heading itself keeps the native rank', () => {
+		const h1 = createJSDOMElement('<div headingoffset="5"><h1 headingreset></h1></div>', 'h1');
+		expect(getComputedHeadingLevel(h1)).toBe(1);
+	});
+
+	test('returns null for a non-heading element', () => {
+		expect(getComputedHeadingLevel(createJSDOMElement('<section></section>'))).toBeNull();
+	});
+
+	test('does not take aria-level as an input', () => {
+		expect(getComputedHeadingLevel(createJSDOMElement('<h1 aria-level="5"></h1>'))).toBe(1);
+	});
+});

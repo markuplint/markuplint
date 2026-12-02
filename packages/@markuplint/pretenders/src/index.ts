@@ -36,9 +36,10 @@
  * ## Lint-time disambiguation
  *
  * - {@link disambiguatePretenders} — Given a flat pretender list and the file currently
- *   being linted, resolves which of several same-selector candidates that file actually
- *   refers to (via its own declarations or imports), so linting doesn't fall back to
- *   whichever same-named component happened to be scanned first (see issue #3951).
+ *   being linted, keeps the candidate whose `filePath` / `localName` agree with that
+ *   file's binding of the name (import first; own-file only where the language allows),
+ *   so `pretending()`'s selector-only match does not pick whichever same-named component
+ *   was scanned first.
  *
  * ## On-demand resolution
  *

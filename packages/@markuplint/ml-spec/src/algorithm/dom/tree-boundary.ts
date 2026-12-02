@@ -20,7 +20,7 @@ import { XHTML_NAMESPACE } from '../../const/dom.js';
  * so the helpers derive the same answer from `getRootNode()`. The two are pinned to agree by
  * `tree-scope.spec.ts` of `@markuplint/ml-core`: a change to the boundary in one belongs to both.
  *
- * Which of the two helpers a walk takes depends on what it follows:
+ * Which helper a walk takes depends on what it follows:
  *
  * - {@link getTreeParentElement} follows a relation that the DOM defines in the tree, such as
  *   the ancestor `label` element of a labelable element (`findAncestorLabel`, the one walk of
@@ -30,6 +30,10 @@ import { XHTML_NAMESPACE } from '../../const/dom.js';
  *   elements above it are the host and the ancestors of the host. The content of an ordinary
  *   `template` element is not rendered, and where it is inserted is not known from the markup,
  *   so a walk ends at its top.
+ * - The HTML heading-offset walk (`getComputedHeadingOffset` in `algorithm/html/computed-heading-level.ts`)
+ *   uses {@link getTreeParentElement} and, at the top of a shadow root, the host — like the shadow
+ *   step of {@link getComposedParentElement}, but without slot reassignment. The HTML algorithm
+ *   names the parent element and the shadow host, not the flat tree.
  *
  * A `template` element that may have a declarative shadow root but whose attachment is not known
  * from the markup (a host that is not in the file, a component, or a dynamic `shadowrootmode`),

@@ -1,6 +1,6 @@
 {
 	"name": "@markuplint/parser-utils",
-	"version": "5.7.0",
+	"version": "5.8.0",
 	"description": "Utility module for markuplint parser plugin",
 	"repository": {
 		"type": "git",
@@ -33,7 +33,7 @@
 	},
 	"dependencies": {
 		"@markuplint/ml-ast": "5.7.0",
-		"@markuplint/ml-spec": "5.7.0",
+		"@markuplint/ml-spec": "5.8.0",
 		"@markuplint/shared": "5.7.0",
 		"@markuplint/types": "5.7.0",
 		"debug": "^4.4.3",
@@ -41,6 +41,6 @@
 		"type-fest": "^6.0.3"
 	},
 	"devDependencies": {
-		"@typescript-eslint/typescript-estree": "8.73.0"
+		"@typescript-eslint/typescript-estree": "8.74.0"
 	}
 }
