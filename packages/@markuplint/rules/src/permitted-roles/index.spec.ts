@@ -216,3 +216,41 @@ test('[permitted-roles-017] of two `role` attributes, the one that the element h
 		},
 	]);
 });
+
+const jsxParser = { parser: { '.*': '@markuplint/jsx-parser' } };
+
+test('[permitted-roles-018] select first-child button must not have a role', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<select><button type="button" role="button">x</button><option>One</option></select>',
+		jsxParser,
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 37,
+			message:
+				'Cannot overwrite the "button" role to the "button" element according to ARIA in HTML specification',
+			raw: 'button',
+		},
+	]);
+});
+
+test('[permitted-roles-019] selectedcontent inside select must not have a role', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<select><button type="button"><selectedcontent role="generic"></selectedcontent></button><option>One</option></select>',
+		jsxParser,
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 54,
+			message:
+				'Cannot overwrite the "generic" role to the "selectedcontent" element according to ARIA in HTML specification',
+			raw: 'generic',
+		},
+	]);
+});

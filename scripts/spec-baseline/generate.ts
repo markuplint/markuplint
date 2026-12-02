@@ -74,6 +74,7 @@ const NOT_GENERATED = new Set([
 	'select',
 	'optgroup',
 	'option',
+	'selectedcontent',
 	'datalist',
 	'dialog',
 	'details',

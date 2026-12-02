@@ -2169,15 +2169,9 @@ test('[permitted-contents-067] non-empty title is valid', async () => {
 	expect(titleViolations).toStrictEqual([]);
 });
 
-test('[permitted-contents-068] empty option without label is invalid', async () => {
+test('[permitted-contents-068] empty option without label is valid (HTML LS allows zero phrasing/div)', async () => {
 	const { violations } = await mlRuleTest(rule, '<select><option></option></select>');
-	expect(violations).toContainEqual(
-		expect.objectContaining({
-			severity: 'error',
-			raw: '<option>',
-			message: 'Require an element. (Need "#nonEmptyText")',
-		}),
-	);
+	expect(violations).toStrictEqual([]);
 });
 
 test('[permitted-contents-069] option with label can be empty', async () => {
@@ -2465,15 +2459,10 @@ describe('the rule of a user tag that applies to a pretender', () => {
 		]);
 	});
 
-	test('[permitted-contents-091] pretended-mode detects HTML-spec violation independently of origin user rule', async () => {
-		// `<Opt>` pretends to `<option>` whose content model is text-only.
-		// The user tag rule on `<Opt>` permits any combination of text and
-		// `<Span>`, so origin mode has no objection. Embedding `<Span>`
-		// (pretends to `<span>`) as a child must still be rejected by the
-		// pretended pass because HTML's `<option>` forbids element children.
-		// Ensures the historical pretended-mode path is not weakened by the
-		// new origin-mode plumbing.
-		const source = '<Opt>Label<Span>nope</Span></Opt>';
+	test('[permitted-contents-091] pretended-mode accepts phrasing that the HTML option model now allows', async () => {
+		// `<Opt>` pretends to `<option>`; user rule allows `<Span>`. Phrasing is
+		// permitted in the HTML option model, so pretended mode stays clean.
+		const source = '<Opt>Label<Span>ok</Span></Opt>';
 		const { violations } = await mlRuleTest(rule, source, {
 			parser: { '.*': '@markuplint/jsx-parser' },
 			pretenders: [
@@ -2482,13 +2471,27 @@ describe('the rule of a user tag that applies to a pretender', () => {
 			],
 			rule: [{ tag: 'Opt', contents: [{ zeroOrMore: ['#text', 'Span'] }] }],
 		});
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-309] pretended-mode rejects interactive content the HTML option model forbids', async () => {
+		// User tag rule permits `<Btn>`; pretended `<button>` is still rejected.
+		const source = '<Opt>Label<Btn>nope</Btn></Opt>';
+		const { violations } = await mlRuleTest(rule, source, {
+			parser: { '.*': '@markuplint/jsx-parser' },
+			pretenders: [
+				{ selector: 'Opt', as: 'option' },
+				{ selector: 'Btn', as: 'button' },
+			],
+			rule: [{ tag: 'Opt', contents: [{ zeroOrMore: ['#text', 'Btn'] }] }],
+		});
 		expect(violations).toStrictEqual([
 			{
 				severity: 'error',
 				line: 1,
 				col: 11,
-				raw: '<Span>',
-				message: 'The "span" element is not allowed in the "option" element in this context',
+				raw: '<Btn>',
+				message: 'The "button" element is not allowed in the "option" element in this context',
 			},
 		]);
 	});

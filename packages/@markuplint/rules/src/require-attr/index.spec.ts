@@ -1222,3 +1222,30 @@ test('[require-attr-062] the expected values are shown as written (`list` is als
 		},
 	]);
 });
+
+test('[require-attr-063] optgroup without legend still requires label', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const { violations } = await mlRuleTest(rule, '<select><optgroup><option>One</option></optgroup></select>', jsx);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 9,
+			message: 'The "optgroup" element expects the "label" attribute',
+			raw: '<optgroup>',
+		},
+	]);
+});
+
+test('[require-attr-064] optgroup with legend child does not require label', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<select><optgroup><legend>Group</legend><option>One</option></optgroup></select>',
+				jsx,
+			)
+		).violations,
+	).toStrictEqual([]);
+});

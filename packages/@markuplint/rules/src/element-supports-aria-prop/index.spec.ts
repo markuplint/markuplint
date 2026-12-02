@@ -369,3 +369,39 @@ test('[element-supports-aria-prop-032] an img named by an element whose content 
 		},
 	]);
 });
+
+test('[element-supports-aria-prop-033] select first-child button must not have aria-label', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const { violations } = await mlRuleTest(
+		rule,
+		'<select><button type="button" aria-label="Pick">x</button><option>One</option></select>',
+		jsx,
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 31,
+			message: 'The "aria-label" ARIA property is disallowed on the "button" element',
+			raw: 'aria-label="Pick"',
+		},
+	]);
+});
+
+test('[element-supports-aria-prop-034] selectedcontent inside select must not have aria-hidden', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const { violations } = await mlRuleTest(
+		rule,
+		'<select><button type="button"><selectedcontent aria-hidden="true"></selectedcontent></button><option>One</option></select>',
+		jsx,
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 48,
+			message: 'The "aria-hidden" ARIA state is disallowed on the "selectedcontent" element',
+			raw: 'aria-hidden="true"',
+		},
+	]);
+});
