@@ -160,7 +160,6 @@
 {"col":1,"line":92,"message":"Require accessible name","raw":"<h1 role=\"heading\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":1,"line":92,"message":"Require the \"aria-level\" ARIA property on the \"heading\" role","raw":"<h1 role=\"heading\">","ruleId":"require-aria-prop","severity":"error"}
 {"col":11,"line":92,"message":"The \"heading\" role is the implicit role of the \"h1\" element","raw":"heading","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":93,"message":"The \"h1\" element is duplicated","raw":"<h1 role=\"tab\">","ruleId":"no-duplicate-h1","severity":"warning"}
 {"col":1,"line":93,"message":"The element should not empty","raw":"<h1 role=\"tab\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":11,"line":93,"message":"The \"tab\" role requires an accessibility parent with the \"tablist\" role","raw":"tab","ruleId":"require-parent-role","severity":"error"}
 {"col":1,"line":94,"message":"The element should not empty","raw":"<h1 role=\"presentation\">","ruleId":"no-empty-palpable-content","severity":"warning"}

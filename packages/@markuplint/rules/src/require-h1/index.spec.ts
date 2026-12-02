@@ -8,7 +8,7 @@ test('[require-h1-001] h1', async () => {
 	expect(violations).toStrictEqual([
 		{
 			severity: 'warning',
-			message: 'Require the "h1" element',
+			message: 'Require a heading of level 1',
 			line: 1,
 			col: 1,
 			raw: '<',
@@ -21,7 +21,7 @@ test('[require-h1-002] an h1 in the content of a template does not satisfy the d
 	expect(violations).toStrictEqual([
 		{
 			severity: 'warning',
-			message: 'Require the "h1" element',
+			message: 'Require a heading of level 1',
 			line: 1,
 			col: 1,
 			raw: '<',
@@ -67,7 +67,7 @@ test('[require-h1-007] The `as` attribute', async () => {
 			severity: 'warning',
 			line: 1,
 			col: 1,
-			message: 'Require the "h1" element',
+			message: 'Require a heading of level 1',
 			raw: '<',
 		},
 	]);
@@ -76,4 +76,20 @@ test('[require-h1-007] The `as` attribute', async () => {
 test('[require-h1-008] Issue #57', async () => {
 	const { violations } = await mlRuleTest(rule, '');
 	expect(violations.length).toBe(0);
+});
+
+test('[require-h1-009] role=heading with aria-level=1 satisfies the document', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<html><body><div role="heading" aria-level="1">x</div></body></html>',
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-h1-010] an offset h1 still satisfies via accessibility level 1', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<html><body><section headingoffset="1"><h1>x</h1></section></body></html>',
+	);
+	expect(violations).toStrictEqual([]);
 });

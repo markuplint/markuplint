@@ -8,7 +8,7 @@ test('[no-duplicate-h1-001] h1', async () => {
 	expect(violations).toStrictEqual([
 		{
 			severity: 'warning',
-			message: 'The "h1" element is duplicated',
+			message: 'A heading of level 1 is duplicated',
 			line: 1,
 			col: 26,
 			raw: '<h1>',
@@ -32,7 +32,7 @@ test('[no-duplicate-h1-003] the h1 elements in the content of a template are che
 	expect(violations).toStrictEqual([
 		{
 			severity: 'warning',
-			message: 'The "h1" element is duplicated',
+			message: 'A heading of level 1 is duplicated',
 			line: 1,
 			col: 49,
 			raw: '<h1>',
@@ -79,4 +79,49 @@ test('[no-duplicate-h1-008] enable option "in-document-fragment"', async () => {
 test('[no-duplicate-h1-009] Issue #57', async () => {
 	const { violations } = await mlRuleTest(rule, '');
 	expect(violations.length).toBe(0);
+});
+
+test('[no-duplicate-h1-010] two role=heading aria-level=1 are duplicated', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<html><body><div role="heading" aria-level="1">a</div><div role="heading" aria-level="1">b</div></body></html>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'A heading of level 1 is duplicated',
+			line: 1,
+			col: 55,
+			raw: '<div role="heading" aria-level="1">',
+		},
+	]);
+});
+
+test('[no-duplicate-h1-011] h1 and role=heading aria-level=1 are duplicated', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<html><body><h1>a</h1><div role="heading" aria-level="1">b</div></body></html>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'A heading of level 1 is duplicated',
+			line: 1,
+			col: 23,
+			raw: '<div role="heading" aria-level="1">',
+		},
+	]);
+});
+
+test('[no-duplicate-h1-012] h1 and h1 with aria-level=2 are still duplicated via HTML level 1', async () => {
+	const { violations } = await mlRuleTest(rule, '<html><body><h1>a</h1><h1 aria-level="2">b</h1></body></html>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'A heading of level 1 is duplicated',
+			line: 1,
+			col: 23,
+			raw: '<h1 aria-level="2">',
+		},
+	]);
 });

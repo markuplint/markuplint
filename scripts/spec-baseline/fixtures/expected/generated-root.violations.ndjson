@@ -1,4 +1,4 @@
-{"col":1,"line":1,"message":"Require the \"h1\" element","raw":"<","ruleId":"require-h1","severity":"warning"}
+{"col":1,"line":1,"message":"Require a heading of level 1","raw":"<","ruleId":"require-h1","severity":"warning"}
 {"col":7,"line":2,"message":"The \"manifest\" attribute is obsolete","raw":"manifest","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":19,"line":2,"message":"The \"version\" attribute is obsolete","raw":"version","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":30,"line":2,"message":"The \"xmlns\" attribute is ineffective. It doesn't need the attribute","raw":"xmlns=\"\"","ruleId":"no-ineffective-attr","severity":"warning"}
