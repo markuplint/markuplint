@@ -148,3 +148,37 @@ test('[require-landmark-label-008] Duplicated area: no-label', async () => {
 		},
 	]);
 });
+
+test('[require-landmark-label-009] role=heading descendant with aria-labelledby labels duplicated landmarks', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		`<html><body>
+<nav aria-labelledby="a"><div role="heading" id="a">A</div></nav>
+<nav aria-labelledby="b"><div role="heading" id="b">B</div></nav>
+</body></html>`,
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-landmark-label-010] duplicated navs without a heading or label still warn', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<html><body><nav aria-labelledby="missing"></nav><nav aria-labelledby="also-missing"></nav></body></html>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 13,
+			message: 'Require unique accessible name',
+			raw: '<nav aria-labelledby="missing">',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 50,
+			message: 'Require unique accessible name',
+			raw: '<nav aria-labelledby="also-missing">',
+		},
+	]);
+});

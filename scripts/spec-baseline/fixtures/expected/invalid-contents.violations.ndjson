@@ -12,7 +12,7 @@
 {"col":4,"line":45,"message":"The \"thead\" element is not allowed in the \"table\" element in this context","raw":"<thead>","ruleId":"permitted-contents","severity":"error"}
 {"col":4,"line":58,"message":"The \"colgroup\" element is not allowed in the \"table\" element in this context","raw":"<colgroup>","ruleId":"permitted-contents","severity":"error"}
 {"col":3,"line":63,"message":"Require an element. (Need \"h6\")","raw":"<hgroup>","ruleId":"permitted-contents","severity":"error"}
-{"col":4,"line":65,"message":"The \"h1\" element is duplicated","raw":"<h1>","ruleId":"no-duplicate-h1","severity":"warning"}
+{"col":4,"line":65,"message":"A heading of level 1 is duplicated","raw":"<h1>","ruleId":"no-duplicate-h1","severity":"warning"}
 {"col":3,"line":68,"message":"Require an element. (Need \"h6\")","raw":"<hgroup>","ruleId":"permitted-contents","severity":"error"}
 {"col":21,"line":74,"message":"\"alt\" should be before \"src\"","raw":"alt","ruleId":"attr-order","severity":"warning"}
 {"col":4,"line":75,"message":"The \"figcaption\" element is not allowed in the \"figure\" element in this context","raw":"<figcaption>","ruleId":"permitted-contents","severity":"error"}

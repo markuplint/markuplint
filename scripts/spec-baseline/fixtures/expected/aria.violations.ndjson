@@ -75,6 +75,7 @@
 {"col":3,"line":67,"message":"The element should not empty","raw":"<div role=\"textbox\" aria-multiline=\"true\" aria-label=\"t\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":45,"line":67,"message":"\"aria-label\" should be before \"role\"","raw":"aria-label","ruleId":"attr-order","severity":"warning"}
 {"col":23,"line":68,"message":"\"aria-level\" should be before \"role\"","raw":"aria-level","ruleId":"attr-order","severity":"warning"}
+{"col":3,"line":69,"message":"The HTML heading level and the accessibility heading level do not match","raw":"<h2 aria-level=\"3\">","ruleId":"heading-levels-match-aria","severity":"warning"}
 {"col":3,"line":70,"message":"Require accessible name","raw":"<input type=\"text\" aria-required=\"true\" required />","ruleId":"require-accessible-name","severity":"error"}
 {"col":16,"line":70,"message":"It is the default value","raw":"text","ruleId":"no-default-value","severity":"warning"}
 {"col":22,"line":70,"message":"\"aria-required\" should be before \"type\"","raw":"aria-required","ruleId":"attr-order","severity":"warning"}

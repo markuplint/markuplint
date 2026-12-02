@@ -1,10 +1,12 @@
 ---
-description: ドキュメント内にh1要素がなければ警告します。
+description: ドキュメント内にレベル1の見出しがなければ警告します。
 ---
 
 # `require-h1`
 
-ドキュメント内にh1要素がなければ警告します。
+ドキュメント内にレベル1の見出しがなければ警告します。
+
+レベル1の見出しとは、アクセシビリティの見出しレベルが`1`である要素、[HTMLの計算された見出しレベル](https://momdo.github.io/html/sections.html#heading-levels-and-offsets)が`1`である要素、またはHTMLのアルゴリズムからは見えないpretenderの`h1`です。現行のHTML-AAMでは`headingoffset`付きの`h1`でもアクセシビリティのレベルは1のままなので、このルールは満たされます。HTMLとa11yの不一致は[`heading-levels-match-aria`](/docs/rules/heading-levels-match-aria)が扱います。
 
 <!-- textlint-disable ja-technical-writing/sentence-length -->
 
@@ -12,7 +14,7 @@ description: ドキュメント内にh1要素がなければ警告します。
 
 <!-- textlint-enable ja-technical-writing/sentence-length -->
 
-必要なのはドキュメントの`h1`要素です。`template`要素の内容と宣言的シャドウルートは独立したツリーで、どこに挿入されるかはマークアップからはわからないため、その中の`h1`では満たされません。ReactとVueでは、ディレクティブのない`template`要素の子要素はドキュメントのツリーにあります。
+必要なのはドキュメントのレベル1の見出しです。`template`要素の内容と宣言的シャドウルートは独立したツリーで、どこに挿入されるかはマークアップからはわからないため、その中の見出しでは満たされません。ReactとVueでは、ディレクティブのない`template`要素の子要素はドキュメントのツリーにあります。
 
 旧`required-h1`ルールから、[`no-duplicate-h1`](/docs/rules/no-duplicate-h1)とともに分割されました。
 
@@ -45,6 +47,14 @@ description: ドキュメント内にh1要素がなければ警告します。
       <h1>heading</h1>
       <p>text</p>
     </main>
+  </body>
+</html>
+```
+
+```html
+<html>
+  <body>
+    <div role="heading" aria-level="1">heading</div>
   </body>
 </html>
 ```
