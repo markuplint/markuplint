@@ -2018,7 +2018,7 @@ __metadata:
     cosmiconfig: "npm:^10.0.1"
     debug: "npm:^4.4.3"
     glob: "npm:^14.0.6"
-    ignore: "npm:^7.0.16"
+    ignore: "npm:^7.0.17"
     import-meta-resolve: "npm:^4.2.0"
     jsonc: "npm:^3.0.0"
     minimatch: "npm:^11.0.9"
@@ -9472,7 +9472,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ignore@npm:7.0.16, ignore@npm:^7.0.16":
+"ignore@npm:7.0.16":
   version: 7.0.16
   resolution: "ignore@npm:7.0.16"
   checksum: 10c0/02b7958922f7d6f25f44b996576263ffb7f3b61c4d7e474c4a1723341ee55a2b88139edac7542640aff92598adafef6f353b35250f14d4c8e9efe250e84ff20c
@@ -9483,6 +9483,13 @@ __metadata:
   version: 7.0.6
   resolution: "ignore@npm:7.0.6"
   checksum: 10c0/fc01ef1d14efbe003439b60538726351e81483d1b6f55bdbb3a4465c6346d9481afad5b350dfbd604ddd7049618ef9093ff26dc147984aabc303c56ba53ea3b5
+  languageName: node
+  linkType: hard
+
+"ignore@npm:^7.0.17":
+  version: 7.0.17
+  resolution: "ignore@npm:7.0.17"
+  checksum: 10c0/f2388933dac1c50c95c9b592b478c3c0204f9bfab7f481bb5dbd953f77ce3d22be2483b82e76c784cfed34735d8a362533e4eeaa9e08cdf1bc998ac75bfcdf2e
   languageName: node
   linkType: hard
 
