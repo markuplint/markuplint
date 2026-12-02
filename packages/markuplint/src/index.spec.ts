@@ -126,7 +126,7 @@ describe('basic test', () => {
 		expect(violations).toEqual([
 			{
 				severity: 'warning',
-				message: 'Require the "h1" element',
+				message: 'Require a heading of level 1',
 				line: 1,
 				col: 1,
 				raw: '<',
