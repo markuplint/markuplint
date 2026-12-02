@@ -51,6 +51,7 @@ Generated TypeScript types (do not edit directly):
 - Focusable Area Algorithm (`src/algorithm/html/may-be-focusable.ts`)
 - Interactive Content classification
 - Content Model validation (`src/algorithm/html/get-content-model.ts`)
+- Computed Heading Level / Offset (`src/algorithm/html/computed-heading-level.ts`)
 
 **DOM Tree Algorithms**:
 
