@@ -1,6 +1,6 @@
 {
 	"name": "@markuplint/html-spec",
-	"version": "5.7.0",
+	"version": "5.8.0",
 	"description": "A specification of HTML Living Standard for markuplint",
 	"repository": {
 		"type": "git",
@@ -40,6 +40,6 @@
 		"type-fest": "6.0.3"
 	},
 	"dependencies": {
-		"@markuplint/ml-spec": "5.7.0"
+		"@markuplint/ml-spec": "5.8.0"
 	}
 }

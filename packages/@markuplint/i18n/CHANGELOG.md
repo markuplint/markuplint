@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
+
+### Features
+
+* **i18n:** add sentences for level-1 heading diagnostics ([6b23c22](https://github.com/markuplint/markuplint/commit/6b23c22d5e23c18c986038ffcfc258334dab7470))
+
+
 # [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
 
 ### Features
