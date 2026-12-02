@@ -3910,9 +3910,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@renovatebot/base-image@npm:13.176.7":
-  version: 13.176.7
-  resolution: "@renovatebot/base-image@npm:13.176.7"
+"@renovatebot/base-image@npm:13.177.0":
+  version: 13.177.0
+  resolution: "@renovatebot/base-image@npm:13.177.0"
   dependencies:
     "@containerbase/base": "npm:14.69.3"
   peerDependencies:
@@ -3920,7 +3920,7 @@ __metadata:
   peerDependenciesMeta:
     zod:
       optional: true
-  checksum: 10c0/6e9139fa08a5ee5b889c869c76fdd084a64c1fb71cdce97b21012f02ad8728e32f15038de2b48f0b40297cb68858fb952e3d79522462f6c107d5ed65b60c3eee
+  checksum: 10c0/6f5a5dd0eb0413fc59bd8f3fc2ce7968f2597007324cb12f826cbad09e94d797f59e5b6b75f957636887e3254b077961ccddc7844c1362f72229c09a588e433a
   languageName: node
   linkType: hard
 
@@ -11288,7 +11288,7 @@ __metadata:
     npm-run-all2: "npm:9.1.0"
     oxfmt: "npm:0.80.0"
     oxlint: "npm:1.95.0"
-    renovate: "npm:44.261.3"
+    renovate: "npm:44.262.0"
     textlint: "npm:16.1.3"
     textlint-filter-rule-comments: "npm:1.3.0"
     textlint-rule-preset-ja-spacing: "npm:3.1.0"
@@ -14513,9 +14513,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"renovate@npm:44.261.3":
-  version: 44.261.3
-  resolution: "renovate@npm:44.261.3"
+"renovate@npm:44.262.0":
+  version: 44.262.0
+  resolution: "renovate@npm:44.262.0"
   dependencies:
     "@aws-sdk/client-codecommit": "npm:3.1139.0"
     "@aws-sdk/client-ec2": "npm:3.1139.0"
@@ -14548,7 +14548,7 @@ __metadata:
     "@pnpm/parse-overrides": "npm:1001.0.4"
     "@qnighy/marshal": "npm:0.1.3"
     "@redis/client": "npm:6.3.1"
-    "@renovatebot/base-image": "npm:13.176.7"
+    "@renovatebot/base-image": "npm:13.177.0"
     "@renovatebot/detect-tools": "npm:5.0.0"
     "@renovatebot/good-enough-parser": "npm:4.0.3"
     "@renovatebot/osv-offline": "npm:4.5.10"
@@ -14649,7 +14649,7 @@ __metadata:
   bin:
     renovate: dist/renovate.js
     renovate-config-validator: dist/config-validator.js
-  checksum: 10c0/8213e038a6d68f4cbc5b6cd7130faf228092a0515583ff9efcea63983a2a76281a2f4f16d23edcadb2bd4756ef6f6ad6e64a2c76eca56a8583a86db4fb62fa84
+  checksum: 10c0/10ffa3bff66ab3030f2c312f44ed4be9cd594e68e4d3015aee77017b5954ea40be80cd2269da0524586a4315b39963f0f7eb106328f9ef08d44ea5219f1ee9dd
   languageName: node
   linkType: hard
 
