@@ -48,7 +48,7 @@
 	"engines": {
 		"node": ">=24"
 	},
-	"packageManager": "yarn@4.18.1",
+	"packageManager": "yarn@4.19.0",
 	"dependenciesMeta": {
 		"core-js": {
 			"built": false
