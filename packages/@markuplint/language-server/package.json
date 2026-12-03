@@ -56,6 +56,6 @@
 		"@markuplint/test-tools": "5.7.0",
 		"@types/debug": "4.1.13",
 		"@types/semver": "7.8.0",
-		"vscode-jsonrpc": "10.0.1"
+		"vscode-jsonrpc": "10.0.2"
 	}
 }
