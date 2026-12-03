@@ -3,6 +3,7 @@ import { describe, test, expect } from 'vitest';
 
 import { getAttrSpecs } from './get-attr-specs-spec.js';
 import { resolveNamespace } from './resolve-namespace.js';
+import { schemaToSpec } from './schema-to-spec.js';
 
 describe('getSpec', () => {
 	test('svg:image[x]', () => {
@@ -66,6 +67,92 @@ describe('getSpec', () => {
 		};
 		const specs = getAttrSpecs('x', null, schema as never);
 		expect(specs).toStrictEqual([{ name: 'foo', type: 'Any', description: '' }]);
+	});
+
+	test('#extends from a framework spec is known on SVG and MathML elements, and absent without it', () => {
+		expect(getAttrSpecs('svg', 'http://www.w3.org/2000/svg', htmlSpec)?.some(s => s.name === 'ref')).toBe(false);
+		expect(getAttrSpecs('math', 'http://www.w3.org/1998/Math/MathML', htmlSpec)?.some(s => s.name === 'ref')).toBe(
+			false,
+		);
+
+		const withExtends = schemaToSpec([
+			htmlSpec,
+			{
+				def: {
+					'#globalAttrs': {
+						'#extends': {
+							ref: { type: 'Any' },
+						},
+					},
+				},
+			},
+		]);
+		expect(
+			getAttrSpecs('svg', 'http://www.w3.org/2000/svg', withExtends)?.find(s => s.name === 'ref'),
+		).toStrictEqual({ name: 'ref', type: 'Any' });
+		expect(
+			getAttrSpecs('math', 'http://www.w3.org/1998/Math/MathML', withExtends)?.find(s => s.name === 'ref'),
+		).toStrictEqual({ name: 'ref', type: 'Any' });
+	});
+
+	test('#extends overrides a same-named HTML global attribute after the element categories', () => {
+		const withExtends = schemaToSpec([
+			htmlSpec,
+			{
+				def: {
+					'#globalAttrs': {
+						'#extends': {
+							contenteditable: {
+								type: {
+									enum: ['', 'true', 'false', 'plaintext-only', 'inherit'],
+								},
+							},
+						},
+					},
+				},
+			},
+		]);
+		const specs = getAttrSpecs('div', null, withExtends);
+		const contenteditable = specs?.find(spec => spec.name === 'contenteditable');
+		expect(contenteditable?.type).toStrictEqual({
+			enum: ['', 'true', 'false', 'plaintext-only', 'inherit'],
+		});
+	});
+
+	test("an element's own attributes override #extends", () => {
+		const schema = {
+			def: {
+				'#globalAttrs': {
+					'#extends': {
+						foo: { type: 'Any' },
+					},
+				},
+			},
+			specs: [{ name: 'x', globalAttrs: {}, attributes: { foo: { type: 'Boolean' } } }],
+		};
+		expect(getAttrSpecs('x', null, schema as never)?.find(s => s.name === 'foo')).toStrictEqual({
+			name: 'foo',
+			type: 'Boolean',
+			description: '',
+		});
+	});
+
+	test('caches per schema so alternating schemas for the same element do not leak', () => {
+		const withExtends = schemaToSpec([
+			htmlSpec,
+			{
+				def: {
+					'#globalAttrs': {
+						'#extends': {
+							ref: { type: 'Any' },
+						},
+					},
+				},
+			},
+		]);
+		expect(getAttrSpecs('svg', 'http://www.w3.org/2000/svg', htmlSpec)?.some(s => s.name === 'ref')).toBe(false);
+		expect(getAttrSpecs('svg', 'http://www.w3.org/2000/svg', withExtends)?.some(s => s.name === 'ref')).toBe(true);
+		expect(getAttrSpecs('svg', 'http://www.w3.org/2000/svg', htmlSpec)?.some(s => s.name === 'ref')).toBe(false);
 	});
 });
 

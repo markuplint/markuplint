@@ -117,8 +117,38 @@ describe('schemaToSpec', () => {
 				},
 			},
 		]);
-		const key = mergedSpec.def['#globalAttrs']['#HTMLGlobalAttrs']['key'];
+		const key = mergedSpec.def['#globalAttrs']['#extends']['key'];
 		expect(key).toStrictEqual(keyAttr);
+		expect(mergedSpec.def['#globalAttrs']['#HTMLGlobalAttrs']['key']).toBeUndefined();
+	});
+
+	test('globalAttrs.extends accumulates across extended specs, later wins on a key', () => {
+		const mergedSpec = schemaToSpec([
+			htmlSpec,
+			{
+				def: {
+					'#globalAttrs': {
+						'#extends': {
+							ref: { type: 'Any' },
+							key: { type: 'Any' },
+						},
+					},
+				},
+			},
+			{
+				def: {
+					'#globalAttrs': {
+						'#extends': {
+							key: { type: 'NoEmptyAny' },
+						},
+					},
+				},
+			},
+		]);
+		expect(mergedSpec.def['#globalAttrs']['#extends']).toStrictEqual({
+			ref: { type: 'Any' },
+			key: { type: 'NoEmptyAny' },
+		});
 	});
 
 	describe('literalValues', () => {
