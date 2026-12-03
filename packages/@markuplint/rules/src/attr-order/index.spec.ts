@@ -778,6 +778,17 @@ describe('attribute name case', () => {
 			},
 		]);
 	});
+
+	test('[attr-order-071] React: ref from #extends is not an HTML global for the global group', async () => {
+		// The `global` group is HTML global attributes only. If `ref` were still folded into
+		// `#HTMLGlobalAttrs`, `data-x` before `ref` would violate global → data.
+		const { violations } = await mlRuleTest(rule, '<div data-x="1" ref={r} />', {
+			parser: { '.*': '@markuplint/jsx-parser' },
+			specs: { '.*': '@markuplint/react-spec' },
+			rule: { value: [{ group: 'global' }, { group: 'data' }] },
+		});
+		expect(violations).toStrictEqual([]);
+	});
 });
 
 describe('attributes that a pretender makes or takes over', () => {

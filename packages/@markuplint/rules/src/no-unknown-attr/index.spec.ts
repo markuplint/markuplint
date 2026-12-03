@@ -1267,3 +1267,30 @@ test.each([
 	// @see https://w3c.github.io/element-timing/#sec-elements-exposed
 	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
 });
+
+test('[no-unknown-attr-068] React: framework attributes from #extends are known on an SVG element', async () => {
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	const specs = { '.*': '@markuplint/react-spec' };
+	// Known when the React spec supplies `#extends`
+	expect((await mlRuleTest(rule, '<svg ref={svgRef} />', { parser, specs })).violations).toStrictEqual([]);
+	// HTML-only globals still do not leak onto SVG through that path
+	expect((await mlRuleTest(rule, '<svg hidden />', { parser, specs })).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "hidden" attribute is disallowed',
+			raw: 'hidden',
+		},
+	]);
+	// Without a framework spec, `ref` stays unknown on SVG
+	expect((await mlRuleTest(rule, '<svg ref={svgRef} />', { parser })).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "ref" attribute is disallowed',
+			raw: 'ref',
+		},
+	]);
+});

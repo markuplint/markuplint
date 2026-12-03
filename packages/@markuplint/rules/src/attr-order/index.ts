@@ -301,6 +301,7 @@ export default createRule<Value, Options>({
 
 		const defs = document.specs.def?.['#globalAttrs'];
 		if (defs != null) {
+			// `#HTMLGlobalAttrs` only: framework `#extends` names are not HTML globals.
 			const htmlGlobal = defs['#HTMLGlobalAttrs'];
 			if (htmlGlobal) {
 				for (const name of Object.keys(htmlGlobal)) {
