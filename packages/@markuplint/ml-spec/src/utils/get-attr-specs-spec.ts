@@ -3,13 +3,19 @@ import type { NamespaceURI } from '@markuplint/ml-ast';
 
 import { resolveNamespace } from './resolve-namespace.js';
 
-const cacheMap = new Map<string, readonly Attribute[] | null>();
-const schemaCache = new WeakSet<MLMLSpec>();
+const cacheBySchema = new WeakMap<MLMLSpec, Map<string, readonly Attribute[] | null>>();
 
 /**
  * Retrieves the merged attribute specifications for an element identified by its local name
  * and namespace. Combines global attributes from the relevant categories with the element's
- * own attribute definitions. Results are cached by the namespace-qualified element name.
+ * own attribute definitions. When `def['#globalAttrs']['#extends']` is present, it is
+ * applied after those categories and before the element's own attributes, in every
+ * namespace: SVG and MathML do not select `#HTMLGlobalAttrs`, so folding framework
+ * attributes into that group alone would drop them there, and applying `#extends`
+ * last among globals keeps a same-named HTML global overridden.
+ *
+ * Results are cached per schema object and namespace-qualified element name, so alternating
+ * between two schemas for the same element name cannot return the other schema's result.
  *
  * @param localName - The local tag name of the element
  * @param namespace - The namespace URI of the element, or null for HTML namespace
@@ -17,19 +23,19 @@ const schemaCache = new WeakSet<MLMLSpec>();
  * @returns A sorted array of attribute specifications for the element, or null if the element is not found in the schema
  */
 export function getAttrSpecs(localName: string, namespace: NamespaceURI | null, schema: MLMLSpec) {
-	if (!schemaCache.has(schema)) {
-		cacheMap.clear();
-	}
-
 	const { localNameWithNS } = resolveNamespace(localName, namespace ?? undefined);
+
+	let cacheMap = cacheBySchema.get(schema);
+	if (!cacheMap) {
+		cacheMap = new Map();
+		cacheBySchema.set(schema, cacheMap);
+	}
 
 	const cache = cacheMap.get(localNameWithNS);
 
 	if (cache !== undefined) {
 		return cache;
 	}
-
-	schemaCache.add(schema);
 
 	const elSpec = schema.specs.find(spec => spec.name === localNameWithNS);
 	if (!elSpec) {
@@ -68,6 +74,14 @@ export function getAttrSpecs(localName: string, namespace: NamespaceURI | null, 
 			}
 			continue;
 		}
+	}
+
+	const extended = globalAttrs['#extends'];
+	if (extended) {
+		attrs = {
+			...attrs,
+			...extended,
+		};
 	}
 
 	for (const attrName of Object.keys(elSpec.attributes)) {
