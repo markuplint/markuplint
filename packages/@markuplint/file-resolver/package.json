@@ -29,7 +29,7 @@
 	},
 	"devDependencies": {
 		"@markuplint/pretenders": "5.6.1",
-		"@types/node": "26.6.7"
+		"@types/node": "26.6.11"
 	},
 	"peerDependencies": {
 		"@markuplint/pretenders": "^5.4.0"
