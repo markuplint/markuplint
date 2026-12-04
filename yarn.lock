@@ -11279,7 +11279,7 @@ __metadata:
     npm-run-all2: "npm:9.1.0"
     oxfmt: "npm:0.80.0"
     oxlint: "npm:1.95.0"
-    renovate: "npm:45.1.0"
+    renovate: "npm:45.1.2"
     textlint: "npm:16.1.3"
     textlint-filter-rule-comments: "npm:1.3.0"
     textlint-rule-preset-ja-spacing: "npm:3.1.0"
@@ -14511,9 +14511,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"renovate@npm:45.1.0":
-  version: 45.1.0
-  resolution: "renovate@npm:45.1.0"
+"renovate@npm:45.1.2":
+  version: 45.1.2
+  resolution: "renovate@npm:45.1.2"
   dependencies:
     "@aws-sdk/client-codecommit": "npm:3.1139.0"
     "@aws-sdk/client-ec2": "npm:3.1139.0"
@@ -14647,7 +14647,7 @@ __metadata:
   bin:
     renovate: dist/renovate.js
     renovate-config-validator: dist/config-validator.js
-  checksum: 10c0/3cf4481a62f7326d14ed4beeb269d2ec732c9d9a3e45ed111c6a2cc7aeaeb403202af86537009a7e02fb9efd46a7cc7fa6ff742e2a23bce771950fe856797aa4
+  checksum: 10c0/18b80f5c46e372cf9a87d2b45f5ce4296e180ca7477fb47663404f8d98ce742729b3e3c00e301541580f9d4d07a859778c2dd686f5952dd3e0fbf944a3d23421
   languageName: node
   linkType: hard
 
