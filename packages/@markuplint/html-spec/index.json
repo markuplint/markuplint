@@ -109,12 +109,10 @@
 						"type": "integer",
 						"gte": 0,
 						"lte": 8
-					},
-					"experimental": true
+					}
 				},
 				"headingreset": {
-					"type": "Boolean",
-					"experimental": true
+					"type": "Boolean"
 				},
 				"hidden": {
 					"type": {
@@ -58529,6 +58527,9 @@
 					"defaultValue": "xMidYMid meet",
 					"animatable": true
 				},
+				"referrerpolicy": {
+					"nonStandard": true
+				},
 				"xlink:href": {
 					"type": "URL",
 					"animatable": true,
@@ -59970,6 +59971,21 @@
 				"preserveAspectRatio": {
 					"type": "<preserve-aspect-ratio>",
 					"defaultValue": "xMidYMid meet"
+				},
+				"referrerpolicy": {
+					"type": {
+						"enum": [
+							"",
+							"no-referrer",
+							"no-referrer-when-downgrade",
+							"same-origin",
+							"origin",
+							"strict-origin",
+							"origin-when-cross-origin",
+							"strict-origin-when-cross-origin",
+							"unsafe-url"
+						]
+					}
 				}
 			},
 			"cite": "https://svgwg.org/svg2-draft/embedded.html#ImageElement"
@@ -61635,6 +61651,22 @@
 				"href": {
 					"type": "URL"
 				},
+				"referrerpolicy": {
+					"type": {
+						"enum": [
+							"",
+							"no-referrer",
+							"no-referrer-when-downgrade",
+							"same-origin",
+							"origin",
+							"strict-origin",
+							"origin-when-cross-origin",
+							"strict-origin-when-cross-origin",
+							"unsafe-url"
+						]
+					},
+					"experimental": true
+				},
 				"type": {
 					"type": "MIMEType",
 					"defaultValue": "application/ecmascript"
@@ -62563,8 +62595,7 @@
 				},
 				"path": {
 					"type": "<svg-path>",
-					"animatable": true,
-					"experimental": true
+					"animatable": true
 				},
 				"side": {
 					"type": {
