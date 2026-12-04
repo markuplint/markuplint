@@ -3972,10 +3972,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@renovatebot/pep440@npm:6.0.0":
-  version: 6.0.0
-  resolution: "@renovatebot/pep440@npm:6.0.0"
-  checksum: 10c0/572ab658ecd0066a7ddf9b8f3fdd81ab419860ea36ed170d179ad1ac78f6dbcfc6f9109803dbcaf2f0adac504500828348fe3536413a2a2375f44335288e9c3e
+"@renovatebot/pep440@npm:6.0.1":
+  version: 6.0.1
+  resolution: "@renovatebot/pep440@npm:6.0.1"
+  checksum: 10c0/1000f3446c85aeb8737064d76a6537a81262130a1bf23232ddb80e57c8eb28cc3e24eecb9304e10ec644f57f27f9f7961aff721e8d7831bcf2c231eb10eca498
   languageName: node
   linkType: hard
 
@@ -11304,7 +11304,7 @@ __metadata:
     npm-run-all2: "npm:9.1.0"
     oxfmt: "npm:0.80.0"
     oxlint: "npm:1.95.0"
-    renovate: "npm:44.263.5"
+    renovate: "npm:44.264.1"
     textlint: "npm:16.1.3"
     textlint-filter-rule-comments: "npm:1.3.0"
     textlint-rule-preset-ja-spacing: "npm:3.1.0"
@@ -14536,9 +14536,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"renovate@npm:44.263.5":
-  version: 44.263.5
-  resolution: "renovate@npm:44.263.5"
+"renovate@npm:44.264.1":
+  version: 44.264.1
+  resolution: "renovate@npm:44.264.1"
   dependencies:
     "@aws-sdk/client-codecommit": "npm:3.1139.0"
     "@aws-sdk/client-ec2": "npm:3.1139.0"
@@ -14575,7 +14575,7 @@ __metadata:
     "@renovatebot/detect-tools": "npm:5.0.0"
     "@renovatebot/good-enough-parser": "npm:4.0.3"
     "@renovatebot/osv-offline": "npm:4.5.11"
-    "@renovatebot/pep440": "npm:6.0.0"
+    "@renovatebot/pep440": "npm:6.0.1"
     "@renovatebot/pgp": "npm:2.0.6"
     "@renovatebot/ruby-semver": "npm:6.0.0"
     "@sindresorhus/is": "npm:8.1.0"
@@ -14672,7 +14672,7 @@ __metadata:
   bin:
     renovate: dist/renovate.js
     renovate-config-validator: dist/config-validator.js
-  checksum: 10c0/2b2c19c3e6aa65645e58b986ffdc95bc009bde759002386143e7cdf39662169787c6bc61ab7cafbdf4b738893d8739bc7e1e1ffafc0427db94307cce2b483661
+  checksum: 10c0/a0319a2182b7535068c58162e80ac15bd111c36d8aa69612ecd545f4070c02634159f73416ae23c72b534908a04c69d9c82197dc6918eef72f90807a7684fba6
   languageName: node
   linkType: hard
 
