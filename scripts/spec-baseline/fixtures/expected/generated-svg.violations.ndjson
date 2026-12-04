@@ -199,7 +199,6 @@
 {"col":72,"line":64,"message":"The \"y\" attribute expects the CSS Syntax \"<text-coordinate>\" (https://svgwg.org/svg2-draft/text.html#TSpanAttributes)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":44,"line":65,"message":"The \"lengthAdjust\" attribute expects either \"spacing\", \"spacingAndGlyphs\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":54,"line":65,"message":"The \"method\" attribute expects either \"align\", \"stretch\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":56,"line":65,"message":"The \"path\" attribute is experimental","raw":"path","ruleId":"no-experimental-features","severity":"warning"}
 {"col":62,"line":65,"message":"The \"path\" attribute expects the CSS Syntax \"<svg-path>\" (https://svgwg.org/svg2-draft/paths.html#PathDataBNF)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":64,"line":65,"message":"The \"side\" attribute is experimental","raw":"side","ruleId":"no-experimental-features","severity":"warning"}
 {"col":70,"line":65,"message":"The \"side\" attribute expects either \"left\", \"right\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
