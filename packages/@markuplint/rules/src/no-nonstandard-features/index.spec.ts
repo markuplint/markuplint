@@ -396,5 +396,13 @@ test('[no-nonstandard-features-027] referrerpolicy is standard on the SVG image 
 		'<svg><image href="a.png" referrerpolicy="no-referrer"></image><script href="a.js" referrerpolicy="origin"></script><filter><feImage href="a.png" referrerpolicy="origin"></feImage></filter></svg>',
 		{ rule: true },
 	);
-	expect(violations.map(v => v.message)).toStrictEqual(['The "referrerpolicy" attribute is non-standard']);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 146,
+			raw: 'referrerpolicy',
+			message: 'The "referrerpolicy" attribute is non-standard',
+		},
+	]);
 });

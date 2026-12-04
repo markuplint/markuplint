@@ -3361,8 +3361,15 @@ test('[no-invalid-attr-value-319] referrerpolicy of the SVG image and script ele
 		).violations,
 	).toStrictEqual([]);
 	expect(
-		(await mlRuleTest(rule, '<svg><image href="a.png" referrerpolicy="none"></image></svg>')).violations.map(
-			v => v.raw,
-		),
-	).toStrictEqual(['none']);
+		(await mlRuleTest(rule, '<svg><image href="a.png" referrerpolicy="none"></image></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 42,
+			raw: 'none',
+			message:
+				'The "referrerpolicy" attribute expects either "", "no-referrer", "no-referrer-when-downgrade", "same-origin", "origin", "strict-origin", "origin-when-cross-origin", "strict-origin-when-cross-origin", "unsafe-url"',
+		},
+	]);
 });
