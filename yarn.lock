@@ -2321,7 +2321,7 @@ __metadata:
     browserslist: "npm:^4.29.6"
     chrono-node: "npm:^2.10.3"
     debug: "npm:^4.4.3"
-    image-size: "npm:^2.1.0"
+    image-size: "npm:^2.2.0"
     type-fest: "npm:^6.0.3"
     typescript: "npm:6.0.3"
   languageName: unknown
@@ -9493,12 +9493,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"image-size@npm:^2.1.0":
-  version: 2.1.0
-  resolution: "image-size@npm:2.1.0"
+"image-size@npm:^2.2.0":
+  version: 2.2.0
+  resolution: "image-size@npm:2.2.0"
   bin:
     image-size: bin/image-size.js
-  checksum: 10c0/d4009752d698cf210b0e83a708ea74dbdf529ebd4cfb903f74ec1159d6b27177165a06b0607d0e81129721bf8bf65f00c4687506525f13039b2cebf516a3b434
+  checksum: 10c0/de8f5dd838c63288281099ac4086c0a5ad9925e544cbe8c6bd889e90e0ce4c4d077d60aafedabd5d4bd33fc501ca3daf75196fbbfaa4525c64ce688e9f2c0086
   languageName: node
   linkType: hard
 
