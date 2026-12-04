@@ -278,7 +278,7 @@ test('[no-experimental-features-017] an SVG or MathML element and a MathML attri
 });
 
 test("[no-experimental-features-018] the experimental flag of an attribute is BCD's (BCD-derived: bumping BCD can change this)", async () => {
-	// BCD 8.1.11 took `experimental` off `html.global_attributes.headingoffset`, so the attribute is no longer reported.
+	// BCD does not flag `html.global_attributes.headingoffset` as experimental, so the attribute is not reported.
 	const { violations } = await mlRuleTest(rule, '<div headingoffset="1"></div>');
 	expect(violations).toStrictEqual([]);
 });
