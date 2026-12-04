@@ -46,9 +46,29 @@
 			},
 			"animatable": true
 		},
+		// The Editor's Draft at `svgwg.org` (14 September 2025) does not have the attribute yet; the one at
+		// `w3c.github.io` does, so it is cited. The value is that of the HTML attribute.
+		// @see https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElementReferrerpolicyAttribute
+		// > The referrerpolicy attribute is a referrer policy attribute, and unless otherwise specified follows the
+		// > same processing rules as for the HTML script element [HTML].
+		"referrerpolicy": {
+			"type": {
+				"enum": [
+					"",
+					"no-referrer",
+					"no-referrer-when-downgrade",
+					"same-origin",
+					"origin",
+					"strict-origin",
+					"origin-when-cross-origin",
+					"strict-origin-when-cross-origin",
+					"unsafe-url"
+				]
+			}
+		},
 		// No specification defines `async` and `defer` for the SVG `script` element: the SVG 2 summary of the element
-		// lists `type`, `href` and `crossorigin` only, and what the chapter says about them is a requirement that SVG 2
-		// will allow them, not a definition. The chapter also says that the element is equivalent to the HTML `script`
+		// lists `type`, `href` and `crossorigin` only (and `referrerpolicy`, in the newer draft at `w3c.github.io`),
+		// and what the chapter says about them is a requirement that SVG 2 will allow them, not a definition. The chapter also says that the element is equivalent to the HTML `script`
 		// element; that sentence is not taken as a definition of these attributes, because the same chapter lists the
 		// attributes of the element and says that SVG 2 will allow these two, in the future tense. Browsers read them
 		// as the HTML attributes. They are flagged `nonStandard` here: BCD has them on the standards track, but the

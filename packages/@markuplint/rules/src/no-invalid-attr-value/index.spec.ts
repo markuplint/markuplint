@@ -3346,3 +3346,30 @@ test('[no-invalid-attr-value-318] xml:lang of an SVG element has the value of la
 		(await mlRuleTest(rule, '<svg lang="en" xml:lang="EN"><g xml:lang="fr"></g></svg>')).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-invalid-attr-value-319] referrerpolicy of the SVG image and script elements takes a referrer policy', async () => {
+	// > The referrerpolicy attribute is a referrer policy attribute, and unless otherwise specified follows the
+	// > same processing rules as for the HTML img element [HTML].
+	// @see https://w3c.github.io/svgwg/svg2-draft/embedded.html#ImageElementReferrerpolicyAttribute
+	// @see https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElementReferrerpolicyAttribute
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<svg><image href="a.png" referrerpolicy="no-referrer"></image><script href="a.js" referrerpolicy="origin"></script></svg>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<svg><image href="a.png" referrerpolicy="none"></image></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 42,
+			raw: 'none',
+			message:
+				'The "referrerpolicy" attribute expects either "", "no-referrer", "no-referrer-when-downgrade", "same-origin", "origin", "strict-origin", "origin-when-cross-origin", "strict-origin-when-cross-origin", "unsafe-url"',
+		},
+	]);
+});

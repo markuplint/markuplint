@@ -580,6 +580,7 @@ test('the non-standard attributes are the ones that were read', () => {
 		'svg:a[interestfor]',
 		'svg:defs[systemLanguage]',
 		'svg:feImage[fetchpriority]',
+		'svg:feImage[referrerpolicy]',
 		'svg:filter[xlink:href]',
 		'svg:image[decoding]',
 		'svg:image[fetchpriority]',

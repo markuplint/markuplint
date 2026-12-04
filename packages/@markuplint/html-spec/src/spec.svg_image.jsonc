@@ -143,6 +143,27 @@
 					"anonymous": [""]
 				}
 			}
+		},
+		// The Editor's Draft at `svgwg.org` (14 September 2025) does not have the attribute yet; the one at
+		// `w3c.github.io` does, so it is cited. The value is that of the HTML attribute, without its condition
+		// (`[href], [src]`): the request is that of the `href` attribute, which the deprecated `xlink:href` can stand for.
+		// @see https://w3c.github.io/svgwg/svg2-draft/embedded.html#ImageElementReferrerpolicyAttribute
+		// > The referrerpolicy attribute is a referrer policy attribute, and unless otherwise specified follows the
+		// > same processing rules as for the HTML img element [HTML].
+		"referrerpolicy": {
+			"type": {
+				"enum": [
+					"",
+					"no-referrer",
+					"no-referrer-when-downgrade",
+					"same-origin",
+					"origin",
+					"strict-origin",
+					"origin-when-cross-origin",
+					"strict-origin-when-cross-origin",
+					"unsafe-url"
+				]
+			}
 		}
 	},
 	"aria": {

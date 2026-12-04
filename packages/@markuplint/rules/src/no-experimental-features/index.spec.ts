@@ -278,16 +278,9 @@ test('[no-experimental-features-017] an SVG or MathML element and a MathML attri
 });
 
 test("[no-experimental-features-018] the experimental flag of an attribute is BCD's (BCD-derived: bumping BCD can change this)", async () => {
+	// BCD does not flag `html.global_attributes.headingoffset` as experimental, so the attribute is not reported.
 	const { violations } = await mlRuleTest(rule, '<div headingoffset="1"></div>');
-	expect(violations).toStrictEqual([
-		{
-			severity: 'warning',
-			line: 1,
-			col: 6,
-			raw: 'headingoffset',
-			message: 'The "headingoffset" attribute is experimental',
-		},
-	]);
+	expect(violations).toStrictEqual([]);
 });
 
 test('[no-experimental-features-019] customelementregistry is not experimental', async () => {
@@ -308,6 +301,21 @@ test('[no-experimental-features-020] elementtiming is experimental on an SVG ele
 			col: 26,
 			raw: 'elementtiming',
 			message: 'The "elementtiming" attribute is experimental',
+		},
+	]);
+});
+
+test("[no-experimental-features-021] an attribute that the sources define takes BCD's experimental flag (BCD-derived: bumping BCD can change this)", async () => {
+	// The sources define `virtualkeyboardpolicy` without a flag; BCD has it as experimental.
+	// @see https://www.w3.org/TR/virtual-keyboard/#dom-elementcontenteditable-virtualkeyboardpolicy
+	const { violations } = await mlRuleTest(rule, '<div contenteditable virtualkeyboardpolicy="manual"></div>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 22,
+			raw: 'virtualkeyboardpolicy',
+			message: 'The "virtualkeyboardpolicy" attribute is experimental',
 		},
 	]);
 });
