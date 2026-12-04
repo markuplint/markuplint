@@ -386,3 +386,15 @@ test('[no-nonstandard-features-026] the MathML a element and its href are standa
 		{ severity: 'warning', line: 1, col: 11, message: 'The "href" attribute is non-standard', raw: 'href' },
 	]);
 });
+
+test('[no-nonstandard-features-027] referrerpolicy is standard on the SVG image and script elements and non-standard on feImage', async () => {
+	// SVG 2 defines the attribute for `image` and `script`; no specification defines it for `feImage`.
+	// @see https://w3c.github.io/svgwg/svg2-draft/embedded.html#ImageElementReferrerpolicyAttribute
+	// @see https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElementReferrerpolicyAttribute
+	const { violations } = await mlRuleTest(
+		rule,
+		'<svg><image href="a.png" referrerpolicy="no-referrer"></image><script href="a.js" referrerpolicy="origin"></script><filter><feImage href="a.png" referrerpolicy="origin"></feImage></filter></svg>',
+		{ rule: true },
+	);
+	expect(violations.map(v => v.message)).toStrictEqual(['The "referrerpolicy" attribute is non-standard']);
+});
