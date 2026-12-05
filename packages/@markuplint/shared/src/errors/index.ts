@@ -59,9 +59,9 @@
  * whose `catch` wraps the two `new RegExp` calls on the author's `pattern` value alone — the
  * author's input, not markuplint's code — and takes their `SyntaxError` for "no compiled pattern
  * regular expression" and re-throws any other error),
- * and the spec citation monitor (`fetch.ts` and `collect.ts` under
+ * and the spec citation monitor (`fetch.ts`, `collect.ts` and `csstree.ts` under
  * `scripts/spec-citations`, whose `catch` wraps the runtime's `fetch`,
- * `new URL` or `decodeURIComponent` call alone), where Tier-1-shaped errors
+ * `new URL` or `decodeURIComponent` call, or the read of a definition of css-tree, alone), where Tier-1-shaped errors
  * can originate from the runtime environment, from third-party module code or
  * from the user's configuration rather than from markuplint itself — `fetch`
  * reports a network failure as a `TypeError`.
