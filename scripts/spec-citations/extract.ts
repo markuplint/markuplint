@@ -234,8 +234,15 @@ export function extractSection(page: Page, fragment: string): Section {
 	// model, attributes) in the `div.element-summary` that follows, in the same section and sometimes past a note.
 	// The paragraph alone is a sentence of introduction, which would leave a change of the definition unseen. The box
 	// is the one of the element that the id names (`LinearGradientElement` and `elementdef-linearGradient`), so that a
-	// paragraph that merely comes before it does not take its text.
-	const anchor = ($(el).attr('id') ?? '').toLowerCase();
+	// paragraph that merely comes before it does not take its text. An old id that the page keeps inside the paragraph,
+	// on an element that holds nothing but whitespace (Bikeshed's `span.bs-old-id`, `pservers-LinearGradientElement`),
+	// names the same element as the paragraph, so the box is matched with the id of the paragraph as well as its own.
+	const isAlias = block !== el && $(el).children().length === 0 && $(el).text().trim() === '';
+	const anchors = new Set(
+		[$(el).attr('id'), isAlias ? $(block).attr('id') : undefined]
+			.filter(id => id !== undefined)
+			.map(id => id.toLowerCase()),
+	);
 	const summary = $(block)
 		.nextUntil('h1, h2, h3, h4, h5, h6')
 		.filter('div.element-summary')
@@ -244,8 +251,8 @@ export function extractSection(page: Page, fragment: string): Section {
 			$(box)
 				.find('dfn[id^="elementdef-"]')
 				.toArray()
-				.some(
-					dfn => `${($(dfn).attr('id') ?? '').slice('elementdef-'.length)}element`.toLowerCase() === anchor,
+				.some(dfn =>
+					anchors.has(`${($(dfn).attr('id') ?? '').slice('elementdef-'.length)}element`.toLowerCase()),
 				),
 		);
 	const unit =

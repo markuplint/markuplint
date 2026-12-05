@@ -214,7 +214,7 @@ export const globalAttrs: Record<
 	},
 	'#SVGAnimationAdditionAttrs': {
 		description:
-			'[Attributes that control whether animations are additive]( https://svgwg.org/specs/animations/#AdditionAttributes )',
+			'[Attributes that control whether animations are additive]( https://w3c.github.io/svgwg/specs/animations/#AdditionAttributes )',
 		attrs: ['additive', 'accumulate'],
 	},
 	'#SVGAnimationAttributeTargetAttrs': {
@@ -226,12 +226,13 @@ export const globalAttrs: Record<
 		],
 	},
 	'#SVGAnimationEventAttrs': {
-		description: '[animation event attribute]( https://svgwg.org/specs/animations/#TermAnimationEventAttribute )',
+		description:
+			'[animation event attribute]( https://w3c.github.io/svgwg/specs/animations/#TermAnimationEventAttribute )',
 		attrs: ['onbegin', 'onend', 'onrepeat'],
 	},
 	'#SVGAnimationTargetElementAttrs': {
 		description:
-			'[Attributes to identify the target element for an animation]( https://svgwg.org/specs/animations/#TargetElement )',
+			'[Attributes to identify the target element for an animation]( https://w3c.github.io/svgwg/specs/animations/#TargetElement )',
 		attrs: [
 			'href',
 			'xlink:href', // Deprecated
@@ -239,12 +240,12 @@ export const globalAttrs: Record<
 	},
 	'#SVGAnimationTimingAttrs': {
 		description:
-			'[Attributes to control the timing of the animation]( https://svgwg.org/specs/animations/#TimingAttributes )',
+			'[Attributes to control the timing of the animation]( https://w3c.github.io/svgwg/specs/animations/#TimingAttributes )',
 		attrs: ['begin', 'dur', 'end', 'min', 'max', 'restart', 'repeatCount', 'repeatDur', 'fill'],
 	},
 	'#SVGAnimationValueAttrs': {
 		description:
-			'- [Attributes that define animation values over time]( https://svgwg.org/specs/animations/#ValueAttributes )\nAND\n- [SMIL 3.0 Time Manipulations]( https://www.w3.org/TR/REC-smil/smil-timemanip.html )',
+			'- [Attributes that define animation values over time]( https://w3c.github.io/svgwg/specs/animations/#ValueAttributes )\nAND\n- [SMIL 3.0 Time Manipulations]( https://www.w3.org/TR/REC-smil/smil-timemanip.html )',
 		attrs: [
 			// SVG2
 			'calcMode',
@@ -263,7 +264,7 @@ export const globalAttrs: Record<
 	},
 	'#SVGConditionalProcessingAttrs': {
 		description:
-			'[conditional processing attribute]( https://svgwg.org/svg2-draft/struct.html#TermConditionalProcessingAttribute )',
+			'[conditional processing attribute]( https://w3c.github.io/svgwg/svg2-draft/struct.html#TermConditionalProcessingAttribute )',
 		attrs: [
 			'requiredExtensions',
 			'systemLanguage',
@@ -271,7 +272,7 @@ export const globalAttrs: Record<
 		],
 	},
 	'#SVGCoreAttrs': {
-		description: '[core attributes]( https://svgwg.org/svg2-draft/struct.html#TermCoreAttribute )',
+		description: '[core attributes]( https://w3c.github.io/svgwg/svg2-draft/struct.html#TermCoreAttribute )',
 		attrs: [
 			'id',
 			'tabindex',
@@ -299,7 +300,8 @@ export const globalAttrs: Record<
 		attrs: ['x', 'y', 'width', 'height', 'result', 'in'],
 	},
 	'#SVGPresentationAttrs': {
-		description: '[Presentation attributes]( https://svgwg.org/svg2-draft/styling.html#PresentationAttributes )',
+		description:
+			'[Presentation attributes]( https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes )',
 		attrs: [
 			// 	‘circle’ and ‘ellipse’
 			'cx',
@@ -426,7 +428,7 @@ export const globalAttrs: Record<
 	},
 	'#XLinkAttrs': {
 		description:
-			'[Deprecated XLink URL reference attributes]( https://svgwg.org/svg2-draft/linking.html#XLinkRefAttrs )',
+			'[Deprecated XLink URL reference attributes]( https://w3c.github.io/svgwg/svg2-draft/linking.html#XLinkRefAttrs )',
 		attrs: [
 			// Deprecated
 			'xlink:href',

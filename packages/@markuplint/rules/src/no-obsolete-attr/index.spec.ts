@@ -146,7 +146,7 @@ test('[no-obsolete-attr-010] an obsolete element takes the global attributes, an
 });
 
 test('[no-obsolete-attr-011] SVG 2 removed these attributes', async () => {
-	// https://svgwg.org/svg2-draft/changes.html
+	// https://w3c.github.io/svgwg/svg2-draft/changes.html
 	const svg =
 		'<svg xmlns="http://www.w3.org/2000/svg" version="1.1"><a xlink:show="new" xlink:actuate="onRequest"></a></svg>';
 	const { violations } = await mlRuleTest(rule, svg);

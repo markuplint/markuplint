@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/styling.html#StyleElement
+// https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElement
 // https://www.w3.org/TR/svg-aam/#role-map-style
 {
 	"contentModel": {
@@ -26,12 +26,12 @@
 		]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/styling.html#StyleElementTypeAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElementTypeAttribute
 		"type": {
 			"type": "MIMEType",
 			"defaultValue": "text/css"
 		},
-		// https://svgwg.org/svg2-draft/styling.html#StyleElementMediaAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElementMediaAttribute
 		// See spec-common.attributes.jsonc `media` for the rationale on
 		// using the dedicated `MediaQueryList` checker rather than the
 		// generic CSS-syntax `<media-query-list>`.
@@ -39,7 +39,7 @@
 			"type": "MediaQueryList",
 			"defaultValue": "all"
 		},
-		// https://svgwg.org/svg2-draft/styling.html#StyleElementTitleAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElementTitleAttribute
 		"title": {
 			"type": "Any"
 		}

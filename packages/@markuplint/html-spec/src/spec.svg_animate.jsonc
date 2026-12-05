@@ -1,4 +1,4 @@
-// https://svgwg.org/specs/animations/#AnimateElement
+// https://w3c.github.io/svgwg/specs/animations/#AnimateElement
 // https://www.w3.org/TR/svg-aam/#role-map-animate
 {
 	"contentModel": {
@@ -113,7 +113,7 @@
 		]
 	},
 	"attributes": {
-		// https://svgwg.org/specs/animations/
+		// https://w3c.github.io/svgwg/specs/animations/
 		// SVG Animations: the attributeType attribute of SMIL Animation is not supported by SVG.
 		"attributeType": {
 			"obsolete": true
