@@ -117,3 +117,21 @@ describe('nodeRules selector that the selector engine does not support', () => {
 		expect(result?.violations[0]?.message).toContain('in the configuration');
 	});
 });
+
+describe('nodeRules selector with :heading()', () => {
+	test('applies the rule to the headings of the level that headingoffset gives', async () => {
+		const { violations } = await mlTest('<h2>a</h2><section headingoffset="1"><h1>b</h1></section><h1>c</h1>', {
+			nodeRules: [{ selector: ':heading(2)', rules: { 'require-attr': 'title' } }],
+		});
+		expect(violations.map(v => [v.ruleId, v.line, v.col, v.raw])).toStrictEqual([
+			['require-attr', 1, 1, '<h2>'],
+			['require-attr', 1, 38, '<h1>'],
+		]);
+	});
+
+	test('an argument that is not a list of integers is reported as the parse-error of the configuration', async () => {
+		const result = await execWithSelector(':heading(a)');
+		expect(result?.violations.map(v => [v.ruleId, v.severity])).toStrictEqual([['parse-error', 'error']]);
+		expect(result?.violations[0]?.message).toContain('in the configuration');
+	});
+});
