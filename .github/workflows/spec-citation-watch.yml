@@ -3,11 +3,12 @@ name: Spec citation watch
 # Checks the passages that the sources of the packages, the rule READMEs, the
 # spec data and the website cite, and the sections of ARIA that the generated
 # data defines (derived from it), against the live specifications, the
-# documentation of the frameworks and their source files, compares the tables
-# of the index of the HTML Standard (elements, attributes, event handler content
-# attributes, element content categories) with the data of
-# `@markuplint/html-spec`, and opens an Issue when one changed or differs (see
-# the module comment of `scripts/spec-citations/cli.ts`).
+# documentation of the frameworks and their source files (and the csstree syntax
+# reference against the installed css-tree, as that page is drawn by script),
+# compares the tables of the index of the HTML Standard (elements, attributes,
+# event handler content attributes, element content categories) with the data
+# of `@markuplint/html-spec`, and opens an Issue when one changed or differs
+# (see the module comment of `scripts/spec-citations/cli.ts`).
 # Nothing is fixed automatically: a maintainer decides whether the code that
 # cites the passage (a rule and its README in both languages,
 # `@markuplint/html-spec`, an algorithm, a value grammar, the table of a

@@ -345,6 +345,26 @@ describe('check', () => {
 		expect(problems.map(p => p.kind)).toStrictEqual(['anchor-thin']);
 		expect(lock.sections).toStrictEqual(earlier.sections);
 	});
+
+	test('[check-044] does not report a quote of a group whose other page could not be read, as the quote may be on that page', () => {
+		const shared = quote('Text only the other page has.', 'r/index.ts:3');
+		const citations = [
+			cite({ file: 'r/index.ts', quotes: [shared] }),
+			cite({ file: 'r/index.ts', page: OTHER, url: `${OTHER}#next`, fragment: 'next', quotes: [shared] }),
+		];
+		const { problems } = run(citations, { [PAGE]: ok(), [OTHER]: { status: 'failed', message: 'HTTP 503' } });
+		expect(problems.map(p => p.kind)).toStrictEqual(['fetch-failed']);
+	});
+
+	test('[check-045] does not report a quote of a group whose other anchor is gone, as the quote may be in its section', () => {
+		const shared = quote('Text only the gone section had.', 'r/index.ts:3');
+		const citations = [
+			cite({ file: 'r/index.ts', quotes: [shared] }),
+			cite({ file: 'r/index.ts', page: OTHER, url: `${OTHER}#gone`, fragment: 'gone', quotes: [shared] }),
+		];
+		const { problems } = run(citations, { [PAGE]: ok(), [OTHER]: ok() });
+		expect(problems.map(p => p.kind)).toStrictEqual(['anchor-missing']);
+	});
 });
 
 describe('check: a source file of a framework', () => {
@@ -444,5 +464,41 @@ describe('check: a text fragment without a fragment', () => {
 
 	test('[check-029] reports nothing for a link to a whole page that quotes, numbers and points at nothing', () => {
 		expect(run([whole()], { [PAGE]: ok() }).problems).toStrictEqual([]);
+	});
+});
+
+describe('check: the csstree syntax reference', () => {
+	const DOCS = 'https://csstree.github.io/docs/syntax/';
+	const KEY = `${DOCS}#Type:length`;
+	// A sentence break in the text shows that it is stored as it is, not split into sentences.
+	const UNIT = 'length = <generic>. Matched by code.\nunits: px em';
+	const syntax = (definitions: Record<string, string>): PageResult =>
+		ok(JSON.stringify({ version: '9.9.9', definitions }));
+
+	const cites = (overrides: Partial<Citation> = {}): Citation =>
+		cite({ url: KEY, page: DOCS, fragment: 'Type:length', ...overrides });
+
+	test('[check-041] stores the definition as its lines, and reports nothing while it holds', () => {
+		const first = run([cites()], { [DOCS]: syntax({ 'Type:length': UNIT }) });
+		expect(first.problems).toStrictEqual([]);
+		expect(first.lock.sections[KEY]).toStrictEqual({ hash: hashText(UNIT), text: UNIT, updatedAt: NOW });
+	});
+
+	test('[check-042] reports a changed definition as a definition, with the changed lines', () => {
+		const lock: Lock = { sections: { [KEY]: { hash: hashText(UNIT), text: UNIT, updatedAt: EARLIER } } };
+		const { problems } = run(
+			[cites()],
+			{ [DOCS]: syntax({ 'Type:length': 'length = <generic>. Matched by code.\nunits: px em rem' }) },
+			lock,
+		);
+		expect(problems.map(p => p.kind)).toStrictEqual(['section-changed']);
+		expect(problems[0]?.message).toBe('The cited definition changed since 2026-09-01');
+		expect(problems[0]?.diff).toContain('+units: px em rem');
+	});
+
+	test('[check-043] reports a type that css-tree does not define, with the version it read', () => {
+		const { problems } = run([cites()], { [DOCS]: syntax({}) });
+		expect(problems.map(p => p.kind)).toStrictEqual(['anchor-missing']);
+		expect(problems[0]?.message).toBe('`Type:length` is not defined by css-tree 9.9.9');
 	});
 });

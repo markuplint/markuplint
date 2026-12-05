@@ -83,7 +83,10 @@ export type Lock = {
 };
 
 export type PageResult =
-	/** `html` is the text that was fetched: the HTML of a page, or the text of a source file. */
+	/**
+	 * `html` is the text that was fetched: the HTML of a page, or the text of a source file. For the csstree syntax
+	 * reference, which is not fetched, it is the definitions read from css-tree (`readCsstreeSyntax`).
+	 */
 	| { readonly status: 'ok'; readonly html: string }
 	| {
 			readonly status: 'failed';
