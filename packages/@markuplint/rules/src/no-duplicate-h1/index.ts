@@ -25,7 +25,7 @@ export interface Options {
  * `require-h1`).
  *
  * @see https://www.w3.org/WAI/WCAG22/Techniques/html/H42
- * @see https://html.spec.whatwg.org/multipage/sections.html#heading-levels-and-offsets
+ * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level
  */
 export default createRule<boolean, Options>({
 	meta: meta,

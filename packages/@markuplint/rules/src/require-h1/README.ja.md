@@ -6,7 +6,7 @@ description: ドキュメント内にレベル1の見出しがなければ警告
 
 ドキュメント内にレベル1の見出しがなければ警告します。
 
-レベル1の見出しとは、アクセシビリティの見出しレベルが`1`である要素、[HTMLの計算された見出しレベル](https://momdo.github.io/html/sections.html#heading-levels-and-offsets)が`1`である要素、またはHTMLのアルゴリズムからは見えないpretenderの`h1`です。現行のHTML-AAMでは`headingoffset`付きの`h1`でもアクセシビリティのレベルは1のままなので、このルールは満たされます。HTMLとa11yの不一致は[`heading-levels-match-aria`](/docs/rules/heading-levels-match-aria)が扱います。
+レベル1の見出しとは、アクセシビリティの見出しレベルが`1`である要素、[HTMLの計算された見出しレベル](https://momdo.github.io/html/sections.html#get-an-element%27s-computed-heading-level)が`1`である要素、またはHTMLのアルゴリズムからは見えないpretenderの`h1`です。現行のHTML-AAMでは`headingoffset`付きの`h1`でもアクセシビリティのレベルは1のままなので、このルールは満たされます。HTMLとa11yの不一致は[`heading-levels-match-aria`](/docs/rules/heading-levels-match-aria)が扱います。
 
 <!-- textlint-disable ja-technical-writing/sentence-length -->
 

@@ -11,7 +11,7 @@ Warns for skipped heading levels.
 
 Cite: [HTML Living Standard 4.3.11 Headings and outlines](https://html.spec.whatwg.org/multipage/sections.html#headings-and-outlines-2:~:text=Each%20heading%20following%20another%20heading%20lead%20in%20the%20outline%20must%20have%20a%20heading%20level%20that%20is%20less%20than%2C%20equal%20to%2C%20or%201%20greater%20than%20lead%27s%20heading%20level.)
 
-The heading level compared here is the [HTML computed heading level](https://html.spec.whatwg.org/multipage/sections.html#heading-levels-and-offsets) (the native rank of `h1`–`h6` plus `headingoffset` / `headingreset` on inclusive ancestors), not the tag name alone and not the accessibility-exposed level. Explicit `aria-level` is ignored for this rule.
+The heading level compared here is the [HTML computed heading level](https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level) (the native rank of `h1`–`h6` plus `headingoffset` / `headingreset` on inclusive ancestors), not the tag name alone and not the accessibility-exposed level. Explicit `aria-level` is ignored for this rule.
 
 <!-- prettier-ignore-end -->
 

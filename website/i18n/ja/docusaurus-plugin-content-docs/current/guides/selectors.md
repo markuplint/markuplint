@@ -52,6 +52,7 @@
 | blank擬似クラス                    | `:blank`                                                                                  | ❌       |
 | user-invalid擬似クラス             | `:user-invalid`                                                                           | ❌       |
 | root擬似クラス                     | `:root`                                                                                   | ✅       |
+| heading擬似クラス                  | `:heading` `:heading(2, 3)`                                                               | ✅       |
 | empty擬似クラス                    | `:empty`                                                                                  | ❌       |
 | Nth-child擬似クラス                | `:first-child`                                                                            | ✅       |
 | Nth-child擬似クラス                | `:nth-child(2)` `:nth-last-child(2)` `:last-child` `:only-child`                          | ❌       |
@@ -71,7 +72,9 @@
 
 </details>
 
-❌の構文を使ったセレクタや、拡張擬似クラスに受け付けない引数（例: `:aria(foo)`、`:model(foo)`）を与えたセレクタは、構文を解釈できないセレクタと同じく、設定のエラーとして報告されます。`nodeRules`、`childNodeRules`、`pretenders`、`overrides`のどこに書いたセレクタでも同じで、マッチする要素が文書にあるかどうかは関係ありません。
+`:heading()`が比較するのは[HTMLの計算された見出しレベル](https://momdo.github.io/html/semantics-other.html#selector-heading-functional)です。`h1`–`h6`の数字に、その要素と祖先の`headingoffset`（`headingreset`まで）を足し、9を上限とします。`aria-level`と`role="heading"`は数えません。見出しが取りえないレベル（`:heading(0)`、`:heading(10)`）には何もマッチしません。
+
+❌の構文を使ったセレクタや、擬似クラスに受け付けない引数（例: `:aria(foo)`、`:model(foo)`、`:heading(a)`）を与えたセレクタは、構文を解釈できないセレクタと同じく、設定のエラーとして報告されます。`nodeRules`、`childNodeRules`、`pretenders`、`overrides`のどこに書いたセレクタでも同じで、マッチする要素が文書にあるかどうかは関係ありません。
 
 :::tip
 
