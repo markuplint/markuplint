@@ -81,6 +81,7 @@ const checkSourceSizeList: CustomSyntaxCheck = value => {
 				 * > The 'vw' unit can be used for sizes relative to the viewport width.
 				 *
 				 * `<length>` doesn't allow percentages.
+				 * @see https://html.spec.whatwg.org/multipage/images.html#sizes-attributes
 				 * @see https://csstree.github.io/docs/syntax/#Type:length
 				 */
 				'source-size-value': '<length>',
