@@ -118,4 +118,17 @@ describe('getComputedHeadingLevel', () => {
 	test('does not take aria-level as an input', () => {
 		expect(getComputedHeadingLevel(createJSDOMElement('<h1 aria-level="5"></h1>'))).toBe(1);
 	});
+
+	test('returns null for an element whose local name is a key of the object prototype', () => {
+		expect(getComputedHeadingLevel(createJSDOMElement('<constructor></constructor>'))).toBeNull();
+		// A name the HTML parser cannot give (it folds the case), passed as an element of its own
+		const proto = {
+			localName: '__proto__',
+			namespaceURI: 'http://www.w3.org/1999/xhtml',
+			parentElement: null,
+			getAttribute: () => null,
+			hasAttribute: () => false,
+		};
+		expect(getComputedHeadingLevel(proto)).toBeNull();
+	});
 });
