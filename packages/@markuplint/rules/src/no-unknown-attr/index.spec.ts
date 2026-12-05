@@ -1104,7 +1104,7 @@ test('[no-unknown-attr-054] HTML: the attributes that specifications other than 
 });
 
 test('[no-unknown-attr-055] SVG: pattern x and y, mask-type of mask and in of feDisplacementMap are known', async () => {
-	// https://svgwg.org/svg2-draft/pservers.html#PatternElementXAttribute
+	// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementXAttribute
 	// https://drafts.csswg.org/css-masking-1/#propdef-mask-type
 	// https://drafts.csswg.org/filter-effects-1/#feDisplacementMapElement
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg">
