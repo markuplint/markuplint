@@ -16,7 +16,7 @@ import meta from './meta.js';
  * level (`aria-level`).
  *
  * @see https://html.spec.whatwg.org/multipage/sections.html#headings-and-outlines-2
- * @see https://html.spec.whatwg.org/multipage/sections.html#heading-levels-and-offsets
+ * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level
  */
 export default createRule<boolean, null>({
 	meta: meta,

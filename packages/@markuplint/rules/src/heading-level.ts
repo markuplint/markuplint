@@ -21,7 +21,7 @@ import { getComputedAriaProps, getComputedHeadingLevel, getComputedRole } from '
  *
  * @param el - A candidate element
  * @returns The level from 1 to 9, or `null`
- * @see https://html.spec.whatwg.org/multipage/sections.html#heading-levels-and-offsets
+ * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level
  */
 export function getHtmlHeadingLevel(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
