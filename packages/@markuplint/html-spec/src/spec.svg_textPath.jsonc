@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/text.html#TextPathElement
+// https://w3c.github.io/svgwg/svg2-draft/text.html#TextPathElement
 // https://www.w3.org/TR/svg-aam/#role-map-textpath
 {
 	"contentModel": {
@@ -113,7 +113,7 @@
 		"#XLinkAttrs": ["xlink:href", "xlink:title"]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/text.html#TextElementLengthAdjustAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementLengthAdjustAttribute
 		"lengthAdjust": {
 			"type": {
 				"enum": ["spacing", "spacingAndGlyphs"],
@@ -122,27 +122,27 @@
 			"defaultValue": "spacing",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextElementTextLengthAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementTextLengthAttribute
 		"textLength": {
 			"type": ["<svg-length>", "<percentage>"],
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextPathElementPathAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextPathElementPathAttribute
 		"path": {
 			"type": "<svg-path>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextPathElementHrefAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextPathElementHrefAttribute
 		"href": {
 			"type": "URL",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextPathElementStartOffsetAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextPathElementStartOffsetAttribute
 		"startOffset": {
 			"type": ["<svg-length>", "<percentage>"],
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextPathElementMethodAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextPathElementMethodAttribute
 		"method": {
 			"type": {
 				"enum": ["align", "stretch"],
@@ -151,7 +151,7 @@
 			"defaultValue": "align",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextPathElementSpacingAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextPathElementSpacingAttribute
 		"spacing": {
 			"type": {
 				"enum": ["auto", "exact"],
@@ -160,7 +160,7 @@
 			"defaultValue": "exact",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextPathElementSideAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextPathElementSideAttribute
 		"side": {
 			"type": {
 				"enum": ["left", "right"],

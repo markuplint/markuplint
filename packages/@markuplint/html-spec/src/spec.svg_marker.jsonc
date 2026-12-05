@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/painting.html#MarkerElement
+// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerElement
 // https://www.w3.org/TR/svg-aam/#role-map-marker
 {
 	"contentModel": {
@@ -114,18 +114,18 @@
 		]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute
 		"viewBox": {
 			"type": "<view-box>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/coords.html#PreserveAspectRatioAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/coords.html#PreserveAspectRatioAttribute
 		"preserveAspectRatio": {
 			"type": "<preserve-aspect-ratio>",
 			"defaultValue": "xMidYMid meet",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#MarkerElementRefXAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerElementRefXAttribute
 		"refX": {
 			"type": [
 				"<percentage>",
@@ -138,7 +138,7 @@
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#MarkerElementRefYAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerElementRefYAttribute
 		"refY": {
 			"type": [
 				"<percentage>",
@@ -151,7 +151,7 @@
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#MarkerUnitsAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerUnitsAttribute
 		"markerUnits": {
 			"type": {
 				"enum": ["userSpaceOnUse", "strokeWidth"],
@@ -159,19 +159,19 @@
 			},
 			"defaultValue": "strokeWidth"
 		},
-		// https://svgwg.org/svg2-draft/painting.html#MarkerWidthAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerWidthAttribute
 		"markerWidth": {
 			"type": ["<svg-length>", "<percentage>", "<number>"],
 			"defaultValue": "3",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#MarkerHeightAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerHeightAttribute
 		"markerHeight": {
 			"type": ["<svg-length>", "<percentage>", "<number>"],
 			"defaultValue": "3",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#OrientAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#OrientAttribute
 		"orient": {
 			"type": [
 				{

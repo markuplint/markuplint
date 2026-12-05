@@ -1,4 +1,4 @@
-// https://svgwg.org/specs/animations/#MPathElement
+// https://w3c.github.io/svgwg/specs/animations/#MPathElement
 // https://www.w3.org/TR/svg-aam/#role-map-mpath
 {
 	"contentModel": {
@@ -27,7 +27,7 @@
 		"#XLinkAttrs": ["xlink:href"]
 	},
 	"attributes": {
-		// https://svgwg.org/specs/animations/#MPathElementHrefAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#MPathElementHrefAttribute
 		"href": {
 			"type": "URL"
 		}

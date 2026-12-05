@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/shapes.html#RectElement
+// https://w3c.github.io/svgwg/svg2-draft/shapes.html#RectElement
 // https://www.w3.org/TR/svg-aam/#role-map-rect
 {
 	"contentModel": {
@@ -114,7 +114,7 @@
 		]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/paths.html#PathLengthAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute
 		"pathLength": {
 			"type": "<number>",
 			"animatable": true

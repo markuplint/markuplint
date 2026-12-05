@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/embedded.html#ImageElement
+// https://w3c.github.io/svgwg/svg2-draft/embedded.html#ImageElement
 // https://www.w3.org/TR/svg-aam/#role-map-image
 {
 	"contentModel": {
@@ -116,7 +116,7 @@
 		// on `image` as well, so the entry is that of `img` and flagged `nonStandard` (BCD has the attribute on the
 		// standards track, so the flag is written here). The element definition of SVG 2 is cited too, so that the
 		// watch reports when it starts to list the attribute.
-		// https://svgwg.org/svg2-draft/embedded.html#ImageElement
+		// https://w3c.github.io/svgwg/svg2-draft/embedded.html#ImageElement
 		// https://html.spec.whatwg.org/multipage/embedded-content.html#attr-img-decoding
 		"decoding": {
 			"type": {
@@ -126,16 +126,16 @@
 			},
 			"nonStandard": true
 		},
-		// https://svgwg.org/svg2-draft/coords.html#PreserveAspectRatioAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/coords.html#PreserveAspectRatioAttribute
 		"preserveAspectRatio": {
 			"type": "<preserve-aspect-ratio>",
 			"defaultValue": "xMidYMid meet"
 		},
-		// https://svgwg.org/svg2-draft/embedded.html#ImageElementHrefAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/embedded.html#ImageElementHrefAttribute
 		"href": {
 			"type": "URL"
 		},
-		// https://svgwg.org/svg2-draft/embedded.html#ImageElementCrossoriginAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/embedded.html#ImageElementCrossoriginAttribute
 		"crossorigin": {
 			"type": {
 				"enum": ["", "anonymous", "use-credentials"],
@@ -144,8 +144,7 @@
 				}
 			}
 		},
-		// The Editor's Draft at `svgwg.org` (14 September 2025) does not have the attribute yet; the one at
-		// `w3c.github.io` does, so it is cited. The value is that of the HTML attribute, without its condition
+		// The value is that of the HTML attribute, without its condition
 		// (`[href], [src]`): the request is that of the `href` attribute, which the deprecated `xlink:href` can stand for.
 		// @see https://w3c.github.io/svgwg/svg2-draft/embedded.html#ImageElementReferrerpolicyAttribute
 		// > The referrerpolicy attribute is a referrer policy attribute, and unless otherwise specified follows the

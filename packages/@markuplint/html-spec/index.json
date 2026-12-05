@@ -55998,7 +55998,7 @@
 					"experimental": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/linking.html#AElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/linking.html#AElement"
 		},
 		{
 			"name": "svg:animate",
@@ -56127,7 +56127,7 @@
 					"obsolete": true
 				}
 			},
-			"cite": "https://svgwg.org/specs/animations/#AnimateElement"
+			"cite": "https://w3c.github.io/svgwg/specs/animations/#AnimateElement"
 		},
 		{
 			"name": "svg:animateMotion",
@@ -56212,7 +56212,7 @@
 					"type": "<rotate>"
 				}
 			},
-			"cite": "https://svgwg.org/specs/animations/#AnimateMotionElement"
+			"cite": "https://w3c.github.io/svgwg/specs/animations/#AnimateMotionElement"
 		},
 		{
 			"name": "svg:animateTransform",
@@ -56274,7 +56274,7 @@
 					"defaultValue": "translate"
 				}
 			},
-			"cite": "https://svgwg.org/specs/animations/#AnimateTransformElement"
+			"cite": "https://w3c.github.io/svgwg/specs/animations/#AnimateTransformElement"
 		},
 		{
 			"name": "svg:circle",
@@ -56402,7 +56402,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/shapes.html#CircleElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/shapes.html#CircleElement"
 		},
 		{
 			"name": "svg:clipPath",
@@ -56653,7 +56653,7 @@
 					"nonStandard": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#DefsElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#DefsElement"
 		},
 		{
 			"name": "svg:desc",
@@ -56690,7 +56690,7 @@
 				]
 			},
 			"attributes": {},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#DescElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#DescElement"
 		},
 		{
 			"name": "svg:discard",
@@ -56867,7 +56867,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/shapes.html#EllipseElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/shapes.html#EllipseElement"
 		},
 		{
 			"name": "svg:feBlend",
@@ -59689,7 +59689,7 @@
 				]
 			},
 			"attributes": {},
-			"cite": "https://svgwg.org/svg2-draft/embedded.html#ForeignObjectElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/embedded.html#ForeignObjectElement"
 		},
 		{
 			"name": "svg:g",
@@ -59820,7 +59820,7 @@
 				]
 			},
 			"attributes": {},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#GElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#GElement"
 		},
 		{
 			"name": "svg:image",
@@ -59988,7 +59988,7 @@
 					}
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/embedded.html#ImageElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/embedded.html#ImageElement"
 		},
 		{
 			"name": "svg:line",
@@ -60135,7 +60135,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/shapes.html#LineElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/shapes.html#LineElement"
 		},
 		{
 			"name": "svg:linearGradient",
@@ -60295,7 +60295,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/pservers.html#LinearGradientElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/pservers.html#LinearGradientElement"
 		},
 		{
 			"name": "svg:marker",
@@ -60483,7 +60483,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/painting.html#MarkerElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerElement"
 		},
 		{
 			"name": "svg:mask",
@@ -60673,7 +60673,7 @@
 				]
 			},
 			"attributes": {},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#MetadataElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#MetadataElement"
 		},
 		{
 			"name": "svg:mpath",
@@ -60715,7 +60715,7 @@
 					"type": "URL"
 				}
 			},
-			"cite": "https://svgwg.org/specs/animations/#MPathElement"
+			"cite": "https://w3c.github.io/svgwg/specs/animations/#MPathElement"
 		},
 		{
 			"name": "svg:path",
@@ -60844,7 +60844,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/paths.html#PathElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/paths.html#PathElement"
 		},
 		{
 			"name": "svg:pattern",
@@ -61026,7 +61026,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/pservers.html#PatternElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElement"
 		},
 		{
 			"name": "svg:polygon",
@@ -61157,7 +61157,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/shapes.html#PolygonElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/shapes.html#PolygonElement"
 		},
 		{
 			"name": "svg:polyline",
@@ -61288,7 +61288,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/shapes.html#PolylineElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/shapes.html#PolylineElement"
 		},
 		{
 			"name": "svg:radialGradient",
@@ -61456,7 +61456,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/pservers.html#RadialGradientElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElement"
 		},
 		{
 			"name": "svg:rect",
@@ -61589,7 +61589,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/shapes.html#RectElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/shapes.html#RectElement"
 		},
 		{
 			"name": "svg:script",
@@ -61672,7 +61672,7 @@
 					"defaultValue": "application/ecmascript"
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/interact.html#ScriptElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElement"
 		},
 		{
 			"name": "svg:set",
@@ -61728,7 +61728,7 @@
 					"type": "NoEmptyAny"
 				}
 			},
-			"cite": "https://svgwg.org/specs/animations/#SetElement"
+			"cite": "https://w3c.github.io/svgwg/specs/animations/#SetElement"
 		},
 		{
 			"name": "svg:stop",
@@ -61851,7 +61851,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/pservers.html#StopElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopElement"
 		},
 		{
 			"name": "svg:style",
@@ -61900,7 +61900,7 @@
 					"defaultValue": "text/css"
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/styling.html#StyleElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElement"
 		},
 		{
 			"name": "svg:svg",
@@ -62076,7 +62076,7 @@
 					"obsolete": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#SVGElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#SVGElement"
 		},
 		{
 			"name": "svg:switch",
@@ -62197,7 +62197,7 @@
 				]
 			},
 			"attributes": {},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#SwitchElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#SwitchElement"
 		},
 		{
 			"name": "svg:symbol",
@@ -62286,7 +62286,7 @@
 					"type": "<view-box>"
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#SymbolElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#SymbolElement"
 		},
 		{
 			"name": "svg:text",
@@ -62446,7 +62446,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/text.html#TextElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/text.html#TextElement"
 		},
 		{
 			"name": "svg:textPath",
@@ -62623,7 +62623,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/text.html#TextPathElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/text.html#TextPathElement"
 		},
 		{
 			"name": "svg:title",
@@ -62660,7 +62660,7 @@
 				]
 			},
 			"attributes": {},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#TitleElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#TitleElement"
 		},
 		{
 			"name": "svg:tspan",
@@ -62816,7 +62816,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/text.html#TextElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/text.html#TextElement"
 		},
 		{
 			"name": "svg:use",
@@ -62945,7 +62945,7 @@
 					"type": "URL"
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#UseElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#UseElement"
 		},
 		{
 			"name": "svg:view",
@@ -63005,7 +63005,7 @@
 					"obsolete": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/linking.html#ViewElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/linking.html#ViewElement"
 		}
 	]
 }

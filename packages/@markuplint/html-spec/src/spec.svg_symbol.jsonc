@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/struct.html#SymbolElement
+// https://w3c.github.io/svgwg/svg2-draft/struct.html#SymbolElement
 // https://www.w3.org/TR/svg-aam/#role-map-symbol
 {
 	"contentModel": {
@@ -47,16 +47,16 @@
 		"#SVGPresentationAttrs": ["x", "y", "width", "height"]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/coords.html#PreserveAspectRatioAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/coords.html#PreserveAspectRatioAttribute
 		"preserveAspectRatio": {
 			"type": "<preserve-aspect-ratio>",
 			"defaultValue": "xMidYMid meet"
 		},
-		// https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute
 		"viewBox": {
 			"type": "<view-box>"
 		},
-		// https://svgwg.org/svg2-draft/struct.html#SymbolElementRefXAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#SymbolElementRefXAttribute
 		"refX": {
 			"type": [
 				"<svg-length>",
@@ -67,7 +67,7 @@
 				}
 			]
 		},
-		// https://svgwg.org/svg2-draft/struct.html#SymbolElementRefYAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#SymbolElementRefYAttribute
 		"refY": {
 			"type": [
 				"<svg-length>",

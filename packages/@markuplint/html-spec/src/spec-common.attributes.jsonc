@@ -964,14 +964,14 @@
 		}
 	},
 	"#SVGAnimationAdditionAttrs": {
-		// https://svgwg.org/specs/animations/#AdditiveAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#AdditiveAttribute
 		"additive": {
 			"type": {
 				"enum": ["replace", "sum"]
 			},
 			"defaultValue": "replace"
 		},
-		// https://svgwg.org/specs/animations/#AccumulateAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#AccumulateAttribute
 		"accumulate": {
 			"type": {
 				"enum": ["none", "sum"]
@@ -980,7 +980,7 @@
 		}
 	},
 	"#SVGAnimationAttributeTargetAttrs": {
-		// https://svgwg.org/specs/animations/#AttributeNameAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#AttributeNameAttribute
 		"attributeName": {
 			"type": "XMLName"
 		},
@@ -994,37 +994,37 @@
 		}
 	},
 	"#SVGAnimationEventAttrs": {
-		// https://svgwg.org/svg2-draft/interact.html#OnBeginEventAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/interact.html#OnBeginEventAttribute
 		"onbegin": {
 			"type": "FunctionBody"
 		},
-		// https://svgwg.org/svg2-draft/interact.html#OnEndEventAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/interact.html#OnEndEventAttribute
 		"onend": {
 			"type": "FunctionBody"
 		},
-		// https://svgwg.org/svg2-draft/interact.html#OnRepeatEventAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/interact.html#OnRepeatEventAttribute
 		"onrepeat": {
 			"type": "FunctionBody"
 		}
 	},
 	"#SVGAnimationTargetElementAttrs": {
-		// https://svgwg.org/specs/animations/#HrefAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#HrefAttribute
 		"href": {
 			"type": "URL"
 		},
-		// https://svgwg.org/svg2-draft/linking.html#XLinkHrefAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/linking.html#XLinkHrefAttribute
 		"xlink:href": {
 			"type": "URL",
 			"deprecated": true
 		}
 	},
 	"#SVGAnimationTimingAttrs": {
-		// https://svgwg.org/specs/animations/#BeginAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#BeginAttribute
 		"begin": {
 			"type": "<begin-value-list>",
 			"defaultValue": "0s"
 		},
-		// https://svgwg.org/specs/animations/#DurAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#DurAttribute
 		"dur": {
 			"type": [
 				"<clock-value>",
@@ -1034,27 +1034,27 @@
 			],
 			"defaultValue": "indefinite"
 		},
-		// https://svgwg.org/specs/animations/#EndAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#EndAttribute
 		"end": {
 			"type": "<end-value-list>"
 		},
-		// https://svgwg.org/specs/animations/#MinAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#MinAttribute
 		"min": {
 			"type": "<clock-value>",
 			"defaultValue": "0s"
 		},
-		// https://svgwg.org/specs/animations/#MaxAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#MaxAttribute
 		"max": {
 			"type": "<clock-value>"
 		},
-		// https://svgwg.org/specs/animations/#RestartAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#RestartAttribute
 		"restart": {
 			"type": {
 				"enum": ["always", "whenNotActive", "never"]
 			},
 			"defaultValue": "always"
 		},
-		// https://svgwg.org/specs/animations/#RepeatCountAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#RepeatCountAttribute
 		"repeatCount": {
 			"type": [
 				"<number>",
@@ -1063,7 +1063,7 @@
 				}
 			]
 		},
-		// https://svgwg.org/specs/animations/#RepeatDurAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#RepeatDurAttribute
 		"repeatDur": {
 			"type": [
 				"<clock-value>",
@@ -1072,7 +1072,7 @@
 				}
 			]
 		},
-		// https://svgwg.org/specs/animations/#FillAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#FillAttribute
 		"fill": {
 			"type": {
 				"enum": ["freeze", "remove"]
@@ -1081,34 +1081,34 @@
 		}
 	},
 	"#SVGAnimationValueAttrs": {
-		// https://svgwg.org/specs/animations/#CalcModeAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#CalcModeAttribute
 		"calcMode": {
 			"type": {
 				"enum": ["discrete", "linear", "paced", "spline"]
 			},
 			"defaultValue": "linear"
 		},
-		// https://svgwg.org/specs/animations/#ValuesAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#ValuesAttribute
 		"values": {
 			"type": "<list-of-value>"
 		},
-		// https://svgwg.org/specs/animations/#KeyTimesAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#KeyTimesAttribute
 		"keyTimes": {
 			"type": "<key-times>"
 		},
-		// https://svgwg.org/specs/animations/#KeySplinesAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#KeySplinesAttribute
 		"keySplines": {
 			"type": "<key-splines>"
 		},
-		// https://svgwg.org/specs/animations/#FromAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#FromAttribute
 		"from": {
 			"type": "<animatable-value>"
 		},
-		// https://svgwg.org/specs/animations/#ToAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#ToAttribute
 		"to": {
 			"type": "<animatable-value>"
 		},
-		// https://svgwg.org/specs/animations/#ByAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#ByAttribute
 		"by": {
 			"type": "<animatable-value>"
 		},
@@ -1135,7 +1135,7 @@
 		}
 	},
 	"#SVGConditionalProcessingAttrs": {
-		// https://svgwg.org/svg2-draft/struct.html#RequiredExtensionsAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#RequiredExtensionsAttribute
 		"requiredExtensions": {
 			"type": {
 				"token": "URL",
@@ -1143,7 +1143,7 @@
 				"separator": "space"
 			}
 		},
-		// https://svgwg.org/svg2-draft/struct.html#SystemLanguageAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#SystemLanguageAttribute
 		"systemLanguage": {
 			"type": {
 				"token": "BCP47",
@@ -1151,7 +1151,7 @@
 				"separator": "comma"
 			}
 		},
-		// https://svgwg.org/svg2-draft/changes.html#structure
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"requiredFeatures": {
 			"type": "<list-of-svg-feature-string>",
@@ -1159,27 +1159,27 @@
 		}
 	},
 	"#SVGCoreAttrs": {
-		// https://svgwg.org/svg2-draft/struct.html#IDAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#IDAttribute
 		"id": {
 			"type": "DOMID"
 		},
-		// https://svgwg.org/svg2-draft/struct.html#SVGElementTabindexAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#SVGElementTabindexAttribute
 		"tabindex": {
 			"type": "TabIndex"
 		},
-		// https://svgwg.org/svg2-draft/struct.html#SVGElementAutofocusAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#SVGElementAutofocusAttribute
 		"autofocus": {
 			"type": "Boolean"
 		},
-		// https://svgwg.org/svg2-draft/struct.html#LangAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#LangAttribute
 		"lang": {
 			"type": "BCP47"
 		},
-		// https://svgwg.org/svg2-draft/styling.html#ClassAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/styling.html#ClassAttribute
 		"class": {
 			"type": "Any"
 		},
-		// https://svgwg.org/svg2-draft/styling.html#StyleAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleAttribute
 		"style": {
 			"type": "<css-declaration-list>"
 		},
@@ -1188,7 +1188,7 @@
 			"type": "URL",
 			"ineffective": ":not(:root)"
 		},
-		// https://svgwg.org/svg2-draft/struct.html#WhitespaceProcessingXMLSpaceAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#WhitespaceProcessingXMLSpaceAttribute
 		"xml:space": {
 			"type": {
 				"enum": ["default", "preserve"]
@@ -1196,14 +1196,14 @@
 			"defaultValue": "default",
 			"deprecated": true
 		},
-		// https://svgwg.org/svg2-draft/struct.html#LangSpaceAttrs
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#LangSpaceAttrs
 		// > If both the ‘lang’ attribute in no namespace and the ‘lang’ attribute in the XML namespace are specified on the same element, they must have exactly the same value when compared in an ASCII case-insensitive manner.
-		// @see https://svgwg.org/svg2-draft/struct.html#LangSpaceAttrs
+		// @see https://w3c.github.io/svgwg/svg2-draft/struct.html#LangSpaceAttrs
 		"xml:lang": {
 			"type": "BCP47",
 			"sameValueAs": "lang"
 		},
-		// https://svgwg.org/svg2-draft/changes.html#structure
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"xml:base": {
 			"type": "URL",
@@ -1296,49 +1296,49 @@
 		}
 	},
 	"#SVGPresentationAttrs": {
-		// https://svgwg.org/svg2-draft/geometry.html#CxProperty
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#CxProperty
 		"cx": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#CyProperty
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#CyProperty
 		"cy": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#Sizing
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#Sizing
 		"height": {
 			"type": ["<svg-length>", "<'height'>"],
 			"defaultValue": "auto",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#Sizing
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#Sizing
 		"width": {
 			"type": ["<svg-length>", "<'width'>"],
 			"defaultValue": "auto",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#XProperty
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#XProperty
 		"x": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#YProperty
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#YProperty
 		"y": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#RProperty
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#RProperty
 		"r": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#RxProperty
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#RxProperty
 		"rx": {
 			"type": [
 				"<svg-length>",
@@ -1350,7 +1350,7 @@
 			"defaultValue": "auto",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#RyProperty
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#RyProperty
 		"ry": {
 			"type": [
 				"<svg-length>",
@@ -1362,7 +1362,7 @@
 			"defaultValue": "auto",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/paths.html#DProperty
+		// https://w3c.github.io/svgwg/svg2-draft/paths.html#DProperty
 		"d": {
 			"type": "<svg-path>",
 			"defaultValue": "none"
@@ -1379,12 +1379,12 @@
 			"defaultValue": "50%, 50%",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#PatternElementPatternTransformAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementPatternTransformAttribute
 		"patternTransform": {
 			"type": "<transform-list>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#LinearGradientElementGradientTransformAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#LinearGradientElementGradientTransformAttribute
 		"gradientTransform": {
 			"type": "<transform-list>",
 			"animatable": true
@@ -1418,7 +1418,7 @@
 			"type": "<color>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#ColorInterpolationProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#ColorInterpolationProperty
 		"color-interpolation": {
 			"type": {
 				"enum": ["auto", "sRGB", "linearRGB"],
@@ -1458,19 +1458,19 @@
 			"defaultValue": "auto",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#FillProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#FillProperty
 		"fill": {
 			"type": "<'fill'>",
 			"defaultValue": "black",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#FillOpacityProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#FillOpacityProperty
 		"fill-opacity": {
 			"type": "<'fill-opacity'>",
 			"defaultValue": "1",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#FillRuleProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#FillRuleProperty
 		"fill-rule": {
 			"type": "<'fill-rule'>",
 			"defaultValue": "nonzero",
@@ -1540,14 +1540,14 @@
 			"defaultValue": "normal",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#GlyphOrientationHorizontalProperty
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#GlyphOrientationHorizontalProperty
 		"glyph-orientation-horizontal": {
 			"type": "<'glyph-orientation-horizontal'>",
 			"defaultValue": "0deg",
 			"obsolete": true
 		},
 		// https://drafts.csswg.org/css-writing-modes-4/#glyph-orientation
-		// https://svgwg.org/svg2-draft/text.html#GlyphOrientationVerticalProperty
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#GlyphOrientationVerticalProperty
 		"glyph-orientation-vertical": {
 			"type": "<'glyph-orientation-vertical'>",
 			"obsolete": true
@@ -1575,24 +1575,24 @@
 			"defaultValue": "white",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#MarkerProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerProperty
 		"marker": {
 			"type": "<'marker'>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#MarkerEndProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerEndProperty
 		"marker-end": {
 			"type": "<'marker-end'>",
 			"defaultValue": "none",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#MarkerMidProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerMidProperty
 		"marker-mid": {
 			"type": "<'marker-mid'>",
 			"defaultValue": "none",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#MarkerStartProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerStartProperty
 		"marker-start": {
 			"type": "<'marker-start'>",
 			"defaultValue": "none",
@@ -1620,7 +1620,7 @@
 			"defaultValue": "visible",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#PaintOrderProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#PaintOrderProperty
 		"paint-order": {
 			"type": "<'paint-order'>",
 			"defaultValue": "normal",
@@ -1632,73 +1632,73 @@
 			"defaultValue": "auto",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#ShapeRenderingProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#ShapeRenderingProperty
 		"shape-rendering": {
 			"type": "<'shape-rendering'>",
 			"defaultValue": "auto",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#StopColorProperty
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopColorProperty
 		"stop-color": {
 			"type": "<'color'>",
 			"defaultValue": "black",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#StopOpacityProperty
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopOpacityProperty
 		"stop-opacity": {
 			"type": "<'opacity'>",
 			"defaultValue": "1",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeProperty
 		"stroke": {
 			"type": "<'stroke'>",
 			"defaultValue": "none",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeDasharrayProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDasharrayProperty
 		"stroke-dasharray": {
 			"type": "<'stroke-dasharray'>",
 			"defaultValue": "none",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeDashoffsetProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashoffsetProperty
 		"stroke-dashoffset": {
 			"type": "<'stroke-dashoffset'>",
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeLinecapProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeLinecapProperty
 		"stroke-linecap": {
 			"type": "<'stroke-linecap'>",
 			"defaultValue": "butt",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeLinejoinProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeLinejoinProperty
 		"stroke-linejoin": {
 			"type": "<'stroke-linejoin'>",
 			"defaultValue": "miter",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeMiterlimitProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeMiterlimitProperty
 		"stroke-miterlimit": {
 			"type": "<'stroke-miterlimit'>",
 			"defaultValue": "4",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeOpacityProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeOpacityProperty
 		"stroke-opacity": {
 			"type": "<'stroke-opacity'>",
 			"defaultValue": "1",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeWidthProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidthProperty
 		"stroke-width": {
 			"type": "<'stroke-width'>",
 			"defaultValue": "1px",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextAnchorProperty
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextAnchorProperty
 		"text-anchor": {
 			"type": "<'text-anchor'>",
 			"defaultValue": "start",
@@ -1709,12 +1709,12 @@
 			"type": "<'text-decoration'>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextOverflowProperty
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextOverflowProperty
 		"text-overflow": {
 			"type": "<'text-overflow'>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#TextRenderingProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#TextRenderingProperty
 		"text-rendering": {
 			"type": "<'text-rendering'>",
 			"defaultValue": "auto",
@@ -1725,7 +1725,7 @@
 			"type": "<'unicode-bidi'>",
 			"defaultValue": "normal"
 		},
-		// https://svgwg.org/svg2-draft/coords.html#VectorEffectProperty
+		// https://w3c.github.io/svgwg/svg2-draft/coords.html#VectorEffectProperty
 		"vector-effect": {
 			"type": {
 				"enum": ["none", "non-scaling-stroke", "non-scaling-size", "non-rotation", "fixed-position"]
@@ -1763,7 +1763,7 @@
 			"animatable": true,
 			"deprecated": true
 		},
-		// https://svgwg.org/svg2-draft/changes.html#color
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#color
 		// SVG 2 removed the chapter that defined the property.
 		"color-profile": {
 			"type": "<'color-profile'>",
@@ -1771,7 +1771,7 @@
 			"animatable": true,
 			"obsolete": true
 		},
-		// https://svgwg.org/svg2-draft/changes.html#painting
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#painting
 		// SVG 2 removed the property (Changes from SVG 1.1).
 		"color-rendering": {
 			"type": "<'color-rendering'>",
@@ -1785,7 +1785,7 @@
 			"defaultValue": "accumulate",
 			"deprecated": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#KerningProperty
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#KerningProperty
 		"kerning": {
 			"type": "<'kerning'>",
 			"defaultValue": "auto",
@@ -1929,17 +1929,17 @@
 		}
 	},
 	"#XLinkAttrs": {
-		// https://svgwg.org/svg2-draft/linking.html#XLinkHrefAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/linking.html#XLinkHrefAttribute
 		"xlink:href": {
 			"type": "URL",
 			"deprecated": true
 		},
-		// https://svgwg.org/svg2-draft/linking.html#XLinkTitleAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/linking.html#XLinkTitleAttribute
 		"xlink:title": {
 			"type": "Any",
 			"deprecated": true
 		},
-		// https://svgwg.org/svg2-draft/changes.html#linking
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#linking
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"xlink:type": {
 			"type": {
@@ -1948,19 +1948,19 @@
 			"defaultValue": "simple",
 			"obsolete": true
 		},
-		// https://svgwg.org/svg2-draft/changes.html#linking
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#linking
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"xlink:role": {
 			"type": "Any",
 			"obsolete": true
 		},
-		// https://svgwg.org/svg2-draft/changes.html#linking
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#linking
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"xlink:arcrole": {
 			"type": "URL",
 			"obsolete": true
 		},
-		// https://svgwg.org/svg2-draft/changes.html#linking
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#linking
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"xlink:show": {
 			"type": {
@@ -1969,7 +1969,7 @@
 			"defaultValue": "replace",
 			"obsolete": true
 		},
-		// https://svgwg.org/svg2-draft/changes.html#linking
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#linking
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"xlink:actuate": {
 			"type": "Any",
