@@ -396,7 +396,7 @@ export function isSvgElement(el: AccnameElement): boolean {
  * through Step 2E of its parent (`handleSvgElement`), which an element exposed
  * as presentational skips.
  *
- * @see https://svgwg.org/svg2-draft/render.html#TermNeverRenderedElement
+ * @see https://w3c.github.io/svgwg/svg2-draft/render.html#TermNeverRenderedElement
  */
 export function isSvgDescriptiveElement(el: AccnameElement): boolean {
 	return isSvgElement(el) && (el.localName === 'title' || el.localName === 'desc');
