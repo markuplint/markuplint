@@ -50,6 +50,7 @@ Markuplint supports parts of [**W3C Selectors Level 4**](https://www.w3.org/TR/s
 | Empty-Value pseudo-class                         | `:blank`                                                                                  | ❌      |
 | User-interaction pseudo-class                    | `:user-invalid`                                                                           | ❌      |
 | Root pseudo-class                                | `:root`                                                                                   | ✅      |
+| Heading pseudo-class                             | `:heading` `:heading(2, 3)`                                                               | ✅      |
 | Empty pseudo-class                               | `:empty`                                                                                  | ❌      |
 | Nth-child pseudo-class                           | `:first-child`                                                                            | ✅      |
 | Nth-child pseudo-class                           | `:nth-child(2)` `:nth-last-child(2)` `:last-child` `:only-child`                          | ❌      |
@@ -67,7 +68,9 @@ Markuplint supports parts of [**W3C Selectors Level 4**](https://www.w3.org/TR/s
 
 </details>
 
-A selector that uses a syntax marked ❌, or gives an extended pseudo-class an argument it does not accept (for example `:aria(foo)` or `:model(foo)`), is reported as an error of the configuration, the same as a selector that cannot be parsed. This applies to every selector the configuration holds, whether in `nodeRules`, `childNodeRules`, `pretenders` or `overrides`, and whether or not the document has an element it would be matched against.
+`:heading()` takes the [HTML computed heading level](https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading-functional): the rank of `h1`–`h6` plus the `headingoffset` of the element and its ancestors (up to a `headingreset`), capped at 9. `aria-level` and `role="heading"` do not count. A level that no heading can have (`:heading(0)`, `:heading(10)`) matches nothing.
+
+A selector that uses a syntax marked ❌, or gives a pseudo-class an argument it does not accept (for example `:aria(foo)`, `:model(foo)` or `:heading(a)`), is reported as an error of the configuration, the same as a selector that cannot be parsed. This applies to every selector the configuration holds, whether in `nodeRules`, `childNodeRules`, `pretenders` or `overrides`, and whether or not the document has an element it would be matched against.
 
 :::tip
 
