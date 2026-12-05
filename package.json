@@ -81,9 +81,9 @@
 		"vscode"
 	],
 	"devDependencies": {
-		"@commitlint/cli": "21.2.4",
-		"@commitlint/config-conventional": "21.2.4",
-		"@commitlint/config-lerna-scopes": "21.2.0",
+		"@commitlint/cli": "21.3.0",
+		"@commitlint/config-conventional": "21.3.0",
+		"@commitlint/config-lerna-scopes": "21.3.0",
 		"cheerio": "1.2.0",
 		"commitizen": "4.3.2",
 		"cz-conventional-changelog": "3.3.0",
