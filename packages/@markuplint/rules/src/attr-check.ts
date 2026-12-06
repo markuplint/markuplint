@@ -10,6 +10,18 @@ import { check, getCandidate } from '@markuplint/types';
 import { createMessageValueExpected } from './create-message.js';
 import { log } from './debug.js';
 
+/**
+ * A value that is nothing but a CSS-wide keyword. CSS ignores the white space of ASCII (not U+00A0 or U+3000, which
+ * `String#trim` takes) and the comments around a keyword, and matches a keyword ASCII case-insensitively.
+ *
+ * @see https://drafts.csswg.org/css-values-4/#common-keywords
+ * @see https://drafts.csswg.org/css-syntax-3/#whitespace
+ */
+const CSS_WIDE_KEYWORD_VALUE = (() => {
+	const ignorable = String.raw`(?:[\t\n\f\r ]|/\*[\s\S]*?\*/)*`;
+	return new RegExp(String.raw`^${ignorable}(?:inherit|initial|unset|revert|revert-layer)${ignorable}$`, 'i');
+})();
+
 type InvalidTYpe = 'non-existent' | 'invalid-value' | 'disallowed-attr';
 
 type Invalid<T extends InvalidTYpe = InvalidTYpe> = {
@@ -83,6 +95,18 @@ export function attrCheck(
 		if (log.enabled) {
 			log('The "%s" attribute uses ConditionalAttributeType[] — unresolved, treating as valid', name);
 		}
+		return false;
+	}
+
+	// A presentation attribute is parsed as a value of its CSS property, and every CSS property accepts the
+	// CSS-wide keywords; the types of the attribute do not list them, so they are accepted here (`d` and the two
+	// transform attributes included: the table of the section maps them to the properties `d` and `transform`).
+	// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes
+	// > These are attributes whose name matches (or is similar to) a given CSS property and whose value is parsed as a
+	// > value of that property.
+	// @see https://drafts.csswg.org/css-cascade-5/#defaulting-keywords
+	// > As specified in CSS Values and Units [css-values-3], all CSS properties can accept these values.
+	if (spec.presentationAttribute && CSS_WIDE_KEYWORD_VALUE.test(value)) {
 		return false;
 	}
 

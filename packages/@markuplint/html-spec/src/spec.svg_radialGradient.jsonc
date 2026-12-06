@@ -63,6 +63,7 @@
 			"font-weight",
 			"glyph-orientation-horizontal",
 			"glyph-orientation-vertical",
+			"gradientTransform",
 			"image-rendering",
 			"isolation",
 			"kerning",
@@ -154,11 +155,6 @@
 				"disallowToSurroundBySpaces": false
 			},
 			"defaultValue": "objectBoundingBox",
-			"animatable": true
-		},
-		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementGradientTransformAttribute
-		"gradientTransform": {
-			"type": "<transform-list>",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementSpreadMethodAttribute

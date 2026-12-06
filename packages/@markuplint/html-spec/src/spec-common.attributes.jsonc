@@ -1299,15 +1299,30 @@
 	// that SVG 2 removed (`color-profile`, `color-rendering`, `glyph-orientation-horizontal`,
 	// `glyph-orientation-vertical`, `kerning`) take it from SVG 1.1, whose tables say "Inherited: yes" as well. The flag
 	// is on every inherited property of this list, with a `defaultValue` or without: `no-default-value` reads it.
+	//
+	// `presentationAttribute: true` is on every entry of this list: a presentation attribute is parsed as a value of its
+	// property, so the CSS-wide keywords pass wherever its type does not list them (`no-invalid-attr-value` reads it).
+	// The attributes of the same name that SVG 2 says are not presentation attributes (`x` and `y` of `text` and
+	// `tspan`, `r` of `radialGradient`, the geometry attributes of the elements that the table of SVG 2 §6.6 does not name)
+	// are not of this list. The properties that SVG 2 removed (above) and `enable-background` are presentation attributes
+	// by the definition of SVG 1.1, which this list keeps for them; `d`, `patternTransform` and `gradientTransform` are
+	// mapped to the properties `d` and `transform` by the table of SVG 2 §6.6.
+	// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes
+	// > These are attributes whose name matches (or is similar to) a given CSS property and whose value is parsed as a
+	// > value of that property.
+	// @see https://drafts.csswg.org/css-cascade-5/#defaulting-keywords
+	// > As specified in CSS Values and Units [css-values-3], all CSS properties can accept these values.
 	"#SVGPresentationAttrs": {
 		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#CxProperty
 		"cx": {
+			"presentationAttribute": true,
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#CyProperty
 		"cy": {
+			"presentationAttribute": true,
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
@@ -1317,24 +1332,28 @@
 		// a negative length or percentage is out of range. No section of the chapter holds that passage, so it is not
 		// quoted here.
 		"height": {
+			"presentationAttribute": true,
 			"type": ["<non-negative-svg-length>", "<'height'>"],
 			"defaultValue": "auto",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#Sizing
 		"width": {
+			"presentationAttribute": true,
 			"type": ["<non-negative-svg-length>", "<'width'>"],
 			"defaultValue": "auto",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#XProperty
 		"x": {
+			"presentationAttribute": true,
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#YProperty
 		"y": {
+			"presentationAttribute": true,
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
@@ -1343,6 +1362,7 @@
 		// > A negative length or percentage for r is invalid
 		// @see https://w3c.github.io/svgwg/svg2-draft/geometry.html#R
 		"r": {
+			"presentationAttribute": true,
 			"type": "<non-negative-svg-length>",
 			"defaultValue": "0",
 			"animatable": true
@@ -1351,6 +1371,7 @@
 		// > A negative length or percentage for rx is invalid
 		// @see https://w3c.github.io/svgwg/svg2-draft/geometry.html#RX
 		"rx": {
+			"presentationAttribute": true,
 			"type": [
 				"<non-negative-svg-length>",
 				{
@@ -1364,6 +1385,7 @@
 		// > A negative length or percentage for ry is invalid
 		// @see https://w3c.github.io/svgwg/svg2-draft/geometry.html#RY
 		"ry": {
+			"presentationAttribute": true,
 			"type": [
 				"<non-negative-svg-length>",
 				{
@@ -1375,51 +1397,60 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/paths.html#DProperty
 		"d": {
+			"presentationAttribute": true,
 			"type": "<svg-path>",
 			"defaultValue": "none"
 		},
 		// https://drafts.csswg.org/css-transforms/#transform-property
 		"transform": {
+			"presentationAttribute": true,
 			"type": "<'transform'>",
 			"defaultValue": "none",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-transforms/#transform-origin-property
 		"transform-origin": {
+			"presentationAttribute": true,
 			"type": "<'transform-origin'>",
 			"defaultValue": "50%, 50%",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementPatternTransformAttribute
 		"patternTransform": {
+			"presentationAttribute": true,
 			"type": "<transform-list>",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#LinearGradientElementGradientTransformAttribute
 		"gradientTransform": {
+			"presentationAttribute": true,
 			"type": "<transform-list>",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-inline-3/#propdef-alignment-baseline
 		"alignment-baseline": {
+			"presentationAttribute": true,
 			"type": "<'alignment-baseline'>",
 			"defaultValue": "baseline",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-inline-3/#propdef-baseline-shift
 		"baseline-shift": {
+			"presentationAttribute": true,
 			"type": "<'baseline-shift'>",
 			"defaultValue": "0",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-masking-1/#propdef-clip-path
 		"clip-path": {
+			"presentationAttribute": true,
 			"type": "<'clip-path'>",
 			"defaultValue": "none",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-masking-1/#propdef-clip-rule
 		"clip-rule": {
+			"presentationAttribute": true,
 			"type": "<'clip-rule'>",
 			"inherited": true,
 			"defaultValue": "nonzero",
@@ -1428,6 +1459,7 @@
 		// https://drafts.csswg.org/css-color-4/#propdef-color
 		// > Initial: CanvasText
 		"color": {
+			"presentationAttribute": true,
 			"type": "<color>",
 			"inherited": true,
 			"defaultValue": "CanvasText",
@@ -1437,6 +1469,7 @@
 		// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#ColorInterpolationProperty
 		// > Value: auto | sRGB | linearRGB | <color-interpolation-method>
 		"color-interpolation": {
+			"presentationAttribute": true,
 			"type": [
 				{
 					"enum": ["auto", "sRGB", "linearRGB"],
@@ -1450,6 +1483,7 @@
 		},
 		// https://drafts.csswg.org/filter-effects-1/#propdef-color-interpolation-filters
 		"color-interpolation-filters": {
+			"presentationAttribute": true,
 			"type": {
 				"enum": ["auto", "sRGB", "linearRGB"],
 				"disallowToSurroundBySpaces": false
@@ -1460,6 +1494,7 @@
 		},
 		// https://drafts.csswg.org/css-ui-4/#propdef-cursor
 		"cursor": {
+			"presentationAttribute": true,
 			"type": "<'cursor'>",
 			"inherited": true,
 			"defaultValue": "auto",
@@ -1467,17 +1502,20 @@
 		},
 		// https://drafts.csswg.org/css-writing-modes-3/#propdef-direction
 		"direction": {
+			"presentationAttribute": true,
 			"type": "<'direction'>",
 			"inherited": true,
 			"defaultValue": "ltr"
 		},
 		// https://drafts.csswg.org/css-display-3/#propdef-display
 		"display": {
+			"presentationAttribute": true,
 			"type": "<'display'>",
 			"defaultValue": "inline"
 		},
 		// https://drafts.csswg.org/css-inline-3/#propdef-dominant-baseline
 		"dominant-baseline": {
+			"presentationAttribute": true,
 			"type": "<'dominant-baseline'>",
 			"inherited": true,
 			"defaultValue": "auto",
@@ -1485,6 +1523,7 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#FillProperty
 		"fill": {
+			"presentationAttribute": true,
 			"type": "<'fill'>",
 			"inherited": true,
 			"defaultValue": "black",
@@ -1492,6 +1531,7 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#FillOpacityProperty
 		"fill-opacity": {
+			"presentationAttribute": true,
 			"type": "<'fill-opacity'>",
 			"inherited": true,
 			"defaultValue": "1",
@@ -1499,6 +1539,7 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#FillRuleProperty
 		"fill-rule": {
+			"presentationAttribute": true,
 			"type": "<'fill-rule'>",
 			"inherited": true,
 			"defaultValue": "nonzero",
@@ -1506,36 +1547,42 @@
 		},
 		// https://drafts.csswg.org/filter-effects-1/#propdef-filter
 		"filter": {
+			"presentationAttribute": true,
 			"type": "<'filter'>",
 			"defaultValue": "none",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/filter-effects-1/#propdef-flood-color
 		"flood-color": {
+			"presentationAttribute": true,
 			"type": "<color>",
 			"defaultValue": "black",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/filter-effects-1/#propdef-flood-opacity
 		"flood-opacity": {
+			"presentationAttribute": true,
 			"type": "<alpha-value>",
 			"defaultValue": "1",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-fonts-4/#propdef-font
 		"font": {
+			"presentationAttribute": true,
 			"type": "<'font'>",
 			"inherited": true,
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-fonts-4/#propdef-font-family
 		"font-family": {
+			"presentationAttribute": true,
 			"type": "<'font-family'>",
 			"inherited": true,
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-fonts-5/#descdef-font-face-font-size
 		"font-size": {
+			"presentationAttribute": true,
 			"type": "<svg-font-size>",
 			"inherited": true,
 			"defaultValue": "medium",
@@ -1543,6 +1590,7 @@
 		},
 		// https://drafts.csswg.org/css-fonts-5/#propdef-font-size-adjust
 		"font-size-adjust": {
+			"presentationAttribute": true,
 			"type": "<svg-font-size-adjust>",
 			"inherited": true,
 			"defaultValue": "none",
@@ -1550,6 +1598,7 @@
 		},
 		// https://drafts.csswg.org/css-fonts-4/#propdef-font-stretch
 		"font-stretch": {
+			"presentationAttribute": true,
 			"type": "<'font-stretch'>",
 			"inherited": true,
 			"defaultValue": "normal",
@@ -1557,6 +1606,7 @@
 		},
 		// https://drafts.csswg.org/css-fonts-4/#propdef-font-style
 		"font-style": {
+			"presentationAttribute": true,
 			"type": "<'font-style'>",
 			"inherited": true,
 			"defaultValue": "normal",
@@ -1564,6 +1614,7 @@
 		},
 		// https://drafts.csswg.org/css-fonts-4/#propdef-font-variant
 		"font-variant": {
+			"presentationAttribute": true,
 			"type": "<'font-variant'>",
 			"inherited": true,
 			"defaultValue": "normal",
@@ -1571,6 +1622,7 @@
 		},
 		// https://drafts.csswg.org/css-fonts-4/#propdef-font-weight
 		"font-weight": {
+			"presentationAttribute": true,
 			"type": "<'font-weight'>",
 			"inherited": true,
 			"defaultValue": "normal",
@@ -1578,6 +1630,7 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/text.html#GlyphOrientationHorizontalProperty
 		"glyph-orientation-horizontal": {
+			"presentationAttribute": true,
 			"type": "<'glyph-orientation-horizontal'>",
 			"inherited": true,
 			"defaultValue": "0deg",
@@ -1586,12 +1639,14 @@
 		// https://drafts.csswg.org/css-writing-modes-4/#glyph-orientation
 		// https://w3c.github.io/svgwg/svg2-draft/text.html#GlyphOrientationVerticalProperty
 		"glyph-orientation-vertical": {
+			"presentationAttribute": true,
 			"type": "<'glyph-orientation-vertical'>",
 			"inherited": true,
 			"obsolete": true
 		},
 		// https://drafts.csswg.org/css-images-3/#propdef-image-rendering
 		"image-rendering": {
+			"presentationAttribute": true,
 			"type": "<'image-rendering'>",
 			"inherited": true,
 			"defaultValue": "auto",
@@ -1599,11 +1654,13 @@
 		},
 		// https://drafts.csswg.org/compositing-2/#propdef-isolation
 		"isolation": {
+			"presentationAttribute": true,
 			"type": "<'isolation'>",
 			"defaultValue": "auto"
 		},
 		// https://drafts.csswg.org/css-text-3/#propdef-letter-spacing
 		"letter-spacing": {
+			"presentationAttribute": true,
 			"type": "<'letter-spacing'>",
 			"inherited": true,
 			"defaultValue": "normal",
@@ -1611,18 +1668,21 @@
 		},
 		// https://drafts.csswg.org/filter-effects-1/#propdef-lighting-color
 		"lighting-color": {
+			"presentationAttribute": true,
 			"type": "<color>",
 			"defaultValue": "white",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerProperty
 		"marker": {
+			"presentationAttribute": true,
 			"type": "<'marker'>",
 			"inherited": true,
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerEndProperty
 		"marker-end": {
+			"presentationAttribute": true,
 			"type": "<'marker-end'>",
 			"inherited": true,
 			"defaultValue": "none",
@@ -1630,6 +1690,7 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerMidProperty
 		"marker-mid": {
+			"presentationAttribute": true,
 			"type": "<'marker-mid'>",
 			"inherited": true,
 			"defaultValue": "none",
@@ -1637,6 +1698,7 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerStartProperty
 		"marker-start": {
+			"presentationAttribute": true,
 			"type": "<'marker-start'>",
 			"inherited": true,
 			"defaultValue": "none",
@@ -1644,30 +1706,35 @@
 		},
 		// https://drafts.csswg.org/css-masking-1/#propdef-mask
 		"mask": {
+			"presentationAttribute": true,
 			"type": "<'mask'>",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-masking-1/#propdef-mask-type
 		// > Initial: luminance
 		"mask-type": {
+			"presentationAttribute": true,
 			"type": "<'mask-type'>",
 			"defaultValue": "luminance",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-color-4/#propdef-opacity
 		"opacity": {
+			"presentationAttribute": true,
 			"type": "<alpha-value>",
 			"defaultValue": "1",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-overflow-3/#propdef-overflow
 		"overflow": {
+			"presentationAttribute": true,
 			"type": "<'overflow'>",
 			"defaultValue": "visible",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#PaintOrderProperty
 		"paint-order": {
+			"presentationAttribute": true,
 			"type": "<'paint-order'>",
 			"inherited": true,
 			"defaultValue": "normal",
@@ -1675,6 +1742,7 @@
 		},
 		// https://drafts.csswg.org/css-ui-4/#propdef-pointer-events
 		"pointer-events": {
+			"presentationAttribute": true,
 			"type": "<'pointer-events'>",
 			"inherited": true,
 			"defaultValue": "auto",
@@ -1682,6 +1750,7 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#ShapeRenderingProperty
 		"shape-rendering": {
+			"presentationAttribute": true,
 			"type": "<'shape-rendering'>",
 			"inherited": true,
 			"defaultValue": "auto",
@@ -1689,18 +1758,21 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopColorProperty
 		"stop-color": {
+			"presentationAttribute": true,
 			"type": "<'color'>",
 			"defaultValue": "black",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopOpacityProperty
 		"stop-opacity": {
+			"presentationAttribute": true,
 			"type": "<'opacity'>",
 			"defaultValue": "1",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeProperty
 		"stroke": {
+			"presentationAttribute": true,
 			"type": "<'stroke'>",
 			"inherited": true,
 			"defaultValue": "none",
@@ -1710,6 +1782,7 @@
 		// > If any value in the list is negative, the <dasharray> value is invalid.
 		// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashing
 		"stroke-dasharray": {
+			"presentationAttribute": true,
 			"type": "<svg-stroke-dasharray>",
 			"inherited": true,
 			"defaultValue": "none",
@@ -1717,6 +1790,7 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashoffsetProperty
 		"stroke-dashoffset": {
+			"presentationAttribute": true,
 			"type": "<'stroke-dashoffset'>",
 			"inherited": true,
 			"defaultValue": "0",
@@ -1724,6 +1798,7 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeLinecapProperty
 		"stroke-linecap": {
+			"presentationAttribute": true,
 			"type": "<'stroke-linecap'>",
 			"inherited": true,
 			"defaultValue": "butt",
@@ -1731,6 +1806,7 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeLinejoinProperty
 		"stroke-linejoin": {
+			"presentationAttribute": true,
 			"type": "<'stroke-linejoin'>",
 			"inherited": true,
 			"defaultValue": "miter",
@@ -1738,6 +1814,7 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeMiterlimitProperty
 		"stroke-miterlimit": {
+			"presentationAttribute": true,
 			"type": "<'stroke-miterlimit'>",
 			"inherited": true,
 			"defaultValue": "4",
@@ -1745,6 +1822,7 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeOpacityProperty
 		"stroke-opacity": {
+			"presentationAttribute": true,
 			"type": "<'stroke-opacity'>",
 			"inherited": true,
 			"defaultValue": "1",
@@ -1754,6 +1832,7 @@
 		// > A negative value is invalid.
 		// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth
 		"stroke-width": {
+			"presentationAttribute": true,
 			"type": "<svg-stroke-width>",
 			"inherited": true,
 			"defaultValue": "1px",
@@ -1761,6 +1840,7 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextAnchorProperty
 		"text-anchor": {
+			"presentationAttribute": true,
 			"type": "<'text-anchor'>",
 			"inherited": true,
 			"defaultValue": "start",
@@ -1768,6 +1848,7 @@
 		},
 		// https://drafts.csswg.org/css-text-decor-4/#propdef-text-decoration
 		"text-decoration": {
+			"presentationAttribute": true,
 			"type": "<'text-decoration'>",
 			"animatable": true
 		},
@@ -1776,12 +1857,14 @@
 		// > Initial: clip
 		// @see https://drafts.csswg.org/css-overflow-3/#propdef-text-overflow
 		"text-overflow": {
+			"presentationAttribute": true,
 			"type": "<'text-overflow'>",
 			"defaultValue": "clip",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#TextRenderingProperty
 		"text-rendering": {
+			"presentationAttribute": true,
 			"type": "<'text-rendering'>",
 			"inherited": true,
 			"defaultValue": "auto",
@@ -1789,11 +1872,13 @@
 		},
 		// https://drafts.csswg.org/css-writing-modes-3/#propdef-unicode-bidi
 		"unicode-bidi": {
+			"presentationAttribute": true,
 			"type": "<'unicode-bidi'>",
 			"defaultValue": "normal"
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/coords.html#VectorEffectProperty
 		"vector-effect": {
+			"presentationAttribute": true,
 			"type": {
 				"enum": ["none", "non-scaling-stroke", "non-scaling-size", "non-rotation", "fixed-position"]
 			},
@@ -1802,6 +1887,7 @@
 		},
 		// https://drafts.csswg.org/css-display-3/#propdef-visibility
 		"visibility": {
+			"presentationAttribute": true,
 			"type": "<'visibility'>",
 			"inherited": true,
 			"defaultValue": "visible",
@@ -1809,6 +1895,7 @@
 		},
 		// https://www.w3.org/TR/css-text-3/#white-space-property
 		"white-space": {
+			"presentationAttribute": true,
 			"type": "<'white-space'>",
 			"inherited": true,
 			"defaultValue": "normal",
@@ -1816,6 +1903,7 @@
 		},
 		// https://drafts.csswg.org/css-text-3/#propdef-word-spacing
 		"word-spacing": {
+			"presentationAttribute": true,
 			"type": "<'word-spacing'>",
 			"inherited": true,
 			"defaultValue": "normal",
@@ -1823,12 +1911,14 @@
 		},
 		// https://drafts.csswg.org/css-writing-modes-4/#propdef-writing-mode
 		"writing-mode": {
+			"presentationAttribute": true,
 			"type": "<'writing-mode'>",
 			"inherited": true,
 			"defaultValue": "horizontal-tb"
 		},
 		// https://drafts.csswg.org/css-masking-1/#clip-property
 		"clip": {
+			"presentationAttribute": true,
 			"type": "<'clip'>",
 			"defaultValue": "auto",
 			"animatable": true,
@@ -1837,6 +1927,7 @@
 		// https://w3c.github.io/svgwg/svg2-draft/changes.html#color
 		// SVG 2 removed the chapter that defined the property.
 		"color-profile": {
+			"presentationAttribute": true,
 			"type": "<'color-profile'>",
 			"inherited": true,
 			"defaultValue": "auto",
@@ -1846,6 +1937,7 @@
 		// https://w3c.github.io/svgwg/svg2-draft/changes.html#painting
 		// SVG 2 removed the property (Changes from SVG 1.1).
 		"color-rendering": {
+			"presentationAttribute": true,
 			"type": "<'color-rendering'>",
 			"inherited": true,
 			"defaultValue": "auto",
@@ -1854,12 +1946,14 @@
 		},
 		// https://drafts.csswg.org/filter-effects-1/#AccessBackgroundImage
 		"enable-background": {
+			"presentationAttribute": true,
 			"type": "<'enable-background'>",
 			"defaultValue": "accumulate",
 			"deprecated": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/text.html#KerningProperty
 		"kerning": {
+			"presentationAttribute": true,
 			"type": "<'kerning'>",
 			"inherited": true,
 			"defaultValue": "auto",

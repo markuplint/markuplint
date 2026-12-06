@@ -51,6 +51,20 @@ description: 属性の値が仕様(あるいはカスタムルール)が要求�
 
 `v`フラグはフラグなしより厳格なため、フラグなしでは有効なパターンが報告されることがあります。たとえば、文字クラスの末尾のハイフンはエスケープが必要です。`[\w.-]+`ではなく`[\w.\-]+`と書いてください。
 
+### SVGのプレゼンテーション属性 {#svg-presentation-attributes}
+
+SVGのプレゼンテーション属性（`fill`、`stroke-width`、`opacity`、`circle`の`r`など）は、その型が許す値に加えて、CSS全体キーワードの`inherit`、`initial`、`unset`、`revert`、`revert-layer`を、大文字・小文字を問わず、前後の空白があっても受け入れます。値はCSSプロパティの値として解析され、どのCSSプロパティもこれらを受け入れるためです。
+
+> These are attributes whose name matches (or is similar to) a given CSS property and whose value is parsed as a value of that property.
+
+[SVG 2](https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes)より引用
+
+> As specified in CSS Values and Units [css-values-3], all CSS properties can accept these values.
+
+[CSS Cascading and Inheritance Level 5](https://drafts.csswg.org/css-cascade-5/#defaulting-keywords)より引用
+
+SVGがプレゼンテーション属性としていない同名の属性は、これらを受け入れません。`text`と`pattern`の`x`、`radialGradient`の`r`、アニメーションの属性（`freeze`または`remove`）である`animate`の`fill`がその例です。
+
 ### `allowAttrs`オプションの設定 {#setting-allow-attrs-option}
 
 [`no-unknown-attr`](/docs/rules/no-unknown-attr#setting-allow-attrs-option)が受け取る同名のオプションと同じ形式です。このルールは、そこで指定された`value`の型・パターンを使って属性値を検証します。両方のルールに同じ`allowAttrs`を設定してください。

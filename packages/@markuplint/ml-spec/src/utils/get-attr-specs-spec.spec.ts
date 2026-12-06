@@ -14,6 +14,7 @@ describe('getSpec', () => {
 			name: 'x',
 			type: ['<svg-length>', '<percentage>'],
 			animatable: true,
+			presentationAttribute: true,
 		});
 	});
 
@@ -25,6 +26,7 @@ describe('getSpec', () => {
 			name: 'x',
 			type: ['<svg-length>', '<percentage>'],
 			animatable: true,
+			presentationAttribute: true,
 		});
 	});
 

@@ -358,3 +358,25 @@ test.each([
 		expect(violations).toStrictEqual([]);
 	},
 );
+
+// @see https://w3c.github.io/svgwg/specs/animations/#FillAttribute
+test.each([
+	['animate', 21],
+	['set', 17],
+	['animateMotion', 27],
+	['animateTransform', 30],
+])(
+	'[no-default-value-024] the fill of an animation element (%s) is the animation attribute: its initial value is remove',
+	async (name, col) => {
+		const { violations } = await mlRuleTest(rule, `<svg><${name} fill="remove" /><${name} fill="freeze" /></svg>`);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col,
+				raw: 'remove',
+				message: 'It is the default value',
+			},
+		]);
+	},
+);

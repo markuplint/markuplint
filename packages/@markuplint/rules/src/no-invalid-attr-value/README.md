@@ -51,6 +51,20 @@ Cite: [HTML Standard](https://html.spec.whatwg.org/multipage/input.html#compiled
 
 The `v` flag is stricter than the flag-less mode, so a pattern that was valid without it can be reported. For example, a hyphen at the end of a character class must be escaped: write `[\w.\-]+`, not `[\w.-]+`.
 
+### SVG presentation attributes {#svg-presentation-attributes}
+
+A presentation attribute of SVG (`fill`, `stroke-width`, `opacity`, `r` of `circle`, and so on) accepts the CSS-wide keywords `inherit`, `initial`, `unset`, `revert` and `revert-layer`, in any letter case and with white space around them, besides what its type says. The value is parsed as a value of the CSS property, and every CSS property accepts them.
+
+> These are attributes whose name matches (or is similar to) a given CSS property and whose value is parsed as a value of that property.
+
+Cite: [SVG 2](https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes)
+
+> As specified in CSS Values and Units [css-values-3], all CSS properties can accept these values.
+
+Cite: [CSS Cascading and Inheritance Level 5](https://drafts.csswg.org/css-cascade-5/#defaulting-keywords)
+
+An attribute of the same name that SVG does not call a presentation attribute does not accept them: `x` of `text` and `pattern`, `r` of `radialGradient`, and `fill` of `animate`, which is the animation attribute (`freeze` or `remove`).
+
 ### Setting `allowAttrs` option {#setting-allow-attrs-option}
 
 Shares its shape with [`no-unknown-attr`](/docs/rules/no-unknown-attr#setting-allow-attrs-option)'s option of the same name. This rule uses the `value` type/pattern given there to validate the attribute's value; set the same `allowAttrs` on both rules so the two stay in sync.

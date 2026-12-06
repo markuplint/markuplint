@@ -87,6 +87,7 @@
 			"opacity",
 			"overflow",
 			"paint-order",
+			"patternTransform",
 			"pointer-events",
 			"shape-rendering",
 			"stop-color",
@@ -167,11 +168,6 @@
 				"disallowToSurroundBySpaces": false
 			},
 			"defaultValue": "userSpaceOnUse",
-			"animatable": true
-		},
-		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementPatternTransformAttribute
-		"patternTransform": {
-			"type": "<transform-list>",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementHrefAttribute

@@ -71,6 +71,10 @@
 					"type": "boolean",
 					"description": "The CSS property that the attribute stands for is inherited: an element that leaves it out takes the value of its parent, so a value equal to the default value is not redundant."
 				},
+				"presentationAttribute": {
+					"type": "boolean",
+					"description": "The attribute is a presentation attribute of SVG: its value is parsed as a value of the CSS property of the same name, so it accepts the CSS-wide keywords (`inherit`, `initial`, `unset`, `revert`, `revert-layer`) besides what its type says."
+				},
 				"animatable": { "type": "boolean" },
 				"experimental": { "type": "boolean" },
 				"nonStandard": {

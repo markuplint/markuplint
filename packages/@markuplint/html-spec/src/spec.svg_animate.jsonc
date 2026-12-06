@@ -41,6 +41,11 @@
 			"nonce",
 			"elementtiming"
 		],
+		// `fill` is not in this list: it is the attribute of `#SVGAnimationTimingAttrs` above, and two specs of one name
+		// merge into one that takes the type and `inherited` of the presentation `fill` (`test/structure.spec.mjs`
+		// holds that no element takes one name from two categories).
+		// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes
+		// > Any element in the SVG namespace except for animation elements, which have a different ‘fill’ attribute.
 		"#SVGPresentationAttrs": [
 			"alignment-baseline",
 			"baseline-shift",
@@ -56,7 +61,6 @@
 			"display",
 			"dominant-baseline",
 			"enable-background",
-			"fill",
 			"fill-opacity",
 			"fill-rule",
 			"filter",

@@ -1050,41 +1050,49 @@
 			},
 			"#SVGPresentationAttrs": {
 				"cx": {
+					"presentationAttribute": true,
 					"type": ["<svg-length>", "<percentage>"],
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"cy": {
+					"presentationAttribute": true,
 					"type": ["<svg-length>", "<percentage>"],
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"height": {
+					"presentationAttribute": true,
 					"type": ["<non-negative-svg-length>", "<'height'>"],
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"width": {
+					"presentationAttribute": true,
 					"type": ["<non-negative-svg-length>", "<'width'>"],
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"x": {
+					"presentationAttribute": true,
 					"type": ["<svg-length>", "<percentage>"],
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"y": {
+					"presentationAttribute": true,
 					"type": ["<svg-length>", "<percentage>"],
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"r": {
+					"presentationAttribute": true,
 					"type": "<non-negative-svg-length>",
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"rx": {
+					"presentationAttribute": true,
 					"type": [
 						"<non-negative-svg-length>",
 						{
@@ -1095,6 +1103,7 @@
 					"animatable": true
 				},
 				"ry": {
+					"presentationAttribute": true,
 					"type": [
 						"<non-negative-svg-length>",
 						{
@@ -1105,55 +1114,66 @@
 					"animatable": true
 				},
 				"d": {
+					"presentationAttribute": true,
 					"type": "<svg-path>",
 					"defaultValue": "none"
 				},
 				"transform": {
+					"presentationAttribute": true,
 					"type": "<'transform'>",
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"transform-origin": {
+					"presentationAttribute": true,
 					"type": "<'transform-origin'>",
 					"defaultValue": "50%, 50%",
 					"animatable": true
 				},
 				"patternTransform": {
+					"presentationAttribute": true,
 					"type": "<transform-list>",
 					"animatable": true
 				},
 				"gradientTransform": {
+					"presentationAttribute": true,
 					"type": "<transform-list>",
 					"animatable": true
 				},
 				"alignment-baseline": {
+					"presentationAttribute": true,
 					"type": "<'alignment-baseline'>",
 					"defaultValue": "baseline",
 					"animatable": true
 				},
 				"baseline-shift": {
+					"presentationAttribute": true,
 					"type": "<'baseline-shift'>",
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"clip-path": {
+					"presentationAttribute": true,
 					"type": "<'clip-path'>",
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"clip-rule": {
+					"presentationAttribute": true,
 					"type": "<'clip-rule'>",
 					"inherited": true,
 					"defaultValue": "nonzero",
 					"animatable": true
 				},
 				"color": {
+					"presentationAttribute": true,
 					"type": "<color>",
 					"inherited": true,
 					"defaultValue": "CanvasText",
 					"animatable": true
 				},
 				"color-interpolation": {
+					"presentationAttribute": true,
 					"type": [
 						{
 							"enum": ["auto", "sRGB", "linearRGB"],
@@ -1166,6 +1186,7 @@
 					"animatable": true
 				},
 				"color-interpolation-filters": {
+					"presentationAttribute": true,
 					"type": {
 						"enum": ["auto", "sRGB", "linearRGB"],
 						"disallowToSurroundBySpaces": false
@@ -1175,281 +1196,332 @@
 					"animatable": true
 				},
 				"cursor": {
+					"presentationAttribute": true,
 					"type": "<'cursor'>",
 					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"direction": {
+					"presentationAttribute": true,
 					"type": "<'direction'>",
 					"inherited": true,
 					"defaultValue": "ltr"
 				},
 				"display": {
+					"presentationAttribute": true,
 					"type": "<'display'>",
 					"defaultValue": "inline"
 				},
 				"dominant-baseline": {
+					"presentationAttribute": true,
 					"type": "<'dominant-baseline'>",
 					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"fill": {
+					"presentationAttribute": true,
 					"type": "<'fill'>",
 					"inherited": true,
 					"defaultValue": "black",
 					"animatable": true
 				},
 				"fill-opacity": {
+					"presentationAttribute": true,
 					"type": "<'fill-opacity'>",
 					"inherited": true,
 					"defaultValue": "1",
 					"animatable": true
 				},
 				"fill-rule": {
+					"presentationAttribute": true,
 					"type": "<'fill-rule'>",
 					"inherited": true,
 					"defaultValue": "nonzero",
 					"animatable": true
 				},
 				"filter": {
+					"presentationAttribute": true,
 					"type": "<'filter'>",
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"flood-color": {
+					"presentationAttribute": true,
 					"type": "<color>",
 					"defaultValue": "black",
 					"animatable": true
 				},
 				"flood-opacity": {
+					"presentationAttribute": true,
 					"type": "<alpha-value>",
 					"defaultValue": "1",
 					"animatable": true
 				},
 				"font": {
+					"presentationAttribute": true,
 					"type": "<'font'>",
 					"inherited": true,
 					"animatable": true
 				},
 				"font-family": {
+					"presentationAttribute": true,
 					"type": "<'font-family'>",
 					"inherited": true,
 					"animatable": true
 				},
 				"font-size": {
+					"presentationAttribute": true,
 					"type": "<svg-font-size>",
 					"inherited": true,
 					"defaultValue": "medium",
 					"animatable": true
 				},
 				"font-size-adjust": {
+					"presentationAttribute": true,
 					"type": "<svg-font-size-adjust>",
 					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"font-stretch": {
+					"presentationAttribute": true,
 					"type": "<'font-stretch'>",
 					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"font-style": {
+					"presentationAttribute": true,
 					"type": "<'font-style'>",
 					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"font-variant": {
+					"presentationAttribute": true,
 					"type": "<'font-variant'>",
 					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"font-weight": {
+					"presentationAttribute": true,
 					"type": "<'font-weight'>",
 					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"glyph-orientation-horizontal": {
+					"presentationAttribute": true,
 					"type": "<'glyph-orientation-horizontal'>",
 					"inherited": true,
 					"defaultValue": "0deg",
 					"obsolete": true
 				},
 				"glyph-orientation-vertical": {
+					"presentationAttribute": true,
 					"type": "<'glyph-orientation-vertical'>",
 					"inherited": true,
 					"obsolete": true
 				},
 				"image-rendering": {
+					"presentationAttribute": true,
 					"type": "<'image-rendering'>",
 					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"isolation": {
+					"presentationAttribute": true,
 					"type": "<'isolation'>",
 					"defaultValue": "auto"
 				},
 				"letter-spacing": {
+					"presentationAttribute": true,
 					"type": "<'letter-spacing'>",
 					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"lighting-color": {
+					"presentationAttribute": true,
 					"type": "<color>",
 					"defaultValue": "white",
 					"animatable": true
 				},
 				"marker": {
+					"presentationAttribute": true,
 					"type": "<'marker'>",
 					"inherited": true,
 					"animatable": true
 				},
 				"marker-end": {
+					"presentationAttribute": true,
 					"type": "<'marker-end'>",
 					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"marker-mid": {
+					"presentationAttribute": true,
 					"type": "<'marker-mid'>",
 					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"marker-start": {
+					"presentationAttribute": true,
 					"type": "<'marker-start'>",
 					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"mask": {
+					"presentationAttribute": true,
 					"type": "<'mask'>",
 					"animatable": true
 				},
 				"mask-type": {
+					"presentationAttribute": true,
 					"type": "<'mask-type'>",
 					"defaultValue": "luminance",
 					"animatable": true
 				},
 				"opacity": {
+					"presentationAttribute": true,
 					"type": "<alpha-value>",
 					"defaultValue": "1",
 					"animatable": true
 				},
 				"overflow": {
+					"presentationAttribute": true,
 					"type": "<'overflow'>",
 					"defaultValue": "visible",
 					"animatable": true
 				},
 				"paint-order": {
+					"presentationAttribute": true,
 					"type": "<'paint-order'>",
 					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"pointer-events": {
+					"presentationAttribute": true,
 					"type": "<'pointer-events'>",
 					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"shape-rendering": {
+					"presentationAttribute": true,
 					"type": "<'shape-rendering'>",
 					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"stop-color": {
+					"presentationAttribute": true,
 					"type": "<'color'>",
 					"defaultValue": "black",
 					"animatable": true
 				},
 				"stop-opacity": {
+					"presentationAttribute": true,
 					"type": "<'opacity'>",
 					"defaultValue": "1",
 					"animatable": true
 				},
 				"stroke": {
+					"presentationAttribute": true,
 					"type": "<'stroke'>",
 					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"stroke-dasharray": {
+					"presentationAttribute": true,
 					"type": "<svg-stroke-dasharray>",
 					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"stroke-dashoffset": {
+					"presentationAttribute": true,
 					"type": "<'stroke-dashoffset'>",
 					"inherited": true,
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"stroke-linecap": {
+					"presentationAttribute": true,
 					"type": "<'stroke-linecap'>",
 					"inherited": true,
 					"defaultValue": "butt",
 					"animatable": true
 				},
 				"stroke-linejoin": {
+					"presentationAttribute": true,
 					"type": "<'stroke-linejoin'>",
 					"inherited": true,
 					"defaultValue": "miter",
 					"animatable": true
 				},
 				"stroke-miterlimit": {
+					"presentationAttribute": true,
 					"type": "<'stroke-miterlimit'>",
 					"inherited": true,
 					"defaultValue": "4",
 					"animatable": true
 				},
 				"stroke-opacity": {
+					"presentationAttribute": true,
 					"type": "<'stroke-opacity'>",
 					"inherited": true,
 					"defaultValue": "1",
 					"animatable": true
 				},
 				"stroke-width": {
+					"presentationAttribute": true,
 					"type": "<svg-stroke-width>",
 					"inherited": true,
 					"defaultValue": "1px",
 					"animatable": true
 				},
 				"text-anchor": {
+					"presentationAttribute": true,
 					"type": "<'text-anchor'>",
 					"inherited": true,
 					"defaultValue": "start",
 					"animatable": true
 				},
 				"text-decoration": {
+					"presentationAttribute": true,
 					"type": "<'text-decoration'>",
 					"animatable": true
 				},
 				"text-overflow": {
+					"presentationAttribute": true,
 					"type": "<'text-overflow'>",
 					"defaultValue": "clip",
 					"animatable": true
 				},
 				"text-rendering": {
+					"presentationAttribute": true,
 					"type": "<'text-rendering'>",
 					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"unicode-bidi": {
+					"presentationAttribute": true,
 					"type": "<'unicode-bidi'>",
 					"defaultValue": "normal"
 				},
 				"vector-effect": {
+					"presentationAttribute": true,
 					"type": {
 						"enum": ["none", "non-scaling-stroke", "non-scaling-size", "non-rotation", "fixed-position"]
 					},
@@ -1457,35 +1529,41 @@
 					"animatable": true
 				},
 				"visibility": {
+					"presentationAttribute": true,
 					"type": "<'visibility'>",
 					"inherited": true,
 					"defaultValue": "visible",
 					"animatable": true
 				},
 				"white-space": {
+					"presentationAttribute": true,
 					"type": "<'white-space'>",
 					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"word-spacing": {
+					"presentationAttribute": true,
 					"type": "<'word-spacing'>",
 					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"writing-mode": {
+					"presentationAttribute": true,
 					"type": "<'writing-mode'>",
 					"inherited": true,
 					"defaultValue": "horizontal-tb"
 				},
 				"clip": {
+					"presentationAttribute": true,
 					"type": "<'clip'>",
 					"defaultValue": "auto",
 					"animatable": true,
 					"deprecated": true
 				},
 				"color-profile": {
+					"presentationAttribute": true,
 					"type": "<'color-profile'>",
 					"inherited": true,
 					"defaultValue": "auto",
@@ -1493,6 +1571,7 @@
 					"obsolete": true
 				},
 				"color-rendering": {
+					"presentationAttribute": true,
 					"type": "<'color-rendering'>",
 					"inherited": true,
 					"defaultValue": "auto",
@@ -1500,11 +1579,13 @@
 					"obsolete": true
 				},
 				"enable-background": {
+					"presentationAttribute": true,
 					"type": "<'enable-background'>",
 					"defaultValue": "accumulate",
 					"deprecated": true
 				},
 				"kerning": {
+					"presentationAttribute": true,
 					"type": "<'kerning'>",
 					"inherited": true,
 					"defaultValue": "auto",
@@ -56116,7 +56197,6 @@
 					"display",
 					"dominant-baseline",
 					"enable-background",
-					"fill",
 					"fill-opacity",
 					"fill-rule",
 					"filter",
@@ -60259,6 +60339,7 @@
 					"font-weight",
 					"glyph-orientation-horizontal",
 					"glyph-orientation-vertical",
+					"gradientTransform",
 					"image-rendering",
 					"isolation",
 					"kerning",
@@ -60300,10 +60381,6 @@
 				"#XLinkAttrs": ["xlink:href", "xlink:title"]
 			},
 			"attributes": {
-				"gradientTransform": {
-					"type": "<transform-list>",
-					"animatable": true
-				},
 				"gradientUnits": {
 					"type": {
 						"enum": ["userSpaceOnUse", "objectBoundingBox"],
@@ -60992,6 +61069,7 @@
 					"opacity",
 					"overflow",
 					"paint-order",
+					"patternTransform",
 					"pointer-events",
 					"shape-rendering",
 					"stop-color",
@@ -61034,10 +61112,6 @@
 						"disallowToSurroundBySpaces": false
 					},
 					"defaultValue": "userSpaceOnUse",
-					"animatable": true
-				},
-				"patternTransform": {
-					"type": "<transform-list>",
 					"animatable": true
 				},
 				"patternUnits": {
@@ -61412,6 +61486,7 @@
 					"font-weight",
 					"glyph-orientation-horizontal",
 					"glyph-orientation-vertical",
+					"gradientTransform",
 					"image-rendering",
 					"isolation",
 					"kerning",
@@ -61476,10 +61551,6 @@
 				"fy": {
 					"type": ["<svg-length>", "<percentage>"],
 					"defaultValue": "50%",
-					"animatable": true
-				},
-				"gradientTransform": {
-					"type": "<transform-list>",
 					"animatable": true
 				},
 				"gradientUnits": {
