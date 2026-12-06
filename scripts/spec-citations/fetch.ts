@@ -14,12 +14,35 @@ export type FetchOptions = {
 	readonly delayMs?: number;
 	readonly timeoutMs?: number;
 	readonly concurrency?: number;
+	/**
+	 * A GitHub token, sent to `https://api.github.com/` and to no other host (`headersFor`). Left out, the API is read
+	 * without authentication.
+	 */
+	readonly token?: string | undefined;
 };
+
+const USER_AGENT = 'markuplint-spec-citations (https://github.com/markuplint/markuplint)';
+
+const GITHUB_API = 'https://api.github.com/';
+
+/**
+ * The headers of one request. The token is the credential of the workflow's run, so it goes by the host of the URL:
+ * a specification, a framework's documentation or a raw source file never receives it, and neither does a host that
+ * only starts with the API's name (`https://api.github.com.example/`: the prefix ends at the slash).
+ */
+function headersFor(url: string, token: string | undefined): Record<string, string> {
+	if (!url.startsWith(GITHUB_API)) {
+		return { 'User-Agent': USER_AGENT };
+	}
+	return {
+		'User-Agent': USER_AGENT,
+		Accept: 'application/vnd.github+json',
+		...(token === undefined || token === '' ? {} : { Authorization: `Bearer ${token}` }),
+	};
+}
 
 /** A page that is gone. 403, 429 and the 5xx may pass; these will not. */
 const PERMANENT = new Set([404, 410]);
-
-const USER_AGENT = 'markuplint-spec-citations (https://github.com/markuplint/markuplint)';
 
 const defaultFetch: FetchLike = (url, init) => globalThis.fetch(url, init);
 const defaultSleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
@@ -44,7 +67,14 @@ function describe(error: unknown): string {
  * for a network failure.
  */
 export async function fetchPage(url: string, options: FetchOptions = {}): Promise<PageResult> {
-	const { fetchImpl = defaultFetch, sleep = defaultSleep, retries = 3, delayMs = 1000, timeoutMs = 60_000 } = options;
+	const {
+		fetchImpl = defaultFetch,
+		sleep = defaultSleep,
+		retries = 3,
+		delayMs = 1000,
+		timeoutMs = 60_000,
+		token,
+	} = options;
 	let message = 'no attempt was made';
 	for (let attempt = 1; attempt <= retries; attempt++) {
 		if (attempt > 1) {
@@ -52,7 +82,7 @@ export async function fetchPage(url: string, options: FetchOptions = {}): Promis
 		}
 		try {
 			const response = await fetchImpl(url, {
-				headers: { 'User-Agent': USER_AGENT },
+				headers: headersFor(url, token),
 				signal: AbortSignal.timeout(timeoutMs),
 			});
 			if (response.ok) {

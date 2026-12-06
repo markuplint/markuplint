@@ -111,6 +111,9 @@ export type ProblemKind =
 	| 'index-table-unreadable'
 	| 'index-data-mismatch'
 	| 'section-changed'
+	| 'upstream-settled'
+	| 'upstream-entry-stale'
+	| 'moved-entry-stale'
 	| 'fetch-failed';
 
 export type Problem = {

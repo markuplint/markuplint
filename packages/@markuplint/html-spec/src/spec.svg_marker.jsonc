@@ -160,14 +160,16 @@
 			"defaultValue": "strokeWidth"
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerWidthAttribute
+		// > A negative value is out of range, so the attribute is treated as its initial value
+		// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerElement
 		"markerWidth": {
-			"type": ["<svg-length>", "<percentage>", "<number>"],
+			"type": "<non-negative-svg-length>",
 			"defaultValue": "3",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerHeightAttribute
 		"markerHeight": {
-			"type": ["<svg-length>", "<percentage>", "<number>"],
+			"type": "<non-negative-svg-length>",
 			"defaultValue": "3",
 			"animatable": true
 		},

@@ -183,6 +183,26 @@ function descriptionsOf($: CheerioAPI, block: El): El[] {
 	return descriptions;
 }
 
+/**
+ * The table that defines a property, when `el` is the name in its `Name:` row.
+ *
+ * A property is defined by a table of rows (Name, Value, Initial, …) and its id is on the `Name:` row, which is the
+ * nearest block. Taken alone, that row says which property it is and nothing of what the specification says about
+ * it, so a change of its values or its initial value would never be seen (`color-interpolation` gained
+ * `<color-interpolation-method>` while the watch read it as unchanged). The tables are `table.propdef` in the CSS
+ * specifications and `table.svg-propdef` in SVG 2. Only a `Name:` row stands for the whole table: SVG Animations
+ * defines its attributes in `table.propdef` as well, one attribute to a row under a header row, and the row of an
+ * attribute is the unit that is read, as it was before.
+ */
+function propdefOf($: CheerioAPI, el: El): El | null {
+	const table = $(el).closest('table.propdef, table.svg-propdef')[0];
+	if (table === undefined) {
+		return null;
+	}
+	const first = $(el).closest('tr').children().first();
+	return first.is('th') && /^Name:?$/.test(first.text().trim()) ? table : null;
+}
+
 function headingBefore(page: Page, el: El): El | null {
 	const at = page.order.get(el) ?? 0;
 	let found: El | null = null;
@@ -227,7 +247,7 @@ export function extractSection(page: Page, fragment: string): Section {
 	}
 
 	const algorithm = $(el).closest('div[data-algorithm]')[0];
-	const block = algorithm ?? $(el).closest(BLOCK)[0] ?? el;
+	const block = algorithm ?? propdefOf($, el) ?? $(el).closest(BLOCK)[0] ?? el;
 	const heading = headingBefore(page, el);
 	const context = heading === null ? null : extractHeading($, heading);
 	// SVG 2 gives an element the id of the paragraph that introduces it, and puts what defines it (categories, content

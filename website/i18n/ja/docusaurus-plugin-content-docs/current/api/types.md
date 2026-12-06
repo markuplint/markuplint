@@ -93,7 +93,11 @@
 | `<list-of-lengths>`                | SVGがいくつかの属性                                    |                                                                                                          | ✅       |
 | `<list-of-numbers>`                | SVGがいくつかの属性                                    |                                                                                                          | ✅       |
 | `<list-of-percentages>`            | SVGがいくつかの属性                                    |                                                                                                          | ✅       |
+| `<non-negative-number>`            | SVGの`pathLength`                                      | [SVG](https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute)                             | ✅       |
+| `<non-negative-svg-length>`        | SVGがいくつかの属性（0以上）                           | [SVG](https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)                                            | ✅       |
 | `<number-optional-number>`         | SVGがいくつかの属性                                    |                                                                                                          | ✅       |
+| `<svg-stroke-dasharray>`           | SVGの`stroke-dasharray`                                | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashing)                                | ✅       |
+| `<svg-stroke-width>`               | SVGの`stroke-width`                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth)                                  | ✅       |
 
 また、**[CSSTree](https://github.com/csstree/csstree)**が定義している型を使用できます。
 

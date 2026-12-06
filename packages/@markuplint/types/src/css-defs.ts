@@ -1,6 +1,12 @@
 import { matched } from './match-result.js';
 import type { Defs } from './types.js';
 
+/**
+ * What `<svg-length>` of css-tree is (`<length> | <percentage> | <number>`), limited to 0 or more. The `def` of the
+ * types below share it, so that a fix of the range is one edit.
+ */
+const NON_NEGATIVE_SVG_LENGTH = '<percentage [0,∞]> | <length [0,∞]> | <number [0,∞]>';
+
 export const cssDefs: Defs = {
 	'<css-declaration-list>': {
 		ref: 'https://drafts.csswg.org/css-style-attr/#syntax',
@@ -104,6 +110,91 @@ export const cssDefs: Defs = {
 		},
 	},
 
+	/**
+	 * What `<svg-length>` is, limited to 0 or more: the value of a presentation attribute that the specification
+	 * gives the range `[0,∞]` (`r`, `rx`, `ry`, `width` and `height` of the geometry properties, `markerWidth`,
+	 * `pattern`'s sizes, `textLength`, the radii of a gradient).
+	 *
+	 * A negative value is out of range, which the specification calls invalid or an error. A negative result of a math
+	 * function is not: it is clamped to the range, so `calc(-5px)` is valid, as css-tree reads the range.
+	 *
+	 * > A negative length or percentage for r is invalid
+	 *
+	 * The `ref` is the section of `r`, the first that states the range. The others state the same in their own
+	 * sections, which the `html-spec` data of each attribute cites; an error message of one of them links to this one.
+	 *
+	 * @see https://w3c.github.io/svgwg/svg2-draft/geometry.html#R
+	 */
+	'<non-negative-svg-length>': {
+		ref: 'https://w3c.github.io/svgwg/svg2-draft/geometry.html#R',
+		syntax: {
+			apply: '<non-negative-svg-length>',
+			def: {
+				'non-negative-svg-length': NON_NEGATIVE_SVG_LENGTH,
+			},
+		},
+	},
+
+	/**
+	 * A `<number>` of 0 or more, read as CSS reads a number (`+5` and `1e2` are numbers), which the `float` of the
+	 * `number` type is not: it is the microsyntax of HTML.
+	 *
+	 * > A negative value is out of range, so the attribute is treated as its initial value
+	 *
+	 * @see https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute
+	 */
+	'<non-negative-number>': {
+		ref: 'https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute',
+		syntax: {
+			apply: '<non-negative-number>',
+			def: {
+				'non-negative-number': '<number [0,∞]>',
+			},
+		},
+	},
+
+	/**
+	 * The `stroke-width` property as css-tree defines it (`<svg-length>`), limited to 0 or more.
+	 *
+	 * > A negative value is invalid.
+	 *
+	 * @see https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth
+	 */
+	'<svg-stroke-width>': {
+		ref: 'https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth',
+		syntax: {
+			apply: '<svg-stroke-width>',
+			def: {
+				'non-negative-svg-length': NON_NEGATIVE_SVG_LENGTH,
+				'svg-stroke-width': '<non-negative-svg-length>',
+			},
+		},
+	},
+
+	/**
+	 * The `stroke-dasharray` property as css-tree defines it (`none | [ <svg-length>+ ]#`), with no negative value in
+	 * the list.
+	 *
+	 * > If any value in the list is negative, the <dasharray> value is invalid.
+	 *
+	 * @see https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashing
+	 */
+	'<svg-stroke-dasharray>': {
+		ref: 'https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashing',
+		syntax: {
+			apply: '<svg-stroke-dasharray>',
+			def: {
+				'non-negative-svg-length': NON_NEGATIVE_SVG_LENGTH,
+				'svg-stroke-dasharray': 'none | [ <non-negative-svg-length>+ ]#',
+			},
+		},
+	},
+
+	/**
+	 * The `<dasharray>` that SVG 2 defines, which takes a negative value as the grammar does. It is a type of this
+	 * package that a configuration may name (`<svg-stroke-dasharray>` is the one that `stroke-dasharray` uses, with
+	 * the range of the property), so it stays.
+	 */
 	'<dasharray>': {
 		ref: 'https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDasharrayProperty',
 		syntax: {

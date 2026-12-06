@@ -107,6 +107,57 @@ describe('fetchPage', () => {
 	});
 });
 
+describe('fetchPage with a token', () => {
+	const headersSentTo = async (url: string, token?: string) => {
+		const seen: Record<string, string>[] = [];
+		const fetchImpl: FetchLike = (_url, init) => {
+			seen.push(init.headers);
+			return answer(200, '{}');
+		};
+		await fetchPage(url, { fetchImpl, sleep: noSleep, ...(token === undefined ? {} : { token }) });
+		return seen[0] ?? {};
+	};
+
+	test('[fetch-009] sends the token to the API of GitHub, and asks for its JSON', async () => {
+		const headers = await headersSentTo('https://api.github.com/repos/whatwg/html/issues/13224', 'secret');
+		expect(headers['Authorization']).toBe('Bearer secret');
+		expect(headers['Accept']).toBe('application/vnd.github+json');
+	});
+
+	test('[fetch-010] never sends the token to any other host', async () => {
+		const urls = [
+			'https://html.spec.whatwg.org/multipage/input.html',
+			'https://github.com/whatwg/html/pull/13224',
+			'https://raw.githubusercontent.com/vuejs/core/main/a.ts',
+			'https://api.github.com.example/repos/a/b/issues/1',
+		];
+		const sent = await Promise.all(urls.map(url => headersSentTo(url, 'secret')));
+		expect(sent.map(headers => Object.keys(headers))).toStrictEqual(urls.map(() => ['User-Agent']));
+	});
+
+	test('[fetch-011] reads the API without a token when there is none', async () => {
+		const headers = await headersSentTo('https://api.github.com/repos/whatwg/html/issues/13224');
+		expect(headers['Authorization']).toBeUndefined();
+		expect(headers['Accept']).toBe('application/vnd.github+json');
+	});
+
+	test('[fetch-012] reports a 403 of the API, a rate limit, as a failure to fetch after the attempts, with the token on each', async () => {
+		const seen: (string | undefined)[] = [];
+		const fetchImpl: FetchLike = (_url, init) => {
+			seen.push(init.headers['Authorization']);
+			return answer(403, '{"message":"API rate limit exceeded"}');
+		};
+		await expect(
+			fetchPage('https://api.github.com/repos/whatwg/html/issues/13224', {
+				fetchImpl,
+				sleep: noSleep,
+				token: 'secret',
+			}),
+		).resolves.toStrictEqual({ status: 'failed', message: 'HTTP 403' });
+		expect(seen).toStrictEqual(['Bearer secret', 'Bearer secret', 'Bearer secret']);
+	});
+});
+
 describe('fetchPages', () => {
 	test('[fetch-006] fetches each distinct URL once, keyed by URL', async () => {
 		const urls: string[] = [];

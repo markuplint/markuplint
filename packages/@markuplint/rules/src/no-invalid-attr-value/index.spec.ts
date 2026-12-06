@@ -2775,7 +2775,7 @@ test('[no-invalid-attr-value-265] SVG: x and width of pattern do not take a valu
 			line: 1,
 			col: 66,
 			message:
-				'The "width" attribute expects the CSS Syntax "<svg-length>" (https://csstree.github.io/docs/syntax/#Type:svg-length). Or, the "width" attribute expects the CSS Syntax "<percentage>" (https://csstree.github.io/docs/syntax/#Type:percentage)',
+				'The "width" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)',
 			raw: 'wide',
 		},
 	]);
@@ -3372,4 +3372,343 @@ test('[no-invalid-attr-value-319] referrerpolicy of the SVG image and script ele
 				'The "referrerpolicy" attribute expects either "", "no-referrer", "no-referrer-when-downgrade", "same-origin", "origin", "strict-origin", "origin-when-cross-origin", "strict-origin-when-cross-origin", "unsafe-url"',
 		},
 	]);
+});
+
+test('[no-invalid-attr-value-320] color-interpolation takes a <color-interpolation-method> besides the keywords', async () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#ColorInterpolationProperty
+	// > Value: auto | sRGB | linearRGB | <color-interpolation-method>
+	const valid = await mlRuleTest(
+		rule,
+		'<svg><circle color-interpolation="auto" /><circle color-interpolation="sRGB" /><circle color-interpolation="linearRGB" /><circle color-interpolation="in oklab" /><circle color-interpolation="in oklch longer hue" /></svg>',
+	);
+	expect(valid.violations).toStrictEqual([]);
+	const { violations } = await mlRuleTest(rule, '<svg><circle color-interpolation="in" /></svg>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 35,
+			raw: 'in',
+			message: 'The "color-interpolation" attribute expects either "auto", "sRGB", "linearRGB"',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 37,
+			raw: '',
+			message:
+				'The "color-interpolation" attribute expects the CSS Syntax "<color-interpolation-method>" (https://csstree.github.io/docs/syntax/#Type:color-interpolation-method)',
+		},
+	]);
+});
+
+describe('SVG attributes that take 0 or more', () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/geometry.html#R
+	// > A negative length or percentage for r is invalid
+	test.each([
+		[
+			'<svg><circle r="-1" /></svg>',
+			[
+				{
+					col: 17,
+					raw: '-1',
+					message:
+						'The "r" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)',
+				},
+			],
+		],
+		[
+			'<svg><ellipse rx="-1" ry="-2%" /></svg>',
+			[
+				{
+					col: 19,
+					raw: '-1',
+					message:
+						'The "rx" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "rx" attribute expects auto',
+				},
+				{
+					col: 27,
+					raw: '-2%',
+					message:
+						'The "ry" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "ry" attribute expects auto',
+				},
+			],
+		],
+		[
+			'<svg><rect rx="-1" ry="-1" /></svg>',
+			[
+				{
+					col: 16,
+					raw: '-1',
+					message:
+						'The "rx" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "rx" attribute expects auto',
+				},
+				{
+					col: 24,
+					raw: '-1',
+					message:
+						'The "ry" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "ry" attribute expects auto',
+				},
+			],
+		],
+		[
+			'<svg><rect width="-1" height="-1px" /></svg>',
+			[
+				{
+					col: 19,
+					raw: '-1',
+					message:
+						'The "width" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "width" attribute expects the CSS Syntax "<\'width\'>" (https://csstree.github.io/docs/syntax/#Property:width)',
+				},
+				{
+					col: 31,
+					raw: '-1px',
+					message:
+						'The "height" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "height" attribute expects the CSS Syntax "<\'height\'>" (https://csstree.github.io/docs/syntax/#Property:height)',
+				},
+			],
+		],
+		[
+			'<svg width="-1"></svg>',
+			[
+				{
+					col: 13,
+					raw: '-1',
+					message:
+						'The "width" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "width" attribute expects the CSS Syntax "<\'width\'>" (https://csstree.github.io/docs/syntax/#Property:width)',
+				},
+			],
+		],
+		[
+			'<svg><image width="-1" height="-1" href="a.png" /></svg>',
+			[
+				{
+					col: 20,
+					raw: '-1',
+					message:
+						'The "width" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "width" attribute expects the CSS Syntax "<\'width\'>" (https://csstree.github.io/docs/syntax/#Property:width)',
+				},
+				{
+					col: 32,
+					raw: '-1',
+					message:
+						'The "height" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "height" attribute expects the CSS Syntax "<\'height\'>" (https://csstree.github.io/docs/syntax/#Property:height)',
+				},
+			],
+		],
+		[
+			'<svg><use width="-1" href="#a" /></svg>',
+			[
+				{
+					col: 18,
+					raw: '-1',
+					message:
+						'The "width" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "width" attribute expects the CSS Syntax "<\'width\'>" (https://csstree.github.io/docs/syntax/#Property:width)',
+				},
+			],
+		],
+		[
+			'<svg><symbol width="-1" /></svg>',
+			[
+				{
+					col: 21,
+					raw: '-1',
+					message:
+						'The "width" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "width" attribute expects the CSS Syntax "<\'width\'>" (https://csstree.github.io/docs/syntax/#Property:width)',
+				},
+			],
+		],
+		[
+			'<svg><foreignObject width="-1" height="-1" /></svg>',
+			[
+				{
+					col: 28,
+					raw: '-1',
+					message:
+						'The "width" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "width" attribute expects the CSS Syntax "<\'width\'>" (https://csstree.github.io/docs/syntax/#Property:width)',
+				},
+				{
+					col: 40,
+					raw: '-1',
+					message:
+						'The "height" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "height" attribute expects the CSS Syntax "<\'height\'>" (https://csstree.github.io/docs/syntax/#Property:height)',
+				},
+			],
+		],
+	])(
+		'[no-invalid-attr-value-321] a negative length or percentage is out of range for r, rx, ry, width and height: %s',
+		async (html, expected) => {
+			const { violations } = await mlRuleTest(rule, html);
+			expect(violations).toStrictEqual(expected.map(v => ({ severity: 'error', line: 1, ...v })));
+		},
+	);
+
+	// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerElement
+	// @see https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElement
+	// @see https://w3c.github.io/svgwg/svg2-draft/text.html#TextElement
+	// @see https://w3c.github.io/svgwg/svg2-draft/paths.html#PathElement
+	// > A negative value is out of range, so the attribute is treated as its initial value
+	// @see https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElement
+	// > A negative value is an error
+	test.each([
+		[
+			'<svg><marker markerWidth="-1" markerHeight="-2" /></svg>',
+			[
+				{
+					col: 27,
+					raw: '-1',
+					message:
+						'The "markerWidth" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)',
+				},
+				{
+					col: 45,
+					raw: '-2',
+					message:
+						'The "markerHeight" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)',
+				},
+			],
+		],
+		[
+			'<svg><pattern width="-1" height="-1" /></svg>',
+			[
+				{
+					col: 22,
+					raw: '-1',
+					message:
+						'The "width" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)',
+				},
+				{
+					col: 34,
+					raw: '-1',
+					message:
+						'The "height" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)',
+				},
+			],
+		],
+		[
+			'<svg><text textLength="-1">a</text></svg>',
+			[
+				{
+					col: 24,
+					raw: '-1',
+					message:
+						'The "textLength" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)',
+				},
+			],
+		],
+		[
+			'<svg><radialGradient r="-1" fr="-1" /></svg>',
+			[
+				{
+					col: 25,
+					raw: '-1',
+					message:
+						'The "r" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)',
+				},
+				{
+					col: 33,
+					raw: '-1',
+					message:
+						'The "fr" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)',
+				},
+			],
+		],
+		[
+			'<svg><path d="M0 0" pathLength="-1" /></svg>',
+			[
+				{
+					col: 33,
+					raw: '-1',
+					message:
+						'The "pathLength" attribute expects the CSS Syntax "<non-negative-number>" (https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute)',
+				},
+			],
+		],
+		[
+			'<svg><path d="M0 0" pathLength="auto" /></svg>',
+			[
+				{
+					col: 33,
+					raw: 'auto',
+					message:
+						'The "pathLength" attribute expects the CSS Syntax "<non-negative-number>" (https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute)',
+				},
+			],
+		],
+	])(
+		'[no-invalid-attr-value-322] a negative value is out of range for markerWidth, markerHeight, pattern, textLength, pathLength and the radii of a gradient: %s',
+		async (html, expected) => {
+			const { violations } = await mlRuleTest(rule, html);
+			expect(violations).toStrictEqual(expected.map(v => ({ severity: 'error', line: 1, ...v })));
+		},
+	);
+
+	test('[no-invalid-attr-value-323] zero, positive values, a math function and auto are in range', async () => {
+		// @see https://w3c.github.io/svgwg/svg2-draft/geometry.html
+		// > A negative result of a math function, such as calc(-5px), is not invalid, in a presentation attribute or in a CSS declaration
+		const { violations } = await mlRuleTest(
+			rule,
+			[
+				'<svg width="100%" height="1.5em">',
+				'<circle r="0" /><circle r="5" /><circle r="5px" /><circle r="50%" /><circle r="calc(-5px)" />',
+				'<ellipse rx="auto" ry="3" /><rect width="auto" height="0" />',
+				'<marker markerWidth="0" markerHeight="3" /><pattern width="10" height="10" />',
+				'<text textLength="100">a</text><radialGradient r="50%" fr="0%" />',
+				'<path d="M0 0" pathLength="+5" /><path d="M0 0" pathLength="0" /><path d="M0 0" pathLength="1e2" /><path d="M0 0" pathLength=" 5 " />',
+				'</svg>',
+			].join(''),
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-invalid-attr-value-325] the size of filter and mask is not limited to 0 or more', async () => {
+		// @see https://drafts.csswg.org/css-masking-1/#element-attrdef-mask-width
+		// > The width of the largest possible offscreen buffer. A negative value or a value of zero disables rendering of the element.
+		// The Filter Effects specification gives the `width` and `height` of `filter` no range either.
+		const { violations } = await mlRuleTest(
+			rule,
+			'<svg><filter width="-1" height="-1" /><mask width="-1" height="-1" /></svg>',
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth
+	// > A negative value is invalid.
+	// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashing
+	// > If any value in the list is negative, the <dasharray> value is invalid.
+	test.each([
+		[
+			'<svg><circle stroke-width="-1" /></svg>',
+			[
+				{
+					col: 28,
+					raw: '-1',
+					message:
+						'The "stroke-width" attribute expects the CSS Syntax "<svg-stroke-width>" (https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth)',
+				},
+			],
+		],
+		[
+			'<svg><circle stroke-dasharray="5 -1" /></svg>',
+			[
+				{
+					col: 34,
+					raw: '-1',
+					message:
+						'The value part of the "stroke-dasharray" attribute expects the CSS Syntax "<svg-stroke-dasharray>" (https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashing)',
+				},
+			],
+		],
+		['<svg><circle stroke-width="0" /><circle stroke-width="1.5px" /><circle stroke-width="10%" /></svg>', []],
+		[
+			'<svg><circle stroke-dasharray="none" /><circle stroke-dasharray="5, 3" /><circle stroke-dasharray="5px 3px 1" /><circle stroke-dasharray="calc(-1px) 3" /></svg>',
+			[],
+		],
+	])(
+		'[no-invalid-attr-value-324] a negative stroke-width, and a negative value in stroke-dasharray, are invalid: %s',
+		async (html, expected) => {
+			const { violations } = await mlRuleTest(rule, html);
+			expect(violations).toStrictEqual(expected.map(v => ({ severity: 'error', line: 1, ...v })));
+		},
+	);
 });

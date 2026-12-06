@@ -1060,12 +1060,12 @@
 					"animatable": true
 				},
 				"height": {
-					"type": ["<svg-length>", "<'height'>"],
+					"type": ["<non-negative-svg-length>", "<'height'>"],
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"width": {
-					"type": ["<svg-length>", "<'width'>"],
+					"type": ["<non-negative-svg-length>", "<'width'>"],
 					"defaultValue": "auto",
 					"animatable": true
 				},
@@ -1080,14 +1080,13 @@
 					"animatable": true
 				},
 				"r": {
-					"type": ["<svg-length>", "<percentage>"],
+					"type": "<non-negative-svg-length>",
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"rx": {
 					"type": [
-						"<svg-length>",
-						"<percentage>",
+						"<non-negative-svg-length>",
 						{
 							"enum": ["auto"]
 						}
@@ -1097,8 +1096,7 @@
 				},
 				"ry": {
 					"type": [
-						"<svg-length>",
-						"<percentage>",
+						"<non-negative-svg-length>",
 						{
 							"enum": ["auto"]
 						}
@@ -1130,7 +1128,7 @@
 				},
 				"alignment-baseline": {
 					"type": "<'alignment-baseline'>",
-					"defaultValue": "auto",
+					"defaultValue": "baseline",
 					"animatable": true
 				},
 				"baseline-shift": {
@@ -1145,18 +1143,25 @@
 				},
 				"clip-rule": {
 					"type": "<'clip-rule'>",
+					"inherited": true,
 					"defaultValue": "nonzero",
 					"animatable": true
 				},
 				"color": {
 					"type": "<color>",
+					"inherited": true,
+					"defaultValue": "CanvasText",
 					"animatable": true
 				},
 				"color-interpolation": {
-					"type": {
-						"enum": ["auto", "sRGB", "linearRGB"],
-						"disallowToSurroundBySpaces": false
-					},
+					"type": [
+						{
+							"enum": ["auto", "sRGB", "linearRGB"],
+							"disallowToSurroundBySpaces": false
+						},
+						"<color-interpolation-method>"
+					],
+					"inherited": true,
 					"defaultValue": "sRGB",
 					"animatable": true
 				},
@@ -1165,16 +1170,19 @@
 						"enum": ["auto", "sRGB", "linearRGB"],
 						"disallowToSurroundBySpaces": false
 					},
+					"inherited": true,
 					"defaultValue": "linearRGB",
 					"animatable": true
 				},
 				"cursor": {
 					"type": "<'cursor'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"direction": {
 					"type": "<'direction'>",
+					"inherited": true,
 					"defaultValue": "ltr"
 				},
 				"display": {
@@ -1183,21 +1191,25 @@
 				},
 				"dominant-baseline": {
 					"type": "<'dominant-baseline'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"fill": {
 					"type": "<'fill'>",
+					"inherited": true,
 					"defaultValue": "black",
 					"animatable": true
 				},
 				"fill-opacity": {
 					"type": "<'fill-opacity'>",
+					"inherited": true,
 					"defaultValue": "1",
 					"animatable": true
 				},
 				"fill-rule": {
 					"type": "<'fill-rule'>",
+					"inherited": true,
 					"defaultValue": "nonzero",
 					"animatable": true
 				},
@@ -1218,53 +1230,64 @@
 				},
 				"font": {
 					"type": "<'font'>",
+					"inherited": true,
 					"animatable": true
 				},
 				"font-family": {
 					"type": "<'font-family'>",
+					"inherited": true,
 					"animatable": true
 				},
 				"font-size": {
 					"type": "<svg-font-size>",
+					"inherited": true,
 					"defaultValue": "medium",
 					"animatable": true
 				},
 				"font-size-adjust": {
 					"type": "<svg-font-size-adjust>",
+					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"font-stretch": {
 					"type": "<'font-stretch'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"font-style": {
 					"type": "<'font-style'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"font-variant": {
 					"type": "<'font-variant'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"font-weight": {
 					"type": "<'font-weight'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"glyph-orientation-horizontal": {
 					"type": "<'glyph-orientation-horizontal'>",
+					"inherited": true,
 					"defaultValue": "0deg",
 					"obsolete": true
 				},
 				"glyph-orientation-vertical": {
 					"type": "<'glyph-orientation-vertical'>",
+					"inherited": true,
 					"obsolete": true
 				},
 				"image-rendering": {
 					"type": "<'image-rendering'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
@@ -1274,6 +1297,7 @@
 				},
 				"letter-spacing": {
 					"type": "<'letter-spacing'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
@@ -1284,20 +1308,24 @@
 				},
 				"marker": {
 					"type": "<'marker'>",
+					"inherited": true,
 					"animatable": true
 				},
 				"marker-end": {
 					"type": "<'marker-end'>",
+					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"marker-mid": {
 					"type": "<'marker-mid'>",
+					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"marker-start": {
 					"type": "<'marker-start'>",
+					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
@@ -1307,6 +1335,7 @@
 				},
 				"mask-type": {
 					"type": "<'mask-type'>",
+					"defaultValue": "luminance",
 					"animatable": true
 				},
 				"opacity": {
@@ -1321,16 +1350,19 @@
 				},
 				"paint-order": {
 					"type": "<'paint-order'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"pointer-events": {
 					"type": "<'pointer-events'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"shape-rendering": {
 					"type": "<'shape-rendering'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
@@ -1346,46 +1378,55 @@
 				},
 				"stroke": {
 					"type": "<'stroke'>",
+					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"stroke-dasharray": {
-					"type": "<'stroke-dasharray'>",
+					"type": "<svg-stroke-dasharray>",
+					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"stroke-dashoffset": {
 					"type": "<'stroke-dashoffset'>",
+					"inherited": true,
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"stroke-linecap": {
 					"type": "<'stroke-linecap'>",
+					"inherited": true,
 					"defaultValue": "butt",
 					"animatable": true
 				},
 				"stroke-linejoin": {
 					"type": "<'stroke-linejoin'>",
+					"inherited": true,
 					"defaultValue": "miter",
 					"animatable": true
 				},
 				"stroke-miterlimit": {
 					"type": "<'stroke-miterlimit'>",
+					"inherited": true,
 					"defaultValue": "4",
 					"animatable": true
 				},
 				"stroke-opacity": {
 					"type": "<'stroke-opacity'>",
+					"inherited": true,
 					"defaultValue": "1",
 					"animatable": true
 				},
 				"stroke-width": {
-					"type": "<'stroke-width'>",
+					"type": "<svg-stroke-width>",
+					"inherited": true,
 					"defaultValue": "1px",
 					"animatable": true
 				},
 				"text-anchor": {
 					"type": "<'text-anchor'>",
+					"inherited": true,
 					"defaultValue": "start",
 					"animatable": true
 				},
@@ -1395,10 +1436,12 @@
 				},
 				"text-overflow": {
 					"type": "<'text-overflow'>",
+					"defaultValue": "clip",
 					"animatable": true
 				},
 				"text-rendering": {
 					"type": "<'text-rendering'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
@@ -1415,21 +1458,25 @@
 				},
 				"visibility": {
 					"type": "<'visibility'>",
+					"inherited": true,
 					"defaultValue": "visible",
 					"animatable": true
 				},
 				"white-space": {
 					"type": "<'white-space'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"word-spacing": {
 					"type": "<'word-spacing'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"writing-mode": {
 					"type": "<'writing-mode'>",
+					"inherited": true,
 					"defaultValue": "horizontal-tb"
 				},
 				"clip": {
@@ -1440,12 +1487,14 @@
 				},
 				"color-profile": {
 					"type": "<'color-profile'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true,
 					"obsolete": true
 				},
 				"color-rendering": {
 					"type": "<'color-rendering'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true,
 					"obsolete": true
@@ -1457,6 +1506,7 @@
 				},
 				"kerning": {
 					"type": "<'kerning'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true,
 					"obsolete": true
@@ -56398,7 +56448,7 @@
 			},
 			"attributes": {
 				"pathLength": {
-					"type": "<number>",
+					"type": "<non-negative-number>",
 					"animatable": true
 				}
 			},
@@ -56863,7 +56913,7 @@
 			},
 			"attributes": {
 				"pathLength": {
-					"type": "<number>",
+					"type": "<non-negative-number>",
 					"animatable": true
 				}
 			},
@@ -60111,7 +60161,7 @@
 			},
 			"attributes": {
 				"pathLength": {
-					"type": "<number>",
+					"type": "<non-negative-number>",
 					"animatable": true
 				},
 				"x1": {
@@ -60421,7 +60471,7 @@
 			},
 			"attributes": {
 				"markerHeight": {
-					"type": ["<svg-length>", "<percentage>", "<number>"],
+					"type": "<non-negative-svg-length>",
 					"defaultValue": "3",
 					"animatable": true
 				},
@@ -60433,7 +60483,7 @@
 					"defaultValue": "strokeWidth"
 				},
 				"markerWidth": {
-					"type": ["<svg-length>", "<percentage>", "<number>"],
+					"type": "<non-negative-svg-length>",
 					"defaultValue": "3",
 					"animatable": true
 				},
@@ -60840,7 +60890,7 @@
 			},
 			"attributes": {
 				"pathLength": {
-					"type": "<number>",
+					"type": "<non-negative-number>",
 					"animatable": true
 				}
 			},
@@ -60970,7 +61020,7 @@
 			},
 			"attributes": {
 				"height": {
-					"type": ["<svg-length>", "<percentage>"],
+					"type": "<non-negative-svg-length>",
 					"defaultValue": "0",
 					"animatable": true
 				},
@@ -61011,7 +61061,7 @@
 					"animatable": true
 				},
 				"width": {
-					"type": ["<svg-length>", "<percentage>"],
+					"type": "<non-negative-svg-length>",
 					"defaultValue": "0",
 					"animatable": true
 				},
@@ -61149,7 +61199,7 @@
 			},
 			"attributes": {
 				"pathLength": {
-					"type": "<number>",
+					"type": "<non-negative-number>",
 					"animatable": true
 				},
 				"points": {
@@ -61280,7 +61330,7 @@
 			},
 			"attributes": {
 				"pathLength": {
-					"type": "<number>",
+					"type": "<non-negative-number>",
 					"animatable": true
 				},
 				"points": {
@@ -61414,16 +61464,18 @@
 					"animatable": true
 				},
 				"fr": {
-					"type": ["<svg-length>", "<percentage>"],
+					"type": "<non-negative-svg-length>",
 					"defaultValue": "0%",
 					"animatable": true
 				},
 				"fx": {
 					"type": ["<svg-length>", "<percentage>"],
+					"defaultValue": "50%",
 					"animatable": true
 				},
 				"fy": {
 					"type": ["<svg-length>", "<percentage>"],
+					"defaultValue": "50%",
 					"animatable": true
 				},
 				"gradientTransform": {
@@ -61443,7 +61495,7 @@
 					"animatable": true
 				},
 				"r": {
-					"type": ["<svg-length>", "<percentage>"],
+					"type": "<non-negative-svg-length>",
 					"defaultValue": "50%",
 					"animatable": true
 				},
@@ -61585,7 +61637,7 @@
 			},
 			"attributes": {
 				"pathLength": {
-					"type": "<number>",
+					"type": "<non-negative-number>",
 					"animatable": true
 				}
 			},
@@ -61668,8 +61720,7 @@
 					"experimental": true
 				},
 				"type": {
-					"type": "MIMEType",
-					"defaultValue": "application/ecmascript"
+					"type": "MIMEType"
 				}
 			},
 			"cite": "https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElement"
@@ -61889,15 +61940,14 @@
 			},
 			"attributes": {
 				"media": {
-					"type": "MediaQueryList",
-					"defaultValue": "all"
+					"type": "MediaQueryList"
 				},
 				"title": {
 					"type": "Any"
 				},
 				"type": {
 					"type": "MIMEType",
-					"defaultValue": "text/css"
+					"deprecated": true
 				}
 			},
 			"cite": "https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElement"
@@ -62432,17 +62482,15 @@
 					"animatable": true
 				},
 				"textLength": {
-					"type": ["<svg-length>", "<percentage>"],
+					"type": "<non-negative-svg-length>",
 					"animatable": true
 				},
 				"x": {
 					"type": "<text-coordinate>",
-					"defaultValue": "0",
 					"animatable": true
 				},
 				"y": {
 					"type": "<text-coordinate>",
-					"defaultValue": "0",
 					"animatable": true
 				}
 			},
@@ -62619,7 +62667,7 @@
 					"animatable": true
 				},
 				"textLength": {
-					"type": ["<svg-length>", "<percentage>"],
+					"type": "<non-negative-svg-length>",
 					"animatable": true
 				}
 			},
@@ -62804,7 +62852,7 @@
 					"animatable": true
 				},
 				"textLength": {
-					"type": ["<svg-length>", "<percentage>"],
+					"type": "<non-negative-svg-length>",
 					"animatable": true
 				},
 				"x": {

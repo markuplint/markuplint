@@ -120,16 +120,16 @@
 			"defaultValue": "spacing",
 			"animatable": true
 		},
+		// The initial value of `x` and `y` is "(none)" for `text` as for `tspan` (it was 0 for `text`): a `text` without
+		// them starts at the initial current text position, which is not a value that the attribute has.
 		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementXAttribute
 		"x": {
 			"type": "<text-coordinate>",
-			"defaultValue": "0",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementYAttribute
 		"y": {
 			"type": "<text-coordinate>",
-			"defaultValue": "0",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementDXAttribute
@@ -148,8 +148,10 @@
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementTextLengthAttribute
+		// > A negative value is out of range, so the attribute is treated as its initial value
+		// @see https://w3c.github.io/svgwg/svg2-draft/text.html#TextElement
 		"textLength": {
-			"type": ["<svg-length>", "<percentage>"],
+			"type": "<non-negative-svg-length>",
 			"animatable": true
 		}
 	},
