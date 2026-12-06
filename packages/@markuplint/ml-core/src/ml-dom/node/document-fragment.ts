@@ -50,6 +50,18 @@ export class MLDocumentFragment<T extends RuleConfigValue, O extends PlainData =
 	}
 
 	/**
+	 * Whether this is the content of an ordinary `template` element: a tree whose place in the page is not known from
+	 * the markup, so what is above it (a `headingoffset`, for one) is not known either. A shadow root is not: it is
+	 * attached to its host, which is above it. Read by `getPossibleHeadingLevels` of `@markuplint/ml-spec`, as it reads
+	 * `MLDocument#isFragment`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLDocumentFragment`
+	 */
+	get isTemplateContent(): boolean {
+		return true;
+	}
+
+	/**
 	 * A document fragment has no parent.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLNode`
