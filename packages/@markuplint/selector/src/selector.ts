@@ -1,7 +1,7 @@
 import type { SelectorElement, SelectorMatchedResult, SelectorNode, SelectorResult, Specificity } from './types.js';
 import type { ReadonlyDeep, Writable } from 'type-fest';
 
-import { getComputedHeadingLevel, resolveNamespace } from '@markuplint/ml-spec';
+import { getPossibleHeadingLevels, resolveNamespace } from '@markuplint/ml-spec';
 import { asciiLowerCase, splitOnAsciiWhitespace, vuePropKey } from '@markuplint/shared';
 import debug from 'debug';
 import parser from 'postcss-selector-parser';
@@ -853,7 +853,7 @@ function compilePseudo(
 		// specification. Deprecated in v5 and will be removed in v6 — use
 		// `:is(selector *)` instead (e.g. `:closest(nav)` → `:is(nav *)`).
 		case ':closest': {
-			const ruleset = new Ruleset(pseudo.nodes, extended, depth + 1);
+			const ruleset = new Ruleset(readSelectorList(pseudo, selector, false), extended, depth + 1);
 			return (el, scope) => {
 				const specificity = getSpecificity(ruleset.match(el, scope));
 				let parent = getParentElement(el);
@@ -880,7 +880,7 @@ function compilePseudo(
 		 * Below, Selector Level 4
 		 */
 		case ':not': {
-			const ruleset = new Ruleset(pseudo.nodes, extended, depth + 1);
+			const ruleset = new Ruleset(readSelectorList(pseudo, selector, false), extended, depth + 1);
 			return (el, scope) => {
 				const resList = ruleset.match(el, scope);
 				const specificity = getSpecificity(resList);
@@ -901,7 +901,11 @@ function compilePseudo(
 			};
 		}
 		case ':is': {
-			const ruleset = new Ruleset(pseudo.nodes, extended, depth + 1);
+			const list = readSelectorList(pseudo, selector, true);
+			if (list.length === 0) {
+				return () => ({ specificity: [0, 0, 0], matched: false });
+			}
+			const ruleset = new Ruleset(list, extended, depth + 1);
 			return (el, scope) => {
 				const resList = ruleset.match(el, scope);
 				const specificity = getSpecificity(resList);
@@ -915,7 +919,7 @@ function compilePseudo(
 			};
 		}
 		case ':has': {
-			const ruleset = new Ruleset(pseudo.nodes, extended, depth + 1);
+			const ruleset = new Ruleset(readSelectorList(pseudo, selector, false), extended, depth + 1);
 			return (el, scope) => {
 				const specificity = getSpecificity(ruleset.match(el, scope));
 				const candidates =
@@ -940,7 +944,11 @@ function compilePseudo(
 			};
 		}
 		case ':where': {
-			const ruleset = new Ruleset(pseudo.nodes, extended, depth + 1);
+			const list = readSelectorList(pseudo, selector, true);
+			if (list.length === 0) {
+				return () => ({ specificity: [0, 0, 0], matched: false });
+			}
+			const ruleset = new Ruleset(list, extended, depth + 1);
 			return (el, scope) => {
 				const resList = ruleset.match(el, scope);
 				const matched = resList.filter((r): r is SelectorMatchedResult => r.matched);
@@ -953,9 +961,11 @@ function compilePseudo(
 			};
 		}
 		case ':scope': {
+			assertNoArgument(pseudo, selector);
 			return (el, scope) => simpleResult(el, isScope(el, scope));
 		}
 		case ':root': {
+			assertNoArgument(pseudo, selector);
 			return el => simpleResult(el, el.localName === 'html');
 		}
 		/**
@@ -971,14 +981,20 @@ function compilePseudo(
 		 * @see https://drafts.csswg.org/selectors/#the-first-child-pseudo
 		 */
 		case ':first-child': {
+			assertNoArgument(pseudo, selector);
 			return el => simpleResult(el, el.previousElementSibling == null);
 		}
 		/**
 		 * `:heading` matches the `h1`–`h6` elements, and `:heading(<integer>#)` those whose heading level is one of
-		 * the integers. The heading level is the HTML computed heading level (`getComputedHeadingLevel` of
+		 * the integers. The heading level is the HTML computed heading level (`getPossibleHeadingLevels` of
 		 * `@markuplint/ml-spec`, the one the heading rules read), not the level of the accessibility tree: an element
 		 * whose role is `heading` is not an `h1`–`h6` element. A level that no heading has (`0`, `10`) makes a selector
 		 * that matches nothing.
+		 *
+		 * A heading whose level depends on a value known only at run time (`headingoffset={n}`) has the levels of
+		 * `getPossibleHeadingLevels`, and `:heading(<integer>#)` matches it only when every one of them is listed: the
+		 * markup does not tell that it has a level that is listed. A selector is matched or not, so `:not(:heading(3))`
+		 * matches such a heading when it may be of level 3.
 		 *
 		 * @see https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading
 		 * @see https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading-functional
@@ -986,8 +1002,11 @@ function compilePseudo(
 		case ':heading': {
 			const levels = readHeadingLevels(pseudo, selector);
 			return el => {
-				const level = getComputedHeadingLevel(headingHost(el));
-				return simpleResult(el, level !== null && (levels === null || levels.includes(level)));
+				const possible = getPossibleHeadingLevels(headingHost(el));
+				return simpleResult(
+					el,
+					possible !== null && (levels === null || possible.every(level => levels.includes(level))),
+				);
 			};
 		}
 		/* eslint-disable unicorn/no-useless-switch-case */
@@ -1018,7 +1037,10 @@ function compilePseudo(
 				if (!hook) {
 					continue;
 				}
-				return hook(pseudo.nodes.map(node => node.toString()).join(''));
+				// The parser splits the argument at each comma into a node of its own, and a node keeps the white
+				// space around it: joined by the commas, the argument is what the author wrote, so a handler rejects
+				// a list where its syntax has none (`:aria(has, name)`) and its message names what was written.
+				return hook(pseudo.nodes.map(node => node.toString()).join(','));
 			}
 			throw new InvalidSelectorError(selector, `Unsupported pseudo ${pseudo.toString()} selector.`);
 		}
@@ -1041,6 +1063,72 @@ function simpleResult(
 	return matched
 		? { specificity: [0, 1, 0], matched: true, nodes: [el], has: [] }
 		: { specificity: [0, 1, 0], matched: false };
+}
+
+/**
+ * Rejects an argument given to a pseudo-class that takes none (`:scope`, `:root`, `:first-child`): Selectors Level 4
+ * defines no functional form of them, so `:first-child(2)` is an invalid selector, as a browser reads it. Empty
+ * parentheses are an argument as well: the parser gives them one empty node.
+ *
+ * @param pseudo - The pseudo-class node
+ * @param selector - The selector the pseudo-class belongs to
+ * @throws {InvalidSelectorError} When the pseudo-class has parentheses
+ * @see https://drafts.csswg.org/selectors/#the-scope-pseudo
+ * @see https://drafts.csswg.org/selectors/#the-root-pseudo
+ * @see https://drafts.csswg.org/selectors/#the-first-child-pseudo
+ */
+function assertNoArgument(pseudo: ReadonlyDeep<parser.Pseudo>, selector: string) {
+	if (pseudo.nodes.length > 0) {
+		throw new InvalidSelectorError(
+			pseudo.toString(),
+			`Invalid selector: "${selector}" (${pseudo.value} takes no argument)`,
+		);
+	}
+}
+
+/**
+ * The selectors of the list in the argument of `:not()`, `:is()`, `:where()`, `:has()` and `:closest()`.
+ *
+ * The parser gives an empty selector for what is between two commas, before the first or after the last one, and
+ * for empty parentheses. A list that is not forgiving (`:not()`'s `<complex-real-selector-list>`, `:has()`'s
+ * `<relative-selector-list>`, and that of `:closest()`) has no empty item. A forgiving list (`:is()`, `:where()`)
+ * drops it and may be empty: an empty `:is()` matches nothing. Selectors Level 4 drops an item that is not valid as
+ * well; this engine still rejects one it cannot read (`:is(a, :hovr)`), so that a misspelt item of a configuration
+ * is reported instead of being ignored.
+ *
+ * @param pseudo - The pseudo-class node
+ * @param selector - The selector the pseudo-class belongs to
+ * @param forgiving - Whether the list is a forgiving selector list
+ * @returns The selectors of the list, without the empty items
+ * @throws {InvalidSelectorError} When a list that is not forgiving has an empty item
+ * @see https://drafts.csswg.org/selectors/#forgiving-selector
+ * @see https://drafts.csswg.org/selectors/#negation
+ * @see https://drafts.csswg.org/selectors/#relational
+ */
+function readSelectorList(
+	pseudo: ReadonlyDeep<parser.Pseudo>,
+	selector: string,
+	forgiving: boolean,
+): ReadonlyDeep<parser.Selector[]> {
+	const list = pseudo.nodes.filter(item => !isEmptySelector(item));
+	if (!forgiving && list.length !== pseudo.nodes.length) {
+		throw new InvalidSelectorError(
+			pseudo.toString(),
+			`Invalid selector: "${selector}" (the selector list of ${pseudo.value}() has an empty item)`,
+		);
+	}
+	return list;
+}
+
+/**
+ * Whether a selector of a list is empty: the parser gives no node for it, or only the white space before a closing
+ * parenthesis, which it reads as an empty string.
+ *
+ * @param item - A selector of a list
+ * @returns `true` if nothing but white space is written
+ */
+function isEmptySelector(item: ReadonlyDeep<parser.Selector>): boolean {
+	return item.nodes.every(node => node.type === 'string' && node.value.trim() === '');
 }
 
 /**
@@ -1073,25 +1161,28 @@ function readHeadingLevels(pseudo: ReadonlyDeep<parser.Pseudo>, selector: string
 }
 
 /**
- * What `getComputedHeadingLevel` of `@markuplint/ml-spec` reads of an element, taken from its parameter so that a
+ * What `getPossibleHeadingLevels` of `@markuplint/ml-spec` reads of an element, taken from its parameter so that a
  * change of what it reads is a type error of {@link headingHost}.
  */
-type HeadingHost = Parameters<typeof getComputedHeadingLevel>[0];
+type HeadingHost = Parameters<typeof getPossibleHeadingLevels>[0];
 
 /**
- * What `getComputedHeadingLevel` reads of an element.
+ * What `getPossibleHeadingLevels` reads of an element.
  *
  * An element that has `getAttribute()` and `hasAttribute()` is read as it is: a DOM `Element` and `MLElement` of
  * `@markuplint/ml-core`, which are the hosts that have them. The heading rules pass `MLElement` to the same
- * function, so `:heading()` gives their answer, and the boundary of the content of a `template` element and of a
- * shadow root comes from their `getRootNode()`.
+ * function, so `:heading()` gives their answer, the boundary of the content of a `template` element and of a
+ * shadow root comes from their `getRootNode()`, and a value known only at run time from the `isDynamicValue` of
+ * what `MLElement#getAttributeNode()` returns.
  *
  * Any other element (a {@link SelectorElement} that a host makes of plain data) is read through its `attributes`:
  * an attribute that the framework does not output (`absent`) or that another of its name overrides is not read,
  * nor is one in a namespace (an empty `namespaceURI` is none, as in the DOM), and the name is compared as an attribute
  * selector compares it (`foldAttrName`). Its local name is folded to lower case where a type selector folds it. Its
  * parent is the one of its tree ({@link getParentElement}), so the top of the content of a `template` element has
- * none. Such an element has no `getRootNode()`, so the walk does not go from a shadow root to its host.
+ * none. Such an element has no `getRootNode()`, so the walk does not go from a shadow root to its host, and
+ * `SelectorAttr` has no field that says a value is known only at run time, so every value of it is known: no
+ * host in this repository makes plain data of a framework's template.
  */
 function headingHost(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types

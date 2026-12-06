@@ -1,13 +1,27 @@
 import type { SelectorElement, SelectorResult } from '../types.js';
 import type { ARIAVersion, MLMLSpec } from '@markuplint/ml-spec';
 
-import { validateAriaVersion, ARIA_RECOMMENDED_VERSION, getComputedRole } from '@markuplint/ml-spec';
+import { validateAriaVersion, ARIA_RECOMMENDED_VERSION, ariaSpecs, getComputedRole } from '@markuplint/ml-spec';
 
 import { InvalidSelectorError } from '../invalid-selector-error.js';
 
+/**
+ * `:role(<role>)` and `:role(<role>|<ARIA version>)`: the elements whose computed role is the role.
+ *
+ * The role is looked up when the selector is created, in the roles that the ARIA version defines (with the roles
+ * of the Graphics and Digital Publishing modules, which an element may have as well). A role that the version does
+ * not define, or an abstract role, which no element has (authors MUST NOT use one), makes a selector that matches
+ * nothing; it is rejected as the fault of the selector, so that a misspelt role in a configuration is reported
+ * instead of applying its rules to no element.
+ *
+ * @param specs - The specs that list the roles of each ARIA version
+ * @returns The handler of the pseudo-class
+ * @see https://w3c.github.io/aria/#abstract_roles
+ */
 export function ariaRolePseudoClass(specs: MLMLSpec) {
 	return (content: string) => {
 		const aria = ariaRolePseudoClassParser(content);
+		assertRoleIsDefined(specs, aria.role, aria.version ?? ARIA_RECOMMENDED_VERSION, content);
 		return (
 			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 			el: SelectorElement,
@@ -29,6 +43,27 @@ export function ariaRolePseudoClass(specs: MLMLSpec) {
 			};
 		};
 	};
+}
+
+/**
+ * @param specs - The specs that list the roles
+ * @param role - The role name, folded to lower case
+ * @param version - The ARIA version
+ * @param content - What is written in the parentheses
+ * @throws {InvalidSelectorError} When the version does not define the role, or the role is abstract
+ */
+function assertRoleIsDefined(specs: MLMLSpec, role: string, version: ARIAVersion, content: string) {
+	const { roles, graphicsRoles, dpubRoles } = ariaSpecs(specs, version);
+	const defined = [...roles, ...graphicsRoles, ...dpubRoles].find(r => r.name === role);
+	if (!defined) {
+		throw new InvalidSelectorError(`:role(${content})`, `Unknown role in WAI-ARIA ${version}: ${role}`);
+	}
+	if (defined.isAbstract) {
+		throw new InvalidSelectorError(
+			`:role(${content})`,
+			`The ${role} role is abstract: no element has it (WAI-ARIA ${version})`,
+		);
+	}
 }
 
 /**

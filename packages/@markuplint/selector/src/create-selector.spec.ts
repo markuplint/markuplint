@@ -243,6 +243,58 @@ describe('the argument of :aria() and :role()', () => {
 	])('%s is created without specs', selector => {
 		expect(() => createSelector(selector)).not.toThrow();
 	});
+
+	test.each([[':aria(has, name)'], [':aria(has no, name)']])(
+		'%s is an invalid selector: a comma is not part of the syntax',
+		selector => {
+			expect(() => createSelector(selector)).toThrow(InvalidSelectorError);
+			expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+		},
+	);
+
+	test.each([[':role(buton)'], [':role(button, link)'], [':role()'], [':role(image|1.2)'], [':not(:role(buton))']])(
+		'%s is an invalid selector when it is created with specs: the ARIA version does not define the role',
+		selector => {
+			expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+		},
+	);
+
+	test.each([[':role(widget)'], [':role(roletype)'], [':role(landmark|1.1)']])(
+		'%s is an invalid selector when it is created with specs: no element has an abstract role',
+		selector => {
+			expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+		},
+	);
+
+	test('the error of an unknown role names the argument as written', () => {
+		expect(() => createSelector(':role(button, link)', specs)).toThrow(
+			expect.objectContaining({ selector: ':role(button, link)' }),
+		);
+	});
+
+	test.each([
+		[':role(button)'],
+		[':role(BUTTON)'],
+		[':role(none)'],
+		[':role(graphics-document)'],
+		[':role(doc-abstract)'],
+		[':role(image|1.3)'],
+		[':role(img|1.1)'],
+	])('%s is created with specs', selector => {
+		expect(() => createSelector(selector, specs)).not.toThrow();
+	});
+
+	test.each([[':role(buton)'], [':role(widget)']])('%s is created without specs, which list the roles', selector => {
+		expect(() => createSelector(selector)).not.toThrow();
+	});
+});
+
+describe('the argument of an extended pseudo-class keeps its commas', () => {
+	test('the message of :model() names the categories as written', () => {
+		expect(() => createSelector(':model(flow, phrasing)', specs)).toThrow(
+			expect.objectContaining({ selector: ':model(flow, phrasing)' }),
+		);
+	});
 });
 
 describe(':model()', () => {

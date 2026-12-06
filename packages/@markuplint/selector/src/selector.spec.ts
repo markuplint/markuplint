@@ -1,5 +1,6 @@
 // @ts-nocheck
 
+import { createJSDOMElement, markAttrAsDynamic } from '@markuplint/test-tools';
 import { JSDOM } from 'jsdom';
 import { describe, test, expect, beforeEach } from 'vitest';
 
@@ -890,5 +891,99 @@ describe(':heading() on an element that has no attribute methods of the DOM', ()
 		const el = element('H1', {}, extra);
 		expect(createSelector('h1').match(el) !== false).toBe(expected);
 		expect(createSelector(':heading').match(el) !== false).toBe(expected);
+	});
+});
+
+describe(':heading() on a heading whose level the markup does not tell', () => {
+	const dynamic = markAttrAsDynamic;
+	const at = createJSDOMElement;
+
+	test('does not take a level for a heading under a dynamic headingoffset, and :heading still matches it', () => {
+		const h3 = at('<section headingoffset="n"><h3></h3></section>', 'h3');
+		dynamic(h3.parentElement, 'headingoffset');
+		expect(createSelector(':heading(3)').match(h3)).toBe(false);
+		expect(createSelector(':heading(4)').match(h3)).toBe(false);
+		expect(createSelector(':heading').match(h3)).toStrictEqual([0, 1, 0]);
+	});
+
+	test('matches when every level the heading may have is in the list', () => {
+		const h3 = at('<section headingoffset="n"><h3></h3></section>', 'h3');
+		dynamic(h3.parentElement, 'headingoffset');
+		expect(createSelector(':heading(3, 4, 5, 6, 7, 8, 9)').match(h3)).toStrictEqual([0, 1, 0]);
+		expect(createSelector(':heading(4, 5, 6, 7, 8, 9)').match(h3)).toBe(false);
+	});
+
+	test('a dynamic headingreset gives the levels with and without the reset', () => {
+		const h1 = at('<div headingoffset="1"><section headingreset="c"><h1></h1></section></div>', 'h1');
+		dynamic(h1.parentElement, 'headingreset');
+		expect(createSelector(':heading(1)').match(h1)).toBe(false);
+		expect(createSelector(':heading(2)').match(h1)).toBe(false);
+		expect(createSelector(':heading(1, 2)').match(h1)).toStrictEqual([0, 1, 0]);
+	});
+
+	test('a dynamic headingreset with no offset above it leaves the level known', () => {
+		const h1 = at('<section headingreset="c"><h1></h1></section>', 'h1');
+		dynamic(h1.parentElement, 'headingreset');
+		expect(createSelector(':heading(1)').match(h1)).toStrictEqual([0, 1, 0]);
+	});
+});
+
+describe('a pseudo-class that takes no argument', () => {
+	test.each([':first-child(2)', ':first-child()', ':scope(x)', ':root(x)', 'p:first-child(2)'])(
+		'%s is an error when the selector is created',
+		selector => {
+			expect(() => createSelector(selector)).toThrow(InvalidSelectorError);
+		},
+	);
+
+	test('the error names the pseudo-class', () => {
+		expect(() => createSelector('p:first-child(2)')).toThrow(
+			expect.objectContaining({ selector: ':first-child(2)' }),
+		);
+	});
+
+	test.each([':scope()', ':root()'])(
+		'%s, with empty parentheses, is an error when the selector is created',
+		selector => {
+			expect(() => createSelector(selector)).toThrow(InvalidSelectorError);
+		},
+	);
+
+	test.each([':first-child', ':scope', ':root'])('%s without an argument is created', selector => {
+		expect(() => createSelector(selector)).not.toThrow();
+	});
+});
+
+describe('the selector list in the argument of a pseudo-class', () => {
+	const p = () => createJSDOMElement('<div><p></p></div>', 'p');
+
+	test.each([
+		':not()',
+		':not(,div)',
+		':not(div,)',
+		':not(div,,a)',
+		':has()',
+		':has(,p)',
+		':closest()',
+		':closest(div,)',
+		':has( )',
+	])('%s is an error when the selector is created: the list is not forgiving', selector => {
+		expect(() => createSelector(selector)).toThrow(InvalidSelectorError);
+	});
+
+	test.each([':is()', ':where()'])('%s is created and matches nothing: the list is forgiving', selector => {
+		expect(createSelector(selector).match(p())).toBe(false);
+	});
+
+	test.each([
+		[':is(p, )', [0, 0, 1]],
+		[':is(, p)', [0, 0, 1]],
+		[':where(p, )', [0, 0, 0]],
+	])('%s drops the empty item of the forgiving list', (selector, specificity) => {
+		expect(createSelector(selector).match(p())).toStrictEqual(specificity);
+	});
+
+	test('the negation of an empty :is() matches every element', () => {
+		expect(createSelector(':not(:is())').match(p())).toStrictEqual([0, 0, 0]);
 	});
 });

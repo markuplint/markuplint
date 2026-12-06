@@ -99,3 +99,11 @@ describe(':display-size on an element that the host describes', () => {
 		expect(matches(':display-size(> 1)', svg)).toBe(false);
 	});
 });
+
+describe('the argument of :display-size()', () => {
+	test('the message names the argument as written, its commas included', () => {
+		expect(() => new Selector(':display-size(> 1, < 2)', { 'display-size': displaySizePseudoClass() })).toThrow(
+			'Unsupported syntax: > 1, < 2',
+		);
+	});
+});
