@@ -1,9 +1,16 @@
-import { createJSDOMElement, markAttrAsDynamic } from '@markuplint/test-tools';
+import {
+	createJSDOMElement,
+	markAttrAsDynamic,
+	markElementAsMayHaveUnknownAttribute,
+	markTreeAsFragment,
+	markTreeAsTemplateContent,
+} from '@markuplint/test-tools';
 import { describe, expect, test } from 'vitest';
 
 import {
 	getComputedHeadingLevel,
 	getComputedHeadingOffset,
+	getPossibleHeadingLevelPairs,
 	getPossibleHeadingLevels,
 } from './computed-heading-level.js';
 
@@ -238,5 +245,205 @@ describe('getPossibleHeadingLevels', () => {
 		const h6 = createJSDOMElement('<section headingoffset="n"><h6></h6></section>', 'h6');
 		dynamic(h6.parentElement!, 'headingoffset');
 		expect(getPossibleHeadingLevels(h6)).toStrictEqual([6, 7, 8, 9]);
+	});
+});
+
+describe('an offset that the markup does not tell', () => {
+	const dynamic = markAttrAsDynamic;
+
+	test('an ancestor that may set any attribute gives every offset', () => {
+		const h2 = createJSDOMElement('<section><h2></h2></section>', 'h2');
+		markElementAsMayHaveUnknownAttribute(h2.parentElement!);
+		expect(getPossibleHeadingLevels(h2)).toStrictEqual([2, 3, 4, 5, 6, 7, 8, 9]);
+	});
+
+	test('an ancestor that may set another attribute only gives none', () => {
+		const h2 = createJSDOMElement('<section><h2></h2></section>', 'h2');
+		markElementAsMayHaveUnknownAttribute(h2.parentElement!, ['class']);
+		expect(getPossibleHeadingLevels(h2)).toStrictEqual([2]);
+	});
+
+	test('the heading itself may set the offset', () => {
+		const h2 = createJSDOMElement('<h2></h2>');
+		markElementAsMayHaveUnknownAttribute(h2);
+		expect(getPossibleHeadingLevels(h2)).toStrictEqual([2, 3, 4, 5, 6, 7, 8, 9]);
+	});
+
+	test('a written offset that the ancestor may override is not known', () => {
+		const h1 = createJSDOMElement('<section headingoffset=1><h1></h1></section>', 'h1');
+		markElementAsMayHaveUnknownAttribute(h1.parentElement!, ['headingoffset']);
+		expect(getPossibleHeadingLevels(h1)).toStrictEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+	});
+
+	test('an ancestor that may set headingreset may stop the walk', () => {
+		const h1 = createJSDOMElement('<div headingoffset=3><section><h1></h1></section></div>', 'h1');
+		markElementAsMayHaveUnknownAttribute(h1.parentElement!, ['headingreset']);
+		expect(getPossibleHeadingLevels(h1)).toStrictEqual([1, 4]);
+	});
+
+	test('the top of a fragment gives every offset', () => {
+		const h2 = createJSDOMElement('<h2></h2>');
+		markTreeAsFragment(h2);
+		expect(getPossibleHeadingLevels(h2)).toStrictEqual([2, 3, 4, 5, 6, 7, 8, 9]);
+	});
+
+	test('a known headingreset stops the walk before the top of a fragment', () => {
+		const h2 = createJSDOMElement('<section headingreset><h2></h2></section>', 'h2');
+		markTreeAsFragment(h2);
+		expect(getPossibleHeadingLevels(h2)).toStrictEqual([2]);
+	});
+
+	test('a fragment read as a document of its own has no offset from outside', () => {
+		const h2 = createJSDOMElement('<h2></h2>');
+		markTreeAsFragment(h2);
+		expect(getPossibleHeadingLevels(h2, { fragmentAsDocument: true })).toStrictEqual([2]);
+	});
+
+	test('a tree that is not a fragment has no offset from outside', () => {
+		const h2 = createJSDOMElement('<h2></h2>');
+		expect(getPossibleHeadingLevels(h2)).toStrictEqual([2]);
+	});
+
+	test('the content of a template element gives every offset', () => {
+		const h2 = createJSDOMElement('<h2></h2>');
+		markTreeAsTemplateContent(h2);
+		expect(getPossibleHeadingLevels(h2)).toStrictEqual([2, 3, 4, 5, 6, 7, 8, 9]);
+	});
+
+	test('the content of a template element read as a document of its own has no offset from outside', () => {
+		const h2 = createJSDOMElement('<h2></h2>');
+		markTreeAsTemplateContent(h2);
+		expect(getPossibleHeadingLevels(h2, { fragmentAsDocument: true })).toStrictEqual([2]);
+	});
+
+	describe('getPossibleHeadingLevelPairs', () => {
+		const pairs = (lead: Element, heading: Element, options?: { fragmentAsDocument?: boolean }) =>
+			getPossibleHeadingLevelPairs(lead, heading, options)?.map(([a, b]) => `${a}:${b}`);
+
+		test('is null when one of them is not a heading', () => {
+			const root = createJSDOMElement('<div><div></div><h2></h2></div>');
+			expect(getPossibleHeadingLevelPairs(root.querySelector('div')!, root.querySelector('h2')!)).toBeNull();
+		});
+
+		test('known levels give one pair', () => {
+			const root = createJSDOMElement('<section headingoffset=1><h1></h1><h3></h3></section>');
+			expect(pairs(root.querySelector('h1')!, root.querySelector('h3')!)).toStrictEqual(['2:4']);
+		});
+
+		test('an unknown offset that both share is taken out', () => {
+			const root = createJSDOMElement('<section><h1></h1><h3></h3></section>');
+			markElementAsMayHaveUnknownAttribute(root);
+			expect(pairs(root.querySelector('h1')!, root.querySelector('h3')!)).toStrictEqual(['1:3']);
+		});
+
+		test('a dynamic offset that both share is taken out', () => {
+			const root = createJSDOMElement('<section headingoffset=n><h1></h1><h3></h3></section>');
+			dynamic(root, 'headingoffset');
+			expect(pairs(root.querySelector('h1')!, root.querySelector('h3')!)).toStrictEqual(['1:3']);
+		});
+
+		test('the top of a fragment is shared', () => {
+			const root = createJSDOMElement('<div><h1></h1><h3></h3></div>');
+			markTreeAsFragment(root);
+			expect(pairs(root.querySelector('h1')!, root.querySelector('h3')!)).toStrictEqual(['1:3']);
+		});
+
+		test('a known offset above the shared one adds to both', () => {
+			const root = createJSDOMElement('<div headingoffset=2><section><h1></h1><h3></h3></section></div>');
+			markElementAsMayHaveUnknownAttribute(root.querySelector('section')!, ['headingoffset']);
+			expect(pairs(root.querySelector('h1')!, root.querySelector('h3')!)).toStrictEqual(['3:5']);
+		});
+
+		test('an unknown offset that only one of them has is not shared', () => {
+			const root = createJSDOMElement('<div><h1></h1><section><h3></h3></section></div>');
+			markElementAsMayHaveUnknownAttribute(root.querySelector('section')!);
+			expect(pairs(root.querySelector('h1')!, root.querySelector('h3')!)).toStrictEqual([
+				'1:3',
+				'1:4',
+				'1:5',
+				'1:6',
+				'1:7',
+				'1:8',
+				'1:9',
+			]);
+		});
+
+		test('an unknown offset above only the lead is not shared when the heading has a reset', () => {
+			const root = createJSDOMElement('<section><h1></h1><div headingreset><h3></h3></div></section>');
+			markElementAsMayHaveUnknownAttribute(root);
+			expect(pairs(root.querySelector('h1')!, root.querySelector('h3')!)).toStrictEqual([
+				'1:3',
+				'2:3',
+				'3:3',
+				'4:3',
+				'5:3',
+				'6:3',
+				'7:3',
+				'8:3',
+				'9:3',
+			]);
+		});
+
+		test('an unknown headingreset that both share is one fact', () => {
+			const root = createJSDOMElement('<div headingoffset=3><section><h1></h1><h3></h3></section></div>');
+			markElementAsMayHaveUnknownAttribute(root.querySelector('section')!, ['headingreset']);
+			expect(pairs(root.querySelector('h1')!, root.querySelector('h3')!)).toStrictEqual(['1:3', '4:6']);
+		});
+
+		test('a fragment read as a document of its own has no shared offset', () => {
+			const root = createJSDOMElement('<div><h1></h1><h3></h3></div>');
+			markTreeAsFragment(root);
+			expect(
+				pairs(root.querySelector('h1')!, root.querySelector('h3')!, { fragmentAsDocument: true }),
+			).toStrictEqual(['1:3']);
+		});
+
+		test('only the ancestor that both have is shared', () => {
+			const root = createJSDOMElement('<div><section><h1></h1></section><h3></h3></div>');
+			markElementAsMayHaveUnknownAttribute(root, ['headingoffset']);
+			markElementAsMayHaveUnknownAttribute(root.querySelector('section')!, ['headingoffset']);
+			expect(pairs(root.querySelector('h1')!, root.querySelector('h3')!)).toStrictEqual([
+				'1:3',
+				'2:3',
+				'3:3',
+				'4:3',
+				'5:3',
+				'6:3',
+				'7:3',
+				'8:3',
+				'9:3',
+			]);
+		});
+
+		test('a known headingreset at the top of the shared ancestors ends the walk of both', () => {
+			const root = createJSDOMElement(
+				'<div headingoffset="3" headingreset><section><h1></h1><h3></h3></section></div>',
+			);
+			markElementAsMayHaveUnknownAttribute(root.querySelector('section')!, ['headingoffset']);
+			expect(pairs(root.querySelector('h1')!, root.querySelector('h3')!)).toStrictEqual(['4:6']);
+		});
+
+		test('an unknown headingreset between the heading and the shared ancestor leaves the shared offset independent', () => {
+			const root = createJSDOMElement('<section><h1></h1><div><h3></h3></div></section>');
+			markElementAsMayHaveUnknownAttribute(root, ['headingoffset']);
+			markElementAsMayHaveUnknownAttribute(root.querySelector('div')!, ['headingreset']);
+			expect(pairs(root.querySelector('h1')!, root.querySelector('h3')!)).toStrictEqual([
+				'1:3',
+				'2:3',
+				'3:3',
+				'4:3',
+				'5:3',
+				'6:3',
+				'7:3',
+				'8:3',
+				'9:3',
+			]);
+		});
+
+		test('a known offset of 8 above the shared one makes both level 9', () => {
+			const root = createJSDOMElement('<section headingoffset="8"><div><h1></h1><h3></h3></div></section>');
+			markElementAsMayHaveUnknownAttribute(root.querySelector('div')!, ['headingoffset']);
+			expect(pairs(root.querySelector('h1')!, root.querySelector('h3')!)).toStrictEqual(['9:9']);
+		});
 	});
 });

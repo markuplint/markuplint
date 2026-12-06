@@ -991,10 +991,12 @@ function compilePseudo(
 		 * whose role is `heading` is not an `h1`–`h6` element. A level that no heading has (`0`, `10`) makes a selector
 		 * that matches nothing.
 		 *
-		 * A heading whose level depends on a value known only at run time (`headingoffset={n}`) has the levels of
+		 * A heading whose level depends on an offset that the markup does not tell (a value known only at run time,
+		 * `headingoffset={n}`; a spread attribute or a component that no pretender resolved above it; the usage site of
+		 * a file that is a part of a page, or the content of a `template` element) has the levels of
 		 * `getPossibleHeadingLevels`, and `:heading(<integer>#)` matches it only when every one of them is listed: the
-		 * markup does not tell that it has a level that is listed. A selector is matched or not, so `:not(:heading(3))`
-		 * matches such a heading when it may be of level 3.
+		 * markup does not tell that it has a level that is listed. A selector is matched or not, so
+		 * `:not(:heading(3))` matches such a heading when it may be of level 3.
 		 *
 		 * @see https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading
 		 * @see https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading-functional
@@ -1172,8 +1174,11 @@ type HeadingHost = Parameters<typeof getPossibleHeadingLevels>[0];
  * An element that has `getAttribute()` and `hasAttribute()` is read as it is: a DOM `Element` and `MLElement` of
  * `@markuplint/ml-core`, which are the hosts that have them. The heading rules pass `MLElement` to the same
  * function, so `:heading()` gives their answer, the boundary of the content of a `template` element and of a
- * shadow root comes from their `getRootNode()`, and a value known only at run time from the `isDynamicValue` of
- * what `MLElement#getAttributeNode()` returns.
+ * shadow root comes from their `getRootNode()`, a value known only at run time from the `isDynamicValue` of
+ * what `MLElement#getAttributeNode()` returns, an attribute that code may set (a spread attribute, a component that
+ * no pretender resolved) from `MLElement#mayHaveUnknownAttribute()`, and a file that is a part of a page from the
+ * `isFragment` of the root that `getRootNode()` returns (`MLDocument#isFragment`), as the content of a `template`
+ * element from its `isTemplateContent`.
  *
  * Any other element (a {@link SelectorElement} that a host makes of plain data) is read through its `attributes`:
  * an attribute that the framework does not output (`absent`) or that another of its name overrides is not read,
@@ -1181,8 +1186,9 @@ type HeadingHost = Parameters<typeof getPossibleHeadingLevels>[0];
  * selector compares it (`foldAttrName`). Its local name is folded to lower case where a type selector folds it. Its
  * parent is the one of its tree ({@link getParentElement}), so the top of the content of a `template` element has
  * none. Such an element has no `getRootNode()`, so the walk does not go from a shadow root to its host, and
- * `SelectorAttr` has no field that says a value is known only at run time, so every value of it is known: no
- * host in this repository makes plain data of a framework's template.
+ * `SelectorAttr` has no field that says a value is known only at run time, and the element has neither
+ * `mayHaveUnknownAttribute()` nor a root with `isFragment`, so every value of it is known and it is never a
+ * fragment: no host in this repository makes plain data of a framework's template.
  */
 function headingHost(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types

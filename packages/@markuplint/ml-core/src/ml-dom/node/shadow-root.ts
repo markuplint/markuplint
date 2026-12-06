@@ -54,6 +54,15 @@ export class MLShadowRoot<T extends RuleConfigValue, O extends PlainData = undef
 	}
 
 	/**
+	 * A shadow root is attached to its host: what is above it is the host and its ancestors.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLDocumentFragment`
+	 */
+	override get isTemplateContent(): boolean {
+		return false;
+	}
+
+	/**
 	 * The `shadowrootmode` attribute of the `template` element.
 	 *
 	 * @see https://dom.spec.whatwg.org/#dom-shadowroot-mode

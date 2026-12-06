@@ -68,8 +68,10 @@ export { getSelectDisplaySize, parseNonNegativeInteger } from './algorithm/html/
 export {
 	getComputedHeadingLevel,
 	getComputedHeadingOffset,
+	getPossibleHeadingLevelPairs,
 	getPossibleHeadingLevels,
 } from './algorithm/html/computed-heading-level.js';
+export type { PossibleHeadingLevelsOptions } from './algorithm/html/computed-heading-level.js';
 
 // Shared utilities
 export * from './utils/get-attr-specs.js';

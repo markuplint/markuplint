@@ -14,7 +14,7 @@ description: 見出しレベルをスキップすると警告します
 
 ここで比較する見出しレベルは、[HTML の算出見出しレベル](https://momdo.github.io/html/sections.html#get-an-element%27s-computed-heading-level)（`h1`–`h6` のネイティブランクに、包含的祖先上の `headingoffset` / `headingreset` を加えたもの）であり、タグ名だけでも、アクセシビリティに露出するレベルでもありません。明示的な `aria-level` はこのルールでは見ません。
 
-`headingoffset` や `headingreset` の値が実行時にしか分からない場合（フレームワークの `headingoffset={n}`）、見出しが取りうるレベルは複数になります。このルールは、2つの見出しが取りうるどのレベルでも飛ばしが成り立つときだけ報告します。offset は足すだけなので、`h1` のあとの `headingoffset={n}` の中の `h3` は報告しますが、`headingoffset={n}` の中の `h2` のあとの `h4` は報告しません。読むのは書かれた `headingoffset` と `headingreset` だけで、スプレッド属性（`{...props}`）やコンポーネントが与えるかもしれない offset は考慮しません。
+`headingoffset` や `headingreset` の値が実行時にしか分からない場合（フレームワークの `headingoffset={n}`）、見出しが取りうるレベルは複数になります。このルールは、2つの見出しが取りうるどのレベルでも飛ばしが成り立つときだけ報告します。offset は足すだけなので、`h1` のあとの `headingoffset={n}` の中の `h3` は報告しますが、`headingoffset={n}` の中の `h2` のあとの `h4` は報告しません。スプレッド属性（`{...props}`）やどのプリテンダーにも解決されなかったコンポーネントが与えるかもしれない offset も、ページの一部であるファイル（コンポーネント、パーシャル、JSX ファイル、doctype や `html` 要素で始まらない HTML ファイル）や `template` 要素の中身の最上位より上にある使用側の offset も、分かりません。同じ祖先の下にある2つの見出しはその offset を共有するので、それによって2つの間の飛ばしが隠れることはありません。`<section {...props}><h1>…</h1><h3>…</h3></section>` は報告します。その祖先の中にある見出しのあとに続く、祖先の外の見出しは、中の見出しの offset が 0 から 8 のどれでもありうるので、報告しません。ページの一部であるファイルでは、祖先の外にある見出しのあとに続く、祖先の中の見出しも報告しません。スプレッド属性が `headingreset` も与えるかもしれず、その場合、前の見出しが受ける使用側の offset をこの見出しは受けないためです。
 
 <!-- prettier-ignore-end -->
 

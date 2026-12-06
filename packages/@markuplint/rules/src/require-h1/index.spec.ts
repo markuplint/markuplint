@@ -119,3 +119,27 @@ test('[require-h1-012] an h1 whose HTML level may be 1 under a dynamic headingre
 	);
 	expect(violations).toStrictEqual([]);
 });
+
+test('[require-h1-013] a heading under a spread attribute that may give an offset is not a level-1 heading when it cannot be level 1', async () => {
+	const { violations } = await mlRuleTest(rule, 'const A = () => <section {...p}><h2>x</h2></section>;', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		rule: { options: { 'in-document-fragment': true } },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'Require a heading of level 1',
+			line: 1,
+			col: 1,
+			raw: '<',
+		},
+	]);
+});
+
+test('[require-h1-014] an h1 under a component that no pretender resolved may be of level 1 and satisfies the document', async () => {
+	const { violations } = await mlRuleTest(rule, 'const A = () => <Section><h1 aria-level="2">x</h1></Section>;', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		rule: { options: { 'in-document-fragment': true } },
+	});
+	expect(violations).toStrictEqual([]);
+});

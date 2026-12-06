@@ -15,7 +15,7 @@ description: HTMLの計算された見出しレベルとアクセシビリティ
 
 現行の[HTML-AAMの`h1`–`h6`マッピング](https://w3c.github.io/html-aam/#el-h1-h6)では、暗黙の`aria-level`は依然としてタグ名の段位なので、`headingoffset` / `headingreset`によりアウトライン上のレベルとATに公開されるレベルが分かれ得ます。明示の`aria-level`でも同様です。HTMLはこの分離を許します。このルールは警告として表面化し、著者が判断できるようにします。
 
-`headingoffset`や`headingreset`の値が実行時にしか分からない場合（フレームワークの`headingoffset={n}`）、HTMLのレベルは複数の値を取りえます。そのどれもがアクセシビリティのレベルと異なるときだけ報告します。
+`headingoffset`や`headingreset`の値が実行時にしか分からない場合（フレームワークの`headingoffset={n}`）、HTMLのレベルは複数の値を取りえます。そのどれもがアクセシビリティのレベルと異なるときだけ報告します。スプレッド属性（`{...props}`）やどのプリテンダーにも解決されなかったコンポーネントが与えるかもしれない offset、ページの一部であるファイル（コンポーネント、パーシャル、JSX ファイル、doctype や `html` 要素で始まらない HTML ファイル）や `template` 要素の中身の最上位より上にある使用側の offset も同じです。offset は足すだけなので、そのようなファイルの `<h2 aria-level="1">` は報告し、`<h2 aria-level="3">` は報告しません。
 
 ❌ このルールの**間違った**コード例
 
