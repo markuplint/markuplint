@@ -68,9 +68,9 @@ Markuplint supports parts of [**W3C Selectors Level 4**](https://www.w3.org/TR/s
 
 </details>
 
-`:heading()` takes the [HTML computed heading level](https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading-functional): the rank of `h1`–`h6` plus the `headingoffset` of the element and its ancestors (up to a `headingreset`), capped at 9. `aria-level` and `role="heading"` do not count. A level that no heading can have (`:heading(0)`, `:heading(10)`) matches nothing.
+`:heading()` takes the [HTML computed heading level](https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading-functional): the rank of `h1`–`h6` plus the `headingoffset` of the element and its ancestors (up to a `headingreset`), capped at 9. `aria-level` and `role="heading"` do not count. A level that no heading can have (`:heading(0)`, `:heading(10)`) matches nothing. When a `headingoffset` or `headingreset` is known only at run time (`headingoffset={n}` of a framework), the heading may have more than one level, and `:heading()` matches it only when every level it may have is listed: `<section headingoffset={n}><h3>` matches `:heading` and `:heading(3, 4, 5, 6, 7, 8, 9)`, but not `:heading(3)`. A selector is matched or not, so `:not(:heading(3))` matches such a heading.
 
-A selector that uses a syntax marked ❌, or gives a pseudo-class an argument it does not accept (for example `:aria(foo)`, `:model(foo)` or `:heading(a)`), is reported as an error of the configuration, the same as a selector that cannot be parsed. This applies to every selector the configuration holds, whether in `nodeRules`, `childNodeRules`, `pretenders` or `overrides`, and whether or not the document has an element it would be matched against.
+A selector that uses a syntax marked ❌, or gives a pseudo-class an argument it does not accept (for example `:aria(foo)`, `:model(foo)`, `:heading(a)`, an argument given to `:scope`, `:root` or `:first-child`, which take none, or an empty item in the list of `:not()`, `:has()` or `:closest()`), is reported as an error of the configuration, the same as a selector that cannot be parsed. In the lists of `:is()` and `:where()`, which are forgiving, an empty item is dropped and an empty list matches nothing; an item that cannot be read is still an error, so that a misspelt item is reported. This applies to every selector the configuration holds, whether in `nodeRules`, `childNodeRules`, `pretenders` or `overrides`, and whether or not the document has an element it would be matched against.
 
 :::tip
 
@@ -238,6 +238,8 @@ An element whose name may be in a branch of a conditional block (`{#if}` of Svel
 For example, `:role(button)` matches `<button>` and `<div role="button">`.
 
 You can specify **version of WAI-ARIA** by separating the pipe like `:role(form|1.1)`.
+
+A role that the version of WAI-ARIA does not define (`:role(buton)`, `:role(button, link)`), and an abstract role (`:role(widget)`), which no element has, are reported as an error of the configuration when a document is linted: the roles are those of the specifications the document is linted with. A selector that is never matched against an element with them (a `pretenders` selector, which is read only for an element that is not an HTML element) is not checked for its role.
 
 ### `:model` {#ex-selector-model}
 

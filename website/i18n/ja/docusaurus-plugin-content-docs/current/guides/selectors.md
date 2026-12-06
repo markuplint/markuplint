@@ -72,9 +72,9 @@
 
 </details>
 
-`:heading()`が比較するのは[HTMLの計算された見出しレベル](https://momdo.github.io/html/semantics-other.html#selector-heading-functional)です。`h1`–`h6`の数字に、その要素と祖先の`headingoffset`（`headingreset`まで）を足し、9を上限とします。`aria-level`と`role="heading"`は数えません。見出しが取りえないレベル（`:heading(0)`、`:heading(10)`）には何もマッチしません。
+`:heading()`が比較するのは[HTMLの計算された見出しレベル](https://momdo.github.io/html/semantics-other.html#selector-heading-functional)です。`h1`–`h6`の数字に、その要素と祖先の`headingoffset`（`headingreset`まで）を足し、9を上限とします。`aria-level`と`role="heading"`は数えません。見出しが取りえないレベル（`:heading(0)`、`:heading(10)`）には何もマッチしません。`headingoffset`や`headingreset`の値が実行時にしか分からない場合（フレームワークの`headingoffset={n}`）、見出しが取りうるレベルは複数になり、`:heading()`はそのすべてが列挙されているときだけマッチします。`<section headingoffset={n}><h3>`は`:heading`と`:heading(3, 4, 5, 6, 7, 8, 9)`にマッチしますが、`:heading(3)`にはマッチしません。セレクタはマッチするかしないかのどちらかなので、`:not(:heading(3))`はこの見出しにマッチします。
 
-❌の構文を使ったセレクタや、擬似クラスに受け付けない引数（例: `:aria(foo)`、`:model(foo)`、`:heading(a)`）を与えたセレクタは、構文を解釈できないセレクタと同じく、設定のエラーとして報告されます。`nodeRules`、`childNodeRules`、`pretenders`、`overrides`のどこに書いたセレクタでも同じで、マッチする要素が文書にあるかどうかは関係ありません。
+❌の構文を使ったセレクタや、擬似クラスに受け付けない引数（例: `:aria(foo)`、`:model(foo)`、`:heading(a)`、引数を取らない`:scope`・`:root`・`:first-child`への引数、`:not()`・`:has()`・`:closest()`のリストの空の項目）を与えたセレクタは、構文を解釈できないセレクタと同じく、設定のエラーとして報告されます。寛容（forgiving）なリストである`:is()`と`:where()`では、空の項目は捨てられ、空のリストは何にもマッチしません。解釈できない項目はエラーのままで、綴りを誤った項目は報告されます。`nodeRules`、`childNodeRules`、`pretenders`、`overrides`のどこに書いたセレクタでも同じで、マッチする要素が文書にあるかどうかは関係ありません。
 
 :::tip
 
@@ -249,6 +249,8 @@ Markuplint独自の擬似クラスに似た拡張セレクタをつかうこと�
 たとえば、`:role(button)`は`<button>`と`<div role="button">`にマッチします。
 
 WAI-ARIAのバージョンは`:role(form|1.1)`のようにパイプで区切って指定ができます。
+
+そのバージョンのWAI-ARIAが定義していないロール（`:role(buton)`、`:role(button, link)`）と、どの要素も持たない抽象ロール（`:role(widget)`）は、文書をlintするときに設定のエラーとして報告されます。ロールの一覧は、その文書をlintする仕様のものです。仕様とともに要素と照合されることのないセレクタ（HTMLの要素以外にだけ読まれる`pretenders`のセレクタ）は、ロールを確かめません。
 
 ### `:model` {#ex-selector-model}
 
