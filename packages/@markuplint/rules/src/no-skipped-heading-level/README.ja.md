@@ -14,6 +14,8 @@ description: 見出しレベルをスキップすると警告します
 
 ここで比較する見出しレベルは、[HTML の算出見出しレベル](https://momdo.github.io/html/sections.html#get-an-element%27s-computed-heading-level)（`h1`–`h6` のネイティブランクに、包含的祖先上の `headingoffset` / `headingreset` を加えたもの）であり、タグ名だけでも、アクセシビリティに露出するレベルでもありません。明示的な `aria-level` はこのルールでは見ません。
 
+`headingoffset` や `headingreset` の値が実行時にしか分からない場合（フレームワークの `headingoffset={n}`）、見出しが取りうるレベルは複数になります。このルールは、2つの見出しが取りうるどのレベルでも飛ばしが成り立つときだけ報告します。offset は足すだけなので、`h1` のあとの `headingoffset={n}` の中の `h3` は報告しますが、`headingoffset={n}` の中の `h2` のあとの `h4` は報告しません。読むのは書かれた `headingoffset` と `headingreset` だけで、スプレッド属性（`{...props}`）やコンポーネントが与えるかもしれない offset は考慮しません。
+
 <!-- prettier-ignore-end -->
 
 ❌ 間違ったコード例

@@ -7,7 +7,7 @@ description: Warn if there is more than one level-1 heading in the document.
 
 Warn if there is more than one level-1 heading in a tree.
 
-A level-1 heading is an element whose accessibility heading level is `1`, or whose [HTML computed heading level](https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level) is `1` while its computed role is still `heading` — the same contract as [`require-h1`](/docs/rules/require-h1).
+A level-1 heading is an element whose accessibility heading level is `1`, or whose [HTML computed heading level](https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level) is `1` while its computed role is still `heading` — the same contract as [`require-h1`](/docs/rules/require-h1). A heading whose accessibility heading level is not `1` (an explicit `aria-level`) and whose HTML computed heading level only may be `1`, because a `headingoffset` or `headingreset` is known only at run time (`headingoffset={n}`, `headingreset={cond}` of a framework), is not counted as a second one.
 
 This rule is based on [Techniques H42](https://www.w3.org/WAI/WCAG22/Techniques/html/H42) for [Success Criterion 1.3.1](https://www.w3.org/TR/WCAG/#info-and-relationships) in WCAG, [Practices for skipping heading level](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/Heading_Elements#Accessibility_concerns) and [Web Accessibility Tutorials - Headings](https://www.w3.org/WAI/tutorials/page-structure/headings/).
 

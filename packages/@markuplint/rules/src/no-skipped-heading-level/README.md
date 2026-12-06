@@ -13,6 +13,8 @@ Cite: [HTML Living Standard 4.3.11 Headings and outlines](https://html.spec.what
 
 The heading level compared here is the [HTML computed heading level](https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level) (the native rank of `h1`–`h6` plus `headingoffset` / `headingreset` on inclusive ancestors), not the tag name alone and not the accessibility-exposed level. Explicit `aria-level` is ignored for this rule.
 
+When a `headingoffset` or `headingreset` is known only at run time (`headingoffset={n}` of a framework), a heading may have more than one level. It is reported only when the skip holds for every level the two headings may have: an offset only adds, so an `h3` under `headingoffset={n}` after an `h1` is still reported, while an `h4` after an `h2` that is under `headingoffset={n}` is not. Only a `headingoffset` or `headingreset` that is written is read: an offset that a spread attribute (`{...props}`) or a component might give is not taken into account.
+
 <!-- prettier-ignore-end -->
 
 ❌ Examples of **incorrect** code for this rule

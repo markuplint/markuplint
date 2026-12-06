@@ -45,7 +45,8 @@ export default createRule<boolean, Options>({
 		// Non-deep: the content of a `template` element or a declarative shadow root is a tree of
 		// its own, and where it is inserted is not known from the markup
 		const candidates = document.querySelectorAll('h1, h2, h3, h4, h5, h6, [role]');
-		const hasTop = [...candidates].some(el => isTopHeading(el, document.specs, ariaVersion));
+		// A heading that may be a top heading (`null`) is taken for one: the markup does not tell that there is none
+		const hasTop = [...candidates].some(el => isTopHeading(el, document.specs, ariaVersion) !== false);
 		if (!hasTop) {
 			const message = t('Require {0}', t('a heading of level {0*}', '1'));
 			report({

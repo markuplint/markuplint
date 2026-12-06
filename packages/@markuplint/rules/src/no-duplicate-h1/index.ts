@@ -47,7 +47,8 @@ export default createRule<boolean, Options>({
 		// shadow root are trees of their own
 		const topsOfTree = new Map<object, Element<boolean, Options>[]>();
 		for (const el of document.deepQuerySelectorAll('h1, h2, h3, h4, h5, h6, [role]')) {
-			if (!isTopHeading(el, document.specs, ariaVersion)) {
+			// A heading that may be a top heading (`null`) is not counted: the markup does not tell that it is a second one
+			if (isTopHeading(el, document.specs, ariaVersion) !== true) {
 				continue;
 			}
 			const root = el.getRootNode();

@@ -62,7 +62,9 @@ Supported selectors and operators:
 | Column combinator                                | <code>div \|\| span</code>                                                                | ❌      |
 | Multiple selectors                               | `div, span`                                                                               | ✅      |
 
-`:heading()` takes the [HTML computed heading level](https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading-functional): the rank of `h1`–`h6` plus the `headingoffset` of the element and its ancestors (up to a `headingreset`), capped at 9. `aria-level` and `role="heading"` do not count. A level that no heading can have (`:heading(0)`, `:heading(10)`) matches nothing. An argument that is not a comma-separated list of integers (`:heading(a)`, `:heading(1,)`) throws `InvalidSelectorError` when the selector is created.
+`:heading()` takes the [HTML computed heading level](https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading-functional): the rank of `h1`–`h6` plus the `headingoffset` of the element and its ancestors (up to a `headingreset`), capped at 9. `aria-level` and `role="heading"` do not count. A level that no heading can have (`:heading(0)`, `:heading(10)`) matches nothing. An argument that is not a comma-separated list of integers (`:heading(a)`, `:heading(1,)`) throws `InvalidSelectorError` when the selector is created. A heading under a `headingoffset` or `headingreset` known only at run time (an attribute whose `isDynamicValue` is true, as `@markuplint/ml-core` gives it) may have more than one level, and `:heading()` matches it only when every level it may have is listed.
+
+An argument given to `:scope`, `:root` or `:first-child`, which take none, and an empty item in the selector list of `:not()`, `:has()` or `:closest()` throw `InvalidSelectorError` when the selector is created. In the lists of `:is()` and `:where()`, which are forgiving, an empty item is dropped and an empty list matches nothing; an item that cannot be read is still an error, so that a misspelt item is reported.
 
 ## Case sensitivity
 
@@ -83,7 +85,7 @@ attribute name matching, which is governed by the namespace rules above.
 
 The below is selectors that are extended by markuplint:
 
-An argument that the pseudo-class does not accept (`:aria(foo)`, `:role(button|9.9)`, `:display-size(> a)`, or a `:model()` category the specification does not define) throws `InvalidSelectorError` when the selector is created, not when it meets an element. Created without `specs`, a selector checks the arguments that need none, and throws `InvalidSelectorError` when it is matched.
+An argument that the pseudo-class does not accept (`:aria(foo)`, `:role(button|9.9)`, `:display-size(> a)`, a `:model()` category the specification does not define, or, created with `specs`, a `:role()` role that the version of WAI-ARIA does not define or that is abstract) throws `InvalidSelectorError` when the selector is created, not when it meets an element. Created without `specs`, a selector checks the arguments that need none, and throws `InvalidSelectorError` when it is matched.
 
 | Selector Type              | Code Example          |
 | -------------------------- | --------------------- |
