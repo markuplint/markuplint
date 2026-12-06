@@ -52,6 +52,7 @@ Generated TypeScript types (do not edit directly):
 - Interactive Content classification
 - Content Model validation (`src/algorithm/html/get-content-model.ts`)
 - Computed Heading Level / Offset (`src/algorithm/html/computed-heading-level.ts`)
+- The heading levels an element may have when a `headingoffset` or `headingreset` the markup does not tell is known only at run time (`getPossibleHeadingLevels`, same file)
 
 **DOM Tree Algorithms**:
 
