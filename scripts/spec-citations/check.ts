@@ -55,10 +55,11 @@ export type MovedPrefix = { readonly from: string; readonly to: string };
  * the lock's pull request reports an entry whose old keys the lock no longer holds (`moved-entry-stale`). It is a
  * finding, not a failing spec, because the lock's own pull request would fail a spec that reads the lock, and the
  * workflow force-pushes its branch every week, so nothing could be added to it.
+ *
+ * The list is empty when no citation waits for a lock refresh, which is its usual state. The one entry so far was
+ * `https://svgwg.org/` → `https://w3c.github.io/svgwg/` (#5067), removed once the lock held no key of `svgwg.org`.
  */
-export const MOVED_PREFIXES: readonly MovedPrefix[] = [
-	{ from: 'https://svgwg.org/', to: 'https://w3c.github.io/svgwg/' },
-];
+export const MOVED_PREFIXES: readonly MovedPrefix[] = [];
 
 /**
  * The entries of the move map that the lock has outlived: an entry is for the lock's keys under the old URL, and once

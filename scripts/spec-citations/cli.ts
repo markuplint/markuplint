@@ -80,10 +80,11 @@
  *   pull request back. Without a token (a local run) the API allows 60 requests an hour, and each resource is asked for
  *   up to three times (`fetchPage` retries a 403 too), so a second run in the hour may meet the limit: the findings of
  *   the upstream state are then missing from that run, and nothing else is.
- * - The sections that a citation moved to another host with (`MOVED_PREFIXES` in `check.ts`): the lock holds them under
- *   the old URL until its pull request has been merged, and a section whose text differs there is a `section-changed`
- *   as for any other.
+ * - The sections that a citation moved to another host with (`MOVED_PREFIXES` in `check.ts`, empty unless a move waits
+ *   for the lock's refresh): the lock holds them under the old URL until its pull request has been merged, and a
+ *   section whose text differs there is a `section-changed` as for any other.
  */
+import type { MovedPrefix } from './check.ts';
 import type { CollectResult, PageResult } from './types.ts';
 import type { UpstreamEntry } from './upstream.ts';
 
@@ -118,6 +119,8 @@ export type CliDeps = {
 	readonly upstream: readonly UpstreamEntry[];
 	/** Reads the API of GitHub for the URLs of `upstreamUrls`; the body of each response is `html` of its result. */
 	readonly fetchUpstream: (urls: Iterable<string>) => Promise<Map<string, PageResult>>;
+	/** The citations that moved to another URL. Left out, `MOVED_PREFIXES`, which is empty while no citation waits for a lock refresh. */
+	readonly moved?: readonly MovedPrefix[];
 	readonly readText: (path: string) => string | null;
 	readonly writeText: (path: string, text: string) => void;
 	readonly write: (line: string) => void;
@@ -179,8 +182,16 @@ export async function run(options: CliOptions, deps: CliDeps): Promise<number> {
 	const now = deps.now();
 	// Forward slashes on every platform, as the lock path is: what `readText` is asked for must not depend on it.
 	const indexJson = deps.readText(join(options.root, GENERATED_DATA).replaceAll('\\', '/'));
-	const { problems: checked, lock: next } = check({ ...collected, pages, lock, now, indexJson, upstream });
-	const problems = sortProblems([...checked, ...checkMovedEntries(lock)]);
+	const { problems: checked, lock: next } = check({
+		...collected,
+		pages,
+		lock,
+		now,
+		indexJson,
+		upstream,
+		moved: deps.moved,
+	});
+	const problems = sortProblems([...checked, ...checkMovedEntries(lock, deps.moved)]);
 
 	for (const problem of problems) {
 		const place = problem.citation ?? problem.quote;

@@ -191,7 +191,7 @@ describe('run', () => {
 		await expect(run(options(), h.deps)).rejects.toThrow(/not a lock file/);
 	});
 
-	test('[cli-020] reports an entry of the move map once the lock holds no section under the old host', async () => {
+	test('[cli-020] reports no entry of the move map while the map is empty, whatever the lock holds', async () => {
 		const lockPath = options().lock;
 		const refreshed = serializeLock({
 			sections: {
@@ -203,10 +203,41 @@ describe('run', () => {
 			},
 		});
 		const h = harness({}, {}, { [lockPath]: refreshed });
-		await expect(run(options({ report: 'r.md' }), h.deps)).resolves.toBe(1);
+		await expect(run(options({ report: 'r.md' }), h.deps)).resolves.toBe(0);
+		expect(h.out.join('\n')).not.toContain('moved-entry-stale');
+	});
+
+	test('[cli-021] reports an entry of the move map that the deps give once the lock holds no section under its old URL', async () => {
+		const lockPath = options().lock;
+		const moved = [{ from: 'https://old.example/', to: 'https://new.example/' }];
+		const refreshed = serializeLock({
+			sections: {
+				'https://new.example/doc.html#a': {
+					hash: 'h',
+					text: splitSentences('A section.'),
+					updatedAt: '2026-09-01T00:00:00.000Z',
+				},
+			},
+		});
+		const h = harness({}, {}, { [lockPath]: refreshed });
+		await expect(run(options({ report: 'r.md' }), { ...h.deps, moved })).resolves.toBe(1);
 		expect(h.out.join('\n')).toContain(
-			'[moved-entry-stale] MOVED_PREFIXES maps https://svgwg.org/ to https://w3c.github.io/svgwg/, but the lock holds no section under https://svgwg.org/.',
+			'[moved-entry-stale] MOVED_PREFIXES maps https://old.example/ to https://new.example/, but the lock holds no section under https://old.example/.',
 		);
+	});
+
+	test('[cli-022] compares a section with the one that the lock holds under the old URL of an entry that the deps give', async () => {
+		const lockPath = options().lock;
+		const moved = [{ from: 'https://old.example/multipage/', to: 'https://html.spec.whatwg.org/multipage/' }];
+		const OLD_KEY = 'https://old.example/multipage/input.html#sec';
+		const accepted = serializeLock({
+			sections: {
+				[OLD_KEY]: { hash: 'h', text: splitSentences('Old text.'), updatedAt: '2026-09-01T00:00:00.000Z' },
+			},
+		});
+		const h = harness({ citations: [cite()] }, { [PAGE]: { status: 'ok', html: HTML } }, { [lockPath]: accepted });
+		await expect(run(options({ report: 'r.md' }), { ...h.deps, moved })).resolves.toBe(1);
+		expect(h.out.join('\n')).toContain(`(moved from ${OLD_KEY})`);
 	});
 });
 
