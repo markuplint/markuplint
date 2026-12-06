@@ -14,8 +14,10 @@ import meta from './meta.js';
  * purpose. This rule surfaces the mismatch as a warning so authors can choose; it is not a MUST
  * in HTML or ARIA.
  *
- * A heading under a `headingoffset` or `headingreset` known only at run time may have more than one HTML level; it
- * is reported only when the accessibility level is none of them.
+ * A heading under an offset that the markup does not tell (a `headingoffset` or `headingreset` known only at run
+ * time, set by a spread attribute or a component, or above a file that is a part of a page) may have more than one
+ * HTML level; it is reported only when the accessibility level is none of them. An offset only adds, so an
+ * accessibility level below the rank is still reported.
  *
  * Known limitation: after that HTML-AAM mapping change, offset-only divergence without an explicit
  * `aria-level` will stop matching this rule.

@@ -6,7 +6,7 @@ description: ドキュメント内にレベル1の見出しが複数あれば警
 
 ツリー内にレベル1の見出しが複数あれば警告します。
 
-レベル1の見出しとは、アクセシビリティの見出しレベルが`1`である要素、[HTMLの計算された見出しレベル](https://momdo.github.io/html/sections.html#get-an-element%27s-computed-heading-level)が`1`である要素、またはHTMLのアルゴリズムからは見えないpretenderの`h1`です。[`require-h1`](/docs/rules/require-h1)と同じ契約です。アクセシビリティの見出しレベルが`1`でなく（明示の`aria-level`）、`headingoffset`や`headingreset`の値が実行時にしか分からない（フレームワークの`headingoffset={n}`、`headingreset={cond}`）ためにHTMLの計算された見出しレベルが`1`かもしれないだけの見出しは、2つ目として数えません。
+レベル1の見出しとは、アクセシビリティの見出しレベルが`1`である要素、[HTMLの計算された見出しレベル](https://momdo.github.io/html/sections.html#get-an-element%27s-computed-heading-level)が`1`である要素、またはHTMLのアルゴリズムからは見えないpretenderの`h1`です。[`require-h1`](/docs/rules/require-h1)と同じ契約です。アクセシビリティの見出しレベルが`1`でなく（明示の`aria-level`）、`headingoffset`や`headingreset`がマークアップから分からない（実行時にしか分からないフレームワークの`headingoffset={n}`、`headingreset={cond}`や、スプレッド属性やどのプリテンダーにも解決されなかったコンポーネントが与えるかもしれないもの）ためにHTMLの計算された見出しレベルが`1`かもしれないだけの見出しは、2つ目として数えません。ルールをドキュメントフラグメントに適用するとき（`in-document-fragment`）、フラグメントはそれだけで1つのドキュメントとして読み、使用側の offset は考慮しません。
 
 <!-- textlint-disable ja-technical-writing/sentence-length -->
 
