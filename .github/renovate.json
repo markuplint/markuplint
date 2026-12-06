@@ -26,6 +26,16 @@
 	},
 	"autoApprove": true,
 	"labels": ["Dependencies", "Renovate"],
+	"customManagers": [
+		{
+			"description": "The dockerfile manager reads only the image references (FROM, COPY --from), not the Corepack that the Dockerfile installs with npm, which the node image no longer ships. An ARG with a `# renovate: datasource=<datasource> depName=<name>` line above it is read as that package's version, so the pin gets the same update rules (automerge after minimumReleaseAge) as the other exact pins; the nightly docker job is what notices a release that breaks the build",
+			"customType": "regex",
+			"managerFilePatterns": ["/(^|/)Dockerfile$/"],
+			"matchStrings": [
+				"# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+ARG [A-Z_]+=(?<currentValue>\\S+)"
+			]
+		}
+	],
 	"packageRules": [
 		{
 			"matchDepTypes": ["optionalDependencies"],
@@ -110,6 +120,7 @@
 			"ignoreDeps": ["string-width", "strip-ansi", "wrap-ansi"]
 		},
 		{
+			"description": "The Node.js major of the Dockerfile's image is chosen by hand, to one that every dependency's `engines` accepts. Renovate kept raising the tag, once to a Current release (21.7) that the `engines` of `glob` rejected, which broke the build; the tag already follows the minor and patch releases of its major",
 			"matchPackageNames": ["node"],
 			"matchManagers": ["dockerfile"],
 			"enabled": false

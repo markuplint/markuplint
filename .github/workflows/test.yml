@@ -4,6 +4,8 @@ name: Test
 # can affect (`scripts/affected-tests`). The merge queue (`merge_group`) runs the whole suite there,
 # in three shards. A push to `dev` only builds, to fill the caches that the pull requests restore.
 #
+# A change that touches what the Docker image is made from also builds the image (`docker`).
+#
 # Everything else (macOS, Windows, Node.js 24, isolated-env, Bun, Deno) is in `nightly.yml`, which
 # runs once a day on `dev` and opens an Issue when it fails. The ruleset "Merge queue" of the
 # repository (Settings, Rules) sends every merge into `dev` through the queue and requires `ci-ok`,
@@ -198,6 +200,61 @@ jobs:
                   shell: bash
                   command: npx vitest run --shard=${{ matrix.shard }}
 
+    # The image of the `Dockerfile` is built from the checkout and not from the caches above, and
+    # the build takes a few minutes, so a pull request or a queue entry builds it only when the
+    # change touches what the image is made from: the `Dockerfile`, its `.dockerignore`, the root
+    # `package.json` (the Yarn that Corepack installs comes from its `packageManager`), `yarn.lock`,
+    # `.yarnrc.yml`, `.gitattributes` (the line breaks of the `ENTRYPOINT`), the `ENTRYPOINT`
+    # itself, this workflow, and the script that checks the image. A Renovate update of the
+    # Corepack that the `Dockerfile` installs is such a change. `nightly.yml` builds it every night. The job is
+    # skipped on a push, and a skipped job passes `ci-ok`, like the others.
+    docker:
+        if: ${{ github.event_name != 'push' }}
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                # The image is built for the architecture of the host, and a Mac with Apple Silicon,
+                # where the build was first reported broken, runs `linux/arm64`.
+                os: [ubuntu-latest, ubuntu-24.04-arm]
+        runs-on: ${{ matrix.os }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: '0'
+
+            # `grep -q` runs on a here-string, not a pipe: with `pipefail` a pipe that `grep -q`
+            # closes early fails the test and skips the build that the change asked for.
+            - name: Decide whether the change reaches the image
+              id: reaches
+              shell: bash
+              env:
+                  BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || format('origin/{0}', github.base_ref) }}
+              run: |
+                  files=$(git diff --name-only "$BASE...HEAD")
+                  if grep -qE '^(Dockerfile|\.dockerignore|package\.json|yarn\.lock|\.yarnrc\.yml|\.gitattributes|packages/markuplint/bin/markuplint\.mjs|\.github/workflows/test\.yml|scripts/docker-smoke\.sh)$' <<< "$files"; then
+                      echo 'build=true' >> "$GITHUB_OUTPUT"
+                  else
+                      echo 'build=false' >> "$GITHUB_OUTPUT"
+                      echo 'The change does not touch what the Docker image is made from, so it is not built here.' >> "$GITHUB_STEP_SUMMARY"
+                  fi
+
+            # The script reads the version of the checkout with `node`.
+            - name: Use Node.js ${{ env.NODE_BUILD_VERSION }}
+              if: steps.reaches.outputs.build == 'true'
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: ${{ env.NODE_BUILD_VERSION }}
+
+            - name: Build the image
+              if: steps.reaches.outputs.build == 'true'
+              run: docker build -t markuplint .
+
+            # What it checks, and why, is in the script, which `nightly.yml` runs too.
+            - name: Run the image
+              if: steps.reaches.outputs.build == 'true'
+              run: bash scripts/docker-smoke.sh markuplint
+
     # A push to `dev`: build, and save the caches. Nothing is tested here; the pull request and the
     # merge queue did it, and `nightly.yml` runs the rest. The caches are what is worth a run: a
     # pull request restores the dependencies and the Nx output that `dev` saved, as a cache that a
@@ -276,7 +333,7 @@ jobs:
 
     # The check that the ruleset requires on `dev`, on a pull request and in the queue. It fails when
     # a job above failed or was cancelled and
-    # passes when one was skipped on purpose (`test` on a push, `build` elsewhere). `always()`
+    # passes when one was skipped on purpose (`test` and `docker` on a push, `build` elsewhere). `always()`
     # makes it run after a failure, which would otherwise skip it and leave the required check
     # pending.
     ci-ok:
@@ -285,6 +342,7 @@ jobs:
             - lint
             - test
             - build
+            - docker
         runs-on: ubuntu-latest
         steps:
             - name: Check the results of the jobs
@@ -296,7 +354,7 @@ jobs:
                   # A run shows nothing of what it left out, and a green push reads as "tested", so the
                   # summary says it. The list is that of `nightly.yml`: keep them together.
                   if [ "$EVENT_NAME" = pull_request ]; then
-                      echo 'The specs this change cannot reach, other OSes, Node.js 24, isolated-env, Bun and Deno run in the nightly tests on dev, not on a pull request.' >> "$GITHUB_STEP_SUMMARY"
+                      echo 'The specs this change cannot reach, other OSes, Node.js 24, isolated-env, Bun and Deno run in the nightly tests on dev, not on a pull request. The Docker image is built here only when the change touches what it is made from, and every night.' >> "$GITHUB_STEP_SUMMARY"
                   elif [ "$EVENT_NAME" = push ]; then
                       echo 'A push to dev only builds, to fill the caches. The specs ran on the pull request, and the nightly tests run the rest.' >> "$GITHUB_STEP_SUMMARY"
                   fi
