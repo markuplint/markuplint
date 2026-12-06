@@ -1,7 +1,7 @@
-// https://svgwg.org/svg2-draft/interact.html#ScriptElement
+// https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElement
 // https://www.w3.org/TR/svg-aam/#role-map-script
 {
-	// @see https://svgwg.org/svg2-draft/interact.html#ScriptElement
+	// @see https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElement
 	// > Content model: Character data.
 	"contentModel": {
 		"contents": [
@@ -29,16 +29,16 @@
 		"#XLinkAttrs": ["xlink:href", "xlink:title"]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/interact.html#ScriptElementTypeAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElementTypeAttribute
 		"type": {
 			"type": "MIMEType",
 			"defaultValue": "application/ecmascript"
 		},
-		// https://svgwg.org/svg2-draft/interact.html#ScriptElementHrefAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElementHrefAttribute
 		"href": {
 			"type": "URL"
 		},
-		// https://svgwg.org/svg2-draft/interact.html#ScriptElementCrossoriginAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElementCrossoriginAttribute
 		"crossorigin": {
 			"type": {
 				"enum": ["anonymous", "use-credentials", ""],
@@ -46,8 +46,7 @@
 			},
 			"animatable": true
 		},
-		// The Editor's Draft at `svgwg.org` (14 September 2025) does not have the attribute yet; the one at
-		// `w3c.github.io` does, so it is cited. The value is that of the HTML attribute.
+		// The value is that of the HTML attribute.
 		// @see https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElementReferrerpolicyAttribute
 		// > The referrerpolicy attribute is a referrer policy attribute, and unless otherwise specified follows the
 		// > same processing rules as for the HTML script element [HTML].
@@ -74,13 +73,13 @@
 		// as the HTML attributes. They are flagged `nonStandard` here: BCD has them on the standards track, but the
 		// specification it cites is the HTML definition for `script`
 		// (`html.spec.whatwg.org/multipage/scripting.html#attr-script-async`).
-		// https://svgwg.org/svg2-draft/interact.html#ScriptElement
+		// https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElement
 		// https://html.spec.whatwg.org/multipage/scripting.html#attr-script-async
 		"async": {
 			"type": "Boolean",
 			"nonStandard": true
 		},
-		// https://svgwg.org/svg2-draft/interact.html#ScriptElement
+		// https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElement
 		// https://html.spec.whatwg.org/multipage/scripting.html#attr-script-defer
 		"defer": {
 			"type": "Boolean",

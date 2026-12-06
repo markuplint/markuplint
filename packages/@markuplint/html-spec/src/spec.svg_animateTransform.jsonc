@@ -1,4 +1,4 @@
-// https://svgwg.org/specs/animations/#AnimateTransformElement
+// https://w3c.github.io/svgwg/specs/animations/#AnimateTransformElement
 // https://www.w3.org/TR/svg-aam/#role-map-animatetransform
 {
 	"contentModel": {
@@ -43,7 +43,7 @@
 		]
 	},
 	"attributes": {
-		// https://svgwg.org/specs/animations/#AnimateTransformElementTypeAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#AnimateTransformElementTypeAttribute
 		"type": {
 			"type": {
 				"enum": ["translate", "scale", "rotate", "skewX", "skewY"]

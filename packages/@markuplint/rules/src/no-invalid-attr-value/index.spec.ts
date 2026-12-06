@@ -2739,7 +2739,7 @@ test('[no-invalid-attr-value-262] input: capture takes the keywords of HTML Medi
 });
 
 test('[no-invalid-attr-value-263] SVG: x, y, width and height of pattern take a length or a percentage', async () => {
-	// https://svgwg.org/svg2-draft/pservers.html#PatternElementXAttribute
+	// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementXAttribute
 	const svg =
 		'<svg xmlns="http://www.w3.org/2000/svg"><pattern x="10" y="5%" width="20px" height="2em"></pattern></svg>';
 	expect((await mlRuleTest(rule, svg)).violations).toStrictEqual([]);
@@ -3323,7 +3323,7 @@ test.each(['true', 'false', 'foo', ' customelementregistry '])(
 
 test('[no-invalid-attr-value-318] xml:lang of an SVG element has the value of lang, and needs no lang', async () => {
 	// > If both the ‘lang’ attribute in no namespace and the ‘lang’ attribute in the XML namespace are specified on the same element, they must have exactly the same value when compared in an ASCII case-insensitive manner.
-	// @see https://svgwg.org/svg2-draft/struct.html#LangSpaceAttrs
+	// @see https://w3c.github.io/svgwg/svg2-draft/struct.html#LangSpaceAttrs
 	expect(
 		(await mlRuleTest(rule, '<svg lang="en" xml:lang="fr"><g lang="en" xml:lang="fr"></g></svg>')).violations,
 	).toStrictEqual([

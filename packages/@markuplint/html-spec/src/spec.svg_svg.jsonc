@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/struct.html#SVGElement
+// https://w3c.github.io/svgwg/svg2-draft/struct.html#SVGElement
 // https://www.w3.org/TR/svg-aam/#role-map-svg
 {
 	"contentModel": {
@@ -127,17 +127,17 @@
 		]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/changes.html#structure
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"zoomAndPan": {
 			"obsolete": true
 		},
-		// https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute
 		"viewBox": {
 			"type": "<view-box>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/coords.html#PreserveAspectRatioAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/coords.html#PreserveAspectRatioAttribute
 		"preserveAspectRatio": {
 			"type": "<preserve-aspect-ratio>",
 			"defaultValue": "xMidYMid meet",
@@ -155,27 +155,27 @@
 		"onunload": {
 			"type": "FunctionBody"
 		},
-		// https://svgwg.org/svg2-draft/changes.html#structure
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"baseProfile": {
 			"type": "Any",
 			"obsolete": true
 		},
-		// https://svgwg.org/svg2-draft/changes.html#script
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#script
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"contentScriptType": {
 			"type": "Any",
 			"defaultValue": "application/ecmascript",
 			"obsolete": true
 		},
-		// https://svgwg.org/svg2-draft/changes.html#styling
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#styling
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"contentStyleType": {
 			"type": "Any",
 			"defaultValue": "text/css",
 			"obsolete": true
 		},
-		// https://svgwg.org/svg2-draft/changes.html#structure
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"version": {
 			"type": "Any",

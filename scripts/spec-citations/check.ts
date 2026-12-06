@@ -1,7 +1,9 @@
+import type { CsstreeSyntax } from './csstree.ts';
 import type { Page } from './extract.ts';
 import type { IndexFinding } from './index-tables.ts';
 import type { Citation, Lock, LockEntry, PageResult, Problem, ProblemKind, Quote } from './types.ts';
 
+import { extractCsstreeSection, isCsstreePage, parseCsstreeSyntax } from './csstree.ts';
 import { definitionOf } from './definition.ts';
 import { splitSentences, unifiedDiff } from './diff.ts';
 import { extractDeclaration, isSourcePage } from './extract-source.ts';
@@ -55,8 +57,14 @@ const PRIORITY: readonly ProblemKind[] = [
 	'fetch-failed',
 ];
 
-/** What a fetched page is read as: the HTML of a specification or of documentation, or the text of a source file. */
-type Loaded = { readonly kind: 'page'; readonly page: Page } | { readonly kind: 'source'; readonly text: string };
+/**
+ * What a fetched page is read as: the HTML of a specification or of documentation, the text of a source file, or the
+ * definitions of css-tree that stand for the csstree syntax reference (`csstree.ts`).
+ */
+type Loaded =
+	| { readonly kind: 'page'; readonly page: Page }
+	| { readonly kind: 'source'; readonly text: string }
+	| { readonly kind: 'csstree'; readonly syntax: CsstreeSyntax };
 
 /** The problem of a text fragment (`:~:text=`) that the page no longer has, or `null` when it has it or there is none. */
 function missingDirective(citation: Citation, page: Page): Problem | null {
@@ -107,7 +115,9 @@ export function check(input: CheckInput): CheckResult {
 				url,
 				isSourcePage(url)
 					? { kind: 'source', text: result.html }
-					: { kind: 'page', page: parsePage(result.html) },
+					: isCsstreePage(url)
+						? { kind: 'csstree', syntax: parseCsstreeSyntax(result.html) }
+						: { kind: 'page', page: parsePage(result.html) },
 			);
 		}
 	}
@@ -117,6 +127,15 @@ export function check(input: CheckInput): CheckResult {
 	const units = new Map<string, string>();
 	const firstCitation = new Map<string, Citation>();
 	const quoteGroups = new Map<string, { quote: Quote; citation: Citation; scopes: string[] }>();
+	// A quote that sits beside several links is looked for in each of their sections. When one of those sections
+	// cannot be read (its page failed, its anchor is gone or empty, the link has no fragment), the quote may be in it,
+	// so the group is not judged: what kept the section from being read is what the run reports.
+	const unreadQuoteGroups = new Set<string>();
+	const leaveQuotesUnjudged = (citation: Citation) => {
+		for (const quote of citation.quotes) {
+			unreadQuoteGroups.add(quote.group);
+		}
+	};
 
 	for (const citation of citations) {
 		const key = citation.fragment === null ? null : `${citation.page}#${citation.fragment}`;
@@ -125,10 +144,12 @@ export function check(input: CheckInput): CheckResult {
 		}
 		const target = loaded.get(citation.page);
 		if (target === undefined || target === null) {
+			leaveQuotesUnjudged(citation);
 			continue;
 		}
 		const page = target.kind === 'page' ? target.page : null;
 		if (page?.unprocessed === true) {
+			leaveQuotesUnjudged(citation);
 			if (!reportedUnprocessed.has(citation.page)) {
 				reportedUnprocessed.add(citation.page);
 				problems.push({
@@ -140,6 +161,7 @@ export function check(input: CheckInput): CheckResult {
 			continue;
 		}
 		if (key === null || citation.fragment === null) {
+			leaveQuotesUnjudged(citation);
 			if (citation.quotes.length > 0 || citation.secno !== null) {
 				problems.push({
 					kind: 'no-fragment',
@@ -159,19 +181,25 @@ export function check(input: CheckInput): CheckResult {
 		const section =
 			target.kind === 'page'
 				? extractSection(target.page, citation.fragment)
-				: extractDeclaration(target.text, citation.fragment);
+				: target.kind === 'csstree'
+					? extractCsstreeSection(target.syntax, citation.fragment)
+					: extractDeclaration(target.text, citation.fragment);
 		if (section.status === 'missing') {
+			leaveQuotesUnjudged(citation);
 			problems.push({
 				kind: 'anchor-missing',
 				citation,
 				message:
 					target.kind === 'page'
 						? `\`#${citation.fragment}\` is not on ${citation.page}`
-						: `\`${citation.fragment}\` is not declared at the top level of ${citation.url.split('#')[0]}`,
+						: target.kind === 'csstree'
+							? `\`${citation.fragment}\` is not defined by css-tree ${target.syntax.version}`
+							: `\`${citation.fragment}\` is not declared at the top level of ${citation.url.split('#')[0]}`,
 			});
 			continue;
 		}
 		if (section.unit === '') {
+			leaveQuotesUnjudged(citation);
 			// Nothing to hash: the hash of no text never changes, so a stale alias would stay silent for good.
 			problems.push({
 				kind: 'anchor-empty',
@@ -217,8 +245,8 @@ export function check(input: CheckInput): CheckResult {
 		}
 	}
 
-	for (const { quote, citation, scopes } of quoteGroups.values()) {
-		if (!scopes.some(scope => containsQuote(scope, quote.text))) {
+	for (const [group, { quote, citation, scopes }] of quoteGroups) {
+		if (!unreadQuoteGroups.has(group) && !scopes.some(scope => containsQuote(scope, quote.text))) {
 			problems.push({
 				kind: 'quote-mismatch',
 				citation,
@@ -291,13 +319,14 @@ export function check(input: CheckInput): CheckResult {
 			continue;
 		}
 		// Spec prose is stored one sentence to a line so that the diff points at the changed sentence; the lines
-		// of a declaration are already the unit of its diff.
-		const text = isSourcePage(key) ? unit : splitSentences(unit);
+		// of a declaration, and of a definition of css-tree, are already the unit of its diff.
+		const [page = key] = key.split('#');
+		const text = isSourcePage(key) || isCsstreePage(page) ? unit : splitSentences(unit);
 		if (stored !== undefined) {
 			problems.push({
 				kind: 'section-changed',
 				citation: firstCitation.get(key) ?? null,
-				message: `The cited ${isSourcePage(key) ? 'declaration' : 'section'} changed since ${stored.updatedAt.slice(0, 10)}`,
+				message: `The cited ${isSourcePage(key) ? 'declaration' : isCsstreePage(page) ? 'definition' : 'section'} changed since ${stored.updatedAt.slice(0, 10)}`,
 				diff: unifiedDiff(stored.text, text),
 			});
 		}

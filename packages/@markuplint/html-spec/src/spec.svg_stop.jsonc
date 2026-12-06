@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/pservers.html#StopElement
+// https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopElement
 // https://www.w3.org/TR/svg-aam/#role-map-stop
 {
 	"contentModel": {
@@ -96,19 +96,19 @@
 		]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/pservers.html#StopElementOffsetAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopElementOffsetAttribute
 		"offset": {
 			"type": ["<number>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#StopColorProperty
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopColorProperty
 		"stop-color": {
 			"type": "<color>",
 			"defaultValue": "black",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#StopOpacityProperty
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopOpacityProperty
 		"stop-opacity": {
 			"type": "<'opacity'>",
 			"defaultValue": "1",

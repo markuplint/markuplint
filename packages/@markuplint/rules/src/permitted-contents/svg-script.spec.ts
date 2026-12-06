@@ -12,7 +12,7 @@ const document = (svg: string) =>
  * content is foreign content, which the tree construction parses as markup (the rules for parsing tokens in foreign
  * content), so what looks like an element in it is one, and is not allowed there.
  *
- * @see https://svgwg.org/svg2-draft/interact.html#ScriptElement
+ * @see https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElement
  * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
  */
 describe('the script element of SVG', () => {

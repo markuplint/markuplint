@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/shapes.html#PolygonElement
+// https://w3c.github.io/svgwg/svg2-draft/shapes.html#PolygonElement
 // https://www.w3.org/TR/svg-aam/#role-map-polygon
 {
 	"contentModel": {
@@ -108,12 +108,12 @@
 		]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/paths.html#PathLengthAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute
 		"pathLength": {
 			"type": "<number>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/shapes.html#PolygonElementPointsAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/shapes.html#PolygonElementPointsAttribute
 		"points": {
 			"type": "<points>",
 			"animatable": true

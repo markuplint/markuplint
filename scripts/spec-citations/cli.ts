@@ -7,12 +7,12 @@
  * sentence the spec has since reworded or dropped. The tables of how a
  * framework renders a literal (`literalValues`) are read from the framework's
  * code and documentation, which change as often, so they cite both. This script
- * reads every citation, fetches the page, and reports what no longer holds. A scheduled
- * workflow (`.github/workflows/spec-citation-watch.yml`) runs it weekly and
+ * reads every citation, fetches the page (or reads what stands for it, below), and reports what no longer holds.
+ * A scheduled workflow (`.github/workflows/spec-citation-watch.yml`) runs it weekly and
  * opens an Issue; a maintainer decides what follows. Nothing is fixed
  * automatically, and no model is involved: every verdict is a string
- * comparison against the fetched page, or, for the index of the HTML Standard
- * (below), against the data of `@markuplint/html-spec`.
+ * comparison against the fetched page, against the installed css-tree for the csstree syntax reference, or, for
+ * the index of the HTML Standard (below), against the data of `@markuplint/html-spec`.
  *
  * The same workflow refreshes the lock (below) through a pull request that
  * names the Issue; merging that pull request is what accepts the changed
@@ -47,6 +47,10 @@
  * sites of the frameworks, and the source files of the listed repositories. A
  * framework that is not in those lists is not monitored, and no check says so.
  *
+ * One cited page is not fetched: the syntax reference of the csstree documentation, which `@markuplint/types`
+ * cites for the grammar of a CSS type, is drawn by script in the browser and has no section in its HTML. It is
+ * read from the installed css-tree, the data that the page draws (`csstree.ts`).
+ *
  * The lock PR's body lists what it adds to and removes from the lock
  * (`lock-changes.ts`), and names the removed sections that a file still cites.
  *
@@ -74,6 +78,7 @@ import { parseArgs } from 'node:util';
 
 import { GENERATED_DATA } from './aria.ts';
 import { check } from './check.ts';
+import { loadPages, readCsstreeSyntax } from './csstree.ts';
 import { collectAll } from './discover.ts';
 import { isCliEntry } from './entry.ts';
 import { fetchPages } from './fetch.ts';
@@ -185,7 +190,7 @@ export async function run(options: CliOptions, deps: CliDeps): Promise<number> {
 
 export const realDeps: CliDeps = {
 	collect: root => collectAll(root),
-	fetchPages: urls => fetchPages(urls),
+	fetchPages: urls => loadPages(urls, { fetchPages: list => fetchPages(list), readCsstree: readCsstreeSyntax }),
 	readText: path => (existsSync(path) ? readFileSync(path, 'utf8') : null),
 	writeText: (path, text) => writeFileSync(path, text),
 	write: line => process.stdout.write(`${line}\n`),

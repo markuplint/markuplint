@@ -558,3 +558,70 @@ describe('the JSX specification', () => {
 		expect(parseSpecUrl('https://facebook.github.io/jsx/#prod-JSXIdentifier'), 'the former host').toBeNull();
 	});
 });
+
+describe('the csstree syntax reference', () => {
+	test('[collect-049] watches the syntax reference of the csstree documentation, with or without the slash, and nothing else of the site', () => {
+		expect(parseSpecUrl('https://csstree.github.io/docs/syntax/#Type:length')).toMatchObject({
+			page: 'https://csstree.github.io/docs/syntax/',
+			fragment: 'Type:length',
+		});
+		expect(parseSpecUrl('https://csstree.github.io/docs/syntax#Property:color'), 'without the slash').toMatchObject(
+			{
+				page: 'https://csstree.github.io/docs/syntax/',
+				fragment: 'Property:color',
+			},
+		);
+		expect(parseSpecUrl('https://csstree.github.io/docs/'), 'another page').toBeNull();
+		expect(parseSpecUrl('https://csstree.github.io/docs/syntax/other'), 'a path below it').toBeNull();
+		expect(
+			parseSpecUrl('https://csstree.github.io/docs/syntax-other/'),
+			'a path that only starts like it',
+		).toBeNull();
+	});
+
+	test('[collect-050] leaves out a URL that a template expression completes, in code and in a data file', () => {
+		const source = [
+			'const ref = `https://csstree.github.io/docs/syntax/#${kind}:${name}`;',
+			'const fixed = `https://csstree.github.io/docs/syntax/#Type:length`;',
+			'',
+		].join('\n');
+		expect(collectFromSource(source, 'p/src/a.ts').citations.map(c => c.url)).toStrictEqual([
+			'https://csstree.github.io/docs/syntax/#Type:length',
+		]);
+		const data = '{ "ref": "https://csstree.github.io/docs/syntax/#${name}" }\n';
+		expect(collectFromText(data, 'r/schema.json').citations).toStrictEqual([]);
+	});
+
+	test('[collect-051] still collects a URL that a JSDoc link closes with a brace', () => {
+		const source = '/** {@link https://csstree.github.io/docs/syntax/#Type:length} */\nexport const a = 1;\n';
+		expect(collectFromSource(source, 'p/src/a.ts').citations.map(c => c.url)).toStrictEqual([
+			'https://csstree.github.io/docs/syntax/#Type:length',
+		]);
+	});
+
+	test('[collect-052] still collects a URL that a brace follows without the dollar sign of a template expression', () => {
+		const data = '{"ref":"https://html.spec.whatwg.org/multipage/input.html#attr-input-type{"}\n';
+		expect(collectFromText(data, 'r/schema.json').citations.map(c => c.fragment)).toStrictEqual([
+			'attr-input-type',
+		]);
+	});
+
+	test('[collect-054] leaves out a URL that a template expression completes in a comment and in prose', () => {
+		const source = '/** The ref is `https://csstree.github.io/docs/syntax/#${name}`. */\nexport const a = 1;\n';
+		expect(collectFromSource(source, 'p/src/a.ts').citations).toStrictEqual([]);
+		const markdown = 'The ref is https://csstree.github.io/docs/syntax/#${name} for each type.\n';
+		expect(collectFromMarkdown(markdown, 'website/docs/a.md', { orphanQuotes: false }).citations).toStrictEqual([]);
+	});
+
+	test('[collect-053] reads the index page of the syntax reference as the syntax reference', () => {
+		expect(parseSpecUrl('https://csstree.github.io/docs/syntax/index.html#Type:length')).toMatchObject({
+			page: 'https://csstree.github.io/docs/syntax/',
+			fragment: 'Type:length',
+		});
+	});
+
+	test('[collect-055] leaves out a Markdown link whose destination a template expression completes', () => {
+		const markdown = 'The [ref](https://csstree.github.io/docs/syntax/#${name}) of each type.\n';
+		expect(collectFromMarkdown(markdown, 'website/docs/a.md', { orphanQuotes: false }).citations).toStrictEqual([]);
+	});
+});

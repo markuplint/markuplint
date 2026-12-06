@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
@@ -78,5 +81,33 @@ describe('which edition of a spec is cited', () => {
 		const dated = /^https:\/\/www\.w3\.org\/TR\/(?:html|svg)-aam-\d/;
 		const offending = citations.filter(c => dated.test(c.url));
 		expect(offending.map(c => `${c.file}:${c.line} ${c.url}`)).toStrictEqual([]);
+	});
+
+	test('[citations-policy-008] the citations that the monitor reads cite SVG 2 and SVG Animations at the drafts that are maintained, not at the stale copies of svgwg.org', () => {
+		const offending = citations.filter(c => new URL(c.url).hostname === 'svgwg.org');
+		expect(offending.map(c => `${c.file}:${c.line} ${c.url}`)).toStrictEqual([]);
+	});
+
+	test('[citations-policy-009] no file of the packages or the website links the stale copies of svgwg.org, including the data and the specs that the monitor does not read', () => {
+		// The inputs of existing tests, which read a URL whatever host it names (the first line of a source file, the
+		// `ref` of a syntax): `.claude/rules/spec-files.md` keeps a test's input as it is. Add a path here only for that.
+		const inputs = new Set([
+			'packages/@markuplint/html-spec/generator/html-elements.spec.ts',
+			'packages/@markuplint/types/src/css-syntax.spec.ts',
+		]);
+		const tracked = execFileSync('git', ['ls-files', '-z', '--', 'packages', 'website'], {
+			cwd: root,
+			encoding: 'utf8',
+			maxBuffer: 64 * 1024 * 1024,
+		})
+			.split('\0')
+			.filter(path => path !== '' && !inputs.has(path));
+		const offending = tracked.filter(path => {
+			const absolute = join(root, path);
+			return (
+				existsSync(absolute) && /(?:https?:)?\/\/(?:www\.)?svgwg\.org\b/.test(readFileSync(absolute, 'utf8'))
+			);
+		});
+		expect(offending).toStrictEqual([]);
 	});
 });

@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElement
+// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElement
 // https://www.w3.org/TR/svg-aam/#role-map-radialgradient
 {
 	"contentModel": {
@@ -104,41 +104,41 @@
 		"#XLinkAttrs": ["xlink:href", "xlink:title"]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementCXAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementCXAttribute
 		"cx": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "50%",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementCYAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementCYAttribute
 		"cy": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "50%",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementRAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementRAttribute
 		"r": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "50%",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementFXAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementFXAttribute
 		"fx": {
 			"type": ["<svg-length>", "<percentage>"],
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementFYAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementFYAttribute
 		"fy": {
 			"type": ["<svg-length>", "<percentage>"],
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementFRAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementFRAttribute
 		"fr": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0%",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementGradientUnitsAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementGradientUnitsAttribute
 		"gradientUnits": {
 			"type": {
 				"enum": ["userSpaceOnUse", "objectBoundingBox"],
@@ -147,12 +147,12 @@
 			"defaultValue": "objectBoundingBox",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementGradientTransformAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementGradientTransformAttribute
 		"gradientTransform": {
 			"type": "<transform-list>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementSpreadMethodAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementSpreadMethodAttribute
 		"spreadMethod": {
 			"type": {
 				"enum": ["pad", "reflect", "repeat"],
@@ -161,7 +161,7 @@
 			"defaultValue": "pad",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementHrefAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementHrefAttribute
 		"href": {
 			"type": "URL",
 			"animatable": true

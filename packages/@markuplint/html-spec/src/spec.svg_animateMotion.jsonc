@@ -1,4 +1,4 @@
-// https://svgwg.org/specs/animations/#AnimateMotionElement
+// https://w3c.github.io/svgwg/specs/animations/#AnimateMotionElement
 // https://www.w3.org/TR/svg-aam/#role-map-animatemotion
 {
 	"contentModel": {
@@ -59,19 +59,19 @@
 		]
 	},
 	"attributes": {
-		// https://svgwg.org/specs/animations/#AnimateMotionElementPathAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#AnimateMotionElementPathAttribute
 		"path": {
 			"type": "<svg-path>"
 		},
-		// https://svgwg.org/specs/animations/#KeyPointsAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#KeyPointsAttribute
 		"keyPoints": {
 			"type": "<key-points>"
 		},
-		// https://svgwg.org/specs/animations/#RotateAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#RotateAttribute
 		"rotate": {
 			"type": "<rotate>"
 		},
-		// https://svgwg.org/specs/animations/#OriginAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#OriginAttribute
 		"origin": {
 			"type": "<origin>",
 			"defaultValue": "default"

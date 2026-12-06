@@ -60,25 +60,25 @@ export const cssDefs: Defs = {
 	},
 
 	'<animatable-value>': {
-		ref: 'https://svgwg.org/specs/animations/#FromAttribute',
+		ref: 'https://w3c.github.io/svgwg/specs/animations/#FromAttribute',
 		// Validation not yet implemented; always passes.
 		is: () => matched(),
 	},
 
 	'<begin-value-list>': {
-		ref: 'https://svgwg.org/specs/animations/#BeginValueListSyntax',
+		ref: 'https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax',
 		// Validation not yet implemented; always passes.
 		is: () => matched(),
 	},
 
 	'<end-value-list>': {
-		ref: 'https://svgwg.org/specs/animations/#EndValueListSyntax',
+		ref: 'https://w3c.github.io/svgwg/specs/animations/#EndValueListSyntax',
 		// Validation not yet implemented; always passes.
 		is: () => matched(),
 	},
 
 	'<list-of-value>': {
-		ref: 'https://svgwg.org/specs/animations/#ValuesAttribute',
+		ref: 'https://w3c.github.io/svgwg/specs/animations/#ValuesAttribute',
 		// Validation not yet implemented; always passes.
 		is: () => matched(),
 	},
@@ -105,7 +105,7 @@ export const cssDefs: Defs = {
 	},
 
 	'<dasharray>': {
-		ref: 'https://svgwg.org/svg2-draft/painting.html#StrokeDasharrayProperty',
+		ref: 'https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDasharrayProperty',
 		syntax: {
 			apply: '<dasharray>',
 			def: {
@@ -115,7 +115,7 @@ export const cssDefs: Defs = {
 	},
 
 	'<key-points>': {
-		ref: 'https://svgwg.org/specs/animations/#KeyPointsAttribute',
+		ref: 'https://w3c.github.io/svgwg/specs/animations/#KeyPointsAttribute',
 		syntax: {
 			apply: '<key-points>',
 			def: {
@@ -125,7 +125,7 @@ export const cssDefs: Defs = {
 	},
 
 	'<key-splines>': {
-		ref: 'https://svgwg.org/specs/animations/#KeyTimesAttribute',
+		ref: 'https://w3c.github.io/svgwg/specs/animations/#KeySplinesAttribute',
 		syntax: {
 			apply: '<key-splines>',
 			def: {
@@ -136,7 +136,7 @@ export const cssDefs: Defs = {
 	},
 
 	'<key-times>': {
-		ref: 'https://svgwg.org/specs/animations/#KeyTimesAttribute',
+		ref: 'https://w3c.github.io/svgwg/specs/animations/#KeyTimesAttribute',
 		syntax: {
 			apply: '<key-times>',
 			def: {
@@ -146,7 +146,7 @@ export const cssDefs: Defs = {
 	},
 
 	'<system-language>': {
-		ref: 'https://svgwg.org/svg2-draft/struct.html#SystemLanguageAttribute',
+		ref: 'https://w3c.github.io/svgwg/svg2-draft/struct.html#SystemLanguageAttribute',
 		syntax: {
 			apply: '<system-language>',
 			def: {
@@ -166,7 +166,7 @@ export const cssDefs: Defs = {
 	},
 
 	'<svg-path>': {
-		ref: 'https://svgwg.org/svg2-draft/paths.html#PathDataBNF',
+		ref: 'https://w3c.github.io/svgwg/svg2-draft/paths.html#PathDataBNF',
 		syntax: {
 			apply: '<svg-path>',
 			// Validation not yet implemented; accepts any value.
@@ -177,7 +177,7 @@ export const cssDefs: Defs = {
 	},
 
 	'<points>': {
-		ref: 'https://svgwg.org/svg2-draft/shapes.html#DataTypePoints',
+		ref: 'https://w3c.github.io/svgwg/svg2-draft/shapes.html#DataTypePoints',
 		syntax: {
 			apply: '<points>',
 			def: {
@@ -187,7 +187,7 @@ export const cssDefs: Defs = {
 	},
 
 	'<preserve-aspect-ratio>': {
-		ref: 'https://svgwg.org/svg2-draft/coords.html#PreserveAspectRatioAttribute',
+		ref: 'https://w3c.github.io/svgwg/svg2-draft/coords.html#PreserveAspectRatioAttribute',
 		syntax: {
 			apply: '<preserve-aspect-ratio>',
 			def: {
@@ -202,7 +202,7 @@ export const cssDefs: Defs = {
 	},
 
 	'<view-box>': {
-		ref: 'https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute',
+		ref: 'https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute',
 		syntax: {
 			apply: '<view-box>',
 			def: {
@@ -216,7 +216,7 @@ export const cssDefs: Defs = {
 	},
 
 	'<rotate>': {
-		ref: 'https://svgwg.org/specs/animations/#RotateAttribute',
+		ref: 'https://w3c.github.io/svgwg/specs/animations/#RotateAttribute',
 		syntax: {
 			apply: '<rotate>',
 			def: {
@@ -226,7 +226,7 @@ export const cssDefs: Defs = {
 	},
 
 	'<text-coordinate>': {
-		ref: 'https://svgwg.org/svg2-draft/text.html#TSpanAttributes',
+		ref: 'https://w3c.github.io/svgwg/svg2-draft/text.html#TSpanAttributes',
 		syntax: {
 			apply: '<text-coordinate>',
 			def: {
