@@ -94,7 +94,7 @@
 		"npm-run-all2": "9.1.0",
 		"oxfmt": "0.80.0",
 		"oxlint": "1.95.0",
-		"renovate": "44.264.1",
+		"renovate": "45.4.0",
 		"textlint": "16.1.3",
 		"textlint-filter-rule-comments": "1.3.0",
 		"textlint-rule-preset-ja-spacing": "3.1.0",
