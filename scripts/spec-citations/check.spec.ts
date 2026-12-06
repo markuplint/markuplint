@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { Citation, Lock, PageResult, Quote } from './types.ts';
 
-import { check } from './check.ts';
+import { check, checkMovedEntries } from './check.ts';
 import { collectFromSource } from './collect.ts';
 import { splitSentences } from './diff.ts';
 import { EMPTY_LOCK } from './lockfile.ts';
@@ -500,5 +500,176 @@ describe('check: the csstree syntax reference', () => {
 		const { problems } = run([cites()], { [DOCS]: syntax({}) });
 		expect(problems.map(p => p.kind)).toStrictEqual(['anchor-missing']);
 		expect(problems[0]?.message).toBe('`Type:length` is not defined by css-tree 9.9.9');
+	});
+});
+
+describe('check: a specification that moved to another host', () => {
+	const OLD = 'https://old.example/spec/';
+	const NEW = 'https://new.example/spec/';
+	const MOVED = [{ from: OLD, to: NEW }];
+	const PAGE_NEW = `${NEW}input.html`;
+	const KEY_NEW = `${PAGE_NEW}#sec`;
+	const KEY_OLD = `${OLD}input.html#sec`;
+	const runMoved = (lock: Lock, moved = MOVED) =>
+		check({
+			citations: [cite({ url: KEY_NEW, page: PAGE_NEW })],
+			orphanQuotes: [],
+			inlineQuotes: [],
+			pages: new Map([[PAGE_NEW, ok()]]),
+			lock,
+			now: NOW,
+			moved,
+		});
+
+	test('[check-046] compares a section with the one that the lock holds under the old host, and reports a difference as a change', () => {
+		const lock = lockOf({
+			[KEY_OLD]: {
+				text: "File Upload state The element's value attribute may be omitted. A second sentence follows.",
+			},
+		});
+		const { problems, lock: next } = runMoved(lock);
+		expect(problems.map(p => p.kind)).toStrictEqual(['section-changed']);
+		expect(problems[0]?.message).toBe(`The cited section changed since 2026-09-01 (moved from ${KEY_OLD})`);
+		expect(problems[0]?.diff).toContain("-File Upload state The element's value attribute may be omitted.");
+		expect(Object.keys(next.sections)).toStrictEqual([KEY_NEW]);
+	});
+
+	test('[check-047] reports nothing for a section whose text is the same under the old host, and keeps the date it was accepted', () => {
+		const lock = lockOf({ [KEY_OLD]: { text: SEC_UNIT } });
+		const { problems, lock: next } = runMoved(lock);
+		expect(problems).toStrictEqual([]);
+		expect(next.sections[KEY_NEW]?.hash).toBe(hashText(SEC_UNIT));
+		expect(next.sections[KEY_NEW]?.updatedAt).toBe(EARLIER);
+	});
+
+	test('[check-048] stores a section as new when the lock holds nothing under the old host, or the old host is not in the map', () => {
+		expect(runMoved(EMPTY_LOCK).problems).toStrictEqual([]);
+		expect(runMoved(lockOf({ [KEY_OLD]: { text: 'Another text.' } }), []).problems).toStrictEqual([]);
+	});
+
+	test('[check-056] says both that a section moved and which issue tracks it', () => {
+		const open: PageResult = { status: 'ok', html: JSON.stringify({ state: 'open', state_reason: null }) };
+		const { problems } = check({
+			citations: [cite({ url: KEY_NEW, page: PAGE_NEW })],
+			orphanQuotes: [],
+			inlineQuotes: [],
+			pages: new Map([[PAGE_NEW, ok()]]),
+			lock: lockOf({ [KEY_OLD]: { text: 'Another text.' } }),
+			now: NOW,
+			moved: MOVED,
+			upstream: {
+				entries: [{ kind: 'section', section: KEY_NEW, issue: 5014 }],
+				results: new Map([['https://api.github.com/repos/markuplint/markuplint/issues/5014', open]]),
+			},
+		});
+		expect(problems.map(p => p.message)).toStrictEqual([
+			`The cited section changed since 2026-09-01 (moved from ${KEY_OLD}). Tracked by #5014.`,
+		]);
+	});
+
+	test('[check-052] reports an entry of the map that the lock holds no section under, once the lock has been refreshed', () => {
+		const refreshed = lockOf({ [KEY_NEW]: { text: SEC_UNIT } });
+		expect(checkMovedEntries(refreshed, MOVED)).toStrictEqual([
+			{
+				kind: 'moved-entry-stale',
+				citation: null,
+				message: `MOVED_PREFIXES maps ${OLD} to ${NEW}, but the lock holds no section under ${OLD}. Remove the entry from scripts/spec-citations/check.ts.`,
+			},
+		]);
+	});
+
+	test('[check-053] reports no entry of the map while the lock still holds a section under the old host, or has no section at all', () => {
+		expect(checkMovedEntries(lockOf({ [KEY_OLD]: { text: SEC_UNIT } }), MOVED)).toStrictEqual([]);
+		expect(checkMovedEntries(EMPTY_LOCK, MOVED)).toStrictEqual([]);
+	});
+});
+
+describe('check: the upstream state that tracking issues wait for', () => {
+	const KEY = `${PAGE}#sec`;
+	const OWN = 'https://api.github.com/repos/markuplint/markuplint/issues/5014';
+	const PR_API = 'https://api.github.com/repos/whatwg/html/issues/13245';
+	const open: PageResult = { status: 'ok', html: JSON.stringify({ state: 'open', state_reason: null }) };
+	const merged: PageResult = {
+		status: 'ok',
+		html: JSON.stringify({ state: 'closed', pull_request: { merged_at: '2026-12-10T00:00:00Z' } }),
+	};
+	const runUpstream = (results: Record<string, PageResult>, lock: Lock = EMPTY_LOCK) =>
+		check({
+			citations: [cite()],
+			orphanQuotes: [],
+			inlineQuotes: [],
+			pages: new Map([[PAGE, ok()]]),
+			lock,
+			now: NOW,
+			upstream: {
+				entries: [
+					{ kind: 'section', section: KEY, issue: 5014 },
+					{ kind: 'proposal', url: 'https://github.com/whatwg/html/pull/13245', issue: 5014 },
+				],
+				results: new Map(Object.entries(results)),
+			},
+		});
+
+	test('[check-049] names the issue that tracks a section when the section changed', () => {
+		const lock = lockOf({ [KEY]: { text: 'File Upload state Another text.' } });
+		const { problems } = runUpstream({ [OWN]: open, [PR_API]: open }, lock);
+		expect(problems.map(p => p.kind)).toStrictEqual(['section-changed']);
+		expect(problems[0]?.message).toBe('The cited section changed since 2026-09-01. Tracked by #5014.');
+	});
+
+	test('[check-050] reports a settled proposal with the other findings', () => {
+		const { problems } = runUpstream({ [OWN]: open, [PR_API]: merged });
+		expect(problems).toStrictEqual([
+			{
+				kind: 'upstream-settled',
+				citation: null,
+				message:
+					'#5014 tracks https://github.com/whatwg/html/pull/13245, which was merged. Review #5014 against what was merged.',
+			},
+		]);
+	});
+
+	test('[check-054] reports a closed tracking issue, and puts it before the diffs of the sections that changed', () => {
+		const closed: PageResult = {
+			status: 'ok',
+			html: JSON.stringify({ state: 'closed', state_reason: 'completed' }),
+		};
+		const lock = lockOf({ [KEY]: { text: 'File Upload state Another text.' } });
+		const { problems } = runUpstream({ [OWN]: closed, [PR_API]: open }, lock);
+		expect(problems.map(p => p.kind)).toStrictEqual(['upstream-entry-stale', 'section-changed']);
+		expect(problems[0]?.message).toBe(
+			`#5014 is closed, but UPSTREAM_TRACKING still tracks ${KEY}, https://github.com/whatwg/html/pull/13245. Remove the entries from scripts/spec-citations/upstream.ts.`,
+		);
+	});
+
+	test('[check-055] reports a tracked section that no file cites any more', () => {
+		const { problems } = check({
+			citations: [],
+			orphanQuotes: [],
+			inlineQuotes: [],
+			pages: new Map(),
+			lock: EMPTY_LOCK,
+			now: NOW,
+			upstream: { entries: [{ kind: 'section', section: KEY, issue: 5014 }], results: new Map([[OWN, open]]) },
+		});
+		expect(problems).toStrictEqual([
+			{
+				kind: 'upstream-entry-stale',
+				citation: null,
+				message: `#5014 is tracked at ${KEY} in UPSTREAM_TRACKING, but no file cites it any more. Remove the entry from scripts/spec-citations/upstream.ts.`,
+			},
+		]);
+	});
+
+	test('[check-051] compares nothing upstream when the input has none', () => {
+		const { problems } = check({
+			citations: [cite()],
+			orphanQuotes: [],
+			inlineQuotes: [],
+			pages: new Map([[PAGE, ok()]]),
+			lock: EMPTY_LOCK,
+			now: NOW,
+		});
+		expect(problems).toStrictEqual([]);
 	});
 });

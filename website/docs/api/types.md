@@ -93,7 +93,11 @@ For example, determine the type to the [`allowAttrs`](/docs/rules/no-unknown-att
 | `<list-of-lengths>`                | Some attributes for SVG                                   |                                                                                                                    | ✅        |
 | `<list-of-numbers>`                | Some attributes for SVG                                   |                                                                                                                    | ✅        |
 | `<list-of-percentages>`            | Some attributes for SVG                                   |                                                                                                                    | ✅        |
+| `<non-negative-number>`            | `pathLength` for SVG                                      | [SVG](https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute)                                       | ✅        |
+| `<non-negative-svg-length>`        | Some attributes for SVG that are 0 or more                | [SVG](https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)                                                      | ✅        |
 | `<number-optional-number>`         | Some attributes for SVG                                   |                                                                                                                    | ✅        |
+| `<svg-stroke-dasharray>`           | `stroke-dasharray` for SVG                                | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashing)                                          | ✅        |
+| `<svg-stroke-width>`               | `stroke-width` for SVG                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth)                                            | ✅        |
 
 In addition, you can use types **[CSSTree](https://github.com/csstree/csstree)** defined.
 

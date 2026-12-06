@@ -68,8 +68,24 @@
  * or an event handler that nothing cites yet is noticed. That is the one kind of finding that is not a passage that
  * changed: it is reported on every run until the data, or an entry of `INDEX_EXCEPTIONS` with the specification that
  * defines the feature, answers it, so merging the lock pull request does not silence it.
+ *
+ * Two more things are read that are not a passage of a cited page, and both are reported the same way:
+ *
+ * - The pull requests and issues of the specifications' repositories that the open tracking issues of markuplint wait
+ *   for (`upstream.ts`). A proposal that is merged or closed is reported with the issue that tracks it, and a
+ *   tracking issue that is closed with its entry still listed is reported as stale. The API of GitHub is read with the
+ *   token of the workflow (`GITHUB_TOKEN`), which `fetch.ts` sends to `api.github.com` alone. A read that fails (a rate
+ *   limit, an outage) is a failure to fetch like a page's: exit code 2 when nothing else is found, which the
+ *   workflow retries, and the lock is written by `--update` before the code is returned, so it does not hold the lock's
+ *   pull request back. Without a token (a local run) the API allows 60 requests an hour, and each resource is asked for
+ *   up to three times (`fetchPage` retries a 403 too), so a second run in the hour may meet the limit: the findings of
+ *   the upstream state are then missing from that run, and nothing else is.
+ * - The sections that a citation moved to another host with (`MOVED_PREFIXES` in `check.ts`): the lock holds them under
+ *   the old URL until its pull request has been merged, and a section whose text differs there is a `section-changed`
+ *   as for any other.
  */
 import type { CollectResult, PageResult } from './types.ts';
+import type { UpstreamEntry } from './upstream.ts';
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -77,13 +93,14 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { GENERATED_DATA } from './aria.ts';
-import { check } from './check.ts';
+import { check, checkMovedEntries, sortProblems } from './check.ts';
 import { loadPages, readCsstreeSyntax } from './csstree.ts';
 import { collectAll } from './discover.ts';
 import { isCliEntry } from './entry.ts';
 import { fetchPages } from './fetch.ts';
 import { EMPTY_LOCK, parseLock, serializeLock } from './lockfile.ts';
 import { renderReport } from './report.ts';
+import { UPSTREAM_TRACKING, upstreamUrls } from './upstream.ts';
 
 export type CliOptions = {
 	readonly update: boolean;
@@ -97,6 +114,10 @@ export type CliOptions = {
 export type CliDeps = {
 	readonly collect: (root: string) => CollectResult;
 	readonly fetchPages: (urls: Iterable<string>) => Promise<Map<string, PageResult>>;
+	/** The proposals and sections that tracking issues wait for (`upstream.ts`). */
+	readonly upstream: readonly UpstreamEntry[];
+	/** Reads the API of GitHub for the URLs of `upstreamUrls`; the body of each response is `html` of its result. */
+	readonly fetchUpstream: (urls: Iterable<string>) => Promise<Map<string, PageResult>>;
 	readonly readText: (path: string) => string | null;
 	readonly writeText: (path: string, text: string) => void;
 	readonly write: (line: string) => void;
@@ -151,13 +172,15 @@ export async function run(options: CliOptions, deps: CliDeps): Promise<number> {
 			.map(c => c.page),
 	);
 	const pages = await deps.fetchPages(needed);
+	const upstream = { entries: deps.upstream, results: await deps.fetchUpstream(upstreamUrls(deps.upstream)) };
 
 	const lockText = deps.readText(options.lock);
 	const lock = lockText === null ? EMPTY_LOCK : parseLock(lockText);
 	const now = deps.now();
 	// Forward slashes on every platform, as the lock path is: what `readText` is asked for must not depend on it.
 	const indexJson = deps.readText(join(options.root, GENERATED_DATA).replaceAll('\\', '/'));
-	const { problems, lock: next } = check({ ...collected, pages, lock, now, indexJson });
+	const { problems: checked, lock: next } = check({ ...collected, pages, lock, now, indexJson, upstream });
+	const problems = sortProblems([...checked, ...checkMovedEntries(lock)]);
 
 	for (const problem of problems) {
 		const place = problem.citation ?? problem.quote;
@@ -191,6 +214,9 @@ export async function run(options: CliOptions, deps: CliDeps): Promise<number> {
 export const realDeps: CliDeps = {
 	collect: root => collectAll(root),
 	fetchPages: urls => loadPages(urls, { fetchPages: list => fetchPages(list), readCsstree: readCsstreeSyntax }),
+	upstream: UPSTREAM_TRACKING,
+	// The workflow's token raises the limit of the API; without one (a run on a laptop) the few requests are anonymous.
+	fetchUpstream: urls => fetchPages(urls, { token: process.env['GITHUB_TOKEN'] }),
 	readText: path => (existsSync(path) ? readFileSync(path, 'utf8') : null),
 	writeText: (path, text) => writeFileSync(path, text),
 	write: line => process.stdout.write(`${line}\n`),

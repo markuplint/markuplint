@@ -373,3 +373,62 @@ describe('extractSection on the Bikeshed build of SVG 2', () => {
 		);
 	});
 });
+
+/** The shape of a property definition in a Bikeshed build (SVG 2, CSS specifications): the id is on the `dfn` of the `Name:` row of a `table.propdef`. */
+const PROPDEF = `<!doctype html><body>
+<h3 id="ColorInterpolation"><span class="secno">13.1. </span>Color interpolation</h3>
+<table class="def propdef" data-link-for-hint="color-interpolation"><tbody>
+<tr><th>Name:<td><dfn class="dfn-paneled css" data-dfn-type="property" data-export id="ColorInterpolationProperty">color-interpolation</dfn>
+<tr><th>Value:<td class="prod">auto | sRGB | linearRGB | &lt;color-interpolation-method&gt;
+<tr><th>Initial:<td>sRGB
+</table>
+<p id="Next">A paragraph after the table.</p>
+</body>`;
+
+describe('extractSection on a property definition', () => {
+	test('[extract-033] takes every row of the definition table that holds the id, not the Name row alone, so that a change of the value or the initial value is seen', () => {
+		const section = extractSection(parsePage(PROPDEF), 'ColorInterpolationProperty');
+		expect(section).toMatchObject({
+			status: 'found',
+			unit: 'Name: color-interpolation Value: auto | sRGB | linearRGB | <color-interpolation-method> Initial: sRGB',
+		});
+	});
+
+	test('[extract-034] reads the paragraph after the table as a section of its own', () => {
+		expect(extractSection(parsePage(PROPDEF), 'Next')).toMatchObject({
+			status: 'found',
+			unit: 'A paragraph after the table.',
+		});
+	});
+
+	test('[extract-035] takes the whole table of SVG 2, whose class is svg-propdef', () => {
+		const page = parsePage(PROPDEF.replace('class="def propdef"', 'class="def svg-propdef"'));
+		expect(extractSection(page, 'ColorInterpolationProperty')).toMatchObject({
+			status: 'found',
+			unit: 'Name: color-interpolation Value: auto | sRGB | linearRGB | <color-interpolation-method> Initial: sRGB',
+		});
+	});
+
+	test('[extract-036] takes the row of an attribute from a table that lists attributes under a header row, as the table of a property is not read for it', () => {
+		const page = parsePage(`<!doctype html><body>
+<h3 id="Additive"><span class="secno">3.1. </span>Additive</h3>
+<table class="def propdef"><tbody>
+<tr><th>Name<th>Value<th>Initial value<th>Animatable
+<tr><td><dfn id="AdditiveAttribute">additive</dfn><td>replace | sum<td>replace<td>no
+<tr><td><dfn id="AccumulateAttribute">accumulate</dfn><td>none | sum<td>none<td>no
+</table>
+</body>`);
+		expect(extractSection(page, 'AdditiveAttribute')).toMatchObject({
+			status: 'found',
+			unit: 'additive replace | sum replace no',
+		});
+	});
+
+	test('[extract-037] reads only the row of an id that is not in the Name row of a property definition', () => {
+		const page = parsePage(PROPDEF.replace('<td class="prod">auto', '<td class="prod" id="ValueRow">auto'));
+		expect(extractSection(page, 'ValueRow')).toMatchObject({
+			status: 'found',
+			unit: 'Value: auto | sRGB | linearRGB | <color-interpolation-method>',
+		});
+	});
+});

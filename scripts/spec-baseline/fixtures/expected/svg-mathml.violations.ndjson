@@ -23,8 +23,6 @@
 {"col":47,"line":43,"message":"The \"decoding\" attribute is non-standard","raw":"decoding","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":64,"line":43,"message":"The \"fetchpriority\" attribute is experimental","raw":"fetchpriority","ruleId":"no-experimental-features","severity":"warning"}
 {"col":64,"line":43,"message":"The \"fetchpriority\" attribute is non-standard","raw":"fetchpriority","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":44,"line":44,"message":"It is the default value","raw":"0","ruleId":"no-default-value","severity":"warning"}
-{"col":50,"line":44,"message":"It is the default value","raw":"0","ruleId":"no-default-value","severity":"warning"}
 {"col":24,"line":48,"message":"\"async\" should be before \"href\"","raw":"async","ruleId":"attr-order","severity":"warning"}
 {"col":24,"line":48,"message":"The \"async\" attribute is experimental","raw":"async","ruleId":"no-experimental-features","severity":"warning"}
 {"col":24,"line":48,"message":"The \"async\" attribute is non-standard","raw":"async","ruleId":"no-nonstandard-features","severity":"warning"}

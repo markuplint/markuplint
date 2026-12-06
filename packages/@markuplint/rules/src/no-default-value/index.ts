@@ -34,6 +34,12 @@ export default createRule({
 				return;
 			}
 
+			// An element that leaves out an inherited property takes its parent's value, not the default value, so a
+			// value equal to the default value is not redundant: `<g color="red"><path color="CanvasText" /></g>`
+			if (spec.inherited) {
+				return;
+			}
+
 			const normalizedValue = toNormalizedValue(attr.value, spec);
 			const defaultValue = toNormalizedValue(spec.defaultValue, spec);
 
