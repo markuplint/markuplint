@@ -648,6 +648,117 @@ describe('the global attributes of an SVG element', () => {
 });
 
 /**
+ * `presentationAttribute` is what makes `no-invalid-attr-value` accept the CSS-wide keywords, and a presentation
+ * attribute is parsed as a value of its property, so the flag is exactly the entries of `#SVGPresentationAttrs`.
+ *
+ * @see https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes
+ */
+describe('the presentation attributes of SVG', () => {
+	const categories = htmlSpec.def['#globalAttrs'];
+	const group = categories['#SVGPresentationAttrs'];
+	const svgElements = htmlSpec.specs.filter(el => el.name.startsWith('svg:'));
+
+	/** The names that an element takes from a category: `true` is all of it, an array is the ones it selects. */
+	function selectedNames(element, category) {
+		const selection = element.globalAttrs?.[category];
+		if (!selection) {
+			return [];
+		}
+		return selection === true ? Object.keys(categories[category]) : selection;
+	}
+
+	test('every entry of #SVGPresentationAttrs carries the flag', () => {
+		const unflagged = Object.entries(group)
+			.filter(([, attr]) => attr.presentationAttribute !== true)
+			.map(([name]) => name);
+		expect(Object.keys(group).length).toBeGreaterThan(0);
+		expect(unflagged).toStrictEqual([]);
+	});
+
+	test('every entry of #SVGPresentationAttrs is selected by at least one SVG element', () => {
+		const selected = new Set(svgElements.flatMap(el => selectedNames(el, '#SVGPresentationAttrs')));
+		expect(Object.keys(group).filter(name => !selected.has(name))).toStrictEqual([]);
+	});
+
+	// The table of the section: the geometry properties have a presentation attribute on designated elements only,
+	// and `transform` is represented by another attribute on the elements that the table names.
+	// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes
+	test.each([
+		['cx', ['circle', 'ellipse']],
+		['cy', ['circle', 'ellipse']],
+		['r', ['circle']],
+		['rx', ['ellipse', 'rect']],
+		['ry', ['ellipse', 'rect']],
+		['x', ['foreignObject', 'image', 'rect', 'svg', 'symbol', 'use']],
+		['y', ['foreignObject', 'image', 'rect', 'svg', 'symbol', 'use']],
+		['width', ['foreignObject', 'image', 'rect', 'svg', 'symbol', 'use']],
+		['height', ['foreignObject', 'image', 'rect', 'svg', 'symbol', 'use']],
+		['d', ['path']],
+		['patternTransform', ['pattern']],
+		['gradientTransform', ['linearGradient', 'radialGradient']],
+	])('%s is a presentation attribute of the elements that the table names, and of no other', (name, expected) => {
+		const actual = svgElements
+			.filter(el => selectedNames(el, '#SVGPresentationAttrs').includes(name))
+			.map(el => el.name.replace('svg:', ''));
+		expect(actual.toSorted()).toStrictEqual(expected.toSorted());
+	});
+
+	test('transform is a presentation attribute of every element but pattern, linearGradient and radialGradient', () => {
+		const without = svgElements
+			.filter(el => !selectedNames(el, '#SVGPresentationAttrs').includes('transform'))
+			.map(el => el.name.replace('svg:', ''));
+		for (const name of ['pattern', 'linearGradient', 'radialGradient']) {
+			expect(without).toContain(name);
+		}
+		for (const name of ['g', 'circle', 'path', 'rect', 'text', 'use']) {
+			expect(without).not.toContain(name);
+		}
+	});
+
+	test('no other attribute carries the flag', () => {
+		const flagged = [];
+		for (const [category, attrs] of Object.entries(categories)) {
+			if (category === '#SVGPresentationAttrs') {
+				continue;
+			}
+			for (const [name, attr] of Object.entries(attrs)) {
+				if (attr?.presentationAttribute) {
+					flagged.push(`${category}/${name}`);
+				}
+			}
+		}
+		for (const el of htmlSpec.specs) {
+			for (const [name, attr] of Object.entries(el.attributes ?? {})) {
+				if (attr?.presentationAttribute) {
+					flagged.push(`${el.name}/${name}`);
+				}
+			}
+		}
+		expect(flagged).toStrictEqual([]);
+	});
+
+	test('an SVG element does not take one attribute name from two categories', () => {
+		// The two specs of a name are merged into one that takes the type of the one that comes later
+		// (`animate[fill]`: the presentation `fill` over the animation `fill`).
+		const duplicated = [];
+		for (const el of svgElements) {
+			const count = new Map();
+			for (const category of Object.keys(el.globalAttrs ?? {})) {
+				for (const name of selectedNames(el, category)) {
+					count.set(name, [...(count.get(name) ?? []), category]);
+				}
+			}
+			for (const [name, from] of count) {
+				if (from.length > 1) {
+					duplicated.push(`${el.name}/${name}: ${from.join(', ')}`);
+				}
+			}
+		}
+		expect(duplicated).toStrictEqual([]);
+	});
+});
+
+/**
  * The elements are what the sources define: an element is added by writing its source file, and nothing in the
  * generator notices that a specification or a browser has a new one. BCD lists the elements of the browsers, so the
  * ones that it has and the data lacks are pinned here, and a change of the BCD version that adds one fails the test and
