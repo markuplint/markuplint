@@ -1,1 +1,45 @@
 **/node_modules/
+
+# `COPY . /markuplint` takes the whole build context, which for a build from a local clone is
+# the working directory and not what a build from the repository URL checks out. Everything below
+# is what the image must not carry: other branches' trees and the history, files that hold
+# credentials or one person's settings, and what a working directory accumulates (the outputs of
+# the image's own `install` and `build`, editor files, logs). The nu-validator submodule and the
+# benchmark snapshots are listed because only the benchmark reads them.
+# `dockerignore.spec.ts` in `@markuplint/test-tools` fails when a pattern drops a tracked file.
+.git
+.claude/worktrees/
+.worktree/
+.husky/_/
+.idea
+**/.DS_Store
+
+**/.env
+**/.env.*
+.claude/settings.local.json
+CLAUDE.local.md
+test/fixture/.__*
+
+**/lib/
+packages/*/cjs/
+packages/*/esm/
+packages/@*/*/cjs/
+packages/@*/*/esm/
+packages/@markuplint/config-presets/preset.*.json
+!packages/@markuplint/config-presets/preset.___test.json
+**/.nx/
+**/coverage/
+**/*.tsbuildinfo
+**/*.tgz
+**/*.log
+**/*.heapsnapshot
+**/*.vsix
+vscode/out/*.js
+website/build/
+website/.docusaurus/
+**/.yarn-integrity
+**/.yarn/install-state.gz
+**/.yarn/build-state.yml
+tests/external/validator/
+tests/external/snapshots/nu-validator/
+tests/external/snapshots/markuplint/

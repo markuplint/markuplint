@@ -1,3 +1,9 @@
 # The inputs and the expected records of `scripts/spec-baseline` hold text that a record compares byte by byte (a `raw`
 # with a line break in it), so a checkout must not turn the line breaks into CRLF.
 scripts/spec-baseline/fixtures/** text eol=lf
+
+# A script that is run by its first line (`#!/usr/bin/env node`) must not get a CR from a Windows
+# checkout with `core.autocrlf`: `node\r` is not a command. The Docker image's ENTRYPOINT is one
+# of them, and a build from a local clone copies it from the working directory.
+*.mjs text eol=lf
+*.sh text eol=lf

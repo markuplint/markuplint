@@ -3,17 +3,19 @@ name: Nightly
 # The tests that a pull request does not run, on `dev`, once a day: the whole suite on Linux with
 # Node.js 24 and 26 (a pull request runs the specs that its change can affect, on Node.js 26 only),
 # the path-sensitive specs on macOS and Windows (`vitest.cross-os.config.ts`), the isolated-env
-# sandboxes with three package managers, and the whole suite on Bun and Deno. When it fails it
-# opens an Issue (or comments on the open one), because nobody reads the run of a schedule; the
-# next run that passes closes the Issue. The Issue is for a person to look at: Bun, Deno and pnpm
-# are `latest` here, so a failure can come from a release of theirs and not from a commit; see
-# `test/isolated-env/CLAUDE.md` for how to tell.
+# sandboxes with three package managers, the whole suite on Bun and Deno, and the build of the
+# `Dockerfile`. When it fails it opens an Issue (or comments on the open one), because nobody reads
+# the run of a schedule; the next run that passes closes the Issue. The Issue is for a person to
+# look at: Bun, Deno and pnpm are `latest` here, so a failure can come from a release of theirs
+# and not from a commit; see `test/isolated-env/CLAUDE.md` for how to tell. The `node` image of
+# the Docker build is a tag, which the comment above the `docker` job explains.
 #
 # A day on which `dev` has not moved since a run that passed is skipped: `prepare` finds that
 # commit in the history of this workflow's own runs, so no state is kept elsewhere. A skipped run
-# says so in its summary and ends green; a commit that failed is tested again the next night, and
-# `force` runs the same commit again at any time. So a green run on the head of `dev` always means
-# that the head passed.
+# says so in its summary and ends green, except that the `docker` job still runs and a skipped run
+# ends red when it fails; a commit that failed is tested again the next night, and `force` runs
+# the same commit again at any time. So a green run on the head of `dev` always means that the
+# head passed.
 #
 # A change to this file is not exercised by the pull request (`scripts/affected-tests` takes
 # `.github/` as unread). Once this file is on `dev`, start the workflow on the branch with
@@ -680,6 +682,39 @@ jobs:
             - name: Test with Deno
               run: deno run -A --unstable-detect-cjs node_modules/vitest/vitest.mjs run
 
+    # The `Dockerfile` builds from the checkout and installs and builds on its own, so this job
+    # needs none of the restored caches of the jobs above: that the image installs and builds is
+    # what it tests. `node` is a tag (`node:26`), so an upstream release of the image can break it
+    # without a commit, as the removal of Yarn from it did. So it runs on a night that `prepare`
+    # skips as well, where the other jobs do not: a failure then makes the run red, which `report`
+    # opens an Issue for, and the next night tests the commit again in full.
+    docker:
+        needs: prepare
+        if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                # The image is built for the architecture of the host, and a Mac with Apple Silicon,
+                # where the build was first reported broken, runs `linux/arm64`.
+                os: [ubuntu-latest, ubuntu-24.04-arm]
+        runs-on: ${{ matrix.os }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            # The script reads the version of the checkout with `node`.
+            - name: Use Node.js ${{ env.NODE_BUILD_VERSION }}
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: ${{ env.NODE_BUILD_VERSION }}
+
+            - name: Build the image
+              run: docker build -t markuplint .
+
+            # What it checks, and why, is in the script, which `test.yml` runs too.
+            - name: Run the image
+              run: bash scripts/docker-smoke.sh markuplint
+
     # Opens an Issue when a job failed, comments on it while it is open, and closes it when the
     # run passes. The Issue is found by the marker on the first line of its body, as in
     # `spec-citation-watch.yml`; a search that fails stops the job, so that a second Issue is never
@@ -689,12 +724,13 @@ jobs:
     report:
         # Every job of this file is in this list: a job that is not does not count toward the verdict,
         # and the Issue would be closed while it is red.
-        needs: [prepare, build, test, test-cross-os, isolated-env, test-bun, test-deno]
+        needs: [prepare, build, test, test-cross-os, isolated-env, test-bun, test-deno, docker]
         # Also when `prepare` itself failed: it has no output then, every job after it is skipped,
         # and a run that is red with no Issue is a night that nobody hears of. Not when the run was
         # cancelled by hand (`!cancelled()`, unlike `always()`), and not for a run that was started
         # on another branch, which `prepare` refuses: it would report on `dev` the commit of that branch.
-        if: ${{ !cancelled() && github.ref == 'refs/heads/dev' && (needs.prepare.outputs.run == 'true' || needs.prepare.result != 'success') }}
+        # Also when `docker` failed on a night that was skipped: it is the one job that runs then.
+        if: ${{ !cancelled() && github.ref == 'refs/heads/dev' && (needs.prepare.outputs.run == 'true' || needs.prepare.result != 'success' || contains(fromJSON('["failure", "cancelled"]'), needs.docker.result)) }}
         timeout-minutes: 15
         runs-on: ubuntu-latest
         permissions:
@@ -764,7 +800,7 @@ jobs:
                           echo "$log"
                           echo '~~~'
                           echo
-                          echo 'The next run that passes closes this Issue. A commit that failed is tested again every night, and each run that fails adds a comment here. A failure of Bun, Deno or pnpm can come from a new release of theirs and not from a commit: see test/isolated-env/CLAUDE.md. To run the same commit again, start the Nightly workflow on dev with force on.'
+                          echo 'The next run that passes closes this Issue. A commit that failed is tested again every night, and each run that fails adds a comment here. A failure of Bun, Deno or pnpm can come from a new release of theirs and not from a commit: see test/isolated-env/CLAUDE.md. A failure of the Docker build can come from a new release of the node image: see the comment above the docker job in .github/workflows/nightly.yml. To run the same commit again, start the Nightly workflow on dev with force on.'
                       } > report.md
 
                       if [ -n "$NUMBER" ]; then
