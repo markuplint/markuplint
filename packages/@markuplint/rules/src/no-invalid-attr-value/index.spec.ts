@@ -3712,3 +3712,90 @@ describe('SVG attributes that take 0 or more', () => {
 		},
 	);
 });
+
+describe('CSS-wide keywords on the presentation attributes of SVG', () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes
+	// > These are attributes whose name matches (or is similar to) a given CSS property and whose value is parsed as a
+	// > value of that property.
+	// @see https://drafts.csswg.org/css-cascade-5/#defaulting-keywords
+	// > As specified in CSS Values and Units [css-values-3], all CSS properties can accept these values.
+	test.each([
+		'<svg><circle fill="inherit" /></svg>',
+		'<svg><circle stroke-width="initial" /></svg>',
+		'<svg><circle r="inherit" /></svg>',
+		'<svg><circle opacity="unset" /></svg>',
+		'<svg><circle fill="revert" /></svg>',
+		'<svg><circle fill="revert-layer" /></svg>',
+		'<svg><circle fill="INHERIT" /></svg>',
+		'<svg><circle fill="Revert-Layer" /></svg>',
+		'<svg><circle fill=" inherit " /></svg>',
+		'<svg><circle fill="\tinherit\n" /></svg>',
+		'<svg><circle fill="/* c */inherit" /></svg>',
+		'<svg><circle fill="inherit/* c */ " /></svg>',
+		'<svg><feFlood flood-color="inherit" /></svg>',
+		'<svg><stop stop-color="initial" /></svg>',
+		'<svg width="inherit" height="inherit"></svg>',
+		'<svg><rect x="inherit" y="inherit" width="inherit" height="inherit" rx="inherit" ry="inherit" /></svg>',
+		'<svg><ellipse cx="inherit" cy="inherit" /></svg>',
+		'<svg><path d="inherit" /></svg>',
+		'<svg><g transform="inherit" transform-origin="initial" /></svg>',
+		'<svg><pattern patternTransform="inherit"></pattern></svg>',
+		'<svg><linearGradient gradientTransform="unset"></linearGradient></svg>',
+		'<svg><radialGradient gradientTransform="unset"></radialGradient></svg>',
+	])('[no-invalid-attr-value-326] a CSS-wide keyword is valid for a presentation attribute: %s', async html => {
+		const { violations } = await mlRuleTest(rule, html);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		['<svg><circle fill="inherit red" /></svg>', 'inherit'],
+		['<svg><circle fill="inherit !important" /></svg>', 'inherit'],
+		['<svg><circle fill=" inherit" /></svg>', ' inherit'],
+		['<svg><circle fill="　inherit" /></svg>', '　inherit'],
+		['<svg><circle fill="inherits" /></svg>', 'inherits'],
+		['<svg><circle fill="inh/**/erit" /></svg>', 'inh'],
+		['<svg><circle fill="/* c inherit" /></svg>', '/* c inherit'],
+	])(
+		'[no-invalid-attr-value-327] a value that is not exactly a CSS-wide keyword is invalid for a presentation attribute: %s',
+		async (html, raw) => {
+			const { violations } = await mlRuleTest(rule, html);
+			expect(violations.map(v => v.raw)).toStrictEqual([raw]);
+		},
+	);
+
+	// @see https://w3c.github.io/svgwg/specs/animations/#FillAttribute
+	test.each([
+		['<svg><animate fill="freeze" /></svg>', []],
+		['<svg><animate fill="remove" /></svg>', []],
+		['<svg><animate fill="REMOVE" /></svg>', []],
+		['<svg><set fill="freeze" /></svg>', []],
+		['<svg><animateMotion fill="freeze" /></svg>', []],
+		['<svg><animate fill="red" /></svg>', ['red']],
+		['<svg><animate fill="inherit" /></svg>', ['inherit']],
+	])('[no-invalid-attr-value-328] the fill of animate is the animation attribute: %s', async (html, raws) => {
+		const { violations } = await mlRuleTest(rule, html);
+		expect(violations.map(v => v.raw)).toStrictEqual(raws);
+	});
+
+	// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes
+	// > Note that ‘cx’, ‘cy’, ‘r’, ‘x’, ‘y’, ‘width’ and ‘height’ attributes are not always presentation attributes.
+	// > For example, the ‘x’ attribute on ‘text’ and ‘tspan’ is not a presentation attribute for the x property, and the
+	// > ‘r’ attribute on a ‘radialGradient’ is not a presentation attribute for the r property.
+	test.each([
+		'<svg><text x="inherit"></text></svg>',
+		'<svg><text><tspan y="inherit"></tspan></text></svg>',
+		'<svg><radialGradient r="inherit"></radialGradient></svg>',
+		'<svg><radialGradient cx="inherit"></radialGradient></svg>',
+		'<svg><pattern x="inherit"></pattern></svg>',
+		'<svg><pattern width="inherit"></pattern></svg>',
+		'<svg><filter width="inherit"></filter></svg>',
+		'<svg><mask x="inherit"></mask></svg>',
+		'<svg><linearGradient x1="inherit"></linearGradient></svg>',
+	])(
+		'[no-invalid-attr-value-329] a CSS-wide keyword is invalid for an attribute that is not a presentation attribute: %s',
+		async html => {
+			const { violations } = await mlRuleTest(rule, html);
+			expect(violations.map(v => v.raw)).toStrictEqual(['inherit']);
+		},
+	);
+});
