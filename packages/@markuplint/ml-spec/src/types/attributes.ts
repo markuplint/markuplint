@@ -1668,6 +1668,10 @@ export interface AttributeJSON {
    * The CSS property that the attribute stands for is inherited: an element that leaves it out takes the value of its parent, so a value equal to the default value is not redundant.
    */
   inherited?: boolean;
+  /**
+   * The attribute is a presentation attribute of SVG: its value is parsed as a value of the CSS property of the same name, so it accepts the CSS-wide keywords (`inherit`, `initial`, `unset`, `revert`, `revert-layer`) besides what its type says.
+   */
+  presentationAttribute?: boolean;
   animatable?: boolean;
   experimental?: boolean;
   /**
