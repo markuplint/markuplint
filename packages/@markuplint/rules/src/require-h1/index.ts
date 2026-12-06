@@ -24,7 +24,7 @@ export interface Options {
  * this rule (the HTML↔a11y mismatch is `heading-levels-match-aria`).
  *
  * @see https://www.w3.org/WAI/WCAG22/Techniques/html/H42
- * @see https://html.spec.whatwg.org/multipage/sections.html#heading-levels-and-offsets
+ * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level
  */
 export default createRule<boolean, Options>({
 	meta: meta,

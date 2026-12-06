@@ -1,7 +1,7 @@
 import type { SelectorElement, SelectorMatchedResult, SelectorNode, SelectorResult, Specificity } from './types.js';
 import type { ReadonlyDeep, Writable } from 'type-fest';
 
-import { resolveNamespace } from '@markuplint/ml-spec';
+import { getComputedHeadingLevel, resolveNamespace } from '@markuplint/ml-spec';
 import { asciiLowerCase, splitOnAsciiWhitespace, vuePropKey } from '@markuplint/shared';
 import debug from 'debug';
 import parser from 'postcss-selector-parser';
@@ -10,7 +10,7 @@ import { compareSpecificity } from './compare-specificity.js';
 import { log as coreLog } from './debug.js';
 import { foldAttrName } from './fold-attr-name.js';
 import { InvalidSelectorError } from './invalid-selector-error.js';
-import { isElement, isNonDocumentTypeChildNode } from './is.js';
+import { isElement, isNonDocumentTypeChildNode, isPureHTMLElement } from './is.js';
 import { typeNameMatches } from './type-name.js';
 
 const selLog = coreLog.extend('selector');
@@ -42,6 +42,13 @@ function readFlags() {
  *
  * By convention, every handler reports a specificity of `[0, 1, 0]` so that
  * extended pseudo-classes always weigh the same as a standard pseudo-class.
+ *
+ * A handler is called once for each pseudo-class of a selector, when the selector is created, and the
+ * matcher it returns is used for every element the selector is matched against. A matcher therefore keeps
+ * no state that belongs to one element.
+ *
+ * A name of a pseudo-class that the engine implements itself (`:not`, `:is`, `:heading` …) is matched by the engine,
+ * and a handler registered under that name is not called.
  */
 export type ExtendedPseudoClass = Readonly<
 	Record<
@@ -175,6 +182,7 @@ class StructuredSelector {
 		if (0 < depth && this.headCombinator) {
 			nodes.unshift(parser.pseudo({ value: ':scope' }));
 		}
+		const source = selector.toString();
 		for (const node of nodes) {
 			switch (node.type) {
 				case 'combinator': {
@@ -201,10 +209,7 @@ class StructuredSelector {
 					);
 				}
 				default: {
-					if (node.type === 'pseudo') {
-						assertSupportedPseudo(node, selector.toString(), extended, depth);
-					}
-					this.#edge.add(node);
+					this.#edge.add(node, source);
 				}
 			}
 		}
@@ -231,7 +236,8 @@ class SelectorTarget {
 	#extended: ExtendedPseudoClass;
 	id: ReadonlyDeep<parser.Identifier>[] = [];
 	#isAdded = false;
-	pseudo: ReadonlyDeep<parser.Pseudo>[] = [];
+	/** Each pseudo-class and what it does to an element, made when it is added (`compilePseudo`) */
+	readonly #pseudo: { readonly node: ReadonlyDeep<parser.Pseudo>; readonly match: PseudoMatcher }[] = [];
 	tag: ((ReadonlyDeep<parser.Tag> | ReadonlyDeep<parser.Universal>) & { _namespace?: string }) | null = null;
 
 	constructor(extended: ExtendedPseudoClass, depth: number) {
@@ -247,6 +253,7 @@ class SelectorTarget {
 			| ReadonlyDeep<parser.Attribute>
 			| ReadonlyDeep<parser.Universal>
 			| ReadonlyDeep<parser.Pseudo>,
+		source: string,
 	) {
 		this.#isAdded = true;
 		switch (selector.type) {
@@ -268,7 +275,10 @@ class SelectorTarget {
 				break;
 			}
 			case 'pseudo': {
-				this.pseudo.push(selector);
+				this.#pseudo.push({
+					node: selector,
+					match: compilePseudo(selector, source, this.#extended, this.depth),
+				});
 				break;
 			}
 		}
@@ -303,7 +313,7 @@ class SelectorTarget {
 			this.id.map(id => `#${id.value}`).join(''),
 			this.class.map(c => `.${c.value}`).join(''),
 			this.attr.map(attr => `[${attr.toString()}]`).join(''),
-			this.pseudo.map(pseudo => pseudo.value).join(''),
+			this.#pseudo.map(pseudo => pseudo.node.value).join(''),
 		].join('');
 	}
 
@@ -595,8 +605,8 @@ class SelectorTarget {
 		specificity[1] += this.attr.length;
 
 		if (matched) {
-			for (const pseudo of this.pseudo) {
-				const pseudoRes = pseudoMatch(pseudo, el, scope, this.#extended, this.depth);
+			for (const { match: pseudoMatcher } of this.#pseudo) {
+				const pseudoRes = pseudoMatcher(el, scope);
 
 				specificity[0] += pseudoRes.specificity[0];
 				specificity[1] += pseudoRes.specificity[1];
@@ -734,9 +744,8 @@ function unsupportedYetMessage(pseudo: ReadonlyDeep<parser.Pseudo>) {
 }
 
 /**
- * The pseudo-classes of Selectors Level 4 that the engine does not match yet. Both the creation of
- * a selector ({@link assertSupportedPseudo}) and its matching ({@link pseudoMatch}) read this one
- * list, so supporting one is an edit of one place.
+ * The pseudo-classes of Selectors Level 4 that the engine does not match yet. The creation of a
+ * selector ({@link compilePseudo}) rejects them, so no selector that holds one is ever matched.
  */
 const UNSUPPORTED_YET_PSEUDOS: ReadonlySet<string> = new Set([
 	':enable',
@@ -796,75 +805,43 @@ function assertSupportedCombinator(combinator: string, selector: string) {
 }
 
 /**
- * Finds what the engine does not support in a pseudo-class when the selector is created, so that
- * a selector in a configuration is rejected as the fault of the configuration for every
- * document, not only for one that has an element it is matched against. It mirrors the branches
- * of {@link pseudoMatch}: the pseudo-classes that hold a selector are created as the match
- * does, and an extended pseudo-class reads its argument once.
+ * What a pseudo-class does to an element, made once when the selector is created by {@link compilePseudo}.
+ */
+type PseudoMatcher = (
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	scope: SelectorNode | null,
+) => SelectorResult;
+
+/**
+ * Reads a pseudo-class once, when the selector is created, and returns what it does to an element.
+ *
+ * A configuration selector is created once and matched against every element of every file, so what depends only
+ * on the selector is done here: the selector that `:not()`, `:is()`, `:has()`, `:where()` and `:closest()` hold is
+ * built once, an extended pseudo-class reads its argument once, and `:heading()` reads its list of levels once.
+ * Doing it here also finds what the engine does not support when the selector is created, so that a selector in a
+ * configuration is rejected as the fault of the configuration for every document, not only for one that has an
+ * element it is matched against.
+ *
+ * Pseudo-class names are ASCII case-insensitive keywords, so `:NOT(div)` and `:not(div)` take the same branch.
  *
  * @param pseudo - The pseudo-class node
  * @param selector - The selector the pseudo-class belongs to
  * @param extended - The registry of the extended pseudo-classes
  * @param depth - The nesting depth of the selector
+ * @returns What the pseudo-class does to an element
  * @throws {InvalidSelectorError} When the engine does not support the pseudo-class or its argument
+ * @see https://www.w3.org/TR/selectors-4/#pseudo-classes
  */
-function assertSupportedPseudo(
+function compilePseudo(
 	pseudo: ReadonlyDeep<parser.Pseudo>,
 	selector: string,
 	extended: ExtendedPseudoClass,
 	depth: number,
-) {
-	const name = asciiLowerCase(pseudo.value);
-	if (UNSUPPORTED_YET_PSEUDOS.has(name)) {
-		throw new InvalidSelectorError(selector, unsupportedYetMessage(pseudo));
-	}
-	switch (name) {
-		case ':closest':
-		case ':not':
-		case ':is':
-		case ':has':
-		case ':where': {
-			new Ruleset(pseudo.nodes, extended, depth + 1);
-			return;
-		}
-		case ':scope':
-		case ':root':
-		case ':first-child': {
-			return;
-		}
-		default: {
-			for (const ext of Object.keys(extended)) {
-				if (name !== `:${asciiLowerCase(ext)}`) {
-					continue;
-				}
-				const hook = extended[ext];
-				if (hook) {
-					hook(pseudo.nodes.map(node => node.toString()).join(''));
-					return;
-				}
-			}
-			throw new InvalidSelectorError(selector, `Unsupported pseudo ${pseudo.toString()} selector.`);
-		}
-	}
-}
-
-/**
- * Selectors Level 4 treats pseudo-class names as ASCII case-insensitive keywords; fold once
- * before dispatching so `:NOT(div)` and `:not(div)` share the same branch.
- *
- * @see https://www.w3.org/TR/selectors-4/#pseudo-classes
- */
-function pseudoMatch(
-	pseudo: ReadonlyDeep<parser.Pseudo>,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: SelectorElement,
-	scope: SelectorNode | null,
-	extended: ExtendedPseudoClass,
-	depth: number,
-): SelectorResult {
+): PseudoMatcher {
 	const pseudoName = asciiLowerCase(pseudo.value);
 	if (UNSUPPORTED_YET_PSEUDOS.has(pseudoName)) {
-		throw new InvalidSelectorError(pseudo.toString(), unsupportedYetMessage(pseudo));
+		throw new InvalidSelectorError(selector, unsupportedYetMessage(pseudo));
 	}
 	switch (pseudoName) {
 		//
@@ -877,23 +854,25 @@ function pseudoMatch(
 		// `:is(selector *)` instead (e.g. `:closest(nav)` → `:is(nav *)`).
 		case ':closest': {
 			const ruleset = new Ruleset(pseudo.nodes, extended, depth + 1);
-			const specificity = getSpecificity(ruleset.match(el, scope));
-			let parent = getParentElement(el);
-			while (parent) {
-				const matched = ruleset.match(parent, scope).filter((r): r is SelectorMatchedResult => r.matched);
-				if (matched.length > 0) {
-					return {
-						specificity,
-						matched: true,
-						nodes: [el],
-						has: matched,
-					};
+			return (el, scope) => {
+				const specificity = getSpecificity(ruleset.match(el, scope));
+				let parent = getParentElement(el);
+				while (parent) {
+					const matched = ruleset.match(parent, scope).filter((r): r is SelectorMatchedResult => r.matched);
+					if (matched.length > 0) {
+						return {
+							specificity,
+							matched: true,
+							nodes: [el],
+							has: matched,
+						};
+					}
+					parent = getParentElement(parent);
 				}
-				parent = getParentElement(parent);
-			}
-			return {
-				specificity,
-				matched: false,
+				return {
+					specificity,
+					matched: false,
+				};
 			};
 		}
 
@@ -902,114 +881,82 @@ function pseudoMatch(
 		 */
 		case ':not': {
 			const ruleset = new Ruleset(pseudo.nodes, extended, depth + 1);
-			const resList = ruleset.match(el, scope);
-			const specificity = getSpecificity(resList);
-			const not = resList.filter((r): r is SelectorMatchedResult => r.matched);
-			if (not.length === 0) {
+			return (el, scope) => {
+				const resList = ruleset.match(el, scope);
+				const specificity = getSpecificity(resList);
+				const not = resList.filter((r): r is SelectorMatchedResult => r.matched);
+				if (not.length === 0) {
+					return {
+						specificity,
+						matched: true,
+						nodes: [el],
+						has: [],
+					};
+				}
 				return {
 					specificity,
-					matched: true,
-					nodes: [el],
-					has: [],
+					matched: false,
+					not,
 				};
-			}
-			return {
-				specificity,
-				matched: false,
-				not,
 			};
 		}
 		case ':is': {
 			const ruleset = new Ruleset(pseudo.nodes, extended, depth + 1);
-			const resList = ruleset.match(el, scope);
-			const specificity = getSpecificity(resList);
-			const matched = resList.filter((r): r is SelectorMatchedResult => r.matched);
-			return {
-				specificity,
-				matched: matched.length > 0,
-				nodes: matched.flatMap(m => m.nodes),
-				has: matched.flatMap(m => m.has),
+			return (el, scope) => {
+				const resList = ruleset.match(el, scope);
+				const specificity = getSpecificity(resList);
+				const matched = resList.filter((r): r is SelectorMatchedResult => r.matched);
+				return {
+					specificity,
+					matched: matched.length > 0,
+					nodes: matched.flatMap(m => m.nodes),
+					has: matched.flatMap(m => m.has),
+				};
 			};
 		}
 		case ':has': {
 			const ruleset = new Ruleset(pseudo.nodes, extended, depth + 1);
-			const specificity = getSpecificity(ruleset.match(el, scope));
-			switch (ruleset.headCombinator) {
-				case '+':
-				case '~': {
-					const has = getSiblings(el).flatMap(sib =>
-						ruleset.match(sib, el).filter((m): m is SelectorMatchedResult => m.matched),
-					);
-					if (has.length > 0) {
-						return {
-							specificity,
-							matched: true,
-							nodes: [el],
-							has,
-						};
-					}
+			return (el, scope) => {
+				const specificity = getSpecificity(ruleset.match(el, scope));
+				const candidates =
+					ruleset.headCombinator === '+' || ruleset.headCombinator === '~'
+						? getSiblings(el)
+						: getDescendants(el);
+				const has = candidates.flatMap(candidate =>
+					ruleset.match(candidate, el).filter((m): m is SelectorMatchedResult => m.matched),
+				);
+				if (has.length > 0) {
 					return {
 						specificity,
-						matched: false,
+						matched: true,
+						nodes: [el],
+						has,
 					};
 				}
-				default: {
-					const has = getDescendants(el).flatMap(sib =>
-						ruleset.match(sib, el).filter((m): m is SelectorMatchedResult => m.matched),
-					);
-					if (has.length > 0) {
-						return {
-							specificity,
-							matched: true,
-							nodes: [el],
-							has,
-						};
-					}
-					return {
-						specificity,
-						matched: false,
-					};
-				}
-			}
+				return {
+					specificity,
+					matched: false,
+				};
+			};
 		}
 		case ':where': {
 			const ruleset = new Ruleset(pseudo.nodes, extended, depth + 1);
-			const resList = ruleset.match(el, scope);
-			const matched = resList.filter((r): r is SelectorMatchedResult => r.matched);
-			return {
-				specificity: [0, 0, 0],
-				matched: matched.length > 0,
-				nodes: matched.flatMap(m => m.nodes),
-				has: matched.flatMap(m => m.has),
+			return (el, scope) => {
+				const resList = ruleset.match(el, scope);
+				const matched = resList.filter((r): r is SelectorMatchedResult => r.matched);
+				return {
+					specificity: [0, 0, 0],
+					matched: matched.length > 0,
+					nodes: matched.flatMap(m => m.nodes),
+					has: matched.flatMap(m => m.has),
+				};
 			};
 		}
 		case ':scope': {
-			if (isScope(el, scope)) {
-				return {
-					specificity: [0, 1, 0],
-					matched: true,
-					nodes: [el],
-					has: [],
-				};
-			}
-			return {
-				specificity: [0, 1, 0],
-				matched: false,
-			};
+			return (el, scope) => simpleResult(el, isScope(el, scope));
 		}
 		case ':root': {
-			if (el.localName === 'html') {
-				return {
-					specificity: [0, 1, 0],
-					matched: true,
-					nodes: [el],
-					has: [],
-				};
-			}
-			return {
-				specificity: [0, 1, 0],
-				matched: false,
-			};
+			return el => simpleResult(el, el.localName === 'html');
 		}
 		/**
 		 * Selectors Level 4 counts only sibling elements: a text node or a comment before the
@@ -1024,17 +971,23 @@ function pseudoMatch(
 		 * @see https://drafts.csswg.org/selectors/#the-first-child-pseudo
 		 */
 		case ':first-child': {
-			if (el.previousElementSibling == null) {
-				return {
-					specificity: [0, 1, 0],
-					matched: true,
-					nodes: [el],
-					has: [],
-				};
-			}
-			return {
-				specificity: [0, 1, 0],
-				matched: false,
+			return el => simpleResult(el, el.previousElementSibling == null);
+		}
+		/**
+		 * `:heading` matches the `h1`–`h6` elements, and `:heading(<integer>#)` those whose heading level is one of
+		 * the integers. The heading level is the HTML computed heading level (`getComputedHeadingLevel` of
+		 * `@markuplint/ml-spec`, the one the heading rules read), not the level of the accessibility tree: an element
+		 * whose role is `heading` is not an `h1`–`h6` element. A level that no heading has (`0`, `10`) makes a selector
+		 * that matches nothing.
+		 *
+		 * @see https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading
+		 * @see https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading-functional
+		 */
+		case ':heading': {
+			const levels = readHeadingLevels(pseudo, selector);
+			return el => {
+				const level = getComputedHeadingLevel(headingHost(el));
+				return simpleResult(el, level !== null && (levels === null || levels.includes(level)));
 			};
 		}
 		/* eslint-disable unicorn/no-useless-switch-case */
@@ -1061,20 +1014,114 @@ function pseudoMatch(
 				if (pseudoName !== `:${asciiLowerCase(ext)}`) {
 					continue;
 				}
-
-				const content = pseudo.nodes.map(node => node.toString()).join('');
 				const hook = extended[ext];
 				if (!hook) {
 					continue;
 				}
-
-				const matcher = hook(content);
-				return matcher(el);
+				return hook(pseudo.nodes.map(node => node.toString()).join(''));
 			}
-			throw new InvalidSelectorError(pseudo.toString(), `Unsupported pseudo ${pseudo.toString()} selector.`);
+			throw new InvalidSelectorError(selector, `Unsupported pseudo ${pseudo.toString()} selector.`);
 		}
 		/* eslint-enable unicorn/no-useless-switch-case */
 	}
+}
+
+/**
+ * The result of a pseudo-class that tests the element alone, with the specificity of a pseudo-class.
+ *
+ * @param el - The element the pseudo-class is matched against
+ * @param matched - Whether the element matches
+ * @returns The result, which holds the element when it matches
+ */
+function simpleResult(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	matched: boolean,
+): SelectorResult {
+	return matched
+		? { specificity: [0, 1, 0], matched: true, nodes: [el], has: [] }
+		: { specificity: [0, 1, 0], matched: false };
+}
+
+/**
+ * The levels that `:heading()` lists, or `null` for `:heading`, which has no argument.
+ *
+ * The argument is a comma-separated list of CSS integers (`<integer>#`). Each item of the list is a node of the
+ * parser, read on its own: what is written between two commas must be an integer, with an optional sign. A math
+ * function (`calc(2)`) and a comment are not accepted: an argument of a pseudo-class is read as tokens, as that of
+ * `:nth-child()` is, and this engine rejects a comment anywhere in a selector.
+ *
+ * @param pseudo - The `:heading` pseudo-class node
+ * @param selector - The selector the pseudo-class belongs to
+ * @returns The listed levels, or `null`
+ * @throws {InvalidSelectorError} When the argument is not a comma-separated list of integers
+ */
+function readHeadingLevels(pseudo: ReadonlyDeep<parser.Pseudo>, selector: string): readonly number[] | null {
+	if (pseudo.nodes.length === 0) {
+		return null;
+	}
+	return pseudo.nodes.map(node => {
+		const item = node.toString().trim();
+		if (!/^[+-]?\d+$/.test(item)) {
+			throw new InvalidSelectorError(
+				pseudo.toString(),
+				`Invalid selector: "${selector}" (the argument of ${pseudo.value}() is a comma-separated list of integers)`,
+			);
+		}
+		return Number(item);
+	});
+}
+
+/**
+ * What `getComputedHeadingLevel` of `@markuplint/ml-spec` reads of an element, taken from its parameter so that a
+ * change of what it reads is a type error of {@link headingHost}.
+ */
+type HeadingHost = Parameters<typeof getComputedHeadingLevel>[0];
+
+/**
+ * What `getComputedHeadingLevel` reads of an element.
+ *
+ * An element that has `getAttribute()` and `hasAttribute()` is read as it is: a DOM `Element` and `MLElement` of
+ * `@markuplint/ml-core`, which are the hosts that have them. The heading rules pass `MLElement` to the same
+ * function, so `:heading()` gives their answer, and the boundary of the content of a `template` element and of a
+ * shadow root comes from their `getRootNode()`.
+ *
+ * Any other element (a {@link SelectorElement} that a host makes of plain data) is read through its `attributes`:
+ * an attribute that the framework does not output (`absent`) or that another of its name overrides is not read,
+ * nor is one in a namespace (an empty `namespaceURI` is none, as in the DOM), and the name is compared as an attribute
+ * selector compares it (`foldAttrName`). Its local name is folded to lower case where a type selector folds it. Its
+ * parent is the one of its tree ({@link getParentElement}), so the top of the content of a `template` element has
+ * none. Such an element has no `getRootNode()`, so the walk does not go from a shadow root to its host.
+ */
+function headingHost(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+): HeadingHost {
+	const dom = el as SelectorElement & Partial<Pick<HeadingHost, 'getAttribute' | 'hasAttribute'>>;
+	if (typeof dom.getAttribute === 'function' && typeof dom.hasAttribute === 'function') {
+		return dom as SelectorElement & HeadingHost;
+	}
+	// `attributes` may be an iterable that can be read only once
+	const attributes = [...el.attributes];
+	const find = (qualifiedName: string) =>
+		attributes.find(
+			attr =>
+				!attr.absent &&
+				!attr.overridden &&
+				!attr.namespaceURI &&
+				foldAttrName(attr, el, attr.domName ?? attr.localName) === foldAttrName(attr, el, qualifiedName),
+		);
+	return {
+		// The same as a type selector: see `SelectorElement#tagNameCaseSensitive`.
+		localName: isPureHTMLElement(el) && !el.tagNameCaseSensitive ? asciiLowerCase(el.localName) : el.localName,
+		namespaceURI: el.namespaceURI,
+		get parentElement() {
+			const parent = getParentElement(el);
+			return parent ? headingHost(parent) : null;
+		},
+		getAttribute: qualifiedName => find(qualifiedName)?.value ?? null,
+		hasAttribute: qualifiedName => find(qualifiedName) !== undefined,
+	};
 }
 
 /**

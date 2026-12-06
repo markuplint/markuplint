@@ -47,6 +47,7 @@ Supported selectors and operators:
 | Empty-Value pseudo-class                         | `:blank`                                                                                  | ❌      |
 | User-interaction pseudo-class                    | `:user-invalid`                                                                           | ❌      |
 | Root pseudo-class                                | `:root`                                                                                   | ✅      |
+| Heading pseudo-class                             | `:heading` `:heading(2, 3)`                                                               | ✅      |
 | Empty pseudo-class                               | `:empty`                                                                                  | ❌      |
 | Nth-child pseudo-class                           | `:first-child`                                                                            | ✅      |
 | Nth-child pseudo-class                           | `:nth-child(2)` `:nth-last-child(2)` `:last-child` `:only-child`                          | ❌      |
@@ -60,6 +61,8 @@ Supported selectors and operators:
 | Subsequent-sibling combinator                    | `div ~ span` (`:has(~ span)`)                                                             | ✅      |
 | Column combinator                                | <code>div \|\| span</code>                                                                | ❌      |
 | Multiple selectors                               | `div, span`                                                                               | ✅      |
+
+`:heading()` takes the [HTML computed heading level](https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading-functional): the rank of `h1`–`h6` plus the `headingoffset` of the element and its ancestors (up to a `headingreset`), capped at 9. `aria-level` and `role="heading"` do not count. A level that no heading can have (`:heading(0)`, `:heading(10)`) matches nothing. An argument that is not a comma-separated list of integers (`:heading(a)`, `:heading(1,)`) throws `InvalidSelectorError` when the selector is created.
 
 ## Case sensitivity
 

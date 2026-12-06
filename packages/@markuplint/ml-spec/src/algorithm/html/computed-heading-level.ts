@@ -31,7 +31,7 @@ const HEADING_RANK: Readonly<Record<string, number>> = {
  * element tree and a shadow root to its host, not the flat tree. Following a slot that takes a
  * light child would treat `headingoffset` on that slot as an ancestor, which the HTML steps do not.
  *
- * @see https://html.spec.whatwg.org/multipage/sections.html#heading-levels-and-offsets
+ * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-offset
  */
 function getHeadingOffsetParent(el: HeadingOffsetElement): HeadingOffsetElement | null {
 	const parent = getTreeParentElement(el);
@@ -62,7 +62,7 @@ function isHTMLElement(el: HeadingOffsetElement): boolean {
  *
  * @param el - The element to start from (any element; typically a heading)
  * @returns The non-negative offset
- * @see https://html.spec.whatwg.org/multipage/sections.html#heading-levels-and-offsets
+ * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-offset
  * @see https://w3c.github.io/html-aam/#el-h1-h6
  */
 export function getComputedHeadingOffset(
@@ -91,14 +91,14 @@ export function getComputedHeadingOffset(
 /**
  * The HTML computed heading level of an `h1`–`h6` element: its native rank plus
  * {@link getComputedHeadingOffset}, capped at 9. In the HTML Standard this is the level the
- * outline algorithm and the `:heading()` selector use; markuplint does not implement `:heading()`
- * yet. It is not the accessibility-exposed level: an explicit `aria-level` may override that, and
- * is not an input here; without it, HTML-AAM still exposes the tag-name rank.
+ * outline algorithm and the `:heading()` selector use. It is not the accessibility-exposed level:
+ * an explicit `aria-level` may override that, and is not an input here; without it, HTML-AAM
+ * still exposes the tag-name rank.
  *
  * @param el - A candidate heading element
  * @returns The level from 1 to 9, or `null` when the element is not an HTML `h1`–`h6`
  * @see https://html.spec.whatwg.org/multipage/sections.html#headings-and-outlines-2
- * @see https://html.spec.whatwg.org/multipage/sections.html#heading-levels-and-offsets
+ * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level
  */
 export function getComputedHeadingLevel(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -107,7 +107,8 @@ export function getComputedHeadingLevel(
 	if (!isHTMLElement(el)) {
 		return null;
 	}
-	const rank = HEADING_RANK[el.localName];
+	// The table is an object literal: a local name that is a key of its prototype (`constructor`) is not a rank.
+	const rank = Object.hasOwn(HEADING_RANK, el.localName) ? HEADING_RANK[el.localName] : undefined;
 	if (rank === undefined) {
 		return null;
 	}

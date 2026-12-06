@@ -17,7 +17,7 @@ import meta from './meta.js';
  * Known limitation: after that HTML-AAM mapping change, offset-only divergence without an explicit
  * `aria-level` will stop matching this rule.
  *
- * @see https://html.spec.whatwg.org/multipage/sections.html#heading-levels-and-offsets
+ * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level
  * @see https://w3c.github.io/html-aam/#el-h1-h6
  * @see https://w3c.github.io/aria/#heading
  */

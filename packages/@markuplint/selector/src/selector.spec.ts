@@ -594,3 +594,301 @@ describe('attribute name of an element that says how its names are compared', ()
 		expect(createSelector('[x-k]').match(el)).toBe(false);
 	});
 });
+
+describe('a pseudo-class that holds a selector or an argument is read once, when the selector is created', () => {
+	const elements = () => [...JSDOM.fragment('<div><a></a><b></b><p></p></div>').querySelectorAll('*')];
+
+	test('the matcher of an extended pseudo-class is made once, not for each element', () => {
+		let calls = 0;
+		const selector = new Selector(':x(a)', {
+			x: () => {
+				calls++;
+				return el => ({ specificity: [0, 1, 0], matched: el.localName === 'a', nodes: [el], has: [] });
+			},
+		});
+		for (const el of elements()) {
+			selector.match(el);
+		}
+		expect(calls).toBe(1);
+	});
+
+	test('a selector nested in :not() is made once, not for each element', () => {
+		let calls = 0;
+		const selector = new Selector(':not(:x(a))', {
+			x: () => {
+				calls++;
+				return el => ({ specificity: [0, 1, 0], matched: el.localName === 'a', nodes: [el], has: [] });
+			},
+		});
+		const matched = elements().filter(el => selector.match(el) !== false);
+		expect(matched.map(el => el.localName)).toStrictEqual(['div', 'b', 'p']);
+		expect(calls).toBe(1);
+	});
+
+	test.each([':is(:x(a))', ':where(:x(a))', ':has(:x(a))', ':has(+ :x(a))', ':has(~ :x(a))', 'a:closest(:x(a))'])(
+		'a selector nested in %s is made once, not for each element',
+		source => {
+			let calls = 0;
+			const selector = new Selector(source, {
+				x: () => {
+					calls++;
+					return el => ({ specificity: [0, 1, 0], matched: el.localName === 'a', nodes: [el], has: [] });
+				},
+			});
+			for (const el of elements()) {
+				selector.match(el);
+			}
+			expect(calls).toBe(1);
+		},
+	);
+});
+
+describe(':heading and :heading()', () => {
+	const at = (html: string, query: string) => {
+		const el = JSDOM.fragment(html).querySelector(query);
+		if (!el) {
+			throw new Error('An element is not created');
+		}
+		return el;
+	};
+
+	test.each(['h1', 'h2', 'h3', 'h4', 'h5', 'h6'])('matches the %s element', name => {
+		expect(createSelector(':heading').match(at(`<${name}></${name}>`, name))).toStrictEqual([0, 1, 0]);
+	});
+
+	test('does not match an element that is not h1-h6', () => {
+		expect(createSelector(':heading').match(at('<p></p>', 'p'))).toBe(false);
+		expect(createSelector(':heading').match(at('<constructor></constructor>', 'constructor'))).toBe(false);
+	});
+
+	test('does not match an element whose role is heading', () => {
+		expect(createSelector(':heading').match(at('<div role="heading" aria-level="1"></div>', 'div'))).toBe(false);
+	});
+
+	test('does not match an element named h1 in the SVG namespace', () => {
+		// The HTML parser takes an `h1` out of `<svg>`, so the element is made in the namespace
+		const h1 = new JSDOM().window.document.createElementNS('http://www.w3.org/2000/svg', 'h1');
+		expect(createSelector(':heading').match(h1)).toBe(false);
+	});
+
+	test('matches the heading level that headingoffset and headingreset give', () => {
+		const offset = at('<section headingoffset="1"><h1></h1></section>', 'h1');
+		expect(createSelector(':heading(2)').match(offset)).toStrictEqual([0, 1, 0]);
+		expect(createSelector(':heading(1)').match(offset)).toBe(false);
+		const reset = at('<div headingoffset="2"><section headingreset><h1></h1></section></div>', 'h1');
+		expect(createSelector(':heading(1)').match(reset)).toStrictEqual([0, 1, 0]);
+	});
+
+	test('matches any level of a list', () => {
+		expect(createSelector(':heading(2, 3)').match(at('<h3></h3>', 'h3'))).toStrictEqual([0, 1, 0]);
+		expect(createSelector(':heading(2, 3)').match(at('<h4></h4>', 'h4'))).toBe(false);
+		expect(createSelector(':heading(+2)').match(at('<h2></h2>', 'h2'))).toStrictEqual([0, 1, 0]);
+	});
+
+	test.each([':heading( 2 )', ':heading(02)', ':heading(-0, 2)', ':heading(2, 99999999999999999999)'])(
+		'%s is a list of integers',
+		selector => {
+			expect(createSelector(selector).match(at('<h2></h2>', 'h2'))).toStrictEqual([0, 1, 0]);
+		},
+	);
+
+	test('caps the level at 9, and a level that no heading has is a selector that matches nothing', () => {
+		const h6 = at('<div headingoffset="8"><h6></h6></div>', 'h6');
+		expect(createSelector(':heading(9)').match(h6)).toStrictEqual([0, 1, 0]);
+		expect(createSelector(':heading(10)').match(h6)).toBe(false);
+		expect(createSelector(':heading(0, -1)').match(at('<h1></h1>', 'h1'))).toBe(false);
+	});
+
+	test('does not count the offset of an element outside the content of a template', () => {
+		const template = at('<div headingoffset="3"><template><h1></h1></template></div>', 'template');
+		const h1 = template.content.querySelector('h1');
+		expect(createSelector(':heading(1)').match(h1)).toStrictEqual([0, 1, 0]);
+	});
+
+	test('counts the offset of the host of a shadow root', () => {
+		const host = new JSDOM().window.document.createElement('section');
+		host.setAttribute('headingoffset', '1');
+		const h1 = host.ownerDocument.createElement('h1');
+		host.attachShadow({ mode: 'open' }).append(h1);
+		expect(createSelector(':heading(2)').match(h1)).toStrictEqual([0, 1, 0]);
+	});
+
+	test('is matched by the engine, not by an extended pseudo-class registered under its name', () => {
+		let calls = 0;
+		const selector = new Selector(':heading(1)', {
+			heading: () => {
+				calls++;
+				return () => ({ specificity: [0, 1, 0], matched: false });
+			},
+		});
+		expect(selector.match(at('<h1></h1>', 'h1'))).toStrictEqual([0, 1, 0]);
+		expect(calls).toBe(0);
+	});
+
+	test('the name of the pseudo-class is ASCII case-insensitive', () => {
+		expect(createSelector(':HEADING(1)').match(at('<h1></h1>', 'h1'))).toStrictEqual([0, 1, 0]);
+	});
+
+	test('in a selector list and in other pseudo-classes', () => {
+		const h2 = at('<h2></h2>', 'h2');
+		expect(createSelector('p, :heading(2)').match(h2)).toStrictEqual([0, 1, 0]);
+		expect(createSelector(':is(:heading(2))').match(h2)).toStrictEqual([0, 1, 0]);
+		expect(createSelector(':not(:heading)').match(h2)).toBe(false);
+		expect(createSelector(':not(:heading)').match(at('<p></p>', 'p'))).toStrictEqual([0, 1, 0]);
+	});
+
+	test('with :has() and :closest()', () => {
+		const section = at('<section><h1></h1></section>', 'section');
+		expect(createSelector('section:has(:heading(1))').match(section)).toStrictEqual([0, 1, 1]);
+		expect(createSelector('section:has(:heading(2))').match(section)).toBe(false);
+		const h1 = at('<section><h1></h1></section>', 'h1');
+		expect(createSelector(':heading:closest(section)').match(h1)).not.toBe(false);
+		expect(createSelector(':heading:closest(article)').match(h1)).toBe(false);
+	});
+
+	test.each([
+		':heading()',
+		':heading(1,)',
+		':heading(2,,3)',
+		':heading(2.0)',
+		':heading(a)',
+		':heading(2 3)',
+		':heading(calc(2))',
+		':heading(/**/2)',
+		':heading(1e1)',
+		':heading(+)',
+	])('%s is an error when the selector is created', selector => {
+		expect(() => createSelector(selector)).toThrow(InvalidSelectorError);
+	});
+
+	test('the error names the pseudo-class whose argument is not accepted, as an extended pseudo-class does', () => {
+		expect(() => createSelector('h1:heading(a)')).toThrow(expect.objectContaining({ selector: ':heading(a)' }));
+	});
+});
+
+describe(':heading() on an element that has no attribute methods of the DOM', () => {
+	const HTML = 'http://www.w3.org/1999/xhtml';
+	const element = (localName: string, attrs: Record<string, string> = {}, extra: Record<string, unknown> = {}) => ({
+		nodeType: 1,
+		nodeName: localName.toUpperCase(),
+		localName,
+		id: '',
+		namespaceURI: HTML,
+		classList: { contains: () => false },
+		parentNode: null,
+		parentElement: null,
+		previousElementSibling: null,
+		nextElementSibling: null,
+		children: [],
+		attributes: Object.entries(attrs).map(([name, value]) => ({
+			name,
+			localName: name,
+			value,
+			namespaceURI: null,
+		})),
+		...extra,
+	});
+
+	test('reads headingoffset from the attributes of the ancestors', () => {
+		const section = element('section', { headingoffset: '1' });
+		const h1 = element('h1', {}, { parentElement: section, parentNode: section });
+		expect(createSelector(':heading(2)').match(h1)).toStrictEqual([0, 1, 0]);
+	});
+
+	test('does not read an attribute that the framework does not output', () => {
+		const section = element(
+			'section',
+			{},
+			{
+				attributes: [
+					{ name: 'headingoffset', localName: 'headingoffset', value: '1', namespaceURI: null, absent: true },
+				],
+			},
+		);
+		const h1 = element('h1', {}, { parentElement: section, parentNode: section });
+		expect(createSelector(':heading(1)').match(h1)).toStrictEqual([0, 1, 0]);
+	});
+
+	test('does not count the offset of the template that holds content at the top of its tree', () => {
+		const template = element('template', { headingoffset: '3' });
+		const h1 = element('h1', {}, { parentElement: template, parentNode: template, treeParentElement: null });
+		expect(createSelector(':heading(1)').match(h1)).toStrictEqual([0, 1, 0]);
+	});
+
+	test('does not read an attribute that another of its name overrides', () => {
+		const section = element(
+			'section',
+			{},
+			{
+				attributes: [
+					{
+						name: 'headingoffset',
+						localName: 'headingoffset',
+						value: '3',
+						namespaceURI: null,
+						overridden: true,
+					},
+					{ name: 'headingoffset', localName: 'headingoffset', value: '1', namespaceURI: null },
+				],
+			},
+		);
+		const h1 = element('h1', {}, { parentElement: section, parentNode: section });
+		expect(createSelector(':heading(2)').match(h1)).toStrictEqual([0, 1, 0]);
+	});
+
+	test('does not read an attribute in a namespace, and reads one whose namespace is empty', () => {
+		const attr = (namespaceURI: string) => ({
+			name: 'headingoffset',
+			localName: 'headingoffset',
+			value: '1',
+			namespaceURI,
+		});
+		const xlink = element('section', {}, { attributes: [attr('http://www.w3.org/1999/xlink')] });
+		const inXlink = element('h1', {}, { parentElement: xlink, parentNode: xlink });
+		expect(createSelector(':heading(1)').match(inXlink)).toStrictEqual([0, 1, 0]);
+		const empty = element('section', {}, { attributes: [attr('')] });
+		const inEmpty = element('h1', {}, { parentElement: empty, parentNode: empty });
+		expect(createSelector(':heading(2)').match(inEmpty)).toStrictEqual([0, 1, 0]);
+	});
+
+	test('compares the name of an attribute of an HTML element ASCII case-insensitively', () => {
+		const section = element('section', { HeadingOffset: '1' }, { nodeName: 'SECTION' });
+		const h1 = element('h1', {}, { parentElement: section, parentNode: section });
+		expect(createSelector(':heading(2)').match(h1)).toStrictEqual([0, 1, 0]);
+	});
+
+	test('reads attributes that can be iterated only once', () => {
+		const section = element(
+			'section',
+			{},
+			{
+				attributes: (function* () {
+					yield { name: 'headingoffset', localName: 'headingoffset', value: '1', namespaceURI: null };
+				})(),
+			},
+		);
+		const h1 = element('h1', {}, { parentElement: section, parentNode: section });
+		expect(createSelector(':heading(2)').match(h1)).toStrictEqual([0, 1, 0]);
+	});
+
+	test('stops at headingreset', () => {
+		const div = element('div', { headingoffset: '2' });
+		const section = element('section', { headingreset: '' }, { parentElement: div, parentNode: div });
+		const h1 = element('h1', {}, { parentElement: section, parentNode: section });
+		expect(createSelector(':heading(1)').match(h1)).toStrictEqual([0, 1, 0]);
+	});
+
+	test.each([
+		['an HTML element of a document that does not tell the case apart', { nodeName: 'H1-ELEMENT' }, true],
+		[
+			'an element of a document that tells the case apart',
+			{ nodeName: 'H1-ELEMENT', tagNameCaseSensitive: true },
+			false,
+		],
+		['an element whose node name is its local name', {}, false],
+	])('folds the case of the local name as the type selector h1 does: %s', (_, extra, expected) => {
+		const el = element('H1', {}, extra);
+		expect(createSelector('h1').match(el) !== false).toBe(expected);
+		expect(createSelector(':heading').match(el) !== false).toBe(expected);
+	});
+});
