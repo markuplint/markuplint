@@ -111,6 +111,26 @@ describe('nodeRules selector that the selector engine does not support', () => {
 		},
 	);
 
+	test.each([
+		':first-child(2)',
+		':scope(x)',
+		':root(x)',
+		':not()',
+		':has(,div)',
+		':aria(has, name)',
+		':model(flow, phrasing)',
+		':role(buton)',
+		':role(button, link)',
+		':role(widget)',
+	])(
+		'%s, an argument that the pseudo-class does not accept, is reported as the parse-error of the configuration',
+		async selector => {
+			const result = await execWithSelector(selector);
+			expect(result?.violations.map(v => [v.ruleId, v.severity])).toStrictEqual([['parse-error', 'error']]);
+			expect(result?.violations[0]?.message).toContain('in the configuration');
+		},
+	);
+
 	test('an unparsable selector is reported the same way, so the file is not linted with the rest of nodeRules', async () => {
 		const result = await execWithSelector('div[');
 		expect(result?.violations.map(v => [v.ruleId, v.severity])).toStrictEqual([['parse-error', 'error']]);
@@ -126,6 +146,24 @@ describe('nodeRules selector with :heading()', () => {
 		expect(violations.map(v => [v.ruleId, v.line, v.col, v.raw])).toStrictEqual([
 			['require-attr', 1, 1, '<h2>'],
 			['require-attr', 1, 38, '<h1>'],
+		]);
+	});
+
+	test('does not take a level for a heading under a headingoffset that is known only at run time', async () => {
+		const engine = await MLEngine.fromCode(
+			'const A = () => <><h3>a</h3><section headingoffset={n}><h3>b</h3></section></>;',
+			{
+				name: 'a.jsx',
+				noSearchConfig: true,
+				config: {
+					parser: { '.*': '@markuplint/jsx-parser' },
+					nodeRules: [{ selector: ':heading(3)', rules: { 'require-attr': 'title' } }],
+				},
+			},
+		);
+		const result = await engine.exec();
+		expect(result?.violations.map(v => [v.ruleId, v.line, v.col, v.raw])).toStrictEqual([
+			['require-attr', 1, 19, '<h3>'],
 		]);
 	});
 
