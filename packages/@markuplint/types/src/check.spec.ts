@@ -304,6 +304,50 @@ test('Number', () => {
 	expect(check('10', { type: 'integer', lt: 10 }).matched).toBe(false);
 });
 
+test('<non-negative-svg-length> takes a length, a percentage and a number that are 0 or more', () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/geometry.html#R
+	// > A negative length or percentage for r is invalid
+	for (const value of ['0', '5', '5px', '1.5em', '50%', '0%', '+3', '1e2', 'calc(5px)', 'calc(-5px)']) {
+		expect(check(value, '<non-negative-svg-length>').matched, value).toBe(true);
+	}
+	for (const value of ['-1', '-1px', '-5%', '-0.5em', 'auto', '5 px', '']) {
+		expect(check(value, '<non-negative-svg-length>').matched, value).toBe(false);
+	}
+});
+
+test('<non-negative-number> takes a CSS number that is 0 or more', () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute
+	// > A negative value is out of range, so the attribute is treated as its initial value
+	for (const value of ['0', '5', '.5', '+5', '1e2', '1.5']) {
+		expect(check(value, '<non-negative-number>').matched, value).toBe(true);
+	}
+	for (const value of ['-1', '-0.5', '5px', '50%', '', 'a']) {
+		expect(check(value, '<non-negative-number>').matched, value).toBe(false);
+	}
+});
+
+test('<svg-stroke-width> is the stroke-width property with a range of 0 or more', () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth
+	// > A negative value is invalid.
+	for (const value of ['0', '1', '1.5px', '2em', '10%', 'calc(-1px)']) {
+		expect(check(value, '<svg-stroke-width>').matched, value).toBe(true);
+	}
+	for (const value of ['-1', '-1px', '-5%', 'auto', '']) {
+		expect(check(value, '<svg-stroke-width>').matched, value).toBe(false);
+	}
+});
+
+test('<svg-stroke-dasharray> is the stroke-dasharray property with no negative value in the list', () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashing
+	// > If any value in the list is negative, the <dasharray> value is invalid.
+	for (const value of ['none', '5', '5 3', '5, 3', '5px 3px 1', '0', '50% 10%']) {
+		expect(check(value, '<svg-stroke-dasharray>').matched, value).toBe(true);
+	}
+	for (const value of ['-1', '5 -1', '5, -3', '-5%', 'a', '']) {
+		expect(check(value, '<svg-stroke-dasharray>').matched, value).toBe(false);
+	}
+});
+
 test('Non-exist types', () => {
 	// @ts-ignore
 	expect(check('abc', 'String').matched).toBe(true);
