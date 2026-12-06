@@ -125,3 +125,30 @@ test('[no-duplicate-h1-012] h1 and h1 with aria-level=2 are still duplicated via
 		},
 	]);
 });
+
+test('[no-duplicate-h1-013] an h1 whose HTML level may be 1 under a dynamic headingreset is not counted as a second one', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'const A = () => <><h1>a</h1><section headingoffset="1"><div headingreset={c}><h1 aria-level="2">b</h1></div></section></>;',
+		{ parser: { '.*': '@markuplint/jsx-parser' }, rule: { options: { 'in-document-fragment': true } } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-duplicate-h1-014] an h1 whose HTML level is 1 for every value of a dynamic headingreset is counted', async () => {
+	// No offset is above the reset, so the level is 1 with and without it
+	const { violations } = await mlRuleTest(
+		rule,
+		'const A = () => <><h1>a</h1><div headingreset={c}><h1 aria-level="2">b</h1></div></>;',
+		{ parser: { '.*': '@markuplint/jsx-parser' }, rule: { options: { 'in-document-fragment': true } } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'A heading of level 1 is duplicated',
+			line: 1,
+			col: 51,
+			raw: '<h1 aria-level="2">',
+		},
+	]);
+});

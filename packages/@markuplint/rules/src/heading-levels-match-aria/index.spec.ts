@@ -43,3 +43,30 @@ test('[heading-levels-match-aria-005] a matching native heading is clean', async
 	const { violations } = await mlRuleTest(rule, '<h2>x</h2>');
 	expect(violations).toStrictEqual([]);
 });
+
+test('[heading-levels-match-aria-006] an accessibility level that the dynamic offset may give is not reported', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'const A = () => <section headingoffset={n}><h2 aria-level="3">x</h2></section>;',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[heading-levels-match-aria-007] an accessibility level that no offset gives is reported', async () => {
+	// An offset only adds, so the HTML level of the `h2` is 2 or more
+	const { violations } = await mlRuleTest(
+		rule,
+		'const A = () => <section headingoffset={n}><h2 aria-level="1">x</h2></section>;',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 44,
+			message: 'The HTML heading level and the accessibility heading level do not match',
+			raw: '<h2 aria-level="1">',
+		},
+	]);
+});

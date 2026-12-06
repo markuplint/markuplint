@@ -1,11 +1,11 @@
 /**
  * Shared readers of HTML computed heading level and accessibility heading level for the
  * heading rules (`require-h1`, `no-duplicate-h1`, `require-landmark-label`,
- * `heading-levels-match-aria`). One place so the “top heading” / “landmark heading” contracts
- * stay aligned.
+ * `heading-levels-match-aria`, `no-skipped-heading-level`). One place so the “top heading” / “landmark heading”
+ * contracts and the reading of a level known only at run time stay aligned.
  *
  * A pretender with `as="h1"`–`as="h6"` already exposes the target’s `localName` to
- * `getComputedHeadingLevel` and the implicit heading role; there is no separate pretender arm.
+ * `getPossibleHeadingLevels` and the implicit heading role; there is no separate pretender arm.
  *
  * @module
  */
@@ -13,21 +13,24 @@ import type { Element, RuleConfigValue } from '@markuplint/ml-core';
 import type { ARIAVersion, MLMLSpec } from '@markuplint/ml-spec';
 import type { PlainData } from '@markuplint/ml-config';
 
-import { getComputedAriaProps, getComputedHeadingLevel, getComputedRole } from '@markuplint/ml-spec';
+import { getComputedAriaProps, getComputedRole, getPossibleHeadingLevels } from '@markuplint/ml-spec';
 
 /**
- * The HTML computed heading level of an element, or `null` when it is not an HTML `h1`–`h6`
- * (including pretenders whose `as` maps to those tags via `localName`).
+ * The HTML computed heading levels that an element may have, or `null` when it is not an HTML `h1`–`h6`
+ * (including pretenders whose `as` maps to those tags via `localName`). There is more than one when a
+ * `headingoffset` or `headingreset` of an ancestor is known only at run time (`getPossibleHeadingLevels` of
+ * `@markuplint/ml-spec`): a rule reports what holds for every one of them, and nothing that depends on which one
+ * it is.
  *
  * @param el - A candidate element
- * @returns The level from 1 to 9, or `null`
+ * @returns The levels from 1 to 9 in ascending order, or `null`
  * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level
  */
-export function getHtmlHeadingLevel(
+export function getHtmlHeadingLevels(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<any, any>,
-): number | null {
-	return getComputedHeadingLevel(el);
+): readonly number[] | null {
+	return getPossibleHeadingLevels(el);
 }
 
 /**
@@ -36,7 +39,7 @@ export function getHtmlHeadingLevel(
  * without a usable `aria-level` has no implicit level in ARIA 1.2/1.3 (ARIA 1.1 used `'2'`).
  *
  * Known limitation: until HTML-AAM maps native headings to the HTML computed level, an
- * offset-only native heading still exposes its tag rank here while {@link getHtmlHeadingLevel}
+ * offset-only native heading still exposes its tag rank here while {@link getHtmlHeadingLevels}
  * returns the offset level.
  *
  * @param el - A candidate element
@@ -73,26 +76,34 @@ export function getAccessibilityHeadingLevel(
  * accessibility heading level 1, or HTML computed level 1 while the computed role is still
  * `heading` (so `role="presentation"` on an `h1` does not count).
  *
+ * `null` when the HTML computed level may be 1 and may be another ({@link getHtmlHeadingLevels}): a rule that
+ * reports the absence of a top heading takes it for one, and a rule that reports a second one does not, so that
+ * neither reports what the markup does not tell.
+ *
  * @template T - Rule value type
  * @template O - Rule options type
  * @param el - A candidate element
  * @param specs - The document specs
  * @param ariaVersion - The ARIA edition
- * @returns Whether the element is a top heading
+ * @returns Whether the element is a top heading, or `null` when it may or may not be
  */
 export function isTopHeading<T extends RuleConfigValue, O extends PlainData = undefined>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 	specs: MLMLSpec,
 	ariaVersion: ARIAVersion,
-): boolean {
+): boolean | null {
 	if (getAccessibilityHeadingLevel(el, specs, ariaVersion) === 1) {
 		return true;
 	}
-	if (getHtmlHeadingLevel(el) !== 1) {
+	const levels = getHtmlHeadingLevels(el);
+	if (!levels?.includes(1)) {
 		return false;
 	}
-	return getComputedRole(specs, el, ariaVersion).role?.name === 'heading';
+	if (getComputedRole(specs, el, ariaVersion).role?.name !== 'heading') {
+		return false;
+	}
+	return levels.length === 1 ? true : null;
 }
 
 /**

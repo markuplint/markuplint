@@ -1,6 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
-import { getComputedHeadingLevel } from '@markuplint/ml-spec';
 
+import { getHtmlHeadingLevels } from '../heading-level.js';
 import meta from './meta.js';
 
 /**
@@ -15,6 +15,11 @@ import meta from './meta.js';
  * `headingreset`), not the tag-name rank alone and not the accessibility-exposed
  * level (`aria-level`).
  *
+ * A heading under a `headingoffset` or `headingreset` known only at run time (`headingoffset={n}`) may have more
+ * than one level. It is reported only when the skip holds for every level of the two headings: the lowest level it
+ * may have is more than one above the highest level the heading lead may have. An `h3` after an `h1` skips a level
+ * whatever offset it gets, as an offset only adds.
+ *
  * @see https://html.spec.whatwg.org/multipage/sections.html#headings-and-outlines-2
  * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level
  */
@@ -26,23 +31,25 @@ export default createRule<boolean, null>({
 		// where they are inserted is not known from the markup: the headings of each tree are the
 		// sequence that the heading lead is judged in, as the headings of the document are.
 		const headings = document.deepQuerySelectorAll('h1, h2, h3, h4, h5, h6');
-		const prevLevelOfTree = new Map<object, number>();
+		const prevLevelsOfTree = new Map<object, readonly number[]>();
 		for (const heading of headings) {
 			// The selector is only h1–h6; null is a defensive guard if a non-heading matched.
-			const level = getComputedHeadingLevel(heading);
-			if (level === null) {
+			const levels = getHtmlHeadingLevels(heading);
+			if (levels === null) {
 				continue;
 			}
 			const root = heading.getRootNode();
-			const prevLevel = prevLevelOfTree.get(root);
+			// The levels are in ascending order: the highest level of the lead and the lowest of the heading
+			const highestOfLead = prevLevelsOfTree.get(root)?.at(-1);
+			const lowest = levels[0];
 
-			if (prevLevel !== undefined && prevLevel + 1 < level) {
+			if (highestOfLead !== undefined && lowest !== undefined && highestOfLead + 1 < lowest) {
 				report({
 					scope: heading,
 					message: t('{0} must not be skipped', t('Heading levels')),
 				});
 			}
-			prevLevelOfTree.set(root, level);
+			prevLevelsOfTree.set(root, levels);
 		}
 	},
 });

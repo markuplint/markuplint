@@ -93,3 +93,29 @@ test('[require-h1-010] an offset h1 still satisfies via accessibility level 1', 
 	);
 	expect(violations).toStrictEqual([]);
 });
+
+test('[require-h1-011] an h1 whose HTML level is 2 or more for every dynamic offset is not a top heading', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'const A = () => <section headingoffset="1"><div headingoffset={n}><h1 aria-level="2">x</h1></div></section>;',
+		{ parser: { '.*': '@markuplint/jsx-parser' }, rule: { options: { 'in-document-fragment': true } } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'Require a heading of level 1',
+			line: 1,
+			col: 1,
+			raw: '<',
+		},
+	]);
+});
+
+test('[require-h1-012] an h1 whose HTML level may be 1 under a dynamic headingreset satisfies the document', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'const A = () => <section headingoffset="1"><div headingreset={c}><h1 aria-level="2">x</h1></div></section>;',
+		{ parser: { '.*': '@markuplint/jsx-parser' }, rule: { options: { 'in-document-fragment': true } } },
+	);
+	expect(violations).toStrictEqual([]);
+});

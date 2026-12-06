@@ -1,7 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
 
-import { getAccessibilityHeadingLevel, getHtmlHeadingLevel } from '../heading-level.js';
+import { getAccessibilityHeadingLevel, getHtmlHeadingLevels } from '../heading-level.js';
 import meta from './meta.js';
 
 /**
@@ -13,6 +13,9 @@ import meta from './meta.js';
  * maps native headings to the HTML computed level. An explicit `aria-level` can also diverge on
  * purpose. This rule surfaces the mismatch as a warning so authors can choose; it is not a MUST
  * in HTML or ARIA.
+ *
+ * A heading under a `headingoffset` or `headingreset` known only at run time may have more than one HTML level; it
+ * is reported only when the accessibility level is none of them.
  *
  * Known limitation: after that HTML-AAM mapping change, offset-only divergence without an explicit
  * `aria-level` will stop matching this rule.
@@ -29,15 +32,15 @@ export default createRule({
 		const ariaVersion = document.ruleCommonSettings?.ariaVersion ?? ARIA_RECOMMENDED_VERSION;
 		const headings = document.deepQuerySelectorAll('h1, h2, h3, h4, h5, h6');
 		for (const heading of headings) {
-			const htmlLevel = getHtmlHeadingLevel(heading);
-			if (htmlLevel === null) {
+			const htmlLevels = getHtmlHeadingLevels(heading);
+			if (htmlLevels === null) {
 				continue;
 			}
 			const a11yLevel = getAccessibilityHeadingLevel(heading, document.specs, ariaVersion);
 			if (a11yLevel === null) {
 				continue;
 			}
-			if (htmlLevel !== a11yLevel) {
+			if (!htmlLevels.includes(a11yLevel)) {
 				report({
 					scope: heading,
 					message: t('The HTML heading level and the accessibility heading level do not match'),

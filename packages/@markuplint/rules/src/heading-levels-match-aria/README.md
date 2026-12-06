@@ -15,6 +15,8 @@ Cite: [HTML Living Standard — Get an element's computed heading level](https:/
 
 Under the current [HTML-AAM mapping for `h1`–`h6`](https://w3c.github.io/html-aam/#el-h1-h6), the implicit `aria-level` is still the tag-name rank, so `headingoffset` / `headingreset` can make the outline level and the AT-exposed level diverge. An explicit `aria-level` can diverge as well. HTML allows that split; this rule surfaces it as a warning so authors can decide.
 
+When a `headingoffset` or `headingreset` is known only at run time (`headingoffset={n}` of a framework), the HTML level may be more than one value; the heading is reported only when the accessibility level is none of them.
+
 ❌ Examples of **incorrect** code for this rule
 
 <!-- prettier-ignore -->

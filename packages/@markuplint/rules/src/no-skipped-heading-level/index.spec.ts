@@ -233,6 +233,111 @@ test('[no-skipped-heading-level-023] aria-level does not change the compared lev
 	]);
 });
 
+describe('a heading offset that is known only at run time', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+
+	test('[no-skipped-heading-level-024] a heading after one whose level is not known is not reported', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <><h1>a</h1><section headingoffset={n}><h2>b</h2></section><h4>c</h4></>;',
+			jsx,
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-skipped-heading-level-025] a skip that holds for every offset is reported', async () => {
+		// The `h3` is of level 3 or more whatever `n` is, and it follows a heading of level 1
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <><h1>a</h1><section headingoffset={n}><h3>b</h3></section></>;',
+			jsx,
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 56,
+				message: 'Heading levels must not be skipped',
+				raw: '<h3>',
+			},
+		]);
+	});
+
+	test('[no-skipped-heading-level-026] a dynamic offset on the heading itself', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <><h1>a</h1><h2 headingoffset={n}>b</h2><h4>c</h4></>;',
+			jsx,
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-skipped-heading-level-027] a dynamic headingreset gives the levels with and without the reset', async () => {
+		// The `h2` is of level 2 or 3, so the `h5` after it skips a level either way
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <><h1>a</h1><section headingoffset="1"><div headingreset={c}><h2>b</h2></div></section><h5>c</h5></>;',
+			jsx,
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 104,
+				message: 'Heading levels must not be skipped',
+				raw: '<h5>',
+			},
+		]);
+	});
+
+	test('[no-skipped-heading-level-028] an offset written as a literal is known', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <><h1>a</h1><section headingoffset={1}><h1>b</h1></section><div headingreset={true}><h2>c</h2></div><div headingreset={false}><h4>d</h4></div></>;',
+			jsx,
+		);
+		// The `h1` in `headingoffset={1}` is of level 2, and the `h2` under the reset of level 2; `headingreset={false}`
+		// is not output, so the `h4` is of level 4 after a heading of level 2
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 143,
+				message: 'Heading levels must not be skipped',
+				raw: '<h4>',
+			},
+		]);
+	});
+
+	test('[no-skipped-heading-level-029] the highest level that a dynamic headingreset may give is the heading lead', async () => {
+		// The `h2` is of level 2 or 3, so the `h4` after it may follow a heading of level 3
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <><h1>a</h1><section headingoffset="1"><div headingreset={c}><h2>b</h2></div></section><h4>c</h4></>;',
+			jsx,
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-skipped-heading-level-030] a dynamic headingoffset of Svelte', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<h1>a</h1><section headingoffset={n}><h2>b</h2></section><h4>c</h4>',
+			{ parser: { '.*': '@markuplint/svelte-parser' } },
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-skipped-heading-level-031] a dynamic headingoffset of Vue', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<template><h1>a</h1><section :headingoffset="n"><h2>b</h2></section><h4>c</h4></template>',
+			{ parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } },
+		);
+		expect(violations).toStrictEqual([]);
+	});
+});
+
 describe('Markdown parser', () => {
 	test('[no-skipped-heading-level-010] HTML headings in Markdown: h1 then h3 skips h2', async () => {
 		const { violations } = await mlRuleTest(rule, '<h1>Heading 1</h1>\n\n<h3>Heading 3</h3>\n', {
