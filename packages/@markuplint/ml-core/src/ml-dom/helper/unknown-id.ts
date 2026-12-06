@@ -44,8 +44,11 @@ import { getPretenderDeclaredElements } from './declared-elements.js';
  * give an id.
  *
  * That is a decision of markuplint, as it does not decide what it cannot know, and not text of a
- * specification. The criterion is read through `hasElementOfUnknownId` of `@markuplint/ml-spec`, which
- * lists the code that follows it: a change to it belongs to all of them.
+ * specification. The items about a spread attribute, a component that no pretender resolved and a custom element
+ * name that a language resolves to a component are `MLElement#mayHaveUnknownAttribute('id')`, which the heading
+ * rules ask of `headingoffset` and `headingreset`: a change to them belongs to both. The criterion is read through
+ * `hasElementOfUnknownId` of `@markuplint/ml-spec`, which lists the code that follows it: a change to it belongs to
+ * all of them.
  *
  * @see https://html.spec.whatwg.org/multipage/dom.html#the-id-attribute
  */
@@ -106,49 +109,21 @@ function mayBringUnknownId<T extends RuleConfigValue, O extends PlainData>(
 		return true;
 	}
 
-	// `attributes` follows a pretender, so the spread is the one of the element that the id would be on.
 	// An element can write `id` twice (`id="a" :id="x"`): the later one wins in the languages that have
-	// a spread attribute, so a dynamic one among them is not known, and a spread is overridden only by
-	// the last one
+	// a spread attribute, so a dynamic one among them is not known.
+	// `attributes` follows a pretender, so it is the element that the id would be on
 	const attrs = node.attributes;
-	let lastIdIndex = -1;
-	for (const [index, attr] of attrs.entries()) {
-		if (attr.nameKey === 'id' && !attr.isAbsent) {
-			if (attr.isDynamicValue) {
-				return true;
-			}
-			lastIdIndex = index;
-		}
+	if (attrs.some(attr => attr.nameKey === 'id' && !attr.isAbsent && attr.isDynamicValue)) {
+		return true;
 	}
-	if (
-		attrs.some(
-			(attr, index) => attr.isSpread === true && (index > lastIdIndex || attr.spreadOverridesWritten === true),
-		)
-	) {
+
+	// A spread after the `id` (or with none), a component whose output is not known, and a custom element name that
+	// a language resolves to a component: what the markup tells of the `id` is not what the element has
+	if (node.mayHaveUnknownAttribute('id')) {
 		return true;
 	}
 
 	if (attrs.some(attr => attr.isInnerHTML === true && !attr.isAbsent)) {
-		return true;
-	}
-
-	// The name of an element that a pretender stands for is the pretender's, so only the name written is asked
-	if (
-		node.isUnresolvedComponent() &&
-		(node.pretenderContext?.type === 'pretender' || !node.ownerMLDocument.isPassThroughComponent(node.nodeName))
-	) {
-		return true;
-	}
-
-	// A custom element name in a language that resolves it to a component unless the project says it is a custom
-	// element (Vue: `compilerOptions.isCustomElement`, which markuplint does not know): either way what it renders is
-	// not known from the markup
-	if (
-		node.elementType === 'web-component' &&
-		node.pretenderContext?.type !== 'pretender' &&
-		node.tagNameKind === 'component' &&
-		!node.ownerMLDocument.isPassThroughComponent(node.nodeName)
-	) {
 		return true;
 	}
 

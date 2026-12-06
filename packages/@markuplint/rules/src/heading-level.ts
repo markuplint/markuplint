@@ -2,7 +2,12 @@
  * Shared readers of HTML computed heading level and accessibility heading level for the
  * heading rules (`require-h1`, `no-duplicate-h1`, `require-landmark-label`,
  * `heading-levels-match-aria`, `no-skipped-heading-level`). One place so the “top heading” / “landmark heading”
- * contracts and the reading of a level known only at run time stay aligned.
+ * contracts and the reading of a level that the markup does not tell stay aligned.
+ *
+ * A file that is a part of a page is read as it is: the usage site above it may give an offset. Except for
+ * `no-duplicate-h1` when the user set `in-document-fragment`: asking a fragment to be judged as a document says that
+ * its headings are read on their own (`fragmentAsDocument`), or no `h1` of it would be counted as a second one.
+ * `require-h1` does not pass it, as a heading that may be of level 1 already satisfies it.
  *
  * A pretender with `as="h1"`–`as="h6"` already exposes the target’s `localName` to
  * `getPossibleHeadingLevels` and the implicit heading role; there is no separate pretender arm.
@@ -10,27 +15,55 @@
  * @module
  */
 import type { Element, RuleConfigValue } from '@markuplint/ml-core';
-import type { ARIAVersion, MLMLSpec } from '@markuplint/ml-spec';
+import type { ARIAVersion, MLMLSpec, PossibleHeadingLevelsOptions } from '@markuplint/ml-spec';
 import type { PlainData } from '@markuplint/ml-config';
 
-import { getComputedAriaProps, getComputedRole, getPossibleHeadingLevels } from '@markuplint/ml-spec';
+import {
+	getComputedAriaProps,
+	getComputedRole,
+	getPossibleHeadingLevelPairs,
+	getPossibleHeadingLevels,
+} from '@markuplint/ml-spec';
 
 /**
  * The HTML computed heading levels that an element may have, or `null` when it is not an HTML `h1`–`h6`
  * (including pretenders whose `as` maps to those tags via `localName`). There is more than one when a
- * `headingoffset` or `headingreset` of an ancestor is known only at run time (`getPossibleHeadingLevels` of
+ * `headingoffset` or `headingreset` of an ancestor is not told by the markup (known only at run time, set by a
+ * spread attribute or a component, or above a file that is a part of a page: `getPossibleHeadingLevels` of
  * `@markuplint/ml-spec`): a rule reports what holds for every one of them, and nothing that depends on which one
  * it is.
  *
  * @param el - A candidate element
+ * @param options - How to read a tree that is a part of a page
  * @returns The levels from 1 to 9 in ascending order, or `null`
  * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level
  */
 export function getHtmlHeadingLevels(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<any, any>,
+	options?: PossibleHeadingLevelsOptions,
 ): readonly number[] | null {
-	return getPossibleHeadingLevels(el);
+	return getPossibleHeadingLevels(el, options);
+}
+
+/**
+ * The HTML computed heading levels that a heading lead and the heading after it may have together
+ * (`getPossibleHeadingLevelPairs` of `@markuplint/ml-spec`): an offset that the markup does not tell and that
+ * both have above them is one value for both, which the levels of {@link getHtmlHeadingLevels} do not say.
+ *
+ * @param lead - The heading that comes first
+ * @param heading - The heading that follows it, in the same tree
+ * @param options - How to read a tree that is a part of a page
+ * @returns The pairs of `[lead level, heading level]`, or `null` when one is not an HTML `h1`–`h6`
+ */
+export function getHtmlHeadingLevelPairs(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	lead: Element<any, any>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	heading: Element<any, any>,
+	options?: PossibleHeadingLevelsOptions,
+): readonly (readonly [number, number])[] | null {
+	return getPossibleHeadingLevelPairs(lead, heading, options);
 }
 
 /**
@@ -85,6 +118,7 @@ export function getAccessibilityHeadingLevel(
  * @param el - A candidate element
  * @param specs - The document specs
  * @param ariaVersion - The ARIA edition
+ * @param options - How to read a tree that is a part of a page
  * @returns Whether the element is a top heading, or `null` when it may or may not be
  */
 export function isTopHeading<T extends RuleConfigValue, O extends PlainData = undefined>(
@@ -92,11 +126,12 @@ export function isTopHeading<T extends RuleConfigValue, O extends PlainData = un
 	el: Element<T, O>,
 	specs: MLMLSpec,
 	ariaVersion: ARIAVersion,
+	options?: PossibleHeadingLevelsOptions,
 ): boolean | null {
 	if (getAccessibilityHeadingLevel(el, specs, ariaVersion) === 1) {
 		return true;
 	}
-	const levels = getHtmlHeadingLevels(el);
+	const levels = getHtmlHeadingLevels(el, options);
 	if (!levels?.includes(1)) {
 		return false;
 	}

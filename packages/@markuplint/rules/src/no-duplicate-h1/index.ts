@@ -22,7 +22,9 @@ export interface Options {
  * disabling this rule entirely is how to opt out now.
  *
  * "Duplicate" means more than one **top heading** in a tree (same contract as
- * `require-h1`).
+ * `require-h1`). A fragment that the user asked to judge (`in-document-fragment`) is read as a document of its
+ * own (`fragmentAsDocument` of `getPossibleHeadingLevels`), as `require-h1` reads it: with the offset of its usage
+ * site unknown, no `h1` of it could be counted.
  *
  * @see https://www.w3.org/WAI/WCAG22/Techniques/html/H42
  * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level
@@ -48,7 +50,11 @@ export default createRule<boolean, Options>({
 		const topsOfTree = new Map<object, Element<boolean, Options>[]>();
 		for (const el of document.deepQuerySelectorAll('h1, h2, h3, h4, h5, h6, [role]')) {
 			// A heading that may be a top heading (`null`) is not counted: the markup does not tell that it is a second one
-			if (isTopHeading(el, document.specs, ariaVersion) !== true) {
+			if (
+				isTopHeading(el, document.specs, ariaVersion, {
+					fragmentAsDocument: document.isFragment,
+				}) !== true
+			) {
 				continue;
 			}
 			const root = el.getRootNode();

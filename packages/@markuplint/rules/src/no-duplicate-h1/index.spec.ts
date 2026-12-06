@@ -152,3 +152,21 @@ test('[no-duplicate-h1-014] an h1 whose HTML level is 1 for every value of a dyn
 		},
 	]);
 });
+
+test('[no-duplicate-h1-015] an h1 under a spread attribute that may give an offset is not counted as a second one', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'const A = () => <><h1>a</h1><section {...p}><h1 aria-level="2">b</h1></section></>;',
+		{ parser: { '.*': '@markuplint/jsx-parser' }, rule: { options: { 'in-document-fragment': true } } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-duplicate-h1-016] an h1 under a component that no pretender resolved is not counted as a second one', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'const A = () => <><h1>a</h1><Section><h1 aria-level="2">b</h1></Section></>;',
+		{ parser: { '.*': '@markuplint/jsx-parser' }, rule: { options: { 'in-document-fragment': true } } },
+	);
+	expect(violations).toStrictEqual([]);
+});

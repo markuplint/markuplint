@@ -4331,6 +4331,72 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
+	 * Checks whether code may set or override the attribute: what the markup tells of it is not what the element
+	 * has. That is so when:
+	 *
+	 * - a spread attribute (`{...props}`, `v-bind="obj"`) is after the attribute, or the element has none of that
+	 *   name: one before it is overridden by it (`MLAttr#isSpread`), as the later attribute wins for every language
+	 *   that has a spread attribute. A spread of a language where the object overrides the attributes wherever they
+	 *   are written (`MLAttr#spreadOverridesWritten`, Alpine.js) counts wherever it is;
+	 * - the element is a component that no pretender resolved ({@link isUnresolvedComponent}), which renders what
+	 *   the markup does not show, unless the language says it renders what it is given
+	 *   (`MLParser#isPassThroughComponent`, Vue's built-in components);
+	 * - the element is a custom element name that a language resolves to a component unless the project says it is
+	 *   a custom element (`tagNameKind` is `component`: Vue).
+	 *
+	 * `helper/unknown-id.ts` reads these criteria for `id`, and the heading rules for `headingoffset` and
+	 * `headingreset` (`getPossibleHeadingLevels` of `@markuplint/ml-spec`). A value known only at run time
+	 * (`MLAttr#isDynamicValue`) is not asked here.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @param name - The name of the attribute
+	 * @returns `true` if code may set or override the attribute
+	 */
+	mayHaveUnknownAttribute(name: string): boolean {
+		// `attributes` follows a pretender, so the spread is the one of the element that the attribute would be on
+		const attrs = this.attributes;
+		// Most elements have no spread, so the position of the attribute is looked up only for one that has
+		if (attrs.some(attr => attr.isSpread === true)) {
+			const nameKey = name.toLowerCase();
+			let lastIndex = -1;
+			for (const [index, attr] of attrs.entries()) {
+				if (attr.nameKey === nameKey && !attr.isAbsent) {
+					lastIndex = index;
+				}
+			}
+			if (
+				attrs.some(
+					(attr, index) =>
+						attr.isSpread === true && (index > lastIndex || attr.spreadOverridesWritten === true),
+				)
+			) {
+				return true;
+			}
+		}
+		// Which element this is does not depend on the attribute, and the heading walk asks it for every ancestor of
+		// every heading
+		this.#rendersWhatIsNotKnown ??= this.#computeRendersWhatIsNotKnown();
+		return this.#rendersWhatIsNotKnown;
+	}
+	#rendersWhatIsNotKnown: boolean | undefined;
+
+	#computeRendersWhatIsNotKnown(): boolean {
+		// The name of an element that a pretender stands for is the pretender's, so only the name written is asked
+		if (
+			this.isUnresolvedComponent() &&
+			(this.pretenderContext?.type === 'pretender' || !this.ownerMLDocument.isPassThroughComponent(this.nodeName))
+		) {
+			return true;
+		}
+		return (
+			this.elementType === 'web-component' &&
+			this.pretenderContext?.type !== 'pretender' &&
+			this.tagNameKind === 'component' &&
+			!this.ownerMLDocument.isPassThroughComponent(this.nodeName)
+		);
+	}
+
+	/**
 	 * Checks whether this element has children that are potentially mutable,
 	 * such as preprocessor-specific blocks, slot elements, or (optionally) elements
 	 * with dynamic attributes and components that no pretender resolved.

@@ -175,3 +175,49 @@ export function markAttrAsDynamic(
 	}
 	Object.defineProperty(attr, 'isDynamicValue', { value: true });
 }
+
+/**
+ * Makes a DOM element answer as the `MLElement#mayHaveUnknownAttribute` of `@markuplint/ml-core` does for an
+ * element with a spread attribute that may override the attribute, or a component that no pretender resolved: the
+ * attribute (any, or only those named) may be set by code that the markup does not show. A DOM `Element` has no
+ * such method, and the specs of `@markuplint/ml-spec` cannot import `@markuplint/ml-core`, which depends on it.
+ *
+ * @param el - The element
+ * @param names - The names of the attributes it may set; every attribute when omitted
+ */
+export function markElementAsMayHaveUnknownAttribute(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	names?: readonly string[],
+): void {
+	Object.defineProperty(el, 'mayHaveUnknownAttribute', {
+		value: (name: string) => !names || names.includes(name),
+		configurable: true,
+	});
+}
+
+/**
+ * Makes the tree that an element is in answer as the `MLDocument` of `@markuplint/ml-core` does for a file that is
+ * a part of a page (`isFragment` is `true`). A DOM tree has no such property.
+ *
+ * @param el - An element of the tree
+ */
+export function markTreeAsFragment(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): void {
+	Object.defineProperty(el.getRootNode(), 'isFragment', { value: true, configurable: true });
+}
+
+/**
+ * Makes the tree that an element is in answer as the content of a `template` element of `@markuplint/ml-core` does
+ * (`MLDocumentFragment#isTemplateContent` is `true`). A DOM tree has no such property.
+ *
+ * @param el - An element of the tree
+ */
+export function markTreeAsTemplateContent(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): void {
+	Object.defineProperty(el.getRootNode(), 'isTemplateContent', { value: true, configurable: true });
+}
