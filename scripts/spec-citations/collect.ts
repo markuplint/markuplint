@@ -63,9 +63,10 @@ const FRAMEWORK_DOCS: ReadonlySet<string> = new Set([
  * `svgwg.org` is not cited any more: its copies of SVG 2 and SVG Animations stopped being updated (they name
  * themselves the Editor's Draft of 14 September 2025, read on 2026-12-05; #5056), and the drafts that are maintained
  * are at `w3c.github.io/svgwg/`. It stays listed so that a citation of it is still read, and `citations-policy.spec.ts`
- * fails on it, rather than letting it go unwatched without a word. The lock still holds its sections, which is what
- * the sections at the new host are compared with (`MOVED_PREFIXES` in `check.ts`); a citation moved to another
- * host adds its entry there, or the edits made since go into the lock unreported (#5067).
+ * fails on it, rather than letting it go unwatched without a word. The lock holds the sections of SVG 2 and SVG
+ * Animations under the new host now (#5067). A citation that moves to another host adds an entry to
+ * `MOVED_PREFIXES` in `check.ts`, which compares the sections at the new host with the lock's old keys, or the edits
+ * made since go into the lock unreported.
  */
 const SPEC_HOSTS: ReadonlySet<string> = new Set([
 	'datatracker.ietf.org',
