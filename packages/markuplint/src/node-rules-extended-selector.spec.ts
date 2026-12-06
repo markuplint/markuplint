@@ -139,17 +139,27 @@ describe('nodeRules selector that the selector engine does not support', () => {
 });
 
 describe('nodeRules selector with :heading()', () => {
-	test('applies the rule to the headings of the level that headingoffset gives', async () => {
+	test('does not apply the rule to the headings of a fragment, whose level the usage site may change', async () => {
 		const { violations } = await mlTest('<h2>a</h2><section headingoffset="1"><h1>b</h1></section><h1>c</h1>', {
 			nodeRules: [{ selector: ':heading(2)', rules: { 'require-attr': 'title' } }],
 		});
+		expect(violations.map(v => [v.ruleId, v.line, v.col, v.raw])).toStrictEqual([]);
+	});
+
+	test('applies the rule to the headings of the level that headingoffset gives in a document', async () => {
+		const { violations } = await mlTest(
+			'<!doctype html><html><body><h2>a</h2><section headingoffset="1"><h1>b</h1></section><h1>c</h1></body></html>',
+			{
+				nodeRules: [{ selector: ':heading(2)', rules: { 'require-attr': 'title' } }],
+			},
+		);
 		expect(violations.map(v => [v.ruleId, v.line, v.col, v.raw])).toStrictEqual([
-			['require-attr', 1, 1, '<h2>'],
-			['require-attr', 1, 38, '<h1>'],
+			['require-attr', 1, 28, '<h2>'],
+			['require-attr', 1, 65, '<h1>'],
 		]);
 	});
 
-	test('does not take a level for a heading under a headingoffset that is known only at run time', async () => {
+	test('does not take a level for a heading under a headingoffset that is known only at run time, nor for one of a fragment', async () => {
 		const engine = await MLEngine.fromCode(
 			'const A = () => <><h3>a</h3><section headingoffset={n}><h3>b</h3></section></>;',
 			{
@@ -162,9 +172,45 @@ describe('nodeRules selector with :heading()', () => {
 			},
 		);
 		const result = await engine.exec();
-		expect(result?.violations.map(v => [v.ruleId, v.line, v.col, v.raw])).toStrictEqual([
-			['require-attr', 1, 19, '<h3>'],
-		]);
+		expect(result?.violations.map(v => [v.ruleId, v.line, v.col, v.raw])).toStrictEqual([]);
+	});
+
+	test.each([
+		{
+			name: 'a heading of a fragment, whose usage site may have an offset',
+			code: 'const A = () => <h2>a</h2>;',
+			selector: ':heading(2)',
+			expected: [],
+		},
+		{
+			name: 'a heading of a fragment when every level it may have is listed',
+			code: 'const A = () => <h2>a</h2>;',
+			selector: ':heading(2, 3, 4, 5, 6, 7, 8, 9)',
+			expected: [['require-attr', 1, 17, '<h2>']],
+		},
+		{
+			name: 'a heading under a spread attribute, which may give an offset',
+			code: 'const A = () => <section {...p}><h2>a</h2></section>;',
+			selector: ':heading(2)',
+			expected: [],
+		},
+		{
+			name: 'a heading under a component that no pretender resolved',
+			code: 'const A = () => <Section><h2>a</h2></Section>;',
+			selector: ':heading(2)',
+			expected: [],
+		},
+	])('does not take a level for $name', async ({ code, selector, expected }) => {
+		const engine = await MLEngine.fromCode(code, {
+			name: 'a.jsx',
+			noSearchConfig: true,
+			config: {
+				parser: { '.*': '@markuplint/jsx-parser' },
+				nodeRules: [{ selector, rules: { 'require-attr': 'title' } }],
+			},
+		});
+		const result = await engine.exec();
+		expect(result?.violations.map(v => [v.ruleId, v.line, v.col, v.raw])).toStrictEqual(expected);
 	});
 
 	test('an argument that is not a list of integers is reported as the parse-error of the configuration', async () => {
