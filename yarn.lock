@@ -3946,9 +3946,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@renovatebot/base-image@npm:14.1.1":
-  version: 14.1.1
-  resolution: "@renovatebot/base-image@npm:14.1.1"
+"@renovatebot/base-image@npm:14.2.0":
+  version: 14.2.0
+  resolution: "@renovatebot/base-image@npm:14.2.0"
   dependencies:
     "@containerbase/base": "npm:15.0.1"
   peerDependencies:
@@ -3956,7 +3956,7 @@ __metadata:
   peerDependenciesMeta:
     zod:
       optional: true
-  checksum: 10c0/cebd3f65f5ceec5bf734ce7182aeab4192bcf73af967f94912b859ed25cfeb826c0b758391f0f0e74556105de6f59a4c3224bb092e430de759d14ef86268cff1
+  checksum: 10c0/43973f740deb53ce26dbbc3193e0a06d0bf54671dad4bc22a9de146a11afabae34240f97f73ff34e587e0ad14b5830717a61c1c9628f22d5f8a7d229d3afae4d
   languageName: node
   linkType: hard
 
@@ -5536,9 +5536,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@yarnpkg/core@npm:4.9.1":
-  version: 4.9.1
-  resolution: "@yarnpkg/core@npm:4.9.1"
+"@yarnpkg/core@npm:4.9.3":
+  version: 4.9.3
+  resolution: "@yarnpkg/core@npm:4.9.3"
   dependencies:
     "@arcanis/slice-ansi": "npm:^1.1.1"
     "@types/semver": "npm:^7.1.0"
@@ -5546,7 +5546,7 @@ __metadata:
     "@yarnpkg/fslib": "npm:^3.1.5"
     "@yarnpkg/libzip": "npm:^3.2.2"
     "@yarnpkg/parsers": "npm:^3.1.0"
-    "@yarnpkg/shell": "npm:^4.1.3"
+    "@yarnpkg/shell": "npm:^4.1.4"
     camelcase: "npm:^5.3.1"
     chalk: "npm:^4.1.2"
     ci-info: "npm:^4.0.0"
@@ -5566,11 +5566,11 @@ __metadata:
     tinylogic: "npm:^2.0.0"
     treeify: "npm:^1.1.0"
     tslib: "npm:^2.4.0"
-  checksum: 10c0/625deb5cd7fb96eb0b8bdcfd77e0291da8a560a2c7bbbafe3a7f7703799e0b4470d4b9bd6dabb865c909c15352d7502c077693d2ef8d0c6da19117a5f0e04051
+  checksum: 10c0/3970cdf1b12e72eef9d8f286296a6f1892e17e9c11156f0f1a9f769084318176de4fc628023bfd141f36bb1a8d08b165fe39aa291bbdc538e5d06c5ba9161f2c
   languageName: node
   linkType: hard
 
-"@yarnpkg/fslib@npm:^3.1.2, @yarnpkg/fslib@npm:^3.1.3, @yarnpkg/fslib@npm:^3.1.5":
+"@yarnpkg/fslib@npm:^3.1.3, @yarnpkg/fslib@npm:^3.1.5":
   version: 3.1.5
   resolution: "@yarnpkg/fslib@npm:3.1.5"
   dependencies:
@@ -5599,7 +5599,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@yarnpkg/parsers@npm:3.1.0, @yarnpkg/parsers@npm:^3.0.3, @yarnpkg/parsers@npm:^3.1.0":
+"@yarnpkg/parsers@npm:3.1.0, @yarnpkg/parsers@npm:^3.1.0":
   version: 3.1.0
   resolution: "@yarnpkg/parsers@npm:3.1.0"
   dependencies:
@@ -5609,12 +5609,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@yarnpkg/shell@npm:^4.1.3":
-  version: 4.1.3
-  resolution: "@yarnpkg/shell@npm:4.1.3"
+"@yarnpkg/shell@npm:^4.1.4":
+  version: 4.1.4
+  resolution: "@yarnpkg/shell@npm:4.1.4"
   dependencies:
-    "@yarnpkg/fslib": "npm:^3.1.2"
-    "@yarnpkg/parsers": "npm:^3.0.3"
+    "@yarnpkg/fslib": "npm:^3.1.5"
+    "@yarnpkg/parsers": "npm:^3.1.0"
     chalk: "npm:^4.1.2"
     clipanion: "npm:^4.0.0-rc.2"
     cross-spawn: "npm:^7.0.3"
@@ -5623,7 +5623,7 @@ __metadata:
     tslib: "npm:^2.4.0"
   bin:
     shell: ./lib/cli.js
-  checksum: 10c0/0cbbfa7c446bc0450f5fdc6f892eb4e8ebdc6addce4f4366fdcb6cb63e5e8b33096db80d6c1f27e0277e008f384f2041d6abaae381b31574495c4c3a71e0192b
+  checksum: 10c0/620e55d7a9037a085579fb089b044f38ff7e740f3df95b389952aacbfeed7ec586a7008d9c69e774509cd57eb24d789fd1d4ea352ec8ef16b4694d69e0c546c0
   languageName: node
   linkType: hard
 
@@ -11336,7 +11336,7 @@ __metadata:
     npm-run-all2: "npm:9.1.0"
     oxfmt: "npm:0.80.0"
     oxlint: "npm:1.95.0"
-    renovate: "npm:45.3.2"
+    renovate: "npm:45.4.0"
     textlint: "npm:16.1.3"
     textlint-filter-rule-comments: "npm:1.3.0"
     textlint-rule-preset-ja-spacing: "npm:3.1.0"
@@ -14560,9 +14560,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"renovate@npm:45.3.2":
-  version: 45.3.2
-  resolution: "renovate@npm:45.3.2"
+"renovate@npm:45.4.0":
+  version: 45.4.0
+  resolution: "renovate@npm:45.4.0"
   dependencies:
     "@aws-sdk/client-codecommit": "npm:3.1139.0"
     "@aws-sdk/client-ec2": "npm:3.1139.0"
@@ -14595,7 +14595,7 @@ __metadata:
     "@pnpm/parse-overrides": "npm:1001.0.4"
     "@qnighy/marshal": "npm:0.1.3"
     "@redis/client": "npm:6.3.1"
-    "@renovatebot/base-image": "npm:14.1.1"
+    "@renovatebot/base-image": "npm:14.2.0"
     "@renovatebot/detect-tools": "npm:5.0.0"
     "@renovatebot/good-enough-parser": "npm:4.0.3"
     "@renovatebot/osv-offline": "npm:4.5.11"
@@ -14603,7 +14603,7 @@ __metadata:
     "@renovatebot/pgp": "npm:2.0.6"
     "@renovatebot/ruby-semver": "npm:6.0.0"
     "@sindresorhus/is": "npm:8.1.0"
-    "@yarnpkg/core": "npm:4.9.1"
+    "@yarnpkg/core": "npm:4.9.3"
     "@yarnpkg/parsers": "npm:3.1.0"
     adm-zip: "npm:0.6.1"
     ae-cvss-calculator: "npm:1.0.13"
@@ -14696,7 +14696,7 @@ __metadata:
   bin:
     renovate: dist/renovate.js
     renovate-config-validator: dist/config-validator.js
-  checksum: 10c0/74bb6c2c4e6349ba29c415eb20227f4aef3f5041d11bf16267e3baf1573d33c2f694fa4a7bf21163b2ec565a8ce48f9180b0736e7db2b89835154eb2f6f24dd8
+  checksum: 10c0/71f2ac746af0154f76330f38c4d92a0cfd4b6000ab01f7089acdd79e153df35fddbe3678baa6e987793bd0b41e86fb58bee5229f8b36fecc012de790bdd0f8b9
   languageName: node
   linkType: hard
 
