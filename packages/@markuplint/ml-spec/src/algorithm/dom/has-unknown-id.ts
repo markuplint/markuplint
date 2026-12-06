@@ -18,8 +18,10 @@
  * here.
  *
  * `isRoleUnknown` of `@markuplint/rules` rests on the same premise for a `role` that code gives, with a
- * criterion of its own. What counts here, and why, is in the module comment of `helper/unknown-id.ts` of
- * `@markuplint/ml-core`, which `MLElement#treeMayHoldUnknownId` answers from.
+ * criterion of its own. `MLElement#mayHaveUnknownAttribute` of `@markuplint/ml-core` asks it of any attribute (the
+ * spread attribute, the component that no pretender resolved) for the heading offset: a change to what counts as
+ * a spread or a component belongs to both. What counts here, and why, is in the module comment of
+ * `helper/unknown-id.ts` of `@markuplint/ml-core`, which `MLElement#treeMayHoldUnknownId` answers from.
  *
  * An `aria-labelledby` token that does find an element is undecidable too when the text of that element is not
  * known (`MLElement#referencedTextMayBeUnknown` of `@markuplint/ml-core`: an element that a pretender declares,

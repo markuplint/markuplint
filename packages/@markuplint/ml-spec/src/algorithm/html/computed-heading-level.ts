@@ -4,6 +4,27 @@ import { getTreeParentElement, isShadowRoot } from '../dom/tree-boundary.js';
 import { parseNonNegativeInteger } from './select-display-size.js';
 
 /**
+ * @module
+ *
+ * The HTML computed heading offset and level of an element, and what the markup tells of them.
+ *
+ * {@link getComputedHeadingLevel} reads the attributes as they are written. A rule or a selector reads
+ * {@link getPossibleHeadingLevels} and {@link getPossibleHeadingLevelPairs} instead: markuplint does not decide what
+ * the markup does not tell, so an offset that code may give (a value known only at run time, a spread attribute, a
+ * component that no pretender resolved) and the offset of the usage site above a file that is a part of a page
+ * (`MLDocument#isFragment`) or the content of a `template` element are any of 0 to 8 (8 makes every heading level
+ * 9). The HTML Standard sums the `headingoffset` of every inclusive ancestor of the rendered page, of which a file
+ * shows some, so that is a decision of markuplint and not text of the specification.
+ *
+ * Two headings of a tree that are below the same unknown ancestor have the same offset from it. Reading each of them
+ * on its own would hide a skip of heading levels between them behind an offset they share, so the pairs are read
+ * together: the shared offset is taken at 0, which keeps the skip (a shared offset of 7 or more, that the cap at 9
+ * levels out, is the false positive that this accepts).
+ *
+ * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-offset
+ */
+
+/**
  * What the heading-offset walk reads: a DOM `Element`, and `MLElement` of `@markuplint/ml-core`.
  * The walk follows the HTML tree (and a shadow root to its host), not the flat tree: `headingoffset`
  * on a slot that takes a light child is not an ancestor in the sense of the HTML algorithm.
@@ -20,6 +41,12 @@ type HeadingOffsetElement = {
 	 * `@markuplint/ml-core` (`headingoffset={n}`). A DOM `Attr` has no such property, so every value of a DOM is known.
 	 */
 	getAttributeNode?(qualifiedName: string): object | null;
+	/**
+	 * What the walk reads to tell an attribute that code may set or override: `MLElement#mayHaveUnknownAttribute` of
+	 * `@markuplint/ml-core` (a spread attribute, a component that no pretender resolved). A DOM `Element` has no such
+	 * method, so every attribute of a DOM is known.
+	 */
+	mayHaveUnknownAttribute?(qualifiedName: string): boolean;
 };
 
 const HEADING_RANK: Readonly<Record<string, number>> = {
@@ -67,8 +94,8 @@ function isHTMLElement(el: HeadingOffsetElement): boolean {
  *
  * The attributes are read as they are written: the text of code that a framework evaluates at run time
  * (`headingoffset={n}`) is read as a value (it fails to parse, so it adds 0), and an attribute whose presence is
- * decided at run time (`headingreset={cond}`) as present. What the markup tells of such a heading is
- * {@link getPossibleHeadingLevels}.
+ * decided at run time (`headingreset={cond}`) as present. What the markup tells of a heading under what it does not
+ * tell (those, an attribute that code may set, the usage site of a fragment) is {@link getPossibleHeadingLevels}.
  *
  * @param el - The element to start from (any element; typically a heading)
  * @returns The non-negative offset
@@ -106,7 +133,7 @@ export function getComputedHeadingOffset(
  * still exposes the tag-name rank.
  *
  * The attributes are read as they are written, as {@link getComputedHeadingOffset} reads them; a rule that must
- * not decide what is known only at run time reads {@link getPossibleHeadingLevels}.
+ * not decide what the markup does not tell reads {@link getPossibleHeadingLevels}.
  *
  * @param el - A candidate heading element
  * @returns The level from 1 to 9, or `null` when the element is not an HTML `h1`–`h6`
@@ -125,20 +152,42 @@ export function getComputedHeadingLevel(
 }
 
 /**
+ * What {@link getPossibleHeadingLevels} and {@link getPossibleHeadingLevelPairs} can be told to do.
+ */
+export type PossibleHeadingLevelsOptions = {
+	/**
+	 * Read a tree that is a part of a page (`MLDocument#isFragment`) or the content of a `template` element as a
+	 * document of its own: the usage site above it adds no offset. For a rule that the user asked to judge a fragment
+	 * on its own (`in-document-fragment` of `no-duplicate-h1`).
+	 */
+	readonly fragmentAsDocument?: boolean;
+};
+
+/**
  * The levels that an `h1`–`h6` element may have, as far as the markup tells: the HTML computed heading level of
- * {@link getComputedHeadingLevel}, for every value that a `headingoffset` or `headingreset` known only at run time
- * (`MLAttr#isDynamicValue` of `@markuplint/ml-core`: `headingoffset={n}`, `headingreset={cond}`) may take.
+ * {@link getComputedHeadingLevel}, for every value that a `headingoffset` or `headingreset` that the markup does
+ * not tell may take. The markup does not tell:
  *
- * The bounds the markup does tell are kept, so that a rule still reports what holds for every value: a dynamic
- * `headingoffset` is read with the rules for parsing non-negative integers, so it adds 0 or more, and the level is
- * at least the rank plus the offsets that are known (an `h3` under `headingoffset={n}` is 3 or more). A dynamic
- * `headingreset` is read both as present and as absent.
+ * - a value known only at run time (`MLAttr#isDynamicValue` of `@markuplint/ml-core`: `headingoffset={n}`,
+ *   `headingreset={cond}`);
+ * - an attribute that code may set or override (`MLElement#mayHaveUnknownAttribute` of `@markuplint/ml-core`): a
+ *   spread attribute (`<section {...props}>`) that is after the attribute or without it, and a component that no
+ *   pretender resolved, which renders what the markup does not show;
+ * - the ancestors of a tree that is a part of a page (`MLDocument#isFragment`: a component, a partial, a JSX
+ *   file) and of the content of a `template` element (`MLDocumentFragment#isTemplateContent`), which are at the
+ *   usage site and not in the file. Its top adds an offset the same way.
  *
- * Only an attribute that is written is read. A spread attribute (`{...props}`) or a component that renders an
- * ancestor may give one as well; they are not read as an unknown offset: an offset that may be 8 or more makes every
- * heading below it 9, so no skip of heading levels below such an ancestor could be told, while they rarely set one.
+ * An offset that is not known is any of 0 to 8 (8 or more makes every heading level 9), and an unknown
+ * `headingreset` is read both as present and as absent. The bounds the markup does tell are kept, so that a rule
+ * still reports what holds for every value: the offsets add, so the level is at least the rank plus the offsets
+ * that are known (an `h3` under `headingoffset={n}` is 3 or more).
+ *
+ * That is a decision of markuplint, as it does not decide what it cannot know, and not text of the specification:
+ * the HTML algorithm sums the `headingoffset` of every inclusive ancestor of the rendered page, of which the file
+ * shows some.
  *
  * @param el - A candidate heading element
+ * @param options - How to read a tree that is a part of a page
  * @returns The levels from 1 to 9 in ascending order (one level when every value is known), or `null` when the
  * element is not an HTML `h1`–`h6`
  * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-offset
@@ -147,74 +196,229 @@ export function getComputedHeadingLevel(
 export function getPossibleHeadingLevels(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: HeadingOffsetElement,
+	options?: PossibleHeadingLevelsOptions,
 ): readonly number[] | null {
 	const rank = getHeadingRank(el);
 	if (rank === null) {
 		return null;
 	}
 	const levels = new Set<number>();
-	for (const offset of getPossibleHeadingOffsets(el)) {
+	for (const { offset } of foldSteps(collectSteps(el, options), false)) {
 		levels.add(Math.min(rank + offset, 9));
 	}
 	return [...levels].toSorted((a, b) => a - b);
 }
 
 /**
+ * The levels that two headings of a tree may have together: the heading lead (the one before) and the heading. An
+ * offset that the markup does not tell is one value, and the two share it when it is that of an ancestor of both
+ * (or the top of the same fragment): the levels of the two are not independent, so what depends on the difference
+ * between them (a skipped level) is told apart from what depends on the value itself.
+ *
+ * A shared offset that is not known is taken at 0 for both, so a skip that holds without it is a skip whatever
+ * the offset is, except when the cap at 9 makes the two the same (an outside offset of 7 or more makes an `h1` and
+ * an `h3` level 8 and 9, which is not a skip). What is shared is an unknown `headingreset` as well: it stops the
+ * walk for both or for neither. An offset that only one of them has, or that the other does not reach (a
+ * `headingreset` between), is not shared and is any of 0 to 8.
+ *
+ * @param lead - The heading that comes first
+ * @param heading - The heading that follows it, in the same tree
+ * @param options - How to read a tree that is a part of a page
+ * @returns The pairs of `[lead level, heading level]`, ascending, or `null` when one of the elements is not an
+ * HTML `h1`–`h6`
+ * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-offset
+ */
+export function getPossibleHeadingLevelPairs(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	lead: HeadingOffsetElement,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	heading: HeadingOffsetElement,
+	options?: PossibleHeadingLevelsOptions,
+): readonly (readonly [number, number])[] | null {
+	const leadRank = getHeadingRank(lead);
+	const headingRank = getHeadingRank(heading);
+	if (leadRank === null || headingRank === null) {
+		return null;
+	}
+	const leadSteps = collectSteps(lead, options);
+	const headingSteps = collectSteps(heading, options);
+
+	// The inclusive ancestors that both walks go through, from the top down: the same element, and the same top of a
+	// fragment
+	let sharedCount = 0;
+	while (
+		sharedCount < Math.min(leadSteps.length, headingSteps.length) &&
+		leadSteps.at(-1 - sharedCount)?.source === headingSteps.at(-1 - sharedCount)?.source
+	) {
+		sharedCount++;
+	}
+	const shared = leadSteps.slice(leadSteps.length - sharedCount);
+	const leadOwn = leadSteps.slice(0, leadSteps.length - sharedCount);
+	const headingOwn = headingSteps.slice(0, headingSteps.length - sharedCount);
+
+	const sharedTakenAtZero = uniqueOffsets(foldSteps(shared, true));
+	const sharedAnyOffset = uniqueOffsets(foldSteps(shared, false));
+
+	const pairs = new Map<number, readonly [number, number]>();
+	const add = (leadOffset: number, headingOffset: number) => {
+		const pair = [Math.min(leadRank + leadOffset, 9), Math.min(headingRank + headingOffset, 9)] as const;
+		pairs.set(pair[0] * 10 + pair[1], pair);
+	};
+	for (const a of foldSteps(leadOwn, false)) {
+		for (const b of foldSteps(headingOwn, false)) {
+			if (a.reachesAbove && b.reachesAbove) {
+				for (const s of sharedTakenAtZero) {
+					add(a.offset + s, b.offset + s);
+				}
+			} else if (a.reachesAbove) {
+				for (const s of sharedAnyOffset) {
+					add(a.offset + s, b.offset);
+				}
+			} else if (b.reachesAbove) {
+				for (const s of sharedAnyOffset) {
+					add(a.offset, b.offset + s);
+				}
+			} else {
+				add(a.offset, b.offset);
+			}
+		}
+	}
+	return [...pairs.entries()].toSorted(([a], [b]) => a - b).map(([, pair]) => pair);
+}
+
+/**
  * Any offset from this one on gives every heading the level 9 (the lowest rank is 1), so the offsets are counted up
- * to it: a dynamic `headingoffset` then has nine values to try, not an unbounded number.
+ * to it: an offset that is not known then has nine values to try, not an unbounded number.
  */
 const MAX_OFFSET = 8;
 
+const ANY_OFFSET: readonly number[] = Array.from({ length: MAX_OFFSET + 1 }, (_, i) => i);
+
 /**
- * The computed heading offsets that the element may have, each capped at {@link MAX_OFFSET}: the walk of
- * {@link getComputedHeadingOffset}, where a dynamic `headingoffset` adds any of 0 to 8 and a dynamic `headingreset`
- * both stops the walk and does not.
- *
- * The inclusive ancestors are collected up to the one with a `headingreset` that is known (or the top of the tree),
- * and the offsets are then summed from that one down, as a loop like the walk of {@link getComputedHeadingOffset}.
+ * One inclusive ancestor of the walk of {@link getComputedHeadingOffset}, or the top of a fragment.
+ */
+type WalkStep = {
+	/**
+	 * The element, or the tree of a fragment: what two walks have in common when the value of this step is the
+	 * same fact for both.
+	 */
+	readonly source: object;
+	/** The `headingoffset` that is known (0 when there is none, or when it is not known). */
+	readonly known: number;
+	/** Whether the `headingoffset` is not known: any of 0 to 8. */
+	readonly unknownOffset: boolean;
+	/** Whether the `headingreset` is not known: the walk may stop here. */
+	readonly unknownReset: boolean;
+};
+
+/**
+ * The steps of the walk of {@link getComputedHeadingOffset}, from the element up to the one with a `headingreset`
+ * that is known (inclusive), or to the top of the tree and then the top of a fragment.
  *
  * @param el - The element to start from
- * @returns The possible offsets
+ * @param options - How to read a tree that is a part of a page
+ * @returns The steps, from the element upward
  */
-function getPossibleHeadingOffsets(
+function collectSteps(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: HeadingOffsetElement,
-): ReadonlySet<number> {
-	const steps: { readonly contribution: readonly number[]; readonly unknownReset: boolean }[] = [];
+	options: PossibleHeadingLevelsOptions | undefined,
+): readonly WalkStep[] {
+	const steps: WalkStep[] = [];
 	let inclusiveAncestor: HeadingOffsetElement | null = el;
+	let top = el;
 	while (inclusiveAncestor) {
-		let contribution: readonly number[] = [0];
-		let reset: boolean | 'unknown' = false;
+		top = inclusiveAncestor;
+		let known = 0;
+		let unknownOffset = false;
+		let unknownReset = false;
+		let reset = false;
 		if (isHTMLElement(inclusiveAncestor)) {
-			if (inclusiveAncestor.hasAttribute('headingoffset')) {
-				contribution = isDynamic(inclusiveAncestor, 'headingoffset')
-					? Array.from({ length: MAX_OFFSET + 1 }, (_, i) => i)
-					: [parseNonNegativeInteger(inclusiveAncestor.getAttribute('headingoffset')) ?? 0];
+			if (isUnknown(inclusiveAncestor, 'headingoffset')) {
+				unknownOffset = true;
+			} else if (inclusiveAncestor.hasAttribute('headingoffset')) {
+				known = parseNonNegativeInteger(inclusiveAncestor.getAttribute('headingoffset')) ?? 0;
 			}
-			if (inclusiveAncestor.hasAttribute('headingreset')) {
-				reset = isDynamic(inclusiveAncestor, 'headingreset') ? 'unknown' : true;
+			if (isUnknown(inclusiveAncestor, 'headingreset')) {
+				unknownReset = true;
+			} else if (inclusiveAncestor.hasAttribute('headingreset')) {
+				reset = true;
 			}
 		}
-		steps.push({ contribution, unknownReset: reset === 'unknown' });
-		if (reset === true) {
-			break;
+		steps.push({ source: inclusiveAncestor, known, unknownOffset, unknownReset });
+		if (reset) {
+			return steps;
 		}
 		inclusiveAncestor = getHeadingOffsetParent(inclusiveAncestor);
 	}
-	// From the top of the walk down to the element: what is above the top one adds nothing
-	let offsets: ReadonlySet<number> = new Set([0]);
-	for (const { contribution, unknownReset } of steps.toReversed()) {
-		// A dynamic `headingreset` may stop the walk here, so what is above may also add nothing
-		const above = unknownReset ? new Set([...offsets, 0]) : offsets;
-		const next = new Set<number>();
-		for (const a of above) {
-			for (const c of contribution) {
-				next.add(Math.min(a + c, MAX_OFFSET));
+	// The walk reached the top of the tree: a file that is a part of a page has the ancestors of its usage site above
+	// it, and so has the content of a `template` element, which is inserted where the markup does not tell
+	const root = top.getRootNode?.() as
+		| { readonly isFragment?: boolean; readonly isTemplateContent?: boolean }
+		| undefined;
+	if (!options?.fragmentAsDocument && root && (root.isFragment === true || root.isTemplateContent === true)) {
+		steps.push({ source: root as object, known: 0, unknownOffset: true, unknownReset: false });
+	}
+	return steps;
+}
+
+/**
+ * What the walk may add, from the top of the steps down.
+ */
+type Outcome = {
+	/** The sum of the steps, capped at {@link MAX_OFFSET}. */
+	readonly offset: number;
+	/** Whether the walk goes on above the top of the steps (no `headingreset` stopped it). */
+	readonly reachesAbove: boolean;
+};
+
+/**
+ * The offsets that the steps may add, summed from the top down: a step with an unknown `headingreset` may stop
+ * the walk, so what is above it may also add nothing.
+ *
+ * @param steps - The steps, from the element upward
+ * @param unknownOffsetAsZero - Take an offset that is not known as 0, for what two walks share
+ * @returns Each offset that is possible with whether the walk goes on above the steps
+ */
+function foldSteps(steps: readonly WalkStep[], unknownOffsetAsZero: boolean): readonly Outcome[] {
+	let outcomes = new Map<string, Outcome>([['0:true', { offset: 0, reachesAbove: true }]]);
+	for (const step of steps.toReversed()) {
+		const values = step.unknownOffset ? (unknownOffsetAsZero ? [0] : ANY_OFFSET) : [step.known];
+		const next = new Map<string, Outcome>();
+		const add = (offset: number, reachesAbove: boolean) => {
+			next.set(`${offset}:${reachesAbove}`, { offset, reachesAbove });
+		};
+		for (const value of values) {
+			for (const outcome of outcomes.values()) {
+				add(Math.min(outcome.offset + value, MAX_OFFSET), outcome.reachesAbove);
+			}
+			if (step.unknownReset) {
+				add(Math.min(value, MAX_OFFSET), false);
 			}
 		}
-		offsets = next;
+		outcomes = next;
 	}
-	return offsets;
+	return [...outcomes.values()];
+}
+
+function uniqueOffsets(outcomes: readonly Outcome[]): readonly number[] {
+	return [...new Set(outcomes.map(outcome => outcome.offset))];
+}
+
+/**
+ * Whether the element may have the attribute with a value that the markup does not tell: it is known only at run
+ * time (`MLAttr#isDynamicValue`), or code may set or override it (`MLElement#mayHaveUnknownAttribute`).
+ *
+ * @param el - The element
+ * @param name - The name of the attribute
+ * @returns `true` if the value is not known
+ */
+function isUnknown(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: HeadingOffsetElement,
+	name: string,
+): boolean {
+	return (el.mayHaveUnknownAttribute?.(name) ?? false) || (el.hasAttribute(name) && isDynamic(el, name));
 }
 
 /**
