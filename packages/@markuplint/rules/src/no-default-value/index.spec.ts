@@ -221,3 +221,140 @@ test('[no-default-value-015] U+00A0 between the tokens of the default value is n
 	const { violations } = await mlRuleTest(rule, '<svg><image preserveAspectRatio="xMidYMid\u00A0meet" /></svg>');
 	expect(violations).toStrictEqual([]);
 });
+
+test('[no-default-value-016] x and y of svg|text have no initial value, so 0 is not the default value', async () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementXAttribute
+	const { violations } = await mlRuleTest(rule, '<svg><text x="0" y="0">a</text></svg>');
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-default-value-017] type of svg|script and type and media of svg|style have no initial value', async () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElementTypeAttribute
+	// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElementTypeAttribute
+	const { violations } = await mlRuleTest(
+		rule,
+		'<svg><script type="application/ecmascript"></script><style type="text/css" media="all"></style></svg>',
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-default-value-018] the initial value of alignment-baseline is baseline, as CSS Inline 3 defines it', async () => {
+	// @see https://drafts.csswg.org/css-inline-3/#propdef-alignment-baseline
+	const { violations } = await mlRuleTest(
+		rule,
+		'<svg><text alignment-baseline="baseline">a</text><text alignment-baseline="auto">a</text></svg>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 32,
+			raw: 'baseline',
+			message: 'It is the default value',
+		},
+	]);
+});
+
+test('[no-default-value-019] the initial value of fx and fy of svg|radialGradient is 50%, not the value of cx and cy', async () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementFXAttribute
+	// > initial value 50%
+	const { violations } = await mlRuleTest(rule, '<svg><radialGradient fx="50%" fy="30%"></radialGradient></svg>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 26,
+			raw: '50%',
+			message: 'It is the default value',
+		},
+	]);
+});
+
+test('[no-default-value-020] the initial values of mask-type and text-overflow are those of Masking 1 and Overflow 3', async () => {
+	// @see https://drafts.csswg.org/css-masking-1/#propdef-mask-type
+	// > Initial: luminance
+	// @see https://drafts.csswg.org/css-overflow-3/#propdef-text-overflow
+	// > Initial: clip
+	const { violations } = await mlRuleTest(
+		rule,
+		'<svg><mask mask-type="luminance"></mask><text text-overflow="clip">a</text><mask mask-type="alpha"></mask><text text-overflow="ellipsis">a</text></svg>',
+	);
+	expect(violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 23, raw: 'luminance', message: 'It is the default value' },
+		{ severity: 'warning', line: 1, col: 62, raw: 'clip', message: 'It is the default value' },
+	]);
+});
+
+test('[no-default-value-021] the value of an inherited property that equals its initial value is not reported', async () => {
+	// An element that leaves out an inherited property takes its parent's value, so the attribute is not redundant.
+	// @see https://drafts.csswg.org/css-color-4/#propdef-color
+	// > Inherited: yes
+	// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#FillProperty
+	// > Inherited: yes
+	const { violations } = await mlRuleTest(
+		rule,
+		'<svg><g color="red" fill="red"><path color="CanvasText" fill="black" d="M0 0"></path></g></svg>',
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-default-value-022] the value of a property that is not inherited and equals its initial value is reported', async () => {
+	// @see https://drafts.csswg.org/css-color-4/#propdef-opacity
+	// > Inherited: no
+	const { violations } = await mlRuleTest(rule, '<svg><g opacity="0.5"><path opacity="1" d="M0 0"></path></g></svg>');
+	expect(violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 38, raw: '1', message: 'It is the default value' },
+	]);
+});
+
+test.each([
+	['clip-rule', 'nonzero'],
+	['color', 'CanvasText'],
+	['color-interpolation', 'sRGB'],
+	['color-interpolation-filters', 'linearRGB'],
+	['cursor', 'auto'],
+	['direction', 'ltr'],
+	['dominant-baseline', 'auto'],
+	['fill', 'black'],
+	['fill-opacity', '1'],
+	['fill-rule', 'nonzero'],
+	['font-size', 'medium'],
+	['font-size-adjust', 'none'],
+	['font-stretch', 'normal'],
+	['font-style', 'normal'],
+	['font-variant', 'normal'],
+	['font-weight', 'normal'],
+	['glyph-orientation-horizontal', '0deg'],
+	['image-rendering', 'auto'],
+	['letter-spacing', 'normal'],
+	['marker-end', 'none'],
+	['marker-mid', 'none'],
+	['marker-start', 'none'],
+	['paint-order', 'normal'],
+	['pointer-events', 'auto'],
+	['shape-rendering', 'auto'],
+	['stroke', 'none'],
+	['stroke-dasharray', 'none'],
+	['stroke-dashoffset', '0'],
+	['stroke-linecap', 'butt'],
+	['stroke-linejoin', 'miter'],
+	['stroke-miterlimit', '4'],
+	['stroke-opacity', '1'],
+	['stroke-width', '1px'],
+	['text-anchor', 'start'],
+	['text-rendering', 'auto'],
+	['visibility', 'visible'],
+	['white-space', 'normal'],
+	['word-spacing', 'normal'],
+	['writing-mode', 'horizontal-tb'],
+	['color-profile', 'auto'],
+	['color-rendering', 'auto'],
+	['kerning', 'auto'],
+])(
+	'[no-default-value-023] the value of the inherited property %s that equals its initial value is not reported',
+	async (name, value) => {
+		// Every inherited presentation attribute that has a default value (`inherited` of the attribute data).
+		const { violations } = await mlRuleTest(rule, `<svg><path ${name}="${value}" d="M0 0"></path></svg>`);
+		expect(violations).toStrictEqual([]);
+	},
+);

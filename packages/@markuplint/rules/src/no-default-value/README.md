@@ -13,6 +13,8 @@ Not included in any preset: writing an attribute's default value explicitly is r
 
 :::
 
+The value of an SVG presentation attribute whose CSS property is inherited (`fill` and `color`, for example) is not reported: an element that leaves it out takes its parent's value, not the default value, so writing the default value is not redundant.
+
 ❌ Examples of **incorrect** code for this rule
 
 ```html

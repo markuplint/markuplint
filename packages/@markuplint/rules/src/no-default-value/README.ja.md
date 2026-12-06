@@ -12,6 +12,8 @@ description: 属性にデフォルト値を指定したときに警告します�
 
 :::
 
+CSS プロパティが継承される SVG のプレゼンテーション属性（`fill` や `color` など）の値は指摘しません。この属性を省略した要素は、デフォルト値ではなく親の値を取るため、デフォルト値を書くことは冗長ではないからです。
+
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
 
 ❌ 間違ったコード例

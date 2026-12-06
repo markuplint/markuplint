@@ -240,3 +240,17 @@ test('[no-deprecated-attr-020] href of the MathML a element is not deprecated, a
 		},
 	]);
 });
+
+test('[no-deprecated-attr-021] type of svg|style is obsolete and should not be used', async () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElement
+	expect((await mlRuleTest(rule, '<svg><style type="text/css"></style></svg>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 13,
+			message: 'The "type" attribute is deprecated',
+			raw: 'type',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<svg><style media="screen"></style></svg>')).violations).toStrictEqual([]);
+});
