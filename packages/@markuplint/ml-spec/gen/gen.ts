@@ -238,6 +238,11 @@ fs.writeFileSync(
 					ineffective: {
 						$ref: '#/definitions/Selectors',
 					},
+					inherited: {
+						type: 'boolean',
+						description:
+							'The CSS property that the attribute stands for is inherited: an element that leaves it out takes the value of its parent, so a value equal to the default value is not redundant.',
+					},
 					animatable: {
 						type: 'boolean',
 					},

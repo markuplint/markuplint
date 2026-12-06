@@ -1233,6 +1233,8 @@ export type AttributeType =
           | "<list-of-percentages>"
           | "<list-of-svg-feature-string>"
           | "<list-of-value>"
+          | "<non-negative-number>"
+          | "<non-negative-svg-length>"
           | "<number-optional-number>"
           | "<origin>"
           | "<points>"
@@ -1241,6 +1243,8 @@ export type AttributeType =
           | "<svg-font-size-adjust>"
           | "<svg-font-size>"
           | "<svg-path>"
+          | "<svg-stroke-dasharray>"
+          | "<svg-stroke-width>"
           | "<system-language>"
           | "<text-coordinate>"
           | "<view-box>"
@@ -1660,6 +1664,10 @@ export interface AttributeJSON {
   noUse?: boolean;
   condition?: AttributeCondition;
   ineffective?: AttributeCondition;
+  /**
+   * The CSS property that the attribute stands for is inherited: an element that leaves it out takes the value of its parent, so a value equal to the default value is not redundant.
+   */
+  inherited?: boolean;
   animatable?: boolean;
   experimental?: boolean;
   /**
@@ -1693,6 +1701,8 @@ export interface List {
         | "<list-of-percentages>"
         | "<list-of-svg-feature-string>"
         | "<list-of-value>"
+        | "<non-negative-number>"
+        | "<non-negative-svg-length>"
         | "<number-optional-number>"
         | "<origin>"
         | "<points>"
@@ -1701,6 +1711,8 @@ export interface List {
         | "<svg-font-size-adjust>"
         | "<svg-font-size>"
         | "<svg-path>"
+        | "<svg-stroke-dasharray>"
+        | "<svg-stroke-width>"
         | "<system-language>"
         | "<text-coordinate>"
         | "<view-box>"
