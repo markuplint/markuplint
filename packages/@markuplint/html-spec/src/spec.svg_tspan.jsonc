@@ -135,8 +135,10 @@
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementTextLengthAttribute
+		// > A negative value is out of range, so the attribute is treated as its initial value
+		// @see https://w3c.github.io/svgwg/svg2-draft/text.html#TextElement
 		"textLength": {
-			"type": ["<svg-length>", "<percentage>"],
+			"type": "<non-negative-svg-length>",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementLengthAdjustAttribute

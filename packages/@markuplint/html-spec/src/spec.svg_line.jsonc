@@ -109,8 +109,10 @@
 	},
 	"attributes": {
 		// https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute
+		// > A negative value is out of range, so the attribute is treated as its initial value
+		// @see https://w3c.github.io/svgwg/svg2-draft/paths.html#PathElement
 		"pathLength": {
-			"type": "<number>",
+			"type": "<non-negative-number>",
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/shapes.html#LineElementX1Attribute

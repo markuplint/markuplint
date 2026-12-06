@@ -29,10 +29,13 @@
 		"#XLinkAttrs": ["xlink:href", "xlink:title"]
 	},
 	"attributes": {
-		// https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElementTypeAttribute
+		// The initial value is "(none)": without `type` the element is a classic script, which is not a value that the
+		// attribute has.
+		// > If ‘type’ is not provided, the element is a classic script.
+		// @see https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElementTypeAttribute
+		// @see https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElement
 		"type": {
-			"type": "MIMEType",
-			"defaultValue": "application/ecmascript"
+			"type": "MIMEType"
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElementHrefAttribute
 		"href": {
