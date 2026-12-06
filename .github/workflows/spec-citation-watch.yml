@@ -18,6 +18,10 @@ name: Spec citation watch
 # A difference between the index and the data is reported on every run until
 # the data answers it, not only when the page changed since the lock.
 #
+# The pull requests and issues of the specifications' repositories that open
+# tracking issues wait for are read too (`scripts/spec-citations/upstream.ts`):
+# one that is merged or closed is reported on every run until its entry is removed.
+#
 # The same run refreshes `spec-citations.lock.json` through a pull request.
 # Merging it is what accepts the changed passages, so that the next run
 # reports only what changed after it.
@@ -25,8 +29,9 @@ name: Spec citation watch
 # A pull request that touches the script, or what it reads from the generated
 # data (`index.json`, and the ARIA documents of the generator), runs the check
 # read-only, which proves that the runner can install, run the script and reach
-# the hosts that it fetches (the specifications, the documentation and the
-# sources of the frameworks), that the sections that the data stands for
+# the hosts that it fetches (the specifications, the documentation, the
+# sources of the frameworks and the API of GitHub, which the upstream state is
+# read from), that the sections that the data stands for
 # exist, and that the script still reads the tables of the index on the live page.
 # Findings do not fail it, except a table of the index that cannot be read: the
 # specs move on their own.
@@ -77,6 +82,10 @@ jobs:
               run: yarn install --immutable
 
             - name: Check citations
+              env:
+                  # Read-only access to the public pull requests and issues of `upstream.ts`; the script sends it to
+                  # api.github.com and to no other host.
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
                   set +e
                   # A page that could not be fetched (status 2) may be an outage that passes: run again, up to
@@ -97,6 +106,7 @@ jobs:
                   #    hosts that the script fetches, so it fails. The script fetches the pages that every
                   #    package cites (the standards of WHATWG, W3C, IETF, ECMAScript and the others), so a slow
                   #    or unreachable host is likelier to fail it than it was; the retries above are the allowance.
+                  #    The API of GitHub is one of those hosts (a read of the upstream state that fails counts the same).
                   # No report file: the script crashed.
                   if [ ! -f report.md ] || [ "$status" -ge 2 ]; then
                       exit 1
@@ -155,6 +165,9 @@ jobs:
             # finding by the missing report file (both exit with 1).
             - name: Check citations
               id: check
+              env:
+                  # Same as the pull request job. The App token is not used: nothing here needs more than a read.
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
                   set +e
                   # Same as the pull request job: a page that could not be fetched (status 2) is tried again, up to

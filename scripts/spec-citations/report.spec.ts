@@ -105,7 +105,7 @@ describe('renderReport', () => {
 			{ date: DATE },
 		);
 		expect(result).toMatchObject({ findings: 0, failures: 1 });
-		expect(result.summary).toContain('1 page could not be fetched');
+		expect(result.summary).toContain('1 resource could not be fetched');
 	});
 
 	test('[report-009] says so when there is nothing to report', () => {

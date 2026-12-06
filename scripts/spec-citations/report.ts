@@ -35,7 +35,10 @@ const HEADINGS: Readonly<Record<ProblemKind, string>> = {
 	'index-table-unreadable': 'Table of the index that cannot be read',
 	'index-data-mismatch': 'Index and data of html-spec differ',
 	'section-changed': 'Cited section changed',
-	'fetch-failed': 'Page could not be fetched',
+	'upstream-settled': 'Upstream proposal that a tracking issue waits for is no longer open',
+	'upstream-entry-stale': 'Tracked upstream entry that is no longer needed',
+	'moved-entry-stale': 'Moved-citation entry that the lock no longer needs',
+	'fetch-failed': 'Resource could not be fetched',
 };
 
 /**
@@ -155,7 +158,7 @@ export function renderReport(
 	}
 	const counts = [
 		findings > 0 ? `${findings} ${findings === 1 ? 'finding' : 'findings'}` : null,
-		failures > 0 ? `${failures} ${failures === 1 ? 'page' : 'pages'} could not be fetched` : null,
+		failures > 0 ? `${failures} ${failures === 1 ? 'resource' : 'resources'} could not be fetched` : null,
 	].filter(part => part !== null);
 	const intro = [...title, `${counts.join(', ')}.`, '', ''].join('\n');
 

@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { CliDeps } from './cli.ts';
 import type { CollectResult, Citation, PageResult } from './types.ts';
+import type { UpstreamEntry } from './upstream.ts';
 
 import { parseCliArgs, realDeps, run } from './cli.ts';
 import { serializeLock } from './lockfile.ts';
@@ -28,16 +29,26 @@ const cite = (overrides: Partial<Citation> = {}): Citation => ({
 	...overrides,
 });
 
-type Harness = { deps: CliDeps; written: Map<string, string>; out: string[]; fetched: string[][] };
+type Harness = {
+	deps: CliDeps;
+	written: Map<string, string>;
+	out: string[];
+	fetched: string[][];
+	fetchedUpstream: string[][];
+};
+
+const NO_UPSTREAM = { entries: [], results: {} };
 
 const harness = (
 	collected: Partial<CollectResult>,
 	pages: Record<string, PageResult>,
 	files: Record<string, string> = {},
+	upstream: { entries: readonly UpstreamEntry[]; results: Record<string, PageResult> } = NO_UPSTREAM,
 ): Harness => {
 	const written = new Map<string, string>();
 	const out: string[] = [];
 	const fetched: string[][] = [];
+	const fetchedUpstream: string[][] = [];
 	const deps: CliDeps = {
 		collect: () => ({ citations: [], orphanQuotes: [], inlineQuotes: [], ...collected }),
 		fetchPages: urls => {
@@ -47,12 +58,20 @@ const harness = (
 				new Map(list.map(url => [url, pages[url] ?? { status: 'failed', message: 'unexpected' }])),
 			);
 		},
+		upstream: upstream.entries,
+		fetchUpstream: urls => {
+			const list = [...urls];
+			fetchedUpstream.push(list);
+			return Promise.resolve(
+				new Map(list.map(url => [url, upstream.results[url] ?? { status: 'failed', message: 'unexpected' }])),
+			);
+		},
 		readText: path => files[path] ?? null,
 		writeText: (path, text) => void written.set(path, text),
 		write: line => void out.push(line),
 		now: () => '2026-10-18T00:00:00.000Z',
 	};
-	return { deps, written, out, fetched };
+	return { deps, written, out, fetched, fetchedUpstream };
 };
 
 const options = (overrides: Partial<ReturnType<typeof parseCliArgs>> = {}) => ({
@@ -170,6 +189,75 @@ describe('run', () => {
 			{ [lockPath]: '{"nope":1}' },
 		);
 		await expect(run(options(), h.deps)).rejects.toThrow(/not a lock file/);
+	});
+
+	test('[cli-020] reports an entry of the move map once the lock holds no section under the old host', async () => {
+		const lockPath = options().lock;
+		const refreshed = serializeLock({
+			sections: {
+				'https://w3c.github.io/svgwg/svg2-draft/shapes.html#CircleElement': {
+					hash: 'h',
+					text: splitSentences('A circle.'),
+					updatedAt: '2026-09-01T00:00:00.000Z',
+				},
+			},
+		});
+		const h = harness({}, {}, { [lockPath]: refreshed });
+		await expect(run(options({ report: 'r.md' }), h.deps)).resolves.toBe(1);
+		expect(h.out.join('\n')).toContain(
+			'[moved-entry-stale] MOVED_PREFIXES maps https://svgwg.org/ to https://w3c.github.io/svgwg/, but the lock holds no section under https://svgwg.org/.',
+		);
+	});
+});
+
+describe('upstream', () => {
+	const PR = 'https://github.com/whatwg/html/pull/13245';
+	const PR_API = 'https://api.github.com/repos/whatwg/html/issues/13245';
+	const OWN_API = 'https://api.github.com/repos/markuplint/markuplint/issues/5011';
+	const entries: UpstreamEntry[] = [{ kind: 'proposal', url: PR, issue: 5011 }];
+	const state = (body: Record<string, unknown>): PageResult => ({ status: 'ok', html: JSON.stringify(body) });
+	const open = state({ state: 'open', state_reason: null });
+	const merged = state({ state: 'closed', pull_request: { merged_at: '2026-12-10T00:00:00Z' } });
+	const page = { [PAGE]: { status: 'ok', html: HTML } satisfies PageResult };
+
+	test('[cli-016] reads the state of the upstream entries apart from the pages, and exits 0 while they are open', async () => {
+		const h = harness({ citations: [cite()] }, page, {}, { entries, results: { [PR_API]: open, [OWN_API]: open } });
+		await expect(run(options(), h.deps)).resolves.toBe(0);
+		expect(h.fetched).toStrictEqual([[PAGE]]);
+		expect(h.fetchedUpstream).toStrictEqual([[PR_API, OWN_API]]);
+	});
+
+	test('[cli-017] exits 1 and names the issue when a proposal was merged', async () => {
+		const h = harness(
+			{ citations: [cite()] },
+			page,
+			{},
+			{ entries, results: { [PR_API]: merged, [OWN_API]: open } },
+		);
+		await expect(run(options({ report: 'r.md' }), h.deps)).resolves.toBe(1);
+		expect(h.out.join('\n')).toContain(`[upstream-settled] #5011 tracks ${PR}, which was merged.`);
+		expect(h.written.get('r.md')).toContain('Upstream proposal that a tracking issue waits for is no longer open');
+	});
+
+	test('[cli-018] exits 2 when the only trouble is an upstream resource that could not be read', async () => {
+		const h = harness(
+			{ citations: [cite()] },
+			page,
+			{},
+			{ entries, results: { [PR_API]: { status: 'failed', message: 'HTTP 403' }, [OWN_API]: open } },
+		);
+		await expect(run(options(), h.deps)).resolves.toBe(2);
+	});
+
+	test('[cli-019] keeps the upstream state out of the lock', async () => {
+		const h = harness(
+			{ citations: [cite()] },
+			page,
+			{},
+			{ entries, results: { [PR_API]: merged, [OWN_API]: open } },
+		);
+		await run(options({ update: true }), h.deps);
+		expect(Object.keys(JSON.parse(h.written.get(options().lock) ?? '{}').sections)).toStrictEqual([`${PAGE}#sec`]);
 	});
 });
 
