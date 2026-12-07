@@ -1,5 +1,6 @@
 import { describe, test, expect } from 'vitest';
 
+import { InvalidRegexLiteralError, isFatalError } from './errors/index.js';
 import {
 	toNoEmptyStringArrayFromStringOrArray,
 	decodeAttrValue,
@@ -120,6 +121,30 @@ test('regexParser', () => {
 	expect(regexParser('[a-z]/')).toBeNull();
 	expect(regexParser(' ')).toBeNull();
 	expect(regexParser(' // ')).toBeNull();
+});
+
+test('regexParser reads the v flag, takes a letter that is not a flag for a plain string, and throws for what RegExp rejects', () => {
+	expect(regexParser('/[a-z]/v')!.flags).toBe('v');
+	expect(regexParser('/[a-z]/dgimsy')!.flags).toBe('dgimsy');
+	expect(regexParser('/a/x')).toBeNull();
+	expect(regexParser('/a/I')).toBeNull();
+	expect(() => regexParser('/a/gg')).toThrow(InvalidRegexLiteralError);
+	expect(() => regexParser('/a/uv')).toThrow(InvalidRegexLiteralError);
+	expect(() => regexParser('/[/')).toThrow(InvalidRegexLiteralError);
+});
+
+test('regexParser throws an error that is not fatal, and names the literal and the reason', () => {
+	let thrown: unknown;
+	try {
+		regexParser('/[/');
+	} catch (error) {
+		thrown = error;
+	}
+	expect(thrown).toBeInstanceOf(InvalidRegexLiteralError);
+	expect(isFatalError(thrown)).toBe(false);
+	expect((thrown as InvalidRegexLiteralError).literal).toBe('/[/');
+	expect((thrown as InvalidRegexLiteralError).message).toMatch(/^Invalid regular expression literal "\/\[\/": /);
+	expect((thrown as InvalidRegexLiteralError).cause).toBeInstanceOf(SyntaxError);
 });
 
 test('asciiLowerCase', () => {

@@ -25,6 +25,7 @@ import type {
 import path from 'node:path';
 
 import { getPosition } from '@markuplint/parser-utils/location';
+import { regexParser } from '@markuplint/shared';
 import ts from 'typescript';
 
 import { createScanner } from '../create-scanner.js';
@@ -148,11 +149,22 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 
 		const director = new PretenderDirector();
 
-		// A `g` / `y` flag makes `test()` stateful (`lastIndex`), so the results would
-		// depend on how many elements were tested before.
-		const fragmentPatterns = asFragment.map(frag => {
-			const pattern = typeof frag === 'string' ? toRegexp(frag) : frag;
-			return new RegExp(pattern.source, pattern.flags.replaceAll(/[gy]/g, ''));
+		// Every pattern is a copy of its own: `test()` / `exec()` of a `g` / `y` pattern moves `lastIndex`,
+		// which must not reach the `RegExp` that the caller gave, and a copy is shared by the scanner
+		// only. Each use resets `lastIndex`, so the results do not depend on how many names were
+		// tested before.
+		const compile = (pattern: string | Readonly<RegExp>) =>
+			typeof pattern === 'string' ? toRegexp(pattern) : new RegExp(pattern.source, pattern.flags);
+		const fragmentPatterns = asFragment.map(frag => compile(frag));
+		const taggedStylingPatterns = taggedStylingComponent.map(frag => compile(frag));
+		const wrapperPatterns = extendingWrapper.map(wrapper => {
+			if (typeof wrapper === 'string') {
+				return { pattern: compile(wrapper), numberOfArgument: 1 };
+			}
+			if ('identifier' in wrapper) {
+				return { pattern: compile(wrapper.identifier), numberOfArgument: wrapper.numberOfArgument };
+			}
+			return { pattern: compile(wrapper), numberOfArgument: 1 };
 		});
 
 		const compilerOptions = followImports ? COMPILER_OPTIONS : { ...COMPILER_OPTIONS, noResolve: true };
@@ -171,7 +183,10 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 		}
 
 		function isFragmentTag(tag: string) {
-			return fragmentPatterns.some(pattern => pattern.test(tag));
+			return fragmentPatterns.some(pattern => {
+				pattern.lastIndex = 0;
+				return pattern.test(tag);
+			});
 		}
 
 		/**
@@ -375,8 +390,8 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 				 * `
 				 * ```
 				 */
-				for (const _pattern of taggedStylingComponent) {
-					const pattern = typeof _pattern === 'string' ? toRegexp(_pattern) : _pattern;
+				for (const pattern of taggedStylingPatterns) {
+					pattern.lastIndex = 0;
 					const tagName = pattern.exec(tag)?.groups?.tagName;
 					if (!tagName) {
 						continue;
@@ -412,21 +427,8 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 				 * -------------------------------^
 				 * ```
 				 */
-				for (const _pattern of extendingWrapper) {
-					let pattern: RegExp;
-					let numberOfArgument = 1;
-					if (typeof _pattern === 'string') {
-						pattern = toRegexp(_pattern);
-					} else if ('identifier' in _pattern) {
-						pattern =
-							typeof _pattern.identifier === 'string'
-								? toRegexp(_pattern.identifier)
-								: _pattern.identifier;
-						numberOfArgument = _pattern.numberOfArgument;
-					} else {
-						pattern = _pattern;
-					}
-
+				for (const { pattern, numberOfArgument } of wrapperPatterns) {
+					pattern.lastIndex = 0;
 					if (!pattern.test(caller)) {
 						continue;
 					}
@@ -475,10 +477,10 @@ function optsOut(
 	return pretendsTag?.comment === 'null';
 }
 
+/**
+ * A string in the form of a regular expression literal is that regular expression
+ * (`regexParser` of `@markuplint/shared`); any other string is the pattern as it is.
+ */
 function toRegexp(pattern: string) {
-	const matched = pattern.match(/^\/(.+)\/([gi]*)$/i);
-	if (matched?.[1]) {
-		return new RegExp(matched[1], matched[2]);
-	}
-	return new RegExp(pattern);
+	return regexParser(pattern) ?? new RegExp(pattern);
 }

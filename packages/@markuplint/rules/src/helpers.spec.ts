@@ -1,8 +1,13 @@
 import type { Translator } from '@markuplint/i18n';
 import type { Attribute, ExtendedSpec, MLMLSpec } from '@markuplint/ml-spec';
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import htmlSpec from '@markuplint/html-spec';
 import { translator } from '@markuplint/i18n';
+import { InvalidRegexLiteralError } from '@markuplint/shared';
 import { ariaSpecs, createTestDocument, createTestElement, getComputedRole } from '@markuplint/ml-core';
 import { schemaToSpec } from '@markuplint/ml-spec';
 import { i18n } from 'markuplint';
@@ -13,6 +18,7 @@ import * as jsxParser from '@markuplint/jsx-parser';
 import { attrCheck } from './attr-check.js';
 import { resolveAttrEligibility } from './attr-eligibility.js';
 import {
+	IGNORE_FEATURE_PATTERN,
 	createIgnoreFeaturesLookup,
 	createNameOptionLookup,
 	createPrefixMatcher,
@@ -20,6 +26,7 @@ import {
 	isAriaAttr,
 	isFlagCheckedElement,
 	isRoleUnknown,
+	match,
 	mayMatchContextRole,
 	memoizeByContent,
 	memoizeByObject,
@@ -368,6 +375,78 @@ test('createIgnoreFeaturesLookup reads the element part by the case of tag names
 	expect(exact.isElementIgnored(undefined, 'IMG')).toBe(true);
 	expect(exact.isAttrIgnored(undefined, 'dialog', attrsOf('<dialog OPEN></dialog>')[0]!)).toBe(true);
 	expect(exact.isAttrIgnored(undefined, 'DIALOG', attrsOf('<dialog OPEN></dialog>')[0]!)).toBe(false);
+});
+
+test.each(['input[type=text]', '.foo', 'a b', 'input[list', 'input[]', '[list]', '*', 'a > b', 'svg|a', ''])(
+	'createIgnoreFeaturesLookup rejects %j, which names no element or attribute of an element',
+	feature => {
+		expect(() => createIgnoreFeaturesLookup(false, ['dialog', feature])).toThrow(
+			`"${feature}" of "ignoreFeatures" is not a feature`,
+		);
+	},
+);
+
+test('createIgnoreFeaturesLookup rejects a key of the option of an element as it does one of the rule', () => {
+	const lookup = createIgnoreFeaturesLookup(false, ['dialog']);
+	expect(() => lookup.isElementIgnored(['input[type=text]'], 'input')).toThrow(
+		'"input[type=text]" of "ignoreFeatures"',
+	);
+});
+
+test.each([
+	'dialog',
+	'DIALOG',
+	'textPath',
+	'my-element',
+	'input[list]',
+	'svg[xml:lang]',
+	'a[data-x]',
+	'image[fetchpriority]',
+])('createIgnoreFeaturesLookup accepts %j', feature => {
+	expect(() => createIgnoreFeaturesLookup(false, [feature])).not.toThrow();
+});
+
+test.each(['no-unsupported-browser-features', 'no-nonstandard-features', 'no-experimental-features'])(
+	'the schema of %s accepts a feature name by the grammar the rule reads',
+	rule => {
+		const schemaPath = path.join(path.dirname(fileURLToPath(import.meta.url)), rule, 'schema.json');
+		const schema = JSON.parse(readFileSync(schemaPath, 'utf8')) as {
+			definitions: { options: { properties: { ignoreFeatures: { items: { pattern: string } } } } };
+		};
+		const { pattern } = schema.definitions.options.properties.ignoreFeatures.items;
+		expect(pattern).toBe(IGNORE_FEATURE_PATTERN);
+		// A JSON Schema pattern is read as a regular expression with the `u` flag
+		const re = new RegExp(pattern, 'u');
+		for (const accepted of ['dialog', 'textPath', 'input[list]', 'svg[xml:lang]']) {
+			expect(re.test(accepted)).toBe(true);
+		}
+		for (const rejected of ['input[type=text]', '.foo', 'a b', '']) {
+			expect(re.test(rejected)).toBe(false);
+		}
+	},
+);
+
+test.each([
+	['a\nb', '/^a.b$/s', true],
+	['a\nb', '/^a.b$/', false],
+	['É', String.raw`/^\p{Lu}$/u`, true],
+	['A', '/^a$/gi', true],
+	['A', '/^a$/ig', true],
+	['A', '^a$', false],
+	['a', 'a', true],
+	['/a/x', '/a/x', true],
+	['a', '/a/x', false],
+])('match(%j, %j) is %s', (needle, pattern, expected) => {
+	expect(match(needle, pattern)).toBe(expected);
+});
+
+test('match() reads the regular expression for each call, so a g flag keeps no lastIndex', () => {
+	expect(match('data-a', '/^data-/g')).toBe(true);
+	expect(match('data-b', '/^data-/g')).toBe(true);
+});
+
+test('match() throws an error that is not fatal for a regular expression literal that is not valid', () => {
+	expect(() => match('a', '/[/')).toThrow(InvalidRegexLiteralError);
 });
 
 test('createIgnoreFeaturesLookup asks the attribute whether its name is the key', () => {

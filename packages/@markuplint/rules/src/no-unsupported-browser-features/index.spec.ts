@@ -316,3 +316,22 @@ test('[no-unsupported-browser-features-021] the support of the browser is in Jap
 		},
 	]);
 });
+
+test.each(['dialog[open=x]', '.dialog'])(
+	// The engine reports an error of a rule as the one violation of the file (its message has the stack)
+	'[no-unsupported-browser-features-022] an ignoreFeatures key %j that is not a feature name is an error, not a key that matches nothing',
+	async key => {
+		const { violations } = await mlRuleTest(rule, '<dialog></dialog>', {
+			rule: { options: { browserslist: 'ie 11', ignoreFeatures: [key] } },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 0,
+				col: 0,
+				message: expect.stringContaining(`"${key}" of "ignoreFeatures" is not a feature`),
+				raw: '',
+			},
+		]);
+	},
+);

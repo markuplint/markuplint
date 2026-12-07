@@ -1,4 +1,5 @@
 import { createRule } from '@markuplint/ml-core';
+import { regexParser } from '@markuplint/shared';
 
 import { match } from '../helpers.js';
 
@@ -24,11 +25,8 @@ function extractEventName(attrName: string): string | null {
  * string (compared case-insensitively) or a regex literal (`/pattern/flags`).
  */
 function matchEventName(eventName: string, pattern: string): boolean {
-	const regexMatch = /^\/(.*)\/([gim])*$/.exec(pattern);
-	if (regexMatch?.[1]) {
-		return new RegExp(regexMatch[1], regexMatch[2]).test(eventName);
-	}
-	return eventName === pattern.toLowerCase();
+	const re = regexParser(pattern);
+	return re ? re.test(eventName) : eventName === pattern.toLowerCase();
 }
 
 export default createRule<boolean | readonly string[], Options>({

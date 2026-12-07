@@ -2,6 +2,8 @@ import type { Nullable } from './types.js';
 
 import { decode as decodeHtmlEntities, decodeEntity } from 'html-entities';
 
+import { InvalidRegexLiteralError } from './errors/regex-literal-error.js';
+
 /**
  * Converts a given value of string, string array, null, or undefined
  * into an array of non-empty strings.
@@ -319,16 +321,6 @@ export function branchesToPatterns<T>(branches: ReadonlyArray<Nullable<T> | Read
 }
 
 /**
- * Parses a regular expression pattern in the form of `/pattern/flags`.
- * The pattern is parsed using the `RegExp` constructor.
- * If the pattern is invalid, `null` is returned.
- * The pattern must be a valid regular expression pattern.
- * Throws an error if the pattern or flags are invalid.
- *
- * @param regexpLikeString - The regular expression pattern to parse.
- * @returns - The parsed regular expression or null if the pattern is invalid.
- */
-/**
  * Computes the line and column of a position within a code fragment.
  *
  * @param rawCodeFragment - The full raw source text
@@ -342,6 +334,26 @@ export function getPosition(rawCodeFragment: string, startOffset: number) {
 	return { line, column } as const;
 }
 
+/**
+ * Reads a string in the form of a regular expression literal, `/pattern/flags`, as that regular
+ * expression. It is the one reader of this notation: a configuration value that accepts it (a
+ * pattern of `attr-order`, a key of `parser` / `specs`, `pretenders` options, `regexSelector`, ...)
+ * reads the flags the same way, whichever package reads it.
+ *
+ * The flags are `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y`. A string that is not in this form
+ * (it has no leading solidus, an empty pattern, or a letter that is not a flag after the last
+ * solidus) is a plain string, and gets `null`. A pattern or a combination of flags that the
+ * `RegExp` constructor rejects throws `InvalidRegexLiteralError`: it is the fault of the configuration
+ * that holds the literal, so it is not the `SyntaxError` that `isFatalError` takes for a bug of markuplint.
+ *
+ * `g` and `y` make `test()` / `exec()` stateful (`lastIndex`): a caller that keeps the returned
+ * regular expression and tests it more than once has to reset `lastIndex`, or read a new one each
+ * time.
+ *
+ * @param regexpLikeString - The string to read.
+ * @returns The regular expression, or `null` for a plain string.
+ * @throws {InvalidRegexLiteralError} When the pattern or the flags are not valid.
+ */
 export function regexParser(regexpLikeString: string): RegExp | null {
 	if (!regexpLikeString.startsWith('/')) {
 		// Early return if the string does not start with a slash.
@@ -355,8 +367,16 @@ export function regexParser(regexpLikeString: string): RegExp | null {
 	if (!pattern) {
 		return null;
 	}
-	// Throws an error if `pattern` or `flags` is invalid.
-	return new RegExp(pattern, flags);
+	try {
+		return new RegExp(pattern, flags);
+	} catch (error: unknown) {
+		// The `SyntaxError` of `RegExp` is the fault of the literal that the user wrote, not of
+		// markuplint, so it is not a fatal error; anything else is re-thrown as it is
+		if (error instanceof SyntaxError) {
+			throw new InvalidRegexLiteralError(regexpLikeString, { cause: error });
+		}
+		throw error;
+	}
 }
 
 /**

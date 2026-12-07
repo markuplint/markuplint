@@ -166,7 +166,7 @@ interface Config {
 > **When to use:** When linting files that are not plain HTML (JSX, Vue, Svelte, Pug, etc.). See [Beyond HTML](/docs/guides/beyond-html).
 
 Specify a regex to the key, and the [**parser**](/docs/guides/beyond-html#supported-syntaxes) file [path](#resolving-specified-paths) or a package name to the value.
-The regex should be specify it matches the target file (ex., the extension part).
+The regex should be specify it matches the target file (ex., the extension part). A key in the form `/regex/flags` takes the flags `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y`.
 
 ```json class=config
 {
@@ -224,7 +224,7 @@ If you use **React**, **Vue**, or more, Markuplint's parser detects a component 
 In most cases, components should start naming upper case, but each syntax parser plugin may has a specific pattern (Ex. Vue: [Built-in Special Elements](https://vuejs.org/api/built-in-special-elements.html)).
 If you need different naming patterns, You can specify the `authoredElementName` option to resolve. Default is `undefined`.
 
-The patterns you specify **replace** the parser's own patterns, not add to them: with `["custom"]`, a tag that the parser took for a component by its own pattern (such as `<FooBar>` in Vue) is not one unless a pattern of yours matches it too. A string is a name and matches the whole tag name (`"custom"` is `<custom>`, not `<my-custom>`); a string in the form of a regular expression literal (`"/^My/"`, with the flags `g` and `i` at most) is that regular expression, and a `RegExp` or a function can be given in a JavaScript config file. A string used to be read as a regular expression that matches any part of the tag name: if you wrote `"^My"` for that, write `"/^My/"` now.
+The patterns you specify **replace** the parser's own patterns, not add to them: with `["custom"]`, a tag that the parser took for a component by its own pattern (such as `<FooBar>` in Vue) is not one unless a pattern of yours matches it too. A string is a name and matches the whole tag name (`"custom"` is `<custom>`, not `<my-custom>`); a string in the form of a regular expression literal (`"/^My/"`; the flags are `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y`, read the same way wherever a setting takes this form) is that regular expression, and a `RegExp` or a function can be given in a JavaScript config file. A string used to be read as a regular expression that matches any part of the tag name: if you wrote `"^My"` for that, write `"/^My/"` now.
 
 In JSX and MDX a name is a component unless it starts with a lowercase ASCII letter or has a `-`, as the JSX compilers decide, and a `.` makes it a member expression: `<$Ui>`, `<_Ui>`, `<Éa>` and `<Tabs.Root>` are components. A name with a `-` is the name of an intrinsic element: `<Foo-bar>` is an HTML element and `<my-widget.v2>` is a custom element, where an earlier version took both for components. To keep the earlier answer, give the earlier rule to `authoredElementName`, which replaces the one of the parser: `["/^[A-Z]|\\./"]` takes a name that starts with a capital letter or has a `.` for a component.
 
@@ -259,7 +259,7 @@ interface Config {
 > **When to use:** When using a framework that has its own attributes (React, Vue, Svelte, etc.). Usually paired with `parser`.
 
 Specify a regex to the key, and the [**spec**](/docs/guides/beyond-html#supported-syntaxes) file [path](#resolving-specified-paths) or a package name to the value.
-The regex should be specify it matches the target file (ex., the extension part).
+The regex should be specify it matches the target file (ex., the extension part). A key in the form `/regex/flags` takes the flags `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y`.
 
 ```json class=config
 {
@@ -663,7 +663,7 @@ It accepts a **regular expression** to matche the target. It's required if no us
 The field has `nodeName`, `attrName`, and `attrValue` fields that accept regular expression optionally.
 So each of these enables to omit. It is AND condition if combine.
 
-The regular expression format must be nested by solidus. Otherwise, it is applied as just a string.
+The regular expression format must be nested by solidus. Otherwise, it is applied as just a string. The flags are `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y` (`/^data-/i`); where the match ignores case (the name of an attribute in HTML, for one), `i` is added to the flags that you write.
 
 ```json class=config
 {

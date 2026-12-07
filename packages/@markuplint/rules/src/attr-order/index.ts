@@ -2,6 +2,7 @@ import type { FixToken, PlainData } from '@markuplint/ml-config';
 import type { Attr, RuleConfigValue } from '@markuplint/ml-core';
 
 import { createRule } from '@markuplint/ml-core';
+import { regexParser } from '@markuplint/shared';
 
 import { namespaceKeyOf } from '../helpers.js';
 
@@ -144,22 +145,36 @@ function compileEntries(
 		}
 
 		if (entry.pattern != null) {
+			// `/pattern/flags` is read with its flags (`regexParser` of `@markuplint/shared`). A literal that
+			// `RegExp` rejects throws `InvalidRegexLiteralError`: it is not caught, so that the file is
+			// reported with the configuration that holds it, as every other reader of the notation does.
 			let re: RegExp;
-			try {
-				re = new RegExp(entry.pattern);
-			} catch {
-				// Invalid regex pattern — skip this entry
-				return {
-					entryIndex,
-					order,
-					match: () => false,
-				};
+			const literal = regexParser(entry.pattern);
+			if (literal) {
+				re = literal;
+			} else {
+				try {
+					// Any other string is a pattern with no flags
+					re = new RegExp(entry.pattern);
+				} catch {
+					// Invalid regex pattern — skip this entry
+					return {
+						entryIndex,
+						order,
+						match: () => false,
+					};
+				}
 			}
 			return {
 				entryIndex,
 				order,
-				// The name as written: a pattern takes no flags, so it is not folded
-				match: (attr: NamedAttr) => re.test(attr.name),
+				// The name as written: the case of the name is folded only by an `i` flag of the
+				// pattern. `lastIndex` is reset because a `g` / `y` flag would carry it over to the
+				// next attribute.
+				match: (attr: NamedAttr) => {
+					re.lastIndex = 0;
+					return re.test(attr.name);
+				},
 			};
 		}
 

@@ -19,6 +19,8 @@ A component counts as a custom element, and a component that a [pretender](/docs
 
 The content of a `template` element belongs to a separate document fragment, so the elements in it have no ancestors: the check does not go beyond a `template` element. A `template` element that the template engine or the framework renders away (a directive of a template engine, or Vue's `<template v-if>`, `v-else-if`, `v-else`, `v-for` and `v-slot`) is not an HTML `template` element, and the check looks through it. In React and Vue, a `template` element that is not rendered away (one without a directive, or with Vue's `v-show`) is an ordinary element whose children are in the document, so the check goes through it as through any other element.
 
+The content of a declarative shadow root (`<template shadowrootmode>`) is likewise judged by the elements inside it: the check does not go on to the host or to the ancestors of the host. The content model says "ancestor elements", which in the DOM does not include the host of a shadow tree (the [shadow-including ancestor](https://dom.spec.whatwg.org/#concept-shadow-including-ancestor) does), so `<article><div><template shadowrootmode="open"><main></main></template></div></article>` is not reported. The rules about the accessibility tree, such as [`require-parent-role`](/docs/rules/require-parent-role), go on to the host, as that tree is built from the flat tree.
+
 ❌ Examples of **incorrect** code for this rule
 
 ```html
