@@ -162,6 +162,43 @@ export function dynamicBindings(names: readonly DynamicImportName[], source: str
 }
 
 /**
+ * Calls `callback` with each dynamic `import(...)` call of `node` and of its descendants (`node`
+ * itself when it is one), in source order. A dynamic import is a call whose callee is the `import`
+ * keyword, whatever its specifier is: `import.meta`, a type-position `typeof import('./a')`, a
+ * static `import` and `require` are none.
+ *
+ * This is the one place that decides which calls are dynamic imports. Every reader of them goes
+ * through it, so that what is named, bound and followed is the same set of calls: the import
+ * analysis of a TypeScript source ({@link ./analyze-jsx-imports.js collectImportBindings}), the
+ * one of a script that es-module-lexer reads ({@link ./parse-imports.js parseImports}, which
+ * names the calls by the position the lexer reports) and the export table
+ * ({@link loadedExport}). Each decides for itself what to do with a call, for instance to read
+ * only a string-literal specifier.
+ *
+ * @param node - The node to search, in a source file parsed with its parent nodes set where the
+ *   callback needs them
+ * @param callback - Called with each call; a truthy result ends the search, as for
+ *   `ts.forEachChild`
+ * @returns The first truthy result of the callback, or `undefined` when there is none
+ */
+export function forEachDynamicImportCall<T>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ts.Node,
+	callback: (
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		call: ts.CallExpression,
+	) => T | undefined,
+): T | undefined {
+	if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+		const result = callback(node);
+		if (result) {
+			return result;
+		}
+	}
+	return ts.forEachChild(node, child => forEachDynamicImportCall(child, callback));
+}
+
+/**
  * The names the calls are assigned to, each as `importedName`, without repeats.
  */
 function namesAssignedTo(
@@ -1238,28 +1275,23 @@ function findLoadedModule(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	loaderCall: ts.CallExpression,
 ): LoadedExport | null {
-	let found: LoadedExport | null = null;
-	const visit = (node: ts.Node) => {
-		if (found) {
-			return;
-		}
-		if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-			const specifier = node.arguments[0];
-			const loader = specifier && ts.isStringLiteral(specifier) ? loaderOf(node) : null;
-			if (loader?.wrappers.includes(loaderCall) && specifier && ts.isStringLiteral(specifier)) {
-				found = { source: specifier.text, importedName: loader.importedName };
-				return;
-			}
-		}
-		ts.forEachChild(node, visit);
+	const visit = (
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		call: ts.CallExpression,
+	): LoadedExport | undefined => {
+		const specifier = call.arguments[0];
+		const loader = specifier && ts.isStringLiteral(specifier) ? loaderOf(call) : null;
+		return loader?.wrappers.includes(loaderCall) && specifier && ts.isStringLiteral(specifier)
+			? { source: specifier.text, importedName: loader.importedName }
+			: undefined;
 	};
-	ts.forEachChild(loaderCall, visit);
+	const found = ts.forEachChild(loaderCall, child => forEachDynamicImportCall(child, visit));
+	if (found) {
+		return found;
+	}
 	// The function may be held by a name the call takes (`lazy(load)`), written elsewhere in the file.
 	const held = heldFunction(loaderCall);
-	if (!found && held) {
-		visit(held);
-	}
-	return found;
+	return (held && forEachDynamicImportCall(held, visit)) ?? null;
 }
 
 /**

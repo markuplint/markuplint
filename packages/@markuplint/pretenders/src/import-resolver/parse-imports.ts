@@ -22,7 +22,7 @@ import { init, parse } from 'es-module-lexer';
 import ts from 'typescript';
 
 import { collectImportBindings } from './analyze-jsx-imports.js';
-import { dynamicBindings, dynamicImportNames } from './dynamic-import-name.js';
+import { dynamicBindings, dynamicImportNames, forEachDynamicImportCall } from './dynamic-import-name.js';
 
 /** Matches `import type` — TypeScript type-only import (no runtime binding) */
 const RE_TYPE_ONLY_IMPORT = /^import\s+type\s/;
@@ -234,13 +234,10 @@ function namesOfDynamicImports(
 	const names = new Map<number, readonly DynamicImportName[]>();
 	const sourceFile = ts.createSourceFile('script', source, ts.ScriptTarget.Latest, true, scriptKind);
 
-	const visit = (node: ts.Node) => {
-		if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-			names.set(node.getStart(sourceFile), dynamicImportNames(node));
-		}
-		ts.forEachChild(node, visit);
-	};
-	visit(sourceFile);
+	forEachDynamicImportCall(sourceFile, call => {
+		names.set(call.getStart(sourceFile), dynamicImportNames(call));
+		return;
+	});
 
 	return names;
 }
