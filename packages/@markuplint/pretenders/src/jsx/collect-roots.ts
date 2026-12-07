@@ -50,9 +50,86 @@ export type Root =
 	  };
 
 /**
+ * The names a React class component extends: `Component` and `PureComponent`, bare or as a member
+ * of `React`. React still supports class components, and their `render` is what a function
+ * component returns (https://react.dev/reference/react/Component).
+ */
+const REACT_COMPONENT_BASES: ReadonlySet<string> = new Set(['Component', 'PureComponent']);
+
+/**
+ * The `render` function of a React class component, or `undefined` for a class that is none.
+ *
+ * A class is one when it extends `Component` or `PureComponent` (`React.Component` too, with or
+ * without type arguments) and has an instance `render`, a method or a property that holds a
+ * function. That is decided by syntax alone, as the scanner does not type-check, so a class that
+ * extends any other class (a base class of the project, another library's `Component`) is none: the
+ * syntax cannot tell what its `render` is part of, and a pretender made of a `render` that a base
+ * class wraps again would describe an element the component does not render.
+ *
+ * @param node - A class declaration or a class expression
+ * @returns The `render` method, or the function that the `render` property holds
+ */
+export function findClassRender(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ts.ClassLikeDeclaration,
+): SignatureDeclaration | undefined {
+	const base = node.heritageClauses?.find(clause => clause.token === SyntaxKind.ExtendsKeyword)?.types[0]?.expression;
+	const isReactComponent =
+		!!base &&
+		(ts.isIdentifier(base)
+			? REACT_COMPONENT_BASES.has(base.text)
+			: ts.isPropertyAccessExpression(base) &&
+				ts.isIdentifier(base.expression) &&
+				base.expression.text === 'React' &&
+				REACT_COMPONENT_BASES.has(base.name.text));
+	if (!isReactComponent) {
+		return undefined;
+	}
+
+	for (const member of node.members) {
+		const isRender =
+			member.name &&
+			(ts.isIdentifier(member.name) || ts.isStringLiteral(member.name)) &&
+			member.name.text === 'render' &&
+			!ts.getModifiers(member as ts.HasModifiers)?.some(modifier => modifier.kind === SyntaxKind.StaticKeyword);
+		if (!isRender) {
+			continue;
+		}
+		if (ts.isMethodDeclaration(member)) {
+			return member;
+		}
+		if (ts.isPropertyDeclaration(member) && member.initializer) {
+			const initializer = skipWrappers(member.initializer);
+			if (isFunctionExpression(initializer) || isArrowFunction(initializer)) {
+				return initializer;
+			}
+		}
+	}
+	return undefined;
+}
+
+/** The expression inside parentheses, `as`, `satisfies` and `!`. */
+function skipWrappers(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	expression: Expression,
+): Expression {
+	let current = expression;
+	while (
+		isParenthesizedExpression(current) ||
+		isAsExpression(current) ||
+		isSatisfiesExpression(current) ||
+		isNonNullExpression(current)
+	) {
+		current = current.expression;
+	}
+	return current;
+}
+
+/**
  * Finds the function that renders the component, looking through the wrappers
  * that do not change what is rendered: parentheses, `as`, `satisfies`, `!`, and
- * calls such as `memo(fn)`, `forwardRef(fn)`, or `withTheme(options)(fn)`.
+ * calls such as `memo(fn)`, `forwardRef(fn)`, or `withTheme(options)(fn)`. The function
+ * of a class component is its `render` ({@link findClassRender}).
  *
  * It never descends into other expressions (object literals, tagged templates),
  * so a function nested somewhere in them is not taken for the component.
@@ -66,6 +143,9 @@ export function findComponentFunction(
 	}
 	if (isFunctionDeclaration(node) || isFunctionExpression(node) || isArrowFunction(node)) {
 		return node;
+	}
+	if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
+		return findClassRender(node);
 	}
 	if (
 		isParenthesizedExpression(node) ||

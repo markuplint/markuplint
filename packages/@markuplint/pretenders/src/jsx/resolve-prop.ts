@@ -11,11 +11,13 @@ const {
 	isFunctionDeclaration,
 	isFunctionExpression,
 	isIdentifier,
+	isMethodDeclaration,
 	isNonNullExpression,
 	isObjectBindingPattern,
 	isParameter,
 	isParenthesizedExpression,
 	isPropertyAccessExpression,
+	isPropertyDeclaration,
 	isSatisfiesExpression,
 	isStringLiteral,
 	isVariableDeclaration,
@@ -52,11 +54,18 @@ export type PropResolver = (expression: Expression | undefined) => string | unde
  *
  * The first parameter of a wrapped function is the props as well (`forwardRef(({ label }, ref) => ...)`);
  * a `this` parameter is not a parameter of the call.
+ *
+ * The `render` of a class component has no parameter: its props are `this.props.label` and a name
+ * that `const { label } = this.props` declares (with the same limits as above), a name that is
+ * declared once.
  */
 export function createPropResolver(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	fn: SignatureDeclaration,
 ): PropResolver {
+	if (isClassRender(fn)) {
+		return createClassPropResolver(fn);
+	}
 	const [first, second] = fn.parameters;
 	const props = first && isIdentifier(first.name) && first.name.text === 'this' ? second : first;
 	const body = (fn as { readonly body?: Node }).body;
@@ -106,6 +115,96 @@ export function createPropResolver(
 	};
 }
 
+/**
+ * Whether the function is the `render` of a class: a method of a class, or the function that a
+ * property of a class holds (`render = () => …`, which parentheses may surround).
+ */
+function isClassRender(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	fn: SignatureDeclaration,
+): boolean {
+	if (isMethodDeclaration(fn)) {
+		return ts.isClassLike(fn.parent);
+	}
+	let holder: Node | undefined = fn.parent;
+	while (holder && isParenthesizedExpression(holder)) {
+		holder = holder.parent;
+	}
+	return !!holder && isPropertyDeclaration(holder) && ts.isClassLike(holder.parent);
+}
+
+/** Whether the expression is `this.props`. */
+function isThisProps(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	expression: Expression,
+): boolean {
+	const target = unwrap(expression);
+	return (
+		!!target &&
+		isPropertyAccessExpression(target) &&
+		target.expression.kind === ts.SyntaxKind.ThisKeyword &&
+		target.name.text === 'props'
+	);
+}
+
+/**
+ * The resolver for the `render` of a class component (see {@link createPropResolver}). A name that
+ * `const { label } = this.props` declares is the prop `label` when nothing else in `render`
+ * declares that name; one with a default value, a rest and a nested pattern are not trusted.
+ */
+function createClassPropResolver(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	fn: SignatureDeclaration,
+): PropResolver {
+	const body = (fn as { readonly body?: Node }).body;
+	if (!body) {
+		return () => {};
+	}
+
+	const declared = collectDeclaredNames(body);
+	const destructured = new Map<string, string>();
+	const walk = (
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		node: Node,
+	) => {
+		if (
+			isVariableDeclaration(node) &&
+			isObjectBindingPattern(node.name) &&
+			node.initializer &&
+			isThisProps(node.initializer)
+		) {
+			for (const element of node.name.elements) {
+				if (element.dotDotDotToken || element.initializer || !isIdentifier(element.name)) {
+					continue;
+				}
+				const { propertyName } = element;
+				if (propertyName && !isIdentifier(propertyName) && !isStringLiteral(propertyName)) {
+					continue;
+				}
+				destructured.set(element.name.text, propertyName ? propertyName.text : element.name.text);
+			}
+		}
+		forEachChild(node, walk);
+	};
+	walk(body);
+
+	return expression => {
+		const target = unwrap(expression);
+		if (!target) {
+			return;
+		}
+
+		let prop: string | undefined;
+		if (isIdentifier(target)) {
+			prop = declared.get(target.text) === 1 ? destructured.get(target.text) : undefined;
+		} else if (isPropertyAccessExpression(target) && isThisProps(target.expression) && isIdentifier(target.name)) {
+			prop = target.name.text;
+		}
+
+		return prop === 'children' ? undefined : prop;
+	};
+}
+
 function unwrap(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	expression: Expression | undefined,
@@ -124,14 +223,14 @@ function unwrap(
 }
 
 /**
- * Every name that something inside `node` declares: variables, parameters (also of
- * nested functions), destructured bindings, functions, and classes.
+ * Every name that something inside `node` declares, with the number of declarations of it:
+ * variables, parameters (also of nested functions), destructured bindings, functions, and classes.
  */
 function collectDeclaredNames(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: Node,
-): Set<string> {
-	const names = new Set<string>();
+): Map<string, number> {
+	const names = new Map<string, number>();
 	const walk = (
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		child: Node,
@@ -147,7 +246,7 @@ function collectDeclaredNames(
 			child.name &&
 			isIdentifier(child.name)
 		) {
-			names.add(child.name.text);
+			names.set(child.name.text, (names.get(child.name.text) ?? 0) + 1);
 		}
 		forEachChild(child, walk);
 	};

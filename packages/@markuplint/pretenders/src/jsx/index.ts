@@ -12,7 +12,15 @@ import type { Draft } from './create-identify.js';
 import type { PropResolver } from './resolve-prop.js';
 import type { PretenderScanJSXOptions } from './types.js';
 import type { Pretender } from '@markuplint/ml-config';
-import type { ExportAssignment, FunctionDeclaration, JSDoc, Node, SourceFile, VariableDeclaration } from 'typescript';
+import type {
+	ClassDeclaration,
+	ExportAssignment,
+	FunctionDeclaration,
+	JSDoc,
+	Node,
+	SourceFile,
+	VariableDeclaration,
+} from 'typescript';
 
 import path from 'node:path';
 
@@ -26,7 +34,7 @@ import { normalizePath, recordDependency } from '../import-resolver/resolve-modu
 import { PretenderDirector } from '../pretender-director.js';
 import { componentNameOfFile } from '../template/derive-name.js';
 
-import { collectReturnExpressions, findComponentFunction, resolveRoots } from './collect-roots.js';
+import { collectReturnExpressions, findClassRender, findComponentFunction, resolveRoots } from './collect-roots.js';
 import { createCachingCompilerHost } from './compiler-host.js';
 import { createIdentity, mergeDrafts } from './create-identify.js';
 import { finder } from './finder.js';
@@ -38,6 +46,7 @@ const {
 	createProgram,
 	forEachChild,
 	isCallExpression,
+	isClassDeclaration,
 	isExportAssignment,
 	isFunctionDeclaration,
 	isTaggedTemplateExpression,
@@ -101,6 +110,10 @@ const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'sources' | 'depend
  *
  * Supports:
  * - Function components (function declarations and arrow functions)
+ * - Class components: a class that extends `Component` or `PureComponent` (`React.Component` too)
+ *   and has an instance `render`, a method or a property that holds a function. A class that
+ *   extends anything else is none, as the scanner decides by syntax and cannot tell what it is
+ *   (see `findClassRender`). The props are `this.props.x` and `const { x } = this.props` in `render`.
  * - Styled-components (`styled.element` tagged templates)
  * - HOC / wrapper function patterns
  * - Fragment and provider component transparency
@@ -220,6 +233,14 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 
 			/**
 			 * ```
+			 * class Component extends React.Component {...}
+			 * --------^
+			 * ```
+			 */
+			find(root, isClassDeclaration, define);
+
+			/**
+			 * ```
 			 * export default () => ...
 			 * ^
 			 * ```
@@ -229,10 +250,15 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 
 		function define(
 			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			dec: VariableDeclaration | FunctionDeclaration,
+			dec: VariableDeclaration | FunctionDeclaration | ClassDeclaration,
 			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 			sourceFile: SourceFile,
 		) {
+			// A class that is no React class component is not read at all, `styled` templates
+			// in it included (see `findClassRender`).
+			if (isClassDeclaration(dec) && !findClassRender(dec)) {
+				return;
+			}
 			if (!dec.name) {
 				/**
 				 * ```
@@ -240,7 +266,7 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 				 * ^
 				 * ```
 				 */
-				if (isFunctionDeclaration(dec)) {
+				if (isFunctionDeclaration(dec) || isClassDeclaration(dec)) {
 					defineDefault(dec, sourceFile);
 				}
 				return;
@@ -267,7 +293,7 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 
 		function defineDefault(
 			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			dec: ExportAssignment | FunctionDeclaration,
+			dec: ExportAssignment | FunctionDeclaration | ClassDeclaration,
 			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 			sourceFile: SourceFile,
 		) {
