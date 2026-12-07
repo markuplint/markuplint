@@ -16,6 +16,8 @@
 
 import ts from 'typescript';
 
+import { forEachDynamicImportCall } from './dynamic-import-name.js';
+
 export interface ScriptSourceBlock {
 	readonly content: string;
 	/** The offset (in characters) of the content start within the original source */
@@ -153,10 +155,7 @@ function containsDynamicImport(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: ts.Node,
 ): boolean {
-	return (
-		(ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) ||
-		(ts.forEachChild(node, child => containsDynamicImport(child) || undefined) ?? false)
-	);
+	return forEachDynamicImportCall(node, () => true) ?? false;
 }
 
 /** The object literal of the first `components: { ... }` in source order. */
