@@ -270,6 +270,8 @@ describe('a variable that a `.then` callback assigns the module to (issue #4334)
 		['an increment', assign('let Item;\nItem++;')],
 		['a `for…of` head', assign('let Item;\nfor (Item of list) {}')],
 		['another statement in the callback', assign('let Item;', 'm => { init(); Item = m.default }')],
+		['an exported `let`, which a parent passes', assign('export let Item;')],
+		['an exported `var`', assign('export var Item = null;')],
 		['an initializer that is a component', assign('let Item = Fallback;')],
 		['a `$state` that holds a component', assign('let Item = $state(Fallback);')],
 		['a value that is one of two', assign('let Item;', 'm => { Item = cond ? m.default : Other }')],

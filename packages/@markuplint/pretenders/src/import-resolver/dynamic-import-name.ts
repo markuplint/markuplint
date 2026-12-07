@@ -762,6 +762,8 @@ type Binding =
 			readonly initializer: ts.Expression | undefined;
 			/** The property a name is taken from, for `const { lazy: l } = React` (`lazy`). */
 			readonly key?: string;
+			/** Whether the statement exports it (`export let Item`), which a Svelte component takes from its parent. */
+			readonly exported?: true;
 	  };
 
 const LOADER_IMPORT: Binding = { kind: 'loader' };
@@ -1072,7 +1074,10 @@ function declareVariable(
 		return;
 	}
 	if (ts.isIdentifier(name)) {
-		bindings.set(name.text, { kind: 'variable', name: name.text, initializer });
+		const exported =
+			ts.isVariableStatement(head) &&
+			!!ts.getModifiers(head)?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword);
+		bindings.set(name.text, { kind: 'variable', name: name.text, initializer, ...(exported && { exported }) });
 		return;
 	}
 	if (!ts.isObjectBindingPattern(name)) {
@@ -1537,7 +1542,11 @@ function assignmentIn(
 /**
  * Whether the variable the identifier names holds no component but for the write that the identifier
  * is: a plain variable (not a parameter, not a destructured name) whose initializer is none or holds
- * nothing ({@link holdsNoValue}), and that is written exactly once in the file.
+ * nothing ({@link holdsNoValue}), that is written exactly once in the file, and that the file does not
+ * export (`export let Item` is a prop of a Svelte component, which its parent passes).
+ *
+ * Only what the script text shows is counted: a write that the template makes (`bind:this={Item}`)
+ * is not seen, as the scanner reads the script alone.
  */
 function isOnlyWrittenBy(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -1548,6 +1557,7 @@ function isOnlyWrittenBy(
 		!!binding &&
 		binding.kind === 'variable' &&
 		binding.key === undefined &&
+		!binding.exported &&
 		holdsNoValue(binding.initializer) &&
 		writesTo({ binding, name: target.text, root: target.getSourceFile() }) === 1
 	);
