@@ -199,7 +199,7 @@ describe('a class component', () => {
 			]);
 		});
 
-		test('a name that an arrow function in `render` takes from `this.props` is trusted by syntax alone, wherever it is used', async () => {
+		test('a name that an arrow function in `render` takes from `this.props` is not a prop outside the arrow function', async () => {
 			const source = [
 				'export class Cls extends Component {',
 				'	render() {',
@@ -212,10 +212,64 @@ describe('a class component', () => {
 				'}',
 			].join('\n');
 			expect(named(await scan(source), 'Cls')).toMatchObject([
+				{ as: { element: 'button', attrs: [{ name: 'aria-label', value: { expression: 'label' } }] } },
+			]);
+		});
+
+		test('a name that a block declares from `this.props` is not a prop outside the block', async () => {
+			const source = [
+				'export class Cls extends Component {',
+				'	render() {',
+				'		if (a) {',
+				'			const { label } = this.props;',
+				'		}',
+				'		return <div title={label} />;',
+				'	}',
+				'}',
+			].join('\n');
+			expect(named(await scan(source), 'Cls')).toMatchObject([
+				{ as: { element: 'div', attrs: [{ name: 'title', value: { expression: 'label' } }] } },
+			]);
+		});
+
+		test('a name that a block declares from `this.props` is a prop inside the block', async () => {
+			const source = [
+				'export class Cls extends Component {',
+				'	render() {',
+				'		if (a) {',
+				'			const { label } = this.props;',
+				'			return <div title={label} />;',
+				'		}',
+				'		return null;',
+				'	}',
+				'}',
+			].join('\n');
+			expect(named(await scan(source), 'Cls')).toMatchObject([
 				{
 					as: {
-						element: 'button',
-						attrs: [{ name: 'aria-label', value: { fromAttr: 'label', omitIfMissing: true } }],
+						element: 'div',
+						attrs: [{ name: 'title', value: { fromAttr: 'label', omitIfMissing: true } }],
+					},
+				},
+			]);
+		});
+
+		test('a `var` that a block declares from `this.props` is a prop in the function', async () => {
+			const source = [
+				'export class Cls extends Component {',
+				'	render() {',
+				'		if (a) {',
+				'			var { label } = this.props;',
+				'		}',
+				'		return <div title={label} />;',
+				'	}',
+				'}',
+			].join('\n');
+			expect(named(await scan(source), 'Cls')).toMatchObject([
+				{
+					as: {
+						element: 'div',
+						attrs: [{ name: 'title', value: { fromAttr: 'label', omitIfMissing: true } }],
 					},
 				},
 			]);

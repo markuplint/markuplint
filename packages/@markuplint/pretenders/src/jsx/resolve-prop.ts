@@ -8,11 +8,16 @@ const {
 	forEachChild,
 	isArrowFunction,
 	isBindingElement,
+	isBlock,
+	isCaseBlock,
 	isClassDeclaration,
 	isClassExpression,
 	isClassLike,
 	isFunctionDeclaration,
 	isFunctionExpression,
+	isForInStatement,
+	isForOfStatement,
+	isForStatement,
 	isFunctionLike,
 	isIdentifier,
 	isMethodDeclaration,
@@ -60,7 +65,7 @@ export type PropResolver = (expression: Expression | undefined) => string | unde
  *
  * The `render` of a class component has no parameter: its props are `this.props.label` and a name
  * that `const { label } = this.props` declares (with the same limits as above). Such a name is
- * trusted only when `render` declares it once, wherever it is used in `render`.
+ * trusted only when `render` declares it once and the use is inside the scope of that declaration.
  */
 export function createPropResolver(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -167,7 +172,9 @@ function isThisProps(
 /**
  * The resolver for the `render` of a class component (see {@link createPropResolver}). A name that
  * `const { label } = this.props` declares is the prop `label` when nothing else in `render`
- * declares that name; one with a default value, a rest and a nested pattern are not trusted.
+ * declares that name and the use is inside the scope of that declaration (a block for `const` and
+ * `let`, the function for `var`): a use outside it names something else, such as a constant of the
+ * module. One with a default value, a rest and a nested pattern are not trusted.
  */
 function createClassPropResolver(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -179,7 +186,7 @@ function createClassPropResolver(
 	}
 
 	const declared = collectDeclaredNames(body);
-	const destructured = new Map<string, string>();
+	const destructured = new Map<string, { readonly prop: string; readonly scope: Node }>();
 	const walk = (
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		node: Node,
@@ -198,7 +205,10 @@ function createClassPropResolver(
 				if (propertyName && !isIdentifier(propertyName) && !isStringLiteral(propertyName)) {
 					continue;
 				}
-				destructured.set(element.name.text, propertyName ? propertyName.text : element.name.text);
+				destructured.set(element.name.text, {
+					prop: propertyName ? propertyName.text : element.name.text,
+					scope: scopeOfDeclaration(node, fn),
+				});
 			}
 		}
 		forEachChild(node, walk);
@@ -213,7 +223,8 @@ function createClassPropResolver(
 
 		let prop: string | undefined;
 		if (isIdentifier(target)) {
-			prop = declared.get(target.text) === 1 ? destructured.get(target.text) : undefined;
+			const entry = destructured.get(target.text);
+			prop = declared.get(target.text) === 1 && entry && isInside(target, entry.scope) ? entry.prop : undefined;
 		} else if (
 			isPropertyAccessExpression(target) &&
 			isThisProps(target.expression, fn) &&
@@ -224,6 +235,50 @@ function createClassPropResolver(
 
 		return prop === 'children' ? undefined : prop;
 	};
+}
+
+/**
+ * The node whose inside a variable declaration is visible from: the nearest block (or `for`
+ * statement, whose head the loop owns) for `const` and `let`, the nearest function for `var`.
+ */
+function scopeOfDeclaration(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	declaration: ts.VariableDeclaration,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	fn: SignatureDeclaration,
+): Node {
+	const blockScoped = !!(declaration.parent.flags & ts.NodeFlags.BlockScoped);
+	for (let current: Node | undefined = declaration.parent; current; current = current.parent) {
+		if (current === fn || isFunctionLike(current)) {
+			return current;
+		}
+		if (
+			blockScoped &&
+			(isBlock(current) ||
+				isCaseBlock(current) ||
+				isForStatement(current) ||
+				isForInStatement(current) ||
+				isForOfStatement(current))
+		) {
+			return current;
+		}
+	}
+	return fn;
+}
+
+/** Whether `node` is inside `scope`. */
+function isInside(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: Node,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	scope: Node,
+): boolean {
+	for (let current: Node | undefined = node.parent; current; current = current.parent) {
+		if (current === scope) {
+			return true;
+		}
+	}
+	return false;
 }
 
 function unwrap(

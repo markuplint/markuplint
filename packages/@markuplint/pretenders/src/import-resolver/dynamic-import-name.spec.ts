@@ -245,6 +245,12 @@ describe('the dynamic imports that the two readers of a script bind', () => {
 	])('agree for %s', async (_, code) => {
 		expect(await parseImports(code)).toStrictEqual(collectImportBindings(sourceFile(code)));
 	});
+
+	test('keeps an import that the lexer reports where the parser found no call and a syntax error', async () => {
+		expect(await parseImports("let t: typeof import('./a');\nconst = ;")).toMatchObject([
+			{ source: './a', type: 'dynamic' },
+		]);
+	});
 });
 
 describe('a variable that a `.then` callback assigns the module to', () => {
@@ -317,6 +323,7 @@ describe('a variable that a `.then` callback assigns the module to', () => {
 		['a destructuring assignment in a `for…of` head', assign('let Item;\nfor ([Item] of l) {}')],
 		['a logical assignment', assign('let Item;\nItem &&= Other;')],
 		['an assignment to a parenthesized target', assign('let Item;\n(Item as any) = Other;')],
+		['an assignment to a non-null target', assign('let Item;\nItem! = Other;')],
 		['a prefix decrement', assign('let Item;\n--Item;')],
 		['a postfix decrement', assign('let Item;\nItem--;')],
 		['an error callback as a second argument', assign('let Item;', 'm => { Item = m.default }, onError')],

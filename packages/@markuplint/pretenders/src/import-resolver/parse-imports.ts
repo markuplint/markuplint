@@ -230,7 +230,7 @@ function parseWithoutSyntaxError(source: string, scriptKind: ts.ScriptKind): ts.
  * Every call is in the map, with an empty list when it is assigned to nothing. The lexer reports
  * the `import('./a')` of a type, `typeof import('./a')`, as a dynamic import too, though it loads
  * nothing and is no call ({@link forEachDynamicImportCall}): a position that is not in the map is
- * one of those, so the caller leaves it out.
+ * one of those, so the caller leaves it out, unless the parser found a syntax error in the source.
  */
 function scanDynamicImports(
 	source: string,
@@ -279,6 +279,7 @@ export async function parseImports(
 
 	const bindings: ImportBinding[] = [];
 	let callNames: ReadonlyMap<number, readonly DynamicImportName[]> | undefined;
+	let cleanParse: boolean | undefined;
 
 	for (const imp of imports) {
 		if (imp.type === 'import-meta') {
@@ -305,12 +306,16 @@ export async function parseImports(
 			// variable (`const UI = await import('./ui')`) is a `type: 'namespace'` binding.
 			callNames ??= scanDynamicImports(source, scriptKind);
 			const names = callNames.get(imp.importStart);
-			// No call there: a type (`typeof import('./Item.svelte')`) loads nothing, as the syntax
-			// tree reader knows.
 			if (!names) {
-				continue;
+				// No call there. A type (`typeof import('./Item.svelte')`) loads nothing, as the syntax
+				// tree reader knows. But when the parser found a syntax error it may have recovered
+				// to something else than the lexer read, so the import is kept as a bare one then.
+				cleanParse ??= parseWithoutSyntaxError(source, scriptKind) !== null;
+				if (cleanParse) {
+					continue;
+				}
 			}
-			bindings.push(...dynamicBindings(names, imp.specifier));
+			bindings.push(...dynamicBindings(names ?? [], imp.specifier));
 			continue;
 		}
 
