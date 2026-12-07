@@ -49,6 +49,31 @@ describe('detectElementType', () => {
 	});
 
 	test.each([
+		['Foo', '/^\\p{Lu}/u', 'authored'],
+		['foo', '/^\\p{Lu}/u', 'html'],
+		['Foo', '/^foo$/gi', 'authored'],
+	])('<%s> to %j reads every flag of a regular expression literal: %s', (name, pattern, expected) => {
+		expect(detectElementType(name, pattern)).toBe(expected);
+	});
+
+	test('a pattern with the g flag keeps no lastIndex from one element to the next (a guard against reusing one RegExp)', () => {
+		expect(detectElementType('Foo', '/^Foo$/g')).toBe('authored');
+		expect(detectElementType('Foo', '/^Foo$/g')).toBe('authored');
+	});
+
+	test('a RegExp with the g flag keeps no lastIndex from one element to the next, and the RegExp of the caller is not written to', () => {
+		const pattern = /^Foo$/g;
+		expect(detectElementType('Foo', pattern)).toBe('authored');
+		expect(detectElementType('Foo', pattern)).toBe('authored');
+		expect(pattern.lastIndex).toBe(0);
+	});
+
+	test('an invalid regular expression literal throws on every call', () => {
+		expect(() => detectElementType('Foo', '/(/')).toThrow('Invalid regular expression literal "/(/"');
+		expect(() => detectElementType('Foo', '/(/')).toThrow('Invalid regular expression literal "/(/"');
+	});
+
+	test.each([
 		['Foo', /^[A-Z]/, 'authored'],
 		['foo', /^[A-Z]/, 'html'],
 		['foo', (name: string) => name === 'foo', 'authored'],
