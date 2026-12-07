@@ -3,6 +3,53 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+### Bug Fixes
+
+* build the Docker image on Node.js 26 ([98d02d1](https://github.com/markuplint/markuplint/commit/98d02d1a96dcf976351111d5fbf4073a3a64dc93))
+* **file-resolver:** read the keys of parser and specs with regexParser ([18e01ec](https://github.com/markuplint/markuplint/commit/18e01eccaecc14ae2a1da7c9ff25b9633daf8ced))
+* **html-spec:** cite the maintained SVG drafts at w3c.github.io/svgwg ([7a363da](https://github.com/markuplint/markuplint/commit/7a363dab9c0a870b678dcb26b49e5b9b18df19ea)), closes [#5056](https://github.com/markuplint/markuplint/issues/5056)
+* **html-spec:** flag the SVG presentation attributes and leave fill of animate to its animation ([ee8d559](https://github.com/markuplint/markuplint/commit/ee8d5598cf16d7c0eea2d9f2c2b02eaf8a613e0e)), closes [#5094](https://github.com/markuplint/markuplint/issues/5094)
+* **html-spec:** follow SVG 2 where the 60 sections of the moved citations differ from the data ([beb9088](https://github.com/markuplint/markuplint/commit/beb90885c8a53e14bd9e32445878fcf56362329c)), closes [#5067](https://github.com/markuplint/markuplint/issues/5067)
+* **markuplint:** report an invalid regular expression literal as an error of the file ([3dcfcf5](https://github.com/markuplint/markuplint/commit/3dcfcf5294ca225c21e8c8fb5edd9154a613af05))
+* **ml-spec:** apply framework #extends on every namespace ([455bed3](https://github.com/markuplint/markuplint/commit/455bed317a5601284067324b0e51c99827fcc89d))
+* **ml-spec:** cite the maintained SVG 2 draft at w3c.github.io/svgwg ([9e8de75](https://github.com/markuplint/markuplint/commit/9e8de7552051f146f1f1e2b2381681b63d734a0d)), closes [#5056](https://github.com/markuplint/markuplint/issues/5056)
+* **ml-spec:** do not take a key of the object prototype for a heading rank ([92d77d4](https://github.com/markuplint/markuplint/commit/92d77d45ec964660ba23e02042ac38c01389ed20))
+* **ml-spec:** read an offset the markup does not tell as unknown in the heading level ([d3fcdac](https://github.com/markuplint/markuplint/commit/d3fcdac827785e6933339d5d5b8c6f654546972c))
+* **parser-utils:** read authoredElementName with regexParser and compile each pattern once ([f5d76d3](https://github.com/markuplint/markuplint/commit/f5d76d3a3bb64084f62f402a8cc4c4da5ba341ec))
+* **pretenders:** do not name a dynamic import after an exported variable a .then assigns ([f7def63](https://github.com/markuplint/markuplint/commit/f7def63642c51c75b324d2c3c27e3fd2a5a8ba40))
+* **pretenders:** read patterns with regexParser and reset lastIndex of every reused RegExp ([f424665](https://github.com/markuplint/markuplint/commit/f424665dcd9454eebae48bfaf3cd06deb95c784e))
+* **pretenders:** read the implementation of an overloaded render and the own this of a class ([1aff798](https://github.com/markuplint/markuplint/commit/1aff7981149b5c653368c388d57133cf3c62aeb6))
+* **pretenders:** treat every export of a variable as a prop and share the import walker ([190d1cb](https://github.com/markuplint/markuplint/commit/190d1cbe0fea80b3e825100900db30015553c89d))
+* **pretenders:** trust a prop of a class only inside the scope that declares it ([156524a](https://github.com/markuplint/markuplint/commit/156524a6b9db9ffc5ea420c270e266ddd2ed2f33))
+* **rules:** accept /pattern/flags in attr-order, reject non-feature ignoreFeatures keys ([9931973](https://github.com/markuplint/markuplint/commit/993197325e87c4c15c0a572b93f85d6febd70fe0))
+* **rules:** accept the CSS-wide keywords on the SVG presentation attributes ([52e2b72](https://github.com/markuplint/markuplint/commit/52e2b7248d34742d4420ca76fbbb960272a20e69)), closes [#5093](https://github.com/markuplint/markuplint/issues/5093)
+* **rules:** do not report the value of an inherited SVG presentation attribute as the default ([6b894a6](https://github.com/markuplint/markuplint/commit/6b894a669b0ca375b3a610b84c95a53fc5c94ad4))
+* **rules:** read an offset the markup does not tell in the heading rules ([3a529f6](https://github.com/markuplint/markuplint/commit/3a529f67c9778702338371e9320e4bdb8bc6fa8f)), closes [#5085](https://github.com/markuplint/markuplint/issues/5085) [#5086](https://github.com/markuplint/markuplint/issues/5086)
+* **rules:** read the heading levels a run-time offset may give in the heading rules ([30d3480](https://github.com/markuplint/markuplint/commit/30d34804c0dacada6a7ec84e4021295f588f22fe)), closes [#5073](https://github.com/markuplint/markuplint/issues/5073) [#5073](https://github.com/markuplint/markuplint/issues/5073)
+* **selector:** read a regexSelector with regexParser and keep the flags that are written ([b8a85f1](https://github.com/markuplint/markuplint/commit/b8a85f15a448b3fb6379207640c210fdb464facb))
+* **selector:** reject arguments that pseudo-classes do not accept, and read unknown heading levels ([93d5c3a](https://github.com/markuplint/markuplint/commit/93d5c3a5b6274745a0abde7a7def3a14f1f60add)), closes [#5071](https://github.com/markuplint/markuplint/issues/5071) [#5072](https://github.com/markuplint/markuplint/issues/5072) [#5074](https://github.com/markuplint/markuplint/issues/5074) [#5073](https://github.com/markuplint/markuplint/issues/5073) [#5071](https://github.com/markuplint/markuplint/issues/5071) [#5072](https://github.com/markuplint/markuplint/issues/5072) [#5073](https://github.com/markuplint/markuplint/issues/5073) [#5074](https://github.com/markuplint/markuplint/issues/5074)
+* **types:** cite the maintained SVG drafts and the keySplines section ([e727c7f](https://github.com/markuplint/markuplint/commit/e727c7fbbdc742b884d6ff81557f754f48ffff2e)), closes [#5056](https://github.com/markuplint/markuplint/issues/5056)
+* **types:** read the flags of a pattern literal as regexParser does ([1a439e1](https://github.com/markuplint/markuplint/commit/1a439e1ee26696ffbceb1e3102a38c27e82e9977))
+* watch the csstree syntax reference and the maintained SVG drafts ([1cd41f9](https://github.com/markuplint/markuplint/commit/1cd41f90404670846a62354eea5e7171751be9e0)), closes [#4565](https://github.com/markuplint/markuplint/issues/4565) [#5056](https://github.com/markuplint/markuplint/issues/5056)
+
+### Features
+
+* **github:** follow moved citations, upstream proposals and property definitions in the spec watch ([442f674](https://github.com/markuplint/markuplint/commit/442f674d12cb815c639f9614a49f6bd177424156)), closes [#5067](https://github.com/markuplint/markuplint/issues/5067) [#5008](https://github.com/markuplint/markuplint/issues/5008) [#5009](https://github.com/markuplint/markuplint/issues/5009) [#5010](https://github.com/markuplint/markuplint/issues/5010) [#5011](https://github.com/markuplint/markuplint/issues/5011) [#2069](https://github.com/markuplint/markuplint/issues/2069) [#5014](https://github.com/markuplint/markuplint/issues/5014)
+* **html-spec:** add referrerpolicy to the SVG image and script elements ([35aa52c](https://github.com/markuplint/markuplint/commit/35aa52c300d8dca038505ffd0dcaaa9465dc9bce)), closes [#5045](https://github.com/markuplint/markuplint/issues/5045) [#4788](https://github.com/markuplint/markuplint/issues/4788)
+* **html-spec:** align customizable select content models with HTML LS ([d9e574a](https://github.com/markuplint/markuplint/commit/d9e574a8e6739f0fc783a66574203472e093bc53))
+* **ml-core:** add MLElement#mayHaveUnknownAttribute and mark the content of a template element ([1cac9ae](https://github.com/markuplint/markuplint/commit/1cac9ae7e4085e9f8d4ff44bb43c6fcfefa4e6e2))
+* **ml-spec:** add getPossibleHeadingLevels for a heading offset known only at run time ([b0e4635](https://github.com/markuplint/markuplint/commit/b0e4635cf16b8e1c7747e4648bd40ed2170bfcb5)), closes [#5085](https://github.com/markuplint/markuplint/issues/5085) [#5086](https://github.com/markuplint/markuplint/issues/5086) [#5073](https://github.com/markuplint/markuplint/issues/5073)
+* **ml-spec:** add the inherited flag to the attribute spec ([bc94b13](https://github.com/markuplint/markuplint/commit/bc94b13194e9db894fe6d195426733009d3eac55))
+* **ml-spec:** add the presentationAttribute flag to the attribute data ([42d6166](https://github.com/markuplint/markuplint/commit/42d616678beb223408721eb1b8ab5574db5038bc))
+* **pretenders:** name a dynamic import after the variable a `.then` callback assigns it to ([1eeca5c](https://github.com/markuplint/markuplint/commit/1eeca5cae0d249a03cbaebc020d74e8a9caa828b))
+* **pretenders:** read the render of a React class component as the element it pretends to be ([5a364c0](https://github.com/markuplint/markuplint/commit/5a364c0e86b65fface5019b73f5ce8e2b9cccbd3)), closes [#4290](https://github.com/markuplint/markuplint/issues/4290)
+* **selector:** read each pseudo-class once and support :heading and :heading() ([041bfec](https://github.com/markuplint/markuplint/commit/041bfec1e76dcf9aff44575dec39309a5f07fbf9)), closes [#4573](https://github.com/markuplint/markuplint/issues/4573) [#5012](https://github.com/markuplint/markuplint/issues/5012)
+* **shared:** make regexParser the one reader of /pattern/flags and reject an invalid literal ([8f748c3](https://github.com/markuplint/markuplint/commit/8f748c308646f9493eebbbfc314ea43fa09798e3))
+* **types:** add types that refuse the negative values SVG 2 does not allow ([cda0f1b](https://github.com/markuplint/markuplint/commit/cda0f1baaeabc78a17cbd9af6e0129b4406c8015))
+
+
 # [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
 
 ### Bug Fixes

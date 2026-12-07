@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+### Bug Fixes
+
+* **selector:** read a regexSelector with regexParser and keep the flags that are written ([b8a85f1](https://github.com/markuplint/markuplint/commit/b8a85f15a448b3fb6379207640c210fdb464facb))
+* **selector:** reject arguments that pseudo-classes do not accept, and read unknown heading levels ([93d5c3a](https://github.com/markuplint/markuplint/commit/93d5c3a5b6274745a0abde7a7def3a14f1f60add)), closes [#5071](https://github.com/markuplint/markuplint/issues/5071) [#5072](https://github.com/markuplint/markuplint/issues/5072) [#5074](https://github.com/markuplint/markuplint/issues/5074) [#5073](https://github.com/markuplint/markuplint/issues/5073) [#5071](https://github.com/markuplint/markuplint/issues/5071) [#5072](https://github.com/markuplint/markuplint/issues/5072) [#5073](https://github.com/markuplint/markuplint/issues/5073) [#5074](https://github.com/markuplint/markuplint/issues/5074)
+
+### Features
+
+* **selector:** read each pseudo-class once and support :heading and :heading() ([041bfec](https://github.com/markuplint/markuplint/commit/041bfec1e76dcf9aff44575dec39309a5f07fbf9)), closes [#4573](https://github.com/markuplint/markuplint/issues/4573) [#5012](https://github.com/markuplint/markuplint/issues/5012)
+
+
 # [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
 
 **Note:** Version bump only for package @markuplint/selector

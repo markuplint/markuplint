@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+### Features
+
+* **ml-core:** add MLElement#mayHaveUnknownAttribute and mark the content of a template element ([1cac9ae](https://github.com/markuplint/markuplint/commit/1cac9ae7e4085e9f8d4ff44bb43c6fcfefa4e6e2))
+
+
 # [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
 
 **Note:** Version bump only for package @markuplint/ml-core

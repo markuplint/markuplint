@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+### Bug Fixes
+
+* **pretenders:** do not name a dynamic import after an exported variable a .then assigns ([f7def63](https://github.com/markuplint/markuplint/commit/f7def63642c51c75b324d2c3c27e3fd2a5a8ba40))
+* **pretenders:** read patterns with regexParser and reset lastIndex of every reused RegExp ([f424665](https://github.com/markuplint/markuplint/commit/f424665dcd9454eebae48bfaf3cd06deb95c784e))
+* **pretenders:** read the implementation of an overloaded render and the own this of a class ([1aff798](https://github.com/markuplint/markuplint/commit/1aff7981149b5c653368c388d57133cf3c62aeb6))
+* **pretenders:** treat every export of a variable as a prop and share the import walker ([190d1cb](https://github.com/markuplint/markuplint/commit/190d1cbe0fea80b3e825100900db30015553c89d))
+* **pretenders:** trust a prop of a class only inside the scope that declares it ([156524a](https://github.com/markuplint/markuplint/commit/156524a6b9db9ffc5ea420c270e266ddd2ed2f33))
+
+### Features
+
+* **pretenders:** name a dynamic import after the variable a `.then` callback assigns it to ([1eeca5c](https://github.com/markuplint/markuplint/commit/1eeca5cae0d249a03cbaebc020d74e8a9caa828b))
+* **pretenders:** read the render of a React class component as the element it pretends to be ([5a364c0](https://github.com/markuplint/markuplint/commit/5a364c0e86b65fface5019b73f5ce8e2b9cccbd3)), closes [#4290](https://github.com/markuplint/markuplint/issues/4290)
+
+
 # [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
 
 ### Bug Fixes

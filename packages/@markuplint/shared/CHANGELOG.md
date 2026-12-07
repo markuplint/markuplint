@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+### Features
+
+* **shared:** make regexParser the one reader of /pattern/flags and reject an invalid literal ([8f748c3](https://github.com/markuplint/markuplint/commit/8f748c308646f9493eebbbfc314ea43fa09798e3))
+
+
 # [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
 
 ### Bug Fixes

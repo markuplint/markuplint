@@ -1,6 +1,6 @@
 {
 	"name": "@markuplint/file-resolver",
-	"version": "5.8.0",
+	"version": "5.9.0",
 	"description": "The file resolver of markuplint",
 	"repository": {
 		"type": "git",
@@ -28,7 +28,7 @@
 		"clean": "tsc --build --clean"
 	},
 	"devDependencies": {
-		"@markuplint/pretenders": "5.8.0",
+		"@markuplint/pretenders": "5.9.0",
 		"@types/node": "24.19.4"
 	},
 	"peerDependencies": {
@@ -40,14 +40,14 @@
 		}
 	},
 	"dependencies": {
-		"@markuplint/html-parser": "5.8.0",
+		"@markuplint/html-parser": "5.9.0",
 		"@markuplint/ml-ast": "5.7.0",
-		"@markuplint/ml-config": "5.8.0",
-		"@markuplint/ml-core": "5.8.0",
-		"@markuplint/ml-spec": "5.8.0",
-		"@markuplint/parser-utils": "5.8.0",
-		"@markuplint/selector": "5.8.0",
-		"@markuplint/shared": "5.7.0",
+		"@markuplint/ml-config": "5.9.0",
+		"@markuplint/ml-core": "5.9.0",
+		"@markuplint/ml-spec": "5.9.0",
+		"@markuplint/parser-utils": "5.9.0",
+		"@markuplint/selector": "5.9.0",
+		"@markuplint/shared": "5.9.0",
 		"cosmiconfig": "^10.0.1",
 		"debug": "^4.4.3",
 		"glob": "^14.0.7",
