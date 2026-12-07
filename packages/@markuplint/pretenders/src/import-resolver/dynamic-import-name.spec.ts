@@ -30,6 +30,19 @@ function firstCall(code: string) {
 	return call;
 }
 
+/** The last dynamic import call of the source. */
+function lastCall(code: string) {
+	let last: ts.CallExpression | undefined;
+	forEachDynamicImportCall(sourceFile(code), found => {
+		last = found;
+		return;
+	});
+	if (!last) {
+		throw new Error(`no dynamic import in: ${code}`);
+	}
+	return last;
+}
+
 /** The initializer of the first `const` of the source. */
 function initializerOf(code: string) {
 	const [statement] = sourceFile(code).statements;
@@ -203,8 +216,84 @@ describe('the dynamic imports that the two readers of a script bind', () => {
 		],
 		['an import whose specifier is not a string literal', 'const A = lazy(() => import(path));'],
 		['an `import.meta` read', 'const u = import.meta.url;'],
+		['a type-position `typeof import()`', "let t: typeof import('./a');"],
+		['a call next to a type-position import', "const A = lazy(() => import('./a'));\nlet t: typeof import('./b');"],
 		['two imports', "const A = lazy(() => import('./a'));\nconst B = lazy(() => import('./b'));"],
 	])('agree for %s', async (_, code) => {
 		expect(await parseImports(code)).toStrictEqual(collectImportBindings(sourceFile(code)));
+	});
+});
+
+describe('a variable that a `.then` callback assigns the module to (issue #4334)', () => {
+	const names = (code: string) => dynamicImportNames(firstCall(code));
+	const item = (importedName = 'default') => [{ localName: 'Item', importedName }];
+	const assign = (declaration: string, callback = 'm => { Item = m.default }') =>
+		`${declaration}\nimport('./a').then(${callback});`;
+
+	test.each([
+		['`let` without an initializer', assign('let Item;')],
+		['`var` without an initializer', assign('var Item;')],
+		['a type annotation', assign('let Item: Component | undefined;')],
+		['`null` as the initializer', assign('let Item = null;')],
+		['`undefined` as the initializer', assign('let Item = undefined;')],
+		['`$state()` as the initializer', assign('let Item = $state();')],
+		['`$state(null)` as the initializer', assign('let Item = $state(null);')],
+		['`$state(undefined)` with a type argument', assign('let Item = $state<Component | undefined>(undefined);')],
+		['`$state.raw(null)` as the initializer', assign('let Item = $state.raw(null);')],
+		['a function expression as the callback', assign('let Item;', 'function (m) { Item = m.default; }')],
+		['an expression body that assigns', assign('let Item;', 'm => (Item = m.default)')],
+		['a callback in a function', "let Item;\nfunction load() { import('./a').then(m => { Item = m.default }); }"],
+	])('is that variable as the default export, for %s', (_, code) => {
+		expect(names(code)).toStrictEqual(item());
+	});
+
+	test('is the export that the callback reads', () => {
+		expect(names(assign('let Item;', 'm => { Item = m.Y }'))).toStrictEqual(item('Y'));
+	});
+
+	test('is the export that a destructured parameter takes', () => {
+		expect(names(assign('let Item;', '({ Y }) => { Item = Y }'))).toStrictEqual(item('Y'));
+		expect(names(assign('let Item;', '({ default: C }) => { Item = C }'))).toStrictEqual(item());
+	});
+
+	test('is the whole module when the callback assigns the module itself', () => {
+		expect(names(assign('let Item;', 'm => { Item = m }'))).toStrictEqual([
+			{ localName: 'Item', importedName: '*', type: 'namespace' },
+		]);
+	});
+
+	test.each([
+		['a second assignment', assign('let Item;\nItem = Other;')],
+		['a compound assignment', assign('let Item;\nItem ||= Other;')],
+		['an array destructuring assignment', assign('let Item;\n[Item] = list;')],
+		['an object destructuring assignment', assign('let Item;\n({ Item } = obj);')],
+		['an increment', assign('let Item;\nItem++;')],
+		['a `for…of` head', assign('let Item;\nfor (Item of list) {}')],
+		['another statement in the callback', assign('let Item;', 'm => { init(); Item = m.default }')],
+		['an initializer that is a component', assign('let Item = Fallback;')],
+		['a `$state` that holds a component', assign('let Item = $state(Fallback);')],
+		['a value that is one of two', assign('let Item;', 'm => { Item = cond ? m.default : Other }')],
+		['a computed member', assign('let Item;', "m => { Item = m['default'] }")],
+		['a member of an object', assign('const o = {};', 'm => { o.Item = m.default }')],
+		['a parameter of that name', "function f(Item) { import('./a').then(m => { Item = m.default }); }"],
+		['a name that no scope declares', "import('./a').then(m => { Item = m.default });"],
+	])('is none for %s', (_, code) => {
+		expect(names(code)).toStrictEqual([]);
+	});
+
+	test('is none for two callbacks that assign the same variable', () => {
+		const code = [
+			'let Item;',
+			"import('./a').then(m => { Item = m.default });",
+			"import('./b').then(m => { Item = m.default });",
+		].join('\n');
+		expect(names(code)).toStrictEqual([]);
+		expect(dynamicImportNames(lastCall(code))).toStrictEqual([]);
+	});
+
+	test('is unchanged for a `.then` that returns the export', () => {
+		expect(names("const A = lazy(() => import('./a').then(m => { return m.B; }));")).toStrictEqual([
+			{ localName: 'A', importedName: 'B' },
+		]);
 	});
 });

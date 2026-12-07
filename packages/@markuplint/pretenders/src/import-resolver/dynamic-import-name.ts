@@ -106,6 +106,8 @@ const LOADER_MODULES: ReadonlySet<string> = new Set(['next/dynamic', '@loadable/
  *   is needed since the variable is bound to the export itself
  * - `const UI = await import('./a')` and `const UI = await import('./a').then(m => m)`: `UI` as
  *   the whole module (`importedName: '*'`, `type: 'namespace'`)
+ * - `let X; import('./a').then(m => { X = m.default })`: `X` as `default`, for a variable that holds
+ *   nothing until the callback assigns it and is written nowhere else ({@link assignedByThen})
  *
  * None for any other shape (a call that is not a loader, one that is not the initializer of a
  * variable, a `.then` that does more than read one export, a function that does more than return
@@ -127,7 +129,8 @@ export function dynamicImportNames(
 	if (thenCall) {
 		const exportName = namedExportOfThen(thenCall);
 		if (exportName === null) {
-			return [];
+			const assignedTo = assignedByThen(thenCall);
+			return assignedTo ? [assignedTo] : [];
 		}
 		importedName = exportName;
 		loaded = thenCall;
@@ -607,17 +610,63 @@ function callsTaking(held: Held, visiting: Set<Binding>): ts.CallExpression[] {
  * followed. A `const` and a function that is declared and never assigned are not.
  */
 function isReassigned(held: Held): boolean {
-	return referencesTo(held).some(reference => {
-		const target = outer(reference);
-		const parent = target.parent;
+	return referencesTo(held).some(isWrittenTo);
+}
+
+/**
+ * Whether the reference is written to, not read: the target of an assignment (`x = …`, `x ||= …`),
+ * of a destructuring assignment (`[x] = …`, `({ x } = …`, `({ y: x } = …)`, and `...x` in one), of an
+ * increment or decrement (`x++`), or the head of a `for…in` / `for…of` (`for (x of …)`). The
+ * initializer of a declaration (`let x = …`) is no write: a binding carries it.
+ */
+function isWrittenTo(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	reference: ts.Identifier,
+): boolean {
+	let target: ts.Node = outer(reference);
+	let parent = target.parent;
+	if (!parent) {
+		return false;
+	}
+	if (ts.isBinaryExpression(parent) && parent.left === target) {
 		return (
-			!!parent &&
-			ts.isBinaryExpression(parent) &&
-			parent.left === target &&
 			parent.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
 			parent.operatorToken.kind <= ts.SyntaxKind.LastAssignment
 		);
-	});
+	}
+	if (
+		(ts.isPrefixUnaryExpression(parent) || ts.isPostfixUnaryExpression(parent)) &&
+		(parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken)
+	) {
+		return true;
+	}
+
+	// A name inside an array or an object literal is a target when the literal is one, that is when
+	// it is the left of an assignment or the head of a loop, or an element of a literal that is.
+	while (
+		ts.isSpreadElement(parent) ||
+		ts.isSpreadAssignment(parent) ||
+		ts.isArrayLiteralExpression(parent) ||
+		ts.isObjectLiteralExpression(parent) ||
+		(ts.isPropertyAssignment(parent) && parent.initializer === target) ||
+		(ts.isShorthandPropertyAssignment(parent) && parent.name === target)
+	) {
+		target = outer(parent);
+		const next = target.parent;
+		if (!next) {
+			return false;
+		}
+		if (ts.isBinaryExpression(next) && next.left === target) {
+			return next.operatorToken.kind === ts.SyntaxKind.EqualsToken;
+		}
+		parent = next;
+	}
+	return (ts.isForOfStatement(parent) || ts.isForInStatement(parent)) && parent.initializer === target;
+}
+
+/** The number of writes to the name that {@link isWrittenTo} finds in the file. */
+function writesTo(held: Held): number {
+	return referencesTo(held).filter(isWrittenTo).length;
 }
 
 /** The variable that the reference initializes (`again` of `const again = load`). */
@@ -1419,6 +1468,129 @@ function declaredName(
 		!loaderBodyOf(holder)
 		? { localName: holder.name.text, importedName: access.name.text }
 		: null;
+}
+
+/**
+ * Names an import after the variable that a `.then` callback assigns the module to, with no loader
+ * call: the variable is bound to the export the callback reads, as a static `import` binds it.
+ *
+ * - `let Item; import('./a').then(m => { Item = m.default })`: `Item` as `default`
+ * - `.then(m => { Item = m.Y })` and `.then(({ Y }) => { Item = Y })`: `Item` as `Y`
+ * - `.then(m => { Item = m })`: `Item` as the whole module, as a namespace
+ *
+ * The callback does nothing else: its body is the assignment, as a statement of a block or as the
+ * expression of an arrow function. The variable holds no component until then: it is declared
+ * without an initializer, or with `null`, `undefined` or Svelte 5's `$state()` / `$state(null)`
+ * (`$state.raw` too), which the assignment of Svelte 4 (`let Item`) became to update the view
+ * (https://svelte.dev/docs/svelte/$state), and this callback is the only write to it in the file
+ * ({@link writesTo}). A variable that is written elsewhere stands for more than one component, and
+ * which one a use sees is not known, so it is not named.
+ *
+ * @param thenCall - The `.then` call
+ * @returns The name to bind the import under, or `null`
+ */
+function assignedByThen(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	thenCall: ts.CallExpression,
+): DynamicImportName | null {
+	const callback = thenCallback(thenCall);
+	const parameter = callback?.parameters[0]?.name;
+	const assignment = callback && assignmentIn(callback);
+	if (!parameter || !assignment) {
+		return null;
+	}
+
+	const target = skipParentheses(assignment.left);
+	if (!ts.isIdentifier(target) || !isOnlyWrittenBy(target)) {
+		return null;
+	}
+
+	if (ts.isIdentifier(parameter) && identifierText(assignment.right) === parameter.text) {
+		return { localName: target.text, importedName: '*', type: 'namespace' };
+	}
+	const importedName = exportRead(parameter, assignment.right, false);
+	return importedName === null ? null : { localName: target.text, importedName };
+}
+
+/** The assignment `x = …` that the callback is: the one statement of its block, or its expression body. */
+function assignmentIn(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	callback: ts.ArrowFunction | ts.FunctionExpression,
+): ts.BinaryExpression | null {
+	const { body } = callback;
+	let expression: ts.Expression;
+	if (ts.isBlock(body)) {
+		const [only] = body.statements;
+		if (body.statements.length !== 1 || !only || !ts.isExpressionStatement(only)) {
+			return null;
+		}
+		expression = only.expression;
+	} else {
+		expression = body;
+	}
+	const assignment = skipParentheses(expression);
+	return ts.isBinaryExpression(assignment) && assignment.operatorToken.kind === ts.SyntaxKind.EqualsToken
+		? assignment
+		: null;
+}
+
+/**
+ * Whether the variable the identifier names holds no component but for the write that the identifier
+ * is: a plain variable (not a parameter, not a destructured name) whose initializer is none or holds
+ * nothing ({@link holdsNoValue}), and that is written exactly once in the file.
+ */
+function isOnlyWrittenBy(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	target: ts.Identifier,
+): boolean {
+	const binding = lookup(target);
+	return (
+		!!binding &&
+		binding.kind === 'variable' &&
+		binding.key === undefined &&
+		holdsNoValue(binding.initializer) &&
+		writesTo({ binding, name: target.text, root: target.getSourceFile() }) === 1
+	);
+}
+
+/**
+ * Whether an initializer holds nothing yet: there is none, or it is `null`, `undefined`, or a call of
+ * `$state` (or `$state.raw`) with none of them or one of those two.
+ */
+function holdsNoValue(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	initializer: ts.Expression | undefined,
+): boolean {
+	if (!initializer) {
+		return true;
+	}
+	const value = skipParentheses(initializer);
+	if (isNothing(value)) {
+		return true;
+	}
+	if (!ts.isCallExpression(value)) {
+		return false;
+	}
+	const callee = value.expression;
+	const isState =
+		(ts.isIdentifier(callee) && callee.text === '$state') ||
+		(ts.isPropertyAccessExpression(callee) &&
+			ts.isIdentifier(callee.expression) &&
+			callee.expression.text === '$state' &&
+			callee.name.text === 'raw');
+	const [argument, ...rest] = value.arguments;
+	return isState && rest.length === 0 && (!argument || isNothing(skipParentheses(argument)));
+}
+
+/** `null` or `undefined`. */
+function isNothing(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	expression: ts.Expression,
+): boolean {
+	return (
+		expression.kind === ts.SyntaxKind.NullKeyword ||
+		(ts.isIdentifier(expression) && expression.text === 'undefined')
+	);
 }
 
 function propertyKey(

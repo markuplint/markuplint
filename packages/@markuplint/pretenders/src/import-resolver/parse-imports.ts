@@ -221,17 +221,27 @@ function parseWithoutSyntaxError(source: string, scriptKind: ts.ScriptKind): ts.
 	return program.getSyntacticDiagnostics(sourceFile).length === 0 ? sourceFile : null;
 }
 
+/** What the TypeScript parser tells of the dynamic imports that es-module-lexer reports in a source. */
+interface DynamicImportsOfSource {
+	/** The names {@link dynamicImportNames} gives each call, by the position of its `import` keyword. */
+	readonly names: ReadonlyMap<number, readonly DynamicImportName[]>;
+	/** The ranges `[start, end)` of the type-position imports, `typeof import('./a')`, which are no call. */
+	readonly typeImports: readonly (readonly [number, number])[];
+}
+
 /**
  * The names {@link dynamicImportNames} gives the dynamic `import()` calls of `source`, by the
  * position of their `import` keyword, which is where es-module-lexer reports them (`importStart`).
  * es-module-lexer has no notion of what a call is assigned to, so the source is read once more,
  * with the TypeScript parser: it is done only for a source that has a dynamic import to name.
+ *
+ * The lexer reports the `import('./a')` of a type, `typeof import('./a')`, as a dynamic import too,
+ * though it loads nothing and is no call ({@link forEachDynamicImportCall}), so the ranges of those
+ * are returned for the caller to leave out.
  */
-function namesOfDynamicImports(
-	source: string,
-	scriptKind: ts.ScriptKind,
-): ReadonlyMap<number, readonly DynamicImportName[]> {
+function scanDynamicImports(source: string, scriptKind: ts.ScriptKind): DynamicImportsOfSource {
 	const names = new Map<number, readonly DynamicImportName[]>();
+	const typeImports: (readonly [number, number])[] = [];
 	const sourceFile = ts.createSourceFile('script', source, ts.ScriptTarget.Latest, true, scriptKind);
 
 	forEachDynamicImportCall(sourceFile, call => {
@@ -239,7 +249,15 @@ function namesOfDynamicImports(
 		return;
 	});
 
-	return names;
+	const visit = (node: ts.Node) => {
+		if (ts.isImportTypeNode(node)) {
+			typeImports.push([node.getStart(sourceFile), node.end]);
+		}
+		ts.forEachChild(node, visit);
+	};
+	visit(sourceFile);
+
+	return { names, typeImports };
 }
 
 /**
@@ -273,7 +291,7 @@ export async function parseImports(
 	}
 
 	const bindings: ImportBinding[] = [];
-	let namesByPosition: ReadonlyMap<number, readonly DynamicImportName[]> | undefined;
+	let dynamicImports: DynamicImportsOfSource | undefined;
 
 	for (const imp of imports) {
 		if (imp.type === 'import-meta') {
@@ -298,8 +316,13 @@ export async function parseImports(
 			// It has a local binding name only when it is assigned to one (see `dynamicImportNames`);
 			// otherwise we use '*' as a sentinel with `type: 'dynamic'`. The whole module read into a
 			// variable (`const UI = await import('./ui')`) is a `type: 'namespace'` binding.
-			namesByPosition ??= namesOfDynamicImports(source, scriptKind);
-			bindings.push(...dynamicBindings(namesByPosition.get(imp.importStart) ?? [], imp.specifier));
+			dynamicImports ??= scanDynamicImports(source, scriptKind);
+			const { names, typeImports } = dynamicImports;
+			// A type (`typeof import('./Item.svelte')`) loads nothing, as the syntax tree reader knows.
+			if (typeImports.some(([start, end]) => start <= imp.importStart && imp.importStart < end)) {
+				continue;
+			}
+			bindings.push(...dynamicBindings(names.get(imp.importStart) ?? [], imp.specifier));
 			continue;
 		}
 
