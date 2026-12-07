@@ -735,6 +735,11 @@
 			"text": "onanimationstart animationstart",
 			"updatedAt": "2026-11-14T07:25:37.005Z"
 		},
+		"https://drafts.csswg.org/css-cascade-5/#defaulting-keywords": {
+			"hash": "25767f7e11c8331d2d0d92e5d4af7e18040c6ed66e0b64ae60c32e4753af01ab",
+			"text": "Explicit Defaulting Several CSS-wide property values are defined below; declaring a property to have these values explicitly specifies a particular defaulting behavior.\nAs specified in CSS Values and Units [css-values-3], all CSS properties can accept these values.\nThe keywords revert, revert-layer, and revert-rule are cascade-dependent keywords; some contexts may restrict their use while allowing the other CSS-wide keywords.",
+			"updatedAt": "2026-12-07T12:20:51.252Z"
+		},
 		"https://drafts.csswg.org/css-color-4/#propdef-color": {
 			"hash": "a6a2a1ea3f1ca6be1b18f180d8dc37eaca8665cd59e85af0b1c1dded50bdae68",
 			"text": "Name: color Value: <color> Initial: CanvasText Applies to: all elements and text Inherited: yes Percentages: N/A Computed value: computed color, see resolving color values Canonical order: per grammar Animation type: by computed value type",
@@ -920,6 +925,11 @@
 			"text": "Consume an escaped code point This section describes how to consume an escaped code point.\nIt assumes that the U+005C REVERSE SOLIDUS (\\) has already been consumed and that the next input code point has already been verified to be part of a valid escape.\nIt will return a code point.\nConsume the next input code point.\nhex digit Consume as many hex digits as possible, but no more than 5.\nNote that this means 1-6 hex digits have been consumed in total.\nIf the next input code point is whitespace, consume it as well.\nInterpret the hex digits as a hexadecimal number.\nIf this number is zero, or is for a surrogate, or is greater than the maximum allowed code point, return U+FFFD REPLACEMENT CHARACTER (�).\nOtherwise, return the code point with that value.\nEOF This is a parse error.\nReturn U+FFFD REPLACEMENT CHARACTER (�).\nanything else Return the current input code point.\nTests escaped-eof.html (live test) (source)",
 			"updatedAt": "2026-11-27T12:10:47.705Z"
 		},
+		"https://drafts.csswg.org/css-syntax-3/#whitespace": {
+			"hash": "c3cfe2c3d48f7c6612f4a72d35d8c1bd244ed39f625c774137aaf3ba50def463",
+			"text": "whitespace A newline, U+0009 CHARACTER TABULATION, or U+0020 SPACE.\nTests whitespace.html (live test) (source)",
+			"updatedAt": "2026-12-07T12:20:51.252Z"
+		},
 		"https://drafts.csswg.org/css-text-3/#propdef-letter-spacing": {
 			"hash": "3e0faa791cc1db37e32cb9ba2542aae440903f96d90a28ba01b1e0635a48d39f",
 			"text": "Name: letter-spacing Value: normal | <length> Initial: normal Applies to: inline boxes and text Inherited: yes Percentages: n/a Computed value: an absolute length Canonical order: n/a Animation type: by computed value type",
@@ -974,6 +984,11 @@
 			"hash": "8948206230b7b637a81932658e19b5d4923e8193e5303d10acae6a2b799a2fa2",
 			"text": "Name: pointer-events Value: auto | none Initial: auto Applies to: all elements Inherited: yes Percentages: N/A Computed value: specified keyword Canonical order: per grammar Animation type: by computed value type",
 			"updatedAt": "2026-12-06T12:16:58.163Z"
+		},
+		"https://drafts.csswg.org/css-values-4/#common-keywords": {
+			"hash": "733c6f140650a39a53a601d3240e97ed37ad1aa73fd932905ad27707d55f21b3",
+			"text": "CSS-wide keywords: initial, inherit and unset As defined above, all properties accept the CSS-wide keywords, which represent value computations common to all CSS properties.\nThese keywords are normatively defined in the CSS Cascading and Inheritance Module.\nTests multicol-inherit-002.xht (live test) (source) multicol-rule-color-inherit-001.xht (live test) (source) multicol-rule-color-inherit-002.xht (live test) (source) units-008.xht (live test) (source) Other CSS specifications can define additional CSS-wide keywords.",
+			"updatedAt": "2026-12-07T12:20:51.252Z"
 		},
 		"https://drafts.csswg.org/css-writing-modes-3/#propdef-direction": {
 			"hash": "fee10b282c1404059746e737d6854c5aa1a13d5aab59168b99518b5df59d3369",
@@ -7475,11 +7490,6 @@
 			"text": "fy = \"<length>\" See ‘fx’.\ninitial value 50% Animatable yes If the element references an element that specifies a value for 'fy', then the value of 'fy' is inherited from the referenced element.",
 			"updatedAt": "2026-12-06T12:16:58.163Z"
 		},
-		"https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementGradientTransformAttribute": {
-			"hash": "546ffeebb67b54cd3076b550adc969fd4ac941e6f48d4949ab01a25a99ac47c8",
-			"text": "gradientTransform = \"<transform-list>\" Contains the definition of an optional additional transformation from the gradient coordinate system onto the target coordinate system (i.e., 'userSpaceOnUse' or 'objectBoundingBox').\nThis allows for things such as skewing the gradient.\nThis additional transformation matrix is post-multiplied to (i.e., inserted to the right of) any previously defined transformations, including the implicit transformation necessary to convert from object bounding box units to user coordinate system.\ninitial value identity transform Animatable yes",
-			"updatedAt": "2026-11-14T07:25:37.005Z"
-		},
 		"https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementGradientUnitsAttribute": {
 			"hash": "221216f1ca1a9c51d64aaca071553cf1a26d41878b62568fcc3623e85d671a9e",
 			"text": "gradientUnits = \"userSpaceOnUse | objectBoundingBox\" Defines the coordinate system for attributes ‘cx’, ‘cy’, ‘r’, ‘fx’, ‘fy’, and ‘fr’.\ninitial value objectBoundingBox Animatable yes userSpaceOnUse If gradientUnits=\"userSpaceOnUse\", ‘cx’, ‘cy’, ‘r’, ‘fx’, ‘fy’, and ‘fr’ represent values in the coordinate system that results from taking the current user coordinate system in place at the time when the gradient element is referenced (i.e., the user coordinate system for the element referencing the gradient element via a fill or stroke property) and then applying the transform specified by attribute ‘gradientTransform’.\nPercentages represent values relative to the current SVG viewport.\nobjectBoundingBox If gradientUnits=\"objectBoundingBox\", the user coordinate system for attributes ‘cx’, ‘cy’, ‘r’, ‘fx’, ‘fy’, and ‘fr’ is established using the bounding box of the element to which the gradient is applied (see Object bounding box units) and then applying the transform specified by attribute ‘gradientTransform’.\nPercentages represent values relative to the bounding box for the object.\nWhen gradientUnits=\"objectBoundingBox\" and ‘gradientTransform’ is the identity matrix, then the rings of the radial gradient are circular with respect to the object bounding box space (i.e., the abstract coordinate system where (0,0) is at the top/left of the object bounding box and (1,1) is at the bottom/right of the object bounding box).\nWhen the object’s bounding box is not square, the rings that are conceptually circular within object bounding box space will render as elliptical due to application of the non-uniform scaling transformation from bounding box space to user coordinate system.",
@@ -7694,6 +7704,11 @@
 			"hash": "0396abe0ba8e1ef043b11bec5e995cafa3e8c576aaf3cbfc8ee2167baa9106fa",
 			"text": "class set of space-separated tokens [HTML] (none) yes",
 			"updatedAt": "2026-11-14T07:25:37.005Z"
+		},
+		"https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes": {
+			"hash": "26462281b6bd76a8c391ce104edc63cad097edd34437d504f41b9870978ee5bd",
+			"text": "Presentation attributes Some styling properties can be specified not only in style sheets and ‘style’ attributes, but also in presentation attributes.\nThese are attributes whose name matches (or is similar to) a given CSS property and whose value is parsed as a value of that property.\nPresentation attributes contribute to the author level of the cascade, followed by all other author-level style sheets, and have specificity 0.\nSince presentation attributes are parsed as CSS values, not declarations, an !important declaration within a presentation attribute will cause it to have an invalid value.\nSee Attribute syntax for details on how presentation attributes are parsed.\nNot all style properties that can affect SVG rendering have a corresponding presentation attribute.\nOther attributes (which happen to share the name of a style property) must not be parsed as a presentation attribute and must not affect CSS cascading and inheritance.\nAlso, only elements in the SVG namespace support presentation attributes.\nMost SVG presentation attributes may be specified on any element in the SVG namespace where there is not a name clash with an existing attribute.\nHowever, the geometry properties only have equivalent presentation attributes on designated elements.\nAttributes of the same name on other elements must not affect CSS cascading and inheritance.\nExcept as noted in the table for the transform presentation attributes, the presentation attribute name is the same as the property name, in lower-case letters.\nProperties with a presentation attribute Elements that support the presentation attribute cx, cy ‘circle’ and ‘ellipse’ height, width, x, y ‘foreignObject’, ‘image’, ‘rect’, ‘svg’, ‘symbol’, and ‘use’ r ‘circle’ rx, ry ‘ellipse’ and ‘rect’ d ‘path’ fill Any element in the SVG namespace except for animation elements, which have a different ‘fill’ attribute.\ntransform For historical reasons, the transform property gets represented by different presentation attributes depending on the SVG element it applies to: transform Any element in the SVG namespace with the exception of the ‘pattern’, ‘linearGradient’ and ‘radialGradient’ elements.\n‘patternTransform’ ‘pattern’.\n‘patternTransform’ gets mapped to the transform CSS property [css-transforms-1].\n‘gradientTransform’ ‘linearGradient’ and ‘radialGradient’ elements.\n‘gradientTransform’ gets mapped to the transform CSS property [css-transforms-1].\nalignment-baseline, baseline-shift, clip-path, clip-rule, color, color-interpolation, color-interpolation-filters, cursor, direction, display, dominant-baseline, fill-opacity, fill-rule, filter, flood-color, flood-opacity, font-family, font-size, font-size-adjust, font-stretch, font-style, font-variant, font-weight, glyph-orientation-vertical, image-rendering, letter-spacing, lighting-color, marker-end, marker-mid, marker-start, mask, mask-type, opacity, overflow, paint-order, pointer-events, shape-rendering, stop-color, stop-opacity, stroke, stroke-dasharray, stroke-dashoffset, stroke-linecap, stroke-linejoin, stroke-miterlimit, stroke-opacity, stroke-width, text-anchor, text-decoration, text-overflow, text-rendering, transform-origin, unicode-bidi, vector-effect, visibility, white-space, word-spacing, writing-mode Any element in the SVG namespace.\nNote that ‘cx’, ‘cy’, ‘r’, ‘x’, ‘y’, ‘width’ and ‘height’ attributes are not always presentation attributes.\nFor example, the ‘x’ attribute on ‘text’ and ‘tspan’ is not a presentation attribute for the x property, and the ‘r’ attribute on a ‘radialGradient’ is not a presentation attribute for the r property.\nIn the future, any new properties that apply to SVG content will not gain presentation attributes.\nTherefore, authors are suggested to use styling properties, either through inline ‘style’ properties or style sheets, rather than presentation attributes, for styling SVG content.\nAnimation of presentation attributes is equivalent to animating the corresponding property.",
+			"updatedAt": "2026-12-07T12:20:51.252Z"
 		},
 		"https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleAttribute": {
 			"hash": "6636069bd3deb713a415207cdd38379004311fc99f7e8e14cd5f4d7067e9b65f",
