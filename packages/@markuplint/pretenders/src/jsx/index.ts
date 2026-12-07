@@ -106,7 +106,7 @@ const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'sources' | 'depend
  *
  * Known limitation: a prop with a default value, an expression that does more than name
  * the prop, and a prop of a component that is not the first parameter of the function stay
- * `{ dynamic: true }`, so they are not validated.
+ * `{ expression }` (the code as it is written), so they are not validated.
  *
  * Supports:
  * - Function components (function declarations and arrow functions)
