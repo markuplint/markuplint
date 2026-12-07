@@ -111,9 +111,10 @@ const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'sources' | 'depend
  * Supports:
  * - Function components (function declarations and arrow functions)
  * - Class components: a class that extends `Component` or `PureComponent` (`React.Component` too)
- *   and has an instance `render`, a method or a property that holds a function. A class that
- *   extends anything else is none, as the scanner decides by syntax and cannot tell what it is
- *   (see `findClassRender`). The props are `this.props.x` and `const { x } = this.props` in `render`.
+ *   and has an instance `render`, a method or a property that holds a function. The base class is
+ *   recognized by its name alone, as a loader is; a class that extends any other name is none, as
+ *   the scanner decides by syntax and cannot tell what it is (see `findClassRender`). The props are
+ *   `this.props.x` and `const { x } = this.props` in `render`.
  * - Styled-components (`styled.element` tagged templates)
  * - HOC / wrapper function patterns
  * - Fragment and provider component transparency
@@ -234,7 +235,7 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 			/**
 			 * ```
 			 * class Component extends React.Component {...}
-			 * --------^
+			 * ------^
 			 * ```
 			 */
 			find(root, isClassDeclaration, define);

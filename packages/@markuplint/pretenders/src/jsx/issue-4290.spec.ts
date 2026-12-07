@@ -25,7 +25,7 @@ const IMG = { element: 'img', attrs: [{ name: 'src', value: 'x.png' }], slots: n
  * component; what it renders is read from the returns of `render`, as for a function component.
  * It is decided by syntax, as the scanner does not type-check.
  */
-describe('a class component (issue #4290)', () => {
+describe('a class component', () => {
 	test.each([
 		['a named export', 'export class Cls extends Component { render() { return <img src="x.png" />; } }'],
 		['`React.Component`', 'export class Cls extends React.Component { render() { return <img src="x.png" />; } }'],
@@ -50,6 +50,22 @@ describe('a class component (issue #4290)', () => {
 		[
 			'an overload signature of `render` before the implementation',
 			'export class Cls extends Component { render(): JSX.Element; render() { return <img src="x.png" />; } }',
+		],
+		[
+			'a `render` whose name is a string literal',
+			'export class Cls extends Component { \'render\'() { return <img src="x.png" />; } }',
+		],
+		[
+			'a `render` that is a function expression property',
+			'export class Cls extends Component { render = function () { return <img src="x.png" />; }; }',
+		],
+		[
+			'a `render` property that a type assertion wraps',
+			'export class Cls extends Component { render = (() => <img src="x.png" />) as () => JSX.Element; }',
+		],
+		[
+			'a decorated class',
+			'@observer\nexport class Cls extends Component { render() { return <img src="x.png" />; } }',
 		],
 		[
 			'a class expression assigned to a variable',
@@ -183,7 +199,7 @@ describe('a class component (issue #4290)', () => {
 			]);
 		});
 
-		test('a name that an arrow function takes from `this.props` is a prop of the component', async () => {
+		test('a name that an arrow function in `render` takes from `this.props` is trusted by syntax alone, wherever it is used', async () => {
 			const source = [
 				'export class Cls extends Component {',
 				'	render() {',
@@ -205,6 +221,49 @@ describe('a class component (issue #4290)', () => {
 			]);
 		});
 
+		test.each([
+			['the rest of a destructuring stays dynamic', 'const { a, ...rest } = this.props;', 'rest'],
+			['a nested pattern stays dynamic', 'const { a: { b } } = this.props;', 'b'],
+			[
+				'a name that `render` declares again in a block stays dynamic',
+				'const { label } = this.props;\n{ const label = 1; }',
+				'label',
+			],
+		])('%s', async (_, body, attr) => {
+			const source = `export class Cls extends Component {\n	render() {\n		${body}\n		return <button aria-label={${attr}} />;\n	}\n}`;
+			expect(named(await scan(source), 'Cls')).toMatchObject([
+				{ as: { element: 'button', attrs: [{ name: 'aria-label', value: { expression: attr } }] } },
+			]);
+		});
+
+		test.each([
+			['a string-literal property name', "const { 'data-x': dx } = this.props;", 'dx', 'data-x'],
+			['an optional chain', '', 'this.props?.label', 'label'],
+			['a type assertion on `this.props`', '', '(this.props as Props).label', 'label'],
+		])('a prop through %s is the attribute the usage site writes', async (_, body, attr, prop) => {
+			const source = `export class Cls extends Component {\n	render() {\n		${body}\n		return <button aria-label={${attr}} />;\n	}\n}`;
+			expect(named(await scan(source), 'Cls')).toMatchObject([
+				{
+					as: {
+						element: 'button',
+						attrs: [{ name: 'aria-label', value: { fromAttr: prop, omitIfMissing: true } }],
+					},
+				},
+			]);
+		});
+
+		test('`children` destructured from `this.props` is the slot, not an attribute', async () => {
+			const source = [
+				'export class Cls extends Component {',
+				'	render() {',
+				'		const { children } = this.props;',
+				'		return <div>{children}</div>;',
+				'	}',
+				'}',
+			].join('\n');
+			expect(named(await scan(source), 'Cls')).toMatchObject([{ as: { element: 'div', slots: true } }]);
+		});
+
 		test('branches of `render` that are different elements give no pretender', async () => {
 			const source =
 				'export class Cls extends Component { render() { return this.props.a ? <img /> : <input />; } }';
@@ -223,6 +282,20 @@ describe('a class component (issue #4290)', () => {
 				'a class that extends another library’s `Component`',
 				'export class Cls extends Preact.Component { render() { return <img src="x.png" />; } }',
 			],
+			[
+				'a class that extends `Component` under another name',
+				'import { Component as C } from \'react\';\nexport class Cls extends C { render() { return <img src="x.png" />; } }',
+			],
+			[
+				'a class that extends a member of a namespace import of react',
+				'import * as R from \'react\';\nexport class Cls extends R.Component { render() { return <img src="x.png" />; } }',
+			],
+			[
+				'a `static render`',
+				'export class Cls extends Component { static render() { return <img src="x.png" />; } }',
+			],
+			['a `render` that is only a signature', 'export class Cls extends Component { render(): JSX.Element; }'],
+			['an abstract `render`', 'export abstract class Cls extends Component { abstract render(): JSX.Element; }'],
 			[
 				'a class without `render`',
 				'export class Cls extends Component { view() { return <img src="x.png" />; } }',

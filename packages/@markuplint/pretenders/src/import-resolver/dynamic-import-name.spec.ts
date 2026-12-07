@@ -80,7 +80,7 @@ describe('forEachDynamicImportCall', () => {
 		expect(visitedSpecifiers(call)).toStrictEqual(['./a']);
 	});
 
-	test('stops at the first result that is not undefined, and returns it', () => {
+	test('stops at the first truthy result, and returns it', () => {
 		const seen: string[] = [];
 		const found = forEachDynamicImportCall(sourceFile("import('./a'); import('./b'); import('./c');"), call => {
 			const [specifier] = call.arguments;
@@ -92,8 +92,23 @@ describe('forEachDynamicImportCall', () => {
 		expect(seen).toStrictEqual(['./a', './b']);
 	});
 
-	test('returns undefined when no callback result is given', () => {
-		expect(forEachDynamicImportCall(sourceFile("import('./a');"), () => {})).toBeUndefined();
+	test('visits every call and returns undefined for a callback that returns nothing', () => {
+		let visited = 0;
+		const found = forEachDynamicImportCall(sourceFile("import('./a'); import('./b');"), () => {
+			visited++;
+		});
+		expect(found).toBeUndefined();
+		expect(visited).toBe(2);
+	});
+
+	test('does not stop at a falsy result', () => {
+		let visited = 0;
+		const found = forEachDynamicImportCall(sourceFile("import('./a'); import('./b');"), () => {
+			visited++;
+			return false;
+		});
+		expect(found).toBeUndefined();
+		expect(visited).toBe(2);
 	});
 
 	test.each([
@@ -219,12 +234,20 @@ describe('the dynamic imports that the two readers of a script bind', () => {
 		['a type-position `typeof import()`', "let t: typeof import('./a');"],
 		['a call next to a type-position import', "const A = lazy(() => import('./a'));\nlet t: typeof import('./b');"],
 		['two imports', "const A = lazy(() => import('./a'));\nconst B = lazy(() => import('./b'));"],
+		['a variable that a `.then` callback assigns', "let Item;\nimport('./a').then(m => { Item = m.default });"],
+		['a `.then` with a second argument', "let Item;\nimport('./a').then(m => { Item = m.default }, onError);"],
+		['a type import without `typeof`', "let t: import('./a').Foo;"],
+		['an indexed type import', "let t: typeof import('./a')['default'];"],
+		['a type import in a generic constraint', "function f<T extends typeof import('./a')>() {}"],
+		['an import and a type import of one module', "const p = import('./a') as Promise<typeof import('./a')>;"],
+		['an `import(` in a comment', "// import('./a')\nconst A = 1;"],
+		['an `import(` in a template literal', "const s = `import('./a')`;"],
 	])('agree for %s', async (_, code) => {
 		expect(await parseImports(code)).toStrictEqual(collectImportBindings(sourceFile(code)));
 	});
 });
 
-describe('a variable that a `.then` callback assigns the module to (issue #4334)', () => {
+describe('a variable that a `.then` callback assigns the module to', () => {
 	const names = (code: string) => dynamicImportNames(firstCall(code));
 	const item = (importedName = 'default') => [{ localName: 'Item', importedName }];
 	const assign = (declaration: string, callback = 'm => { Item = m.default }') =>
@@ -243,6 +266,12 @@ describe('a variable that a `.then` callback assigns the module to (issue #4334)
 		['a function expression as the callback', assign('let Item;', 'function (m) { Item = m.default; }')],
 		['an expression body that assigns', assign('let Item;', 'm => (Item = m.default)')],
 		['a callback in a function', "let Item;\nfunction load() { import('./a').then(m => { Item = m.default }); }"],
+		['a read into a variable', assign('let Item;\nconst x = Item;')],
+		['a read in an object literal', assign('let Item;\nconst o = { Item };')],
+		['a read in an array literal', assign('let Item;\nuse([Item]);')],
+		['a read in the source of a `for…of`', assign('let Item;\nfor (const a of [Item]) {}')],
+		['a read in a condition', assign('let Item;\nif (Item) {}')],
+		['a `for…of` variable of the same name in its own scope', assign('let Item;\nfor (const Item of list) {}')],
 	])('is that variable as the default export, for %s', (_, code) => {
 		expect(names(code)).toStrictEqual(item());
 	});
@@ -272,6 +301,25 @@ describe('a variable that a `.then` callback assigns the module to (issue #4334)
 		['another statement in the callback', assign('let Item;', 'm => { init(); Item = m.default }')],
 		['an exported `let`, which a parent passes', assign('export let Item;')],
 		['an exported `var`', assign('export var Item = null;')],
+		['an export statement before the callback', assign('let Item;\nexport { Item };')],
+		[
+			'an export statement after the callback',
+			"let Item;\nimport('./a').then(m => { Item = m.default });\nexport { Item };",
+		],
+		['an export under another name', assign('let Item;\nexport { Item as Other };')],
+		['an export as the default', assign('let Item;\nexport default Item;')],
+		['a `for…in` head', assign('let Item;\nfor (Item in o) {}')],
+		['a rest element of a destructuring assignment', assign('let Item;\n[...Item] = o;')],
+		['a nested array destructuring assignment', assign('let Item;\n[[Item]] = o;')],
+		['a nested object destructuring assignment', assign('let Item;\n({ a: [Item] } = o);')],
+		['a default value in an array destructuring assignment', assign('let Item;\n[Item = 1] = l;')],
+		['a default value in an object destructuring assignment', assign('let Item;\n({ a: Item = 1 } = o);')],
+		['a destructuring assignment in a `for…of` head', assign('let Item;\nfor ([Item] of l) {}')],
+		['a logical assignment', assign('let Item;\nItem &&= Other;')],
+		['an assignment to a parenthesized target', assign('let Item;\n(Item as any) = Other;')],
+		['a prefix decrement', assign('let Item;\n--Item;')],
+		['a postfix decrement', assign('let Item;\nItem--;')],
+		['an error callback as a second argument', assign('let Item;', 'm => { Item = m.default }, onError')],
 		['an initializer that is a component', assign('let Item = Fallback;')],
 		['a `$state` that holds a component', assign('let Item = $state(Fallback);')],
 		['a value that is one of two', assign('let Item;', 'm => { Item = cond ? m.default : Other }')],
@@ -293,9 +341,29 @@ describe('a variable that a `.then` callback assigns the module to (issue #4334)
 		expect(dynamicImportNames(lastCall(code))).toStrictEqual([]);
 	});
 
-	test('is unchanged for a `.then` that returns the export', () => {
+	test('is the export that a `.then` callback returns, for the variable the loader is assigned to', () => {
 		expect(names("const A = lazy(() => import('./a').then(m => { return m.B; }));")).toStrictEqual([
 			{ localName: 'A', importedName: 'B' },
 		]);
+	});
+});
+
+describe('a loader function held in a variable that is written after its declaration', () => {
+	const names = (code: string) => dynamicImportNames(firstCall(code));
+	const declare = (write: string) => `let load = () => import('./a');\n${write}\nconst A = lazy(load);`;
+
+	test('is followed while nothing writes the variable', () => {
+		expect(names(declare(''))).toStrictEqual([{ localName: 'A', importedName: 'default' }]);
+	});
+
+	test.each([
+		['an assignment', 'load = other;'],
+		['an array destructuring assignment', '[load] = x;'],
+		['an object destructuring assignment', '({ load } = x);'],
+		['an increment', 'load++;'],
+		['a `for…of` head', 'for (load of list) {}'],
+		['a compound assignment', 'load ||= other;'],
+	])('is not followed after %s', (_, write) => {
+		expect(names(declare(write))).toStrictEqual([]);
 	});
 });

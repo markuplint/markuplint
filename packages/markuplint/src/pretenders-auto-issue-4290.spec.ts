@@ -11,12 +11,6 @@ setGlobal({
 	locale: 'en',
 });
 
-/**
- * A React class component (`extends Component` / `PureComponent` with a `render`) pretends to be
- * the element its `render` returns, as a function component does. A class that extends anything
- * else is not read, so its tag stays unchecked.
- */
-
 const config = {
 	parser: { '\\.tsx$': '@markuplint/jsx-parser' },
 	specs: { '\\.tsx$': '@markuplint/react-spec' },
@@ -25,14 +19,19 @@ const config = {
 };
 
 const components = `
-import { Component, PureComponent } from 'react';
+import React, { Component } from 'react';
 export class Pic extends Component { render() { return <img src="x.png" />; } }
 export class PurePic extends React.PureComponent { render() { return <img src="x.png" />; } }
 export class Frame extends Component { render() { return <div>{this.props.children}</div>; } }
 export class Own extends BaseWidget { render() { return <img src="x.png" />; } }
 `;
 
-describe('pretenders.auto: issue #4290', () => {
+/**
+ * A React class component (`extends Component` / `PureComponent` with a `render`) pretends to be
+ * the element its `render` returns, as a function component does. A class that extends anything
+ * else is not read, so its tag stays unchecked.
+ */
+describe('pretenders.auto: a React class component', () => {
 	let tmpDir: string;
 
 	beforeEach(async () => {

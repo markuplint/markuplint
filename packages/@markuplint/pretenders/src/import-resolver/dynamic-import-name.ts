@@ -4,7 +4,8 @@
  * Names a dynamic `import('...')` after the component it loads. A dynamic import has no
  * binding of its own, but the way a component is loaded gives it one: the variable the
  * loading call is assigned to, the key it is registered under in the `components` option of
- * Vue, or the variable the awaited import is read into.
+ * Vue, the variable the awaited import is read into, or the variable that a `.then` callback
+ * assigns the module to ({@link assignedByThen}).
  *
  * - React presents `lazy(() => import('./X'))` as the replacement of the static `import` of the
  *   same component, and requires the module to have the component as its default export
@@ -33,7 +34,9 @@
  * call is assigned to names the import, because every one of them renders the same export, so one
  * import can have several names; a name that is assigned a value after its declaration (`let load;
  * load = …`, or `let load = …; load = …`, {@link isReassigned}) is not followed, as it stands for
- * more than one function, and {@link isLoaderValue} reads only the initializer either.
+ * more than one function, and {@link isLoaderValue} reads only the initializer either. The same
+ * count of writes ({@link writesTo}) decides whether a variable that a `.then` callback assigns is
+ * the one place that gives it a value.
  *
  * The name of a call is that of the nearest declaration in the lexical scopes around it, so a
  * parameter or a variable of a function that is called `lazy` or holds something else shadows the
@@ -175,9 +178,11 @@ export function dynamicBindings(names: readonly DynamicImportName[], source: str
  * analysis of a TypeScript source ({@link ./analyze-jsx-imports.js collectImportBindings}), the
  * one of a script that es-module-lexer reads ({@link ./parse-imports.js parseImports}, which
  * names the calls by the position the lexer reports) and the export table
- * ({@link loadedExport}). Each decides for itself what to do with a call, for instance to read
- * only a string-literal specifier.
+ * ({@link loadedExport}), and the check whether the value of a Vue `components` key loads a module
+ * ({@link ./extract-script-source.js extractVueOptionsApiComponents}). Each decides for itself
+ * what to do with a call, for instance to read only a string-literal specifier.
  *
+ * @template T - The type of the callback's result
  * @param node - The node to search, in a source file parsed with its parent nodes set where the
  *   callback needs them
  * @param callback - Called with each call; a truthy result ends the search, as for
@@ -1486,9 +1491,10 @@ function declaredName(
  * The callback does nothing else: its body is the assignment, as a statement of a block or as the
  * expression of an arrow function. The variable holds no component until then: it is declared
  * without an initializer, or with `null`, `undefined` or Svelte 5's `$state()` / `$state(null)`
- * (`$state.raw` too), which the assignment of Svelte 4 (`let Item`) became to update the view
- * (https://svelte.dev/docs/svelte/$state), and this callback is the only write to it in the file
- * ({@link writesTo}). A variable that is written elsewhere stands for more than one component, and
+ * (`$state.raw` too): Svelte 5 declares the state that updates the view with `$state`, where
+ * Svelte 4 used a plain `let Item` (https://svelte.dev/docs/svelte/$state). This callback is the
+ * only write to it in the file ({@link writesTo}), and the file does not export it
+ * ({@link isOnlyWrittenBy}). A variable that is written elsewhere stands for more than one component, and
  * which one a use sees is not known, so it is not named.
  *
  * @param thenCall - The `.then` call
@@ -1543,7 +1549,8 @@ function assignmentIn(
  * Whether the variable the identifier names holds no component but for the write that the identifier
  * is: a plain variable (not a parameter, not a destructured name) whose initializer is none or holds
  * nothing ({@link holdsNoValue}), that is written exactly once in the file, and that the file does not
- * export (`export let Item` is a prop of a Svelte component, which its parent passes).
+ * export (`export let Item`, `export { Item }`, `export { Item as Other }` and `export default Item`
+ * make it a prop of a Svelte component, which its parent passes).
  *
  * Only what the script text shows is counted: a write that the template makes (`bind:this={Item}`)
  * is not seen, as the scanner reads the script alone.
@@ -1553,14 +1560,44 @@ function isOnlyWrittenBy(
 	target: ts.Identifier,
 ): boolean {
 	const binding = lookup(target);
+	const root = target.getSourceFile();
 	return (
 		!!binding &&
 		binding.kind === 'variable' &&
 		binding.key === undefined &&
 		!binding.exported &&
+		!isExportedByName(root, target.text) &&
 		holdsNoValue(binding.initializer) &&
-		writesTo({ binding, name: target.text, root: target.getSourceFile() }) === 1
+		writesTo({ binding, name: target.text, root }) === 1
 	);
+}
+
+/**
+ * Whether a statement of the file exports the name without declaring it: `export { Item }`,
+ * `export { Item as Other }` and `export default Item`. A re-export from another module
+ * (`export { Item } from './a'`) names no variable of this file.
+ */
+function isExportedByName(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	root: ts.SourceFile,
+	name: string,
+): boolean {
+	return root.statements.some(statement => {
+		if (ts.isExportDeclaration(statement)) {
+			const { exportClause } = statement;
+			return (
+				!statement.moduleSpecifier &&
+				!!exportClause &&
+				ts.isNamedExports(exportClause) &&
+				exportClause.elements.some(element => (element.propertyName ?? element.name).text === name)
+			);
+		}
+		if (ts.isExportAssignment(statement)) {
+			const exported = skipParentheses(statement.expression);
+			return ts.isIdentifier(exported) && exported.text === name;
+		}
+		return false;
+	});
 }
 
 /**

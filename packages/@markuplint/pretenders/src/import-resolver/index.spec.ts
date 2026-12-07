@@ -515,7 +515,7 @@ import C from './A.svelte'
 		});
 	});
 
-	describe('Svelte: a `.then` that assigns the module to a variable (issue #4334)', () => {
+	describe('Svelte: a `.then` that assigns the module to a variable', () => {
 		test('binds the variable as the default export', async () => {
 			const source = `<script>
 let Item

@@ -10,8 +10,10 @@ const {
 	isBindingElement,
 	isClassDeclaration,
 	isClassExpression,
+	isClassLike,
 	isFunctionDeclaration,
 	isFunctionExpression,
+	isFunctionLike,
 	isIdentifier,
 	isMethodDeclaration,
 	isObjectBindingPattern,
@@ -21,6 +23,7 @@ const {
 	isPropertyDeclaration,
 	isStringLiteral,
 	isVariableDeclaration,
+	SyntaxKind,
 } = ts;
 
 /**
@@ -50,14 +53,14 @@ export type PropResolver = (expression: Expression | undefined) => string | unde
  * has to bind every file of the program, which the scanner avoids for speed). So a name
  * that the body of the component declares again anywhere (a variable,
  * a parameter of a nested function, a function or class) is not trusted to be the prop,
- * rather than resolving which scope it is in: the attribute stays dynamic, as before.
+ * rather than resolving which scope it is in: the attribute stays dynamic.
  *
  * The first parameter of a wrapped function is the props as well (`forwardRef(({ label }, ref) => ...)`);
  * a `this` parameter is not a parameter of the call.
  *
  * The `render` of a class component has no parameter: its props are `this.props.label` and a name
- * that `const { label } = this.props` declares (with the same limits as above), a name that is
- * declared once.
+ * that `const { label } = this.props` declares (with the same limits as above). Such a name is
+ * trusted only when `render` declares it once, wherever it is used in `render`.
  */
 export function createPropResolver(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -124,13 +127,13 @@ function isClassRender(
 	fn: SignatureDeclaration,
 ): boolean {
 	if (isMethodDeclaration(fn)) {
-		return ts.isClassLike(fn.parent);
+		return isClassLike(fn.parent);
 	}
 	let holder: Node | undefined = fn.parent;
 	while (holder && isParenthesizedExpression(holder)) {
 		holder = holder.parent;
 	}
-	return !!holder && isPropertyDeclaration(holder) && ts.isClassLike(holder.parent);
+	return !!holder && isPropertyDeclaration(holder) && isClassLike(holder.parent);
 }
 
 /**
@@ -148,13 +151,13 @@ function isThisProps(
 	if (
 		!target ||
 		!isPropertyAccessExpression(target) ||
-		target.expression.kind !== ts.SyntaxKind.ThisKeyword ||
+		target.expression.kind !== SyntaxKind.ThisKeyword ||
 		target.name.text !== 'props'
 	) {
 		return false;
 	}
 	for (let current = target.parent; current && current !== render; current = current.parent) {
-		if ((ts.isFunctionLike(current) && !isArrowFunction(current)) || ts.isClassLike(current)) {
+		if ((isFunctionLike(current) && !isArrowFunction(current)) || isClassLike(current)) {
 			return false;
 		}
 	}
