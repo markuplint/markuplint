@@ -96,7 +96,11 @@ export function findClassRender(
 			continue;
 		}
 		if (ts.isMethodDeclaration(member)) {
-			return member;
+			// an overload signature or a `declare`d method has no body: the implementation follows it
+			if (member.body) {
+				return member;
+			}
+			continue;
 		}
 		if (ts.isPropertyDeclaration(member) && member.initializer) {
 			const initializer = skipWrappers(member.initializer);
@@ -109,7 +113,7 @@ export function findClassRender(
 }
 
 /** The expression inside parentheses, `as`, `satisfies` and `!`. */
-function skipWrappers(
+export function skipWrappers(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	expression: Expression,
 ): Expression {

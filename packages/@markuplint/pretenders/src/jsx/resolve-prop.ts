@@ -2,9 +2,11 @@ import type { Expression, Node, SignatureDeclaration } from 'typescript';
 
 import ts from 'typescript';
 
+import { skipWrappers } from './collect-roots.js';
+
 const {
 	forEachChild,
-	isAsExpression,
+	isArrowFunction,
 	isBindingElement,
 	isClassDeclaration,
 	isClassExpression,
@@ -12,13 +14,11 @@ const {
 	isFunctionExpression,
 	isIdentifier,
 	isMethodDeclaration,
-	isNonNullExpression,
 	isObjectBindingPattern,
 	isParameter,
 	isParenthesizedExpression,
 	isPropertyAccessExpression,
 	isPropertyDeclaration,
-	isSatisfiesExpression,
 	isStringLiteral,
 	isVariableDeclaration,
 } = ts;
@@ -133,18 +133,32 @@ function isClassRender(
 	return !!holder && isPropertyDeclaration(holder) && ts.isClassLike(holder.parent);
 }
 
-/** Whether the expression is `this.props`. */
+/**
+ * Whether the expression is `this.props` of the class that `render` belongs to: a `this` inside a
+ * function of its own (`function () {}`, a method of an object, a nested class) is something else.
+ * An arrow function has no `this` of its own.
+ */
 function isThisProps(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	expression: Expression,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	render: SignatureDeclaration,
 ): boolean {
 	const target = unwrap(expression);
-	return (
-		!!target &&
-		isPropertyAccessExpression(target) &&
-		target.expression.kind === ts.SyntaxKind.ThisKeyword &&
-		target.name.text === 'props'
-	);
+	if (
+		!target ||
+		!isPropertyAccessExpression(target) ||
+		target.expression.kind !== ts.SyntaxKind.ThisKeyword ||
+		target.name.text !== 'props'
+	) {
+		return false;
+	}
+	for (let current = target.parent; current && current !== render; current = current.parent) {
+		if ((ts.isFunctionLike(current) && !isArrowFunction(current)) || ts.isClassLike(current)) {
+			return false;
+		}
+	}
+	return true;
 }
 
 /**
@@ -171,7 +185,7 @@ function createClassPropResolver(
 			isVariableDeclaration(node) &&
 			isObjectBindingPattern(node.name) &&
 			node.initializer &&
-			isThisProps(node.initializer)
+			isThisProps(node.initializer, fn)
 		) {
 			for (const element of node.name.elements) {
 				if (element.dotDotDotToken || element.initializer || !isIdentifier(element.name)) {
@@ -197,7 +211,11 @@ function createClassPropResolver(
 		let prop: string | undefined;
 		if (isIdentifier(target)) {
 			prop = declared.get(target.text) === 1 ? destructured.get(target.text) : undefined;
-		} else if (isPropertyAccessExpression(target) && isThisProps(target.expression) && isIdentifier(target.name)) {
+		} else if (
+			isPropertyAccessExpression(target) &&
+			isThisProps(target.expression, fn) &&
+			isIdentifier(target.name)
+		) {
 			prop = target.name.text;
 		}
 
@@ -209,17 +227,7 @@ function unwrap(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	expression: Expression | undefined,
 ): Expression | undefined {
-	let current = expression;
-	while (
-		current &&
-		(isParenthesizedExpression(current) ||
-			isAsExpression(current) ||
-			isSatisfiesExpression(current) ||
-			isNonNullExpression(current))
-	) {
-		current = current.expression;
-	}
-	return current;
+	return expression && skipWrappers(expression);
 }
 
 /**

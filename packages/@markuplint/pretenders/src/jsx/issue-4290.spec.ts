@@ -48,6 +48,10 @@ describe('a class component (issue #4290)', () => {
 			'export class Cls extends Component { render() { const x = 1; return <img src="x.png" />; } }',
 		],
 		[
+			'an overload signature of `render` before the implementation',
+			'export class Cls extends Component { render(): JSX.Element; render() { return <img src="x.png" />; } }',
+		],
+		[
 			'a class expression assigned to a variable',
 			'export const Cls = class extends Component { render() { return <img src="x.png" />; } };',
 		],
@@ -159,6 +163,45 @@ describe('a class component (issue #4290)', () => {
 			].join('\n');
 			expect(named(await scan(source), 'Cls')).toMatchObject([
 				{ as: { element: 'button', attrs: [{ name: 'aria-label', value: { expression: 'label' } }] } },
+			]);
+		});
+
+		test('a name that a nested function takes from its own `this.props` is not a prop of the component', async () => {
+			const source = [
+				'export class Cls extends Component {',
+				'	render() {',
+				'		const read = function () {',
+				'			const { label } = this.props;',
+				'			return label;',
+				'		};',
+				'		return <button aria-label={label} />;',
+				'	}',
+				'}',
+			].join('\n');
+			expect(named(await scan(source), 'Cls')).toMatchObject([
+				{ as: { element: 'button', attrs: [{ name: 'aria-label', value: { expression: 'label' } }] } },
+			]);
+		});
+
+		test('a name that an arrow function takes from `this.props` is a prop of the component', async () => {
+			const source = [
+				'export class Cls extends Component {',
+				'	render() {',
+				'		const read = () => {',
+				'			const { label } = this.props;',
+				'			return label;',
+				'		};',
+				'		return <button aria-label={label} />;',
+				'	}',
+				'}',
+			].join('\n');
+			expect(named(await scan(source), 'Cls')).toMatchObject([
+				{
+					as: {
+						element: 'button',
+						attrs: [{ name: 'aria-label', value: { fromAttr: 'label', omitIfMissing: true } }],
+					},
+				},
 			]);
 		});
 
