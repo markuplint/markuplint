@@ -30,7 +30,7 @@
 						"pattern": {
 							"type": "string",
 							"minLength": 1,
-							"description": "Regular expression pattern to match attribute names."
+							"description": "Regular expression pattern to match attribute names as written. A string in the form of /pattern/flags is read with its flags (\"/^id$/i\" ignores case)."
 						},
 						"group": {
 							"type": "string",

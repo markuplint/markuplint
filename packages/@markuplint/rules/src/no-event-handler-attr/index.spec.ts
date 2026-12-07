@@ -269,3 +269,21 @@ test('[no-event-handler-attr-023] does not report Alpine.js x-on:click directive
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([['/^click$/gi'], ['/^click$/ig'], ['/^CLICK$/i']])(
+	'[no-event-handler-attr-024] value: ["%s"] reads every flag of the regex pattern',
+	async pattern => {
+		const { violations } = await mlRuleTest(rule, '<div onclick="fn()" onmousedown="fn()"></div>', {
+			rule: { value: [pattern] },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 6,
+				raw: 'onclick="fn()"',
+				message: 'The "onclick" attribute is disallowed',
+			},
+		]);
+	},
+);

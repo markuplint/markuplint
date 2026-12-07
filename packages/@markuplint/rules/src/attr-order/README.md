@@ -68,7 +68,15 @@ Attributes matching the list are placed first in the specified order. Unmatched 
 }
 ```
 
-A pattern is matched against the attribute name **as written** in the source, and takes no flags. It does not fold the case of the name: `^id$` matches `id` but not `ID`, and `[Ii][Dd]` matches both spellings.
+A pattern is matched against the attribute name **as written** in the source. A plain string is a regular expression with no flags, so it does not fold the case of the name: `^id$` matches `id` but not `ID`.
+
+To ignore case, write the pattern in the form of a regular expression literal, `/pattern/flags`: `"/^id$/i"` matches both `id` and `ID`. The flags are `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y`, read the same way as in the other settings that take this form. A string that starts with a solidus but is not such a literal (a letter after the last solidus that is not a flag, as in `"/^id$/z"`) is a plain string: it is read as a regular expression with no flags, which matches no attribute name of the HTML syntax. A plain string that is not a valid regular expression matches nothing, but a regular expression literal that is not valid (`"/[/"`, `"/^id$/gg"`) is an error of the file.
+
+```json
+{
+  "attr-order": [{ "pattern": "/^id$/i" }, { "name": "class" }]
+}
+```
 
 ### Attribute name case
 

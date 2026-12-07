@@ -10,7 +10,7 @@ import {
 	isTransparentForOwnership,
 	labelledbyMayReferToUnknownId,
 } from '@markuplint/ml-spec';
-import { asciiLowerCase, trimAsciiWhitespace } from '@markuplint/shared';
+import { asciiLowerCase, regexParser, trimAsciiWhitespace } from '@markuplint/shared';
 
 export { getDOMValue };
 
@@ -442,15 +442,14 @@ export function createPrefixMatcher(): <T extends RuleConfigValue, O extends Pla
 	};
 }
 
-/** `pattern` is a regex literal of the form `/pattern/flags` if it matches that shape, otherwise an exact string. */
+/**
+ * `pattern` is a regex literal of the form `/pattern/flags` (read by `regexParser` of
+ * `@markuplint/shared`) if it has that shape, otherwise an exact string. The regular expression is
+ * read for each call, so a `g` / `y` flag keeps no `lastIndex` from one call to the next.
+ */
 export function match(needle: string, pattern: string) {
-	const matches = pattern.match(/^\/(.*)\/([gim])*$/);
-	if (matches && matches[1]) {
-		const re = matches[1];
-		const flag = matches[2];
-		return new RegExp(re, flag).test(needle);
-	}
-	return needle === pattern;
+	const re = regexParser(pattern);
+	return re ? re.test(needle) : needle === pattern;
 }
 
 /**
@@ -849,6 +848,24 @@ interface IgnoreFeaturesTable {
 	};
 }
 
+/**
+ * The grammar of a key of `ignoreFeatures`: the local name of an element (`dialog`), or an attribute
+ * of an element (`input[list]`, `svg[xml:lang]`). The `schema.json` of the three rules holds the same
+ * pattern, which a spec compares with this one.
+ *
+ * A key names a feature, not a node, so it is not a selector: `nodeRules` turns a rule off for the
+ * nodes a selector picks, which cannot say "ignore the report of this one attribute on these
+ * elements". A key that looks like a selector (`input[type=text]`, `.foo`, `a b`) names no feature
+ * and would match nothing, so it is rejected instead of being silently ignored.
+ *
+ * @see https://github.com/markuplint/markuplint/issues/4706
+ */
+export const IGNORE_FEATURE_PATTERN = '^[A-Za-z][A-Za-z0-9-]*(?:\\[[^\\s"\'>/=[\\]]+\\])?$';
+
+// The pattern is the one of `schema.json`, which is a JSON Schema pattern: it has no flags, so the case is in the classes
+// oxlint-disable-next-line regexp/use-ignore-case
+const ignoreFeaturePattern = new RegExp(IGNORE_FEATURE_PATTERN);
+
 function parseIgnoreFeatures(features: readonly string[]): IgnoreFeaturesTable {
 	const elements = { exact: new Set<string>(), folded: new Set<string>() };
 	const attrs = { exact: new Map<string, string[]>(), folded: new Map<string, string[]>() };
@@ -861,6 +878,11 @@ function parseIgnoreFeatures(features: readonly string[]): IgnoreFeaturesTable {
 		}
 	};
 	for (const feature of features) {
+		if (!ignoreFeaturePattern.test(feature)) {
+			throw new Error(
+				`"${feature}" of "ignoreFeatures" is not a feature: write the name of an element ("dialog") or an attribute of an element ("input[list]"). It is not a selector`,
+			);
+		}
 		const open = feature.indexOf('[');
 		if (open === -1 || !feature.endsWith(']')) {
 			elements.exact.add(feature);
@@ -889,6 +911,10 @@ function parseIgnoreFeatures(features: readonly string[]): IgnoreFeaturesTable {
  * @param tagNameCaseSensitive - `MLDocument#tagNameCaseSensitive`
  * @param ruleOption - `ignoreFeatures` of the rule
  * @returns The lookup for an element and for an attribute of an element
+ * @throws {Error} For a key outside {@link IGNORE_FEATURE_PATTERN}: from this function for a key of the
+ * rule, and from the lookup for a key of the option of an element, which is read when the element is
+ * met. A plain `Error`, so that `MLEngine` reports it as the error of the file, as it does for any
+ * non-fatal failure of a rule.
  */
 export function createIgnoreFeaturesLookup(
 	tagNameCaseSensitive: boolean,

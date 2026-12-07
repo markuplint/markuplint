@@ -20,7 +20,8 @@ type Options = {
 	/**
 	 * Features to ignore: an element name ("dialog") or an attribute of an element ("input[list]"). The
 	 * element name is compared as the document compares tag names, the attribute name as the DOM
-	 * compares it with the attribute that is checked.
+	 * compares it with the attribute that is checked. A key that names no feature (a selector such as
+	 * `input[type=text]`) is an error: see `IGNORE_FEATURE_PATTERN` of `../helpers.ts`.
 	 */
 	readonly ignoreFeatures?: readonly string[];
 };

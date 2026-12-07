@@ -12,7 +12,8 @@ type Options = {
 	 * element name is a local name with no namespace, so it names the element of that name in HTML, SVG
 	 * and MathML alike ("a[interestfor]" covers the HTML and the SVG `a`). It is compared as the
 	 * document compares tag names, the attribute name as the DOM compares it with the attribute that is
-	 * checked.
+	 * checked. A key that names no feature (a selector such as `input[type=text]`) is an error: see
+	 * `IGNORE_FEATURE_PATTERN` of `../helpers.ts`.
 	 */
 	readonly ignoreFeatures?: readonly string[];
 };

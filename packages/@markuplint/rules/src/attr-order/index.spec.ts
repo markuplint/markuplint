@@ -830,3 +830,97 @@ describe('attributes that a pretender makes or takes over', () => {
 		]);
 	});
 });
+
+describe('pattern in the form of a regular expression literal', () => {
+	test('[attr-order-072] /pattern/i matches the name in every case', async () => {
+		const { violations } = await mlRuleTest(rule, '<div class="a" ID="b"></div>', {
+			rule: { value: [{ pattern: '/^id$/i' }, { name: 'class' }] },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 16,
+				message: '"ID" should be before "class"',
+				raw: 'ID',
+			},
+		]);
+	});
+
+	test('[attr-order-073] a plain string pattern matches the name as written', async () => {
+		const { violations } = await mlRuleTest(rule, '<div class="a" ID="b"></div>', {
+			rule: { value: [{ pattern: '^id$' }, { name: 'class' }] },
+		});
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[attr-order-074] /pattern/ without a flag is case-sensitive', async () => {
+		const { violations } = await mlRuleTest(rule, '<div class="a" ID="b"></div>', {
+			rule: { value: [{ pattern: '/^id$/' }, { name: 'class' }] },
+		});
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[attr-order-075] the g flag does not carry a match position from one attribute to the next', async () => {
+		const { violations } = await mlRuleTest(rule, '<div data-a="1" data-b="2" data-c="3" class="c"></div>', {
+			rule: { value: [{ pattern: '/^data-/g' }, { name: 'class' }] },
+		});
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each(['/[class/i', '/^class$/gg'])(
+		// The engine reports an error of a rule as the one violation of the file (its message has the stack)
+		'[attr-order-076] an invalid /pattern/flags %j is an error of the file, not an entry that matches nothing',
+		async pattern => {
+			const { violations } = await mlRuleTest(rule, '<div id="b" class="a"></div>', {
+				rule: { value: [{ pattern }, { name: 'id' }] },
+			});
+			expect(violations).toStrictEqual([
+				{
+					severity: 'error',
+					line: 0,
+					col: 0,
+					message: expect.stringContaining(`Invalid regular expression literal "${pattern}"`),
+					raw: '',
+				},
+			]);
+		},
+	);
+
+	test('[attr-order-079] a valid /pattern/flags puts its attribute first', async () => {
+		const { violations } = await mlRuleTest(rule, '<div id="b" class="a"></div>', {
+			rule: { value: [{ pattern: '/^class$/i' }, { name: 'id' }] },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 13,
+				message: '"class" should be before "id"',
+				raw: 'class',
+			},
+		]);
+	});
+
+	test('[attr-order-077] the u and s flags are read', async () => {
+		const { violations } = await mlRuleTest(rule, '<div id="b" data-a="1"></div>', {
+			rule: { value: [{ pattern: String.raw`/^data-\p{Ll}$/u` }, { name: 'id' }] },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 13,
+				message: '"data-a" should be before "id"',
+				raw: 'data-a',
+			},
+		]);
+	});
+
+	test('[attr-order-078] the y flag does not carry a match position from one attribute to the next', async () => {
+		const { violations } = await mlRuleTest(rule, '<div data-a="1" data-b="2" data-c="3" class="c"></div>', {
+			rule: { value: [{ pattern: '/^data-/y' }, { name: 'class' }] },
+		});
+		expect(violations).toStrictEqual([]);
+	});
+});

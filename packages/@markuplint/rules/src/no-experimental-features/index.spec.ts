@@ -319,3 +319,22 @@ test("[no-experimental-features-021] an attribute that the sources define takes 
 		},
 	]);
 });
+
+test.each(['div[virtualkeyboardpolicy=manual]', 'div span'])(
+	// The engine reports an error of a rule as the one violation of the file (its message has the stack)
+	'[no-experimental-features-022] an ignoreFeatures key %j that is not a feature name is an error, not a key that matches nothing',
+	async key => {
+		const { violations } = await mlRuleTest(rule, '<div virtualkeyboardpolicy="manual"></div>', {
+			rule: { options: { ignoreFeatures: [key] } },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 0,
+				col: 0,
+				message: expect.stringContaining(`"${key}" of "ignoreFeatures" is not a feature`),
+				raw: '',
+			},
+		]);
+	},
+);

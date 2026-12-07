@@ -647,3 +647,23 @@ test('[no-disallowed-ancestor-059] main in a form whose aria-labelledby refers t
 		},
 	]);
 });
+
+test('[no-disallowed-ancestor-060] the host of a declarative shadow root and its ancestors are not ancestors of the content', async () => {
+	// An ancestor in the DOM does not include the host of a shadow tree; only a shadow-including ancestor does.
+	// @see https://dom.spec.whatwg.org/#concept-shadow-including-ancestor
+	const code = '<article><div><template shadowrootmode="open"><main></main></template></div></article>';
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+});
+
+test('[no-disallowed-ancestor-061] the ancestors inside a declarative shadow root are judged', async () => {
+	const code = '<template shadowrootmode="open"><article><main></main></article></template>';
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 42,
+			message: 'The "main" element must not appear as a descendant of the "article" element',
+			raw: '<main>',
+		},
+	]);
+});

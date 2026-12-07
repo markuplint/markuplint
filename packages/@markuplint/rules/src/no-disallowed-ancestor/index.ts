@@ -89,6 +89,19 @@ export default createRule({
  *   the walk skips as if it were not there and does not judge.
  * - `element`: any other element.
  *
+ * The content of a declarative shadow root (`<template shadowrootmode>`) is `template-content` too,
+ * as the element is an HTML `template` element (`isHTMLTemplateElement` does not read `shadowrootmode`):
+ * the walk does not go on to the host or to the ancestors of the host. The content models that
+ * this rule reads limit the ancestor elements (the `main` element's, for one), and the DOM's
+ * ancestor does not include the host of a shadow tree: it is the shadow-including ancestor
+ * that does. So `<article><div><template shadowrootmode="open"><main></main></template></div></article>`
+ * has a `main` element with no `article` above it, which is a decision and not an accident. The rules
+ * about the accessibility tree (`require-parent-role`, `require-accessible-name`, ...) go on to the
+ * host, as the accessibility tree is built from the flat tree; this rule is not about it.
+ *
+ * > An object A is a shadow-including ancestor of an object B, if and only if B is a shadow-including descendant of A.
+ *
+ * @see https://dom.spec.whatwg.org/#concept-shadow-including-ancestor
  * @see https://html.spec.whatwg.org/multipage/scripting.html#the-template-element
  */
 function getAncestorKind<T extends RuleConfigValue, O extends PlainData>(
