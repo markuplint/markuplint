@@ -60,6 +60,17 @@ test('Pattern (object)', () => {
 	expect(check('Hello', { pattern: '/hello/i' }).matched).toBe(true);
 });
 
+test('Pattern (object) reads every flag of a regular expression literal', () => {
+	// Both `g` and `i` are read (a repeated capture group kept only the last flag)
+	expect(check('HELLO', { pattern: '/^hello$/gi' }).matched).toBe(true);
+	expect(check('HELLO', { pattern: '/^hello$/ig' }).matched).toBe(true);
+	// `s`: `.` matches a line terminator
+	expect(check('a\nb', { pattern: '/^a.b$/s' }).matched).toBe(true);
+	expect(check('a\nb', { pattern: '/^a.b$/' }).matched).toBe(false);
+	// `u`: a property escape
+	expect(check('É', { pattern: String.raw`/^\p{Lu}$/u` }).matched).toBe(true);
+});
+
 /**
  * Regression sentinel for schema drift.
  *
