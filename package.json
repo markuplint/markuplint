@@ -90,7 +90,7 @@
 		"lerna": "10.1.2",
 		"lint-staged": "17.6.3",
 		"npm-run-all2": "9.1.0",
-		"oxfmt": "0.80.0",
+		"oxfmt": "0.81.0",
 		"oxlint": "1.95.0",
 		"renovate": "45.5.0",
 		"textlint": "16.1.4",
