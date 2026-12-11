@@ -2366,7 +2366,7 @@ __metadata:
     "@markuplint/ml-ast": "npm:5.7.0"
     "@markuplint/parser-utils": "npm:5.9.0"
     "@markuplint/shared": "npm:5.9.0"
-    "@vue/shared": "npm:^3.5.46"
+    "@vue/shared": "npm:^3.5.47"
     vue-eslint-parser: "npm:^10.4.2"
   languageName: unknown
   linkType: soft
@@ -5378,10 +5378,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vue/shared@npm:^3.5.46":
-  version: 3.5.46
-  resolution: "@vue/shared@npm:3.5.46"
-  checksum: 10c0/77fd40c4f7a1c30204865b4d17fa6af39ffa0da5bd2da17a187625cb8fe1c1a14cf079b491d487ddd2ee6cffa732c06e212e39d1a7ca9f8d5d5c86ce6b6b5a03
+"@vue/shared@npm:^3.5.47":
+  version: 3.5.47
+  resolution: "@vue/shared@npm:3.5.47"
+  checksum: 10c0/a4046b2db083aa25f75db3243b29fbe1cc472f3d8c6b8a51a2035e22b7a7d57bc94045b547cdff403bedfcdf88265a4918438607ce5e1b1c4b7746ee4b16079e
   languageName: node
   linkType: hard
 

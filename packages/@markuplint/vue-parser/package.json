@@ -36,7 +36,7 @@
 		"@markuplint/ml-ast": "5.7.0",
 		"@markuplint/parser-utils": "5.9.0",
 		"@markuplint/shared": "5.9.0",
-		"@vue/shared": "^3.5.46",
+		"@vue/shared": "^3.5.47",
 		"vue-eslint-parser": "^10.4.2"
 	}
 }
