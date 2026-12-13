@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { mlRuleTest } from 'markuplint';
 import { describe, expect, test } from 'vitest';
 
@@ -222,3 +224,32 @@ test('[no-boolean-attr-value-022] a boolean attribute that is written with a val
 		},
 	]);
 });
+
+test.each([
+	{ name: 'HTML', code: '<svg flag="flag"></svg>', options: {} },
+	{ name: 'JSX', code: '<svg flag="flag" />', options: { parser: { '.*': '@markuplint/jsx-parser' } } },
+])(
+	'[no-boolean-attr-value-024] a spec passed to mlRuleTest applies to its own call only, not to the runs before or after it ($name)',
+	async ({ code, options }) => {
+		const specs = { '.*': fileURLToPath(new URL('boolean-fixture.mjs', import.meta.url)) };
+		const expected = [
+			{
+				severity: 'warning',
+				line: 1,
+				col: 10,
+				message: 'The "flag" attribute is a boolean attribute. It doesn\'t need the value',
+				raw: '="flag"',
+			},
+		];
+
+		// The bundled spec data gives the rule nothing to report on this element
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
+
+		// The spec of its own, passed after that run, is the one in effect, each time it is passed
+		expect((await mlRuleTest(rule, code, { ...options, specs })).violations).toStrictEqual(expected);
+		expect((await mlRuleTest(rule, code, { ...options, specs })).violations).toStrictEqual(expected);
+
+		// A run without `specs` after them is back to the bundled spec
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
+	},
+);

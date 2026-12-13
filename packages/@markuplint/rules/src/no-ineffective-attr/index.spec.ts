@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { mlRuleTest } from 'markuplint';
 import { describe, expect, test } from 'vitest';
 
@@ -103,3 +105,32 @@ describe('an attribute that the framework outputs or does not output', () => {
 		expect(violations).toStrictEqual([]);
 	});
 });
+
+test.each([
+	{ name: 'HTML', code: '<svg flag="x"></svg>', options: {} },
+	{ name: 'JSX', code: '<svg flag="x" />', options: { parser: { '.*': '@markuplint/jsx-parser' } } },
+])(
+	'[no-ineffective-attr-009] a spec passed to mlRuleTest applies to its own call only, not to the runs before or after it ($name)',
+	async ({ code, options }) => {
+		const specs = { '.*': fileURLToPath(new URL('ineffective-fixture.mjs', import.meta.url)) };
+		const expected = [
+			{
+				severity: 'warning',
+				line: 1,
+				col: 6,
+				message: 'The "flag" attribute is ineffective. It doesn\'t need the attribute',
+				raw: 'flag="x"',
+			},
+		];
+
+		// The bundled spec data gives the rule nothing to report on this element
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
+
+		// The spec of its own, passed after that run, is the one in effect, each time it is passed
+		expect((await mlRuleTest(rule, code, { ...options, specs })).violations).toStrictEqual(expected);
+		expect((await mlRuleTest(rule, code, { ...options, specs })).violations).toStrictEqual(expected);
+
+		// A run without `specs` after them is back to the bundled spec
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
+	},
+);

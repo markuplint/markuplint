@@ -8,10 +8,6 @@ import rule from './index.js';
 /**
  * No SVG attribute of the bundled spec data is ineffective, so the rule reaches its report on an
  * `svg` only with a spec of its own: `ineffective-fixture.mjs` gives `svg` an ineffective `flag`.
- *
- * This lives in its own file because a spec passed to `mlRuleTest` takes effect only for the
- * first run of a test file: after a run with the bundled spec, a later run ignores `specs`.
- * Keep the first `mlRuleTest` call of this file one that passes `specs`.
  */
 const specs = { '.*': fileURLToPath(new URL('ineffective-fixture.mjs', import.meta.url)) };
 

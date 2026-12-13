@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { mlRuleTest } from 'markuplint';
 import { test, expect } from 'vitest';
 
@@ -269,3 +271,32 @@ test('[no-prohibited-naming-023] the role of an autonomous custom element is a s
 		},
 	]);
 });
+
+test.each([
+	{ name: 'HTML', code: '<svg aria-label="x"></svg>', options: {} },
+	{ name: 'JSX', code: '<svg aria-label="x" />', options: { parser: { '.*': '@markuplint/jsx-parser' } } },
+])(
+	'[no-prohibited-naming-024] a spec passed to mlRuleTest applies to its own call only, not to the runs before or after it ($name)',
+	async ({ code, options }) => {
+		const specs = { '.*': fileURLToPath(new URL('naming-prohibited-fixture.mjs', import.meta.url)) };
+		const expected = [
+			{
+				severity: 'error',
+				line: 1,
+				col: 6,
+				message: 'The "aria-label" ARIA property is prohibited on the "svg" element',
+				raw: 'aria-label="x"',
+			},
+		];
+
+		// The bundled spec data gives the rule nothing to report on this element
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
+
+		// The spec of its own, passed after that run, is the one in effect, each time it is passed
+		expect((await mlRuleTest(rule, code, { ...options, specs })).violations).toStrictEqual(expected);
+		expect((await mlRuleTest(rule, code, { ...options, specs })).violations).toStrictEqual(expected);
+
+		// A run without `specs` after them is back to the bundled spec
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
+	},
+);

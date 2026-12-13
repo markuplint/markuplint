@@ -8,10 +8,6 @@ import rule from './index.js';
 /**
  * No SVG element of the bundled spec data prohibits naming, so the rule reaches its report on an
  * `svg` only with a spec of its own: `naming-prohibited-fixture.mjs` does it for `svg`.
- *
- * This lives in its own file because a spec passed to `mlRuleTest` takes effect only for the
- * first run of a test file: after a run with the bundled spec, a later run ignores `specs`.
- * Keep the first `mlRuleTest` call of this file one that passes `specs`.
  */
 const specs = { '.*': fileURLToPath(new URL('naming-prohibited-fixture.mjs', import.meta.url)) };
 
