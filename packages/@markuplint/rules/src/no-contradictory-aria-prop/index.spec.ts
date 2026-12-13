@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { mlRuleTest } from 'markuplint';
 import { test, expect } from 'vitest';
 
@@ -353,5 +355,38 @@ test.each([
 		// > Authors MUST NOT use aria-colspan on any element which also has a colspan attribute, and the values of each attribute do not match.
 		// @see https://www.w3.org/TR/html-aria/#docconformance-attr
 		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	{ name: 'HTML', code: '<svg checked aria-checked="false"></svg>', options: {} },
+	{
+		name: 'JSX',
+		code: '<svg checked aria-checked="false" />',
+		options: { parser: { '.*': '@markuplint/jsx-parser' } },
+	},
+])(
+	'[no-contradictory-aria-prop-029] a spec passed to mlRuleTest applies to its own call only, not to the runs before or after it ($name)',
+	async ({ code, options }) => {
+		const specs = { '.*': fileURLToPath(new URL('checked-fixture.mjs', import.meta.url)) };
+		const expected = [
+			{
+				severity: 'error',
+				line: 1,
+				col: 14,
+				message: 'The "aria-checked" ARIA state contradicts the current "checked" attribute',
+				raw: 'aria-checked="false"',
+			},
+		];
+
+		// The bundled spec data gives the rule nothing to report on this element
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
+
+		// The spec of its own, passed after that run, is the one in effect, each time it is passed
+		expect((await mlRuleTest(rule, code, { ...options, specs })).violations).toStrictEqual(expected);
+		expect((await mlRuleTest(rule, code, { ...options, specs })).violations).toStrictEqual(expected);
+
+		// A run without `specs` after them is back to the bundled spec
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
 	},
 );

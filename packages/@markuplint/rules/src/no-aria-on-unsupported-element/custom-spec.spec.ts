@@ -8,10 +8,6 @@ import rule from './index.js';
 /**
  * No element of the bundled spec data turns ARIA attributes off, so the rule reaches its report
  * only with a spec of its own: `no-aria-fixture.mjs` does it for `div`.
- *
- * This lives in its own file because a spec passed to `mlRuleTest` takes effect only for the
- * first run of a test file: after a run with the bundled spec, a later run ignores `specs`.
- * Keep the first `mlRuleTest` call of this file one that passes `specs`.
  */
 const specs = { '.*': fileURLToPath(new URL('no-aria-fixture.mjs', import.meta.url)) };
 

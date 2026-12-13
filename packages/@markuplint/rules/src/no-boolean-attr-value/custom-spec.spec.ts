@@ -8,10 +8,6 @@ import rule from './index.js';
 /**
  * No SVG attribute of the bundled spec data is Boolean, so the rule reaches its report on an `svg`
  * only with a spec of its own: `boolean-fixture.mjs` gives `svg` a Boolean `flag`.
- *
- * This lives in its own file because a spec passed to `mlRuleTest` takes effect only for the
- * first run of a test file: after a run with the bundled spec, a later run ignores `specs`.
- * Keep the first `mlRuleTest` call of this file one that passes `specs`.
  */
 const specs = { '.*': fileURLToPath(new URL('boolean-fixture.mjs', import.meta.url)) };
 

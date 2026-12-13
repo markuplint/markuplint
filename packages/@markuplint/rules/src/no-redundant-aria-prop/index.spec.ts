@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { mlRuleTest } from 'markuplint';
 import { test, expect } from 'vitest';
 
@@ -153,5 +155,39 @@ test.each([
 		// The row has no SHOULD NOT for restating the editable state with `aria-readonly="false"`, as the rows of
 		// `disabled` and `required` have for `="true"`.
 		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	{ name: 'HTML', code: '<svg checked aria-checked="true"></svg>', options: {} },
+	{
+		name: 'JSX',
+		code: '<svg checked aria-checked="true" />',
+		options: { parser: { '.*': '@markuplint/jsx-parser' } },
+	},
+])(
+	'[no-redundant-aria-prop-013] a spec passed to mlRuleTest applies to its own call only, not to the runs before or after it ($name)',
+	async ({ code, options }) => {
+		const specs = { '.*': fileURLToPath(new URL('checked-fixture.mjs', import.meta.url)) };
+		const expected = [
+			{
+				severity: 'warning',
+				line: 1,
+				col: 14,
+				message:
+					'The "aria-checked" ARIA state has the same semantics as the current "checked" attribute or the implicit "checked" attribute',
+				raw: 'aria-checked="true"',
+			},
+		];
+
+		// The bundled spec data gives the rule nothing to report on this element
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
+
+		// The spec of its own, passed after that run, is the one in effect, each time it is passed
+		expect((await mlRuleTest(rule, code, { ...options, specs })).violations).toStrictEqual(expected);
+		expect((await mlRuleTest(rule, code, { ...options, specs })).violations).toStrictEqual(expected);
+
+		// A run without `specs` after them is back to the bundled spec
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
 	},
 );
