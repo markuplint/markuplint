@@ -135,6 +135,9 @@ describe('a file that no rule recognises', () => {
 /** The spec that holds every workflow to starting Vitest through `yarn`. */
 const WORKFLOW_INVOCATION_SPEC = 'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts';
 
+/** The spec that checks the sandboxes' manifests and the step of `nightly.yml` that writes their pnpm overrides. */
+const ISOLATED_ENV_MANIFESTS_SPEC = 'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts';
+
 /** The files above that name a branch, which `consistency.spec.ts` checks against the release lines. */
 const READ_BY_RELEASE_LINES = new Set([
 	'.github/workflows/website.yml',
@@ -166,11 +169,13 @@ describe('a file that no spec runs by itself', () => {
 		'scripts/spec-citations/spec-citations.lock.json',
 	])('%s selects only the specs that read it, not even the specs that spawn a process', path => {
 		expect(affected(modified(path)).toSorted()).toStrictEqual(
-			path.startsWith('.github/workflows/')
-				? [WORKFLOW_INVOCATION_SPEC, 'scripts/release-lines/consistency.spec.ts']
-				: READ_BY_RELEASE_LINES.has(path)
-					? ['scripts/release-lines/consistency.spec.ts']
-					: [],
+			path === '.github/workflows/nightly.yml'
+				? [ISOLATED_ENV_MANIFESTS_SPEC, WORKFLOW_INVOCATION_SPEC, 'scripts/release-lines/consistency.spec.ts']
+				: path.startsWith('.github/workflows/')
+					? [WORKFLOW_INVOCATION_SPEC, 'scripts/release-lines/consistency.spec.ts']
+					: READ_BY_RELEASE_LINES.has(path)
+						? ['scripts/release-lines/consistency.spec.ts']
+						: [],
 		);
 	});
 

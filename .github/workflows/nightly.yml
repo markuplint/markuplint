@@ -526,6 +526,17 @@ jobs:
                   echo "Using packageManager from root: $PACKAGE_MANAGER"
                   jq --arg pm "$PACKAGE_MANAGER" '. + {"packageManager": $pm} + {"resolutions": .dependencies}' package.json > tmp.json && mv tmp.json package.json
 
+            # The local packages are listed once, in `dependencies`; pnpm needs them again as
+            # `overrides`. `scripts/isolated-env/overrides.ts` says why they are written here and not
+            # committed, and why only the packages of this repository are written, where Yarn's
+            # `resolutions` above take every entry.
+            - name: Setup pnpm overrides for sandbox
+              if: matrix.pm == 'pnpm'
+              working-directory: ../sandbox/test/isolated-env/${{ matrix.env }}
+              run: |
+                  node --experimental-strip-types ${{ github.workspace }}/scripts/isolated-env/index.ts
+                  cat pnpm-workspace.yaml
+
             - name: Install dependencies
               working-directory: ../sandbox/test/isolated-env/${{ matrix.env }}
               env:
