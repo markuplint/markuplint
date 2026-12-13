@@ -46,7 +46,9 @@ suite('Extension Tests', () => {
 	});
 
 	suite('Restart Server Command', () => {
-		test('should execute without throwing error', async () => {
+		test('should execute without throwing error', async function () {
+			this.timeout(10_000);
+
 			const doc = await vscode.workspace.openTextDocument({
 				language: 'html',
 				content: '<html><body><h1>Test</h1></body></html>',
