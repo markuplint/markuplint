@@ -75,7 +75,7 @@ const FULL_TRIGGERS: readonly RegExp[] = [
 	// A plugin of those configs, which changes how every spec resolves an `import()`.
 	/^scripts\/vitest-node-resolution\.ts$/,
 	/^\.github\/workflows\/test\.yml$/,
-	// The selection itself, and the specs that guard repository policy by reading every manifest.
+	// The selection itself, and the specs that guard repository policy by reading every manifest or workflow.
 	/^scripts\/affected-tests\//,
 	/^packages\/@markuplint\/test-tools\//,
 	/^packages\/@markuplint-dev\//,
@@ -91,8 +91,9 @@ const FULL_TRIGGERS: readonly RegExp[] = [
 
 /**
  * Outside `packages/`, files that no spec reads, checked after `FULL_TRIGGERS` (which holds
- * `test.yml`). `nightly.yml` is here with the other workflows: it runs on a schedule, and no pull
- * request run of the selection depends on it. So a pull request that edits it, or
+ * `test.yml`). The workflows are in `ROOT_INPUTS`, which is checked first: the specs that read their
+ * text are selected, but `nightly.yml` runs on a schedule and none of its jobs run in a pull
+ * request. So a pull request that edits it, or
  * `vitest.cross-os.config.ts` (which `nightly.yml` runs, and which the full trigger for
  * `vitest*.config.ts` answers with the default suite, a run that does not use it), exercises none
  * of that before the merge; the workflow can be started on the branch (`workflow_dispatch`).
@@ -250,6 +251,11 @@ const ROOT_INPUTS: readonly {
 		pattern:
 			/^(?:\.github\/(?:renovate\.json|labeler\.yml|workflows\/[^/]+\.ya?ml)|\.husky\/pre-commit|CLAUDE\.md|SECURITY\.md|website\/community\/support-policy\.mdx|website\/i18n\/ja\/docusaurus-plugin-content-docs-community\/current\/support-policy\.mdx)$/,
 		specs: () => ['scripts/release-lines/consistency.spec.ts'],
+	},
+	{
+		// Every workflow, read so that none starts Vitest through `npx` (`test.yml` is a full trigger, so the row matters for the others).
+		pattern: /^\.github\/workflows\/[^/]+\.ya?ml$/,
+		specs: () => ['packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts'],
 	},
 	{
 		// The workflow whose pull request job greps the report for the heading of a table that cannot be read.

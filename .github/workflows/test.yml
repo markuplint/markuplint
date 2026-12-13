@@ -191,6 +191,7 @@ jobs:
                   shell: bash
                   command: node --experimental-strip-types scripts/affected-tests/index.ts --base "origin/$BASE_REF"
 
+            # `yarn`, not `npx`: see `workflow-vitest-invocation.spec.ts`.
             - name: Test (shard ${{ matrix.shard }})
               if: github.event_name == 'merge_group'
               uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4
@@ -198,7 +199,7 @@ jobs:
                   timeout_minutes: 20
                   max_attempts: 3
                   shell: bash
-                  command: npx vitest run --shard=${{ matrix.shard }}
+                  command: yarn vitest run --shard=${{ matrix.shard }}
 
     # The image of the `Dockerfile` is built from the checkout and not from the caches above, and
     # the build takes a few minutes, so a pull request or a queue entry builds it only when the
