@@ -12,7 +12,8 @@
  *
  * What it does not find: a path built in pieces (`path.join(dir, '..', 'x')`) or from the root
  * (`path.resolve(root, 'x')`). Those are for a reviewer; the other tests below guard the lists that
- * `classify.ts` keeps by hand.
+ * `classify.ts` keeps by hand, and the last block checks the other direction: that each spec or
+ * directory `classify.ts` names by hand is still there.
  */
 import { statSync } from 'node:fs';
 import path from 'node:path';
@@ -23,7 +24,11 @@ import {
 	CLI_RUNTIME,
 	CONFIGURATION_CONSUMERS,
 	LOADED_BY_CONFIGURATION,
+	LOCALE_GUARD,
+	README_HELP_SPEC,
+	ROOT_INPUTS,
 	SPAWNING,
+	TEST_IDS_GUARD,
 	WITHOUT_OUTPUT,
 	plan,
 } from './classify.ts';
@@ -265,4 +270,80 @@ describe('the lists of classify.ts that name paths and packages', () => {
 			expect(names.has(root.slice('packages/'.length)), root).toBe(true);
 		}
 	});
+});
+
+/**
+ * What `classify.ts` names by hand, checked from the other side: the names have to still point at
+ * something. `vitest related --passWithNoTests` exits 0 for a path that selects nothing, and a
+ * filter of `probe.specs` by a name or a directory comes out empty, so a spec that is renamed,
+ * deleted or moved out of `test.include` turns its selection off while the pull request stays green.
+ * `probe.specs` is what `test.include` matches, so a file that exists but is not run fails too.
+ */
+describe('a name that classify.ts gives by hand', () => {
+	test('each row of ROOT_INPUTS names only specs that run', () => {
+		const missing = ROOT_INPUTS.flatMap(({ pattern, specs }) =>
+			specs(probe)
+				.filter(spec => !probe.specs.includes(spec))
+				.map(spec => `${spec} (row ${String(pattern)})`),
+		);
+		expect(missing).toStrictEqual([]);
+	});
+
+	test('each row of ROOT_INPUTS names a spec', () => {
+		// The `test/` row always names its fixed spec, so this cannot fail for it: its filter is checked on its own below.
+		const empty = ROOT_INPUTS.filter(({ specs }) => specs(probe).length === 0).map(({ pattern }) =>
+			String(pattern),
+		);
+		expect(empty).toStrictEqual([]);
+	});
+
+	test('the `test/` row selects the specs of the CLI package as well as the isolated-environment spec', () => {
+		const row = ROOT_INPUTS.find(({ pattern }) => pattern.test('test/fixture/a.html'));
+		expect(row).toBeDefined();
+		const named = row?.specs(probe) ?? [];
+		expect(named).toContain('packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts');
+		expect(named.some(spec => spec.startsWith('packages/markuplint/'))).toBe(true);
+	});
+
+	// `listFiles` gives the tracked files and the untracked ones that are not ignored: a row for a file that only a build produces does not belong in `ROOT_INPUTS`.
+	test('the pattern of each row of ROOT_INPUTS matches a file of the repository', () => {
+		const files = listFiles(['.']);
+		const unmatched = ROOT_INPUTS.filter(({ pattern }) => !files.some(file => pattern.test(file))).map(
+			({ pattern }) => String(pattern),
+		);
+		expect(unmatched).toStrictEqual([]);
+	});
+
+	test('the spec that keeps the README of markuplint equal to its help runs', () => {
+		expect(probe.specs).toContain(README_HELP_SPEC);
+	});
+
+	// The packages are listed: the filter of `plan()` is by name over every package, so a check that some
+	// spec has the name would be satisfied by another package's. A package that gains one is selected by
+	// `plan()` already; failing here is what has it listed, so that deleting or renaming it is noticed too.
+	test('the guards of a package run, and no package has one that is not listed', () => {
+		const expected = [
+			`packages/@markuplint/language-server/src/${LOCALE_GUARD}`,
+			`packages/@markuplint/rules/src/${LOCALE_GUARD}`,
+			`packages/@markuplint/rules/src/${TEST_IDS_GUARD}`,
+		];
+		const found = probe.specs.filter(
+			spec => spec.endsWith(`/src/${LOCALE_GUARD}`) || spec.endsWith(`/src/${TEST_IDS_GUARD}`),
+		);
+		expect(found.toSorted()).toStrictEqual(expected);
+	});
+
+	test.each(['scripts', 'scripts/spec-citations', 'vscode/scripts', 'tests/external/bench'])(
+		'the directory %s that selects specs by its place holds specs',
+		directory => {
+			expect(probe.specs.some(spec => spec.startsWith(`${directory}/`))).toBe(true);
+		},
+	);
+
+	test.each(['packages/@markuplint/config-presets/src/README.md', 'packages/@markuplint/create-rule/package.json'])(
+		'the file %s that plan() treats as an exception exists',
+		file => {
+			expect(probe.exists(file)).toBe(true);
+		},
+	);
 });
