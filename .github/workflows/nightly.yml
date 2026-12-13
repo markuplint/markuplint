@@ -17,10 +17,11 @@ name: Nightly
 # the same commit again at any time. So a green run on the head of `dev` always means that the
 # head passed.
 #
-# A change to this file is not exercised by the pull request (`scripts/affected-tests` takes
-# `.github/` as unread). Once this file is on `dev`, start the workflow on the branch with
-# `workflow_dispatch` instead (a workflow that is not on `dev` yet cannot be started): a run that
-# is not on `dev` runs every job and reports nothing, as an Issue about a branch would be wrong.
+# A change to this file is not exercised by the pull request: none of its jobs run there, and the
+# only specs a pull request selects for it read the file's text. Once this file is on `dev`, start
+# the workflow on the branch with `workflow_dispatch` instead (a workflow that is not on `dev` yet
+# cannot be started): a run that is not on `dev` runs every job and reports nothing, as an Issue
+# about a branch would be wrong.
 #
 # The cache keys are those of `test.yml` (`website.yml` and `update-html-spec.yml` restore the
 # dependencies' key as well), so a change to one is a reason to look at the others.
@@ -321,13 +322,14 @@ jobs:
               if: matrix.node == env.NODE_BUILD_VERSION
               run: yarn test:types
 
+            # `yarn`, not `npx`: see `workflow-vitest-invocation.spec.ts`.
             - name: Test
               uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4
               with:
                   timeout_minutes: 20
                   max_attempts: 3
                   shell: bash
-                  command: npx vitest run
+                  command: yarn vitest run
 
     test-cross-os:
         needs: [prepare, build]
@@ -408,13 +410,14 @@ jobs:
                       ${{ steps.yarn-cache-dir-path.outputs.dir }}
                   key: dev-depends-modules-${{ matrix.os }}-node${{ matrix.node }}-${{ hashFiles('yarn.lock', '.yarnrc.yml') }}
 
+            # `yarn`, not `npx`: `npx vitest` did not start in Git Bash on Windows (`workflow-vitest-invocation.spec.ts`).
             - name: Test (cross-OS path-sensitive packages)
               uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4
               with:
                   timeout_minutes: 10
                   max_attempts: 2
                   shell: bash
-                  command: npx vitest run --config vitest.cross-os.config.ts
+                  command: yarn vitest run --config vitest.cross-os.config.ts
 
     isolated-env:
         needs: [prepare, build]

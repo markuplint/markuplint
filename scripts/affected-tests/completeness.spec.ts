@@ -142,7 +142,7 @@ describe('a spec that names a Markdown file', () => {
 
 /**
  * `IGNORED` in `classify.ts` takes the repository's own configuration and tooling as something that
- * no spec reads, `.github/workflows/test.yml` excepted (it is a full trigger). A spec that names one
+ * no spec reads, the workflows excepted (`test.yml` is a full trigger, and the others are in `ROOT_INPUTS`). A spec that names one
  * of them in code has to be accounted for in `classify.ts` and added here.
  */
 describe('a spec that names a file that the plan takes as unread', () => {
@@ -158,6 +158,8 @@ describe('a spec that names a file that the plan takes as unread', () => {
 				!spec.startsWith('scripts/release-lines/') &&
 				// Reads the workflow whose job it holds to the report: `ROOT_INPUTS` in `classify.ts`.
 				spec !== 'scripts/spec-citations/index-check.spec.ts' &&
+				// Reads every workflow for how it starts Vitest: `ROOT_INPUTS` in `classify.ts`.
+				spec !== 'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts' &&
 				probe
 					.read(spec)
 					.split('\n')

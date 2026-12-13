@@ -132,6 +132,9 @@ describe('a file that no rule recognises', () => {
 	);
 });
 
+/** The spec that holds every workflow to starting Vitest through `yarn`. */
+const WORKFLOW_INVOCATION_SPEC = 'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts';
+
 /** The files above that name a branch, which `consistency.spec.ts` checks against the release lines. */
 const READ_BY_RELEASE_LINES = new Set([
 	'.github/workflows/website.yml',
@@ -140,7 +143,7 @@ const READ_BY_RELEASE_LINES = new Set([
 	'.husky/pre-commit',
 ]);
 
-describe('a file that no spec reads', () => {
+describe('a file that no spec runs by itself', () => {
 	test.each([
 		'.claude/skills/git/SKILL.md',
 		'.github/workflows/website.yml',
@@ -161,9 +164,13 @@ describe('a file that no spec reads', () => {
 		'packages/@markuplint/ml-core/README.md',
 		'packages/@markuplint/ml-core/CLAUDE.md',
 		'scripts/spec-citations/spec-citations.lock.json',
-	])('%s selects nothing but the release-line check, not even the specs that spawn a process', path => {
-		expect(affected(modified(path))).toStrictEqual(
-			READ_BY_RELEASE_LINES.has(path) ? ['scripts/release-lines/consistency.spec.ts'] : [],
+	])('%s selects only the specs that read it, not even the specs that spawn a process', path => {
+		expect(affected(modified(path)).toSorted()).toStrictEqual(
+			path.startsWith('.github/workflows/')
+				? [WORKFLOW_INVOCATION_SPEC, 'scripts/release-lines/consistency.spec.ts']
+				: READ_BY_RELEASE_LINES.has(path)
+					? ['scripts/release-lines/consistency.spec.ts']
+					: [],
 		);
 	});
 
@@ -176,12 +183,29 @@ describe('a file that no spec reads', () => {
 });
 
 describe('a file that more than one row of the root inputs names', () => {
-	test('.github/workflows/spec-citation-watch.yml selects the release-line check and the spec that reads its job', () => {
+	test('.github/workflows/spec-citation-watch.yml selects the release-line check, the spec that reads its job and the workflow check', () => {
 		expect(affected(modified('.github/workflows/spec-citation-watch.yml')).toSorted()).toStrictEqual([
+			WORKFLOW_INVOCATION_SPEC,
 			'scripts/release-lines/consistency.spec.ts',
 			'scripts/spec-citations/index-check.spec.ts',
 		]);
 	});
+});
+
+describe('a workflow', () => {
+	test.each(['.github/workflows/publish.yml', '.github/workflows/new.yaml'])(
+		'%s selects the spec that holds every workflow to starting Vitest through yarn',
+		path => {
+			expect(affected(modified(path))).toContain(WORKFLOW_INVOCATION_SPEC);
+		},
+	);
+
+	test.each(['.github/workflows/README.md', '.github/workflows/nested/x.yml', '.github/ISSUE_TEMPLATE/x.md'])(
+		'%s does not select it',
+		path => {
+			expect(affected(modified(path))).not.toContain(WORKFLOW_INVOCATION_SPEC);
+		},
+	);
 });
 
 describe('a source file of a package', () => {
