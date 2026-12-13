@@ -257,10 +257,13 @@ export const ROOT_INPUTS: readonly {
 	readonly specs: (probe: Probe) => readonly string[];
 }[] = [
 	{
-		// `packages/markuplint/src/**` read `test/fixture/**`; the isolated-environment manifests spec reads `test/isolated-env/**`.
+		// `packages/markuplint/src/**` read `test/fixture/**`; the isolated-environment manifests spec and the specs of
+		// `scripts/isolated-env/` read `test/isolated-env/**`.
 		pattern: /^test\//,
 		specs: probe => [
-			...probe.specs.filter(spec => spec.startsWith('packages/markuplint/')),
+			...probe.specs.filter(
+				spec => spec.startsWith('packages/markuplint/') || spec.startsWith('scripts/isolated-env/'),
+			),
 			'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts',
 		],
 	},
@@ -274,6 +277,11 @@ export const ROOT_INPUTS: readonly {
 		// Every workflow, read so that none starts Vitest through `npx` (`test.yml` is a full trigger, so the row matters for the others).
 		pattern: /^\.github\/workflows\/[^/]+\.ya?ml$/,
 		specs: () => ['packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts'],
+	},
+	{
+		// The workflow whose `isolated-env` job writes the pnpm overrides of the sandboxes, which the manifest check holds to that step.
+		pattern: /^\.github\/workflows\/nightly\.yml$/,
+		specs: () => ['packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts'],
 	},
 	{
 		// The workflow whose pull request job greps the report for the heading of a table that cannot be read.

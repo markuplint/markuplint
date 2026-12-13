@@ -163,6 +163,8 @@ describe('a spec that names a file that the plan takes as unread', () => {
 				!spec.startsWith('scripts/release-lines/') &&
 				// Reads the workflow whose job it holds to the report: `ROOT_INPUTS` in `classify.ts`.
 				spec !== 'scripts/spec-citations/index-check.spec.ts' &&
+				// Reads `nightly.yml` for the step that writes the pnpm overrides of the sandboxes: `ROOT_INPUTS` in `classify.ts`.
+				spec !== 'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts' &&
 				// Reads every workflow for how it starts Vitest: `ROOT_INPUTS` in `classify.ts`.
 				spec !== 'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts' &&
 				probe
