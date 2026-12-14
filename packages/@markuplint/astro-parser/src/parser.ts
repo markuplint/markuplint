@@ -362,7 +362,7 @@ class AstroParser extends Parser<Node> {
 			/**
 			 * `set:html` injects a string of HTML as the children of the element, which the template does not show.
 			 *
-			 * > set:html={string} injects an HTML string into an element, similar to setting el.innerHTML.
+			 * > Injects an HTML string into an element, similar to setting el.innerHTML.
 			 *
 			 * @see https://docs.astro.build/en/reference/directives-reference/#sethtml
 			 */
