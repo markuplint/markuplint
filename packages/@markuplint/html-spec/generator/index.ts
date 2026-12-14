@@ -43,8 +43,8 @@ export type Options = {
 	readonly commonContentsFilePath: string;
 	readonly selectorAliasesFilePath: string;
 	/**
-	 * Consumed by the auto-update workflow for the PR body. When omitted, no
-	 * summary file is written.
+	 * Read by the spec watch for its Issue and its job summary, and by a person
+	 * who regenerates. When omitted, no summary file is written.
 	 */
 	readonly summaryFilePath?: string;
 };
