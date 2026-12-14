@@ -118,7 +118,7 @@
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementRAttribute
-		// > A negative value is an error
+		// > A negative value is out of range, so the attribute is treated as its initial value
 		// @see https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElement
 		"r": {
 			"type": "<non-negative-svg-length>",
@@ -141,7 +141,7 @@
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementFRAttribute
-		// > A negative value is an error
+		// > A negative value is out of range, so the attribute is treated as its initial value
 		// @see https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElement
 		"fr": {
 			"type": "<non-negative-svg-length>",
