@@ -1422,6 +1422,7 @@
 			"animatable": true
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#LinearGradientElementGradientTransformAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementGradientTransformAttribute
 		"gradientTransform": {
 			"presentationAttribute": true,
 			"type": "<transform-list>",

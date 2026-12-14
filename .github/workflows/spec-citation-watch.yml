@@ -1,40 +1,41 @@
 name: Spec citation watch
 
-# Checks the passages that the sources of the packages, the rule READMEs, the
-# spec data and the website cite, and the sections of ARIA that the generated
-# data defines (derived from it), against the live specifications, the
-# documentation of the frameworks and their source files (and the csstree syntax
-# reference against the installed css-tree, as that page is drawn by script),
-# compares the tables of the index of the HTML Standard (elements, attributes,
-# event handler content attributes, element content categories) with the data
-# of `@markuplint/html-spec`, and opens an Issue when one changed or differs
-# (see the module comment of `scripts/spec-citations/cli.ts`).
-# Nothing is fixed automatically: a maintainer decides whether the code that
-# cites the passage (a rule and its README in both languages,
-# `@markuplint/html-spec`, an algorithm, a value grammar, the table of a
-# framework) has to follow. The one Issue is titled and labelled for
-# specifications, whatever the finding was cited from.
+# Watches what the data and the rules of markuplint follow, and keeps one Issue
+# with what needs a look (see the module comment of
+# `scripts/spec-citations/cli.ts`):
 #
-# A difference between the index and the data is reported on every run until
-# the data answers it, not only when the page changed since the lock.
+# - the passages that the sources of the packages, the rule READMEs, the spec
+#   data and the website cite, and the sections of ARIA that the generated data
+#   defines, against the live specifications, the documentation of the
+#   frameworks and their source files, compared with the lock;
+# - the cited sections that the lock does not hold, and the ones it holds for
+#   nothing (`--check-lock`);
+# - the tables of the index of the HTML Standard against the data of
+#   `@markuplint/html-spec`;
+# - the elements and attributes that BCD and webref list and the data lacks
+#   (`catalogs.ts`);
+# - the upstream proposals that tracking issues wait for, and the proposals of
+#   the HTML Standard that nothing tracks (`upstream.ts`, `proposals.ts`);
+# - whether `yarn up:gen` changes `index.json` (the ARIA documents or the pinned
+#   BCD moved).
 #
-# The pull requests and issues of the specifications' repositories that open
-# tracking issues wait for are read too (`scripts/spec-citations/upstream.ts`):
-# one that is merged or closed is reported on every run until its entry is removed.
-#
-# The same run refreshes `spec-citations.lock.json` through a pull request.
-# Merging it is what accepts the changed passages, so that the next run
-# reports only what changed after it.
+# Nothing is fixed, committed or pushed here: the lock, the regenerated data and
+# every answer to a finding change through a pull request that a person opens
+# with the `spec-check` skill, so that a change is accepted in the same pull
+# request that answers it. Every finding is therefore reported on every run
+# until it is answered, and the body of the one Issue is rewritten to the state
+# of each run; a comment names what is new since the previous body
+# (`scripts/spec-citations/issue.ts`).
 #
 # A pull request that touches the script, or what it reads from the generated
-# data (`index.json`, and the ARIA documents of the generator), runs the check
-# read-only, which proves that the runner can install, run the script and reach
-# the hosts that it fetches (the specifications, the documentation, the
-# sources of the frameworks and the API of GitHub, which the upstream state is
-# read from), that the sections that the data stands for
-# exist, and that the script still reads the tables of the index on the live page.
-# Findings do not fail it, except a table of the index that cannot be read: the
-# specs move on their own.
+# data (`index.json`, the ARIA documents of the generator, the pinned BCD), runs
+# the check read-only, which proves that the runner can install, run the script
+# and reach the hosts that it fetches (the specifications, the documentation,
+# the sources of the frameworks, webref and the API of GitHub), that the
+# sections that the data stands for exist, and that the script still reads the
+# tables of the index on the live page. Findings do not fail it, except a table
+# of the index that cannot be read: the specs move on their own. Its job summary
+# shows what a bump of BCD adds.
 
 on:
     schedule:
@@ -47,17 +48,27 @@ on:
             - 'scripts/spec-citations/**'
             - 'packages/@markuplint/html-spec/generator/aria-documents.mts'
             - 'packages/@markuplint/html-spec/index.json'
+            - 'packages/@markuplint/html-spec/package.json'
             - '.github/workflows/spec-citation-watch.yml'
+    # A merge that answers a finding, or that moves the pinned BCD, rewrites the Issue at once rather than at the
+    # next weekly run.
+    push:
+        branches:
+            - dev
+        paths:
+            - 'scripts/spec-citations/**'
+            - 'packages/@markuplint/html-spec/src/**'
+            - 'packages/@markuplint/html-spec/index.json'
+            - 'packages/@markuplint/html-spec/package.json'
 
 permissions:
     contents: read
 
 concurrency:
-    group: spec-citation-watch-${{ github.event_name == 'pull_request' && github.ref || 'scheduled' }}
+    group: spec-citation-watch-${{ github.event_name == 'pull_request' && github.ref || 'watch' }}
     cancel-in-progress: false
 
 env:
-    BRANCH_NAME: auto/spec-citation-lock
     NODE_BUILD_VERSION: 26
 
 jobs:
@@ -93,7 +104,8 @@ jobs:
                   # is not mistaken for the previous one.
                   for attempt in 1 2 3 4; do
                       rm -f report.md
-                      yarn spec-citations --report report.md
+                      # The options of the weekly run, so that a change of the script runs them on the live pages.
+                      yarn spec-citations --check-lock --report report.md --keys keys.json
                       status=$?
                       if [ "$status" -ne 2 ] || [ "$attempt" -eq 4 ]; then
                           break
@@ -123,29 +135,13 @@ jobs:
         if: github.event_name != 'pull_request'
         runs-on: ubuntu-latest
         timeout-minutes: 60
-        # The lock branch is pushed, and its PR listed, opened and edited, with a GitHub App token, not
-        # GITHUB_TOKEN: a `pull_request` run caused by GITHUB_TOKEN stops at `action_required` until
-        # someone approves it by hand, and `permissions` below has no `pull-requests` on purpose.
-        # The Issue steps keep GITHUB_TOKEN, since an Issue triggers no workflow here.
         permissions:
             contents: read
             issues: write
         steps:
-            # Same App as update-html-spec.yml (Contents and Pull requests, read and write).
-            - name: Create GitHub App token
-              id: app-token
-              uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-              with:
-                  client-id: ${{ vars.BOT_APP_CLIENT_ID }}
-                  private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
-                  permission-contents: write
-                  permission-pull-requests: write
-
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   ref: dev
-                  # `git push` below authenticates with the credentials checkout persists.
-                  token: ${{ steps.app-token.outputs.token }}
 
             - name: Use Node.js ${{ env.NODE_BUILD_VERSION }}
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -163,18 +159,20 @@ jobs:
             # The script's exit status is kept, not propagated: a finding or a
             # crash must still reach the Issue step below. A crash is told from a
             # finding by the missing report file (both exit with 1).
+            #
+            # It runs before `yarn up:gen`, which rewrites the `index.json` that it compares.
             - name: Check citations
               id: check
               env:
-                  # Same as the pull request job. The App token is not used: nothing here needs more than a read.
+                  # Same as the pull request job.
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
                   set +e
                   # Same as the pull request job: a page that could not be fetched (status 2) is tried again, up to
                   # three more times, five minutes apart, so that one outage does not skip the week for that page.
                   for attempt in 1 2 3 4; do
-                      rm -f report.md report-full.md
-                      yarn spec-citations --update --report report.md --report-full report-full.md
+                      rm -f report.md report-full.md keys.json
+                      yarn spec-citations --check-lock --report report.md --report-full report-full.md --keys keys.json
                       status=$?
                       if [ "$status" -ne 2 ] || [ "$attempt" -eq 4 ]; then
                           break
@@ -187,11 +185,60 @@ jobs:
                   } >> "$GITHUB_OUTPUT"
                   exit 0
 
+            # A failed fetch of an ARIA document exits non-zero after writing the output, so the
+            # report still says what changed; the last step fails the job afterwards.
+            - name: Regenerate the data
+              id: gen
+              continue-on-error: true
+              run: yarn up:gen
+
+            # A failed fetch of an ARIA document leaves `index.json` without what the page would have
+            # given, which is no change upstream: only a run that succeeded is compared.
+            - name: Check for a regeneration
+              id: regen
+              env:
+                  GENERATED: ${{ steps.gen.outcome }}
+              run: |
+                  SUMMARY_FILE="packages/@markuplint/html-spec/generator-summary.md"
+                  if [ "$GENERATED" != "success" ]; then
+                      echo "changed=false" >> "$GITHUB_OUTPUT"
+                      # Its "Failed to fetch" names the URLs, for the job summary; the last step fails the job.
+                      if [ -f "$SUMMARY_FILE" ]; then
+                          cp "$SUMMARY_FILE" generation-failed.md
+                      fi
+                  elif git diff --quiet -- packages/@markuplint/html-spec/index.json; then
+                      echo "changed=false" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "changed=true" >> "$GITHUB_OUTPUT"
+                      if [ -f "$SUMMARY_FILE" ]; then
+                          cp "$SUMMARY_FILE" regeneration.md
+                      else
+                          echo "_The generator wrote no summary._" > regeneration.md
+                      fi
+                  fi
+
             - name: Publish the full report
-              if: steps.check.outputs.completed == 'true'
               run: |
                   # A job summary is limited to 1 MiB. `iconv -c` drops a character that the cut left half-written.
-                  head -c 900000 report-full.md | iconv -c -f UTF-8 -t UTF-8 >> "$GITHUB_STEP_SUMMARY"
+                  if [ -f report-full.md ]; then
+                      head -c 900000 report-full.md | iconv -c -f UTF-8 -t UTF-8 >> "$GITHUB_STEP_SUMMARY"
+                  fi
+                  if [ -f regeneration.md ]; then
+                      {
+                          echo ""
+                          echo "## Regeneration of \`@markuplint/html-spec\`"
+                          echo ""
+                          head -c 90000 regeneration.md | iconv -c -f UTF-8 -t UTF-8
+                      } >> "$GITHUB_STEP_SUMMARY"
+                  fi
+                  if [ -f generation-failed.md ]; then
+                      {
+                          echo ""
+                          echo "## \`yarn up:gen\` failed"
+                          echo ""
+                          head -c 90000 generation-failed.md | iconv -c -f UTF-8 -t UTF-8
+                      } >> "$GITHUB_STEP_SUMMARY"
+                  fi
 
             - name: Compose the crash report
               if: steps.check.outputs.completed == 'false'
@@ -202,162 +249,85 @@ jobs:
                       echo "<!-- spec-citation-watch -->"
                       echo "## Specification citations: the check crashed"
                       echo ""
-                      echo "The weekly check stopped before it could report. See the log: $RUN_URL"
-                  } > report.md
+                      echo "The check stopped before it could report. See the log: $RUN_URL"
+                  } > crash.md
 
-            # One open Issue collects the reports: the first run opens it, and a
-            # later run adds a comment, so a finding nobody has dealt with yet is
-            # not overwritten. The Issue is found by the marker on its first line
-            # rather than by a text search, which is fuzzy and lags the index, and
-            # without a label filter, so an Issue opened without labels is found too.
-            #
-            # The lookup is a step of its own because every run needs it: the lock PR names the open
-            # Issue even when this run reported nothing, so that a PR that outlives the run that found
-            # its findings keeps pointing at them (a run with only fetch failures, status 2, has none
-            # of its own).
+            # One open Issue holds the state. It is found by the marker on the first line of its body
+            # rather than by a text search, which is fuzzy and lags the index, and without a label
+            # filter, so an Issue opened without labels is found too. A failed lookup stops the job
+            # before anything is written, so that a second Issue is never opened.
             - name: Find the open Issue
               id: open-issue
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
                   # The open Issues number far fewer than this limit; past it a duplicate could be opened.
-                  # A failed lookup must not stop a run that has nothing to report, which only names the Issue
-                  # in the PR; `Report in an Issue` stops on `searched` instead, so that it never opens a second one.
-                  if NUMBER=$(gh issue list --state open --limit 200 --json number,body \
-                      --jq '[.[] | select(.body | startswith("<!-- spec-citation-watch -->"))] | .[0].number // empty'); then
-                      echo "searched=true" >> "$GITHUB_OUTPUT"
-                      echo "number=$NUMBER" >> "$GITHUB_OUTPUT"
-                  else
-                      echo "::warning::Could not list the open Issues"
+                  NUMBER=$(gh issue list --state open --limit 200 --json number,body \
+                      --jq '[.[] | select((.body // "") | startswith("<!-- spec-citation-watch -->"))] | .[0].number // empty')
+                  echo "number=$NUMBER" >> "$GITHUB_OUTPUT"
+                  if [ -n "$NUMBER" ]; then
+                      gh issue view "$NUMBER" --json body --jq .body > previous.md
                   fi
 
-            # Status 2 (only fetch failures) is left to the job summary: a page that
-            # was throttled once is not worth an Issue.
-            #
-            # The number of the Issue reported to is the step's output, for `Compose PR body`.
-            - name: Report in an Issue
-              id: report
-              if: steps.check.outputs.status == '1'
+            # What each outcome does to the Issue:
+            # - a finding (status 1) or a regeneration: the body is rewritten to this run, and a
+            #   comment names what is new since the previous body (a new Issue notifies by itself). A
+            #   run that could not fetch everything keeps the keys of the previous body, so that the
+            #   findings it could not read are not announced again as new (`issue.ts`);
+            # - nothing to report (status 0) and no regeneration: the Issue is closed;
+            # - only failures to fetch (status 2): nothing, as a page that was throttled once must not
+            #   take its findings out of the body; the job summary lists the failures. With a
+            #   regeneration, the previous report stays and the regeneration is added to it;
+            # - a crash: a comment, and the body is left as it was.
+            - name: Report in the Issue
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   NUMBER: ${{ steps.open-issue.outputs.number }}
-                  SEARCHED: ${{ steps.open-issue.outputs.searched }}
+                  STATUS: ${{ steps.check.outputs.status }}
+                  COMPLETED: ${{ steps.check.outputs.completed }}
+                  REGENERATED: ${{ steps.regen.outputs.changed }}
+                  TITLE: Specifications need a look
               run: |
-                  if [ "$SEARCHED" != "true" ]; then
-                      echo "::error::The open Issues could not be listed, so a report would risk a second Issue"
-                      exit 1
+                  if [ "$COMPLETED" != "true" ]; then
+                      if [ -n "$NUMBER" ]; then
+                          gh issue comment "$NUMBER" --body-file crash.md
+                      else
+                          gh issue create --title "$TITLE" --body-file crash.md
+                      fi
+                      exit 0
+                  fi
+                  if [ "$STATUS" = "2" ] && [ "$REGENERATED" != "true" ]; then
+                      exit 0
+                  fi
+                  if [ "$STATUS" = "0" ] && [ "$REGENERATED" != "true" ]; then
+                      if [ -n "$NUMBER" ]; then
+                          gh issue comment "$NUMBER" --body "Nothing to report as of $(date -u +%Y-%m-%d)."
+                          gh issue close "$NUMBER" --reason completed
+                      fi
+                      exit 0
+                  fi
+                  ARGS=(--report report.md --keys keys.json --body body.md)
+                  if [ "$REGENERATED" = "true" ]; then
+                      ARGS+=(--regeneration regeneration.md)
                   fi
                   if [ -n "$NUMBER" ]; then
-                      gh issue comment "$NUMBER" --body-file report.md
-                  else
-                      # `gh issue create` prints the URL of the new Issue, which ends with its number.
-                      if ! URL=$(gh issue create \
-                          --title "Specification citations need a look" \
-                          --label "Specs" \
-                          --label "Documentation" \
-                          --body-file report.md); then
+                      ARGS+=(--previous previous.md --comment comment.md)
+                  fi
+                  node --experimental-strip-types scripts/spec-citations/issue.ts "${ARGS[@]}"
+                  if [ -z "$NUMBER" ]; then
+                      if ! gh issue create --title "$TITLE" --label "Specs" --label "Documentation" --body-file body.md; then
                           # A label that no longer exists must not lose the report.
-                          URL=$(gh issue create --title "Specification citations need a look" --body-file report.md)
+                          gh issue create --title "$TITLE" --body-file body.md
                       fi
-                      NUMBER="${URL##*/}"
+                      exit 0
                   fi
-                  # A value that is not a number would end up in the lock PR as a dead link, so the step
-                  # fails instead. The lock PR is skipped then, and the next run reports again.
-                  if ! [[ "$NUMBER" =~ ^[0-9]+$ ]]; then
-                      echo "::error::Could not read the number of the Issue from '${URL:-$NUMBER}'"
-                      exit 1
-                  fi
-                  echo "number=$NUMBER" >> "$GITHUB_OUTPUT"
-
-            - name: Check for lock changes
-              id: lock
-              run: |
-                  if git diff --quiet -- scripts/spec-citations/spec-citations.lock.json; then
-                      echo "has_changes=false" >> "$GITHUB_OUTPUT"
-                  else
-                      echo "has_changes=true" >> "$GITHUB_OUTPUT"
+                  gh issue edit "$NUMBER" --body-file body.md
+                  if [ -f comment.md ]; then
+                      gh issue comment "$NUMBER" --body-file comment.md
                   fi
 
-            - name: Check for existing open PR
-              if: steps.lock.outputs.has_changes == 'true'
-              id: existing-pr
-              env:
-                  GH_TOKEN: ${{ steps.app-token.outputs.token }}
+            - name: Fail when up:gen failed
+              if: steps.gen.outcome == 'failure'
               run: |
-                  PR_NUMBER=$(gh pr list --head "$BRANCH_NAME" --state open --json number --jq '.[0].number // empty')
-                  if [ -n "$PR_NUMBER" ]; then
-                      echo "pr_exists=true" >> "$GITHUB_OUTPUT"
-                      echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
-                  else
-                      echo "pr_exists=false" >> "$GITHUB_OUTPUT"
-                  fi
-
-            - name: Commit and push the lock
-              if: steps.lock.outputs.has_changes == 'true'
-              run: |
-                  git config user.name "github-actions[bot]"
-                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-                  git checkout -B "$BRANCH_NAME"
-                  git add scripts/spec-citations/spec-citations.lock.json
-                  git commit -m "chore: refresh the spec citation lock"
-                  git push --force origin "$BRANCH_NAME"
-
-            # `#<number>` is what GitHub cross-links; a title is not. It is the Issue this run reported
-            # to, or else the one still open from an earlier run. With neither, there is nothing to send
-            # the reviewer to: this run had no findings, or only pages that could not be fetched (the
-            # job summary lists them). A passage that changed is always a finding, so the lock change
-            # then records sections that are newly cited or no longer cited.
-            #
-            # The sections that the lock gains and loses are listed in the body either way, the removed ones
-            # first and the ones that a file still cites named: merging drops those from the lock, and the
-            # monitor stops watching them (#4558). The lock to compare with is the one on `dev`, which this
-            # run started from; the file in the working tree is the new one.
-            - name: Compose PR body
-              if: steps.lock.outputs.has_changes == 'true'
-              env:
-                  ISSUE_NUMBER: ${{ steps.report.outputs.number || steps.open-issue.outputs.number }}
-                  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-              run: |
-                  # `dev` is fetched here rather than trusted to be in the checkout, and a failure is said in the
-                  # body: without the list nothing tells the reviewer that a section may be dropped.
-                  if ! git fetch --no-tags --depth=1 origin dev ||
-                      ! git show origin/dev:scripts/spec-citations/spec-citations.lock.json > "$RUNNER_TEMP/lock-before.json" ||
-                      ! CHANGES=$(node --experimental-strip-types scripts/spec-citations/lock-changes.ts "$RUNNER_TEMP/lock-before.json" scripts/spec-citations/spec-citations.lock.json); then
-                      CHANGES="**The sections that the lock gains and loses could not be listed.** Compare the lock with the one on \`dev\`, and check that no section that a file still cites is dropped, before merging."
-                  fi
-                  {
-                      echo "Automated refresh of \`scripts/spec-citations/spec-citations.lock.json\`."
-                      echo ""
-                      echo "This PR was created by the **Spec citation watch** workflow. It records the cited passages as they are now, so that the next run reports only what changed after this one."
-                      echo ""
-                      if [ -n "$ISSUE_NUMBER" ]; then
-                          echo "Merge it once the report in #$ISSUE_NUMBER has been dealt with. Merging it first hides the changed passages from the next run."
-                      else
-                          echo "No Issue is open and this run reported no findings, so the lock change records sections that are newly cited or no longer cited. Read the removed ones first, and merge it after review."
-                      fi
-                      echo ""
-                      echo "$CHANGES"
-                      if [ -z "$ISSUE_NUMBER" ]; then
-                          echo ""
-                          echo "The job summary lists any page that could not be fetched: $RUN_URL"
-                      fi
-                  } > pr-body.md
-
-            - name: Create PR
-              if: steps.lock.outputs.has_changes == 'true' && steps.existing-pr.outputs.pr_exists == 'false'
-              env:
-                  GH_TOKEN: ${{ steps.app-token.outputs.token }}
-              run: |
-                  gh pr create \
-                      --base dev \
-                      --head "$BRANCH_NAME" \
-                      --title "chore: refresh the spec citation lock" \
-                      --body-file pr-body.md \
-                      --label "Specs"
-
-            - name: Update existing PR body
-              if: steps.lock.outputs.has_changes == 'true' && steps.existing-pr.outputs.pr_exists == 'true'
-              env:
-                  GH_TOKEN: ${{ steps.app-token.outputs.token }}
-                  PR_NUMBER: ${{ steps.existing-pr.outputs.pr_number }}
-              run: gh pr edit "$PR_NUMBER" --body-file pr-body.md
+                  echo "::error::yarn up:gen failed: a fetch failed or generation crashed. See the Regenerate the data step."
+                  exit 1

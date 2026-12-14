@@ -9,14 +9,29 @@
  * code and documentation, which change as often, so they cite both. This script
  * reads every citation, fetches the page (or reads what stands for it, below), and reports what no longer holds.
  * A scheduled workflow (`.github/workflows/spec-citation-watch.yml`) runs it weekly and
- * opens an Issue; a maintainer decides what follows. Nothing is fixed
+ * keeps one Issue with the state (`issue.ts`); a maintainer decides what follows. Nothing is fixed
  * automatically, and no model is involved: every verdict is a string
  * comparison against the fetched page, against the installed css-tree for the csstree syntax reference, or, for
- * the index of the HTML Standard (below), against the data of `@markuplint/html-spec`.
+ * the index of the HTML Standard and the catalogs (below), against the data of `@markuplint/html-spec`.
  *
- * The same workflow refreshes the lock (below) through a pull request that
- * names the Issue; merging that pull request is what accepts the changed
- * passages. A pull request that touches the script runs the check read-only.
+ * Nothing refreshes the lock (below) but a person: `--update`, in the pull request of the `spec-check` skill that
+ * answers the changed passages, is what accepts them, so that a change is accepted together with what follows it.
+ * The workflow runs with `--check-lock`, which reports the cited sections that the lock lacks and the ones it holds
+ * for nothing (`lock-changes.ts` lists them for that pull request). A pull request that touches the script runs the
+ * check read-only.
+ *
+ * What each kind of change of a specification is noticed by:
+ *
+ * - an element, an attribute or an event handler of the HTML Standard: the tables of its index (`index-tables.ts`)
+ *   and the cited sections;
+ * - an element or an attribute of another specification: webref (`catalogs.ts`);
+ * - an element that only browsers have: BCD (`catalogs.ts`);
+ * - a value or a content model: the cited section, against the lock;
+ * - a role or a property of ARIA: its section (`aria.ts`), and `yarn up:gen`, which the workflow runs to report a
+ *   regeneration;
+ * - a proposal: `UPSTREAM_TRACKING` (`upstream.ts`) and the stages of the HTML Standard (`proposals.ts`).
+ *
+ * A proposal of another specification is not noticed before it is published (`proposals.ts` says why).
  *
  * Two kinds of check, which differ in what they need:
  *
@@ -51,9 +66,6 @@
  * cites for the grammar of a CSS type, is drawn by script in the browser and has no section in its HTML. It is
  * read from the installed css-tree, the data that the page draws (`csstree.ts`).
  *
- * The lock PR's body lists what it adds to and removes from the lock
- * (`lock-changes.ts`), and names the removed sections that a file still cites.
- *
  * The data of `@markuplint/html-spec` is watched as well, and this monitor, which reads the section itself, is what
  * notices that the specification reworded a definition. The first line of each `html-spec/src/spec.*.jsonc` cites the
  * section that defines the element (`definition.ts`), and `coverage.spec.ts` fails for an element of `index.json`
@@ -67,7 +79,7 @@
  * categories are also compared with the data of `@markuplint/html-spec` (`index-tables.ts`), which is how an element
  * or an event handler that nothing cites yet is noticed. That is the one kind of finding that is not a passage that
  * changed: it is reported on every run until the data, or an entry of `INDEX_EXCEPTIONS` with the specification that
- * defines the feature, answers it, so merging the lock pull request does not silence it.
+ * defines the feature, answers it, so refreshing the lock does not silence it. The catalogs are compared the same way.
  *
  * Two more things are read that are not a passage of a cited page, and both are reported the same way:
  *
@@ -76,32 +88,39 @@
  *   tracking issue that is closed with its entry still listed is reported as stale. The API of GitHub is read with the
  *   token of the workflow (`GITHUB_TOKEN`), which `fetch.ts` sends to `api.github.com` alone. A read that fails (a rate
  *   limit, an outage) is a failure to fetch like a page's: exit code 2 when nothing else is found, which the
- *   workflow retries, and the lock is written by `--update` before the code is returned, so it does not hold the lock's
- *   pull request back. Without a token (a local run) the API allows 60 requests an hour, and each resource is asked for
- *   up to three times (`fetchPage` retries a 403 too), so a second run in the hour may meet the limit: the findings of
- *   the upstream state are then missing from that run, and nothing else is.
+ *   workflow retries. Without a token (a local run; `GITHUB_TOKEN=$(gh auth token)` gives one) the API allows 60
+ *   requests an hour, and each resource is asked for up to three times (`fetchPage` retries a 403 too), so a second
+ *   run in the hour may meet the limit: the findings of the upstream state, of the proposals of the HTML Standard
+ *   and of the issues of `CATALOG_TRACKED` are then missing from that run, and nothing else is.
  * - The sections that a citation moved to another host with (`MOVED_PREFIXES` in `check.ts`, empty unless a move waits
- *   for the lock's refresh): the lock holds them under the old URL until its pull request has been merged, and a
+ *   for the lock's refresh): the lock holds them under the old URL until it has been refreshed, and a
  *   section whose text differs there is a `section-changed` as for any other.
  */
+import type { CatalogException, CatalogItem, CatalogTracked } from './catalogs.ts';
 import type { MovedPrefix } from './check.ts';
-import type { CollectResult, PageResult } from './types.ts';
+import type { ReviewedProposal } from './proposals.ts';
+import type { CollectResult, PageResult, Problem } from './types.ts';
 import type { UpstreamEntry } from './upstream.ts';
 
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { GENERATED_DATA } from './aria.ts';
+import { bcdItems, CATALOG_EXCEPTIONS, CATALOG_TRACKED, checkCatalogs, loadWebref } from './catalogs.ts';
 import { check, checkMovedEntries, sortProblems } from './check.ts';
 import { loadPages, readCsstreeSyntax } from './csstree.ts';
 import { collectAll } from './discover.ts';
 import { isCliEntry } from './entry.ts';
 import { fetchPages } from './fetch.ts';
+import { diffLocks, findCitations } from './lock-changes.ts';
 import { EMPTY_LOCK, parseLock, serializeLock } from './lockfile.ts';
-import { renderReport } from './report.ts';
-import { UPSTREAM_TRACKING, upstreamUrls } from './upstream.ts';
+import { checkProposals, nextProposalPages, proposalListUrls, PROPOSALS_REVIEWED } from './proposals.ts';
+import { NOTE_KINDS, renderReport } from './report.ts';
+import { isOpen, ownIssueUrl, UPSTREAM_TRACKING, upstreamUrls } from './upstream.ts';
 
 export type CliOptions = {
 	readonly update: boolean;
@@ -110,6 +129,10 @@ export type CliOptions = {
 	readonly lock: string;
 	readonly report?: string;
 	readonly reportFull?: string;
+	/** Report the sections that the lock lacks or holds for nothing, which `--update` would add or drop. */
+	readonly checkLock?: boolean;
+	/** Where to write the keys of the findings (`findingKeys`), for `issue.ts`. */
+	readonly keys?: string;
 };
 
 export type CliDeps = {
@@ -121,6 +144,25 @@ export type CliDeps = {
 	readonly fetchUpstream: (urls: Iterable<string>) => Promise<Map<string, PageResult>>;
 	/** The citations that moved to another URL. Left out, `MOVED_PREFIXES`, which is empty while no citation waits for a lock refresh. */
 	readonly moved?: readonly MovedPrefix[];
+	/**
+	 * What the catalogs list (`catalogs.ts`): BCD and webref. Left out, the data is not compared with them, and the
+	 * issues of `catalogTracked` are not read.
+	 */
+	readonly catalogs?: () => Promise<{
+		readonly items: readonly CatalogItem[];
+		readonly failures: readonly Problem[];
+	}>;
+	/** Left out, `CATALOG_EXCEPTIONS`. */
+	readonly catalogExceptions?: readonly CatalogException[];
+	/** Left out, `CATALOG_TRACKED`. */
+	readonly catalogTracked?: readonly CatalogTracked[];
+	/**
+	 * The proposals of the HTML Standard that need no tracking issue (`proposals.ts`). Left out, the open proposals are
+	 * not read.
+	 */
+	readonly proposals?: readonly ReviewedProposal[];
+	/** The places that cite each key, for the sections that `checkLock` finds the lock holding for nothing. */
+	readonly findCitations?: (keys: readonly string[]) => ReadonlyMap<string, readonly string[]>;
 	readonly readText: (path: string) => string | null;
 	readonly writeText: (path: string, text: string) => void;
 	readonly write: (line: string) => void;
@@ -138,6 +180,8 @@ Options:
   --report <file>       Write a Markdown report sized for an Issue comment
   --report-full <file>  Write the same report without the size limit
   --lock <file>         Lock file (default: scripts/spec-citations/spec-citations.lock.json)
+  --check-lock          Report the cited sections that the lock lacks and the ones it holds for nothing
+  --keys <file>         Write the keys of the findings as JSON, for scripts/spec-citations/issue.ts
   --help                Show this help
 
 Exit codes: 0 nothing to report, 1 findings, 2 only fetch failures.
@@ -153,6 +197,8 @@ export function parseCliArgs(argv: readonly string[], root: string): CliOptions 
 			report: { type: 'string' },
 			'report-full': { type: 'string' },
 			lock: { type: 'string' },
+			'check-lock': { type: 'boolean', default: false },
+			keys: { type: 'string' },
 		},
 		strict: true,
 	});
@@ -163,6 +209,8 @@ export function parseCliArgs(argv: readonly string[], root: string): CliOptions 
 		lock: values.lock ?? join(root, 'scripts/spec-citations/spec-citations.lock.json').replaceAll('\\', '/'),
 		...(values.report === undefined ? {} : { report: values.report }),
 		...(values['report-full'] === undefined ? {} : { reportFull: values['report-full'] }),
+		...(values['check-lock'] ? { checkLock: true } : {}),
+		...(values.keys === undefined ? {} : { keys: values.keys }),
 	};
 }
 
@@ -175,7 +223,30 @@ export async function run(options: CliOptions, deps: CliDeps): Promise<number> {
 			.map(c => c.page),
 	);
 	const pages = await deps.fetchPages(needed);
-	const upstream = { entries: deps.upstream, results: await deps.fetchUpstream(upstreamUrls(deps.upstream)) };
+	const tracked = deps.catalogs === undefined ? [] : (deps.catalogTracked ?? CATALOG_TRACKED);
+	const trackedUrls = tracked.map(entry => ownIssueUrl(entry.issue));
+	const upstreamResults = await deps.fetchUpstream([
+		...new Set([
+			...upstreamUrls(deps.upstream),
+			...(deps.proposals === undefined ? [] : proposalListUrls()),
+			...trackedUrls,
+		]),
+	]);
+	// A stage whose page is full asks for the next one, a round at a time.
+	if (deps.proposals !== undefined) {
+		for (
+			let next = nextProposalPages(upstreamResults);
+			next.length > 0;
+			next = nextProposalPages(upstreamResults)
+		) {
+			const fetched = await deps.fetchUpstream(next);
+			// A page that the answer leaves out is a failure, which ends its stage rather than asking for it again.
+			for (const url of next) {
+				upstreamResults.set(url, fetched.get(url) ?? { status: 'failed', message: 'not fetched' });
+			}
+		}
+	}
+	const upstream = { entries: deps.upstream, results: upstreamResults };
 
 	const lockText = deps.readText(options.lock);
 	const lock = lockText === null ? EMPTY_LOCK : parseLock(lockText);
@@ -191,7 +262,36 @@ export async function run(options: CliOptions, deps: CliDeps): Promise<number> {
 		upstream,
 		moved: deps.moved,
 	});
-	const problems = sortProblems([...checked, ...checkMovedEntries(lock, deps.moved)]);
+	const extra: Problem[] = [];
+	if (deps.catalogs !== undefined && indexJson !== null) {
+		const loaded = await deps.catalogs();
+		extra.push(...loaded.failures);
+		for (const url of new Set(trackedUrls)) {
+			const result = upstreamResults.get(url);
+			if (result?.status !== 'ok') {
+				extra.push({
+					kind: 'fetch-failed',
+					citation: null,
+					message: `${url}: ${result?.message ?? 'not fetched'}`,
+				});
+			}
+		}
+		extra.push(
+			...checkCatalogs(indexJson, loaded.items, {
+				exceptions: deps.catalogExceptions ?? CATALOG_EXCEPTIONS,
+				tracked,
+				issueOpen: issue => isOpen(upstreamResults.get(ownIssueUrl(issue))),
+				complete: loaded.failures.length === 0,
+			}),
+		);
+	}
+	if (deps.proposals !== undefined) {
+		extra.push(...checkProposals(upstreamResults, deps.upstream, deps.proposals));
+	}
+	if (options.checkLock === true) {
+		extra.push(...lockGaps(lock, next, deps.findCitations));
+	}
+	const problems = sortProblems([...checked, ...checkMovedEntries(lock, deps.moved), ...extra]);
 
 	for (const problem of problems) {
 		const place = problem.citation ?? problem.quote;
@@ -200,8 +300,15 @@ export async function run(options: CliOptions, deps: CliDeps): Promise<number> {
 		);
 	}
 
-	// The reports come before the lock: a run that fails while rendering leaves no report, which a caller reads as
-	// a crash, and must not have changed the lock either.
+	// The keys come before the reports, which come before the lock: a run that fails while rendering leaves no
+	// report, which a caller reads as a crash, and must not have changed the lock either.
+	if (options.keys !== undefined) {
+		const keys: FindingKeys = {
+			findings: findingKeys(problems),
+			fetchFailed: problems.some(problem => problem.kind === 'fetch-failed'),
+		};
+		deps.writeText(options.keys, `${JSON.stringify(keys, null, '\t')}\n`);
+	}
 	const report = renderReport(problems, collected.citations, { date: now.slice(0, 10) });
 	if (options.report !== undefined) {
 		deps.writeText(options.report, report.summary);
@@ -222,12 +329,102 @@ export async function run(options: CliOptions, deps: CliDeps): Promise<number> {
 	return report.failures > 0 ? 2 : 0;
 }
 
+/**
+ * The sections that the lock lacks and the ones it holds for nothing: what `--update` would add and drop.
+ *
+ * Nothing refreshes the lock but a person, so a section that a file starts to cite stays outside the lock, and a change
+ * of it goes unreported, until someone runs `--update`; a section that nothing cites any more stays in it. Both are
+ * findings, so that the refresh is asked for. A section that the lock lacks because its page could not be fetched is
+ * not one: the failure is reported.
+ */
+function lockGaps(
+	before: Parameters<typeof diffLocks>[0],
+	after: Parameters<typeof diffLocks>[1],
+	cite: CliDeps['findCitations'],
+): Problem[] {
+	const { added, removed } = diffLocks(before, after);
+	const citing = cite === undefined || removed.length === 0 ? new Map<string, readonly string[]>() : cite(removed);
+	return [
+		...added.map((key): Problem => ({
+			kind: 'lock-section-missing',
+			citation: null,
+			message: `${key} is cited, and the lock does not hold it, so a change of it is not reported. Run \`yarn spec-citations --update\` to add it.`,
+			subject: key,
+		})),
+		...removed.map((key): Problem => {
+			const places = citing.get(key) ?? [];
+			return {
+				kind: 'lock-section-unused',
+				citation: null,
+				message:
+					places.length === 0
+						? `${key} is in the lock, and no file that the monitor reads cites it. \`yarn spec-citations --update\` drops it.`
+						: `${key} is in the lock, and no file that the monitor reads cites it, but ${places.map(place => `\`${place}\``).join(', ')} still name it: the monitor does not read those files, so dropping the section stops watching it.`,
+				// The places carry their lines, which an edit above them moves.
+				subject: key,
+			};
+		}),
+	];
+}
+
+/** A finding of the run, as `issue.ts` compares two runs by. */
+export type FindingKey = { readonly key: string; readonly kind: string; readonly message: string };
+
+/** What `--keys` writes. */
+export type FindingKeys = {
+	readonly findings: readonly FindingKey[];
+	/**
+	 * Something could not be fetched, so the findings of what it would have given are missing from the run, not
+	 * answered: `issue.ts` keeps the keys of the previous run then, so that they are not announced again as new.
+	 */
+	readonly fetchFailed: boolean;
+};
+
+/**
+ * The keys of the findings: the kind, the URL that a finding is about, its subject (the message when it has none),
+ * and the file and the quote it was found at, hashed. The line of the citation is left out, so that a finding does not count as new because a line was added above
+ * it, and so is what the subject leaves out of a message (a title, a status).
+ *
+ * @param problems - The problems of the run
+ * @returns One key for each finding, the failures to fetch and the notes left out
+ */
+export function findingKeys(problems: readonly Problem[]): FindingKey[] {
+	return problems
+		.filter(problem => problem.kind !== 'fetch-failed' && !NOTE_KINDS.has(problem.kind))
+		.map(problem => ({
+			key: createHash('sha256')
+				.update(
+					[
+						problem.kind,
+						problem.citation?.url ?? '',
+						problem.subject ?? problem.message,
+						// Findings of one generic message at one URL are told apart by their file and their quote.
+						problem.citation?.file ?? problem.quote?.file ?? '',
+						problem.quote?.text ?? '',
+					].join('\n'),
+				)
+				.digest('hex')
+				.slice(0, 16),
+			kind: problem.kind,
+			message: problem.message,
+		}));
+}
+
 export const realDeps: CliDeps = {
 	collect: root => collectAll(root),
 	fetchPages: urls => loadPages(urls, { fetchPages: list => fetchPages(list), readCsstree: readCsstreeSyntax }),
 	upstream: UPSTREAM_TRACKING,
 	// The workflow's token raises the limit of the API; without one (a run on a laptop) the few requests are anonymous.
 	fetchUpstream: urls => fetchPages(urls, { token: process.env['GITHUB_TOKEN'] }),
+	catalogs: async () => {
+		// The BCD that the generator reads: the version that `@markuplint/html-spec` pins, resolved from it.
+		const require = createRequire(new URL('../../packages/@markuplint/html-spec/package.json', import.meta.url));
+		const bcd = require('@mdn/browser-compat-data') as Parameters<typeof bcdItems>[0];
+		const webref = await loadWebref(urls => fetchPages(urls));
+		return { items: [...bcdItems(bcd), ...webref.items], failures: webref.failures };
+	},
+	proposals: PROPOSALS_REVIEWED,
+	findCitations: keys => findCitations(fileURLToPath(new URL('../../', import.meta.url)), keys),
 	readText: path => (existsSync(path) ? readFileSync(path, 'utf8') : null),
 	writeText: (path, text) => writeFileSync(path, text),
 	write: line => process.stdout.write(`${line}\n`),

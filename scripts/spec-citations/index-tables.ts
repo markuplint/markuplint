@@ -9,8 +9,8 @@ import { unlistedSections } from './indices.ts';
  * (`packages/@markuplint/html-spec/index.json`).
  *
  * The weekly monitor reads a passage that something cites and says that it changed. It cannot say that the
- * specification gained an element, an event handler or a category that nothing cites yet, and once a lock
- * pull request is merged it is silent about a passage whether or not the data followed. The index lists every
+ * specification gained an element, an event handler or a category that nothing cites yet, and once the lock is
+ * refreshed it is silent about a passage whether or not the data followed. The index lists every
  * element, attribute and event handler content attribute, so the sets are compared on every run, and a
  * difference is reported until the data (or `INDEX_EXCEPTIONS`) answers it. It is not part of the lock: it
  * describes the data, not a change of the page.

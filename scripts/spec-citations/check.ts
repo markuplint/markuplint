@@ -50,11 +50,10 @@ export type MovedPrefix = { readonly from: string; readonly to: string };
  * Without this a moved citation has no entry in the lock, and a new key is stored, not compared: the edits made to
  * the new copy since the old one stopped being updated would enter the lock with no `section-changed` finding
  * (#5067, SVG 2 moving from `svgwg.org` to `w3c.github.io/svgwg`). A pull request that moves citations to
- * another URL adds its entry here. An entry stays until the lock has been refreshed under the new keys (the
- * scheduled workflow's pull request, never by hand) and is then removed, in a pull request of its own: the run after
- * the lock's pull request reports an entry whose old keys the lock no longer holds (`moved-entry-stale`). It is a
- * finding, not a failing spec, because the lock's own pull request would fail a spec that reads the lock, and the
- * workflow force-pushes its branch every week, so nothing could be added to it.
+ * another URL adds its entry here. An entry stays until the lock has been refreshed under the new keys
+ * (`--update`, in the pull request of the `spec-check` skill that accepts the moved sections) and is then removed: the
+ * run after that refresh reports an entry whose old keys the lock no longer holds (`moved-entry-stale`). It is a
+ * finding, not a failing spec, because a spec that reads the lock would fail the pull request that refreshes it.
  *
  * The list is empty when no citation waits for a lock refresh, which is its usual state. The one entry so far was
  * `https://svgwg.org/` → `https://w3c.github.io/svgwg/` (#5067), removed once the lock held no key of `svgwg.org`.
@@ -66,7 +65,7 @@ export const MOVED_PREFIXES: readonly MovedPrefix[] = [];
  * the lock has none it has done its work. A lock with no section at all is a first run, not one that was refreshed.
  *
  * It reads the lock as it was before `--update` rewrote it, so the run that refreshes the lock is still quiet and
- * the run after the lock's pull request has been merged is the one that reports the entry: that lag is intended, as
+ * the run after the refreshed lock has been merged is the one that reports the entry: that lag is intended, as
  * the entry is what compares the refresh against the old keys.
  *
  * This is a function of its own that `cli.ts` calls with the real map, not a part of `check()`: what `check()` is
@@ -134,8 +133,15 @@ const PRIORITY: readonly ProblemKind[] = [
 	// citations alone makes about a hundred of those), so they come first.
 	'upstream-settled',
 	'upstream-entry-stale',
+	'upstream-untracked',
 	'moved-entry-stale',
+	'catalog-unmapped',
+	'catalog-entry-stale',
+	'catalog-missing',
+	'lock-section-unused',
+	'lock-section-missing',
 	'section-changed',
+	'catalog-tracked',
 	'fetch-failed',
 ];
 
@@ -430,6 +436,8 @@ export function check(input: CheckInput): CheckResult {
 				citation: firstCitation.get(key) ?? null,
 				message: `The cited ${isSourcePage(key) ? 'declaration' : isCsstreePage(page) ? 'definition' : 'section'} changed since ${stored.updatedAt.slice(0, 10)}${movedFrom === null ? '' : ` (moved from ${movedFrom.key})`}${tracked.has(key) ? `. Tracked by #${tracked.get(key)}.` : ''}`,
 				diff: unifiedDiff(stored.text, text),
+				// The text of now: a second change of a section that is already reported is a finding of its own.
+				subject: `${key} ${hash}`,
 			});
 		}
 		sections[key] = { hash, text, updatedAt: now };
