@@ -396,8 +396,28 @@ export interface MLASTHTMLAttr extends MLASTToken {
 	readonly isDynamicValue?: true;
 	/** Whether the attribute is a framework directive (e.g. `v-if`, `@click`) */
 	readonly isDirective?: true;
-	/** The resolved attribute name when the actual name is a framework-specific directive (e.g. Vue's `:class` resolves to `class`, `@click` to `onclick`) */
+	/**
+	 * The resolved attribute name when the actual name is a framework-specific directive (e.g. Vue's `:class` resolves to `class`, `@click` to `onclick`),
+	 * or a name that the language writes in another way (Pug's `'data-value'`, see {@link MLASTHTMLAttr.isValueOfPotentialName}).
+	 */
 	readonly potentialName?: string;
+	/**
+	 * Whether the value is the value of the attribute that `potentialName` names, although the name is not the one
+	 * written. A `potentialName` says that the value is not the value of the attribute (a condition of Astro's
+	 * `class:list`, the variable of a Svelte `{name}` shorthand), so `MLAttr` does not read a literal from it; a name that
+	 * the language only writes in another way (Pug's `'data-value'="x"` and `href!="x"`) says so by this, and its value
+	 * is read as the value of any attribute written as code. It means nothing without `potentialName`.
+	 */
+	readonly isValueOfPotentialName?: true;
+	/**
+	 * Whether the language outputs the value as it is, where it escapes the value of an attribute that is written
+	 * as code otherwise (Pug's `href!="x"`). A string literal of it is read as markup: its character references are
+	 * decoded, and one that holds a `"` is not known, as it ends the value in the output (`pug_attr` writes the value
+	 * in `"`). It is not applied to the prop of a component, which is not output as an attribute.
+	 *
+	 * @see https://github.com/pugjs/pug/blob/master/packages/pug-runtime/index.js#pug_attr
+	 */
+	readonly isUnescapedValue?: true;
 	/** The resolved attribute value when the actual value is dynamic */
 	readonly potentialValue?: string;
 	/** The semantic type of the attribute value */
