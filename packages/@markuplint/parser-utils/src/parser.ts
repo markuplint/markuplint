@@ -1436,6 +1436,8 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				| 'isDynamicValue'
 				| 'isDirective'
 				| 'potentialName'
+				| 'isValueOfPotentialName'
+				| 'isUnescapedValue'
 				| 'potentialValue'
 				| 'valueType'
 				| 'candidate'
