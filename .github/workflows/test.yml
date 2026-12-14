@@ -77,8 +77,8 @@ jobs:
     # A pull request and the merge queue. One job does it all (restore the caches, build, check the
     # types, run the specs), so that nothing waits for a job of its own.
     #
-    # The caches: the dependencies are saved on a miss, and are the entry that `website.yml` and
-    # `update-html-spec.yml` restore. Nx restores the output of every package whose inputs
+    # The caches: the dependencies are saved on a miss, and are the entry that `website.yml`
+    # restores. Nx restores the output of every package whose inputs
     # (`nx.json`) did not change, so a commit rebuilds only the packages it touched and their
     # dependents; the key carries the commit, so each run saves its own entry, and `restore-keys`
     # picks the newest one of the same lockfile, from this ref first and then from `dev`. The three

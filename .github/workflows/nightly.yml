@@ -23,7 +23,7 @@ name: Nightly
 # cannot be started): a run that is not on `dev` runs every job and reports nothing, as an Issue
 # about a branch would be wrong.
 #
-# The cache keys are those of `test.yml` (`website.yml` and `update-html-spec.yml` restore the
+# The cache keys are those of `test.yml` (`website.yml` restores the
 # dependencies' key as well), so a change to one is a reason to look at the others.
 on:
     schedule:
