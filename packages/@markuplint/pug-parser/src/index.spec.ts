@@ -731,6 +731,7 @@ div(class='div-class' '(click)'='play()')
 			'  isDirective: false',
 			'  isDynamicValue: true',
 			'  potentialName: (click)',
+			'  isValueOfPotentialName: true',
 			'  valueType: code',
 		]);
 	});
@@ -881,6 +882,8 @@ div(unescaped!="<code>")
 			'  isDirective: false',
 			'  isDynamicValue: true',
 			'  potentialName: unescaped',
+			'  isValueOfPotentialName: true',
+			'  isUnescapedValue: true',
 			'  valueType: code',
 		]);
 	});
