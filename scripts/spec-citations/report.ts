@@ -38,6 +38,13 @@ const HEADINGS: Readonly<Record<ProblemKind, string>> = {
 	'upstream-settled': 'Upstream proposal that a tracking issue waits for is no longer open',
 	'upstream-entry-stale': 'Tracked upstream entry that is no longer needed',
 	'moved-entry-stale': 'Moved-citation entry that the lock no longer needs',
+	'catalog-missing': 'Element or attribute that a catalog lists and the data of html-spec lacks',
+	'catalog-unmapped': 'Target of attributes in a catalog that the comparison cannot map',
+	'catalog-entry-stale': 'Catalog entry that answers nothing any more',
+	'catalog-tracked': 'Known gap that an issue tracks',
+	'upstream-untracked': 'Proposal of the HTML Standard that nothing tracks',
+	'lock-section-missing': 'Cited section that the lock does not hold',
+	'lock-section-unused': 'Section of the lock that nothing cites',
 	'fetch-failed': 'Resource could not be fetched',
 };
 
@@ -104,17 +111,25 @@ function renderItem(problem: Problem, citations: readonly Citation[], maxDiffLin
 	return [...lines, indent(body)].filter(part => part !== '').join('\n');
 }
 
+/**
+ * The kinds that are not findings: a gap that an issue of markuplint already tracks. They are listed after the
+ * findings, so that the report says the gap is known, and do not count toward the findings, so that a report of
+ * known gaps alone does not ask for a look.
+ */
+export const NOTE_KINDS: ReadonlySet<ProblemKind> = new Set(['catalog-tracked']);
+
 type Block = { readonly text: string; readonly isFinding: boolean };
 
 function blocksOf(problems: readonly Problem[], citations: readonly Citation[], maxDiffLines: number): Block[] {
 	const blocks: Block[] = [];
-	for (const kind of new Set(problems.map(p => p.kind))) {
+	const kinds = [...new Set(problems.map(p => p.kind))];
+	for (const kind of [...kinds.filter(k => !NOTE_KINDS.has(k)), ...kinds.filter(k => NOTE_KINDS.has(k))]) {
 		const group = problems.filter(p => p.kind === kind);
 		for (const [i, problem] of group.entries()) {
 			const heading = i === 0 ? `### ${HEADINGS[kind]} (${group.length})\n\n` : '';
 			blocks.push({
 				text: `${heading}${renderItem(problem, citations, maxDiffLines)}\n`,
-				isFinding: kind !== 'fetch-failed',
+				isFinding: kind !== 'fetch-failed' && !NOTE_KINDS.has(kind),
 			});
 		}
 	}
@@ -149,7 +164,8 @@ export function renderReport(
 ): RenderedReport {
 	const { date, maxChars = 60_000, maxDiffLines = 60 } = options;
 	const failures = problems.filter(p => p.kind === 'fetch-failed').length;
-	const findings = problems.length - failures;
+	const notes = problems.filter(p => NOTE_KINDS.has(p.kind)).length;
+	const findings = problems.length - failures - notes;
 
 	const title = [REPORT_MARKER, `## Specification citations (${date})`, ''];
 	if (problems.length === 0) {
@@ -159,6 +175,7 @@ export function renderReport(
 	const counts = [
 		findings > 0 ? `${findings} ${findings === 1 ? 'finding' : 'findings'}` : null,
 		failures > 0 ? `${failures} ${failures === 1 ? 'resource' : 'resources'} could not be fetched` : null,
+		notes > 0 ? `${notes} known ${notes === 1 ? 'gap' : 'gaps'} tracked by issues` : null,
 	].filter(part => part !== null);
 	const intro = [...title, `${counts.join(', ')}.`, '', ''].join('\n');
 

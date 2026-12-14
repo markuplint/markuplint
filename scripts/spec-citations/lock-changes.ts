@@ -1,16 +1,15 @@
 /**
  * What a refresh of `spec-citations.lock.json` adds, removes and changes, written for the body of the pull
- * request that carries it (`.github/workflows/spec-citation-watch.yml`).
+ * request that carries it (the `spec-check` skill), and read by `cli.ts --check-lock` for what the lock lacks.
  *
  * Merging that pull request accepts the lock, so a reviewer has to see what it does to it. A section that the
  * lock loses while some file still cites it is the case that matters: the monitor then stops watching that
- * passage without a word (#4558: a citation moved to a file that was not scanned, and the lock PR deleted its
- * section). So every removed section is looked up in the tree, and the ones that are still cited are named
+ * passage without a word (#4558: a citation moved to a file that was not scanned, and a refresh of the lock
+ * deleted its section). So every removed section is looked up in the tree, and the ones that are still cited are named
  * first.
  *
- * It is a script of its own, not part of `cli.ts`, because the "before" is the lock on `dev`, which only the
- * workflow has: a run retries when a page could not be fetched, and each try rewrites the lock with `--update`,
- * so what `cli.ts` reads when it starts is the previous try's lock, not the one that was accepted.
+ * It is a script of its own, besides what `cli.ts` uses of it, because the "before" of a pull request is the lock on
+ * `dev` (`git show origin/dev:<lock>`), which a run that rewrites the lock with `--update` no longer has.
  *
  * `node --experimental-strip-types scripts/spec-citations/lock-changes.ts <before> <after>` prints the
  * description, or nothing when the two locks are the same.

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import type { PageResult } from './types.ts';
 import type { UpstreamEntry } from './upstream.ts';
 
-import { apiUrlOf, checkUpstream, trackedSections, UPSTREAM_TRACKING, upstreamUrls } from './upstream.ts';
+import { apiUrlOf, checkUpstream, isOpen, trackedSections, UPSTREAM_TRACKING, upstreamUrls } from './upstream.ts';
 
 const PR = 'https://github.com/whatwg/html/pull/13245';
 const PR_API = 'https://api.github.com/repos/whatwg/html/issues/13245';
@@ -207,5 +207,13 @@ describe('UPSTREAM_TRACKING', () => {
 		const sections = UPSTREAM_TRACKING.filter(entry => entry.kind === 'section');
 		expect(proposals.filter(entry => apiUrlOf(whatOf(entry)) === null)).toStrictEqual([]);
 		expect(sections.filter(entry => !/^https:\/\/[^#]+#[^#]+$/.test(whatOf(entry)))).toStrictEqual([]);
+	});
+
+	test('[upstream-019] reads whether an issue is open, and says nothing of a response it cannot read', () => {
+		expect(isOpen(open)).toBe(true);
+		expect(isOpen(json({ state: 'closed', state_reason: 'completed' }))).toBe(false);
+		expect(isOpen({ status: 'failed', message: 'HTTP 403' })).toBe(null);
+		expect(isOpen({ status: 'ok', html: 'not json' })).toBe(null);
+		expect(isOpen(results({}).get(OWN_API))).toBe(null);
 	});
 });

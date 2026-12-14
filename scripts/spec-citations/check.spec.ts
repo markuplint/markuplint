@@ -672,4 +672,10 @@ describe('check: the upstream state that tracking issues wait for', () => {
 		});
 		expect(problems).toStrictEqual([]);
 	});
+
+	test('[check-057] gives a changed section the subject of its current text, so that a second change is a finding of its own', () => {
+		const lock = lockOf({ [`${PAGE}#sec`]: { text: 'An older text.' } });
+		const { problems } = run([cite()], { [PAGE]: ok() }, lock);
+		expect(problems[0]?.subject).toBe(`${PAGE}#sec ${hashText(SEC_UNIT)}`);
+	});
 });

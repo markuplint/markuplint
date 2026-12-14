@@ -47,6 +47,42 @@ export const UPSTREAM_TRACKING: readonly UpstreamEntry[] = [
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/pull/13245', issue: 5011 },
 	// parse5 reading `<select>` as the HTML Standard is going to.
 	{ kind: 'proposal', url: 'https://github.com/inikulin/parse5/pull/1610', issue: 2069 },
+	// An inline 3D model, the `<model>` element.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/10901', issue: 5150 },
+	// Priority and destructiveness of `<button>`.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/12615', issue: 5158 },
+	// An empty specifier in import maps.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/12598', issue: 5159 },
+	// Localized time formatting without JavaScript.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/12591', issue: 5160 },
+	// DOM Localization.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/12584', issue: 5161 },
+	// `command="toggle-overscroll"`.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/12273', issue: 5162 },
+	// The `<toolbar>` element.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/12255', issue: 5163 },
+	// Slotted `<option>` elements in `<select>`.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/11535', issue: 5164 },
+	// Fragment references in `<link href>`.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/11019', issue: 5165 },
+	// `interestfor` (Interest Invokers), which the data has from the explainer.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/10309', issue: 5166 },
+	// A custom dictionary of spellcheck.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/pull/12590', issue: 5167 },
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/12388', issue: 5167 },
+	// The `<poster>` element of `<video>`.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/pull/12585', issue: 5168 },
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/10378', issue: 5168 },
+	// `focusgroup`, which the data has from the explainer.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/11641', issue: 5169 },
+	// Style module imports with `<link>`.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/10673', issue: 5170 },
+	// The menu elements.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/11729', issue: 5171 },
+	// Reference Target, `shadowrootreferencetarget` of which the data has from MDN.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/10707', issue: 5172 },
+	// HTML-in-Canvas.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/10650', issue: 5173 },
 	// HTML-AAM's mapping of h1–h6.
 	{ kind: 'section', section: 'https://w3c.github.io/html-aam/#el-h1-h6', issue: 5014 },
 ];
@@ -61,7 +97,13 @@ export function apiUrlOf(url: string): string | null {
 	return match === null ? null : `${API}${match[1]}/issues/${match[2]}`;
 }
 
-function ownIssueUrl(issue: number): string {
+/**
+ * The URL of the API for an issue of markuplint.
+ *
+ * @param issue - The number of the issue
+ * @returns The URL that `fetchUpstream` reads
+ */
+export function ownIssueUrl(issue: number): string {
 	return `${API}${OWN_REPOSITORY}/issues/${issue}`;
 }
 
@@ -138,6 +180,18 @@ function readState(
 	};
 }
 
+/**
+ * Whether an issue is open, by what the API gave for it.
+ *
+ * @param result - The response for the URL of the issue
+ * @returns `true` or `false`, or `null` when the response could not be read (its failure is reported where the URL
+ *   was asked for)
+ */
+export function isOpen(result: PageResult | undefined): boolean | null {
+	const state = readState(result);
+	return 'state' in state ? state.state.open : null;
+}
+
 /** How a proposal ended, as the sentence of the report says it. */
 function endOf(state: State): string {
 	if (state.merged === true) {
@@ -165,7 +219,7 @@ function endOf(state: State): string {
  * - What else could not be read is `fetch-failed`, once per URL, and is never taken for an open proposal.
  *
  * These findings are not passages that changed, so they are reported on every run until the entry is removed, as
- * the index of the HTML Standard is: merging the lock's pull request does not silence them.
+ * the index of the HTML Standard is: refreshing the lock does not silence them.
  */
 export function checkUpstream(entries: readonly UpstreamEntry[], results: ReadonlyMap<string, PageResult>): Problem[] {
 	const problems: Problem[] = [];
