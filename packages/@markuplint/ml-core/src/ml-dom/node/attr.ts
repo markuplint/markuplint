@@ -245,12 +245,16 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 			}
 		} else {
 			// Parser-set potentialName takes precedence. Its value is not the value of the attribute
-			// (a condition of `class:list`, a variable of a shorthand), so it is not read as a literal.
+			// (a condition of `class:list`, a variable of a shorthand), so it is not read as a literal, unless the
+			// parser says that it is (a name that the language writes in another way, `'data-value'="x"` of Pug).
 			this.#potentialName = this._astToken.potentialName;
 			this.isExpressionValue = this._astToken.isDynamicValue;
 			this.isDirective = this._astToken.isDirective;
 			this.isDuplicatable = this._astToken.isDuplicatable;
 			this.isInnerHTML = this._astToken.isInnerHTML;
+			if (this._astToken.isValueOfPotentialName) {
+				language = ownElement.ownerMLDocument.attrExpressionLanguage;
+			}
 		}
 
 		this.#literal = this.#readLiteral(language);
@@ -692,9 +696,11 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	 *
 	 * An attribute that has no value (`:disabled`, which Vue reads as `:disabled="disabled"`) is not the
 	 * empty string, and a value that is not an attribute value (the condition of a directive, a
-	 * `{name}` shorthand, which have a `potentialName`) is not read.
+	 * `{name}` shorthand, which have a `potentialName`) is not read, unless the parser says that the value is the one
+	 * of the attribute that `potentialName` names (`MLASTAttr#isValueOfPotentialName`).
 	 *
-	 * @param language - The language that the parser or the pattern says
+	 * @param language - The language that the parser or the pattern says, or the language of the expressions of the
+	 *   document for a value that the parser says is the one of `potentialName`
 	 */
 	#readLiteral(language: ExpressionLanguage | undefined): LiteralExpression | null {
 		if (this.isDirective || !this.valueNode) {
@@ -755,7 +761,11 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 			const rendered = renderLiteral(literal, this.#renderingContext());
 			switch (rendered.kind) {
 				case 'value': {
-					rendering = { value: rendered.value, dynamic: false, absent: false, resolved: true };
+					const value = this.#readUnescaped(literal, rendered.value);
+					rendering =
+						value === null
+							? { value: '', dynamic: true, absent: false, resolved: false }
+							: { value, dynamic: false, absent: false, resolved: true };
 					break;
 				}
 				case 'absent': {
@@ -773,6 +783,27 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 			this.#rendering = rendering;
 		}
 		return rendering;
+	}
+
+	/**
+	 * A string that the language outputs as it is (`isUnescapedValue`) is read as the markup does: the character
+	 * references in it are decoded. One that holds a `"` ends the value in the output, so what the attribute has is
+	 * not known. The character references are decoded as the tokenizer of HTML does for the value of an attribute.
+	 *
+	 * @see https://github.com/pugjs/pug/blob/master/packages/pug-runtime/index.js#pug_attr
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#character-reference-state
+	 * @param literal - The literal that the value is written as
+	 * @param rendered - What the language renders it as
+	 * @returns The value, or null when it is not known
+	 */
+	#readUnescaped(literal: LiteralExpression, rendered: string): string | null {
+		if (this._astToken.type !== 'attr' || !this._astToken.isUnescapedValue || literal.type !== 'string') {
+			return rendered;
+		}
+		if (rendered.includes('"')) {
+			return null;
+		}
+		return decodeAttrValue(rendered, this.ownerElement.ownerMLDocument.attrValueDecoding).value;
 	}
 
 	/**

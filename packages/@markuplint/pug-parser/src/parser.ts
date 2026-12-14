@@ -371,24 +371,23 @@ class PugParser extends Parser<ASTNode> {
 		}
 
 		/**
-		 * Pug allows attribute names to be wrapped in quotes (e.g. `'data-value'="foo"`).
+		 * Pug allows attribute names to be wrapped in quotes (e.g. `'data-value'="foo"`), and a trailing `!` on the
+		 * attribute name marks the value as unescaped. Neither changes what the value is: it is the value of the
+		 * attribute that the name without them names (`isValueOfPotentialName`).
 		 *
 		 * @see https://pugjs.org/language/attributes.html#quoted-attributes
-		 */
-		if (attr.name.raw.startsWith("'") && attr.name.raw.endsWith("'")) {
-			this.updateAttr(attr, {
-				potentialName: attr.name.raw.slice(1, -1),
-			});
-		}
-
-		/**
-		 * A trailing `!` on the attribute name marks the value as unescaped.
-		 *
 		 * @see https://pugjs.org/language/attributes.html#unescaped-attributes
 		 */
-		if (attr.name.raw.endsWith('!')) {
+		const written = attr.name.raw;
+		const isUnescaped = written.endsWith('!');
+		const unescapedName = isUnescaped ? written.slice(0, -1) : written;
+		// A name is quoted on both sides with one kind of quote: the lexer gives no other form
+		const isQuoted = /^(["']).+\1$/.test(unescapedName);
+		if (isQuoted || isUnescaped) {
 			this.updateAttr(attr, {
-				potentialName: attr.name.raw.slice(0, -1),
+				potentialName: isQuoted ? unescapedName.slice(1, -1) : unescapedName,
+				isValueOfPotentialName: true,
+				...(isUnescaped ? { isUnescapedValue: true } : {}),
 			});
 		}
 
@@ -401,8 +400,8 @@ class PugParser extends Parser<ASTNode> {
 			return attr;
 		}
 
-		// The value is code. A literal that `@markuplint/ml-core` reads is a string there, and any other code
-		// (and an unescaped one, `href!="x"`) stays code.
+		// The value is code. `@markuplint/ml-core` reads a literal from it, and an unescaped string (`href!="x"`)
+		// as markup (see `MLASTAttr#isUnescapedValue`); any other code stays code.
 		return {
 			...attr,
 			isDynamicValue: true,

@@ -120,3 +120,36 @@ describe('how Pug renders a literal', () => {
 		});
 	});
 });
+
+describe('a name that Pug writes in another way', () => {
+	test.each([
+		['a(\'data-value\'="x")', 'data-value'],
+		['a("data-value"="x")', 'data-value'],
+	])('%s is the value of %s, and is not unescaped', (code, name) => {
+		const [attr] = attrsOf(code);
+		expect(attr.potentialName).toBe(name);
+		expect(attr.isValueOfPotentialName).toBe(true);
+		expect(attr.isUnescapedValue).toBeUndefined();
+		expect(attr.isDynamicValue).toBe(true);
+	});
+
+	test.each([
+		['a(href!="x")', 'href'],
+		['a(\'data-x\'!="x")', 'data-x'],
+	])('%s is the value of %s, and is unescaped', (code, name) => {
+		const [attr] = attrsOf(code);
+		expect(attr.potentialName).toBe(name);
+		expect(attr.isValueOfPotentialName).toBe(true);
+		expect(attr.isUnescapedValue).toBe(true);
+		expect(attr.isDynamicValue).toBe(true);
+	});
+
+	test.each(['a(href="x")', 'a#main', 'a.b', 'a(disabled)'])(
+		'%s is not a name that is written in another way',
+		code => {
+			const [attr] = attrsOf(code);
+			expect(attr.isValueOfPotentialName).toBeUndefined();
+			expect(attr.isUnescapedValue).toBeUndefined();
+		},
+	);
+});

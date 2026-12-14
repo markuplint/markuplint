@@ -1,6 +1,6 @@
 import type { Replacements } from './optimize-starts-head-or-body.js';
 import type { Node, SourceRange } from './types.js';
-import type { MLASTNodeTreeItem, MLASTParentNode, MLASTParseError, MLASTTag } from '@markuplint/ml-ast';
+import type { MLASTNodeTreeItem, MLASTParentNode, MLASTParseError, MLASTTag, NamespaceURI } from '@markuplint/ml-ast';
 import type { ChildToken, ParseOptions, ParserOptions } from '@markuplint/parser-utils';
 import type { ParserError as Parse5ParserError } from 'parse5';
 
@@ -10,6 +10,7 @@ import { html } from 'parse5';
 import { findHtmlEndTagAfterFrameset } from './find-html-end-tag-after-frameset.js';
 import { parseWithImplicitEndTags } from './implicit-end-tags.js';
 import { isDocumentFragment } from './is-document-fragment.js';
+import { isProcessingInstructionAt } from './processing-instruction.js';
 import {
 	optimizeStartsHeadTagOrBodyTagResume,
 	optimizeStartsHeadTagOrBodyTagSetup,
@@ -106,6 +107,13 @@ export class HtmlParser extends Parser<Node, State> {
 			scriptingEnabled: false,
 			sourceCodeLocationInfo: true,
 			onParseError(error: Parse5ParserError) {
+				// A processing instruction is not a parse error in the Standard, which parse5 does not know
+				if (
+					error.code === 'unexpected-question-mark-instead-of-tag-name' &&
+					isProcessingInstructionAt(rawCode, error.startOffset)
+				) {
+					return;
+				}
 				const startOffset = error.startOffset;
 				const endOffset = error.endOffset;
 				collected.push({
@@ -230,6 +238,11 @@ export class HtmlParser extends Parser<Node, State> {
 					},
 					childNodes,
 					{
+						// What a `template` that patches into SVG or MathML contains is in that namespace, which its
+						// parent (an element of HTML) does not give (see `ContentPatchingParser`)
+						...(this.#isDirectChildOfHtmlTemplate(parentNode) && 'namespaceURI' in originNode
+							? { overwriteProps: { namespace: originNode.namespaceURI as NamespaceURI } }
+							: {}),
 						createEndTagToken: () => {
 							const endTagLoc =
 								('endTag' in location ? location.endTag : null) ??
@@ -249,6 +262,19 @@ export class HtmlParser extends Parser<Node, State> {
 				);
 			}
 		}
+	}
+
+	/**
+	 * @param parentNode - The parent in the markuplint AST, or `null` at the top
+	 * @returns Whether it is a `template` element of the HTML namespace
+	 */
+	#isDirectChildOfHtmlTemplate(parentNode: MLASTParentNode | null): boolean {
+		return (
+			parentNode !== null &&
+			parentNode.type === 'starttag' &&
+			parentNode.nodeName.toLowerCase() === 'template' &&
+			parentNode.namespace === html.NS.HTML
+		);
 	}
 
 	/**

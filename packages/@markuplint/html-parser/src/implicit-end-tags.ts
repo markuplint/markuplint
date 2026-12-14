@@ -1,7 +1,9 @@
 import type { Document, DocumentFragment, Node, SourceRange } from './types.js';
-import type { DefaultTreeAdapterMap, ParserOptions, Token, TreeAdapter } from 'parse5';
+import type { DefaultTreeAdapterMap, ParserOptions, Token, TreeAdapter, Parser } from 'parse5';
 
-import { defaultTreeAdapter, html, Parser } from 'parse5';
+import { defaultTreeAdapter, html } from 'parse5';
+
+import { ContentPatchingParser } from './content-patching.js';
 
 /**
  * The elements whose start tag the HTML Standard lets the author omit, and which the parsing algorithm inserts when
@@ -125,8 +127,10 @@ function createImplicitEndTagAdapter(): {
  * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody
  * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-afterbody
  * @see https://html.spec.whatwg.org/multipage/parsing.html#the-after-after-body-insertion-mode
+ *
+ * It extends `ContentPatchingParser`, which patches the content of `<template for>`: the parser has the two layers.
  */
-class ImplicitEndTagParser extends Parser<DefaultTreeAdapterMap> {
+class ImplicitEndTagParser extends ContentPatchingParser {
 	readonly #ended = new WeakSet<object>();
 
 	override _setEndLocation(
@@ -152,11 +156,14 @@ class ImplicitEndTagParser extends Parser<DefaultTreeAdapterMap> {
 
 /**
  * Parses with parse5 as `parse` / `parseFragment` do, and also records the end tag of every element that the parser
- * inserted without a start tag (see {@link createImplicitEndTagAdapter}).
+ * inserted without a start tag (see {@link createImplicitEndTagAdapter}). The parser is the one that patches the
+ * content of `<template for>` (see `ContentPatchingParser`), which reads the markers from the source: the source is
+ * given to it here.
  *
  * `Parser` is an `@internal` export of parse5, which its semver does not cover; that is why `package.json` takes
  * parse5 with a tilde range (see `findHtmlEndTagAfterFrameset`). The body of this function is that of `parse` and
- * `parseFragment` of parse5, so that a parse5 update that changes them can be followed here.
+ * `parseFragment` of parse5 apart from the source that is given to the parser, so that a parse5 update that changes
+ * them can be followed here.
  *
  * @param rawCode - The source
  * @param isFragment - Parses as a fragment, with no `html`, `head` and `body` of its own
@@ -171,9 +178,15 @@ export function parseWithImplicitEndTags(
 	const { adapter, getImplicitEndTag } = createImplicitEndTagAdapter();
 	const opts = { ...options, treeAdapter: adapter };
 	if (isFragment) {
-		const parser = ImplicitEndTagParser.getFragmentParser(null, opts);
+		// `getFragmentParser` makes the parser with `new this(...)`, so it is the one of this class
+		const parser = ImplicitEndTagParser.getFragmentParser(null, opts) as ImplicitEndTagParser;
+		parser.setSource(rawCode);
 		parser.tokenizer.write(rawCode, true);
 		return { root: parser.getFragment(), getImplicitEndTag };
 	}
-	return { root: ImplicitEndTagParser.parse(rawCode, opts), getImplicitEndTag };
+	// What `parse` of parse5 does, with the source given to the parser
+	const parser = new ImplicitEndTagParser(opts);
+	parser.setSource(rawCode);
+	parser.tokenizer.write(rawCode, true);
+	return { root: parser.document, getImplicitEndTag };
 }

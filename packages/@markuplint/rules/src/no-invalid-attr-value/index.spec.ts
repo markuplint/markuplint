@@ -3799,3 +3799,38 @@ describe('CSS-wide keywords on the presentation attributes of SVG', () => {
 		},
 	);
 });
+
+describe('the content of a template that patches a range', () => {
+	// @see https://html.spec.whatwg.org/multipage/scripting.html#the-template-element
+	// > Set template's template content namespace to targetNamespace.
+	test.each([
+		['<svg><?start name="x"?><?end?></svg><template for="x"><circle r="-1"></circle></template>', ['-1']],
+		['<svg><?marker name="x"?></svg><template for="x"><circle r="-1"></circle></template>', ['-1']],
+		['<svg><circle r="-1"></circle></svg>', ['-1']],
+		['<p><?marker name="x"?></p><template for="x"><circle r="-1"></circle></template>', []],
+		['<template><circle r="-1"></circle></template>', []],
+	])('[no-invalid-attr-value-330] the content of a template that patches into SVG is SVG: %s', async (html, raws) => {
+		const { violations } = await mlRuleTest(rule, html);
+		expect(violations.map(v => v.raw)).toStrictEqual(raws);
+	});
+});
+
+describe('an attribute of Pug that is written in another way', () => {
+	// @see https://pugjs.org/language/attributes.html#unescaped-attributes
+	// > If you need to use special characters, use != instead of =.
+	test.each([
+		['a(href="x y")', ['"x y"']],
+		['a(href!="x y")', ['"x y"']],
+		['a(\'href\'="x y")', ['"x y"']],
+		['a(href!="a&amp;b c")', ['"a&amp;b c"']],
+		["a(href!='a\"b c')", []],
+		['a(href!=foo)', []],
+		['a(href!="https://example.com/")', []],
+	])(
+		'[no-invalid-attr-value-331] the value of a name in quotes and of an unescaped value in Pug is read: %s',
+		async (code, raws) => {
+			const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/pug-parser' } });
+			expect(violations.map(v => v.raw)).toStrictEqual(raws);
+		},
+	);
+});

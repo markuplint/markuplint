@@ -55,6 +55,12 @@ export function attributesToDebugMaps(attributes: readonly MLASTAttr[]) {
 		if (n.potentialName != null) {
 			r.push(`  potentialName: ${visibleWhiteSpace(n.potentialName)}`);
 		}
+		if (n.isValueOfPotentialName) {
+			r.push(`  isValueOfPotentialName: true`);
+		}
+		if (n.isUnescapedValue) {
+			r.push(`  isUnescapedValue: true`);
+		}
 		if (n.potentialValue != null) {
 			r.push(`  potentialValue: ${visibleWhiteSpace(n.potentialValue)}`);
 		}
