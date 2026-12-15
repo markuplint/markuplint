@@ -563,6 +563,10 @@ function checkSerializedPolicyGrammar(
  * Chromium, the only implementation, drops a value that contains either
  * (`HTMLIFrameElement::ParseAttribute`, https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/core/html/html_iframe_element.cc).
  * FF stays white space, as in the grammar and in Chromium.
+ * The missing condition (no CR or LF, and no white space at the end, which a
+ * header value cannot hold) is reported upstream as
+ * https://github.com/w3c/webappsec-cspee/issues/45; #5219 follows its outcome
+ * (`UPSTREAM_TRACKING` of `scripts/spec-citations/upstream.ts`).
  *
  * The grammar is followed where Chromium is looser: leading white space, a
  * leading `;` and white space after the last `;` are reported.
