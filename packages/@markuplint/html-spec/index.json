@@ -47542,6 +47542,7 @@
 				"map",
 				"mark",
 				"microphone",
+				"model",
 				"mml|math",
 				"menu",
 				"meta[itemprop]",
@@ -47627,6 +47628,7 @@
 				"map",
 				"mark",
 				"microphone",
+				"model",
 				"mml|math",
 				"meta[itemprop]",
 				"meter",
@@ -47667,6 +47669,7 @@
 				"iframe",
 				"img",
 				"mml|math",
+				"model",
 				"object",
 				"picture",
 				"svg|svg",
@@ -47687,6 +47690,7 @@
 				"install",
 				"label",
 				"microphone",
+				"model[stagemode='orbit' i]",
 				"select",
 				"textarea",
 				"usermedia",
@@ -47741,6 +47745,7 @@
 				"map",
 				"mark",
 				"microphone",
+				"model",
 				"mml|math",
 				"menu:has(>li)",
 				"meter",
@@ -52531,6 +52536,75 @@
 			"experimental": true
 		},
 		{
+			"name": "model",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": ["source", ":model(script-supporting)"]
+					},
+					{
+						"transparent": "*"
+					}
+				],
+				"conditional": [
+					{
+						"condition": "[src]",
+						"contents": [
+							{
+								"transparent": "*"
+							}
+						]
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": true
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true,
+				"#HTMLLinkAndFetchingAttrs": ["crossorigin"]
+			},
+			"attributes": {
+				"autoplay": {
+					"type": "Boolean",
+					"experimental": true
+				},
+				"height": {
+					"type": "Uint",
+					"experimental": true
+				},
+				"loop": {
+					"type": "Boolean",
+					"experimental": true
+				},
+				"poster": {
+					"type": "NonEmptyURL"
+				},
+				"src": {
+					"type": "NonEmptyURL",
+					"experimental": true
+				},
+				"stagemode": {
+					"type": {
+						"enum": ["none", "orbit"],
+						"missingValueDefault": "none",
+						"invalidValueDefault": "none"
+					},
+					"experimental": true
+				},
+				"width": {
+					"type": "Uint",
+					"experimental": true
+				}
+			},
+			"cite": "https://immersive-web.github.io/model-element/#the-model-element",
+			"nonStandard": true,
+			"experimental": true
+		},
+		{
 			"name": "multicol",
 			"contentModel": {
 				"contents": true
@@ -53802,8 +53876,8 @@
 				},
 				"src": {
 					"type": "NonEmptyURL",
-					"required": ":is(video, audio) > source",
-					"condition": ":is(video, audio) > source"
+					"required": ":is(video, audio, model) > source",
+					"condition": ":is(video, audio, model) > source"
 				},
 				"srcset": {
 					"required": "picture > source",

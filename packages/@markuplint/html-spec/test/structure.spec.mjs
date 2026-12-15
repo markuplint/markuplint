@@ -820,7 +820,7 @@ test('the elements that BCD has and the data lacks are the ones that were read',
 			}
 		}
 	}
-	expect(missing.toSorted()).toStrictEqual(['fencedframe', 'model']);
+	expect(missing.toSorted()).toStrictEqual(['fencedframe']);
 });
 
 /**
@@ -850,6 +850,22 @@ test('the install element is flow, phrasing, interactive and palpable content', 
 	expect(
 		['#flow', '#phrasing', '#interactive', '#palpable'].filter(category => models[category].includes('install')),
 	).toStrictEqual(['#flow', '#phrasing', '#interactive', '#palpable']);
+});
+
+/**
+ * @see https://immersive-web.github.io/model-element/#the-model-element
+ * > Categories Flow content. Phrasing content. Embedded content. If the element’s stagemode attribute is in the orbit state: interactive content. Palpable content.
+ */
+test('the model element is flow, phrasing, embedded and palpable content, and interactive content in the orbit stage mode', () => {
+	const models = htmlSpec.def['#contentModels'];
+	expect(
+		['#flow', '#phrasing', '#embedded', '#interactive', '#palpable'].filter(category =>
+			models[category].includes('model'),
+		),
+	).toStrictEqual(['#flow', '#phrasing', '#embedded', '#palpable']);
+	expect(models['#interactive'].filter(selector => selector.startsWith('model'))).toStrictEqual([
+		"model[stagemode='orbit' i]",
+	]);
 });
 
 describe('schema', () => {
