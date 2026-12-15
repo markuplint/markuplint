@@ -292,6 +292,13 @@ test('SourceSizeListWithoutAuto', () => {
 	expect(check('(min-width:) 800px, 320px', 'SourceSizeListWithoutAuto').matched).toBe(false);
 });
 
+test('RequiredCSP', () => {
+	expect(check("script-src 'self'; object-src 'none'; sandbox", 'RequiredCSP').matched).toBe(true);
+	expect(check('not-a-directive https://whatever.not-a-tld', 'RequiredCSP').matched).toBe(true);
+	expect(check('', 'RequiredCSP').matched).toBe(false);
+	expect(check('report-uri /r', 'RequiredCSP').matched).toBe(false);
+});
+
 test('IconSize', () => {
 	expect(check('any', 'IconSize').matched).toBe(true);
 	expect(check('Any', 'IconSize').matched).toBe(true);

@@ -188,7 +188,7 @@
 {"col":108,"line":63,"message":"The \"credentialless\" attribute is non-standard","raw":"credentialless","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":126,"line":63,"message":"The \"cross-origin-top-navigation-by-user-activation\" attribute is non-standard","raw":"cross-origin-top-navigation-by-user-activation","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":176,"line":63,"message":"The \"csp\" attribute is experimental","raw":"csp","ruleId":"no-experimental-features","severity":"warning"}
-{"col":176,"line":63,"message":"The \"csp\" attribute is non-standard","raw":"csp","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":181,"line":63,"message":"The \"csp\" attribute must not be empty. It expects the serialized Content Security Policy format (https://w3c.github.io/webappsec-cspee/#iframe-csp-valid-attribute-value)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":183,"line":63,"message":"The \"datafld\" attribute is obsolete","raw":"datafld","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":194,"line":63,"message":"The \"datasrc\" attribute is obsolete","raw":"datasrc","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":205,"line":63,"message":"The \"frameborder\" attribute is obsolete","raw":"frameborder","ruleId":"no-obsolete-attr","severity":"error"}

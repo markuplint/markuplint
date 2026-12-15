@@ -441,3 +441,9 @@ test('[no-nonstandard-features-029] actiontype and selection of the MathML macti
 		).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-nonstandard-features-030] the csp attribute of iframe is standard', async () => {
+	// > iframe elements have a csp attribute, which specifies the policy that an embedded document must agree to enforce upon itself.
+	// @see https://w3c.github.io/webappsec-cspee/#csp-attribute
+	expect((await mlRuleTest(rule, `<iframe csp="script-src 'none'"></iframe>`)).violations).toStrictEqual([]);
+});

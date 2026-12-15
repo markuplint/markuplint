@@ -65,7 +65,7 @@ test('a disabled logger is never called by the datetime and autocomplete checker
 const { check } = await import('./check.js');
 const { checkKeywordType } = await import('./keyword-type.js');
 const { checkMultiTypes } = await import('./check-multi-types.js');
-const { checkContentSecurityPolicy } = await import('./w3c/check-content-security-policy.js');
+const { checkContentSecurityPolicy, checkRequiredCSP } = await import('./w3c/check-content-security-policy.js');
 const { checkSerializedPermissionsPolicy } = await import('./w3c/check-serialized-permissions-policy.js');
 const { checkURL } = await import('./whatwg/check-url.js');
 const { checkHTTPEquivContentType } = await import('./whatwg/check-http-equiv-content-type.js');
@@ -135,6 +135,7 @@ const guardedEntryPoints: readonly (readonly [name: string, accept: () => Verdic
 		() => checkContentSecurityPolicy()("default-src 'self'"),
 		() => checkContentSecurityPolicy()('x y z'),
 	],
+	['checkRequiredCSP', () => checkRequiredCSP()("script-src 'none'"), () => checkRequiredCSP()('report-to x')],
 	[
 		'checkSerializedPermissionsPolicy',
 		() => checkSerializedPermissionsPolicy()('a *'),

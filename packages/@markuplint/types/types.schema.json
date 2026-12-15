@@ -1292,6 +1292,7 @@
 				"OneCodePointChar",
 				"OneLineAny",
 				"Pattern",
+				"RequiredCSP",
 				"SRIHash",
 				"SerializedPermissionsPolicy",
 				"SimpleColor",

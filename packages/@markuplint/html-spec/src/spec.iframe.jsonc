@@ -60,6 +60,15 @@
 		"allowfullscreen": {
 			"type": "Boolean"
 		},
+		// https://w3c.github.io/webappsec-cspee/#csp-attribute
+		//
+		// > iframe elements have a csp attribute, which specifies the policy that an embedded document must agree to enforce upon itself.
+		//
+		// BCD's `experimental` stays (only Chromium ships it); citing the specification takes away the `nonStandard` that
+		// the generator gives an attribute BCD alone knows.
+		"csp": {
+			"type": "RequiredCSP"
+		},
 		// https://wicg.github.io/trust-token-api/#iframe-private-token
 		"privateToken": {
 			"type": "Any"

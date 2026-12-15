@@ -102,6 +102,7 @@ export const INDEX_EXCEPTIONS: readonly IndexException[] = [
 		source: 'https://w3c.github.io/picture-in-picture/#disable-pip',
 	},
 	{ element: 'input', attribute: 'webkitdirectory', source: 'https://wicg.github.io/entries-api/#html-forms' },
+	{ element: 'iframe', attribute: 'csp', source: 'https://w3c.github.io/webappsec-cspee/#csp-attribute' },
 	{
 		element: 'iframe',
 		attribute: 'privateToken',

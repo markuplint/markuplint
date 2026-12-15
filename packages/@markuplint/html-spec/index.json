@@ -50297,8 +50297,8 @@
 					"nonStandard": true
 				},
 				"csp": {
-					"experimental": true,
-					"nonStandard": true
+					"type": "RequiredCSP",
+					"experimental": true
 				},
 				"datafld": {
 					"obsolete": true
