@@ -287,3 +287,15 @@ test('[permitted-roles-021] the install element takes the roles of a button', as
 		},
 	]);
 });
+
+/**
+ * The draft maps no role, so any role is allowed.
+ * @see https://immersive-web.github.io/model-element/#accessibility-for-authors
+ * > Rules of ARIA attribute usage by HTML element ([HTML-ARIA]) HTML element model Implicit ARIA semantics TBD ARIA roles, states and properties which MAY be used TBD
+ */
+test('[permitted-roles-022] the model element takes any role', async () => {
+	expect((await mlRuleTest(rule, '<model role="img" aria-label="A teapot"></model>')).violations).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<model role="application" aria-label="A teapot"></model>')).violations,
+	).toStrictEqual([]);
+});

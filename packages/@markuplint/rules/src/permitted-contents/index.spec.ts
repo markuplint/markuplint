@@ -4757,3 +4757,90 @@ test('[permitted-contents-321] the install element is interactive phrasing conte
 		},
 	]);
 });
+
+/**
+ * @see https://immersive-web.github.io/model-element/#the-model-element
+ * > Categories Flow content. Phrasing content. Embedded content. If the element’s stagemode attribute is in the orbit state: interactive content. Palpable content.
+ * > Content model: If the element has a src attribute: Transparent. If the element has no src attribute: Zero or more source children, then transparent, optionally intermixed with script-supporting elements.
+ */
+test('[permitted-contents-322] the model element is phrasing content of a transparent model, with source children only without src', async () => {
+	expect(
+		(await mlRuleTest(rule, '<p><model src="a.glb"><img src="a.png" alt="a"></model></p>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<p><model><source src="a.glb" type="model/gltf-binary"><img src="a.png" alt="a"></model></p>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><model><script></script><source src="a.glb"><script></script><source src="b.glb"></model></div>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<div><model src="a.glb"><source src="b.glb"></model></div>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 25,
+			message:
+				'The "source" element is not allowed in the "div" element through the transparent model in this context',
+			raw: '<source src="b.glb">',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<span><model src="a.glb"><div>x</div></model></span>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 26,
+			message:
+				'The "div" element is not allowed in the "span" element through the transparent model in this context',
+			raw: '<div>',
+		},
+	]);
+	// Interactive content in the orbit stage mode only
+	expect((await mlRuleTest(rule, '<a href="x"><model stagemode="orbit"></model></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "a" element is a transparent model but also disallows the "model" element in this context',
+			raw: '<model stagemode="orbit">',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<a href="x"><model stagemode="ORBIT"></model></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "a" element is a transparent model but also disallows the "model" element in this context',
+			raw: '<model stagemode="ORBIT">',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<a href="x"><model></model></a>')).violations).toStrictEqual([]);
+	// The invalid value default is the none state, and an enumerated attribute is not stripped
+	expect((await mlRuleTest(rule, '<a href="x"><model stagemode="spin"></model></a>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<a href="x"><model stagemode=" orbit "></model></a>')).violations).toStrictEqual(
+		[],
+	);
+	// Source children come first, then the transparent part
+	expect(
+		(await mlRuleTest(rule, '<div><model><img src="a.png" alt="a"><source src="a.glb"></model></div>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 38,
+			message:
+				'The "source" element is not allowed in the "div" element through the transparent model in this context',
+			raw: '<source src="a.glb">',
+		},
+	]);
+});

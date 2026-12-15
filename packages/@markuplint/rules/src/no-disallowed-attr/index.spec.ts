@@ -1292,3 +1292,55 @@ test('[no-disallowed-attr-096] manifestid of install needs manifest, whatever it
 		[],
 	);
 });
+
+/**
+ * @see https://immersive-web.github.io/model-element/#source-parent-model
+ * > Its src attribute MUST be present and contain a valid non-empty URL potentially surrounded by spaces identifying a model resource.
+ *
+ * > The optional type attribute MUST contain a valid MIME type string and indicates the model format, allowing unsupported formats to be skipped before fetching. The optional media attribute MUST contain a valid media query list and is evaluated using HTML’s matches the environment definition, with the media type fixed to screen and media features taken from the parent model’s node document.
+ *
+ * > The srcset, sizes, width, and height attributes MUST NOT be specified when the parent is model.
+ */
+test('[no-disallowed-attr-097] a source of model takes src, type and media, not srcset, sizes, width or height', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<model><source src="a.glb" type="model/gltf-binary" media="(min-width: 1px)"></model>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<model><source src="a.glb" srcset="a" sizes="1px" width="1" height="1"></model>'))
+			.violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 28,
+			message: 'The "srcset" attribute is disallowed',
+			raw: 'srcset',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 39,
+			message: 'The "sizes" attribute is disallowed',
+			raw: 'sizes',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 51,
+			message: 'The "width" attribute is disallowed',
+			raw: 'width',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 61,
+			message: 'The "height" attribute is disallowed',
+			raw: 'height',
+		},
+	]);
+});

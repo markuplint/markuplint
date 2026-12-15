@@ -422,3 +422,64 @@ test('[no-experimental-features-025] the install element and its attributes are 
 		],
 	);
 });
+
+test('[no-experimental-features-026] the model element and the attributes of it that BCD has are experimental (BCD-derived: bumping BCD can change this)', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<model src="a.glb" autoplay loop stagemode="orbit" crossorigin="anonymous" width="1" height="1" poster="a.png"></model>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The "model" element is experimental',
+			raw: '<model src="a.glb" autoplay loop stagemode="orbit" crossorigin="anonymous" width="1" height="1" poster="a.png">',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 8,
+			message: 'The "src" attribute is experimental',
+			raw: 'src',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 20,
+			message: 'The "autoplay" attribute is experimental',
+			raw: 'autoplay',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 29,
+			message: 'The "loop" attribute is experimental',
+			raw: 'loop',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 34,
+			message: 'The "stagemode" attribute is experimental',
+			raw: 'stagemode',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 76,
+			message: 'The "width" attribute is experimental',
+			raw: 'width',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 86,
+			message: 'The "height" attribute is experimental',
+			raw: 'height',
+		},
+	]);
+});

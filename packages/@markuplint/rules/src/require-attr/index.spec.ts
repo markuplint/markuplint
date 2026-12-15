@@ -1249,3 +1249,20 @@ test('[require-attr-064] optgroup with legend child does not require label', asy
 		).violations,
 	).toStrictEqual([]);
 });
+
+/**
+ * @see https://immersive-web.github.io/model-element/#source-parent-model
+ * > Its src attribute MUST be present and contain a valid non-empty URL potentially surrounded by spaces identifying a model resource.
+ */
+test('[require-attr-065] a source of model needs src', async () => {
+	expect((await mlRuleTest(rule, '<model><source></model>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 8,
+			message: 'The "source" element expects the "src" attribute',
+			raw: '<source>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<model><source src="a.glb"></model>')).violations).toStrictEqual([]);
+});
