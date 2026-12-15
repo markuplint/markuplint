@@ -54928,13 +54928,13 @@
 			"attributes": {
 				"actiontype": {
 					"type": "Any",
-					"nonStandard": true,
-					"deprecated": true
+					"deprecated": true,
+					"nonStandard": false
 				},
 				"selection": {
 					"type": "Any",
-					"nonStandard": true,
-					"deprecated": true
+					"deprecated": true,
+					"nonStandard": false
 				}
 			},
 			"cite": "https://w3c.github.io/mathml/#presm_maction",
