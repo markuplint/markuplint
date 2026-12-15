@@ -78,7 +78,10 @@
 					}
 				},
 				"disallowToSurroundBySpaces": { "type": "boolean" },
-				"caseInsensitive": { "type": "boolean" },
+				"caseInsensitive": {
+					"type": "boolean",
+					"description": "Whether a value matches a keyword in any ASCII letter case. Defaults to true; false where the specification gives the values as exact strings."
+				},
 				"invalidValueDefault": { "type": "string" },
 				"missingValueDefault": { "type": "string" },
 				"sameStates": {
