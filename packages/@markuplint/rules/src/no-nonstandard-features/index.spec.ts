@@ -447,3 +447,20 @@ test('[no-nonstandard-features-030] the csp attribute of iframe is standard', as
 	// @see https://w3c.github.io/webappsec-cspee/#csp-attribute
 	expect((await mlRuleTest(rule, `<iframe csp="script-src 'none'"></iframe>`)).violations).toStrictEqual([]);
 });
+
+test('[no-nonstandard-features-031] the connectionallowlist attribute of iframe is non-standard', async () => {
+	// A Community Group report defines it:
+	// > It is not a W3C Standard nor is it on the W3C Standards Track.
+	// @see https://w3c.github.io/connection-allowlists/#status
+	expect(
+		(await mlRuleTest(rule, '<iframe connectionallowlist="(response-origin)"></iframe>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 9,
+			message: 'The "connectionallowlist" attribute is non-standard',
+			raw: 'connectionallowlist',
+		},
+	]);
+});
