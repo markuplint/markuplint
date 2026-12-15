@@ -3,8 +3,9 @@ import type { PageResult, Problem } from './types.ts';
 /**
  * What a tracking issue of markuplint waits for.
  *
- * - `proposal`: a pull request or an issue upstream (of the HTML Standard, of a parser) that the issue's change
- *   depends on. Once it is merged or closed, the issue can be settled, so the weekly report names it.
+ * - `proposal`: a pull request or an issue upstream (of a specification, of a parser) that the issue's change
+ *   depends on, a report of a defect of a specification included. Once it is merged or closed, the issue can be
+ *   settled, so the weekly report names it.
  * - `section`: a section that is already in the lock. A change of it is reported as `section-changed` as for any
  *   citation; the entry only names the issue that tracks it in that report.
  */
