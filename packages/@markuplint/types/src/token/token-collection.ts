@@ -1,5 +1,6 @@
 import type { TokenValue } from './types.js';
 import type { Expect, Result, List, UnmatchedResult } from '../types.js';
+import type { ReadonlyDeep } from 'type-fest';
 
 import { matched, unmatched } from '../match-result.js';
 
@@ -7,7 +8,7 @@ import { Token } from './token.js';
 import { asciiLowerCase } from '@markuplint/shared';
 
 type TokenCollectionOptions = Partial<
-	Omit<List, 'token'> & {
+	Omit<ReadonlyDeep<List>, 'token'> & {
 		specificSeparator: string | string[];
 	}
 >;
@@ -94,6 +95,7 @@ export class TokenCollection extends Array<Token> {
 
 	readonly allowEmpty: NonNullable<List['allowEmpty']>;
 	readonly caseInsensitive: NonNullable<List['caseInsensitive']>;
+	readonly conflicts: NonNullable<ReadonlyDeep<List>['conflicts']>;
 	readonly disallowToSurroundBySpaces: NonNullable<List['disallowToSurroundBySpaces']>;
 	readonly number: List['number'];
 	readonly ordered: NonNullable<List['ordered']>;
@@ -119,6 +121,7 @@ export class TokenCollection extends Array<Token> {
 		this.ordered = typeOptions?.ordered ?? false;
 		this.unique = typeOptions?.unique ?? false;
 		this.caseInsensitive = typeOptions?.caseInsensitive ?? true;
+		this.conflicts = typeOptions?.conflicts ?? [];
 		this.number = typeOptions?.number;
 		this.separator = typeOptions?.separator ?? 'space';
 
@@ -261,7 +264,48 @@ export class TokenCollection extends Array<Token> {
 			}
 		}
 
+		const conflict = this.#findConflict(identTokens);
+		if (conflict) {
+			return conflict.token.unmatched({
+				partName: 'the content of the list',
+				reason: 'illegal-combination',
+				ref,
+				expects: [
+					{
+						type: 'common',
+						value: `"${conflict.token.value}" to be absent when "${conflict.keyword}" is present`,
+					},
+				],
+			});
+		}
+
 		return matched();
+	}
+
+	/**
+	 * Finds the first entry of `conflicts`, in the order of the entries, whose `keyword` is in the list beside one of
+	 * its `with` keywords. The token reported is named as the value spells it; the keyword it conflicts with, as `with`
+	 * spells it, is the first of them in the list. `check` runs this after `unique` and before `checkList` checks each
+	 * token against its type, so a value gets one report: a duplicate first, then a conflict, then an unknown keyword.
+	 */
+	#findConflict(identTokens: readonly Readonly<Token>[]) {
+		const fold = (value: string) => (this.caseInsensitive ? asciiLowerCase(value) : value);
+		for (const entry of this.conflicts) {
+			const token = identTokens.find(t => fold(t.value) === fold(entry.keyword));
+			if (!token) {
+				continue;
+			}
+			for (const t of identTokens) {
+				if (t === token) {
+					continue;
+				}
+				const keyword = entry.with.find(w => fold(w) === fold(t.value));
+				if (keyword !== undefined) {
+					return { token, keyword } as const;
+				}
+			}
+		}
+		return null;
 	}
 
 	chunk(split: number) {
