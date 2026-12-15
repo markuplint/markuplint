@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { checkContentSecurityPolicy } from './check-content-security-policy.js';
+import { checkContentSecurityPolicy, checkRequiredCSP } from './check-content-security-policy.js';
 
 const check = checkContentSecurityPolicy();
 
@@ -212,5 +212,70 @@ describe('the content of meta[http-equiv=content-security-policy] per HTML', () 
 			offset: 20,
 			expects: [{ type: 'common', value: 'a directive other than report-uri, frame-ancestors and sandbox' }],
 		});
+	});
+});
+
+describe('checkRequiredCSP: the csp attribute of iframe', () => {
+	// > A string (value) is a valid attribute value for a given element (element)'s csp attribute if all of the following statements are true:
+	// @see https://w3c.github.io/webappsec-cspee/#csp-attribute
+	const checkCSP = checkRequiredCSP();
+
+	test.each([
+		"script-src 'none'",
+		"script-src 'self'; object-src 'none'; sandbox",
+		'not-a-directive https://whatever.not-a-tld',
+		"script-src 'none';",
+		'a;;b',
+		'a; ;b',
+		"sandbox; script-src 'none'",
+		"default-src 'self' ; img-src *",
+		"script-src\t'self'\f'unsafe-inline'",
+		'script-src ',
+		'a\t;',
+		'report-urix /r',
+		`a ${'b'.repeat(4094)}`,
+	])('valid: %j', value => {
+		expect(checkCSP(value).matched).toBe(true);
+	});
+
+	test.each([
+		['', { reason: 'empty-token', raw: '', offset: 0 }],
+		[
+			`a ${'b'.repeat(4095)}`,
+			{ reason: 'out-of-range', offset: 0, expects: [{ type: 'common', value: '4096 or fewer characters' }] },
+		],
+		['script-src *\nInjected-Header: XSS!', { reason: 'unexpected-newline', raw: '\n', offset: 12 }],
+		["script-src 'none';\rimg-src *", { reason: 'unexpected-newline', raw: '\r', offset: 18 }],
+		['💩', { reason: 'unexpected-token', partName: 'directive-name', raw: '💩', offset: 0 }],
+		['a😀', { reason: 'unexpected-token', partName: 'directive-name', raw: '😀', offset: 1 }],
+		["a 'x'😀", { reason: 'unexpected-token', raw: '😀', offset: 5 }],
+		['a\u0000', { reason: 'unexpected-token', partName: 'directive-name', raw: '\u0000', offset: 1 }],
+		['a;\t', { reason: 'unexpected-space', raw: '\t', offset: 2 }],
+		['report-uri', { reason: 'doesnt-exist-in-enum', partName: 'directive-name', raw: 'report-uri', offset: 0 }],
+		["script-src 'none' ☃", { reason: 'unexpected-token', raw: '☃', offset: 18 }],
+		["script-src\v'none'", { reason: 'unexpected-token', partName: 'directive-name', raw: '\v', offset: 10 }],
+		[' ', { reason: 'unexpected-space', raw: ' ', offset: 0 }],
+		[" script-src 'none'", { reason: 'unexpected-space', raw: ' ', offset: 0 }],
+		["script-src 'none';  ", { reason: 'unexpected-space', raw: '  ', offset: 18 }],
+		[';script-src', { reason: 'missing-token', partName: 'directive-name', raw: ';', offset: 0 }],
+		["script-src 'none', img-src *", { reason: 'unexpected-comma', raw: ',', offset: 17 }],
+		[",script-src 'none'", { reason: 'unexpected-comma', raw: ',', offset: 0 }],
+		["script-src'none'", { reason: 'unexpected-token', partName: 'directive-name', raw: "'", offset: 10 }],
+		[
+			'report-uri /r',
+			{
+				reason: 'doesnt-exist-in-enum',
+				partName: 'directive-name',
+				raw: 'report-uri',
+				offset: 0,
+				expects: [{ type: 'common', value: 'a directive other than report-uri and report-to' }],
+			},
+		],
+		[
+			"script-src 'none'; REPORT-TO x",
+			{ reason: 'doesnt-exist-in-enum', partName: 'directive-name', raw: 'REPORT-TO', offset: 19 },
+		],
+	] as const)('invalid: %j', (value, expected) => {
+		expect(checkCSP(value)).toMatchObject({ matched: false, ...expected });
 	});
 });

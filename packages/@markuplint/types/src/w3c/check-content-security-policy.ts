@@ -1,4 +1,4 @@
-import type { CustomSyntaxChecker } from '../types.js';
+import type { CustomSyntaxChecker, UnmatchedResult } from '../types.js';
 
 import { log } from '../debug.js';
 import { matched } from '../match-result.js';
@@ -427,3 +427,171 @@ function checkTrustedTypes(valueToken: Readonly<Token>) {
 
 	return matched();
 }
+
+/**
+ * > value’s length is less than or equal to 4096.
+ *
+ * @see https://w3c.github.io/webappsec-cspee/#csp-attribute
+ */
+const REQUIRED_CSP_MAX_LENGTH = 4096;
+
+/**
+ * Directives that a `csp` attribute must not contain:
+ *
+ * > The result of parsing value as "enforce" has a directive set that does not contain any of the following directives: report-uri report-to
+ *
+ * @see https://w3c.github.io/webappsec-cspee/#csp-attribute
+ */
+const REQUIRED_CSP_DISALLOWED_DIRECTIVES = new Set(['report-uri', 'report-to']);
+
+/** `optional-ascii-whitespace` without CR and LF, which {@link checkRequiredCSP} reports first. */
+const REQUIRED_CSP_WHITESPACE: ReadonlySet<string> = new Set(['\t', '\f', ' ']);
+
+/** `directive-name = 1*( ALPHA / DIGIT / "-" )` */
+const DIRECTIVE_NAME_CHAR = /^[\dA-Z-]$/i;
+
+/** `%x21-%x2B / %x2D-%x3A / %x3C-%x7E`: printable ASCII but `,` and `;`. */
+const DIRECTIVE_VALUE_CHAR = /^[\u0021-\u002B\u002D-\u003A\u003C-\u007E]$/;
+
+/**
+ * Matches `value` against the `serialized-policy` grammar exactly, with
+ * `whitespace` as its white space, and returns the first mismatch:
+ *
+ * > serialized-policy = serialized-directive *( optional-ascii-whitespace ";" [ optional-ascii-whitespace serialized-directive ] )
+ *
+ * > serialized-directive = directive-name [ required-ascii-whitespace directive-value ]
+ *
+ * So the value starts with a directive name (no white space, no `;` before
+ * it), `a; ;b` and a final `;` match, and white space after the final `;`
+ * does not. A directive whose name is in `disallowed.names` is reported as
+ * well.
+ *
+ * @see https://www.w3.org/TR/CSP3/#framework-policy
+ * @see https://www.w3.org/TR/CSP3/#framework-directives
+ */
+function checkSerializedPolicyGrammar(
+	value: string,
+	whitespace: ReadonlySet<string>,
+	disallowed?: { readonly names: ReadonlySet<string>; readonly expects: string },
+): UnmatchedResult | null {
+	const at = (start: number, end = start + 1) => new Token(value.slice(start, end), start, value);
+	/** The one character (a whole surrogate pair) at `i`. */
+	const charAt = (i: number) => at(i, i + (value.codePointAt(i)! > 0xFF_FF ? 2 : 1));
+	const skipWhitespace = (from: number) => {
+		let i = from;
+		while (i < value.length && whitespace.has(value[i]!)) i++;
+		return i;
+	};
+
+	if (value === '') {
+		return at(0, 0).unmatched({ reason: 'empty-token' });
+	}
+
+	let i = 0;
+	for (;;) {
+		// A serialized directive starts at `i`.
+		const first = value[i]!;
+		if (!DIRECTIVE_NAME_CHAR.test(first)) {
+			if (whitespace.has(first)) return at(i, skipWhitespace(i)).unmatched({ reason: 'unexpected-space' });
+			if (first === ';') return at(i).unmatched({ reason: 'missing-token', partName: 'directive-name' });
+			if (first === ',') return at(i).unmatched({ reason: 'unexpected-comma' });
+			return charAt(i).unmatched({ reason: 'unexpected-token', partName: 'directive-name' });
+		}
+
+		const nameStart = i;
+		while (i < value.length && DIRECTIVE_NAME_CHAR.test(value[i]!)) i++;
+		if (disallowed?.names.has(value.slice(nameStart, i).toLowerCase())) {
+			return at(nameStart, i).unmatched({
+				reason: 'doesnt-exist-in-enum',
+				partName: 'directive-name',
+				expects: [{ type: 'common', value: disallowed.expects }],
+			});
+		}
+
+		if (i < value.length && value[i] !== ';') {
+			if (!whitespace.has(value[i]!)) {
+				return value[i] === ','
+					? at(i).unmatched({ reason: 'unexpected-comma' })
+					: charAt(i).unmatched({ reason: 'unexpected-token', partName: 'directive-name' });
+			}
+
+			// `required-ascii-whitespace directive-value`, up to the next `;`.
+			while (i < value.length && value[i] !== ';') {
+				const char = value[i]!;
+				if (char === ',') return at(i).unmatched({ reason: 'unexpected-comma' });
+				if (!whitespace.has(char) && !DIRECTIVE_VALUE_CHAR.test(char)) {
+					return charAt(i).unmatched({ reason: 'unexpected-token' });
+				}
+				i++;
+			}
+		}
+
+		if (i === value.length) return null;
+
+		// `optional-ascii-whitespace ";" [ optional-ascii-whitespace serialized-directive ]`, repeated.
+		for (;;) {
+			const afterSemicolon = i + 1;
+			i = skipWhitespace(afterSemicolon);
+			if (i === value.length) {
+				return i === afterSemicolon ? null : at(afterSemicolon, i).unmatched({ reason: 'unexpected-space' });
+			}
+			if (value[i] !== ';') break;
+		}
+	}
+}
+
+/**
+ * Validates the `csp` attribute of `iframe` (CSP: Embedded Enforcement), the
+ * value that becomes the required CSP of the nested navigable:
+ *
+ * > A string (value) is a valid attribute value for a given element (element)'s csp attribute if all of the following statements are true:
+ *
+ * It checks that the value is not empty, is at most 4096 characters long,
+ * matches the `serialized-policy` grammar of CSP3 exactly, and holds no
+ * `report-uri` / `report-to` directive. That grammar only: the section calls
+ * `not-a-directive https://whatever.not-a-tld` valid,
+ *
+ * > even though it doesn’t express a meaningful policy in order to remain forward-compatible with future CSP syntax.
+ *
+ * so neither the directive names nor the value grammars of each directive are
+ * checked. Whether the embedding document's required CSP subsumes the value
+ * depends on that document at run time and is not checked either.
+ *
+ * CR and LF are reported although the grammar counts them as white space: the
+ * section gives `script-src *\nInjected-Header: XSS!` as a value that does not
+ * match, the value is sent as the `Sec-Required-CSP` request header, and
+ * Chromium, the only implementation, drops a value that contains either
+ * (`HTMLIFrameElement::ParseAttribute`, https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/core/html/html_iframe_element.cc).
+ * FF stays white space, as in the grammar and in Chromium.
+ *
+ * The grammar is followed where Chromium is looser: leading white space, a
+ * leading `;` and white space after the last `;` are reported.
+ *
+ * @see https://w3c.github.io/webappsec-cspee/#csp-attribute
+ * @see https://www.w3.org/TR/CSP3/#framework-policy
+ */
+export const checkRequiredCSP: CustomSyntaxChecker = () =>
+	function checkRequiredCSP(value) {
+		if (log.enabled) {
+			log('CHECK: iframe csp');
+		}
+
+		if (value.length > REQUIRED_CSP_MAX_LENGTH) {
+			return new Token(value, 0, value).unmatched({
+				reason: 'out-of-range',
+				expects: [{ type: 'common', value: `${REQUIRED_CSP_MAX_LENGTH} or fewer characters` }],
+			});
+		}
+
+		const newline = /[\n\r]/.exec(value);
+		if (newline) {
+			return new Token(newline[0], newline.index, value).unmatched({ reason: 'unexpected-newline' });
+		}
+
+		return (
+			checkSerializedPolicyGrammar(value, REQUIRED_CSP_WHITESPACE, {
+				names: REQUIRED_CSP_DISALLOWED_DIRECTIVES,
+				expects: 'a directive other than report-uri and report-to',
+			}) ?? matched()
+		);
+	};

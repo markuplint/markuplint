@@ -1290,6 +1290,7 @@ export type ExtendedType =
   | "OneCodePointChar"
   | "OneLineAny"
   | "Pattern"
+  | "RequiredCSP"
   | "SRIHash"
   | "SerializedPermissionsPolicy"
   | "SimpleColor"

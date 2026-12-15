@@ -9,7 +9,7 @@ import { matched, matches, unmatched } from './match-result.js';
 import { splitUnit, isFloat, isUint, isInt } from './primitive/index.js';
 import { isBCP47 } from './rfc/is-bcp-47.js';
 import { Token, TokenCollection } from './token/index.js';
-import { checkContentSecurityPolicy } from './w3c/check-content-security-policy.js';
+import { checkContentSecurityPolicy, checkRequiredCSP } from './w3c/check-content-security-policy.js';
 import { checkSerializedPermissionsPolicy } from './w3c/check-serialized-permissions-policy.js';
 import { checkAutoComplete } from './whatwg/check-autocomplete.js';
 import { checkDateTime } from './whatwg/check-datetime/index.js';
@@ -840,6 +840,20 @@ export const defs: Defs = {
 			},
 		],
 		is: checkContentSecurityPolicy(),
+	},
+
+	// `ref` is the definition of a valid value, which a message links to; the
+	// checker cites the section heading (`#csp-attribute`) so that the spec
+	// watch reads the whole list of conditions, not only that paragraph.
+	RequiredCSP: {
+		ref: 'https://w3c.github.io/webappsec-cspee/#iframe-csp-valid-attribute-value',
+		expects: [
+			{
+				type: 'format',
+				value: 'serialized Content Security Policy',
+			},
+		],
+		is: checkRequiredCSP(),
 	},
 
 	ItemProp: {
