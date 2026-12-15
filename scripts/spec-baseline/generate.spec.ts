@@ -2,26 +2,10 @@ import htmlSpec from '@markuplint/html-spec';
 import { mlTest } from 'markuplint';
 import { describe, expect, test } from 'vitest';
 
+import { VOID_ELEMENTS } from './coverage.ts';
 import { generateDocument } from './generate.ts';
 
 const spec = htmlSpec as unknown as Parameters<typeof generateDocument>[0];
-
-/** The elements that have no end tag. */
-const VOID = new Set([
-	'area',
-	'base',
-	'br',
-	'col',
-	'embed',
-	'hr',
-	'img',
-	'input',
-	'link',
-	'meta',
-	'source',
-	'track',
-	'wbr',
-]);
 
 const TAG = /<(\/?)([a-z][a-z\d-]*)(?:[\s/][^>]*)?>/g;
 
@@ -35,7 +19,7 @@ function deepestNesting(html: string): number {
 	let depth = 0;
 	for (const match of html.matchAll(TAG)) {
 		const [, closing, name] = match;
-		if (VOID.has(name ?? '')) {
+		if (VOID_ELEMENTS.has(name ?? '')) {
 			continue;
 		}
 		depth += closing === '/' ? -1 : 1;
@@ -43,6 +27,29 @@ function deepestNesting(html: string): number {
 	}
 	return deepest;
 }
+
+test("the void elements that the generator and this spec read are the parser's", () => {
+	expect([...VOID_ELEMENTS].toSorted()).toStrictEqual([
+		'area',
+		'base',
+		'basefont',
+		'bgsound',
+		'br',
+		'col',
+		'embed',
+		'frame',
+		'hr',
+		'img',
+		'input',
+		'keygen',
+		'link',
+		'meta',
+		'param',
+		'source',
+		'track',
+		'wbr',
+	]);
+});
 
 describe('generateDocument', () => {
 	test('gives the same document for the same seed and another for another seed', () => {
@@ -68,6 +75,23 @@ describe('generateDocument', () => {
 		const deep = deepestNesting(generateDocument(spec, { seed: 1, elements: 400, depth: 20 }));
 		expect(deep).toBeGreaterThan(shallow);
 		expect(deep).toBeGreaterThanOrEqual(10);
+	});
+
+	test('writes the end tag of an element that has no content but is not void in the parser', () => {
+		// An element whose content model is nothing, such as `fencedframe`, is parsed as a normal element: without its
+		// end tag the elements written after it would be its children.
+		const synthetic = {
+			def: { '#contentModels': { '#flow': ['br', 'nothing-box'] } },
+			specs: [
+				{ name: 'br', contentModel: { contents: false } },
+				{ name: 'nothing-box', contentModel: { contents: false } },
+			],
+		};
+		const html = generateDocument(synthetic, { seed: 1, elements: 40 });
+		expect(html).toContain('<nothing-box></nothing-box>');
+		expect(html).not.toMatch(/<nothing-box>(?!<\/nothing-box>)/);
+		expect(html).toContain('<br>');
+		expect(html).not.toContain('</br>');
 	});
 
 	test.each([1, 2, 3, 4, 5, 6, 7, 8])(

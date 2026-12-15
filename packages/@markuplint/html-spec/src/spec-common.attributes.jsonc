@@ -454,6 +454,17 @@
 		"onerror": {
 			"type": "FunctionBody"
 		},
+		// https://wicg.github.io/fenced-frame/#onfencedtreeclick-header
+		// > Additionally, the list of event handler content attributes which may be specified on any HTML element in [HTML] is modified to include a new row: onfencedtreeclick
+		"onfencedtreeclick": {
+			"type": "FunctionBody",
+			// https://wicg.github.io/fenced-frame/#status
+			// > It is not a W3C Standard nor is it on the W3C Standards Track.
+			// Only a Community Group report defines it, so it is non-standard (`CLAUDE.md`, Data precedence). It is flagged
+			// on its own: a global attribute is not one of an element's own attributes, so no element's flag covers it, and
+			// on `fencedframe` it is reported beside the element on purpose.
+			"nonStandard": true
+		},
 		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onfocus
 		"onfocus": {
 			"type": "FunctionBody"

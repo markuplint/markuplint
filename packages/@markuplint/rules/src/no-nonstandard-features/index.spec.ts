@@ -519,3 +519,38 @@ test('[no-nonstandard-features-034] the model element is non-standard by its sou
 		},
 	]);
 });
+
+// @see https://wicg.github.io/fenced-frame/#status
+// > It is not a W3C Standard nor is it on the W3C Standards Track.
+test('[no-nonstandard-features-035] the fencedframe element and the onfencedtreeclick attribute are non-standard by their source (a Community Group report)', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<fencedframe onfencedtreeclick="f()"></fencedframe><div onfencedtreeclick="f()"></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The "fencedframe" element is non-standard',
+			raw: '<fencedframe onfencedtreeclick="f()">',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 14,
+			message: 'The "onfencedtreeclick" attribute is non-standard',
+			raw: 'onfencedtreeclick',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 57,
+			message: 'The "onfencedtreeclick" attribute is non-standard',
+			raw: 'onfencedtreeclick',
+		},
+	]);
+});

@@ -45,6 +45,9 @@
 			"dl",
 			"em",
 			"embed",
+			// @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+			// > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.
+			"fencedframe",
 			"fieldset",
 			"figure",
 			"footer",
@@ -162,6 +165,9 @@
 			"dfn",
 			"em",
 			"embed",
+			// @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+			// > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.
+			"fencedframe",
 			// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
 			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
 			"geolocation",
@@ -231,6 +237,9 @@
 			"audio",
 			"canvas",
 			"embed",
+			// @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+			// > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.
+			"fencedframe",
 			"iframe",
 			"img",
 			"mml|math",
@@ -252,6 +261,9 @@
 			"camera",
 			"details",
 			"embed",
+			// @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+			// > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.
+			"fencedframe",
 			// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
 			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
 			"geolocation",
@@ -305,6 +317,9 @@
 			"dl:has(>:is(dt+dd))",
 			"em",
 			"embed",
+			// @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+			// > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.
+			"fencedframe",
 			"fieldset",
 			"figure",
 			"footer",

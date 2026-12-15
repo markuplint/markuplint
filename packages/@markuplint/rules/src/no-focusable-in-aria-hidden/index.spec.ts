@@ -236,3 +236,21 @@ test('[no-focusable-in-aria-hidden-015] the model element in the orbit stage mod
 	]);
 	expect((await mlRuleTest(rule, '<div aria-hidden="true"><model></model></div>')).violations).toStrictEqual([]);
 });
+
+/**
+ * @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+ * > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.
+ */
+test('[no-focusable-in-aria-hidden-016] the fencedframe element is interactive content', async () => {
+	expect(
+		(await mlRuleTest(rule, '<div aria-hidden="true"><fencedframe></fencedframe></div>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 25,
+			message: 'It may be focusable in spite of it has the ancestor that has aria-hidden=true',
+			raw: '<fencedframe>',
+		},
+	]);
+});

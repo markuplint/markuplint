@@ -154,13 +154,8 @@ export const CATALOG_EXCEPTIONS: readonly CatalogException[] = [
 	),
 ];
 
-/** The same issue for several keys. */
-function track(keys: readonly string[], issue: number): CatalogTracked[] {
-	return keys.map(key => ({ key, issue }));
-}
-
 /** The gaps that issues of markuplint track. */
-export const CATALOG_TRACKED: readonly CatalogTracked[] = [...track(['fencedframe'], 5151)];
+export const CATALOG_TRACKED: readonly CatalogTracked[] = [];
 
 /** Where the extracts of webref are read from: the branch that its crawler publishes to. */
 export const WEBREF_BASE = 'https://raw.githubusercontent.com/w3c/webref/main/ed/';

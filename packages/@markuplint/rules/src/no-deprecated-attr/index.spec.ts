@@ -286,3 +286,36 @@ test('[no-deprecated-attr-022] actiontype and selection of the MathML maction el
 		},
 	]);
 });
+
+test('[no-deprecated-attr-023] allow, width and height of fencedframe are deprecated, sandbox is not (BCD-derived: bumping BCD can change this)', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<fencedframe allow="fullscreen" width="300" height="150" sandbox="allow-scripts"></fencedframe>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 14,
+			message: 'The "allow" attribute is deprecated',
+			raw: 'allow',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 33,
+			message: 'The "width" attribute is deprecated',
+			raw: 'width',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 45,
+			message: 'The "height" attribute is deprecated',
+			raw: 'height',
+		},
+	]);
+});

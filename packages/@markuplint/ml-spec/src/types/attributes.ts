@@ -1361,6 +1361,7 @@ export interface GlobalAttributes {
         | "onemptied"
         | "onended"
         | "onerror"
+        | "onfencedtreeclick"
         | "onfocus"
         | "onfocusin"
         | "onfocusout"

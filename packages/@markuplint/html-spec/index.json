@@ -387,6 +387,10 @@
 				"onerror": {
 					"type": "FunctionBody"
 				},
+				"onfencedtreeclick": {
+					"type": "FunctionBody",
+					"nonStandard": true
+				},
 				"onfocus": {
 					"type": "FunctionBody"
 				},
@@ -47507,6 +47511,7 @@
 				"dl",
 				"em",
 				"embed",
+				"fencedframe",
 				"fieldset",
 				"figure",
 				"footer",
@@ -47607,6 +47612,7 @@
 				"dfn",
 				"em",
 				"embed",
+				"fencedframe",
 				"geolocation",
 				"i",
 				"iframe",
@@ -47666,6 +47672,7 @@
 				"audio",
 				"canvas",
 				"embed",
+				"fencedframe",
 				"iframe",
 				"img",
 				"mml|math",
@@ -47682,6 +47689,7 @@
 				"camera",
 				"details",
 				"embed",
+				"fencedframe",
 				"geolocation",
 				"iframe",
 				"img[controls]",
@@ -47720,6 +47728,7 @@
 				"dl:has(>:is(dt+dd))",
 				"em",
 				"embed",
+				"fencedframe",
 				"fieldset",
 				"figure",
 				"footer",
@@ -49612,6 +49621,61 @@
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-embed-element"
+		},
+		{
+			"name": "fencedframe",
+			"contentModel": {
+				"contents": false
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": true
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLEmbededAndMediaContentAttrs": ["height", "width"],
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"allow": {
+					"type": "SerializedPermissionsPolicy",
+					"deprecated": true
+				},
+				"height": {
+					"deprecated": true
+				},
+				"sandbox": {
+					"type": {
+						"token": {
+							"enum": [
+								"allow-downloads",
+								"allow-forms",
+								"allow-modals",
+								"allow-orientation-lock",
+								"allow-pointer-lock",
+								"allow-popups",
+								"allow-popups-to-escape-sandbox",
+								"allow-presentation",
+								"allow-same-origin",
+								"allow-scripts",
+								"allow-top-navigation",
+								"allow-top-navigation-by-user-activation",
+								"allow-top-navigation-to-custom-protocols"
+							]
+						},
+						"caseInsensitive": true,
+						"unique": true,
+						"separator": "space"
+					}
+				},
+				"width": {
+					"deprecated": true
+				}
+			},
+			"cite": "https://wicg.github.io/fenced-frame/#the-fencedframe-element",
+			"nonStandard": true,
+			"deprecated": true
 		},
 		{
 			"name": "fieldset",

@@ -1532,3 +1532,80 @@ test('[no-unknown-attr-075] the model element takes its attributes, not controls
 		},
 	]);
 });
+
+/**
+ * @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+ * > Content attributes: Global attributes width — Horizontal dimension height — Vertical dimension allow — Permissions policy to be applied to the fencedframe’s contents
+ *
+ * @see https://wicg.github.io/fenced-frame/#onfencedtreeclick-header
+ * > Additionally, the list of event handler content attributes which may be specified on any HTML element in [HTML] is modified to include a new row: onfencedtreeclick
+ */
+test('[no-unknown-attr-076] the fencedframe element takes allow, sandbox, width and height, not src, name or srcdoc of iframe nor its config IDL attribute; any element takes onfencedtreeclick', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<fencedframe allow="fullscreen" sandbox="allow-scripts" width="300" height="150"></fencedframe>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<fencedframe src="a.html" name="a" srcdoc="x" config="c"></fencedframe>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 14,
+			message: 'The "src" attribute is disallowed',
+			raw: 'src',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 27,
+			message: 'The "name" attribute is disallowed',
+			raw: 'name',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 36,
+			message: 'The "srcdoc" attribute is disallowed',
+			raw: 'srcdoc',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 47,
+			message: 'The "config" attribute is disallowed',
+			raw: 'config',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<div onfencedtreeclick="f()"></div>')).violations).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<fencedframe allowfullscreen loading="lazy"></fencedframe>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 14,
+			message: 'The "allowfullscreen" attribute is disallowed',
+			raw: 'allowfullscreen',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 30,
+			message: 'The "loading" attribute is disallowed',
+			raw: 'loading',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<fencedframe onfencedtreeclick="f()"></fencedframe>')).violations).toStrictEqual(
+		[],
+	);
+	// The handler joins the `GlobalEventHandlers` mixin, which SVG elements include, and the data gives SVG elements
+	// every handler of that mixin (`#GlobalEventAttrs`), as it does `onscrollend`.
+	// @see https://wicg.github.io/fenced-frame/#onfencedtreeclick-header
+	// > The GlobalEventHandlers interface is modified as follows:
+	expect((await mlRuleTest(rule, '<svg><rect onfencedtreeclick="f()"/></svg>')).violations).toStrictEqual([]);
+});

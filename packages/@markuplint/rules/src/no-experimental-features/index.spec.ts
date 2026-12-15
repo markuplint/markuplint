@@ -483,3 +483,14 @@ test('[no-experimental-features-026] the model element and the attributes of it 
 		},
 	]);
 });
+
+test('[no-experimental-features-027] the fencedframe element is not experimental (BCD-derived: bumping BCD can change this)', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<fencedframe allow="fullscreen" sandbox="allow-scripts" width="300" height="150"></fencedframe>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});
