@@ -116,7 +116,7 @@ export const CATALOG_EXCEPTIONS: readonly CatalogException[] = [
 	),
 	...except(
 		['svg:discard[onbegin]', 'svg:discard[onend]', 'svg:discard[onrepeat]'],
-		'SVG 2 gives the animation event attributes to the animation elements (15.8.1; `animate`, `animateMotion`, `animateTransform` and `set`, as SVG Animations names them), which "have no effect on other elements" (15.2.1, #RelationshipWithUIEVENTS). The `for` of the definition also names `discard`, which neither SVG 2 nor SVG Animations defines any more; SVG Tiny 1.2, the only definition of `discard`, gives it none of them, and no shipping browser implements the element (BCD `api.SVGDiscardElement`: removed in Chrome 81 and Firefox 139).',
+		'SVG 2 gives the animation event attributes to the animation elements (15.8.1; `animate`, `animateMotion`, `animateTransform` and `set`, as SVG Animations names them), which "have no effect on other elements" (15.2.1, #RelationshipWithUIEVENTS). The `for` of the definition also names `discard`, which neither SVG 2 nor SVG Animations defines any more; SVG Tiny 1.2, the only definition of `discard`, gives it none of them, and no shipping browser implements the element (BCD `api.SVGDiscardElement`: removed in Chrome 81 and Firefox 139). The `for` is reported upstream as https://github.com/w3c/svgwg/issues/1290; #5216 removes this entry once webref no longer lists `discard` for them (`UPSTREAM_TRACKING` follows it).',
 		'https://w3c.github.io/svgwg/svg2-draft/interact.html#AnimationEvents',
 	),
 	...except(

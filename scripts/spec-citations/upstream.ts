@@ -83,6 +83,10 @@ export const UPSTREAM_TRACKING: readonly UpstreamEntry[] = [
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/10707', issue: 5172 },
 	// HTML-in-Canvas.
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/10650', issue: 5173 },
+	// The `for` of the animation event attributes in SVG 2 naming `discard` (`CATALOG_EXCEPTIONS` of `catalogs.ts`).
+	{ kind: 'proposal', url: 'https://github.com/w3c/svgwg/issues/1290', issue: 5216 },
+	// The conditions of a valid `iframe[csp]` value accepting CR, LF and trailing white space (`checkRequiredCSP`).
+	{ kind: 'proposal', url: 'https://github.com/w3c/webappsec-cspee/issues/45', issue: 5219 },
 	// HTML-AAM's mapping of h1–h6.
 	{ kind: 'section', section: 'https://w3c.github.io/html-aam/#el-h1-h6', issue: 5014 },
 ];
