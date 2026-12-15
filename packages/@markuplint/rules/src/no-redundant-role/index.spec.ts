@@ -65,3 +65,19 @@ test('[no-redundant-role-004] of two `role` attributes, the one that the element
 test('[no-redundant-role-005] an input whose type has the Kelvin sign is not a checkbox', async () => {
 	expect((await mlRuleTest(rule, '<input type="chec\u212Abox" role="checkbox">')).violations).toStrictEqual([]);
 });
+
+/**
+ * @see https://wicg.github.io/install-element/#accessibility
+ * > A supporting <install> element maps to the accessibility semantics of a button.
+ */
+test('[no-redundant-role-006] the implicit role of install is button', async () => {
+	expect((await mlRuleTest(rule, '<install role="button"></install>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 16,
+			message: 'The "button" role is the implicit role of the "install" element',
+			raw: 'button',
+		},
+	]);
+});

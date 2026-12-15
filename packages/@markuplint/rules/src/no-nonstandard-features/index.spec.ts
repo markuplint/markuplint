@@ -480,3 +480,21 @@ test('[no-nonstandard-features-032] the geolocation element is non-standard by i
 	]);
 	expect((await mlRuleTest(rule, '<camera></camera>')).violations).toStrictEqual([]);
 });
+
+// The install element is non-standard by its source (a Community Group report); its manifestid attribute, which BCD
+// spells manifestId, is the same attribute, not one that BCD alone has.
+// @see https://wicg.github.io/install-element/#sotd
+// > This specification was published by the Web Platform Incubator Community Group. It is not a W3C Standard nor is it on the W3C Standards Track.
+test('[no-nonstandard-features-033] the install element is non-standard by its source, its attributes are not (the attribute half is BCD-derived: bumping BCD can change this)', async () => {
+	expect((await mlRuleTest(rule, '<install manifest="/m.json" manifestId="/a"></install>')).violations).toStrictEqual(
+		[
+			{
+				severity: 'warning',
+				line: 1,
+				col: 1,
+				message: 'The "install" element is non-standard',
+				raw: '<install manifest="/m.json" manifestId="/a">',
+			},
+		],
+	);
+});

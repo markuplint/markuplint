@@ -814,3 +814,20 @@ test.each([
 	const { violations } = await mlRuleTest(rule, `<button><span aria-hidden="${value}">x</span>a</button>`);
 	expect(violations).toStrictEqual(expected);
 });
+
+/**
+ * @see https://wicg.github.io/install-element/#install-element
+ * > The child nodes of an <install> element are fallback content. While the native control is rendered, those nodes are not rendered, focusable, or exposed in the accessibility tree.
+ */
+test('[no-aria-on-presentational-children-061] the fallback content of install is not exposed', async () => {
+	expect((await mlRuleTest(rule, '<install><span aria-label="x">Get</span></install>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 16,
+			message:
+				'It may be ineffective because it has the "button" role as an ancestor that doesn\'t expose its descendants to the accessibility tree',
+			raw: 'aria-label="x"',
+		},
+	]);
+});

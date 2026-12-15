@@ -4728,3 +4728,32 @@ test('[permitted-contents-320] the capability elements are interactive phrasing 
 		},
 	]);
 });
+
+/**
+ * @see https://wicg.github.io/install-element/#install-element
+ * > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+ * > Contexts in which this element can be used: Where phrasing content is expected.
+ * > Content model: Phrasing content.
+ */
+test('[permitted-contents-321] the install element is interactive phrasing content that holds phrasing content', async () => {
+	expect((await mlRuleTest(rule, '<p><install>Install</install></p>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<install></install>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<install><div>x</div></install>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 10,
+			message: 'The "div" element is not allowed in the "install" element in this context',
+			raw: '<div>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<a href="x"><install></install></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "a" element is a transparent model but also disallows the "install" element in this context',
+			raw: '<install>',
+		},
+	]);
+});

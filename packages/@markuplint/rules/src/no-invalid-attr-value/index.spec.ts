@@ -4142,3 +4142,40 @@ test('[no-invalid-attr-value-337] autolocate and watch of geolocation are boolea
 		},
 	]);
 });
+
+/**
+ * @see https://wicg.github.io/install-element/#activation-behavior
+ * > Let manifestValue be the result of stripping leading and trailing ASCII whitespace from the manifest attribute's value. If manifestValue is the empty string, queue an install result of invalid-data at this and return.
+ */
+test('[no-invalid-attr-value-338] manifest and manifestid of install are non-empty URLs', async () => {
+	expect((await mlRuleTest(rule, '<install manifest="" manifestid=""></install>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 20,
+			message:
+				'The "manifest" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)',
+			raw: '',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 34,
+			message:
+				'The "manifestid" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)',
+			raw: '',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<install manifest="   "></install>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 20,
+			message:
+				'The "manifest" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)',
+			raw: '   ',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<install manifest="/m.json"></install>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<install manifest="  /m.json  "></install>')).violations).toStrictEqual([]);
+});

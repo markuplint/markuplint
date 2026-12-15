@@ -200,3 +200,19 @@ test('[no-focusable-in-aria-hidden-013] the capability elements are interactive 
 		},
 	]);
 });
+
+/**
+ * @see https://wicg.github.io/install-element/#internal-state-and-lifecycle
+ * > The default value of the tabindex content attribute for <install> is 0.
+ */
+test('[no-focusable-in-aria-hidden-014] the install element is focusable', async () => {
+	expect((await mlRuleTest(rule, '<div aria-hidden="true"><install></install></div>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 25,
+			message: 'It may be focusable in spite of it has the ancestor that has aria-hidden=true',
+			raw: '<install>',
+		},
+	]);
+});

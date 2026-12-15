@@ -268,3 +268,22 @@ test('[permitted-roles-020] the capability elements take any role', async () => 
 		).violations,
 	).toStrictEqual([]);
 });
+
+/**
+ * The roles that ARIA in HTML allows on a button, the semantics that the install element maps to.
+ * @see https://wicg.github.io/install-element/#accessibility
+ * > A supporting <install> element maps to the accessibility semantics of a button.
+ */
+test('[permitted-roles-021] the install element takes the roles of a button', async () => {
+	expect((await mlRuleTest(rule, '<install role="link"></install>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<install role="none"></install>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 16,
+			message:
+				'Cannot overwrite the "none" role to the "install" element according to ARIA in HTML specification',
+			raw: 'none',
+		},
+	]);
+});
