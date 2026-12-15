@@ -1,0 +1,35 @@
+// https://www.w3.org/TR/SVG11/fonts.html#FontFaceSrcElement
+{
+	// https://w3c.github.io/svgwg/svg2-draft/changes.html#fonts
+	//
+	// > Removed this chapter and the SVG Fonts feature it contained, including the ‘font’, ‘glyph’, ‘missing-glyph’, ‘hkern’, ‘vkern’, ‘font-face’, ‘font-face-src’, ‘font-face-uri’, ‘font-face-format’ and ‘font-face-name’ elements and their corresponding IDL interfaces.
+	"obsolete": true,
+	"contentModel": {
+		"contents": true
+	},
+	"globalAttrs": {
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true,
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"xml:base",
+			"slot",
+			"nonce",
+			"elementtiming"
+		]
+	},
+	"attributes": {},
+	"aria": {
+		"permittedRoles": true,
+		"implicitRole": false
+	}
+}

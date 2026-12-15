@@ -1,0 +1,59 @@
+// https://www.w3.org/TR/SVG11/color.html#ColorProfileElement
+{
+	// https://w3c.github.io/svgwg/svg2-draft/changes.html#color
+	//
+	// > Removed this chapter, replaced with normative reference to CSS Color.
+	//
+	// SVG 2 removed the chapter that defined the element.
+	"obsolete": true,
+	"contentModel": {
+		"contents": true
+	},
+	"globalAttrs": {
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true,
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"xml:base",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
+		"#XLinkAttrs": [
+			"xlink:href",
+			"xlink:title",
+			"xlink:type",
+			"xlink:role",
+			"xlink:arcrole",
+			"xlink:show",
+			"xlink:actuate"
+		]
+	},
+	"attributes": {
+		// https://www.w3.org/TR/SVG11/color.html#ColorProfileElement
+		"local": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/color.html#ColorProfileElement
+		"name": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/color.html#ColorProfileElement
+		"rendering-intent": {
+			"type": "Any"
+		}
+	},
+	"aria": {
+		"permittedRoles": true,
+		"implicitRole": false
+	}
+}

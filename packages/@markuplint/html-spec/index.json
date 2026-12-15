@@ -56136,6 +56136,223 @@
 			"cite": "https://w3c.github.io/svgwg/svg2-draft/linking.html#AElement"
 		},
 		{
+			"name": "svg:altGlyph",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage", "requiredFeatures"],
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#SVGPresentationAttrs": [
+					"alignment-baseline",
+					"baseline-shift",
+					"clip",
+					"clip-path",
+					"clip-rule",
+					"color",
+					"color-interpolation",
+					"color-interpolation-filters",
+					"color-profile",
+					"color-rendering",
+					"cursor",
+					"direction",
+					"display",
+					"dominant-baseline",
+					"enable-background",
+					"fill",
+					"fill-opacity",
+					"fill-rule",
+					"filter",
+					"flood-color",
+					"flood-opacity",
+					"font",
+					"font-family",
+					"font-size",
+					"font-size-adjust",
+					"font-stretch",
+					"font-style",
+					"font-variant",
+					"font-weight",
+					"glyph-orientation-horizontal",
+					"glyph-orientation-vertical",
+					"image-rendering",
+					"isolation",
+					"kerning",
+					"letter-spacing",
+					"lighting-color",
+					"marker",
+					"marker-end",
+					"marker-mid",
+					"marker-start",
+					"mask",
+					"mask-type",
+					"opacity",
+					"overflow",
+					"paint-order",
+					"pointer-events",
+					"shape-rendering",
+					"stop-color",
+					"stop-opacity",
+					"stroke",
+					"stroke-dasharray",
+					"stroke-dashoffset",
+					"stroke-linecap",
+					"stroke-linejoin",
+					"stroke-miterlimit",
+					"stroke-opacity",
+					"stroke-width",
+					"text-anchor",
+					"text-decoration",
+					"text-overflow",
+					"text-rendering",
+					"transform",
+					"transform-origin",
+					"unicode-bidi",
+					"vector-effect",
+					"visibility",
+					"white-space",
+					"word-spacing",
+					"writing-mode"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
+				]
+			},
+			"attributes": {
+				"dx": {
+					"type": "Any"
+				},
+				"dy": {
+					"type": "Any"
+				},
+				"externalResourcesRequired": {
+					"obsolete": true
+				},
+				"format": {
+					"type": "Any"
+				},
+				"glyphRef": {
+					"type": "Any"
+				},
+				"rotate": {
+					"type": "Any"
+				},
+				"x": {
+					"type": "Any"
+				},
+				"y": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/text.html#AltGlyphElement"
+		},
+		{
+			"name": "svg:altGlyphDef",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {},
+			"cite": "https://www.w3.org/TR/SVG11/text.html#AlternateGlyphDefinitions"
+		},
+		{
+			"name": "svg:altGlyphItem",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {},
+			"cite": "https://www.w3.org/TR/SVG11/text.html#AlternateGlyphDefinitions"
+		},
+		{
 			"name": "svg:animate",
 			"namespace": "http://www.w3.org/2000/svg",
 			"contentModel": {
@@ -56262,6 +56479,146 @@
 				}
 			},
 			"cite": "https://w3c.github.io/svgwg/specs/animations/#AnimateElement"
+		},
+		{
+			"name": "svg:animateColor",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGAnimationAdditionAttrs": ["additive", "accumulate"],
+				"#SVGAnimationAttributeTargetAttrs": ["attributeName"],
+				"#SVGAnimationEventAttrs": ["onbegin", "onend", "onrepeat"],
+				"#SVGAnimationTargetElementAttrs": ["href"],
+				"#SVGAnimationTimingAttrs": [
+					"begin",
+					"dur",
+					"end",
+					"min",
+					"max",
+					"restart",
+					"repeatCount",
+					"repeatDur",
+					"fill"
+				],
+				"#SVGAnimationValueAttrs": ["calcMode", "values", "keyTimes", "keySplines", "from", "to", "by"],
+				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage", "requiredFeatures"],
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#SVGPresentationAttrs": [
+					"alignment-baseline",
+					"baseline-shift",
+					"clip",
+					"clip-path",
+					"clip-rule",
+					"color",
+					"color-interpolation",
+					"color-interpolation-filters",
+					"color-profile",
+					"color-rendering",
+					"cursor",
+					"direction",
+					"display",
+					"dominant-baseline",
+					"enable-background",
+					"fill-opacity",
+					"fill-rule",
+					"filter",
+					"flood-color",
+					"flood-opacity",
+					"font",
+					"font-family",
+					"font-size",
+					"font-size-adjust",
+					"font-stretch",
+					"font-style",
+					"font-variant",
+					"font-weight",
+					"glyph-orientation-horizontal",
+					"glyph-orientation-vertical",
+					"image-rendering",
+					"isolation",
+					"kerning",
+					"letter-spacing",
+					"lighting-color",
+					"marker",
+					"marker-end",
+					"marker-mid",
+					"marker-start",
+					"mask",
+					"mask-type",
+					"opacity",
+					"overflow",
+					"paint-order",
+					"pointer-events",
+					"shape-rendering",
+					"stop-color",
+					"stop-opacity",
+					"stroke",
+					"stroke-dasharray",
+					"stroke-dashoffset",
+					"stroke-linecap",
+					"stroke-linejoin",
+					"stroke-miterlimit",
+					"stroke-opacity",
+					"stroke-width",
+					"text-anchor",
+					"text-decoration",
+					"text-overflow",
+					"text-rendering",
+					"transform",
+					"transform-origin",
+					"unicode-bidi",
+					"vector-effect",
+					"visibility",
+					"white-space",
+					"word-spacing",
+					"writing-mode"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
+				]
+			},
+			"attributes": {
+				"attributeType": {
+					"obsolete": true
+				},
+				"externalResourcesRequired": {
+					"obsolete": true
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/animate.html#AnimateColorElement"
 		},
 		{
 			"name": "svg:animateMotion",
@@ -56659,6 +57016,119 @@
 				}
 			},
 			"cite": "https://drafts.csswg.org/css-masking-1/#ClipPathElement"
+		},
+		{
+			"name": "svg:color-profile",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
+				]
+			},
+			"attributes": {
+				"local": {
+					"type": "Any"
+				},
+				"name": {
+					"type": "Any"
+				},
+				"rendering-intent": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/color.html#ColorProfileElement"
+		},
+		{
+			"name": "svg:cursor",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage", "requiredFeatures"],
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
+				]
+			},
+			"attributes": {
+				"externalResourcesRequired": {
+					"obsolete": true
+				},
+				"x": {
+					"type": "Any"
+				},
+				"y": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/interact.html#CursorElement"
 		},
 		{
 			"name": "svg:defs",
@@ -59718,6 +60188,438 @@
 			"cite": "https://drafts.csswg.org/filter-effects-1/#FilterElement"
 		},
 		{
+			"name": "svg:font",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#SVGPresentationAttrs": [
+					"alignment-baseline",
+					"baseline-shift",
+					"clip",
+					"clip-path",
+					"clip-rule",
+					"color",
+					"color-interpolation",
+					"color-interpolation-filters",
+					"color-profile",
+					"color-rendering",
+					"cursor",
+					"direction",
+					"display",
+					"dominant-baseline",
+					"enable-background",
+					"fill",
+					"fill-opacity",
+					"fill-rule",
+					"filter",
+					"flood-color",
+					"flood-opacity",
+					"font",
+					"font-family",
+					"font-size",
+					"font-size-adjust",
+					"font-stretch",
+					"font-style",
+					"font-variant",
+					"font-weight",
+					"glyph-orientation-horizontal",
+					"glyph-orientation-vertical",
+					"image-rendering",
+					"isolation",
+					"kerning",
+					"letter-spacing",
+					"lighting-color",
+					"marker",
+					"marker-end",
+					"marker-mid",
+					"marker-start",
+					"mask",
+					"mask-type",
+					"opacity",
+					"overflow",
+					"paint-order",
+					"pointer-events",
+					"shape-rendering",
+					"stop-color",
+					"stop-opacity",
+					"stroke",
+					"stroke-dasharray",
+					"stroke-dashoffset",
+					"stroke-linecap",
+					"stroke-linejoin",
+					"stroke-miterlimit",
+					"stroke-opacity",
+					"stroke-width",
+					"text-anchor",
+					"text-decoration",
+					"text-overflow",
+					"text-rendering",
+					"transform",
+					"transform-origin",
+					"unicode-bidi",
+					"vector-effect",
+					"visibility",
+					"white-space",
+					"word-spacing",
+					"writing-mode"
+				]
+			},
+			"attributes": {
+				"externalResourcesRequired": {
+					"obsolete": true
+				},
+				"horiz-adv-x": {
+					"type": "Any"
+				},
+				"horiz-origin-x": {
+					"type": "Any"
+				},
+				"horiz-origin-y": {
+					"type": "Any"
+				},
+				"vert-adv-y": {
+					"type": "Any"
+				},
+				"vert-origin-x": {
+					"type": "Any"
+				},
+				"vert-origin-y": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#FontElement"
+		},
+		{
+			"name": "svg:font-face",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {
+				"accent-height": {
+					"type": "Any"
+				},
+				"alphabetic": {
+					"type": "Any"
+				},
+				"ascent": {
+					"type": "Any"
+				},
+				"bbox": {
+					"type": "Any"
+				},
+				"cap-height": {
+					"type": "Any"
+				},
+				"descent": {
+					"type": "Any"
+				},
+				"font-family": {
+					"type": "Any"
+				},
+				"font-size": {
+					"type": "Any"
+				},
+				"font-stretch": {
+					"type": "Any"
+				},
+				"font-style": {
+					"type": "Any"
+				},
+				"font-variant": {
+					"type": "Any"
+				},
+				"font-weight": {
+					"type": "Any"
+				},
+				"hanging": {
+					"type": "Any"
+				},
+				"ideographic": {
+					"type": "Any"
+				},
+				"mathematical": {
+					"type": "Any"
+				},
+				"overline-position": {
+					"type": "Any"
+				},
+				"overline-thickness": {
+					"type": "Any"
+				},
+				"panose-1": {
+					"type": "Any"
+				},
+				"slope": {
+					"type": "Any"
+				},
+				"stemh": {
+					"type": "Any"
+				},
+				"stemv": {
+					"type": "Any"
+				},
+				"strikethrough-position": {
+					"type": "Any"
+				},
+				"strikethrough-thickness": {
+					"type": "Any"
+				},
+				"underline-position": {
+					"type": "Any"
+				},
+				"underline-thickness": {
+					"type": "Any"
+				},
+				"unicode-range": {
+					"type": "Any"
+				},
+				"units-per-em": {
+					"type": "Any"
+				},
+				"v-alphabetic": {
+					"type": "Any"
+				},
+				"v-hanging": {
+					"type": "Any"
+				},
+				"v-ideographic": {
+					"type": "Any"
+				},
+				"v-mathematical": {
+					"type": "Any"
+				},
+				"widths": {
+					"type": "Any"
+				},
+				"x-height": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement"
+		},
+		{
+			"name": "svg:font-face-format",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {
+				"string": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#FontFaceURIElement"
+		},
+		{
+			"name": "svg:font-face-name",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {
+				"name": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#FontFaceNameElement"
+		},
+		{
+			"name": "svg:font-face-src",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#FontFaceSrcElement"
+		},
+		{
+			"name": "svg:font-face-uri",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
+				]
+			},
+			"attributes": {},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#FontFaceURIElement"
+		},
+		{
 			"name": "svg:foreignObject",
 			"namespace": "http://www.w3.org/2000/svg",
 			"contentModel": {
@@ -59960,6 +60862,336 @@
 			},
 			"attributes": {},
 			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#GElement"
+		},
+		{
+			"name": "svg:glyph",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#SVGPresentationAttrs": [
+					"alignment-baseline",
+					"baseline-shift",
+					"clip",
+					"clip-path",
+					"clip-rule",
+					"color",
+					"color-interpolation",
+					"color-interpolation-filters",
+					"color-profile",
+					"color-rendering",
+					"cursor",
+					"direction",
+					"display",
+					"dominant-baseline",
+					"enable-background",
+					"fill",
+					"fill-opacity",
+					"fill-rule",
+					"filter",
+					"flood-color",
+					"flood-opacity",
+					"font",
+					"font-family",
+					"font-size",
+					"font-size-adjust",
+					"font-stretch",
+					"font-style",
+					"font-variant",
+					"font-weight",
+					"glyph-orientation-horizontal",
+					"glyph-orientation-vertical",
+					"image-rendering",
+					"isolation",
+					"kerning",
+					"letter-spacing",
+					"lighting-color",
+					"marker",
+					"marker-end",
+					"marker-mid",
+					"marker-start",
+					"mask",
+					"mask-type",
+					"opacity",
+					"overflow",
+					"paint-order",
+					"pointer-events",
+					"shape-rendering",
+					"stop-color",
+					"stop-opacity",
+					"stroke",
+					"stroke-dasharray",
+					"stroke-dashoffset",
+					"stroke-linecap",
+					"stroke-linejoin",
+					"stroke-miterlimit",
+					"stroke-opacity",
+					"stroke-width",
+					"text-anchor",
+					"text-decoration",
+					"text-overflow",
+					"text-rendering",
+					"transform",
+					"transform-origin",
+					"unicode-bidi",
+					"vector-effect",
+					"visibility",
+					"white-space",
+					"word-spacing",
+					"writing-mode"
+				]
+			},
+			"attributes": {
+				"arabic-form": {
+					"type": "Any"
+				},
+				"d": {
+					"type": "Any"
+				},
+				"glyph-name": {
+					"type": "Any"
+				},
+				"horiz-adv-x": {
+					"type": "Any"
+				},
+				"lang": {
+					"type": "Any"
+				},
+				"orientation": {
+					"type": "Any"
+				},
+				"unicode": {
+					"type": "Any"
+				},
+				"vert-adv-y": {
+					"type": "Any"
+				},
+				"vert-origin-x": {
+					"type": "Any"
+				},
+				"vert-origin-y": {
+					"type": "Any"
+				},
+				"xml:lang": {
+					"type": "BCP47"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#GlyphElement"
+		},
+		{
+			"name": "svg:glyphRef",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#SVGPresentationAttrs": [
+					"alignment-baseline",
+					"baseline-shift",
+					"clip",
+					"clip-path",
+					"clip-rule",
+					"color",
+					"color-interpolation",
+					"color-interpolation-filters",
+					"color-profile",
+					"color-rendering",
+					"cursor",
+					"direction",
+					"display",
+					"dominant-baseline",
+					"enable-background",
+					"fill",
+					"fill-opacity",
+					"fill-rule",
+					"filter",
+					"flood-color",
+					"flood-opacity",
+					"font",
+					"font-family",
+					"font-size",
+					"font-size-adjust",
+					"font-stretch",
+					"font-style",
+					"font-variant",
+					"font-weight",
+					"glyph-orientation-horizontal",
+					"glyph-orientation-vertical",
+					"image-rendering",
+					"isolation",
+					"kerning",
+					"letter-spacing",
+					"lighting-color",
+					"marker",
+					"marker-end",
+					"marker-mid",
+					"marker-start",
+					"mask",
+					"mask-type",
+					"opacity",
+					"overflow",
+					"paint-order",
+					"pointer-events",
+					"shape-rendering",
+					"stop-color",
+					"stop-opacity",
+					"stroke",
+					"stroke-dasharray",
+					"stroke-dashoffset",
+					"stroke-linecap",
+					"stroke-linejoin",
+					"stroke-miterlimit",
+					"stroke-opacity",
+					"stroke-width",
+					"text-anchor",
+					"text-decoration",
+					"text-overflow",
+					"text-rendering",
+					"transform",
+					"transform-origin",
+					"unicode-bidi",
+					"vector-effect",
+					"visibility",
+					"white-space",
+					"word-spacing",
+					"writing-mode"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
+				]
+			},
+			"attributes": {
+				"dx": {
+					"type": "Any"
+				},
+				"dy": {
+					"type": "Any"
+				},
+				"format": {
+					"type": "Any"
+				},
+				"glyphRef": {
+					"type": "Any"
+				},
+				"x": {
+					"type": "Any"
+				},
+				"y": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/text.html#AlternateGlyphDefinitions"
+		},
+		{
+			"name": "svg:hkern",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {
+				"g1": {
+					"type": "Any"
+				},
+				"g2": {
+					"type": "Any"
+				},
+				"k": {
+					"type": "Any"
+				},
+				"u1": {
+					"type": "Any"
+				},
+				"u2": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#KernElements"
 		},
 		{
 			"name": "svg:image",
@@ -60810,6 +62042,130 @@
 			},
 			"attributes": {},
 			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#MetadataElement"
+		},
+		{
+			"name": "svg:missing-glyph",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#SVGPresentationAttrs": [
+					"alignment-baseline",
+					"baseline-shift",
+					"clip",
+					"clip-path",
+					"clip-rule",
+					"color",
+					"color-interpolation",
+					"color-interpolation-filters",
+					"color-profile",
+					"color-rendering",
+					"cursor",
+					"direction",
+					"display",
+					"dominant-baseline",
+					"enable-background",
+					"fill",
+					"fill-opacity",
+					"fill-rule",
+					"filter",
+					"flood-color",
+					"flood-opacity",
+					"font",
+					"font-family",
+					"font-size",
+					"font-size-adjust",
+					"font-stretch",
+					"font-style",
+					"font-variant",
+					"font-weight",
+					"glyph-orientation-horizontal",
+					"glyph-orientation-vertical",
+					"image-rendering",
+					"isolation",
+					"kerning",
+					"letter-spacing",
+					"lighting-color",
+					"marker",
+					"marker-end",
+					"marker-mid",
+					"marker-start",
+					"mask",
+					"mask-type",
+					"opacity",
+					"overflow",
+					"paint-order",
+					"pointer-events",
+					"shape-rendering",
+					"stop-color",
+					"stop-opacity",
+					"stroke",
+					"stroke-dasharray",
+					"stroke-dashoffset",
+					"stroke-linecap",
+					"stroke-linejoin",
+					"stroke-miterlimit",
+					"stroke-opacity",
+					"stroke-width",
+					"text-anchor",
+					"text-decoration",
+					"text-overflow",
+					"text-rendering",
+					"transform",
+					"transform-origin",
+					"unicode-bidi",
+					"vector-effect",
+					"visibility",
+					"white-space",
+					"word-spacing",
+					"writing-mode"
+				]
+			},
+			"attributes": {
+				"d": {
+					"type": "Any"
+				},
+				"horiz-adv-x": {
+					"type": "Any"
+				},
+				"vert-adv-y": {
+					"type": "Any"
+				},
+				"vert-origin-x": {
+					"type": "Any"
+				},
+				"vert-origin-y": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#MissingGlyphElement"
 		},
 		{
 			"name": "svg:mpath",
@@ -62791,6 +64147,128 @@
 			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#TitleElement"
 		},
 		{
+			"name": "svg:tref",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage", "requiredFeatures"],
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#SVGPresentationAttrs": [
+					"alignment-baseline",
+					"baseline-shift",
+					"clip",
+					"clip-path",
+					"clip-rule",
+					"color",
+					"color-interpolation",
+					"color-interpolation-filters",
+					"color-profile",
+					"color-rendering",
+					"cursor",
+					"direction",
+					"display",
+					"dominant-baseline",
+					"enable-background",
+					"fill",
+					"fill-opacity",
+					"fill-rule",
+					"filter",
+					"flood-color",
+					"flood-opacity",
+					"font",
+					"font-family",
+					"font-size",
+					"font-size-adjust",
+					"font-stretch",
+					"font-style",
+					"font-variant",
+					"font-weight",
+					"glyph-orientation-horizontal",
+					"glyph-orientation-vertical",
+					"image-rendering",
+					"isolation",
+					"kerning",
+					"letter-spacing",
+					"lighting-color",
+					"marker",
+					"marker-end",
+					"marker-mid",
+					"marker-start",
+					"mask",
+					"mask-type",
+					"opacity",
+					"overflow",
+					"paint-order",
+					"pointer-events",
+					"shape-rendering",
+					"stop-color",
+					"stop-opacity",
+					"stroke",
+					"stroke-dasharray",
+					"stroke-dashoffset",
+					"stroke-linecap",
+					"stroke-linejoin",
+					"stroke-miterlimit",
+					"stroke-opacity",
+					"stroke-width",
+					"text-anchor",
+					"text-decoration",
+					"text-overflow",
+					"text-rendering",
+					"transform",
+					"transform-origin",
+					"unicode-bidi",
+					"vector-effect",
+					"visibility",
+					"white-space",
+					"word-spacing",
+					"writing-mode"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
+				]
+			},
+			"attributes": {
+				"externalResourcesRequired": {
+					"obsolete": true
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/text.html#TRefElement"
+		},
+		{
 			"name": "svg:tspan",
 			"namespace": "http://www.w3.org/2000/svg",
 			"contentModel": {
@@ -63134,6 +64612,59 @@
 				}
 			},
 			"cite": "https://w3c.github.io/svgwg/svg2-draft/linking.html#ViewElement"
+		},
+		{
+			"name": "svg:vkern",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {
+				"g1": {
+					"type": "Any"
+				},
+				"g2": {
+					"type": "Any"
+				},
+				"k": {
+					"type": "Any"
+				},
+				"u1": {
+					"type": "Any"
+				},
+				"u2": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#KernElements"
 		}
 	]
 }
