@@ -513,8 +513,9 @@ export const defs: Defs = {
 	NonEmptyURL: {
 		ref: 'https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces',
 		is(value) {
+			// What is left once the spaces around the URL are stripped is empty: nothing is unexpected, the URL is missing
 			if (value.replaceAll(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '') === '') {
-				return unmatched(value, 'unexpected-token');
+				return unmatched(value, 'empty-token');
 			}
 			return checkURLOnce(value);
 		},

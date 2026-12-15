@@ -453,6 +453,9 @@ test('NonEmptyURL', () => {
 	expect(check('', 'NonEmptyURL').matched).toBe(false);
 	expect(check('   ', 'NonEmptyURL').matched).toBe(false);
 	expect(check('\t\n', 'NonEmptyURL').matched).toBe(false);
+	// An empty value is reported as empty, not as unexpected characters
+	expect(check('', 'NonEmptyURL')).toMatchObject({ matched: false, reason: 'empty-token' });
+	expect(check('   ', 'NonEmptyURL')).toMatchObject({ matched: false, reason: 'empty-token' });
 	// Non-empty values delegate to `checkURL`.
 	expect(check('https://example.com', 'NonEmptyURL').matched).toBe(true);
 	expect(check('/relative/path', 'NonEmptyURL').matched).toBe(true);
