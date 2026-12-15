@@ -4844,3 +4844,50 @@ test('[permitted-contents-322] the model element is phrasing content of a transp
 		},
 	]);
 });
+
+/**
+ * @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+ * > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.
+ * > Content model: Nothing.
+ */
+test('[permitted-contents-323] the fencedframe element is phrasing and interactive content, and holds nothing', async () => {
+	expect((await mlRuleTest(rule, '<p><fencedframe></fencedframe></p>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<fencedframe><span>x</span></fencedframe>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'The element disallows contents',
+			raw: '<fencedframe>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<a href="x"><fencedframe></fencedframe></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message:
+				'The "a" element is a transparent model but also disallows the "fencedframe" element in this context',
+			raw: '<fencedframe>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<fencedframe> </fencedframe>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<fencedframe>x</fencedframe>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'The element disallows contents',
+			raw: '<fencedframe>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<button><fencedframe></fencedframe></button>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 9,
+			message: 'The "fencedframe" element is not allowed in the "button" element in this context',
+			raw: '<fencedframe>',
+		},
+	]);
+});

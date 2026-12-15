@@ -299,3 +299,17 @@ test('[permitted-roles-022] the model element takes any role', async () => {
 		(await mlRuleTest(rule, '<model role="application" aria-label="A teapot"></model>')).violations,
 	).toStrictEqual([]);
 });
+
+/**
+ * Nothing maps the element to a role, so any role is allowed.
+ * @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+ * > Accessibility considerations: TODO
+ */
+test('[permitted-roles-023] the fencedframe element takes any role', async () => {
+	expect(
+		(await mlRuleTest(rule, '<fencedframe role="img" aria-label="An ad"></fencedframe>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<fencedframe role="application" aria-label="An ad"></fencedframe>')).violations,
+	).toStrictEqual([]);
+});

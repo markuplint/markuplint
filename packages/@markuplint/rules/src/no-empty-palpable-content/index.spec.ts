@@ -186,3 +186,12 @@ test('[no-empty-palpable-content-014] the model element represents its model, it
 	expect((await mlRuleTest(rule, '<div><model src="a.glb"></model></div>')).violations).toStrictEqual([]);
 	expect((await mlRuleTest(rule, '<div><model></model></div>')).violations).toStrictEqual([]);
 });
+
+/**
+ * @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+ * > Content model: Nothing.
+ */
+test('[no-empty-palpable-content-015] the fencedframe element holds nothing, so it is not empty', async () => {
+	expect((await mlRuleTest(rule, '<div><fencedframe></fencedframe></div>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div><fencedframe> </fencedframe></div>')).violations).toStrictEqual([]);
+});

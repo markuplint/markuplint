@@ -37,6 +37,7 @@ const LEAST_SPECS = 100;
 const UNIT_SPECS: ReadonlySet<string> = new Set([
 	'no-deprecated-aria-prop/spec-data.spec.ts',
 	'no-deprecated-element/spec-data.spec.ts',
+	'no-empty-palpable-content/spec-data.spec.ts',
 	'no-unsupported-browser-features/compat-data.spec.ts',
 	'no-unsupported-browser-features/format-unsupported-message.spec.ts',
 	'no-unsupported-browser-features/resolve-browsers.spec.ts',

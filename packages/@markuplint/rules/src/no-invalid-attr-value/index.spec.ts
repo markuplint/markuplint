@@ -4273,3 +4273,77 @@ test('[no-invalid-attr-value-339] the attributes of model take the values that t
 		(await mlRuleTest(rule, '<model crossorigin="use-credentials" autoplay loop="loop"></model>')).violations,
 	).toStrictEqual([]);
 });
+
+/**
+ * @see https://wicg.github.io/fenced-frame/#element-attrdef-fencedframe-sandbox
+ * > Its value must be an unordered set of unique space-separated tokens that are ASCII case-insensitive.
+ */
+test('[no-invalid-attr-value-340] the sandbox of fencedframe takes its own tokens, its allow a serialized permissions policy, and its width and height non-negative integers', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<fencedframe sandbox="allow-top-navigation-to-custom-protocols allow-scripts"></fencedframe>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<fencedframe sandbox="ALLOW-SCRIPTS"></fencedframe>')).violations).toStrictEqual(
+		[],
+	);
+	expect(
+		(await mlRuleTest(rule, '<fencedframe sandbox="allow-storage-access-by-user-activation"></fencedframe>'))
+			.violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 23,
+			message:
+				'The "sandbox" attribute expects space-separated list. the content of the list expects either "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock", "allow-pointer-lock", "allow-popups", "allow-popups-to-escape-sandbox", "allow-presentation", "allow-same-origin", "allow-scripts", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols"',
+			raw: 'allow-storage-access-by-user-activation',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<fencedframe sandbox="allow-scripts allow-scripts"></fencedframe>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 37,
+			message:
+				'The "sandbox" attribute expects space-separated list. the content of the list is duplicated. It expects either "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock", "allow-pointer-lock", "allow-popups", "allow-popups-to-escape-sandbox", "allow-presentation", "allow-same-origin", "allow-scripts", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols"',
+			raw: 'allow-scripts',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<fencedframe width="-1"></fencedframe>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 21,
+			message: 'It includes unexpected characters. the "width" attribute expects non-negative integer',
+			raw: '-1',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<fencedframe height="-1"></fencedframe>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 22,
+			message: 'It includes unexpected characters. the "height" attribute expects non-negative integer',
+			raw: '-1',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<fencedframe sandbox=""></fencedframe>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<fencedframe allow="fullscreen \'bogus"></fencedframe>')).violations).toStrictEqual(
+		[
+			{
+				severity: 'error',
+				line: 1,
+				col: 32,
+				message:
+					'The allow-list part includes unexpected characters. It expects either "*", "\'self\'", "\'src\'", "\'none\'", "serialized-origin" (https://w3c.github.io/webappsec-permissions-policy/#serialized-permissions-policy)',
+				raw: "'bogus",
+			},
+		],
+	);
+});
