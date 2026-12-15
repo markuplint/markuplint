@@ -160,30 +160,6 @@ export const CATALOG_TRACKED: readonly CatalogTracked[] = [
 	...track(['install'], 5149),
 	...track(['model'], 5150),
 	...track(['fencedframe'], 5151),
-	// The elements of SVG 1.1 that SVG 2 removed, which the data is to flag obsolete.
-	...track(
-		[
-			'svg:tref',
-			'svg:altGlyph',
-			'svg:altGlyphDef',
-			'svg:altGlyphItem',
-			'svg:glyphRef',
-			'svg:color-profile',
-			'svg:cursor',
-			'svg:animateColor',
-			'svg:font',
-			'svg:glyph',
-			'svg:missing-glyph',
-			'svg:hkern',
-			'svg:vkern',
-			'svg:font-face',
-			'svg:font-face-src',
-			'svg:font-face-uri',
-			'svg:font-face-format',
-			'svg:font-face-name',
-		],
-		5152,
-	),
 ];
 
 /** Where the extracts of webref are read from: the branch that its crawler publishes to. */

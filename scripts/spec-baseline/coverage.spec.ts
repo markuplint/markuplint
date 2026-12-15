@@ -128,4 +128,9 @@ describe('placementOf', () => {
 		expect(rect?.root).toBe('body');
 		expect(rect?.ancestors[0]).toBe('svg:svg');
 	});
+
+	test('finds no place for an SVG element that no content model names, which the documents put in an svg element', () => {
+		expect(placementOf(spec, 'svg:hkern')).toBeNull();
+		expect(inputs['generated-svg.html']).toContain('<svg><hkern');
+	});
 });

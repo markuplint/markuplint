@@ -1,0 +1,148 @@
+// https://www.w3.org/TR/SVG11/animate.html#AnimateColorElement
+{
+	// https://w3c.github.io/svgwg/specs/animations/#ChangesSinceSVG11
+	//
+	// > Removed the animateColor element.
+	"obsolete": true,
+	"contentModel": {
+		"contents": true
+	},
+	"globalAttrs": {
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true,
+		"#SVGAnimationAdditionAttrs": ["additive", "accumulate"],
+		"#SVGAnimationAttributeTargetAttrs": ["attributeName"],
+		"#SVGAnimationEventAttrs": ["onbegin", "onend", "onrepeat"],
+		"#SVGAnimationTargetElementAttrs": ["href"],
+		"#SVGAnimationTimingAttrs": [
+			"begin",
+			"dur",
+			"end",
+			"min",
+			"max",
+			"restart",
+			"repeatCount",
+			"repeatDur",
+			"fill"
+		],
+		"#SVGAnimationValueAttrs": ["calcMode", "values", "keyTimes", "keySplines", "from", "to", "by"],
+		"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage", "requiredFeatures"],
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"xml:base",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
+		// `fill` is not in this list: it is the attribute of `#SVGAnimationTimingAttrs` above, and two specs of one name
+		// merge into one that takes the type and `inherited` of the presentation `fill` (`test/structure.spec.mjs`
+		// holds that no element takes one name from two categories).
+		// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes
+		// > Any element in the SVG namespace except for animation elements, which have a different ‘fill’ attribute.
+		"#SVGPresentationAttrs": [
+			"alignment-baseline",
+			"baseline-shift",
+			"clip",
+			"clip-path",
+			"clip-rule",
+			"color",
+			"color-interpolation",
+			"color-interpolation-filters",
+			"color-profile",
+			"color-rendering",
+			"cursor",
+			"direction",
+			"display",
+			"dominant-baseline",
+			"enable-background",
+			"fill-opacity",
+			"fill-rule",
+			"filter",
+			"flood-color",
+			"flood-opacity",
+			"font",
+			"font-family",
+			"font-size",
+			"font-size-adjust",
+			"font-stretch",
+			"font-style",
+			"font-variant",
+			"font-weight",
+			"glyph-orientation-horizontal",
+			"glyph-orientation-vertical",
+			"image-rendering",
+			"isolation",
+			"kerning",
+			"letter-spacing",
+			"lighting-color",
+			"marker",
+			"marker-end",
+			"marker-mid",
+			"marker-start",
+			"mask",
+			"mask-type",
+			"opacity",
+			"overflow",
+			"paint-order",
+			"pointer-events",
+			"shape-rendering",
+			"stop-color",
+			"stop-opacity",
+			"stroke",
+			"stroke-dasharray",
+			"stroke-dashoffset",
+			"stroke-linecap",
+			"stroke-linejoin",
+			"stroke-miterlimit",
+			"stroke-opacity",
+			"stroke-width",
+			"text-anchor",
+			"text-decoration",
+			"text-overflow",
+			"text-rendering",
+			"transform",
+			"transform-origin",
+			"unicode-bidi",
+			"vector-effect",
+			"visibility",
+			"white-space",
+			"word-spacing",
+			"writing-mode"
+		],
+		"#XLinkAttrs": [
+			"xlink:href",
+			"xlink:title",
+			"xlink:type",
+			"xlink:role",
+			"xlink:arcrole",
+			"xlink:show",
+			"xlink:actuate"
+		]
+	},
+	"attributes": {
+		// https://w3c.github.io/svgwg/specs/animations/
+		// SVG Animations: the attributeType attribute of SMIL Animation is not supported by SVG.
+		"attributeType": {
+			"obsolete": true
+		},
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+		//
+		// > Removed the ‘externalResourcesRequired’ attribute.
+		"externalResourcesRequired": {
+			"obsolete": true
+		}
+	},
+	"aria": {
+		"permittedRoles": true,
+		"implicitRole": false
+	}
+}

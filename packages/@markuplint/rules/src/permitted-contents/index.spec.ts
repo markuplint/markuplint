@@ -4628,3 +4628,16 @@ test('[permitted-contents-303] the MathML a element takes sub-expressions only',
 		},
 	]);
 });
+
+// > Content model: Any number of the following elements, in any order: animate, script, set, style
+// @see https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopElement
+test('[permitted-contents-319] the stop element takes the animation elements', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<svg><linearGradient><stop><animate attributeName="offset" to="1"/><set attributeName="offset" to="1"/></stop></linearGradient></svg>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});

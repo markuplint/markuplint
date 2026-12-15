@@ -1,13 +1,13 @@
 ---
 id: no-obsolete-element
-description: Warns when there is an element the HTML Living Standard marks as a non-conforming, obsolete feature.
+description: Warns when there is an element the HTML Living Standard marks as a non-conforming, obsolete feature, or an SVG element that SVG 2 removed.
 ---
 
 # `no-obsolete-element`
 
-Warns when there is an element the [HTML Living Standard](https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features) marks as a non-conforming, obsolete feature — authors must not use it.
+Warns when there is an element the [HTML Living Standard](https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features) marks as a non-conforming, obsolete feature — authors must not use it. The elements of SVG 1.1 that [SVG 2](https://w3c.github.io/svgwg/svg2-draft/changes.html) and [SVG Animations](https://w3c.github.io/svgwg/specs/animations/#ChangesSinceSVG11) removed (`tref`, `font-face`, `cursor`, `animateColor`, ...) are reported in the same way.
 
-The rule reads the `obsolete` flag of the spec data bundled with markuplint, for elements of HTML, SVG and MathML. Every element that carries it today is an HTML element.
+The rule reads the `obsolete` flag of the spec data bundled with markuplint, for elements of HTML, SVG and MathML. No MathML element carries it today.
 
 An element merely marked deprecated (not yet removed from the spec) is [`no-deprecated-element`](/docs/rules/no-deprecated-element)'s concern.
 
@@ -17,6 +17,9 @@ An element merely marked deprecated (not yet removed from the spec) is [`no-depr
 <font></font>
 <big></big>
 <marquee></marquee>
+<svg>
+  <text><tref xlink:href="#t" /></text>
+</svg>
 ```
 
 ✅ Examples of **correct** code for this rule

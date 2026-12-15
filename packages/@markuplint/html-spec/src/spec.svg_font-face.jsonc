@@ -1,0 +1,168 @@
+// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+{
+	// https://w3c.github.io/svgwg/svg2-draft/changes.html#fonts
+	//
+	// > Removed this chapter and the SVG Fonts feature it contained, including the ‘font’, ‘glyph’, ‘missing-glyph’, ‘hkern’, ‘vkern’, ‘font-face’, ‘font-face-src’, ‘font-face-uri’, ‘font-face-format’ and ‘font-face-name’ elements and their corresponding IDL interfaces.
+	"obsolete": true,
+	"contentModel": {
+		"contents": true
+	},
+	"globalAttrs": {
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true,
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"xml:base",
+			"slot",
+			"nonce",
+			"elementtiming"
+		]
+	},
+	"attributes": {
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"font-family": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"font-style": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"font-variant": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"font-weight": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"font-stretch": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"font-size": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"unicode-range": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"units-per-em": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"panose-1": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"stemv": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"stemh": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"slope": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"cap-height": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"x-height": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"accent-height": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"ascent": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"descent": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"widths": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"bbox": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"ideographic": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"alphabetic": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"mathematical": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"hanging": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"v-ideographic": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"v-alphabetic": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"v-mathematical": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"v-hanging": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"underline-position": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"underline-thickness": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"strikethrough-position": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"strikethrough-thickness": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"overline-position": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+		"overline-thickness": {
+			"type": "Any"
+		}
+	},
+	"aria": {
+		"permittedRoles": true,
+		"implicitRole": false
+	}
+}

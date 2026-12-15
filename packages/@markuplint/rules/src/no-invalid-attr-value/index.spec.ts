@@ -844,6 +844,19 @@ test('[no-invalid-attr-value-051] script type="speculationrules" is valid', asyn
 		(await mlRuleTest(rule, '<script type="speculationrules">{"prerender":[{"urls":["/page"]}]}</script>'))
 			.violations,
 	).toStrictEqual([]);
+	// `xml:lang` is still a language tag.
+	expect(
+		(await mlRuleTest(rule, '<svg><defs><font><glyph xml:lang="not a tag!"/></font></defs></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 35,
+			message:
+				'It includes unexpected characters. the "xml:lang" attribute expects the BCP47 format (https://www.rfc-editor.org/info/bcp47)',
+			raw: 'not a tag!',
+		},
+	]);
 });
 
 test('[no-invalid-attr-value-052] crossorigin enum value is still validated when a condition overrides the global attribute', async () => {
@@ -4093,4 +4106,15 @@ test('[no-invalid-attr-value-335] the connectionallowlist attribute of iframe is
 			raw: '"block"',
 		},
 	]);
+});
+
+// > lang = "%LanguageCodes;"
+//
+// > The attribute value is a comma-separated list of language names as defined in BCP 47 [BCP47].
+// @see https://www.w3.org/TR/SVG11/fonts.html#GlyphElement
+test('[no-invalid-attr-value-336] the lang of the SVG 1.1 glyph is a list of language names', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><defs><font><glyph lang="en, fr" xml:lang="en"/></font></defs></svg>'))
+			.violations,
+	).toStrictEqual([]);
 });
