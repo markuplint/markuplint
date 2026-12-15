@@ -147,6 +147,11 @@ export const CATALOG_EXCEPTIONS: readonly CatalogException[] = [
 		'MathML Core gives `accent` to `mover` and `munderover`, and `accentunder` to `munder` and `munderover`; the one definition of each names all three elements.',
 		'https://www.w3.org/TR/mathml-core/#underscripts-and-overscripts-munder-mover-munderover',
 	),
+	...except(
+		['model[controls]'],
+		'The `<model>` draft has a heading "controls attribute" with no text under it, does not list `controls` among the content attributes of the element, and has no `controls` in `HTMLModelElement`; its issue section only proposes it ("It would be nice to consider adding support for controls"). A definition would add it to the content attributes of `#the-model-element`, which the data cites and the watch reads.',
+		'https://immersive-web.github.io/model-element/#controls',
+	),
 ];
 
 /** The same issue for several keys. */
@@ -155,7 +160,7 @@ function track(keys: readonly string[], issue: number): CatalogTracked[] {
 }
 
 /** The gaps that issues of markuplint track. */
-export const CATALOG_TRACKED: readonly CatalogTracked[] = [...track(['model'], 5150), ...track(['fencedframe'], 5151)];
+export const CATALOG_TRACKED: readonly CatalogTracked[] = [...track(['fencedframe'], 5151)];
 
 /** Where the extracts of webref are read from: the branch that its crawler publishes to. */
 export const WEBREF_BASE = 'https://raw.githubusercontent.com/w3c/webref/main/ed/';

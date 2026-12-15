@@ -1,0 +1,89 @@
+// https://immersive-web.github.io/model-element/#the-model-element
+{
+	// @see https://www.w3.org/standards/types/#reports
+	// > A W3C Community or Business Group Report is a document produced by a W3C Community or Business Group. These reports follow the W3C Community and Business Group Process, designed to allow an easy way for innovation by individuals, outside the formal W3C standards process. These reports have not received formal review and are not endorsed by W3C. These reports MUST NOT be cited as W3C standards.
+	// Only a report of the Immersive Web Community Group defines the element (its header calls it a Draft Community Group
+	// Report in a dated line that changes with every build), so it is non-standard (`CLAUDE.md`, Data precedence). Its
+	// attributes are not flagged `nonStandard`: the element's flag already reports the feature wherever one of them is written.
+	"nonStandard": true,
+	"contentModel": {
+		"contents": [
+			{
+				// @see https://immersive-web.github.io/model-element/#the-model-element
+				// > If the element has no src attribute: Zero or more source children, then transparent, optionally intermixed with script-supporting elements.
+				"zeroOrMore": ["source", ":model(script-supporting)"]
+			},
+			{
+				// Unlike `video`, the draft excludes no element from the transparent part.
+				"transparent": "*"
+			}
+		],
+		"conditional": [
+			{
+				// > If the element has a src attribute: Transparent.
+				"condition": "[src]",
+				"contents": [
+					{
+						"transparent": "*"
+					}
+				]
+			}
+		]
+	},
+	"globalAttrs": {
+		"#HTMLGlobalAttrs": true,
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true,
+		// @see https://immersive-web.github.io/model-element/#crossorigin-attribute
+		// > The crossorigin attribute is a CORS settings attribute.
+		"#HTMLLinkAndFetchingAttrs": ["crossorigin"]
+	},
+	"attributes": {
+		// @see https://immersive-web.github.io/model-element/#autoplay-attribute
+		// > The autoplay attribute is a boolean attribute that controls whether the model’s animation starts automatically when a new model resource is loaded.
+		"autoplay": {
+			"type": "Boolean"
+		},
+		// @see https://immersive-web.github.io/model-element/#stagemode-attribute
+		// > It is an enumerated attribute. The none keyword selects the none mode, and the orbit keyword selects the orbit mode. Its missing value default and invalid value default are the none state.
+		"stagemode": {
+			"type": {
+				"enum": ["none", "orbit"],
+				"missingValueDefault": "none",
+				"invalidValueDefault": "none"
+			}
+		},
+		// @see https://immersive-web.github.io/model-element/#height-attribute
+		// > The height attribute, if specified, MUST have a value that is a valid non-negative integer.
+		"height": {
+			"type": "Uint"
+		},
+		// @see https://immersive-web.github.io/model-element/#loop-attribute
+		// > The loop attribute is a boolean attribute that controls repetition of the model’s animation.
+		"loop": {
+			"type": "Boolean"
+		},
+		// @see https://immersive-web.github.io/model-element/#poster-attribute
+		// > The attribute, if present, MUST contain a valid non-empty URL potentially surrounded by spaces.
+		"poster": {
+			"type": "NonEmptyURL"
+		},
+		// @see https://immersive-web.github.io/model-element/#src-attribute
+		// > If present, it MUST contain a valid non-empty URL potentially surrounded by spaces.
+		"src": {
+			"type": "NonEmptyURL"
+		},
+		// @see https://immersive-web.github.io/model-element/#width-attribute
+		// > The width attribute, if specified, MUST have a value that is a valid non-negative integer.
+		"width": {
+			"type": "Uint"
+		}
+	},
+	"aria": {
+		// No document maps the element to a role, so any role is allowed and none is implied:
+		// @see https://immersive-web.github.io/model-element/#accessibility-for-authors
+		// > Implicit ARIA semantics TBD ARIA roles, states and properties which MAY be used TBD
+		"implicitRole": false,
+		"permittedRoles": true
+	}
+}

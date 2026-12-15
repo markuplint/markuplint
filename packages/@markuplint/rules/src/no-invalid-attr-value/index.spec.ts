@@ -4179,3 +4179,97 @@ test('[no-invalid-attr-value-338] manifest and manifestid of install are non-emp
 	expect((await mlRuleTest(rule, '<install manifest="/m.json"></install>')).violations).toStrictEqual([]);
 	expect((await mlRuleTest(rule, '<install manifest="  /m.json  "></install>')).violations).toStrictEqual([]);
 });
+
+/**
+ * @see https://immersive-web.github.io/model-element/#stagemode-attribute
+ * > The stagemode attribute determines the model’s stage mode. It is an enumerated attribute. The none keyword selects the none mode, and the orbit keyword selects the orbit mode. Its missing value default and invalid value default are the none state.
+ */
+test('[no-invalid-attr-value-339] the attributes of model take the values that the draft gives', async () => {
+	expect((await mlRuleTest(rule, '<model stagemode="spin"></model>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 19,
+			message: 'The "stagemode" attribute expects either "none", "orbit"',
+			raw: 'spin',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<model stagemode=""></model>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 19,
+			message: 'The "stagemode" attribute expects either "none", "orbit"',
+			raw: '',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<model stagemode=" orbit "></model>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 19,
+			message: 'The "stagemode" attribute expects either "none", "orbit"',
+			raw: ' orbit ',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<model width="-1"></model>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 15,
+			message: 'It includes unexpected characters. the "width" attribute expects non-negative integer',
+			raw: '-1',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<model height="1.5"></model>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 16,
+			message: 'It includes unexpected characters. the "height" attribute expects non-negative integer',
+			raw: '1.5',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<model src=""></model>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message:
+				'The "src" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)',
+			raw: '',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<model poster=""></model>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 16,
+			message:
+				'The "poster" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)',
+			raw: '',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<model stagemode="ORBIT" src="  a.glb  "></model>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<model crossorigin="foo"></model>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 21,
+			message: 'The "crossorigin" attribute expects either "", "anonymous", "use-credentials"',
+			raw: 'foo',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<model autoplay="x"></model>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 18,
+			message: 'The "autoplay" attribute expects either "", "autoplay"',
+			raw: 'x',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<model crossorigin="use-credentials" autoplay loop="loop"></model>')).violations,
+	).toStrictEqual([]);
+});

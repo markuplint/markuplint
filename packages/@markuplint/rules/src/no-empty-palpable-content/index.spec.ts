@@ -177,3 +177,12 @@ test('[no-empty-palpable-content-012] the capability elements draw their own con
 test('[no-empty-palpable-content-013] the install element is drawn by the user agent, so it is not empty', async () => {
 	expect((await mlRuleTest(rule, '<div><install></install></div>')).violations).toStrictEqual([]);
 });
+
+/**
+ * @see https://immersive-web.github.io/model-element/#model-poster-display
+ * > Otherwise, the element represents transparent black with no natural dimensions. The absence of a model source alone MUST NOT be treated as a load failure for these display rules.
+ */
+test('[no-empty-palpable-content-014] the model element represents its model, its poster or transparent black, so it is not empty', async () => {
+	expect((await mlRuleTest(rule, '<div><model src="a.glb"></model></div>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div><model></model></div>')).violations).toStrictEqual([]);
+});

@@ -498,3 +498,24 @@ test('[no-nonstandard-features-033] the install element is non-standard by its s
 		],
 	);
 });
+
+// @see https://www.w3.org/standards/types/#reports
+// > These reports have not received formal review and are not endorsed by W3C. These reports MUST NOT be cited as W3C standards.
+test('[no-nonstandard-features-034] the model element is non-standard by its source (a Community Group report), its attributes are not', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<model src="a.glb" autoplay loop stagemode="orbit" crossorigin="anonymous" width="1" height="1" poster="a.png"><source src="b.glb"></model>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The "model" element is non-standard',
+			raw: '<model src="a.glb" autoplay loop stagemode="orbit" crossorigin="anonymous" width="1" height="1" poster="a.png">',
+		},
+	]);
+});

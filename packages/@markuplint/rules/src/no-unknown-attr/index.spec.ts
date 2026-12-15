@@ -1501,3 +1501,34 @@ test('[no-unknown-attr-074] the install element takes manifest, manifestid and i
 		},
 	]);
 });
+
+/**
+ * @see https://immersive-web.github.io/model-element/#the-model-element
+ * > Content Attributes: Global attributes autoplay — Start the model’s animation automatically when the resource is loaded stagemode — Allows the user to interact with the model in a specified mode crossorigin — Credentials mode for model, environment-map, and poster requests height — Vertical dimension loop — Whether to repeat the model’s animation poster — Image preview to show before the model is ready to display src — Address of the resource width — Horizontal dimension
+ */
+test('[no-unknown-attr-075] the model element takes its attributes, not controls or the other attributes of video', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<model src="a.glb" autoplay loop stagemode="orbit" crossorigin="anonymous" width="1" height="1" poster="a.png"></model>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<model controls playsinline></model>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 8,
+			message: 'The "controls" attribute is disallowed. Did you mean "onscroll"?',
+			raw: 'controls',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 17,
+			message: 'The "playsinline" attribute is disallowed',
+			raw: 'playsinline',
+		},
+	]);
+});

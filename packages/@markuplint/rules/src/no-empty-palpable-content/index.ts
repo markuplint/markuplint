@@ -27,6 +27,14 @@ const allowedElements = new Set([
 	'canvas',
 	'video',
 	'img',
+	// What `model` renders is its model, its poster or a transparent black box, never its children, and it does so
+	// without a model source as well: a `model` with nothing in it is an empty box, as an empty `canvas` is, whose
+	// source a script may set later. It represents nothing only when a load fails and it has no fallback content.
+	// @see https://immersive-web.github.io/model-element/#model-poster-display
+	// > Otherwise, if its poster frame is not null, the element represents that poster frame. Otherwise, the element
+	// > represents transparent black with no natural dimensions. The absence of a model source alone MUST NOT be treated
+	// > as a load failure for these display rules.
+	'model',
 
 	// The user agent draws the control of these elements itself; what they hold is rendered by a user agent that does
 	// not support them.

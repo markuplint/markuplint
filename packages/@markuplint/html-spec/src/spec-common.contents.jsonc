@@ -86,6 +86,9 @@
 			// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
 			// > The microphone element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
 			"microphone",
+			// @see https://immersive-web.github.io/model-element/#the-model-element
+			// > Categories Flow content. Phrasing content. Embedded content. If the element’s stagemode attribute is in the orbit state: interactive content. Palpable content.
+			"model",
 			"mml|math",
 			"menu",
 			"meta[itemprop]",
@@ -186,6 +189,9 @@
 			// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
 			// > The microphone element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
 			"microphone",
+			// @see https://immersive-web.github.io/model-element/#the-model-element
+			// > Categories Flow content. Phrasing content. Embedded content. If the element’s stagemode attribute is in the orbit state: interactive content. Palpable content.
+			"model",
 			"mml|math",
 			"meta[itemprop]",
 			"meter",
@@ -221,7 +227,21 @@
 			"#custom",
 			"#text"
 		],
-		"#embedded": ["audio", "canvas", "embed", "iframe", "img", "mml|math", "object", "picture", "svg|svg", "video"],
+		"#embedded": [
+			"audio",
+			"canvas",
+			"embed",
+			"iframe",
+			"img",
+			"mml|math",
+			// @see https://immersive-web.github.io/model-element/#the-model-element
+			// > Categories Flow content. Phrasing content. Embedded content. If the element’s stagemode attribute is in the orbit state: interactive content. Palpable content.
+			"model",
+			"object",
+			"picture",
+			"svg|svg",
+			"video"
+		],
 		// https://html.spec.whatwg.org/multipage/dom.html#interactive-content
 		"#interactive": [
 			"a[href]",
@@ -248,6 +268,9 @@
 			// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
 			// > The microphone element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
 			"microphone",
+			// @see https://immersive-web.github.io/model-element/#the-model-element
+			// > Categories Flow content. Phrasing content. Embedded content. If the element’s stagemode attribute is in the orbit state: interactive content. Palpable content.
+			"model[stagemode='orbit' i]",
 			"select",
 			"textarea",
 			// @see https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element
@@ -313,6 +336,9 @@
 			// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
 			// > The microphone element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
 			"microphone",
+			// @see https://immersive-web.github.io/model-element/#the-model-element
+			// > Categories Flow content. Phrasing content. Embedded content. If the element’s stagemode attribute is in the orbit state: interactive content. Palpable content.
+			"model",
 			"mml|math",
 			"menu:has(>li)",
 			"meter",

@@ -47,8 +47,8 @@ export const UPSTREAM_TRACKING: readonly UpstreamEntry[] = [
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/pull/13245', issue: 5011 },
 	// parse5 reading `<select>` as the HTML Standard is going to.
 	{ kind: 'proposal', url: 'https://github.com/inikulin/parse5/pull/1610', issue: 2069 },
-	// An inline 3D model, the `<model>` element.
-	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/10901', issue: 5150 },
+	// An inline 3D model, the `<model>` element, which the data has from the Immersive Web CG report.
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/10901', issue: 5201 },
 	// Priority and destructiveness of `<button>`.
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/12615', issue: 5158 },
 	// An empty specifier in import maps.

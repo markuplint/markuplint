@@ -17,9 +17,11 @@
 		},
 		"src": {
 			// https://html.spec.whatwg.org/multipage/embedded-content.html#attr-source-src
+			// @see https://immersive-web.github.io/model-element/#source-parent-model
+			// > Its src attribute MUST be present and contain a valid non-empty URL potentially surrounded by spaces identifying a model resource.
 			"type": "NonEmptyURL",
-			"required": ":is(video, audio) > source",
-			"condition": ":is(video, audio) > source"
+			"required": ":is(video, audio, model) > source",
+			"condition": ":is(video, audio, model) > source"
 		},
 		"srcset": {
 			// https://html.spec.whatwg.org/multipage/embedded-content.html#attr-source-srcset

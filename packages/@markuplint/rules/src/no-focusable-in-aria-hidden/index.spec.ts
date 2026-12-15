@@ -216,3 +216,23 @@ test('[no-focusable-in-aria-hidden-014] the install element is focusable', async
 		},
 	]);
 });
+
+/**
+ * The model element is interactive content in the orbit stage mode only.
+ * @see https://immersive-web.github.io/model-element/#the-model-element
+ * > If the element’s stagemode attribute is in the orbit state: interactive content.
+ */
+test('[no-focusable-in-aria-hidden-015] the model element in the orbit stage mode is interactive content', async () => {
+	expect(
+		(await mlRuleTest(rule, '<div aria-hidden="true"><model stagemode="orbit"></model></div>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 25,
+			message: 'It may be focusable in spite of it has the ancestor that has aria-hidden=true',
+			raw: '<model stagemode="orbit">',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<div aria-hidden="true"><model></model></div>')).violations).toStrictEqual([]);
+});
