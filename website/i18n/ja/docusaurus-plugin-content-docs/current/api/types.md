@@ -65,7 +65,7 @@
 | `IconSize`                         | `link[sizes]`（リストとして）                          | [WHATWG](https://momdo.github.io/html/semantics.html#attr-link-sizes)                                    | ✅       |
 | `AutoComplete`                     | `input[autocomplete]`ほか                              | [WHATWG](https://momdo.github.io/html/form-control-infrastructure.html#attr-fe-autocomplete)             | ✅       |
 | `Accept`                           | `input[accept]`                                        | [WHATWG](https://momdo.github.io/html/input.html#attr-input-accept)                                      | ✅       |
-| `SerializedPermissionsPolicy`      | `iframe[allow]`                                        | [W3C](https://w3c.github.io/webappsec-permissions-policy/#serialized-permissions-policy)                 | ✅       |
+| `SerializedPermissionsPolicy`      | `fencedframe[allow]`, `iframe[allow]`                  | [W3C](https://w3c.github.io/webappsec-permissions-policy/#serialized-permissions-policy)                 | ✅       |
 | `<css-declaration-list>`           | `style`属性                                            | [CSS](https://drafts.csswg.org/css-style-attr/#syntax)                                                   | ✅       |
 | `<class-list>`                     | `class`属性                                            | [SVG](https://www.w3.org/TR/SVG/styling.html#ClassAttribute)                                             | ✅       |
 | `<svg-font-size>`                  | SVGがいくつかの属性                                    | [CSS](https://drafts.csswg.org/css-fonts-5/#descdef-font-face-font-size)                                 | 🚧       |
