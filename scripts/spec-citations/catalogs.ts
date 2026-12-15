@@ -185,7 +185,6 @@ export const CATALOG_TRACKED: readonly CatalogTracked[] = [
 		5152,
 	),
 	...track(['iframe[connectionAllowlist]'], 5155),
-	...track(['iframe[csp]'], 5157),
 ];
 
 /** Where the extracts of webref are read from: the branch that its crawler publishes to. */
