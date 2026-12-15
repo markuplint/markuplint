@@ -120,6 +120,7 @@ describe('the names that the specs type as Boolean are the ones that the tables 
 		'alpha',
 		'async',
 		'autofocus',
+		'autolocate',
 		'autoplay',
 		'checked',
 		'controls',
@@ -151,6 +152,7 @@ describe('the names that the specs type as Boolean are the ones that the tables 
 		'shadowrootdelegatesfocus',
 		'shadowrootserializable',
 		'switch',
+		'watch',
 		'webkitdirectory',
 	];
 
