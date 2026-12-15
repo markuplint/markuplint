@@ -14,6 +14,9 @@
  *   definition in MathML 4, which MathML Core and the browsers leave out, does not turn BCD's `nonStandard` off,
  *   and `nonStandard: true` written in a source stays. A flag written as `false` in a source is the maintainers'
  *   decision against BCD (`experimental: false` of `loading` of `audio`: the HTML Standard defines it).
+ * - An element or an attribute that only a Community Group report defines is written in the sources with
+ *   `nonStandard: true`, which stays whatever BCD's `standard_track` says: a report is not a specification
+ *   (`geolocation`, `iframe[connectionallowlist]`). The flag of such an element covers its attributes.
  * - An obsolete element takes no flag from BCD for itself or its attributes: the specification calls the element
  *   obsolete, and the attributes it defines for it (HTML Standard 16.3) carry no flag of their own.
  * - An attribute that BCD has for an element and the sources lack is added with `nonStandard: true`: the sources

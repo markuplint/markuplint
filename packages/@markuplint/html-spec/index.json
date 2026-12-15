@@ -47493,6 +47493,7 @@
 				"blockquote",
 				"br",
 				"button",
+				"camera",
 				"canvas",
 				"cite",
 				"code",
@@ -47510,6 +47511,7 @@
 				"figure",
 				"footer",
 				"form",
+				"geolocation",
 				"h1",
 				"h2",
 				"h3",
@@ -47538,6 +47540,7 @@
 				"main",
 				"map",
 				"mark",
+				"microphone",
 				"mml|math",
 				"menu",
 				"meta[itemprop]",
@@ -47573,6 +47576,7 @@
 				"time",
 				"u",
 				"ul",
+				"usermedia",
 				"var",
 				"video",
 				"wbr",
@@ -47591,6 +47595,7 @@
 				"bdo",
 				"br",
 				"button",
+				"camera",
 				"canvas",
 				"cite",
 				"code",
@@ -47600,6 +47605,7 @@
 				"dfn",
 				"em",
 				"embed",
+				"geolocation",
 				"i",
 				"iframe",
 				"img",
@@ -47618,6 +47624,7 @@
 				"link[rel=stylesheet]",
 				"map",
 				"mark",
+				"microphone",
 				"mml|math",
 				"meta[itemprop]",
 				"meter",
@@ -47644,6 +47651,7 @@
 				"textarea",
 				"time",
 				"u",
+				"usermedia",
 				"var",
 				"video",
 				"wbr",
@@ -47666,15 +47674,19 @@
 				"a[href]",
 				"audio[controls]",
 				"button",
+				"camera",
 				"details",
 				"embed",
+				"geolocation",
 				"iframe",
 				"img[controls]",
 				"img[usemap]",
 				"input:not([type='hidden' i])",
 				"label",
+				"microphone",
 				"select",
 				"textarea",
+				"usermedia",
 				"video[controls]"
 			],
 			"#palpable": [
@@ -47689,6 +47701,7 @@
 				"bdo",
 				"blockquote",
 				"button",
+				"camera",
 				"canvas",
 				"cite",
 				"code",
@@ -47704,6 +47717,7 @@
 				"figure",
 				"footer",
 				"form",
+				"geolocation",
 				"h1",
 				"h2",
 				"h3",
@@ -47722,6 +47736,7 @@
 				"main",
 				"map",
 				"mark",
+				"microphone",
 				"mml|math",
 				"menu:has(>li)",
 				"meter",
@@ -47751,6 +47766,7 @@
 				"time",
 				"u",
 				"ul:has(>li)",
+				"usermedia",
 				"var",
 				"video",
 				"#custom",
@@ -48869,6 +48885,32 @@
 			"cite": "https://html.spec.whatwg.org/multipage/form-elements.html#the-button-element"
 		},
 		{
+			"name": "camera",
+			"contentModel": {
+				"contents": [
+					{
+						"transparent": "*"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": true
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"ontrack": {
+					"type": "FunctionBody"
+				}
+			},
+			"cite": "https://w3c.github.io/mediacapture-extensions/#the-camera-html-element",
+			"experimental": true
+		},
+		{
 			"name": "canvas",
 			"contentModel": {
 				"contents": [
@@ -49870,6 +49912,50 @@
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features"
+		},
+		{
+			"name": "geolocation",
+			"contentModel": {
+				"contents": [
+					{
+						"oneOrMore": ":model(flow)"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": true
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"autolocate": {
+					"type": "Boolean",
+					"experimental": true
+				},
+				"onlocation": {
+					"type": "FunctionBody"
+				},
+				"onpromptaction": {
+					"type": "FunctionBody"
+				},
+				"onpromptdismiss": {
+					"type": "FunctionBody"
+				},
+				"onvalidationstatuschange": {
+					"type": "FunctionBody"
+				},
+				"watch": {
+					"type": "Boolean",
+					"experimental": true
+				}
+			},
+			"cite": "https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element",
+			"nonStandard": true,
+			"experimental": true
 		},
 		{
 			"name": "h1",
@@ -52361,6 +52447,32 @@
 			"cite": "https://html.spec.whatwg.org/multipage/form-elements.html#the-meter-element"
 		},
 		{
+			"name": "microphone",
+			"contentModel": {
+				"contents": [
+					{
+						"transparent": "*"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": true
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"ontrack": {
+					"type": "FunctionBody"
+				}
+			},
+			"cite": "https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element",
+			"experimental": true
+		},
+		{
 			"name": "multicol",
 			"contentModel": {
 				"contents": true
@@ -54647,6 +54759,32 @@
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/grouping-content.html#the-ul-element"
+		},
+		{
+			"name": "usermedia",
+			"contentModel": {
+				"contents": [
+					{
+						"transparent": "*"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": true
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"onstream": {
+					"type": "FunctionBody"
+				}
+			},
+			"cite": "https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element",
+			"experimental": true
 		},
 		{
 			"name": "var",

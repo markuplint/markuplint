@@ -29,6 +29,9 @@
 			"blockquote",
 			"br",
 			"button",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+			// > The camera element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"camera",
 			"canvas",
 			"cite",
 			"code",
@@ -46,6 +49,9 @@
 			"figure",
 			"footer",
 			"form",
+			// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"geolocation",
 			"h1",
 			"h2",
 			"h3",
@@ -74,6 +80,9 @@
 			"main",
 			"map",
 			"mark",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
+			// > The microphone element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"microphone",
 			"mml|math",
 			"menu",
 			"meta[itemprop]",
@@ -113,6 +122,9 @@
 			"time",
 			"u",
 			"ul",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element
+			// > The usermedia element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"usermedia",
 			"var",
 			"video",
 			"wbr",
@@ -132,6 +144,9 @@
 			"bdo",
 			"br",
 			"button",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+			// > The camera element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"camera",
 			"canvas",
 			"cite",
 			"code",
@@ -141,6 +156,9 @@
 			"dfn",
 			"em",
 			"embed",
+			// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"geolocation",
 			"i",
 			"iframe",
 			"img",
@@ -159,6 +177,9 @@
 			"link[rel=stylesheet]",
 			"map",
 			"mark",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
+			// > The microphone element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"microphone",
 			"mml|math",
 			"meta[itemprop]",
 			"meter",
@@ -185,6 +206,9 @@
 			"textarea",
 			"time",
 			"u",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element
+			// > The usermedia element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"usermedia",
 			"var",
 			"video",
 			"wbr",
@@ -197,8 +221,14 @@
 			"a[href]",
 			"audio[controls]",
 			"button",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+			// > The camera element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"camera",
 			"details",
 			"embed",
+			// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"geolocation",
 			"iframe",
 			// @see https://html.spec.whatwg.org/multipage/embedded-content.html#the-img-element
 			// > If the element has a usemap or controls attribute: Interactive content.
@@ -206,8 +236,14 @@
 			"img[usemap]",
 			"input:not([type='hidden' i])",
 			"label",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
+			// > The microphone element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"microphone",
 			"select",
 			"textarea",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element
+			// > The usermedia element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"usermedia",
 			"video[controls]"
 		],
 		// https://html.spec.whatwg.org/multipage/dom.html#palpable-content
@@ -223,6 +259,9 @@
 			"bdo",
 			"blockquote",
 			"button",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+			// > The camera element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"camera",
 			"canvas",
 			"cite",
 			"code",
@@ -238,6 +277,9 @@
 			"figure",
 			"footer",
 			"form",
+			// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"geolocation",
 			"h1",
 			"h2",
 			"h3",
@@ -256,6 +298,9 @@
 			"main",
 			"map",
 			"mark",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
+			// > The microphone element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"microphone",
 			"mml|math",
 			"menu:has(>li)",
 			"meter",
@@ -285,6 +330,9 @@
 			"time",
 			"u",
 			"ul:has(>li)",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element
+			// > The usermedia element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"usermedia",
 			"var",
 			"video",
 			"#custom",
