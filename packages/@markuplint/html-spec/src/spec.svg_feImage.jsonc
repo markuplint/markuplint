@@ -103,13 +103,17 @@
 		// exactly:
 		// @see https://www.w3.org/TR/xml/#dt-match
 		// > No case folding is performed.
+		// SVG 2 removed it:
+		// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+		// > Removed the ‘externalResourcesRequired’ attribute.
 		"externalResourcesRequired": {
 			"type": {
 				"enum": ["true", "false"],
 				"caseInsensitive": false,
 				"disallowToSurroundBySpaces": false
 			},
-			"defaultValue": "false"
+			"defaultValue": "false",
+			"obsolete": true
 		},
 		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-feimage-preserveaspectratio
 		"preserveAspectRatio": {
