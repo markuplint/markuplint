@@ -26,7 +26,8 @@ const withoutSource = specs.filter(s => !withSource.includes(s));
 /**
  * The elements whose definition is a section that is named after another: the specification defines them together
  * (`text` and `tspan` in SVG 2, `semantics` and its two annotations in MathML Core, `mmultiscripts` and its
- * `mprescripts`). The section is pinned, so that moving the citation away from it fails as any other mismatch does.
+ * `mprescripts`; in SVG 1.1, `altGlyphDef` with `altGlyphItem` and `glyphRef`, `hkern` with `vkern`, `font-face-uri` with
+ * `font-face-format`). The section is pinned, so that moving the citation away from it fails as any other mismatch does.
  */
 const SHARED_SECTIONS: Readonly<Record<string, string>> = {
 	acronym: 'non-conforming-features',
@@ -47,14 +48,23 @@ const SHARED_SECTIONS: Readonly<Record<string, string>> = {
 	'mml:annotation-xml': 'semantics-and-presentation',
 	'mml:mprescripts': 'prescripts-and-tensor-indices-mmultiscripts',
 	'svg:tspan': 'TextElement',
+	'svg:altGlyphDef': 'AlternateGlyphDefinitions',
+	'svg:altGlyphItem': 'AlternateGlyphDefinitions',
+	'svg:glyphRef': 'AlternateGlyphDefinitions',
+	'svg:hkern': 'KernElements',
+	'svg:vkern': 'KernElements',
+	'svg:font-face-format': 'FontFaceURIElement',
 };
 
-/** Whether a fragment names the element: one of its words is the name, or the name followed by `Element` (SVG 2). */
+/**
+ * Whether a fragment names the element: one of its words is the name, or the name followed by `Element` (SVG 2). SVG
+ * 1.1 drops the hyphens of a name in its fragments (`#FontFaceSrcElement` of `font-face-src`).
+ */
 const namesElement = (fragment: string, local: string) =>
 	fragment
 		.toLowerCase()
 		.split(/[^\da-z]+/)
-		.some(word => word === local || word === `${local}element`);
+		.some(word => [local, local.replaceAll('-', '')].some(name => word === name || word === `${name}element`));
 
 const firstLine = (path: string) => readFileSync(join(root, path), 'utf8').split('\n', 1)[0] ?? '';
 

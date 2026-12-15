@@ -14,7 +14,8 @@
  *
  * Where an element goes is found from the data: a flow element goes in the body, and any other
  * in the nearest element whose content model names it, up to one that goes in the body (a table cell in a row in a
- * table) or in the head. Attributes get the empty value, which no rule needs to be valid.
+ * table) or in the head. An SVG element that no content model names goes in an `svg` in the body. Attributes get the
+ * empty value, which no rule needs to be valid.
  *
  * @module
  */
@@ -190,6 +191,16 @@ export function placementOf(spec: CoverageSpec, name: string): Placement | null 
 
 const localName = (name: string) => name.slice(name.indexOf(':') + 1);
 
+/**
+ * Where an element goes that no content model of the data names: in the body, and an SVG element inside an `svg`, so
+ * that the parser keeps it in the SVG namespace. The SVG elements that SVG 2 removed are such elements: SVG 1.1 named
+ * them in the content models of other removed elements, whose content model is any content in the data, or of no
+ * element of SVG 2 (`cursor`, `color-profile`).
+ */
+function fallbackPlacement(name: string): Placement {
+	return { root: 'body', ancestors: name.startsWith('svg:') ? ['svg:svg'] : [] };
+}
+
 const SKELETON = (head: string, body: string) =>
 	`<!doctype html>\n<html lang="en">\n<head>\n${head}</head>\n<body>\n${body}</body>\n</html>\n`;
 
@@ -211,7 +222,7 @@ export function generateCoverageInputs(spec: CoverageSpec): Record<string, strin
 		attributes: readonly string[],
 		role?: string,
 	): { root: 'body' | 'head'; text: string } => {
-		const place = placementOf(spec, name) ?? { root: 'body' as const, ancestors: [] };
+		const place = placementOf(spec, name) ?? fallbackPlacement(name);
 		const open = place.ancestors.map(ancestor => tag(ancestor, [])).join('');
 		const close = place.ancestors
 			.toReversed()
