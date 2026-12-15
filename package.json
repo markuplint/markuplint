@@ -17,12 +17,12 @@
 		"test:coverage": "vitest run --coverage",
 		"lint": "run-p lint:oxlint lint:format lint:github-actions lint:renovate",
 		"lint:oxlint": "oxlint --fix -c .oxlintrc.json packages vscode scripts",
-		"lint:format": "oxfmt --write \"./{packages,vscode,website,scripts}/**/*.{ts,tsx,mts,js,cjs,mjs,json,rc,md,mdx,css}\"",
+		"lint:format": "oxfmt --write \"./{packages,vscode,website,scripts}/**/*.{ts,tsx,mts,js,cjs,mjs,json,jsonc,rc,md,mdx,css}\"",
 		"lint:github-actions": "actionlint",
 		"lint:renovate": "renovate-config-validator --strict",
 		"lint-check": "run-p lint-check:oxlint lint-check:format",
 		"lint-check:oxlint": "oxlint -c .oxlintrc.json packages vscode scripts",
-		"lint-check:format": "oxfmt --check \"./{packages,vscode,website,scripts}/**/*.{ts,tsx,mts,js,cjs,mjs,json,rc,md,mdx,css}\"",
+		"lint-check:format": "oxfmt --check \"./{packages,vscode,website,scripts}/**/*.{ts,tsx,mts,js,cjs,mjs,json,jsonc,rc,md,mdx,css}\"",
 		"up": "run-s up:deps up:gen up:schema",
 		"up:deps": "npx npm-check-updates --interactive --workspaces --format group",
 		"up:gen": "cd packages/\\@markuplint/html-spec/ && yarn run gen",
@@ -58,7 +58,7 @@
 		"spec-citations": "node --experimental-strip-types scripts/spec-citations/cli.ts"
 	},
 	"lint-staged": {
-		"./{{packages,website,vscode,scripts}/**/*,*}.{ts,tsx,mts,js,cjs,mjs,json,md,mdx,css}": [
+		"./{{packages,website,vscode,scripts}/**/*,*}.{ts,tsx,mts,js,cjs,mjs,json,jsonc,md,mdx,css}": [
 			"oxfmt --write"
 		],
 		"./{packages,vscode,scripts}/**/*.{ts,mjs,cjs,spec.js}": [

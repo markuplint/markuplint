@@ -3,12 +3,7 @@
 	"contentModel": {
 		"contents": [
 			{
-				"zeroOrMore": [
-					":model(MathMLPresentation)",
-					"mml|semantics",
-					"mml|mprescripts",
-					"#text"
-				]
+				"zeroOrMore": [":model(MathMLPresentation)", "mml|semantics", "mml|mprescripts", "#text"]
 			}
 		]
 	},

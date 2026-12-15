@@ -18,6 +18,7 @@
 	"stylelint.validate": ["css"],
 	"files.associations": {
 		".markuplintrc": "jsonc",
+		".oxfmtrc.json": "jsonc",
 		"*.schema.json": "jsonc"
 	},
 	"json.schemas": [

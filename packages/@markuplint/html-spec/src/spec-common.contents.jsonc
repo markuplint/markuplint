@@ -443,16 +443,7 @@
 			"mml|menclose",
 			"mml|mfenced"
 		],
-		"#MathMLScript": [
-			"mml|msub",
-			"mml|msup",
-			"mml|msubsup",
-			"mml|mmultiscripts"
-		],
-		"#MathMLTabular": [
-			"mml|mtable",
-			"mml|mtr",
-			"mml|mtd"
-		]
+		"#MathMLScript": ["mml|msub", "mml|msup", "mml|msubsup", "mml|mmultiscripts"],
+		"#MathMLTabular": ["mml|mtable", "mml|mtr", "mml|mtd"]
 	}
 }

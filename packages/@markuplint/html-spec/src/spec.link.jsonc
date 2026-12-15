@@ -97,7 +97,17 @@
 				{
 					"condition": "[rel~='modulepreload' i]",
 					"type": {
-						"enum": ["audioworklet", "json", "paintworklet", "script", "serviceworker", "sharedworker", "style", "text", "worker"]
+						"enum": [
+							"audioworklet",
+							"json",
+							"paintworklet",
+							"script",
+							"serviceworker",
+							"sharedworker",
+							"style",
+							"text",
+							"worker"
+						]
 					}
 				}
 			],
@@ -137,9 +147,7 @@
 		// `NoEmptyAny` type covers the "non-empty" half so an explicit empty
 		// `title=""` also fires.
 		"title": {
-			"type": [
-				{ "condition": "[rel~='alternate' i][rel~='stylesheet' i]", "type": "NoEmptyAny" }
-			],
+			"type": [{ "condition": "[rel~='alternate' i][rel~='stylesheet' i]", "type": "NoEmptyAny" }],
 			"required": "[rel~='alternate' i][rel~='stylesheet' i]"
 		},
 		// https://html.spec.whatwg.org/multipage/obsolete.html#attr-link-target
