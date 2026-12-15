@@ -148,8 +148,13 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	}
 
 	// 5. content — role allows nameFromContent
-	// A branch of a conditional block is content when it is rendered, so the text of any of them counts
-	if (computed.role?.accessibleNameFromContent) {
+	// A branch of a conditional block is content when it is rendered, so the text of any of them counts.
+	// An element whose name the user agent gives (the `default` source of step 2E: `install`, whose content is
+	// fallback content) has no name from its content.
+	if (
+		computed.role?.accessibleNameFromContent &&
+		el.getHostLanguageLabelSource(ARIA_RECOMMENDED_VERSION) !== 'default'
+	) {
 		const hasContent = hasText(textContentOfEveryBranch(el));
 		if (hasContent) {
 			sources.push({ label: 'content' });

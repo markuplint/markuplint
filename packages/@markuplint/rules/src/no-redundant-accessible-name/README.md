@@ -10,6 +10,8 @@ Whether an element is hidden is judged along the accessibility tree, and the `la
 
 Which branch of a conditional block (`{#if}` of Svelte, `<template x-if>` of Alpine.js, and the element that has `v-if`, `v-else-if`, `v-else` or `v-for` of Vue) is rendered is not known from the markup, so the text, the `legend` or the `caption` in any branch is a source that a higher-priority source overrides.
 
+The text of an element whose name the user agent gives (`install`, whose content is fallback content) is not a source.
+
 > [!WARNING]
 > Default severity is `warning`.
 

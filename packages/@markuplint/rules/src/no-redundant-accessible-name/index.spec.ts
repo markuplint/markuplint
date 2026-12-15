@@ -821,3 +821,16 @@ describe('every source of U+00A0 only is a source', () => {
 		]);
 	});
 });
+
+/**
+ * @see https://wicg.github.io/install-element/#accessibility
+ * > Its accessible name comes from user-agent-controlled localized content, not from untrusted author fallback content.
+ */
+test('[no-redundant-accessible-name-080] the fallback content of install is not a name that aria-label overrides', async () => {
+	expect(
+		(await mlRuleTest(rule, '<install aria-label="Install app">Get the app</install>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<install role="link" aria-label="Install app">Get the app</install>')).violations,
+	).toStrictEqual([]);
+});
