@@ -1260,6 +1260,7 @@
 				"BaseURL",
 				"BrowsingContextName",
 				"BrowsingContextNameOrKeyword",
+				"ConnectionAllowlist",
 				"ContentSecurityPolicy",
 				"CustomElementName",
 				"DOMID",

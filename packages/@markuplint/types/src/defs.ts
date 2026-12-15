@@ -9,6 +9,7 @@ import { matched, matches, unmatched } from './match-result.js';
 import { splitUnit, isFloat, isUint, isInt } from './primitive/index.js';
 import { isBCP47 } from './rfc/is-bcp-47.js';
 import { Token, TokenCollection } from './token/index.js';
+import { checkConnectionAllowlist } from './w3c/check-connection-allowlist.js';
 import { checkContentSecurityPolicy, checkRequiredCSP } from './w3c/check-content-security-policy.js';
 import { checkSerializedPermissionsPolicy } from './w3c/check-serialized-permissions-policy.js';
 import { checkAutoComplete } from './whatwg/check-autocomplete.js';
@@ -854,6 +855,18 @@ export const defs: Defs = {
 			},
 		],
 		is: checkRequiredCSP(),
+	},
+	// `ref` is the definition of a valid value, which a message links to; the
+	// checker cites the section headings, which the spec watch reads whole.
+	ConnectionAllowlist: {
+		ref: 'https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value',
+		expects: [
+			{
+				type: 'format',
+				value: 'structured header list of inner lists',
+			},
+		],
+		is: checkConnectionAllowlist(),
 	},
 
 	ItemProp: {
