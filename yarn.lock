@@ -2367,7 +2367,7 @@ __metadata:
     "@markuplint/parser-utils": "npm:5.9.0"
     "@markuplint/shared": "npm:5.9.0"
     "@vue/shared": "npm:^3.5.47"
-    vue-eslint-parser: "npm:^10.4.2"
+    vue-eslint-parser: "npm:^10.5.1"
   languageName: unknown
   linkType: soft
 
@@ -17245,7 +17245,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue-eslint-parser@npm:^10.4.2":
+"vue-eslint-parser@npm:^10.5.1":
   version: 10.5.1
   resolution: "vue-eslint-parser@npm:10.5.1"
   dependencies:
