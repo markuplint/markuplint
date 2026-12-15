@@ -238,6 +238,15 @@ describe('checkRequiredCSP: the csp attribute of iframe', () => {
 		expect(checkCSP(value).matched).toBe(true);
 	});
 
+	// The grammar lets a directive value end with white space, and the section's conditions do not exclude it
+	// (reported upstream as https://github.com/w3c/webappsec-cspee/issues/45; #5219 follows its outcome).
+	test.each(["script-src 'none' ", "script-src 'self'; object-src 'none'\t"])(
+		'valid: white space at the end of a directive value %j',
+		value => {
+			expect(checkCSP(value).matched).toBe(true);
+		},
+	);
+
 	test.each([
 		['', { reason: 'empty-token', raw: '', offset: 0 }],
 		[
