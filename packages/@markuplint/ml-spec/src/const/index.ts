@@ -6,5 +6,6 @@ export {
 	DEFAULT_SUBMIT_LABEL,
 	DEFAULT_RESET_LABEL,
 	DEFAULT_IMAGE_LABEL,
+	DEFAULT_INSTALL_LABEL,
 	isNativeEmbeddedControl,
 } from './accname.js';

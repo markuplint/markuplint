@@ -60,6 +60,19 @@ export const DEFAULT_RESET_LABEL = 'Reset';
 export const DEFAULT_IMAGE_LABEL = 'Submit Query';
 
 /**
+ * Accessible name of `install`, which the user agent gives in the language of the element: this string stands for
+ * that localized label, whose text depends on the user agent.
+ *
+ * @see https://wicg.github.io/install-element/#accessibility
+ * > Its accessible name comes from user-agent-controlled localized content, not from untrusted author fallback content.
+ * @see https://wicg.github.io/install-element/#lifecycle-and-rendering
+ * > The user agent controls the control's text and iconography
+ * @see https://wicg.github.io/install-element/#internationalization
+ * > The user agent uses the lang and dir attributes applicable to <install> to localize and order the native control's own label.
+ */
+export const DEFAULT_INSTALL_LABEL = 'Install';
+
+/**
  * Checks if a native HTML element is an embedded control (without role resolution).
  * Centralizes the logic duplicated across accname-computation.ts, ml-core/accname.ts, test-helpers.ts.
  *

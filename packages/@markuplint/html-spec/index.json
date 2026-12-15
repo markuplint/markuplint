@@ -47526,6 +47526,7 @@
 				"img",
 				"input",
 				"ins",
+				"install",
 				"kbd",
 				"label",
 				"link[itemprop]",
@@ -47611,6 +47612,7 @@
 				"img",
 				"input",
 				"ins",
+				"install",
 				"kbd",
 				"label",
 				"link[itemprop]",
@@ -47682,6 +47684,7 @@
 				"img[controls]",
 				"img[usemap]",
 				"input:not([type='hidden' i])",
+				"install",
 				"label",
 				"microphone",
 				"select",
@@ -47731,6 +47734,7 @@
 				"img",
 				"input:not([type='hidden' i])",
 				"ins",
+				"install",
 				"kbd",
 				"label",
 				"main",
@@ -51760,6 +51764,60 @@
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/edits.html#the-ins-element"
+		},
+		{
+			"name": "install",
+			"contentModel": {
+				"contents": [
+					{
+						"oneOrMore": ":model(phrasing)"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": "button",
+				"permittedRoles": [
+					"checkbox",
+					"combobox",
+					"gridcell",
+					"link",
+					"menuitem",
+					"menuitemcheckbox",
+					"menuitemradio",
+					"option",
+					"radio",
+					"separator",
+					"slider",
+					"switch",
+					"tab",
+					"treeitem"
+				]
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"manifest": {
+					"type": "NonEmptyURL",
+					"experimental": true
+				},
+				"manifestid": {
+					"type": "NonEmptyURL",
+					"condition": "[manifest]",
+					"experimental": true
+				},
+				"oninstallresult": {
+					"type": "FunctionBody"
+				},
+				"onvalidationstatuschange": {
+					"type": "FunctionBody"
+				}
+			},
+			"cite": "https://wicg.github.io/install-element/#install-element",
+			"nonStandard": true,
+			"experimental": true
 		},
 		{
 			"name": "isindex",

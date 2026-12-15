@@ -6,6 +6,7 @@ import { hasText } from '@markuplint/shared';
 
 import {
 	DEFAULT_IMAGE_LABEL,
+	DEFAULT_INSTALL_LABEL,
 	DEFAULT_RESET_LABEL,
 	DEFAULT_SUBMIT_LABEL,
 	TEXT_INPUT_TYPES,
@@ -23,7 +24,8 @@ import { makeResult } from './result.js';
 /**
  * Implements AccName 1.2 §4.3.2 Step 2E: for elements that have a native
  * host language text alternative, use that alternative. The specific rules
- * for each HTML element are defined in HTML-AAM §4.1.
+ * for each HTML element are defined in HTML-AAM §4.1, and, for an element that
+ * HTML-AAM does not map, in the specification that defines it (`install`).
  *
  * Returns null if no element-specific rule applies, letting the caller
  * fall through to name-from-content (Step 2F) or title fallback (Step 2I).
@@ -72,6 +74,13 @@ export function getElementSpecificName(
 		}
 		case 'figure': {
 			return handleFigure(el);
+		}
+		case 'install': {
+			// Its fallback content is not its name: the user agent names the control it draws. The steps before 2E
+			// (`aria-labelledby`, `aria-label`) still come first, as the element sends implementers to HTML-AAM.
+			// @see https://wicg.github.io/install-element/#install-element
+			// > Accessibility considerations: For authors: none. For implementers: see [HTML-AAM] and Accessibility considerations.
+			return makeResult(DEFAULT_INSTALL_LABEL, 'default');
 		}
 		case 'summary': {
 			return handleSummary(el, resolver, visited, computeFn, inLabelledbyTraversal);

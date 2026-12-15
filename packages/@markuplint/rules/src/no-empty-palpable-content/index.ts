@@ -45,6 +45,10 @@ const allowedElements = new Set([
 	'camera',
 	'microphone',
 	'usermedia',
+	// @see https://wicg.github.io/install-element/#install-element
+	// > The child nodes of an <install> element are fallback content. While the native control is rendered, those
+	// > nodes are not rendered, focusable, or exposed in the accessibility tree.
+	'install',
 ]);
 
 export default createRule<boolean, Options>({

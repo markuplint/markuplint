@@ -1264,3 +1264,31 @@ describe('an attribute that the framework outputs or does not output', () => {
 		expect(violations).toStrictEqual([]);
 	});
 });
+
+/**
+ * @see https://wicg.github.io/install-element/#attributes
+ * > Supplying manifestid without manifest is invalid install data.
+ */
+test('[no-disallowed-attr-096] manifestid of install needs manifest, whatever its case', async () => {
+	expect((await mlRuleTest(rule, '<install manifestid="/a"></install>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 10,
+			message: 'The "manifestid" attribute is disallowed',
+			raw: 'manifestid',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<install manifestId="/a"></install>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 10,
+			message: 'The "manifestId" attribute is disallowed',
+			raw: 'manifestId',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<install manifest="/m.json" manifestid="/a"></install>')).violations).toStrictEqual(
+		[],
+	);
+});

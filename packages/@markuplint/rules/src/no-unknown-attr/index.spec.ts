@@ -1451,3 +1451,53 @@ test('[no-unknown-attr-073] the attributes of the capability elements', async ()
 		},
 	]);
 });
+
+/**
+ * @see https://wicg.github.io/install-element/#install-element
+ * > Content attributes: Global attributes. manifest. manifestid. oninstallresult. onvalidationstatuschange.
+ * > The <install> element is not form-associated. It does not define a disabled content attribute; activation blockers represent whether the native control can currently be activated.
+ */
+test('[no-unknown-attr-074] the install element takes manifest, manifestid and its two event handlers, which no other element takes', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<install manifest="/m.json" manifestid="/app" oninstallresult="f()" onvalidationstatuschange="f()"></install>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<install ontrack="f()" onpromptaction="f()" disabled></install>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 10,
+			message: 'The "ontrack" attribute is disallowed. Did you mean "onclick"?',
+			raw: 'ontrack',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 24,
+			message: 'The "onpromptaction" attribute is disallowed. Did you mean "oncompositionend"?',
+			raw: 'onpromptaction',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 45,
+			message: 'The "disabled" attribute is disallowed. Did you mean "onstalled"?',
+			raw: 'disabled',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<div oninstallresult="f()"></div>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "oninstallresult" attribute is disallowed',
+			raw: 'oninstallresult',
+		},
+	]);
+});

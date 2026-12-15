@@ -98,6 +98,88 @@ describe('readStatus', () => {
 	});
 });
 
+/**
+ * BCD spells a few attributes of HTML in camelCase (`manifestId` of `install`), which HTML lowercases; SVG keeps the
+ * case of its attributes (`viewBox`).
+ */
+const cased: BCDNode = {
+	html: {
+		elements: {
+			install: feature(
+				{ experimental: true },
+				{ manifest: feature({ experimental: true }), manifestId: feature({ experimental: true }) },
+			),
+		},
+		global_attributes: { fooBar: feature({ experimental: true }) },
+	},
+	svg: {
+		elements: { svg: feature({}, { viewBox: feature({ experimental: true }) }) },
+		global_attributes: { tabIndex: feature({ experimental: true }) },
+	},
+};
+
+describe('the case of the BCD key of an attribute', () => {
+	test('an attribute of an HTML element matches its key ASCII case-insensitively', () => {
+		expect(lookupAttributeStatus(cased, 'html', 'install', 'manifestid')).toStrictEqual({ experimental: true });
+		expect(lookupAttributeStatus(cased, 'html', 'install', 'foobar')).toStrictEqual({ experimental: true });
+	});
+
+	test('an attribute of an SVG element matches its key exactly', () => {
+		expect(lookupAttributeStatus(cased, 'svg', 'svg', 'viewBox')).toStrictEqual({ experimental: true });
+		expect(lookupAttributeStatus(cased, 'svg', 'svg', 'viewbox')).toBeUndefined();
+		expect(lookupAttributeStatus(cased, 'svg', 'svg', 'tabindex')).toBeUndefined();
+	});
+
+	test('an attribute that the sources spell in lowercase takes the flags of its camelCase key, and is not added twice', () => {
+		const specs: ElementLike[] = [{ name: 'install', attributes: { manifest: {}, manifestid: {} } }];
+		expect(applyBCD(specs, {}, cased).specs[0]?.attributes).toStrictEqual({
+			manifest: { experimental: true },
+			manifestid: { experimental: true },
+		});
+	});
+
+	test('an HTML global attribute that the categories spell in lowercase takes the flags of its camelCase key', () => {
+		const { globalAttrs } = applyBCD([], { '#HTMLGlobalAttrs': { foobar: {} } }, cased);
+		expect(globalAttrs).toStrictEqual({ '#HTMLGlobalAttrs': { foobar: { experimental: true } } });
+	});
+
+	test('an attribute that a category gives in lowercase takes the flags of the camelCase key of the element', () => {
+		const bcdOfDiv: BCDNode = {
+			html: { elements: { div: feature({}, { fooBar: feature({ experimental: true }) }) } },
+		};
+		const specs: ElementLike[] = [{ name: 'div', globalAttrs: { '#HTMLGlobalAttrs': true } }];
+		const result = applyBCD(specs, { '#HTMLGlobalAttrs': { foobar: {} } }, bcdOfDiv);
+		expect(result.specs[0]?.attributes).toStrictEqual({ foobar: { experimental: true } });
+		expect(result.globalAttrs).toStrictEqual({ '#HTMLGlobalAttrs': { foobar: {} } });
+	});
+
+	test('an element takes back the flag that a camelCase global key gave the category, by its own camelCase key', () => {
+		const bcdOfDiv: BCDNode = {
+			html: {
+				elements: { div: feature({}, { fooBar: feature() }) },
+				global_attributes: { fooBar: feature({ experimental: true }) },
+			},
+		};
+		const specs: ElementLike[] = [{ name: 'div', globalAttrs: { '#HTMLGlobalAttrs': true } }];
+		const result = applyBCD(specs, { '#HTMLGlobalAttrs': { foobar: {} } }, bcdOfDiv);
+		expect(result.specs[0]?.attributes).toStrictEqual({ foobar: { experimental: false } });
+		expect(result.globalAttrs).toStrictEqual({ '#HTMLGlobalAttrs': { foobar: { experimental: true } } });
+	});
+
+	test('the case of a non-ASCII letter is not folded', () => {
+		// U+212A KELVIN SIGN lowercases to "k" by `String#toLowerCase`, not by the HTML parser
+		expect(lookupAttributeStatus(cased, 'html', 'install', 'manifest\u212Aid')).toBeUndefined();
+	});
+
+	test('an SVG attribute that differs in case from its key is another attribute', () => {
+		const specs: ElementLike[] = [{ name: 'svg:svg', attributes: { viewbox: {} } }];
+		expect(applyBCD(specs, {}, cased).specs[0]?.attributes).toStrictEqual({
+			viewbox: {},
+			viewBox: { experimental: true, nonStandard: true },
+		});
+	});
+});
+
 describe('lookupAttributeStatus', () => {
 	test('reads the attribute of the element by its direct path', () => {
 		expect(lookupAttributeStatus(bcd, 'html', 'img', 'loading')).toStrictEqual({ experimental: true });

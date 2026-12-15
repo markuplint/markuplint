@@ -820,7 +820,7 @@ test('the elements that BCD has and the data lacks are the ones that were read',
 			}
 		}
 	}
-	expect(missing.toSorted()).toStrictEqual(['fencedframe', 'install', 'model']);
+	expect(missing.toSorted()).toStrictEqual(['fencedframe', 'model']);
 });
 
 /**
@@ -839,6 +839,17 @@ test('the capability elements are flow, phrasing, interactive and palpable conte
 			['camera', 'geolocation', 'microphone', 'usermedia'].filter(name => models[category].includes(name)),
 		).toStrictEqual(['camera', 'geolocation', 'microphone', 'usermedia']);
 	}
+});
+
+/**
+ * @see https://wicg.github.io/install-element/#install-element
+ * > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+ */
+test('the install element is flow, phrasing, interactive and palpable content', () => {
+	const models = htmlSpec.def['#contentModels'];
+	expect(
+		['#flow', '#phrasing', '#interactive', '#palpable'].filter(category => models[category].includes('install')),
+	).toStrictEqual(['#flow', '#phrasing', '#interactive', '#palpable']);
 });
 
 describe('schema', () => {

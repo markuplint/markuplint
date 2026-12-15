@@ -2244,3 +2244,11 @@ describe('of two attributes of one name on an Astro component, the later one is 
 		]);
 	});
 });
+
+/**
+ * @see https://wicg.github.io/install-element/#accessibility
+ * > Its accessible name comes from user-agent-controlled localized content, not from untrusted author fallback content.
+ */
+test('[require-accessible-name-155] the user agent names the install element', async () => {
+	expect((await mlRuleTest(rule, '<install></install>')).violations).toStrictEqual([]);
+});

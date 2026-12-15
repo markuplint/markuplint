@@ -104,8 +104,14 @@ test.each([
 	['<svg role="none"><title>Save</title></svg>', 'svg-title'],
 	['<img src="s.svg" alt="">', null],
 	['<fieldset title="t"></fieldset>', null],
+	['<install role="none"></install>', 'default'],
+	['<install>Get</install>', 'default'],
 ])('the host language label source of %s', (html, source) => {
 	expect(getHostLanguageLabelSource(c(html), '1.2')).toBe(source);
+});
+
+test('the name that the user agent gives install stays under a presentational role, which a focusable element ignores', () => {
+	expect(getAccname(c('<install role="none">Get</install>'), '1.2')).toBe('Install');
 });
 
 test('SVG title and desc are not content', () => {

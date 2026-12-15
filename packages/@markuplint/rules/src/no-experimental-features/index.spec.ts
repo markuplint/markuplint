@@ -394,3 +394,31 @@ test('[no-experimental-features-024] the capability elements are experimental (B
 		},
 	]);
 });
+
+test('[no-experimental-features-025] the install element and its attributes are experimental (BCD-derived: bumping BCD can change this)', async () => {
+	expect((await mlRuleTest(rule, '<install manifest="/m.json" manifestid="/a"></install>')).violations).toStrictEqual(
+		[
+			{
+				severity: 'warning',
+				line: 1,
+				col: 1,
+				message: 'The "install" element is experimental',
+				raw: '<install manifest="/m.json" manifestid="/a">',
+			},
+			{
+				severity: 'warning',
+				line: 1,
+				col: 10,
+				message: 'The "manifest" attribute is experimental',
+				raw: 'manifest',
+			},
+			{
+				severity: 'warning',
+				line: 1,
+				col: 29,
+				message: 'The "manifestid" attribute is experimental',
+				raw: 'manifestid',
+			},
+		],
+	);
+});
