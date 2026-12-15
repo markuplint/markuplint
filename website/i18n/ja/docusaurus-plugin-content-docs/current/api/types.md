@@ -56,6 +56,7 @@
 | `HTTPEquivRefresh`                 | `http-equiv=refresh`の`meta[content]`                  | [WHATWG](https://momdo.github.io/html/semantics.html#attr-meta-http-equiv-refresh)                       | ✅       |
 | `HTTPEquivContentType`             | `http-equiv=content-type`の`meta[content]`             | [WHATWG](https://momdo.github.io/html/semantics.html#attr-meta-http-equiv-content-type)                  | ✅       |
 | `ContentSecurityPolicy`            | `http-equiv=content-security-policy`の`meta[content]`  | [W3C](https://www.w3.org/TR/CSP3/#framework-policy)                                                      | ✅       |
+| `RequiredCSP`                      | `iframe[csp]`                                          | [W3C](https://w3c.github.io/webappsec-cspee/#csp-attribute)                                              | ✅       |
 | `ItemProp`                         | `itemprop`属性（リストとして）                         | [WHATWG](https://momdo.github.io/html/microdata.html#names:-the-itemprop-attribute)                      | ✅       |
 | `Srcset`                           | `img[srcset]`ほか                                      | [WHATWG](https://momdo.github.io/html/images.html#srcset-attributes)                                     | ✅       |
 | `SourceSizeList`                   | `img[sizes]`ほか                                       | [WHATWG](https://momdo.github.io/html/images.html#sizes-attributes)                                      | ✅       |
