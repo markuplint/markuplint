@@ -287,229 +287,274 @@
 {"col":1,"line":151,"message":"Require accessible name","raw":"<input role=\"spinbutton\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":1,"line":152,"message":"The element should not empty","raw":"<ins role=\"insertion\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":12,"line":152,"message":"The \"insertion\" role is the implicit role of the \"ins\" element","raw":"insertion","ruleId":"no-redundant-role","severity":"warning"}
-{"col":7,"line":153,"message":"The element should not empty","raw":"<li role=\"listitem\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":17,"line":153,"message":"The \"listitem\" role is the implicit role of the \"li\" element","raw":"listitem","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":154,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
-{"col":7,"line":154,"message":"The element should not empty","raw":"<li role=\"menuitem\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":17,"line":154,"message":"The \"menuitem\" role requires an accessibility parent with one of the roles: \"menu\", \"menubar\", \"menu > group\", \"menubar > group\"","raw":"menuitem","ruleId":"require-parent-role","severity":"error"}
-{"col":1,"line":155,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
-{"col":7,"line":155,"message":"The element should not empty","raw":"<li role=\"menuitemcheckbox\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":17,"line":155,"message":"The \"menuitemcheckbox\" role requires an accessibility parent with one of the roles: \"menu\", \"menubar\", \"menu > group\", \"menubar > group\"","raw":"menuitemcheckbox","ruleId":"require-parent-role","severity":"error"}
-{"col":1,"line":156,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
-{"col":7,"line":156,"message":"The element should not empty","raw":"<li role=\"menuitemradio\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":17,"line":156,"message":"The \"menuitemradio\" role requires an accessibility parent with one of the roles: \"menu\", \"menubar\", \"menu > group\", \"menubar > group\"","raw":"menuitemradio","ruleId":"require-parent-role","severity":"error"}
-{"col":1,"line":157,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
-{"col":7,"line":157,"message":"The element should not empty","raw":"<li role=\"option\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":17,"line":157,"message":"The \"option\" role requires an accessibility parent with one of the roles: \"listbox\", \"listbox > group\"","raw":"option","ruleId":"require-parent-role","severity":"error"}
-{"col":7,"line":158,"message":"The element should not empty","raw":"<li role=\"none\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":7,"line":159,"message":"The element should not empty","raw":"<li role=\"presentation\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":160,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
-{"col":7,"line":160,"message":"The element should not empty","raw":"<li role=\"radio\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":7,"line":160,"message":"Require accessible name","raw":"<li role=\"radio\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":7,"line":160,"message":"Require the \"aria-checked\" ARIA state on the \"radio\" role","raw":"<li role=\"radio\">","ruleId":"require-aria-prop","severity":"error"}
-{"col":1,"line":161,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
-{"col":7,"line":161,"message":"The element should not empty","raw":"<li role=\"separator\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":162,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
-{"col":7,"line":162,"message":"The element should not empty","raw":"<li role=\"tab\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":17,"line":162,"message":"The \"tab\" role requires an accessibility parent with the \"tablist\" role","raw":"tab","ruleId":"require-parent-role","severity":"error"}
-{"col":1,"line":163,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
-{"col":7,"line":163,"message":"The element should not empty","raw":"<li role=\"treeitem\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":17,"line":163,"message":"The \"treeitem\" role requires an accessibility parent with one of the roles: \"tree\", \"treeitem > group\"","raw":"treeitem","ruleId":"require-parent-role","severity":"error"}
-{"col":1,"line":164,"message":"The element should not empty","raw":"<main role=\"main\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":164,"message":"Require unique accessible name","raw":"<main role=\"main\">","ruleId":"require-landmark-label","severity":"warning"}
-{"col":13,"line":164,"message":"The \"main\" role is the implicit role of the \"main\" element","raw":"main","ruleId":"no-redundant-role","severity":"warning"}
-{"col":13,"line":164,"message":"Cannot overwrite the \"main\" role to the \"main\" element according to ARIA in HTML specification","raw":"main","ruleId":"permitted-roles","severity":"error"}
-{"col":1,"line":165,"message":"The child element requires the \"listitem\" role. Or, require aria-busy=\"true\"","raw":"<menu role=\"list\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":13,"line":165,"message":"The \"list\" role is the implicit role of the \"menu\" element","raw":"list","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":167,"message":"Require accessible name","raw":"<menu role=\"listbox\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":167,"message":"The child element requires the roles: \"group > option\", \"option\". Or, require aria-busy=\"true\"","raw":"<menu role=\"listbox\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":168,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<menu role=\"menu\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":169,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<menu role=\"menubar\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":173,"message":"The child element requires the \"tab\" role. Or, require aria-busy=\"true\"","raw":"<menu role=\"tablist\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":175,"message":"Require accessible name","raw":"<menu role=\"tree\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":175,"message":"The child element requires the \"treeitem\" role. Or, require aria-busy=\"true\"","raw":"<menu role=\"tree\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":7,"line":176,"message":"The \"directory\" role is deprecated","raw":"role=\"directory\"","ruleId":"no-deprecated-role","severity":"warning"}
-{"col":1,"line":177,"message":"The element should not empty","raw":"<meter role=\"meter\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":177,"message":"Require accessible name","raw":"<meter role=\"meter\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":177,"message":"Require the \"aria-valuenow\" ARIA property on the \"meter\" role","raw":"<meter role=\"meter\">","ruleId":"require-aria-prop","severity":"error"}
-{"col":14,"line":177,"message":"The \"meter\" role is the implicit role of the \"meter\" element","raw":"meter","ruleId":"no-redundant-role","severity":"warning"}
-{"col":14,"line":177,"message":"Cannot overwrite the \"meter\" role to the \"meter\" element according to ARIA in HTML specification","raw":"meter","ruleId":"permitted-roles","severity":"error"}
-{"col":1,"line":178,"message":"The element should not empty","raw":"<nav role=\"navigation\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":178,"message":"Require unique accessible name","raw":"<nav role=\"navigation\">","ruleId":"require-landmark-label","severity":"warning"}
-{"col":12,"line":178,"message":"The \"navigation\" role is the implicit role of the \"nav\" element","raw":"navigation","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":179,"message":"The element should not empty","raw":"<nav role=\"menu\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":179,"message":"Require unique accessible name","raw":"<nav role=\"menu\">","ruleId":"require-landmark-label","severity":"warning"}
-{"col":1,"line":179,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<nav role=\"menu\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":180,"message":"The element should not empty","raw":"<nav role=\"menubar\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":180,"message":"Require unique accessible name","raw":"<nav role=\"menubar\">","ruleId":"require-landmark-label","severity":"warning"}
-{"col":1,"line":180,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<nav role=\"menubar\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":181,"message":"The element should not empty","raw":"<nav role=\"none\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":181,"message":"Require unique accessible name","raw":"<nav role=\"none\">","ruleId":"require-landmark-label","severity":"warning"}
-{"col":1,"line":182,"message":"The element should not empty","raw":"<nav role=\"presentation\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":182,"message":"Require unique accessible name","raw":"<nav role=\"presentation\">","ruleId":"require-landmark-label","severity":"warning"}
-{"col":1,"line":183,"message":"The element should not empty","raw":"<nav role=\"tablist\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":183,"message":"Require unique accessible name","raw":"<nav role=\"tablist\">","ruleId":"require-landmark-label","severity":"warning"}
-{"col":1,"line":183,"message":"The child element requires the \"tab\" role. Or, require aria-busy=\"true\"","raw":"<nav role=\"tablist\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":184,"message":"The element should not empty","raw":"<object role=\"application\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":184,"message":"Require accessible name","raw":"<object role=\"application\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":184,"message":"The \"object\" element expects the \"data\" or the \"type\" attribute","raw":"<object role=\"application\">","ruleId":"require-attr","severity":"error"}
-{"col":1,"line":185,"message":"The element should not empty","raw":"<object role=\"document\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":185,"message":"The \"object\" element expects the \"data\" or the \"type\" attribute","raw":"<object role=\"document\">","ruleId":"require-attr","severity":"error"}
-{"col":1,"line":186,"message":"The element should not empty","raw":"<object role=\"img\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":186,"message":"Require accessible name","raw":"<object role=\"img\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":186,"message":"The \"object\" element expects the \"data\" or the \"type\" attribute","raw":"<object role=\"img\">","ruleId":"require-attr","severity":"error"}
-{"col":1,"line":187,"message":"The child element requires the \"listitem\" role. Or, require aria-busy=\"true\"","raw":"<ol role=\"list\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":11,"line":187,"message":"The \"list\" role is the implicit role of the \"ol\" element","raw":"list","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":189,"message":"Require accessible name","raw":"<ol role=\"listbox\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":189,"message":"The child element requires the roles: \"group > option\", \"option\". Or, require aria-busy=\"true\"","raw":"<ol role=\"listbox\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":190,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<ol role=\"menu\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":191,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<ol role=\"menubar\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":195,"message":"The child element requires the \"tab\" role. Or, require aria-busy=\"true\"","raw":"<ol role=\"tablist\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":197,"message":"Require accessible name","raw":"<ol role=\"tree\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":197,"message":"The child element requires the \"treeitem\" role. Or, require aria-busy=\"true\"","raw":"<ol role=\"tree\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":5,"line":198,"message":"The \"directory\" role is deprecated","raw":"role=\"directory\"","ruleId":"no-deprecated-role","severity":"warning"}
-{"col":1,"line":199,"message":"Require accessible name","raw":"<select>","ruleId":"require-accessible-name","severity":"error"}
-{"col":9,"line":199,"message":"The element should not empty","raw":"<optgroup role=\"group\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":9,"line":199,"message":"The \"optgroup\" element expects the \"label\" attribute","raw":"<optgroup role=\"group\">","ruleId":"require-attr","severity":"error"}
-{"col":25,"line":199,"message":"The \"group\" role is the implicit role of the \"optgroup\" element","raw":"group","ruleId":"no-redundant-role","severity":"warning"}
-{"col":25,"line":199,"message":"Cannot overwrite the \"group\" role to the \"optgroup\" element according to ARIA in HTML specification","raw":"group","ruleId":"permitted-roles","severity":"error"}
-{"col":15,"line":200,"message":"The \"status\" role is the implicit role of the \"output\" element","raw":"status","ruleId":"no-redundant-role","severity":"warning"}
-{"col":15,"line":200,"message":"Cannot overwrite the \"status\" role to the \"output\" element according to ARIA in HTML specification","raw":"status","ruleId":"permitted-roles","severity":"error"}
-{"col":1,"line":201,"message":"The element should not empty","raw":"<p role=\"paragraph\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":10,"line":201,"message":"The \"paragraph\" role is the implicit role of the \"p\" element","raw":"paragraph","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":202,"message":"The element should not empty","raw":"<pre role=\"generic\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":12,"line":202,"message":"The \"generic\" role is the implicit role of the \"pre\" element","raw":"generic","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":203,"message":"The element should not empty","raw":"<progress role=\"progressbar\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":203,"message":"Require accessible name","raw":"<progress role=\"progressbar\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":17,"line":203,"message":"The \"progressbar\" role is the implicit role of the \"progress\" element","raw":"progressbar","ruleId":"no-redundant-role","severity":"warning"}
-{"col":17,"line":203,"message":"Cannot overwrite the \"progressbar\" role to the \"progress\" element according to ARIA in HTML specification","raw":"progressbar","ruleId":"permitted-roles","severity":"error"}
-{"col":1,"line":204,"message":"The element should not empty","raw":"<q role=\"generic\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":10,"line":204,"message":"The \"generic\" role is the implicit role of the \"q\" element","raw":"generic","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":205,"message":"The element should not empty","raw":"<s role=\"deletion\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":10,"line":205,"message":"The \"deletion\" role is the implicit role of the \"s\" element","raw":"deletion","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":206,"message":"The element should not empty","raw":"<samp role=\"generic\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":13,"line":206,"message":"The \"generic\" role is the implicit role of the \"samp\" element","raw":"generic","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":207,"message":"The element should not empty","raw":"<search role=\"search\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":15,"line":207,"message":"The \"search\" role is the implicit role of the \"search\" element","raw":"search","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":208,"message":"The element should not empty","raw":"<search role=\"form\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":209,"message":"The element should not empty","raw":"<search role=\"group\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":210,"message":"The element should not empty","raw":"<search role=\"none\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":211,"message":"The element should not empty","raw":"<search role=\"presentation\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":212,"message":"The element should not empty","raw":"<search role=\"region\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":212,"message":"Require unique accessible name","raw":"<search role=\"region\">","ruleId":"require-landmark-label","severity":"warning"}
-{"col":1,"line":213,"message":"The element should not empty","raw":"<section role=\"alert\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":214,"message":"The element should not empty","raw":"<section role=\"alertdialog\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":215,"message":"The element should not empty","raw":"<section role=\"application\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":215,"message":"Require accessible name","raw":"<section role=\"application\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":216,"message":"The element should not empty","raw":"<section role=\"banner\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":216,"message":"Require unique accessible name","raw":"<section role=\"banner\">","ruleId":"require-landmark-label","severity":"warning"}
-{"col":1,"line":217,"message":"The element should not empty","raw":"<section role=\"complementary\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":217,"message":"Require unique accessible name","raw":"<section role=\"complementary\">","ruleId":"require-landmark-label","severity":"warning"}
-{"col":1,"line":218,"message":"The element should not empty","raw":"<section role=\"contentinfo\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":218,"message":"Require unique accessible name","raw":"<section role=\"contentinfo\">","ruleId":"require-landmark-label","severity":"warning"}
-{"col":1,"line":219,"message":"The element should not empty","raw":"<section role=\"dialog\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":220,"message":"The element should not empty","raw":"<section role=\"document\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":221,"message":"The element should not empty","raw":"<section role=\"feed\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":221,"message":"The child element requires the \"article\" role. Or, require aria-busy=\"true\"","raw":"<section role=\"feed\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":222,"message":"The element should not empty","raw":"<section role=\"group\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":223,"message":"The element should not empty","raw":"<section role=\"log\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":224,"message":"The element should not empty","raw":"<section role=\"main\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":224,"message":"Require unique accessible name","raw":"<section role=\"main\">","ruleId":"require-landmark-label","severity":"warning"}
-{"col":1,"line":225,"message":"The element should not empty","raw":"<section role=\"marquee\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":226,"message":"The element should not empty","raw":"<section role=\"navigation\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":226,"message":"Require unique accessible name","raw":"<section role=\"navigation\">","ruleId":"require-landmark-label","severity":"warning"}
-{"col":1,"line":227,"message":"The element should not empty","raw":"<section role=\"none\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":228,"message":"The element should not empty","raw":"<section role=\"note\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":229,"message":"The element should not empty","raw":"<section role=\"presentation\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":230,"message":"The element should not empty","raw":"<section role=\"search\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":231,"message":"The element should not empty","raw":"<section role=\"status\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":232,"message":"The element should not empty","raw":"<section role=\"tabpanel\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":232,"message":"Require accessible name","raw":"<section role=\"tabpanel\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":233,"message":"The element should not empty","raw":"<select role=\"combobox\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":233,"message":"Require accessible name","raw":"<select role=\"combobox\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":233,"message":"Require the \"aria-expanded\" ARIA state on the \"combobox\" role","raw":"<select role=\"combobox\">","ruleId":"require-aria-prop","severity":"error"}
-{"col":15,"line":233,"message":"The \"combobox\" role is the implicit role of the \"select\" element","raw":"combobox","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":234,"message":"The element should not empty","raw":"<select role=\"menu\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":234,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<select role=\"menu\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":235,"message":"The element should not empty","raw":"<small role=\"generic\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":14,"line":235,"message":"The \"generic\" role is the implicit role of the \"small\" element","raw":"generic","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":236,"message":"The element should not empty","raw":"<span role=\"generic\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":13,"line":236,"message":"The \"generic\" role is the implicit role of the \"span\" element","raw":"generic","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":237,"message":"The element should not empty","raw":"<strong role=\"strong\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":15,"line":237,"message":"The \"strong\" role is the implicit role of the \"strong\" element","raw":"strong","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":238,"message":"The element should not empty","raw":"<sub role=\"subscript\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":12,"line":238,"message":"The \"subscript\" role is the implicit role of the \"sub\" element","raw":"subscript","ruleId":"no-redundant-role","severity":"warning"}
-{"col":10,"line":239,"message":"The element should not empty","raw":"<summary role=\"button\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":10,"line":239,"message":"Require accessible name","raw":"<summary role=\"button\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":25,"line":239,"message":"The \"button\" role is the implicit role of the \"summary\" element","raw":"button","ruleId":"no-redundant-role","severity":"warning"}
-{"col":25,"line":239,"message":"Cannot overwrite the \"button\" role to the \"summary\" element according to ARIA in HTML specification","raw":"button","ruleId":"permitted-roles","severity":"error"}
-{"col":1,"line":240,"message":"The element should not empty","raw":"<sup role=\"superscript\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":12,"line":240,"message":"The \"superscript\" role is the implicit role of the \"sup\" element","raw":"superscript","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":241,"message":"The element should not empty","raw":"<table role=\"table\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":241,"message":"The child element requires the roles: \"caption\", \"row\", \"rowgroup > row\". Or, require aria-busy=\"true\"","raw":"<table role=\"table\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":14,"line":241,"message":"The \"table\" role is the implicit role of the \"table\" element","raw":"table","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":242,"message":"The \"table\" role expects the roles: \"caption\", \"row\", \"rowgroup > row\"","raw":"<table>","ruleId":"require-owned-elements","severity":"error"}
-{"col":8,"line":242,"message":"The element should not empty","raw":"<tbody role=\"rowgroup\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":8,"line":242,"message":"The child element requires the \"row\" role. Or, require aria-busy=\"true\"","raw":"<tbody role=\"rowgroup\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":21,"line":242,"message":"The \"rowgroup\" role is the implicit role of the \"tbody\" element","raw":"rowgroup","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":243,"message":"Require accessible name","raw":"<textarea role=\"textbox\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":17,"line":243,"message":"The \"textbox\" role is the implicit role of the \"textarea\" element","raw":"textbox","ruleId":"no-redundant-role","severity":"warning"}
-{"col":17,"line":243,"message":"Cannot overwrite the \"textbox\" role to the \"textarea\" element according to ARIA in HTML specification","raw":"textbox","ruleId":"permitted-roles","severity":"error"}
-{"col":1,"line":244,"message":"The \"table\" role expects the roles: \"caption\", \"row\", \"rowgroup > row\"","raw":"<table>","ruleId":"require-owned-elements","severity":"error"}
-{"col":8,"line":244,"message":"The element should not empty","raw":"<tfoot role=\"rowgroup\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":8,"line":244,"message":"The child element requires the \"row\" role. Or, require aria-busy=\"true\"","raw":"<tfoot role=\"rowgroup\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":21,"line":244,"message":"The \"rowgroup\" role is the implicit role of the \"tfoot\" element","raw":"rowgroup","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":245,"message":"The \"table\" role expects the roles: \"caption\", \"row\", \"rowgroup > row\"","raw":"<table>","ruleId":"require-owned-elements","severity":"error"}
-{"col":8,"line":245,"message":"The element should not empty","raw":"<thead role=\"rowgroup\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":8,"line":245,"message":"The child element requires the \"row\" role. Or, require aria-busy=\"true\"","raw":"<thead role=\"rowgroup\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":21,"line":245,"message":"The \"rowgroup\" role is the implicit role of the \"thead\" element","raw":"rowgroup","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":246,"message":"The element should not empty","raw":"<time role=\"time\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":246,"message":"Need the \"datetime\" attribute","raw":"<time role=\"time\">","ruleId":"require-datetime","severity":"error"}
-{"col":13,"line":246,"message":"The \"time\" role is the implicit role of the \"time\" element","raw":"time","ruleId":"no-redundant-role","severity":"warning"}
-{"col":8,"line":247,"message":"The element should not empty","raw":"<tr role=\"row\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":8,"line":247,"message":"One row has no cells beginning in it","raw":"<tr role=\"row\">","ruleId":"no-empty-table-track","severity":"error"}
-{"col":8,"line":247,"message":"The child element requires the roles: \"cell\", \"columnheader\", \"gridcell\", \"rowheader\". Or, require aria-busy=\"true\"","raw":"<tr role=\"row\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":18,"line":247,"message":"The \"row\" role is the implicit role of the \"tr\" element","raw":"row","ruleId":"no-redundant-role","severity":"warning"}
-{"col":18,"line":247,"message":"Cannot overwrite the \"row\" role to the \"tr\" element according to ARIA in HTML specification","raw":"row","ruleId":"permitted-roles","severity":"error"}
-{"col":1,"line":248,"message":"The element should not empty","raw":"<u role=\"generic\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":10,"line":248,"message":"The \"generic\" role is the implicit role of the \"u\" element","raw":"generic","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":249,"message":"The child element requires the \"listitem\" role. Or, require aria-busy=\"true\"","raw":"<ul role=\"list\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":11,"line":249,"message":"The \"list\" role is the implicit role of the \"ul\" element","raw":"list","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":251,"message":"Require accessible name","raw":"<ul role=\"listbox\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":251,"message":"The child element requires the roles: \"group > option\", \"option\". Or, require aria-busy=\"true\"","raw":"<ul role=\"listbox\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":252,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<ul role=\"menu\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":253,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<ul role=\"menubar\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":257,"message":"The child element requires the \"tab\" role. Or, require aria-busy=\"true\"","raw":"<ul role=\"tablist\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":1,"line":259,"message":"Require accessible name","raw":"<ul role=\"tree\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":259,"message":"The child element requires the \"treeitem\" role. Or, require aria-busy=\"true\"","raw":"<ul role=\"tree\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":5,"line":260,"message":"The \"directory\" role is deprecated","raw":"role=\"directory\"","ruleId":"no-deprecated-role","severity":"warning"}
-{"col":1,"line":261,"message":"Require accessible name","raw":"<video role=\"application\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":264,"message":"The element should not empty","raw":"<math role=\"math\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":13,"line":264,"message":"The \"math\" role is the implicit role of the \"math\" element","raw":"math","ruleId":"no-redundant-role","severity":"warning"}
-{"col":13,"line":264,"message":"Cannot overwrite the \"math\" role to the \"math\" element according to ARIA in HTML specification","raw":"math","ruleId":"permitted-roles","severity":"error"}
-{"col":6,"line":265,"message":"The element should not empty","raw":"<a role=\"group\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":15,"line":265,"message":"The \"group\" role is the implicit role of the \"a\" element","raw":"group","ruleId":"no-redundant-role","severity":"warning"}
-{"col":6,"line":266,"message":"Require accessible name","raw":"<ellipse role=\"graphics-symbol\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":21,"line":266,"message":"The \"graphics-symbol\" role is the implicit role of the \"ellipse\" element","raw":"graphics-symbol","ruleId":"no-redundant-role","severity":"warning"}
-{"col":27,"line":267,"message":"The \"group\" role is the implicit role of the \"foreignObject\" element","raw":"group","ruleId":"no-redundant-role","severity":"warning"}
-{"col":15,"line":268,"message":"The \"group\" role is the implicit role of the \"g\" element","raw":"group","ruleId":"no-redundant-role","severity":"warning"}
-{"col":6,"line":269,"message":"Require accessible name","raw":"<image role=\"img\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":19,"line":269,"message":"The \"img\" role is the implicit role of the \"image\" element","raw":"img","ruleId":"no-redundant-role","severity":"warning"}
-{"col":6,"line":270,"message":"Require accessible name","raw":"<line role=\"graphics-symbol\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":18,"line":270,"message":"The \"graphics-symbol\" role is the implicit role of the \"line\" element","raw":"graphics-symbol","ruleId":"no-redundant-role","severity":"warning"}
-{"col":6,"line":271,"message":"Require accessible name","raw":"<path role=\"graphics-symbol\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":18,"line":271,"message":"The \"graphics-symbol\" role is the implicit role of the \"path\" element","raw":"graphics-symbol","ruleId":"no-redundant-role","severity":"warning"}
-{"col":6,"line":272,"message":"Require accessible name","raw":"<polygon role=\"graphics-symbol\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":21,"line":272,"message":"The \"graphics-symbol\" role is the implicit role of the \"polygon\" element","raw":"graphics-symbol","ruleId":"no-redundant-role","severity":"warning"}
-{"col":6,"line":273,"message":"Require accessible name","raw":"<polyline role=\"graphics-symbol\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":22,"line":273,"message":"The \"graphics-symbol\" role is the implicit role of the \"polyline\" element","raw":"graphics-symbol","ruleId":"no-redundant-role","severity":"warning"}
-{"col":6,"line":274,"message":"Require accessible name","raw":"<rect role=\"graphics-symbol\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":18,"line":274,"message":"The \"graphics-symbol\" role is the implicit role of the \"rect\" element","raw":"graphics-symbol","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":275,"message":"The element should not empty","raw":"<svg role=\"graphics-document\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":275,"message":"Require accessible name","raw":"<svg role=\"graphics-document\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":12,"line":275,"message":"The \"graphics-document\" role is the implicit role of the \"svg\" element","raw":"graphics-document","ruleId":"no-redundant-role","severity":"warning"}
-{"col":20,"line":276,"message":"The \"graphics-object\" role is the implicit role of the \"symbol\" element","raw":"graphics-object","ruleId":"no-redundant-role","severity":"warning"}
-{"col":18,"line":277,"message":"The \"group\" role is the implicit role of the \"text\" element","raw":"group","ruleId":"no-redundant-role","severity":"warning"}
-{"col":28,"line":278,"message":"The \"group\" role is the implicit role of the \"textPath\" element","raw":"group","ruleId":"no-redundant-role","severity":"warning"}
-{"col":25,"line":279,"message":"The \"group\" role is the implicit role of the \"tspan\" element","raw":"group","ruleId":"no-redundant-role","severity":"warning"}
-{"col":17,"line":280,"message":"The \"graphics-object\" role is the implicit role of the \"use\" element","raw":"graphics-object","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":153,"message":"The \"install\" element is experimental","raw":"<install role=\"button\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":153,"message":"The \"install\" element is non-standard","raw":"<install role=\"button\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":16,"line":153,"message":"The \"button\" role is the implicit role of the \"install\" element","raw":"button","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":154,"message":"The \"install\" element is experimental","raw":"<install role=\"checkbox\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":154,"message":"The \"install\" element is non-standard","raw":"<install role=\"checkbox\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":1,"line":154,"message":"Require the \"aria-checked\" ARIA state on the \"checkbox\" role","raw":"<install role=\"checkbox\">","ruleId":"require-aria-prop","severity":"error"}
+{"col":1,"line":155,"message":"The \"install\" element is experimental","raw":"<install role=\"combobox\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":155,"message":"The \"install\" element is non-standard","raw":"<install role=\"combobox\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":1,"line":155,"message":"Require the \"aria-expanded\" ARIA state on the \"combobox\" role","raw":"<install role=\"combobox\">","ruleId":"require-aria-prop","severity":"error"}
+{"col":1,"line":156,"message":"The \"install\" element is experimental","raw":"<install role=\"gridcell\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":156,"message":"The \"install\" element is non-standard","raw":"<install role=\"gridcell\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":16,"line":156,"message":"The \"gridcell\" role requires an accessibility parent with the \"row\" role","raw":"gridcell","ruleId":"require-parent-role","severity":"error"}
+{"col":1,"line":157,"message":"The \"install\" element is experimental","raw":"<install role=\"link\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":157,"message":"The \"install\" element is non-standard","raw":"<install role=\"link\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":1,"line":158,"message":"The \"install\" element is experimental","raw":"<install role=\"menuitem\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":158,"message":"The \"install\" element is non-standard","raw":"<install role=\"menuitem\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":16,"line":158,"message":"The \"menuitem\" role requires an accessibility parent with one of the roles: \"menu\", \"menubar\", \"menu > group\", \"menubar > group\"","raw":"menuitem","ruleId":"require-parent-role","severity":"error"}
+{"col":1,"line":159,"message":"The \"install\" element is experimental","raw":"<install role=\"menuitemcheckbox\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":159,"message":"The \"install\" element is non-standard","raw":"<install role=\"menuitemcheckbox\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":16,"line":159,"message":"The \"menuitemcheckbox\" role requires an accessibility parent with one of the roles: \"menu\", \"menubar\", \"menu > group\", \"menubar > group\"","raw":"menuitemcheckbox","ruleId":"require-parent-role","severity":"error"}
+{"col":1,"line":160,"message":"The \"install\" element is experimental","raw":"<install role=\"menuitemradio\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":160,"message":"The \"install\" element is non-standard","raw":"<install role=\"menuitemradio\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":16,"line":160,"message":"The \"menuitemradio\" role requires an accessibility parent with one of the roles: \"menu\", \"menubar\", \"menu > group\", \"menubar > group\"","raw":"menuitemradio","ruleId":"require-parent-role","severity":"error"}
+{"col":1,"line":161,"message":"The \"install\" element is experimental","raw":"<install role=\"option\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":161,"message":"The \"install\" element is non-standard","raw":"<install role=\"option\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":16,"line":161,"message":"The \"option\" role requires an accessibility parent with one of the roles: \"listbox\", \"listbox > group\"","raw":"option","ruleId":"require-parent-role","severity":"error"}
+{"col":1,"line":162,"message":"The \"install\" element is experimental","raw":"<install role=\"radio\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":162,"message":"The \"install\" element is non-standard","raw":"<install role=\"radio\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":1,"line":162,"message":"Require the \"aria-checked\" ARIA state on the \"radio\" role","raw":"<install role=\"radio\">","ruleId":"require-aria-prop","severity":"error"}
+{"col":1,"line":163,"message":"The \"install\" element is experimental","raw":"<install role=\"separator\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":163,"message":"The \"install\" element is non-standard","raw":"<install role=\"separator\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":1,"line":163,"message":"Require the \"aria-valuenow\" ARIA property on the \"separator\" role","raw":"<install role=\"separator\">","ruleId":"require-aria-prop","severity":"error"}
+{"col":1,"line":164,"message":"The \"install\" element is experimental","raw":"<install role=\"slider\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":164,"message":"The \"install\" element is non-standard","raw":"<install role=\"slider\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":1,"line":164,"message":"Require the \"aria-valuenow\" ARIA property on the \"slider\" role","raw":"<install role=\"slider\">","ruleId":"require-aria-prop","severity":"error"}
+{"col":1,"line":165,"message":"The \"install\" element is experimental","raw":"<install role=\"switch\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":165,"message":"The \"install\" element is non-standard","raw":"<install role=\"switch\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":1,"line":165,"message":"Require the \"aria-checked\" ARIA state on the \"switch\" role","raw":"<install role=\"switch\">","ruleId":"require-aria-prop","severity":"error"}
+{"col":1,"line":166,"message":"The \"install\" element is experimental","raw":"<install role=\"tab\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":166,"message":"The \"install\" element is non-standard","raw":"<install role=\"tab\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":16,"line":166,"message":"The \"tab\" role requires an accessibility parent with the \"tablist\" role","raw":"tab","ruleId":"require-parent-role","severity":"error"}
+{"col":1,"line":167,"message":"The \"install\" element is experimental","raw":"<install role=\"treeitem\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":167,"message":"The \"install\" element is non-standard","raw":"<install role=\"treeitem\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":16,"line":167,"message":"The \"treeitem\" role requires an accessibility parent with one of the roles: \"tree\", \"treeitem > group\"","raw":"treeitem","ruleId":"require-parent-role","severity":"error"}
+{"col":7,"line":168,"message":"The element should not empty","raw":"<li role=\"listitem\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":17,"line":168,"message":"The \"listitem\" role is the implicit role of the \"li\" element","raw":"listitem","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":169,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
+{"col":7,"line":169,"message":"The element should not empty","raw":"<li role=\"menuitem\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":17,"line":169,"message":"The \"menuitem\" role requires an accessibility parent with one of the roles: \"menu\", \"menubar\", \"menu > group\", \"menubar > group\"","raw":"menuitem","ruleId":"require-parent-role","severity":"error"}
+{"col":1,"line":170,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
+{"col":7,"line":170,"message":"The element should not empty","raw":"<li role=\"menuitemcheckbox\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":17,"line":170,"message":"The \"menuitemcheckbox\" role requires an accessibility parent with one of the roles: \"menu\", \"menubar\", \"menu > group\", \"menubar > group\"","raw":"menuitemcheckbox","ruleId":"require-parent-role","severity":"error"}
+{"col":1,"line":171,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
+{"col":7,"line":171,"message":"The element should not empty","raw":"<li role=\"menuitemradio\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":17,"line":171,"message":"The \"menuitemradio\" role requires an accessibility parent with one of the roles: \"menu\", \"menubar\", \"menu > group\", \"menubar > group\"","raw":"menuitemradio","ruleId":"require-parent-role","severity":"error"}
+{"col":1,"line":172,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
+{"col":7,"line":172,"message":"The element should not empty","raw":"<li role=\"option\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":17,"line":172,"message":"The \"option\" role requires an accessibility parent with one of the roles: \"listbox\", \"listbox > group\"","raw":"option","ruleId":"require-parent-role","severity":"error"}
+{"col":7,"line":173,"message":"The element should not empty","raw":"<li role=\"none\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":7,"line":174,"message":"The element should not empty","raw":"<li role=\"presentation\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":175,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
+{"col":7,"line":175,"message":"The element should not empty","raw":"<li role=\"radio\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":7,"line":175,"message":"Require accessible name","raw":"<li role=\"radio\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":7,"line":175,"message":"Require the \"aria-checked\" ARIA state on the \"radio\" role","raw":"<li role=\"radio\">","ruleId":"require-aria-prop","severity":"error"}
+{"col":1,"line":176,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
+{"col":7,"line":176,"message":"The element should not empty","raw":"<li role=\"separator\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":177,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
+{"col":7,"line":177,"message":"The element should not empty","raw":"<li role=\"tab\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":17,"line":177,"message":"The \"tab\" role requires an accessibility parent with the \"tablist\" role","raw":"tab","ruleId":"require-parent-role","severity":"error"}
+{"col":1,"line":178,"message":"The \"list\" role expects the \"listitem\" role","raw":"<menu>","ruleId":"require-owned-elements","severity":"error"}
+{"col":7,"line":178,"message":"The element should not empty","raw":"<li role=\"treeitem\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":17,"line":178,"message":"The \"treeitem\" role requires an accessibility parent with one of the roles: \"tree\", \"treeitem > group\"","raw":"treeitem","ruleId":"require-parent-role","severity":"error"}
+{"col":1,"line":179,"message":"The element should not empty","raw":"<main role=\"main\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":179,"message":"Require unique accessible name","raw":"<main role=\"main\">","ruleId":"require-landmark-label","severity":"warning"}
+{"col":13,"line":179,"message":"The \"main\" role is the implicit role of the \"main\" element","raw":"main","ruleId":"no-redundant-role","severity":"warning"}
+{"col":13,"line":179,"message":"Cannot overwrite the \"main\" role to the \"main\" element according to ARIA in HTML specification","raw":"main","ruleId":"permitted-roles","severity":"error"}
+{"col":1,"line":180,"message":"The child element requires the \"listitem\" role. Or, require aria-busy=\"true\"","raw":"<menu role=\"list\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":13,"line":180,"message":"The \"list\" role is the implicit role of the \"menu\" element","raw":"list","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":182,"message":"Require accessible name","raw":"<menu role=\"listbox\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":1,"line":182,"message":"The child element requires the roles: \"group > option\", \"option\". Or, require aria-busy=\"true\"","raw":"<menu role=\"listbox\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":183,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<menu role=\"menu\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":184,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<menu role=\"menubar\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":188,"message":"The child element requires the \"tab\" role. Or, require aria-busy=\"true\"","raw":"<menu role=\"tablist\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":190,"message":"Require accessible name","raw":"<menu role=\"tree\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":1,"line":190,"message":"The child element requires the \"treeitem\" role. Or, require aria-busy=\"true\"","raw":"<menu role=\"tree\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":7,"line":191,"message":"The \"directory\" role is deprecated","raw":"role=\"directory\"","ruleId":"no-deprecated-role","severity":"warning"}
+{"col":1,"line":192,"message":"The element should not empty","raw":"<meter role=\"meter\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":192,"message":"Require accessible name","raw":"<meter role=\"meter\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":1,"line":192,"message":"Require the \"aria-valuenow\" ARIA property on the \"meter\" role","raw":"<meter role=\"meter\">","ruleId":"require-aria-prop","severity":"error"}
+{"col":14,"line":192,"message":"The \"meter\" role is the implicit role of the \"meter\" element","raw":"meter","ruleId":"no-redundant-role","severity":"warning"}
+{"col":14,"line":192,"message":"Cannot overwrite the \"meter\" role to the \"meter\" element according to ARIA in HTML specification","raw":"meter","ruleId":"permitted-roles","severity":"error"}
+{"col":1,"line":193,"message":"The element should not empty","raw":"<nav role=\"navigation\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":193,"message":"Require unique accessible name","raw":"<nav role=\"navigation\">","ruleId":"require-landmark-label","severity":"warning"}
+{"col":12,"line":193,"message":"The \"navigation\" role is the implicit role of the \"nav\" element","raw":"navigation","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":194,"message":"The element should not empty","raw":"<nav role=\"menu\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":194,"message":"Require unique accessible name","raw":"<nav role=\"menu\">","ruleId":"require-landmark-label","severity":"warning"}
+{"col":1,"line":194,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<nav role=\"menu\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":195,"message":"The element should not empty","raw":"<nav role=\"menubar\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":195,"message":"Require unique accessible name","raw":"<nav role=\"menubar\">","ruleId":"require-landmark-label","severity":"warning"}
+{"col":1,"line":195,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<nav role=\"menubar\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":196,"message":"The element should not empty","raw":"<nav role=\"none\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":196,"message":"Require unique accessible name","raw":"<nav role=\"none\">","ruleId":"require-landmark-label","severity":"warning"}
+{"col":1,"line":197,"message":"The element should not empty","raw":"<nav role=\"presentation\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":197,"message":"Require unique accessible name","raw":"<nav role=\"presentation\">","ruleId":"require-landmark-label","severity":"warning"}
+{"col":1,"line":198,"message":"The element should not empty","raw":"<nav role=\"tablist\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":198,"message":"Require unique accessible name","raw":"<nav role=\"tablist\">","ruleId":"require-landmark-label","severity":"warning"}
+{"col":1,"line":198,"message":"The child element requires the \"tab\" role. Or, require aria-busy=\"true\"","raw":"<nav role=\"tablist\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":199,"message":"The element should not empty","raw":"<object role=\"application\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":199,"message":"Require accessible name","raw":"<object role=\"application\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":1,"line":199,"message":"The \"object\" element expects the \"data\" or the \"type\" attribute","raw":"<object role=\"application\">","ruleId":"require-attr","severity":"error"}
+{"col":1,"line":200,"message":"The element should not empty","raw":"<object role=\"document\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":200,"message":"The \"object\" element expects the \"data\" or the \"type\" attribute","raw":"<object role=\"document\">","ruleId":"require-attr","severity":"error"}
+{"col":1,"line":201,"message":"The element should not empty","raw":"<object role=\"img\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":201,"message":"Require accessible name","raw":"<object role=\"img\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":1,"line":201,"message":"The \"object\" element expects the \"data\" or the \"type\" attribute","raw":"<object role=\"img\">","ruleId":"require-attr","severity":"error"}
+{"col":1,"line":202,"message":"The child element requires the \"listitem\" role. Or, require aria-busy=\"true\"","raw":"<ol role=\"list\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":11,"line":202,"message":"The \"list\" role is the implicit role of the \"ol\" element","raw":"list","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":204,"message":"Require accessible name","raw":"<ol role=\"listbox\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":1,"line":204,"message":"The child element requires the roles: \"group > option\", \"option\". Or, require aria-busy=\"true\"","raw":"<ol role=\"listbox\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":205,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<ol role=\"menu\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":206,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<ol role=\"menubar\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":210,"message":"The child element requires the \"tab\" role. Or, require aria-busy=\"true\"","raw":"<ol role=\"tablist\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":212,"message":"Require accessible name","raw":"<ol role=\"tree\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":1,"line":212,"message":"The child element requires the \"treeitem\" role. Or, require aria-busy=\"true\"","raw":"<ol role=\"tree\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":5,"line":213,"message":"The \"directory\" role is deprecated","raw":"role=\"directory\"","ruleId":"no-deprecated-role","severity":"warning"}
+{"col":1,"line":214,"message":"Require accessible name","raw":"<select>","ruleId":"require-accessible-name","severity":"error"}
+{"col":9,"line":214,"message":"The element should not empty","raw":"<optgroup role=\"group\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":9,"line":214,"message":"The \"optgroup\" element expects the \"label\" attribute","raw":"<optgroup role=\"group\">","ruleId":"require-attr","severity":"error"}
+{"col":25,"line":214,"message":"The \"group\" role is the implicit role of the \"optgroup\" element","raw":"group","ruleId":"no-redundant-role","severity":"warning"}
+{"col":25,"line":214,"message":"Cannot overwrite the \"group\" role to the \"optgroup\" element according to ARIA in HTML specification","raw":"group","ruleId":"permitted-roles","severity":"error"}
+{"col":15,"line":215,"message":"The \"status\" role is the implicit role of the \"output\" element","raw":"status","ruleId":"no-redundant-role","severity":"warning"}
+{"col":15,"line":215,"message":"Cannot overwrite the \"status\" role to the \"output\" element according to ARIA in HTML specification","raw":"status","ruleId":"permitted-roles","severity":"error"}
+{"col":1,"line":216,"message":"The element should not empty","raw":"<p role=\"paragraph\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":10,"line":216,"message":"The \"paragraph\" role is the implicit role of the \"p\" element","raw":"paragraph","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":217,"message":"The element should not empty","raw":"<pre role=\"generic\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":12,"line":217,"message":"The \"generic\" role is the implicit role of the \"pre\" element","raw":"generic","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":218,"message":"The element should not empty","raw":"<progress role=\"progressbar\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":218,"message":"Require accessible name","raw":"<progress role=\"progressbar\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":17,"line":218,"message":"The \"progressbar\" role is the implicit role of the \"progress\" element","raw":"progressbar","ruleId":"no-redundant-role","severity":"warning"}
+{"col":17,"line":218,"message":"Cannot overwrite the \"progressbar\" role to the \"progress\" element according to ARIA in HTML specification","raw":"progressbar","ruleId":"permitted-roles","severity":"error"}
+{"col":1,"line":219,"message":"The element should not empty","raw":"<q role=\"generic\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":10,"line":219,"message":"The \"generic\" role is the implicit role of the \"q\" element","raw":"generic","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":220,"message":"The element should not empty","raw":"<s role=\"deletion\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":10,"line":220,"message":"The \"deletion\" role is the implicit role of the \"s\" element","raw":"deletion","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":221,"message":"The element should not empty","raw":"<samp role=\"generic\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":13,"line":221,"message":"The \"generic\" role is the implicit role of the \"samp\" element","raw":"generic","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":222,"message":"The element should not empty","raw":"<search role=\"search\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":15,"line":222,"message":"The \"search\" role is the implicit role of the \"search\" element","raw":"search","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":223,"message":"The element should not empty","raw":"<search role=\"form\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":224,"message":"The element should not empty","raw":"<search role=\"group\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":225,"message":"The element should not empty","raw":"<search role=\"none\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":226,"message":"The element should not empty","raw":"<search role=\"presentation\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":227,"message":"The element should not empty","raw":"<search role=\"region\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":227,"message":"Require unique accessible name","raw":"<search role=\"region\">","ruleId":"require-landmark-label","severity":"warning"}
+{"col":1,"line":228,"message":"The element should not empty","raw":"<section role=\"alert\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":229,"message":"The element should not empty","raw":"<section role=\"alertdialog\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":230,"message":"The element should not empty","raw":"<section role=\"application\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":230,"message":"Require accessible name","raw":"<section role=\"application\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":1,"line":231,"message":"The element should not empty","raw":"<section role=\"banner\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":231,"message":"Require unique accessible name","raw":"<section role=\"banner\">","ruleId":"require-landmark-label","severity":"warning"}
+{"col":1,"line":232,"message":"The element should not empty","raw":"<section role=\"complementary\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":232,"message":"Require unique accessible name","raw":"<section role=\"complementary\">","ruleId":"require-landmark-label","severity":"warning"}
+{"col":1,"line":233,"message":"The element should not empty","raw":"<section role=\"contentinfo\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":233,"message":"Require unique accessible name","raw":"<section role=\"contentinfo\">","ruleId":"require-landmark-label","severity":"warning"}
+{"col":1,"line":234,"message":"The element should not empty","raw":"<section role=\"dialog\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":235,"message":"The element should not empty","raw":"<section role=\"document\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":236,"message":"The element should not empty","raw":"<section role=\"feed\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":236,"message":"The child element requires the \"article\" role. Or, require aria-busy=\"true\"","raw":"<section role=\"feed\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":237,"message":"The element should not empty","raw":"<section role=\"group\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":238,"message":"The element should not empty","raw":"<section role=\"log\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":239,"message":"The element should not empty","raw":"<section role=\"main\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":239,"message":"Require unique accessible name","raw":"<section role=\"main\">","ruleId":"require-landmark-label","severity":"warning"}
+{"col":1,"line":240,"message":"The element should not empty","raw":"<section role=\"marquee\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":241,"message":"The element should not empty","raw":"<section role=\"navigation\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":241,"message":"Require unique accessible name","raw":"<section role=\"navigation\">","ruleId":"require-landmark-label","severity":"warning"}
+{"col":1,"line":242,"message":"The element should not empty","raw":"<section role=\"none\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":243,"message":"The element should not empty","raw":"<section role=\"note\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":244,"message":"The element should not empty","raw":"<section role=\"presentation\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":245,"message":"The element should not empty","raw":"<section role=\"search\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":246,"message":"The element should not empty","raw":"<section role=\"status\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":247,"message":"The element should not empty","raw":"<section role=\"tabpanel\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":247,"message":"Require accessible name","raw":"<section role=\"tabpanel\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":1,"line":248,"message":"The element should not empty","raw":"<select role=\"combobox\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":248,"message":"Require accessible name","raw":"<select role=\"combobox\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":1,"line":248,"message":"Require the \"aria-expanded\" ARIA state on the \"combobox\" role","raw":"<select role=\"combobox\">","ruleId":"require-aria-prop","severity":"error"}
+{"col":15,"line":248,"message":"The \"combobox\" role is the implicit role of the \"select\" element","raw":"combobox","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":249,"message":"The element should not empty","raw":"<select role=\"menu\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":249,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<select role=\"menu\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":30,"line":250,"message":"The \"generic\" role is the implicit role of the \"selectedcontent\" element","raw":"generic","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":251,"message":"The element should not empty","raw":"<small role=\"generic\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":14,"line":251,"message":"The \"generic\" role is the implicit role of the \"small\" element","raw":"generic","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":252,"message":"The element should not empty","raw":"<span role=\"generic\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":13,"line":252,"message":"The \"generic\" role is the implicit role of the \"span\" element","raw":"generic","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":253,"message":"The element should not empty","raw":"<strong role=\"strong\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":15,"line":253,"message":"The \"strong\" role is the implicit role of the \"strong\" element","raw":"strong","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":254,"message":"The element should not empty","raw":"<sub role=\"subscript\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":12,"line":254,"message":"The \"subscript\" role is the implicit role of the \"sub\" element","raw":"subscript","ruleId":"no-redundant-role","severity":"warning"}
+{"col":10,"line":255,"message":"The element should not empty","raw":"<summary role=\"button\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":10,"line":255,"message":"Require accessible name","raw":"<summary role=\"button\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":25,"line":255,"message":"The \"button\" role is the implicit role of the \"summary\" element","raw":"button","ruleId":"no-redundant-role","severity":"warning"}
+{"col":25,"line":255,"message":"Cannot overwrite the \"button\" role to the \"summary\" element according to ARIA in HTML specification","raw":"button","ruleId":"permitted-roles","severity":"error"}
+{"col":1,"line":256,"message":"The element should not empty","raw":"<sup role=\"superscript\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":12,"line":256,"message":"The \"superscript\" role is the implicit role of the \"sup\" element","raw":"superscript","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":257,"message":"The element should not empty","raw":"<table role=\"table\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":257,"message":"The child element requires the roles: \"caption\", \"row\", \"rowgroup > row\". Or, require aria-busy=\"true\"","raw":"<table role=\"table\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":14,"line":257,"message":"The \"table\" role is the implicit role of the \"table\" element","raw":"table","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":258,"message":"The \"table\" role expects the roles: \"caption\", \"row\", \"rowgroup > row\"","raw":"<table>","ruleId":"require-owned-elements","severity":"error"}
+{"col":8,"line":258,"message":"The element should not empty","raw":"<tbody role=\"rowgroup\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":8,"line":258,"message":"The child element requires the \"row\" role. Or, require aria-busy=\"true\"","raw":"<tbody role=\"rowgroup\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":21,"line":258,"message":"The \"rowgroup\" role is the implicit role of the \"tbody\" element","raw":"rowgroup","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":259,"message":"Require accessible name","raw":"<textarea role=\"textbox\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":17,"line":259,"message":"The \"textbox\" role is the implicit role of the \"textarea\" element","raw":"textbox","ruleId":"no-redundant-role","severity":"warning"}
+{"col":17,"line":259,"message":"Cannot overwrite the \"textbox\" role to the \"textarea\" element according to ARIA in HTML specification","raw":"textbox","ruleId":"permitted-roles","severity":"error"}
+{"col":1,"line":260,"message":"The \"table\" role expects the roles: \"caption\", \"row\", \"rowgroup > row\"","raw":"<table>","ruleId":"require-owned-elements","severity":"error"}
+{"col":8,"line":260,"message":"The element should not empty","raw":"<tfoot role=\"rowgroup\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":8,"line":260,"message":"The child element requires the \"row\" role. Or, require aria-busy=\"true\"","raw":"<tfoot role=\"rowgroup\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":21,"line":260,"message":"The \"rowgroup\" role is the implicit role of the \"tfoot\" element","raw":"rowgroup","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":261,"message":"The \"table\" role expects the roles: \"caption\", \"row\", \"rowgroup > row\"","raw":"<table>","ruleId":"require-owned-elements","severity":"error"}
+{"col":8,"line":261,"message":"The element should not empty","raw":"<thead role=\"rowgroup\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":8,"line":261,"message":"The child element requires the \"row\" role. Or, require aria-busy=\"true\"","raw":"<thead role=\"rowgroup\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":21,"line":261,"message":"The \"rowgroup\" role is the implicit role of the \"thead\" element","raw":"rowgroup","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":262,"message":"The element should not empty","raw":"<time role=\"time\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":262,"message":"Need the \"datetime\" attribute","raw":"<time role=\"time\">","ruleId":"require-datetime","severity":"error"}
+{"col":13,"line":262,"message":"The \"time\" role is the implicit role of the \"time\" element","raw":"time","ruleId":"no-redundant-role","severity":"warning"}
+{"col":8,"line":263,"message":"The element should not empty","raw":"<tr role=\"row\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":8,"line":263,"message":"One row has no cells beginning in it","raw":"<tr role=\"row\">","ruleId":"no-empty-table-track","severity":"error"}
+{"col":8,"line":263,"message":"The child element requires the roles: \"cell\", \"columnheader\", \"gridcell\", \"rowheader\". Or, require aria-busy=\"true\"","raw":"<tr role=\"row\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":18,"line":263,"message":"The \"row\" role is the implicit role of the \"tr\" element","raw":"row","ruleId":"no-redundant-role","severity":"warning"}
+{"col":18,"line":263,"message":"Cannot overwrite the \"row\" role to the \"tr\" element according to ARIA in HTML specification","raw":"row","ruleId":"permitted-roles","severity":"error"}
+{"col":1,"line":264,"message":"The element should not empty","raw":"<u role=\"generic\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":10,"line":264,"message":"The \"generic\" role is the implicit role of the \"u\" element","raw":"generic","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":265,"message":"The child element requires the \"listitem\" role. Or, require aria-busy=\"true\"","raw":"<ul role=\"list\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":11,"line":265,"message":"The \"list\" role is the implicit role of the \"ul\" element","raw":"list","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":267,"message":"Require accessible name","raw":"<ul role=\"listbox\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":1,"line":267,"message":"The child element requires the roles: \"group > option\", \"option\". Or, require aria-busy=\"true\"","raw":"<ul role=\"listbox\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":268,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<ul role=\"menu\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":269,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<ul role=\"menubar\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":273,"message":"The child element requires the \"tab\" role. Or, require aria-busy=\"true\"","raw":"<ul role=\"tablist\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":1,"line":275,"message":"Require accessible name","raw":"<ul role=\"tree\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":1,"line":275,"message":"The child element requires the \"treeitem\" role. Or, require aria-busy=\"true\"","raw":"<ul role=\"tree\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":5,"line":276,"message":"The \"directory\" role is deprecated","raw":"role=\"directory\"","ruleId":"no-deprecated-role","severity":"warning"}
+{"col":1,"line":277,"message":"Require accessible name","raw":"<video role=\"application\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":1,"line":280,"message":"The element should not empty","raw":"<math role=\"math\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":13,"line":280,"message":"The \"math\" role is the implicit role of the \"math\" element","raw":"math","ruleId":"no-redundant-role","severity":"warning"}
+{"col":13,"line":280,"message":"Cannot overwrite the \"math\" role to the \"math\" element according to ARIA in HTML specification","raw":"math","ruleId":"permitted-roles","severity":"error"}
+{"col":6,"line":281,"message":"The element should not empty","raw":"<a role=\"group\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":15,"line":281,"message":"The \"group\" role is the implicit role of the \"a\" element","raw":"group","ruleId":"no-redundant-role","severity":"warning"}
+{"col":6,"line":282,"message":"Require accessible name","raw":"<ellipse role=\"graphics-symbol\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":21,"line":282,"message":"The \"graphics-symbol\" role is the implicit role of the \"ellipse\" element","raw":"graphics-symbol","ruleId":"no-redundant-role","severity":"warning"}
+{"col":27,"line":283,"message":"The \"group\" role is the implicit role of the \"foreignObject\" element","raw":"group","ruleId":"no-redundant-role","severity":"warning"}
+{"col":15,"line":284,"message":"The \"group\" role is the implicit role of the \"g\" element","raw":"group","ruleId":"no-redundant-role","severity":"warning"}
+{"col":6,"line":285,"message":"Require accessible name","raw":"<image role=\"img\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":19,"line":285,"message":"The \"img\" role is the implicit role of the \"image\" element","raw":"img","ruleId":"no-redundant-role","severity":"warning"}
+{"col":6,"line":286,"message":"Require accessible name","raw":"<line role=\"graphics-symbol\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":18,"line":286,"message":"The \"graphics-symbol\" role is the implicit role of the \"line\" element","raw":"graphics-symbol","ruleId":"no-redundant-role","severity":"warning"}
+{"col":6,"line":287,"message":"Require accessible name","raw":"<path role=\"graphics-symbol\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":18,"line":287,"message":"The \"graphics-symbol\" role is the implicit role of the \"path\" element","raw":"graphics-symbol","ruleId":"no-redundant-role","severity":"warning"}
+{"col":6,"line":288,"message":"Require accessible name","raw":"<polygon role=\"graphics-symbol\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":21,"line":288,"message":"The \"graphics-symbol\" role is the implicit role of the \"polygon\" element","raw":"graphics-symbol","ruleId":"no-redundant-role","severity":"warning"}
+{"col":6,"line":289,"message":"Require accessible name","raw":"<polyline role=\"graphics-symbol\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":22,"line":289,"message":"The \"graphics-symbol\" role is the implicit role of the \"polyline\" element","raw":"graphics-symbol","ruleId":"no-redundant-role","severity":"warning"}
+{"col":6,"line":290,"message":"Require accessible name","raw":"<rect role=\"graphics-symbol\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":18,"line":290,"message":"The \"graphics-symbol\" role is the implicit role of the \"rect\" element","raw":"graphics-symbol","ruleId":"no-redundant-role","severity":"warning"}
+{"col":1,"line":291,"message":"The element should not empty","raw":"<svg role=\"graphics-document\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":291,"message":"Require accessible name","raw":"<svg role=\"graphics-document\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":12,"line":291,"message":"The \"graphics-document\" role is the implicit role of the \"svg\" element","raw":"graphics-document","ruleId":"no-redundant-role","severity":"warning"}
+{"col":20,"line":292,"message":"The \"graphics-object\" role is the implicit role of the \"symbol\" element","raw":"graphics-object","ruleId":"no-redundant-role","severity":"warning"}
+{"col":18,"line":293,"message":"The \"group\" role is the implicit role of the \"text\" element","raw":"group","ruleId":"no-redundant-role","severity":"warning"}
+{"col":28,"line":294,"message":"The \"group\" role is the implicit role of the \"textPath\" element","raw":"group","ruleId":"no-redundant-role","severity":"warning"}
+{"col":25,"line":295,"message":"The \"group\" role is the implicit role of the \"tspan\" element","raw":"group","ruleId":"no-redundant-role","severity":"warning"}
+{"col":17,"line":296,"message":"The \"graphics-object\" role is the implicit role of the \"use\" element","raw":"graphics-object","ruleId":"no-redundant-role","severity":"warning"}
