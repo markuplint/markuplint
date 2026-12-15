@@ -32254,24 +32254,24 @@
 			"path": "html/elements/meta/content-security-policy/csp-policy-list-isvalid.html",
 			"category": "attribute-errors",
 			"nu": "clean",
-			"ml": "clean",
-			"verdict": "match-clean",
+			"ml": "error",
+			"verdict": "ml-only",
 			"excludedIds": []
 		},
 		{
 			"path": "html/elements/meta/content-security-policy/csp-sandbox-isvalid.html",
 			"category": "attribute-errors",
 			"nu": "clean",
-			"ml": "clean",
-			"verdict": "match-clean",
+			"ml": "error",
+			"verdict": "ml-only",
 			"excludedIds": []
 		},
 		{
 			"path": "html/elements/meta/content-security-policy/csp-trusted-types-isvalid.html",
 			"category": "attribute-errors",
 			"nu": "clean",
-			"ml": "clean",
-			"verdict": "match-clean",
+			"ml": "error",
+			"verdict": "ml-only",
 			"excludedIds": []
 		},
 		{

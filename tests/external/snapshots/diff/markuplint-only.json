@@ -7347,6 +7347,7 @@
 			"path": "html-svg/struct-dom-02-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-stray-head-or-body-tag",
 				"permitted-contents",
 				"require-attr"
@@ -8038,6 +8039,7 @@
 			"path": "html-svg/styling-elem-01-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
 				"no-unknown-attr",
 				"permitted-contents"
@@ -9087,6 +9089,27 @@
 			]
 		},
 		{
+			"path": "html/elements/meta/content-security-policy/csp-policy-list-isvalid.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"no-invalid-attr-value"
+			]
+		},
+		{
+			"path": "html/elements/meta/content-security-policy/csp-sandbox-isvalid.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"no-invalid-attr-value"
+			]
+		},
+		{
+			"path": "html/elements/meta/content-security-policy/csp-trusted-types-isvalid.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"no-invalid-attr-value"
+			]
+		},
+		{
 			"path": "html/elements/meta/names-standard-isvalid.html",
 			"category": "attribute-errors",
 			"ruleIds": [
@@ -9153,7 +9176,6 @@
 			"path": "html/elements/option/empty-option-with-label-isvalid.html",
 			"category": "attribute-errors",
 			"ruleIds": [
-				"permitted-contents",
 				"require-accessible-name"
 			]
 		},
@@ -9161,7 +9183,6 @@
 			"path": "html/elements/option/label-isvalid.html",
 			"category": "attribute-errors",
 			"ruleIds": [
-				"permitted-contents",
 				"require-accessible-name"
 			]
 		},
