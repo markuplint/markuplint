@@ -5,11 +5,11 @@ import { test, expect } from 'vitest';
 
 import rule from './index.js';
 
-// No HTML or SVG element in the current @markuplint/html-spec data carries
-// `deprecated: true` without also carrying `obsolete`; the two MathML elements
-// `maction` and `mfenced` do, so they are the real fixtures that trigger this
-// rule. The tests on HTML pin the negative cases; add a positive case once the
-// spec data gains a deprecated-but-not-obsolete HTML/SVG element.
+// The elements of the current @markuplint/html-spec data that carry
+// `deprecated: true` without also carrying `obsolete` are the HTML element
+// `fencedframe` (BCD's flag; [no-deprecated-element-006]) and the two MathML
+// elements `maction` and `mfenced`, so they are the real fixtures that trigger
+// this rule. No SVG element is deprecated without being obsolete.
 
 test('[no-deprecated-element-001] normal', async () => {
 	const { violations } = await mlRuleTest(rule, '<div></div><p><span></span></p>');
@@ -59,6 +59,18 @@ test('[no-deprecated-element-005] an SVG element that the spec flags deprecated 
 			col: 6,
 			raw: '<circle>',
 			message: 'The "circle" element is deprecated',
+		},
+	]);
+});
+
+test('[no-deprecated-element-006] the fencedframe element is deprecated (BCD-derived: bumping BCD can change this)', async () => {
+	expect((await mlRuleTest(rule, '<fencedframe></fencedframe>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The "fencedframe" element is deprecated',
+			raw: '<fencedframe>',
 		},
 	]);
 });
