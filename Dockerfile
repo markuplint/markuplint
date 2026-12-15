@@ -7,7 +7,7 @@ FROM node:26
 # `.github/renovate.json`). It comes before `COPY` so that a change to the source does not
 # install it again.
 # renovate: datasource=npm depName=corepack
-ARG COREPACK_VERSION=0.36.0
+ARG COREPACK_VERSION=0.37.0
 RUN npm install --global corepack@${COREPACK_VERSION} \
     && corepack enable
 
