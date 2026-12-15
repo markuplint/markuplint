@@ -20,7 +20,7 @@ export type RenderedReport = {
 };
 
 const HEADINGS: Readonly<Record<ProblemKind, string>> = {
-	'unprocessed-source': 'Cited ReSpec source is not rendered',
+	'unprocessed-source': 'Cited ReSpec source could not be rendered',
 	'page-missing': 'Page no longer exists',
 	'anchor-missing': 'Anchor not found',
 	'anchor-empty': 'Anchor has no text',

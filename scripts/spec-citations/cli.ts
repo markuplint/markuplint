@@ -66,6 +66,10 @@
  * cites for the grammar of a CSS type, is drawn by script in the browser and has no section in its HTML. It is
  * read from the installed css-tree, the data that the page draws (`csstree.ts`).
  *
+ * One cited page is read from another host: a ReSpec source that is served unrendered (Media Capture and Streams
+ * Extensions has no `/TR/` edition) is rendered by the W3C spec generator, and the rendered page is read under the
+ * cited URL (`fetch.ts`).
+ *
  * The data of `@markuplint/html-spec` is watched as well, and this monitor, which reads the section itself, is what
  * notices that the specification reworded a definition. The first line of each `html-spec/src/spec.*.jsonc` cites the
  * section that defines the element (`definition.ts`), and `coverage.spec.ts` fails for an element of `index.json`

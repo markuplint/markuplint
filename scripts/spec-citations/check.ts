@@ -243,7 +243,7 @@ export function check(input: CheckInput): CheckResult {
 				problems.push({
 					kind: 'unprocessed-source',
 					citation,
-					message: `${citation.page} is a ReSpec source that has not been rendered, so its anchors cannot be checked; cite the processed edition (https://www.w3.org/TR/…) instead`,
+					message: `${citation.page} is a ReSpec source that the W3C spec generator did not render, so its anchors cannot be checked; run the monitor again, and if it persists, cite the processed edition (https://www.w3.org/TR/…) where there is one`,
 				});
 			}
 			continue;
