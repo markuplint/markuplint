@@ -266,3 +266,23 @@ test('[no-obsolete-attr-016] the attributes that SVG 2 removed are reported on t
 		},
 	]);
 });
+
+// > Moved the ‘discard’ element to the split-out SVG Animations module.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+// The attributes that SVG Tiny 1.2 gives `discard` keep the flags the data gives them on every SVG element.
+test('[no-obsolete-attr-017] the obsolete attributes on the discard element are reported, as on the other obsolete SVG elements', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><discard xml:base="a" requiredFeatures="x" xlink:type="simple"></discard></svg>'))
+			.violations,
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 15, message: 'The "xml:base" attribute is obsolete', raw: 'xml:base' },
+		{
+			severity: 'error',
+			line: 1,
+			col: 28,
+			message: 'The "requiredFeatures" attribute is obsolete',
+			raw: 'requiredFeatures',
+		},
+		{ severity: 'error', line: 1, col: 49, message: 'The "xlink:type" attribute is obsolete', raw: 'xlink:type' },
+	]);
+});

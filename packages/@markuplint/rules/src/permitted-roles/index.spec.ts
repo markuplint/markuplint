@@ -313,3 +313,15 @@ test('[permitted-roles-023] the fencedframe element takes any role', async () =>
 		(await mlRuleTest(rule, '<fencedframe role="application" aria-label="An ad"></fencedframe>')).violations,
 	).toStrictEqual([]);
 });
+
+// > Moved the ‘discard’ element to the split-out SVG Animations module.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+// (SVG Animations does not define it; SVG Tiny 1.2 is its only definition)
+test('[permitted-roles-024] the discard element takes any role, as the other obsolete SVG elements', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><discard role="img" aria-label="x"></discard></svg>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<svg><discard role="button" aria-label="x"></discard></svg>')).violations,
+	).toStrictEqual([]);
+});

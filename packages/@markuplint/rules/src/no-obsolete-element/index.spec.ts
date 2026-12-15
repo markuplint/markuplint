@@ -211,3 +211,19 @@ test('[no-obsolete-element-010] the elements of SVG 1.1 that SVG 2 removed are r
 		},
 	]);
 });
+
+// > Moved the ‘discard’ element to the split-out SVG Animations module.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+// (SVG Animations does not define it; SVG Tiny 1.2 is its only definition)
+test('[no-obsolete-element-011] the discard element, which SVG 2 moved to a module that does not define it, is reported', async () => {
+	const { violations } = await mlRuleTest(rule, '<svg><discard begin="1s" xlink:href="#a"/></svg>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "discard" element is obsolete',
+			raw: '<discard begin="1s" xlink:href="#a"/>',
+		},
+	]);
+});
