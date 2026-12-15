@@ -387,6 +387,10 @@
 				"onerror": {
 					"type": "FunctionBody"
 				},
+				"onfencedtreeclick": {
+					"type": "FunctionBody",
+					"nonStandard": true
+				},
 				"onfocus": {
 					"type": "FunctionBody"
 				},

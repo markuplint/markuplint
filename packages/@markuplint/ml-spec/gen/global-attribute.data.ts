@@ -60,7 +60,7 @@ export const globalAttrs: Record<
 	},
 	'#GlobalEventAttrs': {
 		description:
-			'[GlobalEventHandlers]( https://html.spec.whatwg.org/multipage/webappapis.html#globaleventhandlers ), [UIEvent]( https://w3c.github.io/uievents/#event-types-list ), [CSS Animation Events]( https://drafts.csswg.org/css-animations/#event-handlers-on-elements-document-objects-and-window-objects ), and [CSS Transition Events] ( https://drafts.csswg.org/css-transitions/#event-handlers-on-elements-document-objects-and-window-objects )',
+			'[GlobalEventHandlers]( https://html.spec.whatwg.org/multipage/webappapis.html#globaleventhandlers ), [UIEvent]( https://w3c.github.io/uievents/#event-types-list ), [CSS Animation Events]( https://drafts.csswg.org/css-animations/#event-handlers-on-elements-document-objects-and-window-objects ), [CSS Transition Events]( https://drafts.csswg.org/css-transitions/#event-handlers-on-elements-document-objects-and-window-objects ), and [Fenced Frame]( https://wicg.github.io/fenced-frame/#onfencedtreeclick-header )',
 		attrs: [
 			'onabort',
 			'onauxclick',
@@ -96,6 +96,7 @@ export const globalAttrs: Record<
 			'onemptied',
 			'onended',
 			'onerror',
+			'onfencedtreeclick', // Fenced Frame
 			'onfocus',
 			'onfocusin', // UI Events
 			'onfocusout', // UI Events

@@ -558,6 +558,7 @@ test('the non-standard attributes are the ones that were read', () => {
 		}
 	}
 	expect(found.toSorted()).toStrictEqual([
+		'#GlobalEventAttrs[onfencedtreeclick]',
 		'#HTMLGlobalAttrs[anchor]',
 		'#HTMLGlobalAttrs[containertiming]',
 		'#HTMLGlobalAttrs[containertimingignore]',
