@@ -66,6 +66,9 @@
 			"img",
 			"input",
 			"ins",
+			// @see https://wicg.github.io/install-element/#install-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"install",
 			"kbd",
 			"label",
 			"link[itemprop]",
@@ -164,6 +167,9 @@
 			"img",
 			"input",
 			"ins",
+			// @see https://wicg.github.io/install-element/#install-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"install",
 			"kbd",
 			"label",
 			"link[itemprop]",
@@ -235,6 +241,9 @@
 			"img[controls]",
 			"img[usemap]",
 			"input:not([type='hidden' i])",
+			// @see https://wicg.github.io/install-element/#install-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"install",
 			"label",
 			// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
 			// > The microphone element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
@@ -293,6 +302,9 @@
 			"img",
 			"input:not([type='hidden' i])",
 			"ins",
+			// @see https://wicg.github.io/install-element/#install-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"install",
 			"kbd",
 			"label",
 			"main",

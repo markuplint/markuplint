@@ -3,7 +3,7 @@
 	// @see https://wicg.github.io/PEPC/geolocation-element.html#status
 	// > This specification was published by the Web Platform Incubator Community Group. It is not a W3C Standard nor is it on the W3C Standards Track.
 	// Only a Community Group report defines the element, so it is non-standard as an attribute that only such a report
-	// defines is (`CLAUDE.md`, Data precedence). Its attributes are not flagged: the element's flag already reports
+	// defines is (`CLAUDE.md`, Data precedence). Its attributes are not flagged `nonStandard`: the element's flag already reports
 	// the feature wherever one of them is written.
 	"nonStandard": true,
 	"contentModel": {
