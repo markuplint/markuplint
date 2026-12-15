@@ -213,3 +213,56 @@ test.each([
 		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
 	},
 );
+
+// > Removed the ‘externalResourcesRequired’ attribute.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+// > Removed the attributeType attribute.
+// @see https://w3c.github.io/svgwg/specs/animations/#ChangesSinceSVG11
+// `xml:base`, `requiredFeatures` and `xlink:type` are obsolete in their categories (`spec-common.attributes.jsonc`), with
+// the passages of SVG 2 that remove them.
+test('[no-obsolete-attr-016] the attributes that SVG 2 removed are reported on the elements that it removed', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<svg><animateColor attributeType="CSS" attributeName="fill" to="red"/><text><tref xml:base="a" requiredFeatures="x" xlink:type="simple" externalResourcesRequired="false"/></text></svg>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 20,
+			message: 'The "attributeType" attribute is obsolete',
+			raw: 'attributeType',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 83,
+			message: 'The "xml:base" attribute is obsolete',
+			raw: 'xml:base',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 96,
+			message: 'The "requiredFeatures" attribute is obsolete',
+			raw: 'requiredFeatures',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 117,
+			message: 'The "xlink:type" attribute is obsolete',
+			raw: 'xlink:type',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 137,
+			message: 'The "externalResourcesRequired" attribute is obsolete',
+			raw: 'externalResourcesRequired',
+		},
+	]);
+});

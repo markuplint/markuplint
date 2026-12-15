@@ -1372,3 +1372,26 @@ test('[no-unknown-attr-071] iframe takes connectionallowlist, in either case', a
 		(await mlRuleTest(rule, '<iframe connectionAllowlist="(response-origin)"></iframe>')).violations,
 	).toStrictEqual([]);
 });
+
+// The attributes of each element are the ones its SVG 1.1 element summary lists (`Attributes:`).
+// @see https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+// @see https://www.w3.org/TR/SVG11/fonts.html#KernElements
+test('[no-unknown-attr-072] the attributes that SVG 1.1 gives the elements that SVG 2 removed are known', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<svg><defs><font-face units-per-em="1000" panose-1="0" font-family="x"/><font horiz-adv-x="1"><hkern u1="a" u2="b" k="1"/><glyph unicode="a" glyph-name="a" d="M0 0"/></font></defs><text><tref xml:base="a" requiredFeatures="x" xlink:type="simple" alignment-baseline="middle"/></text><animateColor attributeType="CSS" attributeName="fill" to="red"/></svg>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<svg><defs><font><hkern foo="1"/></font></defs></svg>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 25,
+			message: 'The "foo" attribute is disallowed',
+			raw: 'foo',
+		},
+	]);
+});
