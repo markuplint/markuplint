@@ -2290,7 +2290,7 @@ __metadata:
     "@markuplint/ml-ast": "npm:5.7.0"
     "@markuplint/parser-utils": "npm:5.9.0"
     "@markuplint/shared": "npm:5.9.0"
-    svelte: "npm:^5.59.2"
+    svelte: "npm:^5.60.2"
   languageName: unknown
   linkType: soft
 
@@ -15640,7 +15640,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"svelte@npm:^5.59.2":
+"svelte@npm:^5.60.2":
   version: 5.60.2
   resolution: "svelte@npm:5.60.2"
   dependencies:
