@@ -3834,3 +3834,52 @@ describe('an attribute of Pug that is written in another way', () => {
 		},
 	);
 });
+
+test('[no-invalid-attr-value-332] SVG: the value of no-composite on feBlend is the keyword no-composite', async () => {
+	// > no-composite = "no-composite"
+	// @see https://drafts.csswg.org/filter-effects-1/#element-attrdef-feblend-no-composite
+	// The value is held to this grammar. The specification also defines what the attribute does when it is present,
+	// which is a requirement on implementations, not a value that the author may write: the HTML-syntax form with no
+	// value has the empty string as its value.
+	expect(
+		(await mlRuleTest(rule, '<svg><feBlend no-composite="no-composite"></feBlend></svg>')).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<svg><feBlend no-composite></feBlend></svg>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 27,
+			message: 'The "no-composite" attribute expects no-composite',
+			raw: '',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<svg><feBlend no-composite=""></feBlend></svg>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 29,
+			message: 'The "no-composite" attribute expects no-composite',
+			raw: '',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<svg><feBlend no-composite="false"></feBlend></svg>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 29,
+			message: 'The "no-composite" attribute expects no-composite',
+			raw: 'false',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<svg><feBlend no-composite=" no-composite "></feBlend></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 29,
+			message: 'The "no-composite" attribute expects no-composite',
+			raw: ' no-composite ',
+		},
+	]);
+});

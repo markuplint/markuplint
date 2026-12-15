@@ -57124,6 +57124,11 @@
 					"type": "<blend-mode>",
 					"defaultValue": "normal",
 					"animatable": true
+				},
+				"no-composite": {
+					"type": {
+						"enum": ["no-composite"]
+					}
 				}
 			},
 			"cite": "https://drafts.csswg.org/filter-effects-1/#feBlendElement"
