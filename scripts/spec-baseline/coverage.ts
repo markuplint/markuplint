@@ -53,7 +53,7 @@ const FRAMESET_ELEMENTS = new Set(['frameset', 'frame', 'noframes']);
  *
  * @see https://html.spec.whatwg.org/multipage/syntax.html#void-elements
  */
-const VOID_ELEMENTS = new Set([
+export const VOID_ELEMENTS: ReadonlySet<string> = new Set([
 	'area',
 	'base',
 	'basefont',
