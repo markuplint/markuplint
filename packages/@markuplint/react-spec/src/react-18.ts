@@ -102,6 +102,7 @@ const spec: ExtendedSpec = {
 			span: { '0': null, '""': null, true: 'true' },
 			// Boolean attributes of the spec that React does not render as boolean, so it drops a boolean
 			alpha: { true: null, false: null },
+			autolocate: { true: null, false: null },
 			customelementregistry: { true: null, false: null },
 			focusgroupstart: { true: null, false: null },
 			headingreset: { true: null, false: null },
@@ -111,6 +112,7 @@ const spec: ExtendedSpec = {
 			shadowrootdelegatesfocus: { true: null, false: null },
 			shadowrootserializable: { true: null, false: null },
 			switch: { true: null, false: null },
+			watch: { true: null, false: null },
 			suppresscontenteditablewarning: { true: null, false: null },
 			suppresshydrationwarning: { true: null, false: null },
 			// Unlike the names above, a number and a string are output as they are (`pushAttribute` drops only a boolean)
