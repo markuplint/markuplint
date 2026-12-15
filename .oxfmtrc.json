@@ -15,6 +15,17 @@
 				"tabWidth": 2,
 				"useTabs": false
 			}
+		},
+		// No comma after the last member in the sources written as JSON with comments: some of their readers parse
+		// strict JSON once the comments are gone (`packages/@markuplint/config-presets/build.mjs`,
+		// `packages/@markuplint/config-presets/src/html-standard-entries.spec.ts`) or fail on any parse error of
+		// jsonc-parser (`packages/@markuplint/html-spec/test/structure.spec.mjs`, for each `spec.<element>.jsonc`), and
+		// a trailing comma is one.
+		{
+			"files": ["*.jsonc"],
+			"options": {
+				"trailingComma": "none"
+			}
 		}
 	],
 	"ignorePatterns": [

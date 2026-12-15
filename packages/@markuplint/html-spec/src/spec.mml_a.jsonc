@@ -22,16 +22,7 @@
 		"#GlobalEventAttrs": true,
 		"#ARIAAttrs": true,
 		"#MathMLGlobalAttrs": true,
-		"#HTMLLinkAndFetchingAttrs": [
-			"href",
-			"target",
-			"download",
-			"ping",
-			"rel",
-			"hreflang",
-			"type",
-			"referrerpolicy"
-		]
+		"#HTMLLinkAndFetchingAttrs": ["href", "target", "download", "ping", "rel", "hreflang", "type", "referrerpolicy"]
 	},
 	"attributes": {
 		// > The href, target, download, ping, rel, hreflang, type and referrerpolicy attributes have the same syntax and semantics as defined for the HTML <a> element.

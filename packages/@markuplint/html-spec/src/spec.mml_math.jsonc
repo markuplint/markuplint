@@ -10,11 +10,7 @@
 				// `<mmultiscripts>`, `<annotation>` / `<annotation-xml>`
 				// §3.7 only inside `<semantics>`) are intentionally absent
 				// here so misplacement fires.
-				"zeroOrMore": [
-					":model(MathMLPresentation)",
-					"mml|semantics",
-					"#text"
-				]
+				"zeroOrMore": [":model(MathMLPresentation)", "mml|semantics", "#text"]
 			}
 		]
 	},
