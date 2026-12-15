@@ -254,3 +254,35 @@ test('[no-deprecated-attr-021] type of svg|style is obsolete and should not be u
 	]);
 	expect((await mlRuleTest(rule, '<svg><style media="screen"></style></svg>')).violations).toStrictEqual([]);
 });
+
+test('[no-deprecated-attr-022] actiontype and selection of the MathML maction element are deprecated', async () => {
+	// > This specification does not define any observable behavior that is specific to the actiontype and selection attributes.
+	// @see https://www.w3.org/TR/mathml-core/#enlivening-expressions
+	//
+	// > <maction> is implemented for compatibility with full MathML.
+	// @see https://www.w3.org/TR/mathml-core/#enlivening-expressions
+	// The flag is BCD's, which MathML Core does not contradict: see `spec.mml_maction.jsonc` of `@markuplint/html-spec`.
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<math><maction actiontype="toggle" selection="1"><mi>x</mi><mi>y</mi></maction></math>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 16,
+			message: 'The "actiontype" attribute is deprecated',
+			raw: 'actiontype',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 36,
+			message: 'The "selection" attribute is deprecated',
+			raw: 'selection',
+		},
+	]);
+});

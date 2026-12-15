@@ -549,8 +549,6 @@ test('the non-standard attributes are the ones that were read', () => {
 		'input[incremental]',
 		'input[orient]',
 		'input[results]',
-		'mml:maction[actiontype]',
-		'mml:maction[selection]',
 		'mml:menclose[notation]',
 		'mml:mfrac[denomalign]',
 		'mml:mfrac[numalign]',

@@ -6,9 +6,7 @@
 {"col":42,"line":7,"message":"The \"encoding\" attribute must not be empty. It expects the MIME Type format (https://mimesniff.spec.whatwg.org/#valid-mime-type)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":7,"line":8,"message":"The \"maction\" element is deprecated","raw":"<maction actiontype=\"\" selection=\"\">","ruleId":"no-deprecated-element","severity":"warning"}
 {"col":16,"line":8,"message":"The \"actiontype\" attribute is deprecated","raw":"actiontype","ruleId":"no-deprecated-attr","severity":"warning"}
-{"col":16,"line":8,"message":"The \"actiontype\" attribute is non-standard","raw":"actiontype","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":30,"line":8,"message":"The \"selection\" attribute is deprecated","raw":"selection","ruleId":"no-deprecated-attr","severity":"warning"}
-{"col":30,"line":8,"message":"The \"selection\" attribute is non-standard","raw":"selection","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":1,"line":9,"message":"The element should not empty","raw":"<math alttext=\"\" display=\"\" xmlns=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":27,"line":9,"message":"The \"display\" attribute expects either \"block\", \"inline\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":7,"line":10,"message":"The \"menclose\" element is non-standard","raw":"<menclose notation=\"\">","ruleId":"no-nonstandard-features","severity":"warning"}

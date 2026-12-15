@@ -425,3 +425,19 @@ test.each(['canvas[moz-opaque=x]', '.canvas'])(
 		]);
 	},
 );
+
+test('[no-nonstandard-features-029] actiontype and selection of the MathML maction element are standard', async () => {
+	// > The <maction> element accepts the attributes described in Global Attributes as well as the following attributes:
+	//
+	// > This specification does not define any observable behavior that is specific to the actiontype and selection attributes.
+	// @see https://www.w3.org/TR/mathml-core/#enlivening-expressions
+	// `[no-deprecated-attr-022]` shows that both attributes are in the data.
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<math><maction actiontype="toggle" selection="1"><mi>x</mi><mi>y</mi></maction></math>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});
