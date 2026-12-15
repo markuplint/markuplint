@@ -123,6 +123,7 @@ It also needs `<`, `>`, and `'`.
 - Specify a token type
 - Specify a separator either `space` of `comma`
 - Optionally, specify whether it requires uniqueness
+- Optionally, specify the keywords that must not be specified together (`conflicts`: each `keyword` must not be present when any keyword of its `with` is, and is the one reported; compared ASCII case-insensitively unless the list is case-sensitive)
 - Optionally, specify whether it is orderable
 - Optionally, specify whether it is case-sensitive
 - Optionally, specify whether it doesn't matter empty
@@ -234,6 +235,7 @@ interface List {
   allowEmpty?: boolean;
   ordered?: boolean;
   unique?: boolean;
+  conflicts?: { keyword: string; with: string[] }[];
   caseInsensitive?: boolean;
 }
 
