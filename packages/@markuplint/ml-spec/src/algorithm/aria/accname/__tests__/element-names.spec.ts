@@ -4,7 +4,7 @@ import { computeAccessibleName } from '../compute.js';
 
 import { createTestResolver, element, textNode } from './test-helpers.js';
 
-describe('HTML-AAM §4.1 element-specific name computation', () => {
+describe('element-specific name computation (HTML-AAM §4.1, and the specifications of elements it does not map)', () => {
 	describe('input[text-like]', () => {
 		test('label association', () => {
 			const input = element('input', {
@@ -220,6 +220,47 @@ describe('HTML-AAM §4.1 element-specific name computation', () => {
 			const result = computeAccessibleName(el, resolver);
 			expect(result.name).toBe('Button title');
 			expect(result.source).toBe('title');
+		});
+	});
+
+	/**
+	 * @see https://wicg.github.io/install-element/#accessibility
+	 * > Its accessible name comes from user-agent-controlled localized content, not from untrusted author fallback content.
+	 */
+	describe('install', () => {
+		test('the user agent gives the name', () => {
+			const result = computeAccessibleName(element('install'), createTestResolver());
+			expect(result.name).toBe('Install');
+			expect(result.source).toBe('default');
+		});
+
+		test('the fallback content is not the name', () => {
+			const el = element('install', { children: [textNode('Get the app')] });
+			const result = computeAccessibleName(el, createTestResolver());
+			expect(result.name).toBe('Install');
+			expect(result.source).toBe('default');
+		});
+
+		test('aria-label comes before the name of the user agent', () => {
+			const el = element('install', { attrs: { 'aria-label': 'Install app' } });
+			const result = computeAccessibleName(el, createTestResolver());
+			expect(result.name).toBe('Install app');
+			expect(result.source).toBe('aria-label');
+		});
+
+		test('aria-labelledby comes before the name of the user agent', () => {
+			const label = element('span', { attrs: { id: 'l' }, children: [textNode('Add to home screen')] });
+			const el = element('install', { attrs: { 'aria-labelledby': 'l' } });
+			const result = computeAccessibleName(el, createTestResolver({ elements: new Map([['l', label]]) }));
+			expect(result.name).toBe('Add to home screen');
+			expect(result.source).toBe('aria-labelledby');
+		});
+
+		test('title is not the name', () => {
+			const el = element('install', { attrs: { title: 'Install title' } });
+			const result = computeAccessibleName(el, createTestResolver());
+			expect(result.name).toBe('Install');
+			expect(result.source).toBe('default');
 		});
 	});
 
