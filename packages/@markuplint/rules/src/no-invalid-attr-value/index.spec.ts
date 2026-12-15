@@ -4347,3 +4347,144 @@ test('[no-invalid-attr-value-340] the sandbox of fencedframe takes its own token
 		],
 	);
 });
+
+/**
+ * @see https://html.spec.whatwg.org/multipage/iframe-embed-object.html#attr-iframe-sandbox
+ * > The allowed values are: allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts allow-top-navigation allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols
+ *
+ * > The allow-top-navigation and allow-top-navigation-by-user-activation keywords must not both be specified, as doing so is redundant; only allow-top-navigation will have an effect in such non-conformant markup.
+ *
+ * > Similarly, the allow-top-navigation-to-custom-protocols keyword must not be specified if either allow-top-navigation or allow-popups are specified, as doing so is redundant.
+ */
+test('[no-invalid-attr-value-341] the sandbox of iframe takes allow-top-navigation-to-custom-protocols, and a keyword that another one makes redundant is reported', async () => {
+	expect(
+		(await mlRuleTest(rule, '<iframe sandbox="allow-top-navigation-to-custom-protocols"></iframe>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<iframe sandbox="allow-custom-protocols-navigation"></iframe>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 18,
+			message:
+				'The "sandbox" attribute expects space-separated list. the content of the list expects either "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock", "allow-pointer-lock", "allow-popups", "allow-popups-to-escape-sandbox", "allow-presentation", "allow-same-origin", "allow-scripts", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols"',
+			raw: 'allow-custom-protocols-navigation',
+		},
+	]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<iframe sandbox="allow-top-navigation allow-top-navigation-by-user-activation"></iframe>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 39,
+			message:
+				'The "sandbox" attribute expects space-separated list. Found an illegal combination. the content of the list expects "allow-top-navigation-by-user-activation" to be absent when "allow-top-navigation" is present',
+			raw: 'allow-top-navigation-by-user-activation',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<iframe sandbox="allow-top-navigation-to-custom-protocols allow-popups"></iframe>'))
+			.violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 18,
+			message:
+				'The "sandbox" attribute expects space-separated list. Found an illegal combination. the content of the list expects "allow-top-navigation-to-custom-protocols" to be absent when "allow-popups" is present',
+			raw: 'allow-top-navigation-to-custom-protocols',
+		},
+	]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<iframe sandbox="ALLOW-TOP-NAVIGATION allow-top-navigation-by-user-activation"></iframe>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 39,
+			message:
+				'The "sandbox" attribute expects space-separated list. Found an illegal combination. the content of the list expects "allow-top-navigation-by-user-activation" to be absent when "allow-top-navigation" is present',
+			raw: 'allow-top-navigation-by-user-activation',
+		},
+	]);
+	// The note on allow-scripts beside allow-same-origin is advice, not a requirement.
+	expect(
+		(await mlRuleTest(rule, '<iframe sandbox="allow-scripts allow-same-origin"></iframe>')).violations,
+	).toStrictEqual([]);
+	// `iframe[csp]` checks the grammar of a policy, not the values of its directives.
+	expect(
+		(await mlRuleTest(rule, '<iframe csp="sandbox allow-top-navigation-to-custom-protocols"></iframe>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<iframe sandbox="allow-top-navigation allow-top-navigation-to-custom-protocols"></iframe>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 39,
+			message:
+				'The "sandbox" attribute expects space-separated list. Found an illegal combination. the content of the list expects "allow-top-navigation-to-custom-protocols" to be absent when "allow-top-navigation" is present',
+			raw: 'allow-top-navigation-to-custom-protocols',
+		},
+	]);
+	// The pairs that no passage rules out
+	expect(
+		(await mlRuleTest(rule, '<iframe sandbox="allow-popups allow-top-navigation-by-user-activation"></iframe>'))
+			.violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<iframe sandbox="allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols"></iframe>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	// Fenced Frame states no such rule for its own sandbox attribute
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<fencedframe sandbox="allow-top-navigation allow-top-navigation-by-user-activation"></fencedframe>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	// The ja message keeps the expected text in English, as the other `common` values do
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<iframe sandbox="allow-top-navigation-to-custom-protocols allow-popups"></iframe>',
+				undefined,
+				false,
+				'ja',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 18,
+			message:
+				'属性「sandbox」は空白区切りのリストである必要があります。不正な組み合わせが発見されました。リストの内容は"allow-top-navigation-to-custom-protocols" to be absent when "allow-popups" is presentである必要があります',
+			raw: 'allow-top-navigation-to-custom-protocols',
+		},
+	]);
+});

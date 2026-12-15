@@ -1329,6 +1329,24 @@
 				"allowEmpty": { "type": "boolean" },
 				"ordered": { "type": "boolean" },
 				"unique": { "type": "boolean" },
+				"conflicts": {
+					"description": "Keywords of the list that must not be specified together: each `keyword` must not be present when any keyword of its `with` is, and is the one reported. Keywords are compared ASCII case-insensitively unless the list's `caseInsensitive` is false.",
+					"type": "array",
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": ["keyword", "with"],
+						"properties": {
+							"keyword": { "type": "string" },
+							"with": {
+								"type": "array",
+								"minItems": 1,
+								"uniqueItems": true,
+								"items": { "type": "string" }
+							}
+						}
+					}
+				},
 				"caseInsensitive": { "type": "boolean" },
 				"number": {
 					"oneOf": [

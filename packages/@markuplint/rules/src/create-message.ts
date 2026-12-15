@@ -15,7 +15,7 @@ export function createMessageValueExpected(
 ) {
 	let target = baseTarget;
 	let listDescriptionPart: string | undefined;
-	let tokenType: Exclude<ReadonlyDeep<AttributeType | Type>, List>;
+	let tokenType: Exclude<ReadonlyDeep<AttributeType | Type>, ReadonlyDeep<List>>;
 
 	if (isList(type)) {
 		listDescriptionPart = t(

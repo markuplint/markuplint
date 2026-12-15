@@ -1321,6 +1321,16 @@ export interface List {
   allowEmpty?: boolean;
   ordered?: boolean;
   unique?: boolean;
+  /**
+   * Keywords of the list that must not be specified together: each `keyword` must not be present when any keyword of its `with` is, and is the one reported. Keywords are compared ASCII case-insensitively unless the list's `caseInsensitive` is false.
+   */
+  conflicts?: {
+    keyword: string;
+    /**
+     * @minItems 1
+     */
+    with: [string, ...string[]];
+  }[];
   caseInsensitive?: boolean;
   number?:
     | ("zeroOrMore" | "oneOrMore")

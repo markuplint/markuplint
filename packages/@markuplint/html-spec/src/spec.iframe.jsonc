@@ -27,10 +27,16 @@
 			"type": "NavigableTargetName"
 		},
 		// https://html.spec.whatwg.org/multipage/iframe-embed-object.html#attr-iframe-sandbox
+		// > The sandbox attribute, when specified, enables a set of extra restrictions on any content hosted by the iframe. Its value must be an unordered set of unique space-separated tokens that are ASCII case-insensitive. The allowed values are: allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts allow-top-navigation allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols
+		//
+		// > The allow-top-navigation and allow-top-navigation-by-user-activation keywords must not both be specified, as doing so is redundant; only allow-top-navigation will have an effect in such non-conformant markup.
+		//
+		// > Similarly, the allow-top-navigation-to-custom-protocols keyword must not be specified if either allow-top-navigation or allow-popups are specified, as doing so is redundant.
 		"sandbox": {
 			"type": {
 				"token": {
 					"enum": [
+						"allow-downloads",
 						"allow-forms",
 						"allow-modals",
 						"allow-orientation-lock",
@@ -42,13 +48,21 @@
 						"allow-scripts",
 						"allow-top-navigation",
 						"allow-top-navigation-by-user-activation",
-						"allow-downloads",
-						"allow-custom-protocols-navigation"
+						"allow-top-navigation-to-custom-protocols"
 					]
 				},
 				"caseInsensitive": true,
-				"ordered": true,
+				"ordered": false,
 				"unique": true,
+				// The keyword reported is the one the passages above rule out: the one that has no effect (the first
+				// passage) or that must not be specified (the second).
+				"conflicts": [
+					{ "keyword": "allow-top-navigation-by-user-activation", "with": ["allow-top-navigation"] },
+					{
+						"keyword": "allow-top-navigation-to-custom-protocols",
+						"with": ["allow-top-navigation", "allow-popups"]
+					}
+				],
 				"separator": "space"
 			}
 		},

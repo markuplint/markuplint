@@ -869,6 +869,31 @@ test('the model element is flow, phrasing, embedded and palpable content, and in
 	]);
 });
 
+test('every keyword that a `conflicts` entry names is a keyword of its list, and no keyword conflicts with itself', () => {
+	/** Every list type in the data, with the path to it: wherever an attribute's type sits. */
+	function* listTypes(node, path) {
+		if (!node || typeof node !== 'object') return;
+		if ('token' in node && 'separator' in node) yield [path, node];
+		for (const [key, value] of Object.entries(node)) yield* listTypes(value, `${path}/${key}`);
+	}
+	const found = [];
+	const problems = [];
+	for (const [path, list] of listTypes(htmlSpec, '')) {
+		if (!list.conflicts) continue;
+		found.push(path);
+		const keywords = new Set(list.token.enum);
+		for (const entry of list.conflicts) {
+			for (const keyword of [entry.keyword, ...entry.with]) {
+				if (!keywords.has(keyword)) problems.push(`${path}: ${keyword} is not a keyword of the list`);
+			}
+			if (entry.with.includes(entry.keyword)) problems.push(`${path}: ${entry.keyword} conflicts with itself`);
+		}
+	}
+	// Proves the walk reaches the data; add the path here when another list gains `conflicts`.
+	expect(found).toStrictEqual(['/specs/64/attributes/sandbox/type']);
+	expect(problems).toStrictEqual([]);
+});
+
 /**
  * @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
  * > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.

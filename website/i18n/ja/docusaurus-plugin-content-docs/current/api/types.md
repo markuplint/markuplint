@@ -124,6 +124,7 @@
 - トークンのタイプ（識別子）を指定します
 - 区切り文字を`space`または`comma`で指定します
 - 任意に、一意性を必要とするかどうかを指定します
+- 任意に、同時に指定してはならないキーワードを指定します（`conflicts`：各`keyword`は`with`のいずれかのキーワードがあるときに指定してはならず、報告されるのは`keyword`です。リストが大文字・小文字を区別しない限り、ASCIIの大文字・小文字を区別せずに比較します）
 - 任意に、順序付け可能かどうかを指定します
 - 任意に、大文字・小文字を区別するか指定します
 - 任意に、空白を問題にしないかどうかを指定します
@@ -235,6 +236,7 @@ interface List {
   allowEmpty?: boolean;
   ordered?: boolean;
   unique?: boolean;
+  conflicts?: { keyword: string; with: string[] }[];
   caseInsensitive?: boolean;
 }
 
