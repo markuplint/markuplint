@@ -24,9 +24,9 @@ const TOKEN_PARAMETERS: ReadonlySet<string> = new Set(['report-to', 'redirects',
 /**
  * Validates the `connectionallowlist` attribute of `iframe` (Connection
  * Allowlists, a Community Group report of the WICG). The attribute takes the
- * grammar of the header:
+ * grammar of the `Connection-Allowlist` header, which the section names:
  *
- * > Its value uses the same grammar as the `Connection-Allowlist` header: a structured header list of inner lists
+ * > a structured header list of inner lists
  *
  * that is, a Structured Field List whose members are Inner Lists, each item
  * of which is a URL pattern written as a String, or the Token
