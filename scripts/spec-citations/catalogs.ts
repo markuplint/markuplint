@@ -184,7 +184,6 @@ export const CATALOG_TRACKED: readonly CatalogTracked[] = [
 		],
 		5152,
 	),
-	...track(['svg:feBlend[no-composite]'], 5154),
 	...track(['iframe[connectionAllowlist]'], 5155),
 	...track(['mml:maction[actiontype]', 'mml:maction[selection]'], 5156),
 	...track(['iframe[csp]'], 5157),
