@@ -335,6 +335,25 @@ test('the obsolete SVG elements are the ones SVG 2 removed or moved out to a mod
 });
 
 /**
+ * SVG 2 names no element for `xml:lang`, so it applies to every SVG element: each one that selects the attributes
+ * of every SVG element selects it, or has it in its own `attributes` (`glyph`, whose `lang` is a list).
+ *
+ * > The ‘lang’ attribute in the XML namespace may be used on SVG elements in XML documents.
+ *
+ * @see https://w3c.github.io/svgwg/svg2-draft/struct.html#LangSpaceAttrs
+ */
+test('every SVG element that selects #SVGCoreAttrs selects xml:lang or defines it', () => {
+	const without = htmlSpec.specs
+		.filter(el => el.name.startsWith('svg:'))
+		.filter(el => {
+			const selected = el.globalAttrs?.['#SVGCoreAttrs'];
+			return Array.isArray(selected) && !selected.includes('xml:lang') && !el.attributes?.['xml:lang'];
+		})
+		.map(el => el.name);
+	expect(without).toStrictEqual([]);
+});
+
+/**
  * What the HTML Standard calls obsolete is written in the sources, with the citation of its section: "Non-conforming
  * features" lists the attributes that "must not be used by authors", and the ones it lists "except as noted in the
  * previous section" are the "obsolete but conforming" ones, which conformance checkers must warn about. The pairs are

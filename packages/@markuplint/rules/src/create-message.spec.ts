@@ -239,7 +239,7 @@ describe('extra-token', () => {
 				reason: 'extra-token',
 				partName: 'C',
 			}),
-		).toBe('Found extra C "RAW". the C part of A expects B (REF)');
+		).toBe('Found extra C "RAW". The C part of A expects B (REF)');
 	});
 });
 
@@ -283,7 +283,7 @@ describe('illegal-combination', () => {
 				reason: 'illegal-combination',
 				partName: 'C',
 			}),
-		).toBe('Found an illegal combination. the C part of A expects B (REF)');
+		).toBe('Found an illegal combination. The C part of A expects B (REF)');
 	});
 });
 
@@ -371,7 +371,7 @@ describe('missing-token', () => {
 				reason: 'missing-token',
 				partName: 'C',
 			}),
-		).toBe('Missing the C part. the C part of A needs B (REF)');
+		).toBe('Missing the C part. The C part of A needs B (REF)');
 	});
 });
 
@@ -415,7 +415,7 @@ describe('unexpected-comma', () => {
 				reason: 'unexpected-comma',
 				partName: 'C',
 			}),
-		).toBe('Found unexpected comma. the C part of A expects B (REF)');
+		).toBe('Found unexpected comma. The C part of A expects B (REF)');
 	});
 });
 
@@ -459,7 +459,7 @@ describe('unexpected-newline', () => {
 				reason: 'unexpected-newline',
 				partName: 'C',
 			}),
-		).toBe('Found unexpected newline. the C part of A expects B (REF)');
+		).toBe('Found unexpected newline. The C part of A expects B (REF)');
 	});
 });
 
@@ -503,7 +503,7 @@ describe('unexpected-space', () => {
 				reason: 'unexpected-space',
 				partName: 'C',
 			}),
-		).toBe('Found unexpected whitespace. the C part of A expects B (REF)');
+		).toBe('Found unexpected whitespace. The C part of A expects B (REF)');
 	});
 });
 
@@ -592,5 +592,78 @@ describe('out-of-range-length-digit', () => {
 				partName: 'C',
 			}),
 		).toBe('the C part of A expects four or more digits and B (REF)');
+	});
+});
+
+describe('the content of a list', () => {
+	const list = 'the content of the list';
+
+	// The first sentence of a message is left as it is: the rule's context capitalizes it when it is reported.
+	test.each([
+		['extra-token', 'Found extra token "RAW". The content of the list expects B (REF)'],
+		['missing-comma', 'Missing a comma in the content of the list. It expects B (REF)'],
+		['missing-token', 'Missing a token. The content of the list needs B (REF)'],
+		['unexpected-token', 'the content of the list includes unexpected characters. It expects B (REF)'],
+	] as const)('is named once, not as a part of itself: %s', (reason, message) => {
+		expect(__createMessageValueExpected(t, 'A', 'B', { ref: 'REF', raw: 'RAW', reason, partName: list })).toBe(
+			message,
+		);
+	});
+});
+
+describe('a token missing from a list', () => {
+	test('with no expected value, is not what the list needs', () => {
+		expect(
+			__createMessageValueExpected(t, 'the content of the list', null, {
+				ref: 'REF',
+				raw: 'RAW',
+				reason: 'missing-token',
+				partName: 'the content of the list',
+			}),
+		).toBe('Missing a token (REF)');
+	});
+});
+
+describe('a missing comma', () => {
+	test('names a part that is not the content of a list as a part', () => {
+		expect(
+			__createMessageValueExpected(t, 'A', 'B', {
+				ref: 'REF',
+				raw: 'RAW',
+				reason: 'missing-comma',
+				partName: 'C',
+			}),
+		).toBe('Missing a comma in the C part. It expects B (REF)');
+	});
+});
+
+describe('the sentences of a message', () => {
+	test('each sentence after the first starts with a capital letter', () => {
+		expect(
+			__createMessageValueExpected(t, 'the "x" attribute', 'B', {
+				ref: 'REF',
+				raw: 'RAW',
+				reason: 'unexpected-comma',
+				candidate: 'C',
+			}),
+		).toBe('Found unexpected comma. The "x" attribute expects B. Did you mean "C"? (REF)');
+	});
+
+	test('the first sentence is left to the caller', () => {
+		expect(
+			__createMessageValueExpected(t, 'the "x" attribute', 'B', { ref: 'REF', raw: 'RAW', reason: 'typo' }),
+		).toBe('the "x" attribute expects B (REF)');
+	});
+
+	test('a following sentence of a locale whose script has no case is left as it is', () => {
+		expect(
+			__createMessageValueExpected(tJa, '属性「x」', 'B', { ref: 'REF', raw: 'RAW', reason: 'unexpected-comma' }),
+		).toBe('期待されないカンマが発見されました。属性「x」はBである必要があります (REF)');
+	});
+
+	test('a following sentence that starts with an untranslated lowercase word starts with a capital in any locale', () => {
+		expect(
+			__createMessageValueExpected(tJa, 'iframe', 'B', { ref: 'REF', raw: 'RAW', reason: 'unexpected-comma' }),
+		).toBe('期待されないカンマが発見されました。IframeはBである必要があります (REF)');
 	});
 });

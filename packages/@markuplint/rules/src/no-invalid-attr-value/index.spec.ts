@@ -34,7 +34,7 @@ test('[no-invalid-attr-value-003] complex type', async () => {
 			line: 1,
 			col: 32,
 			message:
-				'It includes unexpected characters. the "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-field)',
+				'It includes unexpected characters. The "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-field)',
 			raw: 'section-b',
 		},
 	]);
@@ -127,7 +127,7 @@ test('[no-invalid-attr-value-008] custom rule: type', async () => {
 			severity: 'error',
 			line: 1,
 			col: 41,
-			message: 'It includes unexpected characters. the "x-attr" attribute expects integer',
+			message: 'It includes unexpected characters. The "x-attr" attribute expects integer',
 			raw: 'abc',
 		},
 	]);
@@ -764,7 +764,7 @@ test('[no-invalid-attr-value-037] headingoffset with non-integer value is invali
 			line: 1,
 			col: 21,
 			message:
-				'It includes unexpected characters. the "headingoffset" attribute expects integer greater than or equal to 0 less than or equal to 8',
+				'It includes unexpected characters. The "headingoffset" attribute expects integer greater than or equal to 0 less than or equal to 8',
 			raw: 'abc',
 		},
 	]);
@@ -853,7 +853,7 @@ test('[no-invalid-attr-value-051] script type="speculationrules" is valid', asyn
 			line: 1,
 			col: 35,
 			message:
-				'It includes unexpected characters. the "xml:lang" attribute expects the BCP47 format (https://www.rfc-editor.org/info/bcp47)',
+				'It includes unexpected characters. The "xml:lang" attribute expects the BCP47 format (https://www.rfc-editor.org/info/bcp47)',
 			raw: 'not a tag!',
 		},
 	]);
@@ -1463,7 +1463,7 @@ test('[no-invalid-attr-value-128] a comma-separated policy list is invalid', asy
 		{
 			severity: 'error',
 			message:
-				'Found unexpected comma. the "content" attribute expects the Content Security Policy (a semicolon-separated list of directives) format (https://www.w3.org/TR/CSP3/#framework-policy)',
+				'Found unexpected comma. The "content" attribute expects the Content Security Policy (a semicolon-separated list of directives) format (https://www.w3.org/TR/CSP3/#framework-policy)',
 			line: 1,
 			col: 71,
 			raw: ',',
@@ -2068,7 +2068,7 @@ test('[no-invalid-attr-value-210] select autocomplete containing webauthn is rej
 			line: 1,
 			col: 66,
 			message:
-				'It includes unexpected characters. the "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-autocomplete-webauthn)',
+				'It includes unexpected characters. The "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-autocomplete-webauthn)',
 			raw: 'webauthn',
 		},
 	]);
@@ -2085,7 +2085,7 @@ test('[no-invalid-attr-value-211] input[type=hidden] autocomplete="on" is reject
 			line: 1,
 			col: 36,
 			message:
-				'It includes unexpected characters. the "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-anchor-mantle)',
+				'It includes unexpected characters. The "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-anchor-mantle)',
 			raw: 'on',
 		},
 	]);
@@ -2099,7 +2099,7 @@ test('[no-invalid-attr-value-212] input[type=hidden] autocomplete="off" is rejec
 			line: 1,
 			col: 36,
 			message:
-				'It includes unexpected characters. the "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-anchor-mantle)',
+				'It includes unexpected characters. The "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-anchor-mantle)',
 			raw: 'off',
 		},
 	]);
@@ -2115,7 +2115,7 @@ test('[no-invalid-attr-value-213] input[TYPE=HIDDEN] autocomplete="on" is reject
 			line: 1,
 			col: 36,
 			message:
-				'It includes unexpected characters. the "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-anchor-mantle)',
+				'It includes unexpected characters. The "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-anchor-mantle)',
 			raw: 'on',
 		},
 	]);
@@ -2174,7 +2174,7 @@ test('[no-invalid-attr-value-220] HTML: allowAttrs checks the value of the name 
 		severity: 'error',
 		line: 1,
 		col: 14,
-		message: 'It includes unexpected characters. the "X-ATTR" attribute expects integer',
+		message: 'It includes unexpected characters. The "X-ATTR" attribute expects integer',
 		raw: 'a',
 	};
 	expect(
@@ -2195,7 +2195,7 @@ test('[no-invalid-attr-value-220] HTML: allowAttrs checks the value of the name 
 			})
 		).violations,
 	).toStrictEqual([
-		{ ...violation, message: 'It includes unexpected characters. the "x-attr" attribute expects integer' },
+		{ ...violation, message: 'It includes unexpected characters. The "x-attr" attribute expects integer' },
 	]);
 	expect(
 		(await mlRuleTest(rule, '<div X-ATTR="1"></div>', { rule: { options: { allowAttrs: { 'x-attr': 'Int' } } } }))
@@ -2245,7 +2245,7 @@ test('[no-invalid-attr-value-223] JSX: allowAttrs folds the name on an HTML elem
 			severity: 'error',
 			line: 1,
 			col: 14,
-			message: 'It includes unexpected characters. the "X-ATTR" attribute expects integer',
+			message: 'It includes unexpected characters. The "X-ATTR" attribute expects integer',
 			raw: 'a',
 		},
 	]);
@@ -2273,7 +2273,7 @@ test('[no-invalid-attr-value-224] JSX: allowAttrs keeps the name as written on a
 			severity: 'error',
 			line: 1,
 			col: 14,
-			message: 'It includes unexpected characters. the "X-ATTR" attribute expects integer',
+			message: 'It includes unexpected characters. The "X-ATTR" attribute expects integer',
 			raw: 'a',
 		},
 	]);
@@ -2287,7 +2287,7 @@ test('[no-invalid-attr-value-309] link: imagesizes does not accept "auto"', asyn
 	const link = (sizes: string) =>
 		`<link rel="preload" as="image" href="a.png" imagesrcset="a.png 480w" imagesizes="${sizes}">`;
 	const message =
-		'It includes unexpected characters. the "imagesizes" attribute expects the source size list without "auto" format (https://html.spec.whatwg.org/multipage/images.html#sizes-attributes)';
+		'It includes unexpected characters. The "imagesizes" attribute expects the source size list without "auto" format (https://html.spec.whatwg.org/multipage/images.html#sizes-attributes)';
 	expect((await mlRuleTest(rule, link('100vw'))).violations).toStrictEqual([]);
 	expect((await mlRuleTest(rule, link('auto'))).violations).toStrictEqual([
 		{ severity: 'error', line: 1, col: 82, message, raw: 'auto' },
@@ -2454,7 +2454,7 @@ test('[no-invalid-attr-value-239] input[type=email][multiple] reports the addres
 			line: 1,
 			col: 51,
 			message:
-				'The "value" attribute expects comma-separated list. the content of the list expects the email address format (https://html.spec.whatwg.org/multipage/input.html#valid-e-mail-address)',
+				'The "value" attribute expects comma-separated list. The content of the list expects the email address format (https://html.spec.whatwg.org/multipage/input.html#valid-e-mail-address)',
 			raw: 'not-an-email',
 		},
 	]);
@@ -2534,7 +2534,7 @@ test('[no-invalid-attr-value-245] input[type=number] still reports a whitespace-
 			severity: 'error',
 			line: 1,
 			col: 29,
-			message: 'It includes unexpected characters. the "value" attribute expects float',
+			message: 'It includes unexpected characters. The "value" attribute expects float',
 			raw: ' ',
 		},
 	]);
@@ -2826,7 +2826,7 @@ test('[no-invalid-attr-value-266] audio and video: controlslist takes the tokens
 			line: 1,
 			col: 33,
 			message:
-				'The "controlslist" attribute expects space-separated list. the content of the list expects either "nodownload", "nofullscreen", "noremoteplayback"',
+				'The "controlslist" attribute expects space-separated list. The content of the list expects either "nodownload", "nofullscreen", "noremoteplayback"',
 			raw: 'nothing',
 		},
 	]);
@@ -3265,7 +3265,7 @@ test('[no-invalid-attr-value-311] a part of a value after a character reference 
 			severity: 'error',
 			line: 1,
 			col: 42,
-			message: 'The "blocking" attribute expects space-separated list. the content of the list expects render',
+			message: 'The "blocking" attribute expects space-separated list. The content of the list expects render',
 			raw: 'bogus',
 		},
 	]);
@@ -3306,7 +3306,7 @@ test('[no-invalid-attr-value-314] a navigable target keyword is compared ASCII c
 			line: 1,
 			col: 21,
 			message:
-				'It includes unexpected characters. the "target" attribute expects either "_blank", "_self", "_parent", "_top", "navigable target name". Did you mean "_blank"? (https://html.spec.whatwg.org/multipage/document-sequences.html#valid-navigable-target-name-or-keyword)',
+				'It includes unexpected characters. The "target" attribute expects either "_blank", "_self", "_parent", "_top", "navigable target name". Did you mean "_blank"? (https://html.spec.whatwg.org/multipage/document-sequences.html#valid-navigable-target-name-or-keyword)',
 			raw: '_blan\u212A',
 		},
 	]);
@@ -3949,7 +3949,7 @@ test('[no-invalid-attr-value-333] the csp attribute of iframe is one serialized 
 		{
 			severity: 'error',
 			message:
-				'Found unexpected comma. the "csp" attribute expects the serialized Content Security Policy format (https://w3c.github.io/webappsec-cspee/#iframe-csp-valid-attribute-value)',
+				'Found unexpected comma. The "csp" attribute expects the serialized Content Security Policy format (https://w3c.github.io/webappsec-cspee/#iframe-csp-valid-attribute-value)',
 			line: 1,
 			col: 31,
 			raw: ',',
@@ -4037,7 +4037,7 @@ test('[no-invalid-attr-value-335] the connectionallowlist attribute of iframe is
 		{
 			severity: 'error',
 			message:
-				'It includes unexpected characters. the "connectionallowlist" attribute expects an inner list (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+				'It includes unexpected characters. The "connectionallowlist" attribute expects an inner list (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
 			line: 1,
 			col: 30,
 			raw: 'response-origin',
@@ -4050,7 +4050,7 @@ test('[no-invalid-attr-value-335] the connectionallowlist attribute of iframe is
 		{
 			severity: 'error',
 			message:
-				'It includes unexpected characters. the "connectionallowlist" attribute expects a URL pattern string or response-origin (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+				'It includes unexpected characters. The "connectionallowlist" attribute expects a URL pattern string or response-origin (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
 			line: 1,
 			col: 31,
 			raw: 'https://example.com/*',
@@ -4062,7 +4062,7 @@ test('[no-invalid-attr-value-335] the connectionallowlist attribute of iframe is
 		{
 			severity: 'error',
 			message:
-				'Missing a token. the "connectionallowlist" attribute needs the structured header list of inner lists format (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+				'Missing a token. The "connectionallowlist" attribute needs the structured header list of inner lists format (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
 			line: 1,
 			col: 46,
 			raw: '',
@@ -4072,7 +4072,7 @@ test('[no-invalid-attr-value-335] the connectionallowlist attribute of iframe is
 		{
 			severity: 'error',
 			message:
-				'Missing a token. the "connectionallowlist" attribute needs an inner list (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+				'Missing a token. The "connectionallowlist" attribute needs an inner list (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
 			line: 1,
 			col: 30,
 			raw: '',
@@ -4100,7 +4100,7 @@ test('[no-invalid-attr-value-335] the connectionallowlist attribute of iframe is
 		{
 			severity: 'error',
 			message:
-				'It includes unexpected characters. the "connectionallowlist" attribute expects a token (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+				'It includes unexpected characters. The "connectionallowlist" attribute expects a token (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
 			line: 1,
 			col: 58,
 			raw: '"block"',
@@ -4217,7 +4217,7 @@ test('[no-invalid-attr-value-339] the attributes of model take the values that t
 			severity: 'error',
 			line: 1,
 			col: 15,
-			message: 'It includes unexpected characters. the "width" attribute expects non-negative integer',
+			message: 'It includes unexpected characters. The "width" attribute expects non-negative integer',
 			raw: '-1',
 		},
 	]);
@@ -4226,7 +4226,7 @@ test('[no-invalid-attr-value-339] the attributes of model take the values that t
 			severity: 'error',
 			line: 1,
 			col: 16,
-			message: 'It includes unexpected characters. the "height" attribute expects non-negative integer',
+			message: 'It includes unexpected characters. The "height" attribute expects non-negative integer',
 			raw: '1.5',
 		},
 	]);
@@ -4299,7 +4299,7 @@ test('[no-invalid-attr-value-340] the sandbox of fencedframe takes its own token
 			line: 1,
 			col: 23,
 			message:
-				'The "sandbox" attribute expects space-separated list. the content of the list expects either "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock", "allow-pointer-lock", "allow-popups", "allow-popups-to-escape-sandbox", "allow-presentation", "allow-same-origin", "allow-scripts", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols"',
+				'The "sandbox" attribute expects space-separated list. The content of the list expects either "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock", "allow-pointer-lock", "allow-popups", "allow-popups-to-escape-sandbox", "allow-presentation", "allow-same-origin", "allow-scripts", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols"',
 			raw: 'allow-storage-access-by-user-activation',
 		},
 	]);
@@ -4311,7 +4311,7 @@ test('[no-invalid-attr-value-340] the sandbox of fencedframe takes its own token
 			line: 1,
 			col: 37,
 			message:
-				'The "sandbox" attribute expects space-separated list. the content of the list is duplicated. It expects either "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock", "allow-pointer-lock", "allow-popups", "allow-popups-to-escape-sandbox", "allow-presentation", "allow-same-origin", "allow-scripts", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols"',
+				'The "sandbox" attribute expects space-separated list. The content of the list is duplicated. It expects either "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock", "allow-pointer-lock", "allow-popups", "allow-popups-to-escape-sandbox", "allow-presentation", "allow-same-origin", "allow-scripts", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols"',
 			raw: 'allow-scripts',
 		},
 	]);
@@ -4320,7 +4320,7 @@ test('[no-invalid-attr-value-340] the sandbox of fencedframe takes its own token
 			severity: 'error',
 			line: 1,
 			col: 21,
-			message: 'It includes unexpected characters. the "width" attribute expects non-negative integer',
+			message: 'It includes unexpected characters. The "width" attribute expects non-negative integer',
 			raw: '-1',
 		},
 	]);
@@ -4329,7 +4329,7 @@ test('[no-invalid-attr-value-340] the sandbox of fencedframe takes its own token
 			severity: 'error',
 			line: 1,
 			col: 22,
-			message: 'It includes unexpected characters. the "height" attribute expects non-negative integer',
+			message: 'It includes unexpected characters. The "height" attribute expects non-negative integer',
 			raw: '-1',
 		},
 	]);
@@ -4368,7 +4368,7 @@ test('[no-invalid-attr-value-341] the sandbox of iframe takes allow-top-navigati
 			line: 1,
 			col: 18,
 			message:
-				'The "sandbox" attribute expects space-separated list. the content of the list expects either "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock", "allow-pointer-lock", "allow-popups", "allow-popups-to-escape-sandbox", "allow-presentation", "allow-same-origin", "allow-scripts", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols"',
+				'The "sandbox" attribute expects space-separated list. The content of the list expects either "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock", "allow-pointer-lock", "allow-popups", "allow-popups-to-escape-sandbox", "allow-presentation", "allow-same-origin", "allow-scripts", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols"',
 			raw: 'allow-custom-protocols-navigation',
 		},
 	]);
@@ -4385,7 +4385,7 @@ test('[no-invalid-attr-value-341] the sandbox of iframe takes allow-top-navigati
 			line: 1,
 			col: 39,
 			message:
-				'The "sandbox" attribute expects space-separated list. Found an illegal combination. the content of the list expects "allow-top-navigation-by-user-activation" to be absent when "allow-top-navigation" is present',
+				'The "sandbox" attribute expects space-separated list. Found an illegal combination. The content of the list expects "allow-top-navigation-by-user-activation" to be absent when "allow-top-navigation" is present',
 			raw: 'allow-top-navigation-by-user-activation',
 		},
 	]);
@@ -4398,7 +4398,7 @@ test('[no-invalid-attr-value-341] the sandbox of iframe takes allow-top-navigati
 			line: 1,
 			col: 18,
 			message:
-				'The "sandbox" attribute expects space-separated list. Found an illegal combination. the content of the list expects "allow-top-navigation-to-custom-protocols" to be absent when "allow-popups" is present',
+				'The "sandbox" attribute expects space-separated list. Found an illegal combination. The content of the list expects "allow-top-navigation-to-custom-protocols" to be absent when "allow-popups" is present',
 			raw: 'allow-top-navigation-to-custom-protocols',
 		},
 	]);
@@ -4415,7 +4415,7 @@ test('[no-invalid-attr-value-341] the sandbox of iframe takes allow-top-navigati
 			line: 1,
 			col: 39,
 			message:
-				'The "sandbox" attribute expects space-separated list. Found an illegal combination. the content of the list expects "allow-top-navigation-by-user-activation" to be absent when "allow-top-navigation" is present',
+				'The "sandbox" attribute expects space-separated list. Found an illegal combination. The content of the list expects "allow-top-navigation-by-user-activation" to be absent when "allow-top-navigation" is present',
 			raw: 'allow-top-navigation-by-user-activation',
 		},
 	]);
@@ -4440,7 +4440,7 @@ test('[no-invalid-attr-value-341] the sandbox of iframe takes allow-top-navigati
 			line: 1,
 			col: 39,
 			message:
-				'The "sandbox" attribute expects space-separated list. Found an illegal combination. the content of the list expects "allow-top-navigation-to-custom-protocols" to be absent when "allow-top-navigation" is present',
+				'The "sandbox" attribute expects space-separated list. Found an illegal combination. The content of the list expects "allow-top-navigation-to-custom-protocols" to be absent when "allow-top-navigation" is present',
 			raw: 'allow-top-navigation-to-custom-protocols',
 		},
 	]);
@@ -4573,3 +4573,25 @@ test('[no-invalid-attr-value-343] the keywords of an SVG attribute defined with 
 	// A presentation attribute, checked by the grammar of its CSS property.
 	expect((await mlRuleTest(rule, '<svg><path fill-rule="EVENODD"/></svg>')).violations).toStrictEqual([]);
 });
+
+// > externalResourcesRequired = "false | true"
+// @see https://www.w3.org/TR/SVG11/struct.html#ExternalResourcesRequiredAttribute
+// SVG 2 removed the attribute, and its values are still checked against the only definition left.
+test.each([
+	['<svg><clipPath externalResourcesRequired="maybe"></clipPath></svg>', 43],
+	['<svg><filter externalResourcesRequired="maybe"></filter></svg>', 41],
+	['<svg><feImage externalResourcesRequired="maybe"></feImage></svg>', 42],
+] as const)(
+	'[no-invalid-attr-value-344] the value of the obsolete externalResourcesRequired is still checked: %s',
+	async (html, col) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message: 'The "externalResourcesRequired" attribute expects either "true", "false"',
+				raw: 'maybe',
+			},
+		]);
+	},
+);

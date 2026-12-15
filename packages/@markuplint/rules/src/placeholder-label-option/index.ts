@@ -125,7 +125,7 @@ function displaySize(
  *
  * Following the algorithm literally, an `option` found while descending is
  * appended and its subtree is skipped; so are the subtrees of a nested `select`,
- * `hr` or `datalist`, and of an `optgroup` that has an `optgroup` ancestor below
+ * `hr`, `datalist` or `selectedcontent`, and of an `optgroup` that has an `optgroup` ancestor below
  * the select. Any other element, such as the wrapper that a customizable select
  * allows, is looked through.
  *
@@ -146,7 +146,8 @@ function firstOption(
 			}
 			case 'select':
 			case 'hr':
-			case 'datalist': {
+			case 'datalist':
+			case 'selectedcontent': {
 				continue;
 			}
 			case 'optgroup': {

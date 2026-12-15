@@ -56744,6 +56744,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -57028,6 +57029,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -57097,6 +57099,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -57361,7 +57364,8 @@
 						"enum": ["true", "false"],
 						"caseInsensitive": false
 					},
-					"defaultValue": "false"
+					"defaultValue": "false",
+					"obsolete": true
 				}
 			},
 			"cite": "https://drafts.csswg.org/css-masking-1/#ClipPathElement"
@@ -57523,6 +57527,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -57634,6 +57639,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -59513,7 +59519,8 @@
 						"caseInsensitive": false,
 						"disallowToSurroundBySpaces": false
 					},
-					"defaultValue": "false"
+					"defaultValue": "false",
+					"obsolete": true
 				},
 				"fetchpriority": {
 					"nonStandard": true,
@@ -60539,7 +60546,8 @@
 						"caseInsensitive": false,
 						"disallowToSurroundBySpaces": false
 					},
-					"defaultValue": "false"
+					"defaultValue": "false",
+					"obsolete": true
 				},
 				"filterRes": {
 					"type": "<number-optional-number>",
@@ -61935,6 +61943,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -62102,6 +62111,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -62425,6 +62435,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -62586,6 +62597,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -62775,6 +62787,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -63206,6 +63219,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -63498,6 +63512,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -63595,6 +63610,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -63636,6 +63652,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -63759,6 +63776,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -64528,6 +64546,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",

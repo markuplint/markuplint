@@ -7,10 +7,16 @@
  * element once with each of its attributes, and each element once with each role that it permits, is
  * what puts a rule in front of those places.
  *
- * The documents are written from the data as it is, **once**, and committed: a change of the data does not
- * change them, so a change of how the data is read stays visible as a change of what the rules say about
- * the same documents. Writing them again is a decision to widen what is reached (for an element that the
- * data has since got), and the records are written again with them.
+ * The documents are committed, and `coverage.spec.ts` fails when they are not what the data of the commit gives:
+ * a change of the data (an element, an attribute or a role added or removed, a content model that puts an element
+ * somewhere else) changes the documents in the same change, and the records are written again from them, so no
+ * element, attribute of its own or role of the data goes unrecorded. Which global attributes an element selects is
+ * not written into the documents; `test/structure.spec.mjs` of `@markuplint/html-spec` holds what it can of those.
+ * The documents are written first and the records after, in two runs:
+ * `npx vitest run scripts/spec-baseline/coverage -u`, then `npx vitest run scripts/spec-baseline/diagnostics -u`
+ * (`diagnostics.spec.ts` reads the documents when it is loaded, which one run of both does before `coverage.spec.ts`
+ * has written them). A change of how the data is read leaves the documents as they are, and stays visible as a
+ * change of what the rules say about the same documents.
  *
  * Where an element goes is found from the data: a flow element goes in the body, and any other
  * in the nearest element whose content model names it, up to one that goes in the body (a table cell in a row in a

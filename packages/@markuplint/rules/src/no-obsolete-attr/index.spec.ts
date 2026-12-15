@@ -286,3 +286,24 @@ test('[no-obsolete-attr-017] the obsolete attributes on the discard element are 
 		{ severity: 'error', line: 1, col: 49, message: 'The "xlink:type" attribute is obsolete', raw: 'xlink:type' },
 	]);
 });
+
+// > Removed the ‘externalResourcesRequired’ attribute.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+test.each([
+	['<svg><clipPath externalResourcesRequired="false"></clipPath></svg>', 16],
+	['<svg><filter externalResourcesRequired="false"></filter></svg>', 14],
+	['<svg><feImage externalResourcesRequired="false"></feImage></svg>', 15],
+] as const)(
+	'[no-obsolete-attr-018] externalResourcesRequired is obsolete on the SVG 2 elements that SVG 1.1 gave it: %s',
+	async (html, col) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message: 'The "externalResourcesRequired" attribute is obsolete',
+				raw: 'externalResourcesRequired',
+			},
+		]);
+	},
+);
