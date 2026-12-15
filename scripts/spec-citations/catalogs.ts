@@ -155,7 +155,7 @@ function track(keys: readonly string[], issue: number): CatalogTracked[] {
 }
 
 /** The gaps that issues of markuplint track. */
-export const CATALOG_TRACKED: readonly CatalogTracked[] = [...track(['model'], 5150), ...track(['fencedframe'], 5151)];
+export const CATALOG_TRACKED: readonly CatalogTracked[] = [...track(['fencedframe'], 5151)];
 
 /** Where the extracts of webref are read from: the branch that its crawler publishes to. */
 export const WEBREF_BASE = 'https://raw.githubusercontent.com/w3c/webref/main/ed/';
