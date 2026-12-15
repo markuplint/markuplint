@@ -173,3 +173,7 @@ test('[no-empty-palpable-content-012] the capability elements draw their own con
 		).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-empty-palpable-content-013] the install element is drawn by the user agent, so it is not empty', async () => {
+	expect((await mlRuleTest(rule, '<div><install></install></div>')).violations).toStrictEqual([]);
+});
