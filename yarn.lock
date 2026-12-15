@@ -811,6 +811,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@commitizen/config@npm:1.0.1":
+  version: 1.0.1
+  resolution: "@commitizen/config@npm:1.0.1"
+  dependencies:
+    strip-json-comments: "npm:^5.1.0"
+  checksum: 10c0/46d28e61073c4cf7880a03e1a94eabdbfff5c9a245f16f84cbef0687432742ca35221b3fc0b090744fa9bad2244bf2f2080eb0e9192cddb8417e31084b398dfd
+  languageName: node
+  linkType: hard
+
 "@commitlint/cli@npm:21.3.0":
   version: 21.3.0
   resolution: "@commitlint/cli@npm:21.3.0"
@@ -6784,7 +6793,25 @@ __metadata:
   languageName: node
   linkType: hard
 
-"commitizen@npm:4.3.2, commitizen@npm:^4.0.3":
+"commitizen@npm:6.0.0":
+  version: 6.0.0
+  resolution: "commitizen@npm:6.0.0"
+  dependencies:
+    "@commitizen/config": "npm:1.0.1"
+    cachedir: "npm:2.4.0"
+    dedent: "npm:1.7.2"
+    detect-indent: "npm:7.0.2"
+    inquirer: "npm:8.2.7"
+    minimist: "npm:1.2.8"
+  bin:
+    commitizen: bin/commitizen
+    cz: bin/git-cz
+    git-cz: bin/git-cz
+  checksum: 10c0/f7983d05246cbea18420a2a210726315a9df4ddd7bc7fd3bc8ffa0b31c7d74f1c1dfce53d85270230d73147f29ffd46f75eb465c57e5e2860e48ea54de817c9e
+  languageName: node
+  linkType: hard
+
+"commitizen@npm:^4.0.3":
   version: 4.3.2
   resolution: "commitizen@npm:4.3.2"
   dependencies:
@@ -11185,7 +11212,7 @@ __metadata:
     "@commitlint/config-conventional": "npm:21.3.0"
     "@commitlint/config-lerna-scopes": "npm:21.3.0"
     cheerio: "npm:1.2.0"
-    commitizen: "npm:4.3.2"
+    commitizen: "npm:6.0.0"
     cz-conventional-changelog: "npm:3.3.0"
     eslint-plugin-regexp: "npm:3.3.3"
     husky: "npm:9.1.7"
@@ -15604,7 +15631,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"strip-json-comments@npm:5.1.0, strip-json-comments@npm:^5.0.3":
+"strip-json-comments@npm:5.1.0, strip-json-comments@npm:^5.0.3, strip-json-comments@npm:^5.1.0":
   version: 5.1.0
   resolution: "strip-json-comments@npm:5.1.0"
   checksum: 10c0/71d4d692bc5fd3a717787cfeae7cd0468c0607c2dd22c0e7ffbafad1bc71aa14c8f817cdcf6d0e217b670d386ce8f1451391fc4e880a3cd46b8f562b4c58aa34
