@@ -115,6 +115,11 @@ export const CATALOG_EXCEPTIONS: readonly CatalogException[] = [
 		'https://w3c.github.io/svgwg/specs/animations/#AnimateMotionElement',
 	),
 	...except(
+		['svg:discard[onbegin]', 'svg:discard[onend]', 'svg:discard[onrepeat]'],
+		'SVG 2 gives the animation event attributes to the animation elements (15.8.1; `animate`, `animateMotion`, `animateTransform` and `set`, as SVG Animations names them), which "have no effect on other elements" (15.2.1, #RelationshipWithUIEVENTS). The `for` of the definition also names `discard`, which neither SVG 2 nor SVG Animations defines any more; SVG Tiny 1.2, which the data follows for `discard`, gives it none of them, and no shipping browser implements the element (BCD `api.SVGDiscardElement`: removed in Chrome 81 and Firefox 139).',
+		'https://w3c.github.io/svgwg/svg2-draft/interact.html#AnimationEvents',
+	),
+	...except(
 		[
 			'svg:feComponentTransfer[amplitude]',
 			'svg:feComponentTransfer[exponent]',
@@ -179,7 +184,6 @@ export const CATALOG_TRACKED: readonly CatalogTracked[] = [
 		],
 		5152,
 	),
-	...track(['svg:discard[onbegin]', 'svg:discard[onend]', 'svg:discard[onrepeat]'], 5153),
 	...track(['svg:feBlend[no-composite]'], 5154),
 	...track(['iframe[connectionAllowlist]'], 5155),
 	...track(['mml:maction[actiontype]', 'mml:maction[selection]'], 5156),

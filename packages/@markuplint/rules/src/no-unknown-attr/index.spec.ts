@@ -1294,3 +1294,50 @@ test('[no-unknown-attr-068] React: framework attributes from #extends are known 
 		},
 	]);
 });
+
+test('[no-unknown-attr-069] SVG: the animation event attributes belong to the animation elements, not to discard', async () => {
+	// > Below are the definitions for the animation event attributes. These can be specified on the animation elements.
+	// @see https://w3c.github.io/svgwg/svg2-draft/interact.html#AnimationEvents
+	// > The event attributes for these animation events have no effect on other elements.
+	// @see https://w3c.github.io/svgwg/svg2-draft/interact.html#RelationshipWithUIEVENTS
+	// `discard`, which the `for` of the definition also names (as webref extracts it), is defined by neither SVG 2
+	// nor SVG Animations any more.
+	for (const name of ['animate', 'animateMotion', 'animateTransform', 'set']) {
+		const html = `<svg><${name} onbegin="a()" onend="b()" onrepeat="c()"></${name}></svg>`;
+		expect((await mlRuleTest(rule, html)).violations, name).toStrictEqual([]);
+	}
+	expect((await mlRuleTest(rule, '<svg><rect onbegin="a()"></rect></svg>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 12,
+			message: 'The "onbegin" attribute is disallowed. Did you mean "onseeking"?',
+			raw: 'onbegin',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<svg><discard onbegin="a()" onend="b()" onrepeat="c()"></discard></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 15,
+			message: 'The "onbegin" attribute is disallowed. Did you mean "begin"?',
+			raw: 'onbegin',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 29,
+			message: 'The "onend" attribute is disallowed',
+			raw: 'onend',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 41,
+			message: 'The "onrepeat" attribute is disallowed',
+			raw: 'onrepeat',
+		},
+	]);
+});
