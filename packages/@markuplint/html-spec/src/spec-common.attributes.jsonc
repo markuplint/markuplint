@@ -286,9 +286,15 @@
 			"sameValueAs": "lang"
 		},
 		// https://html.spec.whatwg.org/multipage/dom.html#global-attributes:attr-xml-space
+		// The values are matched exactly, as XML matches an enumerated attribute:
+		// @see https://www.w3.org/TR/xml/#sec-attribute-types
+		// > Values of this type MUST match one of the Nmtoken tokens in the declaration.
+		// @see https://www.w3.org/TR/xml/#dt-match
+		// > No case folding is performed.
 		"xml:space": {
 			"type": {
-				"enum": ["default", "preserve"]
+				"enum": ["default", "preserve"],
+				"caseInsensitive": false
 			},
 			"defaultValue": "default"
 		},
@@ -1200,9 +1206,19 @@
 			"ineffective": ":not(:root)"
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/struct.html#WhitespaceProcessingXMLSpaceAttribute
+		//
+		// > The only possible values are the strings 'default' and 'preserve', without white space.
+		//
+		// Not a CSS grammar, so not ASCII case-insensitive as the SVG keywords are: the values are matched exactly, as
+		// XML matches an enumerated attribute.
+		// @see https://www.w3.org/TR/xml/#sec-attribute-types
+		// > Values of this type MUST match one of the Nmtoken tokens in the declaration.
+		// @see https://www.w3.org/TR/xml/#dt-match
+		// > No case folding is performed.
 		"xml:space": {
 			"type": {
-				"enum": ["default", "preserve"]
+				"enum": ["default", "preserve"],
+				"caseInsensitive": false
 			},
 			"defaultValue": "default",
 			"deprecated": true
@@ -2121,9 +2137,15 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/changes.html#linking
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
+		// The values are XML strings, matched exactly:
+		// @see https://www.w3.org/TR/xlink11/#link-types
+		// > If a value is supplied for the type attribute, its value must be one of "simple", "extended", "locator", "arc", "resource", "title", or "none".
+		// @see https://www.w3.org/TR/xml/#dt-match
+		// > No case folding is performed.
 		"xlink:type": {
 			"type": {
-				"enum": ["simple"]
+				"enum": ["simple"],
+				"caseInsensitive": false
 			},
 			"defaultValue": "simple",
 			"obsolete": true
@@ -2142,9 +2164,15 @@
 		},
 		// https://w3c.github.io/svgwg/svg2-draft/changes.html#linking
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
+		// The values are XML strings, matched exactly:
+		// @see https://www.w3.org/TR/xlink11/#show-att
+		// > If a value is supplied for a show attribute, it must be one of the values "new", "replace", "embed", "other", and "none".
+		// @see https://www.w3.org/TR/xml/#dt-match
+		// > No case folding is performed.
 		"xlink:show": {
 			"type": {
-				"enum": ["new", "replace", "embed", "other", "none"]
+				"enum": ["new", "replace", "embed", "other", "none"],
+				"caseInsensitive": false
 			},
 			"defaultValue": "replace",
 			"obsolete": true
