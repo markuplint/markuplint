@@ -1438,22 +1438,44 @@ test('[no-invalid-attr-value-127] an empty policy is valid', async () => {
 	expect(violations).toStrictEqual([]);
 });
 
-test('[no-invalid-attr-value-128] a comma-separated policy list is valid', async () => {
+test('[no-invalid-attr-value-128] a comma-separated policy list is invalid', async () => {
 	// Fixture: html/elements/meta/content-security-policy/csp-policy-list-isvalid.html
+	// > Let policy be the result of executing Content Security Policy's parse a serialized Content Security Policy algorithm on the meta element's content attribute's value, with a source of "meta", and a disposition of "enforce".
+	// @see https://html.spec.whatwg.org/multipage/semantics.html#attr-meta-http-equiv-content-security-policy
 	const { violations } = await mlRuleTest(
 		rule,
 		'<meta http-equiv="content-security-policy" content="default-src \'self\', script-src \'unsafe-inline\'">',
 	);
-	expect(violations).toStrictEqual([]);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'Found unexpected comma. the "content" attribute expects the Content Security Policy (a semicolon-separated list of directives) format (https://www.w3.org/TR/CSP3/#framework-policy)',
+			line: 1,
+			col: 71,
+			raw: ',',
+		},
+	]);
 });
 
-test('[no-invalid-attr-value-129] the sandbox directive with recognized tokens is valid', async () => {
+test('[no-invalid-attr-value-129] the sandbox directive is invalid in meta', async () => {
 	// Fixture: html/elements/meta/content-security-policy/csp-sandbox-isvalid.html
+	// > For meta elements with an http-equiv attribute in the Content security policy state, the content attribute must have a value consisting of a valid Content Security Policy, but must not contain any report-uri, frame-ancestors, or sandbox directives.
+	// @see https://html.spec.whatwg.org/multipage/semantics.html#attr-meta-http-equiv-content-security-policy
 	const { violations } = await mlRuleTest(
 		rule,
 		'<meta http-equiv="content-security-policy" content="sandbox allow-forms allow-popups allow-scripts">',
 	);
-	expect(violations).toStrictEqual([]);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'The directive-name part of the "content" attribute expects a directive other than report-uri, frame-ancestors and sandbox (https://www.w3.org/TR/CSP3/#framework-policy)',
+			line: 1,
+			col: 53,
+			raw: 'sandbox',
+		},
+	]);
 });
 
 test('[no-invalid-attr-value-130] trusted-types with allow-duplicates is valid', async () => {

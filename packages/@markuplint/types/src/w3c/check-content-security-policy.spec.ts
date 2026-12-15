@@ -27,12 +27,12 @@ describe('valid per CSP3 §4 "Framework" serialized-policy grammar', () => {
 		);
 	});
 
-	test('sandbox with no tokens: "sandbox"', () => {
-		expect(check('sandbox').matched).toBe(true);
+	test('sandbox with no tokens is not allowed in meta: "sandbox"', () => {
+		expect(check('sandbox').matched).toBe(false);
 	});
 
-	test('sandbox with tokens: "sandbox allow-forms allow-popups allow-scripts"', () => {
-		expect(check('sandbox allow-forms allow-popups allow-scripts').matched).toBe(true);
+	test('sandbox with tokens is not allowed in meta: "sandbox allow-forms allow-popups allow-scripts"', () => {
+		expect(check('sandbox allow-forms allow-popups allow-scripts').matched).toBe(false);
 	});
 
 	test('require-trusted-types-for: "require-trusted-types-for \'script\'"', () => {
@@ -79,8 +79,8 @@ describe('valid per CSP3 §4 "Framework" serialized-policy grammar', () => {
 		expect(check('trusted-types').matched).toBe(true);
 	});
 
-	test('report-uri accepts any value (grammar not further validated)', () => {
-		expect(check('report-uri /csp-report-endpoint').matched).toBe(true);
+	test('report-uri is not allowed in meta', () => {
+		expect(check('report-uri /csp-report-endpoint').matched).toBe(false);
 	});
 
 	test('report-to accepts any value (grammar not further validated)', () => {
@@ -91,20 +91,34 @@ describe('valid per CSP3 §4 "Framework" serialized-policy grammar', () => {
 		expect(check("webrtc 'allow'").matched).toBe(true);
 	});
 
-	test("comma-separated policy list: \"default-src 'self', script-src 'unsafe-inline'\"", () => {
-		expect(check("default-src 'self', script-src 'unsafe-inline'").matched).toBe(true);
+	test("a comma-separated policy list is not one policy: \"default-src 'self', script-src 'unsafe-inline'\"", () => {
+		expect(check("default-src 'self', script-src 'unsafe-inline'").matched).toBe(false);
 	});
 
-	test('comma-separated policy list with repeated directive across policies', () => {
-		expect(check("default-src 'none', default-src 'self', script-src 'unsafe-inline'").matched).toBe(true);
+	test('a comma-separated policy list with repeated directive across policies is not one policy', () => {
+		expect(check("default-src 'none', default-src 'self', script-src 'unsafe-inline'").matched).toBe(false);
 	});
 
-	test('a realistic multi-directive policy', () => {
+	test('white space other than SPACE between tokens: TAB, LF, FF and CR', () => {
+		// > required-ascii-whitespace = 1*( %x09 / %x0A / %x0C / %x0D / %x20 )
+		// @see https://www.w3.org/TR/CSP3/#framework-infrastructure
+		expect(check("default-src 'self'\n\timg-src https:;\r\nstyle-src\f'self'").matched).toBe(true);
+	});
+
+	test('a realistic multi-directive policy without frame-ancestors', () => {
+		expect(
+			check(
+				"default-src 'none'; base-uri 'none'; script-src 'strict-dynamic' 'nonce-VVz1fXT3a0vl40s51oUfepWP2SS22WWFPA+HKdp5dUE=' https: 'unsafe-inline'; style-src 'self' 'nonce-VVz1fXT3a0vl40s51oUfepWP2SS22WWFPA+HKdp5dUE='; img-src 'self'; object-src 'none'; connect-src 'self'; frame-src 'none'; manifest-src 'self'; form-action 'self'; font-src 'self'; require-trusted-types-for 'script'; upgrade-insecure-requests",
+			).matched,
+		).toBe(true);
+	});
+
+	test('a realistic multi-directive policy, which holds frame-ancestors that meta does not allow', () => {
 		expect(
 			check(
 				"default-src 'none'; base-uri 'none'; frame-ancestors 'self'; script-src 'strict-dynamic' 'nonce-VVz1fXT3a0vl40s51oUfepWP2SS22WWFPA+HKdp5dUE=' https: 'unsafe-inline'; style-src 'self' 'nonce-VVz1fXT3a0vl40s51oUfepWP2SS22WWFPA+HKdp5dUE='; img-src 'self'; object-src 'none'; connect-src 'self'; frame-src 'none'; manifest-src 'self'; form-action 'self'; font-src 'self'; require-trusted-types-for 'script'; upgrade-insecure-requests",
 			).matched,
-		).toBe(true);
+		).toBe(false);
 	});
 });
 
@@ -136,7 +150,13 @@ describe('invalid per CSP3 §4 "Framework" serialized-policy grammar', () => {
 		expect(result.matched || result.reason).toBe('illegal-combination');
 	});
 
-	test('sandbox with an unrecognized token', () => {
+	test('a vertical tab is not white space in the grammar', () => {
+		const result = check("default-src\v'self'");
+		expect(result.matched).toBe(false);
+		expect(result.matched || result.reason).toBe('syntax-error');
+	});
+
+	test('sandbox with an unrecognized token: sandbox is not allowed in meta', () => {
 		const result = check('sandbox allow-nothing-such');
 		expect(result.matched).toBe(false);
 		expect(result.matched || result.reason).toBe('doesnt-exist-in-enum');
@@ -164,5 +184,33 @@ describe('invalid per CSP3 §4 "Framework" serialized-policy grammar', () => {
 		const result = check("default_src 'self'");
 		expect(result.matched).toBe(false);
 		expect(result.matched || result.reason).toBe('unexpected-token');
+	});
+});
+
+describe('the content of meta[http-equiv=content-security-policy] per HTML', () => {
+	// > Let policy be the result of executing Content Security Policy's parse a serialized Content Security Policy algorithm on the meta element's content attribute's value, with a source of "meta", and a disposition of "enforce".
+	//
+	// > For meta elements with an http-equiv attribute in the Content security policy state, the content attribute must have a value consisting of a valid Content Security Policy, but must not contain any report-uri, frame-ancestors, or sandbox directives.
+	// @see https://html.spec.whatwg.org/multipage/semantics.html#attr-meta-http-equiv-content-security-policy
+
+	test('one policy: a comma is not a policy separator', () => {
+		const result = check("default-src 'self', script-src 'unsafe-inline'");
+		expect(result).toMatchObject({ matched: false, reason: 'unexpected-comma', raw: ',', offset: 18 });
+	});
+
+	test.each([
+		['report-uri /csp-report-endpoint', 'report-uri'],
+		["frame-ancestors 'self'", 'frame-ancestors'],
+		['sandbox allow-forms', 'sandbox'],
+		['SANDBOX', 'SANDBOX'],
+	])('a directive that meta must not contain: %s', (value, name) => {
+		expect(check(`default-src 'self'; ${value}`)).toMatchObject({
+			matched: false,
+			reason: 'doesnt-exist-in-enum',
+			partName: 'directive-name',
+			raw: name,
+			offset: 20,
+			expects: [{ type: 'common', value: 'a directive other than report-uri, frame-ancestors and sandbox' }],
+		});
 	});
 });

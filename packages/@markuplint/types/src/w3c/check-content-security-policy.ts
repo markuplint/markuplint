@@ -30,8 +30,10 @@ const FETCH_DIRECTIVES = new Set([
 
 /**
  * Directives whose value is also a `serialized-source-list`: the fetch
- * directives, `base-uri`, `form-action`, and `frame-ancestors`. CSP3 §2.3.1
- * defines the grammar, and each directive's own section names it as its value:
+ * directives, `base-uri`, `form-action`, and `frame-ancestors` (which a `<meta>`
+ * policy must not contain, so its value is never reached; it stays here as the
+ * grammar CSP3 gives it). CSP3 §2.3.1 defines the grammar, and each
+ * directive's own section names it as its value:
  *
  * > A serialized source list is an ASCII string, consisting of a whitespace-delimited series of source expressions, adhering to the following ABNF grammar [RFC5234]:
  *
@@ -48,9 +50,10 @@ const NO_VALUE_DIRECTIVES = new Set(['upgrade-insecure-requests']);
 
 /**
  * Directives recognized by name, whose value grammar this checker does not
- * further validate (accepts anything, including empty): `report-uri` /
- * `report-to` (URI-reference list / single token) and `webrtc` (`'allow'` /
- * `'block'`), none of which are exercised by the nu-validator bench corpus.
+ * further validate (accepts anything, including empty): `report-to` (a single
+ * token) and `webrtc` (`'allow'` / `'block'`), none of which are exercised by
+ * the nu-validator bench corpus. `report-uri` is a registered name too, but a
+ * `<meta>` policy must not contain it, so its value is never reached.
  */
 const UNVALIDATED_VALUE_DIRECTIVES = new Set(['report-uri', 'report-to', 'webrtc']);
 
@@ -77,28 +80,15 @@ const KNOWN_DIRECTIVES = new Set([
 ]);
 
 /**
- * Mirrors the `sandbox` attribute's sandboxing-token enum in
- * `packages/@markuplint/html-spec/src/spec.iframe.jsonc`. Keep the two in
- * sync — there is no shared runtime source because `@markuplint/types` does
- * not depend on `@markuplint/html-spec`.
+ * Directives that the `content` of a `<meta>` CSP must not contain. The
+ * pragma removes them before it enforces the policy, and the authoring
+ * requirement names them:
  *
- * @see https://html.spec.whatwg.org/multipage/iframe-embed-object.html#attr-iframe-sandbox
+ * > For meta elements with an http-equiv attribute in the Content security policy state, the content attribute must have a value consisting of a valid Content Security Policy, but must not contain any report-uri, frame-ancestors, or sandbox directives.
+ *
+ * @see https://html.spec.whatwg.org/multipage/semantics.html#attr-meta-http-equiv-content-security-policy
  */
-const SANDBOX_TOKENS = new Set([
-	'allow-downloads',
-	'allow-forms',
-	'allow-modals',
-	'allow-orientation-lock',
-	'allow-pointer-lock',
-	'allow-popups',
-	'allow-popups-to-escape-sandbox',
-	'allow-presentation',
-	'allow-same-origin',
-	'allow-scripts',
-	'allow-top-navigation',
-	'allow-top-navigation-by-user-activation',
-	'allow-custom-protocols-navigation',
-]);
+const META_DISALLOWED_DIRECTIVES = new Set(['report-uri', 'frame-ancestors', 'sandbox']);
 
 /**
  * `source-expression` keyword-source alternatives, excluding `'none'`
@@ -155,11 +145,20 @@ const TRUSTED_TYPES_POLICY_NAME = /^[\w\-#=/@.%]+$/;
 const TRUSTED_TYPES_KEYWORDS = new Set(["'allow-duplicates'", "'none'"]);
 
 /**
- * `directive-value = *( %x09 / %x20-2B / %x2D-3A / %x3C-7E )`, i.e. HTAB or
- * printable ASCII. The full serialized policy (delimiters included) must be
- * ASCII by construction, since `,`/`;` fall inside `%x20-7E` too.
+ * A serialized CSP is ASCII white space and printable ASCII only:
+ *
+ * > directive-value      = *( required-ascii-whitespace / ( %x21-%x2B / %x2D-%x3A / %x3C-%x7E ) )
+ *
+ * > required-ascii-whitespace = 1*( %x09 / %x0A / %x0C / %x0D / %x20 )
+ *
+ * The delimiter `;` and the `,` that a value must not hold fall inside
+ * `%x20-7E` too. A vertical tab is not white space here, though `\s` would
+ * take it.
+ *
+ * @see https://www.w3.org/TR/CSP3/#framework-directives
+ * @see https://www.w3.org/TR/CSP3/#framework-infrastructure
  */
-const ASCII_ONLY = /[^\t\u0020-\u007E]/;
+const ASCII_ONLY = /[^\t\n\f\r\u0020-\u007E]/;
 
 /**
  * Splits `token` on every occurrence of the literal `delimiter`, returning
@@ -206,16 +205,26 @@ function trimToken(token: Readonly<Token>): Token {
 
 /**
  * Validates the `content` attribute value of
- * `<meta http-equiv="content-security-policy">` against the Content
- * Security Policy Level 3 `serialized-policy` grammar.
+ * `<meta http-equiv="content-security-policy">` as HTML requires it: one
+ * policy that matches the Content Security Policy Level 3 `serialized-policy`
+ * grammar (the term "valid Content Security Policy" links to it), without the
+ * `report-uri`, `frame-ancestors` and `sandbox` directives.
  *
- * Directive-value-specific grammars are only enforced for the directives
- * exercised by the nu-validator bench corpus (fetch directives + `base-uri`
- * / `form-action` / `frame-ancestors`, `sandbox`, `require-trusted-types-for`,
- * `trusted-types`, `upgrade-insecure-requests`); `report-uri` / `report-to` /
- * `webrtc` are recognized as registered directive names but their values are
- * not further validated.
+ * > For meta elements with an http-equiv attribute in the Content security policy state, the content attribute must have a value consisting of a valid Content Security Policy, but must not contain any report-uri, frame-ancestors, or sandbox directives.
  *
+ * Narrower than the grammar, an empty value, a leading `;` and white space
+ * around the policy and its directives are accepted: the parse trims them and
+ * applies the policy as written, so reporting them is left to a breaking
+ * release (#5190).
+ *
+ * Beyond the grammar, a directive name must be a registered one, and the
+ * value grammars of the directives exercised by the nu-validator bench corpus
+ * are enforced (fetch directives + `base-uri` / `form-action`,
+ * `require-trusted-types-for`, `trusted-types`, `upgrade-insecure-requests`);
+ * `report-to` / `webrtc` are recognized as registered directive names but
+ * their values are not further validated.
+ *
+ * @see https://html.spec.whatwg.org/multipage/semantics.html#attr-meta-http-equiv-content-security-policy
  * @see https://www.w3.org/TR/CSP3/#framework-policy
  * @see https://www.w3.org/TR/CSP3/#framework-directives
  * @see https://www.w3.org/TR/CSP3/#meta-element
@@ -238,26 +247,28 @@ export const checkContentSecurityPolicy: CustomSyntaxChecker = () =>
 		}
 
 		/**
-		 * The `<meta>` delivery algorithm strictly splits the attribute value
-		 * on "," to obtain a list of independently-parsed policies, mirroring
-		 * how multiple `Content-Security-Policy` HTTP header instances combine.
+		 * The pragma parses the value as one serialized CSP, not a list of
+		 * them: a `,` is not a delimiter, and `directive-value` excludes it.
 		 *
-		 * @see https://www.w3.org/TR/CSP3/#meta-element
+		 * > Let policy be the result of executing Content Security Policy's parse a serialized Content Security Policy algorithm on the meta element's content attribute's value, with a source of "meta", and a disposition of "enforce".
+		 *
+		 * @see https://html.spec.whatwg.org/multipage/semantics.html#attr-meta-http-equiv-content-security-policy
 		 */
-		const root = new Token(value, 0, value);
-		for (const policyToken of splitToken(root, ',')) {
-			const result = checkSerializedPolicy(policyToken);
-			if (!result.matched) return result;
+		const commaIndex = value.indexOf(',');
+		if (commaIndex !== -1) {
+			return new Token(',', commaIndex, value).unmatched({ reason: 'unexpected-comma' });
 		}
 
-		return matched();
+		return checkSerializedPolicy(new Token(value, 0, value));
 	};
 
 function checkSerializedPolicy(policyToken: Readonly<Token>) {
 	for (const rawDirectiveToken of splitToken(policyToken, ';')) {
 		const directiveToken = trimToken(rawDirectiveToken);
-		// OWS-only segments are permitted: a trailing ";", an empty policy
-		// (`content=""`), and the separator between adjacent directives.
+		// OWS-only segments are accepted: a trailing ";", an empty policy
+		// (`content=""`), and the separator between adjacent directives. See
+		// the JSDoc of checkContentSecurityPolicy for the white space around
+		// the policy.
 		if (!directiveToken.value) continue;
 
 		const spaceIndex = directiveToken.value.search(/\s/);
@@ -297,6 +308,14 @@ function checkSerializedPolicy(policyToken: Readonly<Token>) {
 			});
 		}
 
+		if (META_DISALLOWED_DIRECTIVES.has(name)) {
+			return nameToken.unmatched({
+				reason: 'doesnt-exist-in-enum',
+				expects: [{ type: 'common', value: 'a directive other than report-uri, frame-ancestors and sandbox' }],
+				partName: 'directive-name',
+			});
+		}
+
 		const result = checkDirectiveValue(name, directiveValueToken);
 		if (!result.matched) return result;
 	}
@@ -306,7 +325,6 @@ function checkSerializedPolicy(policyToken: Readonly<Token>) {
 
 function checkDirectiveValue(name: string, valueToken: Readonly<Token>) {
 	if (SOURCE_LIST_DIRECTIVES.has(name)) return checkSourceList(valueToken);
-	if (name === 'sandbox') return checkSandbox(valueToken);
 	if (name === 'require-trusted-types-for') return checkRequireTrustedTypesFor(valueToken);
 	if (name === 'trusted-types') return checkTrustedTypes(valueToken);
 
@@ -359,22 +377,6 @@ function checkSourceList(valueToken: Readonly<Token>) {
 			expects: [{ type: 'format', value: 'source-expression' }],
 			partName: 'source-expression',
 		});
-	}
-
-	return matched();
-}
-
-function checkSandbox(valueToken: Readonly<Token>) {
-	if (!valueToken.value) return matched();
-
-	for (const token of splitTokenByWhitespace(valueToken)) {
-		if (!SANDBOX_TOKENS.has(token.value.toLowerCase())) {
-			return token.unmatched({
-				reason: 'doesnt-exist-in-enum',
-				expects: [{ type: 'common', value: 'sandboxing-token' }],
-				partName: 'sandbox',
-			});
-		}
 	}
 
 	return matched();
