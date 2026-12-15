@@ -49,7 +49,8 @@ export interface GenerateOptions {
  * The others have a restriction on what is inside them that the generator does not follow, which would make a
  * document that `permitted-contents` rejects: interactive content in `a`, `button` and `label`, a `form` in a
  * `form`, the `summary` and the `rt` that an element needs as a child, the `source` or `track` that comes before the
- * fallback of `audio` and `video`.
+ * fallback of `audio` and `video`, and the flow content of `geolocation`, phrasing content whose model is flow content:
+ * under a `p`, a `div` that it holds closes the `p` in the parser.
  */
 const NOT_GENERATED = new Set([
 	'html',
@@ -94,6 +95,7 @@ const NOT_GENERATED = new Set([
 	'map',
 	'area',
 	'canvas',
+	'geolocation',
 	'math',
 	'svg',
 ]);

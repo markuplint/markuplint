@@ -104,6 +104,7 @@ const indexPage = (parts: Parts = {}) =>
 
 type Spec = {
 	name: string;
+	cite?: string;
 	obsolete?: boolean;
 	attributes?: Record<string, Record<string, unknown>>;
 	globalAttrs?: Record<string, true | string[]>;
@@ -736,6 +737,78 @@ describe('the tables of the index compared with the data of html-spec', () => {
 						'The index has a section `#new-table` that the monitor does not list; add it to `INDEX_SECTIONS`',
 				},
 			]);
+		});
+	});
+
+	describe('elements that another specification defines', () => {
+		const camera: Spec = {
+			name: 'camera',
+			cite: 'https://w3c.github.io/mediacapture-extensions/#the-camera-html-element',
+			attributes: { ontrack: {} },
+			globalAttrs: GLOBAL,
+		};
+		const specs: Spec[] = [
+			{ name: 'a', attributes: { href: {} }, globalAttrs: GLOBAL },
+			{ name: 'body', attributes: { onafterprint: {} }, globalAttrs: GLOBAL },
+			camera,
+		];
+
+		test('[index-tables-049] does not ask for an element, its attributes or its categories to be in the index', () => {
+			expect(
+				checkIndex(indexPage(), data(specs, { models: { '#flow': ['a', 'body', 'camera'] } }), []),
+			).toStrictEqual([]);
+		});
+
+		test('[index-tables-050] reports an element that the index lists and the data cites from another specification', () => {
+			expect(
+				checkIndex(
+					indexPage({
+						elements: [
+							{ names: ['a'], attributes: 'globals; href' },
+							{ names: ['body'], attributes: 'globals; onafterprint' },
+							{ names: ['camera'] },
+						],
+						members: { '#flow': ['a', 'body', 'camera'] },
+					}),
+					data(specs, { models: { '#flow': ['a', 'body', 'camera'] } }),
+					[],
+				),
+			).toStrictEqual([
+				{
+					kind: 'index-data-mismatch',
+					section: 'elements-3',
+					message:
+						'The index lists the element `camera`, whose definition the data cites from https://w3c.github.io/mediacapture-extensions/#the-camera-html-element',
+				},
+			]);
+		});
+
+		test('[index-tables-051] still compares an element whose data has no citation, as the HTML Standard defines it', () => {
+			expect(
+				messages(checkIndex(indexPage(), data([...specs.slice(0, 2), { name: 'extra' }]), [])),
+			).toStrictEqual(['The data has the HTML element `extra`, which the index does not list']);
+		});
+
+		test('[index-tables-052] still matches `math` and `svg`, which the data cites from their own specifications', () => {
+			const namespaced: Spec[] = [
+				{ name: 'a', attributes: { href: {} }, globalAttrs: GLOBAL },
+				{ name: 'body', attributes: { onafterprint: {} }, globalAttrs: GLOBAL },
+				{ name: 'mml:math', cite: 'https://www.w3.org/TR/mathml-core/#the-top-level-math-element' },
+				{ name: 'svg:svg', cite: 'https://w3c.github.io/svgwg/svg2-draft/struct.html#SVGElement' },
+			];
+			const elements = [
+				{ names: ['a'], attributes: 'globals; href' },
+				{ names: ['body'], attributes: 'globals; onafterprint' },
+				{ names: ['math'] },
+				{ names: ['svg'] },
+			];
+			expect(
+				checkIndex(
+					indexPage({ elements, members: { '#flow': ['a', 'body', 'math', 'svg'] } }),
+					data(namespaced, { models: { '#flow': ['a', 'body', 'mml|math', 'svg|svg'] } }),
+					[],
+				),
+			).toStrictEqual([]);
 		});
 	});
 });

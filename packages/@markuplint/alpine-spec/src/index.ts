@@ -63,6 +63,7 @@ const spec: ExtendedSpec = {
 			hidden: { true: 'true', '0': '0' },
 			// Boolean attributes of the spec that Alpine does not know as boolean
 			alpha: { true: 'true', '0': '0', '""': '' },
+			autolocate: { true: 'true', '0': '0', '""': '' },
 			customelementregistry: { true: 'true', '0': '0', '""': '' },
 			disablepictureinpicture: { true: 'true', '0': '0', '""': '' },
 			disableremoteplayback: { true: 'true', '0': '0', '""': '' },
@@ -70,6 +71,7 @@ const spec: ExtendedSpec = {
 			headingreset: { true: 'true', '0': '0', '""': '' },
 			shadowrootcustomelementregistry: { true: 'true', '0': '0', '""': '' },
 			switch: { true: 'true', '0': '0', '""': '' },
+			watch: { true: 'true', '0': '0', '""': '' },
 			webkitdirectory: { true: 'true', '0': '0', '""': '' },
 		},
 	},

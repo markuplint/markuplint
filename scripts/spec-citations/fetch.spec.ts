@@ -188,3 +188,90 @@ describe('fetchPages', () => {
 		expect(peak).toBe(3);
 	});
 });
+
+describe('fetchPage of a ReSpec source that is not rendered', () => {
+	const SOURCE =
+		'<html><head><script src="https://www.w3.org/Tools/respec/respec-w3c" class="remove"></script></head><body><section><h2>A</h2></section></body></html>';
+	const RENDERED =
+		'<html><body><section id="a"><h2 id="x1-a"><bdi class="secno">1. </bdi>A</h2></section></body></html>';
+	const GENERATED =
+		'https://www.w3.org/publications/spec-generator/?type=respec&url=https%3A%2F%2Fexample.com%2Fspec%2F';
+
+	test('[fetch-013] returns the page that the W3C spec generator renders from it', async () => {
+		const urls: string[] = [];
+		const fetchImpl: FetchLike = url => {
+			urls.push(url);
+			return answer(200, url === GENERATED ? RENDERED : SOURCE);
+		};
+		await expect(fetchPage('https://example.com/spec/', { fetchImpl, sleep: noSleep })).resolves.toStrictEqual({
+			status: 'ok',
+			html: RENDERED,
+		});
+		expect(urls).toStrictEqual(['https://example.com/spec/', GENERATED]);
+	});
+
+	test('[fetch-014] fails to fetch the page when the generator cannot be reached, so that the run is retried', async () => {
+		const urls: string[] = [];
+		const fetchImpl: FetchLike = url => {
+			urls.push(url);
+			return url === GENERATED ? answer(500) : answer(200, SOURCE);
+		};
+		await expect(
+			fetchPage('https://example.com/spec/', { fetchImpl, sleep: noSleep, retries: 1 }),
+		).resolves.toStrictEqual({ status: 'failed', message: 'the W3C spec generator: HTTP 500' });
+		expect(urls).toStrictEqual(['https://example.com/spec/', GENERATED]);
+	});
+
+	test('[fetch-015] returns the source when the generator answers with a page that is still not rendered', async () => {
+		const urls: string[] = [];
+		const fetchImpl: FetchLike = url => {
+			urls.push(url);
+			return answer(200, SOURCE);
+		};
+		await expect(fetchPage('https://example.com/spec/', { fetchImpl, sleep: noSleep })).resolves.toStrictEqual({
+			status: 'ok',
+			html: SOURCE,
+		});
+		expect(urls).toStrictEqual(['https://example.com/spec/', GENERATED]);
+	});
+
+	test('[fetch-016] does not send a rendered page to the generator', async () => {
+		const urls: string[] = [];
+		const fetchImpl: FetchLike = url => {
+			urls.push(url);
+			return answer(200, RENDERED);
+		};
+		await fetchPage('https://example.com/spec/', { fetchImpl, sleep: noSleep });
+		expect(urls).toStrictEqual(['https://example.com/spec/']);
+	});
+
+	test('[fetch-019] returns the source when the generator refuses the page, so that the check reports it', async () => {
+		const fetchImpl: FetchLike = url => (url === GENERATED ? answer(400) : answer(200, SOURCE));
+		await expect(
+			fetchPage('https://example.com/spec/', { fetchImpl, sleep: noSleep, retries: 1 }),
+		).resolves.toStrictEqual({ status: 'ok', html: SOURCE });
+		const gone: FetchLike = url => (url === GENERATED ? answer(404) : answer(200, SOURCE));
+		await expect(
+			fetchPage('https://example.com/spec/', { fetchImpl: gone, sleep: noSleep }),
+		).resolves.toStrictEqual({ status: 'ok', html: SOURCE });
+	});
+
+	test('[fetch-018] returns the source when the generator answers with a page that is not a rendered specification', async () => {
+		const fetchImpl: FetchLike = url =>
+			answer(200, url === GENERATED ? '<html><body><p>Something went wrong</p></body></html>' : SOURCE);
+		await expect(fetchPage('https://example.com/spec/', { fetchImpl, sleep: noSleep })).resolves.toStrictEqual({
+			status: 'ok',
+			html: SOURCE,
+		});
+	});
+
+	test('[fetch-017] does not call the generator for a page that cannot be fetched', async () => {
+		const urls: string[] = [];
+		const fetchImpl: FetchLike = url => {
+			urls.push(url);
+			return answer(404);
+		};
+		await fetchPage('https://example.com/spec/', { fetchImpl, sleep: noSleep });
+		expect(urls).toStrictEqual(['https://example.com/spec/']);
+	});
+});

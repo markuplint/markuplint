@@ -4641,3 +4641,90 @@ test('[permitted-contents-319] the stop element takes the animation elements', a
 		).violations,
 	).toStrictEqual([]);
 });
+
+// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+// > Contexts in which this element can be used: Where phrasing content is expected.
+// > Content model: Flow content.
+// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+// > The camera element belongs to the flow content, phrasing content, interactive content, and palpable content
+// > categories. It can be used in contexts where phrasing content is expected. Its content, if any, is its fallback
+// > content.
+// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+test('[permitted-contents-320] the capability elements are interactive phrasing content', async () => {
+	expect((await mlRuleTest(rule, '<p><geolocation><button>x</button></geolocation></p>')).violations).toStrictEqual(
+		[],
+	);
+	expect(
+		(await mlRuleTest(rule, '<p><camera></camera><microphone></microphone><usermedia></usermedia></p>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><geolocation></geolocation><camera></camera><microphone></microphone><usermedia></usermedia></div>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<a href="x"><geolocation></geolocation><microphone></microphone><usermedia></usermedia></a>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message:
+				'The "a" element is a transparent model but also disallows the "geolocation" element in this context',
+			raw: '<geolocation>',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 40,
+			message:
+				'The "a" element is a transparent model but also disallows the "microphone" element in this context',
+			raw: '<microphone>',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 65,
+			message:
+				'The "a" element is a transparent model but also disallows the "usermedia" element in this context',
+			raw: '<usermedia>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<a href="x"><camera></camera></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "a" element is a transparent model but also disallows the "camera" element in this context',
+			raw: '<camera>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<button><camera></camera></button>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 9,
+			message: 'The "camera" element is not allowed in the "button" element in this context',
+			raw: '<camera>',
+		},
+	]);
+	// The fallback content of a media capture element is in the content model of its parent.
+	expect((await mlRuleTest(rule, '<span><camera><div>x</div></camera></span>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 15,
+			message:
+				'The "div" element is not allowed in the "span" element through the transparent model in this context',
+			raw: '<div>',
+		},
+	]);
+});

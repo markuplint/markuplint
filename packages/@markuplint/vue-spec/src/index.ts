@@ -348,6 +348,7 @@ const spec: ExtendedSpec = {
 			// Boolean attributes of the spec that Vue does not render as boolean (not in `isBooleanAttr`): `ssrRenderDynamicAttr`
 			// outputs the value, and `""` is present as it is for a boolean attribute
 			alpha: { true: 'true', false: 'false', '0': '0' },
+			autolocate: { true: 'true', false: 'false', '0': '0' },
 			customelementregistry: { true: 'true', false: 'false', '0': '0' },
 			focusgroupstart: { true: 'true', false: 'false', '0': '0' },
 			headingreset: { true: 'true', false: 'false', '0': '0' },
@@ -356,6 +357,7 @@ const spec: ExtendedSpec = {
 			shadowrootdelegatesfocus: { true: 'true', false: 'false', '0': '0' },
 			shadowrootserializable: { true: 'true', false: 'false', '0': '0' },
 			switch: { true: 'true', false: 'false', '0': '0' },
+			watch: { true: 'true', false: 'false', '0': '0' },
 			webkitdirectory: { true: 'true', false: 'false', '0': '0' },
 		},
 	},

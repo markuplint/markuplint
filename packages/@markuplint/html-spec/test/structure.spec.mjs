@@ -820,15 +820,25 @@ test('the elements that BCD has and the data lacks are the ones that were read',
 			}
 		}
 	}
-	expect(missing.toSorted()).toStrictEqual([
-		'camera',
-		'fencedframe',
-		'geolocation',
-		'install',
-		'microphone',
-		'model',
-		'usermedia',
-	]);
+	expect(missing.toSorted()).toStrictEqual(['fencedframe', 'install', 'model']);
+});
+
+/**
+ * The categories of the elements that another specification defines, which no rule observes in full:
+ * `no-empty-palpable-content` allows these elements before it reads `#palpable`.
+ * @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+ * > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+ * @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+ * > The camera element belongs to the flow content, phrasing content, interactive content, and palpable content
+ * > categories.
+ */
+test('the capability elements are flow, phrasing, interactive and palpable content', () => {
+	const models = htmlSpec.def['#contentModels'];
+	for (const category of ['#flow', '#phrasing', '#interactive', '#palpable']) {
+		expect(
+			['camera', 'geolocation', 'microphone', 'usermedia'].filter(name => models[category].includes(name)),
+		).toStrictEqual(['camera', 'geolocation', 'microphone', 'usermedia']);
+	}
 });
 
 describe('schema', () => {

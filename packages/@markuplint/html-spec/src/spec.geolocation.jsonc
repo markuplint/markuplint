@@ -1,0 +1,66 @@
+// https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+{
+	// @see https://wicg.github.io/PEPC/geolocation-element.html#status
+	// > This specification was published by the Web Platform Incubator Community Group. It is not a W3C Standard nor is it on the W3C Standards Track.
+	// Only a Community Group report defines the element, so it is non-standard as an attribute that only such a report
+	// defines is (`CLAUDE.md`, Data precedence). Its attributes are not flagged: the element's flag already reports
+	// the feature wherever one of them is written.
+	"nonStandard": true,
+	"contentModel": {
+		"contents": [
+			{
+				// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+				// > Content model: Flow content.
+				"oneOrMore": ":model(flow)"
+			}
+		]
+	},
+	"globalAttrs": {
+		"#HTMLGlobalAttrs": true,
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true
+	},
+	"attributes": {
+		// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+		// > autolocate — Whether to locate right away (if permission has already been granted).
+		//
+		// > If the boolean attribute autolocate is true, and if the "geolocation" permission has already been granted by the user, then the location should be retrieved immediately when the geolocation element is attached to the document.
+		"autolocate": {
+			"type": "Boolean"
+		},
+		// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+		// > If the boolean attribute watch is set to true, the onlocation event is called every time the position changes, matching the behaviour of watchPosition.
+		"watch": {
+			"type": "Boolean"
+		},
+		// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+		// > When a location is available, an Event is dispatched on the onlocation event handler.
+		// The section's list of content attributes leaves it out; the element's interface declares it
+		// (`attribute EventHandler onlocation;`) as for the handlers of the mixins.
+		"onlocation": {
+			"type": "FunctionBody"
+		},
+		// @see https://wicg.github.io/PEPC/geolocation-element.html#mixin-permissions
+		// > The following are the event handlers (and their corresponding event handler event types) that must be supported on elements that include the PowerfulFeatureObserver: onpromptaction: Event onpromptdismiss: Event
+		"onpromptaction": {
+			"type": "FunctionBody"
+		},
+		// @see https://wicg.github.io/PEPC/geolocation-element.html#mixin-permissions
+		// > The following are the event handlers (and their corresponding event handler event types) that must be supported on elements that include the PowerfulFeatureObserver: onpromptaction: Event onpromptdismiss: Event
+		"onpromptdismiss": {
+			"type": "FunctionBody"
+		},
+		// @see https://wicg.github.io/PEPC/geolocation-element.html#mixin-blockers
+		// > The following are the event handler (and their corresponding event handler event type) that must be supported on elements that include the ActivationBlockersMixin: onvalidationstatuschange: Event
+		"onvalidationstatuschange": {
+			"type": "FunctionBody"
+		}
+	},
+	// Neither ARIA in HTML nor HTML-AAM has a row for the element, and the report gives it no role:
+	// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+	// > It is yet unclear whether or how the geolocation element fits into the existing set of roles.
+	"aria": {
+		"implicitRole": false,
+		"permittedRoles": true
+	}
+}

@@ -22,7 +22,8 @@ export type Page = {
 	 * ids such as `dfn-naming-prohibited` do not exist in its markup yet, so
 	 * an anchor check against it would report phantom failures. It is told
 	 * from a rendered page by the respec script still being there and no
-	 * heading having been numbered: rendering removes the one and adds the other.
+	 * heading having been numbered: rendering removes the one and adds the other. `fetch.ts` reads the same flag to
+	 * fetch such a page from the W3C spec generator instead.
 	 */
 	readonly unprocessed: boolean;
 };

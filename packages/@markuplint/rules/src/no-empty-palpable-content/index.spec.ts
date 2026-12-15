@@ -157,3 +157,19 @@ test('[no-empty-palpable-content-011] aria-busy is true ASCII case-insensitively
 		},
 	]);
 });
+
+// > The geolocation element is a non-devolvable widget and is chiefly rendered like a button.
+// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-rendering
+// > The camera element's presentation is left to the user agent. It's expected that the presentation is chiefly that
+// > of a button, with text and/or an icon to indicate this is managing camera access.
+// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+test('[no-empty-palpable-content-012] the capability elements draw their own control', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><geolocation></geolocation><camera></camera><microphone></microphone><usermedia></usermedia></div>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});

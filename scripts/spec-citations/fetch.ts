@@ -1,5 +1,7 @@
 import type { PageResult } from './types.ts';
 
+import { parsePage } from './extract.ts';
+
 export type FetchLike = (
 	url: string,
 	init: { headers: Record<string, string>; signal?: AbortSignal },
@@ -55,6 +57,54 @@ function describe(error: unknown): string {
 }
 
 /**
+ * The W3C service that renders a ReSpec source as ReSpec does in a browser.
+ * @see https://www.w3.org/publications/spec-generator/
+ */
+const SPEC_GENERATOR = 'https://www.w3.org/publications/spec-generator/?type=respec&url=';
+
+/** A script of ReSpec, which the whole parse of `Page.unprocessed` is run only for: most pages are large and have none. */
+const RESPEC_SCRIPT = /<script\s[^>]*\bsrc\s*=\s*["']?[^"'\s>]*respec/i;
+
+/** An answer that a retry will not change: the page is gone, or the request is refused (a 4xx but 403 and 429). */
+const refused = (result: Extract<PageResult, { status: 'failed' }>) =>
+	result.permanent === true || /^HTTP 4(?!03|29)\d\d$/.test(result.message);
+
+/**
+ * Whether the generator's answer is a rendered specification: ReSpec numbers the sections it renders, and an error
+ * or a notice that the generator answers with has no numbered section and would stand for the page otherwise.
+ */
+const isRenderedReSpec = (html: string) => {
+	const page = parsePage(html);
+	return !page.unprocessed && page.$('.secno').length > 0;
+};
+
+/** Whether a page is a ReSpec source that a browser would still render (`Page.unprocessed`). */
+const isUnrenderedReSpec = (html: string) => RESPEC_SCRIPT.test(html) && parsePage(html).unprocessed;
+
+/**
+ * Fetches one page and, when it is a ReSpec source that is not rendered, the page that the W3C spec generator renders
+ * from it, returned as the page of the URL: some documents are served only as such a source (Media Capture and
+ * Streams Extensions), whose anchors, section numbers and text exist only once ReSpec has run. A failure to reach the
+ * generator (a network failure, a 5xx, a rate limit) is a failure to fetch the page, which the workflow retries as any
+ * other; a generator that refuses the page or answers with anything but a rendered specification leaves the source,
+ * which the check reports as `unprocessed-source`.
+ */
+export async function fetchPage(url: string, options: FetchOptions = {}): Promise<PageResult> {
+	const result = await fetchOnce(url, options);
+	if (result.status !== 'ok' || !isUnrenderedReSpec(result.html)) {
+		return result;
+	}
+	const rendered = await fetchOnce(`${SPEC_GENERATOR}${encodeURIComponent(url)}`, options);
+	if (rendered.status !== 'ok') {
+		// A refusal of the generator (a 4xx but a rate limit) does not pass: the source stays, and is reported
+		return refused(rendered)
+			? result
+			: { status: 'failed', message: `the W3C spec generator: ${rendered.message}` };
+	}
+	return isRenderedReSpec(rendered.html) ? rendered : result;
+}
+
+/**
  * Fetches one page, retrying a failure that may pass (a 5xx, a throttled
  * request, a dropped connection) and giving up at once on a page that is gone (404, 410), which is reported
  * as such rather than as a failure to fetch. A body that is cut off
@@ -66,7 +116,7 @@ function describe(error: unknown): string {
  * holds the network call and nothing else, so a bug of ours cannot be taken
  * for a network failure.
  */
-export async function fetchPage(url: string, options: FetchOptions = {}): Promise<PageResult> {
+async function fetchOnce(url: string, options: FetchOptions): Promise<PageResult> {
 	const {
 		fetchImpl = defaultFetch,
 		sleep = defaultSleep,

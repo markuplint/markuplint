@@ -18,7 +18,9 @@ import { unlistedSections } from './indices.ts';
  * What is compared, by name only:
  *
  * - The elements (`#elements-3`) with the elements of the data. `math` and `svg` are `mml:math` and `svg:svg`
- *   there. An element that the data flags `obsolete` is not asked for, and is a finding when the index lists it.
+ *   there. An element that the data flags `obsolete` is not asked for, and is a finding when the index lists it. An
+ *   HTML element whose source cites another specification on its first line (`geolocation`, `camera`) is not
+ *   compared, nor are its own attributes and its categories, and it is a finding when the index lists it.
  * - The attributes of each element: the union of the `Attributes` column of the elements, the list of attributes and
  *   the list of event handler content attributes, so that a difference is one finding whichever table shows it.
  *   An attribute listed for "HTML elements" is a global one, compared with the global categories of the data.
@@ -201,6 +203,8 @@ const NAMESPACED: ReadonlyMap<string, string> = new Map([
 type Flags = { readonly obsolete?: boolean; readonly deprecated?: boolean; readonly nonStandard?: boolean };
 type DataSpec = {
 	readonly name: string;
+	/** The section that defines the element (the first line of its source). */
+	readonly cite?: string;
 	readonly obsolete?: boolean;
 	readonly attributes?: Readonly<Record<string, Flags>>;
 	readonly globalAttrs?: Readonly<Record<string, boolean | readonly string[]>>;
@@ -437,6 +441,18 @@ function elementOfSelector(selector: string): string | null {
 
 const byMessage = (a: IndexFinding, b: IndexFinding) => a.message.localeCompare(b.message);
 
+const HTML_STANDARD = 'https://html.spec.whatwg.org/';
+
+/**
+ * The citation of an HTML element that another specification defines (`geolocation`, `camera`), or `null`. `svg`
+ * and `math` are listed by the index under the name of their own specifications' elements, and stay compared. The index lists
+ * the elements of the HTML Standard, so such an element, its attributes and its categories are not compared with it;
+ * the index listing one is reported: the HTML Standard has then taken it over, and the first line of its source is
+ * re-pointed at the HTML Standard.
+ */
+const citedElsewhere = (spec: DataSpec): string | null =>
+	ELEMENT_NAME.test(spec.name) && spec.cite !== undefined && !spec.cite.startsWith(HTML_STANDARD) ? spec.cite : null;
+
 function compareElements(rows: readonly Row[], specs: readonly DataSpec[]): IndexFinding[] {
 	const findings: IndexFinding[] = [];
 	const byName = new Map(specs.map(spec => [spec.name, spec]));
@@ -451,6 +467,16 @@ function compareElements(rows: readonly Row[], specs: readonly DataSpec[]): Inde
 			findings.push(
 				mismatch(ELEMENTS.section, `The index lists the element \`${name}\`, which the data flags as obsolete`),
 			);
+		} else {
+			const cite = citedElsewhere(spec);
+			if (cite !== null) {
+				findings.push(
+					mismatch(
+						ELEMENTS.section,
+						`The index lists the element \`${name}\`, whose definition the data cites from ${cite}`,
+					),
+				);
+			}
 		}
 	}
 	const namespaced = new Set(NAMESPACED.values());
@@ -459,6 +485,7 @@ function compareElements(rows: readonly Row[], specs: readonly DataSpec[]): Inde
 			ELEMENT_NAME.test(spec.name) &&
 			!namespaced.has(spec.name) &&
 			spec.obsolete !== true &&
+			citedElsewhere(spec) === null &&
 			!listed.has(spec.name)
 		) {
 			findings.push(
@@ -480,7 +507,7 @@ function compareAttributes(
 ): IndexFinding[] {
 	const findings: IndexFinding[] = [];
 	const categories = data.def?.['#globalAttrs'] ?? {};
-	const htmlSpecs = (data.specs ?? []).filter(spec => ELEMENT_NAME.test(spec.name));
+	const htmlSpecs = (data.specs ?? []).filter(spec => ELEMENT_NAME.test(spec.name) && citedElsewhere(spec) === null);
 	const excepted = (element: string | undefined, attribute: string) => {
 		const exception = exceptions.find(e => e.element === element && e.attribute === attribute);
 		if (exception !== undefined) {
@@ -571,12 +598,18 @@ function compareAttributes(
 
 function compareCategories(rows: readonly Row[], data: Data): IndexFinding[] {
 	const findings: IndexFinding[] = [];
+	const elsewhere = new Set((data.specs ?? []).filter(spec => citedElsewhere(spec) !== null).map(spec => spec.name));
 	for (const [key, name] of Object.entries(CATEGORIES)) {
 		const row = rows.find(r => r['Category']?.text === name);
 		if (row === undefined) {
 			continue;
 		}
-		const listed = new Set([...elementNames(row['Elements']), ...elementNames(row['Elements with exceptions'])]);
+		// The finding on the list of elements covers an element that the index lists and another specification defines.
+		const listed = new Set(
+			[...elementNames(row['Elements']), ...elementNames(row['Elements with exceptions'])].filter(
+				element => !elsewhere.has(element),
+			),
+		);
 		const selectors = data.def?.['#contentModels']?.[key] ?? [];
 		for (const selector of selectors) {
 			if (!selector.startsWith('#') && !SELECTOR_START.test(selector)) {
@@ -587,7 +620,9 @@ function compareCategories(rows: readonly Row[], data: Data): IndexFinding[] {
 				});
 			}
 		}
-		const modeled = new Set(selectors.flatMap(selector => elementOfSelector(selector) ?? []));
+		const modeled = new Set(
+			selectors.flatMap(selector => elementOfSelector(selector) ?? []).filter(element => !elsewhere.has(element)),
+		);
 		for (const element of listed) {
 			if (!modeled.has(element)) {
 				findings.push(

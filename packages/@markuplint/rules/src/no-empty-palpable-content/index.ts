@@ -27,6 +27,24 @@ const allowedElements = new Set([
 	'canvas',
 	'video',
 	'img',
+
+	// The user agent draws the control of these elements itself; what they hold is rendered by a user agent that does
+	// not support them.
+	// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-rendering
+	// > The geolocation element is a non-devolvable widget and is chiefly rendered like a button.
+	// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+	// > It's expected that the presentation is chiefly that of a button, with text and/or an icon to indicate this is
+	// > managing camera access.
+	// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
+	// > It's expected that the presentation is chiefly that of a button, with text and/or an icon to indicate this is
+	// > managing microphone access.
+	// @see https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element
+	// > It's expected that the presentation is chiefly that of a button, with text and/or an icon to indicate this is
+	// > managing camera and microphone access.
+	'geolocation',
+	'camera',
+	'microphone',
+	'usermedia',
 ]);
 
 export default createRule<boolean, Options>({
