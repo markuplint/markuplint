@@ -1341,3 +1341,23 @@ test('[no-unknown-attr-069] SVG: the animation event attributes belong to the an
 		},
 	]);
 });
+
+test('[no-unknown-attr-070] SVG: feBlend takes no-composite', async () => {
+	// > no-composite = "no-composite"
+	// @see https://drafts.csswg.org/filter-effects-1/#element-attrdef-feblend-no-composite
+	expect(
+		(await mlRuleTest(rule, '<svg><feBlend no-composite="no-composite"></feBlend></svg>')).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<svg><feBlend no-composite></feBlend></svg>')).violations).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<svg><feComposite no-composite="no-composite"></feComposite></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 19,
+			message: 'The "no-composite" attribute is disallowed',
+			raw: 'no-composite',
+		},
+	]);
+});
