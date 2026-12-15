@@ -476,7 +476,7 @@ function checkSerializedPolicyGrammar(
 ): UnmatchedResult | null {
 	const at = (start: number, end = start + 1) => new Token(value.slice(start, end), start, value);
 	/** The one character (a whole surrogate pair) at `i`. */
-	const charAt = (i: number) => at(i, i + (value.codePointAt(i)! > 0xFF_FF ? 2 : 1));
+	const charAt = (i: number) => at(i, i + String.fromCodePoint(value.codePointAt(i)!).length);
 	const skipWhitespace = (from: number) => {
 		let i = from;
 		while (i < value.length && whitespace.has(value[i]!)) i++;
