@@ -50289,6 +50289,10 @@
 					"nonStandard": true,
 					"deprecated": true
 				},
+				"connectionallowlist": {
+					"type": "ConnectionAllowlist",
+					"nonStandard": true
+				},
 				"credentialless": {
 					"experimental": true,
 					"nonStandard": true

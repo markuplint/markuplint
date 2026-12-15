@@ -542,6 +542,7 @@ test('the non-standard attributes are the ones that were read', () => {
 		'html[xmlns]',
 		'iframe[allowpaymentrequest]',
 		'iframe[browsingtopics]',
+		'iframe[connectionallowlist]',
 		'iframe[credentialless]',
 		'iframe[cross-origin-top-navigation-by-user-activation]',
 		'img[attributionsrc]',

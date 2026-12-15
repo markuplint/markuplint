@@ -69,6 +69,18 @@
 		"csp": {
 			"type": "RequiredCSP"
 		},
+		// https://w3c.github.io/connection-allowlists/#connection-allowlist-attribute
+		//
+		// > The connectionAllowlist content attribute gives the connection allowlist which the embedder requires of the Document the iframe frames.
+		"connectionallowlist": {
+			"type": "ConnectionAllowlist",
+			// https://w3c.github.io/connection-allowlists/#status
+			//
+			// > It is not a W3C Standard nor is it on the W3C Standards Track.
+			//
+			// A Community Group report defines it, and BCD has no entry: the flag is written here.
+			"nonStandard": true
+		},
 		// https://wicg.github.io/trust-token-api/#iframe-private-token
 		"privateToken": {
 			"type": "Any"
