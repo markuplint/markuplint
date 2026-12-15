@@ -131,7 +131,7 @@
 {"col":8,"line":46,"message":"The \"align\" attribute is obsolete","raw":"align","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":17,"line":46,"message":"The \"hspace\" attribute is obsolete","raw":"hspace","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":27,"line":46,"message":"The \"name\" attribute is obsolete","raw":"name","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":40,"line":46,"message":"It includes unexpected characters (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":40,"line":46,"message":"The \"src\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":48,"line":46,"message":"The \"type\" attribute must not be empty. It expects the MIME Type format (https://mimesniff.spec.whatwg.org/#valid-mime-type)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":50,"line":46,"message":"The \"vspace\" attribute is obsolete","raw":"vspace","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":1,"line":47,"message":"The element should not empty","raw":"<fieldset datafld=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
@@ -143,7 +143,7 @@
 {"col":1,"line":52,"message":"The element should not empty","raw":"<form accept=\"\" accept-charset=\"\" action=\"\" autocomplete=\"\" enctype=\"\" method=\"\" name=\"\" novalidate=\"\" rel=\"\" target=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":7,"line":52,"message":"The \"accept\" attribute is obsolete","raw":"accept","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":33,"line":52,"message":"The \"accept-charset\" attribute expects utf-8","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":43,"line":52,"message":"It includes unexpected characters (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":43,"line":52,"message":"The \"action\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":59,"line":52,"message":"The \"autocomplete\" attribute expects either \"on\", \"off\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":70,"line":52,"message":"The \"enctype\" attribute expects either \"application/x-www-form-urlencoded\", \"multipart/form-data\", \"text/plain\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":80,"line":52,"message":"The \"method\" attribute expects either \"post\", \"get\", \"dialog\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
@@ -202,7 +202,7 @@
 {"col":297,"line":63,"message":"The \"privateToken\" attribute is experimental","raw":"privateToken","ruleId":"no-experimental-features","severity":"warning"}
 {"col":324,"line":63,"message":"The \"scrolling\" attribute is obsolete","raw":"scrolling","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":337,"line":63,"message":"The \"src\" attribute is ineffective. It doesn't need the attribute","raw":"src=\"\"","ruleId":"no-ineffective-attr","severity":"warning"}
-{"col":342,"line":63,"message":"It includes unexpected characters (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":342,"line":63,"message":"The \"src\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":354,"line":63,"message":"The \"vspace\" attribute is obsolete","raw":"vspace","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":6,"line":64,"message":"The \"align\" attribute is obsolete","raw":"align","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":22,"line":64,"message":"The \"attributionsrc\" attribute is deprecated","raw":"attributionsrc","ruleId":"no-deprecated-attr","severity":"warning"}
@@ -222,7 +222,7 @@
 {"col":127,"line":64,"message":"The \"lowsrc\" attribute is obsolete","raw":"lowsrc","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":137,"line":64,"message":"The \"name\" attribute is obsolete","raw":"name","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":152,"line":64,"message":"The \"sizes\" attribute expects <source-size-list> syntax (https://html.spec.whatwg.org/multipage/images.html#sizes-attributes)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":159,"line":64,"message":"It includes unexpected characters (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":159,"line":64,"message":"The \"src\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":169,"line":64,"message":"It includes unexpected characters. the \"srcset\" attribute expects the valid non-empty URL format (https://html.spec.whatwg.org/multipage/images.html#srcset-attributes)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":169,"line":64,"message":"The \"srcset\" attribute requires width descriptors when the \"sizes\" attribute is present","raw":"","ruleId":"no-unpaired-srcset-sizes","severity":"error"}
 {"col":179,"line":64,"message":"It includes unexpected characters. the \"usemap\" attribute expects the hash name format (https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#valid-hash-name-reference)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
@@ -308,7 +308,7 @@
 {"col":36,"line":73,"message":"The \"color\" attribute is disallowed","raw":"color","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":45,"line":73,"message":"The \"disabled\" attribute is disallowed","raw":"disabled","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":53,"line":73,"message":"The \"disabled\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
-{"col":63,"line":73,"message":"It includes unexpected characters (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":63,"line":73,"message":"The \"href\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":65,"line":73,"message":"The \"imagesizes\" attribute is disallowed","raw":"imagesizes","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":79,"line":73,"message":"The \"imagesrcset\" attribute is disallowed","raw":"imagesrcset","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":94,"line":73,"message":"The \"integrity\" attribute is disallowed","raw":"integrity","ruleId":"no-disallowed-attr","severity":"error"}
@@ -360,7 +360,7 @@
 {"col":50,"line":89,"message":"The \"code\" attribute is obsolete","raw":"code","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":58,"line":89,"message":"The \"codebase\" attribute is obsolete","raw":"codebase","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":70,"line":89,"message":"The \"codetype\" attribute is obsolete","raw":"codetype","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":88,"line":89,"message":"It includes unexpected characters (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":88,"line":89,"message":"The \"data\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":90,"line":89,"message":"The \"datafld\" attribute is obsolete","raw":"datafld","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":101,"line":89,"message":"The \"dataformatas\" attribute is obsolete","raw":"dataformatas","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":117,"line":89,"message":"The \"datasrc\" attribute is obsolete","raw":"datasrc","ruleId":"no-obsolete-attr","severity":"error"}
@@ -425,7 +425,7 @@
 {"col":129,"line":107,"message":"The \"language\" attribute is deprecated","raw":"language","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":129,"line":107,"message":"The \"language\" attribute is disallowed","raw":"language","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":149,"line":107,"message":"The \"nomodule\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
-{"col":176,"line":107,"message":"It includes unexpected characters (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":176,"line":107,"message":"The \"src\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":178,"line":107,"message":"The \"type\" attribute is deprecated","raw":"type","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":1,"line":108,"message":"The element should not empty","raw":"<search>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":109,"message":"The element should not empty","raw":"<section>","ruleId":"no-empty-palpable-content","severity":"warning"}
@@ -443,7 +443,7 @@
 {"col":16,"line":113,"message":"The \"height\" attribute is disallowed","raw":"height","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":33,"line":113,"message":"The \"media\" attribute must not be empty. It expects the media query list format (https://www.w3.org/TR/mediaqueries-5/)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":35,"line":113,"message":"The \"sizes\" attribute is disallowed","raw":"sizes","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":49,"line":113,"message":"It includes unexpected characters (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":49,"line":113,"message":"The \"src\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":51,"line":113,"message":"The \"srcset\" attribute is disallowed","raw":"srcset","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":67,"line":113,"message":"The \"type\" attribute must not be empty. It expects the MIME Type format (https://mimesniff.spec.whatwg.org/#valid-mime-type)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":69,"line":113,"message":"The \"width\" attribute is disallowed","raw":"width","ruleId":"no-disallowed-attr","severity":"error"}
@@ -569,7 +569,7 @@
 {"col":22,"line":132,"message":"The \"default\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
 {"col":32,"line":132,"message":"The \"kind\" attribute expects either \"subtitles\", \"captions\", \"descriptions\", \"chapters\", \"metadata\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":41,"line":132,"message":"The \"label\" attribute must not be empty","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":48,"line":132,"message":"It includes unexpected characters (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":48,"line":132,"message":"The \"src\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":1,"line":133,"message":"The \"tt\" element is obsolete","raw":"<tt>","ruleId":"no-obsolete-element","severity":"error"}
 {"col":1,"line":134,"message":"The element should not empty","raw":"<u>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":135,"message":"The child element requires the \"listitem\" role. Or, require aria-busy=\"true\"","raw":"<ul compact=\"\" type=\"\">","ruleId":"require-owned-elements","severity":"error"}
@@ -580,5 +580,5 @@
 {"col":72,"line":137,"message":"The \"disableremoteplayback\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
 {"col":85,"line":137,"message":"The \"loading\" attribute expects either \"lazy\", \"eager\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":98,"line":137,"message":"The \"playsinline\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
-{"col":110,"line":137,"message":"It includes unexpected characters (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":110,"line":137,"message":"The \"poster\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":1,"line":139,"message":"The \"xmp\" element is obsolete","raw":"<xmp>","ruleId":"no-obsolete-element","severity":"error"}
