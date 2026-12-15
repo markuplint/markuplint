@@ -27,6 +27,7 @@
  * BCD is looked up by the direct path only: `<namespace>.elements.<element>.<attribute>`, then
  * `<namespace>.global_attributes.<attribute>`. A fallback to the attribute of another element, or to an event
  * (`api.*_event`), was measured to give wrong matches.
+ * An attribute of an HTML element matches its key ASCII case-insensitively, one of SVG or MathML exactly (`sameName`).
  *
  * The flags are written as `true` or not at all, except where an element takes back a flag that BCD gave a global
  * attribute of its category: `false` is written then, as the maintainers write it to decide against BCD.
@@ -174,6 +175,39 @@ function child(node: BCDNode | undefined, key: string) {
 }
 
 /**
+ * Whether two attribute names of a namespace are the same attribute. The HTML parser lowercases the attribute names
+ * of an HTML element, and BCD spells a few of them in camelCase (`manifestId` of `install`), so in the html namespace
+ * they match ASCII case-insensitively; an attribute of SVG or MathML keeps its case (`viewBox`), so there they match
+ * exactly. `scripts/spec-citations/catalogs.ts` folds the names of webref by namespace the same way.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#attribute-name-state
+ */
+function sameName(ns: BCDNamespace, a: string, b: string) {
+	return ns === 'html' ? asciiLowercase(a) === asciiLowercase(b) : a === b;
+}
+
+/** Lowercases the ASCII upper alphas only, as the HTML parser does (`String#toLowerCase` folds others too). */
+function asciiLowercase(name: string) {
+	return name.replaceAll(/[A-Z]/g, c => c.toLowerCase());
+}
+
+/**
+ * @returns Of `names`, the one that is the same attribute as `name` ({@link sameName}), the exact spelling first
+ */
+function findName(ns: BCDNamespace, names: Iterable<string>, name: string) {
+	const list = [...names];
+	return list.includes(name) ? name : list.find(other => sameName(ns, other, name));
+}
+
+/**
+ * @returns The child of `node` that is the attribute keyed `key` ({@link sameName})
+ */
+function attrChild(node: BCDNode | undefined, ns: BCDNamespace, key: string) {
+	const found = findName(ns, Object.keys(node ?? {}), key);
+	return found === undefined ? undefined : child(node, found);
+}
+
+/**
  * @param bcd - The root of the BCD tree
  * @param ns - The namespace of the element
  * @param element - The local name of the element
@@ -184,8 +218,8 @@ function child(node: BCDNode | undefined, key: string) {
 export function lookupAttributeStatus(bcd: BCDNode, ns: BCDNamespace, element: string, attr: string) {
 	const key = toBCDKey(attr);
 	return (
-		readStatus(child(child(child(bcd, ns), 'elements')?.[element] as BCDNode | undefined, key)) ??
-		readStatus(child(child(bcd, ns), 'global_attributes')?.[key] as BCDNode | undefined)
+		readStatus(attrChild(child(child(child(bcd, ns), 'elements'), element), ns, key)) ??
+		readStatus(attrChild(child(child(bcd, ns), 'global_attributes'), ns, key))
 	);
 }
 
@@ -297,7 +331,9 @@ function applyToCategories(categories: Categories, bcd: BCDNode) {
 		}
 		for (const [name, entry] of Object.entries(attrs)) {
 			known[ns].add(name);
-			const flags = resolveFlags(entry, readStatus(globals.get(ns)?.get(name)));
+			const attrs = globals.get(ns);
+			const key = findName(ns, attrs?.keys() ?? [], name);
+			const flags = resolveFlags(entry, readStatus(key === undefined ? undefined : attrs?.get(key)));
 			for (const flag of FLAGS) {
 				if (flags[flag] && entry[flag] !== true) {
 					given.add(`${category}|${name}|${flag}`);
@@ -313,7 +349,7 @@ function applyToCategories(categories: Categories, bcd: BCDNode) {
 			continue;
 		}
 		for (const [name, attr] of globals.get(ns) ?? []) {
-			if (!known[ns].has(name)) {
+			if (findName(ns, known[ns], name) === undefined) {
 				target[name] = { ...readStatus(attr), nonStandard: true };
 				added.set(ADDED_TO[ns], [...(added.get(ADDED_TO[ns]) ?? []), name]);
 			}
@@ -359,18 +395,19 @@ function applyToElement(
 	for (const key of Object.keys(node)) {
 		const name = fromBCDKey(key);
 		const attr = child(node, key);
-		if (name === null || !attr?.__compat || name in attributes) {
+		if (name === null || !attr?.__compat || findName(ns, Object.keys(attributes), name) !== undefined) {
 			continue;
 		}
 		const status = readStatus(attr);
-		const fromCategory = selected.get(name);
-		if (fromCategory) {
+		const selectedName = findName(ns, selected.keys(), name);
+		const fromCategory = selectedName === undefined ? undefined : selected.get(selectedName);
+		if (selectedName !== undefined && fromCategory) {
 			// What BCD says of the attribute for this element is more specific than what it says of the global
 			// attribute: the flags that BCD gave the category are decided again, the ones of the specification stay.
 			const { entry, category } = fromCategory;
 			const own: AttributeEntry = { ...entry };
 			for (const flag of FLAGS) {
-				if (given.has(`${category}|${name}|${flag}`)) {
+				if (given.has(`${category}|${selectedName}|${flag}`)) {
 					delete own[flag];
 				}
 			}
@@ -384,7 +421,7 @@ function applyToElement(
 				}
 			}
 			if (Object.keys(override).length > 0) {
-				attributes[name] = override;
+				attributes[selectedName] = override;
 			}
 		} else {
 			attributes[name] = { ...status, nonStandard: true };
