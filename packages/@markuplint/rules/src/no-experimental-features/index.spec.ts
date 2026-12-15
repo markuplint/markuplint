@@ -338,3 +338,19 @@ test.each(['div[virtualkeyboardpolicy=manual]', 'div span'])(
 		]);
 	},
 );
+
+test('[no-experimental-features-023] the csp attribute of iframe is experimental', async () => {
+	// BCD gives it `experimental: true` (shipped by Chromium only); CSP: Embedded Enforcement defines it.
+	// @see https://w3c.github.io/webappsec-cspee/#csp-attribute
+	expect(
+		(await mlRuleTest(rule, `<iframe csp="script-src 'none'"></iframe>`, { rule: true })).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 9,
+			message: 'The "csp" attribute is experimental',
+			raw: 'csp',
+		},
+	]);
+});

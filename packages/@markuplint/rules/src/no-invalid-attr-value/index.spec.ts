@@ -3905,3 +3905,92 @@ test('[no-invalid-attr-value-332] SVG: the value of no-composite on feBlend is t
 		},
 	]);
 });
+
+test('[no-invalid-attr-value-333] the csp attribute of iframe is one serialized policy without report-uri and report-to', async () => {
+	// > A string (value) is a valid attribute value for a given element (element)'s csp attribute if all of the following statements are true:
+	// @see https://w3c.github.io/webappsec-cspee/#csp-attribute
+	expect(
+		(await mlRuleTest(rule, `<iframe csp="script-src 'self'; object-src 'none'; sandbox"></iframe>`)).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<iframe csp=""></iframe>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'The "csp" attribute must not be empty. It expects the serialized Content Security Policy format (https://w3c.github.io/webappsec-cspee/#iframe-csp-valid-attribute-value)',
+			line: 1,
+			col: 14,
+			raw: '',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<iframe csp="report-to x"></iframe>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'The directive-name part of the "csp" attribute expects a directive other than report-uri and report-to (https://w3c.github.io/webappsec-cspee/#iframe-csp-valid-attribute-value)',
+			line: 1,
+			col: 14,
+			raw: 'report-to',
+		},
+	]);
+	expect((await mlRuleTest(rule, `<iframe csp="script-src 'none', img-src *"></iframe>`)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'Found unexpected comma. the "csp" attribute expects the serialized Content Security Policy format (https://w3c.github.io/webappsec-cspee/#iframe-csp-valid-attribute-value)',
+			line: 1,
+			col: 31,
+			raw: ',',
+		},
+	]);
+	expect((await mlRuleTest(rule, `<iframe csp="a ${'b'.repeat(4095)}"></iframe>`)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'The "csp" attribute expects 4096 or fewer characters (https://w3c.github.io/webappsec-cspee/#iframe-csp-valid-attribute-value)',
+			line: 1,
+			col: 14,
+			raw: `a ${'b'.repeat(4095)}`,
+		},
+	]);
+});
+
+test('[no-invalid-attr-value-334] the content of a meta CSP takes LF as white space and must not contain report-uri or frame-ancestors', async () => {
+	// > For meta elements with an http-equiv attribute in the Content security policy state, the content attribute must have a value consisting of a valid Content Security Policy, but must not contain any report-uri, frame-ancestors, or sandbox directives.
+	// @see https://html.spec.whatwg.org/multipage/semantics.html#attr-meta-http-equiv-content-security-policy
+	// > required-ascii-whitespace = 1*( %x09 / %x0A / %x0C / %x0D / %x20 )
+	// @see https://www.w3.org/TR/CSP3/#framework-infrastructure
+	expect(
+		(await mlRuleTest(rule, `<meta http-equiv="content-security-policy" content="default-src 'self';\nimg-src *">`))
+			.violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				`<meta http-equiv="content-security-policy" content="default-src 'self'; report-uri /r">`,
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'The directive-name part of the "content" attribute expects a directive other than report-uri, frame-ancestors and sandbox (https://www.w3.org/TR/CSP3/#framework-policy)',
+			line: 1,
+			col: 73,
+			raw: 'report-uri',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, `<meta http-equiv="content-security-policy" content="frame-ancestors 'none'">`))
+			.violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'The directive-name part of the "content" attribute expects a directive other than report-uri, frame-ancestors and sandbox (https://www.w3.org/TR/CSP3/#framework-policy)',
+			line: 1,
+			col: 53,
+			raw: 'frame-ancestors',
+		},
+	]);
+});
