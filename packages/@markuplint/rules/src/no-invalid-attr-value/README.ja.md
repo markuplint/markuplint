@@ -11,6 +11,8 @@ description: 属性の値が仕様(あるいはカスタムルール)が要求�
 
 同じ要素の別の属性と同じ値でなければならない属性も検査します。HTML要素の`xml:lang`は`lang`と同じ値でなければなりません(ASCIIの大文字小文字を区別せずに比較します)。
 
+キーワードの値は大文字・小文字を問わず一致します(`spreadMethod="PAD"`)。HTMLの列挙属性も、SVGが属性の記述に使うCSSの文法のキーワードもそうだからです。仕様が厳密な文字列として与える値は、その書き方でしか一致しません(`xml:space="preserve"`は可、`"PRESERVE"`は不可)。
+
 属性名がそもそも既知で適用可能かどうかは[`no-unknown-attr`](/docs/rules/no-unknown-attr)と[`no-disallowed-attr`](/docs/rules/no-disallowed-attr)の担当です。このルールは、それらが既に許可している属性の値のみを検査します。
 
 ❌ 間違ったコード例
