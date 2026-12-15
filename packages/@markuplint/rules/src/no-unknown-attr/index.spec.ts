@@ -1361,3 +1361,14 @@ test('[no-unknown-attr-070] SVG: feBlend takes no-composite', async () => {
 		},
 	]);
 });
+
+test('[no-unknown-attr-071] iframe takes connectionallowlist, in either case', async () => {
+	// > The connectionAllowlist content attribute gives the connection allowlist which the embedder requires of the Document the iframe frames.
+	// @see https://w3c.github.io/connection-allowlists/#connection-allowlist-attribute
+	expect(
+		(await mlRuleTest(rule, '<iframe connectionallowlist="(response-origin)"></iframe>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<iframe connectionAllowlist="(response-origin)"></iframe>')).violations,
+	).toStrictEqual([]);
+});

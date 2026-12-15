@@ -1258,6 +1258,7 @@ export type ExtendedType =
   | "BaseURL"
   | "BrowsingContextName"
   | "BrowsingContextNameOrKeyword"
+  | "ConnectionAllowlist"
   | "ContentSecurityPolicy"
   | "CustomElementName"
   | "DOMID"

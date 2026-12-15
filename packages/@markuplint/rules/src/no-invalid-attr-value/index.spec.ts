@@ -3994,3 +3994,103 @@ test('[no-invalid-attr-value-334] the content of a meta CSP takes LF as white sp
 		},
 	]);
 });
+
+test('[no-invalid-attr-value-335] the connectionallowlist attribute of iframe is a structured header list of inner lists of URL pattern strings and response-origin', async () => {
+	// > These Connection Allowlist headers are structured headers whose values are a list of inner lists.
+	//
+	// > The inner list can contain either URL Patterns serialized as strings, or the token response-origin which represents a pattern matching the response’s URL’s origin.
+	// @see https://w3c.github.io/connection-allowlists/#headers
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				`<iframe connectionallowlist='("https://example.com/*" response-origin);redirects=block'></iframe>`,
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, `<iframe connectionallowlist=''></iframe>`)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'The "connectionallowlist" attribute must not be empty. It expects the structured header list of inner lists format (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+			line: 1,
+			col: 30,
+			raw: '',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, `<iframe connectionallowlist='response-origin'></iframe>`)).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'It includes unexpected characters. the "connectionallowlist" attribute expects an inner list (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+			line: 1,
+			col: 30,
+			raw: 'response-origin',
+		},
+	]);
+	// An unquoted URL pattern is a Token, which a browser drops.
+	expect(
+		(await mlRuleTest(rule, `<iframe connectionallowlist='(https://example.com/*)'></iframe>`)).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'It includes unexpected characters. the "connectionallowlist" attribute expects a URL pattern string or response-origin (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+			line: 1,
+			col: 31,
+			raw: 'https://example.com/*',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, `<iframe connectionallowlist='(response-origin'></iframe>`)).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'Missing a token. the "connectionallowlist" attribute needs the structured header list of inner lists format (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+			line: 1,
+			col: 46,
+			raw: '',
+		},
+	]);
+	expect((await mlRuleTest(rule, `<iframe connectionallowlist=' '></iframe>`)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'Missing a token. the "connectionallowlist" attribute needs an inner list (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+			line: 1,
+			col: 30,
+			raw: '',
+		},
+	]);
+	// > value’s length is less than or equal to 4096.
+	// @see https://w3c.github.io/connection-allowlists/#embedded-enforcement-checking
+	const long = `("${'a'.repeat(4093)}")`;
+	expect((await mlRuleTest(rule, `<iframe connectionallowlist='${long}'></iframe>`)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'The "connectionallowlist" attribute expects 4096 or fewer characters (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+			line: 1,
+			col: 30,
+			raw: long,
+		},
+	]);
+	// > If key is redirects and value is a token:
+	// @see https://w3c.github.io/connection-allowlists/#parsing
+	expect(
+		(await mlRuleTest(rule, `<iframe connectionallowlist='(response-origin);redirects="block"'></iframe>`))
+			.violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'It includes unexpected characters. the "connectionallowlist" attribute expects a token (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+			line: 1,
+			col: 58,
+			raw: '"block"',
+		},
+	]);
+});

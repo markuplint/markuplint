@@ -299,6 +299,15 @@ test('RequiredCSP', () => {
 	expect(check('report-uri /r', 'RequiredCSP').matched).toBe(false);
 });
 
+test('ConnectionAllowlist', () => {
+	expect(check('("https://example.com/*" response-origin);redirects=block', 'ConnectionAllowlist').matched).toBe(
+		true,
+	);
+	expect(check('', 'ConnectionAllowlist').matched).toBe(false);
+	expect(check('response-origin', 'ConnectionAllowlist').matched).toBe(false);
+	expect(check('(https://example.com/*)', 'ConnectionAllowlist').matched).toBe(false);
+});
+
 test('IconSize', () => {
 	expect(check('any', 'IconSize').matched).toBe(true);
 	expect(check('Any', 'IconSize').matched).toBe(true);
