@@ -327,3 +327,25 @@ test('[placeholder-label-option-017] Vue and JSX: a value that is an expression 
 	);
 	expect(viaJsx.violations).toStrictEqual([]);
 });
+
+// https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-option-list
+// > node is a selectedcontent element
+test('[placeholder-label-option-018] the list of options skips the subtree of a selectedcontent element', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<select required><button><selectedcontent><option value="a">A</option></selectedcontent></button><option value="">Choose</option><option value="b">B</option></select>',
+		jsx,
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+// https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-option-list
+// > node is a selectedcontent element
+test('[placeholder-label-option-019] an empty option inside selectedcontent is not the placeholder label option', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<select required><button><selectedcontent><option value="">Choose</option></selectedcontent></button><option value="b">B</option></select>',
+		jsx,
+	);
+	expect(violations).toStrictEqual([needPlaceholder('<select required>')]);
+});
