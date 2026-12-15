@@ -57644,25 +57644,25 @@
 			"name": "svg:discard",
 			"namespace": "http://www.w3.org/2000/svg",
 			"contentModel": {
-				"contents": [
-					{
-						"zeroOrMore": [":model(SVGDescriptive)", "svg|script"]
-					}
-				]
+				"contents": true
 			},
 			"aria": {
-				"implicitRole": false,
-				"permittedRoles": false
+				"permittedRoles": true,
+				"implicitRole": false
 			},
+			"obsolete": true,
 			"globalAttrs": {
 				"#ARIAAttrs": true,
-				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
+				"#GlobalEventAttrs": true,
+				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage", "requiredFeatures"],
 				"#SVGCoreAttrs": [
 					"id",
 					"tabindex",
 					"autofocus",
 					"lang",
 					"xml:space",
+					"xml:lang",
+					"xml:base",
 					"class",
 					"style",
 					"part",
@@ -57673,15 +57673,57 @@
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
 				]
 			},
 			"attributes": {
+				"about": {
+					"type": "Any"
+				},
 				"begin": {
 					"type": "<begin-value-list>",
 					"defaultValue": "0s"
 				},
+				"content": {
+					"type": "Any"
+				},
+				"datatype": {
+					"type": "Any"
+				},
 				"href": {
 					"type": "URL"
+				},
+				"property": {
+					"type": "Any"
+				},
+				"rel": {
+					"type": "Any"
+				},
+				"requiredFonts": {
+					"type": "Any"
+				},
+				"requiredFormats": {
+					"type": "Any"
+				},
+				"resource": {
+					"type": "Any"
+				},
+				"rev": {
+					"type": "Any"
+				},
+				"typeof": {
+					"type": "Any"
+				},
+				"xml:id": {
+					"type": "Any"
 				}
 			},
 			"cite": "https://www.w3.org/TR/SVGTiny12/struct.html#DiscardElement"

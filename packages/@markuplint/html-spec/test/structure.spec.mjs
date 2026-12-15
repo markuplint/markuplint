@@ -284,15 +284,18 @@ describe('index.json carries what the sources own', () => {
 });
 
 /**
- * The elements of SVG 1.1 that SVG 2 removed ("Changes from SVG 1.1"), and `animateColor`, which SVG Animations
- * removed: the sources flag them `obsolete`.
+ * The elements of SVG 1.1 that SVG 2 removed ("Changes from SVG 1.1"), `animateColor`, which SVG Animations removed,
+ * and `discard`, which SVG 2 moved to SVG Animations, a module that does not define it (SVG Tiny 1.2 is its only
+ * definition): the sources flag them `obsolete`.
  * @see https://w3c.github.io/svgwg/svg2-draft/changes.html#text
  * @see https://w3c.github.io/svgwg/svg2-draft/changes.html#fonts
  * @see https://w3c.github.io/svgwg/svg2-draft/changes.html#interact
  * @see https://w3c.github.io/svgwg/svg2-draft/changes.html#color
  * @see https://w3c.github.io/svgwg/specs/animations/#ChangesSinceSVG11
+ * @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
  */
-const SVG_REMOVED_ELEMENTS = [
+const SVG_OBSOLETE_ELEMENTS = [
+	'svg:discard',
 	'svg:tref',
 	'svg:altGlyph',
 	'svg:altGlyphDef',
@@ -314,16 +317,21 @@ const SVG_REMOVED_ELEMENTS = [
 ];
 
 /**
- * An SVG element that SVG 2 removed takes the attributes that SVG 2 gives every element, as an obsolete HTML element
- * takes the global attributes of HTML.
+ * An obsolete SVG element takes the attributes that SVG 2 gives every element, as an obsolete HTML element takes the
+ * global attributes of HTML.
  */
-test('the obsolete SVG elements are the ones SVG 2 removed, and take the attributes of every SVG element', () => {
+test('the obsolete SVG elements are the ones SVG 2 removed or moved out to a module that does not define them, and take the attributes of every SVG element', () => {
 	const obsolete = htmlSpec.specs.filter(el => el.obsolete && el.name.startsWith('svg:'));
-	expect(obsolete.map(el => el.name).toSorted()).toStrictEqual(SVG_REMOVED_ELEMENTS.toSorted());
+	expect(obsolete.map(el => el.name).toSorted()).toStrictEqual(SVG_OBSOLETE_ELEMENTS.toSorted());
 	const without = obsolete
 		.filter(el => !['#SVGCoreAttrs', '#GlobalEventAttrs', '#ARIAAttrs'].every(c => el.globalAttrs?.[c]))
 		.map(el => el.name);
 	expect(without).toStrictEqual([]);
+	// As an obsolete HTML element: any content and any role, so that no rule reports it from a definition it lost.
+	const constrained = obsolete
+		.filter(el => el.contentModel.contents !== true || el.aria.permittedRoles !== true)
+		.map(el => el.name);
+	expect(constrained).toStrictEqual([]);
 });
 
 /**
@@ -361,9 +369,9 @@ describe('obsolete features of the HTML Standard', () => {
 		expect(obsoleteElements.length).toBeGreaterThan(0);
 	});
 
-	test('the elements that 16.2 lists and the SVG elements that SVG 2 removed are the obsolete elements of the data', () => {
+	test('the elements that 16.2 lists and the SVG elements that SVG 2 removed or moved out (`discard`) are the obsolete elements of the data', () => {
 		const obsolete = htmlSpec.specs.filter(el => el.obsolete).map(el => el.name);
-		expect(obsolete.toSorted()).toStrictEqual([...obsoleteElements, ...SVG_REMOVED_ELEMENTS].toSorted());
+		expect(obsolete.toSorted()).toStrictEqual([...obsoleteElements, ...SVG_OBSOLETE_ELEMENTS].toSorted());
 	});
 
 	test('no HTML attribute is obsolete that 16.2 does not list', () => {
@@ -445,11 +453,11 @@ describe('obsolete features of the HTML Standard', () => {
 	 */
 	test('an obsolete HTML element takes the global attributes of HTML', () => {
 		const obsoleteInData = htmlSpec.specs.filter(el => el.obsolete);
-		expect(obsoleteInData.length).toBe(obsoleteElements.length + SVG_REMOVED_ELEMENTS.length);
+		expect(obsoleteInData.length).toBe(obsoleteElements.length + SVG_OBSOLETE_ELEMENTS.length);
 		const without = obsoleteInData
 			.filter(el => !['#HTMLGlobalAttrs', '#GlobalEventAttrs', '#ARIAAttrs'].every(c => el.globalAttrs?.[c]))
 			.map(el => el.name);
-		expect(without.toSorted()).toStrictEqual(SVG_REMOVED_ELEMENTS.toSorted());
+		expect(without.toSorted()).toStrictEqual(SVG_OBSOLETE_ELEMENTS.toSorted());
 	});
 });
 

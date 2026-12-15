@@ -319,3 +319,21 @@ test('[no-deprecated-attr-023] allow, width and height of fencedframe are deprec
 		},
 	]);
 });
+
+// > Moved the ‘discard’ element to the split-out SVG Animations module.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+// The attributes that SVG Tiny 1.2 gives `discard` keep the flags the data gives them on every SVG element.
+test('[no-deprecated-attr-024] the deprecated attributes on the discard element are reported, as on the other obsolete SVG elements', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><discard xlink:href="#a" xml:lang="en"></discard></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 15,
+			message: 'The "xlink:href" attribute is deprecated',
+			raw: 'xlink:href',
+		},
+		{ severity: 'warning', line: 1, col: 31, message: 'The "xml:lang" attribute is deprecated', raw: 'xml:lang' },
+	]);
+});

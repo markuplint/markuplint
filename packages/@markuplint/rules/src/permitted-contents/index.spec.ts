@@ -3155,7 +3155,7 @@ describe('inter-element whitespace', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-144] an svg discard element needs no child: its content is zero or more', async () => {
+	test('[permitted-contents-144] an svg discard element needs no child', async () => {
 		const { violations } = await mlRuleTest(rule, '<svg><discard begin="2s" href="#a"></discard></svg>');
 		expect(violations).toStrictEqual([]);
 	});
@@ -4890,4 +4890,15 @@ test('[permitted-contents-323] the fencedframe element is phrasing and interacti
 			raw: '<fencedframe>',
 		},
 	]);
+});
+
+// > Moved the ‘discard’ element to the split-out SVG Animations module.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+// (SVG Animations does not define it; SVG Tiny 1.2 is its only definition)
+test('[permitted-contents-324] the discard element, obsolete, accepts any content', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><discard begin="1s"><rect width="1" height="1"/><desc>x</desc></discard></svg>'))
+			.violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<svg><discard begin="1s"><p>x</p></discard></svg>')).violations).toStrictEqual([]);
 });

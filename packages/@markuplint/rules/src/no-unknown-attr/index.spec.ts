@@ -1329,14 +1329,14 @@ test('[no-unknown-attr-069] SVG: the animation event attributes belong to the an
 			severity: 'error',
 			line: 1,
 			col: 29,
-			message: 'The "onend" attribute is disallowed',
+			message: 'The "onend" attribute is disallowed. Did you mean "onended"?',
 			raw: 'onend',
 		},
 		{
 			severity: 'error',
 			line: 1,
 			col: 41,
-			message: 'The "onrepeat" attribute is disallowed',
+			message: 'The "onrepeat" attribute is disallowed. Did you mean "onreset"?',
 			raw: 'onrepeat',
 		},
 	]);
@@ -1608,4 +1608,23 @@ test('[no-unknown-attr-076] the fencedframe element takes allow, sandbox, width 
 	// @see https://wicg.github.io/fenced-frame/#onfencedtreeclick-header
 	// > The GlobalEventHandlers interface is modified as follows:
 	expect((await mlRuleTest(rule, '<svg><rect onfencedtreeclick="f()"/></svg>')).violations).toStrictEqual([]);
+});
+
+// > Moved the ‘discard’ element to the split-out SVG Animations module.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+// (SVG Animations does not define it; SVG Tiny 1.2 is its only definition)
+// > attributes are available on all elements defined by SVG Tiny 1.2
+// @see https://www.w3.org/TR/SVGTiny12/struct.html#Core.attrib
+test('[no-unknown-attr-077] the discard element takes what SVG 2 gives every element and what SVG Tiny 1.2 gives it', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<svg><discard onclick="a()" begin="1s" href="#a" xlink:href="#a" xml:base="a" xml:lang="en" xml:id="d" requiredFeatures="x" requiredFonts="f" requiredFormats="image/png" about="#a" typeof="t" content="c" datatype="d" property="p" rel="r" resource="r" rev="r" xlink:title="t" xlink:type="simple" xlink:role="r" xlink:arcrole="r" xlink:show="other" xlink:actuate="onLoad"></discard></svg>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<svg><discard foo="1"></discard></svg>')).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 15, message: 'The "foo" attribute is disallowed', raw: 'foo' },
+	]);
 });
