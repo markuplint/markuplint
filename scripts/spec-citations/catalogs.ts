@@ -156,7 +156,6 @@ function track(keys: readonly string[], issue: number): CatalogTracked[] {
 
 /** The gaps that issues of markuplint track. */
 export const CATALOG_TRACKED: readonly CatalogTracked[] = [
-	...track(['camera', 'geolocation', 'microphone', 'usermedia'], 5148),
 	...track(['install'], 5149),
 	...track(['model'], 5150),
 	...track(['fencedframe'], 5151),
