@@ -56,8 +56,8 @@ const FRAMEWORK_DOCS: ReadonlySet<string> = new Set([
 /**
  * The specification hosts, besides WHATWG's (`*.spec.whatwg.org`), W3C's (`www.w3.org/TR/`, `w3c.github.io`) and
  * the HTML translation, that the packages cite: the CSS working group, the Microformats wiki that
- * keeps the registry of link types, the IETF and the RFC Editor, ECMAScript, the Web Incubator CG and the IANA
- * registries. A section of such a page is addressed by an id when it has one; a page that has none (a registry, a
+ * keeps the registry of link types, the IETF and the RFC Editor, ECMAScript, the Web Incubator CG, the Immersive Web
+ * CG and the IANA registries. A section of such a page is addressed by an id when it has one; a page that has none (a registry, a
  * wiki page) is cited whole.
  *
  * `svgwg.org` is not cited any more: its copies of SVG 2 and SVG Animations stopped being updated (they name
@@ -71,6 +71,7 @@ const FRAMEWORK_DOCS: ReadonlySet<string> = new Set([
 const SPEC_HOSTS: ReadonlySet<string> = new Set([
 	'datatracker.ietf.org',
 	'drafts.csswg.org',
+	'immersive-web.github.io',
 	'microformats.org',
 	'svgwg.org',
 	'tc39.es',
@@ -107,7 +108,8 @@ function rawPathOf(url: URL): string | null {
  * specifications and the others of `SPEC_HOSTS`), the documentation sites of the frameworks, and a link to a
  * file of a listed repository. A host that serves more than a specification is limited to the path of the
  * specification: the translation at `momdo.github.io/html`, `www.w3.org/TR` and the JSX specification at
- * `react.github.io/jsx`. The csstree documentation is watched for its syntax reference only, which
+ * `react.github.io/jsx`; `www.w3.org` also to `/standards/types/`, the page of the kinds of W3C documents that the
+ * data cites for the status of a Community Group report. The csstree documentation is watched for its syntax reference only, which
  * `@markuplint/types` cites for the grammar of a CSS type; the page is drawn by script, so it is read from the
  * installed css-tree rather than fetched (`csstree.ts`). Anything else is informative, and not worth a report when
  * it changes.
@@ -135,8 +137,10 @@ function isWatched(url: URL): boolean {
 		case 'csstree.github.io': {
 			return isCsstreeSyntaxPath(url.pathname);
 		}
+		// The specifications, and the page that defines the kinds of W3C documents, which the data cites for the
+		// status of a Community Group report whose draft does not state it in a stable passage (`model`).
 		case 'www.w3.org': {
-			return url.pathname.startsWith('/TR/');
+			return url.pathname.startsWith('/TR/') || url.pathname.startsWith('/standards/types/');
 		}
 		default: {
 			return rawPathOf(url) !== null;

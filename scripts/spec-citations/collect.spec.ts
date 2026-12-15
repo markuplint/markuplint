@@ -507,6 +507,20 @@ describe('the other standards that markuplint cites', () => {
 			expect(parseSpecUrl(url), url).toBeNull();
 		}
 	});
+
+	test('[collect-056] watches the Immersive Web CG drafts and the W3C page that defines the kinds of its documents', () => {
+		expect(parseSpecUrl('https://immersive-web.github.io/model-element/#the-model-element')).toMatchObject({
+			page: 'https://immersive-web.github.io/model-element/',
+			fragment: 'the-model-element',
+		});
+		expect(parseSpecUrl('https://www.w3.org/standards/types/#reports')).toMatchObject({
+			page: 'https://www.w3.org/standards/types/',
+			fragment: 'reports',
+		});
+		// Outside /TR/ and /standards/types/, www.w3.org is not watched
+		expect(parseSpecUrl('https://www.w3.org/standards/')).toBeNull();
+		expect(parseSpecUrl('https://www.w3.org/WAI/tutorials/')).toBeNull();
+	});
 });
 
 describe('which link a section number belongs to', () => {
