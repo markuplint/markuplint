@@ -1,0 +1,64 @@
+// https://wicg.github.io/fenced-frame/#the-fencedframe-element
+{
+	// @see https://wicg.github.io/fenced-frame/#status
+	// > This specification was published by the Web Platform Incubator Community Group. It is not a W3C Standard nor is it on the W3C Standards Track.
+	// Only a Community Group report defines the element, so it is non-standard (`CLAUDE.md`, Data precedence). Its
+	// attributes are not flagged `nonStandard`: the element's flag already reports the feature wherever one of them is written.
+	"nonStandard": true,
+	"contentModel": {
+		// @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+		// > Content model: Nothing.
+		"contents": false
+	},
+	"globalAttrs": {
+		"#HTMLGlobalAttrs": true,
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true,
+		// @see https://wicg.github.io/fenced-frame/#dimension-attributes
+		// > That section will be updated to include fencedframe in the list of elements whose own width and height dimension attributes have the same author requirements that apply to the general width and height dimension attributes defined in [HTML].
+		"#HTMLEmbededAndMediaContentAttrs": ["height", "width"]
+	},
+	"attributes": {
+		// @see https://wicg.github.io/fenced-frame/#element-attrdef-fencedframe-allow
+		// > The allow attribute, when specified, determines the container policy that will be used when the permissions policy for a Document in the fencedframe’s fenced navigable is initialized. Its value must be a serialized permissions policy.
+		"allow": {
+			"type": "SerializedPermissionsPolicy"
+		},
+		// The summary of the element's content attributes leaves `sandbox` out; the element's section defines it.
+		// @see https://wicg.github.io/fenced-frame/#element-attrdef-fencedframe-sandbox
+		// > The sandbox attribute, when specified, enables a set of extra restrictions on any content hosted by the fencedframe. Its value must be an unordered set of unique space-separated tokens that are ASCII case-insensitive. The allowed values are:
+		//
+		// > allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts allow-top-navigation allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols
+		"sandbox": {
+			"type": {
+				"token": {
+					"enum": [
+						"allow-downloads",
+						"allow-forms",
+						"allow-modals",
+						"allow-orientation-lock",
+						"allow-pointer-lock",
+						"allow-popups",
+						"allow-popups-to-escape-sandbox",
+						"allow-presentation",
+						"allow-same-origin",
+						"allow-scripts",
+						"allow-top-navigation",
+						"allow-top-navigation-by-user-activation",
+						"allow-top-navigation-to-custom-protocols"
+					]
+				},
+				"caseInsensitive": true,
+				"unique": true,
+				"separator": "space"
+			}
+		}
+	},
+	"aria": {
+		// No document maps the element to a role, so any role is allowed and none is implied:
+		// @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+		// > Accessibility considerations: TODO
+		"implicitRole": false,
+		"permittedRoles": true
+	}
+}

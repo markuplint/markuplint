@@ -821,7 +821,7 @@ test('the elements that BCD has and the data lacks are the ones that were read',
 			}
 		}
 	}
-	expect(missing.toSorted()).toStrictEqual(['fencedframe']);
+	expect(missing.toSorted()).toStrictEqual([]);
 });
 
 /**
@@ -867,6 +867,19 @@ test('the model element is flow, phrasing, embedded and palpable content, and in
 	expect(models['#interactive'].filter(selector => selector.startsWith('model'))).toStrictEqual([
 		"model[stagemode='orbit' i]",
 	]);
+});
+
+/**
+ * @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+ * > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.
+ */
+test('the fencedframe element is flow, phrasing, embedded, interactive and palpable content', () => {
+	const models = htmlSpec.def['#contentModels'];
+	expect(
+		['#flow', '#phrasing', '#embedded', '#interactive', '#palpable'].filter(category =>
+			models[category].includes('fencedframe'),
+		),
+	).toStrictEqual(['#flow', '#phrasing', '#embedded', '#interactive', '#palpable']);
 });
 
 describe('schema', () => {
