@@ -52,13 +52,14 @@ import { isComponentName } from './decision.js';
 import { detectElementType } from './detect-element-type.js';
 import { AttrState, TagState } from './enums.js';
 import { getEndCol, getEndLine, getOffsetsFromCode, getPosition } from './get-location.js';
+import { CharQueue } from './char-queue.js';
 import { ignoreBlock, restoreNode } from './ignore-block.js';
 import { ignoreFrontMatter } from './ignore-front-matter.js';
 import { ParserError } from './parser-error.js';
 import { shiftPositions } from './shift-leading-bom.js';
 import { sortNodes } from './sort-nodes.js';
 import { getChildNamespace, getEncoding, getNamespace } from './get-namespace.js';
-import { decodeEntities } from '@markuplint/shared';
+import { decodeEntities, isFatalError, UnexpectedCallError } from '@markuplint/shared';
 
 const timer = new PerformanceTimer();
 
@@ -148,7 +149,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * The base `parse()` merges them with the top-level tokenize result so
 	 * the final `MLASTDocument.parseErrors` is complete.
 	 *
-	 * Reset on every `parse()` invocation.
+	 * Reset when a `parse()` ends, whether it returned or threw.
 	 */
 	#embeddedParseErrors: MLASTParseError[] = [];
 	/**
@@ -161,6 +162,8 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	#originalRawCode = '';
 	#rawCode = '';
 	#defaultDepth = 0;
+	/** Whether a `parse()` of this instance is running: the state that it holds is one document's. */
+	#parsing = false;
 
 	/**
 	 * Whether `visitText` is searching a remnant: source that the language's tree does not cover, as opposed to a text
@@ -414,6 +417,12 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * > A leading Byte Order Mark (BOM) causes the character encoding argument to be ignored and will itself be skipped.
 	 */
 	parse(rawCode: string, options?: ParseOptions): MLASTDocument {
+		if (this.#parsing) {
+			throw new UnexpectedCallError(
+				'Parser#parse was called while the same instance is parsing: an embedded document is parsed by another instance',
+			);
+		}
+		this.#parsing = true;
 		let strippedBom = false;
 		try {
 			// Initialize raw code
@@ -511,12 +520,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 
 			// Merge top-level tokenizer parseErrors with any parseErrors
 			// pushed by embedded parser delegations (Markdown / Pug HTML
-			// regions). Snapshot before #reset() clears the buffer.
+			// regions). The merged list is a copy: #reset() replaces the buffer when the parse ends.
 			const embeddedErrors = this.embeddedParseErrors;
 			const mergedParseErrors: readonly MLASTParseError[] | undefined =
 				parseErrors || embeddedErrors.length > 0 ? [...(parseErrors ?? []), ...embeddedErrors] : undefined;
-
-			this.#reset();
 
 			if (strippedBom) {
 				// Everything above counted from the character after the BOM
@@ -541,6 +548,9 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				});
 			}
 			throw parserError;
+		} finally {
+			this.#parsing = false;
+			this.#reset();
 		}
 	}
 
@@ -1050,6 +1060,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * implementation owns the token decomposition; subclasses only post-process
 	 * the returned node (e.g. directive detection).
 	 *
+	 * An attribute that cannot be read (a value that is not closed) is reported by throwing a `ParserError`: the
+	 * text search of `parseCodeFragment` takes that type, and only that type, to mean "this tag is text". An override
+	 * that fails in another way is not taken for it.
+	 *
 	 * @param token - The token containing the raw attribute text and position
 	 * @param options - Controls quoting behavior, value types, and the initial parser state
 	 * @returns The parsed attribute AST node with an optional `__rightText` for remaining unparsed content
@@ -1170,7 +1184,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * @param token - The child token containing the code fragment to re-parse
 	 * @param options - Whether nameless fragments (JSX `<>`) are recognized, and whether the fragment is the content of
 	 *   a text that the language has already placed (`inPlacedText`)
-	 * @returns An array of tag and text AST nodes discovered in the code fragment
+	 * @returns An array of tag and text AST nodes discovered in the code fragment. This method never gives up on
+	 *   what it is given: a tag that cannot be read (a value that is not closed, for which `visitAttr` throws a
+	 *   `ParserError`) is text, and what follows it is read again; a character after a solidus in a tag starts an
+	 *   attribute, as the HTML tokenizer reads it.
 	 * @see https://html.spec.whatwg.org/multipage/syntax.html#cdata-rcdata-restrictions
 	 * @see https://github.com/markuplint/markuplint/issues/3825
 	 */
@@ -1236,7 +1253,16 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 					parentNode: null,
 					parentNodeUuid: null,
 				};
-				nodes.push(textNode);
+				// The text that a tag which cannot be read leaves is one text with the text around it
+				const previous = nodes.at(-1);
+				if (previous?.type === 'text' && previous.offset + previous.raw.length === token.offset) {
+					this.updateRaw(previous, previous.raw + token.raw);
+				} else {
+					nodes.push(textNode);
+				}
+				// What follows starts where the text ends, also when no tag follows it (the `<` of a tag that
+				// cannot be read ends the text)
+				({ offset: curOffset, line: curLine, col: curCol } = this.#getEndLocation(token));
 			}
 
 			raw = parsed.__right ?? '';
@@ -1971,6 +1997,15 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		return startTag;
 	}
 
+	/**
+	 * Reads the first tag of the raw text of the token.
+	 *
+	 * @param token - The text that starts with the characters before the tag
+	 * @param praseAttr - Whether the attributes are parsed
+	 * @param failSafe - The text is searched for tags, not read as one: a tag that cannot be read does not throw, and
+	 *   the `<` is returned with what precedes it as text (`__left`) and the rest of the text as `__right`
+	 * @param namelessFragment - Whether a tag without a name (JSX `<>`) is recognized
+	 */
 	#parseTag(token: ChildToken, praseAttr: boolean, failSafe: boolean, namelessFragment: boolean) {
 		const raw = token.raw;
 		const depth = token.depth;
@@ -1993,8 +2028,8 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		let isOpenTag = true;
 		const attrs: MLASTAttr[] = [];
 
-		const chars = [...raw];
-		while (chars.length > 0) {
+		const chars = new CharQueue(raw);
+		while (chars.hasNext) {
 			if (state === TagState.AfterOpenTag) {
 				break;
 			}
@@ -2073,22 +2108,42 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 						break stateSwitch;
 					}
 
-					let leftover = char + chars.join('');
+					chars.unshift(char);
+					let leftover = chars.rest();
 
 					while (leftover.trim()) {
 						if (leftover.trim().startsWith('/') || leftover.trim().startsWith('>')) {
-							chars.length = 0;
-							chars.push(...leftover);
+							chars.replaceRest(leftover);
 							state = TagState.AfterAttrs;
 							break stateSwitch;
 						}
 
-						const attr = this.visitAttr({
-							raw: leftover,
-							offset,
-							line,
-							col,
-						});
+						let attr: ReturnType<Parser['visitAttr']>;
+						try {
+							attr = this.visitAttr({
+								raw: leftover,
+								offset,
+								line,
+								col,
+							});
+						} catch (error) {
+							if (isFatalError(error)) {
+								throw error;
+							}
+							// The text that is searched for tags (`failSafe`) is not a document that has to be well
+							// formed: a tag that cannot be read, such as one that has a value that is not closed, is
+							// text and what follows it is read again. The tokenizer drops such a tag together with
+							// the rest of the input (eof-in-tag); keeping the rest is a deliberate departure, so that
+							// one malformed fragment does not hide the markup after it.
+							// @see https://html.spec.whatwg.org/multipage/parsing.html#attribute-value-(double-quoted)-state
+							if (failSafe && error instanceof ParserError) {
+								return {
+									__left: beforeOpenTagChars + '<',
+									__right: raw.slice(beforeOpenTagChars.length + 1),
+								};
+							}
+							throw error;
+						}
 
 						({ offset, line, col } = this.#getEndLocation(attr));
 
@@ -2103,6 +2158,9 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 						attrs.push(attr);
 					}
 
+					// `leftover` was made of every character that was left: there is none after it
+					chars.clear();
+
 					break;
 				}
 				case TagState.AfterAttrs: {
@@ -2111,7 +2169,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 						break;
 					}
 
+					// A solidus is the start of `/>` only when `>` follows it at once: after any other character it is a
+					// parse error and is dropped (unexpected-solidus-in-tag)
 					if (this.#spaceChars.includes(char)) {
+						selfClosingSolidusChar = '';
 						break;
 					}
 
@@ -2124,12 +2185,28 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 						break;
 					}
 
-					throw new SyntaxError(`Invalid tag syntax: "${raw}"`);
+					// A character that is not `>` after a solidus is an unexpected-solidus-in-tag parse error, and it
+					// is read as the start of an attribute name: the tokenizer never gives up.
+					// @see https://html.spec.whatwg.org/multipage/parsing.html#self-closing-start-tag-state
+					selfClosingSolidusChar = '';
+					chars.unshift(char);
+					// The attribute starts where the characters that are read so far end: the name of the tag and the
+					// solidus are not counted in `offset` yet
+					({ offset, line, col } = this.#getEndLocation(
+						this.createToken(
+							raw.slice(0, raw.length - chars.rest().length),
+							initialOffset,
+							initialLine,
+							initialCol,
+						),
+					));
+					state = TagState.Attrs;
+					break;
 				}
 			}
 		}
 
-		const leftover = chars.join('');
+		const leftover = chars.rest();
 
 		if (!failSafe && !leftover && state === TagState.TagName) {
 			throw new SyntaxError(`Invalid tag syntax: "${raw}"`);
@@ -2310,10 +2387,18 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		return nodeList;
 	}
 
+	/**
+	 * Puts back what a parse of one document keeps in the instance (the state of the subclass, the depth, the embedded
+	 * parse errors). It runs when a parse ends, whether it returned or threw: the result of a document does not depend on
+	 * what the same instance parsed before, and one instance (`parser` of `@markuplint/html-parser`) parses every file of
+	 * a run. A parse of an instance is not entered again from within the same instance (`parse` throws
+	 * `UnexpectedCallError`): the reset would take the state from the outer one.
+	 */
 	#reset() {
 		this.state = structuredClone(this.#defaultState);
 		this.#defaultDepth = 0;
 		this.#embeddedParseErrors = [];
+		this.#walkMethodSequentailPrevNode = null;
 	}
 
 	/**
