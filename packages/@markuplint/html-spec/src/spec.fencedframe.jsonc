@@ -50,6 +50,8 @@
 				},
 				"caseInsensitive": true,
 				"unique": true,
+				// No `conflicts`: unlike the HTML Standard for `iframe`, the section states no keyword that must not be
+				// specified beside another.
 				"separator": "space"
 			}
 		}

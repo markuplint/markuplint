@@ -50498,6 +50498,7 @@
 					"type": {
 						"token": {
 							"enum": [
+								"allow-downloads",
 								"allow-forms",
 								"allow-modals",
 								"allow-orientation-lock",
@@ -50509,13 +50510,22 @@
 								"allow-scripts",
 								"allow-top-navigation",
 								"allow-top-navigation-by-user-activation",
-								"allow-downloads",
-								"allow-custom-protocols-navigation"
+								"allow-top-navigation-to-custom-protocols"
 							]
 						},
 						"caseInsensitive": true,
-						"ordered": true,
+						"ordered": false,
 						"unique": true,
+						"conflicts": [
+							{
+								"keyword": "allow-top-navigation-by-user-activation",
+								"with": ["allow-top-navigation"]
+							},
+							{
+								"keyword": "allow-top-navigation-to-custom-protocols",
+								"with": ["allow-top-navigation", "allow-popups"]
+							}
+						],
 						"separator": "space"
 					}
 				},
