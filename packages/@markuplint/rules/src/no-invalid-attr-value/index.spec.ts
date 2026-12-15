@@ -4488,3 +4488,88 @@ test('[no-invalid-attr-value-341] the sandbox of iframe takes allow-top-navigati
 		},
 	]);
 });
+
+// > The only possible values are the strings 'default' and 'preserve', without white space.
+// @see https://w3c.github.io/svgwg/svg2-draft/struct.html#WhitespaceProcessingXMLSpaceAttribute
+// > Validity constraint: Enumeration
+// > Values of this type MUST match one of the Nmtoken tokens in the declaration.
+// @see https://www.w3.org/TR/xml/#sec-attribute-types
+// > No case folding is performed.
+// @see https://www.w3.org/TR/xml/#dt-match
+// > If a value is supplied for the type attribute, its value must be one of "simple", "extended", "locator", "arc", "resource", "title", or "none".
+// @see https://www.w3.org/TR/xlink11/#link-types
+// > If a value is supplied for a show attribute, it must be one of the values "new", "replace", "embed", "other", and "none".
+// @see https://www.w3.org/TR/xlink11/#show-att
+// > externalResourcesRequired = "false | true"
+// @see https://www.w3.org/TR/SVG11/struct.html#ExternalResourcesRequiredAttribute
+test('[no-invalid-attr-value-342] the values of xml:space and the XLink attributes are matched in their letter case', async () => {
+	expect((await mlRuleTest(rule, '<svg><text xml:space="preserve">x</text></svg>')).violations).toStrictEqual([]);
+	// The HTML copy of `xml:space` (an XML document's HTML element) matches the same way; #5211 may make it ineffective.
+	expect((await mlRuleTest(rule, '<div xml:space="PRESERVE">x</div>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 17,
+			message: 'The "xml:space" attribute expects either "default", "preserve"',
+			raw: 'PRESERVE',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<svg><text xml:space="PRESERVE">x</text></svg>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 23,
+			message: 'The "xml:space" attribute expects either "default", "preserve"',
+			raw: 'PRESERVE',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<svg><text><tref xlink:type="simple" xlink:show="replace"/></text></svg>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<svg><text><tref xlink:type="SIMPLE" xlink:show="REPLACE"/></text></svg>')).violations,
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 30, message: 'The "xlink:type" attribute expects simple', raw: 'SIMPLE' },
+		{
+			severity: 'error',
+			line: 1,
+			col: 50,
+			message: 'The "xlink:show" attribute expects either "new", "replace", "embed", "other", "none"',
+			raw: 'REPLACE',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<svg><clipPath externalResourcesRequired="true"></clipPath></svg>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<svg><clipPath externalResourcesRequired="TRUE"></clipPath></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 43,
+			message: 'The "externalResourcesRequired" attribute expects either "true", "false"',
+			raw: 'TRUE',
+		},
+	]);
+});
+
+// > Using the CSS Value Definition Syntax [css-values]. This is the notation used to define the syntax for most attributes in this specification and is the default.
+//
+// > When any other attribute defined using the CSS Value Definition Syntax is parsed, this is done by parsing the attribute’s value according to the grammar given in attribute definition table.
+// @see https://w3c.github.io/svgwg/svg2-draft/types.html#syntax
+// > Keywords are identifiers and are interpreted ASCII case-insensitively (i.e., [a-z] and [A-Z] are equivalent).
+// @see https://drafts.csswg.org/css-values-4/#keywords
+test('[no-invalid-attr-value-343] the keywords of an SVG attribute defined with the CSS Value Definition Syntax match in any letter case', async () => {
+	// Keyword types of the data: `spreadMethod` (SVG 2), `no-composite` (Filter Effects), `calcMode` (SVG Animations).
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<svg><linearGradient spreadMethod="PAD"></linearGradient><filter><feBlend in2="SourceGraphic" no-composite="NO-COMPOSITE"/></filter><animate attributeName="x" calcMode="LINEAR" values="0;1"/></svg>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	// A presentation attribute, checked by the grammar of its CSS property.
+	expect((await mlRuleTest(rule, '<svg><path fill-rule="EVENODD"/></svg>')).violations).toStrictEqual([]);
+});

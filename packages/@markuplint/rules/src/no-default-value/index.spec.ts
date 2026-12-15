@@ -380,3 +380,41 @@ test.each([
 		]);
 	},
 );
+
+// > The only possible values are the strings 'default' and 'preserve', without white space.
+// @see https://w3c.github.io/svgwg/svg2-draft/struct.html#WhitespaceProcessingXMLSpaceAttribute
+// > Validity constraint: Enumeration
+// > Values of this type MUST match one of the Nmtoken tokens in the declaration.
+// @see https://www.w3.org/TR/xml/#sec-attribute-types
+// > No case folding is performed.
+// @see https://www.w3.org/TR/xml/#dt-match
+// > If a value is supplied for the type attribute, its value must be one of "simple", "extended", "locator", "arc", "resource", "title", or "none".
+// @see https://www.w3.org/TR/xlink11/#link-types
+// > If a value is supplied for a show attribute, it must be one of the values "new", "replace", "embed", "other", and "none".
+// @see https://www.w3.org/TR/xlink11/#show-att
+// > externalResourcesRequired = "false | true"
+// > (The default value.) Indicates that resources external to the current document are optional.
+// @see https://www.w3.org/TR/SVG11/struct.html#ExternalResourcesRequiredAttribute
+test('[no-default-value-025] a value in another letter case is not the default of an attribute whose values are matched exactly', async () => {
+	expect((await mlRuleTest(rule, '<svg><text xml:space="DEFAULT">x</text></svg>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div xml:space="DEFAULT">x</div>')).violations).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<svg><clipPath externalResourcesRequired="FALSE"></clipPath></svg>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<svg><clipPath externalResourcesRequired="true"></clipPath></svg>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<svg><clipPath externalResourcesRequired="false"></clipPath></svg>')).violations,
+	).toStrictEqual([{ severity: 'warning', line: 1, col: 43, raw: 'false', message: 'It is the default value' }]);
+	expect(
+		(await mlRuleTest(rule, '<svg><text><tref xlink:type="SIMPLE" xlink:show="REPLACE"/></text></svg>')).violations,
+	).toStrictEqual([]);
+	// A keyword that matches in any letter case is the default in any letter case.
+	expect(
+		(await mlRuleTest(rule, '<svg><linearGradient spreadMethod="PAD"></linearGradient></svg>')).violations,
+	).toStrictEqual([{ severity: 'warning', line: 1, col: 36, raw: 'PAD', message: 'It is the default value' }]);
+	expect((await mlRuleTest(rule, '<svg><text xml:space="default">x</text></svg>')).violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 23, raw: 'default', message: 'It is the default value' },
+	]);
+});

@@ -488,10 +488,23 @@ export const rePCENChar = [
 	'[\uD800-\uDBFF][\uDC00-\uDFFF]',
 ].join('|');
 
+/**
+ * Normalizes an attribute value so that two spellings of the same value compare equal (`no-default-value` compares
+ * the value with the attribute's default).
+ *
+ * The letter case is folded unless the type compares its values in their letter case: `caseSensitive` of the
+ * attribute is about its name, while the keyword types default to ASCII case-insensitive (`checkEnum`,
+ * `TokenCollection`) and a keyword type whose values are matched exactly says `caseInsensitive: false`
+ * (`xml:space`). An array of types keeps the folding.
+ *
+ * @param value - The value, as written or as the default
+ * @param spec - The attribute's definition
+ * @returns The value to compare
+ */
 export function toNormalizedValue(value: string, spec: Attribute) {
 	let normalized = value;
 
-	if (!spec.caseSensitive) {
+	if (!spec.caseSensitive && !matchesExactly(spec.type)) {
 		normalized = asciiLowerCase(normalized);
 	}
 
@@ -503,7 +516,7 @@ export function toNormalizedValue(value: string, spec: Attribute) {
 		}
 	} else {
 		if ('separator' in spec.type) {
-			if (spec.type.caseInsensitive) {
+			if (spec.type.caseInsensitive && !matchesExactly(spec.type)) {
 				normalized = asciiLowerCase(normalized);
 			}
 			if (!spec.type.disallowToSurroundBySpaces) {
@@ -519,6 +532,26 @@ export function toNormalizedValue(value: string, spec: Attribute) {
 	}
 
 	return normalized;
+}
+
+/**
+ * Whether the keywords of a type are matched in their letter case: an enum with `caseInsensitive: false`, or a list
+ * whose tokens are such an enum (a list's own `caseInsensitive` decides only its duplicates and conflicts).
+ *
+ * @param type - The type of an attribute
+ * @returns `true` when a value in another letter case is another value
+ */
+function matchesExactly(type: Attribute['type']): boolean {
+	if (typeof type !== 'object' || Array.isArray(type)) {
+		return false;
+	}
+	if ('enum' in type) {
+		return type.caseInsensitive === false;
+	}
+	if ('token' in type && typeof type.token === 'object' && 'enum' in type.token) {
+		return type.token.caseInsensitive === false;
+	}
+	return false;
 }
 
 /**

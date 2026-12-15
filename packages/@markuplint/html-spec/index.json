@@ -242,7 +242,8 @@
 				},
 				"xml:space": {
 					"type": {
-						"enum": ["default", "preserve"]
+						"enum": ["default", "preserve"],
+						"caseInsensitive": false
 					},
 					"defaultValue": "default"
 				},
@@ -962,7 +963,8 @@
 				},
 				"xml:space": {
 					"type": {
-						"enum": ["default", "preserve"]
+						"enum": ["default", "preserve"],
+						"caseInsensitive": false
 					},
 					"defaultValue": "default",
 					"deprecated": true
@@ -1716,7 +1718,8 @@
 				},
 				"xlink:type": {
 					"type": {
-						"enum": ["simple"]
+						"enum": ["simple"],
+						"caseInsensitive": false
 					},
 					"defaultValue": "simple",
 					"obsolete": true
@@ -1731,7 +1734,8 @@
 				},
 				"xlink:show": {
 					"type": {
-						"enum": ["new", "replace", "embed", "other", "none"]
+						"enum": ["new", "replace", "embed", "other", "none"],
+						"caseInsensitive": false
 					},
 					"defaultValue": "replace",
 					"obsolete": true
@@ -57354,9 +57358,10 @@
 				},
 				"externalResourcesRequired": {
 					"type": {
-						"enum": ["true", "false"]
+						"enum": ["true", "false"],
+						"caseInsensitive": false
 					},
-					"defaultValue": "true"
+					"defaultValue": "false"
 				}
 			},
 			"cite": "https://drafts.csswg.org/css-masking-1/#ClipPathElement"
@@ -59505,9 +59510,10 @@
 				"externalResourcesRequired": {
 					"type": {
 						"enum": ["true", "false"],
+						"caseInsensitive": false,
 						"disallowToSurroundBySpaces": false
 					},
-					"defaultValue": "true"
+					"defaultValue": "false"
 				},
 				"fetchpriority": {
 					"nonStandard": true,
@@ -60530,9 +60536,10 @@
 				"externalResourcesRequired": {
 					"type": {
 						"enum": ["true", "false"],
+						"caseInsensitive": false,
 						"disallowToSurroundBySpaces": false
 					},
-					"defaultValue": "true"
+					"defaultValue": "false"
 				},
 				"filterRes": {
 					"type": "<number-optional-number>",
