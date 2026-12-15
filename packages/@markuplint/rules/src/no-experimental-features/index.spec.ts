@@ -354,3 +354,43 @@ test('[no-experimental-features-023] the csp attribute of iframe is experimental
 		},
 	]);
 });
+
+test('[no-experimental-features-024] the capability elements are experimental (BCD-derived: bumping BCD can change this)', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<geolocation></geolocation><camera></camera><microphone></microphone><usermedia></usermedia>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The "geolocation" element is experimental',
+			raw: '<geolocation>',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 28,
+			message: 'The "camera" element is experimental',
+			raw: '<camera>',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 45,
+			message: 'The "microphone" element is experimental',
+			raw: '<microphone>',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 70,
+			message: 'The "usermedia" element is experimental',
+			raw: '<usermedia>',
+		},
+	]);
+});

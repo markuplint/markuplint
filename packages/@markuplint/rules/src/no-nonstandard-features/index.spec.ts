@@ -464,3 +464,19 @@ test('[no-nonstandard-features-031] the connectionallowlist attribute of iframe 
 		},
 	]);
 });
+
+// > This specification was published by the Web Platform Incubator Community Group. It is not a W3C Standard nor is
+// > it on the W3C Standards Track.
+// @see https://wicg.github.io/PEPC/geolocation-element.html#status
+test('[no-nonstandard-features-032] the geolocation element is non-standard by its source, the camera element is not (the camera half is BCD-derived: bumping BCD can change this)', async () => {
+	expect((await mlRuleTest(rule, '<geolocation autolocate></geolocation>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The "geolocation" element is non-standard',
+			raw: '<geolocation autolocate>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<camera></camera>')).violations).toStrictEqual([]);
+});

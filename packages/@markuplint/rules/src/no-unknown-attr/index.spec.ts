@@ -1395,3 +1395,59 @@ test('[no-unknown-attr-072] the attributes that SVG 1.1 gives the elements that 
 		},
 	]);
 });
+
+// > Content attributes: Global attributes. ActivationBlockersMixin attributes. PowerfulFeatureObserver attributes.
+// > autolocate — Whether to locate right away (if permission has already been granted).
+// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+// > ontrack — Event handler IDL attribute for the track event handler of type Event. It is fired when activation was
+// > successful and a media stream is available.
+// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+test('[no-unknown-attr-073] the attributes of the capability elements', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<geolocation autolocate watch onlocation="f()" onpromptaction="f()" onpromptdismiss="f()" onvalidationstatuschange="f()"></geolocation><camera ontrack="f()"></camera><microphone ontrack="f()"></microphone><usermedia onstream="f()"></usermedia>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<microphone onstream="f()"></microphone><usermedia ontrack="f()"></usermedia><geolocation ontrack="f()"></geolocation>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "onstream" attribute is disallowed. Did you mean "onscroll"?',
+			raw: 'onstream',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 52,
+			message: 'The "ontrack" attribute is disallowed. Did you mean "onclick"?',
+			raw: 'ontrack',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 91,
+			message: 'The "ontrack" attribute is disallowed. Did you mean "onclick"?',
+			raw: 'ontrack',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<camera onstream="f()"></camera>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 9,
+			message: 'The "onstream" attribute is disallowed. Did you mean "onscroll"?',
+			raw: 'onstream',
+		},
+	]);
+});

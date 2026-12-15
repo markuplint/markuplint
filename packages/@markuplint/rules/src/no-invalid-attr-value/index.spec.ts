@@ -4118,3 +4118,27 @@ test('[no-invalid-attr-value-336] the lang of the SVG 1.1 glyph is a list of lan
 			.violations,
 	).toStrictEqual([]);
 });
+
+// > If the boolean attribute watch is set to true, the onlocation event is called every time the position changes
+// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+test('[no-invalid-attr-value-337] autolocate and watch of geolocation are boolean attributes', async () => {
+	expect((await mlRuleTest(rule, '<geolocation watch></geolocation>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<geolocation autolocate="true"></geolocation>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 26,
+			message: 'The "autolocate" attribute expects either "", "autolocate"',
+			raw: 'true',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<geolocation watch="true"></geolocation>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 21,
+			message: 'The "watch" attribute expects either "", "watch"',
+			raw: 'true',
+		},
+	]);
+});

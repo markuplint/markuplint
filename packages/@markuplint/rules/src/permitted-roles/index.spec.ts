@@ -254,3 +254,17 @@ test('[permitted-roles-019] selectedcontent inside select must not have a role',
 		},
 	]);
 });
+
+// Neither ARIA in HTML nor HTML-AAM has a row for these elements, and their specifications give no role:
+// > It is yet unclear whether or how the geolocation element fits into the existing set of roles.
+// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+test('[permitted-roles-020] the capability elements take any role', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<camera role="button"></camera><geolocation role="link"></geolocation><microphone role="switch"></microphone><usermedia role="none"></usermedia>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});

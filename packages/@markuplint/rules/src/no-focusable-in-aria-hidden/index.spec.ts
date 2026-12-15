@@ -155,3 +155,48 @@ test.each([
 		expect((await mlRuleTest(rule, code)).violations).toStrictEqual(expected);
 	},
 );
+
+// > The default value for the global tabindex content attribute on the element is 0.
+// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+// > The camera element belongs to the flow content, phrasing content, interactive content, and palpable content
+// > categories.
+// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+test('[no-focusable-in-aria-hidden-013] the capability elements are interactive content', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div aria-hidden="true"><camera></camera><geolocation></geolocation><microphone></microphone><usermedia></usermedia></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 25,
+			message: 'It may be focusable in spite of it has the ancestor that has aria-hidden=true',
+			raw: '<camera>',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 42,
+			message: 'It may be focusable in spite of it has the ancestor that has aria-hidden=true',
+			raw: '<geolocation>',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 69,
+			message: 'It may be focusable in spite of it has the ancestor that has aria-hidden=true',
+			raw: '<microphone>',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 94,
+			message: 'It may be focusable in spite of it has the ancestor that has aria-hidden=true',
+			raw: '<usermedia>',
+		},
+	]);
+});
