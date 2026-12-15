@@ -322,7 +322,7 @@
 		"onabort": {
 			"type": "FunctionBody"
 		},
-		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onabort
+		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onauxclick
 		"onauxclick": {
 			"type": "FunctionBody"
 		},
@@ -334,11 +334,11 @@
 		"onbeforematch": {
 			"type": "FunctionBody"
 		},
-		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onbeforematch
+		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onbeforetoggle
 		"onbeforetoggle": {
 			"type": "FunctionBody"
 		},
-		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onabort
+		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onblur
 		"onblur": {
 			"type": "FunctionBody"
 		},
@@ -848,11 +848,11 @@
 		"loop": {
 			"type": "Boolean"
 		},
-		// https://html.spec.whatwg.org/multipage/media.html#attr-media-controls
+		// https://html.spec.whatwg.org/multipage/media.html#attr-media-muted
 		"muted": {
 			"type": "Boolean"
 		},
-		// https://html.spec.whatwg.org/multipage/media.html#attr-media-muted
+		// https://html.spec.whatwg.org/multipage/media.html#attr-media-controls
 		"controls": {
 			"type": "Boolean"
 		},

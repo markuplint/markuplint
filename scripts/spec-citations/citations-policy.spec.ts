@@ -41,6 +41,18 @@ describe('how a spec is quoted', () => {
 		const loose = citations.filter(c => c.fragment === null && (c.quotes.length > 0 || c.secno !== null));
 		expect(loose.map(c => `${c.file}:${c.line}`)).toStrictEqual([]);
 	});
+	test('[citations-policy-010] a comment line that cites a URL ends with the URL, with nothing stuck to it', () => {
+		// The monitor reads a URL up to the first quote or white space, so `…#attr-textarea-cols",` still resolves and
+		// the leftover is never reported; it is checked here.
+		const stuck = files.flatMap(({ path }) =>
+			readFileSync(join(root, path), 'utf8')
+				.split('\n')
+				.flatMap((line, index) =>
+					/^\s*(?:\/\/|\*)\s*(?:@see\s+)?https?:\/\/\S*["',;]$/.test(line) ? [`${path}:${index + 1}`] : [],
+				),
+		);
+		expect(stuck).toStrictEqual([]);
+	});
 });
 
 describe('which edition of a spec is cited', () => {
