@@ -4595,3 +4595,167 @@ test.each([
 		]);
 	},
 );
+
+// > edgeMode = "duplicate | wrap | mirror | none"
+// @see https://drafts.csswg.org/filter-effects-1/#element-attrdef-feconvolvematrix-edgemode
+// @see https://drafts.csswg.org/filter-effects-1/#element-attrdef-fegaussianblur-edgemode
+test('[no-invalid-attr-value-345] edgeMode of feConvolveMatrix and feGaussianBlur takes mirror', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<svg><filter><feConvolveMatrix order="3" kernelMatrix="0 0 0 0 1 0 0 0 0" edgeMode="mirror"/><feGaussianBlur stdDeviation="2" edgeMode="mirror"/></filter></svg>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});
+
+// > begin-value-list ::= begin-value (S? ";" S? begin-value-list )?
+// @see https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax
+// > Clock-value | "media" | "indefinite"
+// @see https://w3c.github.io/svgwg/specs/animations/#DurAttribute
+test.each([
+	'<svg><animate attributeName="x" dur="5s" begin="0s; foo.click+1s" end="indefinite" values="1;2"/></svg>',
+	'<svg><animate attributeName="x" dur="00:01.5" repeatDur="02:30:03" min="media" max="indefinite"/></svg>',
+	'<svg><animate attributeName="x" dur="indefinite" repeatDur="indefinite" min="0s" max="10min" repeatCount="2.5"/></svg>',
+	'<svg><set attributeName="x" to="1" begin="x.end-5s; wallclock(1997-07-16T19:20:30Z); accessKey(a); y.repeat(2)"/></svg>',
+	'<svg><discard begin="2s"/></svg>',
+	'<svg><animate attributeName="x" dur="media" max="media"/></svg>',
+	// > No embedded white space is allowed in clock values, although leading and trailing white space characters will be ignored.
+	// @see https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax
+	'<svg><animate attributeName="x" dur=" indefinite " min=" 1s " max=" media " repeatDur=" indefinite "/></svg>',
+	// An ID with a "-" is referred to with the sign escaped.
+	'<svg><animate attributeName="x" begin="fade\\-in.end"/></svg>',
+	// > If the host language allows dynamically created events (as supported by DOM-Level2-Events [DOM2Events]), all possible Event-symbol names cannot be specified and so unrecognized names may not be considered errors.
+	// @see https://www.w3.org/TR/smil-animation/#Timing-EventValueSyntax
+	// A name that is not "indefinite" or "x.begin" exactly is an event name.
+	'<svg><animate attributeName="x" begin="baz; Indefinite; x.Begin" end="qux"/></svg>',
+])('[no-invalid-attr-value-346] the values of the SVG animation timing attributes are valid: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'<svg><animate attributeName="x" dur="foo"/></svg>',
+		38,
+		'foo',
+		'It includes unexpected characters. The "dur" attribute expects a clock value (https://w3c.github.io/svgwg/specs/animations/#DurAttribute). Or, the "dur" attribute expects either "media", "indefinite"',
+	],
+	// > Specifies the length of the simple duration in presentation time. Value must be greater than 0.
+	// @see https://w3c.github.io/svgwg/specs/animations/#DurAttribute
+	[
+		'<svg><animate attributeName="x" dur="0s"/></svg>',
+		38,
+		'0s',
+		'The "dur" attribute expects a clock value greater than 0 (https://w3c.github.io/svgwg/specs/animations/#DurAttribute). Or, the "dur" attribute expects either "media", "indefinite"',
+	],
+	// The keywords are quoted strings of the EBNF, matched exactly.
+	[
+		'<svg><animate attributeName="x" dur="Indefinite"/></svg>',
+		38,
+		'Indefinite',
+		'It includes unexpected characters. The "dur" attribute expects a clock value (https://w3c.github.io/svgwg/specs/animations/#DurAttribute). Or, the "dur" attribute expects either "media", "indefinite"',
+	],
+	[
+		'<svg><animate attributeName="x" repeatDur="bar"/></svg>',
+		44,
+		'bar',
+		'It includes unexpected characters. The "repeatDur" attribute expects a clock value (https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax). Or, the "repeatDur" attribute expects indefinite',
+	],
+	[
+		'<svg><animate attributeName="x" min="-1s"/></svg>',
+		38,
+		'-1s',
+		'It includes unexpected characters. The "min" attribute expects a clock value (https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax). Or, the "min" attribute expects media',
+	],
+	// > Value must be greater than 0.
+	// @see https://www.w3.org/TR/smil-animation/#MinMax
+	[
+		'<svg><animate attributeName="x" max="0s"/></svg>',
+		38,
+		'0s',
+		'The "max" attribute expects a clock value greater than 0 (https://w3c.github.io/svgwg/specs/animations/#DurAttribute). Or, the "max" attribute expects either "media", "indefinite"',
+	],
+	[
+		'<svg><animate attributeName="x" begin="baz baz"/></svg>',
+		43,
+		' baz',
+		'It includes unexpected characters. The "begin" attribute expects an ID or an event name without white space (https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)',
+	],
+	[
+		'<svg><animate attributeName="x" begin="0s;"/></svg>',
+		43,
+		'',
+		'The "begin" attribute must not be empty. It expects a timing value (https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)',
+	],
+	[
+		'<svg><animate attributeName="x" end="5S"/></svg>',
+		39,
+		'S',
+		'It includes unexpected characters. The "end" attribute expects a metric (h, min, s or ms) (https://w3c.github.io/svgwg/specs/animations/#EndValueListSyntax)',
+	],
+	[
+		'<svg><animate attributeName="x" begin="wallclock(24:00)"/></svg>',
+		50,
+		'24',
+		'The "begin" attribute expects 00 to 23 (https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)',
+	],
+	[
+		'<svg><animate attributeName="x" values=""/></svg>',
+		41,
+		'',
+		'The "values" attribute must not be empty. It expects a semicolon-separated list of one or more values (https://w3c.github.io/svgwg/specs/animations/#ValuesAttribute)',
+	],
+	// > Values must be greater than 0.
+	// @see https://w3c.github.io/svgwg/specs/animations/#RepeatCountAttribute
+	[
+		'<svg><animate attributeName="x" repeatCount="0"/></svg>',
+		46,
+		'0',
+		'The "repeatCount" attribute expects a number greater than 0 (https://w3c.github.io/svgwg/specs/animations/#RepeatCountAttribute). Or, the "repeatCount" attribute expects indefinite',
+	],
+	[
+		'<svg><discard begin="1:60"/></svg>',
+		22,
+		'1:60',
+		'It includes unexpected characters. The "begin" attribute expects a clock value (https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)',
+	],
+] as const)(
+	'[no-invalid-attr-value-347] an invalid value of an SVG animation timing attribute is reported: %s',
+	async (html, col, raw, message) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', message, line: 1, col, raw },
+		]);
+	},
+);
+
+test('[no-invalid-attr-value-348] an edgeMode that is not a keyword of Filter Effects is reported with mirror among the expected values', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><filter><feGaussianBlur edgeMode="foo"/></filter></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message: 'The "edgeMode" attribute expects either "duplicate", "wrap", "mirror", "none"',
+			line: 1,
+			col: 40,
+			raw: 'foo',
+		},
+	]);
+});
+
+// SMIL Animation cuts a timing value before its first sign ("Parsing timing specifiers").
+// @see https://www.w3.org/TR/smil-animation/#:~:text=Parsing%20timing%20specifiers
+test('[no-invalid-attr-value-349] an ID with an unescaped "-" in begin is cut at the sign and its rest is read as an offset', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><animate attributeName="x" begin="fade-in.end"/></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'It includes unexpected characters. The "begin" attribute expects a clock value (a "+" or "-" ends an ID or an event name and starts an offset) (https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)',
+			line: 1,
+			col: 45,
+			raw: 'in.end',
+		},
+	]);
+});
