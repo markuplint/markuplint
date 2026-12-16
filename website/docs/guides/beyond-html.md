@@ -363,6 +363,15 @@ This evaluation also applies to its attributes that are inherited from the compo
 <x-img src="image.png" alt="image">
 ```
 
+This is so for a custom element, which is the element that it is written as. A component that is not a custom element (`<Text as="p">` in JSX, `<Box as="a">` in Vue) also stands for the element that `as` names, and that is all that is known of it: the element is evaluated, and what the component does with its props is not. The component may consume a prop instead of passing it on (Chakra UI consumes its style props, such as `align`, while styled-components passes on a prop that is not transient or filtered by `shouldForwardProp`) and may set attributes of its own. So the rules that judge the name or the value of an attribute against the element (`no-obsolete-attr`, `no-unknown-attr`, `no-invalid-attr-value` and the like) do not judge the props, and the rules that report an attribute that is missing (`require-attr`, `require-accessible-name`) do not report. A value of `as` that is known only when it is rendered (`as={tag}`) names no element, and the component is evaluated as one that no pretender describes.
+
+<!-- prettier-ignore -->
+```jsx
+<Text align="center" as="p">Text</Text>{/* Evaluate as <p>. `align` is not judged against it. */}
+```
+
+To have the props judged, say what the component passes on with [`pretenders`](/docs/configuration/properties#pretenders): `inheritAttrs` passes them on, `omitInheritedAttrs` names those that the component takes for itself, and `elementFromAttr` names the prop that tells the element. [`pretenders.auto`](/docs/configuration/properties#pretenders/auto) and the scanners write them for a component of the project.
+
 ## Next steps
 
 - **[Using Presets](/docs/guides/presets)** — Choose a framework-specific preset (e.g., `markuplint:recommended-react`)
