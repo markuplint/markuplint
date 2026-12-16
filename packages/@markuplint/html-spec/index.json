@@ -245,7 +245,8 @@
 						"enum": ["default", "preserve"],
 						"caseInsensitive": false
 					},
-					"defaultValue": "default"
+					"defaultValue": "default",
+					"ineffective": "*"
 				},
 				"elementtiming": {
 					"type": "NoEmptyAny",
@@ -829,9 +830,11 @@
 				},
 				"dur": {
 					"type": [
-						"<clock-value>",
+						"<positive-clock-value>",
 						{
-							"enum": ["media", "indefinite"]
+							"enum": ["media", "indefinite"],
+							"caseInsensitive": false,
+							"disallowToSurroundBySpaces": false
 						}
 					],
 					"defaultValue": "indefinite"
@@ -840,11 +843,25 @@
 					"type": "<end-value-list>"
 				},
 				"min": {
-					"type": "<clock-value>",
+					"type": [
+						"<clock-value>",
+						{
+							"enum": ["media"],
+							"caseInsensitive": false,
+							"disallowToSurroundBySpaces": false
+						}
+					],
 					"defaultValue": "0s"
 				},
 				"max": {
-					"type": "<clock-value>"
+					"type": [
+						"<positive-clock-value>",
+						{
+							"enum": ["media", "indefinite"],
+							"caseInsensitive": false,
+							"disallowToSurroundBySpaces": false
+						}
+					]
 				},
 				"restart": {
 					"type": {
@@ -854,7 +871,7 @@
 				},
 				"repeatCount": {
 					"type": [
-						"<number>",
+						"<positive-number>",
 						{
 							"enum": ["indefinite"]
 						}
@@ -864,7 +881,9 @@
 					"type": [
 						"<clock-value>",
 						{
-							"enum": ["indefinite"]
+							"enum": ["indefinite"],
+							"caseInsensitive": false,
+							"disallowToSurroundBySpaces": false
 						}
 					]
 				},
@@ -58506,7 +58525,7 @@
 				},
 				"edgeMode": {
 					"type": {
-						"enum": ["duplicate", "wrap", "none"],
+						"enum": ["duplicate", "wrap", "mirror", "none"],
 						"disallowToSurroundBySpaces": false
 					},
 					"defaultValue": "duplicate",
@@ -59384,7 +59403,7 @@
 			"attributes": {
 				"edgeMode": {
 					"type": {
-						"enum": ["duplicate", "wrap", "none"],
+						"enum": ["duplicate", "wrap", "mirror", "none"],
 						"disallowToSurroundBySpaces": false
 					},
 					"defaultValue": "none"
