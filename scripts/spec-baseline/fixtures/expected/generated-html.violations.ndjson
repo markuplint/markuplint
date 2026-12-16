@@ -151,7 +151,7 @@
 {"col":1,"line":53,"message":"The element should not empty","raw":"<footer>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":54,"message":"The element should not empty","raw":"<form accept=\"\" accept-charset=\"\" action=\"\" autocomplete=\"\" enctype=\"\" method=\"\" name=\"\" novalidate=\"\" rel=\"\" target=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":7,"line":54,"message":"The \"accept\" attribute is obsolete","raw":"accept","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":33,"line":54,"message":"The \"accept-charset\" attribute expects utf-8","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":33,"line":54,"message":"The \"accept-charset\" attribute expects \"utf-8\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":43,"line":54,"message":"The \"action\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":59,"line":54,"message":"The \"autocomplete\" attribute expects either \"on\", \"off\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":70,"line":54,"message":"The \"enctype\" attribute expects either \"application/x-www-form-urlencoded\", \"multipart/form-data\", \"text/plain\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
@@ -229,7 +229,7 @@
 {"col":22,"line":67,"message":"The \"attributionsrc\" attribute is deprecated","raw":"attributionsrc","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":22,"line":67,"message":"The \"attributionsrc\" attribute is non-standard","raw":"attributionsrc","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":40,"line":67,"message":"The \"border\" attribute is deprecated","raw":"border","ruleId":"no-deprecated-attr","severity":"warning"}
-{"col":48,"line":67,"message":"The \"border\" attribute expects 0","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":48,"line":67,"message":"The \"border\" attribute expects \"0\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":50,"line":67,"message":"The \"controls\" attribute is disallowed","raw":"controls","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":50,"line":67,"message":"The \"controls\" attribute is experimental","raw":"controls","ruleId":"no-experimental-features","severity":"warning"}
 {"col":58,"line":67,"message":"The \"controls\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
@@ -461,7 +461,7 @@
 {"col":18,"line":113,"message":"The \"attributionsrc\" attribute is deprecated","raw":"attributionsrc","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":18,"line":113,"message":"The \"attributionsrc\" attribute is non-standard","raw":"attributionsrc","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":48,"line":113,"message":"The \"charset\" attribute is deprecated","raw":"charset","ruleId":"no-deprecated-attr","severity":"warning"}
-{"col":57,"line":113,"message":"The \"charset\" attribute expects utf-8","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":57,"line":113,"message":"The \"charset\" attribute expects \"utf-8\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":74,"line":113,"message":"The \"defer\" attribute is ineffective. It doesn't need the attribute","raw":"defer=\"\"","ruleId":"no-ineffective-attr","severity":"warning"}
 {"col":79,"line":113,"message":"The \"defer\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
 {"col":83,"line":113,"message":"The \"event\" attribute is obsolete","raw":"event","ruleId":"no-obsolete-attr","severity":"error"}
@@ -502,7 +502,7 @@
 {"col":1,"line":124,"message":"The element should not empty","raw":"<strong>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":27,"line":125,"message":"The \"media\" attribute must not be empty. It expects the media query list format (https://www.w3.org/TR/mediaqueries-5/)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":29,"line":125,"message":"The \"type\" attribute is deprecated","raw":"type","ruleId":"no-deprecated-attr","severity":"warning"}
-{"col":35,"line":125,"message":"The \"type\" attribute expects text/css","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":35,"line":125,"message":"The \"type\" attribute expects \"text/css\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":1,"line":126,"message":"The element should not empty","raw":"<sub>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":10,"line":127,"message":"The element should not empty","raw":"<summary>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":10,"line":127,"message":"Require accessible name","raw":"<summary>","ruleId":"require-accessible-name","severity":"error"}

@@ -1059,6 +1059,12 @@
 		// > Clock-value | "media" | "indefinite"
 		//
 		// > Specifies the length of the simple duration in presentation time. Value must be greater than 0.
+		//
+		// > Specifies the simple duration as the intrinsic media duration. This is only valid for elements that define media.
+		// > (For SVG's animation elements, if 'media' is specified, the attribute will be ignored.)
+		//
+		// `~=` takes the keyword with white space around it, which the type allows; it also takes a value that has
+		// it as one of its words, which is invalid and ignored too.
 		"dur": {
 			"type": [
 				"<positive-clock-value>",
@@ -1068,7 +1074,8 @@
 					"disallowToSurroundBySpaces": false
 				}
 			],
-			"defaultValue": "indefinite"
+			"defaultValue": "indefinite",
+			"ineffective": "[dur~='media']"
 		},
 		// https://w3c.github.io/svgwg/specs/animations/#EndAttribute
 		"end": {
@@ -1081,6 +1088,17 @@
 		// SMIL Animation allows 0:
 		// @see https://www.w3.org/TR/smil-animation/#MinMax
 		// > Value must be greater than or equal to 0.
+		//
+		// > If both min and max attributes are specified then the max value must be greater than or equal to the min
+		// > value. If this requirement is not fulfilled then both attributes are ignored.
+		//
+		// The section of `min` is also the one of `max` (`#MaxAttribute` is only its row of the table), and its "media"
+		// covers both:
+		// @see https://w3c.github.io/svgwg/specs/animations/#MinAttribute
+		// > Specifies the minimum value of the active duration as the intrinsic media duration. This is only valid for elements that define media.
+		// > (For SVG's animation elements, if 'media' is specified, the attribute will be ignored.)
+		//
+		// The selector is the one of `dur` (`~=`, said there).
 		"min": {
 			"type": [
 				"<clock-value>",
@@ -1090,7 +1108,9 @@
 					"disallowToSurroundBySpaces": false
 				}
 			],
-			"defaultValue": "0s"
+			"defaultValue": "0s",
+			"clockValueNotGreaterThan": "max",
+			"ineffective": "[min~='media']"
 		},
 		// https://w3c.github.io/svgwg/specs/animations/#MaxAttribute
 		//
@@ -1102,6 +1122,9 @@
 		// > "indefinite" The maximum value of the duration is indefinite, and so is not constrained.
 		//
 		// > Value must be greater than 0.
+		//
+		// "media" is ignored, as the section of `min` and `max` says (quoted at `min`). The selector is the one of `dur`
+		// (`~=`, said there).
 		"max": {
 			"type": [
 				"<positive-clock-value>",
@@ -1110,7 +1133,8 @@
 					"caseInsensitive": false,
 					"disallowToSurroundBySpaces": false
 				}
-			]
+			],
+			"ineffective": "[max~='media']"
 		},
 		// https://w3c.github.io/svgwg/specs/animations/#RestartAttribute
 		"restart": {

@@ -322,7 +322,7 @@ test('[no-invalid-attr-value-014] Overwrite type', async () => {
 			severity: 'error',
 			line: 1,
 			col: 56,
-			message: 'The "datetime" attribute expects overwrite-type',
+			message: 'The "datetime" attribute expects "overwrite-type"',
 			raw: '2000-01-01',
 		},
 	]);
@@ -367,7 +367,7 @@ test('[no-invalid-attr-value-015] Overwrite type', async () => {
 			severity: 'error',
 			line: 1,
 			col: 56,
-			message: 'The "datetime" attribute expects overwrite-type',
+			message: 'The "datetime" attribute expects "overwrite-type"',
 			raw: '2000-01-01',
 		},
 	]);
@@ -1279,7 +1279,7 @@ test('[no-invalid-attr-value-114] x-ua-compatible: "IE=10" is invalid', async ()
 	expect(violations).toStrictEqual([
 		{
 			severity: 'error',
-			message: 'The "content" attribute expects IE=edge',
+			message: 'The "content" attribute expects "IE=edge"',
 			line: 1,
 			col: 45,
 			raw: 'IE=10',
@@ -1296,7 +1296,7 @@ test('[no-invalid-attr-value-115] x-ua-compatible: http-equiv attribute value ma
 	expect(violations).toStrictEqual([
 		{
 			severity: 'error',
-			message: 'The "content" attribute expects IE=edge',
+			message: 'The "content" attribute expects "IE=edge"',
 			line: 1,
 			col: 45,
 			raw: 'IE=10',
@@ -1313,7 +1313,7 @@ test('[no-invalid-attr-value-116] x-ua-compatible: empty content is invalid', as
 	expect(violations).toStrictEqual([
 		{
 			severity: 'error',
-			message: 'The "content" attribute expects IE=edge',
+			message: 'The "content" attribute expects "IE=edge"',
 			line: 1,
 			col: 45,
 			raw: '',
@@ -2318,7 +2318,7 @@ test('[no-invalid-attr-value-226] img: without srcset, sizes accepts no value bu
 			severity: 'error',
 			line: 1,
 			col: 47,
-			message: 'The "sizes" attribute expects auto',
+			message: 'The "sizes" attribute expects "auto"',
 			raw: '100vw',
 		},
 	]);
@@ -2329,7 +2329,7 @@ test('[no-invalid-attr-value-226] img: without srcset, sizes accepts no value bu
 			severity: 'error',
 			line: 1,
 			col: 47,
-			message: 'The "sizes" attribute expects auto',
+			message: 'The "sizes" attribute expects "auto"',
 			raw: 'auto, 100vw',
 		},
 	]);
@@ -2338,7 +2338,7 @@ test('[no-invalid-attr-value-226] img: without srcset, sizes accepts no value bu
 			severity: 'error',
 			line: 1,
 			col: 47,
-			message: 'The "sizes" attribute expects auto',
+			message: 'The "sizes" attribute expects "auto"',
 			raw: '',
 		},
 	]);
@@ -2347,7 +2347,7 @@ test('[no-invalid-attr-value-226] img: without srcset, sizes accepts no value bu
 			severity: 'error',
 			line: 1,
 			col: 45,
-			message: 'The "sizes" attribute expects auto',
+			message: 'The "sizes" attribute expects "auto"',
 			raw: '',
 		},
 	]);
@@ -2369,7 +2369,7 @@ test('[no-invalid-attr-value-228] JSX: without srcset, a sizes value but "auto" 
 			severity: 'error',
 			line: 1,
 			col: 50,
-			message: 'The "sizes" attribute expects auto',
+			message: 'The "sizes" attribute expects "auto"',
 			raw: '100vw',
 		},
 	]);
@@ -2667,7 +2667,7 @@ test('[no-invalid-attr-value-255] React: the value of acceptCharset is checked a
 			severity: 'error',
 			line: 1,
 			col: 39,
-			message: 'The "accept-charset" attribute expects utf-8',
+			message: 'The "accept-charset" attribute expects "utf-8"',
 			raw: 'shift_jis',
 		},
 	]);
@@ -2678,7 +2678,7 @@ test('[no-invalid-attr-value-255] React: the value of acceptCharset is checked a
 			severity: 'error',
 			line: 1,
 			col: 40,
-			message: 'The "accept-charset" attribute expects utf-8',
+			message: 'The "accept-charset" attribute expects "utf-8"',
 			raw: 'shift_jis',
 		},
 	]);
@@ -3265,7 +3265,7 @@ test('[no-invalid-attr-value-311] a part of a value after a character reference 
 			severity: 'error',
 			line: 1,
 			col: 42,
-			message: 'The "blocking" attribute expects space-separated list. The content of the list expects render',
+			message: 'The "blocking" attribute expects space-separated list. The content of the list expects "render"',
 			raw: 'bogus',
 		},
 	]);
@@ -3459,13 +3459,13 @@ describe('SVG attributes that take 0 or more', () => {
 					col: 19,
 					raw: '-1',
 					message:
-						'The "rx" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "rx" attribute expects auto',
+						'The "rx" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "rx" attribute expects "auto"',
 				},
 				{
 					col: 27,
 					raw: '-2%',
 					message:
-						'The "ry" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "ry" attribute expects auto',
+						'The "ry" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "ry" attribute expects "auto"',
 				},
 			],
 		],
@@ -3476,13 +3476,13 @@ describe('SVG attributes that take 0 or more', () => {
 					col: 16,
 					raw: '-1',
 					message:
-						'The "rx" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "rx" attribute expects auto',
+						'The "rx" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "rx" attribute expects "auto"',
 				},
 				{
 					col: 24,
 					raw: '-1',
 					message:
-						'The "ry" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "ry" attribute expects auto',
+						'The "ry" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "ry" attribute expects "auto"',
 				},
 			],
 		],
@@ -3884,7 +3884,7 @@ test('[no-invalid-attr-value-332] SVG: the value of no-composite on feBlend is t
 			severity: 'error',
 			line: 1,
 			col: 27,
-			message: 'The "no-composite" attribute expects no-composite',
+			message: 'The "no-composite" attribute expects "no-composite"',
 			raw: '',
 		},
 	]);
@@ -3893,7 +3893,7 @@ test('[no-invalid-attr-value-332] SVG: the value of no-composite on feBlend is t
 			severity: 'error',
 			line: 1,
 			col: 29,
-			message: 'The "no-composite" attribute expects no-composite',
+			message: 'The "no-composite" attribute expects "no-composite"',
 			raw: '',
 		},
 	]);
@@ -3902,7 +3902,7 @@ test('[no-invalid-attr-value-332] SVG: the value of no-composite on feBlend is t
 			severity: 'error',
 			line: 1,
 			col: 29,
-			message: 'The "no-composite" attribute expects no-composite',
+			message: 'The "no-composite" attribute expects "no-composite"',
 			raw: 'false',
 		},
 	]);
@@ -3913,7 +3913,7 @@ test('[no-invalid-attr-value-332] SVG: the value of no-composite on feBlend is t
 			severity: 'error',
 			line: 1,
 			col: 29,
-			message: 'The "no-composite" attribute expects no-composite',
+			message: 'The "no-composite" attribute expects "no-composite"',
 			raw: ' no-composite ',
 		},
 	]);
@@ -4529,7 +4529,7 @@ test('[no-invalid-attr-value-342] the values of xml:space and the XLink attribut
 	expect(
 		(await mlRuleTest(rule, '<svg><text><tref xlink:type="SIMPLE" xlink:show="REPLACE"/></text></svg>')).violations,
 	).toStrictEqual([
-		{ severity: 'error', line: 1, col: 30, message: 'The "xlink:type" attribute expects simple', raw: 'SIMPLE' },
+		{ severity: 'error', line: 1, col: 30, message: 'The "xlink:type" attribute expects "simple"', raw: 'SIMPLE' },
 		{
 			severity: 'error',
 			line: 1,
@@ -4660,13 +4660,13 @@ test.each([
 		'<svg><animate attributeName="x" repeatDur="bar"/></svg>',
 		44,
 		'bar',
-		'It includes unexpected characters. The "repeatDur" attribute expects a clock value (https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax). Or, the "repeatDur" attribute expects indefinite',
+		'It includes unexpected characters. The "repeatDur" attribute expects a clock value (https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax). Or, the "repeatDur" attribute expects "indefinite"',
 	],
 	[
 		'<svg><animate attributeName="x" min="-1s"/></svg>',
 		38,
 		'-1s',
-		'It includes unexpected characters. The "min" attribute expects a clock value (https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax). Or, the "min" attribute expects media',
+		'It includes unexpected characters. The "min" attribute expects a clock value (https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax). Or, the "min" attribute expects "media"',
 	],
 	// > Value must be greater than 0.
 	// @see https://www.w3.org/TR/smil-animation/#MinMax
@@ -4712,7 +4712,7 @@ test.each([
 		'<svg><animate attributeName="x" repeatCount="0"/></svg>',
 		46,
 		'0',
-		'The "repeatCount" attribute expects a number greater than 0 (https://w3c.github.io/svgwg/specs/animations/#RepeatCountAttribute). Or, the "repeatCount" attribute expects indefinite',
+		'The "repeatCount" attribute expects a number greater than 0 (https://w3c.github.io/svgwg/specs/animations/#RepeatCountAttribute). Or, the "repeatCount" attribute expects "indefinite"',
 	],
 	[
 		'<svg><discard begin="1:60"/></svg>',
@@ -4758,4 +4758,191 @@ test('[no-invalid-attr-value-349] an ID with an unescaped "-" in begin is cut at
 			raw: 'in.end',
 		},
 	]);
+});
+
+// > If both min and max attributes are specified then the max value must be greater than or equal to the min value. If this requirement is not fulfilled then both attributes are ignored.
+// @see https://www.w3.org/TR/smil-animation/#MinMax
+test('[no-invalid-attr-value-350] min greater than max is reported on min', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><animate attributeName="x" dur="10s" min="5s" max="2s"/></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message: 'The value of the "min" attribute must be less than or equal to the value of the "max" attribute',
+			line: 1,
+			col: 48,
+			raw: '5s',
+		},
+	]);
+});
+
+test.each([
+	'<svg><animate attributeName="x" min="2s" max="5s"/></svg>',
+	'<svg><animate attributeName="x" min="1min" max="60s"/></svg>',
+	'<svg><animate attributeName="x" min="1.1h" max="3960s"/></svg>',
+	'<svg><animate attributeName="x" min="5s" max="indefinite"/></svg>',
+	'<svg><animate attributeName="x" min="media" max="2s"/></svg>',
+	'<svg><animate attributeName="x" min="5s" max="media"/></svg>',
+	'<svg><animate attributeName="x" min="5s"/></svg>',
+	'<svg><animate attributeName="x" max="2s"/></svg>',
+	'<svg><set attributeName="x" to="1" min="00:02" max="00:00:03"/></svg>',
+])('[no-invalid-attr-value-351] min not greater than max, or nothing to compare: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	{
+		html: '<svg><animate attributeName="x" min="5 s" max="2s"/></svg>',
+		violations: [
+			{
+				severity: 'error',
+				message:
+					'It includes unexpected characters. The "min" attribute expects the CSS Syntax "<clock-value>" (https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax)',
+				line: 1,
+				col: 39,
+				raw: ' s',
+			},
+			{
+				severity: 'error',
+				message: 'The "min" attribute expects "media"',
+				line: 1,
+				col: 38,
+				raw: '5 s',
+			},
+		],
+	},
+	{
+		html: '<svg><animate attributeName="x" min="5s" max="0s"/></svg>',
+		violations: [
+			{
+				severity: 'error',
+				message:
+					'The "max" attribute expects a clock value greater than 0 (https://w3c.github.io/svgwg/specs/animations/#DurAttribute). Or, the "max" attribute expects either "media", "indefinite"',
+				line: 1,
+				col: 47,
+				raw: '0s',
+			},
+		],
+	},
+	{
+		html: '<svg><animate attributeName="x" min="5s" max="2 s"/></svg>',
+		violations: [
+			{
+				severity: 'error',
+				message:
+					'It includes unexpected characters. The "max" attribute expects the CSS Syntax "<positive-clock-value>" (https://w3c.github.io/svgwg/specs/animations/#DurAttribute)',
+				line: 1,
+				col: 48,
+				raw: ' s',
+			},
+			{
+				severity: 'error',
+				message: 'The "max" attribute expects either "media", "indefinite"',
+				line: 1,
+				col: 47,
+				raw: '2 s',
+			},
+		],
+	},
+])(
+	'[no-invalid-attr-value-352] an invalid min or max is reported for its value alone: $html',
+	async ({ html, violations }) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual(violations);
+	},
+);
+
+test.each([
+	'<svg><animate attributeName="x" min="5s" max={x} /></svg>',
+	'<svg><animate attributeName="x" min="5s" max={undefined} /></svg>',
+	'<svg><animate attributeName="x" min={x} max="2s" /></svg>',
+	'<svg><animate attributeName="x" min="5s" max="2s" {...props} /></svg>',
+	'<svg><animate attributeName="x" min="5s" {...props} max="2s" /></svg>',
+])(
+	'[no-invalid-attr-value-353] a max that is code, or that a spread attribute may set, is not compared: %s',
+	async html => {
+		expect(
+			(
+				await mlRuleTest(rule, html, {
+					parser: {
+						'.*': '@markuplint/jsx-parser',
+					},
+				})
+			).violations,
+		).toStrictEqual([]);
+	},
+);
+
+test('[no-invalid-attr-value-354] a value written as an expression and a spread attribute before both are compared', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<svg><animate attributeName="x" min={"5s"} max="2s" /><animate attributeName="x" {...props} min="5s" max="2s" /></svg>',
+				{
+					parser: {
+						'.*': '@markuplint/jsx-parser',
+					},
+				},
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message: 'The value of the "min" attribute must be less than or equal to the value of the "max" attribute',
+			line: 1,
+			col: 38,
+			raw: '"5s"',
+		},
+		{
+			severity: 'error',
+			message: 'The value of the "min" attribute must be less than or equal to the value of the "max" attribute',
+			line: 1,
+			col: 98,
+			raw: '5s',
+		},
+	]);
+});
+
+test('[no-invalid-attr-value-355] a description of what a link type is expected to be is not quoted', async () => {
+	expect((await mlRuleTest(rule, '<a href="/" rel="next next">x</a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'The content of the list is duplicated. It expects Link types allowed in `a` and `area` elements (https://html.spec.whatwg.org/multipage/links.html#linkTypes)',
+			line: 1,
+			col: 23,
+			raw: 'next',
+		},
+	]);
+});
+
+test.each([
+	'<template><svg><animate attributeName="x" min="5s" max="2s" v-bind="obj" /></svg></template>',
+	'<template><svg><animate attributeName="x" min="5s" :max="m" /></svg></template>',
+])('[no-invalid-attr-value-356] Vue: a max that a binding or an object may set is not compared: %s', async html => {
+	expect(
+		(
+			await mlRuleTest(rule, html, {
+				parser: { '.*': '@markuplint/vue-parser' },
+				specs: { '.*': '@markuplint/vue-spec' },
+			})
+		).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-invalid-attr-value-357] min and max are compared as the DOM has them: a name in any case, the first of two of one name', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><animate attributeName="x" MIN="5s" MAX="2s"/></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message: 'The value of the "MIN" attribute must be less than or equal to the value of the "max" attribute',
+			line: 1,
+			col: 38,
+			raw: '5s',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<svg><animate attributeName="x" min="5s" max="10s" max="2s"/></svg>')).violations,
+	).toStrictEqual([]);
 });

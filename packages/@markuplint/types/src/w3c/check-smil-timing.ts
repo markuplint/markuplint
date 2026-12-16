@@ -523,6 +523,72 @@ export const checkClockValue: CustomSyntaxChecker<{ readonly positive?: boolean 
 		return checkClock(p, options?.positive ?? false) ?? matched();
 	};
 
+const CLOCK_PARTS = /^(?:(\d+):)?(\d{2}):(\d{2})(?:\.(\d+))?$/;
+const TIMECOUNT_PARTS = /^(\d+)(?:\.(\d+))?(h|min|s|ms)?$/;
+const MILLISECONDS_PER_METRIC: Readonly<Record<string, bigint>> = { h: 3_600_000n, min: 60_000n, s: 1000n, ms: 1n };
+
+/**
+ * A clock value as an exact count of milliseconds: `count × 10^-scale` ms, where `scale` is the number of digits of
+ * its fraction.
+ */
+type Milliseconds = { readonly count: bigint; readonly scale: number };
+
+function toMilliseconds(value: string): Milliseconds | null {
+	const p = trimS(part(value, 0, value));
+	if (p.value === '' || checkClock(p, false) !== null) {
+		return null;
+	}
+	const clock = CLOCK_PARTS.exec(p.value);
+	if (clock) {
+		const [, hours = '0', minutes = '0', seconds = '0', fraction = ''] = clock;
+		const whole = BigInt(hours) * 3600n + BigInt(minutes) * 60n + BigInt(seconds);
+		return {
+			count: (whole * 10n ** BigInt(fraction.length) + BigInt(`0${fraction}`)) * 1000n,
+			scale: fraction.length,
+		};
+	}
+	const timecount = TIMECOUNT_PARTS.exec(p.value);
+	// `checkClock` accepted it, so it is one of the two forms; a grammar that the two disagree on is not compared
+	if (!timecount) {
+		return null;
+	}
+	const [, integer = '0', fraction = '', metric = 's'] = timecount;
+	return {
+		count:
+			(BigInt(integer) * 10n ** BigInt(fraction.length) + BigInt(`0${fraction}`)) *
+			MILLISECONDS_PER_METRIC[metric]!,
+		scale: fraction.length,
+	};
+}
+
+/**
+ * Compares two clock values: `-1` when `a` is the shorter time, `0` when they are the same time, `1` when `a` is the
+ * longer, and `null` when either is not a Clock-value (`media`, `indefinite`, a value that `checkClockValue()` does
+ * not match). White space around a value is ignored, as it is in the grammar.
+ *
+ * The comparison is exact: `1.1h` and `3960s` are the same time, which a floating-point product (`1.1 * 3600` is
+ * `3960.0000000000005`) would not say. `min` and `max` of the SVG animation elements are compared with it:
+ *
+ * > If both min and max attributes are specified then the max value must be greater than or equal to the min value.
+ *
+ * @see https://www.w3.org/TR/smil-animation/#MinMax
+ * @param a - A clock value
+ * @param b - The clock value to compare it with
+ * @returns `-1`, `0` or `1` as `a` is shorter than, as long as or longer than `b`; `null` when either is not a
+ * clock value
+ */
+export function compareClockValues(a: string, b: string): -1 | 0 | 1 | null {
+	const x = toMilliseconds(a);
+	const y = toMilliseconds(b);
+	if (!x || !y) {
+		return null;
+	}
+	const scale = Math.max(x.scale, y.scale);
+	const left = x.count * 10n ** BigInt(scale - x.scale);
+	const right = y.count * 10n ** BigInt(scale - y.scale);
+	return left < right ? -1 : left > right ? 1 : 0;
+}
+
 /**
  * Checks a begin-value-list or an end-value-list, which have the same grammar.
  *

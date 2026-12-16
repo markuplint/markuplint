@@ -6,8 +6,9 @@ import { test, expect } from 'vitest';
 import rule from './index.js';
 
 /**
- * No SVG attribute of the bundled spec data is ineffective, so the rule reaches its report on an
- * `svg` only with a spec of its own: `ineffective-fixture.mjs` gives `svg` an ineffective `flag`.
+ * No attribute of the bundled spec data is ineffective on an `svg` that is the root element (`xmlns` is ineffective
+ * only on one that is not), so the rule reaches its report on a root `svg` only with a spec of its own:
+ * `ineffective-fixture.mjs` gives `svg` an ineffective `flag`.
  */
 const specs = { '.*': fileURLToPath(new URL('ineffective-fixture.mjs', import.meta.url)) };
 
@@ -36,6 +37,29 @@ test('[no-ineffective-attr-008] an upper-case name on an svg element is not the 
 			col: 6,
 			message: 'The "FLAG" attribute is ineffective. It doesn\'t need the attribute',
 			raw: 'FLAG="x"',
+		},
+	]);
+});
+
+test('[no-ineffective-attr-019] a condition on the value of the attribute, in any form of an attribute selector, does not read code as the value', async () => {
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	expect((await mlRuleTest(rule, '<svg mode={off} level={low} />', { parser, specs })).violations).toStrictEqual([]);
+
+	// Control: the written values are reported
+	expect((await mlRuleTest(rule, '<svg mode="OFF" level="low" />', { parser, specs })).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 6,
+			message: 'The "mode" attribute is ineffective. It doesn\'t need the attribute',
+			raw: 'mode="OFF"',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 17,
+			message: 'The "level" attribute is ineffective. It doesn\'t need the attribute',
+			raw: 'level="low"',
 		},
 	]);
 });

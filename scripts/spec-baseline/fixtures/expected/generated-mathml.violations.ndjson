@@ -18,7 +18,7 @@
 {"col":43,"line":14,"message":"The \"linethickness\" attribute expects the CSS Syntax \"<length-percentage>\" (https://csstree.github.io/docs/syntax/#Type:length-percentage)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":45,"line":14,"message":"The \"numalign\" attribute is deprecated","raw":"numalign","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":45,"line":14,"message":"The \"numalign\" attribute is non-standard","raw":"numalign","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":24,"line":15,"message":"The \"mathvariant\" attribute expects normal","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":24,"line":15,"message":"The \"mathvariant\" attribute expects \"normal\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":22,"line":16,"message":"The \"subscriptshift\" attribute is deprecated","raw":"subscriptshift","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":22,"line":16,"message":"The \"subscriptshift\" attribute is non-standard","raw":"subscriptshift","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":40,"line":16,"message":"The \"superscriptshift\" attribute is deprecated","raw":"superscriptshift","ruleId":"no-deprecated-attr","severity":"warning"}

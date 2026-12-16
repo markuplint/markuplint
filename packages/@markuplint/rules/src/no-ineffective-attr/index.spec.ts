@@ -156,3 +156,127 @@ test('[no-ineffective-attr-011] xml:space on an SVG element is not reported by t
 test('[no-ineffective-attr-012] xml:space on a MathML element is not reported by this rule', async () => {
 	expect((await mlRuleTest(rule, '<math xml:space="preserve"></math>')).violations).toStrictEqual([]);
 });
+
+// > (For SVG's animation elements, if 'media' is specified, the attribute will be ignored.)
+// @see https://w3c.github.io/svgwg/specs/animations/#DurAttribute
+test('[no-ineffective-attr-013] dur, min and max with the value media on an animation element are ineffective', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><animate attributeName="x" dur="media" min="media" max="media"/></svg>'))
+			.violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'The "dur" attribute is ineffective. It doesn\'t need the attribute',
+			line: 1,
+			col: 33,
+			raw: 'dur="media"',
+		},
+		{
+			severity: 'warning',
+			message: 'The "min" attribute is ineffective. It doesn\'t need the attribute',
+			line: 1,
+			col: 45,
+			raw: 'min="media"',
+		},
+		{
+			severity: 'warning',
+			message: 'The "max" attribute is ineffective. It doesn\'t need the attribute',
+			line: 1,
+			col: 57,
+			raw: 'max="media"',
+		},
+	]);
+});
+
+test.each([
+	{
+		html: '<svg><set attributeName="x" to="1" max="media"/></svg>',
+		name: 'max',
+		col: 36,
+		raw: 'max="media"',
+	},
+	{
+		html: '<svg><animate attributeName="x" dur=" media "/></svg>',
+		name: 'dur',
+		col: 33,
+		raw: 'dur=" media "',
+	},
+	// An invalid value is ignored too; the selector takes media as a word of the value
+	{
+		html: '<svg><animate attributeName="x" dur="media 5s"/></svg>',
+		name: 'dur',
+		col: 33,
+		raw: 'dur="media 5s"',
+	},
+])(
+	'[no-ineffective-attr-014] the value that has media as a word is ineffective: $html',
+	async ({ html, name, col, raw }) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{
+				severity: 'warning',
+				message: `The "${name}" attribute is ineffective. It doesn't need the attribute`,
+				line: 1,
+				col,
+				raw,
+			},
+		]);
+	},
+);
+
+test.each([
+	'<svg><animate attributeName="x" dur="5s"/></svg>',
+	'<svg><animate attributeName="x" dur="indefinite" max="indefinite" min="0s"/></svg>',
+	'<svg><animate attributeName="x" dur="Media"/></svg>',
+	'<svg><animate attributeName="x" dur="media;5s"/></svg>',
+	'<svg><animate attributeName="x" dur="foo 5s"/></svg>',
+])('[no-ineffective-attr-015] a value other than media is not reported by this rule: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test('[no-ineffective-attr-016] the fix removes dur="media"', async () => {
+	const { fixedCode } = await mlRuleTest(
+		rule,
+		'<svg><animate attributeName="x" dur="media"/></svg>',
+		undefined,
+		true,
+	);
+	expect(fixedCode).toBe('<svg><animate attributeName="x"/></svg>');
+});
+
+test.each([
+	{ html: '<svg><animate attributeName="x" dur={media} /></svg>', parser: '@markuplint/jsx-parser' },
+	{ html: '<svg><animate attributeName="x" dur={media} /></svg>', parser: '@markuplint/svelte-parser' },
+])(
+	'[no-ineffective-attr-017] a value known only at run time is not taken for the value that the condition names: $html ($parser)',
+	async ({ html, parser }) => {
+		const { violations, fixedCode } = await mlRuleTest(rule, html, { parser: { '.*': parser } }, true);
+		expect(violations).toStrictEqual([]);
+		expect(fixedCode).toBe(html);
+	},
+);
+
+test('[no-ineffective-attr-018] a literal written as code is its value; a Vue binding is not', async () => {
+	expect(
+		(
+			await mlRuleTest(rule, '<svg><animate attributeName="x" dur={"media"} /></svg>', {
+				parser: { '.*': '@markuplint/jsx-parser' },
+			})
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'The "dur" attribute is ineffective. It doesn\'t need the attribute',
+			line: 1,
+			col: 33,
+			raw: 'dur={"media"}',
+		},
+	]);
+	expect(
+		(
+			await mlRuleTest(rule, '<template><svg><animate attributeName="x" :dur="media" /></svg></template>', {
+				parser: { '.*': '@markuplint/vue-parser' },
+				specs: { '.*': '@markuplint/vue-spec' },
+			})
+		).violations,
+	).toStrictEqual([]);
+});
