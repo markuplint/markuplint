@@ -86,14 +86,14 @@ jobs:
                           return runs.data.workflow_runs[0].head_sha;
                       }
 
-            - uses: reg-viz/reg-actions@v2
+            - uses: reg-viz/reg-actions@cdaf9c9d2409528a2f16db4637466a08b11fc21d # v4.0.1
               if: github.event_name == 'pull_request_target'
               with:
                   github-token: '${{ secrets.GITHUB_TOKEN }}'
                   image-directory-path: './website/__screenshots__'
                   target-hash: '${{ steps.get-target-hash.outputs.result }}'
 
-            - uses: reg-viz/reg-actions@v2
+            - uses: reg-viz/reg-actions@cdaf9c9d2409528a2f16db4637466a08b11fc21d # v4.0.1
               if: github.event_name != 'pull_request_target'
               with:
                   github-token: '${{ secrets.GITHUB_TOKEN }}'
