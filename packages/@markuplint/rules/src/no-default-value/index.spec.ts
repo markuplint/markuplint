@@ -418,3 +418,11 @@ test('[no-default-value-025] a value in another letter case is not the default o
 		{ severity: 'warning', line: 1, col: 23, raw: 'default', message: 'It is the default value' },
 	]);
 });
+
+test('[no-default-value-026] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<canvas width="300" height="150"></canvas>', config)).violations.length).toBe(2);
+	expect(
+		(await mlRuleTest(rule, '<Canvas width="300" height="150" as="canvas"></Canvas>', config)).violations,
+	).toStrictEqual([]);
+});

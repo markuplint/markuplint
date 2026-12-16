@@ -1,5 +1,5 @@
 import { mlRuleTest } from 'markuplint';
-import { test, expect } from 'vitest';
+import { describe, test, expect } from 'vitest';
 
 import rule from './index.js';
 
@@ -1652,4 +1652,27 @@ test('[no-unknown-attr-079] an attribute in the XML namespace that no specificat
 			raw: 'xml:foo',
 		},
 	]);
+});
+
+describe('a prop of a component that its `as` attribute makes stand for an element', () => {
+	const react = { parser: { '.*': '@markuplint/jsx-parser' }, specs: { '.*': '@markuplint/react-spec' } };
+
+	test('[no-unknown-attr-080] is not judged against the element: the component may take it for itself', async () => {
+		expect((await mlRuleTest(rule, '<p foo="x">p</p>', react)).violations.length).toBe(1);
+		expect((await mlRuleTest(rule, '<Text foo="x" as="p">p</Text>', react)).violations).toStrictEqual([]);
+	});
+
+	test('[no-unknown-attr-081] is not given the name of its IDL property as a suggestion', async () => {
+		expect((await mlRuleTest(rule, '<p tabindex="0">p</p>', react)).violations.length).toBe(1);
+		expect((await mlRuleTest(rule, '<Text tabindex="0" as="p">p</Text>', react)).violations).toStrictEqual([]);
+	});
+
+	test('[no-unknown-attr-082] is judged when `allowToAddPropertiesForPretender` is `false`', async () => {
+		const { violations } = await mlRuleTest(rule, '<Text foo="x" as="p">p</Text>', {
+			...react,
+			rule: { options: { allowToAddPropertiesForPretender: false } },
+		});
+		expect(violations.length).toBe(1);
+		expect(violations[0]?.raw).toBe('foo');
+	});
 });

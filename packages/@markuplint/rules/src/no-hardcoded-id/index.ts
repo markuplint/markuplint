@@ -10,6 +10,10 @@ export default createRule({
 			return;
 		}
 		await document.walkOn('Attr', attr => {
+			// A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
+			if (attr.mayBeConsumed) {
+				return;
+			}
 			if (attr.nameKey === 'id' && !attr.isDynamicValue && attr.valueType !== 'code') {
 				report({
 					scope: attr,

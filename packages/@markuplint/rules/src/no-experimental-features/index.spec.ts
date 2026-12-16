@@ -494,3 +494,9 @@ test('[no-experimental-features-027] the fencedframe element is not experimental
 		).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-experimental-features-028] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' }, rule: true };
+	expect((await mlRuleTest(rule, '<iframe credentialless></iframe>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Frame credentialless as="iframe"></Frame>', config)).violations).toStrictEqual([]);
+});

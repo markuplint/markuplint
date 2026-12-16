@@ -2252,3 +2252,9 @@ describe('of two attributes of one name on an Astro component, the later one is 
 test('[require-accessible-name-155] the user agent names the install element', async () => {
 	expect((await mlRuleTest(rule, '<install></install>')).violations).toStrictEqual([]);
 });
+
+test('[require-accessible-name-156] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<a href="/"></a>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Link href="/" as="a"></Link>', config)).violations).toStrictEqual([]);
+});

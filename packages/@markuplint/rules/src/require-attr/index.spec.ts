@@ -1266,3 +1266,9 @@ test('[require-attr-065] a source of model needs src', async () => {
 	]);
 	expect((await mlRuleTest(rule, '<model><source src="a.glb"></model>')).violations).toStrictEqual([]);
 });
+
+test('[require-attr-066] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<img alt="x" />', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Img alt="x" as="img" />', config)).violations).toStrictEqual([]);
+});

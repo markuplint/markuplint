@@ -59,6 +59,10 @@ export default createRule<boolean, Option>({
 		const lookupAllowed = createNameOptionLookup<AttributeType | Pattern>('Any');
 
 		await document.walkOn('Attr', attr => {
+			// A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
+			if (attr.mayBeConsumed) {
+				return;
+			}
 			// Of two attributes of one name, the element has the other one (`no-duplicate-attr` reports this one)
 			if (attr.overridden) {
 				return;

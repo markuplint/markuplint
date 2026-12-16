@@ -337,3 +337,9 @@ test('[no-deprecated-attr-024] the deprecated attributes on the discard element 
 		{ severity: 'warning', line: 1, col: 31, message: 'The "xml:lang" attribute is deprecated', raw: 'xml:lang' },
 	]);
 });
+
+test('[no-deprecated-attr-025] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<a name="top">Top</a>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Link name="top" as="a">Top</Link>', config)).violations).toStrictEqual([]);
+});

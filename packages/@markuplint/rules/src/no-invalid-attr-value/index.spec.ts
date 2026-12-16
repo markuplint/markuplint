@@ -4946,3 +4946,13 @@ test('[no-invalid-attr-value-357] min and max are compared as the DOM has them: 
 		(await mlRuleTest(rule, '<svg><animate attributeName="x" min="5s" max="10s" max="2s"/></svg>')).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-invalid-attr-value-358] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(await mlRuleTest(rule, '<img src="a.png" alt="" width="100px" height="1" />', config)).violations.length,
+	).toBe(1);
+	expect(
+		(await mlRuleTest(rule, '<Img src="a.png" alt="" width="100px" height="1" as="img" />', config)).violations,
+	).toStrictEqual([]);
+});

@@ -4902,3 +4902,12 @@ test('[permitted-contents-324] the discard element, obsolete, accepts any conten
 	).toStrictEqual([]);
 	expect((await mlRuleTest(rule, '<svg><discard begin="1s"><p>x</p></discard></svg>')).violations).toStrictEqual([]);
 });
+
+test('[permitted-contents-325] a value of the `as` attribute that is not known until it is rendered is no element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<ul><Text as="p">x</Text></ul>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<ul><Text as={tag}>x</Text></ul>', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<ul><Text as={cond ? "li" : "p"}>x</Text></ul>', config)).violations).toStrictEqual(
+		[],
+	);
+});

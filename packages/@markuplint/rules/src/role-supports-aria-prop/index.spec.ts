@@ -592,3 +592,9 @@ test.each([
 		]);
 	},
 );
+
+test('[role-supports-aria-prop-042] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<span aria-label="x">t</span>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Box aria-label="x" as="span">t</Box>', config)).violations).toStrictEqual([]);
+});

@@ -554,3 +554,9 @@ test('[no-nonstandard-features-035] the fencedframe element and the onfencedtree
 		},
 	]);
 });
+
+test('[no-nonstandard-features-036] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' }, rule: true };
+	expect((await mlRuleTest(rule, '<canvas moz-opaque></canvas>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Canvas moz-opaque as="canvas"></Canvas>', config)).violations).toStrictEqual([]);
+});
