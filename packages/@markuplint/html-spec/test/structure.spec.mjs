@@ -342,6 +342,32 @@ test('the obsolete SVG elements are the ones SVG 2 removed or moved out to a mod
  *
  * @see https://w3c.github.io/svgwg/svg2-draft/struct.html#LangSpaceAttrs
  */
+/**
+ * `sameValueAs` and `clockValueNotGreaterThan` name another attribute of the same element, which `no-invalid-attr-value`
+ * looks up by that name: a name that no element with the attribute has would turn the check off without a word. An
+ * element may lack the other one: the elements of Filter Effects and CSS Masking take the core attributes of SVG 1.1
+ * (`xml:lang`, no `lang`), so `xml:lang` there has nothing to be compared with.
+ */
+test('the attribute that sameValueAs or clockValueNotGreaterThan names is an attribute of an element that has the attribute naming it', () => {
+	/** @type {Map<string, boolean>} */
+	const found = new Map();
+	for (const el of htmlSpec.specs) {
+		const { localName, namespaceURI } = resolveNamespace(el.name);
+		const attrs = getAttrSpecsByNames(localName, namespaceURI, htmlSpec);
+		const names = new Set(attrs.map(attr => attr.name));
+		for (const attr of attrs) {
+			for (const other of [attr.sameValueAs, attr.clockValueNotGreaterThan]) {
+				if (other !== undefined) {
+					const key = `${attr.name} → ${other}`;
+					found.set(key, (found.get(key) ?? false) || names.has(other));
+				}
+			}
+		}
+	}
+	expect([...found.keys()].toSorted()).toStrictEqual(['min → max', 'xml:lang → lang']);
+	expect([...found.entries()].filter(([, has]) => !has)).toStrictEqual([]);
+});
+
 test('every SVG element that selects #SVGCoreAttrs selects xml:lang or defines it', () => {
 	const without = htmlSpec.specs
 		.filter(el => el.name.startsWith('svg:'))

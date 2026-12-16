@@ -837,7 +837,8 @@
 							"disallowToSurroundBySpaces": false
 						}
 					],
-					"defaultValue": "indefinite"
+					"defaultValue": "indefinite",
+					"ineffective": "[dur~='media']"
 				},
 				"end": {
 					"type": "<end-value-list>"
@@ -851,7 +852,9 @@
 							"disallowToSurroundBySpaces": false
 						}
 					],
-					"defaultValue": "0s"
+					"defaultValue": "0s",
+					"clockValueNotGreaterThan": "max",
+					"ineffective": "[min~='media']"
 				},
 				"max": {
 					"type": [
@@ -861,7 +864,8 @@
 							"caseInsensitive": false,
 							"disallowToSurroundBySpaces": false
 						}
-					]
+					],
+					"ineffective": "[max~='media']"
 				},
 				"restart": {
 					"type": {
