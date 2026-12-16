@@ -196,6 +196,11 @@ fs.writeFileSync(
 						description:
 							'The name of another attribute of the same element whose value this attribute has to have, compared as ASCII case-insensitive strings: `xml:lang` of an HTML element has to have the value of `lang` (HTML Standard, "The lang and xml:lang attributes"). The presence of that attribute is the business of `condition`.',
 					},
+					clockValueNotGreaterThan: {
+						type: 'string',
+						description:
+							'The name of another attribute of the same element whose value this attribute\'s value must not be greater than, both read as SMIL clock values: `min` of an SVG animation element must not be greater than `max` (SMIL Animation, "The min and max attributes"). A value that is not a clock value (`media`, `indefinite`) or that its own type rejects is not compared.',
+					},
 					// Status-flag semantics are documented on `ElementSpec`/`Attribute` in ../src/types/index.ts.
 					deprecated: { type: 'boolean' },
 					// A deprecation that depends on the element (the value of the attribute or another attribute),
@@ -237,6 +242,8 @@ fs.writeFileSync(
 					},
 					ineffective: {
 						$ref: '#/definitions/Selectors',
+						description:
+							"Selectors of the elements on which the attribute has no effect. A condition on the value of the attribute itself (`[dur~='media']`) does not hold for a value known only at run time, which the selector would read as written (`dur={media}`).",
 					},
 					inherited: {
 						type: 'boolean',
