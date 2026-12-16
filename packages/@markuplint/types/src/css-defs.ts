@@ -1,11 +1,17 @@
-import { matched } from './match-result.js';
+import { cssSyntaxMatch } from './css-syntax.js';
+import { matched, unmatched } from './match-result.js';
 import type { Defs } from './types.js';
+
+import { checkClockValue, checkListOfValue, checkTimingValueList } from './w3c/check-smil-timing.js';
 
 /**
  * What `<svg-length>` of css-tree is (`<length> | <percentage> | <number>`), limited to 0 or more. The `def` of the
  * types below share it, so that a fix of the range is one edit.
  */
 const NON_NEGATIVE_SVG_LENGTH = '<percentage [0,∞]> | <length [0,∞]> | <number [0,∞]>';
+
+/** The section of `repeatCount`, the attribute that `<positive-number>` is for; its `ref` and its match share it. */
+const REPEAT_COUNT_REF = 'https://w3c.github.io/svgwg/specs/animations/#RepeatCountAttribute';
 
 export const cssDefs: Defs = {
 	'<css-declaration-list>': {
@@ -73,31 +79,38 @@ export const cssDefs: Defs = {
 
 	'<begin-value-list>': {
 		ref: 'https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax',
-		// Validation not yet implemented; always passes.
-		is: () => matched(),
+		is: checkTimingValueList(),
 	},
 
 	'<end-value-list>': {
 		ref: 'https://w3c.github.io/svgwg/specs/animations/#EndValueListSyntax',
-		// Validation not yet implemented; always passes.
-		is: () => matched(),
+		is: checkTimingValueList(),
 	},
 
 	'<list-of-value>': {
 		ref: 'https://w3c.github.io/svgwg/specs/animations/#ValuesAttribute',
-		// Validation not yet implemented; always passes.
-		is: () => matched(),
+		is: checkListOfValue(),
 	},
 
 	'<clock-value>': {
-		ref: 'https://www.w3.org/TR/2001/REC-smil-animation-20010904/#Timing-ClockValueSyntax',
-		syntax: {
-			// Validation not yet implemented; accepts any value.
-			apply: '<clock-value>',
-			def: {
-				'clock-value': '<any-value>',
-			},
-		},
+		ref: 'https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax',
+		is: checkClockValue(),
+	},
+
+	/**
+	 * A Clock-value greater than 0: the value of `dur` and `max` beside their keywords.
+	 *
+	 * > Value must be greater than 0.
+	 *
+	 * The `ref` is the section of `dur`, the first that states the range. SMIL Animation states it for `max`; an error
+	 * message of `max` links to the section of `dur` too.
+	 *
+	 * @see https://w3c.github.io/svgwg/specs/animations/#DurAttribute
+	 * @see https://www.w3.org/TR/smil-animation/#MinMax
+	 */
+	'<positive-clock-value>': {
+		ref: 'https://w3c.github.io/svgwg/specs/animations/#DurAttribute',
+		is: checkClockValue({ positive: true }),
 	},
 
 	'<color-matrix>': {
@@ -150,6 +163,43 @@ export const cssDefs: Defs = {
 			def: {
 				'non-negative-number': '<number [0,∞]>',
 			},
+		},
+	},
+
+	/**
+	 * A `<number>` greater than 0, read as CSS reads a number: the value of `repeatCount` beside its keyword. The
+	 * grammar of css-tree has no open range, so 0 is rejected after the match.
+	 *
+	 * > This is a (base 10) "floating point" numeric value that specifies the number of iterations. […] Values must be greater than 0.
+	 *
+	 * @see https://w3c.github.io/svgwg/specs/animations/#RepeatCountAttribute
+	 */
+	'<positive-number>': {
+		ref: REPEAT_COUNT_REF,
+		is: value => {
+			const result = cssSyntaxMatch(value, {
+				ref: REPEAT_COUNT_REF,
+				syntax: {
+					apply: '<positive-number>',
+					def: {
+						'positive-number': '<number [0,∞]>',
+					},
+				},
+			});
+			if (!result.matched) {
+				return result;
+			}
+			// css-tree has matched one CSS number of 0 or more, maybe with comments. A math function is not worked out:
+			// CSS clamps its result to the range rather than calling it invalid, as `<non-negative-svg-length>` says.
+			const number = value.replaceAll(/\/\*[\s\S]*?\*\//g, '').trim();
+			if (number.includes('(')) {
+				return matched();
+			}
+			// It is 0 when its digits before the exponent are all 0; `Number` would also round a tiny one (`1e-400`) to 0.
+			const significand = number.split(/e/i)[0]!;
+			return /[1-9]/.test(significand)
+				? matched()
+				: unmatched(value, 'out-of-range', { expects: [{ type: 'common', value: 'a number greater than 0' }] });
 		},
 	},
 
