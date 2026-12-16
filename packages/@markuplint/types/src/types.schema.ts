@@ -1237,6 +1237,8 @@ export type ExtendedType =
   | "<number-optional-number>"
   | "<origin>"
   | "<points>"
+  | "<positive-clock-value>"
+  | "<positive-number>"
   | "<preserve-aspect-ratio>"
   | "<rotate>"
   | "<svg-font-size-adjust>"

@@ -31,6 +31,7 @@
 {"col":20,"line":17,"message":"The \"externalResourcesRequired\" attribute is obsolete","raw":"externalResourcesRequired","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":12,"line":18,"message":"The \"systemLanguage\" attribute is non-standard","raw":"systemLanguage","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":6,"line":20,"message":"The \"discard\" element is obsolete","raw":"<discard about=\"\" begin=\"\" content=\"\" datatype=\"\" href=\"\" property=\"\" rel=\"\" requiredFonts=\"\" requiredFormats=\"\" resource=\"\" rev=\"\" typeof=\"\" xml:id=\"\">","ruleId":"no-obsolete-element","severity":"error"}
+{"col":31,"line":20,"message":"The \"begin\" attribute must not be empty. It expects a timing value (https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":27,"line":21,"message":"The \"pathLength\" attribute expects the CSS Syntax \"<non-negative-number>\" (https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":28,"line":22,"message":"The \"in2\" attribute expects either \"SourceGraphic\", \"SourceAlpha\", \"BackgroundImage\", \"BackgroundAlpha\", \"FillPaint\", \"StrokePaint\". Or, the \"in2\" attribute expects the CSS Syntax \"<custom-ident>\" (https://csstree.github.io/docs/syntax/#Type:custom-ident)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":36,"line":22,"message":"The \"mode\" attribute expects the CSS Syntax \"<blend-mode>\" (https://csstree.github.io/docs/syntax/#Type:blend-mode)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
@@ -49,7 +50,7 @@
 {"col":68,"line":25,"message":"The \"operator\" attribute expects either \"over\", \"in\", \"out\", \"atop\", \"xor\", \"lighter\", \"arithmetic\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":38,"line":26,"message":"The \"bias\" attribute expects the CSS Syntax \"<number>\" (https://csstree.github.io/docs/syntax/#Type:number)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":49,"line":26,"message":"The \"divisor\" attribute expects the CSS Syntax \"<number>\" (https://csstree.github.io/docs/syntax/#Type:number)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":61,"line":26,"message":"The \"edgeMode\" attribute expects either \"duplicate\", \"wrap\", \"none\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":61,"line":26,"message":"The \"edgeMode\" attribute expects either \"duplicate\", \"wrap\", \"mirror\", \"none\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":77,"line":26,"message":"The \"kernelMatrix\" attribute expects the CSS Syntax \"<list-of-numbers>\" (https://developer.mozilla.org/en-US/docs/Web/SVG/Content_type#list-of-ts)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":79,"line":26,"message":"The \"kernelUnitLength\" attribute is deprecated","raw":"kernelUnitLength","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":97,"line":26,"message":"The \"kernelUnitLength\" attribute expects the CSS Syntax \"<number-optional-number>\" (https://developer.mozilla.org/en-US/docs/Web/SVG/Content_type#number-optional-number)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
@@ -73,7 +74,7 @@
 {"col":54,"line":30,"message":"The \"stdDeviation\" attribute expects the CSS Syntax \"<number-optional-number>\" (https://developer.mozilla.org/en-US/docs/Web/SVG/Content_type#number-optional-number)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":36,"line":31,"message":"The \"flood-color\" attribute expects the CSS Syntax \"<color>\" (https://csstree.github.io/docs/syntax/#Type:color)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":53,"line":31,"message":"The \"flood-opacity\" attribute expects the CSS Syntax \"<alpha-value>\" (https://csstree.github.io/docs/syntax/#Type:alpha-value)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":40,"line":36,"message":"The \"edgeMode\" attribute expects either \"duplicate\", \"wrap\", \"none\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":40,"line":36,"message":"The \"edgeMode\" attribute expects either \"duplicate\", \"wrap\", \"mirror\", \"none\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":56,"line":36,"message":"The \"stdDeviation\" attribute expects the CSS Syntax \"<number-optional-number>\" (https://developer.mozilla.org/en-US/docs/Web/SVG/Content_type#number-optional-number)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":36,"line":37,"message":"The \"crossorigin\" attribute expects either \"anonymous\", \"use-credentials\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":38,"line":37,"message":"The \"externalResourcesRequired\" attribute is obsolete","raw":"externalResourcesRequired","ruleId":"no-obsolete-attr","severity":"error"}

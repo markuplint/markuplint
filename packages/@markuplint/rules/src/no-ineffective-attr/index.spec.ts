@@ -134,3 +134,25 @@ test.each([
 		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
 	},
 );
+
+// > XML also allows the use of the xml:space attribute in the XML namespace on any element in an XML document. This attribute has no effect on HTML elements, as the default behavior in HTML is to preserve whitespace.
+// @see https://html.spec.whatwg.org/multipage/dom.html#global-attributes
+test('[no-ineffective-attr-010] xml:space on an HTML element is ineffective', async () => {
+	expect((await mlRuleTest(rule, '<div xml:space="preserve">x</div>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'The "xml:space" attribute is ineffective. It doesn\'t need the attribute',
+			line: 1,
+			col: 6,
+			raw: 'xml:space="preserve"',
+		},
+	]);
+});
+
+test('[no-ineffective-attr-011] xml:space on an SVG element is not reported by this rule', async () => {
+	expect((await mlRuleTest(rule, '<svg xml:space="preserve"></svg>')).violations).toStrictEqual([]);
+});
+
+test('[no-ineffective-attr-012] xml:space on a MathML element is not reported by this rule', async () => {
+	expect((await mlRuleTest(rule, '<math xml:space="preserve"></math>')).violations).toStrictEqual([]);
+});
