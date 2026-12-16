@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 
-import { checkClockValue, checkListOfValue, checkTimingValueList } from './check-smil-timing.js';
+import { checkClockValue, checkListOfValue, checkTimingValueList, compareClockValues } from './check-smil-timing.js';
 
 describe('Clock-value', () => {
 	const check = checkClockValue();
@@ -193,5 +193,47 @@ describe('values', () => {
 
 	test.each(['', '  '])('invalid: %j', value => {
 		expect(check(value)).toMatchObject({ matched: false, reason: 'empty-token' });
+	});
+});
+
+describe('compareClockValues', () => {
+	// > If both min and max attributes are specified then the max value must be greater than or equal to the min value.
+	// @see https://www.w3.org/TR/smil-animation/#MinMax
+	test.each([
+		['1.1h', '3960s'],
+		['1.1h', '01:06:00'],
+		['0.001s', '1ms'],
+		['02:33', '153s'],
+		['00:01.5', '1.5'],
+		['00.5s', '500ms'],
+		[' 5s ', '5'],
+		['1min', '60s'],
+		['0', '00:00:00'],
+	])('equal: %j and %j', (a, b) => {
+		expect(compareClockValues(a, b)).toBe(0);
+		expect(compareClockValues(b, a)).toBe(0);
+	});
+
+	test.each([
+		['50:00:10.25', '50:00:10.3'],
+		['1ms', '0.0011s'],
+		['179min', '3h'],
+		['2s', '5s'],
+		['59:59', '1h'],
+		['0.5ms', '0.0005001s'],
+	])('less: %j than %j', (a, b) => {
+		expect(compareClockValues(a, b)).toBe(-1);
+		expect(compareClockValues(b, a)).toBe(1);
+	});
+
+	test.each([
+		['media', '5s'],
+		['5s', 'indefinite'],
+		['5 s', '5s'],
+		['5s', '00:60'],
+		['', '5s'],
+		['5s', '5S'],
+	])('not clock values: %j and %j', (a, b) => {
+		expect(compareClockValues(a, b)).toBeNull();
 	});
 });

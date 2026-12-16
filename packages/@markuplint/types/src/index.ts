@@ -12,4 +12,5 @@ export * from './check.js';
 export * from './check-base.js';
 export { getCandidate } from './get-candidate.js';
 export { checkPattern } from './pattern.js';
+export { compareClockValues } from './w3c/check-smil-timing.js';
 export type * from './types.js';

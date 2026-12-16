@@ -1248,7 +1248,7 @@ export const defs: Defs = {
 		ref: 'https://html.spec.whatwg.org/multipage/links.html#linkTypes',
 		expects: [
 			{
-				type: 'const',
+				type: 'common',
 				value: 'Link types allowed in the `link` element when used in the `body` element',
 			},
 		],
@@ -1259,7 +1259,7 @@ export const defs: Defs = {
 		ref: 'https://html.spec.whatwg.org/multipage/links.html#body-ok',
 		expects: [
 			{
-				type: 'const',
+				type: 'common',
 				value: 'Link types allowed in the `link` element when used in the `body` element',
 			},
 		],
@@ -1270,7 +1270,7 @@ export const defs: Defs = {
 		ref: 'https://html.spec.whatwg.org/multipage/links.html#linkTypes',
 		expects: [
 			{
-				type: 'const',
+				type: 'common',
 				value: 'Link types allowed in `a` and `area` elements',
 			},
 		],
@@ -1281,7 +1281,7 @@ export const defs: Defs = {
 		ref: 'https://html.spec.whatwg.org/multipage/links.html#linkTypes',
 		expects: [
 			{
-				type: 'const',
+				type: 'common',
 				value: 'Link types allowed in the `form` element',
 			},
 		],
