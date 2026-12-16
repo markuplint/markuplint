@@ -9,7 +9,7 @@
 
 import type { Root } from './collect-roots.js';
 import type { Draft } from './create-identify.js';
-import type { PropResolver } from './resolve-prop.js';
+import type { PropResolver, PropsBindings } from './resolve-prop.js';
 import type { PretenderScanJSXOptions } from './types.js';
 import type { Pretender } from '@markuplint/ml-config';
 import type {
@@ -41,7 +41,7 @@ import { createIdentity, mergeDrafts } from './create-identify.js';
 import { finder } from './finder.js';
 import { getAttributes, toPretenderAttrs } from './get-attributes.js';
 import { getSlotInfo } from './get-contents.js';
-import { createPropResolver } from './resolve-prop.js';
+import { createPropResolver, findPropsBindings } from './resolve-prop.js';
 
 const {
 	createProgram,
@@ -198,6 +198,7 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 			sourceFile: SourceFile,
 			resolveProp: PropResolver,
+			bindings: PropsBindings,
 		): Draft | undefined {
 			const info = getSlotInfo(root, sourceFile, isFragmentTag, resolveProp);
 			if (!info) {
@@ -215,10 +216,29 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 			}
 
 			const attrs = getAttributes(root.element, sourceFile, resolveProp);
+			const spreads = attrs.filter(attr => attr.nodeType === 'spread');
+			const tag = root.element.tagName.getText(sourceFile);
+			// The tag that the component takes from a prop (`<Tag>` of `{ as: Tag = 'p' }`) is the element that the
+			// usage site writes, and the default when it does not. Without a default the component renders no element
+			// then, and stays the name of the tag (a component that is not resolved) until the usage site writes one.
+			// A tag that begins with a lower-case letter is an intrinsic element, never a variable (`<label>` is not the `label` prop)
+			const tagBinding = /^[a-z]/.test(tag) ? undefined : bindings.tags.get(tag);
+			// What a spread passes on is the props but those that the component takes for itself, and that holds
+			// for the spread of the rest binding only: any other spread (`{...props}`) passes on all of them.
+			const consumedBySpreads = spreads.map(spread => bindings.rest.get(spread.value));
+			let omitInheritedAttrs: readonly string[] = [];
+			if (consumedBySpreads.every(consumed => consumed !== undefined)) {
+				omitInheritedAttrs = consumedBySpreads[0] ?? [];
+				for (const consumed of consumedBySpreads) {
+					omitInheritedAttrs = omitInheritedAttrs.filter(name => consumed?.includes(name));
+				}
+			}
 			return {
-				element: root.element.tagName.getText(sourceFile),
+				element: tagBinding?.defaultElement || tag,
 				attrs: toPretenderAttrs(attrs),
-				hasSpread: attrs.some(attr => attr.nodeType === 'spread'),
+				hasSpread: spreads.length > 0,
+				...(tagBinding ? { elementFromAttr: tagBinding.prop } : {}),
+				...(spreads.length > 0 && omitInheritedAttrs.length > 0 ? { omitInheritedAttrs } : {}),
 				...info,
 			};
 		}
@@ -360,10 +380,11 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 				const drafts: Draft[] = [];
 				let representable = true;
 				const resolveProp = createPropResolver(fn);
+				const bindings = findPropsBindings(fn);
 
 				for (const expression of collectReturnExpressions(fn)) {
 					for (const branch of resolveRoots(expression, sourceFile, isFragmentTag)) {
-						const draft = toDraft(branch, sourceFile, resolveProp);
+						const draft = toDraft(branch, sourceFile, resolveProp, bindings);
 						if (draft) {
 							drafts.push(draft);
 						} else {
