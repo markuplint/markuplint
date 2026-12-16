@@ -3866,9 +3866,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@renovatebot/base-image@npm:14.9.3":
-  version: 14.9.3
-  resolution: "@renovatebot/base-image@npm:14.9.3"
+"@renovatebot/base-image@npm:14.9.5":
+  version: 14.9.5
+  resolution: "@renovatebot/base-image@npm:14.9.5"
   dependencies:
     "@containerbase/base": "npm:15.1.22"
   peerDependencies:
@@ -3876,7 +3876,7 @@ __metadata:
   peerDependenciesMeta:
     zod:
       optional: true
-  checksum: 10c0/66bdeb51eb00d56a101879f79ddb69e8c43d0fa2b98552e414dfe9dac8d43ef26e45a91127111a5177006c301526bf8f3b3f680b7d4c223c82b4629c4f1cba42
+  checksum: 10c0/4b5ea4d37698279c9d4d9f111922b2b251a122051b4d4b956c92304e2e4d19960ba3279eb9f47390cecb7add2db89136e703850c9a04f298fbd07116c466271f
   languageName: node
   linkType: hard
 
@@ -3935,10 +3935,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@renovatebot/pgp@npm:2.0.6":
-  version: 2.0.6
-  resolution: "@renovatebot/pgp@npm:2.0.6"
-  checksum: 10c0/97dc1944014b86be2fb02364e09465f8ce3ab842ed5b8ed0751dd2df9ad145df9ff122a6f0fa6842d5bde13b2cfdff53994ca6aa80daa4b9059cfe7fec52323e
+"@renovatebot/pgp@npm:2.0.7":
+  version: 2.0.7
+  resolution: "@renovatebot/pgp@npm:2.0.7"
+  checksum: 10c0/89fb925bf8758cc5749198e7d88563b1dc26f0d0d0d9f9928a85a1d4f348d9f30666d25e8f2b74d0eff23d594affe234c73526d0d2b99823ff28abf13c85f276
   languageName: node
   linkType: hard
 
@@ -11050,7 +11050,7 @@ __metadata:
     npm-run-all2: "npm:9.1.0"
     oxfmt: "npm:0.82.0"
     oxlint: "npm:1.95.0"
-    renovate: "npm:45.24.3"
+    renovate: "npm:45.25.2"
     textlint: "npm:16.1.4"
     textlint-filter-rule-comments: "npm:1.3.0"
     textlint-rule-preset-ja-spacing: "npm:3.1.0"
@@ -12173,13 +12173,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:11.0.9":
-  version: 11.0.9
-  resolution: "minimatch@npm:11.0.9"
+"minimatch@npm:11.0.10, minimatch@npm:^11.0.1, minimatch@npm:^11.0.2, minimatch@npm:^11.0.5, minimatch@npm:^11.0.8, minimatch@npm:^11.0.9":
+  version: 11.0.10
+  resolution: "minimatch@npm:11.0.10"
   dependencies:
     "@isaacs/nonrecursive-glob-match": "npm:^1.1.0"
     brace-expansion: "npm:^5.0.12"
-  checksum: 10c0/17c8b5caebaa8c1ecc1c6d58028d192f0e94ebe03976bb9f348920c107cde3185614f74543fe40dfc79ecf0bd74158b816633fc9a8f66da32c0d5327ecbb91e9
+  checksum: 10c0/076259fbe3668047a9ca9ac46aac1eccf3cf2e2ffa6df3ff1fab0f0d628cd197b5d30576639b7e3c7e99a1966a5a5eb6eb5260108f76877c1a73339eabf7c70c
   languageName: node
   linkType: hard
 
@@ -12198,16 +12198,6 @@ __metadata:
   dependencies:
     brace-expansion: "npm:^5.0.8"
   checksum: 10c0/4559a836243b98bd4d17ea9f7edae698717c76399eea7be374f3737f33164e4907f19e9726891ddeb122f750a5a7fa80d2ac43e851d6e5984dc4ff42ec127d3a
-  languageName: node
-  linkType: hard
-
-"minimatch@npm:^11.0.1, minimatch@npm:^11.0.2, minimatch@npm:^11.0.5, minimatch@npm:^11.0.8, minimatch@npm:^11.0.9":
-  version: 11.0.10
-  resolution: "minimatch@npm:11.0.10"
-  dependencies:
-    "@isaacs/nonrecursive-glob-match": "npm:^1.1.0"
-    brace-expansion: "npm:^5.0.12"
-  checksum: 10c0/076259fbe3668047a9ca9ac46aac1eccf3cf2e2ffa6df3ff1fab0f0d628cd197b5d30576639b7e3c7e99a1966a5a5eb6eb5260108f76877c1a73339eabf7c70c
   languageName: node
   linkType: hard
 
@@ -14317,9 +14307,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"renovate@npm:45.24.3":
-  version: 45.24.3
-  resolution: "renovate@npm:45.24.3"
+"renovate@npm:45.25.2":
+  version: 45.25.2
+  resolution: "renovate@npm:45.25.2"
   dependencies:
     "@aws-sdk/client-codecommit": "npm:3.1176.0"
     "@aws-sdk/client-ec2": "npm:3.1176.0"
@@ -14352,12 +14342,12 @@ __metadata:
     "@pnpm/parse-overrides": "npm:1001.0.4"
     "@qnighy/marshal": "npm:0.1.3"
     "@redis/client": "npm:6.4.0"
-    "@renovatebot/base-image": "npm:14.9.3"
+    "@renovatebot/base-image": "npm:14.9.5"
     "@renovatebot/detect-tools": "npm:5.0.0"
     "@renovatebot/good-enough-parser": "npm:4.0.3"
     "@renovatebot/osv-offline": "npm:4.5.13"
     "@renovatebot/pep440": "npm:6.0.1"
-    "@renovatebot/pgp": "npm:2.0.6"
+    "@renovatebot/pgp": "npm:2.0.7"
     "@renovatebot/ruby-semver": "npm:6.0.0"
     "@sindresorhus/is": "npm:8.1.0"
     "@yarnpkg/core": "npm:4.9.3"
@@ -14408,7 +14398,7 @@ __metadata:
     luxon: "npm:3.7.2"
     markdown-it: "npm:15.0.3"
     markdown-table: "npm:3.1.0"
-    minimatch: "npm:11.0.9"
+    minimatch: "npm:11.0.10"
     moo: "npm:0.5.3"
     ms: "npm:2.1.3"
     neotraverse: "npm:1.0.2"
@@ -14453,7 +14443,7 @@ __metadata:
   bin:
     renovate: dist/renovate.js
     renovate-config-validator: dist/config-validator.js
-  checksum: 10c0/3ee8753ab6c0203676908579b20153d2d3a61fd1f746785e6467bd95f652a0a6a270ac7ca6b1a036c895ea5e3c2df7574c9cfb597fbcb5c7952aaac7a0d9388c
+  checksum: 10c0/49bc8584c668e3d8fbfdccd85f5a7f8a934f0a1b292d67e9dc00e62a253437fda8fe83381e4a672fee5e23476a95a47039b316c3c40fb619ff33bae5ce9a06c6
   languageName: node
   linkType: hard
 
