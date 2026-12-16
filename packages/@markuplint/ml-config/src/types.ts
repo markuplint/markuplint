@@ -477,6 +477,39 @@ export type OriginalNode = {
 	readonly inheritAttrs?: boolean;
 
 	/**
+	 * The names of the attributes that {@link OriginalNode.inheritAttrs} does not give to the
+	 * element: the props that the component takes for itself and does not pass on.
+	 *
+	 * ```jsx
+	 * const Text = ({ align, ...rest }) => <p {...rest} />;
+	 * ```
+	 *
+	 * `align` of `<Text align="center">` is a prop of the component, not an attribute of `p`.
+	 * A name is compared without regard to case.
+	 *
+	 * @experimental
+	 */
+	readonly omitInheritedAttrs?: readonly string[];
+
+	/**
+	 * The name of the attribute written at the usage site that tells which element the component renders
+	 * (`as` of a polymorphic component):
+	 *
+	 * ```jsx
+	 * const Text = ({ as: Tag = 'p', ...rest }) => <Tag {...rest} />;
+	 * ```
+	 *
+	 * The element is the value of that attribute, and {@link OriginalNode.element} is the one the
+	 * component renders when the attribute is not written. A value that is not known until it is
+	 * rendered (`as={tag}`) is not an element: the component is then not resolved, as one that no
+	 * pretender is given for. The attribute is consumed by the component, so it is not one of the
+	 * attributes that {@link OriginalNode.inheritAttrs} gives to the element.
+	 *
+	 * @experimental
+	 */
+	readonly elementFromAttr?: string;
+
+	/**
 	 * ARIA properties
 	 */
 	readonly aria?: PretenderARIA;
@@ -485,7 +518,7 @@ export type OriginalNode = {
 /**
  * @experimental
  */
-export type Slot = Omit<OriginalNode, 'slots'>;
+export type Slot = Omit<OriginalNode, 'slots' | 'elementFromAttr' | 'omitInheritedAttrs'>;
 
 /**
  * A static direct child of the element that wraps the slot.
