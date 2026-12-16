@@ -259,14 +259,29 @@ function joinSentences(t: Translator, sentences: readonly (string | undefined)[]
 		.join(t('. '));
 }
 
+/**
+ * What the value is expected to be, as the object of `{0} expects {1}`: one expectation as it is, or several as
+ * `either …`. A keyword (an item of an enumerated type, a `const` expect) is quoted, also alone; a description
+ * (`common`, `format`, …) is not. The spec-baseline records hold the resulting messages.
+ *
+ * @param type - The type the value was checked against
+ * @param matches - The result of the check
+ * @param t - The translator
+ * @returns The expected object, or `null` when nothing is expected
+ */
 function createExpectedObject(
 	type: ReadonlyDeep<Exclude<AttributeType | Type, List>>,
 	matches: UnmatchedResult,
 	t: Translator,
 ): string | null {
 	const expectedObject: string[] = [];
+	// A keyword the value can be (an item of an enumerated type, a `const` expect) is quoted as an item of a list
+	// is (`either "media", "indefinite"`), also when it is the only one (`expects "media"`); a description of what is
+	// expected (`integer`, `the CSS Syntax "…"`) is not
+	let keywordOnly = false;
 
 	if (matches.expects && matches.expects.length > 0) {
+		keywordOnly = matches.expects.every(expect => expect.type === 'const');
 		expectedObject.push(
 			...matches.expects.map(expect => {
 				return expectValueToWord(t, expect, type);
@@ -277,6 +292,7 @@ function createExpectedObject(
 			expectedObject.push(t('the CSS Syntax "{0*}"', type));
 		}
 	} else if (isEnum(type)) {
+		keywordOnly = true;
 		expectedObject.push(...type.enum.map(noTranslate));
 	} else if (isNumber(type)) {
 		expectedObject.push(createExpectedNumber(t, type));
@@ -291,7 +307,9 @@ function createExpectedObject(
 			? null
 			: 1 < expectedObject.length
 				? t('either {0}', t(expectedObject))
-				: (expectedObject[0] ?? null);
+				: keywordOnly
+					? t(expectedObject)
+					: (expectedObject[0] ?? null);
 
 	return expects;
 }

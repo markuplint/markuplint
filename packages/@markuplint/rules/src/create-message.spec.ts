@@ -667,3 +667,46 @@ describe('the sentences of a message', () => {
 		).toBe('期待されないカンマが発見されました。IframeはBである必要があります (REF)');
 	});
 });
+
+describe('a lone keyword is quoted as an item of a list is', () => {
+	const position = { matched: false, length: 1, offset: 0, line: 1, column: 1 } as const;
+	const enumOfOne = { ...position, reason: 'doesnt-exist-in-enum', raw: 'x', ref: 'REF' } as const;
+	const constOfOne = {
+		...position,
+		reason: 'syntax-error',
+		raw: 'x',
+		ref: 'REF',
+		expects: [{ type: 'const', value: 'media' }],
+	} as const;
+	const commonOfOne = {
+		...position,
+		reason: 'syntax-error',
+		raw: 'x',
+		ref: 'REF',
+		expects: [{ type: 'common', value: 'integer' }],
+	} as const;
+
+	test('the only value of an enumeration', () => {
+		expect(createMessageValueExpected(t, 'the "x" attribute', { enum: ['auto'] }, enumOfOne)).toBe(
+			'the "x" attribute expects "auto" (REF)',
+		);
+		expect(createMessageValueExpected(tJa, '属性「x」', { enum: ['auto'] }, enumOfOne)).toBe(
+			'属性「x」は「auto」である必要があります (REF)',
+		);
+	});
+
+	test('the only expectation that is a constant', () => {
+		expect(createMessageValueExpected(t, 'the "x" attribute', '<clock-value>', constOfOne)).toBe(
+			'the "x" attribute expects "media" (REF)',
+		);
+		expect(createMessageValueExpected(tJa, '属性「x」', '<clock-value>', constOfOne)).toBe(
+			'属性「x」は「media」である必要があります (REF)',
+		);
+	});
+
+	test('a description is not quoted', () => {
+		expect(createMessageValueExpected(t, 'the "x" attribute', '<clock-value>', commonOfOne)).toBe(
+			'the "x" attribute expects integer (REF)',
+		);
+	});
+});
