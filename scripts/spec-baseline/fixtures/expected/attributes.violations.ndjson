@@ -1,7 +1,7 @@
 {"col":13,"line":2,"message":"It includes unexpected characters. The \"lang\" attribute expects the BCP47 format (https://www.rfc-editor.org/info/bcp47)","raw":"en_US","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":20,"line":2,"message":"\"dir\" should be before \"lang\"","raw":"dir","ruleId":"attr-order","severity":"warning"}
 {"col":25,"line":2,"message":"The \"dir\" attribute expects either \"ltr\", \"rtl\", \"auto\"","raw":"sideways","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":18,"line":5,"message":"The \"charset\" attribute expects utf-8","raw":"iso-8859-1","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":18,"line":5,"message":"The \"charset\" attribute expects \"utf-8\"","raw":"iso-8859-1","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":3,"line":6,"message":"The \"meta\" element should be before the \"meta\" element","raw":"<meta name=\"viewport\" />","ruleId":"head-element-order","severity":"warning"}
 {"col":3,"line":6,"message":"The \"meta\" element expects the \"content\" attribute","raw":"<meta name=\"viewport\" />","ruleId":"require-attr","severity":"error"}
 {"col":3,"line":7,"message":"The \"meta\" element should be before the \"meta\" element","raw":"<meta http-equiv=\"refresh\" content=\"x\" />","ruleId":"head-element-order","severity":"warning"}
@@ -111,7 +111,7 @@
 {"col":20,"line":51,"message":"\"alt\" should be before \"src\"","raw":"alt","ruleId":"attr-order","severity":"warning"}
 {"col":28,"line":51,"message":"The \"sizes\" attribute is disallowed","raw":"sizes","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":28,"line":52,"message":"The \"border\" attribute is deprecated","raw":"border","ruleId":"no-deprecated-attr","severity":"warning"}
-{"col":36,"line":52,"message":"The \"border\" attribute expects 0","raw":"1","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":36,"line":52,"message":"The \"border\" attribute expects \"0\"","raw":"1","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":39,"line":52,"message":"The \"hspace\" attribute is obsolete","raw":"hspace","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":50,"line":52,"message":"The \"vspace\" attribute is obsolete","raw":"vspace","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":61,"line":52,"message":"\"align\" should be before \"src\"","raw":"align","ruleId":"attr-order","severity":"warning"}
