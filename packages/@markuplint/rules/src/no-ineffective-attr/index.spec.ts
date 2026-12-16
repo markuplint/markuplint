@@ -280,3 +280,28 @@ test('[no-ineffective-attr-018] a literal written as code is its value; a Vue bi
 		).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-ineffective-attr-019] a condition on another attribute value is skipped when that attribute is dynamic (#5239)', async () => {
+	expect(
+		(
+			await mlRuleTest(rule, '<script type={t} async />', {
+				parser: { '.*': '@markuplint/jsx-parser' },
+			})
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(rule, '<script type={"text/javascript"} async />', {
+				parser: { '.*': '@markuplint/jsx-parser' },
+			})
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'The "async" attribute is ineffective. It doesn\'t need the attribute',
+			line: 1,
+			col: 34,
+			raw: 'async',
+		},
+	]);
+});

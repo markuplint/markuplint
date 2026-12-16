@@ -27,12 +27,19 @@ export default createRule({
 				return;
 			}
 
+			const dynamicAttrNames = new Set(
+				attr.ownerElement.attributes.filter(a => !a.isAbsent && a.isDynamicValue).map(a => a.name),
+			);
+			if (attr.isDynamicValue) {
+				dynamicAttrNames.add(name);
+			}
+
 			const ineffectiveConditions = toNoEmptyStringArrayFromStringOrArray(spec.ineffective).filter(
-				// A condition on the value of the attribute itself (`[dur~='media']`) is not known to hold for a value
-				// known only at run time: the selector would read the code (`dur={media}`) as the value. A condition that
-				// does not name the value of the attribute (`:not([src])` of `defer={cond}`) is kept: the attribute is
-				// ineffective once it is rendered, whatever its value
-				selector => !(attr.isDynamicValue && namesOwnValue(selector, name)),
+				// A condition on the value of an attribute (`[dur~='media']`, `:not([type='module' i])`) is not known
+				// to hold when that attribute's value is known only at run time (`dur={media}`, `<script type={t} async>`):
+				// the selector would read the code as the value. A condition that does not name a dynamic attribute's
+				// value (`:not([src])` of `defer={cond}`) is kept
+				selector => ![...dynamicAttrNames].some(attrName => namesAttrValue(selector, attrName)),
 			);
 
 			if (ineffectiveConditions.some(selector => attr.ownerElement.matches(selector))) {
@@ -58,7 +65,7 @@ export default createRule({
  * @param name - The name of the attribute
  * @returns `true` if the selector has a condition on the value of the attribute
  */
-function namesOwnValue(selector: string, name: string) {
+function namesAttrValue(selector: string, name: string) {
 	const unescaped = selector.replaceAll(/\\(.)/g, '$1');
 	const escaped = name.replaceAll(/[$()*+.?[\\\]^{|}]/g, String.raw`\$&`);
 	return new RegExp(String.raw`\[\s*(?:[\w*-]*\|)?${escaped}\s*[$*^|~]?=`, 'i').test(unescaped);
