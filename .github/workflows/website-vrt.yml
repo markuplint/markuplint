@@ -36,10 +36,20 @@ jobs:
               with:
                   node-version: ${{ env.NODE_BUILD_VERSION }}
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            # `pull_request_target` runs the workflow of `dev` on the head of the pull request, which
+            # may predate the setup-yarn action, and an action read from that checkout would be the
+            # code of the pull request: the action comes from the base commit instead. It reads the
+            # `packageManager` of the head as JSON only.
+            - name: Check out the actions of the base commit
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ github.sha }}
+                  path: .base
+                  sparse-checkout: .github/actions
+                  persist-credentials: false
+
+            - name: Set up Yarn
+              uses: ./.base/.github/actions/setup-yarn
 
             - name: Cache Restore website dependencies
               uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

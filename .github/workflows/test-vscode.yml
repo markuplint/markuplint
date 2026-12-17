@@ -6,6 +6,9 @@ on:
             - dev
         paths:
             - '.github/workflows/test-vscode.yml'
+            # The one pull request job on Windows: a change to how CI gets Yarn
+            # (a Corepack bump among them) is checked there before it merges.
+            - '.github/actions/setup-yarn/**'
             - 'vscode/**'
             # The extension runs the language server of the checkout (a workspace
             # dependency) and, through it, markuplint and the other packages, so a
@@ -58,11 +61,8 @@ jobs:
               with:
                   node-version: 24
 
-            - name: Enable Corepack and setup Yarn v4
-              shell: bash
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Install dependencies
               shell: bash

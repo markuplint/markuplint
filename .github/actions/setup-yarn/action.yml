@@ -1,0 +1,41 @@
+name: Set up Yarn
+description: Install a pinned Corepack and enable the Yarn that `package.json#packageManager` names. Run it after `actions/setup-node`.
+
+# Node.js ships no Corepack from 25 on, so `corepack enable` alone runs whichever Corepack the
+# runner image happens to have, if any: on Windows with Node.js 26 that left Yarn 1.22.22 of the
+# image first on PATH, and `yarn install` refused the project's `packageManager`. This installs
+# Corepack with the npm of the Node.js that `actions/setup-node` set up, and then checks that the
+# `corepack` and the `yarn` found first on PATH are the pinned Corepack and the Yarn of
+# `packageManager`, so that a runner where they are not fails here, not at `yarn install`.
+#
+# The version is exact, like the one in the Dockerfile, so that a release of Corepack reaches CI
+# only when Renovate raises it, after its minimumReleaseAge (`customManagers` and the `corepack`
+# group in `.github/renovate.json`). The download has no lockfile: it trusts the registry for the
+# content of a published version, which npm does not let anyone replace, as the Dockerfile does.
+# `--ignore-scripts`: Corepack has no install script, and none of a later release would run.
+
+runs:
+    using: composite
+    steps:
+        - name: Install Corepack and enable Yarn
+          shell: bash
+          env:
+              # renovate: datasource=npm depName=corepack
+              COREPACK_VERSION: 0.37.0
+          run: |
+              npm install --global --ignore-scripts "corepack@${COREPACK_VERSION}"
+              corepack enable
+              echo "npm global prefix: $(npm prefix --global)"
+              echo "corepack: $(command -v corepack) $(corepack --version)"
+              echo "yarn: $(command -v yarn)"
+              if [ "$(corepack --version)" != "${COREPACK_VERSION}" ]; then
+                  echo "::error::corepack ${COREPACK_VERSION} was installed, but the corepack first on PATH is another one"
+                  exit 1
+              fi
+              expected="$(node -p "require('./package.json').packageManager.split('@')[1].split('+')[0]")"
+              actual="$(yarn --version)"
+              if [ "${actual}" != "${expected}" ]; then
+                  echo "::error::package.json names Yarn ${expected}, but the yarn first on PATH is ${actual}"
+                  exit 1
+              fi
+              echo "Yarn ${actual}"
