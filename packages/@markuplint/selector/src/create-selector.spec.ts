@@ -1,5 +1,5 @@
 import specs from '@markuplint/html-spec';
-import { createJSDOMElement } from '@markuplint/test-tools';
+import { createJSDOMElement, markAttrAsDynamic } from '@markuplint/test-tools';
 import { describe, test, expect } from 'vitest';
 
 import { createSelector } from './create-selector.js';
@@ -14,6 +14,52 @@ describe('Extended Selector', () => {
 		expect(c(':aria(has name)', '<button>foo</button>')).toBeTruthy();
 		expect(c(':aria(has name|1.1)', '<button>foo</button>')).toBeTruthy();
 		expect(c(':aria(has name|1.2)', '<button>foo</button>')).toBeTruthy();
+	});
+
+	test(':aria with an element whose name may be in a branch of a conditional block', () => {
+		const may = Object.assign(createJSDOMElement('<div role="button"></div>'), {
+			getAccessibleName: () => '',
+			mayHaveAccessibleName: () => true,
+		});
+		expect(createSelector(':aria(has name)', specs).match(may)).toBeTruthy();
+		expect(createSelector(':aria(has no name)', specs).match(may)).toBeFalsy();
+
+		const mayNot = Object.assign(createJSDOMElement('<div role="button"></div>'), {
+			getAccessibleName: () => '',
+			mayHaveAccessibleName: () => false,
+		});
+		expect(createSelector(':aria(has name)', specs).match(mayNot)).toBeFalsy();
+		expect(createSelector(':aria(has no name)', specs).match(mayNot)).toBeTruthy();
+	});
+
+	describe(':aria with an aria-labelledby of a DOM element', () => {
+		const html = '<div><h2 id="h"></h2><img aria-labelledby="t"></div>';
+
+		function must<T>(value: T | null): T {
+			expect(value).not.toBeNull();
+			return value as T;
+		}
+
+		test('a token that refers to no element, in a tree whose ids are all known, gives no name', () => {
+			const img = createJSDOMElement(html, 'img');
+			expect(createSelector(':aria(has name)', specs).match(img)).toBeFalsy();
+			expect(createSelector(':aria(has no name)', specs).match(img)).toBeTruthy();
+		});
+
+		test('a token that refers to no element, in a tree that has an element of unknown id, may give a name', () => {
+			const div = createJSDOMElement(html);
+			markAttrAsDynamic(must(div.querySelector('h2')), 'id');
+			const img = must(div.querySelector('img'));
+			expect(createSelector(':aria(has name)', specs).match(img)).toBeTruthy();
+			expect(createSelector(':aria(has no name)', specs).match(img)).toBeFalsy();
+		});
+
+		test('a value that is not known until it is rendered may give a name', () => {
+			const img = createJSDOMElement(html, 'img');
+			markAttrAsDynamic(img, 'aria-labelledby');
+			expect(createSelector(':aria(has name)', specs).match(img)).toBeTruthy();
+			expect(createSelector(':aria(has no name)', specs).match(img)).toBeFalsy();
+		});
 	});
 
 	test(':role', () => {
@@ -162,14 +208,186 @@ describe(':display-size', () => {
 		[':display-size(=> 1)'],
 		[':display-size(> -1)'],
 		[':display-size(> 1.5)'],
-	])('%s is a syntax error', selector => {
+	])('%s is an invalid selector', selector => {
 		expect(() => createSelector(selector, specs).match(createJSDOMElement('<select></select>', 'select'))).toThrow(
-			SyntaxError,
+			InvalidSelectorError,
+		);
+	});
+
+	test.each([
+		[':display-size()'],
+		[':display-size(> a)'],
+		[':display-size(> -1)'],
+		['select:not(:display-size(> a))'],
+	])('%s is an invalid selector when it is created', selector => {
+		expect(() => createSelector(selector)).toThrow(InvalidSelectorError);
+		expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+	});
+});
+
+describe('the argument of :aria() and :role()', () => {
+	test.each([[':aria(foo)'], [':aria(has name|9.9)'], [':role(button|9.9)'], [':not(:aria(foo))']])(
+		'%s is an invalid selector when it is created',
+		selector => {
+			expect(() => createSelector(selector)).toThrow(InvalidSelectorError);
+			expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+		},
+	);
+
+	test.each([
+		[':aria(has name)'],
+		[':aria(has no name|1.2)'],
+		[':role(button)'],
+		[':role(button|1.2)'],
+		[':model(flow)'],
+	])('%s is created without specs', selector => {
+		expect(() => createSelector(selector)).not.toThrow();
+	});
+
+	test.each([[':aria(has, name)'], [':aria(has no, name)']])(
+		'%s is an invalid selector: a comma is not part of the syntax',
+		selector => {
+			expect(() => createSelector(selector)).toThrow(InvalidSelectorError);
+			expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+		},
+	);
+
+	test.each([[':role(buton)'], [':role(button, link)'], [':role()'], [':role(image|1.2)'], [':not(:role(buton))']])(
+		'%s is an invalid selector when it is created with specs: the ARIA version does not define the role',
+		selector => {
+			expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+		},
+	);
+
+	test.each([[':role(widget)'], [':role(roletype)'], [':role(landmark|1.1)']])(
+		'%s is an invalid selector when it is created with specs: no element has an abstract role',
+		selector => {
+			expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+		},
+	);
+
+	test('the error of an unknown role names the argument as written', () => {
+		expect(() => createSelector(':role(button, link)', specs)).toThrow(
+			expect.objectContaining({ selector: ':role(button, link)' }),
+		);
+	});
+
+	test.each([
+		[':role(button)'],
+		[':role(BUTTON)'],
+		[':role(none)'],
+		[':role(graphics-document)'],
+		[':role(doc-abstract)'],
+		[':role(image|1.3)'],
+		[':role(img|1.1)'],
+	])('%s is created with specs', selector => {
+		expect(() => createSelector(selector, specs)).not.toThrow();
+	});
+
+	test.each([[':role(buton)'], [':role(widget)']])('%s is created without specs, which list the roles', selector => {
+		expect(() => createSelector(selector)).not.toThrow();
+	});
+});
+
+describe('the argument of an extended pseudo-class keeps its commas', () => {
+	test('the message of :model() names the categories as written', () => {
+		expect(() => createSelector(':model(flow, phrasing)', specs)).toThrow(
+			expect.objectContaining({ selector: ':model(flow, phrasing)' }),
 		);
 	});
 });
 
+describe(':model()', () => {
+	test.each([[':model(foo)'], [':model(#flow)'], [':not(:model(foo))']])(
+		'%s is an invalid selector when it is created with specs',
+		selector => {
+			expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+		},
+	);
+
+	test.each([[':model()'], [':model( )']])('%s is an invalid selector when it is created', selector => {
+		expect(() => createSelector(selector)).toThrow(InvalidSelectorError);
+		expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+	});
+
+	test.each([[':model(flow)'], [':model(Flow)'], [':model( phrasing )'], [':model(SVGShape)'], [':model(svgshape)']])(
+		'%s is created with specs',
+		selector => {
+			expect(() => createSelector(selector, specs)).not.toThrow();
+		},
+	);
+});
+
+describe('what the engine does not support is found for any spelling and position', () => {
+	test.each([
+		['div:NTH-CHILD(2)'],
+		['div::before'],
+		[':is(div, span:hover)'],
+		[':closest(div:hover)'],
+		[':where(div || span)'],
+		[':ARIA(foo)'],
+	])('%s is an invalid selector when it is created', selector => {
+		expect(() => createSelector(selector)).toThrow(InvalidSelectorError);
+		expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+	});
+});
+
+describe('what the engine supports is accepted when it is created and when it is matched', () => {
+	const el = createJSDOMElement('<div><span></span></div>', 'span');
+
+	test.each([
+		['span:first-child'],
+		['span:scope'],
+		['span:not(div)'],
+		['span:is(span, div)'],
+		['span:where(span)'],
+		['span:has(> a)'],
+		['span:closest(div)'],
+		[':root'],
+		['span:display-size(= 1)'],
+	])('%s', selector => {
+		expect(() => createSelector(selector, specs)).not.toThrow();
+		expect(() => createSelector(selector, specs).match(el)).not.toThrow();
+	});
+});
+
+describe('the message of the parser', () => {
+	test.each([
+		['div[', 'Invalid selector: "div[" (Expected a closing square bracket.)'],
+		['div:', 'Invalid selector: "div:" (Expected a pseudo-class or pseudo-element.)'],
+	])('%s says what is wrong', (selector, message) => {
+		expect(() => createSelector(selector)).toThrow(message);
+	});
+
+	test('the text of an internal error of the parser (`:is(` reads a missing node) is not shown as a diagnostic', () => {
+		expect(() => createSelector(':is(')).toThrow(/^Invalid selector: ":is\("$/);
+	});
+});
+
 describe('syntax the engine does not support', () => {
+	test.each([
+		['div || span'],
+		['div:hover'],
+		['div:lang(en)'],
+		['div:nth-child(2)'],
+		['div:nth-last-child(2)'],
+		[':not(div:hover)'],
+		[':is(div || span)'],
+		[':has(> div:hover)'],
+	])('%s is an invalid selector when it is created', selector => {
+		expect(() => createSelector(selector)).toThrow(InvalidSelectorError);
+		expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+	});
+
+	test.each([
+		['div || span', 'Unsupported column combinator yet.'],
+		['div:hover', 'Unsupported pseudo :hover selector.'],
+		['div:lang(en)', 'Unsupported pseudo :lang(en) selector.'],
+		['div:nth-child(2)', 'Unsupported pseudo :nth-child(2) selector yet.'],
+	])('the message of %s is the one of the engine', (selector, message) => {
+		expect(() => createSelector(selector)).toThrow(message);
+	});
+
 	test('a nesting selector is an invalid selector', () => {
 		expect(() => createSelector('& div')).toThrow(InvalidSelectorError);
 		expect(() => createSelector('& div', specs)).toThrow(InvalidSelectorError);
@@ -192,7 +410,7 @@ describe('syntax the engine does not support', () => {
 		}
 	});
 
-	test('a nesting selector inside a pseudo-class is an invalid selector when it is matched, not when it is created', () => {
+	test('a nesting selector inside a pseudo-class is an invalid selector when it is created', () => {
 		const el = createJSDOMElement('<div></div>');
 		expect(() => createSelector(':is(&)', specs).match(el)).toThrow(InvalidSelectorError);
 	});

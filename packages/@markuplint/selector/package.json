@@ -1,6 +1,6 @@
 {
 	"name": "@markuplint/selector",
-	"version": "5.4.0",
+	"version": "5.10.0",
 	"description": "Extended W3C Selectors matcher",
 	"repository": {
 		"type": "git",
@@ -22,24 +22,21 @@
 	"publishConfig": {
 		"access": "public"
 	},
-	"typedoc": {
-		"entryPoint": "./src/index.ts"
-	},
 	"scripts": {
 		"build": "tsc --project tsconfig.build.json",
 		"dev": "tsc --watch --project tsconfig.build.json",
 		"clean": "tsc --build --clean tsconfig.build.json"
 	},
 	"dependencies": {
-		"@markuplint/ml-spec": "5.4.0",
-		"@markuplint/shared": "5.4.0",
+		"@markuplint/ml-spec": "5.10.0",
+		"@markuplint/shared": "5.9.0",
 		"@types/debug": "^4.1.13",
 		"debug": "^4.4.3",
-		"postcss-selector-parser": "^7.1.7",
-		"type-fest": "^5.10.0"
+		"postcss-selector-parser": "^7.2.1",
+		"type-fest": "^6.0.3"
 	},
 	"devDependencies": {
 		"@types/jsdom": "30.0.0",
-		"jsdom": "30.1.3"
+		"jsdom": "31.0.1"
 	}
 }

@@ -51,6 +51,10 @@ export default createRule<boolean, Option>({
 		const hasIgnoredPrefix = createPrefixMatcher();
 
 		await document.walkOn('Attr', attr => {
+			// A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
+			if (attr.mayBeConsumed) {
+				return;
+			}
 			if (attr.isDirective) {
 				return;
 			}
@@ -72,7 +76,7 @@ export default createRule<boolean, Option>({
 					line: attrName?.startLine,
 					col: attrName?.startCol,
 					raw: attrName?.raw,
-					message: t('The "{0}" attribute must not be specified on an autonomous custom element', 'is'),
+					message: t('The "{0*}" attribute must not be specified on an autonomous custom element', 'is'),
 				});
 				return;
 			}

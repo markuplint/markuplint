@@ -1,5 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
+import { mayRenderUnknownChildren, someDescendantMayMatch } from '../helpers.js';
+
 import meta from './meta.js';
 
 /**
@@ -20,14 +22,26 @@ export default createRule<string[], Options>({
 		ignoreOmittedElements: true,
 	},
 	async verify({ document, report, t }) {
-		const hasMutableContent = document.nodeList.some(n => n.is(n.ELEMENT_NODE) && n.hasMutableChildren());
+		// The element that a global rule asks for may be anywhere, so what any component, block or
+		// descendant renders may be it
+		const hasMutableContent =
+			document.rule.options.ignoreHasMutableContents &&
+			document.nodeList.some(n => n.is(n.ELEMENT_NODE) && (n.hasMutableChildren() || n.isUnresolvedComponent()));
 		if (!hasMutableContent) {
 			for (const query of document.rule.value) {
 				const matched = document.querySelectorAll(query);
 				const exists = document.rule.options.ignoreOmittedElements
 					? [...matched].filter(el => !el.isOmitted)
 					: [...matched];
-				if (exists.length === 0) {
+				// What the markup does not decide (an attribute that code may set) may be the element that is required
+				if (
+					exists.length === 0 &&
+					!someDescendantMayMatch(
+						document,
+						query,
+						el => !(document.rule.options.ignoreOmittedElements && el.isOmitted),
+					)
+				) {
 					const message = t('Require {0}', t('the "{0*}" {1}', query, 'element'));
 					report({
 						message,
@@ -43,12 +57,16 @@ export default createRule<string[], Options>({
 			if (el.rule.value === document.rule.value) {
 				return;
 			}
-			if (el.rule.options.ignoreHasMutableContents && el.hasMutableChildren()) {
+			// What a descendant renders is not a child of the element that has to have the required one
+			if (
+				el.rule.options.ignoreHasMutableContents &&
+				[...el.getPureChildNodes()].some(child => mayRenderUnknownChildren(child))
+			) {
 				return;
 			}
 			for (const query of el.rule.value) {
 				const exists = [...el.children].find(
-					child => !(el.rule.options.ignoreOmittedElements && child.isOmitted) && child.matches(query),
+					child => !(el.rule.options.ignoreOmittedElements && child.isOmitted) && child.mayMatch(query),
 				);
 				if (!exists) {
 					const message = t('Require {0}', t('the "{0*}" {1}', query, 'element'));

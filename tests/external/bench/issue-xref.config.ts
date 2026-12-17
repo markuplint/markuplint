@@ -52,15 +52,9 @@ export const xrefMappings: readonly XrefMapping[] = [
 	// === 1 次群: bench で裏取れる Issue ===
 	{
 		kind: 'primary',
-		issue: 4028,
-		filter: /^html-aria\/misc\/role-.+-inside-h1-novalid/,
-		note: "ARIA in HTML's \"Allowed descendants of ARIA roles\" table (informative) lists 14 roles (alert/alertdialog/application/dialog/document/listbox/log/marquee/math/note/status/tabpanel/timer/toolbar) as Flow content; HTML LS restricts h1-h6 to phrasing content only. `permitted-contents` has no role-driven content-category override, so these 14 fixtures — new to the nu-validator corpus as of submodule commit f84563f (2026-08-30) — stay nu-only until the rule gains role-awareness.",
-	},
-	{
-		kind: 'primary',
 		issue: 293,
 		filter: /html-svg\/filters-/,
-		note: '`ml-only` fixtures here are all W3C SVG 1.1 test-suite files; their violations are `no-obsolete-attr` / `no-unknown-attr` / `no-disallowed-attr` / `permitted-contents` on SVG 1.1 remnants (`version`, `baseProfile`, `xmlns:xlink`, `<font-face>` inside `<defs>`, `font-family` with a custom family), not on filter references. markuplint is spec-correct under SVG 2; nu-validator is lax on these SVG 1.1 features. The proposed `svg-filter-reference-relationship` rule is unrelated and not blocked by this noise.',
+		note: '`ml-only` fixtures here are all W3C SVG 1.1 test-suite files; their violations are `no-obsolete-element` / `no-obsolete-attr` / `no-unknown-attr` / `no-disallowed-attr` / `permitted-contents` on SVG 1.1 remnants (`version`, `baseProfile`, `xmlns:xlink`, `<font-face>` and the other elements SVG 2 removed, `font-family` with a custom family), not on filter references. markuplint is spec-correct under SVG 2; nu-validator is lax on these SVG 1.1 features. The proposed `svg-filter-reference-relationship` rule is unrelated and not blocked by this noise.',
 	},
 	{
 		kind: 'primary',
@@ -69,11 +63,6 @@ export const xrefMappings: readonly XrefMapping[] = [
 		note: "CSS syntax and property registry are governed by CSS specifications (CSS Syntax Level 3, CSS Values and Units, individual property specs), not by HTML LS. markuplint's tracked spec scope is HTML LS + WAI-ARIA + URL LS per `.claude/skills/bench-triage/SKILL.md`, so CSS is `deferred-CSS`. One fixture is recorded per-id in `excluded-ids.json#entries[]` and flips `nu-only` → `nu-over`; it will flip to `match-error` if/when a CSS grammar-validation rule lands (css-tree, already a dependency of `packages/@markuplint/types`, is a plausible candidate for syntax-only validation).",
 	},
 	// === 2 次群: bench では裏取れない Issue（ステルブロック） ===
-	{
-		kind: 'secondary',
-		issue: 3675,
-		reason: 'Internal merge-order blocker; not a benchmark claim. Resolves once dev merges into the branch and the SRIHash type comes along.',
-	},
 	{
 		kind: 'secondary',
 		issue: 509,

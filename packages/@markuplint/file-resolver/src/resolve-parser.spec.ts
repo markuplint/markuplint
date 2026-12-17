@@ -12,6 +12,14 @@ vi.mock('markuplint-angular-parser', () => {
 	};
 });
 
+test('resolveParser reads every flag of a key in the form of a regular expression literal', async () => {
+	const { parserModName, matched } = await resolveParser(getFile('angular.html'), {
+		'/^ANGULAR\\p{Po}HTML$/iu': 'markuplint-angular-parser',
+	});
+	expect(parserModName).toBe('markuplint-angular-parser');
+	expect(matched).toBe(true);
+});
+
 test('resolveParser', async () => {
 	// @ts-expect-error
 	// eslint-disable-next-line import-x/no-unresolved

@@ -9,7 +9,15 @@ import type { ReadonlyDeep } from 'type-fest';
  * markuplint Markup-language spec
  */
 export interface MLMLSpec {
-	readonly cites: Cites;
+	/**
+	 * Reference URLs
+	 *
+	 * `@markuplint/html-spec` writes none and nothing in markuplint reads it; `schemaToSpec` appends what an
+	 * extension sets.
+	 *
+	 * @deprecated Delete it; there is no replacement. Removed in v6.
+	 */
+	readonly cites?: Cites;
 	readonly def: SpecDefs;
 	readonly specs: readonly ElementSpec[];
 	readonly directivePatterns?: readonly DirectivePattern[];
@@ -24,7 +32,7 @@ export interface MLMLSpec {
 	 * > React will always place the DOM element corresponding to the `<title>` component within the
 	 * > document's `<head>`, regardless of where in the React tree it is rendered.
 	 *
-	 * @see https://react.dev/reference/react-dom/components/title
+	 * @see https://react.dev/reference/react-dom/components/title#special-rendering-behavior
 	 */
 	readonly movedToHead?: readonly string[];
 	/**
@@ -49,6 +57,9 @@ export interface MLMLSpec {
 	 * - `'in-place'`: in the element itself, in the tree of the document. The framework creates the
 	 *   element and appends the children to it through the DOM API, which never fills `content` and
 	 *   never attaches a declarative shadow root: the `template` element is an ordinary element.
+	 *
+	 * A parser can declare it as well (`MLParser#templateContent` of `@markuplint/ml-ast`), so that the
+	 * document is read right without this spec in the configuration; what this spec says wins over it.
 	 *
 	 * Known limitations of `'in-place'`: React does not render the same tree when it hydrates server
 	 * output (the server output has the children in `content`), and Vue puts them in `content` when
@@ -79,6 +90,11 @@ export type ExtendedElementSpec = Partial<Omit<ElementSpec, 'name' | 'attributes
  * Typically provided by parser plugins or framework-specific spec packages (e.g., `@markuplint/vue-spec`).
  */
 export type ExtendedSpec = {
+	/**
+	 * Reference URLs that `schemaToSpec` appends to {@link MLMLSpec.cites}.
+	 *
+	 * @deprecated Delete it; there is no replacement. Removed in v6.
+	 */
 	readonly cites?: Cites;
 	readonly def?: Partial<SpecDefs>;
 	readonly specs?: readonly ExtendedElementSpec[];
@@ -153,6 +169,37 @@ export type DirectivePattern = {
 	readonly isDynamicValue?: true;
 
 	/**
+	 * Whether this attribute gives the element the attributes of an object that the template does not
+	 * show (`v-bind="obj"` of Vue), as `{...props}` of JSX does. It is the source of `MLAttr#isSpread`,
+	 * which `MLElement#hasSpreadAttr` reads. The name of the attribute is the one that is written: it is
+	 * not the name that `MLAttr` gives a spread attribute of the syntax tree.
+	 *
+	 * What a rule makes of it is that the attributes of the object come at the place where the spread is
+	 * written, and the later of two of a name wins (`isRoleUnknown` of `@markuplint/rules`). That holds for
+	 * the framework that a spec describes (Vue 3), not for one where an explicit attribute always wins
+	 * (Vue 2): do not declare it for such a framework without telling the rules.
+	 */
+	readonly isSpread?: true;
+
+	/**
+	 * Whether the attributes of the object of a spread ({@link DirectivePattern.isSpread}) override an
+	 * attribute of the same name wherever that one is written, as `x-bind="obj"` of Alpine.js does: a binding
+	 * is applied after the attributes of the markup. A rule that reads what a spread overrides by its place
+	 * (`isRoleUnknown` of `@markuplint/rules`, `helper/unknown-id.ts` of `@markuplint/ml-core`) takes such a
+	 * spread to override the attributes before it and after it. It is the source of
+	 * `MLAttr#spreadOverridesWritten`.
+	 */
+	readonly spreadOverridesWritten?: true;
+
+	/**
+	 * Whether this attribute replaces the children of the element with markup that the template does not
+	 * show (`v-html` of Vue, `x-html` of Alpine.js, `dangerouslySetInnerHTML` of React). It is the source of
+	 * `MLAttr#isInnerHTML`: the elements that the markup holds are not all that the element has, so an id
+	 * that a reference refers to may be one of them (`hasElementOfUnknownId`).
+	 */
+	readonly isInnerHTML?: true;
+
+	/**
 	 * The language of the code that the value is written in. A value that is nothing but a literal is
 	 * rendered as the framework renders it (see {@link MLMLSpec.literalValues}), which needs the
 	 * attribute to be the one the pattern names (`potentialName`) and the value to be what the attribute
@@ -166,15 +213,64 @@ export type DirectivePattern = {
 	readonly valueType?: 'string' | 'number' | 'boolean' | 'code';
 
 	/**
-	 * If true, the attribute can appear multiple times on the same element.
-	 * Can also be a string array of potentialName values for which
-	 * duplication is allowed (e.g., ['class', 'style']).
+	 * If true, the attribute is not a repeat of an attribute of the same name (`:class` beside `class`,
+	 * which Vue merges). Can also be a string array of potentialName values for which this holds
+	 * (e.g., ['class', 'style']).
+	 *
+	 * It is not whether the attribute may be written twice: that is told by {@link DirectivePattern.duplicateKey}
+	 * (without it, the same spelling of a name that is not `true` is a repeat, and `true` is never one).
 	 */
 	readonly isDuplicatable?: true | readonly string[];
+
+	/**
+	 * The key under which the framework counts this directive as written twice, as a template that takes the
+	 * captures of `pattern` (`$1`, `$2`, …) as they are spelled. Two attributes of an element with the same key
+	 * are a repeat, whatever name the directive resolves to (`potentialName`): a framework tells a repeat by
+	 * what it keeps of the name, and a directive is not an attribute of the DOM.
+	 *
+	 * Without it, a pattern is keyed by the name as it is written (how a framework that rejects only the
+	 * same spelling of a directive tells a repeat), except a pattern with `isDuplicatable: true`, which is
+	 * never a repeat (a framework that takes any number of the same directive).
+	 *
+	 * @example "$1" -- the key of `:view-box.camel` is its argument, `view-box` (with `duplicateKeyModifiers`, `viewBox`)
+	 */
+	readonly duplicateKey?: string;
+
+	/**
+	 * Modifiers of the directive that change {@link DirectivePattern.duplicateKey}: the modifiers are those
+	 * written after the name, and a framework gives two spellings of a name that differ in them the same key
+	 * (the order of them, a modifier that it does not know) or a different one (a modifier that changes the
+	 * name that is bound). Only the modifiers listed here count, and a modifier is matched as it is spelled.
+	 */
+	readonly duplicateKeyModifiers?: {
+		/**
+		 * The capture group of `pattern` that holds the modifiers, joined with `.` and starting with it (`.prop.camel`).
+		 */
+		readonly group: number;
+
+		/**
+		 * The modifiers that turn the template into camelCase before the prefixes are put in front of it.
+		 */
+		readonly camelize?: readonly string[];
+
+		/**
+		 * The prefix that a modifier puts in front of the key. They are put in the order listed, so that
+		 * the first of the listed modifiers that is written is the outermost.
+		 */
+		readonly prefixes?: readonly { readonly modifier: string; readonly prefix: string }[];
+
+		/**
+		 * When no prefix is put in front of the key, it is the name of an attribute (`:id.foo` binds `id`), so
+		 * the element folds its case as it does for any attribute and it is a repeat of that attribute
+		 * written as such (`:id`). A key with a prefix is a property or a namespaced name, which
+		 * keeps its case (`.id` and `.ID` are two).
+		 */
+		readonly foldedWithoutPrefix?: true;
+	};
 };
 
 /**
- * Reference URLs
+ * Reference URLs. Only the deprecated `cites` fields use it (see {@link MLMLSpec.cites}).
  */
 export type Cites = readonly string[];
 
@@ -219,12 +315,19 @@ export type ElementSpec = {
 	readonly namespace?: NamespaceURI;
 
 	/**
-	 * Reference URL
+	 * The URL of the section that defines the element
+	 *
+	 * In `@markuplint/html-spec` it is the URL on the first line of `src/spec.<name>.jsonc`.
 	 */
 	readonly cite: string;
 
 	/**
 	 * Description
+	 *
+	 * `@markuplint/html-spec` does not fill it: the prose of the specifications is not copied into the data.
+	 * Nothing in markuplint reads it; a spec that an `ExtendedSpec` adds may set it.
+	 *
+	 * @deprecated Delete it; there is no replacement. Removed in v6.
 	 */
 	readonly description?: string;
 
@@ -259,8 +362,12 @@ export type ElementSpec = {
 
 	/**
 	 * Element categories
+	 *
+	 * `@markuplint/html-spec` writes none and nothing reads it.
+	 *
+	 * @deprecated Use `MLMLSpec.def['#contentModels']`, which holds the categories that the rules use. Removed in v6.
 	 */
-	readonly categories: readonly Category[];
+	readonly categories?: readonly Category[];
 
 	/**
 	 * Permitted contents and permitted parents
@@ -269,8 +376,12 @@ export type ElementSpec = {
 
 	/**
 	 * Tag omission
+	 *
+	 * `@markuplint/html-spec` writes none and nothing reads it.
+	 *
+	 * @deprecated Delete it; there is no replacement. Removed in v6.
 	 */
-	readonly omission: ElementSpecOmission;
+	readonly omission?: ElementSpecOmission;
 
 	/**
 	 * Global Attributes
@@ -318,15 +429,22 @@ export type Attribute = {
 		| ReadonlyDeep<AttributeType>
 		| readonly ReadonlyDeep<AttributeType>[]
 		| readonly ReadonlyDeep<ConditionalAttributeType>[];
+	/**
+	 * Description. Not filled by `@markuplint/html-spec` (see {@link ElementSpec.description}).
+	 *
+	 * @deprecated Delete it; there is no replacement. Removed in v6.
+	 */
 	readonly description?: string;
 	readonly caseSensitive?: true;
 	// Status flags share the semantics documented on `ElementSpec` above:
 	// experimental = not yet standardized; obsolete = removed from the spec;
 	// deprecated = discouraged but still defined; nonStandard = never standard.
+	// `deprecatedWhen` (in `AttributeJSON`) is `deprecated` for the elements that one of its selectors matches: the
+	// HTML Standard's "obsolete but conforming" features depend on the value or on another attribute.
 	readonly experimental?: boolean;
 	readonly obsolete?: true;
 	readonly deprecated?: boolean;
-	readonly nonStandard?: true;
+	readonly nonStandard?: boolean;
 } & ExtendableAttributeSpec;
 
 type ExtendableAttributeSpec = Omit<ReadonlyDeep<AttributeJSON>, 'type'>;
@@ -367,6 +485,11 @@ export type ARIARole = {
  */
 export type ARIARoleInSchema = Partial<
 	ARIARole & {
+		/**
+		 * Not filled by `@markuplint/html-spec` (see {@link ElementSpec.description}).
+		 *
+		 * @deprecated Delete it; there is no replacement. Removed in v6.
+		 */
 		readonly description: string;
 		readonly generalization: readonly string[];
 	}
@@ -382,8 +505,28 @@ export type ARIARoleInSchema = Partial<
  * required when the condition holds. The W3C ARIA source markup does not encode
  * such conditions; values are populated by manual overrides in
  * `@markuplint/html-spec/generator/aria.ts`. Currently the only value is
- * `'focusable'` (applied to `separator`'s `aria-valuenow`); the `wai-aria`
- * checker resolves this through `mayBeFocusable` from `@markuplint/ml-spec`.
+ * `'focusable'` (applied to `separator`'s `aria-valuenow`). `getARIARequiredStates`
+ * resolves it through `mayBeFocusable`, and is the one reader that both
+ * `getComputedAriaProps` and the `wai-aria` checker of `@markuplint/rules` go
+ * through; `getRoleSpec` carries it to a subclass role that inherits the property
+ * as required (`inheritRequired`).
+ *
+ * The same overrides drop `required` from `separator`'s `aria-valuemin` and
+ * `aria-valuemax`, which the ARIA 1.1 table lists as required, so the data differs
+ * from that table on purpose. The prose of the role narrows its table:
+ *
+ * > If the separator is focusable, authors MUST set the value of aria-valuenow to a number reflecting the current position of the separator and update that value when it changes. Authors SHOULD also provide the value of aria-valuemin if it is not 0 and the value of aria-valuemax if it is not 100.
+ *
+ * `aria-valuenow` is therefore required only when focusable, and `aria-valuemin` /
+ * `aria-valuemax` are never required: a SHOULD that applies only when the value
+ * differs from the implicit 0 / 100. ARIA 1.1 has the same two sentences in its
+ * separator section, which the citation watch reads as a section of the data
+ * (`scripts/spec-citations/aria.ts`); the quote above is compared with the current
+ * edition. ARIA 1.1 also gives `aria-valuenow` an implicit value of 50, which the
+ * current edition does not: that is the value a user agent falls back to, and does
+ * not lift the MUST of a focusable separator, so `aria-valuenow` stays required there.
+ *
+ * @see https://w3c.github.io/aria/#separator
  */
 export type ARIARoleOwnedProperties = {
 	readonly name: string;
@@ -410,6 +553,11 @@ export type ARIAProperty = {
 	readonly enum: readonly string[];
 	readonly defaultValue?: string;
 	readonly equivalentHtmlAttrs?: readonly EquivalentHtmlAttr[];
+	/**
+	 * Not filled by `@markuplint/html-spec` (see {@link ElementSpec.description}).
+	 *
+	 * @deprecated Delete it; there is no replacement. Removed in v6.
+	 */
 	readonly valueDescriptions?: Readonly<Record<string, string>>;
 };
 
@@ -437,10 +585,22 @@ export type ARIAVersion = (typeof ariaVersions)[number];
 /**
  * Describes an HTML attribute that is semantically equivalent to an ARIA property,
  * enabling automatic mapping from HTML attributes to ARIA states/properties.
+ *
+ * Without `condition`, the element has the property with `value` (or with the value of the
+ * attribute, when `value` is `null`) when it has the attribute. `condition: 'editable'` is the
+ * row of `contenteditable` in ARIA in HTML §4.2: the element has the property with `value`
+ * when it is editable (`isContentEditable`), and that is not what its own attribute tells,
+ * since an element inherits the state from its closest ancestor with the attribute. A reader
+ * that goes by the presence of the attribute must not take such an entry for one (`hasAttribute`
+ * would read `contenteditable="false"` as editable), and one that evaluates it asks the element
+ * (`MLElement#isContentEditable`).
+ *
+ * @see https://www.w3.org/TR/html-aria/#docconformance-attr
  */
 export type EquivalentHtmlAttr = {
 	readonly htmlAttrName: string;
 	readonly isNotStrictEquivalent?: true;
+	readonly condition?: 'editable';
 	readonly value: string | null;
 };
 

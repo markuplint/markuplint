@@ -1,6 +1,6 @@
 import { createRule, getAttrSpecs, getSpec } from '@markuplint/ml-core';
 
-import { createIgnoreFeaturesLookup, findAttrSpec } from '../helpers.js';
+import { createIgnoreFeaturesLookup, findAttrSpec, isFlagCheckedElement } from '../helpers.js';
 import meta from './meta.js';
 
 /**
@@ -9,8 +9,11 @@ import meta from './meta.js';
 type Options = {
 	/**
 	 * Features to ignore: an element name ("dialog") or an attribute of an element ("input[list]"). The
-	 * element name is compared as the document compares tag names, the attribute name as the DOM
-	 * compares it with the attribute that is checked.
+	 * element name is a local name with no namespace, so it names the element of that name in HTML, SVG
+	 * and MathML alike ("a[interestfor]" covers the HTML and the SVG `a`). It is compared as the
+	 * document compares tag names, the attribute name as the DOM compares it with the attribute that is
+	 * checked. A key that names no feature (a selector such as `input[type=text]`) is an error: see
+	 * `IGNORE_FEATURE_PATTERN` of `../helpers.ts`.
 	 */
 	readonly ignoreFeatures?: readonly string[];
 };
@@ -23,13 +26,7 @@ export default createRule<boolean, Options>({
 		const ignored = createIgnoreFeaturesLookup(document.tagNameCaseSensitive, document.rule.options.ignoreFeatures);
 
 		await document.walkOn('Element', el => {
-			// Web components and authored elements (JSX/Vue/Svelte) reach this rule
-			// via `pretenders`: they masquerade as a known HTML element on `el.localName`,
-			// so spec lookups below resolve correctly. See #3740.
-			if (
-				el.namespaceURI !== 'http://www.w3.org/1999/xhtml' ||
-				(el.elementType !== 'html' && el.pretenderContext?.type !== 'pretender')
-			) {
+			if (!isFlagCheckedElement(el)) {
 				return;
 			}
 
@@ -49,6 +46,10 @@ export default createRule<boolean, Options>({
 			const attrSpecs = getAttrSpecs(el, document.specs);
 
 			for (const attr of el.attributes) {
+				// A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
+				if (attr.mayBeConsumed) {
+					continue;
+				}
 				if (attr.isDirective) {
 					continue;
 				}

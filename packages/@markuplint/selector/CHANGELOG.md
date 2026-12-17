@@ -3,6 +3,82 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **selector:** do not read the code of a dynamic attribute value as its value ([069d16f](https://github.com/markuplint/markuplint/commit/069d16f84a8fe7d00b05ce717c01fe3a903debca))
+
+
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+### Bug Fixes
+
+* **selector:** read a regexSelector with regexParser and keep the flags that are written ([b8a85f1](https://github.com/markuplint/markuplint/commit/b8a85f15a448b3fb6379207640c210fdb464facb))
+* **selector:** reject arguments that pseudo-classes do not accept, and read unknown heading levels ([93d5c3a](https://github.com/markuplint/markuplint/commit/93d5c3a5b6274745a0abde7a7def3a14f1f60add)), closes [#5071](https://github.com/markuplint/markuplint/issues/5071) [#5072](https://github.com/markuplint/markuplint/issues/5072) [#5074](https://github.com/markuplint/markuplint/issues/5074) [#5073](https://github.com/markuplint/markuplint/issues/5073) [#5071](https://github.com/markuplint/markuplint/issues/5071) [#5072](https://github.com/markuplint/markuplint/issues/5072) [#5073](https://github.com/markuplint/markuplint/issues/5073) [#5074](https://github.com/markuplint/markuplint/issues/5074)
+
+### Features
+
+* **selector:** read each pseudo-class once and support :heading and :heading() ([041bfec](https://github.com/markuplint/markuplint/commit/041bfec1e76dcf9aff44575dec39309a5f07fbf9)), closes [#4573](https://github.com/markuplint/markuplint/issues/4573) [#5012](https://github.com/markuplint/markuplint/issues/5012)
+
+
+# [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
+
+**Note:** Version bump only for package @markuplint/selector
+
+
+
+
+
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* compare keywords ASCII case-insensitively in the types and the selector ([c8fd929](https://github.com/markuplint/markuplint/commit/c8fd929cd03b5f72dc6aa817e774621802444969))
+* satisfy oxlint 1.93 no-useless-undefined rule ([c1dfacf](https://github.com/markuplint/markuplint/commit/c1dfacf3628f99febb0ba09d87d0dc907aada6ef))
+* **selector:** match has name for an element whose name may be in a branch ([d56f12d](https://github.com/markuplint/markuplint/commit/d56f12d8f41589bfeda076234547faf8f00000cc))
+* **selector:** match no attribute that another of its name overrides ([769e0af](https://github.com/markuplint/markuplint/commit/769e0af082c5783a7598dc3ac701fb0356d930d2)), closes [#4933](https://github.com/markuplint/markuplint/issues/4933)
+* **selector:** split the value of [att~=val] on ASCII white space only ([0ba00dc](https://github.com/markuplint/markuplint/commit/0ba00dc920865cf964fc79f1cd87bdfaa6065510))
+* **selector:** take the data of a text as given in isInterElementWhitespace ([8d6ccbb](https://github.com/markuplint/markuplint/commit/8d6ccbb5181e46c5b6e5573ab4852707bfbe0fe2)), closes [#32](https://github.com/markuplint/markuplint/issues/32) [#32](https://github.com/markuplint/markuplint/issues/32) [#x20](https://github.com/markuplint/markuplint/issues/x20)
+* **selector:** treat an aria-labelledby that may refer to an unknown id as a name in :aria() ([3796d4a](https://github.com/markuplint/markuplint/commit/3796d4af22920c434517a3e990b41c58e8719f98)), closes [#4893](https://github.com/markuplint/markuplint/issues/4893)
+
+### Features
+
+* **shared:** decode an attribute value with where each character is written ([bb62c9e](https://github.com/markuplint/markuplint/commit/bb62c9e43de9700732767e549409da274860d29d))
+
+
+## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
+
+**Note:** Version bump only for package @markuplint/selector
+
+
+
+
+
+# [5.6.0](https://github.com/markuplint/markuplint/compare/v5.5.0...v5.6.0) (2026-11-12)
+
+### Bug Fixes
+
+* **selector:** reject unsupported syntax and invalid arguments when a selector is created ([becf262](https://github.com/markuplint/markuplint/commit/becf262f84aecc9b4978962168666aefcdd3d556))
+
+
+# [5.5.0](https://github.com/markuplint/markuplint/compare/v5.4.0...v5.5.0) (2026-11-10)
+
+### Bug Fixes
+
+* **selector:** do not treat descendant specificity fallback as a match ([0d28a0d](https://github.com/markuplint/markuplint/commit/0d28a0de58c3c524201071249547e5987e2778ea))
+* **selector:** key the createSelector cache by specs ([c3c75ca](https://github.com/markuplint/markuplint/commit/c3c75caf0dd8cd827751672a7ee14a2c507d4181)), closes [#4513](https://github.com/markuplint/markuplint/issues/4513)
+* **selector:** match :scope to the scoping root only ([fc54167](https://github.com/markuplint/markuplint/commit/fc54167f41d6558c575e8b4a47b2e7bd48ee4ba0)), closes [#4504](https://github.com/markuplint/markuplint/issues/4504)
+* **selector:** match pseudo-class names ASCII case-insensitively ([a50d084](https://github.com/markuplint/markuplint/commit/a50d084171bd74c61762ea0759a8fc5165081ac5)), closes [#4514](https://github.com/markuplint/markuplint/issues/4514)
+
+### Features
+
+* **selector:** add the :display-size() pseudo-class ([896349c](https://github.com/markuplint/markuplint/commit/896349c70c7e4c5dc287ff1515b524bcc6921fba))
+* **selector:** do not match an attribute that the host does not output ([6f75265](https://github.com/markuplint/markuplint/commit/6f75265fa320ff755015fdc9361c64c89586d076))
+* **selector:** stop the combinators, :has() and :closest at the boundary of a tree ([bf459b3](https://github.com/markuplint/markuplint/commit/bf459b3cac8c3681ef5d5ecbcf1e43ad8e53319e))
+* **selector:** support :first-child and the first child of a content model category ([2cd992a](https://github.com/markuplint/markuplint/commit/2cd992abe4c0e8895173abb2b62090d766343193))
+
+
 # [5.4.0](https://github.com/markuplint/markuplint/compare/v5.3.0...v5.4.0) (2026-10-29)
 
 **Note:** Version bump only for package @markuplint/selector

@@ -3,6 +3,68 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+**Note:** Version bump only for package @markuplint/svelte-parser
+
+
+
+
+
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+**Note:** Version bump only for package @markuplint/svelte-parser
+
+
+
+
+
+# [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
+
+**Note:** Version bump only for package @markuplint/svelte-parser
+
+
+
+
+
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* follow foreignObject only in JSX, MDX and Svelte ([81531d7](https://github.com/markuplint/markuplint/commit/81531d72b56e5d3db8d14be8989ae6e02e77acc5))
+* give the component scanners the encoding of an annotation-xml ([064d75e](https://github.com/markuplint/markuplint/commit/064d75e24c42119cc83d78a4acca7c89c31d1ec9))
+* **svelte-parser:** follow the integration points of the HTML parser ([f1a8215](https://github.com/markuplint/markuplint/commit/f1a8215370e9c893f105c28f6f638b0a4c4ba862))
+* **svelte-parser:** hand over the text as the compiler of Svelte reads it ([6179f3a](https://github.com/markuplint/markuplint/commit/6179f3a0f77daa6c01863470e3c6f3fb4e13e436))
+
+
+## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
+
+**Note:** Version bump only for package @markuplint/svelte-parser
+
+
+
+
+
+# [5.6.0](https://github.com/markuplint/markuplint/compare/v5.5.0...v5.6.0) (2026-11-12)
+
+### Features
+
+* **svelte-parser:** declare that slot is the placeholder of the framework ([47d05dc](https://github.com/markuplint/markuplint/commit/47d05dc73500c2b2e8a60f65a708acf252504678))
+
+
+# [5.5.0](https://github.com/markuplint/markuplint/compare/v5.4.0...v5.5.0) (2026-11-10)
+
+### Bug Fixes
+
+* **svelte-parser:** keep only the top-level style out of the markup ([26a2761](https://github.com/markuplint/markuplint/commit/26a276177f659f70cc9d585cbede21b60a390cd9))
+* **svelte-parser:** mask a leading BOM ([0e712ab](https://github.com/markuplint/markuplint/commit/0e712abecdc27b89fa1206e98f91a1baf7dd070f)), closes [#4488](https://github.com/markuplint/markuplint/issues/4488)
+* **svelte-parser:** parse `<style` in attributes and expressions as text ([285bed7](https://github.com/markuplint/markuplint/commit/285bed7fd8a501a20c9b76746ed46421ec97d562)), closes [#4498](https://github.com/markuplint/markuplint/issues/4498)
+
+### Features
+
+* **svelte-parser:** read a quoted expression and an attachment as Svelte does ([c274bef](https://github.com/markuplint/markuplint/commit/c274bef110ebf2df85efe58c18274503821a9fdb))
+
+
 # [5.4.0](https://github.com/markuplint/markuplint/compare/v5.3.0...v5.4.0) (2026-10-29)
 
 **Note:** Version bump only for package @markuplint/svelte-parser

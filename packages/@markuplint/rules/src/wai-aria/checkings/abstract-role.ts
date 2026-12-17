@@ -2,6 +2,7 @@ import type { Options } from '../types.js';
 import type { AttrChecker } from '@markuplint/ml-core';
 
 import { ARIA_RECOMMENDED_VERSION, ariaSpecs } from '@markuplint/ml-spec';
+import { asciiLowerCase } from '@markuplint/shared';
 
 /**
  * Checks whether the `role` attribute value refers to an abstract WAI-ARIA role.
@@ -25,11 +26,11 @@ export const checkingAbstractRole: AttrChecker<boolean, Options> =
 			return;
 		}
 		for (const token of tokens) {
-			const role = roles.find(r => r.name === token.raw);
+			const role = roles.find(r => r.name === asciiLowerCase(token.value));
 			if (role?.isAbstract) {
 				return {
 					scope: token,
-					message: t('{0} is {1}', t('the "{0*}" {1}', token.raw, 'role'), 'the abstract role'),
+					message: t('{0} is {1}', t('the "{0*}" {1}', token.value, 'role'), 'the abstract role'),
 				};
 			}
 		}

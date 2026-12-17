@@ -25,7 +25,7 @@
 		]
 	},
 	"attributes": {
-		// https://html.spec.whatwg.org/multipage/form-elements.html#attr-textarea-cols",
+		// https://html.spec.whatwg.org/multipage/form-elements.html#attr-textarea-cols
 		"cols": {
 			"type": {
 				"type": "integer",
@@ -33,11 +33,11 @@
 			},
 			"defaultValue": "20"
 		},
-		// https://html.spec.whatwg.org/multipage/form-elements.html#attr-textarea-placeholder",
+		// https://html.spec.whatwg.org/multipage/form-elements.html#attr-textarea-placeholder
 		"placeholder": {
 			"type": "Any"
 		},
-		// https://html.spec.whatwg.org/multipage/form-elements.html#attr-textarea-rows",
+		// https://html.spec.whatwg.org/multipage/form-elements.html#attr-textarea-rows
 		"rows": {
 			"type": {
 				"type": "integer",
@@ -45,13 +45,21 @@
 			},
 			"defaultValue": "2"
 		},
-		// https://html.spec.whatwg.org/multipage/form-elements.html#attr-textarea-wrap",
+		// https://html.spec.whatwg.org/multipage/form-elements.html#attr-textarea-wrap
 		"wrap": {
 			"type": {
 				"enum": ["soft", "hard"],
 				"missingValueDefault": "soft",
 				"invalidValueDefault": "soft"
 			}
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"datasrc": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"datafld": {
+			"obsolete": true
 		}
 	},
 	"aria": {

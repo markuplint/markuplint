@@ -57,7 +57,72 @@ describe('MLElement#hasMutableChildren(true) and a component that no pretender r
 			parser: await jsxParser(),
 			pretenders: [{ selector: 'Icon', as: { element: 'span', contents: [{ dynamic: true }] } }],
 		});
-		// `hasMutableChildren` is about the usage site: what the pretender renders is read by the rules (`hasUnknownContent`)
+		// `hasMutableChildren` is about the usage site: what the pretender renders is read by `hasUnknownContent` and `MLElement#referencedTextMayBeUnknown`
 		expect(document.querySelector('div')?.hasMutableChildren(true)).toBe(false);
+	});
+
+	test('a pretender whose target is itself a component renders something that is not known', async () => {
+		const document = createTestDocument('<div><Icon /></div>', {
+			parser: await jsxParser(),
+			pretenders: [{ selector: 'Icon', as: 'Foo.Bar' }],
+		});
+		expect(document.querySelector('div')?.hasMutableChildren(true)).toBe(true);
+	});
+});
+
+describe('MLElement#isUnresolvedComponent', () => {
+	test.each([['<Icon />'], ['<Icon size={size} />'], ['<Foo.Bar />']])('%s is one', async code => {
+		const document = createTestDocument(`<div>${code}</div>`, { parser: await jsxParser() });
+		expect(document.querySelector('div')?.firstElementChild?.isUnresolvedComponent()).toBe(true);
+	});
+
+	test.each([['<div />'], ['<span></span>'], ['<x-el></x-el>']])('%s is not', async code => {
+		const document = createTestDocument(`<div>${code}</div>`, { parser: await jsxParser() });
+		expect(document.querySelector('div')?.firstElementChild?.isUnresolvedComponent()).toBe(false);
+	});
+
+	test('a component that a pretender resolved is not', async () => {
+		const document = createTestDocument('<div><Icon /></div>', {
+			parser: await jsxParser(),
+			pretenders: [{ selector: 'Icon', as: 'span' }],
+		});
+		expect(document.querySelector('div')?.firstElementChild?.isUnresolvedComponent()).toBe(false);
+	});
+
+	test('a component in a Vue template is one', async () => {
+		const document = createTestDocument('<template><div><Icon /></div></template>', {
+			parser: (await import('@markuplint/vue-parser')).parser,
+		});
+		expect(document.querySelector('div')?.firstElementChild?.isUnresolvedComponent()).toBe(true);
+	});
+
+	test('a component that a pretender stands for a web component is not', async () => {
+		const document = createTestDocument('<div><Icon /></div>', {
+			parser: await jsxParser(),
+			pretenders: [{ selector: 'Icon', as: 'x-icon' }],
+		});
+		expect(document.querySelector('div')?.firstElementChild?.isUnresolvedComponent()).toBe(false);
+	});
+
+	test('a component that a pretender stands for another component is one', async () => {
+		const document = createTestDocument('<div><Icon /></div>', {
+			parser: await jsxParser(),
+			pretenders: [{ selector: 'Icon', as: 'Foo.Bar' }],
+		});
+		expect(document.querySelector('div')?.firstElementChild?.isUnresolvedComponent()).toBe(true);
+	});
+});
+
+describe('MLElement#hasMutableChildren and a slot', () => {
+	test('counts every slot by default', () => {
+		const doc = createTestDocument('<div><span><slot></slot></span></div>');
+		expect(doc.querySelector('div')?.hasMutableChildren()).toBe(true);
+	});
+
+	test('counts only the slots that the predicate says', () => {
+		const doc = createTestDocument('<div><span><slot></slot></span></div>');
+		const div = doc.querySelector('div');
+		expect(div?.hasMutableChildren(true, () => false)).toBe(false);
+		expect(div?.hasMutableChildren(true, slot => slot.localName === 'slot')).toBe(true);
 	});
 });

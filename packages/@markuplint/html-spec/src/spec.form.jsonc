@@ -16,7 +16,7 @@
 	"attributes": {
 		// https://html.spec.whatwg.org/multipage/obsolete.html#attr-form-accept
 		"accept": {
-			"deprecated": true
+			"obsolete": true
 		},
 		// https://html.spec.whatwg.org/multipage/forms.html#attr-form-accept-charset
 		"accept-charset": {
@@ -38,7 +38,7 @@
 				"missingValueDefault": "on"
 			}
 		},
-		// https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fs-formenctype
+		// https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fs-enctype
 		"enctype": {
 			"type": {
 				"enum": ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"],
@@ -46,7 +46,7 @@
 				"missingValueDefault": "application/x-www-form-urlencoded"
 			}
 		},
-		// https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fs-formmethod
+		// https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fs-method
 		"method": {
 			"type": {
 				"enum": ["post", "get", "dialog"],

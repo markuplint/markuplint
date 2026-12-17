@@ -43,7 +43,22 @@ export class MLDocumentFragment<T extends RuleConfigValue, O extends PlainData =
 	 * @see https://dom.spec.whatwg.org/#dom-node-textcontent
 	 */
 	get textContent(): string {
-		return [...this.childNodes].map(child => child.textContent ?? '').join('');
+		return [...this.childNodes]
+			.filter(child => !child.is(child.COMMENT_NODE))
+			.map(child => child.textContent ?? '')
+			.join('');
+	}
+
+	/**
+	 * Whether this is the content of an ordinary `template` element: a tree whose place in the page is not known from
+	 * the markup, so what is above it (a `headingoffset`, for one) is not known either. A shadow root is not: it is
+	 * attached to its host, which is above it. Read by `getPossibleHeadingLevels` of `@markuplint/ml-spec`, as it reads
+	 * `MLDocument#isFragment`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLDocumentFragment`
+	 */
+	get isTemplateContent(): boolean {
+		return true;
 	}
 
 	/**

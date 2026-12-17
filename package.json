@@ -15,13 +15,14 @@
 		"test:run": "vitest run",
 		"test:affected": "node --experimental-strip-types scripts/affected-tests/index.ts",
 		"test:coverage": "vitest run --coverage",
-		"lint": "run-p lint:oxlint lint:format lint:github-actions",
+		"lint": "run-p lint:oxlint lint:format lint:github-actions lint:renovate",
 		"lint:oxlint": "oxlint --fix -c .oxlintrc.json packages vscode scripts",
-		"lint:format": "oxfmt --write \"./{packages,vscode,website,scripts}/**/*.{ts,tsx,mts,js,cjs,mjs,json,rc,md,mdx,css}\"",
+		"lint:format": "oxfmt --write \"./{packages,vscode,website,scripts}/**/*.{ts,tsx,mts,js,cjs,mjs,json,jsonc,rc,md,mdx,css}\"",
 		"lint:github-actions": "actionlint",
+		"lint:renovate": "renovate-config-validator --strict",
 		"lint-check": "run-p lint-check:oxlint lint-check:format",
 		"lint-check:oxlint": "oxlint -c .oxlintrc.json packages vscode scripts",
-		"lint-check:format": "oxfmt --check \"./{packages,vscode,website,scripts}/**/*.{ts,tsx,mts,js,cjs,mjs,json,rc,md,mdx,css}\"",
+		"lint-check:format": "oxfmt --check \"./{packages,vscode,website,scripts}/**/*.{ts,tsx,mts,js,cjs,mjs,json,jsonc,rc,md,mdx,css}\"",
 		"up": "run-s up:deps up:gen up:schema",
 		"up:deps": "npx npm-check-updates --interactive --workspaces --format group",
 		"up:gen": "cd packages/\\@markuplint/html-spec/ && yarn run gen",
@@ -41,7 +42,6 @@
 		"site:lint": "cd website && yarn install && yarn run site:lint",
 		"site:build": "cd website && yarn install && yarn run site:build",
 		"site:up": "cd website && yarn install && yarn run site:up",
-		"apidoc": "typedoc --options ./typedoc.json",
 		"postinstall": "husky",
 		"cli": "npx markuplint",
 		"create-rule": "npx @markuplint/create-rule",
@@ -54,10 +54,11 @@
 		"bench:report": "node --experimental-strip-types tests/external/bench/report.ts",
 		"bench:verify": "vitest run --config vitest.nu-validator.config.ts",
 		"bench:xref": "node --experimental-strip-types tests/external/bench/xref-issue.ts",
+		"spec-baseline": "node --experimental-strip-types scripts/spec-baseline/cli.ts",
 		"spec-citations": "node --experimental-strip-types scripts/spec-citations/cli.ts"
 	},
 	"lint-staged": {
-		"./{{packages,website,vscode,scripts}/**/*,*}.{ts,tsx,mts,js,cjs,mjs,json,md,mdx,css}": [
+		"./{{packages,website,vscode,scripts}/**/*,*}.{ts,tsx,mts,js,cjs,mjs,json,jsonc,md,mdx,css}": [
 			"oxfmt --write"
 		],
 		"./{packages,vscode,scripts}/**/*.{ts,mjs,cjs,spec.js}": [
@@ -78,51 +79,62 @@
 		"vscode"
 	],
 	"devDependencies": {
-		"@commitlint/cli": "21.2.4",
-		"@commitlint/config-conventional": "21.2.4",
-		"@commitlint/config-lerna-scopes": "21.2.0",
+		"@commitlint/cli": "21.3.0",
+		"@commitlint/config-conventional": "21.3.0",
+		"@commitlint/config-lerna-scopes": "21.3.0",
 		"cheerio": "1.2.0",
-		"commitizen": "4.3.2",
-		"cz-conventional-changelog": "3.3.0",
+		"commitizen": "6.0.0",
+		"cz-conventional-changelog": "6.1.2",
 		"eslint-plugin-regexp": "3.3.3",
 		"husky": "9.1.7",
-		"lerna": "10.1.1",
-		"lint-staged": "17.6.0",
-		"npm-run-all2": "9.0.4",
-		"oxfmt": "0.75.0",
-		"oxlint": "1.90.0",
-		"textlint": "15.8.0",
+		"lerna": "10.1.3",
+		"lint-staged": "17.7.0",
+		"npm-run-all2": "9.1.0",
+		"oxfmt": "0.82.0",
+		"oxlint": "1.97.0",
+		"renovate": "45.25.3",
+		"textlint": "16.1.4",
 		"textlint-filter-rule-comments": "1.3.0",
-		"textlint-rule-preset-ja-spacing": "3.0.4",
-		"textlint-rule-preset-ja-technical-writing": "12.0.2",
-		"textlint-rule-preset-japanese": "10.0.4",
-		"textlint-rule-preset-jtf-style": "3.0.3",
+		"textlint-rule-preset-ja-spacing": "3.1.0",
+		"textlint-rule-preset-ja-technical-writing": "12.1.0",
+		"textlint-rule-preset-japanese": "10.1.0",
+		"textlint-rule-preset-jtf-style": "3.1.0",
 		"ts-node": "10.9.2",
 		"tsx": "4.23.15",
-		"typedoc": "0.28.20",
-		"typedoc-plugin-mdn-links": "5.1.1",
 		"typescript": "6.0.3",
-		"vitest": "4.1.12"
+		"vite": "8.4.2",
+		"vitest": "5.1.2"
 	},
 	"config": {
 		"commitizen": {
 			"path": "./node_modules/cz-conventional-changelog"
 		}
 	},
-	"packageManager": "yarn@4.18.1",
+	"packageManager": "yarn@4.19.0",
 	"resolutions": {
-		"markuplint": "workspace:*",
-		"undici@npm:7.29.0": "7.30.1"
+		"markuplint": "workspace:*"
 	},
 	"dependenciesMeta": {
 		"@vscode/vsce-sign": {
 			"built": true
+		},
+		"core-js-pure": {
+			"built": false
+		},
+		"dtrace-provider": {
+			"built": false
 		},
 		"esbuild": {
 			"built": true
 		},
 		"nx": {
 			"built": true
+		},
+		"protobufjs": {
+			"built": false
+		},
+		"re2": {
+			"built": false
 		}
 	}
 }

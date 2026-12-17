@@ -467,3 +467,175 @@ describe('the documentation and the sources of the frameworks', () => {
 		expect(collectFromSource(source, 'p/literal-values.ts').inlineQuotes).toHaveLength(1);
 	});
 });
+
+describe('the other standards that markuplint cites', () => {
+	test('[collect-043] watches every WHATWG standard, whatever its subdomain', () => {
+		for (const url of [
+			'https://dom.spec.whatwg.org/#concept-tree-order',
+			'https://url.spec.whatwg.org/#concept-url-parser',
+			'https://infra.spec.whatwg.org/#ascii-whitespace',
+			'https://fetch.spec.whatwg.org/#request-destination-script-like',
+			'https://mimesniff.spec.whatwg.org/#javascript-mime-type',
+			'https://fullscreen.spec.whatwg.org/#fullscreen-element',
+		]) {
+			expect(parseSpecUrl(url), url).toMatchObject({ url, page: url.slice(0, url.indexOf('#')) });
+		}
+	});
+
+	test('[collect-044] watches the specification hosts that the packages cite besides WHATWG and W3C', () => {
+		for (const url of [
+			'https://svgwg.org/svg2-draft/struct.html#SVGElement',
+			'https://drafts.csswg.org/css-values-4/#lengths',
+			'https://microformats.org/wiki/existing-rel-values#HTML5_link_type_extensions',
+			'https://datatracker.ietf.org/doc/html/rfc3986#section-3.1',
+			'https://www.rfc-editor.org/rfc/rfc5646#section-2.1',
+			'https://tc39.es/ecma262/#sec-regexp-pattern-flags',
+			'https://wicg.github.io/webcomponents/spec/imports/#link-type-import',
+			'https://www.iana.org/assignments/media-types/media-types.xhtml',
+		]) {
+			expect(parseSpecUrl(url), url).not.toBeNull();
+		}
+	});
+
+	test('[collect-045] keeps reading a link to a guide, a wiki or a vendor page as informative', () => {
+		for (const url of [
+			'https://www.w3.org/WAI/ARIA/apg/practices/landmark-regions/',
+			'https://developer.mozilla.org/en-US/docs/Web/API/Element',
+			'https://en.wikipedia.org/wiki/Uniform_Resource_Identifier',
+			'https://markuplint.dev/docs/rules/no-duplicate-id',
+		]) {
+			expect(parseSpecUrl(url), url).toBeNull();
+		}
+	});
+
+	test('[collect-056] watches the Immersive Web CG drafts and the W3C page that defines the kinds of its documents', () => {
+		expect(parseSpecUrl('https://immersive-web.github.io/model-element/#the-model-element')).toMatchObject({
+			page: 'https://immersive-web.github.io/model-element/',
+			fragment: 'the-model-element',
+		});
+		expect(parseSpecUrl('https://www.w3.org/standards/types/#reports')).toMatchObject({
+			page: 'https://www.w3.org/standards/types/',
+			fragment: 'reports',
+		});
+		// Outside /TR/ and /standards/types/, www.w3.org is not watched
+		expect(parseSpecUrl('https://www.w3.org/standards/')).toBeNull();
+		expect(parseSpecUrl('https://www.w3.org/WAI/tutorials/')).toBeNull();
+	});
+});
+
+describe('which link a section number belongs to', () => {
+	test('[collect-046] a § after a URL on the same line belongs to that URL, and is not carried to the next one', () => {
+		const text = [
+			'/**',
+			' * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2',
+			' * @see https://www.w3.org/TR/html-aam/#el-input-text — HTML-AAM label association',
+			' */',
+			'export default {};',
+		].join('\n');
+		const { citations } = collectFromSource(text, 'm/index.ts');
+		expect(citations.map(c => [c.fragment, c.secno])).toStrictEqual([
+			['computation-steps', '4.3.2'],
+			['el-input-text', null],
+		]);
+	});
+
+	test('[collect-047] a § before the URL still belongs to the next URL, and the first § of a URL is the one that is checked', () => {
+		const text = [
+			'/**',
+			' * Per HTML LS §4.8.13',
+			` * @see ${WHATWG}/image-maps.html#the-map-element — see also §4.8.14`,
+			' */',
+			'export default {};',
+		].join('\n');
+		const { citations } = collectFromSource(text, 'm/index.ts');
+		expect(citations.map(c => [c.fragment, c.secno])).toStrictEqual([['the-map-element', '4.8.13']]);
+	});
+});
+
+describe('the JSX specification', () => {
+	test('[collect-048] watches only the /jsx path of react.github.io, not its other projects or the former facebook.github.io host', () => {
+		const url = 'https://react.github.io/jsx/#prod-JSXIdentifier';
+		expect(parseSpecUrl(url), url).toMatchObject({
+			page: 'https://react.github.io/jsx/',
+			fragment: 'prod-JSXIdentifier',
+		});
+		expect(parseSpecUrl('https://react.github.io/jsx'), 'without the slash').toMatchObject({
+			page: 'https://react.github.io/jsx',
+		});
+		expect(parseSpecUrl('https://react.github.io/jsx/'), 'the page alone').toMatchObject({
+			page: 'https://react.github.io/jsx/',
+			fragment: null,
+		});
+		expect(parseSpecUrl('https://react.github.io/jsx-other/'), 'a path that only starts like it').toBeNull();
+		expect(parseSpecUrl('https://react.github.io/react-native/'), 'another project').toBeNull();
+		expect(parseSpecUrl('https://react.github.io/'), 'the root').toBeNull();
+		expect(parseSpecUrl('https://facebook.github.io/jsx/#prod-JSXIdentifier'), 'the former host').toBeNull();
+	});
+});
+
+describe('the csstree syntax reference', () => {
+	test('[collect-049] watches the syntax reference of the csstree documentation, with or without the slash, and nothing else of the site', () => {
+		expect(parseSpecUrl('https://csstree.github.io/docs/syntax/#Type:length')).toMatchObject({
+			page: 'https://csstree.github.io/docs/syntax/',
+			fragment: 'Type:length',
+		});
+		expect(parseSpecUrl('https://csstree.github.io/docs/syntax#Property:color'), 'without the slash').toMatchObject(
+			{
+				page: 'https://csstree.github.io/docs/syntax/',
+				fragment: 'Property:color',
+			},
+		);
+		expect(parseSpecUrl('https://csstree.github.io/docs/'), 'another page').toBeNull();
+		expect(parseSpecUrl('https://csstree.github.io/docs/syntax/other'), 'a path below it').toBeNull();
+		expect(
+			parseSpecUrl('https://csstree.github.io/docs/syntax-other/'),
+			'a path that only starts like it',
+		).toBeNull();
+	});
+
+	test('[collect-050] leaves out a URL that a template expression completes, in code and in a data file', () => {
+		const source = [
+			'const ref = `https://csstree.github.io/docs/syntax/#${kind}:${name}`;',
+			'const fixed = `https://csstree.github.io/docs/syntax/#Type:length`;',
+			'',
+		].join('\n');
+		expect(collectFromSource(source, 'p/src/a.ts').citations.map(c => c.url)).toStrictEqual([
+			'https://csstree.github.io/docs/syntax/#Type:length',
+		]);
+		const data = '{ "ref": "https://csstree.github.io/docs/syntax/#${name}" }\n';
+		expect(collectFromText(data, 'r/schema.json').citations).toStrictEqual([]);
+	});
+
+	test('[collect-051] still collects a URL that a JSDoc link closes with a brace', () => {
+		const source = '/** {@link https://csstree.github.io/docs/syntax/#Type:length} */\nexport const a = 1;\n';
+		expect(collectFromSource(source, 'p/src/a.ts').citations.map(c => c.url)).toStrictEqual([
+			'https://csstree.github.io/docs/syntax/#Type:length',
+		]);
+	});
+
+	test('[collect-052] still collects a URL that a brace follows without the dollar sign of a template expression', () => {
+		const data = '{"ref":"https://html.spec.whatwg.org/multipage/input.html#attr-input-type{"}\n';
+		expect(collectFromText(data, 'r/schema.json').citations.map(c => c.fragment)).toStrictEqual([
+			'attr-input-type',
+		]);
+	});
+
+	test('[collect-054] leaves out a URL that a template expression completes in a comment and in prose', () => {
+		const source = '/** The ref is `https://csstree.github.io/docs/syntax/#${name}`. */\nexport const a = 1;\n';
+		expect(collectFromSource(source, 'p/src/a.ts').citations).toStrictEqual([]);
+		const markdown = 'The ref is https://csstree.github.io/docs/syntax/#${name} for each type.\n';
+		expect(collectFromMarkdown(markdown, 'website/docs/a.md', { orphanQuotes: false }).citations).toStrictEqual([]);
+	});
+
+	test('[collect-053] reads the index page of the syntax reference as the syntax reference', () => {
+		expect(parseSpecUrl('https://csstree.github.io/docs/syntax/index.html#Type:length')).toMatchObject({
+			page: 'https://csstree.github.io/docs/syntax/',
+			fragment: 'Type:length',
+		});
+	});
+
+	test('[collect-055] leaves out a Markdown link whose destination a template expression completes', () => {
+		const markdown = 'The [ref](https://csstree.github.io/docs/syntax/#${name}) of each type.\n';
+		expect(collectFromMarkdown(markdown, 'website/docs/a.md', { orphanQuotes: false }).citations).toStrictEqual([]);
+	});
+});

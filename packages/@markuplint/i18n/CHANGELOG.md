@@ -3,6 +3,52 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+**Note:** Version bump only for package @markuplint/i18n
+
+
+
+
+
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+**Note:** Version bump only for package @markuplint/i18n
+
+
+
+
+
+# [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
+
+### Features
+
+* **i18n:** add sentences for level-1 heading diagnostics ([6b23c22](https://github.com/markuplint/markuplint/commit/6b23c22d5e23c18c986038ffcfc258334dab7470))
+
+
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Features
+
+* **i18n:** add the messages of the aria-owns rules ([e9a31f7](https://github.com/markuplint/markuplint/commit/e9a31f717fb692227ba76c108692aedcf5c3199d))
+
+
+# [5.6.0](https://github.com/markuplint/markuplint/compare/v5.5.0...v5.6.0) (2026-11-12)
+
+### Bug Fixes
+
+* **i18n:** add the Japanese sentences that the rule messages lack ([2091c2b](https://github.com/markuplint/markuplint/commit/2091c2ba0544e0abcc62a375777e6cc21073abd9))
+* **i18n:** start the sentence that follows another one with a capital in English ([f0834d7](https://github.com/markuplint/markuplint/commit/f0834d74811f42e29d2e777676c530884c1889d3))
+* **i18n:** translate "week" into Japanese ([0a189e2](https://github.com/markuplint/markuplint/commit/0a189e207f21d1ca65b541e5763feaa877fe60ab)), closes [#4586](https://github.com/markuplint/markuplint/issues/4586)
+
+
+# [5.5.0](https://github.com/markuplint/markuplint/compare/v5.4.0...v5.5.0) (2026-11-10)
+
+### Bug Fixes
+
+* **i18n:** translate a sentence that has no placeholder ([6050d7b](https://github.com/markuplint/markuplint/commit/6050d7b2a2de345f186ef93f332aef271ad680f5)), closes [#4488](https://github.com/markuplint/markuplint/issues/4488)
+
+
 # [5.3.0](https://github.com/markuplint/markuplint/compare/v5.2.0...v5.3.0) (2026-10-21)
 
 ### Bug Fixes

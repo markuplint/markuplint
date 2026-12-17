@@ -30,7 +30,7 @@ export default createRule<boolean, null>({
 			if (!listAttr) return;
 			if (listAttr.isDynamicValue) return;
 
-			const target = getElementByIdInTree(el, listAttr.value, listAttr.isExpressionValue);
+			const target = getElementByIdInTree(el, listAttr.value);
 
 			// Existence is checked by `no-refer-to-non-existent-id`. If the ID does not resolve
 			// here, leave that diagnostic to the dedicated rule and stay silent.
@@ -43,7 +43,7 @@ export default createRule<boolean, null>({
 					col: listAttr.valueNode?.startCol,
 					raw: listAttr.valueNode?.raw,
 					message: t(
-						'The "{0}" attribute of the "{1}" element must reference a "{2}" element',
+						'The "{0*}" attribute of the "{1*}" element must reference a "{2*}" element',
 						'list',
 						'input',
 						'datalist',

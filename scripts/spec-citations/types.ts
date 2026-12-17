@@ -83,7 +83,10 @@ export type Lock = {
 };
 
 export type PageResult =
-	/** `html` is the text that was fetched: the HTML of a page, or the text of a source file. */
+	/**
+	 * `html` is the text that was fetched: the HTML of a page, or the text of a source file. For the csstree syntax
+	 * reference, which is not fetched, it is the definitions read from css-tree (`readCsstreeSyntax`).
+	 */
 	| { readonly status: 'ok'; readonly html: string }
 	| {
 			readonly status: 'failed';
@@ -97,13 +100,27 @@ export type ProblemKind =
 	| 'page-missing'
 	| 'anchor-missing'
 	| 'anchor-empty'
+	| 'anchor-thin'
 	| 'quote-mismatch'
 	| 'orphan-quote'
 	| 'inline-quote'
 	| 'no-fragment'
 	| 'directive-missing'
 	| 'secno-stale'
+	| 'index-section-unlisted'
+	| 'index-table-unreadable'
+	| 'index-data-mismatch'
 	| 'section-changed'
+	| 'upstream-settled'
+	| 'upstream-entry-stale'
+	| 'moved-entry-stale'
+	| 'catalog-missing'
+	| 'catalog-unmapped'
+	| 'catalog-entry-stale'
+	| 'catalog-tracked'
+	| 'upstream-untracked'
+	| 'lock-section-missing'
+	| 'lock-section-unused'
 	| 'fetch-failed';
 
 export type Problem = {
@@ -112,5 +129,11 @@ export type Problem = {
 	readonly message: string;
 	/** Unified diff of the stored and the current text (`section-changed` only). */
 	readonly diff?: string;
+	/**
+	 * What the finding is about, for telling one run's finding from another's (`findingKeys` of `cli.ts`): the message
+	 * when left out. A message that carries what may change while the finding stays the same (a title, a status, the
+	 * places that cite a section) sets it.
+	 */
+	readonly subject?: string;
 	readonly quote?: Quote;
 };

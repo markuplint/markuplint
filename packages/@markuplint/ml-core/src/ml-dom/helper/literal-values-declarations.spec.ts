@@ -120,12 +120,16 @@ describe('the names that the specs type as Boolean are the ones that the tables 
 		'alpha',
 		'async',
 		'autofocus',
+		'autolocate',
 		'autoplay',
 		'checked',
 		'controls',
+		'customelementregistry',
 		'default',
 		'defer',
 		'disabled',
+		'disablepictureinpicture',
+		'disableremoteplayback',
 		'focusgroupstart',
 		'formnovalidate',
 		'headingreset',
@@ -148,6 +152,8 @@ describe('the names that the specs type as Boolean are the ones that the tables 
 		'shadowrootdelegatesfocus',
 		'shadowrootserializable',
 		'switch',
+		'watch',
+		'webkitdirectory',
 	];
 
 	/** The specs that are merged into the HTML spec, and the names that they type as `Boolean` besides the HTML ones. */

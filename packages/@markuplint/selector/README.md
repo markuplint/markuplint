@@ -47,6 +47,7 @@ Supported selectors and operators:
 | Empty-Value pseudo-class                         | `:blank`                                                                                  | ❌      |
 | User-interaction pseudo-class                    | `:user-invalid`                                                                           | ❌      |
 | Root pseudo-class                                | `:root`                                                                                   | ✅      |
+| Heading pseudo-class                             | `:heading` `:heading(2, 3)`                                                               | ✅      |
 | Empty pseudo-class                               | `:empty`                                                                                  | ❌      |
 | Nth-child pseudo-class                           | `:first-child`                                                                            | ✅      |
 | Nth-child pseudo-class                           | `:nth-child(2)` `:nth-last-child(2)` `:last-child` `:only-child`                          | ❌      |
@@ -60,6 +61,10 @@ Supported selectors and operators:
 | Subsequent-sibling combinator                    | `div ~ span` (`:has(~ span)`)                                                             | ✅      |
 | Column combinator                                | <code>div \|\| span</code>                                                                | ❌      |
 | Multiple selectors                               | `div, span`                                                                               | ✅      |
+
+`:heading()` takes the [HTML computed heading level](https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading-functional): the rank of `h1`–`h6` plus the `headingoffset` of the element and its ancestors (up to a `headingreset`), capped at 9. `aria-level` and `role="heading"` do not count. A level that no heading can have (`:heading(0)`, `:heading(10)`) matches nothing. An argument that is not a comma-separated list of integers (`:heading(a)`, `:heading(1,)`) throws `InvalidSelectorError` when the selector is created. A heading under an offset that the markup does not tell may have more than one level, and `:heading()` matches it only when every level it may have is listed; when only some are, the result is not decided (`SelectorUnmatchedResult#unknown`). The markup does not tell it when a `headingoffset` or `headingreset` is known only at run time (an attribute whose `isDynamicValue` is true, as `@markuplint/ml-core` gives it), when an ancestor element has a spread attribute or is a component that no pretender resolved (`MLElement#mayHaveUnknownAttribute`), above a file that is a part of a page (`MLDocument#isFragment`: a component, a partial, a JSX file, an HTML file that does not begin with a doctype or an `html` element), and above the content of a `template` element (`MLDocumentFragment#isTemplateContent`).
+
+An argument given to `:scope`, `:root` or `:first-child`, which take none, and an empty item in the selector list of `:not()`, `:has()` or `:closest()` throw `InvalidSelectorError` when the selector is created. In the lists of `:is()` and `:where()`, which are forgiving, an empty item is dropped and an empty list matches nothing; an item that cannot be read is still an error, so that a misspelt item is reported.
 
 ## Case sensitivity
 
@@ -80,6 +85,8 @@ attribute name matching, which is governed by the namespace rules above.
 
 The below is selectors that are extended by markuplint:
 
+An argument that the pseudo-class does not accept (`:aria(foo)`, `:role(button|9.9)`, `:display-size(> a)`, a `:model()` category the specification does not define, or, created with `specs`, a `:role()` role that the version of WAI-ARIA does not define or that is abstract) throws `InvalidSelectorError` when the selector is created, not when it meets an element. Created without `specs`, a selector checks the arguments that need none, and throws `InvalidSelectorError` when it is matched.
+
 | Selector Type              | Code Example          |
 | -------------------------- | --------------------- |
 | ARIA pseudo-class          | `:aria(has name)`     |
@@ -97,6 +104,8 @@ The below is selectors that are extended by markuplint:
 | ------------- | -------------------- | ---------------------------------------------- |
 | `has name`    | `:aria(has name)`    | Matches the element has accessible name        |
 | `has no name` | `:aria(has no name)` | Matches the element has **no** accessible name |
+
+An element whose name may be in a branch of a conditional block (`{#if}` of Svelte, `<template x-if>` of Alpine.js, and the element that has `v-if`, `v-else-if`, `v-else` or `v-for` of Vue) has no name as written but may have one, so `has name` matches it and `has no name` does not. So does an element whose `aria-labelledby` may refer to an element that the markup does not tell (`aria-labelledby={id}`, or a token that refers to no element in a tree that has `<p id={id}>`).
 
 ### ARIA Role pseudo-class
 
@@ -132,7 +141,7 @@ The operator is one of `=`, `>`, `>=`, `<` and `<=`, and the number is a non-neg
 
 It matches only a `<select>` element of the HTML namespace, and compares its [display size](https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-size). The display size is the number that the `size` attribute is parsed as by the rules for parsing non-negative integers, or, when the attribute is absent or cannot be parsed, 4 if the element has the `multiple` attribute and 1 if it has not. Leading whitespace, a `+` sign, leading zeros and trailing characters are allowed, so `size="01"` is 1, `size="2abc"` is 2, and `size="0"` is 0. An attribute selector cannot tell these apart, as `[size]:not([size="1"])` takes `size="01"` for something other than 1.
 
-The `size` is read as the text it is written in, so a template expression (`:size="n"`) is not a number: its display size is the one for an attribute that cannot be parsed.
+The `size` is read as the text it is written in. A `size` that the host marks as known only when it is rendered (`SelectorAttr#dynamicValue`), and a `size` or `multiple` that code may set (`SelectorElement#attributeMayBeSetByCode`), are not decided: the pseudo-class gives an unmatched result with `unknown: true`.
 
 ## Regex Selector
 

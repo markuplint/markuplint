@@ -2,6 +2,8 @@
 
 import type { AccnameComputeFn, AccnameElement, AccnameNode, AccnameResolver } from './types.js';
 
+import { asciiLowerCase, hasText, splitOnAsciiWhitespace, trimAsciiWhitespace } from '@markuplint/shared';
+
 import { ELEMENT_NODE, SVG_NAMESPACE, TEXT_NODE, TEXT_LIKE_INPUT_TYPES } from '../../../const/index.js';
 import { getTreeParentElement } from '../../dom/tree-boundary.js';
 import { resolveAriaLabelledby } from './aria-steps.js';
@@ -11,12 +13,22 @@ export { EMBEDDED_CONTROL_ROLES } from '../../../const/index.js';
 /**
  * Implements AccName 1.2 §4.3.2 Steps 2F and 2C:
  *
- * - **Step 2F**: "If the current node's role allows name from content [...],
- *   return the accumulated text of the current node's descendant nodes."
- * - **Step 2C (Embedded Controls)**: "If the current node is a descendant of
- *   an `aria-labelledby` or `aria-label` reference AND the current node is
- *   an embedded control, return the embedded control's value." Per spec,
- *   `aria-label` is ignored for embedded controls during this traversal.
+ * **Step 2F**, the name from content:
+ *
+ * > Otherwise, if the current node's role allows name from content, or if the current node is referenced by
+ * > aria-labelledby, aria-describedby, or is a native host language text alternative element (e.g. label in HTML),
+ * > or is a descendant of a native host language text alternative element:
+ *
+ * **Step 2C**, the embedded controls:
+ *
+ * > Otherwise, if the current node is a control embedded within the label (e.g. any element directly referenced by
+ * > aria-labelledby) for another widget, where the user can adjust the embedded control's value, then return the
+ * > embedded control as part of the text alternative in the following manner:
+ *
+ * `aria-label` is ignored for an embedded control during this traversal:
+ *
+ * > If traversal of the current node is due to Name From Content descendant node recursion and the current node is an
+ * > embedded control, ignore aria-label and skip to rule Embedded Control.
  *
  * **Limitation:** CSS-generated content (`::before`/`::after` with the `content`
  * property) is not included. AccName 1.2 §4.3.2 Step 2G specifies that CSS
@@ -24,8 +36,8 @@ export { EMBEDDED_CONTROL_ROLES } from '../../../const/index.js';
  * performs static HTML analysis without CSS processing, so this content is
  * unavailable at lint time.
  *
- * @see https://www.w3.org/TR/accname-1.2/#computation-steps — AccName 1.2 §4.3.2 Step 2F
- * @see https://www.w3.org/TR/accname-1.2/#comp_embedded_control — AccName 1.2 §4.3.2 Step 2C
+ * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2 Step 2F
+ * @see https://w3c.github.io/accname/#comp_embedded_control — AccName 1.2 §4.3.2 Step 2C
  */
 export function resolveNameFromContent(
 	el: AccnameElement,
@@ -151,23 +163,23 @@ export function embeddedControlText(
  *   value attr → textContent
  * - **Listbox** (select): selected option text (static analysis approximation)
  *
- * @see https://www.w3.org/TR/accname-1.2/#comp_embedded_control — AccName 1.2 §4.3.2 Step 2C
+ * @see https://w3c.github.io/accname/#comp_embedded_control — AccName 1.2 §4.3.2 Step 2C
  */
 function getEmbeddedControlValue(el: AccnameElement, resolver: AccnameResolver): string {
-	const role = el.getAttribute('role')?.trim().split(/\s+/)[0];
+	const role = splitOnAsciiWhitespace(asciiLowerCase(el.getAttribute('role') ?? ''))[0];
 
 	// Range controls: slider, spinbutton, input[type=range]
 	if (role === 'slider' || role === 'spinbutton' || (el.localName === 'input' && getInputType(el) === 'range')) {
 		const valuetext = el.getAttribute('aria-valuetext');
-		if (valuetext?.trim()) {
+		if (valuetext != null && hasText(valuetext)) {
 			return valuetext;
 		}
 		const valuenow = el.getAttribute('aria-valuenow');
-		if (valuenow?.trim()) {
+		if (valuenow != null && hasText(valuenow)) {
 			return valuenow;
 		}
 		const value = el.getAttribute('value');
-		if (value?.trim()) {
+		if (value != null && hasText(value)) {
 			return value;
 		}
 		return getTextContent(el, resolver);
@@ -224,13 +236,13 @@ function getSelectedOptionText(el: AccnameElement, resolver: AccnameResolver): s
 	const selected = options.filter(opt => opt.hasAttribute('selected'));
 
 	if (selected.length > 0) {
-		return selected.map(opt => getTextContent(opt, resolver).trim()).join(' ');
+		return selected.map(opt => trimAsciiWhitespace(getTextContent(opt, resolver))).join(' ');
 	}
 
 	// No explicit selected attr: HTML spec says first non-disabled option is selected
 	// (only for non-multiple selects, but we approximate for all)
 	const first = options.find(opt => !opt.hasAttribute('disabled'));
-	return first ? getTextContent(first, resolver).trim() : '';
+	return first ? trimAsciiWhitespace(getTextContent(first, resolver)) : '';
 }
 
 /**
@@ -293,25 +305,41 @@ function getChildElements(el: AccnameElement, resolver: AccnameResolver): Accnam
 	return [...getChildNodes(el, resolver)].filter((child): child is AccnameElement => child.nodeType === ELEMENT_NODE);
 }
 
-export function findChildByLocalName(
+/**
+ * The children that a lookup of a name (`legend`, `caption`, the SVG `title`) reads: the first child
+ * with the name, and, when the resolver says which may be absent ({@link AccnameResolver.mayBeAbsentWith}),
+ * each later one that every earlier one may be absent with, as that one may be the first that is rendered.
+ *
+ * @param el - The element whose children are looked in
+ * @param localName - The local name of the child
+ * @param resolver - The resolver whose `getChildNodes` says the children the element renders
+ * @returns The candidates in the order they are written, empty when the element has none
+ */
+export function findChildrenByLocalName(
 	el: AccnameElement,
 	localName: string,
 	resolver?: AccnameResolver,
-): AccnameElement | null {
-	if (!resolver?.getChildNodes) {
-		for (const child of el.children) {
-			if (child.localName === localName) {
-				return child;
-			}
+): AccnameElement[] {
+	const found: AccnameElement[] = [];
+	const matched: AccnameElement[] = [];
+	const children: Iterable<AccnameNode> = resolver?.getChildNodes ? resolver.getChildNodes(el) : el.children;
+	const mayBeAbsentWith = resolver?.mayBeAbsentWith?.bind(resolver);
+	for (const child of children) {
+		if (child.nodeType !== ELEMENT_NODE || (child as AccnameElement).localName !== localName) {
+			continue;
 		}
-		return null;
-	}
-	for (const child of resolver.getChildNodes(el)) {
-		if (child.nodeType === ELEMENT_NODE && (child as AccnameElement).localName === localName) {
-			return child as AccnameElement;
+		const candidate = child as AccnameElement;
+		// Invariant: `matched` holds the children with the name before `candidate`. `every` of an empty
+		// list is true, so the first one always is a candidate; with no `mayBeAbsentWith` the loop ends after it.
+		if (matched.every(earlier => mayBeAbsentWith?.(earlier, candidate))) {
+			found.push(candidate);
+		}
+		matched.push(candidate);
+		if (!mayBeAbsentWith) {
+			break;
 		}
 	}
-	return null;
+	return found;
 }
 
 /**
@@ -355,7 +383,7 @@ export function getInputType(el: AccnameElement): string {
 	if (el.localName !== 'input') {
 		return '';
 	}
-	return (el.getAttribute('type') ?? 'text').toLowerCase();
+	return asciiLowerCase(el.getAttribute('type') ?? 'text');
 }
 
 export function isSvgElement(el: AccnameElement): boolean {
@@ -368,7 +396,7 @@ export function isSvgElement(el: AccnameElement): boolean {
  * through Step 2E of its parent (`handleSvgElement`), which an element exposed
  * as presentational skips.
  *
- * @see https://w3c.github.io/svgwg/svg2-draft/struct.html#TermNeverRenderedElement
+ * @see https://w3c.github.io/svgwg/svg2-draft/render.html#TermNeverRenderedElement
  */
 export function isSvgDescriptiveElement(el: AccnameElement): boolean {
 	return isSvgElement(el) && (el.localName === 'title' || el.localName === 'desc');

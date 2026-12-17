@@ -54,20 +54,20 @@ export default createRule<boolean, null>({
 			if (!forAttr) return;
 			if (forAttr.isDynamicValue) return;
 
-			const target = getElementByIdInTree(el, forAttr.value, forAttr.isExpressionValue);
+			const target = getElementByIdInTree(el, forAttr.value);
 
 			// Existence is checked by `no-refer-to-non-existent-id`. If the ID does not resolve
 			// here, leave that diagnostic to the dedicated rule and stay silent.
 			if (!target) return;
 
-			if (!target.matches(LABELABLE_SELECTOR)) {
+			if (!target.mayMatch(LABELABLE_SELECTOR)) {
 				report({
 					scope: forAttr,
 					line: forAttr.valueNode?.startLine,
 					col: forAttr.valueNode?.startCol,
 					raw: forAttr.valueNode?.raw,
 					message: t(
-						'The "{0}" attribute of the "{1}" element must reference a labelable element',
+						'The "{0*}" attribute of the "{1*}" element must reference a labelable element',
 						'for',
 						'label',
 					),

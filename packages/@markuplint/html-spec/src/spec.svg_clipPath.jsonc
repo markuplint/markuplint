@@ -1,4 +1,4 @@
-// https://drafts.fxtf.org/css-masking/#ClipPathElement
+// https://drafts.csswg.org/css-masking-1/#ClipPathElement
 // https://www.w3.org/TR/svg-aam/#role-clippath
 {
 	"contentModel": {
@@ -17,7 +17,19 @@
 	},
 	"globalAttrs": {
 		"#SVGConditionalProcessingAttrs": ["requiredFeatures", "requiredExtensions", "systemLanguage"],
-		"#SVGCoreAttrs": ["id", "xml:base", "xml:lang", "xml:space", "class", "style"],
+		"#SVGCoreAttrs": [
+			"id",
+			"xml:base",
+			"xml:lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
 		"#SVGPresentationAttrs": [
 			"alignment-baseline",
 			"baseline-shift",
@@ -85,13 +97,25 @@
 	},
 	"attributes": {
 		// https://www.w3.org/TR/2011/REC-SVG11-20110816/struct.html#ExternalResourcesRequiredAttribute
+		// > externalResourcesRequired = "false | true"
+		// The default is `false`:
+		// > (The default value.) Indicates that resources external to the current document are optional.
+		// SVG 1.1 is an XML vocabulary and is the only definition of the attribute, so its values are XML strings, matched
+		// exactly:
+		// @see https://www.w3.org/TR/xml/#dt-match
+		// > No case folding is performed.
+		// SVG 2 removed it:
+		// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+		// > Removed the ‘externalResourcesRequired’ attribute.
 		"externalResourcesRequired": {
 			"type": {
-				"enum": ["true", "false"]
+				"enum": ["true", "false"],
+				"caseInsensitive": false
 			},
-			"defaultValue": "true"
+			"defaultValue": "false",
+			"obsolete": true
 		},
-		// https://drafts.fxtf.org/css-masking/#element-attrdef-clippath-clippathunits
+		// https://drafts.csswg.org/css-masking-1/#element-attrdef-clippath-clippathunits
 		"clipPathUnits": {
 			"type": {
 				"enum": ["userSpaceOnUse", "objectBoundingBox"],

@@ -44,13 +44,13 @@ You need:
 - Node.js v24 or later (the exact version is pinned in `.mise.toml`; install [mise](https://mise.jdx.dev/) and run `mise install` to match it)
 - Yarn 4.x (pinned in both `.mise.toml` and `package.json#packageManager` — bump them together; CI derives the sandbox Yarn version from the latter)
 
-After cloning this repository, you can also install them through [Docker](https://github.com/markuplint/markuplint/blob/main/Dockerfile).
+After cloning this repository, you can also run the markuplint that it builds in Docker, without installing them: the [Dockerfile](https://github.com/markuplint/markuplint/blob/dev/Dockerfile) builds the CLI as an image.
 
 When you wrote code then:
 
 - Format and lint code through `yarn lint`.
 - Check to build successfully through `yarn build`.
-- Test your code through `yarn test` (this also runs TypeScript type-checking on spec files). A pull request runs Linux and Node.js 26 only; macOS, Windows, Node.js 24, Bun, Deno and the package-manager sandboxes are tested by `.github/workflows/nightly.yml` on `dev` every day, so check those paths yourself when your change touches them.
+- Test your code through `yarn test` (this also runs TypeScript type-checking on spec files). A pull request runs Linux and Node.js 26 only; macOS, Windows, Node.js 24, Bun, Deno, the package-manager sandboxes and the Docker image build are tested by `.github/workflows/nightly.yml` on `dev` every day, so check those paths yourself when your change touches them.
 - Push to the topic branch and open a pull request against `dev` (against `v6` when the issue has only the `v6` label) with the body described in [What the pull request body must contain](#what-the-pull-request-body-must-contain). Reviewers are assigned automatically.
 
 ### nu-validator compatibility benchmark

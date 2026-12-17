@@ -72,8 +72,10 @@ const FULL_TRIGGERS: readonly RegExp[] = [
 	/^nx\.json$/,
 	/(^|\/)tsconfig[^/]*\.json$/,
 	/^vitest[^/]*\.config\.ts$/,
+	// A plugin of those configs, which changes how every spec resolves an `import()`.
+	/^scripts\/vitest-node-resolution\.ts$/,
 	/^\.github\/workflows\/test\.yml$/,
-	// The selection itself, and the specs that guard repository policy by reading every manifest.
+	// The selection itself, and the specs that guard repository policy by reading every manifest or workflow.
 	/^scripts\/affected-tests\//,
 	/^packages\/@markuplint\/test-tools\//,
 	/^packages\/@markuplint-dev\//,
@@ -89,8 +91,9 @@ const FULL_TRIGGERS: readonly RegExp[] = [
 
 /**
  * Outside `packages/`, files that no spec reads, checked after `FULL_TRIGGERS` (which holds
- * `test.yml`). `nightly.yml` is here with the other workflows: it runs on a schedule, and no pull
- * request run of the selection depends on it. So a pull request that edits it, or
+ * `test.yml`). The workflows are in `ROOT_INPUTS`, which is checked first: the specs that read their
+ * text are selected, but `nightly.yml` runs on a schedule and none of its jobs run in a pull
+ * request. So a pull request that edits it, or
  * `vitest.cross-os.config.ts` (which `nightly.yml` runs, and which the full trigger for
  * `vitest*.config.ts` answers with the default suite, a run that does not use it), exercises none
  * of that before the merge; the workflow can be started on the branch (`workflow_dispatch`).
@@ -116,6 +119,31 @@ const PACKAGE_PATH = /^(?<root>packages\/(?:@[^/]+\/)?[^/]+)\/(?<rel>.+)$/;
 const SPEC_FILE = /\.spec\.(?:ts|js|mjs)$/;
 const SOURCE_FILE = /\.(?:ts|tsx|mts|js|mjs|cjs)$/;
 const DECLARATION_FILE = /\.d\.ts$/;
+
+/**
+ * The spec that a package keeps beside its source to check every message of it against its Japanese
+ * locale. It parses the source files of the package, so a change to one of them is a change to its
+ * input that no import shows. A file name, matched as `<package>/src/<name>`: `completeness.spec.ts`
+ * checks that each package that keeps one has it among the specs that run, since a selection by name
+ * that finds none is empty without a signal. A package that gains a spec of this name is added there.
+ */
+export const LOCALE_GUARD = 'ja-locale-coverage.spec.ts';
+
+/**
+ * The spec of the rules that reads every spec of the package with `fs` to check the convention of the test
+ * IDs. A change to a spec or to the registry is a change to its input that no import shows.
+ *
+ * A file name, matched and checked as {@link LOCALE_GUARD} is.
+ */
+export const TEST_IDS_GUARD = 'test-ids.spec.ts';
+
+/**
+ * The one spec that reads the README of `markuplint` (it keeps the copy of `--help` equal to `help`
+ * in `bootstrap.ts`). A repository-relative path, not a file name. It is not a row of
+ * `ROOT_INPUTS` because the README lies under `packages/`, which `plan()` places by package.
+ * `completeness.spec.ts` checks that it is among the specs that run.
+ */
+export const README_HELP_SPEC = 'packages/markuplint/src/cli/readme-help.spec.ts';
 
 /**
  * A spec that starts a process. The process loads built output, which no import links to the spec,
@@ -210,24 +238,65 @@ function dynamicPackage(name: string): DynamicPackage | null {
 export const CONFIGURATION_CONSUMERS = ['packages/markuplint/', 'packages/@markuplint/language-server/'];
 
 /**
- * Root files that a spec reads by a path, and what runs for each of them.
+ * Root files that a spec reads by a path, and what runs for each of them. A file that more than one
+ * pattern names runs what each of them gives.
  *
  * Each row comes from a spec that builds the path from `import.meta.dirname` or the root: the
  * pattern names the file, the specs read it. `completeness.spec.ts` fails when a spec names a file
  * outside its own package by a relative path literal (`'../../x'`) and no row here accounts for it;
  * a path that is built in pieces (`path.join(dir, '..', 'x')`) or from the root is not found there.
+ *
+ * `completeness.spec.ts` also checks the other direction: every spec a row names is a spec that
+ * runs, and every row's pattern still matches a file. `vitest related --passWithNoTests` (see
+ * `index.ts`) exits 0 for a path that selects nothing, so a row that points at a renamed or deleted
+ * spec would turn its guarantee off and the pull request would stay green; the same holds for
+ * the specs that `plan()` selects by a file name or by a directory.
  */
-const ROOT_INPUTS: readonly {
+export const ROOT_INPUTS: readonly {
 	readonly pattern: RegExp;
 	readonly specs: (probe: Probe) => readonly string[];
 }[] = [
 	{
-		// `packages/markuplint/src/**` read `test/fixture/**`; the isolated-environment manifests spec reads `test/isolated-env/**`.
+		// `packages/markuplint/src/**` read `test/fixture/**`; the isolated-environment manifests spec and the specs of
+		// `scripts/isolated-env/` read `test/isolated-env/**`.
 		pattern: /^test\//,
 		specs: probe => [
-			...probe.specs.filter(spec => spec.startsWith('packages/markuplint/')),
+			...probe.specs.filter(
+				spec => spec.startsWith('packages/markuplint/') || spec.startsWith('scripts/isolated-env/'),
+			),
 			'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts',
 		],
+	},
+	{
+		// The configurations that name a branch, checked against the release lines.
+		pattern:
+			/^(?:\.github\/(?:renovate\.json|labeler\.yml|workflows\/[^/]+\.ya?ml)|\.husky\/pre-commit|CLAUDE\.md|SECURITY\.md|website\/community\/support-policy\.mdx|website\/i18n\/ja\/docusaurus-plugin-content-docs-community\/current\/support-policy\.mdx)$/,
+		specs: () => ['scripts/release-lines/consistency.spec.ts'],
+	},
+	{
+		// Every workflow, read so that none starts Vitest through `npx`, each gets Yarn through the setup-yarn action, and one that caches Nx tells Nx where the cache is (`test.yml` is a full trigger, so the row matters for the others).
+		pattern: /^\.github\/workflows\/[^/]+\.ya?ml$/,
+		specs: () => [
+			'packages/@markuplint/test-tools/src/workflow-nx-cache.spec.ts',
+			'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts',
+			'packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts',
+		],
+	},
+	{
+		// The action every workflow gets Yarn from, and the Renovate configuration that reads its Corepack pin (the Dockerfile, the other file
+		// with that pin, matches no rule and runs everything).
+		pattern: /^\.github\/(?:actions\/setup-yarn\/action\.ya?ml|renovate\.json)$/,
+		specs: () => ['packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts'],
+	},
+	{
+		// The workflow whose `isolated-env` job writes the pnpm overrides of the sandboxes, which the manifest check holds to that step.
+		pattern: /^\.github\/workflows\/nightly\.yml$/,
+		specs: () => ['packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts'],
+	},
+	{
+		// The workflow whose pull request job greps the report for the heading of a table that cannot be read.
+		pattern: /^\.github\/workflows\/spec-citation-watch\.yml$/,
+		specs: () => ['scripts/spec-citations/index-check.spec.ts'],
 	},
 	{
 		pattern: /^config\.schema\.json$/,
@@ -295,19 +364,21 @@ export function plan(changes: readonly Change[], probe: Probe): Plan {
 			return { mode: 'full', reason: `${path} can change any spec` };
 		}
 
-		// The citation checks read rule READMEs, spec data, selector sources, the declarations of the frameworks and the website docs.
+		// The citation checks read the sources of every package, the rule READMEs, the spec data and the website docs
+		// (`scripts/spec-citations/discover.ts`), so a change to any of them can add or break a citation.
 		if (classifyCitation(path) !== null) {
 			add(specsUnder(probe, 'scripts/spec-citations'));
 		}
 
-		const input = ROOT_INPUTS.find(({ pattern }) => pattern.test(path));
-		if (input) {
+		// Every row that names the file: one file can be read by specs of more than one kind.
+		const inputs = ROOT_INPUTS.filter(({ pattern }) => pattern.test(path));
+		for (const input of inputs) {
 			add(input.specs(probe));
 		}
 
 		const match = PACKAGE_PATH.exec(path);
 		if (!match?.groups) {
-			if (input || IGNORED.some(pattern => pattern.test(path)) || classifyCitation(path) !== null) {
+			if (inputs.length > 0 || IGNORED.some(pattern => pattern.test(path)) || classifyCitation(path) !== null) {
 				continue;
 			}
 			const outside = planOutsidePackages(status, path, probe);
@@ -331,6 +402,20 @@ export function plan(changes: readonly Change[], probe: Probe): Plan {
 		if (SPEC_FILE.test(rel)) {
 			if (status !== 'D') {
 				targets.add(path);
+			}
+			// The test ID guard reads every spec of its package, one of them being the changed one. Only the
+			// rules have one: for any other package nothing matches.
+			add(probe.specs.filter(spec => spec === `${root}/src/${TEST_IDS_GUARD}`));
+			continue;
+		}
+
+		// The README of `markuplint` carries a copy of `--help`, which `readme-help.spec.ts` keeps equal to
+		// `help` in `bootstrap.ts` (#4560 found it drifted). It is the one spec that reads it: running the
+		// specs of the whole package for it would be the other reading of "a package-level document".
+		// The probe is checked for the spec because `classify.spec.ts` plans over small probes.
+		if (path === 'packages/markuplint/README.md') {
+			if (probe.specs.includes(README_HELP_SPEC)) {
+				targets.add(README_HELP_SPEC);
 			}
 			continue;
 		}
@@ -362,6 +447,12 @@ export function plan(changes: readonly Change[], probe: Probe): Plan {
 		const outputs = builtOutputs(probe, root, rel);
 		if (rel.startsWith('src/') && SOURCE_FILE.test(rel)) {
 			targets.add(path);
+			// The guards read the sources of their package with `fs`, so no import reaches them
+			add(
+				probe.specs.filter(
+					spec => spec === `${root}/src/${LOCALE_GUARD}` || spec === `${root}/src/${TEST_IDS_GUARD}`,
+				),
+			);
 			if (DECLARATION_FILE.test(rel)) {
 				// Nothing is emitted for a declaration, so no spec of another package reaches it, and what
 				// it types is checked by `yarn test:types`; the specs of the package run with it.

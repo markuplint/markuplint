@@ -41,7 +41,7 @@
 | `Pattern`                          | `input[pattern]`                                       | [WHATWG](https://momdo.github.io/html/input.html#compiled-pattern-regular-expression)                    | ✅       |
 | `DateTime`                         | `time[datetime]`ほか                                   | [WHATWG](https://momdo.github.io/html/text-level-semantics.html#datetime-value)                          | ✅       |
 | `TabIndex`                         | `tabindex`属性                                         | [WHATWG](https://momdo.github.io/html/interaction.html#attr-tabindex)                                    | ✅       |
-| `BCP47`                            | `lang`属性ほか                                         | [RFC](https://tools.ietf.org/rfc/bcp/bcp47.html)                                                         | ✅       |
+| `BCP47`                            | `lang`属性ほか                                         | [RFC](https://www.rfc-editor.org/info/bcp47)                                                             | ✅       |
 | `URL`                              | いくつかの属性                                         | [WHATWG](https://momdo.github.io/html/urls-and-fetching.html#valid-url-potentially-surrounded-by-spaces) | ✅       |
 | `AbsoluteURL`                      | `itemtype`属性（リストとして）                         | [WHATWG](https://url.spec.whatwg.org/#syntax-url-absolute)                                               | ✅       |
 | `HashName`                         | `img[usemap]`                                          | [WHATWG](https://momdo.github.io/html/common-microsyntaxes.html#valid-hash-name-reference)               | ✅       |
@@ -56,13 +56,16 @@
 | `HTTPEquivRefresh`                 | `http-equiv=refresh`の`meta[content]`                  | [WHATWG](https://momdo.github.io/html/semantics.html#attr-meta-http-equiv-refresh)                       | ✅       |
 | `HTTPEquivContentType`             | `http-equiv=content-type`の`meta[content]`             | [WHATWG](https://momdo.github.io/html/semantics.html#attr-meta-http-equiv-content-type)                  | ✅       |
 | `ContentSecurityPolicy`            | `http-equiv=content-security-policy`の`meta[content]`  | [W3C](https://www.w3.org/TR/CSP3/#framework-policy)                                                      | ✅       |
+| `RequiredCSP`                      | `iframe[csp]`                                          | [W3C](https://w3c.github.io/webappsec-cspee/#csp-attribute)                                              | ✅       |
+| `ConnectionAllowlist`              | `iframe[connectionallowlist]`                          | [WICG](https://w3c.github.io/connection-allowlists/#connection-allowlist-attribute)                      | ✅       |
 | `ItemProp`                         | `itemprop`属性（リストとして）                         | [WHATWG](https://momdo.github.io/html/microdata.html#names:-the-itemprop-attribute)                      | ✅       |
 | `Srcset`                           | `img[srcset]`ほか                                      | [WHATWG](https://momdo.github.io/html/images.html#srcset-attributes)                                     | ✅       |
 | `SourceSizeList`                   | `img[sizes]`ほか                                       | [WHATWG](https://momdo.github.io/html/images.html#sizes-attributes)                                      | ✅       |
+| `SourceSizeListWithoutAuto`        | `link[imagesizes]`                                     | [WHATWG](https://momdo.github.io/html/images.html#sizes-attributes)                                      | ✅       |
 | `IconSize`                         | `link[sizes]`（リストとして）                          | [WHATWG](https://momdo.github.io/html/semantics.html#attr-link-sizes)                                    | ✅       |
 | `AutoComplete`                     | `input[autocomplete]`ほか                              | [WHATWG](https://momdo.github.io/html/form-control-infrastructure.html#attr-fe-autocomplete)             | ✅       |
 | `Accept`                           | `input[accept]`                                        | [WHATWG](https://momdo.github.io/html/input.html#attr-input-accept)                                      | ✅       |
-| `SerializedPermissionsPolicy`      | `iframe[allow]`                                        | [W3C](https://w3c.github.io/webappsec-permissions-policy/#serialized-permissions-policy)                 | ✅       |
+| `SerializedPermissionsPolicy`      | `fencedframe[allow]`, `iframe[allow]`                  | [W3C](https://w3c.github.io/webappsec-permissions-policy/#serialized-permissions-policy)                 | ✅       |
 | `<css-declaration-list>`           | `style`属性                                            | [CSS](https://drafts.csswg.org/css-style-attr/#syntax)                                                   | ✅       |
 | `<class-list>`                     | `class`属性                                            | [SVG](https://www.w3.org/TR/SVG/styling.html#ClassAttribute)                                             | ✅       |
 | `<svg-font-size>`                  | SVGがいくつかの属性                                    | [CSS](https://drafts.csswg.org/css-fonts-5/#descdef-font-face-font-size)                                 | 🚧       |
@@ -71,28 +74,32 @@
 | `<'color-rendering'>`              | SVGがいくつかの属性                                    | [SVG](https://www.w3.org/TR/SVG11/painting.html#ColorRenderingProperty)                                  | 🚧       |
 | `<'enable-background'>`            | SVGがいくつかの属性                                    | [SVG](https://www.w3.org/TR/SVG11/filters.html#EnableBackgroundProperty)                                 | 🚧       |
 | `<list-of-svg-feature-string>`     | SVGがいくつかの属性                                    | [SVG](https://www.w3.org/TR/SVG11/feature.html)                                                          | 🚧       |
-| `<animatable-value>`               | SVGがいくつかの属性                                    | [SVG](https://svgwg.org/specs/animations/#FromAttribute)                                                 | 🚧       |
-| `<begin-value-list>`               | SVGがいくつかの属性                                    | [SVG](https://svgwg.org/specs/animations/#BeginValueListSyntax)                                          | 🚧       |
-| `<end-value-list>`                 | SVGがいくつかの属性                                    | [SVG](https://svgwg.org/specs/animations/#EndValueListSyntax)                                            | 🚧       |
-| `<list-of-value>`                  | SVGがいくつかの属性                                    | [SVG](https://svgwg.org/specs/animations/#ValuesAttribute)                                               | 🚧       |
+| `<animatable-value>`               | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#FromAttribute)                                       | 🚧       |
+| `<begin-value-list>`               | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)                                | 🚧       |
+| `<end-value-list>`                 | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#EndValueListSyntax)                                  | 🚧       |
+| `<list-of-value>`                  | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#ValuesAttribute)                                     | 🚧       |
 | `<clock-value>`                    | SVGがいくつかの属性                                    | [SMIL](https://www.w3.org/TR/2001/REC-smil-animation-20010904/#Timing-ClockValueSyntax)                  | 🚧       |
-| `<color-matrix>`                   | SVGがいくつかの属性                                    | [W3C](https://drafts.fxtf.org/filter-effects/#element-attrdef-fecolormatrix-values)                      | ✅       |
-| `<dasharray>`                      | SVGがいくつかの属性                                    | [SVG](https://svgwg.org/svg2-draft/painting.html#StrokeDasharrayProperty)                                | ✅       |
-| `<key-points>`                     | SVGがいくつかの属性                                    | [SVG](https://svgwg.org/specs/animations/#KeyPointsAttribute)                                            | ✅       |
-| `<key-splines>`                    | SVGがいくつかの属性                                    | [SVG](https://svgwg.org/specs/animations/#KeyTimesAttribute)                                             | ✅       |
-| `<key-times>`                      | SVGがいくつかの属性                                    | [SVG](https://svgwg.org/specs/animations/#KeyTimesAttribute)                                             | ✅       |
-| `<system-language>`                | SVGがいくつかの属性                                    | [SVG](https://svgwg.org/svg2-draft/struct.html#SystemLanguageAttribute)                                  | ✅       |
+| `<color-matrix>`                   | SVGがいくつかの属性                                    | [W3C](https://drafts.csswg.org/filter-effects-1/#element-attrdef-fecolormatrix-values)                   | ✅       |
+| `<dasharray>`                      | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDasharrayProperty)                      | ✅       |
+| `<key-points>`                     | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#KeyPointsAttribute)                                  | ✅       |
+| `<key-splines>`                    | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#KeySplinesAttribute)                                 | ✅       |
+| `<key-times>`                      | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#KeyTimesAttribute)                                   | ✅       |
+| `<system-language>`                | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/struct.html#SystemLanguageAttribute)                        | ✅       |
 | `<origin>`                         | SVGがいくつかの属性                                    | [SMIL](https://www.w3.org/TR/2001/REC-smil-animation-20010904/#MotionOriginAttribute)                    | ✅       |
-| `<svg-path>`                       | SVGがいくつかの属性                                    | [SVG](https://svgwg.org/svg2-draft/paths.html#PathDataBNF)                                               | 🚧       |
-| `<points>`                         | SVGがいくつかの属性                                    | [SVG](https://svgwg.org/svg2-draft/shapes.html#DataTypePoints)                                           | ✅       |
-| `<preserve-aspect-ratio>`          | SVGがいくつかの属性                                    | [SVG](https://svgwg.org/svg2-draft/coords.html#PreserveAspectRatioAttribute)                             | ✅       |
-| `<view-box>`                       | SVGがいくつかの属性                                    | [SVG](https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute)                                         | ✅       |
-| `<rotate>`                         | SVGがいくつかの属性                                    | [SVG](https://svgwg.org/specs/animations/#RotateAttribute)                                               | ✅       |
-| `<text-coordinate>`                | SVGがいくつかの属性                                    | [SVG](https://svgwg.org/svg2-draft/text.html#TSpanAttributes)                                            | ✅       |
+| `<svg-path>`                       | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/paths.html#PathDataBNF)                                     | 🚧       |
+| `<points>`                         | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/shapes.html#DataTypePoints)                                 | ✅       |
+| `<preserve-aspect-ratio>`          | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/coords.html#PreserveAspectRatioAttribute)                   | ✅       |
+| `<view-box>`                       | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute)                               | ✅       |
+| `<rotate>`                         | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#RotateAttribute)                                     | ✅       |
+| `<text-coordinate>`                | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/text.html#TSpanAttributes)                                  | ✅       |
 | `<list-of-lengths>`                | SVGがいくつかの属性                                    |                                                                                                          | ✅       |
 | `<list-of-numbers>`                | SVGがいくつかの属性                                    |                                                                                                          | ✅       |
 | `<list-of-percentages>`            | SVGがいくつかの属性                                    |                                                                                                          | ✅       |
+| `<non-negative-number>`            | SVGの`pathLength`                                      | [SVG](https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute)                             | ✅       |
+| `<non-negative-svg-length>`        | SVGがいくつかの属性（0以上）                           | [SVG](https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)                                            | ✅       |
 | `<number-optional-number>`         | SVGがいくつかの属性                                    |                                                                                                          | ✅       |
+| `<svg-stroke-dasharray>`           | SVGの`stroke-dasharray`                                | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashing)                                | ✅       |
+| `<svg-stroke-width>`               | SVGの`stroke-width`                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth)                                  | ✅       |
 
 また、**[CSSTree](https://github.com/csstree/csstree)**が定義している型を使用できます。
 
@@ -117,6 +124,7 @@
 - トークンのタイプ（識別子）を指定します
 - 区切り文字を`space`または`comma`で指定します
 - 任意に、一意性を必要とするかどうかを指定します
+- 任意に、同時に指定してはならないキーワードを指定します（`conflicts`：各`keyword`は`with`のいずれかのキーワードがあるときに指定してはならず、報告されるのは`keyword`です。リストが大文字・小文字を区別しない限り、ASCIIの大文字・小文字を区別せずに比較します）
 - 任意に、順序付け可能かどうかを指定します
 - 任意に、大文字・小文字を区別するか指定します
 - 任意に、空白を問題にしないかどうかを指定します
@@ -228,6 +236,7 @@ interface List {
   allowEmpty?: boolean;
   ordered?: boolean;
   unique?: boolean;
+  conflicts?: { keyword: string; with: string[] }[];
   caseInsensitive?: boolean;
 }
 

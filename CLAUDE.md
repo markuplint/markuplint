@@ -23,12 +23,14 @@ The root `skills/` directory is not for this repository's development — it con
 
 Two major lines are developed in parallel:
 
-| Branch | Role                                                                               |
-| ------ | ---------------------------------------------------------------------------------- |
-| `main` | Released stable. Releases are cut here, never from `dev`.                          |
-| `dev`  | v5 line: the current stable major.                                                 |
-| `v6`   | Next major. Adds a Rust workspace under `crates/`, governed by `crates/CLAUDE.md`. |
-| `v4`   | v4 maintenance.                                                                    |
+| Branch | Line | Role                                                                                                   |
+| ------ | ---- | ------------------------------------------------------------------------------------------------------ |
+| `main` | —    | Released stable. Releases of the stable line are cut here, never from `dev`.                           |
+| `dev`  | v5   | `stable`: the current stable major.                                                                    |
+| `v6`   | v6   | `experimental`: the next major. Adds a Rust workspace under `crates/`, governed by `crates/CLAUDE.md`. |
+| `v4`   | v4   | `lts`: the previous major; vulnerability fixes only, released from `v4` itself.                        |
+
+What each role receives (dependency updates, release reminders) and how the roles rotate when a new major is released: module JSDoc of `scripts/release-lines/lines.ts`, the single definition of the lines; `consistency.spec.ts` beside it fails when a configuration that names a branch disagrees with it. The rotation itself is the `major-rotation` skill.
 
 - Merges go `dev` → `v6` only; `v6` is never merged into `dev`.
 - `Fixes #N` closes the issue only when the PR merges into the default branch (`dev`). After a PR into `v6` merges, check each linked issue with `gh issue view <n> --json state` and close the open ones by hand with `gh issue close <n> --reason completed`. Add `--comment "Fixed by #<PR> (merged into v6)."` only when someone other than the maintainer filed the issue — the same condition the `merged` skill applies to its post-merge report. A v6 PR is not done until its issues are closed.
@@ -45,7 +47,7 @@ Two major lines are developed in parallel:
 - Do not use `npx lerna run test`, `yarn test --scope @markuplint/*`, or other variants
 - Do not use `npx tsc --noEmit` against the root `tsconfig.json` — it does not work in this monorepo (no root `include`; `composite` conflicts with `--noEmit` in build mode). The spec check goes through `yarn test:types`, whose `tsconfig.spec.json` sets its own `include` and `noEmit`
 - `yarn test` covers the TypeScript workspace only; a branch with `crates/` has a separate gate in `crates/CLAUDE.md`
-- A pull request runs one Linux / Node.js 26 job with the specs a change can affect, so a green pull request says nothing of Node.js 24, macOS and Windows (`vitest.cross-os.config.ts`), Bun, Deno or the package-manager sandboxes (isolated-env), and neither does a green local `yarn test`: `.github/workflows/nightly.yml` runs them daily on `dev` and opens an Issue when it fails. The merge queue, which every merge into `dev` goes through (a repository admin can bypass it), runs the whole suite on Linux / Node.js 26
+- A pull request runs one Linux / Node.js 26 job with the specs a change can affect, so a green pull request says nothing of Node.js 24, macOS and Windows (`vitest.cross-os.config.ts`), Bun, Deno, the package-manager sandboxes (isolated-env) or the Docker image build (a pull request builds it only when it touches what the image is made from: `docker` in `test.yml`), and neither does a green local `yarn test`: `.github/workflows/nightly.yml` runs them daily on `dev` and opens an Issue when it fails. The merge queue, which every merge into `dev` goes through (a repository admin can bypass it), runs the whole suite on Linux / Node.js 26
 - A failure on the 10 s `testTimeout` (`vitest.config.ts`) is not evidence by itself: the CLI specs spawn processes, and the first run after `yarn install` / `yarn build` loads the Vue / Svelte / Astro scanners cold, so a loaded machine pushes them past the limit. Check `uptime`, re-run the failed spec alone, and confirm the change is on that spec's code path before concluding anything. Still suspect the current change first; load is the explanation only once the isolated re-run passes
 
 ### Lint
@@ -60,7 +62,7 @@ Two major lines are developed in parallel:
 
 # Rule Test ID Convention
 
-Every `test()` in rule spec files under `packages/@markuplint/rules/src/<rule-name>/` has a unique `[rule-name-category-NNN]` prefix. See [`packages/@markuplint/rules/CLAUDE.md`](packages/@markuplint/rules/CLAUDE.md) for the full convention.
+Every behavior test of a rule (a `test()` of a spec under `packages/@markuplint/rules/src/<rule-name>/` that goes through the testing API) has a `[rule-name-NNN]` prefix, unique within the rule; no other test has one. See [`packages/@markuplint/rules/CLAUDE.md`](packages/@markuplint/rules/CLAUDE.md) for the full convention.
 
 # Branch & Worktree Policy
 
@@ -91,6 +93,7 @@ The harness cuts a new worktree from the default branch (`dev`). For v6 work, re
 - **Decision criteria.** Two things decide whether a change, a fix or a review finding is adopted: what a linter should be — the behavior the HTML, ARIA and other specs require — and accuracy — fewer false positives and fewer misses. For a change that is not lint behavior (tooling, docs, CI, skills), the criteria are correctness against the stated intent and consistency with the code. Implementation cost, diff size, the number of affected cases and "minor" are not criteria, and never a reason to skip, defer or ask.
 - What the criteria decide is done without asking. A question is for what they do not decide and for a write outside the repository; the `impl` skill names the kinds. Claude does not decide to carry over, skip or leave something as is: those exist only as the user's answers to such a question, and a response, PR body or commit that says "later", "separate PR" or "intentionally unchanged" can point at the question and the answer.
 - A review finding is fixed, or put to the user with the evidence. "False positive", "pre-existing" and "as intended" are claims made to the user, never a way to close a finding alone.
+- Exception to the two items above: in a multi-PR run of the `auto-impl` skill, whose invocation is the owner's approval of the pushes, PRs and issues it creates, Claude decides those questions itself by the criteria. Each decision is recorded as a `claude:` state in the plan file and in the PR body's `## Decided without the owner`, so the owner reviews it before merging.
 
 # Security
 
@@ -103,9 +106,10 @@ The harness cuts a new worktree from the default branch (`dev`). For v6 work, re
 ### Supply chain
 
 - `yarn dlx` is not used — it executes remote code without a lockfile
-- `npx` is acceptable only for packages already installed in `node_modules` (e.g. `npx vitest`); never for a package that would be fetched from the registry
+- `npx` is acceptable only for packages already installed in `node_modules` (e.g. `npx vitest` on a developer machine; a workflow starts Vitest through `yarn vitest`, which `packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts` holds it to); never for a package that would be fetched from the registry
 - Version specifiers when adding dependencies: third-party `dependencies` of a published package take a caret range (`yarn add foo@^1.2.3`); `devDependencies`, private packages, and `@markuplint/*` siblings pin exact versions. An exact pin in a published package does not reach its dependencies' own dependencies, and it blocks consumers from taking upstream fixes until we release again. Supply-chain defence for what consumers install rests with their lockfile and package manager; this repo relies on `yarn.lock`, `npmMinimalAgeGate`, and Renovate's `minimumReleaseAge`
   - Exceptions in published `dependencies`: a package that ships breaking API changes in minor releases takes a tilde range; packages that must resolve to the same version as each other pin exact. The exceptions are enumerated, and the policy enforced, in `packages/@markuplint/test-tools/src/dependency-ranges.spec.ts` — add a new exception there
   - A sibling that a package loads only when a configuration needs it (`@markuplint/pretenders` and the parsers it reads) is not a dependency: npm, Yarn and pnpm install `dependencies` and `optionalDependencies` by default. It is an optional `peerDependencies` entry (`peerDependenciesMeta`), as a caret range of the sibling's major rather than an exact pin, because `lerna version` rewrites a peer only when it uses the `workspace:` protocol and an exact one would be left behind at the next release; the monorepo's own tests take the exact `devDependencies` pin, which `lerna version` does rewrite. Enforced by `packages/@markuplint/test-tools/src/peer-dependencies.spec.ts`; what installing `markuplint` brings is guarded by `install-closure.spec.ts` in the same directory
 - Dependency install scripts are opt-in: `enableScripts: false` in `.yarnrc.yml`, and every dependency that has one is listed by name under `dependenciesMeta` in its project's `package.json` (the root workspace, or `website/` — a separate Yarn project that inherits the same `.yarnrc.yml`) with `built: true` to run it or `built: false` to skip it on purpose. `packages/@markuplint/test-tools/src/install-scripts.spec.ts` fails when an installed package with an install script has no entry or an entry has gone stale — add or remove the entry there; do not flip the setting
 - Check a new package's trustworthiness first; do not hand-edit `yarn.lock`
+- Renovate updates every line in `scripts/release-lines/lines.ts`; which updates automerge and which wait for the owner, per role, is in that file's module JSDoc, and the reason for each rule is its `description` in `.github/renovate.json`. Renovate reads the configuration from `dev` only, and a merged change shows on the Dependency Dashboard issue only after Renovate's next run there

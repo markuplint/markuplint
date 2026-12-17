@@ -2,6 +2,7 @@ import type { Citation, CollectResult, Quote, TextDirective } from './types.ts';
 
 import ts from 'typescript';
 
+import { CSSTREE_SYNTAX_PAGE, isCsstreeSyntaxPath } from './csstree.ts';
 import { RAW_SOURCE_HOST } from './extract-source.ts';
 import { normalizeSpecText } from './normalize.ts';
 
@@ -33,6 +34,7 @@ const LINE_ANCHOR = /^L\d+(?:C\d+)?(?:-L\d+(?:C\d+)?)?$/;
  */
 const SOURCE_REPOS: ReadonlySet<string> = new Set([
 	'alpinejs/alpine',
+	'bigskysoftware/htmx',
 	'facebook/react',
 	'pugjs/pug',
 	'sveltejs/svelte',
@@ -49,6 +51,33 @@ const FRAMEWORK_DOCS: ReadonlySet<string> = new Set([
 	'react.dev',
 	'svelte.dev',
 	'vuejs.org',
+]);
+
+/**
+ * The specification hosts, besides WHATWG's (`*.spec.whatwg.org`), W3C's (`www.w3.org/TR/`, `w3c.github.io`) and
+ * the HTML translation, that the packages cite: the CSS working group, the Microformats wiki that
+ * keeps the registry of link types, the IETF and the RFC Editor, ECMAScript, the Web Incubator CG, the Immersive Web
+ * CG and the IANA registries. A section of such a page is addressed by an id when it has one; a page that has none (a registry, a
+ * wiki page) is cited whole.
+ *
+ * `svgwg.org` is not cited any more: its copies of SVG 2 and SVG Animations stopped being updated (they name
+ * themselves the Editor's Draft of 14 September 2025, read on 2026-12-05; #5056), and the drafts that are maintained
+ * are at `w3c.github.io/svgwg/`. It stays listed so that a citation of it is still read, and `citations-policy.spec.ts`
+ * fails on it, rather than letting it go unwatched without a word. The lock holds the sections of SVG 2 and SVG
+ * Animations under the new host now (#5067). A citation that moves to another host adds an entry to
+ * `MOVED_PREFIXES` in `check.ts`, which compares the sections at the new host with the lock's old keys, or the edits
+ * made since go into the lock unreported.
+ */
+const SPEC_HOSTS: ReadonlySet<string> = new Set([
+	'datatracker.ietf.org',
+	'drafts.csswg.org',
+	'immersive-web.github.io',
+	'microformats.org',
+	'svgwg.org',
+	'tc39.es',
+	'wicg.github.io',
+	'www.iana.org',
+	'www.rfc-editor.org',
 ]);
 
 /**
@@ -75,24 +104,43 @@ function rawPathOf(url: URL): string | null {
 }
 
 /**
- * Whether the monitor watches a URL: the specification hosts (a path of the translation at momdo.github.io and of
- * `www.w3.org` is limited to the spec), the documentation sites of the frameworks, and a link to a file of a listed
- * repository. Anything else is informative, and not worth a report when it changes.
+ * Whether the monitor watches a URL: the specification hosts (the WHATWG standards, the W3C and IETF
+ * specifications and the others of `SPEC_HOSTS`), the documentation sites of the frameworks, and a link to a
+ * file of a listed repository. A host that serves more than a specification is limited to the path of the
+ * specification: the translation at `momdo.github.io/html`, `www.w3.org/TR` and the JSX specification at
+ * `react.github.io/jsx`; `www.w3.org` also to `/standards/types/`, the page of the kinds of W3C documents that the
+ * data cites for the status of a Community Group report. The csstree documentation is watched for its syntax reference only, which
+ * `@markuplint/types` cites for the grammar of a CSS type; the page is drawn by script, so it is read from the
+ * installed css-tree rather than fetched (`csstree.ts`). Anything else is informative, and not worth a report when
+ * it changes.
  */
 function isWatched(url: URL): boolean {
-	if (FRAMEWORK_DOCS.has(url.hostname)) {
+	if (FRAMEWORK_DOCS.has(url.hostname) || SPEC_HOSTS.has(url.hostname)) {
+		return true;
+	}
+	// Every WHATWG standard has a host of its own under `spec.whatwg.org`: HTML, DOM, URL, Infra, Fetch, MIME Sniffing.
+	if (url.hostname.endsWith('.spec.whatwg.org')) {
 		return true;
 	}
 	switch (url.hostname) {
-		case 'html.spec.whatwg.org':
 		case 'w3c.github.io': {
 			return true;
+		}
+		// The JSX specification is published at `react.github.io/jsx/`. The host also serves other projects of the
+		// organization, so only that path is watched.
+		case 'react.github.io': {
+			return url.pathname === '/jsx' || url.pathname.startsWith('/jsx/');
 		}
 		case 'momdo.github.io': {
 			return url.pathname === '/html' || url.pathname.startsWith('/html/');
 		}
+		case 'csstree.github.io': {
+			return isCsstreeSyntaxPath(url.pathname);
+		}
+		// The specifications, and the page that defines the kinds of W3C documents, which the data cites for the
+		// status of a Community Group report whose draft does not state it in a stable passage (`model`).
 		case 'www.w3.org': {
-			return url.pathname.startsWith('/TR/');
+			return url.pathname.startsWith('/TR/') || url.pathname.startsWith('/standards/types/');
 		}
 		default: {
 			return rawPathOf(url) !== null;
@@ -183,10 +231,21 @@ export function parseSpecUrl(raw: string): ParsedUrl | null {
 	}
 	return {
 		url: raw,
-		page,
+		// The syntax reference is one page, with or without the slash, and it is read once.
+		page: url.hostname === 'csstree.github.io' ? CSSTREE_SYNTAX_PAGE : page,
 		fragment: fragmentRaw === '' ? null : safeDecode(fragmentRaw),
 		textDirective: directiveAt === -1 ? null : parseDirective(rest.slice(directiveAt + 3)),
 	};
+}
+
+/**
+ * Whether a URL found anywhere (code, a comment, data, prose), on any host, is only the start of one that a template expression completes:
+ * it ends where `${` begins (the `ref` that `css-syntax.ts` of `@markuplint/types` builds from the name of a CSS type),
+ * and names no section that can be checked. A `{` alone after a URL, and the `}` of a `{@link url}`, leave it a
+ * citation.
+ */
+function completedByTemplate(text: string, match: RegExpExecArray): boolean {
+	return match[0].endsWith('$') && text[match.index + match[0].length] === '{';
 }
 
 /** Trims what ends a sentence, and a `)` or `}` the URL does not open, off a URL found in running text. */
@@ -334,7 +393,8 @@ function linksOf(original: string, masked: string, startLine: number): Link[] {
 
 	for (const match of masked.matchAll(/\]\(/g)) {
 		const parsedDest = parseDestination(masked, match.index + 2);
-		if (parsedDest === null) {
+		// A destination that a template expression completes (`#${name}`) shows how a link is built, as in a bare URL.
+		if (parsedDest === null || parsedDest.dest.includes('${')) {
 			continue;
 		}
 		const parsed = parseSpecUrl(parsedDest.dest);
@@ -347,7 +407,7 @@ function linksOf(original: string, masked: string, startLine: number): Link[] {
 		links.push({ parsed, line: lineAt(match.index + 2), text });
 	}
 	for (const match of masked.matchAll(BARE_URL)) {
-		if (taken.some(([from, to]) => match.index >= from && match.index < to)) {
+		if (taken.some(([from, to]) => match.index >= from && match.index < to) || completedByTemplate(masked, match)) {
 			continue;
 		}
 		const parsed = parseSpecUrl(trimBareUrl(match[0]));
@@ -521,6 +581,9 @@ function blocksOf(ranges: readonly ts.CommentRange[], text: string): CommentBloc
  * are read only from comments: `>` lines, in the same shape a README uses.
  * A `>` is read only at the start of a comment line, so one that follows a list
  * marker (`- > quote`) is not a quote: write the quote in a paragraph of its own.
+ * A `§` number belongs to the URL that follows it, except one that comes after a URL on the same line
+ * (`@see <url> — Name §4.3.2`), which is that URL's: without the exception the number of one `@see` line
+ * is compared with the section of the next.
  * A spec sentence written inline in double quotes is reported separately, so
  * that every quote has the one shape the monitor can check; a double quote in
  * a code span is a value, not a quotation mark, and is not counted.
@@ -534,21 +597,25 @@ export function collectFromSource(text: string, file: string): CollectResult {
 
 	for (const block of blocksOf(ranges, text)) {
 		const found: { parsed: ParsedUrl; offset: number }[] = [];
-		const secnos: { value: string; offset: number }[] = [];
+		const secnos: { value: string; offset: number; link?: number }[] = [];
 		const quoteLines: { text: string; line: number }[][] = [];
 		let quoteRun: { text: string; line: number }[] = [];
 		const prose: string[] = [];
 
 		for (const line of block.lines) {
+			const firstOfLine = found.length;
 			for (const match of line.text.matchAll(BARE_URL)) {
-				const parsed = parseSpecUrl(trimBareUrl(match[0]));
+				const parsed = completedByTemplate(line.text, match) ? null : parseSpecUrl(trimBareUrl(match[0]));
 				if (parsed !== null) {
 					found.push({ parsed, offset: line.offset + match.index });
 				}
 			}
 			const sign = SECTION_SIGN.exec(line.text);
 			if (sign?.[1] !== undefined) {
-				secnos.push({ value: sign[1], offset: line.offset + sign.index });
+				const offset = line.offset + sign.index;
+				// `@see <url> — Name §4.3.2`: a section sign that follows a URL on its own line is that URL's.
+				const link = found.findLastIndex((f, i) => i >= firstOfLine && f.offset < offset);
+				secnos.push({ value: sign[1], offset, ...(link === -1 ? {} : { link }) });
 			}
 			if (line.text.startsWith('>')) {
 				quoteRun.push({
@@ -594,7 +661,7 @@ export function collectFromSource(text: string, file: string): CollectResult {
 		const secnoOf = new Map<number, string>();
 		for (const secno of secnos) {
 			const following = found.findIndex(f => f.offset > secno.offset);
-			const target = following === -1 ? found.length - 1 : following;
+			const target = secno.link ?? (following === -1 ? found.length - 1 : following);
 			if (!secnoOf.has(target)) {
 				secnoOf.set(target, secno.value);
 			}
@@ -608,7 +675,7 @@ export function collectFromSource(text: string, file: string): CollectResult {
 
 	const inComment = (offset: number) => ranges.some(r => offset >= r.pos && offset < r.end);
 	for (const match of text.matchAll(BARE_URL)) {
-		if (inComment(match.index)) {
+		if (inComment(match.index) || completedByTemplate(text, match)) {
 			continue;
 		}
 		const parsed = parseSpecUrl(trimBareUrl(match[0]));
@@ -624,6 +691,9 @@ export function collectFromText(text: string, file: string): CollectResult {
 	const starts = lineStartsOf(text);
 	const citations: Citation[] = [];
 	for (const match of text.matchAll(BARE_URL)) {
+		if (completedByTemplate(text, match)) {
+			continue;
+		}
 		const parsed = parseSpecUrl(trimBareUrl(match[0]));
 		if (parsed !== null) {
 			citations.push(toCitation(parsed, file, lineOf(starts, match.index), null, []));

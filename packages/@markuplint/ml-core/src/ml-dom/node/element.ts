@@ -1,6 +1,7 @@
 /* global StylePropertyMap, StylePropertyMapReadOnly */
 
 import type { DeclarativeShadowRootAttachment } from '../helper/tree-scope.js';
+import type { MLChildNode } from './child-node.js';
 import type { MLDocument } from './document.js';
 import type { MLNamedNodeMap } from './named-node-map.js';
 import type { MLNode } from './node.js';
@@ -23,30 +24,40 @@ import type {
 	RegexSelector,
 	RuleConfigValue,
 	RuleInfo,
-	Slot,
 } from '@markuplint/ml-config';
-import type { AccnameSource, AccnameVisit, ARIAVersion } from '@markuplint/ml-spec';
+import type { AccnameSource, AccnameVisit, ARIAVersion, MatchState } from '@markuplint/ml-spec';
 
-import { getSpecByTagName, resolveNamespace } from '@markuplint/ml-spec';
+import { getSpecByTagName, labelledbyMayReferToUnknownId, resolveNamespace } from '@markuplint/ml-spec';
 import { pretenderNamespaceToURI } from '@markuplint/ml-config';
-import { getChildNamespace } from '@markuplint/parser-utils';
+import { ConfigParserError, getChildNamespace } from '@markuplint/parser-utils';
 import type { SelectorMatches } from '@markuplint/selector';
-import { matchSelector, typeNameMatches } from '@markuplint/selector';
+import { InvalidSelectorError, matchSelector, typeNameMatches } from '@markuplint/selector';
 
 import {
 	getAccname,
+	getAccnameOfEveryBranch,
 	getAccnameVisits,
 	getHostLanguageLabelSource,
 	getReferencedTextAlternative,
 } from '../helper/accname.js';
+import { adjustForeignTagName } from '../helper/foreign-tag-names.js';
 import { literalToExpression } from '../helper/literal-values.js';
 import { markPretendedAttr } from '../helper/pretended-attrs.js';
+import {
+	getAssignedNodes,
+	getAssignedSlot,
+	getFlatTreeSlot,
+	getFlattenedSlottables,
+} from '../helper/slot-assignment.js';
 import {
 	getDeclarativeShadowRootAttachment,
 	getDeclarativeShadowRootMode,
 	getShadowRootTemplate,
 	isHTMLTemplateElement,
+	isRenderedAwayElement,
 } from '../helper/tree-scope.js';
+import { referencedTextMayBeUnknown } from '../helper/unknown-content.js';
+import { treeMayHoldUnknownId } from '../helper/unknown-id.js';
 import {
 	after,
 	before,
@@ -59,11 +70,11 @@ import { MLAttr } from './attr.js';
 import { MLDocumentFragment } from './document-fragment.js';
 import { MLDomTokenList } from './dom-token-list.js';
 import { MLElementCloseTag } from './element-close-tag.js';
-import { toNamedNodeMap } from './named-node-map.js';
+import { findDecidingAttr, toNamedNodeMap } from './named-node-map.js';
 import { toHTMLCollection, toNodeList } from './node-list.js';
 import { MLParentNode } from './parent-node.js';
 import { MLShadowRoot } from './shadow-root.js';
-import { UnexpectedCallError, asciiLowerCase, vuePropKey } from '@markuplint/shared';
+import { UnexpectedCallError, asciiLowerCase, hasText, isFatalError, vuePropKey } from '@markuplint/shared';
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 
@@ -83,7 +94,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	#attributes: MLAttr<T, O>[];
 
 	/**
-	 * The closing tag for this element, or null if the element is self-closing or void.
+	 * The closing tag for this element, or null if the element has none in the source (self-closing, void, or
+	 * closed by the end of its parent or of the file). An element whose start tag is omitted ({@link isOmitted})
+	 * has one when the source writes its end tag.
 	 */
 	readonly closeTag: MLElementCloseTag<T, O> | null;
 
@@ -106,6 +119,18 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 */
 	get isForeignElement(): boolean {
 		return this.#namespaceURI !== HTML_NAMESPACE;
+	}
+
+	/**
+	 * Whether the tag of this element is read by the HTML parser, which lower-cases the name of the
+	 * tag: the element is not a component, the language does not keep the case of a tag name, and
+	 * its elements are not set through the DOM API (see {@link MLDocument.attrNameRoute}).
+	 */
+	get #isNamedByHTMLParser(): boolean {
+		const document = this.ownerMLDocument;
+		return (
+			this.elementType === 'html' && !document.tagNameCaseSensitive && document.attrNameRoute === 'html-parser'
+		);
 	}
 
 	/**
@@ -248,10 +273,12 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
-	 * Whether this element was implicitly created (e.g., an omitted `<body>` tag in HTML).
+	 * Whether this element has no start tag in the source: the parser inserted it (e.g., an omitted `<body>` tag in
+	 * HTML). It can still have a {@link closeTag}, when the source writes the end tag (`</body>`).
 	 */
 	readonly isOmitted: boolean;
 	#localName: string;
+	#foreignLocalName: string | null = null;
 
 	/**
 	 * The namespace URI of this element (e.g., `http://www.w3.org/1999/xhtml` for HTML elements).
@@ -293,6 +320,16 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @see {@link getAccessibleName} — the public method that reads/writes this cache
 	 */
 	#accessibleNameCache: Map<ARIAVersion, string> = new Map();
+
+	/**
+	 * Safe for the same reason as {@link #accessibleNameCache}.
+	 */
+	#mayHaveAccessibleNameCache: Map<ARIAVersion, boolean> = new Map();
+	/**
+	 * The versions for which {@link mayHaveAccessibleName} is reading every branch at this moment: a call
+	 * for one of them comes from the computation itself.
+	 */
+	#computingEveryBranch: Set<ARIAVersion> = new Set();
 	/**
 	 * Memoizes {@link getAccessibleNameVisits}, keyed by `${version}:${asReferenced}`.
 	 * Safe for the same reason as {@link #accessibleNameCache}.
@@ -310,6 +347,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	#referencedTextAlternativeCache: Map<ARIAVersion, string> = new Map();
 	#normalizedAttrs: Map<MLAttr<T, O>[], MLNamedNodeMap<T, O>> = new Map();
 	#normalizedString: string | null = null;
+	#referencedTextMayBeUnknown: boolean | undefined;
 
 	readonly ontouchcancel?:
 		| ((
@@ -368,9 +406,23 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	pretenderContext: PretenderContext<MLElement<T, O>, T, O> | null = null;
 
 	/**
-	 * Block behavior associated with this element, if any.
+	 * The behavior that the parser gives an element its language marks by an attribute (Vue's `v-if`
+	 * and `v-for`), or `null`. See {@link MLASTElement.blockBehavior}.
 	 */
 	readonly blockBehavior: MLASTBlockBehavior | null;
+
+	/**
+	 * What the parser says of whether the framework renders this element away. See {@link MLASTElement.renderedAway}
+	 * and {@link MLElement.isRenderedAway}, which is what a caller reads.
+	 */
+	readonly renderedAway: boolean | undefined;
+
+	/**
+	 * The slot of the parent component that the children of a `v-slot` template are passed to. See
+	 * {@link MLASTElement.slotTarget}. It tells the default slot, whose children the rules read in place of the
+	 * template, from a named or dynamic one, whose placement is not known.
+	 */
+	readonly slotTarget: string | null | undefined;
 
 	/**
 	 * The tag close character string (e.g., `>` or `/>` or `%>`).
@@ -410,6 +462,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		this.tagCloseChar = astNode.tagCloseChar;
 
 		this.blockBehavior = astNode.blockBehavior;
+		this.renderedAway = astNode.renderedAway;
+		this.slotTarget = astNode.slotTarget;
 	}
 
 	/**
@@ -996,14 +1050,15 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
-	 * **IT THROWS AN ERROR WHEN CALLING THIS.**
+	 * The slot of an open declarative shadow root that this element is assigned to, or `null` when no
+	 * slot takes it, the root is closed (the DOM does not expose it), or the assignment is not known
+	 * (see {@link MLElement.getFlatTreeSlot}).
 	 *
-	 * @unsupported
 	 * @implements DOM API: `Element`
 	 * @see https://dom.spec.whatwg.org/#dom-slotable-assignedslot
 	 */
 	get assignedSlot(): HTMLSlotElement | null {
-		throw new UnexpectedCallError('Not supported "assignedSlot" property');
+		return getAssignedSlot(this) as HTMLSlotElement | null;
 	}
 
 	/**
@@ -1077,7 +1132,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @see https://dom.spec.whatwg.org/#ref-for-dom-element-classlist%E2%91%A0
 	 */
 	get classList(): MLDomTokenList {
-		const classAttrs = this.getAttributeToken('class');
+		// The `class` that the element has (of two, the one that the language keeps), and what the framework merges
+		// with it (`:class` of Vue, `class:list` of Astro, `MLAttr#isDuplicatable`)
+		const classAttrs = this.getAttributeToken('class').filter(attr => !attr.overridden);
 		const value = classAttrs.map(c => c.value).join(' ');
 		return new MLDomTokenList(value, classAttrs);
 	}
@@ -1095,7 +1152,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @unsupported
 	 * @implements DOM API: `Element`
-	 * @see https://www.w3.org/TR/cssom-view-1/#ref-for-dom-element-clientheight-1
+	 * @see https://www.w3.org/TR/cssom-view-1/#dom-element-clientheight
 	 */
 	get clientHeight(): number {
 		throw new UnexpectedCallError('Not supported "clientHeight" property');
@@ -1106,7 +1163,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @unsupported
 	 * @implements DOM API: `Element`
-	 * @see https://www.w3.org/TR/cssom-view-1/#ref-for-dom-element-clientleft-1
+	 * @see https://www.w3.org/TR/cssom-view-1/#dom-element-clientleft
 	 */
 	get clientLeft(): number {
 		throw new UnexpectedCallError('Not supported "clientLeft" property');
@@ -1117,7 +1174,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @unsupported
 	 * @implements DOM API: `Element`
-	 * @see https://www.w3.org/TR/cssom-view-1/#ref-for-dom-element-clienttop-1
+	 * @see https://www.w3.org/TR/cssom-view-1/#dom-element-clienttop
 	 */
 	get clientTop(): number {
 		throw new UnexpectedCallError('Not supported "clientTop" property');
@@ -1128,7 +1185,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @unsupported
 	 * @implements DOM API: `Element`
-	 * @see https://www.w3.org/TR/cssom-view-1/#ref-for-dom-element-clientwidth-1
+	 * @see https://www.w3.org/TR/cssom-view-1/#dom-element-clientwidth
 	 */
 	get clientWidth(): number {
 		throw new UnexpectedCallError('Not supported "clientWidth" property');
@@ -1212,10 +1269,26 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
-	 * Whether this element has any spread attributes (e.g., `{...props}` in JSX).
+	 * Whether this element has attributes that the markup does not show: a spread attribute (e.g., `{...props}`
+	 * in JSX, `v-bind="obj"` in Vue: {@link MLAttr.isSpread}), or a component that its `as` attribute makes stand
+	 * for an element, which may set attributes of its own
+	 * (`PretenderContextPretender#fromAsAttribute`, {@link MLElement.mayHaveUnknownAttribute}).
+	 * It reads the attributes that are written on the element itself: for an element that a pretender makes
+	 * stand for a component, it does not follow the pretender (`MLElement#attributes` does). It does not
+	 * read where the spread is: what a spread may override depends on the attributes before it
+	 * (`isRoleUnknown` of `@markuplint/rules` and `helper/unknown-id.ts` read that).
 	 */
 	get hasSpreadAttr() {
-		return this.#attributes.some(attr => attr.localName === '#spread');
+		return this.#isMadeOfAsAttribute || this.#attributes.some(attr => attr.isSpread === true);
+	}
+
+	/**
+	 * Whether this element is a component that its `as` attribute makes stand for an element, or the element
+	 * that stands for it (`PretenderContextPretender#fromAsAttribute`).
+	 */
+	get #isMadeOfAsAttribute(): boolean {
+		const context = this.pretenderContext;
+		return context?.fromAsAttribute === true;
 	}
 
 	/**
@@ -1243,7 +1316,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @deprecated
 	 * @unsupported
 	 * @implements DOM API: `Element`
-	 * @see https://html.spec.whatwg.org/multipage/interaction.html#dom-inert
+	 * @see https://html.spec.whatwg.org/multipage/dom.html#dom-inert
 	 */
 	get inert(): boolean {
 		throw new UnexpectedCallError('Not supported "inert" property');
@@ -1254,7 +1327,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @unsupported
 	 * @implements DOM API: `Element`
-	 * @see https://w3c.github.io/DOM-Parsing/#dom-innerhtml-innerhtml
+	 * @see https://w3c.github.io/DOM-Parsing/#dom-innerhtml
 	 */
 	get innerHTML(): string {
 		throw new UnexpectedCallError('Not supported "innerHTML" property');
@@ -1283,14 +1356,20 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
-	 * **IT THROWS AN ERROR WHEN CALLING THIS.**
+	 * Whether the element is an editing host or editable, as the `contenteditable` attribute of it or of the closest
+	 * ancestor that says so makes it. A value that is not known until it is rendered makes it not known, which is
+	 * `false` here, as a checker does not report what it cannot tell.
 	 *
-	 * @deprecated
-	 * @unsupported
-	 * @implements DOM API: `Element`
+	 * > The isContentEditable IDL attribute, on getting, must return true if the element is either an editing host or editable, and false otherwise.
+	 *
+	 * > The attribute's missing value default and invalid value default are both the Inherit state. The inherit state indicates that the element is editable (or not) based on the parent element's state. The attribute's empty value default is the True state.
+	 *
+	 * @implements DOM API: `HTMLElement`
+	 * @see https://html.spec.whatwg.org/multipage/interaction.html#dom-iscontenteditable
+	 * @see https://html.spec.whatwg.org/multipage/interaction.html#attr-contenteditable
 	 */
 	get isContentEditable(): boolean {
-		throw new UnexpectedCallError('Not supported "isContentEditable" property');
+		return isEditable(this);
 	}
 
 	/**
@@ -1316,14 +1395,27 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * <X-FOO> => "x-foo"
 	 * ```
 	 *
+	 * The name of an element in a foreign namespace that the HTML parser reads is lower-cased and then
+	 * restored for SVG, as the HTML parser does, so `<FOREIGNOBJECT>` and `<foreignobject>` in an
+	 * `<svg>` are `foreignObject`. A language that keeps the case of a tag name (JSX, Svelte, Astro,
+	 * MDX) or sets the element through the DOM API keeps the name as written.
+	 *
 	 * @implements DOM API: `Element`
 	 * @see https://dom.spec.whatwg.org/#ref-for-dom-element-localname%E2%91%A0
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
 	 */
 	get localName(): string {
 		if (this.pretenderContext?.type === 'pretender') {
 			return this.pretenderContext.as.localName;
 		}
-		if (this.isForeignElement || this.elementType !== 'html') {
+		if (this.isForeignElement) {
+			// The name, the namespace and the language do not change, so the name is worked out once.
+			this.#foreignLocalName ??= this.#isNamedByHTMLParser
+				? adjustForeignTagName(asciiLowerCase(this.#localName), this.#namespaceURI)
+				: this.#localName;
+			return this.#foreignLocalName;
+		}
+		if (this.elementType !== 'html') {
 			return this.#localName;
 		}
 		if (this.ownerMLDocument.tagNameCaseSensitive) {
@@ -3306,7 +3398,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @unsupported
 	 * @implements DOM API: `Element`
-	 * @see https://www.w3.org/TR/cssom-view-1/#ref-for-dom-element-scrollheight-1
+	 * @see https://www.w3.org/TR/cssom-view-1/#dom-element-scrollheight
 	 */
 	get scrollHeight(): number {
 		throw new UnexpectedCallError('Not supported "scrollHeight" property');
@@ -3317,7 +3409,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @unsupported
 	 * @implements DOM API: `Element`
-	 * @see https://www.w3.org/TR/cssom-view-1/#ref-for-dom-element-scrollleft-1
+	 * @see https://www.w3.org/TR/cssom-view-1/#dom-element-scrollleft
 	 */
 	get scrollLeft(): number {
 		throw new UnexpectedCallError('Not supported "scrollLeft" property');
@@ -3328,7 +3420,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @unsupported
 	 * @implements DOM API: `Element`
-	 * @see https://www.w3.org/TR/cssom-view-1/#ref-for-dom-element-scrolltop-1
+	 * @see https://www.w3.org/TR/cssom-view-1/#dom-element-scrolltop
 	 */
 	get scrollTop(): number {
 		throw new UnexpectedCallError('Not supported "scrollTop" property');
@@ -3339,7 +3431,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @unsupported
 	 * @implements DOM API: `Element`
-	 * @see https://www.w3.org/TR/cssom-view-1/#ref-for-dom-element-scrollwidth-1
+	 * @see https://www.w3.org/TR/cssom-view-1/#dom-element-scrollwidth
 	 */
 	get scrollWidth(): number {
 		throw new UnexpectedCallError('Not supported "scrollWidth" property');
@@ -3359,14 +3451,34 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
+	 * Whether the framework or the template engine renders this element away and renders its children in
+	 * its place, so that it is no element of the output: a fragment (JSX `<>`, Astro's `<Fragment>`), and a
+	 * `template` that Vue's `v-if`, `v-else-if`, `v-else`, `v-for` or `v-slot` takes. A parser that says
+	 * (`MLASTElement#renderedAway`) is believed; for any other, a `template` that has a directive the spec
+	 * resolves is (`hasDirectiveTemplate`).
+	 *
+	 * The algorithms of `@markuplint/ml-spec` read it to pass through such an element on the way up the
+	 * ancestors (`isRenderedAway` of `tree-boundary.ts`), as they do a `slot`, and the rules that walk the
+	 * ancestors read it.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/vIf.ts#transformIf
+	 * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/vFor.ts#transformFor
+	 * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/vSlot.ts#buildSlots
+	 */
+	get isRenderedAway(): boolean {
+		return isRenderedAwayElement(this);
+	}
+
+	/**
 	 * Whether this element is an HTML `template` element, which holds its children in {@link MLElement.content},
 	 * a tree of its own. A `template` of a framework that puts the children in the element itself
-	 * (`templateContent: 'in-place'` in the spec: React, Vue), a fragment, and a `template` with a
-	 * directive of a template engine are not.
+	 * (`templateContent: 'in-place'` in the spec, or in the parser when the spec says nothing: React, Vue),
+	 * a fragment, and a `template` that is rendered away (`isRenderedAway`) are not.
 	 *
 	 * The getters about trees (this one, {@link MLElement.declarativeShadowRootAttachment},
 	 * {@link MLElement.content}, `getRootNode()` and the id lookups) keep what they first return: they
-	 * depend on the pretenders, the spec and the whole syntax tree, which are all in place once the
+	 * depend on the pretenders, the spec, the parser's declaration and the whole syntax tree, which are all in place once the
 	 * document is built, and the document does not change after that.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
@@ -3524,7 +3636,10 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @see https://dom.spec.whatwg.org/#dom-node-textcontent
 	 */
 	get textContent(): string {
-		return [...this.childNodes].map(child => child.textContent ?? '').join('');
+		return [...this.childNodes]
+			.filter(child => !child.is(child.COMMENT_NODE))
+			.map(child => child.textContent ?? '')
+			.join('');
 	}
 
 	/**
@@ -3587,14 +3702,46 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
+	 * The nodes this `slot` places, in tree order, or with `flatten` what it renders in the flat tree. It
+	 * is empty when the assignment is not known; use {@link MLElement.getAssignedNodes} to tell the two apart.
+	 *
+	 * @implements DOM API: `HTMLSlotElement`
 	 * @see https://html.spec.whatwg.org/multipage/scripting.html#dom-slot-assignednodes
 	 */
-	assignedNodes() {
+	assignedNodes(options?: AssignedNodesOptions): MLChildNode<T, O>[] {
 		if (this.localName !== 'slot') {
 			throw new TypeError('assignedNodes is not a function');
 		}
 
-		return [];
+		return [...(options?.flatten ? getFlattenedSlottables(this) : (this.getAssignedNodes() ?? []))];
+	}
+
+	/**
+	 * The nodes this `slot` places, by the named slot assignment of the declarative shadow root it is in.
+	 * A slot that takes none has `[]`, and renders its own children. `null` when the assignment is not
+	 * known; what makes it so is in the module comment of `helper/slot-assignment.ts`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @see https://dom.spec.whatwg.org/#find-slotables
+	 */
+	getAssignedNodes(): readonly MLChildNode<T, O>[] | null {
+		return getAssignedNodes(this);
+	}
+
+	/**
+	 * The slot that places this element in the flat tree: the slot of the shadow root of its parent that
+	 * takes it. `null` when its parent is a shadow host and no slot takes it, so that it is not rendered;
+	 * `undefined` when its parent is not a shadow host, or the assignment is not known
+	 * (see {@link MLElement.getAssignedNodes}).
+	 *
+	 * `getComposedParentElement` of `@markuplint/ml-spec` reads it as the parent that the accessibility
+	 * tree has for the element.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @see https://dom.spec.whatwg.org/#find-a-slot
+	 */
+	getFlatTreeSlot(): MLElement<T, O> | null | undefined {
+		return getFlatTreeSlot(this);
 	}
 
 	/**
@@ -3727,6 +3874,13 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * Added as part of the fix for {@link https://github.com/markuplint/markuplint/issues/2179 | #2179}
 	 * to eliminate redundant AccName computation across rules.
 	 *
+	 * It is the name of the markup as written, in which a conditional block is a node that the computation
+	 * does not go into. A caller that reports an element for having no name, or counts on the name it has,
+	 * asks {@link mayHaveAccessibleName} instead, as the name may be in a branch, or in an element that an
+	 * `aria-labelledby` refers to and the markup does not tell. A caller whose answer is
+	 * already decided by the descendants (`require-adjacent-popover`, which reports the perceptible
+	 * text or named element in the branch itself) reads this.
+	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @param version - The ARIA specification version to use for computation
 	 * @returns The computed accessible name string (may be empty)
@@ -3739,6 +3893,79 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		const name = getAccname(this, version);
 		this.#accessibleNameCache.set(version, name);
 		return name;
+	}
+
+	/**
+	 * Whether this element has an accessible name, or may have one when a branch of a conditional
+	 * block (`if`, `switch`, `await` and their clauses) is rendered, or when an element that a conditional
+	 * directive may leave out (Vue's `v-if`) is, or when its `aria-labelledby` may refer to an element that
+	 * the markup does not tell, memoized per ARIA version like {@link getAccessibleName}.
+	 * What the directive changes is which `legend`, `caption` or SVG `title` is the first that gives the
+	 * name: the text of the element is in the name as written either way.
+	 *
+	 * {@link getAccessibleName} reads the markup as written, in which a conditional block is a node that
+	 * the computation does not go into. Which branch is rendered is not known, so an element whose name
+	 * is in a branch is not unnamed: the caller that reports an element without a name, or one that
+	 * counts on the name it has, asks this instead.
+	 *
+	 * The text of the branches is read as one, so only whether it is empty is used: the name from
+	 * content is the concatenation of what each child gives on its own, and the lookups of a name that
+	 * takes one child (`legend`, `caption`, the SVG `title`) read each that a branch may leave out
+	 * (`AccnameResolver#mayBeAbsentWith`).
+	 *
+	 * An element whose `aria-labelledby` may refer to an element that the markup does not tell
+	 * (`labelledbyMayReferToUnknownId` of `@markuplint/ml-spec`: `aria-labelledby={id}`, a token that
+	 * refers to no element in a tree that has `<p id={id}>`, or a token that refers to an element whose text is not
+	 * known, {@link referencedTextMayBeUnknown}) is not unnamed either: markuplint does not
+	 * decide what it cannot know. That answer does not read a branch, so it holds with or without a
+	 * conditional block in the document.
+	 *
+	 * The role of an element depends on its name (`:aria(has name)` in the spec) and its name on its
+	 * role, so this is called from inside the computation it makes. Invariants: a call for an element
+	 * that is being computed answers from the name as written, or from the reference above, and counts
+	 * itself in `everyBranchFallbacks`; a name found is final and is cached, and that no branch has one is
+	 * cached only when no such call happened during the computation, as the answer is partial then. A
+	 * document without a conditional block is answered by the name as written and the reference above.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @see https://w3c.github.io/accname/#comp_name_from_content
+	 * @see https://svelte.dev/docs/svelte/if
+	 * @see https://vuejs.org/guide/essentials/conditional.html
+	 * @param version - The ARIA specification version to use for computation
+	 * @returns `true` if the accessible name is not empty, or is not empty in some branch, or may come from
+	 * an element that the `aria-labelledby` refers to and the markup does not tell, or whose text it does not
+	 * tell. A name of
+	 * non-ASCII white space only, such as U+00A0, is not empty.
+	 */
+	mayHaveAccessibleName(version: ARIAVersion): boolean {
+		const cached = this.#mayHaveAccessibleNameCache.get(version);
+		if (cached != null) {
+			return cached;
+		}
+		// The role of an element depends on its name (`:aria(has name)` of the spec), and its name on its role, so
+		// a call that the computation itself makes sees only the name as written, as `getAccessibleName` does
+		if (this.#computingEveryBranch.has(version)) {
+			everyBranchFallbacks++;
+			// The reference does not depend on the computation that is running, so it is answered here too
+			return hasText(this.getAccessibleName(version)) || labelledbyMayReferToUnknownId(this);
+		}
+		this.#computingEveryBranch.add(version);
+		const fallbacksBefore = everyBranchFallbacks;
+		try {
+			// Only a name found is final: that no branch has one is not known when the computation used the
+			// name as written of an element that is being computed
+			const found =
+				hasText(this.getAccessibleName(version)) ||
+				// What the `aria-labelledby` refers to is not known (`aria-labelledby={id}`, `<p id={id}>`)
+				labelledbyMayReferToUnknownId(this) ||
+				(this.ownerMLDocument.hasConditionalNode && hasText(getAccnameOfEveryBranch(this, version)));
+			if (found || (this.ownerMLDocument.hasConditionalNode && fallbacksBefore === everyBranchFallbacks)) {
+				this.#mayHaveAccessibleNameCache.set(version, found);
+			}
+			return found;
+		} finally {
+			this.#computingEveryBranch.delete(version);
+		}
 	}
 
 	/**
@@ -3832,24 +4059,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @see https://dom.spec.whatwg.org/#ref-for-dom-element-getattribute%E2%91%A0
 	 */
 	getAttribute(attrName: string) {
-		let first: MLAttr<T, O> | null = null;
-		let lastSetByCode: MLAttr<T, O> | null = null;
-		for (const attr of this.attributes) {
-			// An attribute that the framework does not output (`disabled={false}`) is not an attribute of the element
-			if (attr.isAbsent || !attr.isNamedBy(attrName)) {
-				continue;
-			}
-			first ??= attr;
-			// A directive, and an attribute that may be written twice (`class` and `:class`), are not
-			// two spellings of one name: the first is the one that is asked for
-			if (attr.isSetThroughDOMAPI && !attr.isDirective && !attr.isDuplicatable) {
-				lastSetByCode = attr;
-			}
-		}
-		// Of two attributes of one name, the HTML parser keeps the first and drops the second, while code
-		// that sets them one after another (`setAttribute`) lets the second overwrite the first.
-		// @see https://html.spec.whatwg.org/#parse-error-duplicate-attribute
-		return (lastSetByCode ?? first)?.value ?? null;
+		// The value of what `getAttributeNode` returns: of two attributes of one name, see `findDecidingAttr`
+		return findDecidingAttr(this.attributes, attrName)?.value ?? null;
 	}
 
 	/**
@@ -3872,11 +4083,15 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
+	 * The attribute whose value `getAttribute` returns: of two attributes of one name, the first in the HTML
+	 * syntax and in Vue, the last in JSX and MDX (`MLDocument#duplicateAttrPrecedence`), and none when the one
+	 * that code sets last is not output (`role={undefined}`). `getAttributeToken` lists all of them.
+	 *
 	 * @implements DOM API: `Element`
 	 * @see https://dom.spec.whatwg.org/#dom-element-getattributenode
 	 */
 	getAttributeNode(qualifiedName: string): MLAttr<T, O> | null {
-		return this.getAttributeToken(qualifiedName)[0] ?? null;
+		return findDecidingAttr(this.getAttributeTokens(), qualifiedName);
 	}
 
 	/**
@@ -3903,17 +4118,14 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @returns The attribute value, or null if the attribute is not found
 	 */
 	getAttributePretended(attrName: string) {
-		for (const attr of this.#attributes) {
-			if (!attr.isAbsent && attr.isNamedBy(attrName)) {
-				return attr.value;
-			}
-		}
-		return null;
+		// Of two attributes of one name, the one that `getAttribute` reads (see `getAttributeNode`)
+		return findDecidingAttr(this.#attributes, attrName)?.value ?? null;
 	}
 
 	/**
-	 * Returns all attribute tokens matching the given name, including duplicates.
-	 * Unlike `getAttribute`, this returns the full `MLAttr` token objects. An attribute that the
+	 * Returns all attribute tokens matching the given name, including duplicates, in the order written.
+	 * The one of them that the element has is what `getAttributeNode` returns, which is not always the first
+	 * (code that sets two of one name keeps the last). An attribute that the
 	 * framework does not output (`MLAttr#isAbsent`) is not one of them, as it is not for `getAttribute`.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
@@ -3951,18 +4163,18 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @unsupported
 	 * @implements DOM API: `Element`
-	 * @see https://www.w3.org/TR/cssom-view-1/#ref-for-dom-element-getboundingclientrect-1
+	 * @see https://www.w3.org/TR/cssom-view-1/#dom-element-getboundingclientrect
 	 */
 	getBoundingClientRect(): DOMRect {
 		throw new UnexpectedCallError('Not supported "getBoundingClientRect" method');
 	}
 
 	/**
-	 * Returns child elements and non-whitespace text nodes, skipping omitted elements
+	 * Returns child elements and text nodes that are not of ASCII white space only, skipping omitted elements
 	 * by flattening their children into the result. Results are cached for performance.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
-	 * @returns An array of child elements and non-whitespace text nodes
+	 * @returns An array of child elements and text nodes that are not of ASCII white space only
 	 */
 	getChildElementsAndTextNodeWithoutWhitespaces() {
 		if (this.#getChildElementsAndTextNodeWithoutWhitespacesCache) {
@@ -3991,7 +4203,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @unsupported
 	 * @implements DOM API: `Element`
-	 * @see https://www.w3.org/TR/cssom-view-1/#ref-for-dom-element-getclientrects-1
+	 * @see https://www.w3.org/TR/cssom-view-1/#dom-element-getclientrects
 	 */
 	getClientRects(): DOMRectList {
 		throw new UnexpectedCallError('Not supported "getClientRects" method');
@@ -4091,11 +4303,16 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	/**
 	 * Checks whether this element has any mutable attributes, such as spread
 	 * attributes or attributes with dynamic values from template expressions.
+	 * It is true as well for a component that its `as` attribute makes stand for an element, which may set
+	 * attributes of its own (`PretenderContextPretender#fromAsAttribute`).
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @returns True if any attribute is dynamic or lacks a name node (spread)
 	 */
 	hasMutableAttributes() {
+		if (this.#isMadeOfAsAttribute) {
+			return true;
+		}
 		for (const attr of this.attributes) {
 			if (!attr.nameNode) {
 				return true;
@@ -4109,51 +4326,185 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
+	 * Checks whether this element is a component whose rendered output is not known: the
+	 * parser sees it as a component (`elementType` is `'authored'`) and no pretender stands
+	 * for an element of HTML, which includes a pretender whose own target is a component
+	 * (the chain of `pretenders.auto` stopped at `Tabs.Root`).
+	 *
+	 * A web component is not one: it is the element that it is written as. The criterion of
+	 * `isTreatedAsCustom` in `@markuplint/rules` (`permitted-contents`) includes it, because
+	 * a content model accepts a custom element wherever it accepts flow content; change them
+	 * together.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @returns True if what this element renders is not known
+	 */
+	isUnresolvedComponent(): boolean {
+		if (this.pretenderContext?.type === 'pretender') {
+			return this.pretenderContext.as.elementType === 'authored';
+		}
+		return this.elementType === 'authored';
+	}
+
+	/**
+	 * Checks whether code may set or override the attribute: what the markup tells of it is not what the element
+	 * has. That is so when:
+	 *
+	 * - code may set the attribute, in the cases that {@link MLElement.attributeMayBeSetByCode} lists (a spread
+	 *   attribute, a component that its `as` attribute makes stand for an element);
+	 * - the element is a component that no pretender resolved ({@link isUnresolvedComponent}), which renders what
+	 *   the markup does not show, unless the language says it renders what it is given
+	 *   (`MLParser#isPassThroughComponent`, Vue's built-in components);
+	 * - the element is a custom element name that a language resolves to a component unless the project says it is
+	 *   a custom element (`tagNameKind` is `component`: Vue).
+	 *
+	 * `helper/unknown-id.ts` reads these criteria for `id`, and the heading rules for `headingoffset` and
+	 * `headingreset` (`getPossibleHeadingLevels` of `@markuplint/ml-spec`). A value known only at run time
+	 * (`MLAttr#isDynamicValue`) is not asked here.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @param name - The name of the attribute
+	 * @returns `true` if code may set or override the attribute
+	 */
+	mayHaveUnknownAttribute(name: string): boolean {
+		// What the pretender context says is not cached: it is set when the pretender is made
+		if (this.attributeMayBeSetByCode(name) || this.#isMadeOfAsAttribute) {
+			return true;
+		}
+		// Which element this is does not depend on the attribute, and the heading walk asks it for every ancestor of
+		// every heading
+		this.#rendersWhatIsNotKnown ??= this.#computeRendersWhatIsNotKnown();
+		return this.#rendersWhatIsNotKnown;
+	}
+
+	/**
+	 * Checks whether code may set or override the attribute, so that what the markup tells of it is not what the
+	 * element has: a spread attribute (`{...props}`, `v-bind="obj"`) after the attribute, or when the element has none of
+	 * that name (a spread of a language where the object overrides the attributes wherever they are written,
+	 * `MLAttr#spreadOverridesWritten` of Alpine.js, counts wherever it is); and, for an attribute that is not written, the
+	 * element that a component stands for by its `as` attribute (`PretenderContextPretender#fromAsAttribute`), which
+	 * sets what the markup does not show. What is written on that element is what the markup tells.
+	 *
+	 * It is {@link MLElement.mayHaveUnknownAttribute} without what the element renders that the markup does not show: a
+	 * component that no pretender resolved, and a custom element name that a language resolves to a component (Vue).
+	 * Both are selected by the props that they are written with, and those are what the markup tells of them. A selector reads this one (`SelectorElement#attributeMayBeSetByCode` of `@markuplint/selector`), so that
+	 * `Button[variant="primary"]` of a configuration is decided by the prop that is written.
+	 *
+	 * @implements `SelectorElement#attributeMayBeSetByCode` of `@markuplint/selector`
+	 * @param name - The name of the attribute
+	 * @returns `true` if code may set or override the attribute
+	 */
+	attributeMayBeSetByCode(name: string): boolean {
+		// `attributes` follows a pretender, so the spread is the one of the element that the attribute would be on
+		const attrs = this.attributes;
+		// The selector engine asks this for every attribute selector that does not match, on every node: an element with
+		// no spread attribute and no `as` is answered before the attributes are read by name
+		if (!this.#isMadeOfAsAttribute && !attrs.some(attr => attr.isSpread === true)) {
+			return false;
+		}
+		const nameKey = name.toLowerCase();
+		let lastIndex = -1;
+		let hasSpread = false;
+		for (const [index, attr] of attrs.entries()) {
+			if (attr.isSpread === true) {
+				hasSpread = true;
+			} else if (attr.nameKey === nameKey && !attr.isAbsent) {
+				lastIndex = index;
+			}
+		}
+		// Most elements have no spread, so the position of the spread is looked up only for one that has
+		if (
+			hasSpread &&
+			attrs.some(
+				(attr, index) => attr.isSpread === true && (index > lastIndex || attr.spreadOverridesWritten === true),
+			)
+		) {
+			return true;
+		}
+		return lastIndex === -1 && this.#isMadeOfAsAttribute;
+	}
+	#rendersWhatIsNotKnown: boolean | undefined;
+
+	#computeRendersWhatIsNotKnown(): boolean {
+		// The name of an element that a pretender stands for is the pretender's, so only the name written is asked
+		if (
+			this.isUnresolvedComponent() &&
+			(this.pretenderContext?.type === 'pretender' || !this.ownerMLDocument.isPassThroughComponent(this.nodeName))
+		) {
+			return true;
+		}
+		return (
+			this.elementType === 'web-component' &&
+			this.pretenderContext?.type !== 'pretender' &&
+			this.tagNameKind === 'component' &&
+			!this.ownerMLDocument.isPassThroughComponent(this.nodeName)
+		);
+	}
+
+	/**
 	 * Checks whether this element has children that are potentially mutable,
 	 * such as preprocessor-specific blocks, slot elements, or (optionally) elements
 	 * with dynamic attributes and components that no pretender resolved.
 	 *
-	 * Blocks that carry a `blockBehavior` are not treated as mutable because
-	 * their branches are deterministically enumerable via
-	 * `conditionalChildNodes()`; blocks without one (e.g. expression output
-	 * like `{value}`) can produce arbitrary content, so the children are
-	 * considered mutable.
+	 * A block that carries a `blockBehavior` is not mutable itself, as its branches are enumerable via
+	 * `conditionalChildNodes()`, but what is written in a branch is as unknown as what is written
+	 * outside of it: the walk goes into the branches (`{#if a}{label}{/if}` and `{#if a}<Comp />{/if}`
+	 * are mutable as `{label}` and `<Comp />` are). A block without one (e.g. expression output
+	 * like `{value}`) can produce arbitrary content, so the children are considered mutable.
 	 *
 	 * A component that no pretender resolved renders something that is not known, however its
 	 * attributes are written (`size={size}`, `size={16}` and `size="16"` tell the same): a rule that
 	 * asks about what the descendants are or have (the accessible name, the owned elements) cannot decide
-	 * on it, so it is mutable when `attr` is true. A component that a pretender resolved is the element
-	 * that it renders, which the rules read themselves.
+	 * on it, so it is mutable when `attr` is true ({@link MLElement.isUnresolvedComponent}). A component
+	 * that a pretender resolved is the element that it renders, which the rules read themselves.
+	 *
+	 * A rule that asks which children an element has (the required children, the elements that
+	 * satisfy a query) does not pass `attr`: an attribute that cannot be known does not decide whether
+	 * a child exists. It looks for the unresolved components among the children itself.
+	 *
+	 * Every `slot` is mutable by default, as a `slot` that is not in a declarative shadow root renders what
+	 * is given to it, and a rule that reads the children as they are written (`require-datetime`) cannot
+	 * know it. A rule that reads what a slot of a shadow root renders by `MLElement#getAssignedNodes` says
+	 * which slots are with `isMutableSlot`.
+	 *
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @param attr - When true, also considers children with mutable attributes, and components that no
 	 * pretender resolved, as mutable
+	 * @param isMutableSlot - Whether a `slot` among the descendants may render what is not known
 	 * @returns True if this element has potentially mutable children
 	 */
-	hasMutableChildren(attr = false) {
-		for (const child of this.getPureChildNodes()) {
-			if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-				if (child.blockBehavior) {
-					continue;
-				}
-				return true;
-			}
-			if (child.is(child.ELEMENT_NODE)) {
-				if (attr && child.hasMutableAttributes()) {
-					return true;
-				}
-				if (attr && child.elementType === 'authored' && child.pretenderContext?.type !== 'pretender') {
-					return true;
-				}
-				if (child.hasMutableChildren(attr)) {
-					return true;
-				}
-				if (child.localName === 'slot') {
-					return true;
-				}
-			}
-		}
-		return false;
+	hasMutableChildren(attr = false, isMutableSlot: (slot: MLElement<T, O>) => boolean = () => true): boolean {
+		return hasMutableNodes(this.getPureChildNodes(), attr, isMutableSlot);
+	}
+
+	/**
+	 * Whether the tree of this element ({@link MLElement.getRootNode}) may hold an element whose `id` the
+	 * markup does not tell: an `id` that code gives, a spread attribute, a component that no pretender
+	 * resolved, content that is not known. An id reference that finds no element in such a tree may refer to
+	 * that one. What counts, and why, is in the module comment of `helper/unknown-id.ts`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @returns True if the tree may hold such an element
+	 */
+	treeMayHoldUnknownId(): boolean {
+		return treeMayHoldUnknownId(this);
+	}
+
+	/**
+	 * Whether the text that this element gives as the target of a reference (`aria-labelledby`) is not known from
+	 * the markup: it is an element that a pretender declares, or it renders content that the markup does not tell.
+	 * `labelledbyMayReferToUnknownId` of `@markuplint/ml-spec` reads it, so `mayHaveAccessibleName`, `:aria()` and
+	 * the rules follow one criterion.
+	 *
+	 * Computed once, as the tree does not change while it is linted, and every element that refers to this one asks it.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @returns True if the text it gives is not known
+	 */
+	referencedTextMayBeUnknown(): boolean {
+		this.#referencedTextMayBeUnknown ??= referencedTextMayBeUnknown(this);
+		return this.#referencedTextMayBeUnknown;
 	}
 
 	/**
@@ -4198,7 +4549,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @unsupported
 	 * @implements DOM API: `Element`
-	 * @see https://w3c.github.io/DOM-Parsing/#widl-Element-insertAdjacentHTML-void-DOMString-position-DOMString-text
+	 * @see https://w3c.github.io/DOM-Parsing/#dom-element-insertadjacenthtml
 	 */
 	insertAdjacentHTML(position: InsertPosition, text: string): void {
 		throw new UnexpectedCallError('Does not implement "insertAdjacentHTML" method yet');
@@ -4241,14 +4592,14 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 
 	/**
 	 * Checks whether this element has no meaningful child content
-	 * (only whitespace-only text nodes or no children at all).
+	 * (only text nodes of ASCII white space or no children at all).
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
-	 * @returns True if the element has no non-whitespace child content
+	 * @returns True if the element has no child content other than ASCII white space
 	 */
 	isEmpty() {
 		for (const childNode of this.childNodes) {
-			if (!(childNode.is(childNode.TEXT_NODE) && childNode.textContent?.trim() === '')) {
+			if (!(childNode.is(childNode.TEXT_NODE) && !hasText(childNode.textContent))) {
 				return false;
 			}
 		}
@@ -4256,6 +4607,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
+	 * A selector that the markup does not decide (see {@link MLElement.mayMatch}) is read as not matched.
+	 *
 	 * @implements DOM API: `Element`
 	 * @see https://dom.spec.whatwg.org/#ref-for-dom-element-matches%E2%91%A0
 	 */
@@ -4273,6 +4626,47 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
+	 * Whether the element matches a selector, or the markup does not decide it: a condition on the value of an
+	 * attribute that is known only when it is rendered (`type={t}`), or on one that a spread attribute may set
+	 * ({@link MLElement.attributeMayBeSetByCode}). {@link MLElement.matches} reads such a selector as not matched; this reads
+	 * it as matched. A reader whose match means that nothing is to be reported (an element that is required, a
+	 * condition under which a rule is skipped) asks this, so that what the markup does not tell is not reported.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @param selector - The CSS selector
+	 * @param scope - An optional scope node for scoped selector matching
+	 * @returns `true` if the selector matches or is not decided by the markup
+	 */
+	mayMatch(
+		selector: string,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		scope?: MLParentNode<T, O>,
+	): boolean {
+		return this.matchState(selector, scope) !== 'unmatched';
+	}
+
+	/**
+	 * Whether the element matches a selector, does not, or the markup does not decide it (see
+	 * {@link MLElement.mayMatch}). A reader that gives each of the three its own meaning asks this.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @param selector - The CSS selector
+	 * @param scope - An optional scope node for scoped selector matching
+	 * @returns `'matched'`, `'unmatched'`, or `'unknown'`
+	 */
+	matchState(
+		selector: string,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		scope?: MLParentNode<T, O>,
+	): MatchState {
+		const result = this.matchMLSelector(selector, scope);
+		if (result.matched) {
+			return 'matched';
+		}
+		return result.unknown ? 'unknown' : 'unmatched';
+	}
+
+	/**
 	 * Matches this element against a CSS selector or regex selector pattern,
 	 * returning detailed match results. When the element is a pretender,
 	 * it attempts to match both as the pretender and as the original element.
@@ -4284,18 +4678,26 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @param selector - The CSS selector string or regex selector to match against
 	 * @param scope - An optional scope node for scoped selector matching
-	 * @returns The detailed match result including captured groups from regex selectors
+	 * @returns The detailed match result including captured groups from regex selectors. An unmatched result carries
+	 * `unknown: true` when the markup does not decide the selector for the stand-in or for the original element, and the
+	 * other does not match
 	 */
 	matchMLSelector(
 		selector: string | RegexSelector | undefined,
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		scope?: MLParentNode<T, O>,
 	): SelectorMatches {
+		let unknownOfStandIn: SelectorMatches | null = null;
 		if (this.pretenderContext?.type === 'pretender') {
 			// matched = selectorMatcher.match(this, scope) !== false;
 			const matched = matchSelector(this, selector, scope, this.ownerMLDocument.specs);
 			if (matched.matched) {
 				return matched;
+			}
+			// What the stand-in is not known to match may be matched by the original, and the other way round: an unknown
+			// result of the stand-in stands when the original does not match
+			if (matched.unknown) {
+				unknownOfStandIn = matched;
 			}
 		}
 
@@ -4310,6 +4712,10 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 
 		if (_pretender) {
 			this.pretenderContext = _pretender;
+		}
+
+		if (unknownOfStandIn && !matched.matched && !matched.unknown) {
+			return unknownOfStandIn;
 		}
 
 		return matched;
@@ -4348,10 +4754,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 */
 	#sharedWrapper: MLElement<T, O> | null = null;
 
-	#findSharedWrapper(slots: readonly Slot[], as: MLElement<T, O>): MLElement<T, O> | null {
-		const wrappers = slots.map((slot, i) =>
-			this.#createVirtualElement(slot, `${this.uuid}_pretender_slot_${i}`, this.uuid, as),
-		);
+	#findSharedWrapper(wrappers: readonly MLElement<T, O>[]): MLElement<T, O> | null {
 		const [first] = wrappers;
 		if (!first) {
 			return null;
@@ -4366,7 +4769,15 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * `null` takes the namespace this element gives any element.
 	 */
 	#getChildNamespace(name: string | null): NamespaceURI {
-		return getChildNamespace(name, this.#namespaceURI, this._astToken.nodeName);
+		// The name and the `encoding` of this element itself, not of what it pretends to be; a component is no
+		// integration point, whatever its name
+		return getChildNamespace(
+			name,
+			this.#namespaceURI,
+			this.elementType === 'authored' ? null : this._astToken.nodeName,
+			this.getAttributePretended('encoding'),
+			this.ownerMLDocument.integrationPoints,
+		);
 	}
 
 	/**
@@ -4379,10 +4790,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * where no component is involved, the namespace stays what the parser gave, and when
 	 * where the component renders it is unknown.
 	 *
-	 * `getChildNamespace` leaves foreign content only at `foreignObject`, so an element
-	 * re-resolved here does not follow the other integration points (`<mi>`, `<desc>`),
-	 * nor the HTML elements that break out of foreign content in an HTML document (`<div>`
-	 * inside `<svg>`).
+	 * `getChildNamespace` follows the integration points (`foreignObject`, `desc`, `<mi>`,
+	 * `annotation-xml` by its `encoding`), but not the HTML elements that break out of
+	 * foreign content in an HTML document (`<div>` inside `<svg>`).
 	 *
 	 * A component is given no name, so that its own name is not taken for an element:
 	 * `getChildNamespace` compares names in lowercase, so `<Math>` would enter MathML.
@@ -4449,18 +4859,50 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		if (this.elementType === 'html' && this.ownerMLDocument.isNativeTag(this.localName, this.namespaceURI)) {
 			return;
 		}
-		const pretenderConfig = pretenders?.find(option => this.matches(option.selector));
-		const asAttrValue = this.getAttribute('as');
-		const pretenderElement: Pretender['as'] | null =
-			pretenderConfig?.as ??
-			(this.elementType === 'html' || !asAttrValue
-				? null
-				: {
-						element: asAttrValue,
-						inheritAttrs: true,
-					});
+		let pretenderConfig: Pretender | undefined;
+		for (const option of pretenders ?? []) {
+			let state: ReturnType<MLElement<T, O>['matchState']>;
+			try {
+				state = this.matchState(option.selector);
+			} catch (error: unknown) {
+				// An entry that a scan or a file made names the file that declares its component, which is
+				// where the user fixes it. `MLDocument` names the configuration for any other.
+				if (!isFatalError(error) && error instanceof InvalidSelectorError && option.filePath) {
+					throw new ConfigParserError(error.message, { filePath: option.filePath, raw: option.selector });
+				}
+				throw error;
+			}
+			if (state === 'unknown') {
+				// The markup does not say whether this entry applies (`type={t}`, a spread attribute): the element is
+				// neither this one nor one of the entries after it, so it stays a component that no pretender resolved
+				return;
+			}
+			if (state === 'matched') {
+				pretenderConfig = option;
+				break;
+			}
+		}
+		// Without a pretender given for it, a component that has the `as` attribute stands for the element that
+		// it names. That is a guess from one attribute: what is rendered is the element, and nothing of its
+		// attributes is known (`PretenderContextPretender#fromAsAttribute`). Not so for a custom element, which
+		// is the element that it is written as, with the attributes it is written with: its `as` is still what
+		// tells the element, so it is not one of those attributes either.
+		let fromAsAttribute = false;
+		let pretenderElement: Pretender['as'] | null;
+		if (pretenderConfig?.as == null) {
+			const asName = this.elementType === 'html' ? null : this.#readKnownAttrValue('as');
+			if (asName) {
+				fromAsAttribute = this.#computeRendersWhatIsNotKnown();
+				// `as` is what makes the element, never an attribute of it
+				pretenderElement = { element: asName, inheritAttrs: true, elementFromAttr: 'as' };
+			} else {
+				pretenderElement = null;
+			}
+		} else {
+			pretenderElement = pretenderConfig.as;
+		}
 
-		if (pretenderElement == null) {
+		if (pretenderElement === null) {
 			return;
 		}
 
@@ -4471,8 +4913,28 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			nodeName = pretenderElement;
 		} else {
 			nodeName = pretenderElement.element;
+			if (pretenderElement.elementFromAttr !== undefined) {
+				// A value that is not known until it is rendered (`as={tag}`) names no element: the component is not resolved
+				const written = this.#readKnownAttrValue(pretenderElement.elementFromAttr);
+				if (written === null || written === '') {
+					return;
+				}
+				if (written !== undefined) {
+					nodeName = written;
+				}
+			}
 			if (pretenderElement.inheritAttrs) {
-				attributes.push(...this._astToken.attributes);
+				// A name is compared without regard to case, as `@markuplint/pretenders` composes them
+				const fold = (name: string) => name.toLowerCase();
+				const omitted = new Set((pretenderElement.omitInheritedAttrs ?? []).map(name => fold(name)));
+				if (pretenderElement.elementFromAttr !== undefined) {
+					omitted.add(fold(pretenderElement.elementFromAttr));
+				}
+				attributes.push(
+					...this._astToken.attributes.filter(
+						attr => attr.type === 'spread' || !omitted.has(fold(attr.potentialName ?? attr.nodeName)),
+					),
+				);
 			}
 			if (pretenderElement.attrs) {
 				attributes.push(...this.#createPretenderAttrs(pretenderElement.attrs, this.uuid));
@@ -4513,6 +4975,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		as.pretenderContext = {
 			type: 'origin',
 			origin: this,
+			...(fromAsAttribute ? { fromAsAttribute: true as const } : {}),
 		};
 
 		const slotContent =
@@ -4523,7 +4986,21 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			as,
 			aria,
 			...(slotContent ? { slotContent } : {}),
+			...(fromAsAttribute ? { fromAsAttribute: true as const } : {}),
 		};
+	}
+
+	/**
+	 * The value of an attribute that the markup tells: `undefined` when it is not written, `null` when
+	 * its value is known only when it is rendered (`as={tag}`, `as={undefined}`: `MLAttr#isDynamicValue`).
+	 * A literal written as code (`as={"p"}`) is a value.
+	 */
+	#readKnownAttrValue(name: string): string | null | undefined {
+		const attr = this.getAttributeNode(name);
+		if (!attr) {
+			return undefined;
+		}
+		return attr.isDynamicValue ? null : attr.value;
 	}
 
 	/**
@@ -4562,12 +5039,14 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			} else if (value != null && 'fromAttr' in value) {
 				// The attribute of the usage site that the prop is. Vue gives a prop the attribute by the camelCase
 				// of its name (`my-label` and `myLabel` are the prop `myLabel`, and `mylabel` is another),
-				// and the prop declared as `'my-label'` is the same one, so both sides are read so. Elsewhere
-				// the attribute is read as the DOM or the framework reads it (`isNamedBy`).
+				// and the prop declared as `'my-label'` is the same one, so both sides are read so. Of two of them,
+				// the one that the element has is what `getAttributePretended` reads (`findDecidingAttr`).
 				const { fromAttr } = value;
 				const isVue = this.ownerMLDocument.componentNameVariants;
-				const origin = this.#attributes.find(attr =>
-					isVue ? vuePropKey(attr.name) === vuePropKey(fromAttr) : attr.isNamedBy(fromAttr),
+				const origin = findDecidingAttr(
+					this.#attributes,
+					fromAttr,
+					isVue ? attr => vuePropKey(attr.name) === vuePropKey(fromAttr) : undefined,
 				);
 				if (!origin && value.omitIfMissing) {
 					return [];
@@ -4685,7 +5164,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		virtual.resetChildren(toNodeList([]));
 		// Like the pretender element `as`, it stands for this element, so that a report
 		// on it can be moved to where the user wrote the component.
-		virtual.pretenderContext = { type: 'origin', origin: this };
+		virtual.pretenderContext = { type: 'origin', origin: this, declared: true };
 		return virtual;
 	}
 
@@ -4708,10 +5187,36 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			if (slots.length > 1 || !slot) {
 				// The wrapper of each child is unknown, so the children are not validated,
 				// but a slot may still render unknown content (which may be a name).
-				this.#sharedWrapper = this.#findSharedWrapper(slots, as);
+				const wrappers = slots.map((s, i) =>
+					this.#createVirtualElement(s, `${this.uuid}_pretender_slot_${i}`, this.uuid, as),
+				);
+				this.#sharedWrapper = this.#findSharedWrapper(wrappers);
+				// Where the given children go among them is not known: every element the slots declare
+				// is taken to come before them.
+				const slotsDeclared = slots.flatMap((s, i) => {
+					const slotWrapper = wrappers[i];
+					return slotWrapper
+						? [
+								slotWrapper,
+								...(s.contents ?? []).flatMap((entry, j) =>
+									'element' in entry
+										? [
+												this.#createVirtualElement(
+													entry,
+													`${this.uuid}_pretender_slot_${i}_content_${j}`,
+													slotWrapper.uuid,
+													slotWrapper,
+												),
+											]
+										: [],
+								),
+							]
+						: [];
+				});
 				return {
 					wrapper: null,
 					mutable: slots.some(s => s.contents?.some(entry => 'dynamic' in entry) ?? false),
+					declared: { before: slotsDeclared, after: [] },
 					fill: <C>(given: readonly C[]) => given,
 				};
 			}
@@ -4736,8 +5241,21 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				: entry,
 		);
 
+		// The elements the component renders, split at the position of the children given at the usage
+		// site: `fill` puts them at the first `slot` entry, and after every entry when there is none.
+		const slotIndex = entries.findIndex(entry => !(entry instanceof MLElement) && 'slot' in entry);
+		const declaredEntries = entries.filter((entry): entry is MLElement<T, O> => entry instanceof MLElement);
+		const declaredBefore = (slotIndex === -1 ? entries : entries.slice(0, slotIndex)).filter(
+			(entry): entry is MLElement<T, O> => entry instanceof MLElement,
+		);
+		const declaredAfter = declaredEntries.slice(declaredBefore.length);
+
 		return {
 			wrapper,
+			declared: {
+				before: wrapper === as ? declaredBefore : [wrapper, ...declaredBefore],
+				after: declaredAfter,
+			},
 			mutable: entries.some(entry => !(entry instanceof MLElement) && 'dynamic' in entry),
 			fill: <C>(given: readonly C[]) => {
 				const filled: (C | MLElement<T, O>)[] = [];
@@ -4841,7 +5359,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @unsupported
 	 * @implements DOM API: `Element`
-	 * @see https://w3c.github.io/pointerlock/#dom-element-requestpointerlock
+	 * @see https://www.w3.org/TR/pointerlock-2/#dom-element-requestpointerlock
 	 */
 	requestPointerLock(options?: any): Promise<void> {
 		throw new UnexpectedCallError('Not supported "requestPointerLock" method');
@@ -5049,4 +5567,100 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	webkitMatchesSelector(selectors: string): boolean {
 		throw new UnexpectedCallError('Not supported "webkitMatchesSelector" method');
 	}
+}
+
+/**
+ * How many times {@link MLElement.mayHaveAccessibleName} answered with the name as written because the
+ * element was being computed. A computation during which it grew is a partial answer.
+ *
+ * It is module-level on purpose: the computation is synchronous and runs on one thread, and the counter is
+ * compared only across the duration of one call, so only a computation nested in it can move it, which is
+ * what makes the answer partial whichever document or element it belongs to.
+ */
+let everyBranchFallbacks = 0;
+
+/**
+ * The walk of {@link MLElement.hasMutableChildren}. A block that carries a `blockBehavior` is not
+ * mutable itself, but what is written in its branches is as unknown as what is written outside
+ * of it, so the walk goes into it.
+ */
+function hasMutableNodes<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: Iterable<MLChildNode<T, O>>,
+	attr: boolean,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	isMutableSlot: (slot: MLElement<T, O>) => boolean,
+): boolean {
+	for (const child of nodes) {
+		if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+			if (!child.blockBehavior || hasMutableNodes(child.getPureChildNodes(), attr, isMutableSlot)) {
+				return true;
+			}
+			continue;
+		}
+		if (child.is(child.ELEMENT_NODE)) {
+			if (attr && child.hasMutableAttributes()) {
+				return true;
+			}
+			if (attr && child.isUnresolvedComponent()) {
+				return true;
+			}
+			if (child.hasMutableChildren(attr, isMutableSlot)) {
+				return true;
+			}
+			if (child.localName === 'slot' && isMutableSlot(child)) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/**
+ * @param el - An element
+ * @returns Whether its own `contenteditable` or that of the closest ancestor that says so makes it editable (see
+ *   `MLElement#isContentEditable`). An element that is not in the HTML namespace has no `isContentEditable`, which
+ *   `HTMLElement` defines, so it is false there.
+ */
+function isEditable(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<any, any>,
+): boolean {
+	if (el.namespaceURI !== HTML_NAMESPACE) {
+		return false;
+	}
+	let current: MLElement<any, any> | null = el;
+	while (current) {
+		// A component that no pretender resolved renders what the markup does not tell, and its props are not
+		// attributes of the DOM: whether it, or what it holds, is editable is not known
+		if (current.isUnresolvedComponent()) {
+			return false;
+		}
+		const attr = current.namespaceURI === HTML_NAMESPACE ? current.getAttributeNode('contenteditable') : null;
+		// A spread may set `contenteditable` (to `false`), so what the element is is not known: one where the element
+		// has no `contenteditable`, or one after it, which the later attribute overrides it with
+		if (current.hasSpreadAttr) {
+			const attrs = [...current.attributes];
+			const index = attr ? attrs.indexOf(attr) : -1;
+			if (attrs.some((a, i) => a.isSpread === true && (i > index || a.spreadOverridesWritten === true))) {
+				return false;
+			}
+		}
+		if (attr) {
+			if (attr.isDynamicValue) {
+				return false;
+			}
+			// An enumerated attribute: the keyword ASCII case-insensitively
+			const keyword = asciiLowerCase(attr.value);
+			if (keyword === '' || keyword === 'true' || keyword === 'plaintext-only') {
+				return true;
+			}
+			if (keyword === 'false') {
+				return false;
+			}
+		}
+		// The content of a `template` is a tree of its own, which no editing host outside it reaches
+		current = current.treeParentElement;
+	}
+	return false;
 }

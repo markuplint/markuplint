@@ -3,24 +3,27 @@ name: Nightly
 # The tests that a pull request does not run, on `dev`, once a day: the whole suite on Linux with
 # Node.js 24 and 26 (a pull request runs the specs that its change can affect, on Node.js 26 only),
 # the path-sensitive specs on macOS and Windows (`vitest.cross-os.config.ts`), the isolated-env
-# sandboxes with three package managers, and the whole suite on Bun and Deno. When it fails it
-# opens an Issue (or comments on the open one), because nobody reads the run of a schedule; the
-# next run that passes closes the Issue. The Issue is for a person to look at: Bun, Deno and pnpm
-# are `latest` here, so a failure can come from a release of theirs and not from a commit; see
-# `test/isolated-env/CLAUDE.md` for how to tell.
+# sandboxes with three package managers, the whole suite on Bun and Deno, and the build of the
+# `Dockerfile`. When it fails it opens an Issue (or comments on the open one), because nobody reads
+# the run of a schedule; the next run that passes closes the Issue. The Issue is for a person to
+# look at: Bun, Deno and pnpm are `latest` here, so a failure can come from a release of theirs
+# and not from a commit; see `test/isolated-env/CLAUDE.md` for how to tell. The `node` image of
+# the Docker build is a tag, which the comment above the `docker` job explains.
 #
 # A day on which `dev` has not moved since a run that passed is skipped: `prepare` finds that
 # commit in the history of this workflow's own runs, so no state is kept elsewhere. A skipped run
-# says so in its summary and ends green; a commit that failed is tested again the next night, and
-# `force` runs the same commit again at any time. So a green run on the head of `dev` always means
-# that the head passed.
+# says so in its summary and ends green, except that the `docker` job still runs and a skipped run
+# ends red when it fails; a commit that failed is tested again the next night, and `force` runs
+# the same commit again at any time. So a green run on the head of `dev` always means that the
+# head passed.
 #
-# A change to this file is not exercised by the pull request (`scripts/affected-tests` takes
-# `.github/` as unread). Once this file is on `dev`, start the workflow on the branch with
-# `workflow_dispatch` instead (a workflow that is not on `dev` yet cannot be started): a run that
-# is not on `dev` runs every job and reports nothing, as an Issue about a branch would be wrong.
+# A change to this file is not exercised by the pull request: none of its jobs run there, and the
+# only specs a pull request selects for it read the file's text. Once this file is on `dev`, start
+# the workflow on the branch with `workflow_dispatch` instead (a workflow that is not on `dev` yet
+# cannot be started): a run that is not on `dev` runs every job and reports nothing, as an Issue
+# about a branch would be wrong.
 #
-# The cache keys are those of `test.yml` (`website.yml` and `update-html-spec.yml` restore the
+# The cache keys are those of `test.yml` (`website.yml` restores the
 # dependencies' key as well), so a change to one is a reason to look at the others.
 on:
     schedule:
@@ -45,7 +48,10 @@ concurrency:
 
 env:
     NODE_BUILD_VERSION: 26
-    NX_DISABLE_DB: true
+    # See `test.yml`.
+    NX_CACHE_DIRECTORY: .nx/cache
+    NX_DB_NAME: ci
+    NX_MAX_CACHE_SIZE: 200MB
 
 jobs:
     prepare:
@@ -118,20 +124,18 @@ jobs:
         timeout-minutes: 30
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   # SEE: https://github.com/lerna/lerna/issues/2542
                   fetch-depth: '0'
 
             - name: Use Node.js ${{ env.NODE_BUILD_VERSION }}
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ env.NODE_BUILD_VERSION }}
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Get yarn cache directory path
               id: yarn-cache-dir-path
@@ -139,7 +143,7 @@ jobs:
 
             - name: Cache Restore devDependencies
               id: cache-restore-dev-depends
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: |
                       **/node_modules
@@ -153,7 +157,7 @@ jobs:
             # same paths, and a path that differs from this list is a build that is not restored.
             - name: Cache Restore Production
               id: cache-restore-prod
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   lookup-only: true
                   enableCrossOsArchive: true
@@ -174,7 +178,7 @@ jobs:
 
             - name: Cache Save devDependencies
               if: steps.cache-restore-dev-depends.outputs.cache-hit != 'true'
-              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: |
                       **/node_modules
@@ -186,23 +190,14 @@ jobs:
             - name: Cache Restore Nx
               id: cache-restore-nx
               if: steps.cache-restore-prod.outputs.cache-hit != 'true'
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
-                  path: .nx/cache
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/ci-*.db
                   key: nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
                   restore-keys: |
                       nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-
-
-            - name: Reset the Nx cache when it has grown
-              if: steps.cache-restore-prod.outputs.cache-hit != 'true'
-              run: |
-                  if [ -d .nx/cache ]; then
-                      size=$(du -sm .nx/cache | cut -f1)
-                      echo "Nx cache: ${size} MB"
-                      if [ "$size" -gt 1000 ]; then
-                          rm -rf .nx/cache
-                      fi
-                  fi
 
             - name: Build
               if: steps.cache-restore-prod.outputs.cache-hit != 'true'
@@ -211,14 +206,16 @@ jobs:
             # Not saved on an exact hit: the push to `dev` of `test.yml` saves the entry of this commit.
             - name: Cache Save Nx
               if: steps.cache-restore-prod.outputs.cache-hit != 'true' && steps.cache-restore-nx.outputs.cache-hit != 'true'
-              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
-                  path: .nx/cache
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/ci-*.db
                   key: nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
 
             - name: Cache Save Production
               if: steps.cache-restore-prod.outputs.cache-hit != 'true'
-              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   enableCrossOsArchive: true
                   path: |
@@ -245,20 +242,18 @@ jobs:
             matrix:
                 node: [24, 26]
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   # SEE: https://github.com/lerna/lerna/issues/2542
                   fetch-depth: '0'
 
             - name: Use Node.js ${{ matrix.node }}
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ matrix.node }}
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Get yarn cache directory path
               id: yarn-cache-dir-path
@@ -267,7 +262,7 @@ jobs:
             # Nothing else saves the entry of Node.js 24, so this job does, on a miss.
             - name: Cache Restore devDependencies
               id: cache-restore-dev-depends
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: |
                       **/node_modules
@@ -276,7 +271,7 @@ jobs:
 
             - name: Cache Restore Production
               id: cache-restore-prod
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   enableCrossOsArchive: true
                   path: |
@@ -305,7 +300,7 @@ jobs:
 
             - name: Cache Save devDependencies
               if: steps.cache-restore-dev-depends.outputs.cache-hit != 'true'
-              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: |
                       **/node_modules
@@ -319,13 +314,14 @@ jobs:
               if: matrix.node == env.NODE_BUILD_VERSION
               run: yarn test:types
 
+            # `yarn`, not `npx`: see `workflow-vitest-invocation.spec.ts`.
             - name: Test
               uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4
               with:
                   timeout_minutes: 20
                   max_attempts: 3
                   shell: bash
-                  command: npx vitest run
+                  command: yarn vitest run
 
     test-cross-os:
         needs: [prepare, build]
@@ -340,20 +336,18 @@ jobs:
                     - windows-latest
                 node: [24]
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   # SEE: https://github.com/lerna/lerna/issues/2542
                   fetch-depth: '0'
 
             - name: Use Node.js ${{ matrix.node }}
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ matrix.node }}
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Get yarn cache directory path
               id: yarn-cache-dir-path
@@ -361,7 +355,7 @@ jobs:
 
             - name: Cache Restore devDependencies
               id: cache-restore-dev-depends
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: |
                       **/node_modules
@@ -370,7 +364,7 @@ jobs:
 
             - name: Cache Restore Production
               id: cache-restore-prod
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   enableCrossOsArchive: true
                   path: |
@@ -399,20 +393,21 @@ jobs:
 
             - name: Cache Save devDependencies
               if: steps.cache-restore-dev-depends.outputs.cache-hit != 'true'
-              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: |
                       **/node_modules
                       ${{ steps.yarn-cache-dir-path.outputs.dir }}
                   key: dev-depends-modules-${{ matrix.os }}-node${{ matrix.node }}-${{ hashFiles('yarn.lock', '.yarnrc.yml') }}
 
+            # `yarn`, not `npx`: `npx vitest` did not start in Git Bash on Windows (`workflow-vitest-invocation.spec.ts`).
             - name: Test (cross-OS path-sensitive packages)
               uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4
               with:
                   timeout_minutes: 10
                   max_attempts: 2
                   shell: bash
-                  command: npx vitest run --config vitest.cross-os.config.ts
+                  command: yarn vitest run --config vitest.cross-os.config.ts
 
     isolated-env:
         needs: [prepare, build]
@@ -425,27 +420,25 @@ jobs:
                 pm: [npm, yarn, pnpm]
                 env: [esm, ts, ts-config-ts]
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   # SEE: https://github.com/lerna/lerna/issues/2542
                   fetch-depth: '0'
 
             - name: Use Node.js ${{ env.NODE_BUILD_VERSION }}
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ env.NODE_BUILD_VERSION }}
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Get yarn cache directory path
               id: yarn-cache-dir-path
               run: echo "dir=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
 
             - name: Cache Restore devDependencies
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: |
                       **/node_modules
@@ -454,7 +447,7 @@ jobs:
 
             - name: Cache Restore Production
               id: cache-restore-prod
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   enableCrossOsArchive: true
                   path: |
@@ -500,7 +493,7 @@ jobs:
 
             - name: Install pnpm
               if: matrix.pm == 'pnpm'
-              uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+              uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
               with:
                   version: latest # Use latest pnpm version
                   run_install: false
@@ -521,6 +514,17 @@ jobs:
                   echo "Using packageManager from root: $PACKAGE_MANAGER"
                   jq --arg pm "$PACKAGE_MANAGER" '. + {"packageManager": $pm} + {"resolutions": .dependencies}' package.json > tmp.json && mv tmp.json package.json
 
+            # The local packages are listed once, in `dependencies`; pnpm needs them again as
+            # `overrides`. `scripts/isolated-env/overrides.ts` says why they are written here and not
+            # committed, and why only the packages of this repository are written, where Yarn's
+            # `resolutions` above take every entry.
+            - name: Setup pnpm overrides for sandbox
+              if: matrix.pm == 'pnpm'
+              working-directory: ../sandbox/test/isolated-env/${{ matrix.env }}
+              run: |
+                  node --experimental-strip-types ${{ github.workspace }}/scripts/isolated-env/index.ts
+                  cat pnpm-workspace.yaml
+
             - name: Install dependencies
               working-directory: ../sandbox/test/isolated-env/${{ matrix.env }}
               env:
@@ -540,22 +544,20 @@ jobs:
         timeout-minutes: 30
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   fetch-depth: '0'
 
             - name: Use Node.js ${{ env.NODE_BUILD_VERSION }}
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ env.NODE_BUILD_VERSION }}
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Setup Bun
-              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: latest
 
@@ -564,7 +566,7 @@ jobs:
               run: echo "dir=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
 
             - name: Cache Restore devDependencies
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: |
                       **/node_modules
@@ -573,7 +575,7 @@ jobs:
 
             - name: Cache Restore Production
               id: cache-restore-prod
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   enableCrossOsArchive: true
                   path: |
@@ -617,22 +619,20 @@ jobs:
         timeout-minutes: 30
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   fetch-depth: '0'
 
             - name: Use Node.js ${{ env.NODE_BUILD_VERSION }}
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ env.NODE_BUILD_VERSION }}
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Setup Deno
-              uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb # v2
+              uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
               with:
                   deno-version: latest
 
@@ -641,7 +641,7 @@ jobs:
               run: echo "dir=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
 
             - name: Cache Restore devDependencies
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: |
                       **/node_modules
@@ -650,7 +650,7 @@ jobs:
 
             - name: Cache Restore Production
               id: cache-restore-prod
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   enableCrossOsArchive: true
                   path: |
@@ -680,6 +680,39 @@ jobs:
             - name: Test with Deno
               run: deno run -A --unstable-detect-cjs node_modules/vitest/vitest.mjs run
 
+    # The `Dockerfile` builds from the checkout and installs and builds on its own, so this job
+    # needs none of the restored caches of the jobs above: that the image installs and builds is
+    # what it tests. `node` is a tag (`node:26`), so an upstream release of the image can break it
+    # without a commit, as the removal of Yarn from it did. So it runs on a night that `prepare`
+    # skips as well, where the other jobs do not: a failure then makes the run red, which `report`
+    # opens an Issue for, and the next night tests the commit again in full.
+    docker:
+        needs: prepare
+        if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                # The image is built for the architecture of the host, and a Mac with Apple Silicon,
+                # where the build was first reported broken, runs `linux/arm64`.
+                os: [ubuntu-latest, ubuntu-24.04-arm]
+        runs-on: ${{ matrix.os }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            # The script reads the version of the checkout with `node`.
+            - name: Use Node.js ${{ env.NODE_BUILD_VERSION }}
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: ${{ env.NODE_BUILD_VERSION }}
+
+            - name: Build the image
+              run: docker build -t markuplint .
+
+            # What it checks, and why, is in the script, which `test.yml` runs too.
+            - name: Run the image
+              run: bash scripts/docker-smoke.sh markuplint
+
     # Opens an Issue when a job failed, comments on it while it is open, and closes it when the
     # run passes. The Issue is found by the marker on the first line of its body, as in
     # `spec-citation-watch.yml`; a search that fails stops the job, so that a second Issue is never
@@ -689,12 +722,13 @@ jobs:
     report:
         # Every job of this file is in this list: a job that is not does not count toward the verdict,
         # and the Issue would be closed while it is red.
-        needs: [prepare, build, test, test-cross-os, isolated-env, test-bun, test-deno]
+        needs: [prepare, build, test, test-cross-os, isolated-env, test-bun, test-deno, docker]
         # Also when `prepare` itself failed: it has no output then, every job after it is skipped,
         # and a run that is red with no Issue is a night that nobody hears of. Not when the run was
         # cancelled by hand (`!cancelled()`, unlike `always()`), and not for a run that was started
         # on another branch, which `prepare` refuses: it would report on `dev` the commit of that branch.
-        if: ${{ !cancelled() && github.ref == 'refs/heads/dev' && (needs.prepare.outputs.run == 'true' || needs.prepare.result != 'success') }}
+        # Also when `docker` failed on a night that was skipped: it is the one job that runs then.
+        if: ${{ !cancelled() && github.ref == 'refs/heads/dev' && (needs.prepare.outputs.run == 'true' || needs.prepare.result != 'success' || contains(fromJSON('["failure", "cancelled"]'), needs.docker.result)) }}
         timeout-minutes: 15
         runs-on: ubuntu-latest
         permissions:
@@ -702,7 +736,7 @@ jobs:
             issues: write
             actions: read
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   fetch-depth: '0'
 
@@ -764,7 +798,7 @@ jobs:
                           echo "$log"
                           echo '~~~'
                           echo
-                          echo 'The next run that passes closes this Issue. A commit that failed is tested again every night, and each run that fails adds a comment here. A failure of Bun, Deno or pnpm can come from a new release of theirs and not from a commit: see test/isolated-env/CLAUDE.md. To run the same commit again, start the Nightly workflow on dev with force on.'
+                          echo 'The next run that passes closes this Issue. A commit that failed is tested again every night, and each run that fails adds a comment here. A failure of Bun, Deno or pnpm can come from a new release of theirs and not from a commit: see test/isolated-env/CLAUDE.md. A failure of the Docker build can come from a new release of the node image: see the comment above the docker job in .github/workflows/nightly.yml. To run the same commit again, start the Nightly workflow on dev with force on.'
                       } > report.md
 
                       if [ -n "$NUMBER" ]; then

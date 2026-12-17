@@ -3,6 +3,114 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **html-spec:** allow xml:lang on every SVG element and flag externalResourcesRequired obsolete ([c174950](https://github.com/markuplint/markuplint/commit/c1749502966b480b7b5ec72342a39996d3ae1a90)), closes [#5194](https://github.com/markuplint/markuplint/issues/5194) [#5195](https://github.com/markuplint/markuplint/issues/5195)
+* **html-spec:** bound min by max and mark media as ignored on SVG animations ([5e41751](https://github.com/markuplint/markuplint/commit/5e417511888c4ce24fce8d379422dfb8f98be96a)), closes [#5233](https://github.com/markuplint/markuplint/issues/5233) [#5234](https://github.com/markuplint/markuplint/issues/5234)
+* **html-spec:** cite each attribute's own definition ([3e16114](https://github.com/markuplint/markuplint/commit/3e1611473426bc1c6564d626335db29ee0f5f098)), closes [#5182](https://github.com/markuplint/markuplint/issues/5182)
+* **html-spec:** correct edgeMode, xml:space and the SVG animation timing attributes ([37fe1a0](https://github.com/markuplint/markuplint/commit/37fe1a0b62915223656f10c954a63cecc65fd91f)), closes [#5209](https://github.com/markuplint/markuplint/issues/5209) [#5211](https://github.com/markuplint/markuplint/issues/5211) [#5210](https://github.com/markuplint/markuplint/issues/5210)
+* **html-spec:** flag the svg discard element as obsolete ([162040d](https://github.com/markuplint/markuplint/commit/162040d7333ceaf38d14a3fe062e658b46d25479)), closes [#5184](https://github.com/markuplint/markuplint/issues/5184)
+* **html-spec:** follow the HTML Standard for the sandbox keywords of iframe ([0a50c7d](https://github.com/markuplint/markuplint/commit/0a50c7dfa4ba110e7d5e2e8ab054a32e418dccc4)), closes [whatwg/html#7468](https://github.com/whatwg/html/issues/7468) [#5181](https://github.com/markuplint/markuplint/issues/5181)
+* **html-spec:** mark actiontype and selection of maction as standard ([fa21f9d](https://github.com/markuplint/markuplint/commit/fa21f9deefd01ac6b8767e5e2c3fcd18f58c60ec)), closes [#5156](https://github.com/markuplint/markuplint/issues/5156)
+* **html-spec:** match an HTML attribute to its BCD key ASCII case-insensitively ([09666ab](https://github.com/markuplint/markuplint/commit/09666ab1872bc208613e5d013899de5df49df9c8))
+* **html-spec:** match the XML keyword values of SVG in their letter case ([df8fc44](https://github.com/markuplint/markuplint/commit/df8fc44a0a98dd0bdb35c2b9b4e5274359a3f2d3)), closes [#5186](https://github.com/markuplint/markuplint/issues/5186)
+* **html-spec:** name the animate element of the content model of stop with the namespace separator ([7a94267](https://github.com/markuplint/markuplint/commit/7a94267b5e5b951a16e82f4a9f408369bef54eb7))
+
+### Features
+
+* add the onfencedtreeclick event handler attribute ([757bb3c](https://github.com/markuplint/markuplint/commit/757bb3cf9d8b882f2b5b7798e4e0d2e5e0042331))
+* **html-spec:** add no-composite to feBlend ([a981f8c](https://github.com/markuplint/markuplint/commit/a981f8c1549b2bf81befbd6e2263e85a849aec10)), closes [#5154](https://github.com/markuplint/markuplint/issues/5154)
+* **html-spec:** add the connectionallowlist attribute of iframe ([82d3180](https://github.com/markuplint/markuplint/commit/82d3180beb362d429f5f40d4558b0010e114ed29)), closes [#5155](https://github.com/markuplint/markuplint/issues/5155)
+* **html-spec:** add the csp attribute of iframe ([ba79459](https://github.com/markuplint/markuplint/commit/ba79459ab9a4cfe9f3bc7d5b0d820f662d3810cd)), closes [#5157](https://github.com/markuplint/markuplint/issues/5157)
+* **html-spec:** add the fencedframe element ([283fe91](https://github.com/markuplint/markuplint/commit/283fe91d13a108a85252d74dd8bb741a2d7e7a48)), closes [#5151](https://github.com/markuplint/markuplint/issues/5151)
+* **html-spec:** add the geolocation, camera, microphone and usermedia elements ([2518b80](https://github.com/markuplint/markuplint/commit/2518b806ca842fad692c5a3ae7717c73ad884bad)), closes [#5148](https://github.com/markuplint/markuplint/issues/5148)
+* **html-spec:** add the install element ([160959d](https://github.com/markuplint/markuplint/commit/160959d56fd1d355218ac53adce692a7c5356cd7)), closes [#5149](https://github.com/markuplint/markuplint/issues/5149)
+* **html-spec:** add the model element ([965d918](https://github.com/markuplint/markuplint/commit/965d9181a6894b1a3ce027b8b6a73dd80e919afc)), closes [#5150](https://github.com/markuplint/markuplint/issues/5150)
+* **html-spec:** add the SVG 1.1 elements that SVG 2 removed, flagged obsolete ([140928a](https://github.com/markuplint/markuplint/commit/140928ac850cc658e648aeb63b42ec3eddd74601)), closes [#5152](https://github.com/markuplint/markuplint/issues/5152)
+
+
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+### Bug Fixes
+
+* **html-spec:** cite the maintained SVG drafts at w3c.github.io/svgwg ([7a363da](https://github.com/markuplint/markuplint/commit/7a363dab9c0a870b678dcb26b49e5b9b18df19ea)), closes [#5056](https://github.com/markuplint/markuplint/issues/5056)
+* **html-spec:** flag the SVG presentation attributes and leave fill of animate to its animation ([ee8d559](https://github.com/markuplint/markuplint/commit/ee8d5598cf16d7c0eea2d9f2c2b02eaf8a613e0e)), closes [#5094](https://github.com/markuplint/markuplint/issues/5094)
+* **html-spec:** follow SVG 2 where the 60 sections of the moved citations differ from the data ([beb9088](https://github.com/markuplint/markuplint/commit/beb90885c8a53e14bd9e32445878fcf56362329c)), closes [#5067](https://github.com/markuplint/markuplint/issues/5067)
+
+### Features
+
+* **html-spec:** add referrerpolicy to the SVG image and script elements ([35aa52c](https://github.com/markuplint/markuplint/commit/35aa52c300d8dca038505ffd0dcaaa9465dc9bce)), closes [#5045](https://github.com/markuplint/markuplint/issues/5045) [#4788](https://github.com/markuplint/markuplint/issues/4788)
+* **html-spec:** align customizable select content models with HTML LS ([d9e574a](https://github.com/markuplint/markuplint/commit/d9e574a8e6739f0fc783a66574203472e093bc53))
+
+
+# [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
+
+**Note:** Version bump only for package @markuplint/html-spec
+
+
+
+
+
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **html-spec:** cite the section that defines each element on the first line of its source ([56022c1](https://github.com/markuplint/markuplint/commit/56022c1e92b6ec23ef6de086f4b20d8f5557b475))
+* **html-spec:** do not require aria-valuemin / aria-valuemax of separator in ARIA 1.1 ([1091f14](https://github.com/markuplint/markuplint/commit/1091f14c1641f721c27db563277bc1beae780521)), closes [#4946](https://github.com/markuplint/markuplint/issues/4946)
+* **html-spec:** extract the contenteditable row of ARIA in HTML ([912988b](https://github.com/markuplint/markuplint/commit/912988b69afa31cb92b50c823e39d032269d4fa0)), closes [#3896](https://github.com/markuplint/markuplint/issues/3896)
+* **html-spec:** flag async and defer of the SVG script element as non-standard ([0beb553](https://github.com/markuplint/markuplint/commit/0beb5535bf215482c1148d1f3cd5ff93ba91346d)), closes [#3961](https://github.com/markuplint/markuplint/issues/3961) [#4678](https://github.com/markuplint/markuplint/issues/4678)
+* **html-spec:** follow the HTML Standard for switch, for, fetchpriority and privateToken ([ce4bfb8](https://github.com/markuplint/markuplint/commit/ce4bfb8708ede1b3d6cc1657155a4605b688675c))
+* **html-spec:** give SVG and MathML elements the attributes of any element, not those of HTML ([96af7d8](https://github.com/markuplint/markuplint/commit/96af7d8ad8b67d6d03f7b155542003f31a9bf3eb))
+* **html-spec:** leave an attributes value that is not an object as it is ([2c4eee6](https://github.com/markuplint/markuplint/commit/2c4eee6987dead742d913bb57792b4de5fd897a7))
+* **html-spec:** make the content model of svg:script the character data that SVG 2 says ([151c032](https://github.com/markuplint/markuplint/commit/151c032acfda55c8877f3de028f5f70c654ed7dd))
+* **rules:** read an escaped auto in sizes as auto and disallow auto in imagesizes ([9c89fd5](https://github.com/markuplint/markuplint/commit/9c89fd5c3536618249990975363503fcb11de0c6))
+
+### Features
+
+* compare the index of the HTML Standard with the data in the spec citation watch ([5bc33ce](https://github.com/markuplint/markuplint/commit/5bc33ce591cd25817cba68be2a711bbc153f5587)), closes [#4817](https://github.com/markuplint/markuplint/issues/4817)
+* **html-spec:** add the customelementregistry global attribute ([032fcbe](https://github.com/markuplint/markuplint/commit/032fcbe9b24df6ac013109f8288f083f9df48f85))
+* **html-spec:** add the MathML a element ([a87d565](https://github.com/markuplint/markuplint/commit/a87d5653369d9160c90d3bafdb8dda0209846fc8)), closes [#4726](https://github.com/markuplint/markuplint/issues/4726)
+* **html-spec:** write the attribute names in the sources instead of taking them from MDN ([22fd97f](https://github.com/markuplint/markuplint/commit/22fd97fb2af2d928749aaa0c0770c6c175371fed)), closes [#4678](https://github.com/markuplint/markuplint/issues/4678)
+* **html-spec:** write the flags of the specifications, read the others from BCD ([3d60fe2](https://github.com/markuplint/markuplint/commit/3d60fe2987c533b1051c597d1f7db6c44cd9f210))
+
+### Performance Improvements
+
+* **html-spec:** stop shipping the descriptions copied from MDN and the W3C ([a08a10c](https://github.com/markuplint/markuplint/commit/a08a10ce36d8052b6eada034233293de251f9b27))
+
+
+## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
+
+**Note:** Version bump only for package @markuplint/html-spec
+
+
+
+
+
+# [5.6.0](https://github.com/markuplint/markuplint/compare/v5.5.0...v5.6.0) (2026-11-12)
+
+### Bug Fixes
+
+* do not report an area element that has no parent node in the file ([916a166](https://github.com/markuplint/markuplint/commit/916a166916e4efd5292402abcd293927605ff799)), closes [#4528](https://github.com/markuplint/markuplint/issues/4528)
+
+
+# [5.5.0](https://github.com/markuplint/markuplint/compare/v5.4.0...v5.5.0) (2026-11-10)
+
+### Bug Fixes
+
+* **html-spec:** accept as="text" on a modulepreload link ([7bf13ab](https://github.com/markuplint/markuplint/commit/7bf13ab3770c9e8579d758ab105fbad090734c2d)), closes [#4495](https://github.com/markuplint/markuplint/issues/4495) [#4483](https://github.com/markuplint/markuplint/issues/4483)
+* **html-spec:** accept the empty string and a comma-separated email list as attribute values ([858c9a9](https://github.com/markuplint/markuplint/commit/858c9a9897ea7bb52af11a98e1735c4973674612)), closes [#4490](https://github.com/markuplint/markuplint/issues/4490)
+* **html-spec:** allow script-supporting elements in table sections, colgroup and dl ([197176a](https://github.com/markuplint/markuplint/commit/197176a7aae805e2949f9b96c6a27f39d478d261)), closes [#3591](https://github.com/markuplint/markuplint/issues/3591) [#4492](https://github.com/markuplint/markuplint/issues/4492)
+* **html-spec:** allow sizes="auto" on a lazily loaded img without srcset ([dd583ed](https://github.com/markuplint/markuplint/commit/dd583edf138b8940b6bcb059d48073355c636d78)), closes [#4481](https://github.com/markuplint/markuplint/issues/4481)
+* **html-spec:** allow style as the first child where flow content is expected ([7e89da2](https://github.com/markuplint/markuplint/commit/7e89da2ee4d29404c165323124fdcba767dc30f6)), closes [#4475](https://github.com/markuplint/markuplint/issues/4475)
+* **html-spec:** follow the canvas content model and the display size of select ([56c607a](https://github.com/markuplint/markuplint/commit/56c607aa3a87d7c6ba9d79347df4d1d005b83831))
+* **html-spec:** make the content of the svg discard element zero or more ([5c2d36b](https://github.com/markuplint/markuplint/commit/5c2d36be381f01c9bfa100667375fd8d4173cd95))
+* **html-spec:** scrape deprecated roles and properties regardless of the marker wording ([4d0acc2](https://github.com/markuplint/markuplint/commit/4d0acc2e233982db006c44deaad572724010dde8)), closes [#4385](https://github.com/markuplint/markuplint/issues/4385)
+* **html-spec:** stop citing MDN pages that do not exist and report fetch problems ([0b8298f](https://github.com/markuplint/markuplint/commit/0b8298f6a188afa0ea660ad2d0fba01e39248c02))
+* report a main element that is not hierarchically correct ([b44c936](https://github.com/markuplint/markuplint/commit/b44c936cf2e40c8142f88fe6b503af6f437cd341))
+
+
 # [5.4.0](https://github.com/markuplint/markuplint/compare/v5.3.0...v5.4.0) (2026-10-29)
 
 **Note:** Version bump only for package @markuplint/html-spec

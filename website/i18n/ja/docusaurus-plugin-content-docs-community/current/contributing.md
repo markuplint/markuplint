@@ -23,7 +23,7 @@
 - Node.js v24以降
 - Yarn
 
-リポジトリをクローンした後、[Docker](https://github.com/markuplint/markuplint/blob/main/Dockerfile)からのインストールも可能です。
+リポジトリをクローンした後、これらをインストールせずに、そのリポジトリからビルドした markuplint を Docker で実行することも可能です。[Dockerfile](https://github.com/markuplint/markuplint/blob/dev/Dockerfile)が CLI をイメージとしてビルドします。
 
 コードを書いた際は、次のことをお願いしています。
 

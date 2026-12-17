@@ -1,4 +1,4 @@
-// https://svgwg.org/specs/animations/#MPathElement
+// https://w3c.github.io/svgwg/specs/animations/#MPathElement
 // https://www.w3.org/TR/svg-aam/#role-map-mpath
 {
 	"contentModel": {
@@ -9,11 +9,26 @@
 		]
 	},
 	"globalAttrs": {
-		"#SVGCoreAttrs": ["id", "tabindex", "autofocus", "lang", "xml:space", "class", "style"],
-		"#GlobalEventAttrs": true
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
+		"#GlobalEventAttrs": true,
+		"#XLinkAttrs": ["xlink:href"]
 	},
 	"attributes": {
-		// https://svgwg.org/specs/animations/#MPathElementHrefAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#MPathElementHrefAttribute
 		"href": {
 			"type": "URL"
 		}

@@ -127,6 +127,14 @@ export type PretenderContextPretender<
 	readonly aria?: PretenderARIA;
 
 	/**
+	 * `true` when no pretender is given for the component and the `as` attribute written at the usage
+	 * site makes it stand for an element (`<Text as="p">`). The name of the element is what the
+	 * component renders, and nothing else of it is known: its props may be consumed instead of
+	 * passed on (`MLAttr#mayBeConsumed`), and it may set attributes of its own.
+	 */
+	readonly fromAsAttribute?: true;
+
+	/**
 	 * Present only when the pretender describes what the component renders around
 	 * its children (`contents`, or exactly-one/multiple `slots` wrappers).
 	 * Absent means the children given at the usage site are the whole content of
@@ -164,6 +172,21 @@ export type PretenderSlotContent<
 	readonly mutable: boolean;
 
 	/**
+	 * The elements the pretender declares: the slot wrappers and the static entries of `contents`,
+	 * as virtual elements, in the order they are rendered. They are in no `nodeList`, so a lookup of
+	 * the tree reads them through this (`getPretenderDeclaredElements`).
+	 *
+	 * `before` is what comes before the children given at the usage site, and `after` what comes
+	 * after them. The children are placed at the first `{ slot: true }` entry, or after every entry
+	 * when there is none; with several slots, where they go is not known and every element is in
+	 * `before`.
+	 */
+	readonly declared: {
+		readonly before: readonly N[];
+		readonly after: readonly N[];
+	};
+
+	/**
 	 * Builds the children of {@link wrapper} from the nodes given at the usage
 	 * site: the static entries of `contents` as virtual elements, with the given
 	 * nodes placed at the slot position (appended when there is no slot entry).
@@ -187,6 +210,17 @@ export type PretenderContextPretended<
 > = {
 	readonly type: 'origin';
 	readonly origin: N;
+
+	/**
+	 * `true` for the element that {@link PretenderContextPretender.fromAsAttribute} makes.
+	 */
+	readonly fromAsAttribute?: true;
+
+	/**
+	 * `true` for a slot wrapper or an entry of `contents` that the pretender declares
+	 * (`PretenderSlotContent#declared`), and not for the element `as` that stands for the pretended element.
+	 */
+	readonly declared?: true;
 };
 
 /**
@@ -224,5 +258,17 @@ export type UnknownAccessibilityProperties = {
  */
 export type AccessibilityProperty = {
 	value: string | null;
+	/** Whether the role requires it of this element (`ARIARequiredState.required` of `@markuplint/ml-spec`) */
 	required: boolean;
+	/**
+	 * Present, only together with `required: true`, when the element itself satisfies the requirement (its implicit
+	 * role, or a native attribute in its place), so that the author need not write it
+	 * (`ARIARequiredState.satisfiedByElement`). Its absence says nothing of a property that is not required.
+	 */
+	satisfiedByElement?: true;
+	/**
+	 * Where `value` comes from: an `aria-*` attribute, a native attribute in its place, or the default (the default of
+	 * the property, or the implicit value of the role), which the author did not write
+	 */
+	from: 'default' | 'html-attr' | 'aria-attr';
 };

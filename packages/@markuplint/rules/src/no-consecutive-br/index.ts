@@ -10,6 +10,8 @@ export default createRule({
 
 		for (const br of brList) {
 			let next = br.nextSibling;
+			// Any white space, a no-break space (`&nbsp;`) and an ideographic space included: what the rule looks for is
+			// a blank line made of `br`, which such a space does not fill
 			while (next && next.is(next.TEXT_NODE) && !next.nodeValue?.trim()) {
 				next = next.nextSibling;
 			}

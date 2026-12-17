@@ -1,30 +1,125 @@
-// https://svgwg.org/specs/animations/#DiscardElement
+// https://www.w3.org/TR/SVGTiny12/struct.html#DiscardElement
+// SVG Tiny 1.2 is the only specification that defines the `discard` element, and the browsers that shipped it have
+// removed it (BCD `api.SVGDiscardElement`: Chrome 81, Firefox 139; never Safari). The data takes it as the elements
+// that SVG 2 removed: obsolete, with any content and role, and the attributes of SVG 2 for every element in addition
+// to the ones SVG Tiny 1.2 gives it, so that no rule but `no-obsolete-element` reports it from a definition that no
+// current SVG specification has (the attributes keep the flags the data gives them everywhere: `xml:base`, `xlink:*`).
 {
+	// https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+	//
+	// > Moved the ‘discard’ element to the split-out SVG Animations module.
+	//
+	// SVG Animations, the module it names, does not define the element: the word `discard` does not occur in the
+	// editor's draft of SVG Animations Level 2 (checked 2026-12-15). If it comes to define it, the flag goes.
+	"obsolete": true,
 	"contentModel": {
-		"contents": [
-			{
-				"require": [":model(SVGDescriptive)", "svg|script"]
-			}
-		]
+		"contents": true
 	},
 	"globalAttrs": {
+		"#GlobalEventAttrs": true,
 		"#ARIAAttrs": true,
-		"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
-		"#SVGCoreAttrs": ["id", "tabindex", "autofocus", "lang", "xml:space", "class", "style"]
+		"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage", "requiredFeatures"],
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"xml:lang",
+			"xml:base",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
+		"#XLinkAttrs": [
+			"xlink:href",
+			"xlink:title",
+			"xlink:type",
+			"xlink:role",
+			"xlink:arcrole",
+			"xlink:show",
+			"xlink:actuate"
+		]
 	},
 	"attributes": {
-		// https://svgwg.org/specs/animations/#DiscardElementBeginAttribute
+		// https://www.w3.org/TR/SVGTiny12/struct.html#DiscardElementBeginAttribute
 		"begin": {
 			"type": "<begin-value-list>",
 			"defaultValue": "0s"
 		},
-		// https://svgwg.org/specs/animations/#DiscardElementHrefAttribute
+		// https://www.w3.org/TR/SVGTiny12/struct.html#DiscardElementHrefAttribute
 		"href": {
 			"type": "URL"
+		},
+		// https://www.w3.org/TR/SVGTiny12/struct.html#Core.attrib
+		//
+		// > attributes are available on all elements defined by SVG Tiny 1.2
+		"xml:id": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVGTiny12/struct.html#Core.attrib
+		//
+		// > attributes are available on all elements defined by SVG Tiny 1.2
+		"about": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVGTiny12/struct.html#Core.attrib
+		//
+		// > attributes are available on all elements defined by SVG Tiny 1.2
+		"content": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVGTiny12/struct.html#Core.attrib
+		//
+		// > attributes are available on all elements defined by SVG Tiny 1.2
+		"datatype": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVGTiny12/struct.html#Core.attrib
+		//
+		// > attributes are available on all elements defined by SVG Tiny 1.2
+		"property": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVGTiny12/struct.html#Core.attrib
+		//
+		// > attributes are available on all elements defined by SVG Tiny 1.2
+		"rel": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVGTiny12/struct.html#Core.attrib
+		//
+		// > attributes are available on all elements defined by SVG Tiny 1.2
+		"resource": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVGTiny12/struct.html#Core.attrib
+		//
+		// > attributes are available on all elements defined by SVG Tiny 1.2
+		"rev": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVGTiny12/struct.html#Core.attrib
+		//
+		// > attributes are available on all elements defined by SVG Tiny 1.2
+		"typeof": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVGTiny12/struct.html#RequiredFontsAttribute
+		"requiredFonts": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVGTiny12/struct.html#RequiredFormatsAttribute
+		"requiredFormats": {
+			"type": "Any"
 		}
 	},
 	"aria": {
-		"implicitRole": false,
-		"permittedRoles": false
+		"permittedRoles": true,
+		"implicitRole": false
 	}
 }

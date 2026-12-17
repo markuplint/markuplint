@@ -559,8 +559,8 @@ describe('#3900 config-error does not accumulate across setCode', () => {
 
 describe('#4064 setCode re-resolves the pretenders that depend on the source', () => {
 	// Each page renders a component directly inside <ul>, so permitted-contents
-	// names the element the component resolves to — or the component itself
-	// when it is unresolved. That name is what tells the states apart.
+	// names the element the component resolves to, and says nothing of a component
+	// that is unresolved. Whether that name is there is what tells the states apart.
 	const disallowedIn = (violations: readonly Violation[] | undefined, name: string) =>
 		(violations ?? []).some(v => v.ruleId === 'permitted-contents' && v.message.includes(name));
 
@@ -599,7 +599,7 @@ describe('#4064 setCode re-resolves the pretenders that depend on the source', (
 		const { engine } = await createEngine(tmpDir, withoutImport, { auto: true });
 
 		const unresolved = await engine.exec();
-		expect(disallowedIn(unresolved?.violations, 'Child')).toBe(true);
+		expect(disallowedIn(unresolved?.violations, 'Child')).toBe(false);
 		expect(disallowedIn(unresolved?.violations, 'button')).toBe(false);
 
 		await engine.setCode(withImport);
@@ -609,7 +609,7 @@ describe('#4064 setCode re-resolves the pretenders that depend on the source', (
 
 		await engine.setCode(withoutImport);
 		const unresolvedAgain = await engine.exec();
-		expect(disallowedIn(unresolvedAgain?.violations, 'Child')).toBe(true);
+		expect(disallowedIn(unresolvedAgain?.violations, 'Child')).toBe(false);
 		expect(disallowedIn(unresolvedAgain?.violations, 'button')).toBe(false);
 	});
 
@@ -1634,6 +1634,53 @@ describe('debug option of the constructor', () => {
 		new MLEngine(file!, { noSearchConfig: true, config: {} });
 
 		expect(debug.enabled('markuplint-cli')).toBe(false);
+	});
+});
+
+describe('the debug output of the resolved schemas', () => {
+	const logged: string[] = [];
+	const originalLog = debug.log;
+
+	beforeEach(() => {
+		logged.length = 0;
+		debug.log = (...args: unknown[]) => {
+			logged.push(args.join(' '));
+		};
+	});
+
+	afterEach(() => {
+		debug.log = originalLog;
+		debug.disable();
+	});
+
+	it('names the HTML Standard instead of dumping its data, and dumps the schemas that follow it', async () => {
+		debug.disable();
+		const file = await MLEngine.toMLFile({ sourceCode: '<div></div>', name: 'a.tsx' });
+		const engine = new MLEngine(file!, {
+			debug: true,
+			noSearchConfig: true,
+			config: { parser: { '\\.tsx$': '@markuplint/jsx-parser' }, specs: { '\\.tsx$': '@markuplint/react-spec' } },
+		});
+
+		await engine.exec();
+
+		const schemas = logged.filter(line => line.includes('Resolved schemas:'));
+		expect(schemas).toHaveLength(2);
+		expect(schemas[0]).toContain('Resolved schemas: HTML Standard');
+		expect(schemas[1]).not.toContain('HTML Standard');
+		expect(schemas[1]).toContain('Resolved schemas:');
+	});
+
+	it('names only the HTML Standard when no spec follows it', async () => {
+		debug.disable();
+		const file = await MLEngine.toMLFile({ sourceCode: '<div></div>', name: 'a.html' });
+		const engine = new MLEngine(file!, { debug: true, noSearchConfig: true, config: {} });
+
+		await engine.exec();
+
+		const schemas = logged.filter(line => line.includes('Resolved schemas:'));
+		expect(schemas).toHaveLength(1);
+		expect(schemas[0]).toContain('Resolved schemas: HTML Standard');
 	});
 });
 

@@ -51,10 +51,13 @@ Generated TypeScript types (do not edit directly):
 - Focusable Area Algorithm (`src/algorithm/html/may-be-focusable.ts`)
 - Interactive Content classification
 - Content Model validation (`src/algorithm/html/get-content-model.ts`)
+- Computed Heading Level / Offset (`src/algorithm/html/computed-heading-level.ts`)
+- The heading levels an element may have when the markup does not tell a `headingoffset` or `headingreset` (known only at run time, set by a spread attribute or a component, or above a file that is a part of a page; `getPossibleHeadingLevels`, same file), and the levels that two headings of a tree may have together, where an offset above both is one value for both (`getPossibleHeadingLevelPairs`, same file)
 
 **DOM Tree Algorithms**:
 
 - Parent element in a tree and in the accessibility tree (`getTreeParentElement`, `getComposedParentElement`, `isShadowRoot` in `src/algorithm/dom/tree-boundary.ts`)
+- Whether a tree may hold an element whose `id` the markup does not tell (`hasElementOfUnknownId` in `src/algorithm/dom/has-unknown-id.ts`), and whether an `aria-labelledby` may refer to such an element (`labelledbyMayReferToUnknownId`, same file)
 
 **WAI-ARIA Specification Algorithms**:
 
@@ -62,6 +65,7 @@ Generated TypeScript types (do not edit directly):
 - **Role Computation** - Explicit/implicit role resolution with conflict handling (`src/algorithm/aria/get-computed-role.ts`)
 - **Accessibility Tree Computation** - Element inclusion/exclusion logic (`src/algorithm/aria/is-exposed.ts`)
 - **ARIA Property Computation** - Attribute value resolution with HTML equivalents (`src/algorithm/aria/get-computed-aria-props.ts`)
+- **Required State Resolution** - Whether a role requires a property of an element and whether the element satisfies it, shared by the accessibility properties and the rules (`src/algorithm/aria/required-state.ts`)
 - **Required Context Validation** - Composite role validation (`src/algorithm/aria/has-required-owned-elements.ts`)
 
 **Specification Integration**:
@@ -87,7 +91,7 @@ Generated TypeScript types (do not edit directly):
 
 - **Spec Resolution**: `getSpecByTagName`, `getAttrSpecs`, `getRoleSpec`
 - **Content Model Utilities**: `getContentModel`, `isPalpableElements`, `isVoidElement`
-- **ARIA Utilities**: `getAria`, `getPermittedRoles`, `hasRequiredOwnedElements`
+- **ARIA Utilities**: `getARIA`, `getARIARequiredStates`, `getPermittedRoles`, `hasRequiredOwnedElements`, `isValidAriaValue`, `isValidAriaValueType`
 - **Accessibility Utilities**: `getAccname`, `isExposed`, `mayBeFocusable`
 - **Schema Utilities**: `schemaToSpec`, `resolveNamespace`, `validateAriaVersion`
 - **Framework Extension**: Merges base HTML specs with framework-specific extensions
@@ -100,7 +104,7 @@ Generated TypeScript types (do not edit directly):
 
 - **Built output**: `index.json` (48K+ lines, consolidated specification data)
 - **Sources**: `src/spec-*.json` (individual element specifications)
-- **Build process**: `build.ts` → `generator/` scripts → enriched with MDN/W3C data
+- **Build process**: `build.ts` → `generator/` scripts → enriched with W3C ARIA data and `@mdn/browser-compat-data`
 
 **@markuplint/ml-spec** (this package) provides:
 

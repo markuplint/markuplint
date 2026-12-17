@@ -1,6 +1,5 @@
-// https://developer.mozilla.org/en-US/docs/Web/MathML/Reference/Element/maction
+// https://w3c.github.io/mathml/#presm_maction
 {
-	"deprecated": true,
 	"contentModel": {
 		"contents": [
 			{
@@ -20,15 +19,29 @@
 		"#MathMLGlobalAttrs": true
 	},
 	"attributes": {
-		// https://developer.mozilla.org/en-US/docs/Web/MathML/Reference/Element/maction
+		// https://w3c.github.io/mathml/#presm_maction_att
+		//
+		// > The <maction> element accepts the attributes described in Global Attributes as well as the following attributes:
+		//
+		// > This specification does not define any observable behavior that is specific to the actiontype and selection attributes.
+		//
+		// > <maction> is implemented for compatibility with full MathML.
+		// @see https://www.w3.org/TR/mathml-core/#enlivening-expressions
+		//
+		// BCD has `actiontype` and `selection` off the standards track, which MathML Core contradicts by defining them,
+		// so they are not `nonStandard`. BCD's `deprecated` stays: MathML Core keeps them for compatibility with full
+		// MathML and defines no behavior for them.
 		"actiontype": {
 			"type": "Any",
-			"deprecated": true
+			"nonStandard": false
 		},
-		// https://developer.mozilla.org/en-US/docs/Web/MathML/Reference/Element/maction
+		// https://w3c.github.io/mathml/#presm_maction_att
+		// @see https://www.w3.org/TR/mathml-core/#enlivening-expressions
+		//
+		// The flags as for `actiontype`, for the same reason.
 		"selection": {
 			"type": "Any",
-			"deprecated": true
+			"nonStandard": false
 		}
 	},
 	"aria": {

@@ -1,11 +1,19 @@
+import type { Translator } from '@markuplint/i18n';
 import type { PlainData } from '@markuplint/ml-config';
 import type { Element, RuleConfigValue, Document } from '@markuplint/ml-core';
 import type { ComputedRole } from '@markuplint/ml-spec';
 
-import { createRule, getComputedRole } from '@markuplint/ml-core';
+import { createRule, expandConditionalBlocks, getComputedRole } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION, isExposed } from '@markuplint/ml-spec';
+import { hasText, splitOnAsciiWhitespace } from '@markuplint/shared';
 
-import { accnameMayBeMutable, getElementByIdInTree, getOwnedLabel } from '../helpers.js';
+import {
+	accnameMayBeMutable,
+	getElementByIdInTree,
+	getOwnedLabel,
+	labelledbyTargetGivesKnownText,
+	textContentOfEveryBranch,
+} from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -13,6 +21,19 @@ type NamingSource = {
 	readonly label: string;
 };
 
+/**
+ * Labels are names (shown as written, `{n*}`) except `content`, which is a word and is translated.
+ */
+function showLabel(t: Translator, label: string) {
+	return label === 'content' ? t('content') : label;
+}
+
+/**
+ * An `aria-labelledby` is a naming source only when a reference gives a text that is known and not empty
+ * (`labelledbyTargetGivesKnownText`): a reference to an element with no text gives no name, and one to an
+ * element whose text is not known (an element that a pretender declares, which has no content declared, or
+ * one with content that is rendered later) may or may not, so neither is counted.
+ */
 export default createRule({
 	meta,
 	defaultSeverity: 'warning',
@@ -48,7 +69,11 @@ export default createRule({
 				for (const loser of overridden) {
 					report({
 						scope: el,
-						message: t('The accessible name from "{0*}" overrides "{1*}"', winner.label, loser.label),
+						message: t(
+							'The accessible name from "{0*}" overrides "{1*}"',
+							showLabel(t, winner.label),
+							showLabel(t, loser.label),
+						),
 					});
 				}
 			}
@@ -85,23 +110,26 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	// Known limitation: step 2C (Embedded Control) is not modeled, so a self-referencing
 	// textbox, combobox, listbox or range is treated like any other element.
 	const ariaLabelledbyAttr = el.getAttributeNode('aria-labelledby');
-	const ariaLabelledby = ariaLabelledbyAttr?.value;
-	if (ariaLabelledbyAttr && ariaLabelledby && ariaLabelledby.trim()) {
-		const ids = ariaLabelledby.trim().split(/\s+/);
+	const ids = splitOnAsciiWhitespace(ariaLabelledbyAttr?.value ?? '');
+	if (ariaLabelledbyAttr && ids.length > 0) {
 		// An IDREF resolves to the first element with that id, so with duplicate ids a
 		// reference only counts as self-referencing when this element is that first match.
-		const isSelfReferencing = ids.some(
-			id => getElementByIdInTree(el, id, ariaLabelledbyAttr.isExpressionValue) === el,
-		);
-		const hasResolvableId = ids.some(id => getElementByIdInTree(el, id, ariaLabelledbyAttr.isExpressionValue));
-		if (hasResolvableId && !isSelfReferencing) {
+		const isSelfReferencing = ids.some(id => getElementByIdInTree(el, id) === el);
+		// Step 2B goes on to the next step when the text of the references is empty, so a reference that gives
+		// no text is not a source; what a pretender declares, or any other element whose text is not known,
+		// is not counted either
+		const givesText = ids.some(id => {
+			const target = getElementByIdInTree(el, id);
+			return !!target && labelledbyTargetGivesKnownText(target, ARIA_RECOMMENDED_VERSION);
+		});
+		if (givesText && !isSelfReferencing) {
 			sources.push({ label: 'aria-labelledby' });
 		}
 	}
 
 	// 2. aria-label
 	const ariaLabel = el.getAttribute('aria-label');
-	if (ariaLabel && ariaLabel.trim()) {
+	if (hasText(ariaLabel)) {
 		sources.push({ label: 'aria-label' });
 	}
 
@@ -114,15 +142,21 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	// 4. alt — img, area, input[type=image]
 	if (el.matches('img, area, input[type=image]')) {
 		const alt = el.getAttribute('alt');
-		if (alt != null && alt.trim()) {
+		if (hasText(alt)) {
 			sources.push({ label: 'alt' });
 		}
 	}
 
 	// 5. content — role allows nameFromContent
-	if (computed.role?.accessibleNameFromContent) {
-		const text = el.textContent.trim();
-		if (text) {
+	// A branch of a conditional block is content when it is rendered, so the text of any of them counts.
+	// An element whose name the user agent gives (the `default` source of step 2E: `install`, whose content is
+	// fallback content) has no name from its content.
+	if (
+		computed.role?.accessibleNameFromContent &&
+		el.getHostLanguageLabelSource(ARIA_RECOMMENDED_VERSION) !== 'default'
+	) {
+		const hasContent = hasText(textContentOfEveryBranch(el));
+		if (hasContent) {
 			sources.push({ label: 'content' });
 		}
 	}
@@ -130,31 +164,25 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	// 6. value — input[type=button/submit/reset]
 	if (el.matches('input[type=button], input[type=submit], input[type=reset]')) {
 		const value = el.getAttribute('value');
-		if (value != null && value.trim()) {
+		if (hasText(value)) {
 			sources.push({ label: 'value' });
 		}
 	}
 
-	// 7. legend — fieldset (direct child only)
-	if (el.matches('fieldset')) {
-		const legend = el.querySelector(':scope > legend');
-		if (legend && legend.textContent.trim()) {
-			sources.push({ label: 'legend' });
-		}
+	// 7. legend — fieldset (direct child only, in any branch of a conditional block)
+	if (el.matches('fieldset') && hasChildWithText(el, 'legend')) {
+		sources.push({ label: 'legend' });
 	}
 
-	// 8. caption — table (direct child only)
-	if (el.matches('table')) {
-		const caption = el.querySelector(':scope > caption');
-		if (caption && caption.textContent.trim()) {
-			sources.push({ label: 'caption' });
-		}
+	// 8. caption — table (direct child only, in any branch of a conditional block)
+	if (el.matches('table') && hasChildWithText(el, 'caption')) {
+		sources.push({ label: 'caption' });
 	}
 
 	// 9. title (optional)
 	if (options.checkTitleFallback) {
 		const title = el.getAttribute('title');
-		if (title != null && title.trim()) {
+		if (hasText(title)) {
 			sources.push({ label: 'title' });
 		}
 	}
@@ -162,10 +190,23 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	// 10. placeholder (optional)
 	if (options.checkPlaceholderFallback) {
 		const placeholder = el.getAttribute('placeholder');
-		if (placeholder != null && placeholder.trim()) {
+		if (hasText(placeholder)) {
 			sources.push({ label: 'placeholder' });
 		}
 	}
 
 	return sources;
+}
+
+function hasChildWithText<V extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<V, O>,
+	localName: string,
+): boolean {
+	for (const child of expandConditionalBlocks(el.childNodes)) {
+		if (child.is(child.ELEMENT_NODE) && child.localName === localName && hasText(textContentOfEveryBranch(child))) {
+			return true;
+		}
+	}
+	return false;
 }

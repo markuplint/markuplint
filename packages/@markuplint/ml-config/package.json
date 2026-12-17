@@ -1,6 +1,6 @@
 {
 	"name": "@markuplint/ml-config",
-	"version": "5.4.0",
+	"version": "5.10.0",
 	"description": "JSON Schema and TypeScript types of markuplint configure JSON",
 	"repository": {
 		"type": "git",
@@ -22,22 +22,19 @@
 	"publishConfig": {
 		"access": "public"
 	},
-	"typedoc": {
-		"entryPoint": "./src/index.ts"
-	},
 	"scripts": {
 		"build": "tsc --project tsconfig.build.json",
 		"dev": "tsc --watch --project tsconfig.build.json",
 		"clean": "tsc --build --clean  tsconfig.build.json"
 	},
 	"dependencies": {
-		"@markuplint/ml-ast": "5.3.0",
-		"@markuplint/ml-spec": "5.4.0",
-		"@markuplint/selector": "5.4.0",
-		"@markuplint/shared": "5.4.0",
+		"@markuplint/ml-ast": "5.10.0",
+		"@markuplint/ml-spec": "5.10.0",
+		"@markuplint/selector": "5.10.0",
+		"@markuplint/shared": "5.9.0",
 		"@types/mustache": "^4.2.6",
 		"is-plain-object": "^5.1.0",
 		"mustache": "^4.2.0",
-		"type-fest": "^5.10.0"
+		"type-fest": "^6.0.3"
 	}
 }

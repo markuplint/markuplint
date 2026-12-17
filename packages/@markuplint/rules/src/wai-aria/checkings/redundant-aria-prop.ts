@@ -4,6 +4,8 @@ import type { ARIAProperty, Attribute } from '@markuplint/ml-spec';
 
 import { resolveAttrEligibility } from '../../attr-eligibility.js';
 
+import { isSameAsNative } from './equivalent-value.js';
+
 /**
  * Checks whether an ARIA property is redundant because an equivalent native
  * HTML attribute already conveys the same semantics with the same value —
@@ -11,9 +13,9 @@ import { resolveAttrEligibility } from '../../attr-eligibility.js';
  * default.
  *
  * Many ARIA properties have equivalent HTML attributes (e.g., `aria-required`
- * and `required`). ARIA in HTML §6 recommends using the native attribute in
- * preference to the ARIA equivalent, so restating the same value via `aria-*`
- * is superfluous.
+ * and `required`). ARIA in HTML §4.2 says authors SHOULD NOT specify both the
+ * native attribute and the equivalent `aria-*` attribute, so restating the same
+ * value via `aria-*` is superfluous.
  *
  * @param attr - The ARIA attribute node to inspect.
  * @param propSpecs - The list of ARIA property specifications for equivalence lookup.
@@ -37,14 +39,28 @@ export const checkingRedundantAriaProp: AttrChecker<
 		if (!propSpec?.equivalentHtmlAttrs) {
 			return;
 		}
+		// The zero-length string is the absent attribute, which restates nothing
+		if (attr.value === '') {
+			return;
+		}
 		for (const equivalentHtmlAttr of propSpec.equivalentHtmlAttrs) {
+			// The `contenteditable` row stands for the editable state, which the attribute does not tell, and ARIA in
+			// HTML has no SHOULD NOT for restating it (`aria-readonly="false"`), only the MUST NOT of
+			// `no-contradictory-aria-prop`.
+			if (equivalentHtmlAttr.condition) {
+				continue;
+			}
 			const eligibility = resolveAttrEligibility(equivalentHtmlAttr.htmlAttrName, attr.ownerElement, attrSpecs);
 			// Skip only when the native attribute doesn't apply to this element at all
 			// (unknown name or an unmet condition) — mirrors the old
 			// `invalidType === 'non-existent'` check. `noUse` still proceeds: an
 			// explicitly-forbidden native attribute can still be "implicit" for
 			// equivalence purposes.
-			if (eligibility.status === 'unknown' || eligibility.status === 'condition-not-met') {
+			if (
+				eligibility.status === 'unknown' ||
+				eligibility.status === 'condition-not-met' ||
+				eligibility.status === 'condition-unknown'
+			) {
 				continue;
 			}
 
@@ -52,9 +68,19 @@ export const checkingRedundantAriaProp: AttrChecker<
 				continue;
 			}
 
-			const value = attr.value.trim().toLowerCase();
-			const targetAttrValue = attr.ownerElement.getAttribute(equivalentHtmlAttr.htmlAttrName);
-			if ((equivalentHtmlAttr.value == null && targetAttrValue === value) || equivalentHtmlAttr.value === value) {
+			const nativeType =
+				eligibility.status === 'ok'
+					? eligibility.spec.type
+					: attrSpecs.find(a => a.name === equivalentHtmlAttr.htmlAttrName)?.type;
+			if (
+				isSameAsNative(
+					attr.value,
+					attr.ownerElement.getAttribute(equivalentHtmlAttr.htmlAttrName),
+					nativeType,
+					equivalentHtmlAttr.htmlAttrName,
+					equivalentHtmlAttr.value,
+				)
+			) {
 				return {
 					scope: attr,
 					message: t(
@@ -65,8 +91,8 @@ export const checkingRedundantAriaProp: AttrChecker<
 							'semantics',
 							t(
 								'{0} or {1}',
-								t('the current "{0}" {1}', equivalentHtmlAttr.htmlAttrName, 'attribute'),
-								t('the implicit "{0}" {1}', equivalentHtmlAttr.htmlAttrName, 'attribute'),
+								t('the current "{0*}" {1}', equivalentHtmlAttr.htmlAttrName, 'attribute'),
+								t('the implicit "{0*}" {1}', equivalentHtmlAttr.htmlAttrName, 'attribute'),
 							),
 						),
 					),

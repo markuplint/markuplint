@@ -21,7 +21,7 @@
 		"@docusaurus/remark-plugin-npm2yarn": "3.10.2",
 		"@octokit/rest": "22.0.1",
 		"clsx": "2.1.1",
-		"dotenv": "18.0.9",
+		"dotenv": "18.0.10",
 		"gray-matter": "4.0.3",
 		"prism-react-renderer": "2.4.1",
 		"react": "19.3.1",
@@ -32,23 +32,23 @@
 		"@docusaurus/module-type-aliases": "3.10.2",
 		"@docusaurus/tsconfig": "3.10.2",
 		"@imgix/js-core": "3.8.0",
-		"@playwright/test": "1.64.1",
-		"@tsconfig/strictest": "2.0.8",
+		"@playwright/test": "1.66.0",
+		"@tsconfig/strictest": "2.0.9",
 		"eslint-plugin-react": "7.37.5",
 		"eslint-plugin-react-hooks": "7.1.1",
-		"glob": "14.0.3",
-		"oxfmt": "0.75.0",
-		"stylelint": "17.16.0",
-		"stylelint-config-recess-order": "7.10.0",
-		"stylelint-config-standard": "40.0.0",
-		"stylelint-order": "8.1.2",
+		"glob": "14.0.9",
+		"oxfmt": "0.82.0",
+		"stylelint": "18.2.0",
+		"stylelint-config-recess-order": "7.10.2",
+		"stylelint-config-standard": "41.1.0",
+		"stylelint-order": "9.0.0",
 		"tsx": "4.23.15",
 		"typescript": "6.0.3"
 	},
 	"engines": {
 		"node": ">=24"
 	},
-	"packageManager": "yarn@4.18.1",
+	"packageManager": "yarn@4.19.0",
 	"dependenciesMeta": {
 		"core-js": {
 			"built": false

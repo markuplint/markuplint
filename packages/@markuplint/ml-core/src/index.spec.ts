@@ -34,6 +34,15 @@ describe('AST', () => {
 		expect(nodeList[0].closeTag.raw).toBe('</div>');
 	});
 
+	test('the end tag of an element whose start tag is omitted is its close tag', () => {
+		const document = createTestDocument('<!doctype html><head></head><body></body></html>');
+		const html = document.querySelector('html');
+		expect(html.isOmitted).toBe(true);
+		expect(html.raw).toBe('');
+		expect(html.closeTag.raw).toBe('</html>');
+		expect(document.nodeList.filter(node => node.isBogus)).toStrictEqual([]);
+	});
+
 	test('raw', () => {
 		const tokens = createTestTokenList(`
 <div>
@@ -94,6 +103,11 @@ describe('AST', () => {
 	test('classList', () => {
 		const el = createTestElement('<div class="a b c"></div>');
 		expect([...el.classList]).toStrictEqual(['a', 'b', 'c']);
+	});
+
+	test('classList is split on ASCII white space only', () => {
+		const el = createTestElement('<div class=" a\u00A0b\tc\nd "></div>');
+		expect([...el.classList]).toStrictEqual(['a\u00A0b', 'c', 'd']);
 	});
 
 	test('namespace', () => {
@@ -901,12 +915,113 @@ describe('Accessibility', () => {
 		expect(a11y.name).toBe('This is button');
 	});
 
+	test('aria-valuenow of a separator is required, and listed by its default, only when the separator is focusable (ARIA 1.3)', () => {
+		const doc = createTestDocument('<div role="separator"></div><div role="separator" tabindex="0"></div>', {
+			specs,
+		});
+		const staticOne = doc.querySelector('div:not([tabindex])');
+		const focusableOne = doc.querySelector('div[tabindex]');
+		expect(doc.getAccessibilityProp(staticOne, '1.3').props?.valuenow).toBeUndefined();
+		expect(doc.getAccessibilityProp(focusableOne, '1.3').props?.valuenow).toStrictEqual({
+			value: null,
+			required: true,
+			from: 'default',
+		});
+	});
+
+	test('a focusable separator lists neither aria-valuemin nor aria-valuemax, which are not required (ARIA 1.1)', () => {
+		const doc = createTestDocument('<div role="separator" tabindex="0"></div>', { specs });
+		const props = doc.getAccessibilityProp(doc.querySelector('div'), '1.1').props;
+		expect(props?.valuenow).toStrictEqual({ value: '50', required: true, from: 'default' });
+		expect(props?.valuemin).toBeUndefined();
+		expect(props?.valuemax).toBeUndefined();
+	});
+
+	test('a separator that is not focusable lists none of the value properties (ARIA 1.1)', () => {
+		const doc = createTestDocument('<div role="separator"></div>', { specs });
+		const props = doc.getAccessibilityProp(doc.querySelector('div'), '1.1').props;
+		expect(props?.valuenow).toBeUndefined();
+		expect(props?.valuemin).toBeUndefined();
+		expect(props?.valuemax).toBeUndefined();
+	});
+
+	test('a required property that the implicit role of the element satisfies is marked so', () => {
+		const doc = createTestDocument('<hr tabindex="0">', { specs });
+		expect(doc.getAccessibilityProp(doc.querySelector('hr'), '1.3').props?.valuenow).toStrictEqual({
+			value: null,
+			required: true,
+			from: 'default',
+			satisfiedByElement: true,
+		});
+	});
+
+	test('a required state that a native attribute gives in its place is marked so only when the attribute is there', () => {
+		const doc = createTestDocument(
+			'<input type="checkbox" role="switch" checked><input type="checkbox" role="switch">',
+			{ specs },
+		);
+		expect(doc.getAccessibilityProp(doc.querySelector('input[checked]'), '1.3').props?.checked).toStrictEqual({
+			value: 'true',
+			required: true,
+			from: 'html-attr',
+			satisfiedByElement: true,
+		});
+		expect(doc.getAccessibilityProp(doc.querySelector('input:not([checked])'), '1.3').props?.checked).toStrictEqual(
+			{
+				value: 'undefined',
+				required: true,
+				from: 'default',
+			},
+		);
+	});
+
+	test('a name of U+00A0 only is a name, and of ASCII white space only is not', () => {
+		const named = createTestDocument('<button>\u00A0</button>', { specs });
+		expect(named.getAccessibilityProp(named.querySelector('button')).name).toBe('\u00A0');
+
+		const unnamed = createTestDocument('<button> \t\n</button>', { specs });
+		expect(unnamed.getAccessibilityProp(unnamed.querySelector('button')).name).toBe('');
+	});
+
 	test('has <slot>', () => {
 		const doc = createTestDocument('<button><slot></slot></button>', { specs });
 		const el = doc.querySelector('button');
 		const a11y = doc.getAccessibilityProp(el);
 
 		expect(a11y.role).toBe('button');
+		expect(a11y.name.unknown).toBe(true);
+	});
+
+	test('a slot of a shadow root whose assignment is known is not unknown: the name is what is assigned', () => {
+		const doc = createTestDocument(
+			'<div role="button"><template shadowrootmode="open"><slot></slot></template>Save</div>',
+			{ specs },
+		);
+		const a11y = doc.getAccessibilityProp(doc.querySelector('div'));
+
+		expect(a11y.role).toBe('button');
+		expect(a11y.name).toBe('Save');
+	});
+
+	test('a slot of a shadow root that has nothing assigned is known to have no name', () => {
+		const doc = createTestDocument(
+			'<div role="button"><template shadowrootmode="open"><slot></slot></template></div>',
+			{
+				specs,
+			},
+		);
+		const a11y = doc.getAccessibilityProp(doc.querySelector('div'));
+
+		expect(a11y.name).toBe('');
+	});
+
+	test('a slot of a shadow root whose assignment is not known has an unknown name', () => {
+		const doc = createTestDocument(
+			'<div role="button"><template shadowrootmode="open" shadowrootslotassignment="manual"><slot></slot></template></div>',
+			{ specs },
+		);
+		const a11y = doc.getAccessibilityProp(doc.querySelector('div'));
+
 		expect(a11y.name.unknown).toBe(true);
 	});
 });
@@ -1196,6 +1311,22 @@ describe('ChildNode with blockBehavior', () => {
 		const span = dom.querySelector('span');
 		expect(span?.parentNode?.nodeName).toBe('DIV');
 	});
+
+	test('the parents of a JSX fragment, of an element in it, and of an element in an expression', async () => {
+		const dom = createTestDocument('<><div>{items.map(item => <span />)}</div></>', {
+			parser: await import('@markuplint/jsx-parser'),
+		});
+		const fragment = dom.nodeList[0];
+		const div = dom.querySelector('div');
+		const span = dom.querySelector('span');
+		expect(fragment?.nodeName).toBe('#JSX-FRAGMENT');
+		expect(fragment?.parentNode).toBeNull();
+		expect(div?.parentNode).toBe(fragment);
+		expect(fragment?.syntacticalParentNode?.nodeName).toBe('#document');
+		expect(div?.syntacticalParentNode).toBe(fragment);
+		expect(span?.syntacticalParentNode?.nodeName).toBe('#ml-block');
+		expect(span?.parentNode?.nodeName).toBe('DIV');
+	});
 });
 
 describe('Issues', () => {
@@ -1247,7 +1378,7 @@ describe('Issues', () => {
 			'  isInFragmentDocument: true',
 			'  isForeignElement: false',
 			'[1:5]>[2:2](4,6)#text: ⏎→',
-			'[2:2]>[2:23](6,27)#ml-block: {#if␣cond␣===␣valueA}',
+			'[2:2]>[2:23](6,27)#ml-block (if): {#if␣cond␣===␣valueA}',
 			'[2:23]>[3:3](27,30)#text: ⏎→→',
 			'[3:3]>[3:7](30,34)LI: <li>',
 			'  namespaceURI: true',
@@ -1256,7 +1387,7 @@ describe('Issues', () => {
 			'  isForeignElement: false',
 			'[3:7]>[3:8](34,35)#text: A',
 			'[3:13]>[4:2](40,42)#text: ⏎→',
-			'[4:2]>[4:28](42,68)#ml-block: {:else␣if␣cond␣===␣valueB}',
+			'[4:2]>[4:28](42,68)#ml-block (if:elseif): {:else␣if␣cond␣===␣valueB}',
 			'[4:28]>[5:3](68,71)#text: ⏎→→',
 			'[5:3]>[5:7](71,75)LI: <li>',
 			'  namespaceURI: true',
@@ -1265,7 +1396,7 @@ describe('Issues', () => {
 			'  isForeignElement: false',
 			'[5:7]>[5:8](75,76)#text: B',
 			'[5:13]>[6:2](81,83)#text: ⏎→',
-			'[6:2]>[6:7](83,88)#ml-block: {/if}',
+			'[6:2]>[6:7](83,88)#ml-block (end): {/if}',
 			'[6:7]>[7:1](88,89)#text: ⏎',
 		]);
 	});
@@ -1358,7 +1489,7 @@ describe('Issues', () => {
 		);
 		const map = dom.debugMap();
 		expect(map).toEqual([
-			'[1:1]>[1:38](0,37)#ml-block: {#each␣list␣as␣item,␣i␣(`${i}-${i}`)}',
+			'[1:1]>[1:38](0,37)#ml-block (each): {#each␣list␣as␣item,␣i␣(`${i}-${i}`)}',
 			'[1:38]>[2:2](37,39)#text: ⏎→',
 			'[2:2]>[2:7](39,44)DIV: <div>',
 			'  namespaceURI: true',
@@ -1367,7 +1498,7 @@ describe('Issues', () => {
 			'  isForeignElement: false',
 			'[2:7]>[2:13](44,50)#ml-block: {item}',
 			'[2:19]>[3:1](56,57)#text: ⏎',
-			'[3:1]>[3:8](57,64)#ml-block: {/each}',
+			'[3:1]>[3:8](57,64)#ml-block (end): {/each}',
 		]);
 	});
 

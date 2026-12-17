@@ -10,6 +10,10 @@ export default createRule({
 	defaultSeverity: 'warning',
 	async verify({ document, report, t }) {
 		await document.walkOn('Attr', attr => {
+			// A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
+			if (attr.mayBeConsumed) {
+				return;
+			}
 			// An attribute that the framework does not output (`defer={false}`) is not an attribute of the element
 			if (attr.isAbsent) {
 				return;
@@ -27,6 +31,8 @@ export default createRule({
 				return;
 			}
 
+			// A condition on a value that is known only when it is rendered (`dur={media}`, `type={t}`) or on an attribute
+			// that a spread attribute may set is not known to hold, and `matches()` reads it as not matched
 			const ineffectiveConditions = toNoEmptyStringArrayFromStringOrArray(spec.ineffective);
 
 			if (ineffectiveConditions.some(selector => attr.ownerElement.matches(selector))) {

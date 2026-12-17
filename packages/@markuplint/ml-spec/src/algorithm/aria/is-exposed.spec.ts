@@ -20,6 +20,12 @@ function x(html: string, selector?: string, version: ARIAVersion = '1.2') {
 }
 
 describe('isExposed', () => {
+	test('the first role token is matched ASCII case-insensitively and split on ASCII white space', () => {
+		expect(x('<div role="PRESENTATION"></div>')).toBe(false);
+		expect(x('<div role="\tNone button"></div>')).toBe(false);
+		expect(x(`<div role="presentation${String.fromCodePoint(160)}button"></div>`)).toBe(true);
+	});
+
 	test('Basic', () => {
 		expect(x('<div></div>')).toBe(true);
 		expect(x('<div aria-hidden="true"></div>')).toBe(false);
@@ -95,5 +101,28 @@ describe('isExposed', () => {
 			expect(isExposed(el, specs, '1.2')).toBe(true);
 			expect([...new Set(read)]).toStrictEqual(['aria-busy']);
 		});
+	});
+});
+
+describe('an element of the light DOM of a shadow host', () => {
+	test('is not exposed when no slot takes it, as it is not rendered', () => {
+		const el = Object.assign(_('<button></button>'), { getFlatTreeSlot: () => null });
+		expect(isExposed(el, specs, '1.2')).toBe(false);
+	});
+
+	test('is not exposed when an ancestor is not rendered', () => {
+		const parent = Object.assign(_('<div><button></button></div>'), { getFlatTreeSlot: () => null });
+		const el = parent.querySelector('button')!;
+		expect(isExposed(el, specs, '1.2')).toBe(false);
+	});
+
+	test('is exposed when a slot takes it, or when the assignment is not known', () => {
+		const slot = _('<slot></slot>');
+		expect(isExposed(Object.assign(_('<button></button>'), { getFlatTreeSlot: () => slot }), specs, '1.2')).toBe(
+			true,
+		);
+		expect(isExposed(Object.assign(_('<button></button>'), { getFlatTreeSlot: () => {} }), specs, '1.2')).toBe(
+			true,
+		);
 	});
 });

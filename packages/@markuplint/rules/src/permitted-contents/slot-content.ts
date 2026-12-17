@@ -2,6 +2,8 @@ import type { Mode } from './types.js';
 import type { PlainData } from '@markuplint/ml-config';
 import type { ChildNode, Element, PretenderSlotContent, RuleConfigValue } from '@markuplint/ml-core';
 
+import { mayRenderUnknownChildren } from '../helpers.js';
+
 /**
  * Returns the slot-content description of a pretended component, which exists
  * only in `'pretended'` mode: the `'origin'` mode evaluates user tag rules keyed
@@ -61,7 +63,7 @@ function isMovedToHead<T extends RuleConfigValue, O extends PlainData>(
 	if (!selectors || !child.is(child.ELEMENT_NODE) || parent.localName === 'head') {
 		return false;
 	}
-	return selectors.some(selector => child.matches(selector));
+	return selectors.some(selector => child.mayMatch(selector));
 }
 
 /**
@@ -89,8 +91,30 @@ function fillAndExpand<T extends RuleConfigValue, O extends PlainData>(
 	mode: Mode,
 ): readonly ChildNode<T, O>[] {
 	const slotContent = getSlotContent(el, mode);
-	const children = slotContent ? slotContent.fill(given) : given;
+	// What the component renders is what it is given, as the pretender says (`slots` or not)
+	const passed = mode === 'pretended' && el.pretenderContext ? expandDefaultSlotTemplates(given) : given;
+	const children = slotContent ? slotContent.fill(passed) : passed;
 	return children.flatMap(child => expandFragment(child, mode));
+}
+
+/**
+ * Replaces a `<template v-slot>` that passes its children to the default slot (`#default`, `v-slot`) with
+ * those children. The component renders the children that it is given, and the `template` is not one of them:
+ * Vue renders it away. A `template` for any other slot is placed where the component says, which is not known
+ * from the markup, so it stays (`mayRenderUnknownChildren`); so does one that also has `v-if`, which is a
+ * conditional branch.
+ *
+ * @see https://vuejs.org/guide/components/slots.html#named-slots
+ */
+function expandDefaultSlotTemplates<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	given: readonly ChildNode<T, O>[],
+): readonly ChildNode<T, O>[] {
+	return given.flatMap(child =>
+		child.is(child.ELEMENT_NODE) && child.isRenderedAway && child.slotTarget === 'default' && !child.blockBehavior
+			? expandDefaultSlotTemplates([...child.childNodes])
+			: [child],
+	);
 }
 
 /**
@@ -107,6 +131,29 @@ export function isContentMutable<T extends RuleConfigValue, O extends PlainData>
 		return true;
 	}
 	return [...el.childNodes].some(child => isFragmentPretender(child, mode) && isContentMutable(child, mode));
+}
+
+/**
+ * Whether a child of `el` that the content model reads is a block of a preprocessor or a `slot`
+ * (`mayRenderUnknownChildren`): a required child that is missing may be what it renders.
+ * Only the children are looked at (the children of a fragment pretender included, as the content
+ * model reads them): what a descendant renders is not a child of `el`.
+ *
+ * A component that no pretender resolved is not looked at here: `start` leaves it out of each
+ * conditional branch that has one, and drops the missing children of that branch only.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - The element whose children are looked at
+ * @param mode - Which identity of `el` the content model is read for
+ * @returns True if a child may stand for children that are not known
+ */
+export function hasMutableChildNodes<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+	mode: Mode,
+): boolean {
+	return expandChildren(el, [...el.getPureChildNodes()], mode).some(child => mayRenderUnknownChildren(child, false));
 }
 
 function isFragmentPretender<T extends RuleConfigValue, O extends PlainData>(

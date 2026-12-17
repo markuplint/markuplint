@@ -1,4 +1,4 @@
-// https://svgwg.org/specs/animations/#AnimateElement
+// https://w3c.github.io/svgwg/specs/animations/#AnimateElement
 // https://www.w3.org/TR/svg-aam/#role-map-animate
 {
 	"contentModel": {
@@ -27,7 +27,26 @@
 		],
 		"#SVGAnimationValueAttrs": ["calcMode", "values", "keyTimes", "keySplines", "from", "to", "by"],
 		"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
-		"#SVGCoreAttrs": ["id", "tabindex", "autofocus", "lang", "xml:space", "class", "style"],
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
+		// `fill` is not in this list: it is the attribute of `#SVGAnimationTimingAttrs` above, and two specs of one name
+		// merge into one that takes the type and `inherited` of the presentation `fill` (`test/structure.spec.mjs`
+		// holds that no element takes one name from two categories).
+		// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes
+		// > Any element in the SVG namespace except for animation elements, which have a different ‘fill’ attribute.
 		"#SVGPresentationAttrs": [
 			"alignment-baseline",
 			"baseline-shift",
@@ -43,7 +62,6 @@
 			"display",
 			"dominant-baseline",
 			"enable-background",
-			"fill",
 			"fill-opacity",
 			"fill-rule",
 			"filter",
@@ -99,7 +117,13 @@
 			"writing-mode"
 		]
 	},
-	"attributes": {},
+	"attributes": {
+		// https://w3c.github.io/svgwg/specs/animations/
+		// SVG Animations: the attributeType attribute of SMIL Animation is not supported by SVG.
+		"attributeType": {
+			"obsolete": true
+		}
+	},
 	"aria": {
 		"implicitRole": false,
 		"permittedRoles": false,

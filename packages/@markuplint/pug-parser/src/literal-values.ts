@@ -19,8 +19,6 @@ import type { LiteralValueDeclaration } from '@markuplint/ml-ast';
  *
  * - A boolean attribute has its name as the value (`disabled="disabled"`) unless `doctype html`
  * - A string on a boolean attribute is `""` in the default, and Pug writes the string
- * - A quoted attribute name (`'data-x'="y"`) and an unescaped one (`data-x!="y"`) are read as code
- *   whose value is not known
  *
  * @see https://pugjs.org/language/attributes.html#boolean-attributes
  * @see https://pugjs.org/language/doctype.html#doctype-shortcuts

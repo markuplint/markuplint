@@ -4,7 +4,7 @@
 	"extends": [
 		"config:recommended",
 		"docker:pinDigests",
-		"helpers:pinGitHubActionDigests",
+		"helpers:pinGitHubActionDigestsToSemver",
 		":pinDevDependencies",
 		":semanticCommitTypeAll(chore)"
 	],
@@ -21,11 +21,28 @@
 	"internalChecksFilter": "strict",
 	"osvVulnerabilityAlerts": true,
 	"vulnerabilityAlerts": {
+		"enabled": true,
 		"minimumReleaseAge": null
 	},
 	"autoApprove": true,
 	"labels": ["Dependencies", "Renovate"],
+	"customManagers": [
+		{
+			"description": "The dockerfile and github-actions managers read image references and `uses:` only, not the Corepack that the Dockerfile and the setup-yarn action install with npm, as Node.js ships none from 25 on. A value with a `# renovate: datasource=<datasource> depName=<name>` line above it (an ARG of the Dockerfile, an env entry of an action) is read as that package's version, so the pin gets the same update rules (automerge after minimumReleaseAge) as the other exact pins. The nightly docker job notices a release that breaks the image; test-vscode.yml runs on Windows when the action changes",
+			"customType": "regex",
+			"managerFilePatterns": ["/(^|/)Dockerfile$/", "/(^|/)\\.github/actions/[^/]+/action\\.ya?ml$/"],
+			"matchStrings": [
+				"# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+ARG [A-Z_]+=(?<currentValue>\\S+)",
+				"# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+[A-Z_]+:\\s*['\"]?(?<currentValue>[^'\"\\s]+)"
+			]
+		}
+	],
 	"packageRules": [
+		{
+			"description": "The Dockerfile and the setup-yarn action pin the same Corepack; one PR raises both, so that CI and the image never run different ones",
+			"matchPackageNames": ["corepack"],
+			"groupName": "corepack"
+		},
 		{
 			"matchDepTypes": ["optionalDependencies"],
 			"addLabels": ["Dependencies: Optional"]
@@ -39,16 +56,39 @@
 			"addLabels": ["Dependencies: Production"]
 		},
 		{
-			"description": "Automerge non-major updates",
+			"description": "Automerge every update that keeps the major version, 0.x included, once the checks pass and minimumReleaseAge has elapsed",
 			"matchUpdateTypes": ["minor", "patch", "pin", "digest"],
-			"matchCurrentVersion": "!/^0/",
 			"automerge": true
 		},
 		{
-			"description": "v4 is a maintenance line that keeps Node 18.18+ support; a major update of a production dependency there drops it (meow 14 and os-locale 8 require Node 20), so Renovate must not propose them on that base branch",
-			"matchBaseBranches": ["v4"],
-			"matchDepTypes": ["dependencies"],
+			"description": "A major update is reviewed by the owner unless a later rule says otherwise. Its PRs stay open until then, so they get a lower prConcurrentLimit than the default 10: the limit is compared against the count of every open Renovate PR, so PRs waiting for review stop being raised at 5 and the other 5 slots stay free for updates that automerge",
 			"matchUpdateTypes": ["major"],
+			"prConcurrentLimit": 5
+		},
+		{
+			"description": "devDependencies do not reach consumers, so their major updates automerge too",
+			"matchDepTypes": ["devDependencies"],
+			"matchUpdateTypes": ["major"],
+			"automerge": true,
+			"prConcurrentLimit": 10
+		},
+		{
+			"description": "GitHub Actions do not reach consumers, so their major updates automerge too",
+			"matchManagers": ["github-actions"],
+			"matchUpdateTypes": ["major"],
+			"automerge": true,
+			"prConcurrentLimit": 10
+		},
+		{
+			"description": "helpers:pinGitHubActionDigestsToSemver already raises each new release of an action as a version update (`# v6` -> `# v6.1.1` with the new commit), which automerges after minimumReleaseAge. The digest update Renovate raises next to it for a floating major tag carries the same commit, but its renovate/stability-days check stays pending forever (#4233, #4389, #4400, #4583): the branch stage reads a releaseTimestamp that a digest update does not carry (https://github.com/renovatebot/renovate/issues/45236), and the open PR takes a prConcurrentLimit slot. Exempting digest updates from minimumReleaseAge instead would merge a moved tag without the cooldown",
+			"matchManagers": ["github-actions"],
+			"matchUpdateTypes": ["digest"],
+			"enabled": false
+		},
+		{
+			"description": "v4 is a maintenance line: it takes vulnerability fixes (vulnerabilityAlerts.enabled overrides this rule, the mechanism of the security:only-security-updates preset) and lock file maintenance (not listed here), and no other update. This also keeps away major updates of production dependencies that would drop Node 18.18+ support (meow 14 and os-locale 8 require Node 20)",
+			"matchBaseBranches": ["v4"],
+			"matchUpdateTypes": ["major", "minor", "patch", "pin", "pinDigest", "digest", "lockfileUpdate", "rollback", "bump", "replacement"],
 			"enabled": false
 		},
 		{
@@ -56,6 +96,11 @@
 			"matchUpdateTypes": ["lockFileMaintenance"],
 			"prConcurrentLimit": 0,
 			"prHourlyLimit": 0
+		},
+		{
+			"description": "Lock file maintenance delegates resolution to the package manager, so its updates carry no release timestamp; under Renovate 42's default minimumReleaseAgeBehaviour=timestamp-required, the repository-wide minimumReleaseAge keeps renovate/stability-days pending forever and the PR never automerges. The cooldown for yarn.lock is enforced by npmMinimalAgeGate in .yarnrc.yml on every base branch instead (https://docs.renovatebot.com/key-concepts/minimum-release-age/#lockfilemaintenance-updates)",
+			"matchUpdateTypes": ["lockFileMaintenance"],
+			"minimumReleaseAge": null
 		},
 		{
 			"matchFileNames": ["vscode/*"],
@@ -81,6 +126,7 @@
 			"ignoreDeps": ["string-width", "strip-ansi", "wrap-ansi"]
 		},
 		{
+			"description": "The Node.js major of the Dockerfile's image is chosen by hand, to one that every dependency's `engines` accepts. Renovate kept raising the tag, once to a Current release (21.7) that the `engines` of `glob` rejected, which broke the build; the tag already follows the minor and patch releases of its major",
 			"matchPackageNames": ["node"],
 			"matchManagers": ["dockerfile"],
 			"enabled": false
@@ -98,7 +144,30 @@
 			"groupName": "node (mise)"
 		},
 		{
-			"description": "Do not update engines.vscode — must stay pinned for Cursor and other forks",
+			"description": "vite is installed only as the required peer of vitest (vitest 5 accepts ^6.4.0 || ^7.0.0 || ^8.0.0), so its minor and patch updates move in the same PR as vitest",
+			"matchPackageNames": ["vite"],
+			"groupName": "vitest monorepo"
+		},
+		{
+			"description": "A vite major is taken by hand once the vitest peer range admits it: separateMajorMinor gives a group's major its own branch, where vite could arrive alone and outside that range",
+			"matchPackageNames": ["vite"],
+			"matchUpdateTypes": ["major"],
+			"enabled": false
+		},
+		{
+			"description": "vscode-jsonrpc, the protocol, textdocument and the server and client packages are released together from microsoft/vscode-languageserver-node, each depending on the exact version of the ones below it, so an update of one alone fails to build or leaves two vscode-jsonrpc versions installed (#4663, #4669, #4674 each failed alone). group:monorepos did not group them",
+			"matchPackageNames": [
+				"vscode-jsonrpc",
+				"vscode-languageserver-types",
+				"vscode-languageserver-protocol",
+				"vscode-languageserver",
+				"vscode-languageserver-textdocument",
+				"vscode-languageclient"
+			],
+			"groupName": "vscode-languageserver-node"
+		},
+		{
+			"description": "Do not update engines.vscode — it is raised by hand, to the lowest VS Code that the forks we support (Cursor, Windsurf, VSCodium) have all reached and whose Node.js meets engines.node of the language server (test-vscode.yml runs that minimum)",
 			"matchPackageNames": ["vscode"],
 			"matchDepTypes": ["engines"],
 			"enabled": false

@@ -1,0 +1,33 @@
+// https://html.spec.whatwg.org/multipage/form-elements.html#the-selectedcontent-element
+// https://www.w3.org/TR/html-aria/#el-selectedcontent
+{
+	"contentModel": {
+		// @see https://html.spec.whatwg.org/multipage/form-elements.html#the-selectedcontent-element
+		// > Nothing.
+		"contents": false
+	},
+	"globalAttrs": {
+		"#HTMLGlobalAttrs": true,
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true
+	},
+	"attributes": {},
+	"aria": {
+		// @see https://www.w3.org/TR/html-aria/#el-selectedcontent
+		// > Otherwise, any role if the element is used outside of its intended context as a child of the button part of a customizable select element, though generic is NOT RECOMMENDED. Naming Prohibited
+		"implicitRole": "generic",
+		"permittedRoles": true,
+		"namingProhibited": true,
+		"conditions": {
+			// @see https://www.w3.org/TR/html-aria/#el-selectedcontent
+			// > If used as a valid descendant of a select element: no role or aria-* attributes
+			// implicitRole false so element-supports-aria-prop's `properties: false`
+			// branch runs (it only fires when the computed role is null).
+			"select selectedcontent": {
+				"implicitRole": false,
+				"permittedRoles": false,
+				"properties": false
+			}
+		}
+	}
+}

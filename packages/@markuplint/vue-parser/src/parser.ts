@@ -1,7 +1,14 @@
 import type { ASTNode, ASTComment, VElement } from './vue-parser/index.js';
-import type { MLASTParentNode, MLASTNodeTreeItem, MLASTParseError } from '@markuplint/ml-ast';
+import type {
+	MLASTBlockBehavior,
+	MLASTBlockBehaviorType,
+	MLASTParentNode,
+	MLASTNodeTreeItem,
+	MLASTParseError,
+} from '@markuplint/ml-ast';
 
 import { ParserError, Parser, isPotentialCustomElementName, isSVGElement } from '@markuplint/parser-utils';
+import { decodeEntities } from '@markuplint/shared';
 import { isHTMLTag, isMathMLTag, isSVGTag } from '@vue/shared';
 
 import { vueParse } from './vue-parser/index.js';
@@ -11,10 +18,94 @@ type State = {
 };
 
 /**
+ * The elements whose content vue-eslint-parser reads as raw text (`value` keeps the character references) and the
+ * compiler of Vue decodes: the tokenizer of the compiler reads only `script` and `style` as raw text, and `title`
+ * and `textarea` as RCDATA, which it decodes.
+ *
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/tokenizer.ts#Tokenizer
+ */
+const VUE_DECODED_RAW_TEXT_ELEMENTS: ReadonlySet<string> = new Set([
+	'iframe',
+	'noscript',
+	'noembed',
+	'noframes',
+	'xmp',
+]);
+
+/**
+ * The directives of an element that Vue renders or leaves out, and the behavior the element carries
+ * for each (`MLASTElement#blockBehavior`). The directive does not wrap the element in a block: it
+ * has to stay an element for its attributes to be validated. The behavior says that the element may be
+ * left out; it does not link `v-else-if` and `v-else` to the `v-if` before them, so the branches of a chain
+ * are not known to be exclusive. `v-if` wins over `v-for` on one element, as Vue 3 evaluates `v-if` first.
+ *
+ * @see https://vuejs.org/guide/essentials/conditional.html
+ * @see https://vuejs.org/guide/essentials/list.html
+ */
+const CONDITIONAL_DIRECTIVES: ReadonlyMap<string, MLASTBlockBehaviorType> = new Map([
+	['if', 'if'],
+	['else-if', 'if:elseif'],
+	['else', 'if:else'],
+	['for', 'each'],
+]);
+
+/**
+ * The directives of a `<template>` that Vue's compiler renders away, whose children are rendered in
+ * its place. `v-if`, `v-else-if`, `v-else` and `v-for` of the `<template>` are what `transformIf` and
+ * `transformFor` handle; `v-slot` is what `buildSlots` takes: the children are passed to the component.
+ * Any other directive (`v-show`, `:id`) leaves a `template` element in the tree, as does none.
+ *
+ * The list is the one that `templateContent` of `@markuplint/vue-spec` names for the `template` that is a
+ * fragment: change both together.
+ *
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/vIf.ts#transformIf
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/vFor.ts#transformFor
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/vSlot.ts#buildSlots
+ */
+const RENDERED_AWAY_DIRECTIVES: ReadonlySet<string> = new Set([...CONDITIONAL_DIRECTIVES.keys(), 'slot']);
+
+/**
+ * What the parser says of whether Vue renders a `<template>` away (`MLASTElement#renderedAway`), and
+ * for a `v-slot` the slot that its children are passed to (`MLASTElement#slotTarget`). An element that is
+ * not a `<template>` says nothing. `rawName` is what tells a `<template>` from a component named
+ * `<Template>` (see {@link isIgnoredSideEffectTag}).
+ *
+ * @param element - The element of the template
+ * @returns The properties to overwrite on the element
+ */
+function detectRenderedAway(element: VElement): { renderedAway?: boolean; slotTarget?: string | null } {
+	if (element.name !== 'template') {
+		return {};
+	}
+	// The parser lower-cases `name`: a component that is written `<Template>` is no `template`, and Vue renders it
+	if (element.rawName !== 'template') {
+		return { renderedAway: false };
+	}
+	let renderedAway = false;
+	let slotTarget: string | null | undefined;
+	for (const attr of element.startTag.attributes) {
+		if (!attr.directive) {
+			continue;
+		}
+		const name = attr.key.name.name;
+		if (!RENDERED_AWAY_DIRECTIVES.has(name)) {
+			continue;
+		}
+		renderedAway = true;
+		if (name === 'slot') {
+			// `v-slot` without an argument is the default slot; a dynamic argument (`#[name]`) is not known
+			const argument = attr.key.argument;
+			slotTarget = argument === null ? 'default' : argument.type === 'VIdentifier' ? argument.name : null;
+		}
+	}
+	return { renderedAway, ...(slotTarget === undefined ? {} : { slotTarget }) };
+}
+
+/**
  * The built-in components, as written or in kebab-case: `isBuiltInType(tag, name)` of Vue is
  * `tag === name || tag === hyphenate(name)`.
  *
- * @see https://vuejs.org/api/built-in-components.html
+ * @see https://vuejs.org/api/built-in-components.html#built-in-components
  */
 const BUILT_IN_COMPONENTS: readonly string[] = [
 	'Transition',
@@ -39,8 +130,8 @@ const BUILT_IN_COMPONENTS: readonly string[] = [
  * (`isComponent` of `@vue/compiler-core`). The parser of `vue-eslint-parser` lower-cases `name` and
  * keeps `rawName`, so `rawName` is what tells them apart.
  *
- * @see https://github.com/vuejs/core/blob/main/packages/compiler-dom/src/transforms/ignoreSideEffectTags.ts
- * @see https://github.com/vuejs/core/blob/main/packages/compiler-dom/src/errors.ts
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-dom/src/transforms/ignoreSideEffectTags.ts#ignoreSideEffectTags
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-dom/src/errors.ts#DOMErrorMessages
  * @param element - The element of the template
  * @returns `true` if the compiler removes the element
  */
@@ -88,18 +179,17 @@ function collectIgnoredSideEffectTags(nodes: readonly ASTNode[], rawCode: string
  * `potentialName`/`isDirective`/`isDynamicValue` values only appear at the
  * core level.
  *
- * Known limitation: `v-if`/`v-for`/`v-else`/`v-else-if` do not set
- * `blockBehavior`, so content-model rules such as `permitted-contents` cannot
- * enumerate conditional branches via `conditionalChildNodes()` as they can for
- * Svelte, Pug, Alpine, JSX, and Astro. Unlike Alpine's fixed
- * `<template x-if="...">` wrapper, which converts cleanly into a PSBlock, Vue
- * directives attach to arbitrary elements that must remain valid HTML elements
- * for attribute validation while also acting as blocks for content-model
- * analysis, and `v-else`/`v-else-if` branch across sibling elements — both
- * beyond the per-node `nodeize()` model. These directives are handled at the
- * attribute level only (`isDirective: true`), which suppresses attribute
- * validation errors but provides no structural block information to the core
- * engine.
+ * `v-if`, `v-else-if`, `v-else` and `v-for` do not wrap the element in a block: they attach to arbitrary
+ * elements that must remain valid HTML elements for attribute validation, so the element carries
+ * the behavior (`MLASTElement#blockBehavior`, see `CONDITIONAL_DIRECTIVES`) and is read as an element.
+ * It is not a `PSBlock`, and `v-else` and `v-else-if` are not linked to the `v-if` before them in the
+ * syntax tree: what enumerates the branches of a chain is `MLNode#conditionalChildNodes()` and
+ * `alternativeChildNodes()` of `@markuplint/ml-core`, which read the siblings that carry the behavior. What
+ * asks if a node may be left out reads the behavior of the element (`mayBeLeftOut` of `@markuplint/ml-core`),
+ * such as the accessible name.
+ *
+ * A `<template>` says whether Vue renders it away (`MLASTElement#renderedAway`, see `detectRenderedAway`),
+ * which holds without `@markuplint/vue-spec`: `v-show` and `:id` leave a `template` element in the tree.
  */
 class VueParser extends Parser<ASTNode, State> {
 	constructor() {
@@ -113,6 +203,14 @@ class VueParser extends Parser<ASTNode, State> {
 				// The compiler of Vue makes an element by `setAttribute` unless it can put the whole static tree into
 				// an HTML string, which it does only for a name it knows by its exact spelling.
 				attrNameRoute: 'dom-api',
+				// The compiler keeps the first of two static keys, as the HTML parser does
+				// @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/transformElement.ts#dedupeProperties
+				duplicateAttrPrecedence: 'first',
+				// `<slot>` is replaced with what is passed to it, not the HTML `slot` element of a shadow tree
+				// @see https://vuejs.org/guide/components/slots.html
+				slotElement: 'framework',
+				// A `template` element without a directive is created in the tree, as `@markuplint/vue-spec` says
+				templateContent: 'in-place',
 			},
 			{
 				comments: [],
@@ -173,11 +271,18 @@ class VueParser extends Parser<ASTNode, State> {
 
 		switch (originNode.type) {
 			case 'VText': {
+				// The text as the compiler of Vue reads it: `value` (the character references decoded), except in an
+				// element that vue-eslint-parser reads as raw text and the compiler does not, whose text it decodes
+				// (`VUE_DECODED_RAW_TEXT_ELEMENTS`)
+				const parentName = originNode.parent.type === 'VElement' ? originNode.parent.rawName.toLowerCase() : '';
+				const data = VUE_DECODED_RAW_TEXT_ELEMENTS.has(parentName)
+					? decodeEntities(token.raw)
+					: originNode.value;
 				return this.visitText({
 					...token,
 					depth,
 					parentNode,
-				});
+				}).map(node => (node.type === 'text' ? Object.assign(node, { data }) : node));
 			}
 			case 'VExpressionContainer': {
 				// Template expressions (`{{ ... }}`) are treated as opaque
@@ -202,6 +307,13 @@ class VueParser extends Parser<ASTNode, State> {
 					},
 					originNode.children,
 					{
+						// `<slot>` is replaced with what is passed to it: Vue renders no element for it
+						// @see https://vuejs.org/guide/components/slots.html
+						overwriteProps: {
+							...(originNode.name === 'slot' ? { isFragment: true } : {}),
+							...detectRenderedAway(originNode),
+							blockBehavior: this.#detectBlockBehavior(originNode),
+						},
 						createEndTagToken: () => {
 							if (!originNode.endTag) {
 								return null;
@@ -217,6 +329,35 @@ class VueParser extends Parser<ASTNode, State> {
 				);
 			}
 		}
+	}
+
+	/**
+	 * The behavior of an element that has `v-if`, `v-else-if`, `v-else` or `v-for`, whose expression is
+	 * what is written as the value (none for `v-else`). An element that has `v-for` and a conditional
+	 * directive carries the conditional one, whichever is written first: Vue 3 evaluates `v-if` first.
+	 *
+	 * @see https://vuejs.org/guide/essentials/list.html#v-for-with-v-if
+	 */
+	#detectBlockBehavior(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		node: VElement,
+	): MLASTBlockBehavior | null {
+		let behavior: MLASTBlockBehavior | null = null;
+		for (const attr of node.startTag.attributes) {
+			if (!attr.directive) {
+				continue;
+			}
+			const type = CONDITIONAL_DIRECTIVES.get(attr.key.name.name);
+			if (!type || (behavior && type === 'each')) {
+				continue;
+			}
+			const expression = attr.value ? this.sliceFragment(attr.value.range[0], attr.value.range[1]).raw : '';
+			behavior = { type, expression: expression.replace(/^(["'])(.*)\1$/s, '$2') };
+			if (type !== 'each') {
+				return behavior;
+			}
+		}
+		return behavior;
 	}
 
 	/**
@@ -309,9 +450,9 @@ class VueParser extends Parser<ASTNode, State> {
 	 * The user's `authoredElementName` replaces all of this, as it replaces any default of a parser.
 	 *
 	 * @see https://vuejs.org/guide/essentials/component-basics#using-a-component
-	 * @see https://vuejs.org/api/built-in-components.html
+	 * @see https://vuejs.org/api/built-in-components.html#built-in-components
 	 * @see https://vuejs.org/api/built-in-special-elements.html#built-in-special-elements
-	 * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/parser.ts (`isComponent`)
+	 * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/parser.ts#isComponent
 	 */
 	detectElementType(nodeName: string) {
 		return super.detectElementType(nodeName, [
@@ -352,6 +493,20 @@ class VueParser extends Parser<ASTNode, State> {
 	 */
 	isNativeTag(name: string): boolean {
 		return isHTMLTag(name) || isSVGTag(name) || isMathMLTag(name);
+	}
+
+	/**
+	 * Whether the name is a built-in component of Vue, as written or in kebab-case. They render the slot
+	 * content that they are given (a wrapper that adds no element, as `Transition` and `KeepAlive`, or one
+	 * that has no `id`, as `TransitionGroup`'s), so what the template shows of them is what they hold:
+	 * `Teleport` moves the content in the document, and `Suspense` renders the default slot or the fallback.
+	 *
+	 * @see https://vuejs.org/api/built-in-components.html#built-in-components
+	 * @param name - A tag name as written, case kept
+	 * @returns Whether the name is a built-in component
+	 */
+	isPassThroughComponent(name: string): boolean {
+		return BUILT_IN_COMPONENTS.includes(name);
 	}
 
 	/**

@@ -12,7 +12,8 @@
  *
  * What it does not find: a path built in pieces (`path.join(dir, '..', 'x')`) or from the root
  * (`path.resolve(root, 'x')`). Those are for a reviewer; the other tests below guard the lists that
- * `classify.ts` keeps by hand.
+ * `classify.ts` keeps by hand, and the last block checks the other direction: that each spec or
+ * directory `classify.ts` names by hand is still there.
  */
 import { statSync } from 'node:fs';
 import path from 'node:path';
@@ -23,7 +24,11 @@ import {
 	CLI_RUNTIME,
 	CONFIGURATION_CONSUMERS,
 	LOADED_BY_CONFIGURATION,
+	LOCALE_GUARD,
+	README_HELP_SPEC,
+	ROOT_INPUTS,
 	SPAWNING,
+	TEST_IDS_GUARD,
 	WITHOUT_OUTPUT,
 	plan,
 } from './classify.ts';
@@ -108,12 +113,22 @@ describe('a spec that reads outside its own package', () => {
 
 /**
  * `plan()` takes a package's `README`, `CHANGELOG`, `CLAUDE.md` and any other Markdown file as
- * something that no spec reads, outside `create-rule` (it reads its scaffold) and the citation
- * checks (they have a rule of their own). This is what keeps that true: a spec that names a Markdown
+ * something that no spec reads, outside `create-rule` (it reads its scaffold), the citation
+ * checks (they have a rule of their own) and the README of `markuplint` (`readme-help.spec.ts`
+ * reads its copy of `--help`). This is what keeps that true: a spec that names a Markdown
  * file in code, not in a comment, has to be accounted for in `classify.ts` and added here.
  */
 describe('a spec that names a Markdown file', () => {
-	const KNOWN_READERS = ['packages/@markuplint/create-rule/', 'scripts/spec-citations/', 'scripts/affected-tests/'];
+	const KNOWN_READERS = [
+		'packages/@markuplint/create-rule/',
+		'packages/markuplint/src/cli/readme-help.spec.ts',
+		'scripts/spec-citations/',
+		'scripts/affected-tests/',
+		// Reads the Branch Topology table of the root `CLAUDE.md`: `ROOT_INPUTS` in `classify.ts`.
+		'scripts/release-lines/',
+		// Names Markdown files only as the content of a fake repository.
+		'scripts/release-reminder/',
+	];
 	const COMMENT_LINE = /^\s*(?:\*|\/\/|\/\*)/;
 	const MARKDOWN_PATH_LITERAL = /(['"`])[^'"`\n]*\.md\1/;
 
@@ -132,7 +147,7 @@ describe('a spec that names a Markdown file', () => {
 
 /**
  * `IGNORED` in `classify.ts` takes the repository's own configuration and tooling as something that
- * no spec reads, `.github/workflows/test.yml` excepted (it is a full trigger). A spec that names one
+ * no spec reads, the workflows excepted (`test.yml` is a full trigger, and the others are in `ROOT_INPUTS`). A spec that names one
  * of them in code has to be accounted for in `classify.ts` and added here.
  */
 describe('a spec that names a file that the plan takes as unread', () => {
@@ -144,6 +159,18 @@ describe('a spec that names a file that the plan takes as unread', () => {
 		const named = probe.specs.filter(
 			spec =>
 				!spec.startsWith('scripts/affected-tests/') &&
+				// Reads the configurations that name a branch: `ROOT_INPUTS` in `classify.ts`.
+				!spec.startsWith('scripts/release-lines/') &&
+				// Reads the workflow whose job it holds to the report: `ROOT_INPUTS` in `classify.ts`.
+				spec !== 'scripts/spec-citations/index-check.spec.ts' &&
+				// Reads `nightly.yml` for the step that writes the pnpm overrides of the sandboxes: `ROOT_INPUTS` in `classify.ts`.
+				spec !== 'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts' &&
+				// Reads every workflow for how it starts Vitest: `ROOT_INPUTS` in `classify.ts`.
+				spec !== 'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts' &&
+				// Reads every workflow for how it caches Nx: `ROOT_INPUTS` in `classify.ts`.
+				spec !== 'packages/@markuplint/test-tools/src/workflow-nx-cache.spec.ts' &&
+				// Reads every workflow for how it gets Yarn: `ROOT_INPUTS` in `classify.ts`.
+				spec !== 'packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts' &&
 				probe
 					.read(spec)
 					.split('\n')
@@ -249,4 +276,80 @@ describe('the lists of classify.ts that name paths and packages', () => {
 			expect(names.has(root.slice('packages/'.length)), root).toBe(true);
 		}
 	});
+});
+
+/**
+ * What `classify.ts` names by hand, checked from the other side: the names have to still point at
+ * something. `vitest related --passWithNoTests` exits 0 for a path that selects nothing, and a
+ * filter of `probe.specs` by a name or a directory comes out empty, so a spec that is renamed,
+ * deleted or moved out of `test.include` turns its selection off while the pull request stays green.
+ * `probe.specs` is what `test.include` matches, so a file that exists but is not run fails too.
+ */
+describe('a name that classify.ts gives by hand', () => {
+	test('each row of ROOT_INPUTS names only specs that run', () => {
+		const missing = ROOT_INPUTS.flatMap(({ pattern, specs }) =>
+			specs(probe)
+				.filter(spec => !probe.specs.includes(spec))
+				.map(spec => `${spec} (row ${String(pattern)})`),
+		);
+		expect(missing).toStrictEqual([]);
+	});
+
+	test('each row of ROOT_INPUTS names a spec', () => {
+		// The `test/` row always names its fixed spec, so this cannot fail for it: its filter is checked on its own below.
+		const empty = ROOT_INPUTS.filter(({ specs }) => specs(probe).length === 0).map(({ pattern }) =>
+			String(pattern),
+		);
+		expect(empty).toStrictEqual([]);
+	});
+
+	test('the `test/` row selects the specs of the CLI package as well as the isolated-environment spec', () => {
+		const row = ROOT_INPUTS.find(({ pattern }) => pattern.test('test/fixture/a.html'));
+		expect(row).toBeDefined();
+		const named = row?.specs(probe) ?? [];
+		expect(named).toContain('packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts');
+		expect(named.some(spec => spec.startsWith('packages/markuplint/'))).toBe(true);
+	});
+
+	// `listFiles` gives the tracked files and the untracked ones that are not ignored: a row for a file that only a build produces does not belong in `ROOT_INPUTS`.
+	test('the pattern of each row of ROOT_INPUTS matches a file of the repository', () => {
+		const files = listFiles(['.']);
+		const unmatched = ROOT_INPUTS.filter(({ pattern }) => !files.some(file => pattern.test(file))).map(
+			({ pattern }) => String(pattern),
+		);
+		expect(unmatched).toStrictEqual([]);
+	});
+
+	test('the spec that keeps the README of markuplint equal to its help runs', () => {
+		expect(probe.specs).toContain(README_HELP_SPEC);
+	});
+
+	// The packages are listed: the filter of `plan()` is by name over every package, so a check that some
+	// spec has the name would be satisfied by another package's. A package that gains one is selected by
+	// `plan()` already; failing here is what has it listed, so that deleting or renaming it is noticed too.
+	test('the guards of a package run, and no package has one that is not listed', () => {
+		const expected = [
+			`packages/@markuplint/language-server/src/${LOCALE_GUARD}`,
+			`packages/@markuplint/rules/src/${LOCALE_GUARD}`,
+			`packages/@markuplint/rules/src/${TEST_IDS_GUARD}`,
+		];
+		const found = probe.specs.filter(
+			spec => spec.endsWith(`/src/${LOCALE_GUARD}`) || spec.endsWith(`/src/${TEST_IDS_GUARD}`),
+		);
+		expect(found.toSorted()).toStrictEqual(expected);
+	});
+
+	test.each(['scripts', 'scripts/spec-citations', 'vscode/scripts', 'tests/external/bench'])(
+		'the directory %s that selects specs by its place holds specs',
+		directory => {
+			expect(probe.specs.some(spec => spec.startsWith(`${directory}/`))).toBe(true);
+		},
+	);
+
+	test.each(['packages/@markuplint/config-presets/src/README.md', 'packages/@markuplint/create-rule/package.json'])(
+		'the file %s that plan() treats as an exception exists',
+		file => {
+			expect(probe.exists(file)).toBe(true);
+		},
+	);
 });

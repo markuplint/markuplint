@@ -272,6 +272,7 @@ describe('JSX: the parser declares how a literal is rendered when it has no spec
 			tagNameCaseSensitive: base.tagNameCaseSensitive,
 			attrNameCaseSensitive: base.attrNameCaseSensitive,
 			attrNameRoute: base.attrNameRoute,
+			duplicateAttrPrecedence: base.duplicateAttrPrecedence,
 			isComponentName: name => base.isComponentName?.(name) ?? false,
 			literalValues,
 		};
@@ -354,8 +355,8 @@ describe('Vue: the value of v-bind', () => {
 		[':class="{ a: b }"', 'class'],
 		[':class="[\'a\']"', 'class'],
 		[':style="{ color: c }"', 'style'],
-		[':title.prop="true"', ':title.prop'],
-		[':title.camel="true"', ':title.camel'],
+		[':title.prop="true"', 'title'],
+		[':title.camel="true"', 'title'],
 		[':[name]="true"', ':[name]'],
 		['v-bind="{ title: true }"', 'v-bind'],
 	])('%s is not a literal', async (code, name) => {

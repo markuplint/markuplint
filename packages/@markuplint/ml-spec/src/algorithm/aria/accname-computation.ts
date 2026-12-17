@@ -6,6 +6,7 @@ import { EMBEDDED_CONTROL_ROLES, escapeCSS } from './accname/helpers.js';
 import { isNativeEmbeddedControl } from '../../const/index.js';
 import { getComputedRole } from './get-computed-role.js';
 import { isExposedAsPresentational } from './is-presentational.js';
+import { isAriaTrue } from './is-aria-true.js';
 
 /**
  * [Implementation-specific] Reentrant guard to prevent infinite recursion when
@@ -36,7 +37,7 @@ const computingElements = new WeakSet<Element>();
  * @param specs - The ML specification data for role resolution
  * @param version - The ARIA version to use for role computation
  * @returns The computed accessible name string, or an empty string if none is found
- * @see https://www.w3.org/TR/accname-1.2/#computation-steps — AccName 1.2 §4.3.2
+ * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2
  */
 export function getAccname(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -94,30 +95,23 @@ function createDomResolver(
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isHidden(target: AccnameElement): boolean {
-			if (target.getAttribute('aria-hidden') === 'true') {
+			if (isAriaTrue(target.getAttribute('aria-hidden'))) {
 				return true;
 			}
 			if (target.hasAttribute('hidden')) {
 				return true;
 			}
-			// Best-effort CSS visibility check (available in browser/JSDOM).
-			// getComputedStyle may throw on:
-			//   - SecurityError: cross-origin iframes
-			//   - TypeError: detached nodes not connected to a document
-			// These are expected operational failures. On error, fall through
-			// to return false (treat as visible). Attribute-based checks above
-			// (aria-hidden, hidden) are the primary detection for static analysis.
+			// Best-effort CSS visibility check: only where the environment provides a global
+			// `getComputedStyle` (a browser or JSDOM). It is not wrapped in a `catch`: a failure is not
+			// "visible", it propagates to the boundary of the accessible-name computation
+			// (`accname.ts` in `@markuplint/ml-core`), which treats the element as unnamed. A node
+			// that is not connected to a document gets an empty declaration from `getComputedStyle`
+			// and is taken as visible: attribute checks above cover static analysis.
 			if (typeof getComputedStyle === 'function') {
-				try {
-					// TODO: Remove cast when getComputedStyle dependency is decoupled (#3178)
-					const style = getComputedStyle(target as Element);
-					if (style.display === 'none' || style.visibility === 'hidden') {
-						return true;
-					}
-				} catch {
-					// Swallowed intentionally: SecurityError or TypeError from
-					// getComputedStyle is non-fatal. CSS hidden detection is
-					// supplementary; attribute checks above cover static analysis.
+				// TODO: Remove cast when getComputedStyle dependency is decoupled (#3178)
+				const style = getComputedStyle(target as Element);
+				if (style.display === 'none' || style.visibility === 'hidden') {
+					return true;
 				}
 			}
 			return false;

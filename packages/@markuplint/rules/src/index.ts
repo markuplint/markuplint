@@ -21,6 +21,7 @@ import ConsistentTableRowLength from './consistent-table-row-length/index.js';
 import ElementSupportsAriaProp from './element-supports-aria-prop/index.js';
 import FormAttrReferencesForm from './form-attr-references-form/index.js';
 import HeadElementOrder from './head-element-order/index.js';
+import HeadingLevelsMatchAria from './heading-levels-match-aria/index.js';
 import InputListReferencesDatalist from './input-list-references-datalist/index.js';
 import ItempropRequiresItemscope from './itemprop-requires-itemscope/index.js';
 import LabelForReferencesLabelable from './label-for-references-labelable/index.js';
@@ -36,8 +37,10 @@ import NoAmbiguousNavigableTargetNames from './no-ambiguous-navigable-target-nam
 import NoAriaHiddenOnHiddenUntilFound from './no-aria-hidden-on-hidden-until-found/index.js';
 import NoAriaOnPresentationalChildren from './no-aria-on-presentational-children/index.js';
 import NoAriaOnUnsupportedElement from './no-aria-on-unsupported-element/index.js';
+import NoAriaOwnsOnPresentationalChildren from './no-aria-owns-on-presentational-children/index.js';
 import NoBooleanAttrValue from './no-boolean-attr-value/index.js';
 import NoBrokenFragmentLink from './no-broken-fragment-link/index.js';
+import NoCircularAriaOwns from './no-circular-aria-owns/index.js';
 import NoConsecutiveBr from './no-consecutive-br/index.js';
 import NoContentAfterBody from './no-content-after-body/index.js';
 import NoContradictoryAriaProp from './no-contradictory-aria-prop/index.js';
@@ -49,6 +52,7 @@ import NoDeprecatedElement from './no-deprecated-element/index.js';
 import NoDeprecatedRole from './no-deprecated-role/index.js';
 import NoDisallowedAncestor from './no-disallowed-ancestor/index.js';
 import NoDisallowedAttr from './no-disallowed-attr/index.js';
+import NoDuplicateAriaOwns from './no-duplicate-aria-owns/index.js';
 import NoDuplicateAttr from './no-duplicate-attr/index.js';
 import NoDuplicateAutofocus from './no-duplicate-autofocus/index.js';
 import NoDuplicateDt from './no-duplicate-dt/index.js';
@@ -134,6 +138,7 @@ const rules = {
 	'element-supports-aria-prop': ElementSupportsAriaProp,
 	'form-attr-references-form': FormAttrReferencesForm,
 	'head-element-order': HeadElementOrder,
+	'heading-levels-match-aria': HeadingLevelsMatchAria,
 	'input-list-references-datalist': InputListReferencesDatalist,
 	'itemprop-requires-itemscope': ItempropRequiresItemscope,
 	'label-for-references-labelable': LabelForReferencesLabelable,
@@ -149,8 +154,10 @@ const rules = {
 	'no-aria-hidden-on-hidden-until-found': NoAriaHiddenOnHiddenUntilFound,
 	'no-aria-on-presentational-children': NoAriaOnPresentationalChildren,
 	'no-aria-on-unsupported-element': NoAriaOnUnsupportedElement,
+	'no-aria-owns-on-presentational-children': NoAriaOwnsOnPresentationalChildren,
 	'no-boolean-attr-value': NoBooleanAttrValue,
 	'no-broken-fragment-link': NoBrokenFragmentLink,
+	'no-circular-aria-owns': NoCircularAriaOwns,
 	'no-consecutive-br': NoConsecutiveBr,
 	'no-content-after-body': NoContentAfterBody,
 	'no-contradictory-aria-prop': NoContradictoryAriaProp,
@@ -162,6 +169,7 @@ const rules = {
 	'no-deprecated-role': NoDeprecatedRole,
 	'no-disallowed-ancestor': NoDisallowedAncestor,
 	'no-disallowed-attr': NoDisallowedAttr,
+	'no-duplicate-aria-owns': NoDuplicateAriaOwns,
 	'no-duplicate-attr': NoDuplicateAttr,
 	'no-duplicate-autofocus': NoDuplicateAutofocus,
 	'no-duplicate-dt': NoDuplicateDt,

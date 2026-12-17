@@ -9,7 +9,7 @@ import path from 'node:path';
 import { isFatalError } from '@markuplint/shared';
 import { parseSource, TsApiError } from './ts-api.js';
 
-import { composeIdentity } from './compose-identity.js';
+import { composeIdentity, isElementUnknown } from './compose-identity.js';
 import { DEFAULT_LOCAL_NAME, getExportTable } from './export-table.js';
 import { scriptKindForPath } from './import-resolver/analyze-jsx-imports.js';
 import {
@@ -170,6 +170,12 @@ export function dependencyMapper(
 		const visited = new Set<string>([key]);
 
 		while (true) {
+			// The element is the one that the usage site writes for the prop, and `element` is its default
+			// (a string, an HTML element) or, without a default, the name of the tag in the source: neither
+			// names a component, and a component of the same name is another one.
+			if (typeof identity !== 'string' && identity.elementFromAttr !== undefined) {
+				break;
+			}
 			const lookupKey = resolveHop(
 				elName,
 				currentFile,
@@ -196,11 +202,21 @@ export function dependencyMapper(
 			}
 			// What the outer component writes on the inner one is written in its own file, `currentFile`:
 			// in a Vue template an attribute reaches a prop by the camelCase of its name.
+			// The element that the component renders is the one that the usage site writes, and what the outer
+			// component writes does not tell it: the chain stops here, as it does at a component that no scan describes.
+			if (isElementUnknown(identity, mappedPretender[1], { vue: isVueFile(currentFile) })) {
+				break;
+			}
 			identity = composeIdentity(identity, mappedPretender[1], { vue: isVueFile(currentFile) });
 			visited.add(lookupKey);
 			via.push(elName);
 			elName = getElName(identity);
 			currentFile = mappedPretender[3];
+			// What the inner component renders is the element that the usage site writes or its default,
+			// and neither names a component: whatever the outer component made of the prop, the chain ends here.
+			if (typeof mappedPretender[1] !== 'string' && mappedPretender[1].elementFromAttr !== undefined) {
+				break;
+			}
 		}
 
 		const pretender: Pretender = {

@@ -32,6 +32,19 @@ export interface SelectorAttr {
 	 * Absent means that it is output.
 	 */
 	readonly absent?: boolean;
+	/**
+	 * Whether another attribute of the same name is the one that the element has: of two attributes of one name the
+	 * HTML parser keeps the first, and a props object the last, so the other is no attribute of the DOM and no
+	 * selector matches it. Absent means that it is the one.
+	 */
+	readonly overridden?: boolean;
+	/**
+	 * Whether the value is known only when it is rendered (`type={t}`): `value` is then the code, not what the
+	 * attribute has in the DOM, so a condition on the value is neither known to hold nor known to fail
+	 * ({@link SelectorUnmatchedResult#unknown}). The attribute is there, though: a condition on its presence holds.
+	 * Absent means that the value is known.
+	 */
+	readonly dynamicValue?: boolean;
 }
 
 /**
@@ -73,6 +86,17 @@ export interface SelectorElement extends SelectorNode {
 	readonly namespaceURI: string | null;
 	readonly classList: { contains(className: string): boolean };
 	readonly attributes: Iterable<SelectorAttr>;
+	/**
+	 * Whether a spread attribute (`{...props}`, `v-bind="obj"`) may set or override the attribute of the name: one
+	 * after it, or the element has none of that name. What the markup tells of the attribute is then not what the
+	 * element has, so a condition on it is neither known to hold nor known to fail
+	 * ({@link SelectorUnmatchedResult#unknown}). Only that: a component that no pretender resolved is selected by the
+	 * props it is written with, which are what the markup tells. Absent means the host has no such code, and the
+	 * attributes are what the element has (a plain DOM).
+	 *
+	 * @param name - The name of the attribute, as the selector writes it
+	 */
+	readonly attributeMayBeSetByCode?: (name: string) => boolean;
 	/**
 	 * Whether the `#custom` entry of a content model category (`:model(flow)` etc.) covers
 	 * this element. Absent means it does not: a host without a notion of custom elements
@@ -146,6 +170,14 @@ export type SelectorMatchedResult = {
 
 /**
  * An unsuccessful selector match result.
+ *
+ * A selector has three outcomes. `matched: false` with no `unknown` is a selector that does not hold; with
+ * `unknown: true` it is a selector that the markup does not decide: a condition on the value of an attribute
+ * that is known only when it is rendered (`SelectorAttr#dynamicValue`), or on an attribute that code may set
+ * (`SelectorElement#attributeMayBeSetByCode`). `matched` stays a boolean so that a reader that tests only it
+ * reads an unknown result as not matched; a reader that must not report on it reads `unknown`. The outcomes
+ * combine as the three-valued logic of Kleene does: a compound selector fails when any of its parts fails,
+ * whatever the others are; `:not()` of an unknown selector is unknown; a list or `:is()` holds when any item holds.
  */
 export type SelectorUnmatchedResult = {
 	/** The computed specificity of the unmatched selector */
@@ -153,6 +185,8 @@ export type SelectorUnmatchedResult = {
 	readonly matched: false;
 	/** Results from `:not()` pseudo-class sub-matches that did match */
 	readonly not?: readonly SelectorMatchedResult[];
+	/** The markup does not decide whether the selector holds */
+	readonly unknown?: true;
 };
 
 /**

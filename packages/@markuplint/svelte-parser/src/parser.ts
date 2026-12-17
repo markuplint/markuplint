@@ -45,6 +45,10 @@ export class SvelteParser extends Parser<SvelteNode> {
 			// A static attribute is in the HTML string that the compiler hands to the browser's parser,
 			// and a dynamic one is set by `set_attribute` under the name as written.
 			attrNameRoute: 'dom-api-when-dynamic',
+			// `<slot>` is replaced with what the parent component passes to it, not the HTML `slot` element
+			// of a shadow tree
+			// @see https://svelte.dev/docs/svelte/legacy-slots
+			slotElement: 'framework',
 			// No `ignoreTags`:
 			// - The script tag needs to be passed with the lang attribute to the parser, so instead of
 			//   masking it, it is converted to PSBlock in visitText.
@@ -97,11 +101,13 @@ export class SvelteParser extends Parser<SvelteNode> {
 
 		switch (originNode.type) {
 			case 'Text': {
+				// The text as the compiler of Svelte reads it (`data`, with the character references decoded), which
+				// differs from the tokenizer of HTML (in `iframe`, `noembed`, …)
 				return this.visitText({
 					...token,
 					depth,
 					parentNode,
-				});
+				}).map(node => (node.type === 'text' ? Object.assign(node, { data: originNode.data }) : node));
 			}
 			case 'Comment': {
 				// The mask of a top-level `<style>`, the CSS of the component (see `svelteParseComponent`)
@@ -430,12 +436,16 @@ export class SvelteParser extends Parser<SvelteNode> {
 			isDynamicValue = true;
 		}
 
-		// A single expression in quotes is the expression: `disabled="{false}"` is `disabled={false}`
-		// ("Quoting a singular expression does not affect how the value is parsed, but in Svelte 6 it
-		// will cause the value to be coerced to a string",
-		// https://svelte.dev/docs/svelte/basic-markup#Attributes-and-props). A value with text around
-		// the expression (`page/{p}`) or several expressions is a string. The tokens stay those of the
-		// source (the quotes are the quotes), and the expression is `potentialValue`.
+		// A single expression in quotes is the expression: `disabled="{false}"` is `disabled={false}`:
+		//
+		// > Quoting a singular expression does not affect how the value is parsed, but in Svelte 6 it
+		// > will cause the value to be coerced to a string:
+		//
+		// @see https://svelte.dev/docs/svelte/basic-markup#Element-attributes
+		//
+		// A value with text around the expression (`page/{p}`) or several expressions is a string. The
+		// tokens stay those of the source (the quotes are the quotes), and the expression is
+		// `potentialValue`.
 		if (
 			!isDynamicValue &&
 			attr.name.raw !== '' &&

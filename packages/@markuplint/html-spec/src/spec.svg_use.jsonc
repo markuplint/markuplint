@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/struct.html#UseElement
+// https://w3c.github.io/svgwg/svg2-draft/struct.html#UseElement
 // https://www.w3.org/TR/svg-aam/#role-map-use
 {
 	"contentModel": {
@@ -16,10 +16,23 @@
 		]
 	},
 	"globalAttrs": {
-		"#HTMLGlobalAttrs": true,
 		"#GlobalEventAttrs": true,
 		"#ARIAAttrs": true,
-		"#SVGCoreAttrs": ["id", "tabindex", "autofocus", "lang", "xml:space", "class", "style"],
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
 		"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 		"#SVGPresentationAttrs": [
 			"x",
@@ -98,7 +111,7 @@
 		"#XLinkAttrs": ["xlink:href", "xlink:title"]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/struct.html#UseElementHrefAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#UseElementHrefAttribute
 		"href": {
 			"type": "URL"
 		}

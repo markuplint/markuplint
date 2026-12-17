@@ -30,7 +30,7 @@ Warn when specifying the event handler attribute.
 Type: `boolean` | `string[]`
 
 - `true` (default): Disallow all event handler attributes.
-- `string[]`: Disallow only the specified events. Event handlers not listed will be allowed. Event names should be lowercase without the `on` prefix (e.g. `"click"`, not `"onclick"`). A regex pattern (e.g. `/^mouse/`) is also accepted.
+- `string[]`: Disallow only the specified events. Event handlers not listed will be allowed. Event names should be lowercase without the `on` prefix (e.g. `"click"`, not `"onclick"`). A regex pattern (e.g. `/^mouse/`, with the flags `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y`) is also accepted.
 
 ```json class=config
 {

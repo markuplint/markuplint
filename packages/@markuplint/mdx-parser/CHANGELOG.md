@@ -3,6 +3,70 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+**Note:** Version bump only for package @markuplint/mdx-parser
+
+
+
+
+
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+**Note:** Version bump only for package @markuplint/mdx-parser
+
+
+
+
+
+# [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
+
+**Note:** Version bump only for package @markuplint/mdx-parser
+
+
+
+
+
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* decode a string attribute of JSX and of MDX by their own rules ([36c2e8c](https://github.com/markuplint/markuplint/commit/36c2e8ca630ffab380b2ae881b56af0ee53e28a2))
+* follow foreignObject only in JSX, MDX and Svelte ([81531d7](https://github.com/markuplint/markuplint/commit/81531d72b56e5d3db8d14be8989ae6e02e77acc5))
+* **mdx-parser:** hand over the text as Markdown reads it ([5e0b0e1](https://github.com/markuplint/markuplint/commit/5e0b0e19cb93ae55007207a29656a345a92b584c))
+
+### Features
+
+* **mdx-parser:** keep the last of two attributes of one name ([c4e21f1](https://github.com/markuplint/markuplint/commit/c4e21f16b30c968d1cfb6515229ba0aa8a562261))
+
+
+## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
+
+**Note:** Version bump only for package @markuplint/mdx-parser
+
+
+
+
+
+# [5.6.0](https://github.com/markuplint/markuplint/compare/v5.5.0...v5.6.0) (2026-11-12)
+
+**Note:** Version bump only for package @markuplint/mdx-parser
+
+
+
+
+
+# [5.5.0](https://github.com/markuplint/markuplint/compare/v5.4.0...v5.5.0) (2026-11-10)
+
+### Bug Fixes
+
+* **mdx-parser:** count a leading BOM in the positions ([f80c08d](https://github.com/markuplint/markuplint/commit/f80c08d470c5a4c49435279f5f1847349ee6a91d)), closes [#4488](https://github.com/markuplint/markuplint/issues/4488)
+
+### Features
+
+* **mdx-parser:** say that an attribute value in braces is JavaScript ([0617ced](https://github.com/markuplint/markuplint/commit/0617ced5ef17d6a7b3fe012cb4ea4d5ca954fb90))
+
+
 # [5.4.0](https://github.com/markuplint/markuplint/compare/v5.3.0...v5.4.0) (2026-10-29)
 
 **Note:** Version bump only for package @markuplint/mdx-parser

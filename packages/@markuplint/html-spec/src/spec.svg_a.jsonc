@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/linking.html#elementdef-a
+// https://w3c.github.io/svgwg/svg2-draft/linking.html#AElement
 // https://www.w3.org/TR/svg-aam/#role-map-a
 {
 	"contentModel": {
@@ -27,11 +27,24 @@
 		]
 	},
 	"globalAttrs": {
-		"#HTMLGlobalAttrs": true,
 		"#GlobalEventAttrs": true,
 		"#ARIAAttrs": true,
 		"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
-		"#SVGCoreAttrs": ["id", "tabindex", "autofocus", "lang", "xml:space", "class", "style"],
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
 		"#SVGPresentationAttrs": [
 			"alignment-baseline",
 			"baseline-shift",
@@ -102,14 +115,13 @@
 			"word-spacing",
 			"writing-mode"
 		],
-		"#XLinkAttrs": ["xlink:href", "xlink:title"],
+		"#XLinkAttrs": ["xlink:href", "xlink:title", "xlink:show", "xlink:actuate"],
 		"#HTMLLinkAndFetchingAttrs": ["href", "target", "download", "ping", "rel", "hreflang", "type", "referrerpolicy"]
 	},
 	"attributes": {
 		// https://open-ui.org/components/interest-invokers.explainer/
 		"interestfor": {
-			"type": "DOMID",
-			"experimental": true
+			"type": "DOMID"
 		}
 	},
 	"aria": {

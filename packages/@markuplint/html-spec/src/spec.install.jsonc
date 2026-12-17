@@ -1,0 +1,91 @@
+// https://wicg.github.io/install-element/#install-element
+{
+	// @see https://wicg.github.io/install-element/#sotd
+	// > This specification was published by the Web Platform Incubator Community Group. It is not a W3C Standard nor is it on the W3C Standards Track.
+	// Only a Community Group report defines the element, so it is non-standard (`CLAUDE.md`, Data precedence). Its
+	// attributes are not flagged `nonStandard`: the element's flag already reports the feature wherever one of them is written.
+	"nonStandard": true,
+	"contentModel": {
+		"contents": [
+			{
+				// @see https://wicg.github.io/install-element/#install-element
+				// > Content model: Phrasing content.
+				"oneOrMore": ":model(phrasing)"
+			}
+		]
+	},
+	"globalAttrs": {
+		"#HTMLGlobalAttrs": true,
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true
+	},
+	"attributes": {
+		// @see https://wicg.github.io/install-element/#attributes
+		// > The manifest content attribute gives the URL of the target application manifest.
+		//
+		// The value is stripped, and an empty one is invalid install data:
+		// @see https://wicg.github.io/install-element/#activation-behavior
+		// > Let manifestValue be the result of stripping leading and trailing ASCII whitespace from the manifest attribute's value. If manifestValue is the empty string, queue an install result of invalid-data at this and return.
+		"manifest": {
+			"type": "NonEmptyURL"
+		},
+		// @see https://wicg.github.io/install-element/#attributes
+		// > The manifestid content attribute gives an optional manifest ID assertion.
+		//
+		// > Supplying manifestid without manifest is invalid install data.
+		//
+		// The draft states no requirement on authors, but its processing always fails the markup, so `manifestid`
+		// without `manifest` is reported:
+		// @see https://wicg.github.io/install-element/#activation-behavior
+		// > If this has a manifestid attribute but no manifest attribute, queue an install result of invalid-data at this and return.
+		//
+		// > Let manifestIDValue be the result of stripping leading and trailing ASCII whitespace from the manifestid attribute's value. If manifestIDValue is the empty string, queue an install result of invalid-data at this and return.
+		"manifestid": {
+			"type": "NonEmptyURL",
+			"condition": "[manifest]"
+		},
+		// @see https://wicg.github.io/install-element/#install-result-event
+		// > The following are the event handlers and their corresponding event handler event types that user agents MUST support: Event handler Event handler event type oninstallresult installresult
+		// The content attribute belongs to this element only: the element's list of content attributes names it, and
+		// the draft adds the installresult event to HTML, not a row of its table of global event handlers. The
+		// `GlobalEventHandlers` partial interface gives every element the IDL attribute, which a script sets.
+		"oninstallresult": {
+			"type": "FunctionBody"
+		},
+		// @see https://wicg.github.io/install-element/#install-element
+		// > Content attributes: Global attributes. manifest. manifestid. oninstallresult. onvalidationstatuschange.
+		"onvalidationstatuschange": {
+			"type": "FunctionBody"
+		}
+	},
+	// Neither ARIA in HTML nor HTML-AAM has a row for the element; the draft maps it:
+	// @see https://wicg.github.io/install-element/#accessibility
+	// > A supporting <install> element maps to the accessibility semantics of a button.
+	//
+	// The line of the element's definition where the HTML Standard links the role rules for authors grants none:
+	// @see https://wicg.github.io/install-element/#install-element
+	// > Accessibility considerations: For authors: none. For implementers: see [HTML-AAM] and Accessibility considerations.
+	//
+	// So the element takes the roles that ARIA in HTML allows on a button, the semantics it maps to. `none` and
+	// `presentation` are not among them: the element is focusable, and ARIA ignores them on a focusable element.
+	// @see https://www.w3.org/TR/html-aria/#el-button
+	"aria": {
+		"implicitRole": "button",
+		"permittedRoles": [
+			"checkbox",
+			"combobox",
+			"gridcell",
+			"link",
+			"menuitem",
+			"menuitemcheckbox",
+			"menuitemradio",
+			"option",
+			"radio",
+			"separator",
+			"slider",
+			"switch",
+			"tab",
+			"treeitem"
+		]
+	}
+}

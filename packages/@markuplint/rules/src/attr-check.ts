@@ -10,6 +10,18 @@ import { check, getCandidate } from '@markuplint/types';
 import { createMessageValueExpected } from './create-message.js';
 import { log } from './debug.js';
 
+/**
+ * A value that is nothing but a CSS-wide keyword. CSS ignores the white space of ASCII (not U+00A0 or U+3000, which
+ * `String#trim` takes) and the comments around a keyword, and matches a keyword ASCII case-insensitively.
+ *
+ * @see https://drafts.csswg.org/css-values-4/#common-keywords
+ * @see https://drafts.csswg.org/css-syntax-3/#whitespace
+ */
+const CSS_WIDE_KEYWORD_VALUE = (() => {
+	const ignorable = String.raw`(?:[\t\n\f\r ]|/\*[\s\S]*?\*/)*`;
+	return new RegExp(String.raw`^${ignorable}(?:inherit|initial|unset|revert|revert-layer)${ignorable}$`, 'i');
+})();
+
 type InvalidTYpe = 'non-existent' | 'invalid-value' | 'disallowed-attr';
 
 type Invalid<T extends InvalidTYpe = InvalidTYpe> = {
@@ -86,6 +98,18 @@ export function attrCheck(
 		return false;
 	}
 
+	// A presentation attribute is parsed as a value of its CSS property, and every CSS property accepts the
+	// CSS-wide keywords; the types of the attribute do not list them, so they are accepted here (`d` and the two
+	// transform attributes included: the table of the section maps them to the properties `d` and `transform`).
+	// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes
+	// > These are attributes whose name matches (or is similar to) a given CSS property and whose value is parsed as a
+	// > value of that property.
+	// @see https://drafts.csswg.org/css-cascade-5/#defaulting-keywords
+	// > As specified in CSS Values and Units [css-values-3], all CSS properties can accept these values.
+	if (spec.presentationAttribute && CSS_WIDE_KEYWORD_VALUE.test(value)) {
+		return false;
+	}
+
 	const types = toNonNullableArrayFromItemOrArray(spec.type);
 
 	const invalidMap = new Map<string, Invalid<'invalid-value'>>();
@@ -116,15 +140,18 @@ export function valueCheck(
 	value: string,
 	type: ReadonlyDeep<AttributeType | Type>,
 ): [string, Loc] | false {
-	if (type === 'Boolean') {
-		// Valid because an attribute is exist
-		return false;
-	}
+	// The presence of a boolean attribute is its true value, and the value, if there is one, is the empty string or
+	// the name of the attribute, which is the enumerated type of those two.
+	// @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#boolean-attributes
+	// > If the attribute is present, its value must either be the empty string or a value that is an ASCII
+	// > case-insensitive match for the attribute's canonical name, with no leading or trailing whitespace.
+	const checkedType: ReadonlyDeep<AttributeType | Type> =
+		type === 'Boolean' ? { enum: ['', name], disallowToSurroundBySpaces: true } : type;
 
-	const matches = check(value, type);
+	const matches = check(value, checkedType);
 
 	if (log.enabled) {
-		log(`Result ([${name}="${value}"]): %O`, { ...matches, type });
+		log(`Result ([${name}="${value}"]): %O`, { ...matches, type: checkedType });
 	}
 
 	if (!matches.matched) {
@@ -136,7 +163,7 @@ export function valueCheck(
 
 		const base = t('the "{0*}" {1}', name, 'attribute');
 
-		const message = createMessageValueExpected(t, base, type, matches);
+		const message = createMessageValueExpected(t, base, checkedType, matches);
 
 		return [message, location];
 	}

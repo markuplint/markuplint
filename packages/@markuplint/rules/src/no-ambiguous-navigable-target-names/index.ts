@@ -10,6 +10,14 @@ export default createRule<boolean>({
 	defaultSeverity: 'warning',
 	async verify({ document, report, t }) {
 		await document.walkOn('Attr', attr => {
+			// A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
+			if (attr.mayBeConsumed) {
+				return;
+			}
+			// Of two attributes of one name, the element has the other one (`no-duplicate-attr` reports this one)
+			if (attr.overridden) {
+				return;
+			}
 			if (!attr.valueNode) {
 				return;
 			}
@@ -31,7 +39,8 @@ export default createRule<boolean>({
 				return;
 			}
 
-			const value = attr.value.trim();
+			// A keyword is matched as written (no white space trimmed)
+			const value = attr.value;
 
 			if (value.startsWith('_')) {
 				// This is a keyword
@@ -53,7 +62,7 @@ export default createRule<boolean>({
 				raw: attr.valueNode.raw,
 				message:
 					//
-					t("don't use {0}", t('a {0}', t('ambiguous {0}', 'navigable target name'))) +
+					t("don't use {0}", t('an {0}', t('ambiguous {0}', 'navigable target name'))) +
 					(attrSpec.type === 'NavigableTargetNameOrKeyword'
 						? t('. ') + t('Did you mean "{0}"?', valueWithUnderscore)
 						: ''),

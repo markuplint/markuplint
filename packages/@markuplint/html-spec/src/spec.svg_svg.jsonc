@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/struct.html#SVGElement
+// https://w3c.github.io/svgwg/svg2-draft/struct.html#SVGElement
 // https://www.w3.org/TR/svg-aam/#role-map-svg
 {
 	"contentModel": {
@@ -32,11 +32,25 @@
 		]
 	},
 	"globalAttrs": {
-		"#HTMLGlobalAttrs": true,
 		"#GlobalEventAttrs": true,
 		"#ARIAAttrs": true,
 		"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
-		"#SVGCoreAttrs": ["id", "tabindex", "autofocus", "lang", "xml:space", "class", "style", "xmlns"],
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"xmlns",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
 		"#SVGPresentationAttrs": [
 			"x",
 			"y",
@@ -113,22 +127,27 @@
 		]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+		// SVG 2 removed the attribute (Changes from SVG 1.1).
+		"zoomAndPan": {
+			"obsolete": true
+		},
+		// https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute
 		"viewBox": {
 			"type": "<view-box>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/coords.html#PreserveAspectRatioAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/coords.html#PreserveAspectRatioAttribute
 		"preserveAspectRatio": {
 			"type": "<preserve-aspect-ratio>",
 			"defaultValue": "xMidYMid meet",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-filter-primitive-width
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-filter-primitive-width
 		"width": {
 			"defaultValue": "auto"
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-filter-primitive-height
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-filter-primitive-height
 		"height": {
 			"defaultValue": "auto"
 		},
@@ -136,27 +155,31 @@
 		"onunload": {
 			"type": "FunctionBody"
 		},
-		// https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/baseProfile
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"baseProfile": {
 			"type": "Any",
-			"deprecated": true
+			"obsolete": true
 		},
-		// https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/contentScriptType
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#script
+		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"contentScriptType": {
 			"type": "Any",
 			"defaultValue": "application/ecmascript",
-			"deprecated": true
+			"obsolete": true
 		},
-		// https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/contentStyleType
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#styling
+		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"contentStyleType": {
 			"type": "Any",
 			"defaultValue": "text/css",
-			"deprecated": true
+			"obsolete": true
 		},
-		// https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/version
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"version": {
 			"type": "Any",
-			"deprecated": true
+			"obsolete": true
 		}
 	},
 	"aria": {

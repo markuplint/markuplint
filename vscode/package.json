@@ -2,7 +2,7 @@
 	"name": "markuplint-vscode",
 	"displayName": "Markuplint for VS Code",
 	"description": "Markuplint for VS Code",
-	"version": "5.4.0",
+	"version": "5.10.0",
 	"publisher": "markuplint",
 	"license": "MIT",
 	"private": true,
@@ -13,7 +13,7 @@
 		"theme": "dark"
 	},
 	"engines": {
-		"vscode": "^1.99.1"
+		"vscode": "^1.123.0"
 	},
 	"categories": [
 		"Programming Languages",
@@ -197,18 +197,18 @@
 		"@markuplint-dev/tsconfig": "5.1.1",
 		"@types/mocha": "10.0.10",
 		"@types/node": "22.17.0",
-		"@types/vscode": "1.99.1",
+		"@types/vscode": "1.120.0",
 		"@vscode/test-electron": "3.1.0",
-		"@vscode/vsce": "4.1.0",
+		"@vscode/vsce": "4.1.1",
 		"esbuild": "0.28.2",
 		"typescript": "6.0.3"
 	},
 	"dependencies": {
-		"@markuplint/language-server": "5.4.0",
-		"@markuplint/ml-spec": "5.4.0",
-		"glob": "14.0.3",
+		"@markuplint/language-server": "5.10.0",
+		"@markuplint/ml-spec": "5.10.0",
+		"glob": "14.0.9",
 		"mocha": "12.0.3",
-		"vscode-languageclient": "9.0.1",
-		"vscode-languageserver": "9.0.1"
+		"vscode-languageclient": "11.0.1",
+		"vscode-languageserver": "11.0.2"
 	}
 }

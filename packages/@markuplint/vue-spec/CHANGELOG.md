@@ -3,6 +3,66 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **vue-spec:** render autolocate and watch as Vue does ([1df22d8](https://github.com/markuplint/markuplint/commit/1df22d8d8b6aa42d33f201d8c24e7a16646ca54a))
+
+
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+**Note:** Version bump only for package @markuplint/vue-spec
+
+
+
+
+
+# [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
+
+**Note:** Version bump only for package @markuplint/vue-spec
+
+
+
+
+
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **vue-spec:** read `v-bind="obj"` as a spread attribute ([7f75094](https://github.com/markuplint/markuplint/commit/7f75094bb7d742176ee130a783fba10350b244bd))
+* **vue-spec:** read `v-html` as an attribute that replaces the children ([df630b3](https://github.com/markuplint/markuplint/commit/df630b33ed3f94b2807cea4975d95d00579425d5))
+* **vue-spec:** read a binding of a dynamic name as a spread and a modifier as its argument ([a968a3f](https://github.com/markuplint/markuplint/commit/a968a3fe4d2efc95fd0af5cc83896113d4b73bfb)), closes [#4825](https://github.com/markuplint/markuplint/issues/4825)
+* **vue-spec:** render the boolean attributes of the spec that Vue does not know as strings ([5f0a2bc](https://github.com/markuplint/markuplint/commit/5f0a2bc4f358163ed7a2eb5222d61227942cc7ae)), closes [#4678](https://github.com/markuplint/markuplint/issues/4678)
+
+### Features
+
+* **vue-spec:** render customelementregistry with its value as Vue does ([0f4df16](https://github.com/markuplint/markuplint/commit/0f4df168f102fbc15179af59655928bb667c36ca))
+
+
+## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
+
+### Bug Fixes
+
+* **vue-spec:** key the repeat of a directive by what Vue keeps of the name ([e27a546](https://github.com/markuplint/markuplint/commit/e27a5461578df9a8b8992ce7bba185e63ec7653d))
+
+
+# [5.6.0](https://github.com/markuplint/markuplint/compare/v5.5.0...v5.6.0) (2026-11-12)
+
+**Note:** Version bump only for package @markuplint/vue-spec
+
+
+
+
+
+# [5.5.0](https://github.com/markuplint/markuplint/compare/v5.4.0...v5.5.0) (2026-11-10)
+
+### Features
+
+* **vue-spec:** declare how Vue renders a literal written as code ([aaff283](https://github.com/markuplint/markuplint/commit/aaff283dceed86bd9e8fde1ffe8d3b37055a826c))
+* **vue-spec:** declare that Vue appends the children of a template without a directive to it ([370f2d5](https://github.com/markuplint/markuplint/commit/370f2d5848d693ef8f01c7d3bacaad02a123dfc8))
+
+
 # [5.4.0](https://github.com/markuplint/markuplint/compare/v5.3.0...v5.4.0) (2026-10-29)
 
 **Note:** Version bump only for package @markuplint/vue-spec

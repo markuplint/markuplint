@@ -72,14 +72,8 @@ typings/
 # Secret Test
 test/fixture/.__*
 
-# API Document
-apidoc
-
 # Heapdump test
 *.heapsnapshot
-
-# create-rule test files
-packages/@markuplint/rules/src/__*
 
 # IDEs
 .idea

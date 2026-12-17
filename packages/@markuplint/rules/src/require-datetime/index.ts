@@ -5,6 +5,7 @@ import { check } from '@markuplint/types';
 
 import meta from './meta.js';
 import { getCandidateDatetimeString } from './utils.js';
+import { trimAsciiWhitespace } from '@markuplint/shared';
 
 /**
  * Configuration options for the require-datetime rule.
@@ -21,11 +22,12 @@ export default createRule<boolean, Options>({
 	},
 	verify({ document, report, t }) {
 		for (const time of document.deepQuerySelectorAll('time:not([datetime])')) {
-			if (time.hasMutableChildren()) {
+			// The text of the element is the text of its descendants, which a component may render
+			if (time.hasMutableChildren() || [...time.querySelectorAll('*')].some(el => el.isUnresolvedComponent())) {
 				continue;
 			}
 
-			const content = time.textContent.trim();
+			const content = trimAsciiWhitespace(time.textContent);
 			const result = check(content, 'DateTime');
 
 			if (result.matched) {

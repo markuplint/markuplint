@@ -1,0 +1,32 @@
+// https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+{
+	"contentModel": {
+		"contents": [
+			{
+				// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+				// > It can be used in contexts where phrasing content is expected. Its content, if any, is its fallback content.
+				// The section says no more of the content model. A user agent that does not support the element renders
+				// the fallback as the children of an unknown element, so what the parent allows is what applies, as
+				// HTML writes it for the fallback content of `canvas`, `audio` and `video`: transparent.
+				"transparent": "*"
+			}
+		]
+	},
+	"globalAttrs": {
+		"#HTMLGlobalAttrs": true,
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true
+	},
+	"attributes": {
+		// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+		// > ontrack — Event handler IDL attribute for the track event handler of type Event. It is fired when activation was successful and a media stream is available.
+		"ontrack": {
+			"type": "FunctionBody"
+		}
+	},
+	// Neither ARIA in HTML nor HTML-AAM has a row for the element, and the section gives it no role.
+	"aria": {
+		"implicitRole": false,
+		"permittedRoles": true
+	}
+}

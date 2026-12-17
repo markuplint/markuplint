@@ -1,5 +1,4 @@
 import type * as cheerio from 'cheerio';
-import type { Element } from 'domhandler';
 
 import type {
 	ARIAProperty,
@@ -11,6 +10,9 @@ import type {
 } from '@markuplint/ml-spec';
 import type { WritableDeep } from 'type-fest';
 
+import type { Element } from './cheerio-types.ts';
+
+import { ariaSpecURLByVersion, DPUB_ARIA_URL } from './aria-documents.mts';
 import { fetch } from './fetch.ts';
 import {
 	arrayUnique,
@@ -55,8 +57,6 @@ export async function getAria() {
 		},
 	};
 }
-
-const DPUB_ARIA_URL = 'https://w3c.github.io/dpub-aria/';
 
 /**
  * DPub ARIA is a single-version module independent of WAI-ARIA versioning, so the same
@@ -144,31 +144,8 @@ function getOwnedProperty(
 	};
 }
 
-function getARIASpecURLByVersion(version: ARIAVersion, graphicsAria = false) {
-	switch (version) {
-		case '1.3': {
-			if (!graphicsAria) {
-				return 'https://w3c.github.io/aria/';
-			}
-			return 'https://w3c.github.io/graphics-aria/';
-		}
-		case '1.2': {
-			if (!graphicsAria) {
-				return 'https://www.w3.org/TR/wai-aria-1.2/';
-			}
-			return 'https://w3c.github.io/graphics-aria/';
-		}
-		case '1.1': {
-			if (!graphicsAria) {
-				return 'https://www.w3.org/TR/wai-aria-1.1/';
-			}
-			return 'https://www.w3.org/TR/graphics-aria-1.0/';
-		}
-	}
-}
-
 async function getRoles(version: ARIAVersion, graphicsAria = false) {
-	const $ = await fetch(getARIASpecURLByVersion(version, graphicsAria));
+	const $ = await fetch(ariaSpecURLByVersion(version, graphicsAria));
 	const $roleList = $('#role_definitions section.role');
 	const roles: ARIARoleInSchema[] = [];
 	const getAttr = (
@@ -294,13 +271,13 @@ async function getRoles(version: ARIAVersion, graphicsAria = false) {
 		}
 	}
 
-	// Manual overrides for properties whose required state is conditional on a runtime
-	// quality the W3C source markup does not encode. ARIA only requires `aria-valuenow`
-	// on a `separator` when it is focusable; the spec text says so but the
-	// `.role-required-properties` table marks it unconditionally. The literal values
-	// allowed in `requiredCondition` are defined on `ARIARoleOwnedProperties` in
-	// `@markuplint/ml-spec/src/types/index.ts` — extend that union before adding new
-	// conditions here.
+	// Manual override of `separator`: `aria-valuenow` becomes required only when focusable,
+	// and `aria-valuemin` / `aria-valuemax` (required by the ARIA 1.1 table only) lose
+	// `required`, and on purpose any `requiredCondition` with it, as a condition means
+	// nothing on a property that is not required. The WHY and the passage that decides it
+	// are in the JSDoc of `ARIARoleOwnedProperties` in `@markuplint/ml-spec/src/types/index.ts`,
+	// which also defines the literal values allowed in `requiredCondition` — extend that
+	// union before adding new conditions here.
 	//
 	// Scope boundary: overrides here must be per-role. Per-element ARIA-in-HTML
 	// data (`implicitRole`, `permittedRoles`, etc.) belongs in the manual
@@ -310,11 +287,18 @@ async function getRoles(version: ARIAVersion, graphicsAria = false) {
 		const separatorRole = roles[separatorRoleIndex]!;
 		roles[separatorRoleIndex] = {
 			...separatorRole,
-			ownedProperties: separatorRole.ownedProperties?.map(prop =>
-				prop.name === 'aria-valuenow' && prop.required
-					? { ...prop, requiredCondition: 'focusable' as const }
-					: prop,
-			),
+			ownedProperties: separatorRole.ownedProperties?.map(prop => {
+				if (prop.name === 'aria-valuenow' && prop.required) {
+					return { ...prop, requiredCondition: 'focusable' as const };
+				}
+				if ((prop.name === 'aria-valuemin' || prop.name === 'aria-valuemax') && prop.required) {
+					const rest = { ...prop };
+					delete rest.required;
+					delete rest.requiredCondition;
+					return rest;
+				}
+				return prop;
+			}),
 		};
 	}
 
@@ -322,7 +306,7 @@ async function getRoles(version: ARIAVersion, graphicsAria = false) {
 }
 
 async function getProps(version: ARIAVersion, roles: readonly ARIARoleInSchema[]) {
-	const $ = await fetch(getARIASpecURLByVersion(version));
+	const $ = await fetch(ariaSpecURLByVersion(version));
 
 	const ariaNameList: Set<string> = new Set();
 	for (const role of roles) {
@@ -395,6 +379,7 @@ async function getProps(version: ARIAVersion, roles: readonly ARIARoleInSchema[]
 			equivalentHtmlAttrs = implicitOwnProps.map(attr => ({
 				htmlAttrName: attr.htmlAttrName,
 				value: attr.value,
+				...(attr.condition ? { condition: attr.condition } : {}),
 			}));
 		}
 
@@ -440,19 +425,40 @@ async function getProps(version: ARIAVersion, roles: readonly ARIARoleInSchema[]
 }
 
 async function getAriaInHtml() {
-	const $ = await fetch('https://www.w3.org/TR/html-aria/');
-	const implicitProps: { name: string; value: string | null; htmlAttrName: string }[] = [];
+	return readAriaInHtml(await fetch('https://www.w3.org/TR/html-aria/'));
+}
+
+/**
+ * Reads §4.2 of ARIA in HTML, "Requirements for use of ARIA attributes in place of equivalent
+ * HTML attributes": each row names a native attribute (the first link of its `th`) and the
+ * ARIA attribute it stands for (the first `code` of its first `td`, `"..."` for the value of the
+ * native attribute itself).
+ *
+ * The row of `contenteditable` is the one whose condition is not the presence of the attribute:
+ *
+ * > Element with contenteditable=true or element without contenteditable attribute whose closest ancestor with a contenteditable attribute has contenteditable="true".
+ *
+ * It is read like the others and carries `condition: 'editable'`, so that a reader does not take
+ * `contenteditable="false"` for the editable state; the ancestors are known to the element
+ * (`MLElement#isContentEditable`), not to the generator, which sees no document.
+ *
+ * @param $ - The loaded document of ARIA in HTML.
+ * @returns The ARIA attribute, its value (`null` for the value of the native attribute) and the
+ *   native attribute of each row that names an ARIA attribute.
+ * @see https://www.w3.org/TR/html-aria/#docconformance-attr
+ */
+export function readAriaInHtml($: cheerio.CheerioAPI) {
+	const implicitProps: {
+		name: string;
+		value: string | null;
+		htmlAttrName: string;
+		condition?: 'editable';
+	}[] = [];
 	const $implicitProps = $(
 		'#requirements-for-use-of-aria-attributes-in-place-of-equivalent-html-attributes table tbody tr',
 	).toArray();
 	for (const $implicitProp of $implicitProps) {
 		const htmlAttrName = $($implicitProp).find('th:nth-of-type(1) a').eq(0).text();
-		if (htmlAttrName === 'contenteditable') {
-			// FIXME: The contenteditable attribute's ARIA semantics depend on ancestor elements
-			// (an element inherits contenteditable from its parent). Evaluating this requires
-			// cross-element ancestor traversal which is not available during spec generation.
-			continue;
-		}
 		const implicitProp = $($implicitProp).find('td:nth-of-type(1) code').eq(0).text();
 		const [name, _value] = implicitProp.split('=');
 		if (!name) {
@@ -464,6 +470,7 @@ async function getAriaInHtml() {
 			name: name,
 			value: value === '...' ? null : value,
 			htmlAttrName,
+			...(htmlAttrName === 'contenteditable' ? { condition: 'editable' as const } : {}),
 		};
 		implicitProps.push(data);
 	}

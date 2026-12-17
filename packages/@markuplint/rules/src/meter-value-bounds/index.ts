@@ -1,16 +1,14 @@
 import { createRule } from '@markuplint/ml-core';
 
 import meta from './meta.js';
+import { parseFloatingPointNumberValue } from '@markuplint/shared';
 
 const DEFAULT_MIN = 0;
 const DEFAULT_MAX = 1;
 
 function parseFloatAttr(raw: string | undefined): number | null {
-	if (raw === undefined) return null;
-	const trimmed = raw.trim();
-	if (trimmed === '') return null;
-	const n = Number(trimmed);
-	return Number.isFinite(n) ? n : null;
+	// The number the browser reads from the value; that it is not a valid number is `no-invalid-attr-value`'s to say
+	return raw === undefined ? null : parseFloatingPointNumberValue(raw);
 }
 
 /**
@@ -82,14 +80,14 @@ export default createRule<boolean, null>({
 				upperDefault: number,
 			) => {
 				const upperDesc = upperAttr
-					? t('the value of the "{0}" attribute', upperName)
+					? t('the value of the "{0*}" attribute', upperName)
 					: t(
-							'{0} when the "{1}" attribute is absent',
+							'{0} when the "{1*}" attribute is absent',
 							upperDefault === 1 ? 'one' : String(upperDefault),
 							upperName,
 						);
 				const message = t(
-					'The value of the "{0}" attribute must be less than or equal to {1}',
+					'The value of the "{0*}" attribute must be less than or equal to {1}',
 					lowerName,
 					upperDesc,
 				);

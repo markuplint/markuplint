@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/styling.html#StyleElement
+// https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElement
 // https://www.w3.org/TR/svg-aam/#role-map-style
 {
 	"contentModel": {
@@ -10,23 +10,44 @@
 	},
 	"globalAttrs": {
 		"#GlobalEventAttrs": true,
-		"#SVGCoreAttrs": ["id", "tabindex", "autofocus", "lang", "xml:space", "class", "style"]
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"slot",
+			"nonce",
+			"elementtiming"
+		]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/styling.html#StyleElementTypeAttribute
+		// The initial value is "(none)": when the attribute is not specified the style sheet language is assumed to be
+		// CSS, which is not a value that the attribute has. It is obsolete and should not be used, as in HTML.
+		// > If the attribute is not specified, then the style sheet language is assumed to be CSS.
+		// > This attribute is obsolete and should not be used.
+		// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElementTypeAttribute
+		// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElement
 		"type": {
 			"type": "MIMEType",
-			"defaultValue": "text/css"
+			"deprecated": true
 		},
-		// https://svgwg.org/svg2-draft/styling.html#StyleElementMediaAttribute
+		// The initial value is "(none)": a style sheet with no `media` applies unconditionally.
 		// See spec-common.attributes.jsonc `media` for the rationale on
 		// using the dedicated `MediaQueryList` checker rather than the
 		// generic CSS-syntax `<media-query-list>`.
+		// > If not specified, the style sheet applies unconditionally.
+		// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElementMediaAttribute
+		// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElement
 		"media": {
-			"type": "MediaQueryList",
-			"defaultValue": "all"
+			"type": "MediaQueryList"
 		},
-		// https://svgwg.org/svg2-draft/styling.html#StyleElementTitleAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElementTitleAttribute
 		"title": {
 			"type": "Any"
 		}

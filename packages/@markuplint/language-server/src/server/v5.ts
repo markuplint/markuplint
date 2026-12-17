@@ -16,6 +16,7 @@ import { getFilePath } from '../utils/get-file-path.js';
 
 import { createQuickFixActions, createFixAllAction } from './code-actions.js';
 import { convertDiagnostics } from './convert-diagnostics.js';
+import { ariaPropLabel } from './aria-prop-label.js';
 import { getAccessibilityByLocation } from './get-accessibility-by-location.js';
 import { isPretendersNotInstalled } from './parser-load-failure.js';
 import { applySuppressionsToViolations, loadSuppressions } from './suppression-support.js';
@@ -349,7 +350,8 @@ export async function getNodeWithAccessibilityProps(
 		return null;
 	}
 
-	const a11y = await getAccessibilityByLocation(engine, position.line + 1, position.character, ariaVersion);
+	// LSP counts the character from 0, the node list the column from 1.
+	const a11y = await getAccessibilityByLocation(engine, position.line + 1, position.character + 1, ariaVersion);
 
 	if (!a11y) {
 		return null;
@@ -391,9 +393,8 @@ export async function getNodeWithAccessibilityProps(
 			: `${t('None')}${aria.nameRequired ? ` ${requiredLabel}` : ''}`;
 	labels.focusable = `\`${aria.focusable}\``;
 
-	for (const [propName, { value, required }] of Object.entries(aria.props ?? {})) {
-		labels[propName] =
-			value === undefined ? t('Undefined') + (required ? ` ${requiredLabel}` : '') : `\`${value}\``;
+	for (const [propName, prop] of Object.entries(aria.props ?? {})) {
+		labels[propName] = ariaPropLabel(prop, requiredLabel);
 	}
 
 	return {

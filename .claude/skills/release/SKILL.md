@@ -26,8 +26,10 @@ disable-model-invocation: true
 | --- | --- | --- |
 | **Stable** (`X.Y.Z`) | `main` | Merge `dev` (or the prerelease branch) into `main` first, then run `yarn release` on `main` |
 | **Prerelease** (`-rc.N` / `-beta.N` / `-alpha.N`) | A dedicated branch, e.g. `v5-rc`, `v5-alpha` | Branch off **the line being released**, run `yarn release:rc` there, then merge that branch back into that line |
-| **Maintenance** (`4.x.y`, a patch of a superseded major) | `v4` itself | Run `yarn release` on `v4`; `.husky/pre-commit` guards only `dev`, and `publish.yml` publishes it under the `v4` dist-tag. Nothing is merged back: `v4` is never merged into another line |
-| Development | `dev` (v5 line), `v6` (next major) | — never released from directly |
+| **Maintenance** (`4.x.y`, a patch of the `lts` line) | `v4` itself | Run `yarn release` on `v4`; `.husky/pre-commit` guards only the `stable` and `experimental` branches (`dev`, `v6`), and `publish.yml` publishes it under the `v4` dist-tag. Nothing is merged back: `v4` is never merged into another line |
+| Development | `dev` (v5, `stable`), `v6` (next major, `experimental`) | — never released from directly |
+
+Which branch carries which major in which role is defined in `scripts/release-lines/lines.ts`. `.github/workflows/release-reminder.yml` opens an Issue for an `lts` or `stable` line once a change that reaches npm users has waited three days unreleased on its branch; the Issue lists the changed packages and the vulnerability fixes, and closes by itself after the release.
 
 Verify the claim rather than trusting this table if anything looks off:
 
@@ -64,7 +66,7 @@ For a stable release, merging into `main` flips four user-facing surfaces at onc
 
 Website changes therefore reach production in the same step. Confirm with the user that the website is in a shippable state before merging.
 
-The merge also makes `crates/` part of the stable line. The `no-breaking-change-on-stable-line` rule of `.commitlintrc.js` tells the lines apart by `crates/Cargo.toml`, so from then on it is silent in every checkout: re-key it to whatever marks the next major before the first commit on the new stable line.
+A stable release of a new major (merging the `experimental` line into `main`) also rotates every line one role down: the `lts` line ends, the old `stable` line becomes `lts`, and Renovate, the workflows, the commit guard, the labels, the commitlint rule and the support policy all have to follow. That is the `major-rotation` skill; run it as part of that release, not afterwards.
 
 # Steps
 
@@ -101,7 +103,7 @@ gh pr list --base <source-branch> --state open
 `yarn lint-check`, `yarn build`, `yarn test` must all pass **in this session, on the release branch after the merge**. This is the only real gate:
 
 - On a release branch with a `crates/` directory, `yarn test` is not the whole gate: add `cargo fmt --check`, `cargo clippy --locked -- -D warnings`, and `cargo test --locked` (what `.github/workflows/rust.yml` enforces), and confirm `@markuplint/core` was built with `yarn build:napi` — `yarn build` alone does not produce the addon.
-- The nightly tests (`.github/workflows/nightly.yml`, which says what each job runs) cover what `yarn test` here does not: Node.js 24, macOS and Windows, Bun, Deno and the package-manager sandboxes. The push run of `test.yml` only builds, so it proves nothing. The evidence for `dev` is a green nightly run on its head: `gh run list --workflow=nightly.yml --branch dev --status success --limit 1 --json headSha,url`, the newest run that passed, with `headSha` equal to `git rev-parse origin/dev` (a run that was skipped because `dev` had not moved is green only after a run that passed on that commit, so it says the same). Any other answer (another commit, no run, only failed or cancelled runs) is no evidence. A run that is still going: wait for it with `gh run watch <id> --exit-status`.
+- The nightly tests (`.github/workflows/nightly.yml`, which says what each job runs) cover what `yarn test` here does not: Node.js 24, macOS and Windows, Bun, Deno, the package-manager sandboxes and the Docker image build. The push run of `test.yml` only builds, so it proves nothing. The evidence for `dev` is a green nightly run on its head: `gh run list --workflow=nightly.yml --branch dev --status success --limit 1 --json headSha,url`, the newest run that passed, with `headSha` equal to `git rev-parse origin/dev` (a run that was skipped because `dev` had not moved is green only after a run that passed on that commit, so it says the same). Any other answer (another commit, no run, only failed or cancelled runs) is no evidence. A run that is still going: wait for it with `gh run watch <id> --exit-status`.
 - When there is no such run, start one on that commit with `gh workflow run nightly.yml --ref dev -f force=true`, wait a few seconds, and take the run that was created after you started it (`gh run list --workflow=nightly.yml --event workflow_dispatch --limit 1 --json databaseId,createdAt`: the new run may not be listed yet, so compare `createdAt`), then `gh run watch <id> --exit-status`. It queues behind a run that is going. A red run is not always `dev`: Bun, Deno and pnpm are `latest`, so triage it as `test/isolated-env/CLAUDE.md` says before blocking the release on a commit.
 - This is not evidence for `main` or a prerelease branch — those still need this session's own `yarn lint-check`, `yarn build`, and `yarn test`, each run as its own command. For the v6 line, the nightly tests alone are not evidence either; `rust.yml` and `cargo-deny.yml` must be green too.
 - Yarn 4 does not run arbitrary pre/post lifecycle hooks, so the root `prerelease` script (build + test) is NOT executed by any `yarn release*` variant.

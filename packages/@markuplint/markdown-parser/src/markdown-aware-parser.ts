@@ -108,7 +108,7 @@ export abstract class MarkdownAwareParser extends Parser<MdastNode> {
 			attributes: [...attributes],
 			type: 'starttag',
 			elementType: this.detectElementType(nodeName),
-			namespace: getNamespace(nodeName, parentNode),
+			namespace: getNamespace(nodeName, parentNode, this.integrationPoints),
 			childNodes: [],
 			blockBehavior: null,
 			depth,
@@ -196,7 +196,7 @@ export abstract class MarkdownAwareParser extends Parser<MdastNode> {
 			attributes: [],
 			type: 'starttag',
 			elementType: this.detectElementType('code'),
-			namespace: getNamespace('code', parentNode),
+			namespace: getNamespace('code', parentNode, this.integrationPoints),
 			childNodes: [],
 			blockBehavior: null,
 			depth,
@@ -230,6 +230,8 @@ export abstract class MarkdownAwareParser extends Parser<MdastNode> {
 			nodeName: '#text',
 			parentNode: startTag,
 			parentNodeUuid: startTag.uuid,
+			// A code span keeps its characters as written: no character reference is decoded in it
+			data: originNode.value,
 		};
 
 		this.appendChild(startTag, textNode);
@@ -250,7 +252,7 @@ export abstract class MarkdownAwareParser extends Parser<MdastNode> {
 			attributes: [],
 			type: 'starttag',
 			elementType: this.detectElementType('pre'),
-			namespace: getNamespace('pre', parentNode),
+			namespace: getNamespace('pre', parentNode, this.integrationPoints),
 			childNodes: [],
 			blockBehavior: null,
 			depth,
@@ -276,7 +278,7 @@ export abstract class MarkdownAwareParser extends Parser<MdastNode> {
 			attributes: codeAttrs,
 			type: 'starttag',
 			elementType: this.detectElementType('code'),
-			namespace: getNamespace('code', preTag),
+			namespace: getNamespace('code', preTag, this.integrationPoints),
 			childNodes: [],
 			blockBehavior: null,
 			depth: depth + 1,
@@ -309,6 +311,9 @@ export abstract class MarkdownAwareParser extends Parser<MdastNode> {
 						nodeName: '#text',
 						parentNode: codeTag,
 						parentNodeUuid: codeTag.uuid,
+						// A code block keeps its characters as written: no character reference is decoded in it, and
+						// its content ends with a line feed, which remark leaves out of `value`
+						data: `${originNode.value}\n`,
 					};
 
 					this.appendChild(codeTag, textNode);

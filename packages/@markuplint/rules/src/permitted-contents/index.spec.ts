@@ -1,10 +1,10 @@
 import { mlRuleTest } from 'markuplint';
-import { describe, test, expect } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import rule from './index.js';
 
 describe('verify', () => {
-	test('[permitted-contents-invalid-001] a', async () => {
+	test('[permitted-contents-001] a', async () => {
 		const { violations: violations1 } = await mlRuleTest(rule, '<a><div></div><span></span><em></em></a>');
 		expect(violations1).toStrictEqual([]);
 
@@ -78,7 +78,7 @@ describe('verify', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-002] address', async () => {
+	test('[permitted-contents-002] address', async () => {
 		const { violations: violations1 } = await mlRuleTest(rule, '<address><address></address></address>');
 		expect(violations1).toStrictEqual([
 			{
@@ -105,7 +105,7 @@ describe('verify', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-003] audio', async () => {
+	test('[permitted-contents-003] audio', async () => {
 		const { violations: violations1 } = await mlRuleTest(rule, '<div><audio src="path/to"><source></audio></div>');
 		expect(violations1).toStrictEqual([
 			{
@@ -149,7 +149,7 @@ describe('verify', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-004] dl', async () => {
+	test('[permitted-contents-004] dl', async () => {
 		const { violations: violations1 } = await mlRuleTest(
 			rule,
 			`<dl>
@@ -275,7 +275,7 @@ describe('verify', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-005] table', async () => {
+	test('[permitted-contents-005] table', async () => {
 		const { violations: violations1 } = await mlRuleTest(
 			rule,
 			`<table>
@@ -309,7 +309,7 @@ describe('verify', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-006] ruby', async () => {
+	test('[permitted-contents-006] ruby', async () => {
 		const { violations: violations1 } = await mlRuleTest(
 			rule,
 			`<ruby>
@@ -350,7 +350,7 @@ describe('verify', () => {
 		expect(violations3).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-invalid-007] ul', async () => {
+	test('[permitted-contents-007] ul', async () => {
 		const { violations: violations1 } = await mlRuleTest(rule, '<ul><div></div></ul>');
 		expect(violations1).toStrictEqual([
 			{
@@ -380,7 +380,7 @@ describe('verify', () => {
 		expect(violations4).toStrictEqual([]);
 	});
 
-	// test('[permitted-contents-invalid-008] area', async () => {
+	// test('area', async () => {
 	// 	const { violations: violations1 } = await mlRuleTest(rule, '<div><area></div>');
 	// 	expect(violations1).toStrictEqual([
 	// 		{
@@ -399,7 +399,7 @@ describe('verify', () => {
 	// 	expect(violations3).toStrictEqual([]);
 	// });
 
-	test('[permitted-contents-invalid-009] meta', async () => {
+	test('[permitted-contents-008] meta', async () => {
 		const { violations: violations1 } = await mlRuleTest(
 			rule,
 			`<ol>
@@ -443,7 +443,7 @@ describe('verify', () => {
 		expect(violations2).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-invalid-010] hgroup', async () => {
+	test('[permitted-contents-009] hgroup', async () => {
 		const { violations: violations1 } = await mlRuleTest(
 			rule,
 			`<hgroup>
@@ -509,7 +509,7 @@ describe('verify', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-011] select', async () => {
+	test('[permitted-contents-010] select', async () => {
 		const { violations: violations1 } = await mlRuleTest(
 			rule,
 			`<select>
@@ -601,7 +601,7 @@ describe('verify', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-012] script', async () => {
+	test('[permitted-contents-011] script', async () => {
 		const { violations: violations1 } = await mlRuleTest(
 			rule,
 			`<script>
@@ -611,7 +611,7 @@ describe('verify', () => {
 		expect(violations1).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-invalid-013] style', async () => {
+	test('[permitted-contents-012] style', async () => {
 		const { violations: violations1 } = await mlRuleTest(
 			rule,
 			`<style>
@@ -623,7 +623,7 @@ describe('verify', () => {
 		expect(violations1).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-invalid-014] Multiple', async () => {
+	test('[permitted-contents-013] Multiple', async () => {
 		expect(
 			(
 				await mlRuleTest(
@@ -661,17 +661,17 @@ describe('verify', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-015] Dep exp named capture in interleave', async () => {
+	test('[permitted-contents-014] Dep exp named capture in interleave', async () => {
 		const { violations: violations1 } = await mlRuleTest(rule, '<figure><img><figcaption></figure>');
 		expect(violations1).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-invalid-016] Custom element', async () => {
+	test('[permitted-contents-015] Custom element', async () => {
 		const { violations: violations1 } = await mlRuleTest(rule, '<div><x-item></x-item></div>');
 		expect(violations1).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-invalid-017] svg:a', async () => {
+	test('[permitted-contents-016] svg:a', async () => {
 		const { violations: violations1 } = await mlRuleTest(rule, '<svg><a><text>text</text></a></svg>');
 		expect(violations1).toStrictEqual([]);
 
@@ -706,7 +706,7 @@ describe('verify', () => {
 		// violation is INCIDENTAL — it falls out of how the engine surfaces
 		// children of a transparent-rejected node, and may shift if that
 		// propagation logic changes. Treat only the first entry as the
-		// load-bearing assertion for this PR.
+		// assertion that this test is about.
 		const { violations: violations4 } = await mlRuleTest(
 			rule,
 			'<svg><a href="#"><g><a href="#">nested</a></g></a></svg>',
@@ -720,9 +720,9 @@ describe('verify', () => {
 		});
 	});
 
-	test('[permitted-contents-valid-002] svg:a wrapping <g> without nested <a>', async () => {
-		// Regression guard: the `:has(svg|a)` constraint added for
-		// invalid-017 must not over-fire on wrappers that legitimately do
+	test('[permitted-contents-017] svg:a wrapping <g> without nested <a>', async () => {
+		// Regression guard: the `:has(svg|a)` constraint of
+		// [permitted-contents-016] must not over-fire on wrappers that legitimately do
 		// not contain another <a>.
 		const { violations } = await mlRuleTest(
 			rule,
@@ -731,7 +731,7 @@ describe('verify', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-invalid-030] svg:a self-nesting inside svg:switch', async () => {
+	test('[permitted-contents-018] svg:a self-nesting inside svg:switch', async () => {
 		// Covers the conditional `svg|switch > svg|a` branch of spec.svg_a.jsonc.
 		// SVG2 §17.6's self-exclusion applies in this context too; without this
 		// test, deleting the conditional-branch fix would not break any test.
@@ -748,7 +748,7 @@ describe('verify', () => {
 		});
 	});
 
-	test('[permitted-contents-invalid-031] svg:a self-nesting via svg:defs wrapper', async () => {
+	test('[permitted-contents-019] svg:a self-nesting via svg:defs wrapper', async () => {
 		// Wrapper-agnostic check: `:has(svg|a)` should reject any element that
 		// contains an <a>, regardless of which container is used.
 		const { violations } = await mlRuleTest(rule, '<svg><a href="#"><defs><a href="#">nested</a></defs></a></svg>');
@@ -761,7 +761,7 @@ describe('verify', () => {
 		});
 	});
 
-	test('[permitted-contents-invalid-018] svg:foreignObject', async () => {
+	test('[permitted-contents-020] svg:foreignObject', async () => {
 		const { violations: violations1 } = await mlRuleTest(
 			rule,
 			'<svg><foreignObject><div>text</div></foreignObject></svg>',
@@ -789,7 +789,7 @@ describe('verify', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-019] Interactive Element in SVG', async () => {
+	test('[permitted-contents-021] Interactive Element in SVG', async () => {
 		const { violations: violations1 } = await mlRuleTest(rule, '<svg><video></video></svg>');
 		expect(violations1).toStrictEqual([
 			{
@@ -802,7 +802,7 @@ describe('verify', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-020] mml:mfrac', async () => {
+	test('[permitted-contents-022] mml:mfrac', async () => {
 		// OK: exactly 2 children
 		const { violations: v1 } = await mlRuleTest(rule, '<math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>');
 		expect(v1).toStrictEqual([]);
@@ -814,14 +814,14 @@ describe('verify', () => {
 				severity: 'error',
 				line: 1,
 				col: 34,
-				message: 'There is more content than it needs. the max number of elements required is two',
+				message: 'There is more content than it needs. The max number of elements required is two',
 				raw: '<mi>',
 			},
 		]);
 
 		// NG: 1 child (MathML Core §3.3.2 — mfrac requires exactly two children).
-		// The previous spec used `oneOrMore` with `max: 2`, which silently
-		// allowed a single child. Locks down the require/min:2 fix.
+		// A `oneOrMore` with `max: 2` would silently allow a single child; this locks down the require with
+		// `min: 2`.
 		const { violations: v3 } = await mlRuleTest(rule, '<math><mfrac><mi>a</mi></mfrac></math>');
 		expect(v3).toStrictEqual([
 			{
@@ -834,7 +834,7 @@ describe('verify', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-021] mml:math', async () => {
+	test('[permitted-contents-023] mml:math', async () => {
 		// OK: MathML presentation elements
 		const { violations: v1 } = await mlRuleTest(rule, '<math><mi>x</mi><mo>+</mo><mn>1</mn></math>');
 		expect(v1).toStrictEqual([]);
@@ -895,10 +895,10 @@ describe('verify', () => {
 		// fixture) is NOT covered here. The HTML5 parser auto-corrects the
 		// `<math>` element out of `<head>` into `<body>` before rule
 		// evaluation, so a content-model fix at the `<head>` spec data level
-		// cannot reach it. Tracked under #3844 (parser-level error gap).
+		// cannot reach it. It is a parser-level error.
 	});
 
-	test('[permitted-contents-invalid-032] mml:msubsup arity (exactly 3 children)', async () => {
+	test('[permitted-contents-024] mml:msubsup arity (exactly 3 children)', async () => {
 		// MathML Core §3.4.1 — msubsup requires exactly three children
 		// (base, subscript, superscript). Representative spec test for the
 		// arity-3 group (covers munderover by analogy).
@@ -932,13 +932,13 @@ describe('verify', () => {
 				severity: 'error',
 				line: 1,
 				col: 46,
-				message: 'There is more content than it needs. the max number of elements required is three',
+				message: 'There is more content than it needs. The max number of elements required is three',
 				raw: '<mn>',
 			},
 		]);
 	});
 
-	test('[permitted-contents-invalid-033] mml:mover arity (broader selector with annotation)', async () => {
+	test('[permitted-contents-025] mml:mover arity (broader selector with annotation)', async () => {
 		// MathML Core §3.4.2 — mover requires exactly two children. Distinct
 		// from mfrac in that the permitted-content selector also accepts
 		// `mml|annotation` and `mml|annotation-xml`. Guards against a future
@@ -967,13 +967,13 @@ describe('verify', () => {
 				severity: 'error',
 				line: 1,
 				col: 34,
-				message: 'There is more content than it needs. the max number of elements required is two',
+				message: 'There is more content than it needs. The max number of elements required is two',
 				raw: '<mi>',
 			},
 		]);
 	});
 
-	test('[permitted-contents-valid-001] The SVG <image> element and the HTML obsolete <image> element', async () => {
+	test('[permitted-contents-026] The SVG <image> element and the HTML obsolete <image> element', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<svg><g><image width="100" height="100" xlink:href="path/to"/></g></svg>',
@@ -994,7 +994,7 @@ describe('verify', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-022] Custom element', async () => {
+	test('[permitted-contents-027] Custom element', async () => {
 		const o = {
 			rule: [
 				{
@@ -1070,13 +1070,13 @@ describe('verify', () => {
 				severity: 'error',
 				line: 7,
 				col: 6,
-				message: 'There is more content than it needs. the max number of elements required is 5',
+				message: 'There is more content than it needs. The max number of elements required is 5',
 				raw: '<x-item>',
 			},
 		]);
 	});
 
-	test('[permitted-contents-invalid-023] special content models', async () => {
+	test('[permitted-contents-028] special content models', async () => {
 		expect(
 			(
 				await mlRuleTest(
@@ -1156,7 +1156,7 @@ describe('React', () => {
 		},
 	};
 
-	test('[permitted-contents-parser-001] case-sensitive', async () => {
+	test('[permitted-contents-029] case-sensitive', async () => {
 		expect((await mlRuleTest(rule, '<A><button></button></A>')).violations).toStrictEqual([
 			{
 				severity: 'error',
@@ -1182,7 +1182,7 @@ describe('React', () => {
 		expect((await mlRuleTest(rule, '<A><button></button></A>', jsxRuleOn)).violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-parser-002] Components', async () => {
+	test('[permitted-contents-030] Components', async () => {
 		expect(
 			(
 				await mlRuleTest(
@@ -1194,7 +1194,7 @@ describe('React', () => {
 		).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-parser-003] Expect to contain a text node', async () => {
+	test('[permitted-contents-031] Expect to contain a text node', async () => {
 		expect((await mlRuleTest(rule, '<head><title>{variable}</title></head>')).violations).toStrictEqual([]);
 		expect((await mlRuleTest(rule, '<head><title>\n</title></head>')).violations).toStrictEqual([
 			expect.objectContaining({
@@ -1218,26 +1218,10 @@ describe('React', () => {
 		);
 	});
 
-	test('[permitted-contents-parser-004] Element has only custom components', async () => {
+	test('[permitted-contents-032] Element has only custom components', async () => {
 		expect((await mlRuleTest(rule, '<div><Component/></div>', jsxRuleOn)).violations).toStrictEqual([]);
-		expect((await mlRuleTest(rule, '<ul><Component/></ul>', jsxRuleOn)).violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 5,
-				message: 'The "Component" element is not allowed in the "ul" element in this context',
-				raw: '<Component/>',
-			},
-		]);
-		expect((await mlRuleTest(rule, '<svg><Component/></svg>', jsxRuleOn)).violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 6,
-				message: 'The "Component" element is not allowed in the "svg" element in this context',
-				raw: '<Component/>',
-			},
-		]);
+		expect((await mlRuleTest(rule, '<ul><Component/></ul>', jsxRuleOn)).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, '<svg><Component/></svg>', jsxRuleOn)).violations).toStrictEqual([]);
 	});
 });
 
@@ -1248,7 +1232,7 @@ describe('Pretenders Option', () => {
 		},
 	};
 
-	test('[permitted-contents-invalid-024] Element', async () => {
+	test('[permitted-contents-033] Element', async () => {
 		expect(
 			(
 				await mlRuleTest(rule, '<ul><MyComponent/></ul>', {
@@ -1325,7 +1309,7 @@ describe('Pretenders Option', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-025] Attr', async () => {
+	test('[permitted-contents-034] Attr', async () => {
 		expect(
 			(
 				await mlRuleTest(rule, '<a href><MyComponent/></a>', {
@@ -1356,7 +1340,7 @@ describe('Pretenders Option', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-026] The `as` attribute', async () => {
+	test('[permitted-contents-035] The `as` attribute', async () => {
 		expect(
 			(
 				await mlRuleTest(rule, '<ul><MyComponent as="li"/></ul>', {
@@ -1412,7 +1396,7 @@ describe('Vue', () => {
 		},
 	};
 
-	test('[permitted-contents-parser-005] Element has only custom components', async () => {
+	test('[permitted-contents-036] Element has only custom components', async () => {
 		expect(
 			(await mlRuleTest(rule, '<template><div><x-component/></div></template>', vueRuleOn)).violations,
 		).toStrictEqual([]);
@@ -1448,7 +1432,7 @@ describe('EJS', () => {
 		},
 	};
 
-	test('[permitted-contents-parser-006] PSBlock', async () => {
+	test('[permitted-contents-037] PSBlock', async () => {
 		expect(
 			(
 				await mlRuleTest(
@@ -1479,7 +1463,7 @@ describe('EJS', () => {
 		]);
 	});
 
-	test('[permitted-contents-parser-007] PSBlock', async () => {
+	test('[permitted-contents-038] PSBlock', async () => {
 		expect((await mlRuleTest(rule, '<title><%- "title" _%></title>', ejsRuleOn)).violations).toStrictEqual([]);
 	});
 });
@@ -1496,7 +1480,7 @@ describe('Conditional Child Nodes', () => {
 		},
 	};
 
-	test('[permitted-contents-invalid-027] if: details > summary', async () => {
+	test('[permitted-contents-039] if: details > summary', async () => {
 		expect(
 			(
 				await mlRuleTest(
@@ -1523,7 +1507,7 @@ body
 		]);
 	});
 
-	test('[permitted-contents-invalid-028] if: a > button', async () => {
+	test('[permitted-contents-040] if: a > button', async () => {
 		expect(
 			(
 				await mlRuleTest(
@@ -1550,7 +1534,7 @@ body
 		]);
 	});
 
-	test('[permitted-contents-invalid-029] each: ul > li', async () => {
+	test('[permitted-contents-041] each: ul > li', async () => {
 		expect(
 			(
 				await mlRuleTest(
@@ -1579,7 +1563,7 @@ body
 });
 
 describe('Loop blocks', () => {
-	test('[permitted-contents-parser-008] Svelte', async () => {
+	test('[permitted-contents-042] Svelte', async () => {
 		expect(
 			(
 				await mlRuleTest(
@@ -1615,7 +1599,7 @@ describe('Loop blocks', () => {
 		]);
 	});
 
-	test('[permitted-contents-parser-009] Vue', async () => {
+	test('[permitted-contents-043] Vue', async () => {
 		expect(
 			(
 				await mlRuleTest(
@@ -1649,7 +1633,7 @@ describe('Loop blocks', () => {
 		]);
 	});
 
-	test('[permitted-contents-parser-010] Pug', async () => {
+	test('[permitted-contents-044] Pug', async () => {
 		expect(
 			(
 				await mlRuleTest(
@@ -1681,7 +1665,7 @@ dl
 		]);
 	});
 
-	test('[permitted-contents-parser-011] Alpine', async () => {
+	test('[permitted-contents-045] Alpine', async () => {
 		expect(
 			(
 				await mlRuleTest(
@@ -1717,7 +1701,7 @@ dl
 		]);
 	});
 
-	test('[permitted-contents-parser-012] JSX', async () => {
+	test('[permitted-contents-046] JSX', async () => {
 		expect(
 			(
 				await mlRuleTest(
@@ -1765,7 +1749,7 @@ dl
 		]);
 	});
 
-	test('[permitted-contents-parser-013] Astro', async () => {
+	test('[permitted-contents-047] Astro', async () => {
 		expect(
 			(
 				await mlRuleTest(
@@ -1814,13 +1798,12 @@ dl
 	});
 });
 
-describe('Issues', () => {
-	test('[permitted-contents-issue-396] #396', async () => {
-		expect(
-			(
-				await mlRuleTest(
-					rule,
-					`
+test('[permitted-contents-048] a table accepts more than one tbody', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				`
 					<table>
 						<tbody>
 						<tr>
@@ -1833,17 +1816,17 @@ describe('Issues', () => {
 						</tr>
 						</tbody>
 					</table>`,
-				)
-			).violations,
-		).toStrictEqual([]);
-	});
+			)
+		).violations,
+	).toStrictEqual([]);
+});
 
-	test('[permitted-contents-issue-398] #398', async () => {
-		expect(
-			(
-				await mlRuleTest(
-					rule,
-					`<table>
+test('[permitted-contents-049] a colgroup that has neither span nor col is reported, and one that has either is valid', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				`<table>
 						<colgroup></colgroup><!-- ← error -->
 						<colgroup><col /></colgroup><!-- ← no errors -->
 						<colgroup span="1"></colgroup><!-- ← no errors -->
@@ -1855,546 +1838,525 @@ describe('Issues', () => {
 							</tr>
 						</tbody>
 					</table>`,
-				)
-			).violations,
-		).toStrictEqual([]);
-	});
+			)
+		).violations,
+	).toStrictEqual([]);
+});
 
-	test('[permitted-contents-issue-491] #491', async () => {
-		expect((await mlRuleTest(rule, '<hgroup><p>HEADING</p></hgroup>')).violations.length).toBe(1);
-		expect((await mlRuleTest(rule, '<hgroup><h1>HEADING</h1></hgroup>')).violations.length).toBe(0);
-		expect((await mlRuleTest(rule, '<hgroup><h2>HEADING</h1></hgroup>')).violations.length).toBe(0);
-		expect(
-			(await mlRuleTest(rule, '<hgroup><p>SUB</p><h1>HEADING</h1><p>SUB</p></hgroup>')).violations.length,
-		).toBe(0);
-	});
+test('[permitted-contents-050] an hgroup needs a heading, and a paragraph may come before and after it', async () => {
+	expect((await mlRuleTest(rule, '<hgroup><p>HEADING</p></hgroup>')).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<hgroup><h1>HEADING</h1></hgroup>')).violations.length).toBe(0);
+	expect((await mlRuleTest(rule, '<hgroup><h2>HEADING</h1></hgroup>')).violations.length).toBe(0);
+	expect((await mlRuleTest(rule, '<hgroup><p>SUB</p><h1>HEADING</h1><p>SUB</p></hgroup>')).violations.length).toBe(0);
+});
 
-	test('[permitted-contents-issue-566] #566', async () => {
-		expect(
-			(
-				await mlRuleTest(
-					rule,
-					`<hgroup>
+test('[permitted-contents-051] more than one heading in an hgroup is reported', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				`<hgroup>
 						<h1></h1>
 						<h2></h2>
 					</hgroup>`,
-				)
-			).violations,
-		).toStrictEqual([
-			{
-				severity: 'error',
-				line: 3,
-				col: 7,
-				message: 'The "h2" element is not allowed in the "hgroup" element in this context',
-				raw: '<h2>',
-			},
-		]);
-	});
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 3,
+			col: 7,
+			message: 'The "h2" element is not allowed in the "hgroup" element in this context',
+			raw: '<h2>',
+		},
+	]);
+});
 
-	test('[permitted-contents-issue-606] #606', async () => {
-		// The dt and dd are the content of the template, not children of the dl, and a dl that has
-		// only script-supporting elements is valid.
-		expect(
-			(
-				await mlRuleTest(
-					rule,
-					`<dl>
+test('[permitted-contents-052] the content of a template in a dl is not a child of the dl', async () => {
+	// The dt and dd are the content of the template, not children of the dl, and a dl that has
+	// only script-supporting elements is valid.
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				`<dl>
 					<template>
 						<dt></dt>
 						<dd></dd>
 					</template>
 				</dl>`,
-				)
-			).violations,
-		).toStrictEqual([]);
-	});
+			)
+		).violations,
+	).toStrictEqual([]);
+});
 
-	test('[permitted-contents-issue-617] #617', async () => {
-		expect(
-			(
-				await mlRuleTest(
-					rule,
-					`<head>
+test('[permitted-contents-053] a style in a noscript of a head is valid', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				`<head>
 				<title>Title</title>
 				<noscript>
 					<style>
 						.selector {}
 					</style>
 				</noscript></head>`,
-				)
-			).violations,
-		).toStrictEqual([]);
-		expect(
-			(
-				await mlRuleTest(
-					rule,
-					`<noscript>
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				`<noscript>
 					<style>
 						.selector {}
 					</style>
 				</noscript>`,
-				)
-			).violations,
-		).toStrictEqual([]);
-		expect(
-			(
-				await mlRuleTest(
-					rule,
-					`<div><noscript>
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				`<div><noscript>
 					<style>
 						.selector {}
 					</style>
 				</noscript></div>`,
-				)
-			).violations,
-		).toStrictEqual([]);
-		expect(
-			(
-				await mlRuleTest(
-					rule,
-					`<span><noscript>
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				`<span><noscript>
 					<div>
 					</div>
 				</noscript></span>`,
-				)
-			).violations,
-		).toStrictEqual([
-			{
-				severity: 'error',
-				line: 2,
-				col: 6,
-				message:
-					'The "div" element is not allowed in the "span" element through the transparent model in this context',
-				raw: '<div>',
-			},
-		]);
-		expect(
-			(
-				await mlRuleTest(
-					rule,
-					`mixin meta(title)
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 2,
+			col: 6,
+			message:
+				'The "div" element is not allowed in the "span" element through the transparent model in this context',
+			raw: '<div>',
+		},
+	]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				`mixin meta(title)
 	meta(charset="UTF-8")
 	meta(name="viewport" content="width=device-width")
 	title= title
 	noscript
 		style`,
-					{
-						parser: {
-							'.*': '@markuplint/pug-parser',
-						},
-					},
-				)
-			).violations,
-		).toStrictEqual([]);
-	});
-
-	test('[permitted-contents-issue-637] #637', async () => {
-		expect(
-			(
-				await mlRuleTest(
-					rule,
-					'<ruby>漢<rp>（</rp><rt>かん</rt><rp>）</rp>字<rp>（</rp><rt>じ</rt><rp>）</rp></ruby>',
-				)
-			).violations,
-		).toStrictEqual([]);
-
-		expect(
-			(await mlRuleTest(rule, '<ruby>A<rp></rp><rt></rt><rp></rp>B<rp></rp><rt></rt><rp></rp></ruby>'))
-				.violations,
-		).toStrictEqual([]);
-	});
-
-	test('[permitted-contents-issue-1046] #1046', async () => {
-		const sourceCode = '<span><div></div></span>';
-		expect(
-			(
-				await mlRuleTest(rule, sourceCode, {
-					rule: {
-						severity: 'warning',
-					},
+				{
 					parser: {
-						'.*': '@markuplint/jsx-parser',
+						'.*': '@markuplint/pug-parser',
 					},
-				})
-			).violations,
-		).toStrictEqual([
-			{
-				severity: 'warning',
-				line: 1,
-				col: 7,
-				message: 'The "div" element is not allowed in the "span" element in this context',
-				raw: '<div>',
-			},
-		]);
-	});
+				},
+			)
+		).violations,
+	).toStrictEqual([]);
+});
 
-	test('[permitted-contents-issue-1146] #1146', async () => {
-		const sourceCode = '<datalist><option></option></datalist>';
-		expect((await mlRuleTest(rule, sourceCode)).violations).toStrictEqual([]);
-	});
+test('[permitted-contents-054] rp in a ruby is valid, empty or not', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<ruby>漢<rp>（</rp><rt>かん</rt><rp>）</rp>字<rp>（</rp><rt>じ</rt><rp>）</rp></ruby>',
+			)
+		).violations,
+	).toStrictEqual([]);
 
-	test('[permitted-contents-issue-1023] #1023', async () => {
-		const sourceCode = `<body>
+	expect(
+		(await mlRuleTest(rule, '<ruby>A<rp></rp><rt></rt><rp></rp>B<rp></rp><rt></rt><rp></rp></ruby>')).violations,
+	).toStrictEqual([]);
+});
+
+test('[permitted-contents-055] the severity of the rule applies with the JSX parser', async () => {
+	const sourceCode = '<span><div></div></span>';
+	expect(
+		(
+			await mlRuleTest(rule, sourceCode, {
+				rule: {
+					severity: 'warning',
+				},
+				parser: {
+					'.*': '@markuplint/jsx-parser',
+				},
+			})
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 7,
+			message: 'The "div" element is not allowed in the "span" element in this context',
+			raw: '<div>',
+		},
+	]);
+});
+
+test('[permitted-contents-056] an option in a datalist is valid', async () => {
+	const sourceCode = '<datalist><option></option></datalist>';
+	expect((await mlRuleTest(rule, sourceCode)).violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-057] the contents option of a custom element reports a child that is not the required one', async () => {
+	const sourceCode = `<body>
 	<h1>Reproduction</h1>
 	<!-- There're typos. The intended element is x-item, not x-itm -->
 	<x-container><x-itm></x-itm></x-container>
 </body>`;
-		expect(
-			(
-				await mlRuleTest(rule, sourceCode, {
-					rule: [
-						{
-							tag: 'x-container',
-							contents: [
-								{
-									require: 'x-item',
-								},
-							],
-						},
-					],
-				})
-			).violations,
-		).toStrictEqual([
-			{
-				severity: 'error',
-				line: 4,
-				col: 2,
-				raw: '<x-container>',
-				message: 'Require an element. (Need "x-item")',
-			},
-		]);
-	});
+	expect(
+		(
+			await mlRuleTest(rule, sourceCode, {
+				rule: [
+					{
+						tag: 'x-container',
+						contents: [
+							{
+								require: 'x-item',
+							},
+						],
+					},
+				],
+			})
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 4,
+			col: 2,
+			raw: '<x-container>',
+			message: 'Require an element. (Need "x-item")',
+		},
+	]);
+});
 
-	test('[permitted-contents-issue-1359] #1359', async () => {
-		const sourceCode = '<svg><text><tspan>Text</tspan></text></svg>';
-		expect((await mlRuleTest(rule, sourceCode)).violations).toStrictEqual([]);
-	});
+test('[permitted-contents-058] a tspan in a text of an svg is valid', async () => {
+	const sourceCode = '<svg><text><tspan>Text</tspan></text></svg>';
+	expect((await mlRuleTest(rule, sourceCode)).violations).toStrictEqual([]);
+});
 
-	test('[permitted-contents-issue-1451] #1451', async () => {
-		const astro = { parser: { '.*': '@markuplint/astro-parser' } };
-		const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
-		const pug = { parser: { '.*': '@markuplint/pug-parser' } };
-		const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
-		const vue = { parser: { '.*': '@markuplint/vue-parser' } };
+test('[permitted-contents-059] a component is told from the native element that differs from it only in the case of the tag name, in each parser', async () => {
+	const astro = { parser: { '.*': '@markuplint/astro-parser' } };
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const pug = { parser: { '.*': '@markuplint/pug-parser' } };
+	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+	const vue = { parser: { '.*': '@markuplint/vue-parser' } };
 
-		expect((await mlRuleTest(rule, '<span><div></div></span>')).violations.length).toBe(1);
-		expect((await mlRuleTest(rule, '<span><Div></Div></span>')).violations.length).toBe(1);
-		expect((await mlRuleTest(rule, '<span><div></div></span>', astro)).violations.length).toBe(1);
-		expect((await mlRuleTest(rule, '<span><Div></Div></span>', astro)).violations.length).toBe(0);
-		expect((await mlRuleTest(rule, '<span><div></div></span>', jsx)).violations.length).toBe(1);
-		expect((await mlRuleTest(rule, '<span><Div></Div></span>', jsx)).violations.length).toBe(0);
-		expect((await mlRuleTest(rule, 'span: div', pug)).violations.length).toBe(1);
-		expect((await mlRuleTest(rule, 'span: Div', pug)).violations.length).toBe(1);
-		expect((await mlRuleTest(rule, '<span><div></div></span>', svelte)).violations.length).toBe(1);
-		expect((await mlRuleTest(rule, '<span><Div></Div></span>', svelte)).violations.length).toBe(0);
-		expect((await mlRuleTest(rule, '<template><span><div></div></span></template>', vue)).violations.length).toBe(
-			1,
-		);
-		expect((await mlRuleTest(rule, '<template><span><Div></Div></span></template>', vue)).violations.length).toBe(
-			0,
-		);
-	});
+	expect((await mlRuleTest(rule, '<span><div></div></span>')).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<span><Div></Div></span>')).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<span><div></div></span>', astro)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<span><Div></Div></span>', astro)).violations.length).toBe(0);
+	expect((await mlRuleTest(rule, '<span><div></div></span>', jsx)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<span><Div></Div></span>', jsx)).violations.length).toBe(0);
+	expect((await mlRuleTest(rule, 'span: div', pug)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, 'span: Div', pug)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<span><div></div></span>', svelte)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<span><Div></Div></span>', svelte)).violations.length).toBe(0);
+	expect((await mlRuleTest(rule, '<template><span><div></div></span></template>', vue)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<template><span><Div></Div></span></template>', vue)).violations.length).toBe(0);
+});
 
-	test('[permitted-contents-issue-1502] #1502', async () => {
-		const sourceCode = `<svg>
+test('[permitted-contents-060] a feTurbulence in a filter of an svg is valid', async () => {
+	const sourceCode = `<svg>
 	<defs>
 		<filter>
 			<feTurbulence />
 		</filter>
 	</defs>
 </svg>`;
-		expect((await mlRuleTest(rule, sourceCode)).violations).toStrictEqual([]);
-	});
+	expect((await mlRuleTest(rule, sourceCode)).violations).toStrictEqual([]);
+});
 
-	test('[permitted-contents-issue-1767] #1767', async () => {
-		const parser = {
-			parser: {
-				'.*': '@markuplint/jsx-parser',
-			},
-		} as const;
-		expect((await mlRuleTest(rule, '<div><><span></span></></div>', parser)).violations.length).toBe(0);
-		expect((await mlRuleTest(rule, '<ul><><li></li></></ul>', parser)).violations.length).toBe(0);
-		expect((await mlRuleTest(rule, '<ul><><div></div></></ul>', parser)).violations.length).toBe(1);
-	});
+test('[permitted-contents-061] a JSX fragment is transparent: its children are checked against the parent of the fragment', async () => {
+	const parser = {
+		parser: {
+			'.*': '@markuplint/jsx-parser',
+		},
+	} as const;
+	expect((await mlRuleTest(rule, '<div><><span></span></></div>', parser)).violations.length).toBe(0);
+	expect((await mlRuleTest(rule, '<ul><><li></li></></ul>', parser)).violations.length).toBe(0);
+	expect((await mlRuleTest(rule, '<ul><><div></div></></ul>', parser)).violations.length).toBe(1);
+});
 
-	test('[permitted-contents-issue-1848] #1848', async () => {
-		const sourceCode = '<XComponent></XComponent>';
-		expect(
-			(
-				await mlRuleTest(rule, sourceCode, {
-					parser: {
-						'.*': '@markuplint/jsx-parser',
+test('[permitted-contents-062] a pretender whose element name is written with a capital letter is read as that element', async () => {
+	const sourceCode = '<XComponent></XComponent>';
+	expect(
+		(
+			await mlRuleTest(rule, sourceCode, {
+				parser: {
+					'.*': '@markuplint/jsx-parser',
+				},
+				pretenders: [
+					{
+						selector: 'XComponent',
+						as: 'Head',
 					},
-					pretenders: [
-						{
-							selector: 'XComponent',
-							as: 'Head',
-						},
-					],
-				})
-			).violations,
-		).toStrictEqual([]);
-	});
+				],
+			})
+		).violations,
+	).toStrictEqual([]);
+});
 
-	test('[permitted-contents-issue-2302] #2302', async () => {
-		const sourceCode = `
+test('[permitted-contents-063] an element in the callback of map in an svg is valid with the JSX parser', async () => {
+	const sourceCode = `
 <svg>
 	{list.map(item => (
 		<path />
 	))}
 </svg>
 `;
-		expect(
-			(
-				await mlRuleTest(rule, sourceCode, {
-					parser: {
-						'.*': '@markuplint/jsx-parser',
-					},
-				})
-			).violations,
-		).toStrictEqual([]);
-	});
-
-	// Timeout: 5s — the old Cartesian-product algorithm took 30s+ for this case;
-	// the incremental algorithm completes in <100ms.
-	test('[permitted-contents-issue-3249] #3249 - many transparent siblings should not cause exponential slowdown', async () => {
-		const anchors = Array.from({ length: 12 }, (_, i) => `<a><span>link${i}</span><em>text${i}</em></a>`).join(
-			'\n',
-		);
-		const sourceCode = `<div>${anchors}</div>`;
-
-		const { violations } = await mlRuleTest(rule, sourceCode);
-		expect(violations).toStrictEqual([]);
-	}, 5000);
-
-	test('[permitted-contents-issue-3635-001] empty title is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<html><head><title></title></head><body></body></html>');
-		expect(violations).toContainEqual(
-			expect.objectContaining({
-				severity: 'error',
-				raw: '<title>',
-				message: 'Require an element. (Need "#nonEmptyText")',
-			}),
-		);
-	});
-
-	test('[permitted-contents-issue-3635-002] whitespace-only title is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<html><head><title>  </title></head><body></body></html>');
-		expect(violations).toContainEqual(
-			expect.objectContaining({
-				severity: 'error',
-				raw: '<title>',
-				message: 'Require an element. (Need "#nonEmptyText")',
-			}),
-		);
-	});
-
-	test('[permitted-contents-issue-3635-003] non-empty title is valid', async () => {
-		const { violations } = await mlRuleTest(
-			rule,
-			'<html><head><title>Page Title</title></head><body></body></html>',
-		);
-		const titleViolations = violations.filter(v => v.raw?.includes('title'));
-		expect(titleViolations).toStrictEqual([]);
-	});
-
-	test('[permitted-contents-issue-3635-004] empty option without label is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<select><option></option></select>');
-		expect(violations).toContainEqual(
-			expect.objectContaining({
-				severity: 'error',
-				raw: '<option>',
-				message: 'Require an element. (Need "#nonEmptyText")',
-			}),
-		);
-	});
-
-	test('[permitted-contents-issue-3635-005] option with label can be empty', async () => {
-		const { violations } = await mlRuleTest(rule, '<select><option label="x" value="v"></option></select>');
-		expect(violations).toStrictEqual([]);
-	});
-
-	test('[permitted-contents-issue-3635-006] option with text content is valid', async () => {
-		const { violations } = await mlRuleTest(rule, '<select><option>Text</option></select>');
-		const optionViolations = violations.filter(v => v.raw?.includes('option'));
-		expect(optionViolations).toStrictEqual([]);
-	});
-
-	// #3592: empty dl is valid (zero or more groups)
-	test('[permitted-contents-issue-3592-001] empty dl is valid', async () => {
-		expect((await mlRuleTest(rule, '<dl></dl>')).violations).toStrictEqual([]);
-	});
-
-	test('[permitted-contents-issue-3592-002] dl with dt+dd is still valid', async () => {
-		expect((await mlRuleTest(rule, '<dl><dt>term</dt><dd>def</dd></dl>')).violations).toStrictEqual([]);
-	});
-
-	test('[permitted-contents-issue-3592-003] dl with div is still valid', async () => {
-		expect((await mlRuleTest(rule, '<dl><div><dt>term</dt><dd>def</dd></div></dl>')).violations).toStrictEqual([]);
-	});
-
-	test('[permitted-contents-issue-3592-004] dl with only dt is still invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<dl><dt>term</dt></dl>');
-		expect(violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 1,
-				message: 'Require one or more elements. (Need "dd")',
-				raw: '<dl>',
-			},
-		]);
-	});
-
-	test('[permitted-contents-issue-3592-005] dl with only dd is still invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<dl><dd>def</dd></dl>');
-		expect(violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 1,
-				message: 'Require one or more elements. (Need "dt")',
-				raw: '<dl>',
-			},
-		]);
-	});
-
-	test('[permitted-contents-issue-3592-006] dl with multiple dt+dd groups is valid', async () => {
-		expect((await mlRuleTest(rule, '<dl><dt>a</dt><dd>b</dd><dt>c</dt><dd>d</dd></dl>')).violations).toStrictEqual(
-			[],
-		);
-	});
-
-	// HTML LS §4.4.9: div inside dl allows exactly one group (dt+ dd+),
-	// not repeated groups. Group repetition is expressed at the dl level.
-	test('[permitted-contents-invalid-034] div in dl with multiple dt+dd groups is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<dl><div><dt>a</dt><dd>b</dd><dt>c</dt><dd>d</dd></div></dl>');
-		expect(violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 30,
-				message: 'The "dt" element is not allowed in the "div" element in this context',
-				raw: '<dt>',
-			},
-		]);
-	});
-
-	test('[permitted-contents-valid-003] div in dl with single dt+dd group is valid', async () => {
-		expect(
-			(await mlRuleTest(rule, '<dl><div><dt>a</dt><dt>b</dt><dd>c</dd><dd>d</dd></div></dl>')).violations,
-		).toStrictEqual([]);
-	});
-
-	// #3928: a transparent-content-model element (e.g. <a>, <audio>, <ins>) must
-	// still be evaluated against the parent's own content model at its own
-	// position — the transparent flattening that lets its children pass through
-	// must not make the element itself disappear from that check.
-	test('[permitted-contents-issue-3928-001] a[href] (interactive) directly inside button is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<button><a href="/x"><span>text</span></a></button>');
-		expect(violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 9,
-				raw: '<a href="/x">',
-				message: 'The "a" element is not allowed in the "button" element in this context',
-			},
-		]);
-	});
-
-	test('[permitted-contents-issue-3928-002] audio[controls] (interactive) directly inside button is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<button><audio controls></audio></button>');
-		expect(violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 9,
-				raw: '<audio controls>',
-				message: 'The "audio" element is not allowed in the "button" element in this context',
-			},
-		]);
-	});
-
-	test('[permitted-contents-issue-3928-003] video directly inside picture is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<picture><video></video><img src="x" alt=""></picture>');
-		expect(violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 1,
-				raw: '<picture>',
-				message: 'Require an element. (Need "img")',
-			},
-		]);
-	});
-
-	test('[permitted-contents-issue-3928-004] audio directly inside picture is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<picture><audio></audio><img src="x" alt=""></picture>');
-		expect(violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 1,
-				raw: '<picture>',
-				message: 'Require an element. (Need "img")',
-			},
-		]);
-	});
-
-	test('[permitted-contents-issue-3928-005] canvas directly inside picture is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<picture><canvas></canvas><img src="x" alt=""></picture>');
-		expect(violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 1,
-				raw: '<picture>',
-				message: 'Require an element. (Need "img")',
-			},
-		]);
-	});
-
-	test('[permitted-contents-issue-3928-006] a wrapping img directly inside picture is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<picture><a><img src="x" alt=""></a></picture>');
-		expect(violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 1,
-				raw: '<picture>',
-				message: 'Require an element. (Need "img")',
-			},
-		]);
-	});
-
-	test('[permitted-contents-issue-3928-007] ins directly inside picture is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<picture><ins></ins><img src="x" alt=""></picture>');
-		expect(violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 1,
-				raw: '<picture>',
-				message: 'Require an element. (Need "img")',
-			},
-		]);
-	});
-
-	test('[permitted-contents-issue-3928-008] non-interactive a inside button stays valid', async () => {
-		// <a> without href is not interactive content, so it remains permitted
-		// phrasing content — the fix must not flag benign transparent usage.
-		const { violations } = await mlRuleTest(rule, '<button><a>text</a></button>');
-		expect(violations).toStrictEqual([]);
-	});
-
-	test('[permitted-contents-issue-3928-009] a[href] wrapping phrasing content inside p stays valid', async () => {
-		const { violations } = await mlRuleTest(rule, '<p><a href="#">text</a></p>');
-		expect(violations).toStrictEqual([]);
-	});
+	expect(
+		(
+			await mlRuleTest(rule, sourceCode, {
+				parser: {
+					'.*': '@markuplint/jsx-parser',
+				},
+			})
+		).violations,
+	).toStrictEqual([]);
 });
 
-describe('#3739 (pretender + user tag rule)', () => {
+// Timeout: 5s — a Cartesian product of the transparent siblings takes 30s+ for this case; the incremental
+// algorithm completes in <100ms.
+test('[permitted-contents-064] many transparent siblings do not slow the check down exponentially', async () => {
+	const anchors = Array.from({ length: 12 }, (_, i) => `<a><span>link${i}</span><em>text${i}</em></a>`).join('\n');
+	const sourceCode = `<div>${anchors}</div>`;
+
+	const { violations } = await mlRuleTest(rule, sourceCode);
+	expect(violations).toStrictEqual([]);
+}, 5000);
+
+test('[permitted-contents-065] empty title is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<html><head><title></title></head><body></body></html>');
+	expect(violations).toContainEqual(
+		expect.objectContaining({
+			severity: 'error',
+			raw: '<title>',
+			message: 'Require an element. (Need "#nonEmptyText")',
+		}),
+	);
+});
+
+test('[permitted-contents-066] whitespace-only title is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<html><head><title>  </title></head><body></body></html>');
+	expect(violations).toContainEqual(
+		expect.objectContaining({
+			severity: 'error',
+			raw: '<title>',
+			message: 'Require an element. (Need "#nonEmptyText")',
+		}),
+	);
+});
+
+test('[permitted-contents-067] non-empty title is valid', async () => {
+	const { violations } = await mlRuleTest(rule, '<html><head><title>Page Title</title></head><body></body></html>');
+	const titleViolations = violations.filter(v => v.raw?.includes('title'));
+	expect(titleViolations).toStrictEqual([]);
+});
+
+test('[permitted-contents-068] empty option without label is valid (HTML LS allows zero phrasing/div)', async () => {
+	const { violations } = await mlRuleTest(rule, '<select><option></option></select>');
+	expect(violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-069] option with label can be empty', async () => {
+	const { violations } = await mlRuleTest(rule, '<select><option label="x" value="v"></option></select>');
+	expect(violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-070] option with text content is valid', async () => {
+	const { violations } = await mlRuleTest(rule, '<select><option>Text</option></select>');
+	const optionViolations = violations.filter(v => v.raw?.includes('option'));
+	expect(optionViolations).toStrictEqual([]);
+});
+
+// An empty dl is valid (zero or more groups)
+test('[permitted-contents-071] empty dl is valid', async () => {
+	expect((await mlRuleTest(rule, '<dl></dl>')).violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-072] dl with dt+dd is still valid', async () => {
+	expect((await mlRuleTest(rule, '<dl><dt>term</dt><dd>def</dd></dl>')).violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-073] dl with div is still valid', async () => {
+	expect((await mlRuleTest(rule, '<dl><div><dt>term</dt><dd>def</dd></div></dl>')).violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-074] dl with only dt is still invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<dl><dt>term</dt></dl>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require one or more elements. (Need "dd")',
+			raw: '<dl>',
+		},
+	]);
+});
+
+test('[permitted-contents-075] dl with only dd is still invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<dl><dd>def</dd></dl>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require one or more elements. (Need "dt")',
+			raw: '<dl>',
+		},
+	]);
+});
+
+test('[permitted-contents-076] dl with multiple dt+dd groups is valid', async () => {
+	expect((await mlRuleTest(rule, '<dl><dt>a</dt><dd>b</dd><dt>c</dt><dd>d</dd></dl>')).violations).toStrictEqual([]);
+});
+
+// HTML LS §4.4.9: div inside dl allows exactly one group (dt+ dd+),
+// not repeated groups. Group repetition is expressed at the dl level.
+test('[permitted-contents-077] div in dl with multiple dt+dd groups is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<dl><div><dt>a</dt><dd>b</dd><dt>c</dt><dd>d</dd></div></dl>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 30,
+			message: 'The "dt" element is not allowed in the "div" element in this context',
+			raw: '<dt>',
+		},
+	]);
+});
+
+test('[permitted-contents-078] div in dl with single dt+dd group is valid', async () => {
+	expect(
+		(await mlRuleTest(rule, '<dl><div><dt>a</dt><dt>b</dt><dd>c</dd><dd>d</dd></div></dl>')).violations,
+	).toStrictEqual([]);
+});
+
+// A transparent-content-model element (e.g. <a>, <audio>, <ins>) must
+// still be evaluated against the parent's own content model at its own
+// position — the transparent flattening that lets its children pass through
+// must not make the element itself disappear from that check.
+test('[permitted-contents-079] a[href] (interactive) directly inside button is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<button><a href="/x"><span>text</span></a></button>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 9,
+			raw: '<a href="/x">',
+			message: 'The "a" element is not allowed in the "button" element in this context',
+		},
+	]);
+});
+
+test('[permitted-contents-080] audio[controls] (interactive) directly inside button is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<button><audio controls></audio></button>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 9,
+			raw: '<audio controls>',
+			message: 'The "audio" element is not allowed in the "button" element in this context',
+		},
+	]);
+});
+
+test('[permitted-contents-081] video directly inside picture is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<picture><video></video><img src="x" alt=""></picture>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			raw: '<picture>',
+			message: 'Require an element. (Need "img")',
+		},
+	]);
+});
+
+test('[permitted-contents-082] audio directly inside picture is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<picture><audio></audio><img src="x" alt=""></picture>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			raw: '<picture>',
+			message: 'Require an element. (Need "img")',
+		},
+	]);
+});
+
+test('[permitted-contents-083] canvas directly inside picture is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<picture><canvas></canvas><img src="x" alt=""></picture>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			raw: '<picture>',
+			message: 'Require an element. (Need "img")',
+		},
+	]);
+});
+
+test('[permitted-contents-084] a wrapping img directly inside picture is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<picture><a><img src="x" alt=""></a></picture>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			raw: '<picture>',
+			message: 'Require an element. (Need "img")',
+		},
+	]);
+});
+
+test('[permitted-contents-085] ins directly inside picture is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<picture><ins></ins><img src="x" alt=""></picture>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			raw: '<picture>',
+			message: 'Require an element. (Need "img")',
+		},
+	]);
+});
+
+test('[permitted-contents-086] non-interactive a inside button stays valid', async () => {
+	// <a> without href is not interactive content, so it remains permitted
+	// phrasing content — the fix must not flag benign transparent usage.
+	const { violations } = await mlRuleTest(rule, '<button><a>text</a></button>');
+	expect(violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-087] a[href] wrapping phrasing content inside p stays valid', async () => {
+	const { violations } = await mlRuleTest(rule, '<p><a href="#">text</a></p>');
+	expect(violations).toStrictEqual([]);
+});
+
+describe('the rule of a user tag that applies to a pretender', () => {
 	const breadcrumbsConfig = {
 		parser: {
 			'.*': '@markuplint/jsx-parser',
@@ -2426,13 +2388,13 @@ describe('#3739 (pretender + user tag rule)', () => {
 		],
 	};
 
-	test('[permitted-contents-issue-3739-001] origin-mode reports a violation for disallowed child between optional and require', async () => {
+	test('[permitted-contents-088] origin-mode reports a violation for disallowed child between optional and require', async () => {
 		// The sequential content-model matcher consumes `<BreadcrumbsLabel>` for the
 		// `optional` slot and then expects `<BreadcrumbList>` next. `<div>` breaks
 		// the sequence so the violation is reported as a missing required element
 		// on `<Breadcrumbs>` — the same wording produced for the non-pretendered
-		// path. The critical regression guard is that *some* violation is now
-		// reported (previously the rule was silently bypassed).
+		// path. The critical regression guard is that *some* violation is
+		// reported (the rule is not silently bypassed).
 		const source =
 			'<Breadcrumbs>' +
 			'<BreadcrumbsLabel>Label</BreadcrumbsLabel>' +
@@ -2453,7 +2415,7 @@ describe('#3739 (pretender + user tag rule)', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-3739-002] user-model satisfied produces no origin-mode violation', async () => {
+	test('[permitted-contents-089] user-model satisfied produces no origin-mode violation', async () => {
 		const source =
 			'<Breadcrumbs>' +
 			'<BreadcrumbsLabel>Label</BreadcrumbsLabel>' +
@@ -2465,7 +2427,7 @@ describe('#3739 (pretender + user tag rule)', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-3739-003] origin-mode reports missing required child when the user model is stricter than the pretended spec', async () => {
+	test('[permitted-contents-090] origin-mode reports missing required child when the user model is stricter than the pretended spec', async () => {
 		// `<Section>` pretends to `<section>` (flow content, permissive); the
 		// pretended pass alone would happily accept `<Nope>/<div>`. The user
 		// tag rule is only consulted in origin mode, where it requires a
@@ -2497,15 +2459,10 @@ describe('#3739 (pretender + user tag rule)', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-3739-004] pretended-mode detects HTML-spec violation independently of origin user rule', async () => {
-		// `<Opt>` pretends to `<option>` whose content model is text-only.
-		// The user tag rule on `<Opt>` permits any combination of text and
-		// `<Span>`, so origin mode has no objection. Embedding `<Span>`
-		// (pretends to `<span>`) as a child must still be rejected by the
-		// pretended pass because HTML's `<option>` forbids element children.
-		// Ensures the historical pretended-mode path is not weakened by the
-		// new origin-mode plumbing.
-		const source = '<Opt>Label<Span>nope</Span></Opt>';
+	test('[permitted-contents-091] pretended-mode accepts phrasing that the HTML option model now allows', async () => {
+		// `<Opt>` pretends to `<option>`; user rule allows `<Span>`. Phrasing is
+		// permitted in the HTML option model, so pretended mode stays clean.
+		const source = '<Opt>Label<Span>ok</Span></Opt>';
 		const { violations } = await mlRuleTest(rule, source, {
 			parser: { '.*': '@markuplint/jsx-parser' },
 			pretenders: [
@@ -2514,18 +2471,32 @@ describe('#3739 (pretender + user tag rule)', () => {
 			],
 			rule: [{ tag: 'Opt', contents: [{ zeroOrMore: ['#text', 'Span'] }] }],
 		});
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-309] pretended-mode rejects interactive content the HTML option model forbids', async () => {
+		// User tag rule permits `<Btn>`; pretended `<button>` is still rejected.
+		const source = '<Opt>Label<Btn>nope</Btn></Opt>';
+		const { violations } = await mlRuleTest(rule, source, {
+			parser: { '.*': '@markuplint/jsx-parser' },
+			pretenders: [
+				{ selector: 'Opt', as: 'option' },
+				{ selector: 'Btn', as: 'button' },
+			],
+			rule: [{ tag: 'Opt', contents: [{ zeroOrMore: ['#text', 'Btn'] }] }],
+		});
 		expect(violations).toStrictEqual([
 			{
 				severity: 'error',
 				line: 1,
 				col: 11,
-				raw: '<Span>',
-				message: 'The "span" element is not allowed in the "option" element in this context',
+				raw: '<Btn>',
+				message: 'The "button" element is not allowed in the "option" element in this context',
 			},
 		]);
 	});
 
-	test('[permitted-contents-issue-3739-005] origin-mode handles transparent-model pretender children', async () => {
+	test('[permitted-contents-092] origin-mode handles transparent-model pretender children', async () => {
 		// `<MyLink>` pretends to `<a>`, whose content model is transparent.
 		// The surrounding `<p>`-pretending `<Para>` declares a user rule that
 		// allows an `<a>`. Origin mode must recurse into the transparent
@@ -2544,7 +2515,7 @@ describe('#3739 (pretender + user tag rule)', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-3739-006] origin-mode evaluates choice patterns under pretender', async () => {
+	test('[permitted-contents-093] origin-mode evaluates choice patterns under pretender', async () => {
 		// The user rule on `<Switcher>` uses a `choice` pattern so mode
 		// propagation through `choice.ts` is exercised. Branch A requires a
 		// `<CaseA>`; Branch B requires a `<CaseB>`. Supplying `<CaseB>` must
@@ -2568,7 +2539,7 @@ describe('#3739 (pretender + user tag rule)', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-3739-007] origin-mode does not fire when the user has no rule for rawName', async () => {
+	test('[permitted-contents-094] origin-mode does not fire when the user has no rule for rawName', async () => {
 		// Pretender is active but the user defined no tag rule keyed on the
 		// component name. The walkOn guard in index.ts should therefore NOT
 		// enqueue origin mode, so the only pass that runs is pretended mode
@@ -2583,7 +2554,7 @@ describe('#3739 (pretender + user tag rule)', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-3739-010] origin-mode rejects a native child that coincides with the pretender target name', async () => {
+	test('[permitted-contents-095] origin-mode rejects a native child that coincides with the pretender target name', async () => {
 		// The full Breadcrumbs family of pretenders AND user tag rules is
 		// wired up, matching the production-style config. Inside a
 		// `<BreadcrumbList>` (which pretends to `<ol>` and has a user rule
@@ -2605,7 +2576,7 @@ describe('#3739 (pretender + user tag rule)', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-3739-011] native parent without a user rule passes even when pretendered children are present', async () => {
+	test('[permitted-contents-096] native parent without a user rule passes even when pretendered children are present', async () => {
 		// Again the full Breadcrumbs family is configured, but the parent
 		// here is a raw `<ul>` for which no user tag rule exists. The
 		// `rules.some(r => r.tag === el.rawName)` guard must keep origin
@@ -2619,12 +2590,12 @@ describe('#3739 (pretender + user tag rule)', () => {
 	});
 });
 
-describe('#4099 (pretender inside a content model that includes #custom)', () => {
+describe('a pretender in a content model that includes #custom', () => {
 	const jsxConfig = {
 		parser: { '.*': '@markuplint/jsx-parser' },
 	};
 
-	test('[permitted-contents-issue-4099-001] p rejects a pretender that stands for section', async () => {
+	test('[permitted-contents-097] p rejects a pretender that stands for section', async () => {
 		const { violations } = await mlRuleTest(rule, '<p><Panel/></p>', {
 			...jsxConfig,
 			pretenders: [{ selector: 'Panel', as: 'section' }],
@@ -2640,7 +2611,7 @@ describe('#4099 (pretender inside a content model that includes #custom)', () =>
 		]);
 	});
 
-	test('[permitted-contents-issue-4099-002] span rejects a pretender that stands for section', async () => {
+	test('[permitted-contents-098] span rejects a pretender that stands for section', async () => {
 		const { violations } = await mlRuleTest(rule, '<span><Panel/></span>', {
 			...jsxConfig,
 			pretenders: [{ selector: 'Panel', as: 'section' }],
@@ -2656,7 +2627,7 @@ describe('#4099 (pretender inside a content model that includes #custom)', () =>
 		]);
 	});
 
-	test('[permitted-contents-issue-4099-003] button rejects a pretender that stands for section', async () => {
+	test('[permitted-contents-099] button rejects a pretender that stands for section', async () => {
 		const { violations } = await mlRuleTest(rule, '<button><Panel/></button>', {
 			...jsxConfig,
 			pretenders: [{ selector: 'Panel', as: 'section' }],
@@ -2672,7 +2643,7 @@ describe('#4099 (pretender inside a content model that includes #custom)', () =>
 		]);
 	});
 
-	test('[permitted-contents-issue-4099-004] p accepts a pretender that stands for span', async () => {
+	test('[permitted-contents-100] p accepts a pretender that stands for span', async () => {
 		const { violations } = await mlRuleTest(rule, '<p><Panel/></p>', {
 			...jsxConfig,
 			pretenders: [{ selector: 'Panel', as: 'span' }],
@@ -2680,7 +2651,7 @@ describe('#4099 (pretender inside a content model that includes #custom)', () =>
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4099-005] p accepts a pretender that stands for a custom element name', async () => {
+	test('[permitted-contents-101] p accepts a pretender that stands for a custom element name', async () => {
 		const { violations } = await mlRuleTest(rule, '<p><Panel/></p>', {
 			...jsxConfig,
 			pretenders: [{ selector: 'Panel', as: 'my-element' }],
@@ -2688,7 +2659,7 @@ describe('#4099 (pretender inside a content model that includes #custom)', () =>
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4099-006] a transparent a inside p rejects a pretender that stands for section', async () => {
+	test('[permitted-contents-102] a transparent a inside p rejects a pretender that stands for section', async () => {
 		const { violations } = await mlRuleTest(rule, '<p><a href="#"><Panel/></a></p>', {
 			...jsxConfig,
 			pretenders: [{ selector: 'Panel', as: 'section' }],
@@ -2705,7 +2676,7 @@ describe('#4099 (pretender inside a content model that includes #custom)', () =>
 		]);
 	});
 
-	test('[permitted-contents-issue-4099-007] origin mode still treats the pretender as an authored element', async () => {
+	test('[permitted-contents-103] origin mode still treats the pretender as an authored element', async () => {
 		const { violations } = await mlRuleTest(rule, '<Para><Panel/></Para>', {
 			...jsxConfig,
 			pretenders: [
@@ -2724,7 +2695,7 @@ describe('a pretender whose target is a component name that could not be resolve
 	};
 
 	test.each(['Tabs.Root', 'motion.div', 'Comp', 'ExternalDialog'])(
-		'[permitted-contents-issue-4231-001] div accepts a pretender that stands for the component "%s"',
+		'[permitted-contents-104] div accepts a pretender that stands for the component "%s"',
 		async target => {
 			const { violations } = await mlRuleTest(rule, '<div><MyTabs/></div>', {
 				...jsxConfig,
@@ -2734,7 +2705,7 @@ describe('a pretender whose target is a component name that could not be resolve
 		},
 	);
 
-	test('[permitted-contents-issue-4231-002] p accepts a pretender that stands for a component, as it accepts the component itself', async () => {
+	test('[permitted-contents-105] p accepts a pretender that stands for a component, as it accepts the component itself', async () => {
 		const { violations } = await mlRuleTest(rule, '<p><MyTabs/></p>', {
 			...jsxConfig,
 			pretenders: [{ selector: 'MyTabs', as: 'Tabs.Root' }],
@@ -2742,7 +2713,7 @@ describe('a pretender whose target is a component name that could not be resolve
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4231-003] a document that ignores the case of tag names accepts a pretender that stands for a component', async () => {
+	test('[permitted-contents-106] a document that ignores the case of tag names accepts a pretender that stands for a component', async () => {
 		const { violations } = await mlRuleTest(rule, '<template><p><MyTabs></MyTabs></p></template>', {
 			parser: { '.*': '@markuplint/vue-parser' },
 			pretenders: [{ selector: 'MyTabs', as: 'RouterLink' }],
@@ -2750,14 +2721,14 @@ describe('a pretender whose target is a component name that could not be resolve
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4231-004] HTML accepts a pretender that stands for a component', async () => {
+	test('[permitted-contents-107] HTML accepts a pretender that stands for a component', async () => {
 		const { violations } = await mlRuleTest(rule, '<p><MyTabs></MyTabs></p>', {
 			pretenders: [{ selector: 'MyTabs', as: 'Tabs.Root' }],
 		});
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4231-005] the children given to a pretender that stands for a component are still checked against its slot wrapper', async () => {
+	test('[permitted-contents-108] the children given to a pretender that stands for a component are still checked against its slot wrapper', async () => {
 		const { violations } = await mlRuleTest(rule, '<MyList><div/></MyList>', {
 			...jsxConfig,
 			pretenders: [{ selector: 'MyList', as: { element: 'ScrollArea.Root', slots: [{ element: 'ul' }] } }],
@@ -2773,7 +2744,7 @@ describe('a pretender whose target is a component name that could not be resolve
 		]);
 	});
 
-	test('[permitted-contents-issue-4231-006] a slot wrapper that stands for a component accepts what it is given', async () => {
+	test('[permitted-contents-109] a slot wrapper that stands for a component accepts what it is given', async () => {
 		const { violations } = await mlRuleTest(rule, '<MyList><div/></MyList>', {
 			...jsxConfig,
 			pretenders: [{ selector: 'MyList', as: { element: 'div', slots: [{ element: 'Tooltip' }] } }],
@@ -2781,7 +2752,7 @@ describe('a pretender whose target is a component name that could not be resolve
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4231-007] a pretender that stands for an HTML element is still checked as that element', async () => {
+	test('[permitted-contents-110] a pretender that stands for an HTML element is still checked as that element', async () => {
 		const { violations } = await mlRuleTest(rule, '<p><MyTabs/></p>', {
 			...jsxConfig,
 			pretenders: [{ selector: 'MyTabs', as: 'div' }],
@@ -2799,7 +2770,7 @@ describe('a pretender whose target is a component name that could not be resolve
 });
 
 describe('the style element where flow content is expected', () => {
-	test('[permitted-contents-issue-4475-001] flow content accepts a style element as the first child of its parent', async () => {
+	test('[permitted-contents-111] flow content accepts a style element as the first child of its parent', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			`<div>
@@ -2815,7 +2786,7 @@ describe('the style element where flow content is expected', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4475-002] flow content rejects a style element that follows an element', async () => {
+	test('[permitted-contents-112] flow content rejects a style element that follows an element', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			`<main>
@@ -2838,7 +2809,7 @@ describe('the style element where flow content is expected', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4475-003] flow content rejects a style element that follows non-whitespace text', async () => {
+	test('[permitted-contents-113] flow content rejects a style element that follows non-whitespace text', async () => {
 		const { violations } = await mlRuleTest(rule, '<div>text<style></style></div>');
 		expect(violations).toStrictEqual([
 			{
@@ -2851,12 +2822,12 @@ describe('the style element where flow content is expected', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4475-004] the first-child condition does not reject other flow content that follows text', async () => {
+	test('[permitted-contents-114] the first-child condition does not reject other flow content that follows text', async () => {
 		const { violations } = await mlRuleTest(rule, '<div>text<p>text</p><span>text</span></div>');
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4475-005] phrasing content still rejects a style element as the first child', async () => {
+	test('[permitted-contents-115] phrasing content still rejects a style element as the first child', async () => {
 		const { violations } = await mlRuleTest(rule, '<p><style></style>text</p>');
 		expect(violations).toStrictEqual([
 			{
@@ -2869,7 +2840,7 @@ describe('the style element where flow content is expected', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4475-006] flow content rejects a style element that follows a no-break space, which is not inter-element whitespace', async () => {
+	test('[permitted-contents-116] flow content rejects a style element that follows a no-break space, which is not inter-element whitespace', async () => {
 		const { violations } = await mlRuleTest(rule, '<div>\u00A0<style></style></div>');
 		expect(violations).toStrictEqual([
 			{
@@ -2882,7 +2853,7 @@ describe('the style element where flow content is expected', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4475-007] the transparent model rejects a style element that is not the first child of its parent', async () => {
+	test('[permitted-contents-117] the transparent model rejects a style element that is not the first child of its parent', async () => {
 		const { violations } = await mlRuleTest(rule, '<div><noscript><p></p><style></style></noscript></div>');
 		expect(violations).toStrictEqual([
 			{
@@ -2896,21 +2867,21 @@ describe('the style element where flow content is expected', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4475-008] a Nunjucks expression before a style element does not count, as its output is known only at run time', async () => {
+	test('[permitted-contents-118] a Nunjucks expression before a style element does not count, as its output is known only at run time', async () => {
 		const { violations } = await mlRuleTest(rule, '<div>{{ a }}<style></style></div>', {
 			parser: { '.*': '@markuplint/nunjucks-parser' },
 		});
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4475-009] a PHP echo before a style element does not count, as its output is known only at run time', async () => {
+	test('[permitted-contents-119] a PHP echo before a style element does not count, as its output is known only at run time', async () => {
 		const { violations } = await mlRuleTest(rule, '<div><?php echo $a; ?><style></style></div>', {
 			parser: { '.*': '@markuplint/php-parser' },
 		});
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4475-010] an element inside a conditional block before a style element precedes it, as the content of the block is taken as present', async () => {
+	test('[permitted-contents-120] an element inside a conditional block before a style element precedes it, as the content of the block is taken as present', async () => {
 		const { violations } = await mlRuleTest(rule, '<div>{% if a %}<p></p>{% endif %}<style></style></div>', {
 			parser: { '.*': '@markuplint/nunjucks-parser' },
 		});
@@ -2925,19 +2896,19 @@ describe('the style element where flow content is expected', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4475-011] an EJS output tag before a style element does not count, as its output is known only at run time', async () => {
+	test('[permitted-contents-121] an EJS output tag before a style element does not count, as its output is known only at run time', async () => {
 		const { violations } = await mlRuleTest(rule, '<div><%= a %><style></style></div>', {
 			parser: { '.*': '@markuplint/ejs-parser' },
 		});
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4475-012] CRLF before a style element is inter-element whitespace', async () => {
+	test('[permitted-contents-122] CRLF before a style element is inter-element whitespace', async () => {
 		const { violations } = await mlRuleTest(rule, '<div>\r\n<style></style>\r\n<p>text</p>\r\n</div>');
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4475-013] body accepts a style element as its first child', async () => {
+	test('[permitted-contents-123] body accepts a style element as its first child', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<html><head><title>t</title></head><body>\n<style></style>\n<h1>text</h1></body></html>',
@@ -2945,7 +2916,7 @@ describe('the style element where flow content is expected', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4475-014] body rejects a style element that follows an element', async () => {
+	test('[permitted-contents-124] body rejects a style element that follows an element', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<html><head><title>t</title></head><body><h1>text</h1><style></style></body></html>',
@@ -2961,12 +2932,12 @@ describe('the style element where flow content is expected', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4475-015] the transparent model accepts a style element that is the first child of the transparent element, whose content model is derived from its parent', async () => {
+	test('[permitted-contents-125] the transparent model accepts a style element that is the first child of the transparent element, whose content model is derived from its parent', async () => {
 		const { violations } = await mlRuleTest(rule, '<div><p></p><noscript><style></style></noscript></div>');
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4475-016] :first-child written in a custom content model keeps the Selectors definition', async () => {
+	test('[permitted-contents-126] :first-child written in a custom content model keeps the Selectors definition', async () => {
 		const { violations } = await mlRuleTest(rule, '<x-box>text<span></span></x-box>', {
 			rule: [
 				{
@@ -2995,22 +2966,22 @@ describe('the style element where flow content is expected', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4475-017] a hexadecimal character reference to a space before a style element is inter-element whitespace', async () => {
+	test('[permitted-contents-127] a hexadecimal character reference to a space before a style element is inter-element whitespace', async () => {
 		const { violations } = await mlRuleTest(rule, '<div>&#x20;<style></style></div>');
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4475-018] a named character reference to a tab before a style element is inter-element whitespace', async () => {
+	test('[permitted-contents-128] a named character reference to a tab before a style element is inter-element whitespace', async () => {
 		const { violations } = await mlRuleTest(rule, '<div>&Tab;<style></style></div>');
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4475-019] a decimal character reference to a line feed without a semicolon before a style element is inter-element whitespace', async () => {
+	test('[permitted-contents-129] a decimal character reference to a line feed without a semicolon before a style element is inter-element whitespace', async () => {
 		const { violations } = await mlRuleTest(rule, '<div>&#10<style></style></div>');
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4475-020] the transparent model rejects a style element after non-whitespace text in the transparent element', async () => {
+	test('[permitted-contents-130] the transparent model rejects a style element after non-whitespace text in the transparent element', async () => {
 		const { violations } = await mlRuleTest(rule, '<div><noscript>\u00A0<style></style></noscript></div>');
 		expect(violations).toStrictEqual([
 			{
@@ -3024,7 +2995,7 @@ describe('the style element where flow content is expected', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4475-021] an empty transparent element before a style element precedes it', async () => {
+	test('[permitted-contents-131] an empty transparent element before a style element precedes it', async () => {
 		const { violations } = await mlRuleTest(rule, '<div><noscript></noscript><style></style></div>');
 		expect(violations).toStrictEqual([
 			{
@@ -3037,7 +3008,7 @@ describe('the style element where flow content is expected', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4475-022] only the first of two style elements is accepted', async () => {
+	test('[permitted-contents-132] only the first of two style elements is accepted', async () => {
 		const { violations } = await mlRuleTest(rule, '<div><style></style><style></style></div>');
 		expect(violations).toStrictEqual([
 			{
@@ -3050,7 +3021,7 @@ describe('the style element where flow content is expected', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4475-023] a style element after the summary of a details element is rejected', async () => {
+	test('[permitted-contents-133] a style element after the summary of a details element is rejected', async () => {
 		const { violations } = await mlRuleTest(rule, '<details><summary>s</summary><style></style></details>');
 		expect(violations).toStrictEqual([
 			{
@@ -3063,7 +3034,7 @@ describe('the style element where flow content is expected', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4475-024] a style element inside a conditional block after an element is rejected', async () => {
+	test('[permitted-contents-134] a style element inside a conditional block after an element is rejected', async () => {
 		const { violations } = await mlRuleTest(rule, '<div><p></p>{% if a %}<style></style>{% endif %}</div>', {
 			parser: { '.*': '@markuplint/nunjucks-parser' },
 		});
@@ -3080,7 +3051,7 @@ describe('the style element where flow content is expected', () => {
 });
 
 describe('the address element', () => {
-	test('[permitted-contents-invalid-035] address rejects a footer descendant', async () => {
+	test('[permitted-contents-135] address rejects a footer descendant', async () => {
 		const { violations } = await mlRuleTest(rule, '<address><footer>text</footer></address>');
 		expect(violations).toStrictEqual([
 			{
@@ -3095,7 +3066,7 @@ describe('the address element', () => {
 });
 
 describe('nested transparent elements', () => {
-	test('[permitted-contents-invalid-036] the content of a transparent element inside another is checked against the outer parent', async () => {
+	test('[permitted-contents-136] the content of a transparent element inside another is checked against the outer parent', async () => {
 		const { violations } = await mlRuleTest(rule, '<span><ins><ins><div></div></ins></ins></span>');
 		expect(violations).toStrictEqual([
 			{
@@ -3109,7 +3080,7 @@ describe('nested transparent elements', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-037] a style element after an element inside nested transparent elements is rejected', async () => {
+	test('[permitted-contents-137] a style element after an element inside nested transparent elements is rejected', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<div><ins><noscript><p></p><style></style></noscript></ins></div>',
@@ -3126,12 +3097,12 @@ describe('nested transparent elements', () => {
 		]);
 	});
 
-	test('[permitted-contents-valid-004] phrasing content inside nested transparent elements is accepted in phrasing content', async () => {
+	test('[permitted-contents-138] phrasing content inside nested transparent elements is accepted in phrasing content', async () => {
 		const { violations } = await mlRuleTest(rule, '<span><ins><ins><b>text</b></ins></ins></span>');
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-invalid-038] flow content inside a transparent element inside a link inside phrasing content is reported once', async () => {
+	test('[permitted-contents-139] flow content inside a transparent element inside a link inside phrasing content is reported once', async () => {
 		const { violations } = await mlRuleTest(rule, '<span><a href="#"><ins><div></div></ins></a></span>');
 		expect(violations).toStrictEqual([
 			{
@@ -3145,7 +3116,7 @@ describe('nested transparent elements', () => {
 		]);
 	});
 
-	test('[permitted-contents-invalid-039] a link rejects interactive content inside a transparent element inside it', async () => {
+	test('[permitted-contents-140] a link rejects interactive content inside a transparent element inside it', async () => {
 		const { violations } = await mlRuleTest(rule, '<p><a href="#"><ins><button></button></ins></a></p>');
 		expect(violations).toStrictEqual([
 			{
@@ -3161,12 +3132,12 @@ describe('nested transparent elements', () => {
 });
 
 describe('inter-element whitespace', () => {
-	test('[permitted-contents-valid-005] a character reference to ASCII whitespace is inter-element whitespace', async () => {
+	test('[permitted-contents-141] a character reference to ASCII whitespace is inter-element whitespace', async () => {
 		const { violations } = await mlRuleTest(rule, '<ul>&#x20;<li></li>&#10;</ul>');
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-invalid-040] a no-break space is text, not inter-element whitespace', async () => {
+	test('[permitted-contents-142] a no-break space is text, not inter-element whitespace', async () => {
 		const { violations } = await mlRuleTest(rule, '<ul>\u00A0<li></li></ul>');
 		expect(violations).toStrictEqual([
 			{
@@ -3179,8 +3150,13 @@ describe('inter-element whitespace', () => {
 		]);
 	});
 
-	test('[permitted-contents-valid-006] a no-break space is text that the title element accepts', async () => {
+	test('[permitted-contents-143] a no-break space is text that the title element accepts', async () => {
 		const { violations } = await mlRuleTest(rule, '<html><head><title>\u00A0</title></head><body></body></html>');
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-144] an svg discard element needs no child', async () => {
+		const { violations } = await mlRuleTest(rule, '<svg><discard begin="2s" href="#a"></discard></svg>');
 		expect(violations).toStrictEqual([]);
 	});
 });
@@ -3193,27 +3169,27 @@ describe('comment nodes are ignored', () => {
 	const HEAD = '<head><title>t</title></head>';
 	const conditional = { rule: { options: { evaluateConditionalChildNodes: true } } };
 
-	test('[permitted-contents-issue-4488-001] a comment before the head element', async () => {
+	test('[permitted-contents-145] a comment before the head element', async () => {
 		const { violations } = await mlRuleTest(rule, `<html><!-- c -->${HEAD}<body></body></html>`);
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4488-002] a comment between the head and the body elements', async () => {
+	test('[permitted-contents-146] a comment between the head and the body elements', async () => {
 		const { violations } = await mlRuleTest(rule, `<html>${HEAD}<!-- c --><body></body></html>`);
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4488-003] a comment after the body element', async () => {
+	test('[permitted-contents-147] a comment after the body element', async () => {
 		const { violations } = await mlRuleTest(rule, `<html>${HEAD}<body></body><!-- c --></html>`);
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4488-004] a comment before the summary element', async () => {
+	test('[permitted-contents-148] a comment before the summary element', async () => {
 		const { violations } = await mlRuleTest(rule, '<details><!-- c --><summary>s</summary>x</details>');
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4488-005] a comment before the figcaption element', async () => {
+	test('[permitted-contents-149] a comment before the figcaption element', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<figure><!-- c --><img src="a" alt=""><figcaption>c</figcaption></figure>',
@@ -3221,7 +3197,7 @@ describe('comment nodes are ignored', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4488-006] comments with evaluateConditionalChildNodes', async () => {
+	test('[permitted-contents-150] comments with evaluateConditionalChildNodes', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			`<html><!-- c -->${HEAD}<!-- c --><body></body><!-- c --></html>`,
@@ -3230,7 +3206,7 @@ describe('comment nodes are ignored', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4488-007] a comment does not take the place of a required element', async () => {
+	test('[permitted-contents-151] a comment does not take the place of a required element', async () => {
 		const { violations } = await mlRuleTest(rule, '<hgroup><!-- c --></hgroup>');
 		expect(violations).toStrictEqual([
 			{
@@ -3243,12 +3219,12 @@ describe('comment nodes are ignored', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4488-008] a comment after the figcaption element inside a transparent element', async () => {
+	test('[permitted-contents-152] a comment after the figcaption element inside a transparent element', async () => {
 		const { violations } = await mlRuleTest(rule, '<figure><a><figcaption></figcaption><!-- c --></a></figure>');
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4488-009] a comment inside a transparent element with evaluateConditionalChildNodes', async () => {
+	test('[permitted-contents-153] a comment inside a transparent element with evaluateConditionalChildNodes', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<figure><a><figcaption></figcaption><!-- c --></a></figure>',
@@ -3257,7 +3233,7 @@ describe('comment nodes are ignored', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4488-010] a comment before the content of a transparent element', async () => {
+	test('[permitted-contents-154] a comment before the content of a transparent element', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<figure><ins><!-- c --><img src="a" alt=""></ins><figcaption>c</figcaption></figure>',
@@ -3265,7 +3241,7 @@ describe('comment nodes are ignored', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4488-011] the message of a violation is translated into Japanese', async () => {
+	test('[permitted-contents-155] the message of a violation is translated into Japanese', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			`<html>${HEAD}<body></body><body></body></html>`,
@@ -3296,12 +3272,12 @@ describe('the style element and the frameworks that do not output it where it is
 		raw,
 	});
 
-	test('[permitted-contents-issue-4484-001] Vue removes a style element of the template, so where it is written is not checked', async () => {
+	test('[permitted-contents-156] Vue removes a style element of the template, so where it is written is not checked', async () => {
 		const { violations } = await mlRuleTest(rule, '<template><div><p></p><style></style></div></template>', vue);
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4484-002] Vue: a style element in a list is not checked, and the other elements still are', async () => {
+	test('[permitted-contents-157] Vue: a style element in a list is not checked, and the other elements still are', async () => {
 		expect(
 			(await mlRuleTest(rule, '<template><ul><style></style><li></li></ul></template>', vue)).violations,
 		).toStrictEqual([]);
@@ -3310,22 +3286,22 @@ describe('the style element and the frameworks that do not output it where it is
 		).toStrictEqual([notAllowed('div', 'ul', 1, 30, '<div>')]);
 	});
 
-	test('[permitted-contents-issue-4484-003] Vue removes a script element of the template as well', async () => {
+	test('[permitted-contents-158] Vue removes a script element of the template as well', async () => {
 		const { violations } = await mlRuleTest(rule, '<template><p>text<script></script></p></template>', vue);
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4484-004] Svelte outputs a nested style element as is, so it is checked like any element', async () => {
+	test('[permitted-contents-159] Svelte outputs a nested style element as is, so it is checked like any element', async () => {
 		const { violations } = await mlRuleTest(rule, '<div><p></p><style></style></div>', svelte);
 		expect(violations).toStrictEqual([notAllowed('style', 'div', 1, 13, '<style>')]);
 	});
 
-	test('[permitted-contents-issue-4484-005] Svelte: a nested style element that comes first is accepted', async () => {
+	test('[permitted-contents-160] Svelte: a nested style element that comes first is accepted', async () => {
 		const { violations } = await mlRuleTest(rule, '<div><style></style><p></p></div>', svelte);
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4484-006] Svelte: the top-level style element is the CSS of the component, so it is not checked', async () => {
+	test('[permitted-contents-161] Svelte: the top-level style element is the CSS of the component, so it is not checked', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<div><p></p></div>\n<style lang="scss">// c\n$c: red;</style>',
@@ -3334,7 +3310,7 @@ describe('the style element and the frameworks that do not output it where it is
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4484-007] React moves a style element that has href and precedence, so where it is written is not checked', async () => {
+	test('[permitted-contents-162] React moves a style element that has href and precedence, so where it is written is not checked', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<div><p></p><style href="a" precedence="b"></style></div>',
@@ -3343,7 +3319,7 @@ describe('the style element and the frameworks that do not output it where it is
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4484-008] React does not move a style element without href and precedence', async () => {
+	test('[permitted-contents-163] React does not move a style element without href and precedence', async () => {
 		expect((await mlRuleTest(rule, '<div><p></p><style></style></div>', react)).violations).toStrictEqual([
 			notAllowed('style', 'div', 1, 13, '<style>'),
 		]);
@@ -3352,26 +3328,26 @@ describe('the style element and the frameworks that do not output it where it is
 		]);
 	});
 
-	test('[permitted-contents-issue-4484-009] the parser alone does not decide it: without the spec of React the element is checked', async () => {
+	test('[permitted-contents-164] the parser alone does not decide it: without the spec of React the element is checked', async () => {
 		const { violations } = await mlRuleTest(rule, '<div><p></p><style href="a" precedence="b"></style></div>', jsx);
 		expect(violations).toStrictEqual([notAllowed('style', 'div', 1, 13, '<style href="a" precedence="b">')]);
 	});
 
-	test('[permitted-contents-issue-4484-010] React moves a title element', async () => {
+	test('[permitted-contents-165] React moves a title element', async () => {
 		expect((await mlRuleTest(rule, '<div><p></p><title>t</title></div>', react)).violations).toStrictEqual([]);
 		expect((await mlRuleTest(rule, '<div><p></p><title>t</title></div>', jsx)).violations).toStrictEqual([
 			notAllowed('title', 'div', 1, 13, '<title>'),
 		]);
 	});
 
-	test('[permitted-contents-issue-4484-011] React moves a meta element, except one that has itemProp', async () => {
+	test('[permitted-contents-166] React moves a meta element, except one that has itemProp', async () => {
 		expect((await mlRuleTest(rule, '<ul><meta name="a" content="b" /></ul>', react)).violations).toStrictEqual([]);
 		expect((await mlRuleTest(rule, '<ul><meta itemProp="a" content="b" /></ul>', react)).violations).toStrictEqual([
 			notAllowed('meta', 'ul', 1, 5, '<meta itemProp="a" content="b" />'),
 		]);
 	});
 
-	test('[permitted-contents-issue-4484-012] React moves a link element, except one that it does not manage', async () => {
+	test('[permitted-contents-167] React moves a link element, except one that it does not manage', async () => {
 		expect((await mlRuleTest(rule, '<ul><link rel="icon" href="x" /></ul>', react)).violations).toStrictEqual([]);
 		expect(
 			(await mlRuleTest(rule, '<ul><link rel="stylesheet" href="x" precedence="d" /></ul>', react)).violations,
@@ -3396,7 +3372,7 @@ describe('the style element and the frameworks that do not output it where it is
 		).toStrictEqual([notAllowed('link', 'ul', 1, 5, '<link rel="stylesheet" href="x" precedence="d" disabled />')]);
 	});
 
-	test('[permitted-contents-issue-4484-013] the element that React moves is counted in the head, where it is placed', async () => {
+	test('[permitted-contents-168] the element that React moves is counted in the head, where it is placed', async () => {
 		expect(
 			(await mlRuleTest(rule, '<html><head><title>t</title></head><body></body></html>', react)).violations,
 		).toStrictEqual([]);
@@ -3415,7 +3391,7 @@ describe('the style element and the frameworks that do not output it where it is
 		]);
 	});
 
-	test('[permitted-contents-issue-4484-014] the spec for a React that outputs elements where they are written checks them', async () => {
+	test('[permitted-contents-169] the spec for a React that outputs elements where they are written checks them', async () => {
 		expect((await mlRuleTest(rule, '<div><p></p><title>t</title></div>', react18)).violations).toStrictEqual([
 			notAllowed('title', 'div', 1, 13, '<title>'),
 		]);
@@ -3426,7 +3402,7 @@ describe('the style element and the frameworks that do not output it where it is
 
 	// `isHostHoistableType` of `react-dom-bindings`: "Global opt out of hoisting for anything in SVG
 	// Namespace or anything with an itemProp", and a `<link>` or a `<style>` needs a non-empty `href`
-	test('[permitted-contents-issue-4484-015] React does not move an element that has itemProp, a title and a style as well', async () => {
+	test('[permitted-contents-170] React does not move an element that has itemProp, a title and a style as well', async () => {
 		expect((await mlRuleTest(rule, '<div><title itemProp="x">t</title></div>', react)).violations).toStrictEqual([
 			notAllowed('title', 'div', 1, 6, '<title itemProp="x">'),
 		]);
@@ -3436,7 +3412,7 @@ describe('the style element and the frameworks that do not output it where it is
 		).toStrictEqual([notAllowed('style', 'div', 1, 13, '<style href="a" precedence="b" itemProp="x">')]);
 	});
 
-	test('[permitted-contents-issue-4484-016] React does not move a link element that has no href or an empty one', async () => {
+	test('[permitted-contents-171] React does not move a link element that has no href or an empty one', async () => {
 		expect((await mlRuleTest(rule, '<ul><link rel="icon" /></ul>', react)).violations).toStrictEqual([
 			notAllowed('link', 'ul', 1, 5, '<link rel="icon" />'),
 		]);
@@ -3451,7 +3427,7 @@ describe('the style element and the frameworks that do not output it where it is
 		).toStrictEqual([notAllowed('link', 'ul', 1, 5, '<link rel="stylesheet" href="" precedence="d" />')]);
 	});
 
-	test('[permitted-contents-issue-4484-017] React does not move a stylesheet that has onLoad or onError either', async () => {
+	test('[permitted-contents-172] React does not move a stylesheet that has onLoad or onError either', async () => {
 		expect(
 			(await mlRuleTest(rule, '<ul><link rel="stylesheet" href="x" precedence="d" onLoad={f} /></ul>', react))
 				.violations,
@@ -3466,7 +3442,7 @@ describe('the style element and the frameworks that do not output it where it is
 		]);
 	});
 
-	test('[permitted-contents-issue-4484-018] React moves an element whose attributes are expressions', async () => {
+	test('[permitted-contents-173] React moves an element whose attributes are expressions', async () => {
 		// An expression is a value that is not known, which the selector takes as present
 		expect((await mlRuleTest(rule, '<ul><link rel={r} href={u} /></ul>', react)).violations).toStrictEqual([]);
 		expect(
@@ -3477,7 +3453,7 @@ describe('the style element and the frameworks that do not output it where it is
 		).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4484-019] React does not move a style element that has an empty href', async () => {
+	test('[permitted-contents-174] React does not move a style element that has an empty href', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<div><p></p><style href="" precedence="b"></style></div>',
@@ -3486,13 +3462,13 @@ describe('the style element and the frameworks that do not output it where it is
 		expect(violations).toStrictEqual([notAllowed('style', 'div', 1, 13, '<style href="" precedence="b">')]);
 	});
 
-	test('[permitted-contents-issue-4484-020] an SVG title element is not what React moves', async () => {
+	test('[permitted-contents-175] an SVG title element is not what React moves', async () => {
 		// `switch` of SVG does not accept a title, and React moves only an element of the HTML namespace
 		const { violations } = await mlRuleTest(rule, '<svg><switch><title>a</title></switch></svg>', react);
 		expect(violations).toStrictEqual([notAllowed('title', 'switch', 1, 14, '<title>')]);
 	});
 
-	test('[permitted-contents-issue-4484-021] a fragment component in the head contributes its children to the head, where they are counted', async () => {
+	test('[permitted-contents-176] a fragment component in the head contributes its children to the head, where they are counted', async () => {
 		const wrap = {
 			selector: 'Wrap',
 			as: { element: '#fragment', slots: true, contents: [{ slot: true }] },
@@ -3513,7 +3489,7 @@ describe('the canvas element and the interactive content it allows', () => {
 	const message = (name: string) =>
 		`The "canvas" element is a transparent model but also disallows the "${name}" element in this context`;
 
-	test('[permitted-contents-issue-4491-001] a link, a button and a checkbox are accepted as the fallback content', async () => {
+	test('[permitted-contents-177] a link, a button and a checkbox are accepted as the fallback content', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			`<!DOCTYPE html>
@@ -3531,7 +3507,7 @@ describe('the canvas element and the interactive content it allows', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4491-002] an input that is a checkbox, a radio button or a button is accepted', async () => {
+	test('[permitted-contents-178] an input that is a checkbox, a radio button or a button is accepted', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<canvas><input type="checkbox"><input type="radio"><input type="submit"><input type="reset"><input type="button"><input type="image" alt="x"></canvas>',
@@ -3539,17 +3515,17 @@ describe('the canvas element and the interactive content it allows', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4491-003] the type of an input is compared as ASCII case-insensitive', async () => {
+	test('[permitted-contents-179] the type of an input is compared as ASCII case-insensitive', async () => {
 		const { violations } = await mlRuleTest(rule, '<canvas><input type="CHECKBOX"><input type="Radio"></canvas>');
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4491-004] an image with a usemap attribute is accepted', async () => {
+	test('[permitted-contents-180] an image with a usemap attribute is accepted', async () => {
 		const { violations } = await mlRuleTest(rule, '<canvas><img src="x" alt="" usemap="#m"></canvas>');
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4491-005] a select whose display size is greater than 1 is accepted', async () => {
+	test('[permitted-contents-181] a select whose display size is greater than 1 is accepted', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<canvas><select multiple></select><select size="2"></select><select size=" 3"></select><select size="02"></select></canvas>',
@@ -3557,7 +3533,7 @@ describe('the canvas element and the interactive content it allows', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4491-006] an allowed interactive element inside an element in the canvas is accepted', async () => {
+	test('[permitted-contents-182] an allowed interactive element inside an element in the canvas is accepted', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<canvas><div><a href="#">link</a><button>b</button><select multiple></select></div></canvas>',
@@ -3565,7 +3541,7 @@ describe('the canvas element and the interactive content it allows', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4491-007] a text input is rejected', async () => {
+	test('[permitted-contents-183] a text input is rejected', async () => {
 		const { violations } = await mlRuleTest(rule, '<canvas><input type="text"></canvas>');
 		expect(violations).toStrictEqual([
 			{
@@ -3578,7 +3554,7 @@ describe('the canvas element and the interactive content it allows', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4491-008] an input without a type is rejected', async () => {
+	test('[permitted-contents-184] an input without a type is rejected', async () => {
 		const { violations } = await mlRuleTest(rule, '<canvas><input></canvas>');
 		expect(violations).toStrictEqual([
 			{
@@ -3591,7 +3567,7 @@ describe('the canvas element and the interactive content it allows', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4491-009] a label is rejected', async () => {
+	test('[permitted-contents-185] a label is rejected', async () => {
 		const { violations } = await mlRuleTest(rule, '<canvas><label>x</label></canvas>');
 		expect(violations).toStrictEqual([
 			{
@@ -3604,7 +3580,7 @@ describe('the canvas element and the interactive content it allows', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4491-010] a textarea is rejected', async () => {
+	test('[permitted-contents-186] a textarea is rejected', async () => {
 		const { violations } = await mlRuleTest(rule, '<canvas><textarea></textarea></canvas>');
 		expect(violations).toStrictEqual([
 			{
@@ -3617,7 +3593,7 @@ describe('the canvas element and the interactive content it allows', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4491-011] a select whose display size is 1 is rejected', async () => {
+	test('[permitted-contents-187] a select whose display size is 1 is rejected', async () => {
 		const { violations } = await mlRuleTest(rule, '<canvas><select></select></canvas>');
 		expect(violations).toStrictEqual([
 			{
@@ -3630,7 +3606,7 @@ describe('the canvas element and the interactive content it allows', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4491-012] a select whose size is 1, or one that cannot be parsed as larger, is rejected', async () => {
+	test('[permitted-contents-188] a select whose size is 1, or one that cannot be parsed as larger, is rejected', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<canvas><select size="1"></select><select size="0"></select><select size="01"></select><select size="abc"></select></canvas>',
@@ -3643,7 +3619,7 @@ describe('the canvas element and the interactive content it allows', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4491-013] an interactive element that is not allowed is rejected inside an element in the canvas', async () => {
+	test('[permitted-contents-189] an interactive element that is not allowed is rejected inside an element in the canvas', async () => {
 		const { violations } = await mlRuleTest(rule, '<canvas><div><input type="text"></div></canvas>');
 		expect(violations).toStrictEqual([
 			{
@@ -3656,7 +3632,7 @@ describe('the canvas element and the interactive content it allows', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4491-014] every allowed interactive element is accepted inside an element in the canvas', async () => {
+	test('[permitted-contents-190] every allowed interactive element is accepted inside an element in the canvas', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<canvas><div><a href="#">l</a><button>b</button><input type="checkbox"><input type="radio"><input type="submit"><input type="reset"><input type="button"><input type="image" alt="x"><img src="x" alt="" usemap="#m"><select multiple></select><select size="2"></select></div></canvas>',
@@ -3664,7 +3640,7 @@ describe('the canvas element and the interactive content it allows', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4491-015] what is not interactive content is accepted, as it was before', async () => {
+	test('[permitted-contents-191] what is not interactive content is accepted', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<canvas><input type="hidden"><a name="x">l</a><img src="x" alt=""><span>text</span></canvas>',
@@ -3672,7 +3648,7 @@ describe('the canvas element and the interactive content it allows', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4491-016] a select with the multiple attribute is accepted whatever its size is', async () => {
+	test('[permitted-contents-192] a select with the multiple attribute is accepted whatever its size is', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<canvas><select multiple size="1"></select><select multiple size="0"></select></canvas>',
@@ -3680,7 +3656,7 @@ describe('the canvas element and the interactive content it allows', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4491-017] interactive content that the list of exceptions does not name is rejected', async () => {
+	test('[permitted-contents-193] interactive content that the list of exceptions does not name is rejected', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<canvas><details><summary>s</summary></details><audio controls></audio><video controls></video><iframe></iframe><embed src="x"></canvas>',
@@ -3694,7 +3670,7 @@ describe('the canvas element and the interactive content it allows', () => {
 		]);
 	});
 
-	test('[permitted-contents-issue-4491-018] an allowed element does not allow the interactive content it contains', async () => {
+	test('[permitted-contents-194] an allowed element does not allow the interactive content it contains', async () => {
 		const { violations } = await mlRuleTest(rule, '<canvas><a href="#"><input type="text"></a></canvas>');
 		expect(violations).toStrictEqual([
 			{
@@ -3716,257 +3692,1237 @@ describe('the canvas element and the interactive content it allows', () => {
 	});
 });
 
-describe('script-supporting elements in table sections, colgroup and dl (#4492)', () => {
-	test('[permitted-contents-issue-4492-001] script in thead and script/template around tr in tbody are valid', async () => {
-		const { violations } = await mlRuleTest(
-			rule,
-			'<table><thead><script></script></thead><tbody><script></script><tr><td>c</td></tr><template></template></tbody></table>',
-		);
-		expect(violations).toStrictEqual([]);
-	});
+test('[permitted-contents-195] script in thead and script/template around tr in tbody are valid', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><thead><script></script></thead><tbody><script></script><tr><td>c</td></tr><template></template></tbody></table>',
+	);
+	expect(violations).toStrictEqual([]);
+});
 
-	test('[permitted-contents-issue-4492-002] template in thead and script-supporting elements in tfoot are valid', async () => {
-		const { violations } = await mlRuleTest(
-			rule,
-			'<table><thead><template></template></thead><tbody><tr><td>c</td></tr></tbody><tfoot><template></template><tr><td>c</td></tr><script></script></tfoot></table>',
-		);
-		expect(violations).toStrictEqual([]);
-	});
+test('[permitted-contents-196] template in thead and script-supporting elements in tfoot are valid', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><thead><template></template></thead><tbody><tr><td>c</td></tr></tbody><tfoot><template></template><tr><td>c</td></tr><script></script></tfoot></table>',
+	);
+	expect(violations).toStrictEqual([]);
+});
 
-	test('[permitted-contents-issue-4492-003] template in colgroup without span is valid', async () => {
-		const { violations } = await mlRuleTest(
-			rule,
-			'<table><colgroup><template></template></colgroup><tr><td>c</td></tr></table>',
-		);
-		expect(violations).toStrictEqual([]);
-	});
+test('[permitted-contents-197] template in colgroup without span is valid', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><colgroup><template></template></colgroup><tr><td>c</td></tr></table>',
+	);
+	expect(violations).toStrictEqual([]);
+});
 
-	test('[permitted-contents-issue-4492-004] template between col elements is valid', async () => {
-		const { violations } = await mlRuleTest(
-			rule,
-			'<table><colgroup><col><template></template><col></colgroup><tr><td>c</td></tr></table>',
-		);
-		expect(violations).toStrictEqual([]);
-	});
+test('[permitted-contents-198] template between col elements is valid', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><colgroup><col><template></template><col></colgroup><tr><td>c</td></tr></table>',
+	);
+	expect(violations).toStrictEqual([]);
+});
 
-	test('[permitted-contents-issue-4492-005] template in colgroup with span is invalid', async () => {
-		const { violations } = await mlRuleTest(
-			rule,
-			'<table><colgroup span="2"><template></template></colgroup><tr><td>c</td></tr></table>',
-		);
+test('[permitted-contents-199] template in colgroup with span is invalid', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><colgroup span="2"><template></template></colgroup><tr><td>c</td></tr></table>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 8,
+			message: 'The element disallows contents',
+			raw: '<colgroup span="2">',
+		},
+	]);
+});
+
+test('[permitted-contents-200] dl containing only script is valid', async () => {
+	expect((await mlRuleTest(rule, '<dl><script></script></dl>')).violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-201] dl containing only template is valid', async () => {
+	expect((await mlRuleTest(rule, '<dl><template></template></dl>')).violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-202] script before, between and after the dt and dd of dl is valid', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<dl><script></script><dt>a</dt><script></script><dt>b</dt><script></script><dd>c</dd><script></script><dd>d</dd><script></script></dl>',
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-203] script-supporting element between groups of dl is valid', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<dl><dt>a</dt><dd>b</dd><template></template><dt>c</dt><dd>d</dd></dl>',
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-204] script-supporting elements around and between div elements of dl are valid', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<dl><script></script><div><dt>a</dt><dd>b</dd></div><script></script><div><dt>c</dt><dd>d</dd></div><template></template></dl>',
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-205] script-supporting elements between dt and dd inside div of dl are valid', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<dl><div><script></script><dt>a</dt><script></script><dt>b</dt><script></script><dd>c</dd><template></template><dd>d</dd><script></script></div></dl>',
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-206] dl with dt and script but no dd is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<dl><dt>a</dt><script></script></dl>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require one or more elements. (Need "dd")',
+			raw: '<dl>',
+		},
+	]);
+});
+
+test('[permitted-contents-207] dl with script and dd but no dt is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<dl><script></script><dd>a</dd></dl>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require one or more elements. (Need "dt")',
+			raw: '<dl>',
+		},
+	]);
+});
+
+// A dt can match either the required `dt` or the optional `dt` / script-supporting alternation of the
+// group, so a long run is the input where a regression in matching would show up as a timeout.
+test('[permitted-contents-208] dl with 400 dt, dd and script elements in a row is valid', async () => {
+	const dts = '<dt>t</dt><script></script>'.repeat(100);
+	const dds = '<dd>d</dd><script></script>'.repeat(100);
+	const { violations } = await mlRuleTest(rule, `<dl>${dts}${dds}${dts}${dds}</dl>`);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-209] dl with 300 dt and script elements and no dd is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, `<dl>${'<dt>t</dt><script></script>'.repeat(300)}</dl>`);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require one or more elements. (Need "dd")',
+			raw: '<dl>',
+		},
+	]);
+});
+
+test('[permitted-contents-210] a p after the groups of dl is reported', async () => {
+	const { violations } = await mlRuleTest(rule, '<dl><dt>a</dt><dd>b</dd><script></script><p></p></dl>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 42,
+			message: 'The "p" element is not allowed in the "dl" element in this context',
+			raw: '<p>',
+		},
+	]);
+});
+
+test('[permitted-contents-211] div before dt and dd in dl is reported', async () => {
+	const { violations } = await mlRuleTest(rule, '<dl><div><dt>a</dt><dd>b</dd></div><dt>c</dt><dd>d</dd></dl>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 36,
+			message: 'The "dt" element is not allowed in the "dl" element in this context',
+			raw: '<dt>',
+		},
+	]);
+});
+
+// The HTML parser moves a script out of a colgroup, so the tree is made by the JSX parser.
+test('[permitted-contents-212] script in colgroup is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<table><colgroup><script></script></colgroup></table>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 18,
+			message: 'The "script" element is not allowed in the "colgroup" element in this context',
+			raw: '<script>',
+		},
+	]);
+});
+
+test('[permitted-contents-213] div of dl with two groups and a script between them is invalid', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<dl><div><dt>a</dt><dd>b</dd><script></script><dt>c</dt><dd>d</dd></div></dl>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 47,
+			message: 'The "dt" element is not allowed in the "div" element in this context',
+			raw: '<dt>',
+		},
+	]);
+});
+
+test('[permitted-contents-214] div of dl with only a script is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<dl><div><script></script></div></dl>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 5,
+			message: 'Require one or more elements. (Need "dt")',
+			raw: '<div>',
+		},
+	]);
+});
+
+// The HTML parser moves anything but tr out of a table section, so the tree is made by the JSX parser.
+test('[permitted-contents-215] style in thead is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<table><thead><style></style></thead></table>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 15,
+			message: 'The "style" element is not allowed in the "thead" element in this context',
+			raw: '<style>',
+		},
+	]);
+});
+
+test('[permitted-contents-216] style in tbody is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<table><tbody><style></style></tbody></table>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 15,
+			message: 'The "style" element is not allowed in the "tbody" element in this context',
+			raw: '<style>',
+		},
+	]);
+});
+
+test('[permitted-contents-217] style in tfoot is invalid', async () => {
+	const { violations } = await mlRuleTest(rule, '<table><tfoot><style></style></tfoot></table>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 15,
+			message: 'The "style" element is not allowed in the "tfoot" element in this context',
+			raw: '<style>',
+		},
+	]);
+});
+
+test('[permitted-contents-218] the name of the element is shown as written (`time` is also a keyword) with locale ja', async () => {
+	const { violations } = await mlRuleTest(rule, '<time><div></div></time>', undefined, false, 'ja');
+
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 7,
+			message: 'このコンテキストでは、要素「time」に要素「div」を含めることはできません',
+			raw: '<div>',
+		},
+	]);
+});
+
+describe('an image with a controls attribute is interactive content', () => {
+	test('[permitted-contents-219] an image with a controls attribute is interactive content, so a button rejects it', async () => {
+		// https://html.spec.whatwg.org/multipage/embedded-content.html#the-img-element
+		const { violations } = await mlRuleTest(rule, '<button><img src="x" alt="photo" controls></button>');
 		expect(violations).toStrictEqual([
 			{
 				severity: 'error',
 				line: 1,
-				col: 8,
-				message: 'The element disallows contents',
-				raw: '<colgroup span="2">',
+				col: 9,
+				message: 'The "img" element is not allowed in the "button" element in this context',
+				raw: '<img src="x" alt="photo" controls>',
 			},
 		]);
 	});
 
-	test('[permitted-contents-issue-4492-006] dl containing only script is valid', async () => {
-		expect((await mlRuleTest(rule, '<dl><script></script></dl>')).violations).toStrictEqual([]);
-	});
-
-	test('[permitted-contents-issue-4492-007] dl containing only template is valid', async () => {
-		expect((await mlRuleTest(rule, '<dl><template></template></dl>')).violations).toStrictEqual([]);
-	});
-
-	test('[permitted-contents-issue-4492-008] script before, between and after the dt and dd of dl is valid', async () => {
-		const { violations } = await mlRuleTest(
-			rule,
-			'<dl><script></script><dt>a</dt><script></script><dt>b</dt><script></script><dd>c</dd><script></script><dd>d</dd><script></script></dl>',
-		);
-		expect(violations).toStrictEqual([]);
-	});
-
-	test('[permitted-contents-issue-4492-009] script-supporting element between groups of dl is valid', async () => {
-		const { violations } = await mlRuleTest(
-			rule,
-			'<dl><dt>a</dt><dd>b</dd><template></template><dt>c</dt><dd>d</dd></dl>',
-		);
-		expect(violations).toStrictEqual([]);
-	});
-
-	test('[permitted-contents-issue-4492-010] script-supporting elements around and between div elements of dl are valid', async () => {
-		const { violations } = await mlRuleTest(
-			rule,
-			'<dl><script></script><div><dt>a</dt><dd>b</dd></div><script></script><div><dt>c</dt><dd>d</dd></div><template></template></dl>',
-		);
-		expect(violations).toStrictEqual([]);
-	});
-
-	test('[permitted-contents-issue-4492-011] script-supporting elements between dt and dd inside div of dl are valid', async () => {
-		const { violations } = await mlRuleTest(
-			rule,
-			'<dl><div><script></script><dt>a</dt><script></script><dt>b</dt><script></script><dd>c</dd><template></template><dd>d</dd><script></script></div></dl>',
-		);
-		expect(violations).toStrictEqual([]);
-	});
-
-	test('[permitted-contents-issue-4492-012] dl with dt and script but no dd is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<dl><dt>a</dt><script></script></dl>');
+	test('[permitted-contents-220] an image with a controls attribute is interactive content, so a link rejects it', async () => {
+		const { violations } = await mlRuleTest(rule, '<a href="/x"><img src="x" alt="photo" controls></a>');
 		expect(violations).toStrictEqual([
 			{
 				severity: 'error',
 				line: 1,
-				col: 1,
-				message: 'Require one or more elements. (Need "dd")',
-				raw: '<dl>',
+				col: 14,
+				message: 'The "a" element is a transparent model but also disallows the "img" element in this context',
+				raw: '<img src="x" alt="photo" controls>',
 			},
 		]);
 	});
 
-	test('[permitted-contents-issue-4492-013] dl with script and dd but no dt is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<dl><script></script><dd>a</dd></dl>');
+	test('[permitted-contents-221] an image with a controls attribute is not one of the interactive elements that the canvas allows', async () => {
+		const { violations } = await mlRuleTest(rule, '<canvas><div><img src="x" alt="photo" controls></div></canvas>');
 		expect(violations).toStrictEqual([
 			{
 				severity: 'error',
 				line: 1,
-				col: 1,
-				message: 'Require one or more elements. (Need "dt")',
-				raw: '<dl>',
+				col: 14,
+				message:
+					'The "canvas" element is a transparent model but also disallows the "img" element in this context',
+				raw: '<img src="x" alt="photo" controls>',
 			},
 		]);
 	});
 
-	// A dt can match either the required `dt` or the optional `dt` / script-supporting alternation of the
-	// group, so a long run is the input where a regression in matching would show up as a timeout.
-	test('[permitted-contents-issue-4492-014] dl with 400 dt, dd and script elements in a row is valid', async () => {
-		const dts = '<dt>t</dt><script></script>'.repeat(100);
-		const dds = '<dd>d</dd><script></script>'.repeat(100);
-		const { violations } = await mlRuleTest(rule, `<dl>${dts}${dds}${dts}${dds}</dl>`);
+	test('[permitted-contents-222] an image without a controls attribute is accepted inside a button and a link', async () => {
+		expect((await mlRuleTest(rule, '<button><img src="x" alt=""></button>')).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, '<a href="/x"><img src="x" alt=""></a>')).violations).toStrictEqual([]);
+	});
+});
+
+/**
+ * A component that no pretender resolved renders something that is not known: it may render the
+ * required children, and it may stand for the children that an element has, so only what holds whatever
+ * it renders is reported.
+ */
+describe('A component that no pretender resolved', () => {
+	const jsx = {
+		parser: {
+			'.*': '@markuplint/jsx-parser',
+		},
+	};
+
+	test('[permitted-contents-223] the only child of head may render the title', async () => {
+		const { violations } = await mlRuleTest(rule, '<html lang="en"><head><Meta /></head><body></body></html>', jsx);
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4492-015] dl with 300 dt and script elements and no dd is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, `<dl>${'<dt>t</dt><script></script>'.repeat(300)}</dl>`);
-		expect(violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 1,
-				message: 'Require one or more elements. (Need "dd")',
-				raw: '<dl>',
-			},
-		]);
-	});
-
-	test('[permitted-contents-issue-4492-016] a p after the groups of dl is reported', async () => {
-		const { violations } = await mlRuleTest(rule, '<dl><dt>a</dt><dd>b</dd><script></script><p></p></dl>');
-		expect(violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 42,
-				message: 'The "p" element is not allowed in the "dl" element in this context',
-				raw: '<p>',
-			},
-		]);
-	});
-
-	test('[permitted-contents-issue-4492-017] div before dt and dd in dl is reported', async () => {
-		const { violations } = await mlRuleTest(rule, '<dl><div><dt>a</dt><dd>b</dd></div><dt>c</dt><dd>d</dd></dl>');
-		expect(violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 36,
-				message: 'The "dt" element is not allowed in the "dl" element in this context',
-				raw: '<dt>',
-			},
-		]);
-	});
-
-	// The HTML parser moves a script out of a colgroup, so the tree is made by the JSX parser.
-	test('[permitted-contents-issue-4492-018] script in colgroup is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<table><colgroup><script></script></colgroup></table>', {
-			parser: { '.*': '@markuplint/jsx-parser' },
+	test('[permitted-contents-224] ignoreHasMutableChildren: false reports the missing title', async () => {
+		const { violations } = await mlRuleTest(rule, '<html lang="en"><head><Meta /></head><body></body></html>', {
+			...jsx,
+			rule: { options: { ignoreHasMutableChildren: false } },
 		});
 		expect(violations).toStrictEqual([
 			{
 				severity: 'error',
 				line: 1,
-				col: 18,
-				message: 'The "script" element is not allowed in the "colgroup" element in this context',
-				raw: '<script>',
+				col: 17,
+				raw: '<head>',
+				message: 'Require an element. (Need "title")',
 			},
 		]);
 	});
 
-	test('[permitted-contents-issue-4492-019] div of dl with two groups and a script between them is invalid', async () => {
+	test('[permitted-contents-225] a dynamic attribute of a child does not render the title', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
-			'<dl><div><dt>a</dt><dd>b</dd><script></script><dt>c</dt><dd>d</dd></div></dl>',
+			'<html lang="en"><head><meta name={name} /></head><body></body></html>',
+			jsx,
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 17,
+				raw: '<head>',
+				message: 'Require an element. (Need "title")',
+			},
+		]);
+	});
+
+	test('[permitted-contents-226] an expression in a descendant is not a child of the element', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<html lang="en"><head><noscript>{css}</noscript></head><body></body></html>',
+			jsx,
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 17,
+				raw: '<head>',
+				message: 'Require an element. (Need "title")',
+			},
+		]);
+	});
+
+	test('[permitted-contents-227] a component in a descendant is not a child of the element', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<html lang="en"><head><noscript><Css /></noscript></head><body></body></html>',
+			jsx,
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 17,
+				raw: '<head>',
+				message: 'Require an element. (Need "title")',
+			},
+		]);
+	});
+
+	test('[permitted-contents-228] a component that a pretender resolved is the element that it renders', async () => {
+		const { violations } = await mlRuleTest(rule, '<html lang="en"><head><Meta /></head><body></body></html>', {
+			...jsx,
+			pretenders: [{ selector: 'Meta', as: 'meta' }],
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 17,
+				raw: '<head>',
+				message: 'Require an element. (Need "title")',
+			},
+		]);
+	});
+
+	test('[permitted-contents-229] a pretender whose target is a component renders something that is not known', async () => {
+		const { violations } = await mlRuleTest(rule, '<html lang="en"><head><Meta /></head><body></body></html>', {
+			...jsx,
+			pretenders: [{ selector: 'Meta', as: 'Foo.Bar' }],
+		});
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-230] a component is not reported as an element that the content model does not take', async () => {
+		expect((await mlRuleTest(rule, '<ul><Item /></ul>', jsx)).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, '<svg><Icon /></svg>', jsx)).violations).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-231] an element that no entry of the content model takes is reported beside a component', async () => {
+		const { violations } = await mlRuleTest(rule, '<ul><Item /><div></div></ul>', jsx);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 13,
+				raw: '<div>',
+				message: 'The "div" element is not allowed in the "ul" element in this context',
+			},
+		]);
+	});
+
+	test('[permitted-contents-232] more elements than the content model takes are reported beside a component', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<math><mfrac><Num /><mi>a</mi><mi>b</mi><mi>c</mi></mfrac></math>',
+			jsx,
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 41,
+				raw: '<mi>',
+				message: 'There is more content than it needs. The max number of elements required is two',
+			},
+		]);
+	});
+
+	test('[permitted-contents-233] a second title is reported beside a component: no component renders it away', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<html lang="en"><head><Meta /><title>a</title><title>b</title></head><body></body></html>',
+			jsx,
 		);
 		expect(violations).toStrictEqual([
 			{
 				severity: 'error',
 				line: 1,
 				col: 47,
-				message: 'The "dt" element is not allowed in the "div" element in this context',
-				raw: '<dt>',
+				raw: '<title>',
+				message: 'The "title" element is not allowed in the "head" element in this context',
 			},
 		]);
 	});
 
-	test('[permitted-contents-issue-4492-020] div of dl with only a script is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<dl><div><script></script></div></dl>');
+	test('[permitted-contents-234] the order is not reported beside a component: it may render the element that goes before', async () => {
+		const { violations } = await mlRuleTest(rule, '<dl><Term /><dd>description</dd></dl>', jsx);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-235] a component is checked by its name when a tag rule is written for the element', async () => {
+		const { violations } = await mlRuleTest(rule, '<Tabs><Item /></Tabs>', {
+			...jsx,
+			rule: [{ tag: 'Tabs', contents: [{ require: 'Tab' }] }],
+		});
 		expect(violations).toStrictEqual([
 			{
 				severity: 'error',
 				line: 1,
-				col: 5,
+				col: 1,
+				raw: '<Tabs>',
+				message: 'Require an element. (Need "Tab")',
+			},
+		]);
+	});
+
+	test('[permitted-contents-236] a component may render the one or more elements that are missing', async () => {
+		expect((await mlRuleTest(rule, '<table><Foo /></table>', jsx)).violations).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-237] ignoreHasMutableChildren: false evaluates a component by its name', async () => {
+		const { violations } = await mlRuleTest(rule, '<table><Foo /></table>', {
+			...jsx,
+			rule: { options: { ignoreHasMutableChildren: false } },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 8,
+				raw: '<Foo />',
+				message: 'The "Foo" element is not allowed in the "table" element in this context',
+			},
+		]);
+	});
+
+	test('[permitted-contents-238] ignoreHasMutableChildren: false reports what a component may render', async () => {
+		const { violations } = await mlRuleTest(rule, '<dl><Term /><dd>description</dd></dl>', {
+			...jsx,
+			rule: { options: { ignoreHasMutableChildren: false } },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				raw: '<dl>',
 				message: 'Require one or more elements. (Need "dt")',
-				raw: '<div>',
 			},
 		]);
 	});
 
-	// The HTML parser moves anything but tr out of a table section, so the tree is made by the JSX parser.
-	test('[permitted-contents-issue-4492-021] style in thead is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<table><thead><style></style></thead></table>', {
-			parser: { '.*': '@markuplint/jsx-parser' },
+	test('[permitted-contents-239] a component that the tag rule names is valid', async () => {
+		const { violations } = await mlRuleTest(rule, '<Tabs><Tab /></Tabs>', {
+			...jsx,
+			rule: [{ tag: 'Tabs', contents: [{ require: 'Tab' }] }],
+		});
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-240] a slot may render the required element', async () => {
+		const { violations } = await mlRuleTest(rule, '<html lang="en"><head><slot /></head><body></body></html>', jsx);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-241] every conditional branch is evaluated without the component', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<template><ul><Item v-if="a" /><div v-else></div></ul></template>',
+			{
+				parser: { '.*': '@markuplint/vue-parser' },
+				rule: { options: { evaluateConditionalChildNodes: true } },
+			},
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 32,
+				raw: '<div v-else>',
+				message: 'The "div" element is not allowed in the "ul" element in this context',
+			},
+		]);
+	});
+
+	test('[permitted-contents-242] a branch without the component is still checked for the missing child', async () => {
+		const { violations } = await mlRuleTest(rule, '<details>{#if a}<Foo />{:else}<p>text</p>{/if}</details>', {
+			parser: { '.*': '@markuplint/svelte-parser' },
+			rule: { options: { evaluateConditionalChildNodes: true } },
 		});
 		expect(violations).toStrictEqual([
 			{
 				severity: 'error',
 				line: 1,
-				col: 15,
-				message: 'The "style" element is not allowed in the "thead" element in this context',
-				raw: '<style>',
+				col: 1,
+				raw: '<details>',
+				message: 'Require an element. (Need "summary")',
 			},
 		]);
 	});
 
-	test('[permitted-contents-issue-4492-022] style in tbody is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<table><tbody><style></style></tbody></table>', {
-			parser: { '.*': '@markuplint/jsx-parser' },
-		});
-		expect(violations).toStrictEqual([
+	test('[permitted-contents-243] a component in a fragment pretender is a child of the element', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<html lang="en"><head><Fragment><Meta /></Fragment></head><body></body></html>',
 			{
-				severity: 'error',
-				line: 1,
-				col: 15,
-				message: 'The "style" element is not allowed in the "tbody" element in this context',
-				raw: '<style>',
+				...jsx,
+				pretenders: [{ selector: 'Fragment', as: { element: '#fragment' } }],
 			},
-		]);
+		);
+		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-issue-4492-023] style in tfoot is invalid', async () => {
-		const { violations } = await mlRuleTest(rule, '<table><tfoot><style></style></tfoot></table>', {
-			parser: { '.*': '@markuplint/jsx-parser' },
-		});
+	test('[permitted-contents-244] an element that has no content is reported beside a component', async () => {
+		const { violations } = await mlRuleTest(rule, '<br><Foo /></br>', jsx);
 		expect(violations).toStrictEqual([
 			{
 				severity: 'error',
 				line: 1,
-				col: 15,
-				message: 'The "style" element is not allowed in the "tfoot" element in this context',
-				raw: '<style>',
+				col: 1,
+				raw: '<br>',
+				message: 'The element disallows contents',
 			},
 		]);
 	});
+});
+
+describe('what a framework renders away', () => {
+	/**
+	 * What the framework renders away is not an element of the output, so what is written in it is a child of
+	 * what is above it: Vue renders a `<template>` that has `v-for` away and puts its body in place, the way
+	 * the body of an `each` block is. A `<template v-if>` is one of the branches of a condition, as a block is:
+	 * what a branch holds is not read unless the conditional child nodes are evaluated. The elements of a chain
+	 * of `v-if`, `v-else-if` and `v-else` are a choice of one, whichever way they are read.
+	 */
+	const vue = {
+		parser: { '.*': '@markuplint/vue-parser' },
+		specs: { '.*': '@markuplint/vue-spec' },
+		pretenders: [{ selector: 'List', as: 'ul' }],
+	};
+	const vueWithoutSpec = { parser: vue.parser, pretenders: vue.pretenders };
+	const conditional = { rule: { options: { evaluateConditionalChildNodes: true } } };
+
+	const DIV_IN_UL = 'The "div" element is not allowed in the "ul" element in this context';
+	const CAPTION_IN_TABLE = 'The "caption" element is not allowed in the "table" element in this context';
+
+	describe.each([
+		['with @markuplint/vue-spec', vue],
+		['without @markuplint/vue-spec', vueWithoutSpec],
+	])('Vue %s', (_, config) => {
+		test('[permitted-contents-245] the body of v-for is a child of the element above', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><ul><template v-for="i in xs"><div>a</div></template></ul></template>',
+				config,
+			);
+			expect(violations).toStrictEqual([
+				{ severity: 'error', line: 1, col: 41, message: DIV_IN_UL, raw: '<div>' },
+			]);
+		});
+
+		test('[permitted-contents-246] a body of v-for that the element above takes is not reported', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><dl><template v-for="i in xs" :key="i"><dt>t</dt><dd>d</dd></template></dl></template>',
+				config,
+			);
+			expect(violations).toStrictEqual([]);
+		});
+
+		test('[permitted-contents-247] what is in a template of v-if is not read by default, as what is in a block is not (a known limit of the default)', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><ul><template v-if="a"><div>x</div></template></ul></template>',
+				config,
+			);
+			expect(violations).toStrictEqual([]);
+		});
+
+		test('[permitted-contents-248] evaluateConditionalChildNodes reads what is in a template of v-if', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><ul><template v-if="a"><div>x</div></template></ul></template>',
+				{ ...config, ...conditional },
+			);
+			expect(violations).toStrictEqual([
+				{ severity: 'error', line: 1, col: 34, message: DIV_IN_UL, raw: '<div>' },
+			]);
+		});
+
+		test('[permitted-contents-249] the nodes of a template of v-if are rendered together', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><dl><template v-if="a"><dt>t</dt><dd>d</dd></template></dl></template>',
+				{ ...config, ...conditional },
+			);
+			expect(violations).toStrictEqual([]);
+		});
+
+		test('[permitted-contents-250] a chain of templates is a choice of one', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><table><template v-if="a"><caption>A</caption></template><template v-else><caption>B</caption></template><tr><td>1</td></tr></table></template>',
+				{ ...config, ...conditional },
+			);
+			expect(violations).toStrictEqual([]);
+		});
+
+		test.each([
+			['by default', {}],
+			['with evaluateConditionalChildNodes', conditional],
+		])('[permitted-contents-251] a chain of elements is a choice of one %s', async (_, options) => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><table><caption v-if="a">A</caption><caption v-else>B</caption><tr><td>1</td></tr></table></template>',
+				{ ...config, ...options },
+			);
+			expect(violations).toStrictEqual([]);
+		});
+
+		test('[permitted-contents-252] a chain of elements with v-else-if and a space between them is a choice of one', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><table>\n<caption v-if="a">A</caption>\n<caption v-else-if="b">B</caption>\n<caption v-else>C</caption>\n<tr><td>1</td></tr></table></template>',
+				config,
+			);
+			expect(violations).toStrictEqual([]);
+		});
+
+		test('[permitted-contents-253] elements of v-if that are not in one chain are all rendered', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><table><caption v-if="a">A</caption><caption v-if="b">B</caption><tr><td>1</td></tr></table></template>',
+				config,
+			);
+			expect(violations).toStrictEqual([
+				{ severity: 'error', line: 1, col: 47, message: CAPTION_IN_TABLE, raw: '<caption v-if="b">' },
+			]);
+		});
+
+		test('[permitted-contents-254] an element of v-if that the element above does not take is reported', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><ul><div v-if="a">x</div></ul></template>',
+				config,
+			);
+			expect(violations).toStrictEqual([
+				{ severity: 'error', line: 1, col: 15, message: DIV_IN_UL, raw: '<div v-if="a">' },
+			]);
+		});
+
+		test('[permitted-contents-255] an element of v-for that the element above does not take is reported', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><ul><div v-for="i in xs">x</div></ul></template>',
+				config,
+			);
+			expect(violations).toStrictEqual([
+				{ severity: 'error', line: 1, col: 15, message: DIV_IN_UL, raw: '<div v-for="i in xs">' },
+			]);
+		});
+
+		test.each([
+			['by default', {}],
+			['with evaluateConditionalChildNodes', conditional],
+		])(
+			'[permitted-contents-256] a comment between the elements of a chain does not end it %s',
+			async (_, options) => {
+				const { violations } = await mlRuleTest(
+					rule,
+					'<template><table><caption v-if="a">A</caption><!-- c --><caption v-else>B</caption><tr><td>1</td></tr></table></template>',
+					{ ...config, ...options },
+				);
+				expect(violations).toStrictEqual([]);
+			},
+		);
+
+		test('[permitted-contents-257] a v-for template in a v-for template is flattened as well', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><ul><template v-for="i in xs"><template v-for="j in ys"><div>a</div></template></template></ul></template>',
+				config,
+			);
+			expect(violations).toStrictEqual([
+				{ severity: 'error', line: 1, col: 67, message: DIV_IN_UL, raw: '<div>' },
+			]);
+		});
+
+		test('[permitted-contents-258] a v-for template in a template of v-if is flattened into the branch', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><ul><template v-if="x"><template v-for="i in xs"><div>a</div></template></template></ul></template>',
+				{ ...config, ...conditional },
+			);
+			expect(violations).toStrictEqual([
+				{ severity: 'error', line: 1, col: 60, message: DIV_IN_UL, raw: '<div>' },
+			]);
+		});
+
+		test('[permitted-contents-259] many pairs of v-if and v-else are read at once without a limit on the checking time', async () => {
+			const pairs = Array.from({ length: 40 }, (_, i) => `<li v-if="a${i}">a</li><li v-else>b</li>`).join('');
+			const { violations } = await mlRuleTest(rule, `<template><ul>${pairs}</ul></template>`, {
+				...config,
+				...conditional,
+			});
+			expect(violations).toStrictEqual([]);
+		});
+	});
+
+	describe('A component that a pretender resolved', () => {
+		test('[permitted-contents-260] what is passed to the default slot is a child of the component', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><List><template #default><div>a</div></template></List></template>',
+				vue,
+			);
+			expect(violations).toStrictEqual([
+				{ severity: 'error', line: 1, col: 36, message: DIV_IN_UL, raw: '<div>' },
+			]);
+		});
+
+		test('[permitted-contents-261] what the default slot is passed and the component takes is not reported', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><List><template #default><li>a</li></template></List></template>',
+				vue,
+			);
+			expect(violations).toStrictEqual([]);
+		});
+
+		test('[permitted-contents-262] v-slot without a name is the default slot', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><List><template v-slot><div>a</div></template></List></template>',
+				vue,
+			);
+			expect(violations).toStrictEqual([
+				{ severity: 'error', line: 1, col: 34, message: DIV_IN_UL, raw: '<div>' },
+			]);
+		});
+
+		test.each([
+			['a named slot', '<template #item><div>a</div></template>'],
+			['a dynamic slot', '<template #[name]><div>a</div></template>'],
+		])('[permitted-contents-263] %s is placed where the component says, which is not known', async (_, slot) => {
+			const { violations } = await mlRuleTest(rule, `<template><List>${slot}</List></template>`, vue);
+			expect(violations).toStrictEqual([]);
+		});
+
+		test('[permitted-contents-264] the default slot of a component that no pretender resolved is not read', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><Foo><template #default><div>a</div></template></Foo></template>',
+				{ parser: vue.parser, specs: vue.specs },
+			);
+			expect(violations).toStrictEqual([]);
+		});
+
+		test('[permitted-contents-265] a default slot with v-if is a conditional branch, so it is not read by default', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<template><List><template #default v-if="x"><div>a</div></template></List></template>',
+				vue,
+			);
+			expect(violations).toStrictEqual([]);
+		});
+	});
+
+	describe('Svelte', () => {
+		const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+
+		test('[permitted-contents-266] blocks that are written side by side are independent', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<table>{#if a}<caption>A</caption>{/if}{#if b}<caption>B</caption>{/if}<tr><td>1</td></tr></table>',
+				{ ...svelte, ...conditional },
+			);
+			expect(violations).toStrictEqual([
+				{ severity: 'error', line: 1, col: 47, message: CAPTION_IN_TABLE, raw: '<caption>' },
+			]);
+		});
+
+		test('[permitted-contents-267] the nodes of a branch are rendered together', async () => {
+			const { violations } = await mlRuleTest(rule, '<dl>{#if a}<dt>t</dt><dd>d</dd>{/if}</dl>', {
+				...svelte,
+				...conditional,
+			});
+			expect(violations).toStrictEqual([]);
+		});
+
+		test('[permitted-contents-268] the branches of a chain that ends with else are a choice of one', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<table>{#if a}<caption>A</caption>{:else}<caption>B</caption>{/if}<tr><td>1</td></tr></table>',
+				{ ...svelte, ...conditional },
+			);
+			expect(violations).toStrictEqual([]);
+		});
+
+		test('[permitted-contents-269] a chain that ends with else renders one of its branches', async () => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<head>{#if a}<title>A</title>{:else}<title>B</title>{/if}</head>',
+				{ ...svelte, ...conditional },
+			);
+			expect(violations).toStrictEqual([]);
+		});
+	});
+});
+
+test('[permitted-contents-301] a reference to U+0020 between list items is inter-element white space', async () => {
+	const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+	expect((await mlRuleTest(rule, '<ul>&#32;<li>x</li></ul>')).violations).toStrictEqual([]);
+	// A reference written as text (`&amp;#32;`) is the text `&#32;`, which is not white space
+	expect((await mlRuleTest(rule, '<ul>&amp;#32;<li>x</li></ul>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 5,
+			message: 'The text node is not allowed in the "ul" element in this context',
+			raw: '&amp;#32;',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<template><ul><li v-if="a">x</li>&#32;<li v-else>y</li></ul></template>', vue))
+			.violations,
+	).toStrictEqual([]);
+});
+
+test.each([
+	'<math><mrow><a href="/x"><mi>x</mi></a></mrow></math>',
+	'<math><a href="/x"><mi>x</mi><mo>+</mo><mn>1</mn></a></math>',
+	'<math><mfrac><a href="/x"><mi>x</mi></a><mn>2</mn></mfrac></math>',
+	'<math><mrow><a><mi>x</mi></a></mrow></math>',
+])(
+	'[permitted-contents-302] the MathML a element is permitted wherever MathML Core allows its sub-expressions: %s',
+	async html => {
+		// > The a element is used to group together any number of sub-expressions equivalently to mrow.
+		// @see https://w3c.github.io/mathml-core/#the-a-element
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test('[permitted-contents-303] the MathML a element takes sub-expressions only', async () => {
+	// > The a element is used to group together any number of sub-expressions equivalently to mrow.
+	// @see https://w3c.github.io/mathml-core/#the-a-element
+	expect((await mlRuleTest(rule, '<math><a href="/x"><foo></foo></a></math>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 20,
+			message: 'The "foo" element is not allowed in the "a" element in this context',
+			raw: '<foo>',
+		},
+	]);
+});
+
+// > Content model: Any number of the following elements, in any order: animate, script, set, style
+// @see https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopElement
+test('[permitted-contents-319] the stop element takes the animation elements', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<svg><linearGradient><stop><animate attributeName="offset" to="1"/><set attributeName="offset" to="1"/></stop></linearGradient></svg>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});
+
+// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+// > Contexts in which this element can be used: Where phrasing content is expected.
+// > Content model: Flow content.
+// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+// > The camera element belongs to the flow content, phrasing content, interactive content, and palpable content
+// > categories. It can be used in contexts where phrasing content is expected. Its content, if any, is its fallback
+// > content.
+// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+test('[permitted-contents-320] the capability elements are interactive phrasing content', async () => {
+	expect((await mlRuleTest(rule, '<p><geolocation><button>x</button></geolocation></p>')).violations).toStrictEqual(
+		[],
+	);
+	expect(
+		(await mlRuleTest(rule, '<p><camera></camera><microphone></microphone><usermedia></usermedia></p>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><geolocation></geolocation><camera></camera><microphone></microphone><usermedia></usermedia></div>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<a href="x"><geolocation></geolocation><microphone></microphone><usermedia></usermedia></a>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message:
+				'The "a" element is a transparent model but also disallows the "geolocation" element in this context',
+			raw: '<geolocation>',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 40,
+			message:
+				'The "a" element is a transparent model but also disallows the "microphone" element in this context',
+			raw: '<microphone>',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 65,
+			message:
+				'The "a" element is a transparent model but also disallows the "usermedia" element in this context',
+			raw: '<usermedia>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<a href="x"><camera></camera></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "a" element is a transparent model but also disallows the "camera" element in this context',
+			raw: '<camera>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<button><camera></camera></button>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 9,
+			message: 'The "camera" element is not allowed in the "button" element in this context',
+			raw: '<camera>',
+		},
+	]);
+	// The fallback content of a media capture element is in the content model of its parent.
+	expect((await mlRuleTest(rule, '<span><camera><div>x</div></camera></span>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 15,
+			message:
+				'The "div" element is not allowed in the "span" element through the transparent model in this context',
+			raw: '<div>',
+		},
+	]);
+});
+
+/**
+ * @see https://wicg.github.io/install-element/#install-element
+ * > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+ * > Contexts in which this element can be used: Where phrasing content is expected.
+ * > Content model: Phrasing content.
+ */
+test('[permitted-contents-321] the install element is interactive phrasing content that holds phrasing content', async () => {
+	expect((await mlRuleTest(rule, '<p><install>Install</install></p>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<install></install>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<install><div>x</div></install>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 10,
+			message: 'The "div" element is not allowed in the "install" element in this context',
+			raw: '<div>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<a href="x"><install></install></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "a" element is a transparent model but also disallows the "install" element in this context',
+			raw: '<install>',
+		},
+	]);
+});
+
+/**
+ * @see https://immersive-web.github.io/model-element/#the-model-element
+ * > Categories Flow content. Phrasing content. Embedded content. If the element’s stagemode attribute is in the orbit state: interactive content. Palpable content.
+ * > Content model: If the element has a src attribute: Transparent. If the element has no src attribute: Zero or more source children, then transparent, optionally intermixed with script-supporting elements.
+ */
+test('[permitted-contents-322] the model element is phrasing content of a transparent model, with source children only without src', async () => {
+	expect(
+		(await mlRuleTest(rule, '<p><model src="a.glb"><img src="a.png" alt="a"></model></p>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<p><model><source src="a.glb" type="model/gltf-binary"><img src="a.png" alt="a"></model></p>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><model><script></script><source src="a.glb"><script></script><source src="b.glb"></model></div>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<div><model src="a.glb"><source src="b.glb"></model></div>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 25,
+			message:
+				'The "source" element is not allowed in the "div" element through the transparent model in this context',
+			raw: '<source src="b.glb">',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<span><model src="a.glb"><div>x</div></model></span>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 26,
+			message:
+				'The "div" element is not allowed in the "span" element through the transparent model in this context',
+			raw: '<div>',
+		},
+	]);
+	// Interactive content in the orbit stage mode only
+	expect((await mlRuleTest(rule, '<a href="x"><model stagemode="orbit"></model></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "a" element is a transparent model but also disallows the "model" element in this context',
+			raw: '<model stagemode="orbit">',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<a href="x"><model stagemode="ORBIT"></model></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "a" element is a transparent model but also disallows the "model" element in this context',
+			raw: '<model stagemode="ORBIT">',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<a href="x"><model></model></a>')).violations).toStrictEqual([]);
+	// The invalid value default is the none state, and an enumerated attribute is not stripped
+	expect((await mlRuleTest(rule, '<a href="x"><model stagemode="spin"></model></a>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<a href="x"><model stagemode=" orbit "></model></a>')).violations).toStrictEqual(
+		[],
+	);
+	// Source children come first, then the transparent part
+	expect(
+		(await mlRuleTest(rule, '<div><model><img src="a.png" alt="a"><source src="a.glb"></model></div>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 38,
+			message:
+				'The "source" element is not allowed in the "div" element through the transparent model in this context',
+			raw: '<source src="a.glb">',
+		},
+	]);
+});
+
+/**
+ * @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+ * > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.
+ * > Content model: Nothing.
+ */
+test('[permitted-contents-323] the fencedframe element is phrasing and interactive content, and holds nothing', async () => {
+	expect((await mlRuleTest(rule, '<p><fencedframe></fencedframe></p>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<fencedframe><span>x</span></fencedframe>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'The element disallows contents',
+			raw: '<fencedframe>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<a href="x"><fencedframe></fencedframe></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message:
+				'The "a" element is a transparent model but also disallows the "fencedframe" element in this context',
+			raw: '<fencedframe>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<fencedframe> </fencedframe>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<fencedframe>x</fencedframe>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'The element disallows contents',
+			raw: '<fencedframe>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<button><fencedframe></fencedframe></button>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 9,
+			message: 'The "fencedframe" element is not allowed in the "button" element in this context',
+			raw: '<fencedframe>',
+		},
+	]);
+});
+
+// > Moved the ‘discard’ element to the split-out SVG Animations module.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+// (SVG Animations does not define it; SVG Tiny 1.2 is its only definition)
+test('[permitted-contents-324] the discard element, obsolete, accepts any content', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><discard begin="1s"><rect width="1" height="1"/><desc>x</desc></discard></svg>'))
+			.violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<svg><discard begin="1s"><p>x</p></discard></svg>')).violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-325] a value of the `as` attribute that is not known until it is rendered is no element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<ul><Text as="p">x</Text></ul>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<ul><Text as={tag}>x</Text></ul>', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<ul><Text as={cond ? "li" : "p"}>x</Text></ul>', config)).violations).toStrictEqual(
+		[],
+	);
+});
+
+test('[permitted-contents-326] a content model whose condition is not decided by the markup reports only what every model reports', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const message =
+		'The "source" element is not allowed in the "div" element through the transparent model in this context';
+	expect((await mlRuleTest(rule, '<div><audio src="a"><source /></audio></div>', config)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 21, message, raw: '<source />' },
+	]);
+	expect(
+		(await mlRuleTest(rule, '<div><audio {...props}><source /></audio></div>', config)).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<div><audio src="a" {...props}><source /></audio></div>', config)).violations,
+	).toStrictEqual([{ severity: 'error', line: 1, col: 32, message, raw: '<source />' }]);
 });

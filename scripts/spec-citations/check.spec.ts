@@ -2,13 +2,14 @@ import { describe, expect, test } from 'vitest';
 
 import type { Citation, Lock, PageResult, Quote } from './types.ts';
 
-import { check } from './check.ts';
+import { check, checkMovedEntries } from './check.ts';
 import { collectFromSource } from './collect.ts';
 import { splitSentences } from './diff.ts';
 import { EMPTY_LOCK } from './lockfile.ts';
 import { hashText, normalizeSpecText } from './normalize.ts';
 
 const PAGE = 'https://html.spec.whatwg.org/multipage/input.html';
+const ARIA = 'https://w3c.github.io/aria/';
 const OTHER = 'https://html.spec.whatwg.org/multipage/other.html';
 const NOW = '2026-10-18T00:00:00.000Z';
 const EARLIER = '2026-09-01T00:00:00.000Z';
@@ -250,6 +251,120 @@ describe('check', () => {
 			'section-changed',
 		]);
 	});
+
+	test('[check-032] reports the definition of an element that is cited at the anchor of a term, whose few words could not show a change of the definition', () => {
+		const html = '<body><h4 id="sec"><span class="secno">4.1</span> a</h4><p>x</p></body>';
+		const definition = cite({ file: 'packages/@markuplint/html-spec/src/spec.a.jsonc', line: 1 });
+		const { problems, lock } = run([definition], { [PAGE]: ok(html) });
+		expect(problems.map(p => p.kind)).toStrictEqual(['anchor-thin']);
+		expect(problems[0]?.message).toContain('`#sec`');
+		expect(lock.sections).toStrictEqual({});
+	});
+
+	test('[check-033] reads a short section as a section when it is not the first line of the source file of an element', () => {
+		const html = '<body><h4 id="sec"><span class="secno">4.1</span> a</h4><p>x</p></body>';
+		const accessibilityMapping = cite({ file: 'packages/@markuplint/html-spec/src/spec.a.jsonc', line: 2 });
+		const elsewhere = cite({ file: 'packages/@markuplint/rules/src/r/README.md', line: 1 });
+		expect(run([accessibilityMapping, elsewhere], { [PAGE]: ok(html) }).problems).toStrictEqual([]);
+	});
+
+	test('[check-034] keeps a definition of an element that holds the text of a section', () => {
+		const html = `<body><h4 id="sec"><span class="secno">4.1</span> The a element</h4><p>${'It represents a hyperlink to another resource. '.repeat(3)}</p></body>`;
+		const definition = cite({ file: 'packages/@markuplint/html-spec/src/spec.a.jsonc', line: 1 });
+		const { problems, lock } = run([definition], { [PAGE]: ok(html) });
+		expect(problems).toStrictEqual([]);
+		expect(Object.keys(lock.sections)).toStrictEqual([`${PAGE}#sec`]);
+	});
+
+	test('[check-035] still checks a quote of a definition whose anchor is too thin, so that the quote is not hidden behind the thin anchor', () => {
+		const html = '<body><h4 id="sec"><span class="secno">4.1</span> a</h4><p>x</p></body>';
+		const definition = cite({
+			file: 'packages/@markuplint/html-spec/src/spec.a.jsonc',
+			line: 1,
+			quotes: [quote('A quote that is not there.')],
+		});
+		const { problems, lock } = run([definition], { [PAGE]: ok(html) });
+		expect(problems.map(p => p.kind)).toStrictEqual(['anchor-thin', 'quote-mismatch']);
+		expect(lock.sections).toStrictEqual({});
+	});
+
+	test('[check-036] reports the section of a role or a property, which the generated data cites, when its anchor is too thin', () => {
+		const html = '<body><h4 id="sec"><span class="secno">4.1</span> a</h4><p>x</p></body>';
+		const derived = cite({
+			file: 'packages/@markuplint/html-spec/index.json',
+			line: 10,
+			url: `${ARIA}#sec`,
+			page: ARIA,
+		});
+		const { problems, lock } = run([derived], { [ARIA]: ok(html) });
+		expect(problems.map(p => p.kind)).toStrictEqual(['anchor-thin']);
+		expect(problems[0]?.message).toContain('role or property');
+		expect(lock.sections).toStrictEqual({});
+	});
+
+	test('[check-037] keeps the section of a role or a property that holds a sentence, shorter than the definition of an element has to be', () => {
+		const html = `<body><h4 id="sec"><span class="secno">4.1</span> tab</h4><p>A short description of the role in a sentence.</p></body>`;
+		const derived = cite({
+			file: 'packages/@markuplint/html-spec/index.json',
+			line: 10,
+			url: `${ARIA}#sec`,
+			page: ARIA,
+		});
+		const { problems, lock } = run([derived], { [ARIA]: ok(html) });
+		expect(problems).toStrictEqual([]);
+		expect(Object.keys(lock.sections)).toStrictEqual([`${ARIA}#sec`]);
+	});
+
+	test('[check-038] does not lock the section for a thin definition, and leaves the lock to another citation of the same section', () => {
+		const html = '<body><h4 id="sec"><span class="secno">4.1</span> a</h4><p>x</p></body>';
+		const definition = cite({ file: 'packages/@markuplint/html-spec/src/spec.a.jsonc', line: 1 });
+		const elsewhere = cite({ file: 'packages/@markuplint/rules/src/r/README.md', line: 4 });
+		const { problems, lock } = run([definition, elsewhere], { [PAGE]: ok(html) });
+		expect(problems.map(p => p.kind)).toStrictEqual(['anchor-thin']);
+		expect(Object.keys(lock.sections)).toStrictEqual([`${PAGE}#sec`]);
+	});
+
+	test('[check-039] reads the term of an obsolete element, which the generated data cites and which is a line long, as a section', () => {
+		const html = '<body><dl><dt><dfn id="xmp">xmp</dfn></dt><dd>Use pre instead.</dd></dl></body>';
+		const derived = cite({
+			file: 'packages/@markuplint/html-spec/index.json',
+			line: 10,
+			url: `${PAGE}#xmp`,
+			fragment: 'xmp',
+		});
+		const { problems, lock } = run([derived], { [PAGE]: ok(html) });
+		expect(problems).toStrictEqual([]);
+		expect(Object.keys(lock.sections)).toStrictEqual([`${PAGE}#xmp`]);
+	});
+
+	test('[check-040] leaves the lock entry of a section as it was while its definition is cited at an anchor that is too thin', () => {
+		const html = '<body><h4 id="sec"><span class="secno">4.1</span> a</h4><p>x</p></body>';
+		const definition = cite({ file: 'packages/@markuplint/html-spec/src/spec.a.jsonc', line: 1 });
+		const earlier = lockOf({ [`${PAGE}#sec`]: { text: 'The a element represents a hyperlink.' } });
+		const { problems, lock } = run([definition], { [PAGE]: ok(html) }, earlier);
+		expect(problems.map(p => p.kind)).toStrictEqual(['anchor-thin']);
+		expect(lock.sections).toStrictEqual(earlier.sections);
+	});
+
+	test('[check-044] does not report a quote of a group whose other page could not be read, as the quote may be on that page', () => {
+		const shared = quote('Text only the other page has.', 'r/index.ts:3');
+		const citations = [
+			cite({ file: 'r/index.ts', quotes: [shared] }),
+			cite({ file: 'r/index.ts', page: OTHER, url: `${OTHER}#next`, fragment: 'next', quotes: [shared] }),
+		];
+		const { problems } = run(citations, { [PAGE]: ok(), [OTHER]: { status: 'failed', message: 'HTTP 503' } });
+		expect(problems.map(p => p.kind)).toStrictEqual(['fetch-failed']);
+	});
+
+	test('[check-045] does not report a quote of a group whose other anchor is gone, as the quote may be in its section', () => {
+		const shared = quote('Text only the gone section had.', 'r/index.ts:3');
+		const citations = [
+			cite({ file: 'r/index.ts', quotes: [shared] }),
+			cite({ file: 'r/index.ts', page: OTHER, url: `${OTHER}#gone`, fragment: 'gone', quotes: [shared] }),
+		];
+		const { problems } = run(citations, { [PAGE]: ok(), [OTHER]: ok() });
+		expect(problems.map(p => p.kind)).toStrictEqual(['anchor-missing']);
+	});
 });
 
 describe('check: a source file of a framework', () => {
@@ -349,5 +464,218 @@ describe('check: a text fragment without a fragment', () => {
 
 	test('[check-029] reports nothing for a link to a whole page that quotes, numbers and points at nothing', () => {
 		expect(run([whole()], { [PAGE]: ok() }).problems).toStrictEqual([]);
+	});
+});
+
+describe('check: the csstree syntax reference', () => {
+	const DOCS = 'https://csstree.github.io/docs/syntax/';
+	const KEY = `${DOCS}#Type:length`;
+	// A sentence break in the text shows that it is stored as it is, not split into sentences.
+	const UNIT = 'length = <generic>. Matched by code.\nunits: px em';
+	const syntax = (definitions: Record<string, string>): PageResult =>
+		ok(JSON.stringify({ version: '9.9.9', definitions }));
+
+	const cites = (overrides: Partial<Citation> = {}): Citation =>
+		cite({ url: KEY, page: DOCS, fragment: 'Type:length', ...overrides });
+
+	test('[check-041] stores the definition as its lines, and reports nothing while it holds', () => {
+		const first = run([cites()], { [DOCS]: syntax({ 'Type:length': UNIT }) });
+		expect(first.problems).toStrictEqual([]);
+		expect(first.lock.sections[KEY]).toStrictEqual({ hash: hashText(UNIT), text: UNIT, updatedAt: NOW });
+	});
+
+	test('[check-042] reports a changed definition as a definition, with the changed lines', () => {
+		const lock: Lock = { sections: { [KEY]: { hash: hashText(UNIT), text: UNIT, updatedAt: EARLIER } } };
+		const { problems } = run(
+			[cites()],
+			{ [DOCS]: syntax({ 'Type:length': 'length = <generic>. Matched by code.\nunits: px em rem' }) },
+			lock,
+		);
+		expect(problems.map(p => p.kind)).toStrictEqual(['section-changed']);
+		expect(problems[0]?.message).toBe('The cited definition changed since 2026-09-01');
+		expect(problems[0]?.diff).toContain('+units: px em rem');
+	});
+
+	test('[check-043] reports a type that css-tree does not define, with the version it read', () => {
+		const { problems } = run([cites()], { [DOCS]: syntax({}) });
+		expect(problems.map(p => p.kind)).toStrictEqual(['anchor-missing']);
+		expect(problems[0]?.message).toBe('`Type:length` is not defined by css-tree 9.9.9');
+	});
+});
+
+describe('check: a specification that moved to another host', () => {
+	const OLD = 'https://old.example/spec/';
+	const NEW = 'https://new.example/spec/';
+	const MOVED = [{ from: OLD, to: NEW }];
+	const PAGE_NEW = `${NEW}input.html`;
+	const KEY_NEW = `${PAGE_NEW}#sec`;
+	const KEY_OLD = `${OLD}input.html#sec`;
+	const runMoved = (lock: Lock, moved = MOVED) =>
+		check({
+			citations: [cite({ url: KEY_NEW, page: PAGE_NEW })],
+			orphanQuotes: [],
+			inlineQuotes: [],
+			pages: new Map([[PAGE_NEW, ok()]]),
+			lock,
+			now: NOW,
+			moved,
+		});
+
+	test('[check-046] compares a section with the one that the lock holds under the old host, and reports a difference as a change', () => {
+		const lock = lockOf({
+			[KEY_OLD]: {
+				text: "File Upload state The element's value attribute may be omitted. A second sentence follows.",
+			},
+		});
+		const { problems, lock: next } = runMoved(lock);
+		expect(problems.map(p => p.kind)).toStrictEqual(['section-changed']);
+		expect(problems[0]?.message).toBe(`The cited section changed since 2026-09-01 (moved from ${KEY_OLD})`);
+		expect(problems[0]?.diff).toContain("-File Upload state The element's value attribute may be omitted.");
+		expect(Object.keys(next.sections)).toStrictEqual([KEY_NEW]);
+	});
+
+	test('[check-047] reports nothing for a section whose text is the same under the old host, and keeps the date it was accepted', () => {
+		const lock = lockOf({ [KEY_OLD]: { text: SEC_UNIT } });
+		const { problems, lock: next } = runMoved(lock);
+		expect(problems).toStrictEqual([]);
+		expect(next.sections[KEY_NEW]?.hash).toBe(hashText(SEC_UNIT));
+		expect(next.sections[KEY_NEW]?.updatedAt).toBe(EARLIER);
+	});
+
+	test('[check-048] stores a section as new when the lock holds nothing under the old host, or the old host is not in the map', () => {
+		expect(runMoved(EMPTY_LOCK).problems).toStrictEqual([]);
+		expect(runMoved(lockOf({ [KEY_OLD]: { text: 'Another text.' } }), []).problems).toStrictEqual([]);
+	});
+
+	test('[check-056] says both that a section moved and which issue tracks it', () => {
+		const open: PageResult = { status: 'ok', html: JSON.stringify({ state: 'open', state_reason: null }) };
+		const { problems } = check({
+			citations: [cite({ url: KEY_NEW, page: PAGE_NEW })],
+			orphanQuotes: [],
+			inlineQuotes: [],
+			pages: new Map([[PAGE_NEW, ok()]]),
+			lock: lockOf({ [KEY_OLD]: { text: 'Another text.' } }),
+			now: NOW,
+			moved: MOVED,
+			upstream: {
+				entries: [{ kind: 'section', section: KEY_NEW, issue: 5014 }],
+				results: new Map([['https://api.github.com/repos/markuplint/markuplint/issues/5014', open]]),
+			},
+		});
+		expect(problems.map(p => p.message)).toStrictEqual([
+			`The cited section changed since 2026-09-01 (moved from ${KEY_OLD}). Tracked by #5014.`,
+		]);
+	});
+
+	test('[check-052] reports an entry of the map that the lock holds no section under, once the lock has been refreshed', () => {
+		const refreshed = lockOf({ [KEY_NEW]: { text: SEC_UNIT } });
+		expect(checkMovedEntries(refreshed, MOVED)).toStrictEqual([
+			{
+				kind: 'moved-entry-stale',
+				citation: null,
+				message: `MOVED_PREFIXES maps ${OLD} to ${NEW}, but the lock holds no section under ${OLD}. Remove the entry from scripts/spec-citations/check.ts.`,
+			},
+		]);
+	});
+
+	test('[check-053] reports no entry of the map while the lock still holds a section under the old host, or has no section at all', () => {
+		expect(checkMovedEntries(lockOf({ [KEY_OLD]: { text: SEC_UNIT } }), MOVED)).toStrictEqual([]);
+		expect(checkMovedEntries(EMPTY_LOCK, MOVED)).toStrictEqual([]);
+	});
+});
+
+describe('check: the upstream state that tracking issues wait for', () => {
+	const KEY = `${PAGE}#sec`;
+	const OWN = 'https://api.github.com/repos/markuplint/markuplint/issues/5014';
+	const PR_API = 'https://api.github.com/repos/whatwg/html/issues/13245';
+	const open: PageResult = { status: 'ok', html: JSON.stringify({ state: 'open', state_reason: null }) };
+	const merged: PageResult = {
+		status: 'ok',
+		html: JSON.stringify({ state: 'closed', pull_request: { merged_at: '2026-12-10T00:00:00Z' } }),
+	};
+	const runUpstream = (results: Record<string, PageResult>, lock: Lock = EMPTY_LOCK) =>
+		check({
+			citations: [cite()],
+			orphanQuotes: [],
+			inlineQuotes: [],
+			pages: new Map([[PAGE, ok()]]),
+			lock,
+			now: NOW,
+			upstream: {
+				entries: [
+					{ kind: 'section', section: KEY, issue: 5014 },
+					{ kind: 'proposal', url: 'https://github.com/whatwg/html/pull/13245', issue: 5014 },
+				],
+				results: new Map(Object.entries(results)),
+			},
+		});
+
+	test('[check-049] names the issue that tracks a section when the section changed', () => {
+		const lock = lockOf({ [KEY]: { text: 'File Upload state Another text.' } });
+		const { problems } = runUpstream({ [OWN]: open, [PR_API]: open }, lock);
+		expect(problems.map(p => p.kind)).toStrictEqual(['section-changed']);
+		expect(problems[0]?.message).toBe('The cited section changed since 2026-09-01. Tracked by #5014.');
+	});
+
+	test('[check-050] reports a settled proposal with the other findings', () => {
+		const { problems } = runUpstream({ [OWN]: open, [PR_API]: merged });
+		expect(problems).toStrictEqual([
+			{
+				kind: 'upstream-settled',
+				citation: null,
+				message:
+					'#5014 tracks https://github.com/whatwg/html/pull/13245, which was merged. Review #5014 against what was merged.',
+			},
+		]);
+	});
+
+	test('[check-054] reports a closed tracking issue, and puts it before the diffs of the sections that changed', () => {
+		const closed: PageResult = {
+			status: 'ok',
+			html: JSON.stringify({ state: 'closed', state_reason: 'completed' }),
+		};
+		const lock = lockOf({ [KEY]: { text: 'File Upload state Another text.' } });
+		const { problems } = runUpstream({ [OWN]: closed, [PR_API]: open }, lock);
+		expect(problems.map(p => p.kind)).toStrictEqual(['upstream-entry-stale', 'section-changed']);
+		expect(problems[0]?.message).toBe(
+			`#5014 is closed, but UPSTREAM_TRACKING still tracks ${KEY}, https://github.com/whatwg/html/pull/13245. Remove the entries from scripts/spec-citations/upstream.ts.`,
+		);
+	});
+
+	test('[check-055] reports a tracked section that no file cites any more', () => {
+		const { problems } = check({
+			citations: [],
+			orphanQuotes: [],
+			inlineQuotes: [],
+			pages: new Map(),
+			lock: EMPTY_LOCK,
+			now: NOW,
+			upstream: { entries: [{ kind: 'section', section: KEY, issue: 5014 }], results: new Map([[OWN, open]]) },
+		});
+		expect(problems).toStrictEqual([
+			{
+				kind: 'upstream-entry-stale',
+				citation: null,
+				message: `#5014 is tracked at ${KEY} in UPSTREAM_TRACKING, but no file cites it any more. Remove the entry from scripts/spec-citations/upstream.ts.`,
+			},
+		]);
+	});
+
+	test('[check-051] compares nothing upstream when the input has none', () => {
+		const { problems } = check({
+			citations: [cite()],
+			orphanQuotes: [],
+			inlineQuotes: [],
+			pages: new Map([[PAGE, ok()]]),
+			lock: EMPTY_LOCK,
+			now: NOW,
+		});
+		expect(problems).toStrictEqual([]);
+	});
+
+	test('[check-057] gives a changed section the subject of its current text, so that a second change is a finding of its own', () => {
+		const lock = lockOf({ [`${PAGE}#sec`]: { text: 'An older text.' } });
+		const { problems } = run([cite()], { [PAGE]: ok() }, lock);
+		expect(problems[0]?.subject).toBe(`${PAGE}#sec ${hashText(SEC_UNIT)}`);
 	});
 });

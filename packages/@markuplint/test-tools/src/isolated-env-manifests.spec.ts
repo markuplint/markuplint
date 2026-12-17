@@ -3,21 +3,23 @@ import path from 'node:path';
 
 import { describe, test, expect } from 'vitest';
 
+import { installedWith, isInternal, readWorkspaceManifests } from './workspace-manifests.js';
+
 /**
- * Guards the pnpm configuration of the `test/isolated-env/*` sandboxes
- * (`test/isolated-env/CLAUDE.md`). Each sandbox installs the workspace
- * packages as `file:` dependencies, and pnpm has to be told to resolve the
- * `@markuplint/*` packages that `markuplint` itself depends on to those same
- * local builds, or they come from the registry and the run fails as a lone
- * `config-error` instead of the expected output. pnpm reads that instruction
- * from `overrides` in `pnpm-workspace.yaml` and no longer from the `pnpm`
- * field of `package.json`, where it warns and moves on. CI runs the sandboxes
- * only in `.github/workflows/nightly.yml`, so a drift between the two files
- * shows up there first, a day late, and in a shape that does not name its
- * cause; this spec names it, and a pull request runs it: the override keys are
- * exactly the local packages in `dependencies`, every override value is the
- * `$<name>` reference back to that `file:` dependency, and no manifest carries
- * a `pnpm` block that pnpm would ignore.
+ * Guards the configuration of the `test/isolated-env/*` sandboxes
+ * (`test/isolated-env/CLAUDE.md`): the local packages are listed once per
+ * sandbox, in `dependencies`, and the `isolated-env` job of
+ * `.github/workflows/nightly.yml` writes the pnpm `overrides`
+ * (`scripts/isolated-env/overrides.ts`, which gives the reason and has its
+ * own spec) and the Yarn `resolutions` from that list.
+ *
+ * So the committed files must carry no second copy of the list (`overrides`,
+ * `resolutions`, `catalog`, and the `pnpm` block that current pnpm ignores),
+ * every local dependency must be a `file:` path (the workflow copies the value
+ * verbatim), and the two steps must still exist. Without them the sandboxes
+ * resolve from the registry, which only the nightly tests report, a day late.
+ * The steps are checked as literal text, so reformatting one of them fails
+ * here on purpose; what the pnpm step writes is checked where it is made.
  */
 
 const rootDir = path.resolve(import.meta.dirname, '../../../..');
@@ -26,35 +28,14 @@ const sandboxesDir = path.join(rootDir, 'test/isolated-env');
 interface Manifest {
 	readonly dependencies?: Readonly<Record<string, string>>;
 	readonly pnpm?: unknown;
+	readonly resolutions?: unknown;
+	readonly overrides?: unknown;
 }
 
-function isLocalPackage(name: string): boolean {
-	return name === 'markuplint' || name.startsWith('@markuplint/');
-}
-
-/**
- * The `overrides` map of a sandbox's `pnpm-workspace.yaml`. The file is
- * written by hand in the flat `  key: value` shape (keys quoted with single
- * quotes when they contain `@` or `/`), so a line scan is enough and keeps
- * this spec free of a YAML parser dependency.
- *
- * @param yamlText - The file contents
- * @returns The override entries as `[key, value]` pairs in file order
- */
-function readOverrides(yamlText: string): readonly (readonly [key: string, value: string])[] {
-	const entries: (readonly [string, string])[] = [];
-	let inOverrides = false;
-	for (const line of yamlText.split('\n')) {
-		if (/^\S/.test(line)) {
-			inOverrides = line.startsWith('overrides:');
-			continue;
-		}
-		if (!inOverrides) continue;
-		const match = /^ {2}'?([^':]+)'?:\s*(\S+)\s*$/.exec(line);
-		if (match?.[1] && match[2]) entries.push([match[1], match[2]]);
-	}
-	return entries;
-}
+const closure = installedWith(
+	'markuplint',
+	new Map(readWorkspaceManifests().map(manifest => [manifest.name, manifest])),
+);
 
 const sandboxes = readdirSync(sandboxesDir, { withFileTypes: true })
 	.filter(entry => entry.isDirectory() && existsSync(path.join(sandboxesDir, entry.name, 'package.json')))
@@ -75,25 +56,96 @@ describe('test/isolated-env sandboxes', () => {
 			expect(manifest).not.toHaveProperty('pnpm');
 		});
 
-		test('pnpm-workspace.yaml exists', () => {
-			expect(existsSync(workspaceYamlPath)).toBe(true);
+		test('package.json has no overrides (npm and Bun read it, and it would be a second copy)', () => {
+			expect(manifest).not.toHaveProperty('overrides');
 		});
 
-		const overrides = existsSync(workspaceYamlPath) ? readOverrides(readFileSync(workspaceYamlPath, 'utf8')) : [];
-
-		test('pnpm overrides cover exactly the local packages in dependencies', () => {
-			const localDependencies = Object.keys(manifest.dependencies ?? {})
-				.filter(name => isLocalPackage(name))
-				.toSorted();
-			const overrideKeys = overrides.map(([key]) => key).toSorted();
-			expect(overrideKeys).toEqual(localDependencies);
+		test('package.json has no resolutions (the Yarn leg of CI derives them from dependencies)', () => {
+			expect(manifest).not.toHaveProperty('resolutions');
 		});
 
-		test('every pnpm override points back at the file: dependency of the same name', () => {
-			expect(overrides.length).toBeGreaterThan(0);
-			for (const [key, value] of overrides) {
-				expect(value, key).toBe(`$${key}`);
+		test('pnpm-workspace.yaml has no overrides or catalog (the pnpm leg of CI derives the overrides from dependencies)', () => {
+			const yamlText = existsSync(workspaceYamlPath) ? readFileSync(workspaceYamlPath, 'utf8') : '';
+			expect(yamlText).not.toMatch(/^['"]?(?:overrides|catalogs?)['"]?:/m);
+		});
+
+		test('every local dependency is a file: path to a package of this repository, which CI copies verbatim into the overrides', () => {
+			const local = Object.entries(manifest.dependencies ?? {}).filter(([name]) => isInternal(name));
+			expect(local.length).toBeGreaterThan(0);
+			// The sandbox is copied next to the repository (`../sandbox/test/isolated-env/<name>`), so
+			// `../../../../markuplint/` is the repository root.
+			for (const [name, value] of local) {
+				expect(value, name).toMatch(/^file:\.\.\/\.\.\/\.\.\/\.\.\/markuplint\//);
+				const target = path.join(rootDir, value.replace(/^file:\.\.\/\.\.\/\.\.\/\.\.\/markuplint\//, ''));
+				expect(existsSync(path.join(target, 'package.json')), `${name}: ${value}`).toBe(true);
 			}
 		});
+
+		test('every package that installing markuplint reaches is a dependency (the overrides are made from this list)', () => {
+			const names = new Set(Object.keys(manifest.dependencies ?? {}));
+			expect([...closure].filter(name => isInternal(name) && !names.has(name))).toStrictEqual([]);
+		});
+
+		test('a sandbox that runs esbuild (through tsx) allows its build script in pnpm-workspace.yaml', () => {
+			const names = Object.keys(manifest.dependencies ?? {});
+			if (!names.includes('tsx')) {
+				return;
+			}
+			const yamlText = existsSync(workspaceYamlPath) ? readFileSync(workspaceYamlPath, 'utf8') : '';
+			expect(yamlText).toMatch(/^allowBuilds:\n(?: {2}\S.*\n)*? {2}esbuild: true$/m);
+		});
+	});
+
+	/**
+	 * The text of the `isolated-env` job of `nightly.yml`, from its key up to the next job's.
+	 *
+	 * @returns The job's text
+	 */
+	function readJob(): string {
+		const workflow = readFileSync(path.join(rootDir, '.github/workflows/nightly.yml'), 'utf8').replaceAll(
+			'\r\n',
+			'\n',
+		);
+		const start = workflow.indexOf('\n    isolated-env:\n');
+		expect(start, 'nightly.yml has an `isolated-env` job').toBeGreaterThanOrEqual(0);
+		const next = workflow.slice(start + 1).search(/\n {4}[\w-]+:\n/);
+		return workflow.slice(start, next === -1 ? undefined : start + 1 + next);
+	}
+
+	/**
+	 * The text of one step of the `isolated-env` job, from its `- name:` line up to the next step's.
+	 *
+	 * @param name - The `name` of the step
+	 * @returns The step's text, or `undefined` when the job has no step of that name
+	 */
+	function readStep(name: string): string | undefined {
+		return readJob()
+			.split(/^ +- name: /m)
+			.find(step => step.startsWith(`${name}\n`));
+	}
+
+	test('the isolated-env job of nightly.yml writes the pnpm overrides from dependencies', () => {
+		const step = readStep('Setup pnpm overrides for sandbox');
+		expect(step).toBeDefined();
+		expect(step).toContain("if: matrix.pm == 'pnpm'");
+		expect(step).toContain('node --experimental-strip-types ${{ github.workspace }}/scripts/isolated-env/index.ts');
+	});
+
+	test('the pnpm overrides are written after pnpm is installed and before the sandbox installs', () => {
+		const job = readJob();
+		const installed = job.indexOf('- name: Install pnpm');
+		const written = job.indexOf('- name: Setup pnpm overrides for sandbox');
+		// The last `Install dependencies` is the sandbox's: the first one installs the workspace.
+		const sandboxInstall = job.lastIndexOf('- name: Install dependencies');
+		expect(installed).toBeGreaterThanOrEqual(0);
+		expect(installed).toBeLessThan(written);
+		expect(written).toBeLessThan(sandboxInstall);
+	});
+
+	test('the isolated-env job of nightly.yml writes the Yarn resolutions from dependencies', () => {
+		const step = readStep('Setup Yarn v4 for sandbox');
+		expect(step).toBeDefined();
+		expect(step).toContain("if: matrix.pm == 'yarn'");
+		expect(step).toContain('{"resolutions": .dependencies}');
 	});
 });

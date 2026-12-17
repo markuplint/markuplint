@@ -52,13 +52,24 @@ export function createTestDocument<T extends RuleConfigValue = any, O extends Pl
 			booleanish: usedParser.booleanish,
 			attrExpressionLanguage: usedParser.attrExpressionLanguage,
 			literalValues: usedParser.literalValues,
+			templateContent: usedParser.templateContent,
+			slotElement: usedParser.slotElement,
 			tagNameCaseSensitive: usedParser.tagNameCaseSensitive,
 			componentNameVariants: usedParser.componentNameVariants,
 			isComponentName: usedParser.isComponentName?.bind(usedParser),
 			// Only a parser with a list of its own (Vue) has it, as against `isComponentName` that the base class has
 			isNativeTag: 'isNativeTag' in usedParser ? usedParser.isNativeTag?.bind(usedParser) : undefined,
+			isPassThroughComponent:
+				'isPassThroughComponent' in usedParser
+					? usedParser.isPassThroughComponent?.bind(usedParser)
+					: undefined,
 			attrNameCaseSensitive: usedParser.attrNameCaseSensitive,
 			attrNameRoute: usedParser.attrNameRoute,
+			duplicateAttrPrecedence: usedParser.duplicateAttrPrecedence,
+			componentDuplicateAttrPrecedence: usedParser.componentDuplicateAttrPrecedence,
+			attrValueDecoding: usedParser.attrValueDecoding,
+			componentAttrValueDecoding: usedParser.componentAttrValueDecoding,
+			integrationPoints: usedParser.integrationPoints,
 			...(options?.pretenders ? { pretenders: options.pretenders } : {}),
 		},
 	);

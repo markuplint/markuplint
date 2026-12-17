@@ -1233,31 +1233,45 @@ export type AttributeType =
           | "<list-of-percentages>"
           | "<list-of-svg-feature-string>"
           | "<list-of-value>"
+          | "<non-negative-number>"
+          | "<non-negative-svg-length>"
           | "<number-optional-number>"
           | "<origin>"
           | "<points>"
+          | "<positive-clock-value>"
+          | "<positive-number>"
           | "<preserve-aspect-ratio>"
           | "<rotate>"
           | "<svg-font-size-adjust>"
           | "<svg-font-size>"
           | "<svg-path>"
+          | "<svg-stroke-dasharray>"
+          | "<svg-stroke-width>"
           | "<system-language>"
           | "<text-coordinate>"
           | "<view-box>"
           | "AbsoluteURL"
+          | "AbsoluteURLOrEmpty"
           | "Accept"
           | "Any"
           | "AutoComplete"
+          | "AutoCompleteAnchorMantle"
+          | "AutoCompleteNoWebauthn"
           | "BCP47"
           | "BaseURL"
           | "BrowsingContextName"
           | "BrowsingContextNameOrKeyword"
+          | "ConnectionAllowlist"
+          | "ContentSecurityPolicy"
           | "CustomElementName"
           | "DOMID"
           | "DateString"
+          | "DateStringWithOptionalTime"
           | "DateTime"
           | "Email"
           | "FunctionBody"
+          | "HTTPEquivContentType"
+          | "HTTPEquivRefresh"
           | "HTTPSchemaURL"
           | "HashName"
           | "IconSize"
@@ -1270,18 +1284,22 @@ export type AttributeType =
           | "LinkTypeForLinkElementInBody"
           | "LocalDateTimeString"
           | "MIMEType"
+          | "MediaQueryList"
           | "MonthString"
           | "NavigableTargetName"
           | "NavigableTargetNameOrKeyword"
           | "NoEmptyAny"
+          | "NonEmptyURL"
           | "Number"
           | "OneCodePointChar"
           | "OneLineAny"
           | "Pattern"
+          | "RequiredCSP"
           | "SRIHash"
           | "SerializedPermissionsPolicy"
           | "SimpleColor"
           | "SourceSizeList"
+          | "SourceSizeListWithoutAuto"
           | "Srcset"
           | "TabIndex"
           | "TimeString"
@@ -1345,6 +1363,7 @@ export interface GlobalAttributes {
         | "onemptied"
         | "onended"
         | "onerror"
+        | "onfencedtreeclick"
         | "onfocus"
         | "onfocusin"
         | "onfocusout"
@@ -1379,6 +1398,7 @@ export interface GlobalAttributes {
         | "onseeked"
         | "onseeking"
         | "onselect"
+        | "onshow"
         | "onslotchange"
         | "onstalled"
         | "onsubmit"
@@ -1393,6 +1413,10 @@ export interface GlobalAttributes {
         | "onwebkitanimationstart"
         | "onwebkittransitionend"
         | "onwheel"
+        | "ontouchstart"
+        | "ontouchend"
+        | "ontouchmove"
+        | "ontouchcancel"
         | "onanimationstart"
         | "onanimationiteration"
         | "onanimationend"
@@ -1424,16 +1448,7 @@ export interface GlobalAttributes {
    * @minItems 0
    */
   "#HTMLEmbededAndMediaContentAttrs"?: (
-    | "autoplay"
-    | "controls"
-    | "height"
-    | "loop"
-    | "muted"
-    | "preload"
-    | "sizes"
-    | "src"
-    | "srcset"
-    | "width"
+    "autoplay" | "controls" | "height" | "loop" | "muted" | "preload" | "sizes" | "src" | "srcset" | "width"
   )[];
   /**
    * @minItems 0
@@ -1479,15 +1494,7 @@ export interface GlobalAttributes {
    * @minItems 0
    */
   "#SVGAnimationTimingAttrs"?: (
-    | "begin"
-    | "dur"
-    | "end"
-    | "min"
-    | "max"
-    | "restart"
-    | "repeatCount"
-    | "repeatDur"
-    | "fill"
+    "begin" | "dur" | "end" | "min" | "max" | "restart" | "repeatCount" | "repeatDur" | "fill"
   )[];
   /**
    * @minItems 0
@@ -1523,6 +1530,11 @@ export interface GlobalAttributes {
     | "xmlns"
     | "xml:lang"
     | "xml:base"
+    | "part"
+    | "exportparts"
+    | "slot"
+    | "nonce"
+    | "elementtiming"
   )[];
   /**
    * @minItems 0
@@ -1618,25 +1630,14 @@ export interface GlobalAttributes {
    * @minItems 0
    */
   "#SVGTransferFunctionAttrs"?: (
-    | "type"
-    | "tableValues"
-    | "slope"
-    | "intercept"
-    | "amplitude"
-    | "exponent"
-    | "offset"
+    "type" | "tableValues" | "slope" | "intercept" | "amplitude" | "exponent" | "offset"
   )[];
+  "#MathMLGlobalAttrs"?: boolean;
   /**
    * @minItems 0
    */
   "#XLinkAttrs"?: (
-    | "xlink:href"
-    | "xlink:title"
-    | "xlink:actuate"
-    | "xlink:arcrole"
-    | "xlink:role"
-    | "xlink:show"
-    | "xlink:type"
+    "xlink:href" | "xlink:title" | "xlink:actuate" | "xlink:arcrole" | "xlink:role" | "xlink:show" | "xlink:type"
   )[];
 }
 export interface Attributes {
@@ -1648,18 +1649,47 @@ export interface Attributes {
  */
 export interface AttributeJSON {
   type?:
-    | AttributeType
-    | [AttributeType, ...AttributeType[]]
-    | [ConditionalAttributeType, ...ConditionalAttributeType[]];
+    AttributeType | [AttributeType, ...AttributeType[]] | [ConditionalAttributeType, ...ConditionalAttributeType[]];
   defaultValue?: string;
+  /**
+   * The name of another attribute of the same element whose value this attribute has to have, compared as ASCII case-insensitive strings: `xml:lang` of an HTML element has to have the value of `lang` (HTML Standard, "The lang and xml:lang attributes"). The presence of that attribute is the business of `condition`.
+   */
+  sameValueAs?: string;
+  /**
+   * The name of another attribute of the same element whose value this attribute's value must not be greater than, both read as SMIL clock values: `min` of an SVG animation element must not be greater than `max` (SMIL Animation, "The min and max attributes"). A value that is not a clock value (`media`, `indefinite`) or that its own type rejects is not compared.
+   */
+  clockValueNotGreaterThan?: string;
   deprecated?: boolean;
+  /**
+   * Deprecated for the elements that one of the selectors matches, as the "obsolete but conforming" features of the HTML Standard are: they depend on the value of the attribute or on another attribute. `deprecated: true` is the unconditional one.
+   */
+  deprecatedWhen?: AttributeCondition;
+  /**
+   * Obsolete: removed from the specification and must not be used by authors.
+   */
+  obsolete?: true;
   required?: boolean | AttributeCondition;
   requiredEither?: string[];
   noUse?: boolean;
   condition?: AttributeCondition;
-  ineffective?: AttributeCondition;
+  /**
+   * Selectors of the elements on which the attribute has no effect. A condition on the value of the attribute itself (`[dur~='media']`) does not hold for a value known only at run time, which the selector would read as written (`dur={media}`).
+   */
+  ineffective?: string | [string, string, ...string[]];
+  /**
+   * The CSS property that the attribute stands for is inherited: an element that leaves it out takes the value of its parent, so a value equal to the default value is not redundant.
+   */
+  inherited?: boolean;
+  /**
+   * The attribute is a presentation attribute of SVG: its value is parsed as a value of the CSS property of the same name, so it accepts the CSS-wide keywords (`inherit`, `initial`, `unset`, `revert`, `revert-layer`) besides what its type says.
+   */
+  presentationAttribute?: boolean;
   animatable?: boolean;
   experimental?: boolean;
+  /**
+   * Non-standard: never part of any standard (vendor-specific or proprietary).
+   */
+  nonStandard?: boolean;
 }
 /**
  * - [Space-separated tokens](https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#space-separated-tokens)
@@ -1687,31 +1717,45 @@ export interface List {
         | "<list-of-percentages>"
         | "<list-of-svg-feature-string>"
         | "<list-of-value>"
+        | "<non-negative-number>"
+        | "<non-negative-svg-length>"
         | "<number-optional-number>"
         | "<origin>"
         | "<points>"
+        | "<positive-clock-value>"
+        | "<positive-number>"
         | "<preserve-aspect-ratio>"
         | "<rotate>"
         | "<svg-font-size-adjust>"
         | "<svg-font-size>"
         | "<svg-path>"
+        | "<svg-stroke-dasharray>"
+        | "<svg-stroke-width>"
         | "<system-language>"
         | "<text-coordinate>"
         | "<view-box>"
         | "AbsoluteURL"
+        | "AbsoluteURLOrEmpty"
         | "Accept"
         | "Any"
         | "AutoComplete"
+        | "AutoCompleteAnchorMantle"
+        | "AutoCompleteNoWebauthn"
         | "BCP47"
         | "BaseURL"
         | "BrowsingContextName"
         | "BrowsingContextNameOrKeyword"
+        | "ConnectionAllowlist"
+        | "ContentSecurityPolicy"
         | "CustomElementName"
         | "DOMID"
         | "DateString"
+        | "DateStringWithOptionalTime"
         | "DateTime"
         | "Email"
         | "FunctionBody"
+        | "HTTPEquivContentType"
+        | "HTTPEquivRefresh"
         | "HTTPSchemaURL"
         | "HashName"
         | "IconSize"
@@ -1724,18 +1768,22 @@ export interface List {
         | "LinkTypeForLinkElementInBody"
         | "LocalDateTimeString"
         | "MIMEType"
+        | "MediaQueryList"
         | "MonthString"
         | "NavigableTargetName"
         | "NavigableTargetNameOrKeyword"
         | "NoEmptyAny"
+        | "NonEmptyURL"
         | "Number"
         | "OneCodePointChar"
         | "OneLineAny"
         | "Pattern"
+        | "RequiredCSP"
         | "SRIHash"
         | "SerializedPermissionsPolicy"
         | "SimpleColor"
         | "SourceSizeList"
+        | "SourceSizeListWithoutAuto"
         | "Srcset"
         | "TabIndex"
         | "TimeString"
@@ -1751,6 +1799,16 @@ export interface List {
   allowEmpty?: boolean;
   ordered?: boolean;
   unique?: boolean;
+  /**
+   * Keywords of the list that must not be specified together: each `keyword` must not be present when any keyword of its `with` is, and is the one reported. Keywords are compared ASCII case-insensitively unless the list's `caseInsensitive` is false.
+   */
+  conflicts?: {
+    keyword: string;
+    /**
+     * @minItems 1
+     */
+    with: [string, ...string[]];
+  }[];
   caseInsensitive?: boolean;
   number?:
     | ("zeroOrMore" | "oneOrMore")
@@ -1769,6 +1827,9 @@ export interface Enum {
    */
   enum: [string, ...string[]];
   disallowToSurroundBySpaces?: boolean;
+  /**
+   * Whether a value matches a keyword in any ASCII letter case. Defaults to true; false where the specification gives the values as exact strings.
+   */
   caseInsensitive?: boolean;
   invalidValueDefault?: string;
   missingValueDefault?: string;

@@ -76,14 +76,14 @@
 				"ignoreHasMutableChildren": {
 					"type": "boolean",
 					"default": "true",
-					"description": "Ignore if it has mutable child elements in a dynamic syntax.",
-					"description:ja": "動的な構文などで、ミュータブルな子要素を持つ場合は無視します。"
+					"description": "Ignore if it has mutable child elements in a dynamic syntax, or a component that no pretender resolved.",
+					"description:ja": "動的な構文や、pretenderが解決しなかったコンポーネントなど、ミュータブルな子要素を持つ場合は無視します。"
 				},
 				"evaluateConditionalChildNodes": {
 					"type": "boolean",
 					"default": "false",
-					"description": "[Experemental] Evaluate conditional child nodes.",
-					"description:ja": "[実験中の機能] 条件付きの子ノードを評価します。"
+					"description": "[Experemental] Evaluate conditional child nodes: every way that the branches of a block or of `v-if`, `v-else-if` and `v-else` can be rendered.",
+					"description:ja": "[実験中の機能] 条件付きの子ノードを評価します。ブロックや`v-if`・`v-else-if`・`v-else`の分岐が描画されうるすべての場合を調べます。"
 				}
 			}
 		}

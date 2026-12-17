@@ -2,26 +2,36 @@
 
 import type { AccnameComputeFn, AccnameElement, AccnameResolver, AccnameResult } from './types.js';
 
+import { hasText } from '@markuplint/shared';
+
 import {
 	DEFAULT_IMAGE_LABEL,
+	DEFAULT_INSTALL_LABEL,
 	DEFAULT_RESET_LABEL,
 	DEFAULT_SUBMIT_LABEL,
 	TEXT_INPUT_TYPES,
 } from '../../../const/index.js';
-import { findChildByLocalName, getInputType, getTextContent, isSvgElement, resolveNameFromContent } from './helpers.js';
+import {
+	findChildrenByLocalName,
+	getInputType,
+	getTextContent,
+	isSvgElement,
+	resolveNameFromContent,
+} from './helpers.js';
 import { resolveLabelText } from './label-steps.js';
 import { makeResult } from './result.js';
 
 /**
  * Implements AccName 1.2 §4.3.2 Step 2E: for elements that have a native
  * host language text alternative, use that alternative. The specific rules
- * for each HTML element are defined in HTML-AAM §4.1.
+ * for each HTML element are defined in HTML-AAM §4.1, and, for an element that
+ * HTML-AAM does not map, in the specification that defines it (`install`).
  *
  * Returns null if no element-specific rule applies, letting the caller
  * fall through to name-from-content (Step 2F) or title fallback (Step 2I).
  *
- * @see https://www.w3.org/TR/accname-1.2/#computation-steps — AccName 1.2 §4.3.2 Step 2E
- * @see https://www.w3.org/TR/html-aam-1.0/#accessible-name-and-description-computation — HTML-AAM §4.1
+ * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2 Step 2E
+ * @see https://www.w3.org/TR/html-aam/#accessible-name-and-description-computation — HTML-AAM §4
  */
 export function getElementSpecificName(
 	el: AccnameElement,
@@ -65,6 +75,13 @@ export function getElementSpecificName(
 		case 'figure': {
 			return handleFigure(el);
 		}
+		case 'install': {
+			// Its fallback content is not its name: the user agent names the control it draws. The steps before 2E
+			// (`aria-labelledby`, `aria-label`) still come first, as the element sends implementers to HTML-AAM.
+			// @see https://wicg.github.io/install-element/#install-element
+			// > Accessibility considerations: For authors: none. For implementers: see [HTML-AAM] and Accessibility considerations.
+			return makeResult(DEFAULT_INSTALL_LABEL, 'default');
+		}
 		case 'summary': {
 			return handleSummary(el, resolver, visited, computeFn, inLabelledbyTraversal);
 		}
@@ -86,9 +103,9 @@ export function getElementSpecificName(
 }
 
 /**
- * HTML-AAM §4.1 (input[text-like], textarea, select, meter, progress, output).
+ * HTML-AAM §3.5.76 (input[text-like], textarea, select, meter, progress, output).
  * Name sources: label → title → placeholder.
- * @see https://www.w3.org/TR/html-aam-1.0/#el-input-text
+ * @see https://www.w3.org/TR/html-aam/#el-input-text
  */
 function handleLabelableWithTitle(
 	el: AccnameElement,
@@ -103,12 +120,12 @@ function handleLabelableWithTitle(
 	}
 
 	const title = el.getAttribute('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
 	const placeholder = el.getAttribute('placeholder');
-	if (placeholder?.trim()) {
+	if (placeholder != null && hasText(placeholder)) {
 		return makeResult(placeholder, 'placeholder');
 	}
 
@@ -116,13 +133,13 @@ function handleLabelableWithTitle(
 }
 
 /**
- * HTML-AAM §4.1 (input — dispatches by type).
+ * HTML-AAM §3.5.76 (input — dispatches by type).
  * Text-like types: label → title → placeholder.
  * Button/submit/reset: label → value → default label.
  * Image: label → alt → title → default label.
  * Hidden: always empty.
  * Checkbox/radio: label → title.
- * @see https://www.w3.org/TR/html-aam-1.0/#el-input-text
+ * @see https://www.w3.org/TR/html-aam/#el-input-text
  */
 function handleInput(
 	el: AccnameElement,
@@ -154,9 +171,9 @@ function handleInput(
 }
 
 /**
- * HTML-AAM §4.1 (input[type=button/submit/reset]).
+ * HTML-AAM §3.5.58 (input[type=button/submit/reset]).
  * Name sources: label → value → title → default label (submit="Submit", reset="Reset").
- * @see https://www.w3.org/TR/html-aam-1.0/#el-input-button
+ * @see https://www.w3.org/TR/html-aam/#el-input-button
  */
 function handleInputButton(
 	el: AccnameElement,
@@ -172,12 +189,12 @@ function handleInputButton(
 	}
 
 	const value = el.getAttribute('value');
-	if (value?.trim()) {
+	if (value != null && hasText(value)) {
 		return makeResult(value, 'value');
 	}
 
 	const title = el.getAttribute('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -193,9 +210,9 @@ function handleInputButton(
 }
 
 /**
- * HTML-AAM §4.1 (input[type=image]).
+ * HTML-AAM §3.5.66 (input[type=image]).
  * Name sources: label → alt → title → default ("Submit Query").
- * @see https://www.w3.org/TR/html-aam-1.0/#el-input-image
+ * @see https://www.w3.org/TR/html-aam/#el-input-image
  */
 function handleInputImage(
 	el: AccnameElement,
@@ -210,12 +227,12 @@ function handleInputImage(
 	}
 
 	const alt = el.getAttribute('alt');
-	if (alt?.trim()) {
+	if (alt != null && hasText(alt)) {
 		return makeResult(alt, 'alt');
 	}
 
 	const title = el.getAttribute('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -223,9 +240,9 @@ function handleInputImage(
 }
 
 /**
- * HTML-AAM §4.1 (button).
+ * HTML-AAM §3.5.20 (button).
  * Name sources: label → content → title.
- * @see https://www.w3.org/TR/html-aam-1.0/#el-button
+ * @see https://www.w3.org/TR/html-aam/#el-button
  */
 function handleButton(
 	el: AccnameElement,
@@ -240,12 +257,12 @@ function handleButton(
 	}
 
 	const content = resolveNameFromContent(el, resolver, visited, computeFn, inLabelledbyTraversal);
-	if (content.trim()) {
+	if (hasText(content)) {
 		return makeResult(content, 'content');
 	}
 
 	const title = el.getAttribute('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -253,9 +270,9 @@ function handleButton(
 }
 
 /**
- * HTML-AAM §4.1 (fieldset).
+ * HTML-AAM §3.5.40 (fieldset).
  * Name sources: legend (content) → title.
- * @see https://www.w3.org/TR/html-aam-1.0/#el-fieldset
+ * @see https://www.w3.org/TR/html-aam/#el-fieldset
  */
 function handleFieldset(
 	el: AccnameElement,
@@ -264,16 +281,15 @@ function handleFieldset(
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
-	const legend = findChildByLocalName(el, 'legend', resolver);
-	if (legend) {
+	for (const legend of findChildrenByLocalName(el, 'legend', resolver)) {
 		const content = resolveNameFromContent(legend, resolver, visited, computeFn, inLabelledbyTraversal);
-		if (content.trim()) {
+		if (hasText(content)) {
 			return makeResult(content, 'legend');
 		}
 	}
 
 	const title = el.getAttribute('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -281,9 +297,9 @@ function handleFieldset(
 }
 
 /**
- * HTML-AAM §4.1 (table).
+ * HTML-AAM §3.5.127 (table).
  * Name sources: caption (content) → title.
- * @see https://www.w3.org/TR/html-aam-1.0/#el-table
+ * @see https://www.w3.org/TR/html-aam/#el-table
  */
 function handleTable(
 	el: AccnameElement,
@@ -292,16 +308,15 @@ function handleTable(
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
-	const caption = findChildByLocalName(el, 'caption', resolver);
-	if (caption) {
+	for (const caption of findChildrenByLocalName(el, 'caption', resolver)) {
 		const content = resolveNameFromContent(caption, resolver, visited, computeFn, inLabelledbyTraversal);
-		if (content.trim()) {
+		if (hasText(content)) {
 			return makeResult(content, 'caption');
 		}
 	}
 
 	const title = el.getAttribute('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -309,19 +324,19 @@ function handleTable(
 }
 
 /**
- * HTML-AAM §4.1 (img).
+ * HTML-AAM §3.5.56 (img).
  * Name sources: alt → title (only when alt is not specified).
  * When alt="" (empty), returns empty name with null source (decorative image).
- * @see https://www.w3.org/TR/html-aam-1.0/#el-img
+ * @see https://www.w3.org/TR/html-aam/#el-img
  */
 function handleImg(el: AccnameElement): AccnameResult | null {
 	if (el.hasAttribute('alt')) {
 		const alt = el.getAttribute('alt') ?? '';
-		return makeResult(alt, alt.trim() ? 'alt' : null);
+		return makeResult(alt, hasText(alt) ? 'alt' : null);
 	}
 
 	const title = el.getAttribute('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -329,18 +344,18 @@ function handleImg(el: AccnameElement): AccnameResult | null {
 }
 
 /**
- * HTML-AAM §4.1 (area).
+ * HTML-AAM §3.5.6 (area).
  * Name sources: alt → title.
- * @see https://www.w3.org/TR/html-aam-1.0/#el-area
+ * @see https://www.w3.org/TR/html-aam/#el-area
  */
 function handleArea(el: AccnameElement): AccnameResult | null {
 	const alt = el.getAttribute('alt');
-	if (alt?.trim()) {
+	if (alt != null && hasText(alt)) {
 		return makeResult(alt, 'alt');
 	}
 
 	const title = el.getAttribute('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -348,14 +363,14 @@ function handleArea(el: AccnameElement): AccnameResult | null {
 }
 
 /**
- * HTML-AAM §4.1 (figure).
+ * HTML-AAM §3.5.42 (figure).
  * Name sources: title only. Note: figcaption provides the accessible
  * *description*, not the name, per HTML-AAM.
- * @see https://www.w3.org/TR/html-aam-1.0/#el-figure
+ * @see https://www.w3.org/TR/html-aam/#el-figure
  */
 function handleFigure(el: AccnameElement): AccnameResult | null {
 	const title = el.getAttribute('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -363,9 +378,9 @@ function handleFigure(el: AccnameElement): AccnameResult | null {
 }
 
 /**
- * HTML-AAM §4.1 (summary).
+ * HTML-AAM §3.5.124 (summary).
  * Name sources: content → title.
- * @see https://www.w3.org/TR/html-aam-1.0/#el-summary
+ * @see https://www.w3.org/TR/html-aam/#el-summary
  */
 function handleSummary(
 	el: AccnameElement,
@@ -375,12 +390,12 @@ function handleSummary(
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
 	const content = resolveNameFromContent(el, resolver, visited, computeFn, inLabelledbyTraversal);
-	if (content.trim()) {
+	if (hasText(content)) {
 		return makeResult(content, 'content');
 	}
 
 	const title = el.getAttribute('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -388,9 +403,9 @@ function handleSummary(
 }
 
 /**
- * HTML-AAM §4.1 (a[href]).
+ * HTML-AAM §3.5.2 (a[href]).
  * Name sources: content → title.
- * @see https://www.w3.org/TR/html-aam-1.0/#el-a
+ * @see https://www.w3.org/TR/html-aam/#el-a
  */
 function handleAnchor(
 	el: AccnameElement,
@@ -400,12 +415,12 @@ function handleAnchor(
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
 	const content = resolveNameFromContent(el, resolver, visited, computeFn, inLabelledbyTraversal);
-	if (content.trim()) {
+	if (hasText(content)) {
 		return makeResult(content, 'content');
 	}
 
 	const title = el.getAttribute('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -413,12 +428,12 @@ function handleAnchor(
 }
 
 /**
- * HTML-AAM §4.1 (iframe) — name from title attribute only.
- * @see https://www.w3.org/TR/html-aam-1.0/#el-iframe
+ * HTML-AAM §3.5.55 (iframe) — name from title attribute only.
+ * @see https://www.w3.org/TR/html-aam/#el-iframe
  */
 function handleTitleOnly(el: AccnameElement): AccnameResult | null {
 	const title = el.getAttribute('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -427,13 +442,14 @@ function handleTitleOnly(el: AccnameElement): AccnameResult | null {
 
 /**
  * SVG-AAM: SVG elements get name from `<title>` child element.
- * @see https://www.w3.org/TR/svg-aam-1.0/#mapping_additional_nd — SVG-AAM §8.1
+ * @see https://www.w3.org/TR/svg-aam/#mapping_additional_nd — SVG-AAM §7.1
  */
 function handleSvgElement(el: AccnameElement, resolver: AccnameResolver): AccnameResult | null {
-	const titleEl = findChildByLocalName(el, 'title', resolver);
-	const title = titleEl ? getTextContent(titleEl, resolver) : '';
-	if (title.trim()) {
-		return makeResult(title, 'svg-title');
+	for (const titleEl of findChildrenByLocalName(el, 'title', resolver)) {
+		const title = getTextContent(titleEl, resolver);
+		if (title != null && hasText(title)) {
+			return makeResult(title, 'svg-title');
+		}
 	}
 
 	return null;

@@ -3,12 +3,7 @@
 	"contentModel": {
 		"contents": [
 			{
-				"zeroOrMore": [
-					":model(MathMLPresentation)",
-					"mml|semantics",
-					"mml|mprescripts",
-					"#text"
-				]
+				"zeroOrMore": [":model(MathMLPresentation)", "mml|semantics", "mml|mprescripts", "#text"]
 			}
 		]
 	},
@@ -17,14 +12,7 @@
 		"#ARIAAttrs": true,
 		"#MathMLGlobalAttrs": true
 	},
-	"attributes": {
-		"subscriptshift": {
-			"deprecated": true
-		},
-		"superscriptshift": {
-			"deprecated": true
-		}
-	},
+	"attributes": {},
 	"aria": {
 		"implicitRole": false,
 		"permittedRoles": true

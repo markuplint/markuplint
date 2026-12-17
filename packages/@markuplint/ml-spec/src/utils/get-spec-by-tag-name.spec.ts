@@ -25,6 +25,14 @@ const divSpec = {
 				},
 			],
 		},
+		{
+			condition: ':is(select, optgroup, option) div',
+			contents: [
+				{
+					transparent: '*',
+				},
+			],
+		},
 	],
 	contents: [
 		{

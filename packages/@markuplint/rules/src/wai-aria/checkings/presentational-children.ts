@@ -2,6 +2,7 @@ import {
 	getDOMValue,
 	getElementByIdInTree,
 	isAriaAttr,
+	isRoleUnknown,
 	labelable,
 	memoizeByObject,
 	namespaceKeyOf,
@@ -16,9 +17,11 @@ import {
 	getComposedParentElement,
 	getComputedRole,
 	getImplicitRole,
+	isAriaTrue,
 	isExposedAsPresentational,
 	isNativeEmbeddedControl,
 } from '@markuplint/ml-spec';
+import { asciiLowerCase, hasText, splitOnAsciiWhitespace } from '@markuplint/shared';
 
 /**
  * Checks whether an ARIA attribute or `role` is applied to a descendant of an
@@ -123,6 +126,11 @@ const getContext = memoizeByObject(
  * The ancestors are those of the accessibility tree ({@link getComposedParentElement}): the search ends at the
  * top of the content of an ordinary `template` element, and it goes on from a declarative shadow root to its host.
  *
+ * An ancestor whose role is not known until it is rendered ({@link isRoleUnknown}) is not taken to have
+ * the role that `getComputedRole` falls back to: it is passed over, as markuplint does not decide what
+ * it cannot know. The search goes on above it, where a known role with presentational children still
+ * excludes the descendants.
+ *
  * @param el - The element to start searching from (exclusive, starts from parent).
  * @param ariaVersion - The ARIA version to compute the roles with.
  * @returns The role of that ancestor, or `null` if none is found.
@@ -134,7 +142,9 @@ function getClosestPresentationalChildrenRole(
 ): ARIARole | null {
 	let current: Element<boolean, Options> | null = getComposedParentElement(el);
 	while (current) {
-		const role = getComputedRole(el.ownerMLDocument.specs, current, ariaVersion).role;
+		const role = isRoleUnknown(current)
+			? null
+			: getComputedRole(el.ownerMLDocument.specs, current, ariaVersion).role;
 		if (role?.childrenPresentational) {
 			return role;
 		}
@@ -192,7 +202,7 @@ function getVisits(
 		if (
 			idValue &&
 			referenced.get(current.getRootNode())?.has(idValue) &&
-			getElementByIdInTree(current, idValue, true) === current
+			getElementByIdInTree(current, idValue) === current
 		) {
 			add(current, true);
 		}
@@ -218,7 +228,7 @@ const getLabeledControls = memoizeByObject(
 			return [];
 		}
 		const forAttr = el.getAttributeNode('for');
-		const target = forAttr == null ? null : getElementByIdInTree(el, forAttr.value, forAttr.isExpressionValue);
+		const target = forAttr == null ? null : getElementByIdInTree(el, forAttr.value);
 		return [...(target ? [target] : []), ...el.querySelectorAll(labelable.join(', '))];
 	},
 );
@@ -240,8 +250,8 @@ const getReferencedIds = memoizeByObject(
 			}
 			for (const name of ['aria-labelledby', 'aria-describedby']) {
 				const attr = referrer.getAttributeNode(name);
-				for (const id of attr?.value.split(/\s+/) ?? []) {
-					const domId = id === '' ? null : getDOMValue(attr, id);
+				for (const id of splitOnAsciiWhitespace(attr?.value ?? '')) {
+					const domId = getDOMValue(attr, id);
 					if (domId != null) {
 						ids.add(domId);
 					}
@@ -299,7 +309,7 @@ function takesEffect(
 	const shown = visits.filter(visit => !visit.hidden);
 	switch (namespaceKeyOf(attr)) {
 		case 'aria-hidden': {
-			return attr.value === 'true' && visits.some(visit => visit.hidden) && !el.hasAttribute('hidden');
+			return isAriaTrue(attr.value) && visits.some(visit => visit.hidden) && !el.hasAttribute('hidden');
 		}
 		case 'aria-labelledby': {
 			return labelledbyGivesText(el, ariaVersion) && shown.some(visit => !visit.inLabelledbyTraversal);
@@ -307,9 +317,9 @@ function takesEffect(
 		case 'aria-label': {
 			const overridden =
 				labelledbyGivesText(el, ariaVersion) &&
-				!(el.id !== '' && el.getAttribute('aria-labelledby')?.split(/\s+/).includes(el.id));
+				!(el.id !== '' && splitOnAsciiWhitespace(el.getAttribute('aria-labelledby') ?? '').includes(el.id));
 			return (
-				attr.value.trim() !== '' &&
+				hasText(attr.value) &&
 				shown.some(visit => !visit.embeddedControl && (visit.inLabelledbyTraversal || !overridden))
 			);
 		}
@@ -317,15 +327,17 @@ function takesEffect(
 		case 'aria-valuenow': {
 			// The value of a range embedded control: `aria-valuetext`, else `aria-valuenow`
 			const isRange =
-				['slider', 'spinbutton'].includes(el.getAttribute('role')?.trim().split(/\s+/)[0] ?? '') ||
-				(el.localName === 'input' && el.getAttribute('type')?.trim().toLowerCase() === 'range');
-			const valuetext = el.getAttribute('aria-valuetext')?.trim() ?? '';
-			const shadowed = namespaceKeyOf(attr) === 'aria-valuenow' && valuetext !== '';
+				['slider', 'spinbutton'].includes(
+					splitOnAsciiWhitespace(asciiLowerCase(el.getAttribute('role') ?? ''))[0] ?? '',
+				) ||
+				(el.localName === 'input' && asciiLowerCase(el.getAttribute('type') ?? '') === 'range');
+			const valuetext = hasText(el.getAttribute('aria-valuetext'));
+			const shadowed = namespaceKeyOf(attr) === 'aria-valuenow' && valuetext;
 			// Step 2B comes first outside an ongoing aria-labelledby traversal
 			const labelledby = labelledbyGivesText(el, ariaVersion);
 			return (
 				isRange &&
-				attr.value.trim() !== '' &&
+				hasText(attr.value) &&
 				!shadowed &&
 				shown.some(visit => visit.embeddedControl && (visit.inLabelledbyTraversal || !labelledby))
 			);
@@ -364,6 +376,8 @@ function isEmbeddedControl(
 /**
  * Whether the `aria-labelledby` of the element gives a text: Step 2B returns the
  * accumulated text of the elements it refers to only when that text is not empty.
+ * It reads the text as the markup has it; `labelledbyTargetGivesKnownText` of `../../helpers.ts` also
+ * answers `false` for an element whose text is not known.
  */
 function labelledbyGivesText(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -371,11 +385,8 @@ function labelledbyGivesText(
 	ariaVersion: ARIAVersion,
 ): boolean {
 	const labelledbyAttr = el.getAttributeNode('aria-labelledby');
-	return (labelledbyAttr?.value.split(/\s+/) ?? []).some(id => {
-		if (id === '') {
-			return false;
-		}
-		const referenced = getElementByIdInTree(el, id, labelledbyAttr?.isExpressionValue);
+	return splitOnAsciiWhitespace(labelledbyAttr?.value ?? '').some(id => {
+		const referenced = getElementByIdInTree(el, id);
 		return referenced != null && referenced.getReferencedTextAlternative(ariaVersion) !== '';
 	});
 }

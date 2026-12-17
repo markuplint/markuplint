@@ -1,6 +1,6 @@
 import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
 
-import { getComposedParentElement } from '../dom/tree-boundary.js';
+import { getOwningParentElement } from './aria-owns.js';
 import { isTransparentForOwnership } from './is-presentational.js';
 
 import { getComputedRole } from './get-computed-role.js';
@@ -10,14 +10,18 @@ import { getComputedRole } from './get-computed-role.js';
  * Context Role" in ARIA 1.2). Each condition string describes a chain of
  * ancestor roles separated by ` > ` (e.g., `"list > group"`).
  *
- * TODO: This function only walks the composed parent chain and does not
- * consider `aria-owns` relationships. An element referenced by `aria-owns` on
- * a remote ancestor should be treated as if it were an accessibility child of
- * that ancestor. Implementing this requires a document-wide reverse lookup of
- * `aria-owns` attributes, which is a separate architectural concern.
- * See also: `has-required-owned-elements.ts` has a similar limitation.
+ * The chain is the one the accessibility tree is built from, which does not have a `slot`, with
+ * `aria-owns` resolved ({@link getOwningParentElement}): an element that an `aria-owns` refers to is
+ * an accessibility child of the element that refers to it.
  *
- * The chain is the one the accessibility tree is built from ({@link getComposedParentElement}).
+ * > If the list is not empty, authors MUST ensure that an element with the current role is an
+ * > accessibility child of an element with a role from this list.
+ *
+ * `mayMatchContextRole` of `@markuplint/rules` mirrors this walk for ancestors whose role is not known
+ * until it is rendered, which this cannot take: a change to the chain, the transparent roles or the
+ * owner that `aria-owns` resolves belongs to both.
+ *
+ * @see https://w3c.github.io/aria/#scope
  */
 export function matchesContextRole(
 	conditions: readonly string[],
@@ -26,7 +30,9 @@ export function matchesContextRole(
 	specs: MLMLSpec,
 	version: ARIAVersion,
 ) {
-	return conditions.some(condition => matchesCondition(condition, getComposedParentElement(ownedEl), specs, version));
+	return conditions.some(condition =>
+		matchesCondition(condition, getOwningParentElement(ownedEl, specs, version), specs, version),
+	);
 }
 
 function matchesCondition(
@@ -46,9 +52,9 @@ function matchesCondition(
 		const parentRole = getComputedRole(specs, parentEl, version, true).role;
 
 		/**
-		 * ARIA 1.3 ("Required Accessibility Parent Role"): "To determine
-		 * whether an element has a parent with the required role, user agents
-		 * MUST ignore any elements with the role `generic` or `none`."
+		 * ARIA 1.3 (Required Accessibility Parent Role): to determine whether an
+		 * element has a parent with the required role, the user agent ignores the
+		 * elements with the role `generic` or `none`.
 		 *
 		 * `presentation`/`none` are transparent in all ARIA versions to stay
 		 * consistent with `getNonPresentationalAncestor` (which already skips
@@ -66,7 +72,7 @@ function matchesCondition(
 		 * @see https://w3c.github.io/aria/#scope
 		 */
 		if (isTransparentForOwnership(parentRole?.name, version)) {
-			parentEl = getComposedParentElement(parentEl);
+			parentEl = getOwningParentElement(parentEl, specs, version);
 			continue;
 		}
 
@@ -76,7 +82,7 @@ function matchesCondition(
 			return false;
 		}
 
-		parentEl = getComposedParentElement(parentEl);
+		parentEl = getOwningParentElement(parentEl, specs, version);
 	}
 
 	return true;

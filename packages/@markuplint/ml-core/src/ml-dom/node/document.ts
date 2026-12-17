@@ -12,6 +12,9 @@ import type { Walker } from '../helper/walkers.js';
 import type { MLToken } from '../token/token.js';
 import type {
 	AttrNameRoute,
+	DuplicateAttrPrecedence,
+	AttrValueDecoding,
+	IntegrationPoints,
 	EndTagType,
 	ExpressionLanguage,
 	LiteralValueDeclaration,
@@ -29,6 +32,7 @@ import {
 	mayBeFocusable,
 	getComputedAriaProps,
 	isExposed,
+	isShadowRoot,
 	getSpecByTagName,
 	ARIA_RECOMMENDED_VERSION,
 } from '@markuplint/ml-spec';
@@ -37,14 +41,16 @@ import { ConfigParserError, isComponentName } from '@markuplint/parser-utils';
 import { InvalidSelectorError } from '@markuplint/selector';
 
 import { log as coreLog } from '../../debug.js';
+import { searchNodeAtLocation } from '../../utils/search-node-at-location.js';
 import { createNode } from '../helper/create-node.js';
+import { mayBeLeftOut } from '../helper/conditional-block.js';
 import { nodeListToDebugMaps } from '../helper/debug.js';
 import { sequentialWalker, syncWalk } from '../helper/walkers.js';
 
 import { nodeListToHTMLCollection, toHTMLCollection } from './node-list.js';
 import { MLParentNode } from './parent-node.js';
 import { RuleMapper } from './rule-mapper.js';
-import { UnexpectedCallError } from '@markuplint/shared';
+import { splitOnAsciiWhitespace, trimAsciiWhitespace, UnexpectedCallError } from '@markuplint/shared';
 
 const log = coreLog.extend('ml-dom');
 const docLog = log.extend('document');
@@ -92,6 +98,19 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	readonly literalValues?: LiteralValueDeclaration;
 
 	/**
+	 * Where the framework of the parser holds the children of a `template` element written without a
+	 * directive (`MLParser#templateContent`). What the spec says (`MLMLSpec#templateContent`) wins over
+	 * this; the default is `'separate-tree'`.
+	 */
+	readonly templateContent?: 'separate-tree' | 'in-place';
+
+	/**
+	 * What the `slot` element is in the language of the document (`MLParser#slotElement`): the HTML
+	 * element, or the placeholder of a framework's component, whose slot assignment is not computed.
+	 */
+	readonly slotElement: 'html' | 'framework';
+
+	/**
 	 * The rule currently being evaluated during a lint pass.
 	 * Set by the linting engine before rule evaluation begins and used by nodes
 	 * to retrieve their rule configuration. Null when no rule is being evaluated.
@@ -110,6 +129,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	readonly #filename?: string;
 
 	readonly #isNativeTagRule?: (name: string) => boolean;
+	readonly #isPassThroughComponentRule?: (name: string) => boolean;
 
 	/**
 	 * Whether this document represents a fragment rather than a complete document.
@@ -122,6 +142,22 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	 * used for sequential traversal and token-level operations.
 	 */
 	readonly nodeList: ReadonlyArray<MLNode<T, O>>;
+
+	#hasConditionalNode: boolean | undefined;
+	#ruleset: Ruleset | undefined;
+	#undecidedRuleSelector = false;
+
+	/**
+	 * Whether the document has a node that a conditional render may leave out ({@link mayBeLeftOut}): a
+	 * conditional block, a loop, or an element that carries such a behavior (Vue's `v-if`). Without one, every
+	 * node is rendered, and what depends on reading every branch (`MLElement#mayHaveAccessibleName`, apart
+	 * from its answer for an `aria-labelledby` that may refer to an element of unknown id) is what the
+	 * markup as written says. The document does not change after it is built.
+	 */
+	get hasConditionalNode(): boolean {
+		this.#hasConditionalNode ??= this.nodeList.some(node => mayBeLeftOut(node));
+		return this.#hasConditionalNode;
+	}
 
 	readonly ontouchcancel?:
 		| ((
@@ -213,6 +249,18 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	}
 
 	/**
+	 * Whether a component renders what it is given as it is written (`MLParser#isPassThroughComponent`),
+	 * so that the elements that it holds are the ones that the markup shows. `false` for a parser that
+	 * does not say.
+	 *
+	 * @param localName - The name of the tag as the author wrote it
+	 * @returns Whether the component brings nothing into the tree of its own
+	 */
+	isPassThroughComponent(localName: string): boolean {
+		return this.#isPassThroughComponentRule?.(localName) ?? false;
+	}
+
+	/**
 	 * Whether attribute names are JavaScript identifiers in the source language (JSX props such as
 	 * `onClick`), which the `case-sensitive-attr-name` rule does not ask to be lower case.
 	 *
@@ -231,6 +279,38 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	 * `"html-parser"` when the parser does not say.
 	 */
 	readonly attrNameRoute: AttrNameRoute;
+
+	/**
+	 * Which of two attributes written under one name the language keeps (`MLParser#duplicateAttrPrecedence`, see
+	 * `DuplicateAttrPrecedence`). `"first"` when the parser does not say.
+	 */
+	readonly duplicateAttrPrecedence: DuplicateAttrPrecedence;
+
+	/**
+	 * Which of two attributes written under one name a component or a custom element gets
+	 * (`MLParser#componentDuplicateAttrPrecedence`). What {@link MLDocument.duplicateAttrPrecedence} says when the
+	 * parser does not say.
+	 */
+	readonly componentDuplicateAttrPrecedence: DuplicateAttrPrecedence;
+
+	/**
+	 * How the character references of an attribute value written in the markup are decoded
+	 * (`MLParser#attrValueDecoding`, see `AttrValueDecoding`). `"html"` when the parser does not say.
+	 */
+	readonly attrValueDecoding: AttrValueDecoding;
+
+	/**
+	 * How the character references of an attribute value of a component or a custom element are decoded
+	 * (`MLParser#componentAttrValueDecoding`). What {@link MLDocument.attrValueDecoding} says when the parser does not
+	 * say.
+	 */
+	readonly componentAttrValueDecoding: AttrValueDecoding;
+
+	/**
+	 * Which integration points of SVG and MathML the language follows (`MLParser#integrationPoints`, see
+	 * `IntegrationPoints`). `"html"` when the parser does not say.
+	 */
+	readonly integrationPoints: IntegrationPoints;
 
 	/**
 	 * Common settings applied globally to all rules, such as the ARIA version.
@@ -256,12 +336,20 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 			readonly booleanish?: boolean;
 			readonly attrExpressionLanguage?: ExpressionLanguage;
 			readonly literalValues?: LiteralValueDeclaration;
+			readonly templateContent?: 'separate-tree' | 'in-place';
+			readonly slotElement?: 'html' | 'framework';
 			readonly tagNameCaseSensitive?: boolean;
 			readonly componentNameVariants?: boolean;
 			readonly isComponentName?: (name: string) => boolean;
 			readonly isNativeTag?: (name: string) => boolean;
+			readonly isPassThroughComponent?: (name: string) => boolean;
 			readonly attrNameCaseSensitive?: boolean;
 			readonly attrNameRoute?: AttrNameRoute;
+			readonly duplicateAttrPrecedence?: DuplicateAttrPrecedence;
+			readonly componentDuplicateAttrPrecedence?: DuplicateAttrPrecedence;
+			readonly attrValueDecoding?: AttrValueDecoding;
+			readonly componentAttrValueDecoding?: AttrValueDecoding;
+			readonly integrationPoints?: IntegrationPoints;
 			readonly pretenders?: readonly Pretender[];
 		},
 	) {
@@ -273,14 +361,23 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 		this.booleanish = options?.booleanish ?? false;
 		this.attrExpressionLanguage = options?.attrExpressionLanguage;
 		this.literalValues = options?.literalValues;
+		this.templateContent = options?.templateContent;
+		this.slotElement = options?.slotElement ?? 'html';
 		this.endTag = options?.endTag ?? 'omittable';
 		this.#filename = options?.filename;
 		this.tagNameCaseSensitive = options?.tagNameCaseSensitive ?? false;
 		this.componentNameVariants = options?.componentNameVariants ?? false;
 		this.isComponentName = options?.isComponentName ?? isComponentName;
 		this.#isNativeTagRule = options?.isNativeTag;
+		this.#isPassThroughComponentRule = options?.isPassThroughComponent;
 		this.attrNameCaseSensitive = options?.attrNameCaseSensitive ?? false;
 		this.attrNameRoute = options?.attrNameRoute ?? 'html-parser';
+		this.duplicateAttrPrecedence = options?.duplicateAttrPrecedence ?? 'first';
+		this.componentDuplicateAttrPrecedence =
+			options?.componentDuplicateAttrPrecedence ?? this.duplicateAttrPrecedence;
+		this.attrValueDecoding = options?.attrValueDecoding ?? 'html';
+		this.componentAttrValueDecoding = options?.componentAttrValueDecoding ?? this.attrValueDecoding;
+		this.integrationPoints = options?.integrationPoints ?? 'html';
 		this.ruleCommonSettings = ruleCommonSettings;
 
 		// Build UUID → AST node map for cross-reference lookups (e.g., pairNodeUuid)
@@ -298,10 +395,12 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 				.filter((n): n is MLNode<T, O> => !!n),
 		);
 
-		this.#pretending(options?.pretenders);
-
+		// A selector of the configuration is matched here, by a pretender and by a rule, so an
+		// invalid one is the fault of the configuration in both.
 		try {
-			this.#ruleMapping(ruleset);
+			this.#pretending(options?.pretenders);
+			this.#ruleset = ruleset;
+			this.#ruleMapping(ruleset, false);
 		} catch (error: unknown) {
 			if (error instanceof InvalidSelectorError) {
 				throw new ConfigParserError(error.message, {
@@ -3144,7 +3243,14 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	 *
 	 * The accessible name is obtained via `node.getAccessibleName()` so that
 	 * the per-element memoization cache is shared with other consumers
-	 * (rules, selectors). See {@link MLElement.getAccessibleName}.
+	 * (rules, selectors). See {@link MLElement.getAccessibleName}. A name that is empty as written
+	 * but may be in a branch of a conditional block, or in an element that an `aria-labelledby` refers to and
+	 * the markup does not tell ({@link MLElement.mayHaveAccessibleName}) is `{ unknown: true }`, as the name
+	 * of a slot of unknown assignment is.
+	 *
+	 * `props` lists a property that the role requires of this element (`getComputedAriaProps` resolves a
+	 * `requiredCondition` against it) or whose valid value the element gives through an `aria-*` or a native
+	 * attribute; a property that is neither, whose value is its default, is left out.
 	 *
 	 * @param node - The node to compute accessibility properties for
 	 * @param ariaVersion - The ARIA specification version to use for computation
@@ -3180,20 +3286,30 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 		};
 
 		const role = getComputedRole(node.ownerMLDocument.specs, node, ariaVersion);
-		const name = node.getAccessibleName(ariaVersion).trim();
+		const name = trimAsciiWhitespace(node.getAccessibleName(ariaVersion));
 		const focusable = mayBeFocusable(node, node.ownerMLDocument.specs);
 
 		const nameRequired = role.role?.accessibleNameRequired ?? false;
 		const nameProhibited = role.role?.accessibleNameProhibited ?? false;
 
-		const hasSlot = !!node.querySelector('slot');
+		// A slot whose assignment is known is read by `getAccessibleName` above. The slot of a shadow root is in
+		// a tree of its own, so every tree is searched, except the content of an ordinary `template` element,
+		// which is not rendered where it is written.
+		const hasSlot = node.deepQuerySelectorAll('slot').some(slot => {
+			if (slot.getAssignedNodes() !== null) {
+				return false;
+			}
+			const root = slot.getRootNode();
+			return isShadowRoot(root) || !root.is(root.DOCUMENT_FRAGMENT_NODE);
+		});
 
 		aria.role = role.role?.name;
 		aria.nameRequired = nameRequired;
 		aria.nameProhibited = nameProhibited;
+		// The name of a branch of a conditional block is not known to be rendered, as a slot is not
 		aria.name =
 			name ||
-			(hasSlot
+			(hasSlot || node.mayHaveAccessibleName(ariaVersion)
 				? {
 						unknown: true,
 					}
@@ -3211,6 +3327,8 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 			aria.props[propName] = {
 				value: prop.value ?? null,
 				required: prop.required,
+				...(prop.satisfiedByElement && { satisfiedByElement: prop.satisfiedByElement }),
+				from: prop.from,
 			};
 		}
 
@@ -3244,7 +3362,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	 * @see https://dom.spec.whatwg.org/#concept-getelementsbyclassname
 	 */
 	getElementsByClassName(classNames: string): HTMLCollectionOf<MLElement<T, O>> {
-		const names = classNames.split(/[\t\n\f\r ]+/).filter(Boolean);
+		const names = splitOnAsciiWhitespace(classNames);
 		return toHTMLCollection(
 			names.length === 0
 				? []
@@ -3417,18 +3535,17 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	/**
 	 * Searches for a node at the given source location (line and column).
 	 *
+	 * The node is the innermost one whose source range, from its start, included,
+	 * to its end, excluded, holds the position; a position in an end tag is its
+	 * element. The rule is `searchNodeAtLocation`'s.
+	 *
 	 * @implements `@markuplint/ml-core` API: `MLDocument`
 	 * @param line - The 1-based line number to search at
 	 * @param col - The 1-based column number to search at
 	 * @returns The node at the given location, or null if not found
 	 */
-	searchNodeByLocation(line: number, col: number) {
-		for (const node of this.nodeList) {
-			if (node.startLine <= line && line <= node.endLine && node.startCol <= col && col <= node.endCol) {
-				return node;
-			}
-		}
-		return null;
+	searchNodeByLocation(line: number, col: number): MLNode<T, O> | null {
+		return searchNodeAtLocation(this.nodeList, line, col);
 	}
 
 	/**
@@ -3541,7 +3658,89 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 		}
 	}
 
-	#ruleMapping(ruleset: Ruleset) {
+	/**
+	 * Whether a selector of `nodeRules` or `childNodeRules` is not decided by the markup for an element: a condition on
+	 * a value known only when it is rendered, or on an attribute that a spread attribute may set. The rules are mapped
+	 * as if it were not met; {@link MLDocument.applyUndecidedRuleSelectors} maps them as if it were.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLDocument`
+	 */
+	get hasUndecidedRuleSelector(): boolean {
+		return this.#undecidedRuleSelector;
+	}
+
+	/**
+	 * Maps the rules as if every selector of `nodeRules` and `childNodeRules` that the markup does not decide were met
+	 * (the mapping of the document reads it as not met). A caller that must not report what depends on it runs the rules
+	 * in both mappings and keeps what both report.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLDocument`
+	 * @returns A function that restores the mapping that the document had (the rules of each node, and nothing else of it)
+	 */
+	applyUndecidedRuleSelectors(): () => void {
+		const ruleset = this.#ruleset;
+		if (!ruleset) {
+			return () => {};
+		}
+		const saved = new Map<MLNode<T, O>, Record<string, unknown>>();
+		for (const node of [this, ...this.nodeList]) {
+			saved.set(node, { ...node.rules });
+		}
+		this.#ruleMapping(ruleset, true);
+		return () => {
+			for (const [node, rules] of saved) {
+				for (const key of Object.keys(node.rules)) {
+					delete node.rules[key];
+				}
+				Object.assign(node.rules, rules);
+			}
+		};
+	}
+
+	/**
+	 * Reads whether an element matches a selector of `nodeRules` or `childNodeRules`.
+	 *
+	 * @param target - The element
+	 * @param selector - The selector
+	 * @param readUnknownAsMatched - Whether a selector that the markup does not decide counts as met; it does in the second
+	 * mapping ({@link MLDocument.applyUndecidedRuleSelectors}), and the first one records that there is one
+	 * @returns The match, or `null` if the selector is not met
+	 */
+	#readRuleSelector(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		target: MLElement<T, O>,
+		selector: Parameters<MLElement<T, O>['matchMLSelector']>[0],
+		readUnknownAsMatched: boolean,
+	) {
+		const matches = target.matchMLSelector(selector);
+		if (matches.matched) {
+			return matches;
+		}
+		if (!matches.unknown) {
+			return null;
+		}
+		if (!readUnknownAsMatched) {
+			this.#undecidedRuleSelector = true;
+			return null;
+		}
+		return {
+			matched: true as const,
+			selector: '',
+			specificity: matches.specificity ?? ([0, 0, 0] as const),
+			data: undefined,
+		};
+	}
+
+	#ruleMapping(ruleset: Ruleset, readUnknownAsMatched: boolean) {
+		if (!readUnknownAsMatched) {
+			this.#undecidedRuleSelector = false;
+		}
+		// The mapping errors are those of the configuration, found by the first mapping
+		const pushMappingError = (error: Error) => {
+			if (!readUnknownAsMatched) {
+				ruleset.mappingErrors.push(error);
+			}
+		};
 		// Read once: the per-node loop below would otherwise hit the `enabled` getter for every node.
 		const docEnabled = docLog.enabled;
 		const ruleEnabled = ruleLog.enabled;
@@ -3603,9 +3802,9 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 
 				const selector = nodeRule.selector ?? nodeRule.regexSelector;
 
-				const matches = selectorTarget.matchMLSelector(selector);
+				const matches = this.#readRuleSelector(selectorTarget, selector, readUnknownAsMatched);
 
-				if (!matches.matched) {
+				if (!matches) {
 					continue;
 				}
 
@@ -3624,7 +3823,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 					// Namespace wildcard (e.g., "a11y/*": false)
 					if (ruleName.endsWith('/*')) {
 						if (rule !== false) {
-							ruleset.mappingErrors.push(
+							pushMappingError(
 								new Error(
 									`Namespace wildcard "${ruleName}" only accepts false; use a specific rule name for options`,
 								),
@@ -3721,8 +3920,8 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 						continue;
 					}
 
-					const matches = selectorTarget.matchMLSelector(selector);
-					if (!matches.matched) {
+					const matches = this.#readRuleSelector(selectorTarget, selector, readUnknownAsMatched);
+					if (!matches) {
 						continue;
 					}
 
@@ -3746,7 +3945,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 						// Namespace wildcard (e.g., "a11y/*": false)
 						if (ruleName.endsWith('/*')) {
 							if (rule !== false) {
-								ruleset.mappingErrors.push(
+								pushMappingError(
 									new Error(
 										`Namespace wildcard "${ruleName}" only accepts false; use a specific rule name for options`,
 									),

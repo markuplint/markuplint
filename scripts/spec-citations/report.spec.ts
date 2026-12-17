@@ -105,7 +105,7 @@ describe('renderReport', () => {
 			{ date: DATE },
 		);
 		expect(result).toMatchObject({ findings: 0, failures: 1 });
-		expect(result.summary).toContain('1 page could not be fetched');
+		expect(result.summary).toContain('1 resource could not be fetched');
 	});
 
 	test('[report-009] says so when there is nothing to report', () => {
@@ -121,5 +121,20 @@ describe('renderReport', () => {
 		expect(summary.match(/```/g)).toHaveLength(2);
 		expect(summary).toContain("-const doc = \"'''js\";");
 		expect(summary).toContain("+const doc = \"'''ts\";");
+	});
+
+	test('[report-011] reports a definition that is cited at an anchor with too little text under a heading that fits an element and a role alike', () => {
+		const p = problem({ kind: 'anchor-thin', message: '`#elementdef-a` holds 1 characters' });
+		const { summary, findings } = renderReport([p], [cite()], { date: DATE });
+		expect(findings).toBe(1);
+		expect(summary).toContain('Definition is cited at an anchor with too little text');
+		expect(summary).toContain('`#elementdef-a` holds 1 characters');
+	});
+
+	test('[report-012] counts the gaps that issues track apart from the findings, after them', () => {
+		const tracked: Problem = { kind: 'catalog-tracked', citation: null, message: '#7: The element `model`' };
+		const { summary } = renderReport([tracked], [], { date: DATE });
+		expect(summary).toContain('1 known gap tracked by issues.');
+		expect(summary).not.toContain('finding');
 	});
 });

@@ -11,7 +11,8 @@
  *   caught, converted, or silenced; they propagate to the process boundary.
  * - **Tier 2 (Per-file recoverable)** — environmental or configuration
  *   failures scoped to one file (config unloadable, parser module not
- *   installed, file I/O failure). `MLEngine.exec()` (package `markuplint`)
+ *   installed, file I/O failure, a regular expression literal of the config
+ *   that `RegExp` rejects: `InvalidRegexLiteralError`). `MLEngine.exec()` (package `markuplint`)
  *   is the conversion boundary: it emits a `lint-error` event and returns a
  *   single error-severity violation for that file so other files keep
  *   processing. For a config that cannot be loaded (`ConfigLoadError`, or any
@@ -55,9 +56,16 @@
  * (`parse-literal-expression.ts` and `is-braced-expression.ts` in `@markuplint/parser-utils`,
  * whose `catch` wraps espree's reading of the author's own code alone, and takes its
  * `SyntaxError` for "not a literal" and "not one expression"),
- * and the spec citation monitor (`fetch.ts` and `collect.ts` under
+ * the compiled pattern regular expression check (`Pattern` in `defs.ts` of `@markuplint/types`,
+ * whose `catch` wraps the two `new RegExp` calls on the author's `pattern` value alone — the
+ * author's input, not markuplint's code — and takes their `SyntaxError` for "no compiled pattern
+ * regular expression" and re-throws any other error),
+ * the regular expression literal reader (`regexParser` in `functions.ts` here, whose `catch` wraps
+ * the one `new RegExp` call on the user's `/pattern/flags` alone and turns their `SyntaxError` into
+ * the non-fatal `InvalidRegexLiteralError`, re-throwing any other error),
+ * and the spec citation monitor (`fetch.ts`, `collect.ts` and `csstree.ts` under
  * `scripts/spec-citations`, whose `catch` wraps the runtime's `fetch`,
- * `new URL` or `decodeURIComponent` call alone), where Tier-1-shaped errors
+ * `new URL` or `decodeURIComponent` call, or the read of a definition of css-tree, alone), where Tier-1-shaped errors
  * can originate from the runtime environment, from third-party module code or
  * from the user's configuration rather than from markuplint itself — `fetch`
  * reports a network failure as a `TypeError`.
@@ -79,5 +87,6 @@ export { isFatalError } from './guards.js';
 export { isModuleNotFoundError, missingPackageOf } from './module-not-found.js';
 export { ConfigParserError, ParserError, TargetParserError } from './parser-error.js';
 export type { ParserErrorInfo } from './parser-error.js';
+export { InvalidRegexLiteralError } from './regex-literal-error.js';
 export { InvalidSelectorError } from './selector-error.js';
 export { UnexpectedCallError } from './unexpected-call-error.js';

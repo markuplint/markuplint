@@ -35,6 +35,16 @@
 						"zeroOrMore": ["dd", ":model(script-supporting)"]
 					}
 				]
+			},
+			{
+				// @see https://html.spec.whatwg.org/multipage/grouping-content.html#the-div-element
+				// > Otherwise, if the element is a descendant of an option element, an optgroup element, or a select element: transparent.
+				"condition": ":is(select, optgroup, option) div",
+				"contents": [
+					{
+						"transparent": "*"
+					}
+				]
 			}
 		]
 	},
@@ -43,7 +53,24 @@
 		"#GlobalEventAttrs": true,
 		"#ARIAAttrs": true
 	},
-	"attributes": {},
+	"attributes": {
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"datasrc": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"datafld": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"dataformatas": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"align": {
+			"obsolete": true
+		}
+	},
 	"aria": {
 		"implicitRole": "generic",
 		"permittedRoles": true,

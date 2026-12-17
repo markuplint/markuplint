@@ -21,7 +21,7 @@ describe('basic test', () => {
 		expect(violations).toEqual([
 			{
 				severity: 'warning',
-				message: 'Attribute value is must quote on double quotation mark',
+				message: 'Attribute value must be quoted with double quotation marks',
 				reason: 'For consistency',
 				line: 2,
 				col: 7,
@@ -30,7 +30,7 @@ describe('basic test', () => {
 			},
 			{
 				severity: 'warning',
-				message: 'Attribute value is must quote on double quotation mark',
+				message: 'Attribute value must be quoted with double quotation marks',
 				reason: 'Another reason',
 				line: 4,
 				col: 8,
@@ -39,7 +39,7 @@ describe('basic test', () => {
 			},
 			{
 				severity: 'warning',
-				message: 'Attribute value is must quote on double quotation mark',
+				message: 'Attribute value must be quoted with double quotation marks',
 				reason: 'Another reason',
 				line: 5,
 				col: 8,
@@ -48,7 +48,7 @@ describe('basic test', () => {
 			},
 			{
 				severity: 'warning',
-				message: 'Attribute value is must quote on double quotation mark',
+				message: 'Attribute value must be quoted with double quotation marks',
 				reason: 'Another reason',
 				line: 5,
 				col: 35,
@@ -57,7 +57,7 @@ describe('basic test', () => {
 			},
 			{
 				severity: 'warning',
-				message: 'Attribute value is must quote on double quotation mark',
+				message: 'Attribute value must be quoted with double quotation marks',
 				reason: 'Another reason',
 				line: 6,
 				col: 8,
@@ -66,7 +66,7 @@ describe('basic test', () => {
 			},
 			{
 				severity: 'warning',
-				message: 'Attribute value is must quote on double quotation mark',
+				message: 'Attribute value must be quoted with double quotation marks',
 				reason: 'Another reason',
 				line: 6,
 				col: 22,
@@ -83,11 +83,14 @@ describe('basic test', () => {
 		const warns = violations.filter(v => v.severity === 'warning');
 
 		expect(errors.map(_ => _.message)).toStrictEqual([
+			'The "align" attribute is obsolete',
 			'The "font" element is obsolete',
 			'Never declare obsolete doctype',
 			'The value of the "id" attribute is duplicated',
 			'Orphaned end tag detected',
 			'Orphaned end tag detected',
+			'Content after the end tag of the "html" element is not allowed',
+			'The "div" element is not closed at the end of the file',
 			'The "font" element is not allowed in the "body" element in this context',
 			'The value of the "id" attribute is duplicated',
 			'Require accessible name',
@@ -105,17 +108,14 @@ describe('basic test', () => {
 			'The "img" element expects the "height" attribute',
 		]);
 		expect(warns.map(_ => _.message)).toStrictEqual([
-			'Attribute value is must quote on double quotation mark',
-			'Attribute value is must quote on double quotation mark',
-			'Attribute value is must quote on double quotation mark',
-			'Attribute value is must quote on double quotation mark',
+			'Attribute value must be quoted with double quotation marks',
+			'Attribute value must be quoted with double quotation marks',
+			'Attribute value must be quoted with double quotation marks',
+			'Attribute value must be quoted with double quotation marks',
 			'It is the default value',
-			'The "color" attribute is non-standard',
 			'Attribute names of HTML elements should be lowercase',
 			'Tag names of HTML elements should be lowercase',
 			'Tag names of HTML elements should be lowercase',
-			'The "color" attribute is deprecated',
-			'The "align" attribute is deprecated',
 			'The "meta" element should be before the "meta" element',
 			'The "meta" element should be before the "meta" element',
 		]);
@@ -125,12 +125,44 @@ describe('basic test', () => {
 		const { violations } = await mlTestFile('test/fixture/006.html');
 		expect(violations).toEqual([
 			{
+				severity: 'warning',
+				message: 'Require a heading of level 1',
+				line: 1,
+				col: 1,
+				raw: '<',
+				ruleId: 'require-h1',
+				name: 'a11y/required-h1',
+				specConformance: 'non-normative',
+			},
+			{
 				severity: 'error',
-				message: 'The a is invalid element (7:6): Broke mapping nodes.',
-				line: 7,
-				col: 6,
-				raw: '<a>',
-				ruleId: 'parse-error',
+				message: 'Require the "meta[charset="UTF-8" i]" element',
+				line: 3,
+				col: 1,
+				raw: '<head>',
+				ruleId: 'require-element',
+				name: 'html-standard/head-charset-utf8',
+				specConformance: 'normative',
+			},
+			{
+				severity: 'error',
+				message: 'The "html" element expects the "lang" attribute',
+				line: 2,
+				col: 1,
+				raw: '<html>',
+				ruleId: 'require-attr',
+				name: 'a11y/html-lang',
+				specConformance: 'non-normative',
+			},
+			{
+				severity: 'error',
+				message: 'Require the "meta[charset="UTF-8" i]" element',
+				line: 3,
+				col: 1,
+				raw: '<head>',
+				ruleId: 'require-element',
+				name: 'performance/head-charset-utf8',
+				specConformance: 'normative',
 			},
 		]);
 	});

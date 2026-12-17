@@ -29,10 +29,10 @@ describe('readScanSourceFiles', () => {
 		clearSourceFileCache();
 	});
 
-	test('returns the same SourceFile instance when the file content is unchanged', () => {
+	test('returns a new SourceFile instance when the file content is unchanged', () => {
 		const first = scan();
 		const second = scan();
-		expect(second).toBe(first);
+		expect(second).not.toBe(first);
 	});
 
 	test('reads the new text once the file content changes', async () => {

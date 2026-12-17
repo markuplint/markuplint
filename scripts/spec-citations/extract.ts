@@ -22,7 +22,8 @@ export type Page = {
 	 * ids such as `dfn-naming-prohibited` do not exist in its markup yet, so
 	 * an anchor check against it would report phantom failures. It is told
 	 * from a rendered page by the respec script still being there and no
-	 * heading having been numbered: rendering removes the one and adds the other.
+	 * heading having been numbered: rendering removes the one and adds the other. `fetch.ts` reads the same flag to
+	 * fetch such a page from the W3C spec generator instead.
 	 */
 	readonly unprocessed: boolean;
 };
@@ -161,6 +162,48 @@ function extractHeading($: CheerioAPI, heading: El): { unit: string; scope: stri
 	return { unit: textOf($, unit), scope: textOf($, scope), secno };
 }
 
+/**
+ * The `dd`s that describe a `dt`. A description belongs to every term of the run of `dt`s before it (the HTML
+ * Standard lists `basefont`, `big`, `font` and others as consecutive terms with one description), and ends at the
+ * next term. The term alone, which is all that `closest(BLOCK)` finds for the id of a `dfn`, is the name of the
+ * thing and says nothing of what the specification says about it.
+ */
+function descriptionsOf($: CheerioAPI, block: El): El[] {
+	if ((block as Tag).tagName !== 'dt') {
+		return [];
+	}
+	const descriptions: El[] = [];
+	for (const sibling of $(block).nextAll().toArray()) {
+		const tag = (sibling as Tag).tagName;
+		if (tag === 'dd') {
+			descriptions.push(sibling);
+		} else if (tag !== 'dt' || descriptions.length > 0) {
+			break;
+		}
+	}
+	return descriptions;
+}
+
+/**
+ * The table that defines a property, when `el` is the name in its `Name:` row.
+ *
+ * A property is defined by a table of rows (Name, Value, Initial, …) and its id is on the `Name:` row, which is the
+ * nearest block. Taken alone, that row says which property it is and nothing of what the specification says about
+ * it, so a change of its values or its initial value would never be seen (`color-interpolation` gained
+ * `<color-interpolation-method>` while the watch read it as unchanged). The tables are `table.propdef` in the CSS
+ * specifications and `table.svg-propdef` in SVG 2. Only a `Name:` row stands for the whole table: SVG Animations
+ * defines its attributes in `table.propdef` as well, one attribute to a row under a header row, and the row of an
+ * attribute is the unit that is read, as it was before.
+ */
+function propdefOf($: CheerioAPI, el: El): El | null {
+	const table = $(el).closest('table.propdef, table.svg-propdef')[0];
+	if (table === undefined) {
+		return null;
+	}
+	const first = $(el).closest('tr').children().first();
+	return first.is('th') && /^Name:?$/.test(first.text().trim()) ? table : null;
+}
+
 function headingBefore(page: Page, el: El): El | null {
 	const at = page.order.get(el) ?? 0;
 	let found: El | null = null;
@@ -205,9 +248,37 @@ export function extractSection(page: Page, fragment: string): Section {
 	}
 
 	const algorithm = $(el).closest('div[data-algorithm]')[0];
-	const block = algorithm ?? $(el).closest(BLOCK)[0] ?? el;
+	const block = algorithm ?? propdefOf($, el) ?? $(el).closest(BLOCK)[0] ?? el;
 	const heading = headingBefore(page, el);
 	const context = heading === null ? null : extractHeading($, heading);
-	const unit = (block as Tag).tagName === 'section' ? ownProse($, block) : textOf($, [block]);
+	// SVG 2 gives an element the id of the paragraph that introduces it, and puts what defines it (categories, content
+	// model, attributes) in the `div.element-summary` that follows, in the same section and sometimes past a note.
+	// The paragraph alone is a sentence of introduction, which would leave a change of the definition unseen. The box
+	// is the one of the element that the id names (`LinearGradientElement` and `elementdef-linearGradient`), so that a
+	// paragraph that merely comes before it does not take its text. An old id that the page keeps inside the paragraph,
+	// on an element that holds nothing but whitespace (Bikeshed's `span.bs-old-id`, `pservers-LinearGradientElement`),
+	// names the same element as the paragraph, so the box is matched with the id of the paragraph as well as its own.
+	const isAlias = block !== el && $(el).children().length === 0 && $(el).text().trim() === '';
+	const anchors = new Set(
+		[$(el).attr('id'), isAlias ? $(block).attr('id') : undefined]
+			.filter(id => id !== undefined)
+			.map(id => id.toLowerCase()),
+	);
+	const summary = $(block)
+		.nextUntil('h1, h2, h3, h4, h5, h6')
+		.filter('div.element-summary')
+		.toArray()
+		.find(box =>
+			$(box)
+				.find('dfn[id^="elementdef-"]')
+				.toArray()
+				.some(dfn =>
+					anchors.has(`${($(dfn).attr('id') ?? '').slice('elementdef-'.length)}element`.toLowerCase()),
+				),
+		);
+	const unit =
+		(block as Tag).tagName === 'section'
+			? ownProse($, block)
+			: textOf($, summary === undefined ? [block, ...descriptionsOf($, block)] : [block, summary]);
 	return { status: 'found', unit, scope: context?.scope ?? unit, secno: context?.secno ?? null };
 }

@@ -4,24 +4,25 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { collectAriaCitations, GENERATED_DATA } from './aria.ts';
 import { collectFromMarkdown, collectFromSource, collectFromText } from './collect.ts';
+import { elementSourcePath, SPEC_DATA } from './definition.ts';
+import { collectElementCitations } from './elements.ts';
+import { collectIndexCitations, INDEX_SOURCE } from './indices.ts';
 
 export type FileKind = 'readme' | 'source' | 'data' | 'doc';
 
-const RULES = 'packages/@markuplint/rules/src';
 const DOCS = ['website/docs', 'website/i18n/ja/docusaurus-plugin-content-docs'];
 /**
- * Outside the rules package, a citation is in the declaration of a spec package (`*-spec/src/*.ts`: the
- * index, and the file that `react-spec` keeps its table in), and in the table of how a parser without a spec
- * package renders a literal (`*-parser/src/literal-values.ts`).
+ * The packages whose sources are read. A citation travels with the code it justifies: an algorithm that moves
+ * from a rule into `@markuplint/ml-spec` (`select-display-size.ts`, #4558) still depends on the same passage,
+ * and a monitor that read only some packages would drop the section from the lock, without a report, the day
+ * the citation crosses the boundary. So the whole of every package's `src` is read, not a list of the places
+ * that cite today: the declarations of how a framework renders a literal (`*-spec`, `*-parser`), the
+ * algorithms and the value grammars (`ml-spec`, `types`), the DOM (`ml-core`), the selector engine and the
+ * rules.
  */
-const DECLARATIONS = ['packages/@markuplint/*-spec/src/*.ts', 'packages/@markuplint/*-parser/src/literal-values.ts'];
-/**
- * The HTML spec data (`html-spec/src/*.jsonc`) and the selector engine cite the passages behind the
- * content models and the matching that `permitted-contents` and `:model()` rely on.
- */
-const SPEC_DATA = 'packages/@markuplint/html-spec/src';
-const SELECTOR = 'packages/@markuplint/selector/src';
+const PACKAGES = ['packages/@markuplint', 'packages/markuplint'];
 
 /**
  * Which files hold citations, and how they are read.
@@ -37,32 +38,18 @@ export function classify(path: string): FileKind | null {
 	if (/^packages\/@markuplint\/rules\/src\/[^/]+\/schema\.json$/.test(path)) {
 		return 'data';
 	}
-	if (path.startsWith(`${RULES}/`) && path.endsWith('.ts') && !path.endsWith('.spec.ts') && !path.endsWith('.d.ts')) {
-		return 'source';
-	}
 	if (
-		/^packages\/@markuplint\/[^/]+-spec\/src\/[^/]+\.ts$/.test(path) &&
+		/^packages\/(?:@markuplint\/[^/]+|markuplint)\/src\/.+\.ts$/.test(path) &&
 		!path.endsWith('.spec.ts') &&
 		!path.endsWith('.d.ts')
 	) {
 		return 'source';
 	}
-	if (/^packages\/@markuplint\/[^/]+-parser\/src\/literal-values\.ts$/.test(path)) {
-		return 'source';
-	}
-	// The spec data sits directly in the directory; the selector engine has subdirectories.
+	// The spec data sits directly in the directory.
 	if (
 		path.startsWith(`${SPEC_DATA}/`) &&
 		path.endsWith('.jsonc') &&
 		!path.slice(SPEC_DATA.length + 1).includes('/')
-	) {
-		return 'source';
-	}
-	if (
-		path.startsWith(`${SELECTOR}/`) &&
-		path.endsWith('.ts') &&
-		!path.endsWith('.spec.ts') &&
-		!path.endsWith('.d.ts')
 	) {
 		return 'source';
 	}
@@ -78,7 +65,7 @@ export function classify(path: string): FileKind | null {
  * READMEs into `website/docs`, and those must not be counted twice.
  */
 export function listCitingFiles(root: string): { path: string; kind: FileKind }[] {
-	const listed = execFileSync('git', ['ls-files', '-z', '--', RULES, ...DECLARATIONS, SPEC_DATA, SELECTOR, ...DOCS], {
+	const listed = execFileSync('git', ['ls-files', '-z', '--', ...PACKAGES, ...DOCS], {
 		cwd: root,
 		encoding: 'utf8',
 		maxBuffer: 64 * 1024 * 1024,
@@ -90,6 +77,36 @@ export function listCitingFiles(root: string): { path: string; kind: FileKind }[
 			return kind === null ? [] : [{ path, kind }];
 		})
 		.toSorted((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * Every citation that the monitor reads: those written in the tracked files, and the ones that the generated
+ * data stands for and the sections of the index of the HTML Standard (`indices.ts`). The second kind is not part
+ * of `collectFiles`: nobody writes it, so the conventions of how a citation is written (`citations-policy.spec.ts`)
+ * do not apply to it, and a dated edition of WAI-ARIA is right for it where the READMEs cite the edition-less one.
+ */
+export function collectAll(root: string): CollectResult {
+	const listed = listCitingFiles(root);
+	const files = collectFiles(root, listed);
+	// Not skipped when missing: the watch of what the data stands for would shrink without a report saying so.
+	const text = readFileSync(join(root, GENERATED_DATA), 'utf8');
+	// The file that `collectFiles` reads: tracked, and still in the working tree. A file that is not (a new one that
+	// is not added yet, or one that is deleted and not staged) cites nothing, so its element is read from its `cite`.
+	const tracked = new Set(listed.map(f => f.path));
+	const hasSource = (name: string) => {
+		const path = elementSourcePath(name);
+		return tracked.has(path) && existsSync(join(root, path));
+	};
+	return {
+		...files,
+		citations: [
+			...files.citations,
+			...collectAriaCitations(text, GENERATED_DATA),
+			...collectElementCitations(text, GENERATED_DATA, hasSource),
+			// Not skipped when missing either: this module is the script's own, and the index would go unwatched.
+			...collectIndexCitations(readFileSync(join(root, INDEX_SOURCE), 'utf8'), INDEX_SOURCE),
+		],
+	};
 }
 
 export function collectFiles(root: string, files: readonly { path: string; kind: FileKind }[]): CollectResult {

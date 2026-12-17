@@ -1,9 +1,9 @@
 import { mlRuleTest } from 'markuplint';
-import { describe, test, expect } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import rule from './index.js';
 
-test('[no-default-value-invalid-001] canvas', async () => {
+test('[no-default-value-001] canvas', async () => {
 	const { violations } = await mlRuleTest(rule, '<canvas width="300" height="150"></canvas>');
 	expect(violations).toStrictEqual([
 		{
@@ -23,7 +23,7 @@ test('[no-default-value-invalid-001] canvas', async () => {
 	]);
 });
 
-test('[no-default-value-invalid-002] svg|image', async () => {
+test('[no-default-value-002] svg|image', async () => {
 	const { violations } = await mlRuleTest(
 		rule,
 		`<svg>
@@ -67,14 +67,14 @@ test('[no-default-value-invalid-002] svg|image', async () => {
 	]);
 });
 
-test('[no-default-value-valid-001] Updated the hidden attribute type to Enum form Boolean', async () => {
+test('[no-default-value-003] Updated the hidden attribute type to Enum form Boolean', async () => {
 	expect((await mlRuleTest(rule, '<div hidden></div>')).violations.length).toBe(0);
 	expect((await mlRuleTest(rule, '<div hidden=""></div>')).violations.length).toBe(0);
 	expect((await mlRuleTest(rule, '<div hidden="hidden"></div>')).violations.length).toBe(0);
 	expect((await mlRuleTest(rule, '<div hidden="until-found"></div>')).violations.length).toBe(0);
 });
 
-test('[no-default-value-invalid-003] The `as` attribute', async () => {
+test('[no-default-value-004] The `as` attribute', async () => {
 	const { violations } = await mlRuleTest(rule, '<x-canvas as="canvas" width="300" height="150"></x-canvas>');
 	expect(violations).toStrictEqual([
 		{
@@ -95,14 +95,14 @@ test('[no-default-value-invalid-003] The `as` attribute', async () => {
 });
 
 describe('fix', () => {
-	test('[no-default-value-fix-001] remove default value attribute', async () => {
+	test('[no-default-value-005] remove default value attribute', async () => {
 		const { fixedCode } = await mlRuleTest(rule, '<canvas width="300" height="150"></canvas>', undefined, true);
 		expect(fixedCode).toBe('<canvas></canvas>');
 	});
 });
 
 describe('fix with parsers', () => {
-	test('[no-default-value-fix-002] fix: Pug remove default value', async () => {
+	test('[no-default-value-006] fix: Pug remove default value', async () => {
 		const { fixedCode } = await mlRuleTest(
 			rule,
 			'input(type="text")',
@@ -114,7 +114,7 @@ describe('fix with parsers', () => {
 	});
 });
 
-test('[no-default-value-issue-4309-001] an upper-case name is the attribute in HTML', async () => {
+test('[no-default-value-007] an upper-case name is the attribute in HTML', async () => {
 	const { violations } = await mlRuleTest(rule, '<canvas WIDTH="300"></canvas>');
 	expect(violations).toStrictEqual([
 		{
@@ -127,7 +127,7 @@ test('[no-default-value-issue-4309-001] an upper-case name is the attribute in H
 	]);
 });
 
-test('[no-default-value-issue-4309-002] an HTML element in JSX folds the name', async () => {
+test('[no-default-value-008] an HTML element in JSX folds the name', async () => {
 	const options = { parser: { '.*': '@markuplint/jsx-parser' } };
 	const upper = await mlRuleTest(rule, '<canvas WIDTH="300" />', options);
 	expect(upper.violations).toStrictEqual([
@@ -151,7 +151,7 @@ test('[no-default-value-issue-4309-002] an HTML element in JSX folds the name', 
 	]);
 });
 
-test('[no-default-value-issue-4309-003] an SVG attribute that the HTML parser reads gets its case back', async () => {
+test('[no-default-value-009] an SVG attribute that the HTML parser reads gets its case back', async () => {
 	const { violations } = await mlRuleTest(rule, '<svg><image PRESERVEASPECTRATIO="xMidYMid meet" /></svg>');
 	expect(violations).toStrictEqual([
 		{
@@ -164,7 +164,7 @@ test('[no-default-value-issue-4309-003] an SVG attribute that the HTML parser re
 	]);
 });
 
-test('[no-default-value-issue-4309-004] an SVG element in JSX keeps the name as written', async () => {
+test('[no-default-value-010] an SVG element in JSX keeps the name as written', async () => {
 	const { violations } = await mlRuleTest(
 		rule,
 		'<svg><image PRESERVEASPECTRATIO="xMidYMid meet" /><image preserveAspectRatio="xMidYMid meet" /></svg>',
@@ -179,4 +179,250 @@ test('[no-default-value-issue-4309-004] an SVG element in JSX keeps the name as 
 			message: 'It is the default value',
 		},
 	]);
+});
+
+test('[no-default-value-011] a literal that is the default value is reported', async () => {
+	const { violations } = await mlRuleTest(rule, '<input type={"text"} />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 14, message: 'It is the default value', raw: '"text"' },
+	]);
+});
+
+test('[no-default-value-012] code that is not a literal is not the default value', async () => {
+	const { violations } = await mlRuleTest(rule, '<input type={cond} />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-default-value-013] an attribute that the framework does not output is not the default value', async () => {
+	const { violations } = await mlRuleTest(rule, '<input type={null} />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-default-value-014] ASCII white space between the tokens of the default value is not told from a space', async () => {
+	const { violations } = await mlRuleTest(rule, '<svg><image preserveAspectRatio="xMidYMid\t meet" /></svg>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 34,
+			raw: 'xMidYMid\t meet',
+			message: 'It is the default value',
+		},
+	]);
+});
+
+test('[no-default-value-015] U+00A0 between the tokens of the default value is not a separator', async () => {
+	const { violations } = await mlRuleTest(rule, '<svg><image preserveAspectRatio="xMidYMid\u00A0meet" /></svg>');
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-default-value-016] x and y of svg|text have no initial value, so 0 is not the default value', async () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementXAttribute
+	const { violations } = await mlRuleTest(rule, '<svg><text x="0" y="0">a</text></svg>');
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-default-value-017] type of svg|script and type and media of svg|style have no initial value', async () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElementTypeAttribute
+	// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElementTypeAttribute
+	const { violations } = await mlRuleTest(
+		rule,
+		'<svg><script type="application/ecmascript"></script><style type="text/css" media="all"></style></svg>',
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-default-value-018] the initial value of alignment-baseline is baseline, as CSS Inline 3 defines it', async () => {
+	// @see https://drafts.csswg.org/css-inline-3/#propdef-alignment-baseline
+	const { violations } = await mlRuleTest(
+		rule,
+		'<svg><text alignment-baseline="baseline">a</text><text alignment-baseline="auto">a</text></svg>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 32,
+			raw: 'baseline',
+			message: 'It is the default value',
+		},
+	]);
+});
+
+test('[no-default-value-019] the initial value of fx and fy of svg|radialGradient is 50%, not the value of cx and cy', async () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementFXAttribute
+	// > initial value 50%
+	const { violations } = await mlRuleTest(rule, '<svg><radialGradient fx="50%" fy="30%"></radialGradient></svg>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 26,
+			raw: '50%',
+			message: 'It is the default value',
+		},
+	]);
+});
+
+test('[no-default-value-020] the initial values of mask-type and text-overflow are those of Masking 1 and Overflow 3', async () => {
+	// @see https://drafts.csswg.org/css-masking-1/#propdef-mask-type
+	// > Initial: luminance
+	// @see https://drafts.csswg.org/css-overflow-3/#propdef-text-overflow
+	// > Initial: clip
+	const { violations } = await mlRuleTest(
+		rule,
+		'<svg><mask mask-type="luminance"></mask><text text-overflow="clip">a</text><mask mask-type="alpha"></mask><text text-overflow="ellipsis">a</text></svg>',
+	);
+	expect(violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 23, raw: 'luminance', message: 'It is the default value' },
+		{ severity: 'warning', line: 1, col: 62, raw: 'clip', message: 'It is the default value' },
+	]);
+});
+
+test('[no-default-value-021] the value of an inherited property that equals its initial value is not reported', async () => {
+	// An element that leaves out an inherited property takes its parent's value, so the attribute is not redundant.
+	// @see https://drafts.csswg.org/css-color-4/#propdef-color
+	// > Inherited: yes
+	// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#FillProperty
+	// > Inherited: yes
+	const { violations } = await mlRuleTest(
+		rule,
+		'<svg><g color="red" fill="red"><path color="CanvasText" fill="black" d="M0 0"></path></g></svg>',
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-default-value-022] the value of a property that is not inherited and equals its initial value is reported', async () => {
+	// @see https://drafts.csswg.org/css-color-4/#propdef-opacity
+	// > Inherited: no
+	const { violations } = await mlRuleTest(rule, '<svg><g opacity="0.5"><path opacity="1" d="M0 0"></path></g></svg>');
+	expect(violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 38, raw: '1', message: 'It is the default value' },
+	]);
+});
+
+test.each([
+	['clip-rule', 'nonzero'],
+	['color', 'CanvasText'],
+	['color-interpolation', 'sRGB'],
+	['color-interpolation-filters', 'linearRGB'],
+	['cursor', 'auto'],
+	['direction', 'ltr'],
+	['dominant-baseline', 'auto'],
+	['fill', 'black'],
+	['fill-opacity', '1'],
+	['fill-rule', 'nonzero'],
+	['font-size', 'medium'],
+	['font-size-adjust', 'none'],
+	['font-stretch', 'normal'],
+	['font-style', 'normal'],
+	['font-variant', 'normal'],
+	['font-weight', 'normal'],
+	['glyph-orientation-horizontal', '0deg'],
+	['image-rendering', 'auto'],
+	['letter-spacing', 'normal'],
+	['marker-end', 'none'],
+	['marker-mid', 'none'],
+	['marker-start', 'none'],
+	['paint-order', 'normal'],
+	['pointer-events', 'auto'],
+	['shape-rendering', 'auto'],
+	['stroke', 'none'],
+	['stroke-dasharray', 'none'],
+	['stroke-dashoffset', '0'],
+	['stroke-linecap', 'butt'],
+	['stroke-linejoin', 'miter'],
+	['stroke-miterlimit', '4'],
+	['stroke-opacity', '1'],
+	['stroke-width', '1px'],
+	['text-anchor', 'start'],
+	['text-rendering', 'auto'],
+	['visibility', 'visible'],
+	['white-space', 'normal'],
+	['word-spacing', 'normal'],
+	['writing-mode', 'horizontal-tb'],
+	['color-profile', 'auto'],
+	['color-rendering', 'auto'],
+	['kerning', 'auto'],
+])(
+	'[no-default-value-023] the value of the inherited property %s that equals its initial value is not reported',
+	async (name, value) => {
+		// Every inherited presentation attribute that has a default value (`inherited` of the attribute data).
+		const { violations } = await mlRuleTest(rule, `<svg><path ${name}="${value}" d="M0 0"></path></svg>`);
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+// @see https://w3c.github.io/svgwg/specs/animations/#FillAttribute
+test.each([
+	['animate', 21],
+	['set', 17],
+	['animateMotion', 27],
+	['animateTransform', 30],
+])(
+	'[no-default-value-024] the fill of an animation element (%s) is the animation attribute: its initial value is remove',
+	async (name, col) => {
+		const { violations } = await mlRuleTest(rule, `<svg><${name} fill="remove" /><${name} fill="freeze" /></svg>`);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col,
+				raw: 'remove',
+				message: 'It is the default value',
+			},
+		]);
+	},
+);
+
+// > The only possible values are the strings 'default' and 'preserve', without white space.
+// @see https://w3c.github.io/svgwg/svg2-draft/struct.html#WhitespaceProcessingXMLSpaceAttribute
+// > Validity constraint: Enumeration
+// > Values of this type MUST match one of the Nmtoken tokens in the declaration.
+// @see https://www.w3.org/TR/xml/#sec-attribute-types
+// > No case folding is performed.
+// @see https://www.w3.org/TR/xml/#dt-match
+// > If a value is supplied for the type attribute, its value must be one of "simple", "extended", "locator", "arc", "resource", "title", or "none".
+// @see https://www.w3.org/TR/xlink11/#link-types
+// > If a value is supplied for a show attribute, it must be one of the values "new", "replace", "embed", "other", and "none".
+// @see https://www.w3.org/TR/xlink11/#show-att
+// > externalResourcesRequired = "false | true"
+// > (The default value.) Indicates that resources external to the current document are optional.
+// @see https://www.w3.org/TR/SVG11/struct.html#ExternalResourcesRequiredAttribute
+test('[no-default-value-025] a value in another letter case is not the default of an attribute whose values are matched exactly', async () => {
+	expect((await mlRuleTest(rule, '<svg><text xml:space="DEFAULT">x</text></svg>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div xml:space="DEFAULT">x</div>')).violations).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<svg><clipPath externalResourcesRequired="FALSE"></clipPath></svg>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<svg><clipPath externalResourcesRequired="true"></clipPath></svg>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<svg><clipPath externalResourcesRequired="false"></clipPath></svg>')).violations,
+	).toStrictEqual([{ severity: 'warning', line: 1, col: 43, raw: 'false', message: 'It is the default value' }]);
+	expect(
+		(await mlRuleTest(rule, '<svg><text><tref xlink:type="SIMPLE" xlink:show="REPLACE"/></text></svg>')).violations,
+	).toStrictEqual([]);
+	// A keyword that matches in any letter case is the default in any letter case.
+	expect(
+		(await mlRuleTest(rule, '<svg><linearGradient spreadMethod="PAD"></linearGradient></svg>')).violations,
+	).toStrictEqual([{ severity: 'warning', line: 1, col: 36, raw: 'PAD', message: 'It is the default value' }]);
+	expect((await mlRuleTest(rule, '<svg><text xml:space="default">x</text></svg>')).violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 23, raw: 'default', message: 'It is the default value' },
+	]);
+});
+
+test('[no-default-value-026] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<canvas width="300" height="150"></canvas>', config)).violations.length).toBe(2);
+	expect(
+		(await mlRuleTest(rule, '<Canvas width="300" height="150" as="canvas"></Canvas>', config)).violations,
+	).toStrictEqual([]);
 });

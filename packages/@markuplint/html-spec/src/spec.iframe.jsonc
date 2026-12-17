@@ -9,7 +9,7 @@
 		"#GlobalEventAttrs": true,
 		"#ARIAAttrs": true,
 		"#HTMLEmbededAndMediaContentAttrs": ["src", "height", "width"],
-		"#HTMLLinkAndFetchingAttrs": ["referrerpolicy", "loading", "fetchpriority"]
+		"#HTMLLinkAndFetchingAttrs": ["referrerpolicy", "loading"]
 	},
 	"attributes": {
 		// https://html.spec.whatwg.org/multipage/iframe-embed-object.html#attr-iframe-src
@@ -27,10 +27,16 @@
 			"type": "NavigableTargetName"
 		},
 		// https://html.spec.whatwg.org/multipage/iframe-embed-object.html#attr-iframe-sandbox
+		// > The sandbox attribute, when specified, enables a set of extra restrictions on any content hosted by the iframe. Its value must be an unordered set of unique space-separated tokens that are ASCII case-insensitive. The allowed values are: allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts allow-top-navigation allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols
+		//
+		// > The allow-top-navigation and allow-top-navigation-by-user-activation keywords must not both be specified, as doing so is redundant; only allow-top-navigation will have an effect in such non-conformant markup.
+		//
+		// > Similarly, the allow-top-navigation-to-custom-protocols keyword must not be specified if either allow-top-navigation or allow-popups are specified, as doing so is redundant.
 		"sandbox": {
 			"type": {
 				"token": {
 					"enum": [
+						"allow-downloads",
 						"allow-forms",
 						"allow-modals",
 						"allow-orientation-lock",
@@ -42,13 +48,21 @@
 						"allow-scripts",
 						"allow-top-navigation",
 						"allow-top-navigation-by-user-activation",
-						"allow-downloads",
-						"allow-custom-protocols-navigation"
+						"allow-top-navigation-to-custom-protocols"
 					]
 				},
 				"caseInsensitive": true,
-				"ordered": true,
+				"ordered": false,
 				"unique": true,
+				// The keyword reported is the one the passages above rule out: the one that has no effect (the first
+				// passage) or that must not be specified (the second).
+				"conflicts": [
+					{ "keyword": "allow-top-navigation-by-user-activation", "with": ["allow-top-navigation"] },
+					{
+						"keyword": "allow-top-navigation-to-custom-protocols",
+						"with": ["allow-top-navigation", "allow-popups"]
+					}
+				],
 				"separator": "space"
 			}
 		},
@@ -60,10 +74,78 @@
 		"allowfullscreen": {
 			"type": "Boolean"
 		},
-		// https://developer.mozilla.org/en-US/docs/Web/API/HTMLIFrameElement/privateToken
+		// https://w3c.github.io/webappsec-cspee/#csp-attribute
+		//
+		// > iframe elements have a csp attribute, which specifies the policy that an embedded document must agree to enforce upon itself.
+		//
+		// BCD's `experimental` stays (only Chromium ships it); citing the specification takes away the `nonStandard` that
+		// the generator gives an attribute BCD alone knows.
+		"csp": {
+			"type": "RequiredCSP"
+		},
+		// https://w3c.github.io/connection-allowlists/#connection-allowlist-attribute
+		//
+		// > The connectionAllowlist content attribute gives the connection allowlist which the embedder requires of the Document the iframe frames.
+		"connectionallowlist": {
+			"type": "ConnectionAllowlist",
+			// https://w3c.github.io/connection-allowlists/#status
+			//
+			// > It is not a W3C Standard nor is it on the W3C Standards Track.
+			//
+			// A Community Group report defines it, and BCD has no entry: the flag is written here.
+			"nonStandard": true
+		},
+		// https://wicg.github.io/trust-token-api/#iframe-private-token
 		"privateToken": {
-			"type": "Any",
-			"experimental": true
+			"type": "Any"
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"longdesc": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"datasrc": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"datafld": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"align": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"allowtransparency": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"frameborder": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"framespacing": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"hspace": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"marginheight": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"marginwidth": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"scrolling": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"vspace": {
+			"obsolete": true
 		}
 	},
 	"aria": {

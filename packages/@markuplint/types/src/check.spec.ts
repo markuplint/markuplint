@@ -34,12 +34,41 @@ test('Pattern (keyword)', () => {
 	expect(check(']//[()?!+*', 'Pattern').matched).toBe(false);
 });
 
+test.each(['[(]', 'a{', '{', String.raw`\-`, '[a-]', 'a)|(b', String.raw`[\w.-]+`, '[^-]', '[a-z&&[aeiou]]', 'a|b)'])(
+	'Pattern (keyword) rejects %s, which the `v` flag cannot compile',
+	value => {
+		expect(check(value, 'Pattern').matched).toBe(false);
+	},
+);
+
+test.each([
+	String.raw`[\p{L}--[a-z]]`,
+	String.raw`[\p{L}&&\p{ASCII}]`,
+	String.raw`[\q{abc}]`,
+	String.raw`\p{RGI_Emoji}`,
+	String.raw`[\w.\-]+`,
+	String.raw`\d{3}-\d{4}`,
+])('Pattern (keyword) accepts %s, which the `v` flag compiles', value => {
+	expect(check(value, 'Pattern').matched).toBe(true);
+});
+
 test('Pattern (object)', () => {
 	expect(check('hello', { pattern: '/^he/' }).matched).toBe(true);
 	expect(check('hello', { pattern: '/^xyz/' }).matched).toBe(false);
 	expect(check('foo', { pattern: 'foo' }).matched).toBe(true);
 	expect(check('foo', { pattern: 'bar' }).matched).toBe(false);
 	expect(check('Hello', { pattern: '/hello/i' }).matched).toBe(true);
+});
+
+test('Pattern (object) reads every flag of a regular expression literal', () => {
+	// Both `g` and `i` are read (a repeated capture group kept only the last flag)
+	expect(check('HELLO', { pattern: '/^hello$/gi' }).matched).toBe(true);
+	expect(check('HELLO', { pattern: '/^hello$/ig' }).matched).toBe(true);
+	// `s`: `.` matches a line terminator
+	expect(check('a\nb', { pattern: '/^a.b$/s' }).matched).toBe(true);
+	expect(check('a\nb', { pattern: '/^a.b$/' }).matched).toBe(false);
+	// `u`: a property escape
+	expect(check('É', { pattern: String.raw`/^\p{Lu}$/u` }).matched).toBe(true);
 });
 
 /**
@@ -74,6 +103,13 @@ test('SRIHash', () => {
 	expect(check('md5-abc123', 'SRIHash').matched).toBe(false);
 	expect(check('sha1-abc123', 'SRIHash').matched).toBe(false);
 	expect(check('', 'SRIHash').matched).toBe(false);
+});
+
+test('SRIHash is split on ASCII white space only', () => {
+	const nbsp = String.fromCodePoint(160);
+	expect(check(' sha256-abc123\tsha384-def456\n', 'SRIHash').matched).toBe(true);
+	expect(check(`sha256-abc123${nbsp}sha384-def456`, 'SRIHash').matched).toBe(false);
+	expect(check(`sha256-abc123${nbsp}`, 'SRIHash').matched).toBe(false);
 });
 
 test('Srcset', () => {
@@ -145,6 +181,36 @@ test('SourceSizeList', () => {
 	// <media-condition> + <source-size-value>, optionally followed by a fallback.
 	expect(check('(min-width: 600px) 200px, 100vw', 'SourceSizeList').matched).toBe(true);
 
+	// `auto` is allowed only as the first entry:
+	// <source-size-list> = auto | [ auto , ]? [ <source-size># , ]? <source-size-value>
+	expect(check('AUTO', 'SourceSizeList').matched).toBe(true);
+	expect(check('auto, 100vw', 'SourceSizeList').matched).toBe(true);
+	expect(check('auto, (min-width: 600px) 200px, 100vw', 'SourceSizeList').matched).toBe(true);
+	// Whitespace and comments around `auto` are allowed by the grammar (a
+	// `source` element's `sizes`); the literal form `img` needs is a rule's job.
+	expect(check(' auto , 100vw', 'SourceSizeList').matched).toBe(true);
+	expect(check('/* c */auto', 'SourceSizeList').matched).toBe(true);
+	// `auto` is no longer a <source-size-value> nor a <source-size>.
+	expect(check('auto, auto', 'SourceSizeList').matched).toBe(false);
+	expect(check('100vw, auto', 'SourceSizeList').matched).toBe(false);
+	expect(check('(min-width: 600px) 200px, auto', 'SourceSizeList').matched).toBe(false);
+	expect(check('(min-width: 600px) auto, 100vw', 'SourceSizeList').matched).toBe(false);
+	expect(check('auto, (min-width: 600px) 200px', 'SourceSizeList').matched).toBe(false);
+	// An escaped ident that decodes to `auto` is the keyword (CSS Syntax §
+	// consume an escaped code point); css-tree alone does not decode it.
+	expect(check(String.raw`\61 uto`, 'SourceSizeList').matched).toBe(true);
+	expect(check(String.raw`\61 uto, 100vw`, 'SourceSizeList').matched).toBe(true);
+	expect(check(String.raw`a\75 to, (min-width: 600px) 200px, 100vw`, 'SourceSizeList').matched).toBe(true);
+	{
+		const r = check(String.raw`100vw, \61 uto`, 'SourceSizeList');
+		expect(r.matched).toBe(false);
+		if (!r.matched) {
+			// The reported text is the value as written, not the rewritten one.
+			expect(r.raw).not.toMatch(/auto {2}/u);
+		}
+	}
+	expect(check(String.raw`\61 uto, \61 uto`, 'SourceSizeList').matched).toBe(false);
+
 	// HTML LS imposes a non-negative additional constraint on <source-size-value>;
 	// css-tree's <length> grammar accepts negatives, so post-syntax checks catch them.
 	expect(check('-1px', 'SourceSizeList').matched).toBe(false);
@@ -203,6 +269,45 @@ test('SourceSizeList', () => {
 	expect(check('clamp(200px, (min-width:), 800px)', 'SourceSizeList').matched).toBe(true);
 });
 
+test('SourceSizeListWithoutAuto', () => {
+	expect(check('100vw', 'SourceSizeListWithoutAuto').matched).toBe(true);
+	expect(check('(min-width: 600px) 200px, 100vw', 'SourceSizeListWithoutAuto').matched).toBe(true);
+	// HTML LS § sizes attributes: auto may be specified only in the sizes of
+	// source and img elements.
+	{
+		const r = check(' auto, 100vw', 'SourceSizeListWithoutAuto');
+		expect(r.matched).toBe(false);
+		if (!r.matched) {
+			expect(r.reason).toBe('unexpected-token');
+			expect(r.raw).toBe('auto');
+			expect(r.offset).toBe(1);
+		}
+	}
+	expect(check('auto', 'SourceSizeListWithoutAuto').matched).toBe(false);
+	expect(check('AUTO', 'SourceSizeListWithoutAuto').matched).toBe(false);
+	expect(check(String.raw`\61 uto`, 'SourceSizeListWithoutAuto').matched).toBe(false);
+	// The rest of the list is checked as SourceSizeList checks it.
+	expect(check('100vw, auto', 'SourceSizeListWithoutAuto').matched).toBe(false);
+	expect(check('-1px', 'SourceSizeListWithoutAuto').matched).toBe(false);
+	expect(check('(min-width:) 800px, 320px', 'SourceSizeListWithoutAuto').matched).toBe(false);
+});
+
+test('RequiredCSP', () => {
+	expect(check("script-src 'self'; object-src 'none'; sandbox", 'RequiredCSP').matched).toBe(true);
+	expect(check('not-a-directive https://whatever.not-a-tld', 'RequiredCSP').matched).toBe(true);
+	expect(check('', 'RequiredCSP').matched).toBe(false);
+	expect(check('report-uri /r', 'RequiredCSP').matched).toBe(false);
+});
+
+test('ConnectionAllowlist', () => {
+	expect(check('("https://example.com/*" response-origin);redirects=block', 'ConnectionAllowlist').matched).toBe(
+		true,
+	);
+	expect(check('', 'ConnectionAllowlist').matched).toBe(false);
+	expect(check('response-origin', 'ConnectionAllowlist').matched).toBe(false);
+	expect(check('(https://example.com/*)', 'ConnectionAllowlist').matched).toBe(false);
+});
+
 test('IconSize', () => {
 	expect(check('any', 'IconSize').matched).toBe(true);
 	expect(check('Any', 'IconSize').matched).toBe(true);
@@ -224,6 +329,62 @@ test('Number', () => {
 	expect(check('0', { type: 'integer', gte: 0 }).matched).toBe(true);
 	expect(check('9', { type: 'integer', lt: 10 }).matched).toBe(true);
 	expect(check('10', { type: 'integer', lt: 10 }).matched).toBe(false);
+});
+
+test('<non-negative-svg-length> takes a length, a percentage and a number that are 0 or more', () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/geometry.html#R
+	// > A negative length or percentage for r is invalid
+	for (const value of ['0', '5', '5px', '1.5em', '50%', '0%', '+3', '1e2', 'calc(5px)', 'calc(-5px)']) {
+		expect(check(value, '<non-negative-svg-length>').matched, value).toBe(true);
+	}
+	for (const value of ['-1', '-1px', '-5%', '-0.5em', 'auto', '5 px', '']) {
+		expect(check(value, '<non-negative-svg-length>').matched, value).toBe(false);
+	}
+});
+
+test('<non-negative-number> takes a CSS number that is 0 or more', () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute
+	// > A negative value is out of range, so the attribute is treated as its initial value
+	for (const value of ['0', '5', '.5', '+5', '1e2', '1.5']) {
+		expect(check(value, '<non-negative-number>').matched, value).toBe(true);
+	}
+	for (const value of ['-1', '-0.5', '5px', '50%', '', 'a']) {
+		expect(check(value, '<non-negative-number>').matched, value).toBe(false);
+	}
+});
+
+test('<positive-number> takes a CSS number that is greater than 0', () => {
+	// @see https://w3c.github.io/svgwg/specs/animations/#RepeatCountAttribute
+	// > Values must be greater than 0.
+	// A math function is not worked out: CSS clamps its result to the range.
+	for (const value of ['5', '.5', '+5', '1e2', '1.5', '0.001', '1e-400', 'calc(2 - 5)', '/*0*/1']) {
+		expect(check(value, '<positive-number>').matched, value).toBe(true);
+	}
+	for (const value of ['0', '0.0', '-0', '-1', '5px', '', 'a', '/*1*/0']) {
+		expect(check(value, '<positive-number>').matched, value).toBe(false);
+	}
+});
+
+test('<svg-stroke-width> is the stroke-width property with a range of 0 or more', () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth
+	// > A negative value is invalid.
+	for (const value of ['0', '1', '1.5px', '2em', '10%', 'calc(-1px)']) {
+		expect(check(value, '<svg-stroke-width>').matched, value).toBe(true);
+	}
+	for (const value of ['-1', '-1px', '-5%', 'auto', '']) {
+		expect(check(value, '<svg-stroke-width>').matched, value).toBe(false);
+	}
+});
+
+test('<svg-stroke-dasharray> is the stroke-dasharray property with no negative value in the list', () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashing
+	// > If any value in the list is negative, the <dasharray> value is invalid.
+	for (const value of ['none', '5', '5 3', '5, 3', '5px 3px 1', '0', '50% 10%']) {
+		expect(check(value, '<svg-stroke-dasharray>').matched, value).toBe(true);
+	}
+	for (const value of ['-1', '5 -1', '5, -3', '-5%', 'a', '']) {
+		expect(check(value, '<svg-stroke-dasharray>').matched, value).toBe(false);
+	}
 });
 
 test('Non-exist types', () => {
@@ -304,6 +465,9 @@ test('NonEmptyURL', () => {
 	expect(check('', 'NonEmptyURL').matched).toBe(false);
 	expect(check('   ', 'NonEmptyURL').matched).toBe(false);
 	expect(check('\t\n', 'NonEmptyURL').matched).toBe(false);
+	// An empty value is reported as empty, not as unexpected characters
+	expect(check('', 'NonEmptyURL')).toMatchObject({ matched: false, reason: 'empty-token' });
+	expect(check('   ', 'NonEmptyURL')).toMatchObject({ matched: false, reason: 'empty-token' });
 	// Non-empty values delegate to `checkURL`.
 	expect(check('https://example.com', 'NonEmptyURL').matched).toBe(true);
 	expect(check('/relative/path', 'NonEmptyURL').matched).toBe(true);

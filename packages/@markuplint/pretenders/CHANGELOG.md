@@ -3,6 +3,71 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Features
+
+* **pretenders:** record the props a component takes for itself and the prop that tells its element ([8b1273c](https://github.com/markuplint/markuplint/commit/8b1273c8407ae205a843609a89fc095b5f47ec99))
+
+
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+### Bug Fixes
+
+* **pretenders:** do not name a dynamic import after an exported variable a .then assigns ([f7def63](https://github.com/markuplint/markuplint/commit/f7def63642c51c75b324d2c3c27e3fd2a5a8ba40))
+* **pretenders:** read patterns with regexParser and reset lastIndex of every reused RegExp ([f424665](https://github.com/markuplint/markuplint/commit/f424665dcd9454eebae48bfaf3cd06deb95c784e))
+* **pretenders:** read the implementation of an overloaded render and the own this of a class ([1aff798](https://github.com/markuplint/markuplint/commit/1aff7981149b5c653368c388d57133cf3c62aeb6))
+* **pretenders:** treat every export of a variable as a prop and share the import walker ([190d1cb](https://github.com/markuplint/markuplint/commit/190d1cbe0fea80b3e825100900db30015553c89d))
+* **pretenders:** trust a prop of a class only inside the scope that declares it ([156524a](https://github.com/markuplint/markuplint/commit/156524a6b9db9ffc5ea420c270e266ddd2ed2f33))
+
+### Features
+
+* **pretenders:** name a dynamic import after the variable a `.then` callback assigns it to ([1eeca5c](https://github.com/markuplint/markuplint/commit/1eeca5cae0d249a03cbaebc020d74e8a9caa828b))
+* **pretenders:** read the render of a React class component as the element it pretends to be ([5a364c0](https://github.com/markuplint/markuplint/commit/5a364c0e86b65fface5019b73f5ce8e2b9cccbd3)), closes [#4290](https://github.com/markuplint/markuplint/issues/4290)
+
+
+# [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
+
+### Bug Fixes
+
+* **pretenders:** resolve path aliases for templates and match by binding ([eebd036](https://github.com/markuplint/markuplint/commit/eebd036df8b9109f83eef79e0df7278091d78331)), closes [#4988](https://github.com/markuplint/markuplint/issues/4988) [#4989](https://github.com/markuplint/markuplint/issues/4989)
+
+
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **pretenders:** follow foreignObject only in the JSX scanner, as React does ([e5a9be2](https://github.com/markuplint/markuplint/commit/e5a9be20a2feed440159e089f52b4a2873dcdc57))
+* **pretenders:** give the JSX scanner the encoding of an annotation-xml ([908eaa2](https://github.com/markuplint/markuplint/commit/908eaa2481a67a4deec12e25e467baf34b5b5ce9))
+
+
+## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
+
+**Note:** Version bump only for package @markuplint/pretenders
+
+
+
+
+
+# [5.6.0](https://github.com/markuplint/markuplint/compare/v5.5.0...v5.6.0) (2026-11-12)
+
+**Note:** Version bump only for package @markuplint/pretenders
+
+
+
+
+
+# [5.5.0](https://github.com/markuplint/markuplint/compare/v5.4.0...v5.5.0) (2026-11-10)
+
+### Bug Fixes
+
+* **pretenders:** take the parsers as optional peers instead of optional dependencies ([f151a89](https://github.com/markuplint/markuplint/commit/f151a89a6677d0a1bad14288df7f5d3bfb1f6fc4))
+
+### Features
+
+* **pretenders:** report an attribute written as code as the code ([d4ac594](https://github.com/markuplint/markuplint/commit/d4ac59457e3d992cc32906bfd359c4d4ec8a58ed))
+
+
 # [5.4.0](https://github.com/markuplint/markuplint/compare/v5.3.0...v5.4.0) (2026-10-29)
 
 **Note:** Version bump only for package @markuplint/pretenders

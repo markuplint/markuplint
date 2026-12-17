@@ -1,9 +1,10 @@
 import type { ARIAVersion, ComputedRole, MLMLSpec, RoleComputationError } from '../../types/index.js';
 import type { ReadonlyDeep } from 'type-fest';
 
-import { decodeEntities } from '@markuplint/shared';
+import { asciiLowerCase, splitOnAsciiWhitespace } from '@markuplint/shared';
 
 import { XHTML_NAMESPACE } from '../../const/index.js';
+import { labelledbyMayReferToUnknownId, labelledbyRefersToElement } from '../dom/has-unknown-id.js';
 import { getRoleSpec } from './get-role-spec.js';
 import { resolveNamespace } from '../../utils/resolve-namespace.js';
 
@@ -14,11 +15,11 @@ import { getPermittedRoles } from './get-permitted-roles.js';
  *
  * The roles that ARIA in HTML does not permit on the element are authoring
  * errors that the user agent does not correct: such a role is returned with
- * `errorType: 'NO_PERMITTED'` (Core-AAM §3.2), except on an element that is
+ * `errorType: 'NO_PERMITTED'` (Core-AAM, the conflicts between the mappings), except on an element that is
  * never rendered.
  *
  * @see https://w3c.github.io/aria/#document-handling_author-errors
- * @see https://w3c.github.io/core-aam/#mapping_conflicts
+ * @see https://w3c.github.io/core-aam/#mapping_conflicts — Core-AAM §3.2
  */
 export function getExplicitRole(
 	specs: MLMLSpec,
@@ -27,11 +28,12 @@ export function getExplicitRole(
 	version: ARIAVersion,
 ): ComputedRole {
 	const roleValue = el.getAttribute('role');
-	const roleNames = roleValue?.toLowerCase().trim().split(/\s+/) ?? [];
+	const roleNames = splitOnAsciiWhitespace(asciiLowerCase(roleValue ?? ''));
 	const permittedRoles = getPermittedRoles(el, version, specs);
 	const { namespaceURI } = resolveNamespace(el.localName, el.namespaceURI);
 
-	let error: RoleComputationError = 'NO_EXPLICIT';
+	// A `role` attribute with no token (`role=""`) is still a `role` that names no role that exists
+	let error: RoleComputationError = roleValue != null && roleNames.length === 0 ? 'ROLE_NO_EXISTS' : 'NO_EXPLICIT';
 
 	/**
 	 * Resolve from values and **Handling Author Errors**
@@ -169,13 +171,36 @@ function isNeverRendered(
 	if (NEVER_RENDERED_HTML_ELEMENTS.has(el.localName)) {
 		return true;
 	}
-	return el.localName === 'input' && el.getAttribute('type')?.trim().toLowerCase() === 'hidden';
+	// An enumerated attribute: the keyword ASCII case-insensitively, with no white space trimmed
+	return el.localName === 'input' && asciiLowerCase(el.getAttribute('type') ?? '') === 'hidden';
 }
 
 function isLandmarkRole(role: ReadonlyDeep<NonNullable<ReturnType<typeof getRoleSpec>>>) {
 	return role?.superClassRoles.some(su => su.name === 'landmark');
 }
 
+/**
+ * Whether a landmark role that requires a name has one from the author: `aria-label`, or an
+ * `aria-labelledby` that refers to an element.
+ *
+ * The specification takes a landmark that the author has not named to be an authoring error. What
+ * is not known until it is rendered is not known to be missing: markuplint does not decide what
+ * it cannot know, and that premise is its own decision, not text of the specification. So the
+ * landmark has a name when
+ *
+ * - the value of `aria-labelledby` is not known (`aria-labelledby={id}`): the ids it refers to
+ *   are not either, or
+ * - a token refers to no element but the tree may have an element whose `id` the markup does not tell
+ *   (`<h2 id={x}>`, `<h2 {...props}>`, a component that no pretender resolved, content that is not
+ *   known: {@link labelledbyMayReferToUnknownId} asks it): it may be the one. An id of such an element
+ *   is not in the map that `getElementById` looks up.
+ *   `no-refer-to-non-existent-id` reports no reference in such a tree either.
+ *
+ * An attribute that the framework does not output (`aria-labelledby={undefined}`) is not returned by
+ * `getAttributeNode` of `@markuplint/ml-core`, so it gives no name: nothing is there to refer.
+ *
+ * @see https://w3c.github.io/aria/#document-handling_author-errors
+ */
 function isValidLandmarkRole(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
@@ -188,18 +213,7 @@ function isValidLandmarkRole(
 		if (el.getAttribute('aria-label')) {
 			return true;
 		}
-		// `aria-labelledby` is a list of ids, and each is resolved in the tree of the element: the
-		// content of a `template` element and a shadow root are trees of their own. A DOM has resolved the
-		// character references of a token already, but the markuplint DOM gives it as written in the markup,
-		// so the token is looked for as it is, and then with its character references resolved.
-		const ids = el.getAttribute('aria-labelledby')?.split(/\s+/).filter(Boolean) ?? [];
-		const root = el.getRootNode();
-		if (
-			(root.nodeType === 9 || root.nodeType === 11) &&
-			ids.some(
-				id => (root as Document).getElementById(id) ?? (root as Document).getElementById(decodeEntities(id)),
-			)
-		) {
+		if (labelledbyRefersToElement(el) || labelledbyMayReferToUnknownId(el)) {
 			return true;
 		}
 	}

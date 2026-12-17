@@ -9,10 +9,11 @@
 
 import type { Root } from './collect-roots.js';
 import type { Draft } from './create-identify.js';
-import type { PropResolver } from './resolve-prop.js';
+import type { PropResolver, PropsBindings } from './resolve-prop.js';
 import type { PretenderScanJSXOptions } from './types.js';
 import type { Pretender } from '@markuplint/ml-config';
 import type {
+	ClassDeclaration,
 	ExportAssignment,
 	FunctionDeclaration,
 	JSDoc,
@@ -25,6 +26,7 @@ import type { RawCompilerOptions } from 'typescript/proto';
 import path from 'node:path';
 
 import { getPosition } from '@markuplint/parser-utils/location';
+import { regexParser } from '@markuplint/shared';
 import * as ts from 'typescript/ast';
 import { JsxEmit } from 'typescript/sync';
 
@@ -37,16 +39,17 @@ import { normalizePath, recordDependency } from '../import-resolver/resolve-modu
 import { PretenderDirector } from '../pretender-director.js';
 import { componentNameOfFile } from '../template/derive-name.js';
 
-import { collectReturnExpressions, findComponentFunction, resolveRoots } from './collect-roots.js';
-import { readScanSourceFiles } from './scan-source-files.js';
+import { collectReturnExpressions, findClassRender, findComponentFunction, resolveRoots } from './collect-roots.js';
 import { createIdentity, mergeDrafts } from './create-identify.js';
 import { finder } from './finder.js';
 import { getAttributes, toPretenderAttrs } from './get-attributes.js';
 import { getSlotInfo } from './get-contents.js';
-import { createPropResolver } from './resolve-prop.js';
+import { readScanSourceFiles } from './scan-source-files.js';
+import { createPropResolver, findPropsBindings } from './resolve-prop.js';
 
 const {
 	isCallExpression,
+	isClassDeclaration,
 	isExportAssignment,
 	isFunctionDeclaration,
 	isTaggedTemplateExpression,
@@ -105,10 +108,15 @@ const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'sources' | 'depend
  *
  * Known limitation: a prop with a default value, an expression that does more than name
  * the prop, and a prop of a component that is not the first parameter of the function stay
- * `{ dynamic: true }`, so they are not validated.
+ * `{ expression }` (the code as it is written), so they are not validated.
  *
  * Supports:
  * - Function components (function declarations and arrow functions)
+ * - Class components: a class that extends `Component` or `PureComponent` (`React.Component` too)
+ *   and has an instance `render`, a method or a property that holds a function. The base class is
+ *   recognized by its name alone, as a loader is; a class that extends any other name is none, as
+ *   the scanner decides by syntax and cannot tell what it is (see `findClassRender`). The props are
+ *   `this.props.x` and `const { x } = this.props` in `render`.
  * - Styled-components (`styled.element` tagged templates)
  * - HOC / wrapper function patterns
  * - Fragment and provider component transparency
@@ -142,11 +150,22 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 
 		const director = new PretenderDirector();
 
-		// A `g` / `y` flag makes `test()` stateful (`lastIndex`), so the results would
-		// depend on how many elements were tested before.
-		const fragmentPatterns = asFragment.map(frag => {
-			const pattern = typeof frag === 'string' ? toRegexp(frag) : frag;
-			return new RegExp(pattern.source, pattern.flags.replaceAll(/[gy]/g, ''));
+		// Every pattern is a copy of its own: `test()` / `exec()` of a `g` / `y` pattern moves `lastIndex`,
+		// which must not reach the `RegExp` that the caller gave, and a copy is shared by the scanner
+		// only. Each use resets `lastIndex`, so the results do not depend on how many names were
+		// tested before.
+		const compile = (pattern: string | Readonly<RegExp>) =>
+			typeof pattern === 'string' ? toRegexp(pattern) : new RegExp(pattern.source, pattern.flags);
+		const fragmentPatterns = asFragment.map(frag => compile(frag));
+		const taggedStylingPatterns = taggedStylingComponent.map(frag => compile(frag));
+		const wrapperPatterns = extendingWrapper.map(wrapper => {
+			if (typeof wrapper === 'string') {
+				return { pattern: compile(wrapper), numberOfArgument: 1 };
+			}
+			if ('identifier' in wrapper) {
+				return { pattern: compile(wrapper.identifier), numberOfArgument: wrapper.numberOfArgument };
+			}
+			return { pattern: compile(wrapper), numberOfArgument: 1 };
 		});
 
 		const compilerOptions = followImports ? COMPILER_OPTIONS : { ...COMPILER_OPTIONS, noResolve: true };
@@ -163,7 +182,10 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 		}
 
 		function isFragmentTag(tag: string) {
-			return fragmentPatterns.some(pattern => pattern.test(tag));
+			return fragmentPatterns.some(pattern => {
+				pattern.lastIndex = 0;
+				return pattern.test(tag);
+			});
 		}
 
 		/**
@@ -175,6 +197,7 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 			sourceFile: SourceFile,
 			resolveProp: PropResolver,
+			bindings: PropsBindings,
 		): Draft | undefined {
 			const info = getSlotInfo(root, sourceFile, isFragmentTag, resolveProp);
 			if (!info) {
@@ -192,10 +215,29 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 			}
 
 			const attrs = getAttributes(root.element, sourceFile, resolveProp);
+			const spreads = attrs.filter(attr => attr.nodeType === 'spread');
+			const tag = root.element.tagName.getText(sourceFile);
+			// The tag that the component takes from a prop (`<Tag>` of `{ as: Tag = 'p' }`) is the element that the
+			// usage site writes, and the default when it does not. Without a default the component renders no element
+			// then, and stays the name of the tag (a component that is not resolved) until the usage site writes one.
+			// A tag that begins with a lower-case letter is an intrinsic element, never a variable (`<label>` is not the `label` prop)
+			const tagBinding = /^[a-z]/.test(tag) ? undefined : bindings.tags.get(tag);
+			// What a spread passes on is the props but those that the component takes for itself, and that holds
+			// for the spread of the rest binding only: any other spread (`{...props}`) passes on all of them.
+			const consumedBySpreads = spreads.map(spread => bindings.rest.get(spread.value));
+			let omitInheritedAttrs: readonly string[] = [];
+			if (consumedBySpreads.every(consumed => consumed !== undefined)) {
+				omitInheritedAttrs = consumedBySpreads[0] ?? [];
+				for (const consumed of consumedBySpreads) {
+					omitInheritedAttrs = omitInheritedAttrs.filter(name => consumed?.includes(name));
+				}
+			}
 			return {
-				element: root.element.tagName.getText(sourceFile),
+				element: tagBinding?.defaultElement || tag,
 				attrs: toPretenderAttrs(attrs),
-				hasSpread: attrs.some(attr => attr.nodeType === 'spread'),
+				hasSpread: spreads.length > 0,
+				...(tagBinding ? { elementFromAttr: tagBinding.prop } : {}),
+				...(spreads.length > 0 && omitInheritedAttrs.length > 0 ? { omitInheritedAttrs } : {}),
 				...info,
 			};
 		}
@@ -226,6 +268,14 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 
 			/**
 			 * ```
+			 * class Component extends React.Component {...}
+			 * ------^
+			 * ```
+			 */
+			find(root, isClassDeclaration, define);
+
+			/**
+			 * ```
 			 * export default () => ...
 			 * ^
 			 * ```
@@ -235,10 +285,15 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 
 		function define(
 			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			dec: VariableDeclaration | FunctionDeclaration,
+			dec: VariableDeclaration | FunctionDeclaration | ClassDeclaration,
 			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 			sourceFile: SourceFile,
 		) {
+			// A class that is no React class component is not read at all, `styled` templates
+			// in it included (see `findClassRender`).
+			if (isClassDeclaration(dec) && !findClassRender(dec)) {
+				return;
+			}
 			if (!dec.name) {
 				/**
 				 * ```
@@ -246,7 +301,7 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 				 * ^
 				 * ```
 				 */
-				if (isFunctionDeclaration(dec)) {
+				if (isFunctionDeclaration(dec) || isClassDeclaration(dec)) {
 					defineDefault(dec, sourceFile);
 				}
 				return;
@@ -273,7 +328,7 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 
 		function defineDefault(
 			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			dec: ExportAssignment | FunctionDeclaration,
+			dec: ExportAssignment | FunctionDeclaration | ClassDeclaration,
 			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 			sourceFile: SourceFile,
 		) {
@@ -324,10 +379,11 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 				const drafts: Draft[] = [];
 				let representable = true;
 				const resolveProp = createPropResolver(fn);
+				const bindings = findPropsBindings(fn);
 
 				for (const expression of collectReturnExpressions(fn)) {
 					for (const branch of resolveRoots(expression, sourceFile, isFragmentTag)) {
-						const draft = toDraft(branch, sourceFile, resolveProp);
+						const draft = toDraft(branch, sourceFile, resolveProp, bindings);
 						if (draft) {
 							drafts.push(draft);
 						} else {
@@ -354,8 +410,8 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 				 * `
 				 * ```
 				 */
-				for (const _pattern of taggedStylingComponent) {
-					const pattern = typeof _pattern === 'string' ? toRegexp(_pattern) : _pattern;
+				for (const pattern of taggedStylingPatterns) {
+					pattern.lastIndex = 0;
 					const tagName = pattern.exec(tag)?.groups?.tagName;
 					if (!tagName) {
 						continue;
@@ -391,21 +447,8 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 				 * -------------------------------^
 				 * ```
 				 */
-				for (const _pattern of extendingWrapper) {
-					let pattern: RegExp;
-					let numberOfArgument = 1;
-					if (typeof _pattern === 'string') {
-						pattern = toRegexp(_pattern);
-					} else if ('identifier' in _pattern) {
-						pattern =
-							typeof _pattern.identifier === 'string'
-								? toRegexp(_pattern.identifier)
-								: _pattern.identifier;
-						numberOfArgument = _pattern.numberOfArgument;
-					} else {
-						pattern = _pattern;
-					}
-
+				for (const { pattern, numberOfArgument } of wrapperPatterns) {
+					pattern.lastIndex = 0;
 					if (!pattern.test(caller)) {
 						continue;
 					}
@@ -457,10 +500,10 @@ function optsOut(
 	return comment.length === 1 && comment[0]?.kind === ts.SyntaxKind.JSDocText && comment[0].text === 'null';
 }
 
+/**
+ * A string in the form of a regular expression literal is that regular expression
+ * (`regexParser` of `@markuplint/shared`); any other string is the pattern as it is.
+ */
 function toRegexp(pattern: string) {
-	const matched = pattern.match(/^\/(.+)\/([gi]*)$/i);
-	if (matched?.[1]) {
-		return new RegExp(matched[1], matched[2]);
-	}
-	return new RegExp(pattern);
+	return regexParser(pattern) ?? new RegExp(pattern);
 }

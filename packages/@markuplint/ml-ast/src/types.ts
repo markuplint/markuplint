@@ -156,8 +156,41 @@ export interface MLASTElement extends MLASTAbstractNode {
 	readonly hasSpreadAttr?: boolean;
 	/** Direct child nodes of this element */
 	readonly childNodes: readonly MLASTChildNode[];
-	/** Block behavior associated with this element, if any */
+	/**
+	 * The behavior of an element that its language marks by an attribute: Vue's `v-if`, `v-else-if`,
+	 * `v-else` (`'if'`, `'if:elseif'`, `'if:else'`) and `v-for` (`'each'`). The element is not a block and
+	 * `conditionalChildNodes()` does not enumerate it; what asks whether a node may be left out (`mayBeLeftOut`
+	 * of `@markuplint/ml-core`) reads it. `null` for an element without such an attribute.
+	 */
 	readonly blockBehavior: MLASTBlockBehavior | null;
+	/**
+	 * Whether the framework renders this element away and renders its children in its place: Vue's
+	 * `<template>` that has `v-if`, `v-else-if`, `v-else`, `v-for` or `v-slot`. The parser says it for
+	 * every `template` element of such a language, `false` for one that stays an element (a `template`
+	 * without those, or with `v-show`, `:id`), so that it holds without the spec of the framework.
+	 * `undefined` for a parser that does not say: the directive attributes that the spec resolves tell.
+	 *
+	 * Unlike {@link MLASTElement.isFragment} it does not flatten the element out of the child nodes:
+	 * what a rule reads as the children of the parent (`MLNode#childNodes`) is decided by
+	 * {@link MLASTElement.blockBehavior}.
+	 *
+	 * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/vIf.ts#transformIf
+	 * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/vFor.ts#transformFor
+	 * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/vSlot.ts#buildSlots
+	 */
+	readonly renderedAway?: boolean;
+	/**
+	 * The slot of the parent component that the children of a `v-slot` template are passed to:
+	 * `'default'`, the name of the slot, or `null` for a dynamic name (`#[name]`). `undefined` for an
+	 * element that is not a `v-slot` template.
+	 *
+	 * What is passed to the default slot is what the component renders for its children, so a rule that reads
+	 * the children of a component reads it in place of the template. A named or dynamic slot is placed where the
+	 * component says, which is not known from the markup.
+	 *
+	 * @see https://vuejs.org/guide/components/slots.html#named-slots
+	 */
+	readonly slotTarget?: string | null;
 	/** UUID of the matching closing tag, or `null` for void / self-closing elements */
 	readonly pairNodeUuid: string | null;
 	/**
@@ -169,7 +202,11 @@ export interface MLASTElement extends MLASTAbstractNode {
 	readonly tagOpenChar: string;
 	/** The characters that close this tag (usually `">"`) */
 	readonly tagCloseChar: string;
-	/** Whether this element is a ghost node (omitted tag inferred by the parser, e.g. an implicit `<tbody>`); ghost nodes have an empty `raw` */
+	/**
+	 * Whether this element is a ghost node (omitted tag inferred by the parser, e.g. an implicit `<tbody>`); ghost nodes have an empty `raw`.
+	 * An element whose start tag is omitted is paired with its end tag when the source has one (`</tbody>` after an
+	 * omitted `<tbody>`); an element that the parser makes again for a misnested formatting element has none.
+	 */
 	readonly isGhost: boolean;
 }
 
@@ -202,7 +239,8 @@ export interface MLASTElementCloseTag extends MLASTAbstractNode {
 /**
  * A preprocessor-specific block node, representing control-flow constructs
  * from template engines and frameworks (e.g. `{#if}`, `{#each}` in Svelte,
- * `v-if` blocks in Vue, `<% if %>` in EJS/ERB).
+ * `<% if %>` in EJS/ERB). Vue's `v-if` is no block: the element carries the behavior
+ * ({@link MLASTElement.blockBehavior}).
  *
  * In `ml-core` this maps to `MLBlock`. `parentNode` walks through every such
  * block, so an element inside it keeps the element that contains the block
@@ -233,7 +271,9 @@ export interface MLASTPreprocessorSpecificBlock extends MLASTAbstractNode {
  *
  * `ml-core` uses the `type` to enumerate conditional branches
  * (`conditionalChildNodes()`) so content-model rules such as
- * `permitted-contents` can analyze each branch separately.
+ * `permitted-contents` can analyze each branch separately, and to ask
+ * whether a node may be left out (`mayBeLeftOut`, `mayBeAbsentWith`) and what
+ * is in a branch (`MLElement#hasMutableChildren`).
  */
 export interface MLASTBlockBehavior {
 	/** The kind of block behavior (e.g. `'if'`, `'each'`, `'await'`) */
@@ -283,6 +323,18 @@ export interface MLASTText extends MLASTAbstractNode {
 	readonly nodeName: '#text';
 	/** Nesting depth in the document tree */
 	readonly depth: number;
+	/**
+	 * The characters of the text as the DOM has them, when the language reads its source otherwise than the
+	 * tokenizer of HTML does (JSX decodes its own set of character references; Markdown decodes them outside a
+	 * code span and keeps a backslash escape out). Absent means the text is read as the tokenizer of HTML reads
+	 * it (`MLText#data` of `@markuplint/ml-core` decodes the character references of `raw`).
+	 *
+	 * It is the data of `raw` as the parser hands it over: `Parser` of `@markuplint/parser-utils` joins it when it
+	 * joins text nodes (a node without it decoded as the tokenizer of HTML would), slices it with the offset spaces
+	 * of an embedded parse, and drops it when it trims `raw` to end before the next node (there the text falls back
+	 * to the reading of HTML, as no map from `raw` to `data` is kept).
+	 */
+	readonly data?: string;
 }
 
 /**
@@ -344,8 +396,28 @@ export interface MLASTHTMLAttr extends MLASTToken {
 	readonly isDynamicValue?: true;
 	/** Whether the attribute is a framework directive (e.g. `v-if`, `@click`) */
 	readonly isDirective?: true;
-	/** The resolved attribute name when the actual name is a framework-specific directive (e.g. Vue's `:class` resolves to `class`, `@click` to `onclick`) */
+	/**
+	 * The resolved attribute name when the actual name is a framework-specific directive (e.g. Vue's `:class` resolves to `class`, `@click` to `onclick`),
+	 * or a name that the language writes in another way (Pug's `'data-value'`, see {@link MLASTHTMLAttr.isValueOfPotentialName}).
+	 */
 	readonly potentialName?: string;
+	/**
+	 * Whether the value is the value of the attribute that `potentialName` names, although the name is not the one
+	 * written. A `potentialName` says that the value is not the value of the attribute (a condition of Astro's
+	 * `class:list`, the variable of a Svelte `{name}` shorthand), so `MLAttr` does not read a literal from it; a name that
+	 * the language only writes in another way (Pug's `'data-value'="x"` and `href!="x"`) says so by this, and its value
+	 * is read as the value of any attribute written as code. It means nothing without `potentialName`.
+	 */
+	readonly isValueOfPotentialName?: true;
+	/**
+	 * Whether the language outputs the value as it is, where it escapes the value of an attribute that is written
+	 * as code otherwise (Pug's `href!="x"`). A string literal of it is read as markup: its character references are
+	 * decoded, and one that holds a `"` is not known, as it ends the value in the output (`pug_attr` writes the value
+	 * in `"`). It is not applied to the prop of a component, which is not output as an attribute.
+	 *
+	 * @see https://github.com/pugjs/pug/blob/master/packages/pug-runtime/index.js#pug_attr
+	 */
+	readonly isUnescapedValue?: true;
 	/** The resolved attribute value when the actual value is dynamic */
 	readonly potentialValue?: string;
 	/** The semantic type of the attribute value */
@@ -354,6 +426,12 @@ export interface MLASTHTMLAttr extends MLASTToken {
 	readonly candidate?: string;
 	/** Whether this attribute is allowed to appear multiple times on the same element (e.g. `class` in template engines that merge values) */
 	readonly isDuplicatable: boolean;
+	/**
+	 * Whether the attribute replaces the children of the element with markup that the template does not show, as
+	 * the parser of a language declares it (Astro's `set:html`). It is the source of `MLAttr#isInnerHTML` where no
+	 * `DirectivePattern` of a spec resolves the attribute.
+	 */
+	readonly isInnerHTML?: true;
 }
 
 /**
@@ -462,10 +540,13 @@ export type MLASTHtmlParseErrorCode =
  * and its translation).
  *
  * - `vue-ignored-side-effect-tag`: a `<style>` or a `<script>` in the template of a
- *   Vue component, which the compiler removes (`X_IGNORED_SIDE_EFFECT_TAG`:
- *   "Tags with side effect (<script> and <style>) are ignored in client component templates.")
+ *   Vue component, which the compiler removes (`X_IGNORED_SIDE_EFFECT_TAG`).
  *
- * @see https://github.com/vuejs/core/blob/main/packages/compiler-dom/src/errors.ts
+ * The compiler's message for `X_IGNORED_SIDE_EFFECT_TAG`:
+ *
+ * > Tags with side effect (<script> and <style>) are ignored in client component templates.
+ *
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-dom/src/errors.ts#DOMErrorMessages
  */
 export type MLASTFrameworkParseErrorCode = 'vue-ignored-side-effect-tag';
 
@@ -596,6 +677,39 @@ export interface MLParser {
 	 */
 	literalValues?: LiteralValueDeclaration;
 
+	/**
+	 * Where the framework holds the children of a `template` element that the author wrote without a
+	 * directive of the framework (`'separate-tree'`, the default, or `'in-place'`; see
+	 * `MLMLSpec#templateContent` of `@markuplint/ml-spec` for what each says). A parser declares it so that
+	 * the document is read right without the spec package of the framework in the configuration; what
+	 * the spec says (`MLMLSpec#templateContent`) wins over this.
+	 *
+	 * Only a parser of a framework that creates the element and appends the children to it declares `'in-place'`
+	 * (Vue). A parser that several frameworks share (JSX: React, SolidJS, Qwik) leaves it to the spec of the
+	 * framework (`@markuplint/react-spec`), as it does for `slotElement`. One that puts them in the `content` as the HTML parser does keeps the default: Svelte
+	 * (the compiler appends the children of a `template` to its `content`), a framework or a template
+	 * language that renders HTML for the browser to parse (Astro, Pug, Nunjucks and the like), and Alpine.js,
+	 * which works on the DOM of the HTML.
+	 *
+	 * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/compiler/phases/3-transform/client/visitors/RegularElement.js#RegularElement
+	 */
+	templateContent?: 'separate-tree' | 'in-place';
+
+	/**
+	 * What the `slot` element is in the language of the parser.
+	 *
+	 * - `'html'` (the default): the HTML `slot` element, which places the light DOM nodes of a shadow host
+	 *   in its shadow root.
+	 * - `'framework'`: the placeholder of a framework's component for the content given to it (Vue, Svelte
+	 *   and Astro), which is not the HTML element. `@markuplint/ml-core` does not compute the slot
+	 *   assignment of such a file, as a `slot` in a declarative shadow root (`<template shadowrootmode>`) of
+	 *   it is not known to place what the DOM says.
+	 *
+	 * It is the parser that says it, not a spec: a file of the language is read by its parser whatever the
+	 * configuration `specs` is, and not every framework has a spec package (Astro).
+	 */
+	slotElement?: 'html' | 'framework';
+
 	/** Whether tag names should be treated as case-sensitive (e.g. for XHTML or JSX) */
 	tagNameCaseSensitive?: boolean;
 
@@ -635,6 +749,18 @@ export interface MLParser {
 	isNativeTag?(name: string): boolean;
 
 	/**
+	 * Whether the language takes a component for one that renders what it is given as it is written, and
+	 * brings nothing of its own into the tree (Vue's built-in components, `<transition>` and
+	 * `<keep-alive>`). Name as written, case kept.
+	 *
+	 * A component that no pretender resolved renders what the markup does not tell, so what depends on the
+	 * elements that the tree holds (an id that a reference refers to) cannot decide on it. A component
+	 * that this says renders its children, which the markup shows. A parser without it takes every
+	 * component for one of unknown output.
+	 */
+	isPassThroughComponent?(name: string): boolean;
+
+	/**
 	 * Whether attribute names should be treated as case-sensitive (e.g. JSX props such as `onClick`).
 	 * Currently consumed only by the `case-sensitive-attr-name` rule.
 	 */
@@ -646,7 +772,99 @@ export interface MLParser {
 	 * parser of the browser reads it.
 	 */
 	attrNameRoute?: AttrNameRoute;
+
+	/**
+	 * Which of two attributes written under one name the language keeps (see {@link DuplicateAttrPrecedence}).
+	 * Absent means the first, as the HTML parser of the browser does.
+	 */
+	duplicateAttrPrecedence?: DuplicateAttrPrecedence;
+
+	/**
+	 * Which of two attributes written under one name a component (an `authored` element) or a custom element (a
+	 * `web-component` element) gets, where the language passes its attributes otherwise than those of an HTML element
+	 * (see {@link DuplicateAttrPrecedence}). Absent means what {@link MLParser.duplicateAttrPrecedence} says.
+	 */
+	componentDuplicateAttrPrecedence?: DuplicateAttrPrecedence;
+
+	/**
+	 * How the character references of an attribute value written in the markup are decoded (see
+	 * {@link AttrValueDecoding}). Absent means as the HTML tokenizer decodes them.
+	 */
+	attrValueDecoding?: AttrValueDecoding;
+
+	/**
+	 * How the character references of an attribute value of a component (an `authored` element) or a custom element
+	 * (a `web-component` element) are decoded, where the language passes it otherwise than that of an HTML element.
+	 * Absent means what {@link MLParser.attrValueDecoding} says.
+	 */
+	componentAttrValueDecoding?: AttrValueDecoding;
+
+	/**
+	 * Which integration points of SVG and MathML the language follows (see {@link IntegrationPoints}). Absent means
+	 * those of the HTML parser.
+	 */
+	integrationPoints?: IntegrationPoints;
 }
+
+/**
+ * How a language decodes the character references of an attribute value written in the markup (not code).
+ *
+ * - `"html"`: As the tokenizer of HTML decodes an attribute value, where a named reference without a semicolon
+ *   before `=` or an ASCII alphanumeric is kept as written. The HTML syntax, and the templates of Vue (its tokenizer
+ *   decodes an attribute value in the attribute mode of the HTML decoder), Svelte and Astro.
+ * - `"jsx"`: As JSX decodes a string attribute: the XHTML set of names, with a semicolon.
+ * - `"mdx"`: As MDX decodes a string attribute: the HTML set of names, with a semicolon.
+ * - `"none"`: Not at all: Astro passes a string attribute of a component and of a custom element to the component as
+ *   it is written.
+ *
+ * `AttrValueDecoding` of `@markuplint/shared`, which decodes, has the same values.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#named-character-reference-state
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/tokenizer.ts#Tokenizer
+ * @see https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/typescript-estree/src/node-utils.ts#unescapeStringLiteralText
+ * @see https://github.com/syntax-tree/mdast-util-mdx-jsx/blob/main/lib/index.js#exitMdxJsxTagAttributeValueLiteral
+ */
+export type AttrValueDecoding = 'html' | 'jsx' | 'mdx' | 'none';
+
+/**
+ * Which elements of SVG and MathML put what is in them in the HTML namespace.
+ *
+ * - `"html"`: The integration points of the HTML parser: `foreignObject`, `desc` and `title` of SVG, the MathML text
+ *   integration points (`mi`, `mo`, `mn`, `ms`, `mtext`) and an `annotation-xml` whose `encoding` is HTML. The HTML
+ *   syntax, Astro (whose output is an HTML string), Svelte (whose compiler hands the static markup of a template to
+ *   the HTML parser as an HTML string), and Vue, whose compiler decides the namespace of an element as the HTML
+ *   parser does.
+ * - `"foreign-object"`: `foreignObject` only. React makes an element in the namespace of its parent, and an element
+ *   in `foreignObject` in the HTML namespace.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#tree-construction-dispatcher
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-dom/src/parserOptions.ts#parserOptions
+ * @see https://github.com/facebook/react/blob/main/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js#getChildHostContextProd
+ */
+export type IntegrationPoints = 'html' | 'foreign-object';
+
+/**
+ * Which of two attributes written under one name (the same spelling) a language keeps.
+ *
+ * - `"first"`: The first, and the later one is dropped. The HTML parser of the browser (a duplicate attribute is
+ *   a parse error, and the attribute name state removes the new one from the token), and Vue, whose compiler keeps the
+ *   first of two static keys (`dedupeProperties` of `@vue/compiler-core`, which merges only `class`, `style`
+ *   and the listeners).
+ * - `"last"`: The last, as a later key of an object literal replaces the value of an earlier one. JSX and MDX,
+ *   whose attributes are the props object of the element.
+ *
+ * Two spellings of one name that the DOM takes for one attribute (`ID` and `id` set through the DOM API) are
+ * two keys, which are set one after another, so the later one is what the element has in either case.
+ *
+ * Svelte and Astro take the default: Svelte makes two attributes of one name a compile error, and Astro writes
+ * the attributes of an HTML element into an HTML string (the props of an Astro component and of a custom element are
+ * an object, where a later key replaces an earlier one, which `MLParser#componentDuplicateAttrPrecedence` says).
+ * TypeScript makes two props of one name in TSX an error too (TS17001), so the case of JSX is for its JavaScript.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#attribute-name-state
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/transformElement.ts#dedupeProperties
+ */
+export type DuplicateAttrPrecedence = 'first' | 'last';
 
 /**
  * How the name of an attribute gets into the DOM of the browser.

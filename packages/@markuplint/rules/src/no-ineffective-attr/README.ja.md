@@ -23,13 +23,17 @@ description: 指定された属性が要素に影響を与えることができ�
   const code = 'It is inline';
 </script>
 
-<script type="module" async>
+<script type="module" defer>
   export const code = 'It is inline module';
 </script>
 
 <script async>
   const code = 'It is inline';
 </script>
+
+<svg>
+  <animate attributeName="opacity" from="0" to="1" dur="media" />
+</svg>
 ```
 
 ✅ 正しいコード例
@@ -48,6 +52,10 @@ description: 指定された属性が要素に影響を与えることができ�
 <script>
   const code = 'It is inline';
 </script>
+
+<svg>
+  <animate attributeName="opacity" from="0" to="1" dur="1s" />
+</svg>
 ```
 
 <!-- textlint-enable ja-technical-writing/ja-no-mixed-period -->

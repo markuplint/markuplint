@@ -3,6 +3,64 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **alpine-spec:** render autolocate and watch as Alpine does ([9354bc7](https://github.com/markuplint/markuplint/commit/9354bc76854775c9c6696f312ce21df748d57ad4))
+
+
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+**Note:** Version bump only for package @markuplint/alpine-spec
+
+
+
+
+
+# [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
+
+**Note:** Version bump only for package @markuplint/alpine-spec
+
+
+
+
+
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **alpine-spec:** read `x-bind="obj"` as a spread and `x-html` as an inner HTML attribute ([f41b355](https://github.com/markuplint/markuplint/commit/f41b355edfc16d2b78cfee373a6ba9a560610e83))
+* **alpine-spec:** render the new boolean names as strings ([3f78475](https://github.com/markuplint/markuplint/commit/3f78475c4d3ad30bafcd46825b29e7b0fa735ee0)), closes [#4678](https://github.com/markuplint/markuplint/issues/4678) [#4678](https://github.com/markuplint/markuplint/issues/4678)
+
+### Features
+
+* **alpine-spec:** render customelementregistry with its value as Alpine does ([094e4b8](https://github.com/markuplint/markuplint/commit/094e4b8893a8e326c00024a82d5bddb3b20c979e))
+
+
+## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
+
+**Note:** Version bump only for package @markuplint/alpine-spec
+
+
+
+
+
+# [5.6.0](https://github.com/markuplint/markuplint/compare/v5.5.0...v5.6.0) (2026-11-12)
+
+**Note:** Version bump only for package @markuplint/alpine-spec
+
+
+
+
+
+# [5.5.0](https://github.com/markuplint/markuplint/compare/v5.4.0...v5.5.0) (2026-11-10)
+
+### Features
+
+* **alpine-spec:** declare how Alpine.js renders a literal in a binding ([5f05825](https://github.com/markuplint/markuplint/commit/5f05825989a9caacbd4dd890a2fa6d871a3aa69e))
+
+
 # [5.4.0](https://github.com/markuplint/markuplint/compare/v5.3.0...v5.4.0) (2026-10-29)
 
 **Note:** Version bump only for package @markuplint/alpine-spec

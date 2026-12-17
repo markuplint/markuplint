@@ -25,9 +25,9 @@ import type { SourceFile } from 'typescript/ast';
 import path from 'node:path';
 
 import * as ts from 'typescript/ast';
-import { forEachChild, isTypeOnlyImportClause } from '../ts-ast.js';
+import { isTypeOnlyImportClause } from '../ts-ast.js';
 
-import { dynamicBindings, dynamicImportNames } from './dynamic-import-name.js';
+import { dynamicBindings, dynamicImportNames, forEachDynamicImportCall } from './dynamic-import-name.js';
 
 /**
  * Collects the import bindings of `source` in source order: the static imports
@@ -75,13 +75,13 @@ function collectDynamicImports(
 	node: ts.Node,
 	bindings: ImportBinding[],
 ): void {
-	if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-		const specifier = node.arguments[0];
+	forEachDynamicImportCall(node, call => {
+		const specifier = call.arguments[0];
 		if (specifier && ts.isStringLiteral(specifier)) {
-			bindings.push(...dynamicBindings(dynamicImportNames(node), specifier.text));
+			bindings.push(...dynamicBindings(dynamicImportNames(call), specifier.text));
 		}
-	}
-	forEachChild(node, child => collectDynamicImports(child, bindings));
+		return;
+	});
 }
 
 /**

@@ -3,6 +3,46 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Features
+
+* **ml-ast:** add isValueOfPotentialName and isUnescapedValue to the attribute ([763afd3](https://github.com/markuplint/markuplint/commit/763afd3ae457e5f3f407f6990b06ec33cda5d925))
+
+
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **svelte-parser:** follow the integration points of the HTML parser ([f1a8215](https://github.com/markuplint/markuplint/commit/f1a8215370e9c893f105c28f6f638b0a4c4ba862))
+
+### Features
+
+* **ml-ast:** add DuplicateAttrPrecedence, which of two attributes of one name a language keeps ([4343605](https://github.com/markuplint/markuplint/commit/43436057936035849141b68bdcb46bc9570030f9))
+* **ml-ast:** add MLASTText#data, the characters of a text as its language reads it ([568cb13](https://github.com/markuplint/markuplint/commit/568cb130ed4c55cf931e3cf1dd55c09b08adc8d4))
+* **ml-ast:** add renderedAway and slotTarget to MLASTElement ([d5d32a8](https://github.com/markuplint/markuplint/commit/d5d32a87c79eef1cc01a19c11759520fd181cb22))
+* **ml-ast:** add templateContent to MLParser and say what an element's blockBehavior is ([931bdee](https://github.com/markuplint/markuplint/commit/931bdee140b04eb7968444b9973e59a0e9aa9d04))
+* **ml-ast:** declare how a language decodes an attribute value and treats a component's ([9eaf6b9](https://github.com/markuplint/markuplint/commit/9eaf6b94c4ebe54742265ff4fd348b6b531860e5))
+* **ml-ast:** declare which integration points a language follows ([35d866a](https://github.com/markuplint/markuplint/commit/35d866afb04090bf30ed6a442d42d0128a9213ec))
+* **ml-ast:** let a parser declare an attribute that replaces the children with markup ([af3b9cb](https://github.com/markuplint/markuplint/commit/af3b9cbf2bc0c22ff11619a7de1f5ced4ea65e94))
+* **ml-ast:** let a parser say which components render what they are given ([e28ec84](https://github.com/markuplint/markuplint/commit/e28ec84ee1174423d5cf229dafe1bbd7a050505b))
+
+
+# [5.6.0](https://github.com/markuplint/markuplint/compare/v5.5.0...v5.6.0) (2026-11-12)
+
+### Features
+
+* **ml-ast:** add MLParser#slotElement ([e395c8d](https://github.com/markuplint/markuplint/commit/e395c8dd80472f8a1583d33e6459457673b5f208))
+
+
+# [5.5.0](https://github.com/markuplint/markuplint/compare/v5.4.0...v5.5.0) (2026-11-10)
+
+### Features
+
+* **ml-ast:** declare the language of attribute code and how a framework renders a literal ([06961a5](https://github.com/markuplint/markuplint/commit/06961a541de7821d56dc12609bd2d28796707d48))
+* **ml-ast:** split the parse error code into parse5's and a framework parser's ([0bef7e8](https://github.com/markuplint/markuplint/commit/0bef7e890bb76e8500d59b5bbc4f868d76d2ef55))
+
+
 # [5.3.0](https://github.com/markuplint/markuplint/compare/v5.2.0...v5.3.0) (2026-10-21)
 
 ### Bug Fixes

@@ -1,8 +1,11 @@
-import type { ARIAAttributeValue, ARIAProperty, ARIAVersion, MLMLSpec } from '../../types/index.js';
+import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
 
 import { ariaSpecs as _ariaSpecs } from './aria-specs.js';
 
 import { getComputedRole } from './get-computed-role.js';
+import { isValidAriaValue } from './is-valid-aria-value.js';
+import { getImplicitValueOfRole } from './implicit-value.js';
+import { getARIARequiredStates } from './required-state.js';
 
 /**
  * A record mapping ARIA property names to their computed property details.
@@ -15,7 +18,13 @@ type ARIAProps = Record<string, ARIAProp>;
 type ARIAProp = {
 	name: string;
 	value: string | undefined;
+	/** `ARIARequiredState.required`: the role's requirement, with its `requiredCondition` resolved against the element */
 	required: boolean;
+	/**
+	 * Present, only together with `required: true`, when `ARIARequiredState.satisfiedByElement` is: the element itself
+	 * satisfies the requirement
+	 */
+	satisfiedByElement?: true;
 	deprecated: boolean;
 	from: ARIAPropReferenceType;
 };
@@ -32,6 +41,8 @@ type ARIAPropReferenceType = 'default' | 'html-attr' | 'aria-attr';
  * Computes the resolved ARIA properties for an element based on its computed role.
  * Resolves property values by checking explicit `aria-*` attributes first,
  * then equivalent HTML attributes, and finally falling back to spec-defined defaults.
+ * `required` and `satisfiedByElement` come from `getARIARequiredStates`, the resolution
+ * that the rules share.
  *
  * @param specs - The full markup language specification
  * @param el - The DOM element to compute ARIA properties for
@@ -53,6 +64,7 @@ export function getComputedAriaProps(
 	}
 
 	const props: ARIAProps = {};
+	const requiredStates = getARIARequiredStates(specs, el, role, version);
 
 	for (const ownedProp of role.ownedProperties) {
 		const spec = ariaSpecs.props.find(propSpec => propSpec.name === ownedProp.name);
@@ -60,21 +72,30 @@ export function getComputedAriaProps(
 			continue;
 		}
 
+		const required = requiredStates.get(ownedProp.name)?.required ?? false;
+		const requiredState = requiredStates.get(ownedProp.name)?.satisfiedByElement
+			? { required, satisfiedByElement: true as const }
+			: { required };
+
 		if (el.hasAttribute(spec.name)) {
 			const attrValue = el.getAttribute(spec.name);
-			if (attrValue && isValidAriaValue(spec, role.name, attrValue, spec.enum)) {
+			// An empty value is the absent attribute (see `isValidAriaValue`)
+			if (attrValue != null && attrValue !== '' && isValidAriaValue(spec, attrValue, role.name)) {
 				props[ownedProp.name] = {
 					name: ownedProp.name,
 					value: attrValue,
 					deprecated: !!spec.deprecated,
-					required: !!ownedProp.required,
+					...requiredState,
 					from: 'aria-attr',
 				};
 				continue;
 			}
 		}
 
-		const equivalentHtmlAttr = spec.equivalentHtmlAttrs?.[0];
+		// An entry with a `condition` (the editable state of `contenteditable`) is not read from the attribute, and the
+		// editable state needs the ancestors of the element, which a DOM `Element` here does not give. The value that
+		// it would give, `aria-readonly="false"`, is the default of the property.
+		const equivalentHtmlAttr = spec.equivalentHtmlAttrs?.find(attr => !attr.condition);
 		if (equivalentHtmlAttr && el.hasAttribute(equivalentHtmlAttr.htmlAttrName)) {
 			const value =
 				equivalentHtmlAttr.value === null
@@ -85,73 +106,25 @@ export function getComputedAriaProps(
 					name: ownedProp.name,
 					value,
 					deprecated: !!spec.deprecated,
-					required: !!ownedProp.required,
+					...requiredState,
 					from: 'html-attr',
 				};
 				continue;
 			}
 		}
 
-		let defaultValue = spec.defaultValue;
-
-		/**
-		 * @see https://www.w3.org/TR/html-aria/#el-h1-h6
-		 */
-		if (ownedProp.name === 'aria-level' && /^H[1-6]$/.test(el.nodeName)) {
-			defaultValue = el.nodeName.replace('H', '');
-		}
+		// The implicit value of the role takes the place of the default of the property (the rank of a heading element
+		// for its role `heading`)
+		const defaultValue = getImplicitValueOfRole(el, role.name, spec.name, version) ?? spec.defaultValue;
 
 		props[ownedProp.name] = {
 			name: ownedProp.name,
 			value: defaultValue,
 			deprecated: !!spec.deprecated,
-			required: !!ownedProp.required,
+			...requiredState,
 			from: 'default',
 		};
 	}
 
 	return props;
-}
-
-function isValidAriaValue(spec: ARIAProperty, role: string, value: string | undefined, enumList: readonly string[]) {
-	let type: ARIAAttributeValue = spec.value;
-	if (spec.conditionalValue) {
-		for (const cond of spec.conditionalValue) {
-			if (cond.role.includes(role)) {
-				type = cond.value;
-			}
-		}
-	}
-
-	value = (value ?? '').trim();
-	switch (type) {
-		case 'string': {
-			return true;
-		}
-		case 'ID reference':
-		case 'ID reference list':
-		case 'URI': {
-			return !!value;
-		}
-		case 'integer':
-		case 'number': {
-			return !Number.isNaN(Number.parseFloat(value));
-		}
-		case 'token':
-		case 'token list': {
-			if (enumList.length === 0) {
-				throw new Error('Need an enum list in token and token list types');
-			}
-			return enumList.includes(value.toLowerCase());
-		}
-		case 'tristate': {
-			return ['true', 'false', 'mixed'].includes(value.toLowerCase());
-		}
-		case 'true/false': {
-			return ['true', 'false'].includes(value.toLowerCase());
-		}
-		case 'true/false/undefined': {
-			return ['true', 'false', 'undefined'].includes(value.toLowerCase());
-		}
-	}
 }

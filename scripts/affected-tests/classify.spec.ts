@@ -1,5 +1,8 @@
 import type { Change, Probe } from './classify.ts';
 
+import { readdirSync, readFileSync } from 'node:fs';
+import nodePath from 'node:path';
+
 import { describe, expect, test } from 'vitest';
 
 import { plan } from './classify.ts';
@@ -10,6 +13,11 @@ const files: Record<string, string> = {
 	'packages/@markuplint/rules/src/attr-order/index.spec.ts': "import { mlRuleTest } from 'markuplint';",
 	'packages/@markuplint/rules/src/vue.spec.ts': "const vue = { parser: { '.*': '@markuplint/vue-parser' } };",
 	'packages/@markuplint/rules/src/other.spec.ts': '',
+	// Reads the sources of its package with `fs`, so no import of any spec reaches the code it checks
+	'packages/@markuplint/rules/src/ja-locale-coverage.spec.ts': "import { glob } from '@markuplint/test-tools';",
+	'packages/@markuplint/language-server/src/ja-locale-coverage.spec.ts':
+		"import { glob } from '@markuplint/test-tools';",
+	'packages/@markuplint/rules/src/test-ids.spec.ts': "import { readdirSync } from 'node:fs';",
 	'packages/@markuplint/rules/src/multi-pass-fix.spec.ts': "const child = spawnSync('node', []);",
 	'packages/@markuplint/shared/src/errors/runtime.spec.ts': "import { execFile } from 'node:child_process';",
 	'packages/@markuplint/vue-parser/src/index.spec.ts': '',
@@ -91,6 +99,26 @@ describe('a file that can change any spec', () => {
 	])('%s makes the plan full', path => {
 		expect(plan([modified(path)], probe).mode).toBe('full');
 	});
+
+	test('every module under scripts/ that a vitest config imports, directly or not, makes the plan full', () => {
+		const root = nodePath.resolve(import.meta.dirname, '../..');
+		const relativeImports = (file: string) =>
+			[...readFileSync(nodePath.join(root, file), 'utf8').matchAll(/from '(\.{1,2}\/[^']+)'/g)].map(m =>
+				nodePath.posix.join(nodePath.posix.dirname(file), m[1] ?? ''),
+			);
+		const modules = new Set<string>();
+		const queue = readdirSync(root)
+			.filter(name => /^vitest[^/]*\.config\.ts$/.test(name))
+			.flatMap(relativeImports);
+		for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+			if (file.startsWith('scripts/') && !modules.has(file)) {
+				modules.add(file);
+				queue.push(...relativeImports(file));
+			}
+		}
+		expect(modules.size).toBeGreaterThan(0);
+		expect([...modules].filter(module => plan([modified(module)], probe).mode !== 'full')).toStrictEqual([]);
+	});
 });
 
 // `crates/` is a directory of the v6 line, which no rule is written for: that it makes the plan
@@ -104,30 +132,98 @@ describe('a file that no rule recognises', () => {
 	);
 });
 
-describe('a file that no spec reads', () => {
-	test.each([
-		'.claude/skills/git/SKILL.md',
-		'.github/workflows/website.yml',
-		'.github/workflows/nightly.yml',
-		'website/src/pages/index.tsx',
-		'CLAUDE.md',
-		'.oxlintrc.json',
-		'.oxfmtrc.json',
-		'.textlintrc.json',
-		'.husky/pre-commit',
-		'.vscode/settings.json',
-		'skills/markuplint/SKILL.md',
-		'vscode/src/extension.ts',
-		'LICENSE',
-		'.gitignore',
-		'renovate.json5',
-		'packages/@markuplint/ml-core/CHANGELOG.md',
-		'packages/@markuplint/ml-core/README.md',
-		'packages/@markuplint/ml-core/CLAUDE.md',
-		'scripts/spec-citations/spec-citations.lock.json',
-	])('%s selects nothing, not even the specs that spawn a process', path => {
-		expect(affected(modified(path))).toStrictEqual([]);
+/** The spec that holds every workflow to starting Vitest through `yarn`. */
+const WORKFLOW_INVOCATION_SPEC = 'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts';
+const WORKFLOW_YARN_SETUP_SPEC = 'packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts';
+const WORKFLOW_NX_CACHE_SPEC = 'packages/@markuplint/test-tools/src/workflow-nx-cache.spec.ts';
+
+/** The spec that checks the sandboxes' manifests and the step of `nightly.yml` that writes their pnpm overrides. */
+const ISOLATED_ENV_MANIFESTS_SPEC = 'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts';
+
+const RELEASE_LINES_SPEC = 'scripts/release-lines/consistency.spec.ts';
+
+/** What every workflow selects: the specs that read every workflow, and the release-line check. */
+const EVERY_WORKFLOW = [WORKFLOW_NX_CACHE_SPEC, WORKFLOW_INVOCATION_SPEC, WORKFLOW_YARN_SETUP_SPEC, RELEASE_LINES_SPEC];
+
+describe('a file that no spec runs by itself', () => {
+	test.each<[string, string[]]>([
+		['.claude/skills/git/SKILL.md', []],
+		['.github/workflows/website.yml', EVERY_WORKFLOW],
+		['.github/workflows/nightly.yml', [ISOLATED_ENV_MANIFESTS_SPEC, ...EVERY_WORKFLOW]],
+		['website/src/pages/index.tsx', []],
+		['CLAUDE.md', [RELEASE_LINES_SPEC]],
+		['.oxlintrc.json', []],
+		['.oxfmtrc.json', []],
+		['.textlintrc.json', []],
+		['.husky/pre-commit', [RELEASE_LINES_SPEC]],
+		['.vscode/settings.json', []],
+		['skills/markuplint/SKILL.md', []],
+		['vscode/src/extension.ts', []],
+		['LICENSE', []],
+		['.gitignore', []],
+		['renovate.json5', []],
+		['packages/@markuplint/ml-core/CHANGELOG.md', []],
+		['packages/@markuplint/ml-core/README.md', []],
+		['packages/@markuplint/ml-core/CLAUDE.md', []],
+		['scripts/spec-citations/spec-citations.lock.json', []],
+	])('%s selects only the specs that read it, not even the specs that spawn a process', (path, specs) => {
+		expect(affected(modified(path)).toSorted()).toStrictEqual(specs.toSorted());
 	});
+
+	test.each<[string, string[]]>([
+		['.github/renovate.json', [WORKFLOW_YARN_SETUP_SPEC, RELEASE_LINES_SPEC]],
+		['.github/labeler.yml', [RELEASE_LINES_SPEC]],
+		['SECURITY.md', [RELEASE_LINES_SPEC]],
+		['website/community/support-policy.mdx', [RELEASE_LINES_SPEC]],
+	])('%s selects the release-line check', (path, specs) => {
+		expect(affected(modified(path)).toSorted()).toStrictEqual(specs.toSorted());
+	});
+});
+
+describe('a file that more than one row of the root inputs names', () => {
+	test('.github/workflows/spec-citation-watch.yml selects the release-line check, the spec that reads its job and the workflow check', () => {
+		expect(affected(modified('.github/workflows/spec-citation-watch.yml')).toSorted()).toStrictEqual([
+			WORKFLOW_NX_CACHE_SPEC,
+			WORKFLOW_INVOCATION_SPEC,
+			WORKFLOW_YARN_SETUP_SPEC,
+			'scripts/release-lines/consistency.spec.ts',
+			'scripts/spec-citations/index-check.spec.ts',
+		]);
+	});
+});
+
+describe('a workflow', () => {
+	test.each(['.github/workflows/publish.yml', '.github/workflows/new.yaml'])(
+		'%s selects the spec that holds every workflow to starting Vitest through yarn',
+		path => {
+			expect(affected(modified(path))).toContain(WORKFLOW_INVOCATION_SPEC);
+		},
+	);
+
+	test.each(['.github/workflows/publish.yml', '.github/workflows/new.yaml'])(
+		'%s selects the spec that holds every workflow to getting Yarn through the setup-yarn action',
+		path => {
+			expect(affected(modified(path))).toContain(WORKFLOW_YARN_SETUP_SPEC);
+		},
+	);
+
+	test.each(['.github/workflows/publish.yml', '.github/workflows/new.yaml'])(
+		'%s selects the spec that holds a workflow that caches Nx to telling Nx where the cache is',
+		path => {
+			expect(affected(modified(path))).toContain(WORKFLOW_NX_CACHE_SPEC);
+		},
+	);
+
+	test('.github/actions/setup-yarn/action.yml selects only the spec that holds the workflows to it', () => {
+		expect(affected(modified('.github/actions/setup-yarn/action.yml'))).toStrictEqual([WORKFLOW_YARN_SETUP_SPEC]);
+	});
+
+	test.each(['.github/workflows/README.md', '.github/workflows/nested/x.yml', '.github/ISSUE_TEMPLATE/x.md'])(
+		'%s does not select it',
+		path => {
+			expect(affected(modified(path))).not.toContain(WORKFLOW_INVOCATION_SPEC);
+		},
+	);
 });
 
 describe('a source file of a package', () => {
@@ -159,6 +255,61 @@ describe('a source file of a package', () => {
 	});
 });
 
+describe('the locale guard of a package', () => {
+	test('runs for a source file of its package, with or without a build output, as it reads the sources with `fs`', () => {
+		expect(affected(modified('packages/@markuplint/rules/src/attr-order/index.ts'))).toContain(
+			'packages/@markuplint/rules/src/ja-locale-coverage.spec.ts',
+		);
+		expect(affected(modified('packages/@markuplint/language-server/src/server/new-file.ts'))).toContain(
+			'packages/@markuplint/language-server/src/ja-locale-coverage.spec.ts',
+		);
+	});
+
+	test('runs for the locale file of its package, which it reads, as for any file that is not source', () => {
+		expect(affected(modified('packages/@markuplint/language-server/locales/ja.json'))).toContain(
+			'packages/@markuplint/language-server/src/ja-locale-coverage.spec.ts',
+		);
+	});
+
+	test('does not run for a source file of another package', () => {
+		expect(affected(modified('packages/@markuplint/ml-core/src/a.ts'))).not.toContain(
+			'packages/@markuplint/rules/src/ja-locale-coverage.spec.ts',
+		);
+	});
+});
+
+describe('the test ID guard of the rules', () => {
+	test('runs for a spec or a source file of the rules, as it reads every spec with `fs`', () => {
+		expect(affected(modified('packages/@markuplint/rules/src/attr-order/index.spec.ts'))).toContain(
+			'packages/@markuplint/rules/src/test-ids.spec.ts',
+		);
+		expect(affected(modified('packages/@markuplint/rules/src/index.ts'))).toContain(
+			'packages/@markuplint/rules/src/test-ids.spec.ts',
+		);
+	});
+
+	test('runs for a spec of the rules that was deleted, which may have taken a test with it', () => {
+		expect(affected({ status: 'D', path: 'packages/@markuplint/rules/src/attr-order/index.spec.ts' })).toContain(
+			'packages/@markuplint/rules/src/test-ids.spec.ts',
+		);
+	});
+
+	test('runs with the whole package for a file that is not source', () => {
+		expect(affected(modified('packages/@markuplint/rules/src/attr-order/fixture.html'))).toContain(
+			'packages/@markuplint/rules/src/test-ids.spec.ts',
+		);
+	});
+
+	test('does not run for a source file or a spec of another package, which has no such guard', () => {
+		expect(affected(modified('packages/@markuplint/ml-core/src/a.ts'))).not.toContain(
+			'packages/@markuplint/rules/src/test-ids.spec.ts',
+		);
+		expect(affected(modified('packages/@markuplint/ml-core/src/a.spec.ts'))).not.toContain(
+			'packages/@markuplint/rules/src/test-ids.spec.ts',
+		);
+	});
+});
+
 describe('a file of a package that is not source', () => {
 	test('runs every spec of the package', () => {
 		const targets = affected(modified('packages/@markuplint/ml-core/fixtures/x.html'));
@@ -177,6 +328,19 @@ describe('a file of a package that is not source', () => {
 	test('a Markdown file of create-rule runs its specs, as they read the scaffold', () => {
 		const targets = affected(modified('packages/@markuplint/create-rule/scaffold/core/README.md'));
 		expect(targets).toContain('packages/@markuplint/create-rule/src/transfer.spec.ts');
+	});
+
+	test('the README of markuplint runs the spec that keeps its `--help` copy, and nothing else', () => {
+		const readmeSpec = 'packages/markuplint/src/cli/readme-help.spec.ts';
+		const withReadmeSpec: Probe = {
+			...probe,
+			specs: [...probe.specs, readmeSpec],
+			read: path => (path === readmeSpec ? '' : probe.read(path)),
+		};
+		expect(plan([modified('packages/markuplint/README.md')], withReadmeSpec)).toStrictEqual({
+			mode: 'affected',
+			targets: [readmeSpec],
+		});
 	});
 
 	test('a Markdown file of another package selects nothing', () => {

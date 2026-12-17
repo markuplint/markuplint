@@ -3,6 +3,60 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+**Note:** Version bump only for package @markuplint/language-server
+
+
+
+
+
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+**Note:** Version bump only for package @markuplint/language-server
+
+
+
+
+
+# [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
+
+**Note:** Version bump only for package @markuplint/language-server
+
+
+
+
+
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **language-server:** mark a required ARIA property in the hover when the author has to write it ([dad787a](https://github.com/markuplint/markuplint/commit/dad787a62239698e622997233403dfc6210a7da6))
+
+
+## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
+
+**Note:** Version bump only for package @markuplint/language-server
+
+
+
+
+
+# [5.6.0](https://github.com/markuplint/markuplint/compare/v5.5.0...v5.6.0) (2026-11-12)
+
+### Bug Fixes
+
+* **language-server:** hover the element under the cursor ([91ebb1a](https://github.com/markuplint/markuplint/commit/91ebb1ae4e35a1484793267d74dcca9bcea3bc5d))
+* **language-server:** join the sentences of a notice with the Japanese full stop ([95bc29f](https://github.com/markuplint/markuplint/commit/95bc29f2bd3d0ad4ee7929161e5c66b99d7cb854))
+
+
+# [5.5.0](https://github.com/markuplint/markuplint/compare/v5.4.0...v5.5.0) (2026-11-10)
+
+### Bug Fixes
+
+* **language-server:** tell how to install pretenders when the bundled markuplint needs it ([b15315a](https://github.com/markuplint/markuplint/commit/b15315a2e6c06cd9628927bf0729d0ed81da27f0))
+
+
 # [5.4.0](https://github.com/markuplint/markuplint/compare/v5.3.0...v5.4.0) (2026-10-29)
 
 **Note:** Version bump only for package @markuplint/language-server

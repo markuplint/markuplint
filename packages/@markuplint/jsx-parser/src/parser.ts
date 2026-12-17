@@ -12,7 +12,7 @@ type State = {
 };
 
 /**
- * ECMAScript `IdentifierStart`, as `JSXIdentifier` starts (https://facebook.github.io/jsx/#prod-JSXIdentifier).
+ * ECMAScript `IdentifierStart`, as `JSXIdentifier` starts (https://react.github.io/jsx/#prod-JSXIdentifier).
  * `@markuplint/mdx-parser` has the same constant: keep the two in step.
  */
 const JSX_IDENTIFIER_START = /^[\p{ID_Start}$_]/u;
@@ -37,6 +37,13 @@ class JSXParser extends Parser<JSXNode, State> {
 				tagNameCaseSensitive: true,
 				attrNameCaseSensitive: true,
 				attrNameRoute: 'dom-api',
+				// The attributes are the props object of the element, where a later key replaces an earlier one
+				duplicateAttrPrecedence: 'last',
+				// A string attribute is decoded by the rules of JSX
+				attrValueDecoding: 'jsx',
+				// React makes an element in the namespace of its parent, and one in `foreignObject` in the HTML namespace
+				// @see https://github.com/facebook/react/blob/main/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js#getChildHostContextProd
+				integrationPoints: 'foreign-object',
 			},
 			{
 				comments: [],
@@ -154,6 +161,12 @@ class JSXParser extends Parser<JSXNode, State> {
 
 				for (const node of nodes) {
 					this.#parentIdMap.set(node, originNode.__parentId ?? null);
+					// JSX decodes the character references of its text by its own rules (the XHTML set, with a
+					// semicolon), which `value` of typescript-estree has. `visitText` without searching for tags
+					// makes one text node of the token, so the value is the data of that node.
+					if (node.type === 'text') {
+						Object.assign(node, { data: originNode.value });
+					}
 				}
 
 				return nodes;
@@ -204,6 +217,9 @@ class JSXParser extends Parser<JSXNode, State> {
 					originNode.children,
 					{
 						namelessFragment: true,
+						// `<React.Fragment>` and `<Fragment>` are the long forms of `<>`: React renders no element for them
+						// @see https://react.dev/reference/react/Fragment
+						overwriteProps: /^(?:React\.)?Fragment$/.test(nodeName) ? { isFragment: true } : undefined,
 						createEndTagToken: () => {
 							const closeTag = isFragment ? originNode.closingFragment : originNode.closingElement;
 
@@ -315,8 +331,9 @@ class JSXParser extends Parser<JSXNode, State> {
 		return attr;
 	}
 
-	parseCodeFragment(token: ChildToken) {
+	parseCodeFragment(token: ChildToken, options?: Parameters<Parser<JSXNode, State>['parseCodeFragment']>[1]) {
 		return super.parseCodeFragment(token, {
+			...options,
 			namelessFragment: true,
 		});
 	}
@@ -340,7 +357,7 @@ class JSXParser extends Parser<JSXNode, State> {
 	 * script, not only an ASCII letter. The tag scanner of `@markuplint/parser-utils` reads a tag
 	 * only after this says so, so `<$Ui>`, `<_Ui>` and `<Éa>` are elements named as written.
 	 *
-	 * @see https://facebook.github.io/jsx/#prod-JSXIdentifier
+	 * @see https://react.github.io/jsx/#prod-JSXIdentifier
 	 */
 	isTagNameStart(char: string): boolean {
 		return JSX_IDENTIFIER_START.test(char);
@@ -358,7 +375,7 @@ class JSXParser extends Parser<JSXNode, State> {
 	 * Kept in step with `@markuplint/mdx-parser`, which has the same rule.
 	 *
 	 * @see https://www.typescriptlang.org/docs/handbook/jsx.html#intrinsic-elements
-	 * @see https://facebook.github.io/jsx/#prod-JSXIdentifier
+	 * @see https://react.github.io/jsx/#prod-JSXIdentifier
 	 */
 	isComponentName(name: string): boolean {
 		if (isPotentialCustomElementName(name)) {

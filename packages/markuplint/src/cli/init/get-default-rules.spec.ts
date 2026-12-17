@@ -73,6 +73,10 @@ test('default-rules', () => {
 			category: 'structure',
 			defaultValue: false,
 		},
+		'heading-levels-match-aria': {
+			category: 'a11y',
+			defaultValue: false,
+		},
 		'no-skipped-heading-level': {
 			category: 'a11y',
 			defaultValue: true,
@@ -438,6 +442,18 @@ test('default-rules', () => {
 			defaultValue: true,
 		},
 		'no-aria-hidden-on-hidden-until-found': {
+			category: 'a11y',
+			defaultValue: true,
+		},
+		'no-aria-owns-on-presentational-children': {
+			category: 'a11y',
+			defaultValue: true,
+		},
+		'no-circular-aria-owns': {
+			category: 'a11y',
+			defaultValue: true,
+		},
+		'no-duplicate-aria-owns': {
 			category: 'a11y',
 			defaultValue: true,
 		},

@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/struct.html#DefsElement
+// https://w3c.github.io/svgwg/svg2-draft/struct.html#DefsElement
 // https://www.w3.org/TR/svg-aam/#role-map-defs
 {
 	"contentModel": {
@@ -28,7 +28,21 @@
 	},
 	"globalAttrs": {
 		"#GlobalEventAttrs": true,
-		"#SVGCoreAttrs": ["id", "tabindex", "autofocus", "lang", "xml:space", "class", "style"],
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
 		"#SVGPresentationAttrs": [
 			"alignment-baseline",
 			"baseline-shift",

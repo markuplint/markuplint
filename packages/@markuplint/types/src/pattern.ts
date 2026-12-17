@@ -1,6 +1,8 @@
 import type { Pattern, Result } from './types.js';
 import type { ReadonlyDeep } from 'type-fest';
 
+import { regexParser } from '@markuplint/shared';
+
 /**
  * Validates a string value against a pattern type definition.
  * The pattern can be either a regular expression literal in the form
@@ -12,11 +14,9 @@ import type { ReadonlyDeep } from 'type-fest';
  */
 
 export function checkPattern(value: string, type: ReadonlyDeep<Pattern>): Result {
-	const regexMatch = type.pattern.match(/^\/(.*)\/([gim])*$/);
-	if (regexMatch && regexMatch[1]) {
-		const re = regexMatch[1];
-		const flag = regexMatch[2];
-		if (new RegExp(re, flag).test(value)) {
+	const re = regexParser(type.pattern);
+	if (re) {
+		if (re.test(value)) {
 			return { matched: true };
 		}
 	} else if (value === type.pattern) {

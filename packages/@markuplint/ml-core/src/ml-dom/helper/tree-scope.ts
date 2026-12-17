@@ -4,7 +4,6 @@ import type { MLNode } from '../node/node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { isPotentialCustomElementName } from '@markuplint/parser-utils';
-import { decodeEntities } from '@markuplint/shared';
 
 /**
  * @module
@@ -18,7 +17,7 @@ import { decodeEntities } from '@markuplint/shared';
  * the tree: the queries of `MLParentNode`, `getRootNode()`, `treeParentElement`, the selector
  * engine and `contains()` stop at it. `parentNode` / `parentElement` do not: the content
  * model of a `template` element is validated against the elements that the syntax tree puts
- * in it, so they stay the syntactical ones. The algorithms of `@markuplint/ml-spec` walk up
+ * in it, so they go on to the `template` element. The algorithms of `@markuplint/ml-spec` walk up
  * with `getTreeParentElement` / `getComposedParentElement`, which read `getRootNode()`, so the
  * boundary made here is the boundary they stop at.
  *
@@ -27,7 +26,7 @@ import { decodeEntities } from '@markuplint/shared';
  * @see https://html.spec.whatwg.org/multipage/scripting.html#the-template-element
  */
 
-const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+export const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 
 /**
  * Whether a declarative shadow root is attached to the parent element of a `template` element.
@@ -35,7 +34,8 @@ const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
  * - `attached`: it is. The `template` element is in no tree, and its content is the shadow root.
  * - `not-attached`: it is not. The `template` element is an ordinary one of the tree it is in.
  * - `unknown`: the markup alone does not tell. The parent element is not in the file (the template is at
- *   the top of a partial), is a component, or `shadowrootmode` is a dynamic value. markuplint does not
+ *   the top of a partial), is a component, is a pretended component that drops its children or puts
+ *   them in a slot wrapper, or `shadowrootmode` is a dynamic value. markuplint does not
  *   decide what it cannot decide, as it does with a dynamic value elsewhere: the element is treated as
  *   in no tree, so its own id is not counted and the references of it are not reported.
  */
@@ -70,13 +70,16 @@ const SHADOW_HOST_NAMES: ReadonlySet<string> = new Set([
 /**
  * Whether `node` is skipped when the parent of a `template` element is looked for: what the
  * template engine or the framework renders away (a block of a template language, a fragment of
- * JSX, a `template` with a directive such as `v-if`) leaves its children to the next element
+ * JSX, a `template` that Vue renders away for `v-if`) leaves its children to the next element
  * above.
+ *
+ * {@link isRenderedAwayElement} decides it of an element, for the walks up the ancestors of
+ * `@markuplint/ml-spec` and the rules as well (`MLElement#isRenderedAway`): there is one definition.
  *
  * @param node - A node of the syntax tree
  * @returns `true` if the node is not an element of the output
  */
-function isTransparent<T extends RuleConfigValue, O extends PlainData>(
+export function isTransparent<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLNode<T, O>,
 ): boolean {
@@ -86,18 +89,41 @@ function isTransparent<T extends RuleConfigValue, O extends PlainData>(
 	if (node.isFragment) {
 		return true;
 	}
-	return node.is(node.ELEMENT_NODE) && hasDirectiveTemplate(node);
+	return node.is(node.ELEMENT_NODE) && isRenderedAwayElement(node);
+}
+
+/**
+ * Whether the framework or the template engine renders an element away and renders its children in its
+ * place (`MLElement#isRenderedAway`): a fragment, and a `template` that the parser says is rendered away
+ * (`MLASTElement#renderedAway`, which holds without the spec of the framework), or, for a parser that does
+ * not say, one with a directive that the spec resolves ({@link hasDirectiveTemplate}).
+ *
+ * A parser that says is believed over the attributes: Vue renders `<template v-if>` away but leaves
+ * `<template v-show>` a `template` element, which {@link hasDirectiveTemplate} cannot tell apart.
+ *
+ * @param el - An element
+ * @returns `true` if the output has no element for it
+ */
+export function isRenderedAwayElement<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+): boolean {
+	if (el.isFragment) {
+		return true;
+	}
+	return el.renderedAway ?? hasDirectiveTemplate(el);
 }
 
 /**
  * Whether the element is a `template` that has a directive of a template engine (Vue's `v-if`,
  * `v-for`, `v-slot`). The engine renders its children in place of it and drops it, so it is not
- * an HTML `template` element.
+ * an HTML `template` element. It is what {@link isRenderedAwayElement} asks for a parser that does not say
+ * (`MLASTElement#renderedAway`): it cannot tell Vue's `v-show` from `v-if`.
  *
  * @param el - An element
  * @returns `true` if it is such a `template`
  */
-function hasDirectiveTemplate<T extends RuleConfigValue, O extends PlainData>(
+export function hasDirectiveTemplate<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<T, O>,
 ): boolean {
@@ -105,7 +131,8 @@ function hasDirectiveTemplate<T extends RuleConfigValue, O extends PlainData>(
 		return false;
 	}
 	for (const attr of el.attributes) {
-		if (attr.isDirective) {
+		// A spread attribute (`{...props}`) sets attributes of the element, which stays
+		if (attr.isDirective && attr.localName !== '#spread') {
 			return true;
 		}
 	}
@@ -116,8 +143,9 @@ function hasDirectiveTemplate<T extends RuleConfigValue, O extends PlainData>(
  * Whether the element is an HTML `template` element, which holds its children in `content`, a tree
  * of its own.
  *
- * It is not when the element is a fragment, has a directive of a template engine, or the
- * framework puts the children in the element itself (`templateContent: 'in-place'` of the spec).
+ * It is not when the element is a fragment, is rendered away ({@link isRenderedAwayElement}), or the
+ * framework puts the children in the element itself (`templateContent: 'in-place'` of the spec, or of
+ * the parser when the spec says nothing).
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -131,10 +159,12 @@ export function isHTMLTemplateElement<T extends RuleConfigValue, O extends Plain
 	if (el.isFragment || el.localName !== 'template' || el.namespaceURI !== HTML_NAMESPACE) {
 		return false;
 	}
-	if (el.ownerMLDocument.specs.templateContent === 'in-place') {
+	// What the spec says wins over what the parser declares
+	const document = el.ownerMLDocument;
+	if ((document.specs.templateContent ?? document.templateContent) === 'in-place') {
 		return false;
 	}
-	return !hasDirectiveTemplate(el);
+	return !isRenderedAwayElement(el);
 }
 
 /**
@@ -183,16 +213,17 @@ export function getDeclarativeShadowRootMode<T extends RuleConfigValue, O extend
 
 /**
  * The element that the HTML parser makes the shadow host of a `template` element: its parent in
- * the output, where what the engine renders away (see {@link isTransparent}) is skipped.
+ * the output, where what the engine renders away (see {@link isTransparent}) is skipped. It is the
+ * parent in the output of any node, so it is the host a light child is a child of.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
- * @param template - A `template` element
- * @returns The element, or `null` when the file has none above the template
+ * @param template - A `template` element, or any node whose parent in the output is wanted
+ * @returns The element, or `null` when the file has none above the node
  */
 export function getShadowHost<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	template: MLElement<T, O>,
+	template: MLNode<T, O>,
 ): MLElement<T, O> | null {
 	let node = template.syntacticalParentNode;
 	while (node) {
@@ -227,6 +258,30 @@ function canBeShadowHost<T extends RuleConfigValue, O extends PlainData>(
 	}
 	const name = host.localName;
 	return SHADOW_HOST_NAMES.has(name) || isPotentialCustomElementName(name);
+}
+
+/**
+ * Whether the children written in `host` are its children in the output, so that a `template`
+ * among them is parsed in it. A pretended component renders them in the element it pretends to
+ * be only when it neither drops them (`slots: null`) nor puts them in a slot wrapper; a custom
+ * element keeps them in its light DOM. This is the same placement as the rendered parent
+ * `MLElement` gives a child for its namespace.
+ *
+ * @param host - The parent element of a `template` element
+ * @returns `false` when the component places the children elsewhere or not at all
+ */
+function rendersChildrenInItself<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	host: MLElement<T, O>,
+): boolean {
+	const context = host.pretenderContext;
+	if (context?.type !== 'pretender' || host.elementType === 'web-component') {
+		return true;
+	}
+	if (context.as.childNodes.length === 0) {
+		return false;
+	}
+	return !context.slotContent || context.slotContent.wrapper === context.as;
 }
 
 /**
@@ -286,7 +341,7 @@ export function getDeclarativeShadowRootAttachment<T extends RuleConfigValue, O 
 		return 'not-attached';
 	}
 	const host = getShadowHost(template);
-	if (!host) {
+	if (!host || !rendersChildrenInItself(host)) {
 		return 'unknown';
 	}
 	const hostCheck = canBeShadowHost(host);
@@ -334,15 +389,13 @@ export function getShadowRootTemplate<T extends RuleConfigValue, O extends Plain
 }
 
 /**
- * The string that the DOM has for an attribute: the value with the character references in the markup
- * resolved, so that `a&#x62;` is `ab`. A value that is written as code is a string already, with no
- * character reference in it.
+ * The string that the DOM has for an attribute: its value (`MLAttr#value`, with the character references of the
+ * markup decoded, so that `a&#x62;` is `ab`), or null when it is not known.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param attr - An attribute, or `null` for one that is missing
- * @param value - A part of the value of the attribute as it is written (one token of a list), which the
- *   attribute decides on whether it has a character reference; the whole value by default
+ * @param value - A part of the value of the attribute (one token of a list); the whole value by default
  * @returns The string, or `null` when the attribute is missing, a directive, or its value is not known
  *   until it is rendered (a dynamic value)
  * @see https://html.spec.whatwg.org/multipage/dom.html#the-id-attribute
@@ -355,6 +408,6 @@ export function getDOMValue<T extends RuleConfigValue, O extends PlainData>(
 	if (!attr || attr.isDynamicValue || attr.isDirective) {
 		return null;
 	}
-	const written = value ?? attr.value;
-	return attr.isExpressionValue ? written : decodeEntities(written);
+	// `MLAttr#value` is the value the DOM has (its character references decoded)
+	return value ?? attr.value;
 }

@@ -4,6 +4,10 @@ import type { ComputedRole } from '@markuplint/ml-spec';
 
 import { ARIA_RECOMMENDED_VERSION, ariaSpecs } from '@markuplint/ml-spec';
 
+import { mayMatchContextRole } from '../../helpers.js';
+import { noTranslate } from '../../no-translate.js';
+import { asciiLowerCase } from '@markuplint/shared';
+
 /**
  * Checks whether an element with an explicit role satisfies its
  * "Required Accessibility Parent Role" (called "Required Context Role" in ARIA 1.2).
@@ -54,7 +58,7 @@ export const checkingRequiredAccessibilityParentRole: ElementChecker<
 		const { roles } = ariaSpecs(el.ownerMLDocument.specs, ariaVersion);
 
 		for (const token of roleAttr.tokenList?.allTokens() ?? []) {
-			const roleSpec = roles.find(r => r.name === token.raw);
+			const roleSpec = roles.find(r => r.name === asciiLowerCase(token.value));
 			if (!roleSpec) {
 				continue;
 			}
@@ -64,6 +68,10 @@ export const checkingRequiredAccessibilityParentRole: ElementChecker<
 			// the generator changes the field name in the future.
 			const parentRoles = roleSpec.requiredContextRole ?? roleSpec.requiredAccessibilityParentRole;
 			if (parentRoles && parentRoles.length > 0) {
+				// An ancestor whose role is not known until it is rendered may be the one that is required
+				if (mayMatchContextRole(el, parentRoles, el.ownerMLDocument.specs, ariaVersion)) {
+					return;
+				}
 				return {
 					scope: token,
 					message: t(
@@ -72,7 +80,7 @@ export const checkingRequiredAccessibilityParentRole: ElementChecker<
 						parentRoles.length === 1 && parentRoles[0]
 							? t('an accessibility parent with the "{0*}" {1}', parentRoles[0], 'role')
 							: t('an accessibility parent with one of the {0}', 'roles') +
-									`: ${t(parentRoles as string[])}`,
+									`: ${t((parentRoles as string[]).map(noTranslate))}`,
 					),
 				};
 			}

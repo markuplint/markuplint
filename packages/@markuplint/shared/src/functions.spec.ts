@@ -1,11 +1,20 @@
-import { test, expect } from 'vitest';
+import { describe, test, expect } from 'vitest';
 
+import { InvalidRegexLiteralError, isFatalError } from './errors/index.js';
 import {
 	toNoEmptyStringArrayFromStringOrArray,
+	decodeAttrValue,
 	decodeEntities,
 	branchesToPatterns,
 	regexParser,
 	asciiLowerCase,
+	splitOnAsciiWhitespace,
+	trimAsciiWhitespace,
+	hasText,
+	isValidInteger,
+	isValidFloatingPointNumber,
+	parseDimensionValue,
+	parseFloatingPointNumberValue,
 } from './functions.js';
 
 test('toArrayFromStringOrArray', () => {
@@ -23,6 +32,18 @@ test('decodeEntities', () => {
 	expect(decodeEntities('&#8227;')).toBe('\u2023');
 	expect(decodeEntities('&#8259;')).toBe('\u2043');
 	expect(decodeEntities('&hybull;')).toBe('\u2043');
+});
+
+test.each([
+	['&#xD800;', '\uFFFD'],
+	['&#55296;', '\uFFFD'],
+	['&#xdfff;', '\uFFFD'],
+	['&#57343;', '\uFFFD'],
+	['&#xD7FF;', '\uD7FF'],
+	['&#xE000;', '\uE000'],
+	['&#x1F600;', '\u{1F600}'],
+])('decodeEntities makes U+FFFD of a reference to a surrogate, as the tokenizer does: %j', (text, decoded) => {
+	expect(decodeEntities(text)).toBe(decoded);
 });
 
 test('branchesToPatterns', () => {
@@ -102,6 +123,30 @@ test('regexParser', () => {
 	expect(regexParser(' // ')).toBeNull();
 });
 
+test('regexParser reads the v flag, takes a letter that is not a flag for a plain string, and throws for what RegExp rejects', () => {
+	expect(regexParser('/[a-z]/v')!.flags).toBe('v');
+	expect(regexParser('/[a-z]/dgimsy')!.flags).toBe('dgimsy');
+	expect(regexParser('/a/x')).toBeNull();
+	expect(regexParser('/a/I')).toBeNull();
+	expect(() => regexParser('/a/gg')).toThrow(InvalidRegexLiteralError);
+	expect(() => regexParser('/a/uv')).toThrow(InvalidRegexLiteralError);
+	expect(() => regexParser('/[/')).toThrow(InvalidRegexLiteralError);
+});
+
+test('regexParser throws an error that is not fatal, and names the literal and the reason', () => {
+	let thrown: unknown;
+	try {
+		regexParser('/[/');
+	} catch (error) {
+		thrown = error;
+	}
+	expect(thrown).toBeInstanceOf(InvalidRegexLiteralError);
+	expect(isFatalError(thrown)).toBe(false);
+	expect((thrown as InvalidRegexLiteralError).literal).toBe('/[/');
+	expect((thrown as InvalidRegexLiteralError).message).toMatch(/^Invalid regular expression literal "\/\[\/": /);
+	expect((thrown as InvalidRegexLiteralError).cause).toBeInstanceOf(SyntaxError);
+});
+
 test('asciiLowerCase', () => {
 	expect(asciiLowerCase('ARIA-Label')).toBe('aria-label');
 	expect(asciiLowerCase('viewBox')).toBe('viewbox');
@@ -112,4 +157,183 @@ test('asciiLowerCase', () => {
 	const kelvin = String.fromCodePoint(8490);
 	expect(asciiLowerCase(`x-${kelvin}`)).toBe(`x-${kelvin}`);
 	expect(asciiLowerCase('\u00C9A')).toBe('\u00C9a');
+});
+
+test('splitOnAsciiWhitespace', () => {
+	expect(splitOnAsciiWhitespace('a b')).toStrictEqual(['a', 'b']);
+	expect(splitOnAsciiWhitespace(' \t\n\f\r a \t\n\f\r b \t\n\f\r ')).toStrictEqual(['a', 'b']);
+	expect(splitOnAsciiWhitespace('')).toStrictEqual([]);
+	expect(splitOnAsciiWhitespace(' \t ')).toStrictEqual([]);
+	// U+000B (vertical tab) is not ASCII white space
+	expect(splitOnAsciiWhitespace('a\u000Bb')).toStrictEqual(['a\u000Bb']);
+	// Only the five ASCII white space characters separate: U+00A0, U+2028 and U+FEFF stay in a token
+	expect(splitOnAsciiWhitespace('a\u00A0b c')).toStrictEqual(['a\u00A0b', 'c']);
+	expect(splitOnAsciiWhitespace('\u00A0a\u2028 \uFEFFb')).toStrictEqual(['\u00A0a\u2028', '\uFEFFb']);
+});
+
+test('trimAsciiWhitespace', () => {
+	const nbsp = String.fromCodePoint(160);
+	expect(trimAsciiWhitespace(' \t\n\f\ra b\r\f\n\t ')).toBe('a b');
+	expect(trimAsciiWhitespace('')).toBe('');
+	// `String#trim` removes U+00A0, which is part of the value as the HTML syntax reads it
+	expect(trimAsciiWhitespace(`${nbsp}a${nbsp}`)).toBe(`${nbsp}a${nbsp}`);
+	// U+000B is removed by `String#trim`, and is not ASCII white space
+	expect(trimAsciiWhitespace('\u000Ba\u000B')).toBe('\u000Ba\u000B');
+	expect(trimAsciiWhitespace(`  a${' '.repeat(5)}b  `)).toBe(`a${' '.repeat(5)}b`);
+	expect(trimAsciiWhitespace(' \t\n\f\r ')).toBe('');
+});
+
+test('hasText', () => {
+	const nonAscii = '\u00A0\u2028\uFEFF';
+	expect(hasText(null)).toBe(false);
+	expect(hasText()).toBe(false);
+	expect(hasText('')).toBe(false);
+	expect(hasText(' \t\n\f\r ')).toBe(false);
+	expect(hasText('a')).toBe(true);
+	// `String#trim` takes these for white space, but they are characters of the value
+	expect(hasText(nonAscii)).toBe(true);
+	expect(hasText('\u000B')).toBe(true);
+});
+
+test.each(['0', '1', '-1', '05', '1234567890123456789012'])('isValidInteger: %j is valid', value => {
+	expect(isValidInteger(value)).toBe(true);
+});
+
+test.each(['', '-', '+1', '1.0', '1.', '.5', '1e2', '1a', 'a1', ' 1', '1 ', '1\n', '\u00A01', '1\u00A0', '１', '0x10'])(
+	'isValidInteger: %j is not valid',
+	value => {
+		expect(isValidInteger(value)).toBe(false);
+	},
+);
+
+test.each(['0', '1', '-1', '05', '1.5', '5.0', '.5', '-.5', '1e2', '1E+2', '1.5e-3', '.5e1'])(
+	'isValidFloatingPointNumber: %j is valid',
+	value => {
+		expect(isValidFloatingPointNumber(value)).toBe(true);
+	},
+);
+
+test.each([
+	'',
+	'-',
+	'--1',
+	'+1',
+	'1.',
+	'.',
+	'-.',
+	'1e',
+	'1e+',
+	'1e2.5',
+	'1.5.5',
+	'1a',
+	'a1',
+	' 1',
+	'1 ',
+	'1\n',
+	'\u00A01',
+	'1\u00A0',
+	'１',
+	'0x10',
+	'NaN',
+	'Infinity',
+])('isValidFloatingPointNumber: %j is not valid', value => {
+	expect(isValidFloatingPointNumber(value)).toBe(false);
+});
+
+describe('decodeAttrValue', () => {
+	test.each([
+		['a&amp;b', 'a&b'],
+		['&#116;rue', 'true'],
+		['&#x20;', ' '],
+		['&amp', '&'],
+		['&notit', '&notit'],
+		['&not=', '&not='],
+		['&not;it', '\u00ACit'],
+		['&not it', '\u00AC it'],
+		['&notin;', '\u2209'],
+		['&unknown;', '&unknown;'],
+		['&#xD800;', '\uFFFD'],
+		['a & b', 'a & b'],
+		['', ''],
+	])('decodes %j as an HTML attribute value', (raw, value) => {
+		expect(decodeAttrValue(raw).value).toBe(value);
+	});
+
+	test.each([
+		['a&amp;b', 'a&b'],
+		['&amp', '&amp'],
+		['&apos;', "'"],
+		['&NotEqualTilde;', '&NotEqualTilde;'],
+		['&#116;', 't'],
+		['&#116', '&#116'],
+		['&#X41;', '&#X41;'],
+		['&#x41;', 'A'],
+		['&#128;', '\u0080'],
+		['&#1114112;', '&#1114112;'],
+	])('decodes %j as a JSX string attribute', (raw, value) => {
+		expect(decodeAttrValue(raw, 'jsx').value).toBe(value);
+	});
+
+	test.each([
+		['a&amp;b', 'a&b'],
+		['&amp', '&amp'],
+		['&NotEqualTilde;', '\u2242\u0338'],
+		['&check;', '\u2713'],
+		['&#116', '&#116'],
+		['&#128;', '\u20AC'],
+		['&#1;', '\u0001'],
+		['&#xFFFF;', '\uFFFF'],
+		['&#xD800;', '\uFFFD'],
+		['&#x110000;', '\uFFFD'],
+		['&#0;', '\uFFFD'],
+		['&#x41;', 'A'],
+	])('decodes %j as an MDX string attribute', (raw, value) => {
+		expect(decodeAttrValue(raw, 'mdx').value).toBe(value);
+	});
+
+	test('does not decode when the language does not', () => {
+		expect(decodeAttrValue('a&amp;b', 'none').value).toBe('a&amp;b');
+	});
+
+	test('keeps where each character of the value is in the source', () => {
+		const { value, offsets } = decodeAttrValue('&#110;oopener bogus');
+		expect(value).toBe('noopener bogus');
+		expect([offsets[9], offsets[14]]).toStrictEqual([14, 19]);
+		expect([offsets[0], offsets[1]]).toStrictEqual([0, 6]);
+	});
+
+	test('maps a value without a reference to itself', () => {
+		expect(decodeAttrValue('ab')).toStrictEqual({ value: 'ab', offsets: [0, 1, 2] });
+	});
+});
+
+describe('parseFloatingPointNumberValue', () => {
+	test.each([
+		['2', 2],
+		[' 2 ', 2],
+		['\t+2', 2],
+		['2.', 2],
+		['2px', 2],
+		['-.5', -0.5],
+		['1e2', 100],
+		['\u00A02', null],
+		['', null],
+		['px', null],
+	])('reads %j as %j', (value, expected) => {
+		expect(parseFloatingPointNumberValue(value)).toBe(expected);
+	});
+});
+
+describe('parseDimensionValue', () => {
+	test.each([
+		['100', { value: 100, isPercentage: false }],
+		[' 100px', { value: 100, isPercentage: false }],
+		['50.5', { value: 50.5, isPercentage: false }],
+		['100%', { value: 100, isPercentage: true }],
+		['\u00A0100', null],
+		['-1', null],
+		['', null],
+	])('reads %j as %j', (value, expected) => {
+		expect(parseDimensionValue(value)).toStrictEqual(expected);
+	});
 });

@@ -581,6 +581,26 @@ describe('autoScan', () => {
 			});
 		});
 
+		test('a lazy component that a barrel re-exports resolves to the component it loads', async () => {
+			const uiDir = path.join(tmpDir, 'ui');
+			await mkdir(uiDir, { recursive: true });
+			await writeFile(path.join(uiDir, 'Item.tsx'), 'export default () => <div />;');
+			await writeFile(
+				path.join(uiDir, 'Lazy.tsx'),
+				"import { lazy } from 'react';\nexport const Slow = lazy(() => import('./Item'));",
+			);
+			await writeFile(path.join(uiDir, 'index.ts'), "export { Slow } from './Lazy';");
+
+			const result = await autoScan(
+				path.join(tmpDir, 'App.tsx'),
+				"import { Slow } from './ui';\nexport const App = () => <Slow><span>c</span></Slow>;",
+			);
+
+			expect(result.find(p => p.selector === 'Slow')).toMatchObject({
+				as: expect.objectContaining({ element: 'div' }),
+			});
+		});
+
 		test('the walk reaches the module behind a namespace re-export', async () => {
 			// Only the walk is checked: the pretender of `<Base.Link>` is the next test's.
 			await writeUiBarrel(tmpDir, "export * as Base from './Base';");

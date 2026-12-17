@@ -7,6 +7,7 @@ import { SVG_NAMESPACE } from '../../const/index.js';
 import { hasSvgAccessibleNameSource } from './accname/svg-helpers.js';
 import { getAttrSpecs } from '../../utils/get-attr-specs.js';
 import { getComposedParentElement } from '../dom/tree-boundary.js';
+import { getOwningParentElement } from './aria-owns.js';
 import { getExplicitRole } from './get-explicit-role.js';
 import { getImplicitRole } from './get-implicit-role.js';
 import { getNonPresentationalAncestor } from './get-non-presentational-ancestor.js';
@@ -25,7 +26,11 @@ import { mayBeFocusable } from '../html/may-be-focusable.js';
  *   so it is not included in the cache key.
  * - Recursive calls from `computeRole` (via `getNonPresentationalAncestor`,
  *   `matchesContextRole`, `isNativeContextIntact`) always traverse upward
- *   in the DOM tree, so circular references cannot occur.
+ *   in the accessibility tree: the DOM parent, or the owner that `aria-owns`
+ *   resolves (`getOwningParentElement`). Circular references cannot occur
+ *   because the ownership of `aria-owns.ts` has no cycle (it removes the
+ *   references of a cycle until none is left); a change there that keeps a
+ *   cycle makes these walks loop forever.
  * - Cache entries become stale if an element's attributes are mutated after
  *   computation. This is acceptable because markuplint operates on a static
  *   document snapshot. External consumers that use the algorithm on a live
@@ -118,6 +123,7 @@ function computeRole(
 	 * "accessibility child" and "accessibility parent", and
 	 * `matchesContextRole` additionally skips `generic` elements.
 	 *
+	 * @see https://w3c.github.io/aria/#conflict_resolution_presentation_none
 	 * @see https://w3c.github.io/aria/#scope
 	 * @see https://github.com/w3c/aria/issues/1033
 	 * @see https://github.com/w3c/aria/pull/1454
@@ -171,8 +177,7 @@ function computeRole(
 	/**
 	 * SVG: Including Elements in the Accessibility Tree
 	 *
-	 * > Many SVG elements—although rendered to the screen—
-	 * > do not have an intrinsic semantic meaning. Instead,
+	 * > Many SVG elements—although rendered to the screen—do not have an intrinsic semantic meaning. Instead,
 	 * > they represent components of the visual presentation of the document.
 	 * > To simplify the accessible representation of the document,
 	 * > these purely presentational elements should normally be omitted
@@ -192,11 +197,10 @@ function computeRole(
 	 * > - the use element
 	 * > - the grouping (g) element
 	 * > - the image element
-	 * > - the mesh element
 	 * > - text formatting elements (textPath, tspan)
 	 * > - the foreignObject element
 	 *
-	 * @see https://www.w3.org/TR/svg-aam-1.0/#include_elements
+	 * @see https://www.w3.org/TR/svg-aam/#include_elements
 	 */
 	if (
 		// It doesn't been specified a valid explicit role.
@@ -219,9 +223,11 @@ function computeRole(
 
 	/**
 	 * > If an element is focusable,
-	 * > user agents MUST ignore the presentation/none role
+	 * > user agents MUST ignore the none/presentation role
 	 * > and expose the element with its implicit role,
 	 * > in order to ensure that the element is operable.
+	 *
+	 * @see https://w3c.github.io/aria/#conflict_resolution_presentation_none
 	 *
 	 * With the issue: What does focusable or otherwise interactive mean](https://github.com/w3c/aria/issues/1192)
 	 *
@@ -371,7 +377,7 @@ function isNativeContextIntact(
 	if (!computedRole.role?.isImplicit) {
 		return false;
 	}
-	const parent = getComposedParentElement(el);
+	const parent = getOwningParentElement(el, specs, version);
 	if (!parent) {
 		return false;
 	}

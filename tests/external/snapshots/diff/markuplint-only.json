@@ -43,6 +43,13 @@
 			]
 		},
 		{
+			"path": "html-aria/author-requirements/581.html",
+			"category": "aria",
+			"ruleIds": [
+				"no-duplicate-aria-owns"
+			]
+		},
+		{
 			"path": "html-aria/combobox-autocomplete-list/div-haswarn.html",
 			"category": "aria",
 			"ruleIds": [
@@ -104,8 +111,7 @@
 			"path": "html-aria/misc/aria-labelledby-broken-idref-isvalid.html",
 			"category": "aria",
 			"ruleIds": [
-				"no-refer-to-non-existent-id",
-				"role-supports-aria-prop"
+				"no-refer-to-non-existent-id"
 			]
 		},
 		{
@@ -113,9 +119,7 @@
 			"category": "aria",
 			"ruleIds": [
 				"no-refer-to-non-existent-id",
-				"require-accessible-name",
-				"require-owned-elements",
-				"require-parent-role"
+				"require-accessible-name"
 			]
 		},
 		{
@@ -205,6 +209,13 @@
 			"category": "aria",
 			"ruleIds": [
 				"permitted-roles"
+			]
+		},
+		{
+			"path": "html-aria/misc/role-feed-inside-h1-novalid.html",
+			"category": "aria",
+			"ruleIds": [
+				"require-owned-elements"
 			]
 		},
 		{
@@ -2230,7 +2241,8 @@
 			"path": "html-math/maction-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-deprecated-attr"
+				"no-deprecated-attr",
+				"no-deprecated-element"
 			]
 		},
 		{
@@ -2252,8 +2264,8 @@
 			"category": "uncategorized",
 			"ruleIds": [
 				"link-types",
-				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
 				"no-unknown-attr"
 			]
 		},
@@ -2262,8 +2274,8 @@
 			"category": "uncategorized",
 			"ruleIds": [
 				"link-types",
-				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
 				"no-unknown-attr"
 			]
 		},
@@ -2280,7 +2292,6 @@
 			"path": "html-rdfa/0009-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-deprecated-attr",
 				"no-obsolete-attr",
 				"no-unknown-attr"
 			]
@@ -2290,7 +2301,6 @@
 			"category": "uncategorized",
 			"ruleIds": [
 				"link-types",
-				"no-deprecated-attr",
 				"no-invalid-attr-value",
 				"no-obsolete-attr",
 				"no-unknown-attr"
@@ -3960,14 +3970,22 @@
 			"path": "html-svg/animate-dom-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/animate-dom-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -3976,6 +3994,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -3986,6 +4006,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -3996,6 +4018,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4006,6 +4030,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4016,6 +4042,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4026,6 +4054,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4036,6 +4066,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4046,6 +4078,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4056,6 +4090,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4066,6 +4102,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4076,6 +4114,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4086,6 +4126,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4096,6 +4138,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4106,6 +4150,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4116,6 +4162,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4126,6 +4174,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4136,6 +4186,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4146,6 +4198,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4156,6 +4210,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4166,6 +4222,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4176,6 +4234,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4186,6 +4246,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4196,6 +4258,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4206,6 +4270,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4216,6 +4282,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4226,6 +4294,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4236,6 +4306,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4246,6 +4318,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4256,6 +4330,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4266,6 +4342,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4276,6 +4354,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4286,6 +4366,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4296,6 +4378,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4306,6 +4390,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4316,6 +4402,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4326,6 +4414,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4336,6 +4426,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4346,6 +4438,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4356,6 +4450,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4366,6 +4462,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4376,6 +4474,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4386,6 +4486,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4396,6 +4498,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4406,6 +4510,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4416,6 +4522,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4426,6 +4534,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4436,6 +4546,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4446,6 +4558,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4456,6 +4570,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4466,6 +4582,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4476,6 +4594,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4486,6 +4606,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4496,6 +4618,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4506,6 +4630,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4516,6 +4642,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4526,6 +4654,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4536,6 +4666,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4546,6 +4678,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4556,6 +4690,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4566,6 +4702,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4576,6 +4714,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4584,7 +4724,9 @@
 			"path": "html-svg/animate-elem-87-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4593,7 +4735,9 @@
 			"path": "html-svg/animate-elem-88-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4604,6 +4748,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4614,6 +4760,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4624,6 +4772,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4634,6 +4783,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4644,6 +4795,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4654,6 +4806,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4662,7 +4816,9 @@
 			"path": "html-svg/animate-interact-pevents-02-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4671,7 +4827,9 @@
 			"path": "html-svg/animate-interact-pevents-03-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4680,7 +4838,9 @@
 			"path": "html-svg/animate-interact-pevents-04-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4689,14 +4849,22 @@
 			"path": "html-svg/animate-script-elem-01-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/animate-struct-dom-01-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -4705,6 +4873,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4715,6 +4885,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4725,6 +4897,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4735,6 +4909,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4745,6 +4921,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4755,6 +4933,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4765,6 +4945,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4775,6 +4956,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4785,6 +4968,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4793,14 +4978,22 @@
 			"path": "html-svg/coords-dom-03-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/coords-dom-04-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -4809,6 +5002,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4819,6 +5014,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4829,6 +5026,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4839,6 +5038,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4849,6 +5050,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4859,6 +5062,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4869,6 +5074,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4879,6 +5086,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4889,6 +5098,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4897,7 +5108,9 @@
 			"path": "html-svg/coords-trans-10-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4906,7 +5119,9 @@
 			"path": "html-svg/coords-trans-11-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4915,7 +5130,9 @@
 			"path": "html-svg/coords-trans-12-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4924,7 +5141,9 @@
 			"path": "html-svg/coords-trans-13-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4933,7 +5152,9 @@
 			"path": "html-svg/coords-trans-14-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4942,7 +5163,9 @@
 			"path": "html-svg/coords-transformattr-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4951,7 +5174,9 @@
 			"path": "html-svg/coords-transformattr-03-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4960,7 +5185,9 @@
 			"path": "html-svg/coords-transformattr-04-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4969,7 +5196,9 @@
 			"path": "html-svg/coords-transformattr-05-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4980,6 +5209,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -4990,6 +5221,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5000,6 +5233,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5010,6 +5245,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5020,6 +5257,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5030,6 +5268,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5040,6 +5280,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5050,6 +5292,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5058,7 +5302,9 @@
 			"path": "html-svg/filters-composite-03-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5069,6 +5315,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5079,6 +5326,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5089,6 +5337,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5099,6 +5349,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5107,7 +5359,11 @@
 			"path": "html-svg/filters-conv-03-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -5116,6 +5372,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5126,6 +5384,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5136,6 +5396,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5146,6 +5408,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5156,6 +5420,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5166,6 +5432,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5176,6 +5443,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5186,6 +5455,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5196,6 +5466,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5206,6 +5477,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5216,6 +5489,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5226,6 +5500,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5236,6 +5511,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5246,6 +5522,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5256,6 +5533,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5264,7 +5543,9 @@
 			"path": "html-svg/filters-light-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5273,7 +5554,9 @@
 			"path": "html-svg/filters-light-03-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5284,6 +5567,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5294,6 +5579,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5304,6 +5591,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5312,7 +5601,9 @@
 			"path": "html-svg/filters-offset-02-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5323,6 +5614,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5333,6 +5626,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5343,6 +5638,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5353,6 +5650,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5363,6 +5662,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5373,6 +5674,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5381,7 +5684,9 @@
 			"path": "html-svg/filters-turb-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5392,6 +5697,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5402,6 +5709,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5412,6 +5721,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5422,6 +5733,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5432,6 +5745,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5442,6 +5757,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5452,6 +5769,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5462,6 +5781,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5472,6 +5793,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5482,6 +5805,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5492,6 +5817,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5502,6 +5829,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5512,6 +5841,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5522,6 +5853,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5532,6 +5865,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5540,7 +5875,9 @@
 			"path": "html-svg/imp-path-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5551,6 +5888,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5559,28 +5898,46 @@
 			"path": "html-svg/interact-dom-01-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/interact-events-01-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/interact-events-02-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/interact-events-202-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -5589,6 +5946,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5597,35 +5955,60 @@
 			"path": "html-svg/interact-order-01-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/interact-order-02-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/interact-order-03-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/interact-pevents-01-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/interact-pevents-03-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -5634,6 +6017,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5642,56 +6027,89 @@
 			"path": "html-svg/interact-pevents-05-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/interact-pevents-07-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/interact-pevents-08-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/interact-pevents-09-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/interact-pevents-10-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/interact-pointer-01-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/interact-pointer-03-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/interact-pointer-04-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -5700,6 +6118,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5710,6 +6130,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5720,6 +6142,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5730,6 +6154,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5740,6 +6166,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5750,6 +6178,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5760,6 +6190,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5770,6 +6202,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5780,6 +6214,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5790,6 +6226,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5800,6 +6237,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5810,6 +6249,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5820,6 +6261,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5830,6 +6273,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5840,6 +6285,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5848,7 +6295,9 @@
 			"path": "html-svg/masking-mask-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5859,6 +6308,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5869,6 +6320,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5879,6 +6332,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5889,6 +6344,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5899,6 +6356,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5909,6 +6368,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5919,6 +6380,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5929,6 +6392,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5937,7 +6402,9 @@
 			"path": "html-svg/masking-path-08-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5946,14 +6413,20 @@
 			"path": "html-svg/masking-path-09-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/masking-path-10-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5964,6 +6437,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5972,14 +6446,20 @@
 			"path": "html-svg/masking-path-12-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/masking-path-13-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5988,7 +6468,9 @@
 			"path": "html-svg/masking-path-14-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -5997,7 +6479,9 @@
 			"path": "html-svg/painting-control-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6006,7 +6490,9 @@
 			"path": "html-svg/painting-control-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6015,7 +6501,9 @@
 			"path": "html-svg/painting-control-03-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6024,7 +6512,9 @@
 			"path": "html-svg/painting-control-04-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6035,6 +6525,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6043,7 +6534,9 @@
 			"path": "html-svg/painting-control-06-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6054,6 +6547,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6064,6 +6559,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6074,6 +6571,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6084,6 +6583,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6094,6 +6595,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6104,6 +6607,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6114,6 +6619,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6124,6 +6631,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6134,6 +6643,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6142,7 +6653,9 @@
 			"path": "html-svg/painting-marker-06-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6151,7 +6664,9 @@
 			"path": "html-svg/painting-marker-07-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6160,7 +6675,9 @@
 			"path": "html-svg/painting-marker-properties-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6171,6 +6688,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6179,7 +6698,9 @@
 			"path": "html-svg/painting-render-02-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6190,6 +6711,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6200,6 +6723,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6210,6 +6735,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6220,6 +6747,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6230,6 +6759,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6240,6 +6771,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6250,6 +6783,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6260,6 +6795,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6270,6 +6807,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6278,7 +6817,9 @@
 			"path": "html-svg/painting-stroke-10-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6289,6 +6830,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6299,6 +6842,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6309,6 +6854,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6319,6 +6866,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6329,6 +6878,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6339,6 +6890,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6349,6 +6902,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6359,6 +6914,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6369,6 +6926,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6379,6 +6938,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6389,6 +6950,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6399,6 +6962,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6409,6 +6974,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6419,6 +6986,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6427,7 +6996,9 @@
 			"path": "html-svg/paths-data-16-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6436,7 +7007,9 @@
 			"path": "html-svg/paths-data-17-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6445,7 +7018,9 @@
 			"path": "html-svg/paths-data-19-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6454,14 +7029,24 @@
 			"path": "html-svg/paths-dom-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/paths-dom-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -6470,6 +7055,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6480,6 +7067,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6490,6 +7079,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6500,6 +7091,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6510,6 +7103,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6520,6 +7115,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6530,6 +7127,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6540,6 +7139,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6550,6 +7151,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6560,6 +7163,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6570,6 +7175,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6580,6 +7187,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6590,6 +7199,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6600,6 +7211,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6610,6 +7223,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6620,6 +7235,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6630,6 +7247,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6640,6 +7259,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6648,7 +7269,9 @@
 			"path": "html-svg/pservers-grad-20-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6659,6 +7282,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6667,7 +7291,9 @@
 			"path": "html-svg/pservers-grad-22-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6678,6 +7304,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6686,7 +7313,9 @@
 			"path": "html-svg/pservers-grad-stops-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6697,6 +7326,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6705,7 +7336,9 @@
 			"path": "html-svg/pservers-pattern-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6714,7 +7347,9 @@
 			"path": "html-svg/pservers-pattern-03-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6725,6 +7360,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6735,6 +7371,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6745,6 +7382,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6755,6 +7393,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6765,6 +7404,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6775,6 +7415,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6785,6 +7426,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6795,6 +7438,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6805,6 +7450,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6815,6 +7462,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6825,6 +7474,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6835,6 +7486,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6845,6 +7498,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6853,35 +7508,59 @@
 			"path": "html-svg/script-handle-01-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/script-handle-02-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/script-handle-03-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/script-handle-04-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/script-specify-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -6890,6 +7569,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6900,6 +7581,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6910,6 +7593,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6920,6 +7605,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6928,7 +7615,9 @@
 			"path": "html-svg/shapes-ellipse-03-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6937,7 +7626,9 @@
 			"path": "html-svg/shapes-grammar-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6948,6 +7639,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6956,7 +7649,9 @@
 			"path": "html-svg/shapes-intro-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6967,6 +7662,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6975,7 +7672,9 @@
 			"path": "html-svg/shapes-line-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6986,6 +7685,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -6996,6 +7697,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7004,7 +7707,9 @@
 			"path": "html-svg/shapes-polygon-03-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7015,6 +7720,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7025,6 +7732,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7035,6 +7744,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7045,6 +7756,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7053,7 +7766,9 @@
 			"path": "html-svg/shapes-rect-04-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7062,7 +7777,9 @@
 			"path": "html-svg/shapes-rect-05-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7071,7 +7788,9 @@
 			"path": "html-svg/shapes-rect-06-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7080,7 +7799,9 @@
 			"path": "html-svg/shapes-rect-07-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7091,6 +7812,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7101,6 +7824,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7111,6 +7836,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7121,6 +7848,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7129,7 +7857,9 @@
 			"path": "html-svg/struct-cond-overview-03-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7138,7 +7868,9 @@
 			"path": "html-svg/struct-cond-overview-04-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7149,6 +7881,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7159,6 +7892,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7167,126 +7902,191 @@
 			"path": "html-svg/struct-dom-01-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-02-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"parse-error"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-03-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-stray-head-or-body-tag",
+				"permitted-contents",
+				"require-attr"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-04-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-stray-head-or-body-tag",
+				"permitted-contents",
+				"require-attr"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-05-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"parse-error"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-06-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-07-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-08-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-11-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-12-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-13-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-14-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-15-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-16-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-17-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-18-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-19-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-20-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -7295,6 +8095,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7305,6 +8107,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7315,6 +8119,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7325,6 +8131,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7335,6 +8143,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7345,6 +8155,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7355,6 +8167,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7365,6 +8179,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7375,6 +8191,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7385,6 +8203,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7395,6 +8215,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7405,6 +8226,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7415,6 +8238,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7425,6 +8250,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7435,6 +8262,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7445,6 +8274,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7455,6 +8286,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7463,7 +8296,12 @@
 			"path": "html-svg/struct-image-11-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -7472,6 +8310,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7482,6 +8321,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7492,6 +8332,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7502,6 +8343,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7512,6 +8354,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7522,6 +8366,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7532,6 +8377,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7540,21 +8386,31 @@
 			"path": "html-svg/struct-svg-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-svg-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-svg-03-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7565,6 +8421,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7575,6 +8433,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7585,6 +8445,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7595,6 +8457,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7605,6 +8469,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7615,6 +8481,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7625,6 +8493,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7635,6 +8505,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7645,6 +8517,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7655,6 +8529,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7663,28 +8539,42 @@
 			"path": "html-svg/struct-use-13-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-use-14-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-use-15-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/styling-class-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7695,6 +8585,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7705,6 +8597,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7715,6 +8609,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7725,6 +8621,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7735,6 +8633,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7745,6 +8645,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7753,7 +8655,9 @@
 			"path": "html-svg/styling-css-07-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7762,7 +8666,9 @@
 			"path": "html-svg/styling-css-08-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7771,7 +8677,9 @@
 			"path": "html-svg/styling-css-09-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7780,7 +8688,9 @@
 			"path": "html-svg/styling-css-10-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7789,7 +8699,9 @@
 			"path": "html-svg/styling-elem-01-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7800,6 +8712,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7810,6 +8724,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7818,7 +8734,9 @@
 			"path": "html-svg/styling-pres-03-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7827,7 +8745,9 @@
 			"path": "html-svg/styling-pres-04-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7836,7 +8756,9 @@
 			"path": "html-svg/styling-pres-05-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7854,6 +8776,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7864,6 +8788,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7874,6 +8800,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7884,6 +8812,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7894,6 +8824,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7904,6 +8836,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7914,6 +8848,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7924,6 +8860,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7934,6 +8872,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7944,6 +8884,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7954,6 +8896,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7964,6 +8908,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7974,6 +8919,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -7982,28 +8929,47 @@
 			"path": "html-svg/text-dom-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/text-dom-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/text-dom-04-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/text-dom-05-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -8012,6 +8978,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8022,6 +8990,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8032,6 +9002,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8042,6 +9014,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8052,6 +9026,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8062,6 +9038,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8072,6 +9050,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8082,6 +9062,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8092,6 +9074,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8102,6 +9086,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8112,6 +9098,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8122,6 +9110,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8132,6 +9122,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8142,6 +9133,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8152,6 +9145,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8162,6 +9157,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8172,6 +9169,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8182,6 +9181,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8192,6 +9193,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8202,6 +9204,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8212,6 +9216,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8222,6 +9228,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8232,6 +9240,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8242,6 +9252,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8252,6 +9264,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8262,6 +9276,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8272,6 +9288,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8282,6 +9300,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8290,7 +9310,9 @@
 			"path": "html-svg/text-text-10-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8299,7 +9321,9 @@
 			"path": "html-svg/text-text-11-t-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8310,6 +9334,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8320,6 +9346,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8330,6 +9358,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8338,14 +9368,24 @@
 			"path": "html-svg/text-tselect-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/text-tselect-03-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -8354,6 +9394,8 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8364,6 +9406,7 @@
 			"ruleIds": [
 				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8372,7 +9415,9 @@
 			"path": "html-svg/types-basic-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8381,7 +9426,9 @@
 			"path": "html-svg/types-basic-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
+				"no-deprecated-attr",
 				"no-invalid-attr-value",
+				"no-obsolete-element",
 				"no-unknown-attr",
 				"permitted-contents"
 			]
@@ -8390,84 +9437,133 @@
 			"path": "html-svg/types-dom-01-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/types-dom-02-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/types-dom-03-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/types-dom-05-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/types-dom-06-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/types-dom-07-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/types-dom-08-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/types-dom-svgfittoviewbox-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/types-dom-svglengthlist-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/types-dom-svgnumberlist-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/types-dom-svgstringlist-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/types-dom-svgtransformable-01-f-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"@markuplint/ml-core"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -8489,13 +9585,6 @@
 			"category": "global-attr",
 			"ruleIds": [
 				"require-accessible-name"
-			]
-		},
-		{
-			"path": "html/attributes/lang/xmllang-same-isvalid.html",
-			"category": "global-attr",
-			"ruleIds": [
-				"no-deprecated-attr"
 			]
 		},
 		{
@@ -8579,6 +9668,7 @@
 			"category": "attribute-errors",
 			"ruleIds": [
 				"no-deprecated-attr",
+				"no-invalid-attr-value",
 				"require-accessible-name"
 			]
 		},
@@ -8601,6 +9691,13 @@
 			"category": "attribute-errors",
 			"ruleIds": [
 				"require-accessible-name"
+			]
+		},
+		{
+			"path": "html/elements/area/hreflang-and-type-isvalid.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"no-obsolete-attr"
 			]
 		},
 		{
@@ -8675,13 +9772,6 @@
 			]
 		},
 		{
-			"path": "html/elements/dl/dl-isvalid.html",
-			"category": "attribute-errors",
-			"ruleIds": [
-				"permitted-contents"
-			]
-		},
-		{
 			"path": "html/elements/h1/empty-haswarn.html",
 			"category": "attribute-errors",
 			"ruleIds": [
@@ -8707,13 +9797,6 @@
 			"category": "attribute-errors",
 			"ruleIds": [
 				"no-deprecated-attr"
-			]
-		},
-		{
-			"path": "html/elements/img/controls-isvalid.html",
-			"category": "attribute-errors",
-			"ruleIds": [
-				"no-unknown-attr"
 			]
 		},
 		{
@@ -8795,6 +9878,27 @@
 			]
 		},
 		{
+			"path": "html/elements/meta/content-security-policy/csp-policy-list-isvalid.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"no-invalid-attr-value"
+			]
+		},
+		{
+			"path": "html/elements/meta/content-security-policy/csp-sandbox-isvalid.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"no-invalid-attr-value"
+			]
+		},
+		{
+			"path": "html/elements/meta/content-security-policy/csp-trusted-types-isvalid.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"no-invalid-attr-value"
+			]
+		},
+		{
 			"path": "html/elements/meta/names-standard-isvalid.html",
 			"category": "attribute-errors",
 			"ruleIds": [
@@ -8861,7 +9965,6 @@
 			"path": "html/elements/option/empty-option-with-label-isvalid.html",
 			"category": "attribute-errors",
 			"ruleIds": [
-				"permitted-contents",
 				"require-accessible-name"
 			]
 		},
@@ -8869,7 +9972,6 @@
 			"path": "html/elements/option/label-isvalid.html",
 			"category": "attribute-errors",
 			"ruleIds": [
-				"permitted-contents",
 				"require-accessible-name"
 			]
 		},
@@ -8945,6 +10047,14 @@
 		},
 		{
 			"path": "html/elements/script/language-haswarn.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"no-deprecated-attr",
+				"no-invalid-attr-value"
+			]
+		},
+		{
+			"path": "html/elements/script/type-text-javascript-haswarn.html",
 			"category": "attribute-errors",
 			"ruleIds": [
 				"no-deprecated-attr"
@@ -9036,7 +10146,7 @@
 			"path": "html/obsolete/profile-haswarn.html",
 			"category": "deprecated",
 			"ruleIds": [
-				"no-deprecated-attr"
+				"no-obsolete-attr"
 			]
 		},
 		{
@@ -9149,69 +10259,24 @@
 			]
 		},
 		{
-			"path": "langdetect/lang-en-dir-ltr-content-ja-haswarn.html",
-			"category": "uncategorized",
-			"ruleIds": [
-				"permitted-contents"
-			]
-		},
-		{
-			"path": "langdetect/lang-en-dir-ltr-content-zh-haswarn.html",
-			"category": "uncategorized",
-			"ruleIds": [
-				"permitted-contents"
-			]
-		},
-		{
-			"path": "langdetect/lang-en-dir-ltr-content-zh-size-less-1024-valid.html",
-			"category": "uncategorized",
-			"ruleIds": [
-				"permitted-contents"
-			]
-		},
-		{
 			"path": "langdetect/lang-en-zh-in-svg-text-en-in-p-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-deprecated-attr",
-				"permitted-contents"
-			]
-		},
-		{
-			"path": "langdetect/lang-he-dir-ltr-content-he-haswarn.html",
-			"category": "uncategorized",
-			"ruleIds": [
-				"permitted-contents"
-			]
-		},
-		{
-			"path": "langdetect/lang-he-dir-ltr-content-zh-in-p-he-in-pre-haswarn.html",
-			"category": "uncategorized",
-			"ruleIds": [
-				"permitted-contents"
+				"no-obsolete-attr"
 			]
 		},
 		{
 			"path": "langdetect/lang-he-zh-in-svg-text-he-in-p-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-deprecated-attr",
-				"permitted-contents"
-			]
-		},
-		{
-			"path": "langdetect/lang-zh-dir-ltr-content-zh-in-pre-he-in-p-haswarn.html",
-			"category": "uncategorized",
-			"ruleIds": [
-				"permitted-contents"
+				"no-obsolete-attr"
 			]
 		},
 		{
 			"path": "langdetect/lang-zh-zh-in-p-he-in-svg-text-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-deprecated-attr",
-				"permitted-contents"
+				"no-obsolete-attr"
 			]
 		},
 		{

@@ -2,6 +2,8 @@
 
 import type { AccnameElement, AccnameResolver, AccnameResult } from './types.js';
 
+import { hasText } from '@markuplint/shared';
+
 import { computeReferenced, resolveAriaLabel, resolveAriaLabelledby } from './aria-steps.js';
 import { getElementSpecificName } from './element-names.js';
 import { resolveNameFromContent } from './helpers.js';
@@ -41,8 +43,8 @@ const EMPTY_RESULT: AccnameResult = { name: '', source: null };
  * @param el - The element to compute the accessible name for
  * @param resolver - Environment-dependent resolver for DOM traversal and role queries
  * @returns The computed name and its source
- * @see https://www.w3.org/TR/accname-1.2/#computation-steps — AccName 1.2 §4.3.2
- * @see https://www.w3.org/TR/html-aam-1.0/#accessible-name-and-description-computation — HTML-AAM §4.1
+ * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2
+ * @see https://www.w3.org/TR/html-aam/#accessible-name-and-description-computation — HTML-AAM §4
  */
 export function computeAccessibleName(el: AccnameElement, resolver: AccnameResolver): AccnameResult {
 	return computeAccessibleNameInternal(el, resolver, false, new Set());
@@ -70,7 +72,7 @@ export function computeReferencedTextAlternative(el: AccnameElement, resolver: A
  * Tells what an explicit `none` or `presentation` role drops from the name:
  * every source the HTML-AAM rules of Step 2E give (`label`, `alt`, `value`,
  * `placeholder`, `legend`, `caption`, `svg-title`, and the `default` label of a
- * submit, reset or image button). The sources that Step 2E shares with other
+ * submit, reset or image button or of `install`). The sources that Step 2E shares with other
  * steps (`content`, the `title` attribute) are not dropped by the role, and give
  * `null`.
  *
@@ -91,7 +93,7 @@ export function computeHostLanguageLabel(el: AccnameElement, resolver: AccnameRe
  * @param inLabelledbyTraversal - When true, Step 2B is skipped to prevent re-entry
  *   into `resolveAriaLabelledby`, and Step 2F name-from-content is enabled regardless
  *   of role. This is set by Step 2B when processing each IDREF.
- * @see https://www.w3.org/TR/accname-1.2/#computation-steps — AccName 1.2 §4.3.2
+ * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2
  */
 export function computeAccessibleNameInternal(
 	el: AccnameElement,
@@ -150,14 +152,14 @@ export function computeAccessibleNameInternal(
 			computeAccessibleNameInternal,
 			inLabelledbyTraversal,
 		);
-		if (content.trim()) {
+		if (hasText(content)) {
 			return makeResult(content, 'content');
 		}
 	}
 
 	// AccName 1.2 §4.3.2 Step 2I: Title attribute fallback
 	const title = el.getAttribute('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 

@@ -3,12 +3,12 @@ import { test, expect } from 'vitest';
 
 import rule from './index.js';
 
-test('[require-h1-invalid-001] h1', async () => {
+test('[require-h1-001] h1', async () => {
 	const { violations } = await mlRuleTest(rule, '<html><body>text</body></html>');
 	expect(violations).toStrictEqual([
 		{
 			severity: 'warning',
-			message: 'Require the "h1" element',
+			message: 'Require a heading of level 1',
 			line: 1,
 			col: 1,
 			raw: '<',
@@ -16,12 +16,12 @@ test('[require-h1-invalid-001] h1', async () => {
 	]);
 });
 
-test('[require-h1-issue-4489-001] an h1 in the content of a template does not satisfy the document', async () => {
+test('[require-h1-002] an h1 in the content of a template does not satisfy the document', async () => {
 	const { violations } = await mlRuleTest(rule, '<html><body><template><h1>text</h1></template></body></html>');
 	expect(violations).toStrictEqual([
 		{
 			severity: 'warning',
-			message: 'Require the "h1" element',
+			message: 'Require a heading of level 1',
 			line: 1,
 			col: 1,
 			raw: '<',
@@ -29,7 +29,7 @@ test('[require-h1-issue-4489-001] an h1 in the content of a template does not sa
 	]);
 });
 
-test('[require-h1-issue-4489-002] an h1 in the document is enough when a template has none', async () => {
+test('[require-h1-003] an h1 in the document is enough when a template has none', async () => {
 	const { violations } = await mlRuleTest(
 		rule,
 		'<html><body><h1>text</h1><template><p>text</p></template></body></html>',
@@ -37,17 +37,17 @@ test('[require-h1-issue-4489-002] an h1 in the document is enough when a templat
 	expect(violations).toStrictEqual([]);
 });
 
-test('[require-h1-valid-001] h1', async () => {
+test('[require-h1-004] h1', async () => {
 	const { violations } = await mlRuleTest(rule, '<html><body><h1>text</h1></body></html>');
 	expect(violations.length).toBe(0);
 });
 
-test('[require-h1-valid-002] h1', async () => {
+test('[require-h1-005] h1', async () => {
 	const { violations } = await mlRuleTest(rule, '<div><h2>text</h2></div>');
 	expect(violations.length).toBe(0);
 });
 
-test('[require-h1-invalid-002] enable option "in-document-fragment"', async () => {
+test('[require-h1-006] enable option "in-document-fragment"', async () => {
 	const { violations } = await mlRuleTest(rule, '<div><h2>text</h2></div>', {
 		rule: {
 			options: {
@@ -58,7 +58,7 @@ test('[require-h1-invalid-002] enable option "in-document-fragment"', async () =
 	expect(violations.length).toBe(1);
 });
 
-test('[require-h1-invalid-003] The `as` attribute', async () => {
+test('[require-h1-007] The `as` attribute', async () => {
 	expect((await mlRuleTest(rule, '<html><body><x-h1 as="h1">text</x-h1></body></html>')).violations).toStrictEqual(
 		[],
 	);
@@ -67,13 +67,79 @@ test('[require-h1-invalid-003] The `as` attribute', async () => {
 			severity: 'warning',
 			line: 1,
 			col: 1,
-			message: 'Require the "h1" element',
+			message: 'Require a heading of level 1',
 			raw: '<',
 		},
 	]);
 });
 
-test('[require-h1-valid-003] Issue #57', async () => {
+test('[require-h1-008] Issue #57', async () => {
 	const { violations } = await mlRuleTest(rule, '');
 	expect(violations.length).toBe(0);
+});
+
+test('[require-h1-009] role=heading with aria-level=1 satisfies the document', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<html><body><div role="heading" aria-level="1">x</div></body></html>',
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-h1-010] an offset h1 still satisfies via accessibility level 1', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<html><body><section headingoffset="1"><h1>x</h1></section></body></html>',
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-h1-011] an h1 whose HTML level is 2 or more for every dynamic offset is not a top heading', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'const A = () => <section headingoffset="1"><div headingoffset={n}><h1 aria-level="2">x</h1></div></section>;',
+		{ parser: { '.*': '@markuplint/jsx-parser' }, rule: { options: { 'in-document-fragment': true } } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'Require a heading of level 1',
+			line: 1,
+			col: 1,
+			raw: '<',
+		},
+	]);
+});
+
+test('[require-h1-012] an h1 whose HTML level may be 1 under a dynamic headingreset satisfies the document', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'const A = () => <section headingoffset="1"><div headingreset={c}><h1 aria-level="2">x</h1></div></section>;',
+		{ parser: { '.*': '@markuplint/jsx-parser' }, rule: { options: { 'in-document-fragment': true } } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-h1-013] a heading under a spread attribute that may give an offset is not a level-1 heading when it cannot be level 1', async () => {
+	const { violations } = await mlRuleTest(rule, 'const A = () => <section {...p}><h2>x</h2></section>;', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		rule: { options: { 'in-document-fragment': true } },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'Require a heading of level 1',
+			line: 1,
+			col: 1,
+			raw: '<',
+		},
+	]);
+});
+
+test('[require-h1-014] an h1 under a component that no pretender resolved may be of level 1 and satisfies the document', async () => {
+	const { violations } = await mlRuleTest(rule, 'const A = () => <Section><h1 aria-level="2">x</h1></Section>;', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		rule: { options: { 'in-document-fragment': true } },
+	});
+	expect(violations).toStrictEqual([]);
 });

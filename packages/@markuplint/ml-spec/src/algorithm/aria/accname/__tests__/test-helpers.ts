@@ -2,6 +2,8 @@
 
 import type { AccnameElement, AccnameNode, AccnameResolver } from '../types.js';
 
+import { splitOnAsciiWhitespace } from '@markuplint/shared';
+
 import {
 	ELEMENT_NODE,
 	TEXT_NODE,
@@ -9,6 +11,8 @@ import {
 	EMBEDDED_CONTROL_ROLES,
 	isNativeEmbeddedControl,
 } from '../../../../const/index.js';
+
+import { isAriaTrue } from '../../is-aria-true.js';
 
 interface ElementOptions {
 	readonly attrs?: Record<string, string>;
@@ -130,7 +134,7 @@ export function createTestResolver(options: ResolverOptions = {}): AccnameResolv
 			if (hiddenIds.has(el.id)) {
 				return true;
 			}
-			if (el.getAttribute('aria-hidden') === 'true') {
+			if (isAriaTrue(el.getAttribute('aria-hidden'))) {
 				return true;
 			}
 			if (el.hasAttribute('hidden')) {
@@ -143,7 +147,7 @@ export function createTestResolver(options: ResolverOptions = {}): AccnameResolv
 				return options.isEmbeddedControlFn(el);
 			}
 			// Check explicit role
-			const role = el.getAttribute('role')?.trim().split(/\s+/)[0];
+			const role = splitOnAsciiWhitespace(el.getAttribute('role') ?? '')[0];
 			if (role && embeddedControlRoles.has(role)) {
 				return true;
 			}

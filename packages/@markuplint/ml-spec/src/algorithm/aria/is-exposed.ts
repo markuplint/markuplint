@@ -1,12 +1,17 @@
 import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
 
+import { asciiLowerCase, splitOnAsciiWhitespace } from '@markuplint/shared';
+
 import { ariaSpecs } from './aria-specs.js';
-import { getComposedParentElement } from '../dom/tree-boundary.js';
+import { hasDisplayNoneOrVisibilityHiddenStyle } from '../dom/inline-style.js';
+import { getComposedParentElement, isNotRendered } from '../dom/tree-boundary.js';
 import { getSpecByTagName } from '../../utils/get-spec-by-tag-name.js';
+import { getMatchState } from '../../utils/match-state.js';
 import { isPresentational } from './is-presentational.js';
 import { resolveNamespace } from '../../utils/resolve-namespace.js';
 
 import { getComputedRole } from './get-computed-role.js';
+import { isAriaTrue } from './is-aria-true.js';
 
 /**
  * The attribute of the element that `@markuplint/ml-core` hands over (`MLAttr`): the DOM `Attr` does not
@@ -21,7 +26,7 @@ type AttrOfMLDOM = Attr & { readonly isAbsent?: true };
  *
  * The ancestors it reads are those of the accessibility tree ({@link getComposedParentElement}).
  *
- * @see https://www.w3.org/TR/wai-aria-1.2/#accessibility_tree
+ * @see https://w3c.github.io/aria/#accessibility_tree
  *
  * @param el - The DOM element to check for accessibility tree exposure
  * @param specs - The full markup language specification
@@ -68,7 +73,7 @@ export function isExposed(
 /**
  * Excluding Elements from the Accessibility Tree
  *
- * @see https://www.w3.org/TR/wai-aria-1.2/#tree_exclusion
+ * @see https://w3c.github.io/aria/#tree_exclusion
  *
  * @param specs
  * @param el
@@ -87,11 +92,18 @@ function isExcluding(
 	 *   that have host language semantics specifying
 	 *   that the element is not displayed, such as CSS display:none,
 	 *   visibility:hidden, or the HTML hidden attribute.
+	 *
+	 * An element that is not in the flat tree is not displayed either: a light child of a shadow host
+	 * that no slot takes.
 	 */
 	{
 		let currentEl: Element | null = el;
 		while (currentEl) {
-			if (hasDisplayNodeOrVisibilityHidden(currentEl) || currentEl.hasAttribute('hidden')) {
+			if (
+				isNotRendered(currentEl) ||
+				hasDisplayNoneOrVisibilityHiddenStyle(currentEl) ||
+				currentEl.hasAttribute('hidden')
+			) {
 				return true;
 			}
 			currentEl = getComposedParentElement(currentEl);
@@ -105,7 +117,7 @@ function isExcluding(
 	 *   These exceptions and conditions are documented in the presentation (role)
 	 *   section.
 	 */
-	if (isPresentational((el.getAttribute('role') ?? '').split(/\s+/)[0])) {
+	if (isPresentational(splitOnAsciiWhitespace(asciiLowerCase(el.getAttribute('role') ?? ''))[0])) {
 		return true;
 	}
 
@@ -120,7 +132,7 @@ function isExcluding(
 	{
 		let currentEl: Element | null = el;
 		while (currentEl) {
-			if (currentEl.getAttribute('aria-hidden') === 'true') {
+			if (isAriaTrue(currentEl.getAttribute('aria-hidden'))) {
 				return true;
 			}
 			currentEl = getComposedParentElement(currentEl);
@@ -157,7 +169,7 @@ function isExcluding(
  * user agents MUST provide an accessible object in the accessibility tree
  * for DOM elements that meet any of the following criteria:
  *
- * @see https://www.w3.org/TR/wai-aria-1.2/#tree_inclusion
+ * @see https://w3c.github.io/aria/#tree_inclusion
  *
  * @param specs
  * @param el
@@ -185,12 +197,9 @@ function isIncluding(
 
 	/**
 	 * - Elements that are a valid target of an aria-activedescendant attribute.
+	 *
+	 * Not computed, as the criterion of the referenced ID below is not: it would change no result.
 	 */
-	// TODO: Compute aria-activedescendant.
-	// To implement this, we need to find all elements with `aria-activedescendant`
-	// in the document and check if any of them reference this element's ID.
-	// This requires cross-element analysis that is not yet supported.
-	// results.push(true);
 
 	/**
 	 * Elements that have an explicit role or a global WAI-ARIA attribute and
@@ -198,7 +207,7 @@ function isIncluding(
 	 * (See Excluding Elements in the Accessibility Tree for
 	 * additional guidance on aria-hidden.)
 	 */
-	if (el.getAttribute('aria-hidden') !== 'true') {
+	if (!isAriaTrue(el.getAttribute('aria-hidden'))) {
 		const globalAria = ariaSpecs(specs, version).props.filter(prop => prop.isGlobal);
 		const { role } = getComputedRole(specs, el, version);
 		// Has an explicit role
@@ -220,30 +229,17 @@ function isIncluding(
 	}
 
 	/**
-	 * Elements that are not hidden and have an ID that is referenced
-	 * by another element via a WAI-ARIA property.
+	 * > Elements that are not hidden and have an ID that is referenced by another element via a
+	 * > WAI-ARIA property.
+	 *
+	 * Not computed: `isExposed` returns `true` for an element that no criterion here includes, so an
+	 * element that only this criterion would include is exposed either way, and finding the references
+	 * would change no result.
+	 *
+	 * @see https://w3c.github.io/aria/#tree_inclusion
 	 */
-	// TODO: Compute referring ID.
-	// To implement this, we need to find all ARIA relationship attributes
-	// (e.g., aria-labelledby, aria-describedby, aria-owns, aria-controls)
-	// across the document that reference this element's ID.
-	// results.push(true);
 
 	return results.includes(true);
-}
-
-function hasDisplayNodeOrVisibilityHidden(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: Element,
-) {
-	const style = el.getAttribute('style');
-	if (!style) {
-		return false;
-	}
-	// TODO: Improve accuracy by using a proper CSS parser instead of regex.
-	// This regex does not handle shorthand properties, `!important`, or values
-	// inside comments/strings. A CSS declaration parser would be more reliable.
-	return /display\s*:\s*none|visibility\s*:\s*hidden/i.test(style);
 }
 
 function isExposedElement(
@@ -267,9 +263,11 @@ function isNotMetaOrHiddenHTMLElement(
 ) {
 	const metadataConditions = specs.def['#contentModels']['#metadata']?.join(',');
 
-	if (metadataConditions && el.matches(metadataConditions)) {
+	// What the markup does not decide (`type={t}`) is not taken as exposed: the rules that read it report an element
+	// that is exposed
+	if (metadataConditions && getMatchState(el, metadataConditions) !== 'unmatched') {
 		return false;
 	}
 
-	return !el.matches('input[type=hidden i]');
+	return getMatchState(el, 'input[type=hidden i]') === 'unmatched';
 }

@@ -1,4 +1,4 @@
-// https://drafts.fxtf.org/filter-effects/#feImageElement
+// https://drafts.csswg.org/filter-effects-1/#feImageElement
 // https://www.w3.org/TR/svg-aam/#role-map-feimage
 {
 	"contentModel": {
@@ -9,7 +9,19 @@
 		]
 	},
 	"globalAttrs": {
-		"#SVGCoreAttrs": ["id", "xml:base", "xml:lang", "xml:space", "class", "style"],
+		"#SVGCoreAttrs": [
+			"id",
+			"xml:base",
+			"xml:lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
 		"#SVGPresentationAttrs": [
 			"alignment-baseline",
 			"baseline-shift",
@@ -84,31 +96,43 @@
 	},
 	"attributes": {
 		// https://www.w3.org/TR/2011/REC-SVG11-20110816/struct.html#ExternalResourcesRequiredAttribute
+		// > externalResourcesRequired = "false | true"
+		// The default is `false`:
+		// > (The default value.) Indicates that resources external to the current document are optional.
+		// SVG 1.1 is an XML vocabulary and is the only definition of the attribute, so its values are XML strings, matched
+		// exactly:
+		// @see https://www.w3.org/TR/xml/#dt-match
+		// > No case folding is performed.
+		// SVG 2 removed it:
+		// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+		// > Removed the ‘externalResourcesRequired’ attribute.
 		"externalResourcesRequired": {
 			"type": {
 				"enum": ["true", "false"],
+				"caseInsensitive": false,
 				"disallowToSurroundBySpaces": false
 			},
-			"defaultValue": "true"
+			"defaultValue": "false",
+			"obsolete": true
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-feimage-preserveaspectratio
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-feimage-preserveaspectratio
 		"preserveAspectRatio": {
 			"type": "<preserve-aspect-ratio>",
 			"defaultValue": "xMidYMid meet",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-feimage-xlinkhref
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-feimage-xlinkhref
 		"xlink:href": {
 			"type": "URL",
 			"animatable": true,
 			"deprecated": true
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-feimage-href
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-feimage-href
 		"href": {
 			"type": "URL",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-feimage-crossorigin
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-feimage-crossorigin
 		"crossorigin": {
 			"type": {
 				"enum": ["anonymous", "use-credentials"],

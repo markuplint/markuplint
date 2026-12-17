@@ -50,6 +50,7 @@ Markuplint supports parts of [**W3C Selectors Level 4**](https://www.w3.org/TR/s
 | Empty-Value pseudo-class                         | `:blank`                                                                                  | ❌      |
 | User-interaction pseudo-class                    | `:user-invalid`                                                                           | ❌      |
 | Root pseudo-class                                | `:root`                                                                                   | ✅      |
+| Heading pseudo-class                             | `:heading` `:heading(2, 3)`                                                               | ✅      |
 | Empty pseudo-class                               | `:empty`                                                                                  | ❌      |
 | Nth-child pseudo-class                           | `:first-child`                                                                            | ✅      |
 | Nth-child pseudo-class                           | `:nth-child(2)` `:nth-last-child(2)` `:last-child` `:only-child`                          | ❌      |
@@ -66,6 +67,10 @@ Markuplint supports parts of [**W3C Selectors Level 4**](https://www.w3.org/TR/s
 | Multiple selectors                               | `div, span`                                                                               | ✅      |
 
 </details>
+
+`:heading()` takes the [HTML computed heading level](https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading-functional): the rank of `h1`–`h6` plus the `headingoffset` of the element and its ancestors (up to a `headingreset`), capped at 9. `aria-level` and `role="heading"` do not count. A level that no heading can have (`:heading(0)`, `:heading(10)`) matches nothing. The offset is not known from the markup when a `headingoffset` or `headingreset` is known only at run time (`headingoffset={n}` of a framework), when an ancestor element has a spread attribute (`<section {...props}>`) or is a component that no pretender resolved (either may set one), above a file that is a part of a page (a component, a partial, a JSX file, an HTML file that does not begin with a doctype or an `html` element) and above the content of a `template` element, whose usage site is not in the file. Then the heading may have more than one level, and `:heading()` matches it only when every level it may have is listed: `<section headingoffset={n}><h3>` matches `:heading` and `:heading(3, 4, 5, 6, 7, 8, 9)`, but not `:heading(3)`, and neither does the `h3` of `const A = () => <h3 />;` match `:heading(3)`. The markup does not tell which level it has, so `:heading(3)` is not decided for it (see [Selectors that the markup does not decide](#selectors-that-the-markup-does-not-decide)), and neither is `:not(:heading(3))`.
+
+A selector that uses a syntax marked ❌, or gives a pseudo-class an argument it does not accept (for example `:aria(foo)`, `:model(foo)`, `:heading(a)`, an argument given to `:scope`, `:root` or `:first-child`, which take none, or an empty item in the list of `:not()`, `:has()` or `:closest()`), is reported as an error of the configuration, the same as a selector that cannot be parsed. In the lists of `:is()` and `:where()`, which are forgiving, an empty item is dropped and an empty list matches nothing; an item that cannot be read is still an error, so that a misspelt item is reported. This applies to every selector the configuration holds, whether in `nodeRules`, `childNodeRules`, `pretenders` or `overrides`, and whether or not the document has an element it would be matched against.
 
 :::tip
 
@@ -96,6 +101,16 @@ A Vue template has its own rule, as Vue resolves a tag to a component by any spe
 ### Case of attribute names
 
 An attribute selector compares the name as the browser's DOM does, so a selector follows what the page has and not how the source spells it. On an HTML element and on a custom element the case is ignored: `[role]` matches `<div ROLE>` and `[DATA-VALUE]` matches `<div data-value>`. On an SVG or MathML element the name the DOM gives the attribute is compared exactly, as CSS does. Where the HTML parser reads the name (HTML, Pug, Astro, and the static attributes of Svelte), the DOM has the spelling of the specification: `[viewBox]` matches `<svg VIEWBOX>`, and `[viewbox]` does not. Where code sets the name through the DOM API (JSX, MDX, Vue, and the dynamic attributes of Svelte), an SVG or MathML element keeps the name as written: `[ROLE]` matches `<svg ROLE>`, and `[role]` does not. The props of a component are compared as written; in Vue, `[my-label]` and `[myLabel]` are one prop. A [regular expression selector](#regular-expression-selector) for the name of an attribute is matched with the name the DOM gives it (a Vue prop, with either spelling), and ignores case where an attribute selector does.
+
+### Attribute values
+
+An attribute selector compares the value the DOM has. A value written in the markup has its character references decoded, as the HTML parser decodes them (JSX and MDX by their own rules), so `[title="a&b"]` matches `<div title="a&amp;b">`; Astro passes the attributes of a component as written. Of two attributes of one name, an element has one, and only that one is matched: the first in HTML (the HTML parser drops the second), the last in JSX and MDX, and on an Astro component or custom element (a props object, where a later key replaces an earlier one). An attribute that the framework merges with another of its name (`:class` of Vue, `class:list` of Astro) is matched as well.
+
+### Selectors that the markup does not decide
+
+A selector has three outcomes, not two: it holds, it does not, or the markup does not decide it. The markup does not decide a condition on the value of an attribute whose value is known only when it is rendered (`type={t}` of a framework: its code is not its value), nor a condition on an attribute that a spread attribute (`{...props}`) may set when the element does not write it. `[type="module"]` on `<script type={t}>` is not decided, and neither is `:not([type="module"])`. A condition on whether the attribute is written holds as written: `[type]` holds on `<script type={t}>`. A compound selector fails when any part fails, whatever the others are; `:not()` of a selector that is not decided is not decided; a selector list, `:is()`, `:where()`, `:has()` and `:closest()` hold when any item holds.
+
+How a selector that is not decided is read depends on what it is for. A rule that would report because the selector holds does not report, and a rule that would report because the selector does not hold does not report either: what the markup does not tell is not reported. In `nodeRules` and `childNodeRules`, a selector that is not decided for an element makes markuplint run the rules under both readings, and keep only the violations that both report identically (the same position, message and severity). A document that has such a selector is therefore verified twice. In `pretenders`, an element whose selector is not decided stays a component that no pretender resolved.
 
 ### Trees
 
@@ -215,6 +230,8 @@ Matches elements that have an ancestor matching the given selectors.
 | `has name`    | `:aria(has name)`    | Apply elements have accessible name        |
 | `has no name` | `:aria(has no name)` | Apply elements have **no** accessible name |
 
+An element whose name may be in a branch of a conditional block (`{#if}` of Svelte, `<template x-if>` of Alpine.js, and the element that has `v-if`, `v-else-if`, `v-else` or `v-for` of Vue) has no name as written but may have one, so `has name` applies to it and `has no name` does not. So does an element whose `aria-labelledby` may refer to an element that the markup does not tell (`aria-labelledby={id}`, or a token that refers to no element in a tree that has `<p id={id}>`), or to an element whose text it does not tell (an element that a pretender declares in `contents` or as a slot wrapper, or one whose content is not known).
+
 ### `:role` {#ex-selector-role}
 
 **ARIA Role pseudo-class**
@@ -227,6 +244,8 @@ Matches elements that have an ancestor matching the given selectors.
 For example, `:role(button)` matches `<button>` and `<div role="button">`.
 
 You can specify **version of WAI-ARIA** by separating the pipe like `:role(form|1.1)`.
+
+A role that the version of WAI-ARIA does not define (`:role(buton)`, `:role(button, link)`), and an abstract role (`:role(widget)`), which no element has, are reported as an error of the configuration when a document is linted: the roles are those of the specifications the document is linted with. A selector that is never matched against an element with them (a `pretenders` selector, which is read only for an element that is not an HTML element) is not checked for its role.
 
 ### `:model` {#ex-selector-model}
 
@@ -254,7 +273,7 @@ The operator is one of `=`, `>`, `>=`, `<` and `<=`, and the number is a non-neg
 
 It matches only a `<select>` element of the HTML namespace, and compares its [display size](https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-size). The display size is the number that the `size` attribute is parsed as by the rules for parsing non-negative integers, or, when the attribute is absent or cannot be parsed, 4 if the element has the `multiple` attribute and 1 if it has not. Leading whitespace, a `+` sign, leading zeros and trailing characters are allowed, so `size="01"` is 1, `size="2abc"` is 2, and `size="0"` is 0. An attribute selector cannot tell these apart, as `[size]:not([size="1"])` takes `size="01"` for something other than 1.
 
-The `size` is read as the text it is written in, so a template expression (`:size="n"`) is not a number: its display size is the one for an attribute that cannot be parsed.
+The `size` is read as the text it is written in. A `size` whose value is known only when it is rendered (`size={n}`, `:size="n"`), and a `size` or `multiple` that a spread attribute may set, are not decided: the display size is not known from the markup, so `:display-size()` is not decided either (see [Selectors that the markup does not decide](#selectors-that-the-markup-does-not-decide)).
 
 ## Regular expression selector
 

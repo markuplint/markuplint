@@ -51,6 +51,14 @@
 				}
 			}
 		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"contextmenu": {
+			"obsolete": true
+		},
+		// https://html.spec.whatwg.org/multipage/custom-elements.html#the-customelementregistry-attribute
+		"customelementregistry": {
+			"type": "Boolean"
+		},
 		// https://html.spec.whatwg.org/multipage/dom.html#attr-dir
 		"dir": {
 			"type": {
@@ -65,13 +73,17 @@
 				"missingValueDefault": "auto"
 			}
 		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"dropzone": {
+			"obsolete": true
+		},
 		// https://html.spec.whatwg.org/multipage/interaction.html#attr-enterkeyhint
 		"enterkeyhint": {
 			"type": {
 				"enum": ["enter", "done", "go", "next", "previous", "search", "send"]
 			}
 		},
-		// https://open-ui.org/components/focusgroup.explainer/
+		// https://open-ui.org/components/scoped-focusgroup.explainer/
 		"focusgroup": {
 			"type": {
 				"token": {
@@ -93,13 +105,11 @@
 				"separator": "space",
 				"unique": true,
 				"caseInsensitive": true
-			},
-			"experimental": true
+			}
 		},
-		// https://open-ui.org/components/focusgroup.explainer/
+		// https://open-ui.org/components/scoped-focusgroup.explainer/
 		"focusgroupstart": {
-			"type": "Boolean",
-			"experimental": true
+			"type": "Boolean"
 		},
 		// https://html.spec.whatwg.org/multipage/sections.html#attr-headingoffset
 		"headingoffset": {
@@ -267,23 +277,55 @@
 			"type": "URL",
 			"ineffective": "*"
 		},
-		// https://html.spec.whatwg.org/multipage/dom.html#the-lang-and-xml:lang-attributes
+		// > such attributes must only be specified if a lang attribute in no namespace is also specified, and
+		// > both attributes must have the same value when compared in an ASCII case-insensitive manner.
+		// @see https://html.spec.whatwg.org/multipage/dom.html#the-lang-and-xml:lang-attributes
 		"xml:lang": {
 			"type": "BCP47",
-			"deprecated": true
+			"condition": "[lang]",
+			"sameValueAs": "lang"
 		},
 		// https://html.spec.whatwg.org/multipage/dom.html#global-attributes:attr-xml-space
+		// The values are matched exactly, as XML matches an enumerated attribute:
+		// @see https://www.w3.org/TR/xml/#sec-attribute-types
+		// > Values of this type MUST match one of the Nmtoken tokens in the declaration.
+		// @see https://www.w3.org/TR/xml/#dt-match
+		// > No case folding is performed.
 		"xml:space": {
 			"type": {
-				"enum": ["default", "preserve"]
+				"enum": ["default", "preserve"],
+				"caseInsensitive": false
 			},
 			"defaultValue": "default",
-			"deprecated": true
+			// > This attribute has no effect on HTML elements, as the default behavior in HTML is to preserve whitespace.
+			//
+			// > There is no way to serialize the xml:space attribute on HTML elements in the text/html syntax.
+			// @see https://html.spec.whatwg.org/multipage/dom.html#global-attributes
+			"ineffective": "*"
 		},
-		// https://wicg.github.io/element-timing/#sec-elements-exposed
+		// https://w3c.github.io/element-timing/#sec-elements-exposed
 		"elementtiming": {
-			"type": "NoEmptyAny",
-			"experimental": true
+			"type": "NoEmptyAny"
+		},
+		// https://drafts.csswg.org/css-shadow-1/#part-attr
+		"part": {
+			"type": {
+				"token": "NoEmptyAny",
+				"separator": "space"
+			}
+		},
+		// https://drafts.csswg.org/css-shadow-1/#exportparts-attr
+		// A comma-separated list of part mappings (`ident`, `ident : ident`, `::ident : ident`); an empty entry is skipped.
+		"exportparts": {
+			"type": {
+				"pattern": "/^\\s*(?:(?:::)?[^\\s:,]+(?:\\s*:\\s*[^\\s:,]+)?)?\\s*(?:,\\s*(?:(?:::)?[^\\s:,]+(?:\\s*:\\s*[^\\s:,]+)?)?\\s*)*$/"
+			}
+		},
+		// https://www.w3.org/TR/virtual-keyboard/#dom-elementcontenteditable-virtualkeyboardpolicy
+		"virtualkeyboardpolicy": {
+			"type": {
+				"enum": ["", "auto", "manual"]
+			}
 		}
 	},
 	"#GlobalEventAttrs": {
@@ -291,7 +333,7 @@
 		"onabort": {
 			"type": "FunctionBody"
 		},
-		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onabort
+		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onauxclick
 		"onauxclick": {
 			"type": "FunctionBody"
 		},
@@ -303,11 +345,11 @@
 		"onbeforematch": {
 			"type": "FunctionBody"
 		},
-		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onbeforematch
+		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onbeforetoggle
 		"onbeforetoggle": {
 			"type": "FunctionBody"
 		},
-		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onabort
+		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onblur
 		"onblur": {
 			"type": "FunctionBody"
 		},
@@ -422,6 +464,17 @@
 		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onerror
 		"onerror": {
 			"type": "FunctionBody"
+		},
+		// https://wicg.github.io/fenced-frame/#onfencedtreeclick-header
+		// > Additionally, the list of event handler content attributes which may be specified on any HTML element in [HTML] is modified to include a new row: onfencedtreeclick
+		"onfencedtreeclick": {
+			"type": "FunctionBody",
+			// https://wicg.github.io/fenced-frame/#status
+			// > It is not a W3C Standard nor is it on the W3C Standards Track.
+			// Only a Community Group report defines it, so it is non-standard (`CLAUDE.md`, Data precedence). It is flagged
+			// on its own: a global attribute is not one of an element's own attributes, so no element's flag covers it, and
+			// on `fencedframe` it is reported beside the element on purpose.
+			"nonStandard": true
 		},
 		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onfocus
 		"onfocus": {
@@ -559,6 +612,10 @@
 		"onselect": {
 			"type": "FunctionBody"
 		},
+		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+		"onshow": {
+			"obsolete": true
+		},
 		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onslotchange
 		"onslotchange": {
 			"type": "FunctionBody"
@@ -633,23 +690,19 @@
 		},
 		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onwebkitanimationend
 		"onwebkitanimationend": {
-			"type": "FunctionBody",
-			"deprecated": true
+			"type": "FunctionBody"
 		},
 		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onwebkitanimationiteration
 		"onwebkitanimationiteration": {
-			"type": "FunctionBody",
-			"deprecated": true
+			"type": "FunctionBody"
 		},
 		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onwebkitanimationstart
 		"onwebkitanimationstart": {
-			"type": "FunctionBody",
-			"deprecated": true
+			"type": "FunctionBody"
 		},
 		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-onwebkittransitionend
 		"onwebkittransitionend": {
-			"type": "FunctionBody",
-			"deprecated": true
+			"type": "FunctionBody"
 		},
 		// The touch event types are in the Recommendation; the GlobalEventHandlers extension that
 		// defines these handlers is only in the editor's draft of Touch Events Level 2
@@ -806,11 +859,11 @@
 		"loop": {
 			"type": "Boolean"
 		},
-		// https://html.spec.whatwg.org/multipage/media.html#attr-media-controls
+		// https://html.spec.whatwg.org/multipage/media.html#attr-media-muted
 		"muted": {
 			"type": "Boolean"
 		},
-		// https://html.spec.whatwg.org/multipage/media.html#attr-media-muted
+		// https://html.spec.whatwg.org/multipage/media.html#attr-media-controls
 		"controls": {
 			"type": "Boolean"
 		},
@@ -933,14 +986,14 @@
 		}
 	},
 	"#SVGAnimationAdditionAttrs": {
-		// https://svgwg.org/specs/animations/#AdditiveAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#AdditiveAttribute
 		"additive": {
 			"type": {
 				"enum": ["replace", "sum"]
 			},
 			"defaultValue": "replace"
 		},
-		// https://svgwg.org/specs/animations/#AccumulateAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#AccumulateAttribute
 		"accumulate": {
 			"type": {
 				"enum": ["none", "sum"]
@@ -949,7 +1002,7 @@
 		}
 	},
 	"#SVGAnimationAttributeTargetAttrs": {
-		// https://svgwg.org/specs/animations/#AttributeNameAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#AttributeNameAttribute
 		"attributeName": {
 			"type": "XMLName"
 		},
@@ -963,85 +1016,158 @@
 		}
 	},
 	"#SVGAnimationEventAttrs": {
-		// https://svgwg.org/svg2-draft/interact.html#OnBeginEventAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/interact.html#OnBeginEventAttribute
 		"onbegin": {
 			"type": "FunctionBody"
 		},
-		// https://svgwg.org/svg2-draft/interact.html#OnEndEventAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/interact.html#OnEndEventAttribute
 		"onend": {
 			"type": "FunctionBody"
 		},
-		// https://svgwg.org/svg2-draft/interact.html#OnRepeatEventAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/interact.html#OnRepeatEventAttribute
 		"onrepeat": {
 			"type": "FunctionBody"
 		}
 	},
 	"#SVGAnimationTargetElementAttrs": {
-		// https://svgwg.org/specs/animations/#HrefAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#HrefAttribute
 		"href": {
 			"type": "URL"
 		},
-		// https://svgwg.org/svg2-draft/linking.html#XLinkHrefAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/linking.html#XLinkHrefAttribute
 		"xlink:href": {
 			"type": "URL",
 			"deprecated": true
 		}
 	},
 	"#SVGAnimationTimingAttrs": {
-		// https://svgwg.org/specs/animations/#BeginAttribute
+		// The values of `begin`, `end`, `dur`, `min`, `max` and `repeatDur` are written in the EBNF of SMIL Animation
+		// (`Clock-value | "media" | "indefinite"`), not the CSS Value Definition Syntax, so their quoted keywords are
+		// matched exactly, as the timing values of `@markuplint/types` are (module JSDoc of `src/w3c/check-smil-timing.ts`).
+		// `restart`, `fill` and the keyword of `repeatCount` are written as CSS grammars are (`always | whenNotActive |
+		// never`, `<number> | indefinite`), unquoted, so they stay ASCII case-insensitive.
+		// White space around a keyword is ignored, as around a clock value:
+		// @see https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax
+		// > No embedded white space is allowed in clock values, although leading and trailing white space characters will be ignored.
+		// https://w3c.github.io/svgwg/specs/animations/#BeginAttribute
 		"begin": {
 			"type": "<begin-value-list>",
 			"defaultValue": "0s"
 		},
-		// https://svgwg.org/specs/animations/#DurAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#DurAttribute
+		//
+		// > Clock-value | "media" | "indefinite"
+		//
+		// > Specifies the length of the simple duration in presentation time. Value must be greater than 0.
+		//
+		// > Specifies the simple duration as the intrinsic media duration. This is only valid for elements that define media.
+		// > (For SVG's animation elements, if 'media' is specified, the attribute will be ignored.)
+		//
+		// `~=` takes the keyword with white space around it, which the type allows; it also takes a value that has
+		// it as one of its words, which is invalid and ignored too.
 		"dur": {
 			"type": [
-				"<clock-value>",
+				"<positive-clock-value>",
 				{
-					"enum": ["media", "indefinite"]
+					"enum": ["media", "indefinite"],
+					"caseInsensitive": false,
+					"disallowToSurroundBySpaces": false
 				}
 			],
-			"defaultValue": "indefinite"
+			"defaultValue": "indefinite",
+			"ineffective": "[dur~='media']"
 		},
-		// https://svgwg.org/specs/animations/#EndAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#EndAttribute
 		"end": {
 			"type": "<end-value-list>"
 		},
-		// https://svgwg.org/specs/animations/#MinAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#MinAttribute
+		//
+		// > Clock-value | "media"
+		//
+		// SMIL Animation allows 0:
+		// @see https://www.w3.org/TR/smil-animation/#MinMax
+		// > Value must be greater than or equal to 0.
+		//
+		// > If both min and max attributes are specified then the max value must be greater than or equal to the min
+		// > value. If this requirement is not fulfilled then both attributes are ignored.
+		//
+		// The section of `min` is also the one of `max` (`#MaxAttribute` is only its row of the table), and its "media"
+		// covers both:
+		// @see https://w3c.github.io/svgwg/specs/animations/#MinAttribute
+		// > Specifies the minimum value of the active duration as the intrinsic media duration. This is only valid for elements that define media.
+		// > (For SVG's animation elements, if 'media' is specified, the attribute will be ignored.)
+		//
+		// The selector is the one of `dur` (`~=`, said there).
 		"min": {
-			"type": "<clock-value>",
-			"defaultValue": "0s"
+			"type": [
+				"<clock-value>",
+				{
+					"enum": ["media"],
+					"caseInsensitive": false,
+					"disallowToSurroundBySpaces": false
+				}
+			],
+			"defaultValue": "0s",
+			"clockValueNotGreaterThan": "max",
+			"ineffective": "[min~='media']"
 		},
-		// https://svgwg.org/specs/animations/#MaxAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#MaxAttribute
+		//
+		// > Clock-value | "media"
+		//
+		// SMIL Animation, the normative definition of the attribute, also allows "indefinite", and its value must be
+		// greater than 0:
+		// @see https://www.w3.org/TR/smil-animation/#MinMax
+		// > "indefinite" The maximum value of the duration is indefinite, and so is not constrained.
+		//
+		// > Value must be greater than 0.
+		//
+		// "media" is ignored, as the section of `min` and `max` says (quoted at `min`). The selector is the one of `dur`
+		// (`~=`, said there).
 		"max": {
-			"type": "<clock-value>"
+			"type": [
+				"<positive-clock-value>",
+				{
+					"enum": ["media", "indefinite"],
+					"caseInsensitive": false,
+					"disallowToSurroundBySpaces": false
+				}
+			],
+			"ineffective": "[max~='media']"
 		},
-		// https://svgwg.org/specs/animations/#RestartAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#RestartAttribute
 		"restart": {
 			"type": {
 				"enum": ["always", "whenNotActive", "never"]
 			},
 			"defaultValue": "always"
 		},
-		// https://svgwg.org/specs/animations/#RepeatCountAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#RepeatCountAttribute
+		//
+		// > Values must be greater than 0.
 		"repeatCount": {
 			"type": [
-				"<number>",
+				"<positive-number>",
 				{
 					"enum": ["indefinite"]
 				}
 			]
 		},
-		// https://svgwg.org/specs/animations/#RepeatDurAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#RepeatDurAttribute
+		//
+		// > Clock-value | "indefinite"
 		"repeatDur": {
 			"type": [
 				"<clock-value>",
 				{
-					"enum": ["indefinite"]
+					"enum": ["indefinite"],
+					"caseInsensitive": false,
+					"disallowToSurroundBySpaces": false
 				}
 			]
 		},
-		// https://svgwg.org/specs/animations/#FillAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#FillAttribute
 		"fill": {
 			"type": {
 				"enum": ["freeze", "remove"]
@@ -1050,34 +1176,34 @@
 		}
 	},
 	"#SVGAnimationValueAttrs": {
-		// https://svgwg.org/specs/animations/#CalcModeAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#CalcModeAttribute
 		"calcMode": {
 			"type": {
 				"enum": ["discrete", "linear", "paced", "spline"]
 			},
 			"defaultValue": "linear"
 		},
-		// https://svgwg.org/specs/animations/#ValuesAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#ValuesAttribute
 		"values": {
 			"type": "<list-of-value>"
 		},
-		// https://svgwg.org/specs/animations/#KeyTimesAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#KeyTimesAttribute
 		"keyTimes": {
 			"type": "<key-times>"
 		},
-		// https://svgwg.org/specs/animations/#KeySplinesAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#KeySplinesAttribute
 		"keySplines": {
 			"type": "<key-splines>"
 		},
-		// https://svgwg.org/specs/animations/#FromAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#FromAttribute
 		"from": {
 			"type": "<animatable-value>"
 		},
-		// https://svgwg.org/specs/animations/#ToAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#ToAttribute
 		"to": {
 			"type": "<animatable-value>"
 		},
-		// https://svgwg.org/specs/animations/#ByAttribute
+		// https://w3c.github.io/svgwg/specs/animations/#ByAttribute
 		"by": {
 			"type": "<animatable-value>"
 		},
@@ -1104,7 +1230,7 @@
 		}
 	},
 	"#SVGConditionalProcessingAttrs": {
-		// https://svgwg.org/svg2-draft/struct.html#RequiredExtensionsAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#RequiredExtensionsAttribute
 		"requiredExtensions": {
 			"type": {
 				"token": "URL",
@@ -1112,7 +1238,7 @@
 				"separator": "space"
 			}
 		},
-		// https://svgwg.org/svg2-draft/struct.html#SystemLanguageAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#SystemLanguageAttribute
 		"systemLanguage": {
 			"type": {
 				"token": "BCP47",
@@ -1120,34 +1246,35 @@
 				"separator": "comma"
 			}
 		},
-		// https://www.w3.org/TR/SVG11/struct.html#RequiredFeaturesAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"requiredFeatures": {
 			"type": "<list-of-svg-feature-string>",
-			"deprecated": true
+			"obsolete": true
 		}
 	},
 	"#SVGCoreAttrs": {
-		// https://svgwg.org/svg2-draft/struct.html#IDAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#IDAttribute
 		"id": {
 			"type": "DOMID"
 		},
-		// https://svgwg.org/svg2-draft/struct.html#SVGElementTabindexAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#SVGElementTabindexAttribute
 		"tabindex": {
 			"type": "TabIndex"
 		},
-		// https://svgwg.org/svg2-draft/struct.html#SVGElementAutofocusAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#SVGElementAutofocusAttribute
 		"autofocus": {
 			"type": "Boolean"
 		},
-		// https://svgwg.org/svg2-draft/struct.html#LangAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#LangAttribute
 		"lang": {
 			"type": "BCP47"
 		},
-		// https://svgwg.org/svg2-draft/styling.html#ClassAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/styling.html#ClassAttribute
 		"class": {
 			"type": "Any"
 		},
-		// https://svgwg.org/svg2-draft/styling.html#StyleAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleAttribute
 		"style": {
 			"type": "<css-declaration-list>"
 		},
@@ -1156,55 +1283,105 @@
 			"type": "URL",
 			"ineffective": ":not(:root)"
 		},
-		// https://svgwg.org/svg2-draft/struct.html#XMLSpaceAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#WhitespaceProcessingXMLSpaceAttribute
+		//
+		// > The only possible values are the strings 'default' and 'preserve', without white space.
+		//
+		// Not a CSS grammar, so not ASCII case-insensitive as the SVG keywords are: the values are matched exactly, as
+		// XML matches an enumerated attribute.
+		// @see https://www.w3.org/TR/xml/#sec-attribute-types
+		// > Values of this type MUST match one of the Nmtoken tokens in the declaration.
+		// @see https://www.w3.org/TR/xml/#dt-match
+		// > No case folding is performed.
 		"xml:space": {
 			"type": {
-				"enum": ["default", "preserve"]
+				"enum": ["default", "preserve"],
+				"caseInsensitive": false
 			},
 			"defaultValue": "default",
 			"deprecated": true
 		},
-		// https://svgwg.org/svg2-draft/struct.html#LangSpaceAttrs
+		// https://w3c.github.io/svgwg/svg2-draft/struct.html#LangSpaceAttrs
+		// > If both the ‘lang’ attribute in no namespace and the ‘lang’ attribute in the XML namespace are specified on the same element, they must have exactly the same value when compared in an ASCII case-insensitive manner.
+		// @see https://w3c.github.io/svgwg/svg2-draft/struct.html#LangSpaceAttrs
 		"xml:lang": {
 			"type": "BCP47",
-			"deprecated": true
+			"sameValueAs": "lang"
 		},
-		// https://www.w3.org/TR/SVG11/struct.html#XMLBaseAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"xml:base": {
 			"type": "URL",
-			"deprecated": true
+			"obsolete": true
+		},
+		// https://drafts.csswg.org/css-shadow-1/#part-attr
+		// Any element in a shadow tree can have the attribute, SVG and MathML elements too.
+		"part": {
+			"type": {
+				"token": "NoEmptyAny",
+				"separator": "space"
+			}
+		},
+		// https://drafts.csswg.org/css-shadow-1/#exportparts-attr
+		// A comma-separated list of part mappings (`ident`, `ident : ident`, `::ident : ident`); an empty entry is skipped.
+		"exportparts": {
+			"type": {
+				"pattern": "/^\\s*(?:(?:::)?[^\\s:,]+(?:\\s*:\\s*[^\\s:,]+)?)?\\s*(?:,\\s*(?:(?:::)?[^\\s:,]+(?:\\s*:\\s*[^\\s:,]+)?)?\\s*)*$/"
+			}
+		},
+		// https://html.spec.whatwg.org/multipage/dom.html#attr-slot
+		// > DOM defines the user agent requirements for the class, id, and slot attributes for any element in any namespace.
+		// @see https://html.spec.whatwg.org/multipage/dom.html#global-attributes
+		"slot": {
+			"type": "NoEmptyAny"
+		},
+		// https://html.spec.whatwg.org/multipage/urls-and-fetching.html#nonce-attributes
+		// > Elements that have a nonce content attribute ensure that the cryptographic nonce is only exposed to script […] exposing it to script via the HTMLOrSVGOrMathMLElement interface mixin, and setting the content attribute to the empty string.
+		// @see https://html.spec.whatwg.org/multipage/urls-and-fetching.html#nonce-attributes
+		"nonce": {
+			"type": "Any"
+		},
+		// https://w3c.github.io/element-timing/#sec-elements-exposed
+		// > Elements that have a "elementtiming" content attribute are reported in the report image element timing and the report text element timing algorithms.
+		// @see https://w3c.github.io/element-timing/#sec-elements-exposed
+		//
+		// The specification extends `Element` with the attribute, so it applies to an SVG element too (`image`, text).
+		// BCD has no SVG entry for it; it flags the attribute as experimental on `html.global_attributes`.
+		"elementtiming": {
+			"type": "NoEmptyAny",
+			"experimental": true
 		}
 	},
 	"#SVGFilterPrimitiveAttrs": {
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-filter-primitive-x
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-filter-primitive-x
 		"x": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0%",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-filter-primitive-y
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-filter-primitive-y
 		"y": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0%",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-filter-primitive-width
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-filter-primitive-width
 		"width": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "100%",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-filter-primitive-height
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-filter-primitive-height
 		"height": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "100%",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-filter-primitive-result
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-filter-primitive-result
 		"result": {
 			"type": "<custom-ident>"
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-filter-primitive-in
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-filter-primitive-in
 		"in": {
 			"type": [
 				{
@@ -1223,54 +1400,85 @@
 			"animatable": true
 		}
 	},
+	// `inherited: true` is each property's "Inherited: yes" in the definition table of the section it cites. The five
+	// that SVG 2 removed (`color-profile`, `color-rendering`, `glyph-orientation-horizontal`,
+	// `glyph-orientation-vertical`, `kerning`) take it from SVG 1.1, whose tables say "Inherited: yes" as well. The flag
+	// is on every inherited property of this list, with a `defaultValue` or without: `no-default-value` reads it.
+	//
+	// `presentationAttribute: true` is on every entry of this list: a presentation attribute is parsed as a value of its
+	// property, so the CSS-wide keywords pass wherever its type does not list them (`no-invalid-attr-value` reads it).
+	// The attributes of the same name that SVG 2 says are not presentation attributes (`x` and `y` of `text` and
+	// `tspan`, `r` of `radialGradient`, the geometry attributes of the elements that the table of SVG 2 §6.6 does not name)
+	// are not of this list. The properties that SVG 2 removed (above) and `enable-background` are presentation attributes
+	// by the definition of SVG 1.1, which this list keeps for them; `d`, `patternTransform` and `gradientTransform` are
+	// mapped to the properties `d` and `transform` by the table of SVG 2 §6.6.
+	// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes
+	// > These are attributes whose name matches (or is similar to) a given CSS property and whose value is parsed as a
+	// > value of that property.
+	// @see https://drafts.csswg.org/css-cascade-5/#defaulting-keywords
+	// > As specified in CSS Values and Units [css-values-3], all CSS properties can accept these values.
 	"#SVGPresentationAttrs": {
-		// https://svgwg.org/svg2-draft/geometry.html#CxProperty
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#CxProperty
 		"cx": {
+			"presentationAttribute": true,
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#CyProperty
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#CyProperty
 		"cy": {
+			"presentationAttribute": true,
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#Sizing
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#Sizing
+		// The introduction of the chapter limits `width` and `height` to the range [0,∞], as it does `r`, `rx` and `ry`:
+		// a negative length or percentage is out of range. No section of the chapter holds that passage, so it is not
+		// quoted here.
 		"height": {
-			"type": ["<svg-length>", "<'height'>"],
+			"presentationAttribute": true,
+			"type": ["<non-negative-svg-length>", "<'height'>"],
 			"defaultValue": "auto",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#Sizing
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#Sizing
 		"width": {
-			"type": ["<svg-length>", "<'width'>"],
+			"presentationAttribute": true,
+			"type": ["<non-negative-svg-length>", "<'width'>"],
 			"defaultValue": "auto",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#XProperty
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#XProperty
 		"x": {
+			"presentationAttribute": true,
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#YProperty
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#YProperty
 		"y": {
+			"presentationAttribute": true,
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#RProperty
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#RProperty
+		// > A negative length or percentage for r is invalid
+		// @see https://w3c.github.io/svgwg/svg2-draft/geometry.html#R
 		"r": {
-			"type": ["<svg-length>", "<percentage>"],
+			"presentationAttribute": true,
+			"type": "<non-negative-svg-length>",
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#RxProperty
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#RxProperty
+		// > A negative length or percentage for rx is invalid
+		// @see https://w3c.github.io/svgwg/svg2-draft/geometry.html#RX
 		"rx": {
+			"presentationAttribute": true,
 			"type": [
-				"<svg-length>",
-				"<percentage>",
+				"<non-negative-svg-length>",
 				{
 					"enum": ["auto"]
 				}
@@ -1278,11 +1486,13 @@
 			"defaultValue": "auto",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/geometry.html#RyProperty
+		// https://w3c.github.io/svgwg/svg2-draft/geometry.html#RyProperty
+		// > A negative length or percentage for ry is invalid
+		// @see https://w3c.github.io/svgwg/svg2-draft/geometry.html#RY
 		"ry": {
+			"presentationAttribute": true,
 			"type": [
-				"<svg-length>",
-				"<percentage>",
+				"<non-negative-svg-length>",
 				{
 					"enum": ["auto"]
 				}
@@ -1290,370 +1500,491 @@
 			"defaultValue": "auto",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/paths.html#DProperty
+		// https://w3c.github.io/svgwg/svg2-draft/paths.html#DProperty
 		"d": {
+			"presentationAttribute": true,
 			"type": "<svg-path>",
 			"defaultValue": "none"
 		},
 		// https://drafts.csswg.org/css-transforms/#transform-property
 		"transform": {
+			"presentationAttribute": true,
 			"type": "<'transform'>",
 			"defaultValue": "none",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-transforms/#transform-origin-property
 		"transform-origin": {
+			"presentationAttribute": true,
 			"type": "<'transform-origin'>",
 			"defaultValue": "50%, 50%",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#PatternElementPatternTransformAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementPatternTransformAttribute
 		"patternTransform": {
+			"presentationAttribute": true,
 			"type": "<transform-list>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#LinearGradientElementGradientTransformAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#LinearGradientElementGradientTransformAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementGradientTransformAttribute
 		"gradientTransform": {
+			"presentationAttribute": true,
 			"type": "<transform-list>",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-inline-3/#propdef-alignment-baseline
 		"alignment-baseline": {
+			"presentationAttribute": true,
 			"type": "<'alignment-baseline'>",
-			"defaultValue": "auto",
+			"defaultValue": "baseline",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-inline-3/#propdef-baseline-shift
 		"baseline-shift": {
+			"presentationAttribute": true,
 			"type": "<'baseline-shift'>",
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/css-masking/#propdef-clip-path
+		// https://drafts.csswg.org/css-masking-1/#propdef-clip-path
 		"clip-path": {
+			"presentationAttribute": true,
 			"type": "<'clip-path'>",
 			"defaultValue": "none",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/css-masking/#propdef-clip-rule
+		// https://drafts.csswg.org/css-masking-1/#propdef-clip-rule
 		"clip-rule": {
+			"presentationAttribute": true,
 			"type": "<'clip-rule'>",
+			"inherited": true,
 			"defaultValue": "nonzero",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-color-4/#propdef-color
+		// > Initial: CanvasText
 		"color": {
+			"presentationAttribute": true,
 			"type": "<color>",
+			"inherited": true,
+			"defaultValue": "CanvasText",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#ColorInterpolationProperty
+		// The value also takes a `<color-interpolation-method>` of CSS Color 4 (`in oklab`), besides the two sRGB spaces.
+		// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#ColorInterpolationProperty
+		// > Value: auto | sRGB | linearRGB | <color-interpolation-method>
 		"color-interpolation": {
-			"type": {
-				"enum": ["auto", "sRGB", "linearRGB"],
-				"disallowToSurroundBySpaces": false
-			},
+			"presentationAttribute": true,
+			"type": [
+				{
+					"enum": ["auto", "sRGB", "linearRGB"],
+					"disallowToSurroundBySpaces": false
+				},
+				"<color-interpolation-method>"
+			],
+			"inherited": true,
 			"defaultValue": "sRGB",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects-1/#propdef-color-interpolation-filters
+		// https://drafts.csswg.org/filter-effects-1/#propdef-color-interpolation-filters
 		"color-interpolation-filters": {
+			"presentationAttribute": true,
 			"type": {
 				"enum": ["auto", "sRGB", "linearRGB"],
 				"disallowToSurroundBySpaces": false
 			},
+			"inherited": true,
 			"defaultValue": "linearRGB",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-ui-4/#propdef-cursor
 		"cursor": {
+			"presentationAttribute": true,
 			"type": "<'cursor'>",
+			"inherited": true,
 			"defaultValue": "auto",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-writing-modes-3/#propdef-direction
 		"direction": {
+			"presentationAttribute": true,
 			"type": "<'direction'>",
+			"inherited": true,
 			"defaultValue": "ltr"
 		},
 		// https://drafts.csswg.org/css-display-3/#propdef-display
 		"display": {
+			"presentationAttribute": true,
 			"type": "<'display'>",
 			"defaultValue": "inline"
 		},
 		// https://drafts.csswg.org/css-inline-3/#propdef-dominant-baseline
 		"dominant-baseline": {
+			"presentationAttribute": true,
 			"type": "<'dominant-baseline'>",
+			"inherited": true,
 			"defaultValue": "auto",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#FillProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#FillProperty
 		"fill": {
+			"presentationAttribute": true,
 			"type": "<'fill'>",
+			"inherited": true,
 			"defaultValue": "black",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#FillOpacityProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#FillOpacityProperty
 		"fill-opacity": {
+			"presentationAttribute": true,
 			"type": "<'fill-opacity'>",
+			"inherited": true,
 			"defaultValue": "1",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#FillRuleProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#FillRuleProperty
 		"fill-rule": {
+			"presentationAttribute": true,
 			"type": "<'fill-rule'>",
+			"inherited": true,
 			"defaultValue": "nonzero",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects-1/#propdef-filter
+		// https://drafts.csswg.org/filter-effects-1/#propdef-filter
 		"filter": {
+			"presentationAttribute": true,
 			"type": "<'filter'>",
 			"defaultValue": "none",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects-1/#propdef-flood-color
+		// https://drafts.csswg.org/filter-effects-1/#propdef-flood-color
 		"flood-color": {
+			"presentationAttribute": true,
 			"type": "<color>",
 			"defaultValue": "black",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects-1/#propdef-flood-opacity
+		// https://drafts.csswg.org/filter-effects-1/#propdef-flood-opacity
 		"flood-opacity": {
+			"presentationAttribute": true,
 			"type": "<alpha-value>",
 			"defaultValue": "1",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-fonts-4/#propdef-font
 		"font": {
+			"presentationAttribute": true,
 			"type": "<'font'>",
+			"inherited": true,
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-fonts-4/#propdef-font-family
 		"font-family": {
+			"presentationAttribute": true,
 			"type": "<'font-family'>",
+			"inherited": true,
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-fonts-5/#descdef-font-face-font-size
 		"font-size": {
+			"presentationAttribute": true,
 			"type": "<svg-font-size>",
+			"inherited": true,
 			"defaultValue": "medium",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-fonts-5/#propdef-font-size-adjust
 		"font-size-adjust": {
+			"presentationAttribute": true,
 			"type": "<svg-font-size-adjust>",
+			"inherited": true,
 			"defaultValue": "none",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-fonts-4/#propdef-font-stretch
 		"font-stretch": {
+			"presentationAttribute": true,
 			"type": "<'font-stretch'>",
+			"inherited": true,
 			"defaultValue": "normal",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-fonts-4/#propdef-font-style
 		"font-style": {
+			"presentationAttribute": true,
 			"type": "<'font-style'>",
+			"inherited": true,
 			"defaultValue": "normal",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-fonts-4/#propdef-font-variant
 		"font-variant": {
+			"presentationAttribute": true,
 			"type": "<'font-variant'>",
+			"inherited": true,
 			"defaultValue": "normal",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-fonts-4/#propdef-font-weight
 		"font-weight": {
+			"presentationAttribute": true,
 			"type": "<'font-weight'>",
+			"inherited": true,
 			"defaultValue": "normal",
 			"animatable": true
 		},
-		// https://www.w3.org/TR/SVG11/text.html#GlyphOrientationHorizontalProperty
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#GlyphOrientationHorizontalProperty
 		"glyph-orientation-horizontal": {
+			"presentationAttribute": true,
 			"type": "<'glyph-orientation-horizontal'>",
+			"inherited": true,
 			"defaultValue": "0deg",
-			"deprecated": true
+			"obsolete": true
 		},
-		// https://drafts.csswg.org/css-writing-modes-4/#propdef-glyph-orientation-vertical
+		// https://drafts.csswg.org/css-writing-modes-4/#glyph-orientation
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#GlyphOrientationVerticalProperty
 		"glyph-orientation-vertical": {
+			"presentationAttribute": true,
 			"type": "<'glyph-orientation-vertical'>",
-			"deprecated": true
+			"inherited": true,
+			"obsolete": true
 		},
 		// https://drafts.csswg.org/css-images-3/#propdef-image-rendering
 		"image-rendering": {
+			"presentationAttribute": true,
 			"type": "<'image-rendering'>",
+			"inherited": true,
 			"defaultValue": "auto",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/compositing-2/#propdef-isolation
+		// https://drafts.csswg.org/compositing-2/#propdef-isolation
 		"isolation": {
+			"presentationAttribute": true,
 			"type": "<'isolation'>",
 			"defaultValue": "auto"
 		},
 		// https://drafts.csswg.org/css-text-3/#propdef-letter-spacing
 		"letter-spacing": {
+			"presentationAttribute": true,
 			"type": "<'letter-spacing'>",
+			"inherited": true,
 			"defaultValue": "normal",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects-1/#propdef-lighting-color
+		// https://drafts.csswg.org/filter-effects-1/#propdef-lighting-color
 		"lighting-color": {
+			"presentationAttribute": true,
 			"type": "<color>",
 			"defaultValue": "white",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#MarkerProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerProperty
 		"marker": {
+			"presentationAttribute": true,
 			"type": "<'marker'>",
+			"inherited": true,
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#MarkerEndProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerEndProperty
 		"marker-end": {
+			"presentationAttribute": true,
 			"type": "<'marker-end'>",
+			"inherited": true,
 			"defaultValue": "none",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#MarkerMidProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerMidProperty
 		"marker-mid": {
+			"presentationAttribute": true,
 			"type": "<'marker-mid'>",
+			"inherited": true,
 			"defaultValue": "none",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#MarkerStartProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerStartProperty
 		"marker-start": {
+			"presentationAttribute": true,
 			"type": "<'marker-start'>",
+			"inherited": true,
 			"defaultValue": "none",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/css-masking/#propdef-mask
+		// https://drafts.csswg.org/css-masking-1/#propdef-mask
 		"mask": {
+			"presentationAttribute": true,
 			"type": "<'mask'>",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/css-masking-1/#propdef-mask-type
+		// https://drafts.csswg.org/css-masking-1/#propdef-mask-type
+		// > Initial: luminance
 		"mask-type": {
+			"presentationAttribute": true,
 			"type": "<'mask-type'>",
+			"defaultValue": "luminance",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-color-4/#propdef-opacity
 		"opacity": {
+			"presentationAttribute": true,
 			"type": "<alpha-value>",
 			"defaultValue": "1",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-overflow-3/#propdef-overflow
 		"overflow": {
+			"presentationAttribute": true,
 			"type": "<'overflow'>",
 			"defaultValue": "visible",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#PaintOrderProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#PaintOrderProperty
 		"paint-order": {
+			"presentationAttribute": true,
 			"type": "<'paint-order'>",
+			"inherited": true,
 			"defaultValue": "normal",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-ui-4/#propdef-pointer-events
 		"pointer-events": {
+			"presentationAttribute": true,
 			"type": "<'pointer-events'>",
+			"inherited": true,
 			"defaultValue": "auto",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#ShapeRenderingProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#ShapeRenderingProperty
 		"shape-rendering": {
+			"presentationAttribute": true,
 			"type": "<'shape-rendering'>",
+			"inherited": true,
 			"defaultValue": "auto",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#StopColorProperty
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopColorProperty
 		"stop-color": {
+			"presentationAttribute": true,
 			"type": "<'color'>",
 			"defaultValue": "black",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#StopOpacityProperty
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopOpacityProperty
 		"stop-opacity": {
+			"presentationAttribute": true,
 			"type": "<'opacity'>",
 			"defaultValue": "1",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeProperty
 		"stroke": {
+			"presentationAttribute": true,
 			"type": "<'stroke'>",
+			"inherited": true,
 			"defaultValue": "none",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeDasharrayProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDasharrayProperty
+		// > If any value in the list is negative, the <dasharray> value is invalid.
+		// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashing
 		"stroke-dasharray": {
-			"type": "<'stroke-dasharray'>",
+			"presentationAttribute": true,
+			"type": "<svg-stroke-dasharray>",
+			"inherited": true,
 			"defaultValue": "none",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeDashoffsetProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashoffsetProperty
 		"stroke-dashoffset": {
+			"presentationAttribute": true,
 			"type": "<'stroke-dashoffset'>",
+			"inherited": true,
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeLinecapProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeLinecapProperty
 		"stroke-linecap": {
+			"presentationAttribute": true,
 			"type": "<'stroke-linecap'>",
+			"inherited": true,
 			"defaultValue": "butt",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeLinejoinProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeLinejoinProperty
 		"stroke-linejoin": {
+			"presentationAttribute": true,
 			"type": "<'stroke-linejoin'>",
+			"inherited": true,
 			"defaultValue": "miter",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeMiterlimitProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeMiterlimitProperty
 		"stroke-miterlimit": {
+			"presentationAttribute": true,
 			"type": "<'stroke-miterlimit'>",
+			"inherited": true,
 			"defaultValue": "4",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeOpacityProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeOpacityProperty
 		"stroke-opacity": {
+			"presentationAttribute": true,
 			"type": "<'stroke-opacity'>",
+			"inherited": true,
 			"defaultValue": "1",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#StrokeWidthProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidthProperty
+		// > A negative value is invalid.
+		// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth
 		"stroke-width": {
-			"type": "<'stroke-width'>",
+			"presentationAttribute": true,
+			"type": "<svg-stroke-width>",
+			"inherited": true,
 			"defaultValue": "1px",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextAnchorProperty
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextAnchorProperty
 		"text-anchor": {
+			"presentationAttribute": true,
 			"type": "<'text-anchor'>",
+			"inherited": true,
 			"defaultValue": "start",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-text-decor-4/#propdef-text-decoration
 		"text-decoration": {
+			"presentationAttribute": true,
 			"type": "<'text-decoration'>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextOverflowProperty
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextOverflowProperty
+		// SVG defers the definition of the property to CSS Overflow 3, which gives its initial value.
+		// > Initial: clip
+		// @see https://drafts.csswg.org/css-overflow-3/#propdef-text-overflow
 		"text-overflow": {
+			"presentationAttribute": true,
 			"type": "<'text-overflow'>",
+			"defaultValue": "clip",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/painting.html#TextRenderingProperty
+		// https://w3c.github.io/svgwg/svg2-draft/painting.html#TextRenderingProperty
 		"text-rendering": {
+			"presentationAttribute": true,
 			"type": "<'text-rendering'>",
+			"inherited": true,
 			"defaultValue": "auto",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-writing-modes-3/#propdef-unicode-bidi
 		"unicode-bidi": {
+			"presentationAttribute": true,
 			"type": "<'unicode-bidi'>",
 			"defaultValue": "normal"
 		},
-		// https://svgwg.org/svg2-draft/coords.html#VectorEffectProperty
+		// https://w3c.github.io/svgwg/svg2-draft/coords.html#VectorEffectProperty
 		"vector-effect": {
+			"presentationAttribute": true,
 			"type": {
 				"enum": ["none", "non-scaling-stroke", "non-scaling-size", "non-rotation", "fixed-position"]
 			},
@@ -1662,64 +1993,82 @@
 		},
 		// https://drafts.csswg.org/css-display-3/#propdef-visibility
 		"visibility": {
+			"presentationAttribute": true,
 			"type": "<'visibility'>",
+			"inherited": true,
 			"defaultValue": "visible",
 			"animatable": true
 		},
 		// https://www.w3.org/TR/css-text-3/#white-space-property
 		"white-space": {
+			"presentationAttribute": true,
 			"type": "<'white-space'>",
+			"inherited": true,
 			"defaultValue": "normal",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-text-3/#propdef-word-spacing
 		"word-spacing": {
+			"presentationAttribute": true,
 			"type": "<'word-spacing'>",
+			"inherited": true,
 			"defaultValue": "normal",
 			"animatable": true
 		},
 		// https://drafts.csswg.org/css-writing-modes-4/#propdef-writing-mode
 		"writing-mode": {
+			"presentationAttribute": true,
 			"type": "<'writing-mode'>",
+			"inherited": true,
 			"defaultValue": "horizontal-tb"
 		},
-		// https://drafts.fxtf.org/css-masking/#propdef-clip
+		// https://drafts.csswg.org/css-masking-1/#clip-property
 		"clip": {
+			"presentationAttribute": true,
 			"type": "<'clip'>",
 			"defaultValue": "auto",
 			"animatable": true,
 			"deprecated": true
 		},
-		// https://www.w3.org/TR/SVG11/color.html#ColorProfileProperty
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#color
+		// SVG 2 removed the chapter that defined the property.
 		"color-profile": {
+			"presentationAttribute": true,
 			"type": "<'color-profile'>",
+			"inherited": true,
 			"defaultValue": "auto",
 			"animatable": true,
-			"deprecated": true
+			"obsolete": true
 		},
-		// https://www.w3.org/TR/SVG11/painting.html#ColorRenderingProperty
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#painting
+		// SVG 2 removed the property (Changes from SVG 1.1).
 		"color-rendering": {
+			"presentationAttribute": true,
 			"type": "<'color-rendering'>",
+			"inherited": true,
 			"defaultValue": "auto",
 			"animatable": true,
-			"deprecated": true
+			"obsolete": true
 		},
-		// https://www.w3.org/TR/SVG11/filters.html#EnableBackgroundProperty
+		// https://drafts.csswg.org/filter-effects-1/#AccessBackgroundImage
 		"enable-background": {
+			"presentationAttribute": true,
 			"type": "<'enable-background'>",
 			"defaultValue": "accumulate",
 			"deprecated": true
 		},
-		// https://www.w3.org/TR/SVG11/text.html#KerningProperty
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#KerningProperty
 		"kerning": {
+			"presentationAttribute": true,
 			"type": "<'kerning'>",
+			"inherited": true,
 			"defaultValue": "auto",
 			"animatable": true,
-			"deprecated": true
+			"obsolete": true
 		}
 	},
 	"#SVGTransferFunctionAttrs": {
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-fecomponenttransfer-type
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-fecomponenttransfer-type
 		"type": {
 			"type": {
 				"enum": ["identity", "table", "discrete", "linear", "gamma"]
@@ -1727,36 +2076,36 @@
 			"defaultValue": "identity",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-fecomponenttransfer-tablevalues
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-fecomponenttransfer-tablevalues
 		"tableValues": {
 			"type": "<list-of-numbers>",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-fecomponenttransfer-slope
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-fecomponenttransfer-slope
 		"slope": {
 			"type": "<number>",
 			"defaultValue": "1",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-fecomponenttransfer-intercept
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-fecomponenttransfer-intercept
 		"intercept": {
 			"type": "<number>",
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-fecomponenttransfer-amplitude
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-fecomponenttransfer-amplitude
 		"amplitude": {
 			"type": "<number>",
 			"defaultValue": "1",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-fecomponenttransfer-exponent
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-fecomponenttransfer-exponent
 		"exponent": {
 			"type": "<number>",
 			"defaultValue": "1",
 			"animatable": true
 		},
-		// https://drafts.fxtf.org/filter-effects/#element-attrdef-fecomponenttransfer-offset
+		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-fecomponenttransfer-offset
 		"offset": {
 			"type": "<number>",
 			"defaultValue": "0",
@@ -1793,20 +2142,17 @@
 		"id": {
 			"type": "DOMID"
 		},
-		// https://developer.mozilla.org/en-US/docs/Web/MathML/Reference/Global_attributes/mathbackground
+		// https://www.w3.org/TR/mathml-core/#legacy-mathml-style-attributes
 		"mathbackground": {
-			"type": "<color>",
-			"deprecated": true
+			"type": "<color>"
 		},
-		// https://developer.mozilla.org/en-US/docs/Web/MathML/Reference/Global_attributes/mathcolor
+		// https://www.w3.org/TR/mathml-core/#legacy-mathml-style-attributes
 		"mathcolor": {
-			"type": "<color>",
-			"deprecated": true
+			"type": "<color>"
 		},
-		// https://developer.mozilla.org/en-US/docs/Web/MathML/Reference/Global_attributes/mathsize
+		// https://www.w3.org/TR/mathml-core/#legacy-mathml-style-attributes
 		"mathsize": {
-			"type": "<length-percentage>",
-			"deprecated": true
+			"type": "<length-percentage>"
 		},
 		// https://www.w3.org/TR/mathml-core/#dfn-nonce
 		"nonce": {
@@ -1823,49 +2169,97 @@
 		// https://www.w3.org/TR/mathml-core/#dfn-tabindex
 		"tabindex": {
 			"type": "TabIndex"
+		},
+		// https://drafts.csswg.org/css-shadow-1/#part-attr
+		// Any element in a shadow tree can have the attribute, SVG and MathML elements too.
+		"part": {
+			"type": {
+				"token": "NoEmptyAny",
+				"separator": "space"
+			}
+		},
+		// https://drafts.csswg.org/css-shadow-1/#exportparts-attr
+		// A comma-separated list of part mappings (`ident`, `ident : ident`, `::ident : ident`); an empty entry is skipped.
+		"exportparts": {
+			"type": {
+				"pattern": "/^\\s*(?:(?:::)?[^\\s:,]+(?:\\s*:\\s*[^\\s:,]+)?)?\\s*(?:,\\s*(?:(?:::)?[^\\s:,]+(?:\\s*:\\s*[^\\s:,]+)?)?\\s*)*$/"
+			}
+		},
+		// https://html.spec.whatwg.org/multipage/dom.html#attr-slot
+		// > DOM defines the user agent requirements for the class, id, and slot attributes for any element in any namespace.
+		// @see https://html.spec.whatwg.org/multipage/dom.html#global-attributes
+		"slot": {
+			"type": "NoEmptyAny"
+		},
+		// https://w3c.github.io/element-timing/#sec-elements-exposed
+		// > Elements that have a "elementtiming" content attribute are reported in the report image element timing and the report text element timing algorithms.
+		// @see https://w3c.github.io/element-timing/#sec-elements-exposed
+		//
+		// The specification extends `Element` with the attribute, so it applies to a MathML element too.
+		// BCD has no MathML entry for it; it flags the attribute as experimental on `html.global_attributes`.
+		"elementtiming": {
+			"type": "NoEmptyAny",
+			"experimental": true
 		}
 	},
 	"#XLinkAttrs": {
-		// https://www.w3.org/TR/xlink11/#link-locators
+		// https://w3c.github.io/svgwg/svg2-draft/linking.html#XLinkHrefAttribute
 		"xlink:href": {
 			"type": "URL",
 			"deprecated": true
 		},
-		// https://www.w3.org/TR/xlink11/#link-semantics
+		// https://w3c.github.io/svgwg/svg2-draft/linking.html#XLinkTitleAttribute
 		"xlink:title": {
 			"type": "Any",
 			"deprecated": true
 		},
-		// https://www.w3.org/TR/xlink11/#link-types
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#linking
+		// SVG 2 removed the attribute (Changes from SVG 1.1).
+		// The values are XML strings, matched exactly:
+		// @see https://www.w3.org/TR/xlink11/#link-types
+		// > If a value is supplied for the type attribute, its value must be one of "simple", "extended", "locator", "arc", "resource", "title", or "none".
+		// @see https://www.w3.org/TR/xml/#dt-match
+		// > No case folding is performed.
 		"xlink:type": {
 			"type": {
-				"enum": ["simple"]
+				"enum": ["simple"],
+				"caseInsensitive": false
 			},
 			"defaultValue": "simple",
-			"deprecated": true
+			"obsolete": true
 		},
-		// https://www.w3.org/TR/xlink11/#link-semantics
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#linking
+		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"xlink:role": {
 			"type": "Any",
-			"deprecated": true
+			"obsolete": true
 		},
-		// https://www.w3.org/TR/xlink11/#link-semantics
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#linking
+		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"xlink:arcrole": {
 			"type": "URL",
-			"deprecated": true
+			"obsolete": true
 		},
-		// https://www.w3.org/TR/xlink11/#link-behaviors
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#linking
+		// SVG 2 removed the attribute (Changes from SVG 1.1).
+		// The values are XML strings, matched exactly:
+		// @see https://www.w3.org/TR/xlink11/#show-att
+		// > If a value is supplied for a show attribute, it must be one of the values "new", "replace", "embed", "other", and "none".
+		// @see https://www.w3.org/TR/xml/#dt-match
+		// > No case folding is performed.
 		"xlink:show": {
 			"type": {
-				"enum": ["new", "replace", "embed", "other", "none"]
+				"enum": ["new", "replace", "embed", "other", "none"],
+				"caseInsensitive": false
 			},
 			"defaultValue": "replace",
-			"deprecated": true
+			"obsolete": true
 		},
-		// https://www.w3.org/TR/xlink11/#link-behaviors
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#linking
+		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"xlink:actuate": {
 			"type": "Any",
-			"deprecated": true
+			"obsolete": true
 		}
 	}
 }

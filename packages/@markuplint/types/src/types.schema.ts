@@ -1232,14 +1232,20 @@ export type ExtendedType =
   | "<list-of-percentages>"
   | "<list-of-svg-feature-string>"
   | "<list-of-value>"
+  | "<non-negative-number>"
+  | "<non-negative-svg-length>"
   | "<number-optional-number>"
   | "<origin>"
   | "<points>"
+  | "<positive-clock-value>"
+  | "<positive-number>"
   | "<preserve-aspect-ratio>"
   | "<rotate>"
   | "<svg-font-size-adjust>"
   | "<svg-font-size>"
   | "<svg-path>"
+  | "<svg-stroke-dasharray>"
+  | "<svg-stroke-width>"
   | "<system-language>"
   | "<text-coordinate>"
   | "<view-box>"
@@ -1254,6 +1260,7 @@ export type ExtendedType =
   | "BaseURL"
   | "BrowsingContextName"
   | "BrowsingContextNameOrKeyword"
+  | "ConnectionAllowlist"
   | "ContentSecurityPolicy"
   | "CustomElementName"
   | "DOMID"
@@ -1286,10 +1293,12 @@ export type ExtendedType =
   | "OneCodePointChar"
   | "OneLineAny"
   | "Pattern"
+  | "RequiredCSP"
   | "SRIHash"
   | "SerializedPermissionsPolicy"
   | "SimpleColor"
   | "SourceSizeList"
+  | "SourceSizeListWithoutAuto"
   | "Srcset"
   | "TabIndex"
   | "TimeString"
@@ -1314,6 +1323,16 @@ export interface List {
   allowEmpty?: boolean;
   ordered?: boolean;
   unique?: boolean;
+  /**
+   * Keywords of the list that must not be specified together: each `keyword` must not be present when any keyword of its `with` is, and is the one reported. Keywords are compared ASCII case-insensitively unless the list's `caseInsensitive` is false.
+   */
+  conflicts?: {
+    keyword: string;
+    /**
+     * @minItems 1
+     */
+    with: [string, ...string[]];
+  }[];
   caseInsensitive?: boolean;
   number?:
     | ("zeroOrMore" | "oneOrMore")
@@ -1332,6 +1351,9 @@ export interface Enum {
    */
   enum: [string, ...string[]];
   disallowToSurroundBySpaces?: boolean;
+  /**
+   * Whether a value matches a keyword in any ASCII letter case. Defaults to true; false where the specification gives the values as exact strings.
+   */
   caseInsensitive?: boolean;
   invalidValueDefault?: string;
   missingValueDefault?: string;
