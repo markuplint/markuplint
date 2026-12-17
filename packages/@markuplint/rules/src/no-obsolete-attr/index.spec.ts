@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
 import { mlRuleTest } from 'markuplint';
-import { test, expect } from 'vitest';
+import { describe, test, expect } from 'vitest';
 
 import rule from './index.js';
 
@@ -307,3 +307,76 @@ test.each([
 		]);
 	},
 );
+
+describe('a prop of a component that its `as` attribute makes stand for an element', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+
+	test('[no-obsolete-attr-019] is not judged against the element: the component may take it for itself', async () => {
+		expect((await mlRuleTest(rule, '<p align="center">p</p>', jsx)).violations.length).toBe(1);
+		expect((await mlRuleTest(rule, '<Text align="center" as="p">p</Text>', jsx)).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, '<Text align="center" as="span">p</Text>', jsx)).violations).toStrictEqual([]);
+	});
+
+	test('[no-obsolete-attr-020] is judged when a pretender that a configuration gives passes the props on', async () => {
+		const { violations } = await mlRuleTest(rule, '<Text align="center">p</Text>', {
+			...jsx,
+			pretenders: [{ selector: 'Text', as: { element: 'p', inheritAttrs: true } }],
+		});
+		expect(violations.length).toBe(1);
+	});
+
+	test('[no-obsolete-attr-021] is not judged when the pretender says that the component takes it for itself', async () => {
+		const { violations } = await mlRuleTest(rule, '<Text align="center" bgcolor="red">p</Text>', {
+			...jsx,
+			pretenders: [
+				{ selector: 'Text', as: { element: 'table', inheritAttrs: true, omitInheritedAttrs: ['align'] } },
+			],
+		});
+		expect(violations.length).toBe(1);
+		expect(violations[0]?.raw).toBe('bgcolor');
+	});
+
+	test('[no-obsolete-attr-022] is judged against the element that the usage site writes when the pretender says so', async () => {
+		const config = {
+			...jsx,
+			pretenders: [
+				{ selector: 'Poly', as: { element: 'p', elementFromAttr: 'as', inheritAttrs: true } },
+			] as const,
+		};
+		expect((await mlRuleTest(rule, '<Poly as="p" align="center">x</Poly>', config)).violations.length).toBe(1);
+		expect((await mlRuleTest(rule, '<Poly align="center">x</Poly>', config)).violations.length).toBe(1);
+		expect((await mlRuleTest(rule, '<Poly as="span" align="center">x</Poly>', config)).violations).toStrictEqual(
+			[],
+		);
+		expect((await mlRuleTest(rule, '<Poly as={tag} align="center">x</Poly>', config)).violations).toStrictEqual([]);
+	});
+	test.each([
+		[
+			'@markuplint/vue-parser',
+			'<template><p align="center">p</p></template>',
+			'<template><Box align="center" as="p">p</Box></template>',
+		],
+		['@markuplint/svelte-parser', '<p align="center">p</p>', '<Box align="center" as="p">p</Box>'],
+		['@markuplint/astro-parser', '<p align="center">p</p>', '<Box align="center" as="p">p</Box>'],
+	])('[no-obsolete-attr-023] %s: the props are not judged against the element', async (parser, plain, component) => {
+		const config = { parser: { '.*': parser } };
+		expect((await mlRuleTest(rule, plain, config)).violations.length).toBe(1);
+		expect((await mlRuleTest(rule, component, config)).violations).toStrictEqual([]);
+	});
+
+	test('[no-obsolete-attr-024] a spread beside the props and a second `as` change nothing', async () => {
+		expect(
+			(await mlRuleTest(rule, '<Text align="center" as="p" {...rest}>p</Text>', jsx)).violations,
+		).toStrictEqual([]);
+		expect(
+			(await mlRuleTest(rule, '<Text as="p" align="center" as="span">p</Text>', jsx)).violations,
+		).toStrictEqual([]);
+	});
+	test('[no-obsolete-attr-025] a built-in component of Vue renders what it is given, so its props are the attributes of the element', async () => {
+		const config = { parser: { '.*': '@markuplint/vue-parser' } };
+		expect(
+			(await mlRuleTest(rule, '<template><Transition align="center" as="p">p</Transition></template>', config))
+				.violations.length,
+		).toBe(1);
+	});
+});

@@ -7,6 +7,7 @@ on:
         paths:
             - 'website/**'
             - '.github/workflows/website.yml'
+            - '.github/actions/setup-yarn/**'
             # The website inherits the root .yarnrc.yml, and install-scripts.spec.ts
             # checks the website tree only here (see the install-scripts job).
             - '.yarnrc.yml'
@@ -26,10 +27,8 @@ jobs:
               with:
                   node-version: ${{ env.NODE_BUILD_VERSION }}
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Cache Restore website dependencies
               id: cache-restore-website
@@ -60,10 +59,8 @@ jobs:
               with:
                   node-version: ${{ env.NODE_BUILD_VERSION }}
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Cache Restore website dependencies
               uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -100,10 +97,8 @@ jobs:
               with:
                   node-version: ${{ env.NODE_BUILD_VERSION }}
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Get yarn cache directory path
               id: yarn-cache-dir-path

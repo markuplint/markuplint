@@ -39,10 +39,8 @@ jobs:
               with:
                   node-version: 26
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Install dependencies
               run: yarn install --immutable

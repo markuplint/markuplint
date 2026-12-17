@@ -2,7 +2,10 @@ import type { ARIA, PermittedRoles } from '../../types/aria.js';
 import type { ARIAVersion, Matches, MLMLSpec } from '../../types/index.js';
 import type { ReadonlyDeep } from 'type-fest';
 
+import { isFatalError } from '@markuplint/shared';
+
 import { getSpecByTagName } from '../../utils/get-spec-by-tag-name.js';
+import { getMatchState } from '../../utils/match-state.js';
 import { resolveVersion } from '../../utils/resolve-version.js';
 
 /**
@@ -80,6 +83,79 @@ export function getARIA(
 		properties,
 		namingProhibited,
 	};
+}
+
+const unknownConditionCache = new WeakMap<Element, readonly string[]>();
+
+const ARIA_VERSIONS = ['1.1', '1.2', '1.3'] as const;
+
+/**
+ * The conditions of the ARIA spec of the element (`input[type='checkbox' i]` for the role of an `input`) that the markup
+ * does not decide: each names a value that is known only when it is rendered (`type={t}`), or an attribute that a
+ * spread attribute may set. {@link getARIA} reads such a condition as not met, so the role it gives is the base one;
+ * the element may have what another condition gives, and its role is not known. The conditions of every version of
+ * ARIA are asked: which version a rule judges by does not change which attribute decides the role.
+ *
+ * The answer is kept per element: it holds as long as the element and its attributes are the ones it was asked of (a
+ * verification parses its document anew, so a fix pass asks new elements).
+ *
+ * @param specs - The full markup language specification
+ * @param el - The DOM element
+ * @returns The selectors of the conditions that the markup does not decide
+ */
+export function getUnknownARIAConditions(
+	specs: MLMLSpec,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): readonly string[] {
+	const cached = unknownConditionCache.get(el);
+	if (cached !== undefined) {
+		return cached;
+	}
+	const aria = getSpecByTagName(specs.specs, el.localName, el.namespaceURI)?.aria;
+	const unknown: string[] = [];
+	if (aria) {
+		const selectors = new Set<string>(Object.keys(aria.conditions ?? {}));
+		for (const version of ARIA_VERSIONS) {
+			const conditions = aria[version]?.conditions;
+			if (conditions) {
+				for (const selector of Object.keys(conditions)) {
+					selectors.add(selector);
+				}
+			}
+		}
+		for (const selector of selectors) {
+			try {
+				if (getMatchState(el, selector) === 'unknown') {
+					unknown.push(selector);
+				}
+			} catch (error: unknown) {
+				// The same as `getARIA`: a DOM `Element` cannot evaluate the `:aria()` pseudo-class
+				if (!isFatalError(error) && error instanceof Error && error.name === 'SyntaxError') {
+					continue;
+				}
+				throw error;
+			}
+		}
+	}
+	unknownConditionCache.set(el, unknown);
+	return unknown;
+}
+
+/**
+ * Whether the role of the element depends on a condition that the markup does not decide
+ * ({@link getUnknownARIAConditions}): a rule that judges the role as {@link getARIA} gives it must not report on it.
+ *
+ * @param specs - The full markup language specification
+ * @param el - The DOM element
+ * @returns `true` if there is such a condition
+ */
+export function hasUnknownARIACondition(
+	specs: MLMLSpec,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): boolean {
+	return getUnknownARIAConditions(specs, el).length > 0;
 }
 
 /**

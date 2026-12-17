@@ -127,6 +127,14 @@ export type PretenderContextPretender<
 	readonly aria?: PretenderARIA;
 
 	/**
+	 * `true` when no pretender is given for the component and the `as` attribute written at the usage
+	 * site makes it stand for an element (`<Text as="p">`). The name of the element is what the
+	 * component renders, and nothing else of it is known: its props may be consumed instead of
+	 * passed on (`MLAttr#mayBeConsumed`), and it may set attributes of its own.
+	 */
+	readonly fromAsAttribute?: true;
+
+	/**
 	 * Present only when the pretender describes what the component renders around
 	 * its children (`contents`, or exactly-one/multiple `slots` wrappers).
 	 * Absent means the children given at the usage site are the whole content of
@@ -202,6 +210,11 @@ export type PretenderContextPretended<
 > = {
 	readonly type: 'origin';
 	readonly origin: N;
+
+	/**
+	 * `true` for the element that {@link PretenderContextPretender.fromAsAttribute} makes.
+	 */
+	readonly fromAsAttribute?: true;
 
 	/**
 	 * `true` for a slot wrapper or an entry of `contents` that the pretender declares

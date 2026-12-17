@@ -994,6 +994,74 @@ const MyComponent = props => {
 </div>
 ```
 
+#### `as.omitInheritedAttrs`
+
+It accepts an array of attribute names. They are the props that the component takes for itself and does not pass on, so `as.inheritAttrs` does not give them to the element. It's optional, and it does nothing without `as.inheritAttrs`.
+
+```jsx
+const Text = ({ align, ...rest }) => {
+  return <p {...rest} />;
+};
+```
+
+```json class=config
+{
+  "pretenders": [
+    {
+      "selector": "Text",
+      "as": {
+        "element": "p",
+        "inheritAttrs": true,
+        "omitInheritedAttrs": ["align"]
+      }
+    }
+  ]
+}
+```
+
+```jsx
+{
+  /* Evaluate as <p title="Lorem Ipsam">. `align` is a prop of Text, not an attribute of p. */
+}
+<Text align="center" title="Lorem Ipsam">
+  Lorem Ipsam
+</Text>;
+```
+
+A name is compared without regard to case. Only the JSX scanner writes it (the template scanners of Vue, Svelte and Astro do not), for the props that a component destructures beside the rest of its props (`({ align, ...rest }) => <p {...rest} />`).
+
+#### `as.elementFromAttr`
+
+It accepts an attribute name. It's optional.
+
+The element is the value of that attribute written where the component is used, and `as.element` is the element that the component renders when the attribute is not written. The attribute is a prop that the component takes for itself, so `as.inheritAttrs` does not give it to the element. A value that is known only when it is rendered (`as={tag}`), and an empty one, name no element: the component is then evaluated as one that no pretender describes. A component name (`as="Link"`) is a component.
+
+```jsx
+const Text = ({ as: Tag = 'p', ...rest }) => {
+  return <Tag {...rest} />;
+};
+```
+
+```json class=config
+{
+  "pretenders": [
+    {
+      "selector": "Text",
+      "as": {
+        "element": "p",
+        "elementFromAttr": "as",
+        "inheritAttrs": true
+      }
+    }
+  ]
+}
+```
+
+```jsx
+<Text>{/* Evaluate as <p> */}</Text>
+<Text as="h2">{/* Evaluate as <h2> */}</Text>
+```
+
 #### `as.attrs`
 
 It accepts an array. Evaluate as rendered element has attributes specified. It's optional.
@@ -1376,6 +1444,8 @@ type OriginalNode = {
   namespace?: 'html' | 'svg' | 'math';
 
   inheritAttrs?: boolean;
+  omitInheritedAttrs?: string[];
+  elementFromAttr?: string;
   attrs?: {
     name: string;
     value?:

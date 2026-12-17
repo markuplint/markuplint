@@ -68,6 +68,7 @@ describe('an attribute that forwards a prop of the component', () => {
 			attrs: [forward('aria-label', 'label')],
 			slots: true,
 			inheritAttrs: true,
+			omitInheritedAttrs: ['label'],
 		});
 	});
 

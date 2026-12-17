@@ -4946,3 +4946,25 @@ test('[no-invalid-attr-value-357] min and max are compared as the DOM has them: 
 		(await mlRuleTest(rule, '<svg><animate attributeName="x" min="5s" max="10s" max="2s"/></svg>')).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-invalid-attr-value-358] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(await mlRuleTest(rule, '<img src="a.png" alt="" width="100px" height="1" />', config)).violations.length,
+	).toBe(1);
+	expect(
+		(await mlRuleTest(rule, '<Img src="a.png" alt="" width="100px" height="1" as="img" />', config)).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-invalid-attr-value-359] a value is validated even when whether the attribute applies is known only when it is rendered', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const message =
+		'The "k1" attribute expects the CSS Syntax "<number>" (https://csstree.github.io/docs/syntax/#Type:number)';
+	expect(
+		(await mlRuleTest(rule, '<svg><feComposite operator="arithmetic" k1="abc" /></svg>', config)).violations,
+	).toStrictEqual([{ severity: 'error', line: 1, col: 45, message, raw: 'abc' }]);
+	expect(
+		(await mlRuleTest(rule, '<svg><feComposite operator={op} k1="abc" /></svg>', config)).violations,
+	).toStrictEqual([{ severity: 'error', line: 1, col: 37, message, raw: 'abc' }]);
+});

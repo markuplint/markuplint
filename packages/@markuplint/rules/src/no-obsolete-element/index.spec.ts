@@ -227,3 +227,10 @@ test('[no-obsolete-element-011] the discard element, which SVG 2 moved to a modu
 		},
 	]);
 });
+
+test('[no-obsolete-element-012] a component that its `as` attribute makes stand for an element is judged by the element', async () => {
+	const { violations } = await mlRuleTest(rule, '<Text as="marquee">x</Text>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations.length).toBe(1);
+});

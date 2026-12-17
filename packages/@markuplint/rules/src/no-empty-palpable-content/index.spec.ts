@@ -195,3 +195,29 @@ test('[no-empty-palpable-content-015] the fencedframe element holds nothing, so 
 	expect((await mlRuleTest(rule, '<div><fencedframe></fencedframe></div>')).violations).toStrictEqual([]);
 	expect((await mlRuleTest(rule, '<div><fencedframe> </fencedframe></div>')).violations).toStrictEqual([]);
 });
+
+test('[no-empty-palpable-content-016] an element that may be busy when it is rendered is not reported', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<div aria-busy="true"></div>', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div aria-busy={busy}></div>', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div {...props}></div>', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div aria-busy="false"></div>', config)).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The element should not empty',
+			raw: '<div aria-busy="false">',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<div aria-busy="false" {...props}></div>', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div {...props} aria-busy="false"></div>', config)).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The element should not empty',
+			raw: '<div {...props} aria-busy="false">',
+		},
+	]);
+});

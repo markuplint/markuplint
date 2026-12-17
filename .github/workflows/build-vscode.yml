@@ -6,6 +6,7 @@ on:
             - dev
         paths:
             - 'vscode/**'
+            - '.github/actions/setup-yarn/**'
 
 jobs:
     check:
@@ -51,10 +52,8 @@ jobs:
               with:
                   node-version: 26
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Install root dependencies
               run: yarn install

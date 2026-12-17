@@ -280,3 +280,66 @@ test('[no-ineffective-attr-018] a literal written as code is its value; a Vue bi
 		).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-ineffective-attr-020] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<script defer>const foo = "foo";</script>', config)).violations.length).toBe(1);
+	expect(
+		(await mlRuleTest(rule, '<Script defer as="script">const foo = "foo";</Script>', config)).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-ineffective-attr-021] a condition on the value of another attribute is not known to hold for a value that is known only when it is rendered', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	// `t` may be "module", for which `async` is effective
+	expect(
+		(await mlRuleTest(rule, '<script type={t} async>const foo = "foo";</script>', config)).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<svg><feComposite operator={op} k1="1" /></svg>', config)).violations,
+	).toStrictEqual([]);
+	// Control: the value is known
+	expect(
+		(await mlRuleTest(rule, '<script type="text/javascript" async>const foo = "foo";</script>', config)).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'The "async" attribute is ineffective. It doesn\'t need the attribute',
+			line: 1,
+			col: 32,
+			raw: 'async',
+		},
+	]);
+});
+
+test('[no-ineffective-attr-022] a condition on an attribute that a spread attribute may set is not known to hold', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	// `{...props}` may carry `type="module"`, or `src`
+	expect(
+		(await mlRuleTest(rule, '<script async {...props}>const foo = "foo";</script>', config)).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<script type="text/javascript" async {...props}>const foo = "foo";</script>', config))
+			.violations,
+	).toStrictEqual([]);
+	// An attribute that is not written may be set by the spread attribute wherever it is: `src` decides it too
+	expect(
+		(await mlRuleTest(rule, '<script {...props} type="text/javascript" async>const foo = "foo";</script>', config))
+			.violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<script defer={cond} {...props}>a</script>', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<script defer src={url}></script>', config)).violations).toStrictEqual([]);
+});
+
+test('[no-ineffective-attr-023] a namespaced attribute whose value is known only when it is rendered is judged as one that is written', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<div xml:space={s}>x</div>', config)).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 6,
+			message: 'The "xml:space" attribute is ineffective. It doesn\'t need the attribute',
+			raw: 'xml:space={s}',
+		},
+	]);
+});

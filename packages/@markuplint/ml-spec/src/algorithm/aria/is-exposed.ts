@@ -6,6 +6,7 @@ import { ariaSpecs } from './aria-specs.js';
 import { hasDisplayNoneOrVisibilityHiddenStyle } from '../dom/inline-style.js';
 import { getComposedParentElement, isNotRendered } from '../dom/tree-boundary.js';
 import { getSpecByTagName } from '../../utils/get-spec-by-tag-name.js';
+import { getMatchState } from '../../utils/match-state.js';
 import { isPresentational } from './is-presentational.js';
 import { resolveNamespace } from '../../utils/resolve-namespace.js';
 
@@ -262,9 +263,11 @@ function isNotMetaOrHiddenHTMLElement(
 ) {
 	const metadataConditions = specs.def['#contentModels']['#metadata']?.join(',');
 
-	if (metadataConditions && el.matches(metadataConditions)) {
+	// What the markup does not decide (`type={t}`) is not taken as exposed: the rules that read it report an element
+	// that is exposed
+	if (metadataConditions && getMatchState(el, metadataConditions) !== 'unmatched') {
 		return false;
 	}
 
-	return !el.matches('input[type=hidden i]');
+	return getMatchState(el, 'input[type=hidden i]') === 'unmatched';
 }
