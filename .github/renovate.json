@@ -28,15 +28,21 @@
 	"labels": ["Dependencies", "Renovate"],
 	"customManagers": [
 		{
-			"description": "The dockerfile manager reads only the image references (FROM, COPY --from), not the Corepack that the Dockerfile installs with npm, which the node image no longer ships. An ARG with a `# renovate: datasource=<datasource> depName=<name>` line above it is read as that package's version, so the pin gets the same update rules (automerge after minimumReleaseAge) as the other exact pins; the nightly docker job is what notices a release that breaks the build",
+			"description": "The dockerfile and github-actions managers read image references and `uses:` only, not the Corepack that the Dockerfile and the setup-yarn action install with npm, as Node.js ships none from 25 on. A value with a `# renovate: datasource=<datasource> depName=<name>` line above it (an ARG of the Dockerfile, an env entry of an action) is read as that package's version, so the pin gets the same update rules (automerge after minimumReleaseAge) as the other exact pins. The nightly docker job notices a release that breaks the image; test-vscode.yml runs on Windows when the action changes",
 			"customType": "regex",
-			"managerFilePatterns": ["/(^|/)Dockerfile$/"],
+			"managerFilePatterns": ["/(^|/)Dockerfile$/", "/(^|/)\\.github/actions/[^/]+/action\\.ya?ml$/"],
 			"matchStrings": [
-				"# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+ARG [A-Z_]+=(?<currentValue>\\S+)"
+				"# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+ARG [A-Z_]+=(?<currentValue>\\S+)",
+				"# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+[A-Z_]+:\\s*['\"]?(?<currentValue>[^'\"\\s]+)"
 			]
 		}
 	],
 	"packageRules": [
+		{
+			"description": "The Dockerfile and the setup-yarn action pin the same Corepack; one PR raises both, so that CI and the image never run different ones",
+			"matchPackageNames": ["corepack"],
+			"groupName": "corepack"
+		},
 		{
 			"matchDepTypes": ["optionalDependencies"],
 			"addLabels": ["Dependencies: Optional"]

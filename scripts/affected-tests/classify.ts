@@ -274,9 +274,18 @@ export const ROOT_INPUTS: readonly {
 		specs: () => ['scripts/release-lines/consistency.spec.ts'],
 	},
 	{
-		// Every workflow, read so that none starts Vitest through `npx` (`test.yml` is a full trigger, so the row matters for the others).
+		// Every workflow, read so that none starts Vitest through `npx` and each gets Yarn through the setup-yarn action (`test.yml` is a full trigger, so the row matters for the others).
 		pattern: /^\.github\/workflows\/[^/]+\.ya?ml$/,
-		specs: () => ['packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts'],
+		specs: () => [
+			'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts',
+			'packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts',
+		],
+	},
+	{
+		// The action every workflow gets Yarn from, and the Renovate configuration that reads its Corepack pin (the Dockerfile, the other file
+		// with that pin, matches no rule and runs everything).
+		pattern: /^\.github\/(?:actions\/setup-yarn\/action\.ya?ml|renovate\.json)$/,
+		specs: () => ['packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts'],
 	},
 	{
 		// The workflow whose `isolated-env` job writes the pnpm overrides of the sandboxes, which the manifest check holds to that step.

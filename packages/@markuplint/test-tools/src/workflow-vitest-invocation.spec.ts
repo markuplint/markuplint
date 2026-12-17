@@ -16,11 +16,12 @@ import { describe, test, expect } from 'vitest';
  * on every OS. Only `nightly.yml` runs on Windows, a day after the merge and
  * outside any pull request, so this spec is what a pull request sees.
  *
- * The check reads the files of `.github/workflows/` (the repository has no
- * composite action) line by line, skips lines that start with `#`, and matches
- * the direct form, `npx` or `npm exec` followed by flags and `vitest`. It does
- * not look at other launchers (`bunx`, `pnpm dlx`, `deno run`): the jobs that
- * use them run on Linux only, which this failure does not reach.
+ * The check reads the files of `.github/workflows/` line by line, skips lines
+ * that start with `#`, and matches the direct form, `npx` or `npm exec`
+ * followed by flags and `vitest`. The composite actions under
+ * `.github/actions/` are not read: they set up tools and start no Vitest. It
+ * does not look at other launchers (`bunx`, `pnpm dlx`, `deno run`): the jobs
+ * that use them run on Linux only, which this failure does not reach.
  */
 
 const rootDir = path.resolve(import.meta.dirname, '../../../..');
