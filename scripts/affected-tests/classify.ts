@@ -274,9 +274,10 @@ export const ROOT_INPUTS: readonly {
 		specs: () => ['scripts/release-lines/consistency.spec.ts'],
 	},
 	{
-		// Every workflow, read so that none starts Vitest through `npx` and each gets Yarn through the setup-yarn action (`test.yml` is a full trigger, so the row matters for the others).
+		// Every workflow, read so that none starts Vitest through `npx`, each gets Yarn through the setup-yarn action, and one that caches Nx tells Nx where the cache is (`test.yml` is a full trigger, so the row matters for the others).
 		pattern: /^\.github\/workflows\/[^/]+\.ya?ml$/,
 		specs: () => [
+			'packages/@markuplint/test-tools/src/workflow-nx-cache.spec.ts',
 			'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts',
 			'packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts',
 		],

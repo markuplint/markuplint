@@ -135,71 +135,55 @@ describe('a file that no rule recognises', () => {
 /** The spec that holds every workflow to starting Vitest through `yarn`. */
 const WORKFLOW_INVOCATION_SPEC = 'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts';
 const WORKFLOW_YARN_SETUP_SPEC = 'packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts';
+const WORKFLOW_NX_CACHE_SPEC = 'packages/@markuplint/test-tools/src/workflow-nx-cache.spec.ts';
 
 /** The spec that checks the sandboxes' manifests and the step of `nightly.yml` that writes their pnpm overrides. */
 const ISOLATED_ENV_MANIFESTS_SPEC = 'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts';
 
-/** The files above that name a branch, which `consistency.spec.ts` checks against the release lines. */
-const READ_BY_RELEASE_LINES = new Set([
-	'.github/workflows/website.yml',
-	'.github/workflows/nightly.yml',
-	'CLAUDE.md',
-	'.husky/pre-commit',
-]);
+const RELEASE_LINES_SPEC = 'scripts/release-lines/consistency.spec.ts';
+
+/** What every workflow selects: the specs that read every workflow, and the release-line check. */
+const EVERY_WORKFLOW = [WORKFLOW_NX_CACHE_SPEC, WORKFLOW_INVOCATION_SPEC, WORKFLOW_YARN_SETUP_SPEC, RELEASE_LINES_SPEC];
 
 describe('a file that no spec runs by itself', () => {
-	test.each([
-		'.claude/skills/git/SKILL.md',
-		'.github/workflows/website.yml',
-		'.github/workflows/nightly.yml',
-		'website/src/pages/index.tsx',
-		'CLAUDE.md',
-		'.oxlintrc.json',
-		'.oxfmtrc.json',
-		'.textlintrc.json',
-		'.husky/pre-commit',
-		'.vscode/settings.json',
-		'skills/markuplint/SKILL.md',
-		'vscode/src/extension.ts',
-		'LICENSE',
-		'.gitignore',
-		'renovate.json5',
-		'packages/@markuplint/ml-core/CHANGELOG.md',
-		'packages/@markuplint/ml-core/README.md',
-		'packages/@markuplint/ml-core/CLAUDE.md',
-		'scripts/spec-citations/spec-citations.lock.json',
-	])('%s selects only the specs that read it, not even the specs that spawn a process', path => {
-		expect(affected(modified(path)).toSorted()).toStrictEqual(
-			path === '.github/workflows/nightly.yml'
-				? [
-						ISOLATED_ENV_MANIFESTS_SPEC,
-						WORKFLOW_INVOCATION_SPEC,
-						WORKFLOW_YARN_SETUP_SPEC,
-						'scripts/release-lines/consistency.spec.ts',
-					]
-				: path.startsWith('.github/workflows/')
-					? [WORKFLOW_INVOCATION_SPEC, WORKFLOW_YARN_SETUP_SPEC, 'scripts/release-lines/consistency.spec.ts']
-					: READ_BY_RELEASE_LINES.has(path)
-						? ['scripts/release-lines/consistency.spec.ts']
-						: [],
-		);
+	test.each<[string, string[]]>([
+		['.claude/skills/git/SKILL.md', []],
+		['.github/workflows/website.yml', EVERY_WORKFLOW],
+		['.github/workflows/nightly.yml', [ISOLATED_ENV_MANIFESTS_SPEC, ...EVERY_WORKFLOW]],
+		['website/src/pages/index.tsx', []],
+		['CLAUDE.md', [RELEASE_LINES_SPEC]],
+		['.oxlintrc.json', []],
+		['.oxfmtrc.json', []],
+		['.textlintrc.json', []],
+		['.husky/pre-commit', [RELEASE_LINES_SPEC]],
+		['.vscode/settings.json', []],
+		['skills/markuplint/SKILL.md', []],
+		['vscode/src/extension.ts', []],
+		['LICENSE', []],
+		['.gitignore', []],
+		['renovate.json5', []],
+		['packages/@markuplint/ml-core/CHANGELOG.md', []],
+		['packages/@markuplint/ml-core/README.md', []],
+		['packages/@markuplint/ml-core/CLAUDE.md', []],
+		['scripts/spec-citations/spec-citations.lock.json', []],
+	])('%s selects only the specs that read it, not even the specs that spawn a process', (path, specs) => {
+		expect(affected(modified(path)).toSorted()).toStrictEqual(specs.toSorted());
 	});
 
-	test.each(['.github/renovate.json', '.github/labeler.yml', 'SECURITY.md', 'website/community/support-policy.mdx'])(
-		'%s selects the release-line check',
-		path => {
-			expect(affected(modified(path)).toSorted()).toStrictEqual(
-				path === '.github/renovate.json'
-					? [WORKFLOW_YARN_SETUP_SPEC, 'scripts/release-lines/consistency.spec.ts']
-					: ['scripts/release-lines/consistency.spec.ts'],
-			);
-		},
-	);
+	test.each<[string, string[]]>([
+		['.github/renovate.json', [WORKFLOW_YARN_SETUP_SPEC, RELEASE_LINES_SPEC]],
+		['.github/labeler.yml', [RELEASE_LINES_SPEC]],
+		['SECURITY.md', [RELEASE_LINES_SPEC]],
+		['website/community/support-policy.mdx', [RELEASE_LINES_SPEC]],
+	])('%s selects the release-line check', (path, specs) => {
+		expect(affected(modified(path)).toSorted()).toStrictEqual(specs.toSorted());
+	});
 });
 
 describe('a file that more than one row of the root inputs names', () => {
 	test('.github/workflows/spec-citation-watch.yml selects the release-line check, the spec that reads its job and the workflow check', () => {
 		expect(affected(modified('.github/workflows/spec-citation-watch.yml')).toSorted()).toStrictEqual([
+			WORKFLOW_NX_CACHE_SPEC,
 			WORKFLOW_INVOCATION_SPEC,
 			WORKFLOW_YARN_SETUP_SPEC,
 			'scripts/release-lines/consistency.spec.ts',
@@ -220,6 +204,13 @@ describe('a workflow', () => {
 		'%s selects the spec that holds every workflow to getting Yarn through the setup-yarn action',
 		path => {
 			expect(affected(modified(path))).toContain(WORKFLOW_YARN_SETUP_SPEC);
+		},
+	);
+
+	test.each(['.github/workflows/publish.yml', '.github/workflows/new.yaml'])(
+		'%s selects the spec that holds a workflow that caches Nx to telling Nx where the cache is',
+		path => {
+			expect(affected(modified(path))).toContain(WORKFLOW_NX_CACHE_SPEC);
 		},
 	);
 
