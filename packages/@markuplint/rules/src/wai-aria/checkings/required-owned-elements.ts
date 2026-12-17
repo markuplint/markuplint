@@ -74,7 +74,7 @@ export const checkingRequiredOwnedElements: ElementChecker<
 		 *
 		 * Stop to evaluate when it has `aria-busy=true` for it considers the contents are missing.
 		 */
-		if (el.matches('[aria-busy="true" i]')) {
+		if (el.mayMatch('[aria-busy="true" i]')) {
 			return;
 		}
 
@@ -203,7 +203,7 @@ function classifyChildren(
 				result.push(...classifyRenderedAway(child, role, version));
 				continue;
 			}
-			if (child.matches('[aria-busy="true" i]')) {
+			if (child.mayMatch('[aria-busy="true" i]')) {
 				result.push([child, 'BUSY']);
 				continue;
 			}

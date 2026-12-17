@@ -58,7 +58,8 @@ describe('a component that its `as` attribute makes stand for an element', () =>
 	test('a custom element is the element that it is written as', async () => {
 		const el = await elementOf('<x-canvas as="canvas" width="300" />', 'x-canvas');
 		expect(el.localName).toBe('canvas');
-		expect([...el.attributes].map(attr => attr.mayBeConsumed)).toStrictEqual([false, false]);
+		expect(names(el)).toStrictEqual(['width']);
+		expect([...el.attributes].map(attr => attr.mayBeConsumed)).toStrictEqual([false]);
 		expect(el.hasSpreadAttr).toBe(false);
 	});
 
@@ -83,6 +84,23 @@ describe('a component that its `as` attribute makes stand for an element', () =>
 	test('a literal written as code is the element', async () => {
 		const el = await elementOf('<Text as={"p"} />', 'Text');
 		expect(el.localName).toBe('p');
+	});
+});
+
+describe('`as` is not an attribute of the element it makes the component stand for', () => {
+	test('of a custom element', async () => {
+		const el = await elementOf('<x-label as="label" for="a" />', 'x-label');
+		expect(el.localName).toBe('label');
+		expect(names(el)).toStrictEqual(['for']);
+		expect(el.matches('label[as]')).toBe(false);
+		expect(el.matches('label[for]')).toBe(true);
+		expect(el.hasAttribute('as')).toBe(false);
+	});
+
+	test('of a component of a framework that no pretender resolves', async () => {
+		const el = await elementOf('<Text as="p" align="center" />', 'Text');
+		expect(names(el)).toStrictEqual(['align']);
+		expect(el.matches('p[as]')).toBe(false);
 	});
 });
 

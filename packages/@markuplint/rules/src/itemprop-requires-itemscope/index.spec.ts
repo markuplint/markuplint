@@ -222,3 +222,19 @@ test('[itemprop-requires-itemscope-017] an id that holds U+00A0 is one token of 
 	);
 	expect(violations).toStrictEqual([]);
 });
+
+test('[itemprop-requires-itemscope-018] an itemscope that is known only when it is rendered may be there', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(await mlRuleTest(rule, '<div {...props}><span itemprop="name">x</span></div>', jsx)).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div><span itemprop="name">x</span></div>', jsx)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The element must belong to an item via an ancestor `itemscope` or be referenced by an `itemref`',
+			raw: '<span itemprop="name">',
+		},
+	]);
+});

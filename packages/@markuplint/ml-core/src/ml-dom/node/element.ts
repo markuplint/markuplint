@@ -25,7 +25,7 @@ import type {
 	RuleConfigValue,
 	RuleInfo,
 } from '@markuplint/ml-config';
-import type { AccnameSource, AccnameVisit, ARIAVersion } from '@markuplint/ml-spec';
+import type { AccnameSource, AccnameVisit, ARIAVersion, MatchState } from '@markuplint/ml-spec';
 
 import { getSpecByTagName, labelledbyMayReferToUnknownId, resolveNamespace } from '@markuplint/ml-spec';
 import { pretenderNamespaceToURI } from '@markuplint/ml-config';
@@ -4350,15 +4350,11 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * Checks whether code may set or override the attribute: what the markup tells of it is not what the element
 	 * has. That is so when:
 	 *
-	 * - a spread attribute (`{...props}`, `v-bind="obj"`) is after the attribute, or the element has none of that
-	 *   name: one before it is overridden by it (`MLAttr#isSpread`), as the later attribute wins for every language
-	 *   that has a spread attribute. A spread of a language where the object overrides the attributes wherever they
-	 *   are written (`MLAttr#spreadOverridesWritten`, Alpine.js) counts wherever it is;
+	 * - code may set the attribute, in the cases that {@link MLElement.attributeMayBeSetByCode} lists (a spread
+	 *   attribute, a component that its `as` attribute makes stand for an element);
 	 * - the element is a component that no pretender resolved ({@link isUnresolvedComponent}), which renders what
 	 *   the markup does not show, unless the language says it renders what it is given
 	 *   (`MLParser#isPassThroughComponent`, Vue's built-in components);
-	 * - the element is a component that its `as` attribute makes stand for an element
-	 *   (`PretenderContextPretender#fromAsAttribute`): the element is known, and what the component sets on it is not;
 	 * - the element is a custom element name that a language resolves to a component unless the project says it is
 	 *   a custom element (`tagNameKind` is `component`: Vue).
 	 *
@@ -4371,34 +4367,61 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @returns `true` if code may set or override the attribute
 	 */
 	mayHaveUnknownAttribute(name: string): boolean {
-		// `attributes` follows a pretender, so the spread is the one of the element that the attribute would be on
-		const attrs = this.attributes;
-		// Most elements have no spread, so the position of the attribute is looked up only for one that has
-		if (attrs.some(attr => attr.isSpread === true)) {
-			const nameKey = name.toLowerCase();
-			let lastIndex = -1;
-			for (const [index, attr] of attrs.entries()) {
-				if (attr.nameKey === nameKey && !attr.isAbsent) {
-					lastIndex = index;
-				}
-			}
-			if (
-				attrs.some(
-					(attr, index) =>
-						attr.isSpread === true && (index > lastIndex || attr.spreadOverridesWritten === true),
-				)
-			) {
-				return true;
-			}
+		// What the pretender context says is not cached: it is set when the pretender is made
+		if (this.attributeMayBeSetByCode(name) || this.#isMadeOfAsAttribute) {
+			return true;
 		}
 		// Which element this is does not depend on the attribute, and the heading walk asks it for every ancestor of
 		// every heading
-		// What the pretender context says is not cached: it is set when the pretender is made
-		if (this.#isMadeOfAsAttribute) {
-			return true;
-		}
 		this.#rendersWhatIsNotKnown ??= this.#computeRendersWhatIsNotKnown();
 		return this.#rendersWhatIsNotKnown;
+	}
+
+	/**
+	 * Checks whether code may set or override the attribute, so that what the markup tells of it is not what the
+	 * element has: a spread attribute (`{...props}`, `v-bind="obj"`) after the attribute, or when the element has none of
+	 * that name (a spread of a language where the object overrides the attributes wherever they are written,
+	 * `MLAttr#spreadOverridesWritten` of Alpine.js, counts wherever it is); and, for an attribute that is not written, the
+	 * element that a component stands for by its `as` attribute (`PretenderContextPretender#fromAsAttribute`), which
+	 * sets what the markup does not show. What is written on that element is what the markup tells.
+	 *
+	 * It is {@link MLElement.mayHaveUnknownAttribute} without what the element renders that the markup does not show: a
+	 * component that no pretender resolved, and a custom element name that a language resolves to a component (Vue).
+	 * Both are selected by the props that they are written with, and those are what the markup tells of them. A selector reads this one (`SelectorElement#attributeMayBeSetByCode` of `@markuplint/selector`), so that
+	 * `Button[variant="primary"]` of a configuration is decided by the prop that is written.
+	 *
+	 * @implements `SelectorElement#attributeMayBeSetByCode` of `@markuplint/selector`
+	 * @param name - The name of the attribute
+	 * @returns `true` if code may set or override the attribute
+	 */
+	attributeMayBeSetByCode(name: string): boolean {
+		// `attributes` follows a pretender, so the spread is the one of the element that the attribute would be on
+		const attrs = this.attributes;
+		// The selector engine asks this for every attribute selector that does not match, on every node: an element with
+		// no spread attribute and no `as` is answered before the attributes are read by name
+		if (!this.#isMadeOfAsAttribute && !attrs.some(attr => attr.isSpread === true)) {
+			return false;
+		}
+		const nameKey = name.toLowerCase();
+		let lastIndex = -1;
+		let hasSpread = false;
+		for (const [index, attr] of attrs.entries()) {
+			if (attr.isSpread === true) {
+				hasSpread = true;
+			} else if (attr.nameKey === nameKey && !attr.isAbsent) {
+				lastIndex = index;
+			}
+		}
+		// Most elements have no spread, so the position of the spread is looked up only for one that has
+		if (
+			hasSpread &&
+			attrs.some(
+				(attr, index) => attr.isSpread === true && (index > lastIndex || attr.spreadOverridesWritten === true),
+			)
+		) {
+			return true;
+		}
+		return lastIndex === -1 && this.#isMadeOfAsAttribute;
 	}
 	#rendersWhatIsNotKnown: boolean | undefined;
 
@@ -4584,6 +4607,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
+	 * A selector that the markup does not decide (see {@link MLElement.mayMatch}) is read as not matched.
+	 *
 	 * @implements DOM API: `Element`
 	 * @see https://dom.spec.whatwg.org/#ref-for-dom-element-matches%E2%91%A0
 	 */
@@ -4601,6 +4626,47 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
+	 * Whether the element matches a selector, or the markup does not decide it: a condition on the value of an
+	 * attribute that is known only when it is rendered (`type={t}`), or on one that a spread attribute may set
+	 * ({@link MLElement.attributeMayBeSetByCode}). {@link MLElement.matches} reads such a selector as not matched; this reads
+	 * it as matched. A reader whose match means that nothing is to be reported (an element that is required, a
+	 * condition under which a rule is skipped) asks this, so that what the markup does not tell is not reported.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @param selector - The CSS selector
+	 * @param scope - An optional scope node for scoped selector matching
+	 * @returns `true` if the selector matches or is not decided by the markup
+	 */
+	mayMatch(
+		selector: string,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		scope?: MLParentNode<T, O>,
+	): boolean {
+		return this.matchState(selector, scope) !== 'unmatched';
+	}
+
+	/**
+	 * Whether the element matches a selector, does not, or the markup does not decide it (see
+	 * {@link MLElement.mayMatch}). A reader that gives each of the three its own meaning asks this.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @param selector - The CSS selector
+	 * @param scope - An optional scope node for scoped selector matching
+	 * @returns `'matched'`, `'unmatched'`, or `'unknown'`
+	 */
+	matchState(
+		selector: string,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		scope?: MLParentNode<T, O>,
+	): MatchState {
+		const result = this.matchMLSelector(selector, scope);
+		if (result.matched) {
+			return 'matched';
+		}
+		return result.unknown ? 'unknown' : 'unmatched';
+	}
+
+	/**
 	 * Matches this element against a CSS selector or regex selector pattern,
 	 * returning detailed match results. When the element is a pretender,
 	 * it attempts to match both as the pretender and as the original element.
@@ -4612,18 +4678,26 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @param selector - The CSS selector string or regex selector to match against
 	 * @param scope - An optional scope node for scoped selector matching
-	 * @returns The detailed match result including captured groups from regex selectors
+	 * @returns The detailed match result including captured groups from regex selectors. An unmatched result carries
+	 * `unknown: true` when the markup does not decide the selector for the stand-in or for the original element, and the
+	 * other does not match
 	 */
 	matchMLSelector(
 		selector: string | RegexSelector | undefined,
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		scope?: MLParentNode<T, O>,
 	): SelectorMatches {
+		let unknownOfStandIn: SelectorMatches | null = null;
 		if (this.pretenderContext?.type === 'pretender') {
 			// matched = selectorMatcher.match(this, scope) !== false;
 			const matched = matchSelector(this, selector, scope, this.ownerMLDocument.specs);
 			if (matched.matched) {
 				return matched;
+			}
+			// What the stand-in is not known to match may be matched by the original, and the other way round: an unknown
+			// result of the stand-in stands when the original does not match
+			if (matched.unknown) {
+				unknownOfStandIn = matched;
 			}
 		}
 
@@ -4638,6 +4712,10 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 
 		if (_pretender) {
 			this.pretenderContext = _pretender;
+		}
+
+		if (unknownOfStandIn && !matched.matched && !matched.unknown) {
+			return unknownOfStandIn;
 		}
 
 		return matched;
@@ -4781,9 +4859,11 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		if (this.elementType === 'html' && this.ownerMLDocument.isNativeTag(this.localName, this.namespaceURI)) {
 			return;
 		}
-		const pretenderConfig = pretenders?.find(option => {
+		let pretenderConfig: Pretender | undefined;
+		for (const option of pretenders ?? []) {
+			let state: ReturnType<MLElement<T, O>['matchState']>;
 			try {
-				return this.matches(option.selector);
+				state = this.matchState(option.selector);
 			} catch (error: unknown) {
 				// An entry that a scan or a file made names the file that declares its component, which is
 				// where the user fixes it. `MLDocument` names the configuration for any other.
@@ -4792,21 +4872,29 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				}
 				throw error;
 			}
-		});
+			if (state === 'unknown') {
+				// The markup does not say whether this entry applies (`type={t}`, a spread attribute): the element is
+				// neither this one nor one of the entries after it, so it stays a component that no pretender resolved
+				return;
+			}
+			if (state === 'matched') {
+				pretenderConfig = option;
+				break;
+			}
+		}
 		// Without a pretender given for it, a component that has the `as` attribute stands for the element that
 		// it names. That is a guess from one attribute: what is rendered is the element, and nothing of its
 		// attributes is known (`PretenderContextPretender#fromAsAttribute`). Not so for a custom element, which
-		// is the element that it is written as, with the attributes it is written with.
+		// is the element that it is written as, with the attributes it is written with: its `as` is still what
+		// tells the element, so it is not one of those attributes either.
 		let fromAsAttribute = false;
 		let pretenderElement: Pretender['as'] | null;
 		if (pretenderConfig?.as == null) {
 			const asName = this.elementType === 'html' ? null : this.#readKnownAttrValue('as');
 			if (asName) {
 				fromAsAttribute = this.#computeRendersWhatIsNotKnown();
-				// The component takes `as` for itself, and it is not an attribute of the element it stands for
-				pretenderElement = fromAsAttribute
-					? { element: asName, inheritAttrs: true, elementFromAttr: 'as' }
-					: { element: asName, inheritAttrs: true };
+				// `as` is what makes the element, never an attribute of it
+				pretenderElement = { element: asName, inheritAttrs: true, elementFromAttr: 'as' };
 			} else {
 				pretenderElement = null;
 			}

@@ -1109,21 +1109,29 @@ describe('a role that code gives in JSX', () => {
 		]);
 	});
 
-	test('[require-owned-elements-099] JSX: the role that the element has is the one written where no spread attribute is after it', async () => {
+	test('[require-owned-elements-099] JSX: the role that the element has is the one written where no spread attribute is after it, and a spread attribute may set `aria-busy`', async () => {
 		expect(
 			(await mlRuleTest(rule, '<ul role="list" {...props}><div>x</div></ul>', { parser })).violations,
 		).toStrictEqual([]);
 
-		// Control: the spread is before the `role` attribute, so the role is the one written
+		// The spread is before the `role` attribute, so the role is the one written; it may set `aria-busy` as well
 		expect(
 			(await mlRuleTest(rule, '<ul {...props} role="list"><div>x</div></ul>', { parser })).violations,
+		).toStrictEqual([]);
+	});
+
+	test('[require-owned-elements-102] JSX: the `aria-busy` that is written before the spread attribute is the one that the element has', async () => {
+		// The spread is before the `role` attribute and the `aria-busy` attribute, so what is written decides both
+		expect(
+			(await mlRuleTest(rule, '<ul {...props} role="list" aria-busy="false"><div>x</div></ul>', { parser }))
+				.violations,
 		).toStrictEqual([
 			{
 				severity: 'error',
 				line: 1,
 				col: 1,
 				message: 'The "list" role expects the "listitem" role',
-				raw: '<ul {...props} role="list">',
+				raw: '<ul {...props} role="list" aria-busy="false">',
 			},
 		]);
 	});

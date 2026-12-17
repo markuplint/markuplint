@@ -328,8 +328,9 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	 *
 	 * @see https://styled-components.com/docs/api#transient-props
 	 *
-	 * It is not whether the attribute is output ({@link MLAttr.isAbsent}), and the element's role, its
-	 * content model and a selector read the attribute as it is written. A rule that judges how the
+	 * It is not whether the attribute is output ({@link MLAttr.isAbsent}), and the element's role and its
+	 * content model read the attribute as it is written (a selector reads a value that is known only when it is rendered
+	 * as not decided, {@link MLAttr.dynamicValue}). A rule that judges how the
 	 * attribute is written in the source, whatever the element is (`attr-value-quotes`, `attr-order`,
 	 * `no-duplicate-attr`, `no-unescaped-char`), does not ask either.
 	 *
@@ -573,6 +574,17 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	get nameCaseInsensitive(): boolean {
 		const el = this.ownerElement;
 		return el.elementType !== 'authored' && !el.isForeignElement;
+	}
+
+	/**
+	 * Whether the value is known only when it is rendered ({@link MLAttr.isDynamicValue}): a selector must not compare
+	 * its code as a value. It is a boolean because `SelectorAttr#dynamicValue` of `@markuplint/selector` is the one that
+	 * a selector reads.
+	 *
+	 * @implements `SelectorAttr#dynamicValue` of `@markuplint/selector`
+	 */
+	get dynamicValue(): boolean {
+		return this.isDynamicValue === true;
 	}
 
 	/**
