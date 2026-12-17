@@ -77,9 +77,9 @@ function hasLabel(
 ) {
 	const candidates = el.querySelectorAll('h1, h2, h3, h4, h5, h6, [role]');
 	const hasHeading = [...candidates].some(child => isHeadingForLandmarkLabel(child, specs, ariaVersion));
-	if (hasHeading && el.matches('[aria-labelledby]')) {
+	if (hasHeading && el.mayMatch('[aria-labelledby]')) {
 		return true;
 	}
 
-	return el.matches('[aria-label]');
+	return el.mayMatch('[aria-label]');
 }

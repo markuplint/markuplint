@@ -1,7 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 import { splitOnAsciiWhitespace } from '@markuplint/shared';
 
-import { getDOMValue } from '../helpers.js';
+import { closestMayMatch, getDOMValue } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -60,7 +60,7 @@ export default createRule<boolean, null>({
 
 		const itempropEls = document.deepQuerySelectorAll('[itemprop]');
 		for (const el of itempropEls) {
-			const hasAncestorScope = el.closest('[itemscope]') != null;
+			const hasAncestorScope = closestMayMatch(el, '[itemscope]');
 			const id = getDOMValue(el.getAttributeNode('id'));
 			const isItemrefTarget = id != null && id !== '' && !!itemrefIdsOfTree.get(el.getRootNode())?.has(id);
 			if (!hasAncestorScope && !isItemrefTarget && !treesWithDynamicItemref.has(el.getRootNode())) {

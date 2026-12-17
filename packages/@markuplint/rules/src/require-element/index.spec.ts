@@ -443,3 +443,39 @@ describe('an expression or a branch that may render the required element', () =>
 		]);
 	});
 });
+
+test('[require-element-028] an element whose attribute is known only when it is rendered may be the required element', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(
+			await mlRuleTest(rule, '<html><head><meta charset={c} /></head></html>', {
+				...jsx,
+				rule: ['meta[charset="UTF-8"]'],
+			})
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(rule, '<html><head><meta charset="UTF-16" /></head></html>', {
+				...jsx,
+				rule: ['meta[charset="UTF-8"]'],
+			})
+		).violations,
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, raw: '<', message: 'Require the "meta[charset="UTF-8"]" element' },
+	]);
+});
+
+test('[require-element-029] a child whose attribute is known only when it is rendered may be the required child', async () => {
+	const options = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const nodeRule = [{ selector: 'head', rule: ['meta[charset="UTF-8"]'] }];
+	expect(
+		(await mlRuleTest(rule, '<html><head><meta charset={c} /></head></html>', { ...options, nodeRule })).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<html><head><meta charset="UTF-16" /></head></html>', { ...options, nodeRule }))
+			.violations,
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 7, raw: '<head>', message: 'Require the "meta[charset="UTF-8"]" element' },
+	]);
+});

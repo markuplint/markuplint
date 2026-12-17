@@ -7,6 +7,7 @@ import { expandConditionalBlocks, getDOMValue, hasUnknownContent } from '@markup
 import {
 	getComputedRole,
 	getOwningParentElement,
+	hasUnknownARIACondition,
 	isTransparentForOwnership,
 	labelledbyMayReferToUnknownId,
 } from '@markuplint/ml-spec';
@@ -60,6 +61,58 @@ export function isUnknownOutput<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
+ * Whether an element in the subtree of a node (not the node itself) may match the selector: one matches, or the
+ * markup does not decide it (`MLElement#mayMatch`). A rule that reports an element for which nothing matches asks
+ * this, so that what the markup does not tell (an attribute that code may set, a value known only when it is
+ * rendered) is not reported.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param root - The node whose descendants are tested
+ * @param selector - A selector
+ * @param filter - Which descendants are asked
+ * @returns `true` if a descendant matches or may match
+ */
+export function someDescendantMayMatch<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	root: { querySelectorAll(selectors: string): Iterable<Element<T, O>> },
+	selector: string,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	filter?: (el: Element<T, O>) => boolean,
+): boolean {
+	for (const el of root.querySelectorAll('*')) {
+		if ((!filter || filter(el)) && el.mayMatch(selector)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * `Element#closest` that reads a selector that the markup does not decide as matched, as `MLElement#mayMatch` does.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - The element to start from
+ * @param selector - A selector
+ * @returns `true` if the element or an ancestor of its tree matches or may match
+ */
+export function closestMayMatch<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+	selector: string,
+): boolean {
+	let current: Element<T, O> | null = el;
+	while (current?.is(current.ELEMENT_NODE)) {
+		if (current.mayMatch(selector)) {
+			return true;
+		}
+		current = current.treeParentElement;
+	}
+	return false;
+}
+
+/**
  * The elements that match the selector in the tree `el` is in (see {@link getElementByIdInTree}).
  *
  * @template T - The rule configuration value type
@@ -97,33 +150,26 @@ export function attrMatches<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
- * Conditions are evaluated against literal attribute values, so when a referenced
- * attribute's value is dynamic (template-interpolated) the condition result is
- * indeterminate and must not be used to report a violation.
+ * Whether an attribute is in force on the element, as {@link attrMatches} asks, and whether the markup does not
+ * decide it: a condition on a value that is known only when it is rendered, or on an attribute that a spread attribute
+ * may set (`MLElement#matchState`). Such a condition must not be used to report a violation, nor to take the
+ * attribute for one that does not apply.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - The element
+ * @param condition - The condition of the attribute spec
+ * @returns `'matched'` when there is no condition or it holds, `'unmatched'` when it does not, `'unknown'` otherwise
  */
-export function conditionDependsOnDynamicAttr<T extends RuleConfigValue, O extends PlainData>(
+export function attrMatchState<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: Element<T, O>,
-	condition: NonNullable<Attribute['condition']>,
-) {
-	const selectors = typeof condition === 'string' ? [condition] : condition;
-	const referencedNames = new Set<string>();
-	for (const selector of selectors) {
-		// Collect attribute names from attribute selectors (e.g. `[type='module' i]` -> `type`)
-		for (const matched of selector.matchAll(/\[\s*([^\s\]=~|^$*]+)/g)) {
-			const name = matched[1];
-			if (name) {
-				referencedNames.add(name);
-			}
-		}
+	condition: Attribute['condition'],
+): 'matched' | 'unmatched' | 'unknown' {
+	if (condition == null) {
+		return 'matched';
 	}
-	// Whether the attribute is the one that the selector names is up to the attribute (`isNamedBy`).
-	// An attribute that the framework does not output (`type={null}`) is known not to be there, so the
-	// condition is decided: it is not met.
-	const names = [...referencedNames];
-	return node.attributes.some(
-		attr => attr.isDynamicValue && !attr.isAbsent && names.some(name => attr.isNamedBy(name)),
-	);
+	return node.matchState(typeof condition === 'string' ? condition : condition.join(','));
 }
 
 /**
@@ -293,9 +339,15 @@ export function isRoleUnknown<T extends RuleConfigValue, O extends PlainData>(
 	}
 	const attrs = el.attributes;
 	const roleIndex = roleAttr ? attrs.indexOf(roleAttr) : -1;
-	return attrs.some(
-		(attr, index) => attr.isSpread === true && (index > roleIndex || attr.spreadOverridesWritten === true),
-	);
+	if (
+		attrs.some(
+			(attr, index) => attr.isSpread === true && (index > roleIndex || attr.spreadOverridesWritten === true),
+		)
+	) {
+		return true;
+	}
+	// The implicit role of an element is decided by conditions on its attributes (`input[type=checkbox]`)
+	return !roleAttr && hasUnknownARIACondition(el.ownerMLDocument.specs, el);
 }
 
 /**

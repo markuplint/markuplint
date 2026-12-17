@@ -95,7 +95,7 @@ export default createRule<boolean, Option>({
 					log('Checking %s[%s="%s"]', attr.nodeName, name, value);
 				}
 				const eligibility = resolveAttrEligibility(name, attr.ownerElement, attrSpecs, attr);
-				if (eligibility.status !== 'ok') {
+				if (eligibility.status !== 'ok' && eligibility.status !== 'condition-unknown') {
 					return;
 				}
 				invalid = attrCheck(t, name, value, false, eligibility.spec);

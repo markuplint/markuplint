@@ -598,3 +598,17 @@ test('[role-supports-aria-prop-042] a prop of a component that its `as` attribut
 	expect((await mlRuleTest(rule, '<span aria-label="x">t</span>', config)).violations.length).toBe(1);
 	expect((await mlRuleTest(rule, '<Box aria-label="x" as="span">t</Box>', config)).violations).toStrictEqual([]);
 });
+
+test('[role-supports-aria-prop-043] an input whose type is known only when it is rendered has a role that is not known', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<input type="text" aria-checked="true" />', config)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 20,
+			message: 'The "aria-checked" ARIA state is disallowed on the "textbox" role',
+			raw: 'aria-checked="true"',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<input type={t} aria-checked="true" />', config)).violations).toStrictEqual([]);
+});

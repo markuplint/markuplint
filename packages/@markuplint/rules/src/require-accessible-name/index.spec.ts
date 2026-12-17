@@ -2258,3 +2258,12 @@ test('[require-accessible-name-156] a prop of a component that its `as` attribut
 	expect((await mlRuleTest(rule, '<a href="/"></a>', config)).violations.length).toBe(1);
 	expect((await mlRuleTest(rule, '<Link href="/" as="a"></Link>', config)).violations).toStrictEqual([]);
 });
+
+test('[require-accessible-name-157] an input whose type is known only when it is rendered may be hidden, which has no accessible name to require', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<input type="text" />', config)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<input type="text" />' },
+	]);
+	expect((await mlRuleTest(rule, '<input type="hidden" />', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<input type={t} />', config)).violations).toStrictEqual([]);
+});

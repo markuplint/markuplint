@@ -191,3 +191,22 @@ test.each([
 		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
 	},
 );
+
+test('[no-redundant-aria-prop-014] an element whose type is known only when it is rendered has no implicit property to repeat', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(await mlRuleTest(rule, '<input type="checkbox" checked aria-checked="true" />', config)).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 32,
+			message:
+				'The "aria-checked" ARIA state has the same semantics as the current "checked" attribute or the implicit "checked" attribute',
+			raw: 'aria-checked="true"',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<input type={t} checked aria-checked="true" />', config)).violations).toStrictEqual(
+		[],
+	);
+});
