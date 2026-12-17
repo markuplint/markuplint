@@ -1,12 +1,18 @@
 name: Set up Yarn
-description: Install a pinned Corepack and enable the Yarn that `package.json#packageManager` names. Run it after `actions/setup-node`.
+description: Install a pinned Corepack and put the Yarn that `package.json#packageManager` names first on PATH. Run it after `actions/setup-node`.
 
 # Node.js ships no Corepack from 25 on, so `corepack enable` alone runs whichever Corepack the
 # runner image happens to have, if any: on Windows with Node.js 26 that left Yarn 1.22.22 of the
-# image first on PATH, and `yarn install` refused the project's `packageManager`. This installs
-# Corepack with the npm of the Node.js that `actions/setup-node` set up, and then checks that the
-# `corepack` and the `yarn` found first on PATH are the pinned Corepack and the Yarn of
-# `packageManager`, so that a runner where they are not fails here, not at `yarn install`.
+# image first on PATH, and `yarn install` refused the project's `packageManager`.
+#
+# Corepack is installed with the npm of the Node.js that `actions/setup-node` set up, into a prefix
+# of its own under RUNNER_TEMP, whose bin directory goes first on PATH, for this step and (through
+# GITHUB_PATH) the later ones. The global prefix of the image is not used: on Windows it is
+# `C:\npm\prefix`, which holds the `yarn.cmd` of Yarn 1, and the `yarn`, `yarnpkg`, `pnpm` and
+# `pnpx` bins of the corepack package collide with it (EEXIST). Those bins are the shims that
+# `corepack enable` would write, so it is not run. The step then checks that the `corepack` and the
+# `yarn` found first on PATH are the pinned Corepack and the Yarn of `packageManager`, so that a
+# runner where they are not fails here, not at `yarn install`.
 #
 # The version is exact, like the one in the Dockerfile, so that a release of Corepack reaches CI
 # only when Renovate raises it, after its minimumReleaseAge (`customManagers` and the `corepack`
@@ -17,15 +23,22 @@ description: Install a pinned Corepack and enable the Yarn that `package.json#pa
 runs:
     using: composite
     steps:
-        - name: Install Corepack and enable Yarn
+        - name: Install Corepack
           shell: bash
           env:
               # renovate: datasource=npm depName=corepack
               COREPACK_VERSION: 0.37.0
           run: |
-              npm install --global --ignore-scripts "corepack@${COREPACK_VERSION}"
-              corepack enable
-              echo "npm global prefix: $(npm prefix --global)"
+              prefix="${RUNNER_TEMP}/corepack"
+              npm install --global --ignore-scripts --prefix "${prefix}" "corepack@${COREPACK_VERSION}"
+              # npm puts the bins of a global prefix in the prefix itself on Windows, in `bin` elsewhere.
+              if [ "${RUNNER_OS}" = Windows ]; then
+                  echo "${prefix}" >> "${GITHUB_PATH}"
+                  PATH="$(cygpath --unix "${prefix}"):${PATH}"
+              else
+                  echo "${prefix}/bin" >> "${GITHUB_PATH}"
+                  PATH="${prefix}/bin:${PATH}"
+              fi
               echo "corepack: $(command -v corepack) $(corepack --version)"
               echo "yarn: $(command -v yarn)"
               if [ "$(corepack --version)" != "${COREPACK_VERSION}" ]; then
