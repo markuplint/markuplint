@@ -144,6 +144,8 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	readonly nodeList: ReadonlyArray<MLNode<T, O>>;
 
 	#hasConditionalNode: boolean | undefined;
+	#ruleset: Ruleset | undefined;
+	#undecidedRuleSelector = false;
 
 	/**
 	 * Whether the document has a node that a conditional render may leave out ({@link mayBeLeftOut}): a
@@ -397,7 +399,8 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 		// invalid one is the fault of the configuration in both.
 		try {
 			this.#pretending(options?.pretenders);
-			this.#ruleMapping(ruleset);
+			this.#ruleset = ruleset;
+			this.#ruleMapping(ruleset, false);
 		} catch (error: unknown) {
 			if (error instanceof InvalidSelectorError) {
 				throw new ConfigParserError(error.message, {
@@ -3655,7 +3658,89 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 		}
 	}
 
-	#ruleMapping(ruleset: Ruleset) {
+	/**
+	 * Whether a selector of `nodeRules` or `childNodeRules` is not decided by the markup for an element: a condition on
+	 * a value known only when it is rendered, or on an attribute that a spread attribute may set. The rules are mapped
+	 * as if it were not met; {@link MLDocument.applyUndecidedRuleSelectors} maps them as if it were.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLDocument`
+	 */
+	get hasUndecidedRuleSelector(): boolean {
+		return this.#undecidedRuleSelector;
+	}
+
+	/**
+	 * Maps the rules as if every selector of `nodeRules` and `childNodeRules` that the markup does not decide were met
+	 * (the mapping of the document reads it as not met). A caller that must not report what depends on it runs the rules
+	 * in both mappings and keeps what both report.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLDocument`
+	 * @returns A function that restores the mapping that the document had (the rules of each node, and nothing else of it)
+	 */
+	applyUndecidedRuleSelectors(): () => void {
+		const ruleset = this.#ruleset;
+		if (!ruleset) {
+			return () => {};
+		}
+		const saved = new Map<MLNode<T, O>, Record<string, unknown>>();
+		for (const node of [this, ...this.nodeList]) {
+			saved.set(node, { ...node.rules });
+		}
+		this.#ruleMapping(ruleset, true);
+		return () => {
+			for (const [node, rules] of saved) {
+				for (const key of Object.keys(node.rules)) {
+					delete node.rules[key];
+				}
+				Object.assign(node.rules, rules);
+			}
+		};
+	}
+
+	/**
+	 * Reads whether an element matches a selector of `nodeRules` or `childNodeRules`.
+	 *
+	 * @param target - The element
+	 * @param selector - The selector
+	 * @param readUnknownAsMatched - Whether a selector that the markup does not decide counts as met; it does in the second
+	 * mapping ({@link MLDocument.applyUndecidedRuleSelectors}), and the first one records that there is one
+	 * @returns The match, or `null` if the selector is not met
+	 */
+	#readRuleSelector(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		target: MLElement<T, O>,
+		selector: Parameters<MLElement<T, O>['matchMLSelector']>[0],
+		readUnknownAsMatched: boolean,
+	) {
+		const matches = target.matchMLSelector(selector);
+		if (matches.matched) {
+			return matches;
+		}
+		if (!matches.unknown) {
+			return null;
+		}
+		if (!readUnknownAsMatched) {
+			this.#undecidedRuleSelector = true;
+			return null;
+		}
+		return {
+			matched: true as const,
+			selector: '',
+			specificity: matches.specificity ?? ([0, 0, 0] as const),
+			data: undefined,
+		};
+	}
+
+	#ruleMapping(ruleset: Ruleset, readUnknownAsMatched: boolean) {
+		if (!readUnknownAsMatched) {
+			this.#undecidedRuleSelector = false;
+		}
+		// The mapping errors are those of the configuration, found by the first mapping
+		const pushMappingError = (error: Error) => {
+			if (!readUnknownAsMatched) {
+				ruleset.mappingErrors.push(error);
+			}
+		};
 		// Read once: the per-node loop below would otherwise hit the `enabled` getter for every node.
 		const docEnabled = docLog.enabled;
 		const ruleEnabled = ruleLog.enabled;
@@ -3717,9 +3802,9 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 
 				const selector = nodeRule.selector ?? nodeRule.regexSelector;
 
-				const matches = selectorTarget.matchMLSelector(selector);
+				const matches = this.#readRuleSelector(selectorTarget, selector, readUnknownAsMatched);
 
-				if (!matches.matched) {
+				if (!matches) {
 					continue;
 				}
 
@@ -3738,7 +3823,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 					// Namespace wildcard (e.g., "a11y/*": false)
 					if (ruleName.endsWith('/*')) {
 						if (rule !== false) {
-							ruleset.mappingErrors.push(
+							pushMappingError(
 								new Error(
 									`Namespace wildcard "${ruleName}" only accepts false; use a specific rule name for options`,
 								),
@@ -3835,8 +3920,8 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 						continue;
 					}
 
-					const matches = selectorTarget.matchMLSelector(selector);
-					if (!matches.matched) {
+					const matches = this.#readRuleSelector(selectorTarget, selector, readUnknownAsMatched);
+					if (!matches) {
 						continue;
 					}
 
@@ -3860,7 +3945,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 						// Namespace wildcard (e.g., "a11y/*": false)
 						if (ruleName.endsWith('/*')) {
 							if (rule !== false) {
-								ruleset.mappingErrors.push(
+								pushMappingError(
 									new Error(
 										`Namespace wildcard "${ruleName}" only accepts false; use a specific rule name for options`,
 									),
