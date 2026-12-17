@@ -51,7 +51,8 @@ export type Result = Record<string, Series>;
 
 /**
  * Orders the runs of the scenarios at random, so that none of them has the same neighbours in
- * every sample.
+ * every sample. A seed gives the same order in every version of this script, so that a run
+ * recorded with its seed can be repeated: a change that gives a seed another order breaks that.
  *
  * @param counts - How many runs each scenario has
  * @param seed - The seed of the order
@@ -62,7 +63,9 @@ export function interleave(counts: Readonly<Record<string, number>>, seed: numbe
 	const random = mulberry32(seed);
 	for (let i = runs.length - 1; i > 0; i--) {
 		const j = Math.floor(random() * (i + 1));
-		[runs[i], runs[j]] = [runs[j] ?? '', runs[i] ?? ''];
+		const held = runs[j] ?? '';
+		runs[j] = runs[i] ?? '';
+		runs[i] = held;
 	}
 	return runs;
 }
