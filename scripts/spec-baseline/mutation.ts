@@ -213,7 +213,9 @@ export function applyMutation<T extends MutableSpec>(spec: T, mutation: Mutation
 }
 
 /**
- * Takes some of the mutations, the same ones for the same seed.
+ * Takes some of the mutations, the same ones for the same seed. A seed takes the same ones in every
+ * version of this script, so that a sample recorded with its seed can be taken again: a change
+ * that makes a seed take others breaks that.
  *
  * @param mutations - All of them
  * @param count - How many to take
@@ -228,7 +230,9 @@ export function sample(mutations: readonly Mutation[], count: number, seed: numb
 	const order = mutations.map((_, index) => index);
 	for (let i = order.length - 1; i > 0; i--) {
 		const j = Math.floor(random() * (i + 1));
-		[order[i], order[j]] = [order[j] ?? 0, order[i] ?? 0];
+		const held = order[j] ?? 0;
+		order[j] = order[i] ?? 0;
+		order[i] = held;
 	}
 	return order
 		.slice(0, count)

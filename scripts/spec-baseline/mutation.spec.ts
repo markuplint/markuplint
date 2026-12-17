@@ -105,6 +105,15 @@ describe('sample', () => {
 		);
 	});
 
+	test('takes, for a seed, the ones that seed has always taken, so that a recorded sample can be taken again', () => {
+		const list = Array.from({ length: 10 }, (_, index) => ({
+			operator: 'op',
+			target: `${index}`,
+			change: () => {},
+		}));
+		expect(sample(list, 4, 7).map(mutation => mutation.target)).toStrictEqual(['1', '5', '6', '8']);
+	});
+
 	test('takes all of them when there are no more than asked for', () => {
 		expect(sample(mutations, 1000, 1)).toHaveLength(mutations.length);
 	});
