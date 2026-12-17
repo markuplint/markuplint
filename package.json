@@ -87,7 +87,7 @@
 		"cz-conventional-changelog": "6.1.2",
 		"eslint-plugin-regexp": "3.3.3",
 		"husky": "9.1.7",
-		"lerna": "10.1.2",
+		"lerna": "10.1.3",
 		"lint-staged": "17.7.0",
 		"npm-run-all2": "9.1.0",
 		"oxfmt": "0.82.0",
@@ -112,8 +112,7 @@
 	},
 	"packageManager": "yarn@4.19.0",
 	"resolutions": {
-		"markuplint": "workspace:*",
-		"undici@npm:7.29.0": "8.14.1"
+		"markuplint": "workspace:*"
 	},
 	"dependenciesMeta": {
 		"@vscode/vsce-sign": {
