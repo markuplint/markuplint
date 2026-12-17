@@ -167,6 +167,8 @@ describe('a spec that names a file that the plan takes as unread', () => {
 				spec !== 'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts' &&
 				// Reads every workflow for how it starts Vitest: `ROOT_INPUTS` in `classify.ts`.
 				spec !== 'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts' &&
+				// Reads every workflow for how it gets Yarn: `ROOT_INPUTS` in `classify.ts`.
+				spec !== 'packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts' &&
 				probe
 					.read(spec)
 					.split('\n')
