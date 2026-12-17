@@ -37,6 +37,8 @@ Whether the attribute name is known and applicable at all is [`no-unknown-attr`]
 
 This rule doesn't evaluate the element that has the **spread attribute** (`{...props}` of JSX, `v-bind="obj"` and `:[key]` of Vue, `&attributes` of Pug, a block of a template language in the place of an attribute such as `<?= $attrs ?>`) in some condition, mirroring [`no-disallowed-attr`](/docs/rules/no-disallowed-attr)'s note on the same subject — dynamic (template-interpolated) values are never reported as invalid, since their content isn't known at lint time. A literal written as code (`type={"bogus"}`) is judged as the value that the framework renders it to; a literal that the framework does not output (`null`, `false`) or renders in a way that is not known is skipped, as a dynamic value is.
 
+An attribute that applies only under a condition that the markup does not decide (`<feComposite operator={op} k1="abc">`: `k1` is for `operator="arithmetic"`, and `op` is known only when it is rendered) is still checked: a value that its type rejects is wrong whether or not the attribute applies.
+
 :::
 
 ---

@@ -75,6 +75,7 @@ export type { PossibleHeadingLevelsOptions } from './algorithm/html/computed-hea
 
 // Shared utilities
 export * from './utils/get-attr-specs.js';
+export * from './utils/match-state.js';
 export * from './utils/get-spec.js';
 export * from './utils/get-spec-by-tag-name.js';
 export * from './utils/schema-to-spec.js';

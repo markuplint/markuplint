@@ -1352,3 +1352,12 @@ test('[no-disallowed-attr-098] a prop of a component that its `as` attribute mak
 		[],
 	);
 });
+
+test('[no-disallowed-attr-099] an attribute is judged by the type that is written, and not by the code that gives or may give it', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<input type="text" checked />', config)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 20, message: 'The "checked" attribute is disallowed', raw: 'checked' },
+	]);
+	expect((await mlRuleTest(rule, '<input type={t} checked />', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<input {...props} checked />', config)).violations).toStrictEqual([]);
+});

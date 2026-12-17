@@ -4911,3 +4911,18 @@ test('[permitted-contents-325] a value of the `as` attribute that is not known u
 		[],
 	);
 });
+
+test('[permitted-contents-326] a content model whose condition is not decided by the markup reports only what every model reports', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const message =
+		'The "source" element is not allowed in the "div" element through the transparent model in this context';
+	expect((await mlRuleTest(rule, '<div><audio src="a"><source /></audio></div>', config)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 21, message, raw: '<source />' },
+	]);
+	expect(
+		(await mlRuleTest(rule, '<div><audio {...props}><source /></audio></div>', config)).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<div><audio src="a" {...props}><source /></audio></div>', config)).violations,
+	).toStrictEqual([{ severity: 'error', line: 1, col: 32, message, raw: '<source />' }]);
+});

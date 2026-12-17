@@ -102,6 +102,14 @@ export function matches(
 			};
 		}
 
+		// What the markup does not decide (a value known only when it is rendered, an attribute that a spread attribute
+		// may set) is not known to be disallowed: the child is taken as one that the model permits
+		if (selectorResult.some(r => !r.matched && r.unknown)) {
+			return {
+				matched: true,
+			};
+		}
+
 		const not = selectorResult
 			.flatMap(r => (r.matched ? [] : (r.not ?? [])))
 			.flatMap(descendants)
