@@ -22,7 +22,7 @@ test('OneCodePointChar List', () => {
 			unique: true,
 		}),
 	).toStrictEqual([
-		'the "accesskey" attribute expects space-separated list. the the content of the list part includes unexpected characters. It expects one code point character (https://html.spec.whatwg.org/multipage/interaction.html#the-accesskey-attribute)',
+		'the "accesskey" attribute expects space-separated list. The content of the list includes unexpected characters. It expects one code point character (https://html.spec.whatwg.org/multipage/interaction.html#the-accesskey-attribute)',
 		{
 			col: 2,
 			line: 0,
@@ -83,7 +83,7 @@ test('Directive', () => {
 	} as const;
 	expect(valueCheck(t, 'x-attr', 'find #id', directive)).toBeFalsy();
 	expect(valueCheck(t, 'x-attr', 'fin #id', directive)).toStrictEqual([
-		'Missing a token. the "x-attr" attribute needs a directive',
+		'Missing a token. The "x-attr" attribute needs a directive',
 		{
 			col: 0,
 			line: 0,

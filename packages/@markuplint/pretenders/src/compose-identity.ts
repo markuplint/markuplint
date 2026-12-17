@@ -151,21 +151,125 @@ function composeAttrs(outer: Identity, inner: DetailedIdentity, options?: Compos
 	const outerAttrs = typeof outer === 'string' ? [] : (outer.attrs ?? []);
 	const isOuterSpread = typeof outer !== 'string' && outer.inheritAttrs === true;
 	const isInnerSpread = inner.inheritAttrs === true;
+	const isVue = options?.vue === true;
 	const resolve = (attrs: readonly PretenderAttr[] | undefined) =>
-		(attrs ?? []).flatMap(attr => resolveAttr(attr, outerAttrs, isOuterSpread, options?.vue === true));
+		(attrs ?? []).flatMap(attr => resolveAttr(attr, outerAttrs, isOuterSpread, isVue));
 
-	const rootAttrs = isInnerSpread ? addAttrs(resolve(inner.attrs), outerAttrs) : resolve(inner.attrs);
+	// What `outer` writes on `inner` that `inner` takes for itself (`omitInheritedAttrs`, the prop that tells
+	// the element) is not an attribute of the element
+	const innerConsumed = [
+		...(inner.omitInheritedAttrs ?? []),
+		...(inner.elementFromAttr ? [inner.elementFromAttr] : []),
+	];
+	const passedOn = outerAttrs.filter(attr => !innerConsumed.some(name => isSameAttrName(attr.name, name, isVue)));
+	const rootAttrs = isInnerSpread ? addAttrs(resolve(inner.attrs), passedOn) : resolve(inner.attrs);
 	const { slots, contents } = inner;
+	const element = composeElement(outer, inner, isVue);
+	const omitted =
+		isOuterSpread && isInnerSpread
+			? [...new Set([...(outer.omitInheritedAttrs ?? []), ...(inner.omitInheritedAttrs ?? [])])]
+			: [];
 
 	return {
-		...omit(inner, ['attrs', 'inheritAttrs', 'slots', 'contents']),
+		...omit(inner, [
+			'element',
+			'elementFromAttr',
+			'attrs',
+			'inheritAttrs',
+			'omitInheritedAttrs',
+			'slots',
+			'contents',
+		]),
+		...element,
 		...(rootAttrs.length > 0 ? { attrs: rootAttrs } : {}),
 		...(isOuterSpread && isInnerSpread ? { inheritAttrs: true } : {}),
+		...(omitted.length > 0 ? { omitInheritedAttrs: omitted } : {}),
 		...(slots === undefined
 			? {}
 			: { slots: Array.isArray(slots) ? slots.map(slot => resolveSlot(slot, resolve)) : slots }),
 		...(contents ? { contents: resolveContents(contents, resolve) } : {}),
 	};
+}
+
+/**
+ * The element that `inner` renders once `outer` writes its props, for an `inner` that renders the element
+ * that the usage site writes (`elementFromAttr`): the value that `outer` writes for the prop, the prop of `outer`
+ * that it takes the value from, or, when `outer` writes nothing and passes its props on, the prop as it is.
+ * Without a prop to tell it, `inner` renders the element that it renders when the usage site writes none
+ * (`element`). Whether the prop reaches `inner` in any other way is not known ({@link isElementUnknown}).
+ */
+function composeElement(
+	outer: Identity,
+	inner: DetailedIdentity,
+	isVue: boolean,
+): { readonly element: string; readonly elementFromAttr?: string } {
+	const prop = inner.elementFromAttr;
+	if (prop === undefined) {
+		return { element: inner.element };
+	}
+	const written = typeof outer === 'string' ? undefined : writtenAttr(outer, prop, isVue);
+	if (written) {
+		const { value } = written;
+		if (typeof value === 'string' && value !== '' && !isSpreading(outer)) {
+			return { element: value };
+		}
+		if (typeof value === 'object' && 'fromAttr' in value && !isSpreading(outer)) {
+			return { element: inner.element, elementFromAttr: value.fromAttr };
+		}
+		return { element: inner.element };
+	}
+	return isPassedOn(outer, prop, isVue)
+		? { element: inner.element, elementFromAttr: prop }
+		: { element: inner.element };
+}
+
+/**
+ * Whether the element that `inner` renders is not known after `outer` writes its props: `inner` renders the element
+ * that the usage site writes (`elementFromAttr`), and `outer` writes that prop in a way that does not tell it
+ * (`as={tag}`, a boolean, a value beside a spread whose position decides). The chain of components stops at `inner`
+ * then, as it does at a component that no scan describes.
+ */
+export function isElementUnknown(outer: Identity, inner: Identity, options?: ComposeOptions): boolean {
+	if (typeof inner === 'string' || inner.elementFromAttr === undefined || typeof outer === 'string') {
+		return false;
+	}
+	const written = writtenAttr(outer, inner.elementFromAttr, options?.vue === true);
+	if (!written) {
+		return false;
+	}
+	const { value } = written;
+	if (isSpreading(outer)) {
+		return true;
+	}
+	if (typeof value === 'string') {
+		return value === '';
+	}
+	return value === undefined || !('fromAttr' in value);
+}
+
+function writtenAttr(outer: DetailedIdentity, name: string, isVue: boolean): PretenderAttr | undefined {
+	return (outer.attrs ?? []).find(attr => isSameAttrName(attr.name, name, isVue));
+}
+
+function isSpreading(outer: Identity): boolean {
+	return typeof outer !== 'string' && outer.inheritAttrs === true;
+}
+
+/** Whether the usage site of `outer` reaches `name` of what `outer` renders: `outer` spreads its props and takes the prop for itself not. */
+function isPassedOn(outer: Identity, name: string, isVue: boolean): boolean {
+	return (
+		typeof outer !== 'string' &&
+		outer.inheritAttrs === true &&
+		!(outer.omitInheritedAttrs ?? []).some(omitted => isSameAttrName(omitted, name, isVue))
+	);
+}
+
+/**
+ * In a Vue template an attribute reaches a prop by the camelCase of its name; anywhere else the names are
+ * matched without regard to case, as ml-core does.
+ */
+function isSameAttrName(a: string, b: string, isVue: boolean) {
+	return isVue ? vuePropKey(a) === vuePropKey(b) : isSameName(a, b);
 }
 
 function resolveSlot(slot: Slot, resolve: (attrs: readonly PretenderAttr[] | undefined) => PretenderAttr[]): Slot {

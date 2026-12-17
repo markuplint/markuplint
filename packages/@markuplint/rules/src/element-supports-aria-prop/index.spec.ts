@@ -405,3 +405,11 @@ test('[element-supports-aria-prop-034] selectedcontent inside select must not ha
 		},
 	]);
 });
+
+test('[element-supports-aria-prop-035] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<a href="/" aria-disabled="true">t</a>', config)).violations.length).toBe(1);
+	expect(
+		(await mlRuleTest(rule, '<Box href="/" aria-disabled="true" as="a">t</Box>', config)).violations,
+	).toStrictEqual([]);
+});

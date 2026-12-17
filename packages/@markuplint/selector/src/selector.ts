@@ -1,4 +1,11 @@
-import type { SelectorElement, SelectorMatchedResult, SelectorNode, SelectorResult, Specificity } from './types.js';
+import type {
+	SelectorAttr,
+	SelectorElement,
+	SelectorMatchedResult,
+	SelectorNode,
+	SelectorResult,
+	Specificity,
+} from './types.js';
 import type { ReadonlyDeep, Writable } from 'type-fest';
 
 import { getPossibleHeadingLevels, resolveNamespace } from '@markuplint/ml-spec';
@@ -61,9 +68,22 @@ export type ExtendedPseudoClass = Readonly<
 >;
 
 /**
+ * What {@link Selector#matchWithUnknown} gives for a selector that the markup does not decide
+ * (`SelectorUnmatchedResult#unknown`): the specificity that it would have if it matched.
+ */
+export type UnknownMatch = { readonly unknown: true; readonly specificity: Specificity };
+
+/**
  * CSS selector matcher that parses a selector string and matches it against nodes.
  *
  * Use {@link createSelector} to create cached instances with extended pseudo-class support.
+ *
+ * A selector has three outcomes, not two: it holds, it does not, or the markup does not decide it (a condition on the
+ * value of an attribute that is known only when it is rendered, or on an attribute that a spread attribute may
+ * set; `SelectorUnmatchedResult#unknown`). {@link Selector#match} reads the last as not matched;
+ * {@link Selector#matchWithUnknown} tells it apart, for a reader whose answer must not be a report that the markup
+ * cannot back. The parts of a selector combine as three-valued logic does (the details are at
+ * `SelectorUnmatchedResult#unknown`).
  */
 export class Selector {
 	#ruleset: Ruleset;
@@ -84,14 +104,33 @@ export class Selector {
 	 * @returns The specificity of the first matching selector, or `false` if none matched
 	 */
 	match(el: SelectorNode, scope?: SelectorNode | null): Specificity | false {
+		const result = this.matchWithUnknown(el, scope);
+		return result !== false && 'unknown' in result ? false : result;
+	}
+
+	/**
+	 * Tests whether the given node matches this selector, and tells a selector that the markup does not decide
+	 * (`SelectorUnmatchedResult#unknown`) from one that does not hold.
+	 *
+	 * @param el - The node to test
+	 * @param scope - The scope node for `:scope` pseudo-class resolution
+	 * @returns The specificity of the first matching selector, `{ unknown: true, specificity }` with the highest
+	 * specificity of the ones that are not decided if none matched and one is not decided by the markup, or `false` if
+	 * none matched
+	 */
+	matchWithUnknown(el: SelectorNode, scope?: SelectorNode | null): Specificity | false | UnknownMatch {
 		scope = scope ?? (isElement(el) ? el : null);
 		const results = this.search(el, scope);
+		let unknown: Specificity | undefined;
 		for (const result of results) {
 			if (result.matched) {
 				return result.specificity;
 			}
+			if (result.unknown && (!unknown || compareSpecificity(unknown, result.specificity) === -1)) {
+				unknown = result.specificity;
+			}
 		}
-		return false;
+		return unknown ? { unknown: true, specificity: unknown } : false;
 	}
 
 	/**
@@ -324,7 +363,7 @@ class SelectorTarget {
 		logEnabled: boolean,
 	): SelectorResult & { combinator?: string } {
 		const unitCheck = this.#matchWithoutCombineChecking(el, scope);
-		if (!unitCheck.matched) {
+		if (!unitCheck.matched && !isUnknown(unitCheck)) {
 			return unitCheck;
 		}
 		if (!this.#combinedFrom) {
@@ -333,7 +372,34 @@ class SelectorTarget {
 		if (!isNonDocumentTypeChildNode(el)) {
 			return unitCheck;
 		}
-		const { target, combinator } = this.#combinedFrom;
+		const combined = this.#matchCombinator(el, scope, count, logEnabled, unitCheck, this.#combinedFrom);
+		if (unitCheck.matched || (!combined.matched && !isUnknown(combined))) {
+			return combined;
+		}
+		// The element is not known to match the part before the combinator: what comes of the combinator cannot make
+		// it more than unknown, and fails when the combinator does
+		return {
+			combinator: combined.combinator,
+			specificity: combined.specificity,
+			matched: false,
+			unknown: true,
+		};
+	}
+
+	#matchCombinator(
+		el: SelectorElement,
+		scope: SelectorNode | null,
+		count: number,
+		logEnabled: boolean,
+		unitCheck: SelectorResult,
+		{
+			target,
+			combinator,
+		}: {
+			target: ReadonlyDeep<SelectorTarget>;
+			combinator: ReadonlyDeep<parser.Combinator>;
+		},
+	): SelectorResult & { combinator?: string } {
 		switch (combinator.value) {
 			// Descendant combinator
 			case ' ': {
@@ -343,6 +409,7 @@ class SelectorTarget {
 				let ancestor: SelectorNode | null = getCombinatorParent(el, scope);
 				let specificity: Specificity | undefined;
 				let combinatorMatched = false;
+				let unknown = false;
 				while (ancestor) {
 					const res = matchCombinatorTarget(target, ancestor, scope, count + 1, logEnabled);
 					if (!specificity) {
@@ -357,6 +424,9 @@ class SelectorTarget {
 						matchedNodes.push(...res.nodes);
 						has.push(...res.has);
 						break;
+					}
+					if (isUnknown(res)) {
+						unknown = true;
 					}
 					if (res.not) {
 						not.push(...res.not);
@@ -388,6 +458,7 @@ class SelectorTarget {
 					specificity,
 					matched: false,
 					not,
+					...(unknown ? { unknown: true as const } : {}),
 				};
 			}
 			// Child combinator
@@ -420,6 +491,7 @@ class SelectorTarget {
 					specificity,
 					matched: false,
 					not,
+					...(isUnknown(res) ? { unknown: true as const } : {}),
 				};
 			}
 			// Next-sibling combinator
@@ -428,6 +500,7 @@ class SelectorTarget {
 				const has: SelectorMatchedResult[] = [];
 				const not: SelectorMatchedResult[] = [];
 				const specificity: Writable<Specificity> = [...unitCheck.specificity];
+				let unknown = false;
 
 				if (el.previousElementSibling) {
 					const res = target.match(el.previousElementSibling, scope, count + 1, logEnabled);
@@ -438,6 +511,7 @@ class SelectorTarget {
 						matchedNodes.push(...res.nodes);
 						has.push(...res.has);
 					} else {
+						unknown = isUnknown(res);
 						if (res.not) {
 							not.push(...res.not);
 						}
@@ -462,6 +536,7 @@ class SelectorTarget {
 					specificity,
 					matched: false,
 					not,
+					...(unknown ? { unknown: true as const } : {}),
 				};
 			}
 			// Subsequent-sibling combinator
@@ -471,6 +546,7 @@ class SelectorTarget {
 				const not: SelectorMatchedResult[] = [];
 				let prev = el.previousElementSibling;
 				let specificity: Specificity | undefined;
+				let unknown = false;
 				while (prev) {
 					const res = target.match(prev, scope, count + 1, logEnabled);
 					if (!specificity) {
@@ -484,6 +560,9 @@ class SelectorTarget {
 						matchedNodes.push(...res.nodes);
 						has.push(...res.has);
 					} else {
+						if (isUnknown(res)) {
+							unknown = true;
+						}
 						if (res.not) {
 							not.push(...res.not);
 						}
@@ -512,6 +591,7 @@ class SelectorTarget {
 					specificity,
 					matched: false,
 					not,
+					...(unknown ? { unknown: true as const } : {}),
 				};
 			}
 			// `assertSupportedCombinator` rejects any other combinator when the selector is created
@@ -576,13 +656,26 @@ class SelectorTarget {
 		}
 
 		let matched = true;
+		// Whether what is tested so far is not decided by the markup. A part that fails makes the compound selector
+		// fail, whatever the others are, so `unknown` is dropped when `matched` becomes `false`.
+		let unknown = false;
 
 		if (!this.#isAdded && !isScope(el, scope)) {
 			matched = false;
 		}
 
-		if (matched && !this.id.every(id => id.value === el.id)) {
-			matched = false;
+		if (matched) {
+			for (const id of this.id) {
+				const state = idState(id.value, el);
+				if (state === false) {
+					matched = false;
+					unknown = false;
+					break;
+				}
+				if (state === 'unknown') {
+					unknown = true;
+				}
+			}
 		}
 		specificity[0] += this.id.length;
 
@@ -591,16 +684,37 @@ class SelectorTarget {
 
 			if (!typeNameMatches(this.tag.value, el)) {
 				matched = false;
+				unknown = false;
 			}
 		}
 
-		if (matched && !this.class.every(className => el.classList.contains(className.value))) {
-			matched = false;
+		if (matched) {
+			for (const className of this.class) {
+				const state = classState(className.value, el);
+				if (state === false) {
+					matched = false;
+					unknown = false;
+					break;
+				}
+				if (state === 'unknown') {
+					unknown = true;
+				}
+			}
 		}
 		specificity[1] += this.class.length;
 
-		if (matched && !this.attr.every(attr => attrMatch(attr, el))) {
-			matched = false;
+		if (matched) {
+			for (const attr of this.attr) {
+				const state = attrMatch(attr, el);
+				if (state === false) {
+					matched = false;
+					unknown = false;
+					break;
+				}
+				if (state === 'unknown') {
+					unknown = true;
+				}
+			}
 		}
 		specificity[1] += this.attr.length;
 
@@ -614,11 +728,22 @@ class SelectorTarget {
 
 				if (pseudoRes.matched) {
 					has.push(...pseudoRes.has);
+				} else if (isUnknown(pseudoRes)) {
+					unknown = true;
 				} else {
 					not.push(...(pseudoRes.not ?? []));
 					matched = false;
+					unknown = false;
 				}
 			}
+		}
+
+		if (matched && unknown) {
+			return {
+				specificity,
+				matched: false,
+				unknown: true,
+			};
 		}
 
 		if (matched) {
@@ -638,11 +763,24 @@ class SelectorTarget {
 	}
 }
 
+/**
+ * Whether the element has the attribute that a selector names, with the value that it gives.
+ *
+ * - An attribute that the markup tells decides: its value is compared as it is written, and a condition on its
+ *   presence holds for a value that is known only when it is rendered (`type={t}`), as the attribute is there.
+ * - The value of such an attribute is not what the selector would compare (`SelectorAttr#dynamicValue`): a condition
+ *   on the value is unknown, and so is one that holds or fails for the attribute that the markup tells when code may
+ *   set or override the attribute (`SelectorElement#attributeMayBeSetByCode`).
+ *
+ * @param attr - The attribute selector
+ * @param el - The element
+ * @returns `true` if it holds, `false` if it fails, `'unknown'` if the markup does not decide
+ */
 function attrMatch(
 	attr: ReadonlyDeep<parser.Attribute>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
-) {
+): boolean | 'unknown' {
 	// HTML LS / Selectors L4: attribute names are ASCII case-insensitive when
 	// the element is in the HTML namespace. SVG, MathML, and custom elements
 	// keep case-sensitive matching (e.g. SVG `viewBox`). A host that knows what the DOM does
@@ -650,11 +788,12 @@ function attrMatch(
 	// `domName` for the name an SVG attribute has); otherwise the `isPureHTMLElement`
 	// guard mirrors the same convention used for tag-name matching in
 	// SelectorTarget#matchWithoutCombineChecking (see `foldAttrName`).
-	return [...el.attributes].some(attrOfEl => {
+	let dynamic = false;
+	for (const attrOfEl of el.attributes) {
 		// An attribute that the framework does not output, or that another of its name overrides, is not an
 		// attribute of the DOM
 		if (attrOfEl.absent || attrOfEl.overridden) {
-			return false;
+			continue;
 		}
 		const elAttrName = attrOfEl.domName ?? attrOfEl.localName;
 		const selectorName = attrOfEl.nameIsCamelized ? vuePropKey(attr.attribute) : attr.attribute;
@@ -665,70 +804,160 @@ function attrMatch(
 			fold(selectorName) === fold(elAttrName) ||
 			(attrOfEl.namespaceURI != null && fold(selectorName) === fold(attrOfEl.localName));
 		if (!named) {
-			return false;
+			continue;
 		}
 		if (attr.namespace != null && attr.namespace !== true && attr.namespace !== '*') {
 			// An attribute without a namespace belongs to no named namespace; `resolveNamespace` would read `null` as HTML.
 			if (attrOfEl.namespaceURI == null) {
-				return false;
+				continue;
 			}
 			const ns = resolveNamespace(attrOfEl.localName, attrOfEl.namespaceURI);
 			if (attr.namespace !== ns.namespace) {
-				return false;
+				continue;
 			}
 		}
-		if (attr.value != null) {
-			let value = attr.value;
-			let valueOfEl = attrOfEl.value;
-			// Unlike name matching, Selectors L4 puts attribute-value casing under
-			// author control: values are folded only when the `i` flag is set,
-			// regardless of the element's namespace.
-			if (attr.insensitive) {
-				// ASCII case-insensitively, as HTML compares an attribute value (the Kelvin sign is not `k`)
-				value = asciiLowerCase(value);
-				valueOfEl = asciiLowerCase(valueOfEl);
-			}
-			switch (attr.operator) {
-				case '=': {
-					if (value !== valueOfEl) {
-						return false;
-					}
-					break;
-				}
-				case '~=': {
-					if (!splitOnAsciiWhitespace(valueOfEl).includes(value)) {
-						return false;
-					}
-					break;
-				}
-				case '|=': {
-					if (!new RegExp(`^${value}(?:$|-)`).test(valueOfEl)) {
-						return false;
-					}
-					break;
-				}
-				case '*=': {
-					if (!valueOfEl.includes(value)) {
-						return false;
-					}
-					break;
-				}
-				case '^=': {
-					if (valueOfEl.indexOf(value) !== 0) {
-						return false;
-					}
-					break;
-				}
-				case '$=': {
-					if (valueOfEl.lastIndexOf(value) !== valueOfEl.length - value.length) {
-						return false;
-					}
-					break;
-				}
-			}
+		if (attr.value == null) {
+			// The attribute is there, whatever its value is
+			return true;
 		}
-		return true;
-	});
+		if (attrOfEl.dynamicValue) {
+			dynamic = true;
+			continue;
+		}
+		if (attrValueMatch(attr, attrOfEl)) {
+			return el.attributeMayBeSetByCode?.(attr.attribute) ? 'unknown' : true;
+		}
+	}
+	if (dynamic || el.attributeMayBeSetByCode?.(attr.attribute)) {
+		return 'unknown';
+	}
+	return false;
+}
+
+function attrValueMatch(attr: ReadonlyDeep<parser.Attribute>, attrOfEl: Pick<SelectorAttr, 'value'>): boolean {
+	let value = attr.value ?? '';
+	let valueOfEl = attrOfEl.value;
+	// Unlike name matching, Selectors L4 puts attribute-value casing under
+	// author control: values are folded only when the `i` flag is set,
+	// regardless of the element's namespace.
+	if (attr.insensitive) {
+		// ASCII case-insensitively, as HTML compares an attribute value (the Kelvin sign is not `k`)
+		value = asciiLowerCase(value);
+		valueOfEl = asciiLowerCase(valueOfEl);
+	}
+	switch (attr.operator) {
+		case '=': {
+			return value === valueOfEl;
+		}
+		case '~=': {
+			return splitOnAsciiWhitespace(valueOfEl).includes(value);
+		}
+		case '|=': {
+			return new RegExp(`^${value}(?:$|-)`).test(valueOfEl);
+		}
+		case '*=': {
+			return valueOfEl.includes(value);
+		}
+		case '^=': {
+			return valueOfEl.indexOf(value) === 0;
+		}
+		case '$=': {
+			return valueOfEl.lastIndexOf(value) === valueOfEl.length - value.length;
+		}
+		default: {
+			return true;
+		}
+	}
+}
+
+/**
+ * Whether the element has the id that a selector names. A value that is known only when it is rendered
+ * (`id={i}`), or code that may set the attribute, makes it unknown.
+ *
+ * @param value - The id of the selector
+ * @param el - The element
+ * @returns `true` if it holds, `false` if it fails, `'unknown'` if the markup does not decide
+ */
+function idState(
+	value: string,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+): boolean | 'unknown' {
+	if (hasDynamicAttr(el, 'id')) {
+		return 'unknown';
+	}
+	if (el.attributeMayBeSetByCode?.('id')) {
+		return 'unknown';
+	}
+	return value === el.id;
+}
+
+/**
+ * Whether the element has the class that a selector names, as {@link idState} does for an id. A class is a token of
+ * the value, so one that is written in an attribute whose value is known holds whatever another attribute of
+ * the list (`:class`) is.
+ *
+ * @param value - The class of the selector
+ * @param el - The element
+ * @returns `true` if it holds, `false` if it fails, `'unknown'` if the markup does not decide
+ */
+function classState(
+	value: string,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+): boolean | 'unknown' {
+	const contains = el.classList.contains(value);
+	let dynamic = false;
+	let written = false;
+	for (const attrOfEl of el.attributes) {
+		if (attrOfEl.absent || attrOfEl.overridden || !isNamed(attrOfEl, el, 'class')) {
+			continue;
+		}
+		if (attrOfEl.dynamicValue) {
+			dynamic = true;
+		} else if (splitOnAsciiWhitespace(attrOfEl.value).includes(value)) {
+			written = true;
+		}
+	}
+	if (written) {
+		return el.attributeMayBeSetByCode?.('class') ? 'unknown' : true;
+	}
+	if (dynamic || el.attributeMayBeSetByCode?.('class')) {
+		return 'unknown';
+	}
+	return contains;
+}
+
+function hasDynamicAttr(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	name: string,
+): boolean {
+	for (const attrOfEl of el.attributes) {
+		if (attrOfEl.dynamicValue && !attrOfEl.absent && !attrOfEl.overridden && isNamed(attrOfEl, el, name)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function isNamed(
+	attrOfEl: SelectorAttr,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	name: string,
+): boolean {
+	return foldAttrName(attrOfEl, el, attrOfEl.domName ?? attrOfEl.localName) === foldAttrName(attrOfEl, el, name);
+}
+
+/**
+ * Whether a result is of a selector that the markup does not decide (`SelectorUnmatchedResult#unknown`).
+ *
+ * @param res - The result
+ * @returns `true` if it is unmatched and unknown
+ */
+function isUnknown(res: SelectorResult): boolean {
+	return !res.matched && res.unknown === true;
 }
 
 const REQUEST = 'If you want it, please request it as the issue (https://github.com/markuplint/markuplint/issues/new).';
@@ -857,8 +1086,10 @@ function compilePseudo(
 			return (el, scope) => {
 				const specificity = getSpecificity(ruleset.match(el, scope));
 				let parent = getParentElement(el);
+				let unknown = false;
 				while (parent) {
-					const matched = ruleset.match(parent, scope).filter((r): r is SelectorMatchedResult => r.matched);
+					const resList = ruleset.match(parent, scope);
+					const matched = resList.filter((r): r is SelectorMatchedResult => r.matched);
 					if (matched.length > 0) {
 						return {
 							specificity,
@@ -867,12 +1098,12 @@ function compilePseudo(
 							has: matched,
 						};
 					}
+					if (resList.some(r => isUnknown(r))) {
+						unknown = true;
+					}
 					parent = getParentElement(parent);
 				}
-				return {
-					specificity,
-					matched: false,
-				};
+				return unknown ? { specificity, matched: false, unknown: true } : { specificity, matched: false };
 			};
 		}
 
@@ -886,6 +1117,10 @@ function compilePseudo(
 				const specificity = getSpecificity(resList);
 				const not = resList.filter((r): r is SelectorMatchedResult => r.matched);
 				if (not.length === 0) {
+					// What is not decided is not known to fail either: `:not()` of it is not decided
+					if (resList.some(r => isUnknown(r))) {
+						return { specificity, matched: false, unknown: true };
+					}
 					return {
 						specificity,
 						matched: true,
@@ -910,6 +1145,9 @@ function compilePseudo(
 				const resList = ruleset.match(el, scope);
 				const specificity = getSpecificity(resList);
 				const matched = resList.filter((r): r is SelectorMatchedResult => r.matched);
+				if (matched.length === 0 && resList.some(r => isUnknown(r))) {
+					return { specificity, matched: false, unknown: true };
+				}
 				return {
 					specificity,
 					matched: matched.length > 0,
@@ -926,9 +1164,14 @@ function compilePseudo(
 					ruleset.headCombinator === '+' || ruleset.headCombinator === '~'
 						? getSiblings(el)
 						: getDescendants(el);
-				const has = candidates.flatMap(candidate =>
-					ruleset.match(candidate, el).filter((m): m is SelectorMatchedResult => m.matched),
-				);
+				let unknown = false;
+				const has = candidates.flatMap(candidate => {
+					const resList = ruleset.match(candidate, el);
+					if (resList.some(r => isUnknown(r))) {
+						unknown = true;
+					}
+					return resList.filter((m): m is SelectorMatchedResult => m.matched);
+				});
 				if (has.length > 0) {
 					return {
 						specificity,
@@ -937,10 +1180,7 @@ function compilePseudo(
 						has,
 					};
 				}
-				return {
-					specificity,
-					matched: false,
-				};
+				return unknown ? { specificity, matched: false, unknown: true } : { specificity, matched: false };
 			};
 		}
 		case ':where': {
@@ -952,6 +1192,9 @@ function compilePseudo(
 			return (el, scope) => {
 				const resList = ruleset.match(el, scope);
 				const matched = resList.filter((r): r is SelectorMatchedResult => r.matched);
+				if (matched.length === 0 && resList.some(r => isUnknown(r))) {
+					return { specificity: [0, 0, 0], matched: false, unknown: true };
+				}
 				return {
 					specificity: [0, 0, 0],
 					matched: matched.length > 0,
@@ -994,9 +1237,9 @@ function compilePseudo(
 		 * A heading whose level depends on an offset that the markup does not tell (a value known only at run time,
 		 * `headingoffset={n}`; a spread attribute or a component that no pretender resolved above it; the usage site of
 		 * a file that is a part of a page, or the content of a `template` element) has the levels of
-		 * `getPossibleHeadingLevels`, and `:heading(<integer>#)` matches it only when every one of them is listed: the
-		 * markup does not tell that it has a level that is listed. A selector is matched or not, so
-		 * `:not(:heading(3))` matches such a heading when it may be of level 3.
+		 * `getPossibleHeadingLevels`, and `:heading(<integer>#)` matches it only when every one of them is listed. When
+		 * only some of them are listed, the markup does not decide whether it matches: the result is unknown
+		 * (`SelectorUnmatchedResult#unknown`), and so is that of `:not(:heading(3))`.
 		 *
 		 * @see https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading
 		 * @see https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading-functional
@@ -1005,10 +1248,16 @@ function compilePseudo(
 			const levels = readHeadingLevels(pseudo, selector);
 			return el => {
 				const possible = getPossibleHeadingLevels(headingHost(el));
-				return simpleResult(
-					el,
-					possible !== null && (levels === null || possible.every(level => levels.includes(level))),
-				);
+				if (possible === null) {
+					return simpleResult(el, false);
+				}
+				if (levels === null || possible.every(level => levels.includes(level))) {
+					return simpleResult(el, true);
+				}
+				// The markup tells that it may have a level that is listed, not that it does
+				return possible.some(level => levels.includes(level))
+					? { specificity: [0, 1, 0], matched: false, unknown: true }
+					: simpleResult(el, false);
 			};
 		}
 		/* eslint-disable unicorn/no-useless-switch-case */

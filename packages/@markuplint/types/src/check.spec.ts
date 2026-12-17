@@ -353,6 +353,18 @@ test('<non-negative-number> takes a CSS number that is 0 or more', () => {
 	}
 });
 
+test('<positive-number> takes a CSS number that is greater than 0', () => {
+	// @see https://w3c.github.io/svgwg/specs/animations/#RepeatCountAttribute
+	// > Values must be greater than 0.
+	// A math function is not worked out: CSS clamps its result to the range.
+	for (const value of ['5', '.5', '+5', '1e2', '1.5', '0.001', '1e-400', 'calc(2 - 5)', '/*0*/1']) {
+		expect(check(value, '<positive-number>').matched, value).toBe(true);
+	}
+	for (const value of ['0', '0.0', '-0', '-1', '5px', '', 'a', '/*1*/0']) {
+		expect(check(value, '<positive-number>').matched, value).toBe(false);
+	}
+});
+
 test('<svg-stroke-width> is the stroke-width property with a range of 0 or more', () => {
 	// @see https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth
 	// > A negative value is invalid.

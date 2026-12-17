@@ -491,3 +491,9 @@ test('[no-restricted-attr-019] the disallowed values are shown as written (`list
 		},
 	]);
 });
+
+test('[no-restricted-attr-020] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' }, rule: { options: { disallowAttrs: ['title'] } } };
+	expect((await mlRuleTest(rule, '<p title="a">t</p>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Box title="a" as="p">t</Box>', config)).violations).toStrictEqual([]);
+});

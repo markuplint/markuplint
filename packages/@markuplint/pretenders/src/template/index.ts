@@ -42,9 +42,10 @@ function scriptsOf(sourceCode: string) {
  * - Vue falls them through to the root of a template that has one root, unless the
  *   component says `inheritAttrs: false` (any `inheritAttrs: false` in the file counts, so
  *   a component that may disable it is not taken to inherit). A prop the component declares
- *   is not an attribute (`<Alert type="error">` does not give its `div` a `type`), but
- *   `inheritAttrs` has no way to say which attributes, so a component that declares props
- *   is not taken to inherit: it would validate the props as attributes of the root.
+ *   is not an attribute (`<Alert type="error">` does not give its `div` a `type`), and
+ *   the template scanners do not write `omitInheritedAttrs` (only the JSX scanner does),
+ *   so a component that declares props is not taken to inherit: it would validate the
+ *   props as attributes of the root.
  *   `v-bind="$attrs"` on the root hands the attributes over whatever the component says.
  * - Svelte and Astro: when the root spreads the props (`{...$$restProps}`, `{...rest}`
  *   of a destructuring, `{...Astro.props}`).

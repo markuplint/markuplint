@@ -296,7 +296,12 @@
 				"enum": ["default", "preserve"],
 				"caseInsensitive": false
 			},
-			"defaultValue": "default"
+			"defaultValue": "default",
+			// > This attribute has no effect on HTML elements, as the default behavior in HTML is to preserve whitespace.
+			//
+			// > There is no way to serialize the xml:space attribute on HTML elements in the text/html syntax.
+			// @see https://html.spec.whatwg.org/multipage/dom.html#global-attributes
+			"ineffective": "*"
 		},
 		// https://w3c.github.io/element-timing/#sec-elements-exposed
 		"elementtiming": {
@@ -1036,33 +1041,100 @@
 		}
 	},
 	"#SVGAnimationTimingAttrs": {
+		// The values of `begin`, `end`, `dur`, `min`, `max` and `repeatDur` are written in the EBNF of SMIL Animation
+		// (`Clock-value | "media" | "indefinite"`), not the CSS Value Definition Syntax, so their quoted keywords are
+		// matched exactly, as the timing values of `@markuplint/types` are (module JSDoc of `src/w3c/check-smil-timing.ts`).
+		// `restart`, `fill` and the keyword of `repeatCount` are written as CSS grammars are (`always | whenNotActive |
+		// never`, `<number> | indefinite`), unquoted, so they stay ASCII case-insensitive.
+		// White space around a keyword is ignored, as around a clock value:
+		// @see https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax
+		// > No embedded white space is allowed in clock values, although leading and trailing white space characters will be ignored.
 		// https://w3c.github.io/svgwg/specs/animations/#BeginAttribute
 		"begin": {
 			"type": "<begin-value-list>",
 			"defaultValue": "0s"
 		},
 		// https://w3c.github.io/svgwg/specs/animations/#DurAttribute
+		//
+		// > Clock-value | "media" | "indefinite"
+		//
+		// > Specifies the length of the simple duration in presentation time. Value must be greater than 0.
+		//
+		// > Specifies the simple duration as the intrinsic media duration. This is only valid for elements that define media.
+		// > (For SVG's animation elements, if 'media' is specified, the attribute will be ignored.)
+		//
+		// `~=` takes the keyword with white space around it, which the type allows; it also takes a value that has
+		// it as one of its words, which is invalid and ignored too.
 		"dur": {
 			"type": [
-				"<clock-value>",
+				"<positive-clock-value>",
 				{
-					"enum": ["media", "indefinite"]
+					"enum": ["media", "indefinite"],
+					"caseInsensitive": false,
+					"disallowToSurroundBySpaces": false
 				}
 			],
-			"defaultValue": "indefinite"
+			"defaultValue": "indefinite",
+			"ineffective": "[dur~='media']"
 		},
 		// https://w3c.github.io/svgwg/specs/animations/#EndAttribute
 		"end": {
 			"type": "<end-value-list>"
 		},
 		// https://w3c.github.io/svgwg/specs/animations/#MinAttribute
+		//
+		// > Clock-value | "media"
+		//
+		// SMIL Animation allows 0:
+		// @see https://www.w3.org/TR/smil-animation/#MinMax
+		// > Value must be greater than or equal to 0.
+		//
+		// > If both min and max attributes are specified then the max value must be greater than or equal to the min
+		// > value. If this requirement is not fulfilled then both attributes are ignored.
+		//
+		// The section of `min` is also the one of `max` (`#MaxAttribute` is only its row of the table), and its "media"
+		// covers both:
+		// @see https://w3c.github.io/svgwg/specs/animations/#MinAttribute
+		// > Specifies the minimum value of the active duration as the intrinsic media duration. This is only valid for elements that define media.
+		// > (For SVG's animation elements, if 'media' is specified, the attribute will be ignored.)
+		//
+		// The selector is the one of `dur` (`~=`, said there).
 		"min": {
-			"type": "<clock-value>",
-			"defaultValue": "0s"
+			"type": [
+				"<clock-value>",
+				{
+					"enum": ["media"],
+					"caseInsensitive": false,
+					"disallowToSurroundBySpaces": false
+				}
+			],
+			"defaultValue": "0s",
+			"clockValueNotGreaterThan": "max",
+			"ineffective": "[min~='media']"
 		},
 		// https://w3c.github.io/svgwg/specs/animations/#MaxAttribute
+		//
+		// > Clock-value | "media"
+		//
+		// SMIL Animation, the normative definition of the attribute, also allows "indefinite", and its value must be
+		// greater than 0:
+		// @see https://www.w3.org/TR/smil-animation/#MinMax
+		// > "indefinite" The maximum value of the duration is indefinite, and so is not constrained.
+		//
+		// > Value must be greater than 0.
+		//
+		// "media" is ignored, as the section of `min` and `max` says (quoted at `min`). The selector is the one of `dur`
+		// (`~=`, said there).
 		"max": {
-			"type": "<clock-value>"
+			"type": [
+				"<positive-clock-value>",
+				{
+					"enum": ["media", "indefinite"],
+					"caseInsensitive": false,
+					"disallowToSurroundBySpaces": false
+				}
+			],
+			"ineffective": "[max~='media']"
 		},
 		// https://w3c.github.io/svgwg/specs/animations/#RestartAttribute
 		"restart": {
@@ -1072,20 +1144,26 @@
 			"defaultValue": "always"
 		},
 		// https://w3c.github.io/svgwg/specs/animations/#RepeatCountAttribute
+		//
+		// > Values must be greater than 0.
 		"repeatCount": {
 			"type": [
-				"<number>",
+				"<positive-number>",
 				{
 					"enum": ["indefinite"]
 				}
 			]
 		},
 		// https://w3c.github.io/svgwg/specs/animations/#RepeatDurAttribute
+		//
+		// > Clock-value | "indefinite"
 		"repeatDur": {
 			"type": [
 				"<clock-value>",
 				{
-					"enum": ["indefinite"]
+					"enum": ["indefinite"],
+					"caseInsensitive": false,
+					"disallowToSurroundBySpaces": false
 				}
 			]
 		},

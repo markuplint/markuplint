@@ -335,6 +335,51 @@ test('the obsolete SVG elements are the ones SVG 2 removed or moved out to a mod
 });
 
 /**
+ * SVG 2 names no element for `xml:lang`, so it applies to every SVG element: each one that selects the attributes
+ * of every SVG element selects it, or has it in its own `attributes` (`glyph`, whose `lang` is a list).
+ *
+ * > The ‘lang’ attribute in the XML namespace may be used on SVG elements in XML documents.
+ *
+ * @see https://w3c.github.io/svgwg/svg2-draft/struct.html#LangSpaceAttrs
+ */
+/**
+ * `sameValueAs` and `clockValueNotGreaterThan` name another attribute of the same element, which `no-invalid-attr-value`
+ * looks up by that name: a name that no element with the attribute has would turn the check off without a word. An
+ * element may lack the other one: the elements of Filter Effects and CSS Masking take the core attributes of SVG 1.1
+ * (`xml:lang`, no `lang`), so `xml:lang` there has nothing to be compared with.
+ */
+test('the attribute that sameValueAs or clockValueNotGreaterThan names is an attribute of an element that has the attribute naming it', () => {
+	/** @type {Map<string, boolean>} */
+	const found = new Map();
+	for (const el of htmlSpec.specs) {
+		const { localName, namespaceURI } = resolveNamespace(el.name);
+		const attrs = getAttrSpecsByNames(localName, namespaceURI, htmlSpec);
+		const names = new Set(attrs.map(attr => attr.name));
+		for (const attr of attrs) {
+			for (const other of [attr.sameValueAs, attr.clockValueNotGreaterThan]) {
+				if (other !== undefined) {
+					const key = `${attr.name} → ${other}`;
+					found.set(key, (found.get(key) ?? false) || names.has(other));
+				}
+			}
+		}
+	}
+	expect([...found.keys()].toSorted()).toStrictEqual(['min → max', 'xml:lang → lang']);
+	expect([...found.entries()].filter(([, has]) => !has)).toStrictEqual([]);
+});
+
+test('every SVG element that selects #SVGCoreAttrs selects xml:lang or defines it', () => {
+	const without = htmlSpec.specs
+		.filter(el => el.name.startsWith('svg:'))
+		.filter(el => {
+			const selected = el.globalAttrs?.['#SVGCoreAttrs'];
+			return Array.isArray(selected) && !selected.includes('xml:lang') && !el.attributes?.['xml:lang'];
+		})
+		.map(el => el.name);
+	expect(without).toStrictEqual([]);
+});
+
+/**
  * What the HTML Standard calls obsolete is written in the sources, with the citation of its section: "Non-conforming
  * features" lists the attributes that "must not be used by authors", and the ones it lists "except as noted in the
  * previous section" are the "obsolete but conforming" ones, which conformance checkers must warn about. The pairs are

@@ -11,6 +11,12 @@ description: 属性の値が仕様(あるいはカスタムルール)が要求�
 
 同じ要素の別の属性と同じ値でなければならない属性も検査します。HTML要素の`xml:lang`は`lang`と同じ値でなければなりません(ASCIIの大文字小文字を区別せずに比較します)。
 
+SVGのアニメーション要素の`min`と`max`の大小も検査します。どちらもクロック値のとき、`min`は`max`より大きくてはいけません(`min="5s" max="2s"`は`min`に報告します)。クロック値でない値(`media`、`indefinite`)や不正な値は比較しません。
+
+> If both min and max attributes are specified then the max value must be greater than or equal to the min value. If this requirement is not fulfilled then both attributes are ignored.
+
+[SMIL Animation](https://www.w3.org/TR/smil-animation/#MinMax)より引用
+
 キーワードの値は大文字・小文字を問わず一致します(`spreadMethod="PAD"`)。HTMLの列挙属性も、SVGが属性の記述に使うCSSの文法のキーワードもそうだからです。仕様が厳密な文字列として与える値は、その書き方でしか一致しません(`xml:space="preserve"`は可、`"PRESERVE"`は不可)。
 
 属性名がそもそも既知で適用可能かどうかは[`no-unknown-attr`](/docs/rules/no-unknown-attr)と[`no-disallowed-attr`](/docs/rules/no-disallowed-attr)の担当です。このルールは、それらが既に許可している属性の値のみを検査します。
@@ -30,6 +36,8 @@ description: 属性の値が仕様(あるいはカスタムルール)が要求�
 :::note
 
 このルールは、特定の条件下で**スプレッド属性**(JSXの`{...props}`、Vueの`v-bind="obj"`と`:[key]`、Pugの`&attributes`、`<?= $attrs ?>`のように属性の位置にあるテンプレート言語のブロック)を持つ要素を評価しません([`no-disallowed-attr`](/docs/rules/no-disallowed-attr)の同じ注記を参照)。また、動的な(テンプレートで埋め込まれる)値は、Lint実行時に内容が分からないため不正な値として報告されません。コードとして書かれたリテラル（`type={"bogus"}`）は、フレームワークが描画する値として判定されます。フレームワークが出力しないリテラル（`null`、`false`）や、描画結果が分からないリテラルは、動的な値と同じくスキップされます。
+
+適用される条件がマークアップから決められない属性（`<feComposite operator={op} k1="abc">`: `k1`は`operator="arithmetic"`のための属性で、`op`は描画されるまで分かりません）も判定します。型が許さない値は、その属性が適用されるかどうかにかかわらず誤りだからです。
 
 :::
 

@@ -387,3 +387,9 @@ test('[link-types-042] a keyword is compared ASCII case-insensitively: the Kelvi
 		},
 	]);
 });
+
+test('[link-types-043] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<a href="/" rel="foo">t</a>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Box href="/" rel="foo" as="a">t</Box>', config)).violations).toStrictEqual([]);
+});

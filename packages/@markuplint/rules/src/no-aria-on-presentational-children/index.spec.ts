@@ -831,3 +831,15 @@ test('[no-aria-on-presentational-children-061] the fallback content of install i
 		},
 	]);
 });
+
+test('[no-aria-on-presentational-children-062] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(await mlRuleTest(rule, '<div role="button"><span aria-describedby="d"></span></div>', config)).violations
+			.length,
+	).toBe(1);
+	expect(
+		(await mlRuleTest(rule, '<div role="button"><Box aria-describedby="d" as="span"></Box></div>', config))
+			.violations,
+	).toStrictEqual([]);
+});

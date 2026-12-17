@@ -34,7 +34,7 @@
 		"@markuplint/parser-utils": "5.9.0",
 		"@markuplint/shared": "5.9.0",
 		"es-module-lexer": "^3.0.5",
-		"glob": "^14.0.8",
+		"glob": "^14.0.9",
 		"meow": "^14.1.0",
 		"typescript": "~6.0.3"
 	},

@@ -34,7 +34,7 @@ test('[no-invalid-attr-value-003] complex type', async () => {
 			line: 1,
 			col: 32,
 			message:
-				'It includes unexpected characters. the "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-field)',
+				'It includes unexpected characters. The "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-field)',
 			raw: 'section-b',
 		},
 	]);
@@ -127,7 +127,7 @@ test('[no-invalid-attr-value-008] custom rule: type', async () => {
 			severity: 'error',
 			line: 1,
 			col: 41,
-			message: 'It includes unexpected characters. the "x-attr" attribute expects integer',
+			message: 'It includes unexpected characters. The "x-attr" attribute expects integer',
 			raw: 'abc',
 		},
 	]);
@@ -322,7 +322,7 @@ test('[no-invalid-attr-value-014] Overwrite type', async () => {
 			severity: 'error',
 			line: 1,
 			col: 56,
-			message: 'The "datetime" attribute expects overwrite-type',
+			message: 'The "datetime" attribute expects "overwrite-type"',
 			raw: '2000-01-01',
 		},
 	]);
@@ -367,7 +367,7 @@ test('[no-invalid-attr-value-015] Overwrite type', async () => {
 			severity: 'error',
 			line: 1,
 			col: 56,
-			message: 'The "datetime" attribute expects overwrite-type',
+			message: 'The "datetime" attribute expects "overwrite-type"',
 			raw: '2000-01-01',
 		},
 	]);
@@ -764,7 +764,7 @@ test('[no-invalid-attr-value-037] headingoffset with non-integer value is invali
 			line: 1,
 			col: 21,
 			message:
-				'It includes unexpected characters. the "headingoffset" attribute expects integer greater than or equal to 0 less than or equal to 8',
+				'It includes unexpected characters. The "headingoffset" attribute expects integer greater than or equal to 0 less than or equal to 8',
 			raw: 'abc',
 		},
 	]);
@@ -853,7 +853,7 @@ test('[no-invalid-attr-value-051] script type="speculationrules" is valid', asyn
 			line: 1,
 			col: 35,
 			message:
-				'It includes unexpected characters. the "xml:lang" attribute expects the BCP47 format (https://www.rfc-editor.org/info/bcp47)',
+				'It includes unexpected characters. The "xml:lang" attribute expects the BCP47 format (https://www.rfc-editor.org/info/bcp47)',
 			raw: 'not a tag!',
 		},
 	]);
@@ -1279,7 +1279,7 @@ test('[no-invalid-attr-value-114] x-ua-compatible: "IE=10" is invalid', async ()
 	expect(violations).toStrictEqual([
 		{
 			severity: 'error',
-			message: 'The "content" attribute expects IE=edge',
+			message: 'The "content" attribute expects "IE=edge"',
 			line: 1,
 			col: 45,
 			raw: 'IE=10',
@@ -1296,7 +1296,7 @@ test('[no-invalid-attr-value-115] x-ua-compatible: http-equiv attribute value ma
 	expect(violations).toStrictEqual([
 		{
 			severity: 'error',
-			message: 'The "content" attribute expects IE=edge',
+			message: 'The "content" attribute expects "IE=edge"',
 			line: 1,
 			col: 45,
 			raw: 'IE=10',
@@ -1313,7 +1313,7 @@ test('[no-invalid-attr-value-116] x-ua-compatible: empty content is invalid', as
 	expect(violations).toStrictEqual([
 		{
 			severity: 'error',
-			message: 'The "content" attribute expects IE=edge',
+			message: 'The "content" attribute expects "IE=edge"',
 			line: 1,
 			col: 45,
 			raw: '',
@@ -1463,7 +1463,7 @@ test('[no-invalid-attr-value-128] a comma-separated policy list is invalid', asy
 		{
 			severity: 'error',
 			message:
-				'Found unexpected comma. the "content" attribute expects the Content Security Policy (a semicolon-separated list of directives) format (https://www.w3.org/TR/CSP3/#framework-policy)',
+				'Found unexpected comma. The "content" attribute expects the Content Security Policy (a semicolon-separated list of directives) format (https://www.w3.org/TR/CSP3/#framework-policy)',
 			line: 1,
 			col: 71,
 			raw: ',',
@@ -2068,7 +2068,7 @@ test('[no-invalid-attr-value-210] select autocomplete containing webauthn is rej
 			line: 1,
 			col: 66,
 			message:
-				'It includes unexpected characters. the "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-autocomplete-webauthn)',
+				'It includes unexpected characters. The "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-autocomplete-webauthn)',
 			raw: 'webauthn',
 		},
 	]);
@@ -2085,7 +2085,7 @@ test('[no-invalid-attr-value-211] input[type=hidden] autocomplete="on" is reject
 			line: 1,
 			col: 36,
 			message:
-				'It includes unexpected characters. the "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-anchor-mantle)',
+				'It includes unexpected characters. The "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-anchor-mantle)',
 			raw: 'on',
 		},
 	]);
@@ -2099,7 +2099,7 @@ test('[no-invalid-attr-value-212] input[type=hidden] autocomplete="off" is rejec
 			line: 1,
 			col: 36,
 			message:
-				'It includes unexpected characters. the "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-anchor-mantle)',
+				'It includes unexpected characters. The "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-anchor-mantle)',
 			raw: 'off',
 		},
 	]);
@@ -2115,7 +2115,7 @@ test('[no-invalid-attr-value-213] input[TYPE=HIDDEN] autocomplete="on" is reject
 			line: 1,
 			col: 36,
 			message:
-				'It includes unexpected characters. the "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-anchor-mantle)',
+				'It includes unexpected characters. The "autocomplete" attribute expects autofill field name (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-anchor-mantle)',
 			raw: 'on',
 		},
 	]);
@@ -2174,7 +2174,7 @@ test('[no-invalid-attr-value-220] HTML: allowAttrs checks the value of the name 
 		severity: 'error',
 		line: 1,
 		col: 14,
-		message: 'It includes unexpected characters. the "X-ATTR" attribute expects integer',
+		message: 'It includes unexpected characters. The "X-ATTR" attribute expects integer',
 		raw: 'a',
 	};
 	expect(
@@ -2195,7 +2195,7 @@ test('[no-invalid-attr-value-220] HTML: allowAttrs checks the value of the name 
 			})
 		).violations,
 	).toStrictEqual([
-		{ ...violation, message: 'It includes unexpected characters. the "x-attr" attribute expects integer' },
+		{ ...violation, message: 'It includes unexpected characters. The "x-attr" attribute expects integer' },
 	]);
 	expect(
 		(await mlRuleTest(rule, '<div X-ATTR="1"></div>', { rule: { options: { allowAttrs: { 'x-attr': 'Int' } } } }))
@@ -2245,7 +2245,7 @@ test('[no-invalid-attr-value-223] JSX: allowAttrs folds the name on an HTML elem
 			severity: 'error',
 			line: 1,
 			col: 14,
-			message: 'It includes unexpected characters. the "X-ATTR" attribute expects integer',
+			message: 'It includes unexpected characters. The "X-ATTR" attribute expects integer',
 			raw: 'a',
 		},
 	]);
@@ -2273,7 +2273,7 @@ test('[no-invalid-attr-value-224] JSX: allowAttrs keeps the name as written on a
 			severity: 'error',
 			line: 1,
 			col: 14,
-			message: 'It includes unexpected characters. the "X-ATTR" attribute expects integer',
+			message: 'It includes unexpected characters. The "X-ATTR" attribute expects integer',
 			raw: 'a',
 		},
 	]);
@@ -2287,7 +2287,7 @@ test('[no-invalid-attr-value-309] link: imagesizes does not accept "auto"', asyn
 	const link = (sizes: string) =>
 		`<link rel="preload" as="image" href="a.png" imagesrcset="a.png 480w" imagesizes="${sizes}">`;
 	const message =
-		'It includes unexpected characters. the "imagesizes" attribute expects the source size list without "auto" format (https://html.spec.whatwg.org/multipage/images.html#sizes-attributes)';
+		'It includes unexpected characters. The "imagesizes" attribute expects the source size list without "auto" format (https://html.spec.whatwg.org/multipage/images.html#sizes-attributes)';
 	expect((await mlRuleTest(rule, link('100vw'))).violations).toStrictEqual([]);
 	expect((await mlRuleTest(rule, link('auto'))).violations).toStrictEqual([
 		{ severity: 'error', line: 1, col: 82, message, raw: 'auto' },
@@ -2318,7 +2318,7 @@ test('[no-invalid-attr-value-226] img: without srcset, sizes accepts no value bu
 			severity: 'error',
 			line: 1,
 			col: 47,
-			message: 'The "sizes" attribute expects auto',
+			message: 'The "sizes" attribute expects "auto"',
 			raw: '100vw',
 		},
 	]);
@@ -2329,7 +2329,7 @@ test('[no-invalid-attr-value-226] img: without srcset, sizes accepts no value bu
 			severity: 'error',
 			line: 1,
 			col: 47,
-			message: 'The "sizes" attribute expects auto',
+			message: 'The "sizes" attribute expects "auto"',
 			raw: 'auto, 100vw',
 		},
 	]);
@@ -2338,7 +2338,7 @@ test('[no-invalid-attr-value-226] img: without srcset, sizes accepts no value bu
 			severity: 'error',
 			line: 1,
 			col: 47,
-			message: 'The "sizes" attribute expects auto',
+			message: 'The "sizes" attribute expects "auto"',
 			raw: '',
 		},
 	]);
@@ -2347,7 +2347,7 @@ test('[no-invalid-attr-value-226] img: without srcset, sizes accepts no value bu
 			severity: 'error',
 			line: 1,
 			col: 45,
-			message: 'The "sizes" attribute expects auto',
+			message: 'The "sizes" attribute expects "auto"',
 			raw: '',
 		},
 	]);
@@ -2369,7 +2369,7 @@ test('[no-invalid-attr-value-228] JSX: without srcset, a sizes value but "auto" 
 			severity: 'error',
 			line: 1,
 			col: 50,
-			message: 'The "sizes" attribute expects auto',
+			message: 'The "sizes" attribute expects "auto"',
 			raw: '100vw',
 		},
 	]);
@@ -2454,7 +2454,7 @@ test('[no-invalid-attr-value-239] input[type=email][multiple] reports the addres
 			line: 1,
 			col: 51,
 			message:
-				'The "value" attribute expects comma-separated list. the content of the list expects the email address format (https://html.spec.whatwg.org/multipage/input.html#valid-e-mail-address)',
+				'The "value" attribute expects comma-separated list. The content of the list expects the email address format (https://html.spec.whatwg.org/multipage/input.html#valid-e-mail-address)',
 			raw: 'not-an-email',
 		},
 	]);
@@ -2534,7 +2534,7 @@ test('[no-invalid-attr-value-245] input[type=number] still reports a whitespace-
 			severity: 'error',
 			line: 1,
 			col: 29,
-			message: 'It includes unexpected characters. the "value" attribute expects float',
+			message: 'It includes unexpected characters. The "value" attribute expects float',
 			raw: ' ',
 		},
 	]);
@@ -2667,7 +2667,7 @@ test('[no-invalid-attr-value-255] React: the value of acceptCharset is checked a
 			severity: 'error',
 			line: 1,
 			col: 39,
-			message: 'The "accept-charset" attribute expects utf-8',
+			message: 'The "accept-charset" attribute expects "utf-8"',
 			raw: 'shift_jis',
 		},
 	]);
@@ -2678,7 +2678,7 @@ test('[no-invalid-attr-value-255] React: the value of acceptCharset is checked a
 			severity: 'error',
 			line: 1,
 			col: 40,
-			message: 'The "accept-charset" attribute expects utf-8',
+			message: 'The "accept-charset" attribute expects "utf-8"',
 			raw: 'shift_jis',
 		},
 	]);
@@ -2826,7 +2826,7 @@ test('[no-invalid-attr-value-266] audio and video: controlslist takes the tokens
 			line: 1,
 			col: 33,
 			message:
-				'The "controlslist" attribute expects space-separated list. the content of the list expects either "nodownload", "nofullscreen", "noremoteplayback"',
+				'The "controlslist" attribute expects space-separated list. The content of the list expects either "nodownload", "nofullscreen", "noremoteplayback"',
 			raw: 'nothing',
 		},
 	]);
@@ -3265,7 +3265,7 @@ test('[no-invalid-attr-value-311] a part of a value after a character reference 
 			severity: 'error',
 			line: 1,
 			col: 42,
-			message: 'The "blocking" attribute expects space-separated list. the content of the list expects render',
+			message: 'The "blocking" attribute expects space-separated list. The content of the list expects "render"',
 			raw: 'bogus',
 		},
 	]);
@@ -3306,7 +3306,7 @@ test('[no-invalid-attr-value-314] a navigable target keyword is compared ASCII c
 			line: 1,
 			col: 21,
 			message:
-				'It includes unexpected characters. the "target" attribute expects either "_blank", "_self", "_parent", "_top", "navigable target name". Did you mean "_blank"? (https://html.spec.whatwg.org/multipage/document-sequences.html#valid-navigable-target-name-or-keyword)',
+				'It includes unexpected characters. The "target" attribute expects either "_blank", "_self", "_parent", "_top", "navigable target name". Did you mean "_blank"? (https://html.spec.whatwg.org/multipage/document-sequences.html#valid-navigable-target-name-or-keyword)',
 			raw: '_blan\u212A',
 		},
 	]);
@@ -3459,13 +3459,13 @@ describe('SVG attributes that take 0 or more', () => {
 					col: 19,
 					raw: '-1',
 					message:
-						'The "rx" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "rx" attribute expects auto',
+						'The "rx" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "rx" attribute expects "auto"',
 				},
 				{
 					col: 27,
 					raw: '-2%',
 					message:
-						'The "ry" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "ry" attribute expects auto',
+						'The "ry" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "ry" attribute expects "auto"',
 				},
 			],
 		],
@@ -3476,13 +3476,13 @@ describe('SVG attributes that take 0 or more', () => {
 					col: 16,
 					raw: '-1',
 					message:
-						'The "rx" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "rx" attribute expects auto',
+						'The "rx" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "rx" attribute expects "auto"',
 				},
 				{
 					col: 24,
 					raw: '-1',
 					message:
-						'The "ry" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "ry" attribute expects auto',
+						'The "ry" attribute expects the CSS Syntax "<non-negative-svg-length>" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R). Or, the "ry" attribute expects "auto"',
 				},
 			],
 		],
@@ -3884,7 +3884,7 @@ test('[no-invalid-attr-value-332] SVG: the value of no-composite on feBlend is t
 			severity: 'error',
 			line: 1,
 			col: 27,
-			message: 'The "no-composite" attribute expects no-composite',
+			message: 'The "no-composite" attribute expects "no-composite"',
 			raw: '',
 		},
 	]);
@@ -3893,7 +3893,7 @@ test('[no-invalid-attr-value-332] SVG: the value of no-composite on feBlend is t
 			severity: 'error',
 			line: 1,
 			col: 29,
-			message: 'The "no-composite" attribute expects no-composite',
+			message: 'The "no-composite" attribute expects "no-composite"',
 			raw: '',
 		},
 	]);
@@ -3902,7 +3902,7 @@ test('[no-invalid-attr-value-332] SVG: the value of no-composite on feBlend is t
 			severity: 'error',
 			line: 1,
 			col: 29,
-			message: 'The "no-composite" attribute expects no-composite',
+			message: 'The "no-composite" attribute expects "no-composite"',
 			raw: 'false',
 		},
 	]);
@@ -3913,7 +3913,7 @@ test('[no-invalid-attr-value-332] SVG: the value of no-composite on feBlend is t
 			severity: 'error',
 			line: 1,
 			col: 29,
-			message: 'The "no-composite" attribute expects no-composite',
+			message: 'The "no-composite" attribute expects "no-composite"',
 			raw: ' no-composite ',
 		},
 	]);
@@ -3949,7 +3949,7 @@ test('[no-invalid-attr-value-333] the csp attribute of iframe is one serialized 
 		{
 			severity: 'error',
 			message:
-				'Found unexpected comma. the "csp" attribute expects the serialized Content Security Policy format (https://w3c.github.io/webappsec-cspee/#iframe-csp-valid-attribute-value)',
+				'Found unexpected comma. The "csp" attribute expects the serialized Content Security Policy format (https://w3c.github.io/webappsec-cspee/#iframe-csp-valid-attribute-value)',
 			line: 1,
 			col: 31,
 			raw: ',',
@@ -4037,7 +4037,7 @@ test('[no-invalid-attr-value-335] the connectionallowlist attribute of iframe is
 		{
 			severity: 'error',
 			message:
-				'It includes unexpected characters. the "connectionallowlist" attribute expects an inner list (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+				'It includes unexpected characters. The "connectionallowlist" attribute expects an inner list (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
 			line: 1,
 			col: 30,
 			raw: 'response-origin',
@@ -4050,7 +4050,7 @@ test('[no-invalid-attr-value-335] the connectionallowlist attribute of iframe is
 		{
 			severity: 'error',
 			message:
-				'It includes unexpected characters. the "connectionallowlist" attribute expects a URL pattern string or response-origin (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+				'It includes unexpected characters. The "connectionallowlist" attribute expects a URL pattern string or response-origin (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
 			line: 1,
 			col: 31,
 			raw: 'https://example.com/*',
@@ -4062,7 +4062,7 @@ test('[no-invalid-attr-value-335] the connectionallowlist attribute of iframe is
 		{
 			severity: 'error',
 			message:
-				'Missing a token. the "connectionallowlist" attribute needs the structured header list of inner lists format (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+				'Missing a token. The "connectionallowlist" attribute needs the structured header list of inner lists format (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
 			line: 1,
 			col: 46,
 			raw: '',
@@ -4072,7 +4072,7 @@ test('[no-invalid-attr-value-335] the connectionallowlist attribute of iframe is
 		{
 			severity: 'error',
 			message:
-				'Missing a token. the "connectionallowlist" attribute needs an inner list (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+				'Missing a token. The "connectionallowlist" attribute needs an inner list (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
 			line: 1,
 			col: 30,
 			raw: '',
@@ -4100,7 +4100,7 @@ test('[no-invalid-attr-value-335] the connectionallowlist attribute of iframe is
 		{
 			severity: 'error',
 			message:
-				'It includes unexpected characters. the "connectionallowlist" attribute expects a token (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
+				'It includes unexpected characters. The "connectionallowlist" attribute expects a token (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)',
 			line: 1,
 			col: 58,
 			raw: '"block"',
@@ -4217,7 +4217,7 @@ test('[no-invalid-attr-value-339] the attributes of model take the values that t
 			severity: 'error',
 			line: 1,
 			col: 15,
-			message: 'It includes unexpected characters. the "width" attribute expects non-negative integer',
+			message: 'It includes unexpected characters. The "width" attribute expects non-negative integer',
 			raw: '-1',
 		},
 	]);
@@ -4226,7 +4226,7 @@ test('[no-invalid-attr-value-339] the attributes of model take the values that t
 			severity: 'error',
 			line: 1,
 			col: 16,
-			message: 'It includes unexpected characters. the "height" attribute expects non-negative integer',
+			message: 'It includes unexpected characters. The "height" attribute expects non-negative integer',
 			raw: '1.5',
 		},
 	]);
@@ -4299,7 +4299,7 @@ test('[no-invalid-attr-value-340] the sandbox of fencedframe takes its own token
 			line: 1,
 			col: 23,
 			message:
-				'The "sandbox" attribute expects space-separated list. the content of the list expects either "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock", "allow-pointer-lock", "allow-popups", "allow-popups-to-escape-sandbox", "allow-presentation", "allow-same-origin", "allow-scripts", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols"',
+				'The "sandbox" attribute expects space-separated list. The content of the list expects either "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock", "allow-pointer-lock", "allow-popups", "allow-popups-to-escape-sandbox", "allow-presentation", "allow-same-origin", "allow-scripts", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols"',
 			raw: 'allow-storage-access-by-user-activation',
 		},
 	]);
@@ -4311,7 +4311,7 @@ test('[no-invalid-attr-value-340] the sandbox of fencedframe takes its own token
 			line: 1,
 			col: 37,
 			message:
-				'The "sandbox" attribute expects space-separated list. the content of the list is duplicated. It expects either "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock", "allow-pointer-lock", "allow-popups", "allow-popups-to-escape-sandbox", "allow-presentation", "allow-same-origin", "allow-scripts", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols"',
+				'The "sandbox" attribute expects space-separated list. The content of the list is duplicated. It expects either "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock", "allow-pointer-lock", "allow-popups", "allow-popups-to-escape-sandbox", "allow-presentation", "allow-same-origin", "allow-scripts", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols"',
 			raw: 'allow-scripts',
 		},
 	]);
@@ -4320,7 +4320,7 @@ test('[no-invalid-attr-value-340] the sandbox of fencedframe takes its own token
 			severity: 'error',
 			line: 1,
 			col: 21,
-			message: 'It includes unexpected characters. the "width" attribute expects non-negative integer',
+			message: 'It includes unexpected characters. The "width" attribute expects non-negative integer',
 			raw: '-1',
 		},
 	]);
@@ -4329,7 +4329,7 @@ test('[no-invalid-attr-value-340] the sandbox of fencedframe takes its own token
 			severity: 'error',
 			line: 1,
 			col: 22,
-			message: 'It includes unexpected characters. the "height" attribute expects non-negative integer',
+			message: 'It includes unexpected characters. The "height" attribute expects non-negative integer',
 			raw: '-1',
 		},
 	]);
@@ -4368,7 +4368,7 @@ test('[no-invalid-attr-value-341] the sandbox of iframe takes allow-top-navigati
 			line: 1,
 			col: 18,
 			message:
-				'The "sandbox" attribute expects space-separated list. the content of the list expects either "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock", "allow-pointer-lock", "allow-popups", "allow-popups-to-escape-sandbox", "allow-presentation", "allow-same-origin", "allow-scripts", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols"',
+				'The "sandbox" attribute expects space-separated list. The content of the list expects either "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock", "allow-pointer-lock", "allow-popups", "allow-popups-to-escape-sandbox", "allow-presentation", "allow-same-origin", "allow-scripts", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols"',
 			raw: 'allow-custom-protocols-navigation',
 		},
 	]);
@@ -4385,7 +4385,7 @@ test('[no-invalid-attr-value-341] the sandbox of iframe takes allow-top-navigati
 			line: 1,
 			col: 39,
 			message:
-				'The "sandbox" attribute expects space-separated list. Found an illegal combination. the content of the list expects "allow-top-navigation-by-user-activation" to be absent when "allow-top-navigation" is present',
+				'The "sandbox" attribute expects space-separated list. Found an illegal combination. The content of the list expects "allow-top-navigation-by-user-activation" to be absent when "allow-top-navigation" is present',
 			raw: 'allow-top-navigation-by-user-activation',
 		},
 	]);
@@ -4398,7 +4398,7 @@ test('[no-invalid-attr-value-341] the sandbox of iframe takes allow-top-navigati
 			line: 1,
 			col: 18,
 			message:
-				'The "sandbox" attribute expects space-separated list. Found an illegal combination. the content of the list expects "allow-top-navigation-to-custom-protocols" to be absent when "allow-popups" is present',
+				'The "sandbox" attribute expects space-separated list. Found an illegal combination. The content of the list expects "allow-top-navigation-to-custom-protocols" to be absent when "allow-popups" is present',
 			raw: 'allow-top-navigation-to-custom-protocols',
 		},
 	]);
@@ -4415,7 +4415,7 @@ test('[no-invalid-attr-value-341] the sandbox of iframe takes allow-top-navigati
 			line: 1,
 			col: 39,
 			message:
-				'The "sandbox" attribute expects space-separated list. Found an illegal combination. the content of the list expects "allow-top-navigation-by-user-activation" to be absent when "allow-top-navigation" is present',
+				'The "sandbox" attribute expects space-separated list. Found an illegal combination. The content of the list expects "allow-top-navigation-by-user-activation" to be absent when "allow-top-navigation" is present',
 			raw: 'allow-top-navigation-by-user-activation',
 		},
 	]);
@@ -4440,7 +4440,7 @@ test('[no-invalid-attr-value-341] the sandbox of iframe takes allow-top-navigati
 			line: 1,
 			col: 39,
 			message:
-				'The "sandbox" attribute expects space-separated list. Found an illegal combination. the content of the list expects "allow-top-navigation-to-custom-protocols" to be absent when "allow-top-navigation" is present',
+				'The "sandbox" attribute expects space-separated list. Found an illegal combination. The content of the list expects "allow-top-navigation-to-custom-protocols" to be absent when "allow-top-navigation" is present',
 			raw: 'allow-top-navigation-to-custom-protocols',
 		},
 	]);
@@ -4529,7 +4529,7 @@ test('[no-invalid-attr-value-342] the values of xml:space and the XLink attribut
 	expect(
 		(await mlRuleTest(rule, '<svg><text><tref xlink:type="SIMPLE" xlink:show="REPLACE"/></text></svg>')).violations,
 	).toStrictEqual([
-		{ severity: 'error', line: 1, col: 30, message: 'The "xlink:type" attribute expects simple', raw: 'SIMPLE' },
+		{ severity: 'error', line: 1, col: 30, message: 'The "xlink:type" attribute expects "simple"', raw: 'SIMPLE' },
 		{
 			severity: 'error',
 			line: 1,
@@ -4572,4 +4572,399 @@ test('[no-invalid-attr-value-343] the keywords of an SVG attribute defined with 
 	).toStrictEqual([]);
 	// A presentation attribute, checked by the grammar of its CSS property.
 	expect((await mlRuleTest(rule, '<svg><path fill-rule="EVENODD"/></svg>')).violations).toStrictEqual([]);
+});
+
+// > externalResourcesRequired = "false | true"
+// @see https://www.w3.org/TR/SVG11/struct.html#ExternalResourcesRequiredAttribute
+// SVG 2 removed the attribute, and its values are still checked against the only definition left.
+test.each([
+	['<svg><clipPath externalResourcesRequired="maybe"></clipPath></svg>', 43],
+	['<svg><filter externalResourcesRequired="maybe"></filter></svg>', 41],
+	['<svg><feImage externalResourcesRequired="maybe"></feImage></svg>', 42],
+] as const)(
+	'[no-invalid-attr-value-344] the value of the obsolete externalResourcesRequired is still checked: %s',
+	async (html, col) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message: 'The "externalResourcesRequired" attribute expects either "true", "false"',
+				raw: 'maybe',
+			},
+		]);
+	},
+);
+
+// > edgeMode = "duplicate | wrap | mirror | none"
+// @see https://drafts.csswg.org/filter-effects-1/#element-attrdef-feconvolvematrix-edgemode
+// @see https://drafts.csswg.org/filter-effects-1/#element-attrdef-fegaussianblur-edgemode
+test('[no-invalid-attr-value-345] edgeMode of feConvolveMatrix and feGaussianBlur takes mirror', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<svg><filter><feConvolveMatrix order="3" kernelMatrix="0 0 0 0 1 0 0 0 0" edgeMode="mirror"/><feGaussianBlur stdDeviation="2" edgeMode="mirror"/></filter></svg>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});
+
+// > begin-value-list ::= begin-value (S? ";" S? begin-value-list )?
+// @see https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax
+// > Clock-value | "media" | "indefinite"
+// @see https://w3c.github.io/svgwg/specs/animations/#DurAttribute
+test.each([
+	'<svg><animate attributeName="x" dur="5s" begin="0s; foo.click+1s" end="indefinite" values="1;2"/></svg>',
+	'<svg><animate attributeName="x" dur="00:01.5" repeatDur="02:30:03" min="media" max="indefinite"/></svg>',
+	'<svg><animate attributeName="x" dur="indefinite" repeatDur="indefinite" min="0s" max="10min" repeatCount="2.5"/></svg>',
+	'<svg><set attributeName="x" to="1" begin="x.end-5s; wallclock(1997-07-16T19:20:30Z); accessKey(a); y.repeat(2)"/></svg>',
+	'<svg><discard begin="2s"/></svg>',
+	'<svg><animate attributeName="x" dur="media" max="media"/></svg>',
+	// > No embedded white space is allowed in clock values, although leading and trailing white space characters will be ignored.
+	// @see https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax
+	'<svg><animate attributeName="x" dur=" indefinite " min=" 1s " max=" media " repeatDur=" indefinite "/></svg>',
+	// An ID with a "-" is referred to with the sign escaped.
+	'<svg><animate attributeName="x" begin="fade\\-in.end"/></svg>',
+	// > If the host language allows dynamically created events (as supported by DOM-Level2-Events [DOM2Events]), all possible Event-symbol names cannot be specified and so unrecognized names may not be considered errors.
+	// @see https://www.w3.org/TR/smil-animation/#Timing-EventValueSyntax
+	// A name that is not "indefinite" or "x.begin" exactly is an event name.
+	'<svg><animate attributeName="x" begin="baz; Indefinite; x.Begin" end="qux"/></svg>',
+])('[no-invalid-attr-value-346] the values of the SVG animation timing attributes are valid: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'<svg><animate attributeName="x" dur="foo"/></svg>',
+		38,
+		'foo',
+		'It includes unexpected characters. The "dur" attribute expects a clock value (https://w3c.github.io/svgwg/specs/animations/#DurAttribute). Or, the "dur" attribute expects either "media", "indefinite"',
+	],
+	// > Specifies the length of the simple duration in presentation time. Value must be greater than 0.
+	// @see https://w3c.github.io/svgwg/specs/animations/#DurAttribute
+	[
+		'<svg><animate attributeName="x" dur="0s"/></svg>',
+		38,
+		'0s',
+		'The "dur" attribute expects a clock value greater than 0 (https://w3c.github.io/svgwg/specs/animations/#DurAttribute). Or, the "dur" attribute expects either "media", "indefinite"',
+	],
+	// The keywords are quoted strings of the EBNF, matched exactly.
+	[
+		'<svg><animate attributeName="x" dur="Indefinite"/></svg>',
+		38,
+		'Indefinite',
+		'It includes unexpected characters. The "dur" attribute expects a clock value (https://w3c.github.io/svgwg/specs/animations/#DurAttribute). Or, the "dur" attribute expects either "media", "indefinite"',
+	],
+	[
+		'<svg><animate attributeName="x" repeatDur="bar"/></svg>',
+		44,
+		'bar',
+		'It includes unexpected characters. The "repeatDur" attribute expects a clock value (https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax). Or, the "repeatDur" attribute expects "indefinite"',
+	],
+	[
+		'<svg><animate attributeName="x" min="-1s"/></svg>',
+		38,
+		'-1s',
+		'It includes unexpected characters. The "min" attribute expects a clock value (https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax). Or, the "min" attribute expects "media"',
+	],
+	// > Value must be greater than 0.
+	// @see https://www.w3.org/TR/smil-animation/#MinMax
+	[
+		'<svg><animate attributeName="x" max="0s"/></svg>',
+		38,
+		'0s',
+		'The "max" attribute expects a clock value greater than 0 (https://w3c.github.io/svgwg/specs/animations/#DurAttribute). Or, the "max" attribute expects either "media", "indefinite"',
+	],
+	[
+		'<svg><animate attributeName="x" begin="baz baz"/></svg>',
+		43,
+		' baz',
+		'It includes unexpected characters. The "begin" attribute expects an ID or an event name without white space (https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)',
+	],
+	[
+		'<svg><animate attributeName="x" begin="0s;"/></svg>',
+		43,
+		'',
+		'The "begin" attribute must not be empty. It expects a timing value (https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)',
+	],
+	[
+		'<svg><animate attributeName="x" end="5S"/></svg>',
+		39,
+		'S',
+		'It includes unexpected characters. The "end" attribute expects a metric (h, min, s or ms) (https://w3c.github.io/svgwg/specs/animations/#EndValueListSyntax)',
+	],
+	[
+		'<svg><animate attributeName="x" begin="wallclock(24:00)"/></svg>',
+		50,
+		'24',
+		'The "begin" attribute expects 00 to 23 (https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)',
+	],
+	[
+		'<svg><animate attributeName="x" values=""/></svg>',
+		41,
+		'',
+		'The "values" attribute must not be empty. It expects a semicolon-separated list of one or more values (https://w3c.github.io/svgwg/specs/animations/#ValuesAttribute)',
+	],
+	// > Values must be greater than 0.
+	// @see https://w3c.github.io/svgwg/specs/animations/#RepeatCountAttribute
+	[
+		'<svg><animate attributeName="x" repeatCount="0"/></svg>',
+		46,
+		'0',
+		'The "repeatCount" attribute expects a number greater than 0 (https://w3c.github.io/svgwg/specs/animations/#RepeatCountAttribute). Or, the "repeatCount" attribute expects "indefinite"',
+	],
+	[
+		'<svg><discard begin="1:60"/></svg>',
+		22,
+		'1:60',
+		'It includes unexpected characters. The "begin" attribute expects a clock value (https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)',
+	],
+] as const)(
+	'[no-invalid-attr-value-347] an invalid value of an SVG animation timing attribute is reported: %s',
+	async (html, col, raw, message) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', message, line: 1, col, raw },
+		]);
+	},
+);
+
+test('[no-invalid-attr-value-348] an edgeMode that is not a keyword of Filter Effects is reported with mirror among the expected values', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><filter><feGaussianBlur edgeMode="foo"/></filter></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message: 'The "edgeMode" attribute expects either "duplicate", "wrap", "mirror", "none"',
+			line: 1,
+			col: 40,
+			raw: 'foo',
+		},
+	]);
+});
+
+// SMIL Animation cuts a timing value before its first sign ("Parsing timing specifiers").
+// @see https://www.w3.org/TR/smil-animation/#:~:text=Parsing%20timing%20specifiers
+test('[no-invalid-attr-value-349] an ID with an unescaped "-" in begin is cut at the sign and its rest is read as an offset', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><animate attributeName="x" begin="fade-in.end"/></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'It includes unexpected characters. The "begin" attribute expects a clock value (a "+" or "-" ends an ID or an event name and starts an offset) (https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)',
+			line: 1,
+			col: 45,
+			raw: 'in.end',
+		},
+	]);
+});
+
+// > If both min and max attributes are specified then the max value must be greater than or equal to the min value. If this requirement is not fulfilled then both attributes are ignored.
+// @see https://www.w3.org/TR/smil-animation/#MinMax
+test('[no-invalid-attr-value-350] min greater than max is reported on min', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><animate attributeName="x" dur="10s" min="5s" max="2s"/></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message: 'The value of the "min" attribute must be less than or equal to the value of the "max" attribute',
+			line: 1,
+			col: 48,
+			raw: '5s',
+		},
+	]);
+});
+
+test.each([
+	'<svg><animate attributeName="x" min="2s" max="5s"/></svg>',
+	'<svg><animate attributeName="x" min="1min" max="60s"/></svg>',
+	'<svg><animate attributeName="x" min="1.1h" max="3960s"/></svg>',
+	'<svg><animate attributeName="x" min="5s" max="indefinite"/></svg>',
+	'<svg><animate attributeName="x" min="media" max="2s"/></svg>',
+	'<svg><animate attributeName="x" min="5s" max="media"/></svg>',
+	'<svg><animate attributeName="x" min="5s"/></svg>',
+	'<svg><animate attributeName="x" max="2s"/></svg>',
+	'<svg><set attributeName="x" to="1" min="00:02" max="00:00:03"/></svg>',
+])('[no-invalid-attr-value-351] min not greater than max, or nothing to compare: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	{
+		html: '<svg><animate attributeName="x" min="5 s" max="2s"/></svg>',
+		violations: [
+			{
+				severity: 'error',
+				message:
+					'It includes unexpected characters. The "min" attribute expects the CSS Syntax "<clock-value>" (https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax)',
+				line: 1,
+				col: 39,
+				raw: ' s',
+			},
+			{
+				severity: 'error',
+				message: 'The "min" attribute expects "media"',
+				line: 1,
+				col: 38,
+				raw: '5 s',
+			},
+		],
+	},
+	{
+		html: '<svg><animate attributeName="x" min="5s" max="0s"/></svg>',
+		violations: [
+			{
+				severity: 'error',
+				message:
+					'The "max" attribute expects a clock value greater than 0 (https://w3c.github.io/svgwg/specs/animations/#DurAttribute). Or, the "max" attribute expects either "media", "indefinite"',
+				line: 1,
+				col: 47,
+				raw: '0s',
+			},
+		],
+	},
+	{
+		html: '<svg><animate attributeName="x" min="5s" max="2 s"/></svg>',
+		violations: [
+			{
+				severity: 'error',
+				message:
+					'It includes unexpected characters. The "max" attribute expects the CSS Syntax "<positive-clock-value>" (https://w3c.github.io/svgwg/specs/animations/#DurAttribute)',
+				line: 1,
+				col: 48,
+				raw: ' s',
+			},
+			{
+				severity: 'error',
+				message: 'The "max" attribute expects either "media", "indefinite"',
+				line: 1,
+				col: 47,
+				raw: '2 s',
+			},
+		],
+	},
+])(
+	'[no-invalid-attr-value-352] an invalid min or max is reported for its value alone: $html',
+	async ({ html, violations }) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual(violations);
+	},
+);
+
+test.each([
+	'<svg><animate attributeName="x" min="5s" max={x} /></svg>',
+	'<svg><animate attributeName="x" min="5s" max={undefined} /></svg>',
+	'<svg><animate attributeName="x" min={x} max="2s" /></svg>',
+	'<svg><animate attributeName="x" min="5s" max="2s" {...props} /></svg>',
+	'<svg><animate attributeName="x" min="5s" {...props} max="2s" /></svg>',
+])(
+	'[no-invalid-attr-value-353] a max that is code, or that a spread attribute may set, is not compared: %s',
+	async html => {
+		expect(
+			(
+				await mlRuleTest(rule, html, {
+					parser: {
+						'.*': '@markuplint/jsx-parser',
+					},
+				})
+			).violations,
+		).toStrictEqual([]);
+	},
+);
+
+test('[no-invalid-attr-value-354] a value written as an expression and a spread attribute before both are compared', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<svg><animate attributeName="x" min={"5s"} max="2s" /><animate attributeName="x" {...props} min="5s" max="2s" /></svg>',
+				{
+					parser: {
+						'.*': '@markuplint/jsx-parser',
+					},
+				},
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message: 'The value of the "min" attribute must be less than or equal to the value of the "max" attribute',
+			line: 1,
+			col: 38,
+			raw: '"5s"',
+		},
+		{
+			severity: 'error',
+			message: 'The value of the "min" attribute must be less than or equal to the value of the "max" attribute',
+			line: 1,
+			col: 98,
+			raw: '5s',
+		},
+	]);
+});
+
+test('[no-invalid-attr-value-355] a description of what a link type is expected to be is not quoted', async () => {
+	expect((await mlRuleTest(rule, '<a href="/" rel="next next">x</a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			message:
+				'The content of the list is duplicated. It expects Link types allowed in `a` and `area` elements (https://html.spec.whatwg.org/multipage/links.html#linkTypes)',
+			line: 1,
+			col: 23,
+			raw: 'next',
+		},
+	]);
+});
+
+test.each([
+	'<template><svg><animate attributeName="x" min="5s" max="2s" v-bind="obj" /></svg></template>',
+	'<template><svg><animate attributeName="x" min="5s" :max="m" /></svg></template>',
+])('[no-invalid-attr-value-356] Vue: a max that a binding or an object may set is not compared: %s', async html => {
+	expect(
+		(
+			await mlRuleTest(rule, html, {
+				parser: { '.*': '@markuplint/vue-parser' },
+				specs: { '.*': '@markuplint/vue-spec' },
+			})
+		).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-invalid-attr-value-357] min and max are compared as the DOM has them: a name in any case, the first of two of one name', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><animate attributeName="x" MIN="5s" MAX="2s"/></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			message: 'The value of the "MIN" attribute must be less than or equal to the value of the "max" attribute',
+			line: 1,
+			col: 38,
+			raw: '5s',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<svg><animate attributeName="x" min="5s" max="10s" max="2s"/></svg>')).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-invalid-attr-value-358] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(await mlRuleTest(rule, '<img src="a.png" alt="" width="100px" height="1" />', config)).violations.length,
+	).toBe(1);
+	expect(
+		(await mlRuleTest(rule, '<Img src="a.png" alt="" width="100px" height="1" as="img" />', config)).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-invalid-attr-value-359] a value is validated even when whether the attribute applies is known only when it is rendered', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const message =
+		'The "k1" attribute expects the CSS Syntax "<number>" (https://csstree.github.io/docs/syntax/#Type:number)';
+	expect(
+		(await mlRuleTest(rule, '<svg><feComposite operator="arithmetic" k1="abc" /></svg>', config)).violations,
+	).toStrictEqual([{ severity: 'error', line: 1, col: 45, message, raw: 'abc' }]);
+	expect(
+		(await mlRuleTest(rule, '<svg><feComposite operator={op} k1="abc" /></svg>', config)).violations,
+	).toStrictEqual([{ severity: 'error', line: 1, col: 37, message, raw: 'abc' }]);
 });

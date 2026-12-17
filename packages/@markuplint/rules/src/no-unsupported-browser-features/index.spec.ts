@@ -335,3 +335,30 @@ test.each(['dialog[open=x]', '.dialog'])(
 		]);
 	},
 );
+
+test('[no-unsupported-browser-features-023] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		rule: { options: { browserslist: 'ie 11' } },
+	};
+	const element = {
+		severity: 'warning',
+		line: 1,
+		col: 1,
+		message: 'The "dialog" element is not supported in Internet Explorer (not supported)',
+	};
+
+	expect((await mlRuleTest(rule, '<dialog open></dialog>', config)).violations).toStrictEqual([
+		{ ...element, raw: '<dialog open>' },
+		{
+			severity: 'warning',
+			line: 1,
+			col: 9,
+			message: 'The "open" attribute is not supported in Internet Explorer (not supported)',
+			raw: 'open',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<Dialog open as="dialog"></Dialog>', config)).violations).toStrictEqual([
+		{ ...element, raw: '<Dialog open as="dialog">' },
+	]);
+});

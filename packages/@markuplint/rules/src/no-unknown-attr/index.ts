@@ -59,6 +59,12 @@ export default createRule<boolean, Option>({
 			}
 
 			const allowToAddPropertiesForPretender = attr.rule.options.allowToAddPropertiesForPretender ?? true;
+
+			// A prop that the component may take for itself is not an attribute that the markup tells
+			// (`MLAttr#mayBeConsumed`), unless the option asks to judge what a pretender is given
+			if (allowToAddPropertiesForPretender && attr.mayBeConsumed) {
+				return;
+			}
 			const name = attr.name;
 			const attrName = attr.nameNode;
 

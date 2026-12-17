@@ -35,6 +35,7 @@
 			"style",
 			"part",
 			"exportparts",
+			"xml:lang",
 			"slot",
 			"nonce",
 			"elementtiming"

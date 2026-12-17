@@ -245,7 +245,8 @@
 						"enum": ["default", "preserve"],
 						"caseInsensitive": false
 					},
-					"defaultValue": "default"
+					"defaultValue": "default",
+					"ineffective": "*"
 				},
 				"elementtiming": {
 					"type": "NoEmptyAny",
@@ -829,22 +830,42 @@
 				},
 				"dur": {
 					"type": [
-						"<clock-value>",
+						"<positive-clock-value>",
 						{
-							"enum": ["media", "indefinite"]
+							"enum": ["media", "indefinite"],
+							"caseInsensitive": false,
+							"disallowToSurroundBySpaces": false
 						}
 					],
-					"defaultValue": "indefinite"
+					"defaultValue": "indefinite",
+					"ineffective": "[dur~='media']"
 				},
 				"end": {
 					"type": "<end-value-list>"
 				},
 				"min": {
-					"type": "<clock-value>",
-					"defaultValue": "0s"
+					"type": [
+						"<clock-value>",
+						{
+							"enum": ["media"],
+							"caseInsensitive": false,
+							"disallowToSurroundBySpaces": false
+						}
+					],
+					"defaultValue": "0s",
+					"clockValueNotGreaterThan": "max",
+					"ineffective": "[min~='media']"
 				},
 				"max": {
-					"type": "<clock-value>"
+					"type": [
+						"<positive-clock-value>",
+						{
+							"enum": ["media", "indefinite"],
+							"caseInsensitive": false,
+							"disallowToSurroundBySpaces": false
+						}
+					],
+					"ineffective": "[max~='media']"
 				},
 				"restart": {
 					"type": {
@@ -854,7 +875,7 @@
 				},
 				"repeatCount": {
 					"type": [
-						"<number>",
+						"<positive-number>",
 						{
 							"enum": ["indefinite"]
 						}
@@ -864,7 +885,9 @@
 					"type": [
 						"<clock-value>",
 						{
-							"enum": ["indefinite"]
+							"enum": ["indefinite"],
+							"caseInsensitive": false,
+							"disallowToSurroundBySpaces": false
 						}
 					]
 				},
@@ -56744,6 +56767,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -57028,6 +57052,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -57097,6 +57122,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -57361,7 +57387,8 @@
 						"enum": ["true", "false"],
 						"caseInsensitive": false
 					},
-					"defaultValue": "false"
+					"defaultValue": "false",
+					"obsolete": true
 				}
 			},
 			"cite": "https://drafts.csswg.org/css-masking-1/#ClipPathElement"
@@ -57523,6 +57550,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -57634,6 +57662,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -58500,7 +58529,7 @@
 				},
 				"edgeMode": {
 					"type": {
-						"enum": ["duplicate", "wrap", "none"],
+						"enum": ["duplicate", "wrap", "mirror", "none"],
 						"disallowToSurroundBySpaces": false
 					},
 					"defaultValue": "duplicate",
@@ -59378,7 +59407,7 @@
 			"attributes": {
 				"edgeMode": {
 					"type": {
-						"enum": ["duplicate", "wrap", "none"],
+						"enum": ["duplicate", "wrap", "mirror", "none"],
 						"disallowToSurroundBySpaces": false
 					},
 					"defaultValue": "none"
@@ -59513,7 +59542,8 @@
 						"caseInsensitive": false,
 						"disallowToSurroundBySpaces": false
 					},
-					"defaultValue": "false"
+					"defaultValue": "false",
+					"obsolete": true
 				},
 				"fetchpriority": {
 					"nonStandard": true,
@@ -60539,7 +60569,8 @@
 						"caseInsensitive": false,
 						"disallowToSurroundBySpaces": false
 					},
-					"defaultValue": "false"
+					"defaultValue": "false",
+					"obsolete": true
 				},
 				"filterRes": {
 					"type": "<number-optional-number>",
@@ -61935,6 +61966,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -62102,6 +62134,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -62425,6 +62458,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -62586,6 +62620,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -62775,6 +62810,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -63206,6 +63242,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -63498,6 +63535,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -63595,6 +63633,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -63636,6 +63675,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -63759,6 +63799,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",
@@ -64528,6 +64569,7 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
 					"slot",
 					"nonce",
 					"elementtiming",

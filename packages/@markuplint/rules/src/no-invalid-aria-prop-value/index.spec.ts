@@ -495,3 +495,9 @@ test('[no-invalid-aria-prop-value-029] an empty value of a property that the imp
 	const { violations } = await mlRuleTest(rule, '<hr tabindex="0" aria-valuenow="">');
 	expect(violations).toStrictEqual([]);
 });
+
+test('[no-invalid-aria-prop-value-030] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<div aria-hidden="foo">t</div>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Box aria-hidden="foo" as="div">t</Box>', config)).violations).toStrictEqual([]);
+});
