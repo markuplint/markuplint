@@ -2251,7 +2251,7 @@ __metadata:
     browserslist: "npm:^4.29.6"
     chrono-node: "npm:^2.10.3"
     debug: "npm:^4.4.3"
-    image-size: "npm:^2.2.0"
+    image-size: "npm:^2.3.0"
     type-fest: "npm:^5.10.0"
     typescript: "npm:6.0.3"
   languageName: unknown
@@ -9883,7 +9883,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"image-size@npm:^2.2.0":
+"image-size@npm:^2.3.0":
   version: 2.3.0
   resolution: "image-size@npm:2.3.0"
   bin:
