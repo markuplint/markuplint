@@ -1,8 +1,15 @@
 import type { SelectorElement, SelectorResult } from '../types.js';
 import type { ARIAVersion, MLMLSpec } from '@markuplint/ml-spec';
 
-import { validateAriaVersion, ARIA_RECOMMENDED_VERSION, ariaSpecs, getComputedRole } from '@markuplint/ml-spec';
+import {
+	validateAriaVersion,
+	ARIA_RECOMMENDED_VERSION,
+	ariaSpecs,
+	getComputedRole,
+	hasUnknownARIACondition,
+} from '@markuplint/ml-spec';
 
+import { foldAttrName } from '../fold-attr-name.js';
 import { InvalidSelectorError } from '../invalid-selector-error.js';
 
 /**
@@ -13,6 +20,10 @@ import { InvalidSelectorError } from '../invalid-selector-error.js';
  * not define, or an abstract role, which no element has (authors MUST NOT use one), makes a selector that matches
  * nothing; it is rejected as the fault of the selector, so that a misspelt role in a configuration is reported
  * instead of applying its rules to no element.
+ *
+ * An element whose role the markup does not decide (`role={r}`, a spread attribute that may set `role`, an
+ * `input` whose `type` is known only when it is rendered) is not decided to have, or not to have, the role: the
+ * result is unknown (`SelectorUnmatchedResult#unknown`).
  *
  * @param specs - The specs that list the roles of each ARIA version
  * @returns The handler of the pseudo-class
@@ -26,6 +37,28 @@ export function ariaRolePseudoClass(specs: MLMLSpec) {
 			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 			el: SelectorElement,
 		): SelectorResult => {
+			// The role that is computed is the one of the markup as written. The markup does not decide it when the `role`
+			// attribute is known only when it is rendered or may be set by code, or, when no `role` is written, when an
+			// attribute that decides the implicit role is (`input[type={t}]`): the role that is computed is then one of
+			// the roles that the element may have, and neither a match nor a mismatch is known
+			const roleAttrs = [...el.attributes].filter(
+				attr =>
+					!attr.absent &&
+					!attr.overridden &&
+					foldAttrName(attr, el, attr.domName ?? attr.localName) === 'role',
+			);
+			if (
+				roleAttrs.some(attr => attr.dynamicValue) ||
+				el.attributeMayBeSetByCode?.('role') ||
+				(roleAttrs.length === 0 && hasUnknownARIACondition(specs, el as Element))
+			) {
+				return {
+					specificity: [0, 1, 0],
+					matched: false,
+					unknown: true,
+				};
+			}
+
 			const computed = getComputedRole(specs, el as Element, aria.version ?? ARIA_RECOMMENDED_VERSION);
 
 			if (computed.role?.name === aria.role) {

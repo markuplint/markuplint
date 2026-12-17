@@ -43,6 +43,7 @@ export function contentModelPseudoClass(specs: MLMLSpec) {
 			el: SelectorElement,
 		): SelectorResult => {
 			const selectors = contentModelCategoryToTagNames(`#${category}` as Category, specs.def);
+			let unknown = false;
 			const matched = selectors
 				.flatMap<SelectorResult>(selector => {
 					// `#custom` is decided by the host element (`SelectorElement.isCustomElement`),
@@ -94,7 +95,14 @@ export function contentModelPseudoClass(specs: MLMLSpec) {
 
 					return createSelector(selector, specs).search(el);
 				})
-				.filter((m): m is SelectorMatchedResult => m.matched);
+				.filter((m): m is SelectorMatchedResult => {
+					// A category lists the elements by selector (`input:not([type=hidden])`): one that the markup does
+					// not decide (`type={t}`) leaves the category unknown, unless another one holds
+					if (!m.matched && m.unknown) {
+						unknown = true;
+					}
+					return m.matched;
+				});
 
 			if (matched.length > 0) {
 				return {
@@ -108,6 +116,7 @@ export function contentModelPseudoClass(specs: MLMLSpec) {
 			return {
 				specificity: [0, 1, 0],
 				matched: false,
+				...(unknown ? { unknown: true as const } : {}),
 			};
 		};
 	};
