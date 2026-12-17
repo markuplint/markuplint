@@ -2221,7 +2221,7 @@ __metadata:
   dependencies:
     "@markuplint/ml-spec": "npm:5.10.0"
     "@markuplint/test-tools": "npm:5.10.0"
-    "@mdn/browser-compat-data": "npm:8.1.12"
+    "@mdn/browser-compat-data": "npm:8.1.13"
     "@types/cli-progress": "npm:3.11.6"
     cheerio: "npm:1.2.0"
     cli-progress: "npm:3.12.0"
@@ -2489,7 +2489,7 @@ __metadata:
     "@markuplint/shared": "npm:5.9.0"
     "@markuplint/test-tools": "npm:5.10.0"
     "@markuplint/types": "npm:5.10.0"
-    "@mdn/browser-compat-data": "npm:^8.1.12"
+    "@mdn/browser-compat-data": "npm:^8.1.13"
     "@types/debug": "npm:^4.1.13"
     ansi-colors: "npm:^4.1.3"
     browserslist: "npm:^4.29.6"
@@ -2630,10 +2630,10 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@mdn/browser-compat-data@npm:8.1.12, @mdn/browser-compat-data@npm:^8.1.12":
-  version: 8.1.12
-  resolution: "@mdn/browser-compat-data@npm:8.1.12"
-  checksum: 10c0/d5c4527393ef2cf7af3da0dc54478dc8ac875e08d631265a1a3d795dbd3e69703ab70e6b19215efb94bc623ea1098f1d2fcd1b59803aea52cd252e61594b6278
+"@mdn/browser-compat-data@npm:8.1.13, @mdn/browser-compat-data@npm:^8.1.13":
+  version: 8.1.13
+  resolution: "@mdn/browser-compat-data@npm:8.1.13"
+  checksum: 10c0/f6ef25bec526b65e6a68732f2ab25d2b2ef68923407a9fc7d69ab1cd1f1ddd3db993494b0f612fb43f182ec46281703d8092a4060f7e8cf3cd17d649179dd89c
   languageName: node
   linkType: hard
 
