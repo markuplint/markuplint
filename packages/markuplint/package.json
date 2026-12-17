@@ -51,7 +51,7 @@
 		"@markuplint/rules": "5.10.0",
 		"@markuplint/shared": "5.9.0",
 		"@types/debug": "^4.1.13",
-		"chokidar": "^6.0.0",
+		"chokidar": "^6.0.1",
 		"debug": "^4.4.3",
 		"meow": "^14.1.0",
 		"os-locale": "^8.0.0",
