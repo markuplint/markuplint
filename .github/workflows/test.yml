@@ -35,7 +35,24 @@ concurrency:
 
 env:
     NODE_BUILD_VERSION: 26
-    NX_DISABLE_DB: true
+    # Where Nx keeps the cache that the `Cache * Nx` steps save and restore. Nx records each entry
+    # in a database and uses only the entries recorded there, so the database is saved with the
+    # cache. Without these, Nx 24 puts the cache in a directory of the user's home, and the steps
+    # saved and restored nothing.
+    # - NX_CACHE_DIRECTORY: in the workspace, where the steps look.
+    # - NX_DB_NAME: the file of the database (`.nx/workspace-data/ci-<schema>.db`), which is
+    #   otherwise named after the machine, so that the name the steps save does not depend on the
+    #   runner.
+    # - NX_MAX_CACHE_SIZE: Nx removes the least recently used entries past it. Each run saves what
+    #   it restored and what it built; the default limit of Nx is a share of the disk, far above
+    #   what a run should save and restore. 200 MB holds about twenty full builds, and keeps the
+    #   entry of each pull request small against the 10 GB that the repository's Actions caches
+    #   share with the dependency caches.
+    # The database is one file, as Nx runs here without its daemon (CI), which writes it back when
+    # the process ends.
+    NX_CACHE_DIRECTORY: .nx/cache
+    NX_DB_NAME: ci
+    NX_MAX_CACHE_SIZE: 200MB
 
 jobs:
     lint:
@@ -140,23 +157,12 @@ jobs:
             - name: Cache Restore Nx
               uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
-                  path: .nx/cache
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/ci-*.db
                   key: nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
                   restore-keys: |
                       nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-
-
-            # Each saved entry holds what the restored one held and nothing prunes it (Nx 23 has no
-            # size limit), so it grows with every commit until `yarn.lock` changes and the key
-            # starts over. Past 1 GB, this run builds from scratch and saves a small entry.
-            - name: Reset the Nx cache when it has grown
-              run: |
-                  if [ -d .nx/cache ]; then
-                      size=$(du -sm .nx/cache | cut -f1)
-                      echo "Nx cache: ${size} MB"
-                      if [ "$size" -gt 1000 ]; then
-                          rm -rf .nx/cache
-                      fi
-                  fi
 
             - name: Build
               run: yarn run build
@@ -165,7 +171,9 @@ jobs:
               if: github.event_name != 'merge_group'
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
-                  path: .nx/cache
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/ci-*.db
                   key: nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
 
             # It needs the built `lib/*.d.ts` the specs import. `startsWith(…, '1/')` picks the first
@@ -301,21 +309,12 @@ jobs:
             - name: Cache Restore Nx
               uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
-                  path: .nx/cache
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/ci-*.db
                   key: nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
                   restore-keys: |
                       nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-
-
-            # See the same step of `test`.
-            - name: Reset the Nx cache when it has grown
-              run: |
-                  if [ -d .nx/cache ]; then
-                      size=$(du -sm .nx/cache | cut -f1)
-                      echo "Nx cache: ${size} MB"
-                      if [ "$size" -gt 1000 ]; then
-                          rm -rf .nx/cache
-                      fi
-                  fi
 
             - name: Build
               run: yarn run build
@@ -323,7 +322,9 @@ jobs:
             - name: Cache Save Nx
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
-                  path: .nx/cache
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/ci-*.db
                   key: nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
 
     # The check that the ruleset requires on `dev`, on a pull request and in the queue. It fails when

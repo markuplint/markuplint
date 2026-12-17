@@ -48,7 +48,10 @@ concurrency:
 
 env:
     NODE_BUILD_VERSION: 26
-    NX_DISABLE_DB: true
+    # See `test.yml`.
+    NX_CACHE_DIRECTORY: .nx/cache
+    NX_DB_NAME: ci
+    NX_MAX_CACHE_SIZE: 200MB
 
 jobs:
     prepare:
@@ -189,21 +192,12 @@ jobs:
               if: steps.cache-restore-prod.outputs.cache-hit != 'true'
               uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
-                  path: .nx/cache
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/ci-*.db
                   key: nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
                   restore-keys: |
                       nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-
-
-            - name: Reset the Nx cache when it has grown
-              if: steps.cache-restore-prod.outputs.cache-hit != 'true'
-              run: |
-                  if [ -d .nx/cache ]; then
-                      size=$(du -sm .nx/cache | cut -f1)
-                      echo "Nx cache: ${size} MB"
-                      if [ "$size" -gt 1000 ]; then
-                          rm -rf .nx/cache
-                      fi
-                  fi
 
             - name: Build
               if: steps.cache-restore-prod.outputs.cache-hit != 'true'
@@ -214,7 +208,9 @@ jobs:
               if: steps.cache-restore-prod.outputs.cache-hit != 'true' && steps.cache-restore-nx.outputs.cache-hit != 'true'
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
-                  path: .nx/cache
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/ci-*.db
                   key: nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
 
             - name: Cache Save Production
