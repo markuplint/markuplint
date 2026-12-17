@@ -355,6 +355,8 @@ If a component has the `as` attribute, it is evaluated as the element specified 
 </x-ul>
 ```
 
+`as` is what makes the element, never an attribute of it: the element that `as` names has no `as` attribute, so `[as]` and `hasAttribute('as')` do not see it on a custom element or on a Vue built-in that passes its attributes through (`<Transition as="div">`).
+
 This evaluation also applies to its attributes that are inherited from the component.
 
 <!-- prettier-ignore -->

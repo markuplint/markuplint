@@ -356,6 +356,8 @@ const ProfileCard = ({ children }) => {
 </x-ul>
 ```
 
+`as`は要素を決めるものであり、その要素の属性ではありません。`as`が指す要素に`as`属性はなく、カスタム要素や、属性をそのまま渡すVueの組み込み（`<Transition as="div">`）では、`[as]`や`hasAttribute('as')`に見えません。
+
 これは、コンポーネントから継承された属性に対しても同様に評価されます。
 
 <!-- prettier-ignore -->
