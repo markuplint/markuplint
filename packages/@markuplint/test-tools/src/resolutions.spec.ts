@@ -7,7 +7,7 @@ import { describe, test, expect } from 'vitest';
  * Guards the `resolutions` of the root `package.json` against going stale.
  * A key of the form `<name>@npm:<range>` (for example `undici@npm:7.29.0`)
  * is applied by Yarn only to the dependency declarations that name exactly
- * that descriptor — here, a package that depends on `undici` at `npm:7.29.0`
+ * that descriptor — in the example, a package that depends on `undici` at `npm:7.29.0`
  * (https://yarnpkg.com/configuration/manifest#resolutions). When the
  * dependent changes its pin, the key matches nothing. Yarn reports nothing
  * for a resolution that matches nothing (the behavior this guard exists

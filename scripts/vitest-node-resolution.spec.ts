@@ -86,8 +86,19 @@ describe('the specifiers the plugin refuses', () => {
 		expect(typeof id).toBe('string');
 		const hook = plugin.load;
 		const handler = typeof hook === 'function' ? hook : hook?.handler;
-		const code = await handler?.call({} as never, id as string);
+		const file = id as string;
+		// What Vite passes to `load` for a module that Vitest runs (server) and that has no import
+		// attributes (`LoadExtraOptions`).
+		const code = await handler?.call({} as never, file, { rawId: file, attributes: {}, ssr: true });
 		expect(code).toContain(JSON.stringify(`Cannot find package 'package.json' imported from ${root}`).slice(1, -1));
+	});
+
+	test('a module the plugin did not refuse is left to Vite to load', async () => {
+		const hook = plugin.load;
+		const handler = typeof hook === 'function' ? hook : hook?.handler;
+		const file = import.meta.filename;
+		const code = await handler?.call({} as never, file, { rawId: file, attributes: {}, ssr: true });
+		expect(code).toBeNull();
 	});
 });
 
