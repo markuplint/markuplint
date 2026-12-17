@@ -224,7 +224,8 @@ export function namespaceKeyOf(
  * The `aria-*` attributes that the element has. An attribute that the framework does not output
  * (`aria-label={null}`, `MLAttr#isAbsent`) is not one of them: the DOM does not have it, so what a rule
  * says of an attribute of the element (it is unsupported, deprecated, redundant, or its value is
- * invalid) is not said of it.
+ * invalid) is not said of it. Nor is it said of a prop that the component may take for itself
+ * (`MLAttr#mayBeConsumed`).
  *
  * @param el - The element
  * @returns The `aria-*` attributes that are output
@@ -233,7 +234,7 @@ export function getAriaAttrs<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 ): Attr<T, O>[] {
-	return el.attributes.filter(attr => !attr.isAbsent && isAriaAttr(attr));
+	return el.attributes.filter(attr => !attr.isAbsent && !attr.mayBeConsumed && isAriaAttr(attr));
 }
 
 /**

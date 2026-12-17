@@ -312,6 +312,36 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	}
 
 	/**
+	 * Whether the component that this attribute is a prop of may take it for itself and not pass it on to
+	 * the element: it is an attribute of the element that a component stands for by its `as` attribute
+	 * (`PretenderContextPretender#fromAsAttribute`), where it is taken from the props that are written
+	 * on the component. What the component renders of them is not known (Chakra UI consumes its style
+	 * props, such as `align`, and styled-components passes on a prop that is not transient or filtered
+	 * by `shouldForwardProp`), so a rule that judges the name or the value of an attribute against the
+	 * element does not judge it.
+	 *
+	 * > By default, the chakra factory only filters chakra related style props from getting to the DOM.
+	 *
+	 * @see https://chakra-ui.com/docs/styling/chakra-factory
+	 *
+	 * > If you want to prevent props meant to be consumed by styled components from being passed to the underlying React node or rendered to the DOM element, you can prefix the prop name with a dollar sign ($), turning it into a transient prop.
+	 *
+	 * @see https://styled-components.com/docs/api#transient-props
+	 *
+	 * It is not whether the attribute is output ({@link MLAttr.isAbsent}), and the element's role, its
+	 * content model and a selector read the attribute as it is written. A rule that judges how the
+	 * attribute is written in the source, whatever the element is (`attr-value-quotes`, `attr-order`,
+	 * `no-duplicate-attr`, `no-unescaped-char`), does not ask either.
+	 *
+	 * A pretender that is given by a configuration says what the component passes on
+	 * (`inheritAttrs`, `omitInheritedAttrs`), so its attributes are not asked here.
+	 */
+	get mayBeConsumed(): boolean {
+		const context = this.ownerElement.pretenderContext;
+		return context?.type === 'origin' && context.fromAsAttribute === true && !this.#isPretended;
+	}
+
+	/**
 	 * Whether this attribute is made by a pretender (`pretenders` of a configuration): it is not in the
 	 * source, so the position of its tokens is that of the element, and a fix of a violation on it
 	 * would rewrite the tag.

@@ -46,6 +46,11 @@ export default createRule<boolean, Options>({
 				return;
 			}
 
+			// A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
+			if (relAttr.mayBeConsumed) {
+				return;
+			}
+
 			const tokenList = relAttr.tokenList;
 			if (!tokenList || tokenList.length === 0) {
 				return;

@@ -280,3 +280,11 @@ test('[no-ineffective-attr-018] a literal written as code is its value; a Vue bi
 		).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-ineffective-attr-020] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<script defer>const foo = "foo";</script>', config)).violations.length).toBe(1);
+	expect(
+		(await mlRuleTest(rule, '<Script defer as="script">const foo = "foo";</Script>', config)).violations,
+	).toStrictEqual([]);
+});

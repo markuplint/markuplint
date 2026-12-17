@@ -64,7 +64,7 @@ export type Attr = {
 	readonly name: string;
 	/**
 	 * The attribute value (empty string for boolean, the code for `expression`, the name of the prop
-	 * for `prop`, 'N/A' for spread)
+	 * for `prop`, the code of the expression for spread)
 	 */
 	readonly value: string;
 	/** Optional type annotation for the attribute */

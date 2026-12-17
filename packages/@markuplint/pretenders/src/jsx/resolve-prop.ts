@@ -1,4 +1,4 @@
-import type { Expression, Node, SignatureDeclaration } from 'typescript';
+import type { Expression, Node, ObjectBindingPattern, SignatureDeclaration } from 'typescript';
 
 import ts from 'typescript';
 
@@ -21,6 +21,7 @@ const {
 	isFunctionLike,
 	isIdentifier,
 	isMethodDeclaration,
+	isNoSubstitutionTemplateLiteral,
 	isObjectBindingPattern,
 	isParameter,
 	isParenthesizedExpression,
@@ -318,4 +319,127 @@ function collectDeclaredNames(
 	};
 	walk(node);
 	return names;
+}
+
+/**
+ * What a component that destructures its props says about the props it takes for itself:
+ *
+ * - `rest`: the names that the rest element of a destructuring binds (`...rest`), with the names of the
+ *   props that the same pattern takes, which the rest does not hold. `<p {...rest} />` passes on every
+ *   prop but those.
+ * - `tags`: the names that the pattern binds to a prop that is rendered as the tag (`{ as: Tag = 'p' }`),
+ *   with the prop and the element the component renders when the usage site does not write it. A name
+ *   with no default is rendered as whatever the usage site writes, which is no element.
+ */
+export type PropsBindings = {
+	readonly rest: ReadonlyMap<string, readonly string[]>;
+	readonly tags: ReadonlyMap<string, { readonly prop: string; readonly defaultElement: string | undefined }>;
+};
+
+/**
+ * Reads how a component function binds its props (see {@link PropsBindings}), by syntax alone as
+ * {@link createPropResolver} does, and with the same distrust: a name that the body declares again is
+ * not trusted to be the binding, and a pattern is read only where it is the props themselves:
+ *
+ * - The pattern of the first parameter (`({ align, ...rest }) => …`, also of a wrapped function).
+ * - A pattern that the body gives the props to (`const { align, ...rest } = props`), where `props` is
+ *   the first parameter as an identifier that the body does not declare again, or `this.props` in
+ *   the `render` of a class component.
+ *
+ * A property whose name is computed (`[key]: x`) is not known, so it is not listed as one the pattern
+ * takes: the rest may hold it.
+ */
+export function findPropsBindings(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	fn: SignatureDeclaration,
+): PropsBindings {
+	const rest = new Map<string, readonly string[]>();
+	const tags = new Map<string, { readonly prop: string; readonly defaultElement: string | undefined }>();
+	const body = (fn as { readonly body?: Node }).body;
+	if (!body) {
+		return { rest, tags };
+	}
+
+	const declared = collectDeclaredNames(body);
+	const read = (
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		pattern: ObjectBindingPattern,
+		declaredTimes: number,
+	) => {
+		const consumed: string[] = [];
+		for (const element of pattern.elements) {
+			if (element.dotDotDotToken) {
+				if (isIdentifier(element.name) && (declared.get(element.name.text) ?? 0) === declaredTimes) {
+					rest.set(element.name.text, consumed);
+				}
+				continue;
+			}
+			const { propertyName } = element;
+			if (propertyName && !isIdentifier(propertyName) && !isStringLiteral(propertyName)) {
+				continue;
+			}
+			const prop = propertyName ? propertyName.text : isIdentifier(element.name) ? element.name.text : undefined;
+			if (prop === undefined) {
+				continue;
+			}
+			// `children` is the content of the element, not an attribute
+			if (prop !== 'children') {
+				consumed.push(prop);
+			}
+			const { initializer } = element;
+			if (
+				isIdentifier(element.name) &&
+				(declared.get(element.name.text) ?? 0) === declaredTimes &&
+				(!initializer || isStringLiteral(initializer) || isNoSubstitutionTemplateLiteral(initializer))
+			) {
+				tags.set(element.name.text, { prop, defaultElement: initializer?.text });
+			}
+		}
+	};
+
+	if (isClassRender(fn)) {
+		const walk = (
+			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+			node: Node,
+		) => {
+			if (
+				isVariableDeclaration(node) &&
+				isObjectBindingPattern(node.name) &&
+				node.initializer &&
+				isThisProps(node.initializer, fn)
+			) {
+				read(node.name, 1);
+			}
+			forEachChild(node, walk);
+		};
+		walk(body);
+		return { rest, tags };
+	}
+
+	const [first, second] = fn.parameters;
+	const props = first && isIdentifier(first.name) && first.name.text === 'this' ? second : first;
+	if (!props) {
+		return { rest, tags };
+	}
+	if (isObjectBindingPattern(props.name)) {
+		read(props.name, 0);
+		return { rest, tags };
+	}
+	if (isIdentifier(props.name) && !declared.has(props.name.text)) {
+		const propsName = props.name.text;
+		const walk = (
+			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+			node: Node,
+		) => {
+			if (isVariableDeclaration(node) && isObjectBindingPattern(node.name) && node.initializer) {
+				const target = unwrap(node.initializer);
+				if (target && isIdentifier(target) && target.text === propsName) {
+					read(node.name, 1);
+				}
+			}
+			forEachChild(node, walk);
+		};
+		walk(body);
+	}
+	return { rest, tags };
 }

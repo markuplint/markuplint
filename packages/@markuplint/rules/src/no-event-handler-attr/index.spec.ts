@@ -287,3 +287,9 @@ test.each([['/^click$/gi'], ['/^click$/ig'], ['/^CLICK$/i']])(
 		]);
 	},
 );
+
+test('[no-event-handler-attr-025] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<p onclick="x()">t</p>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Box onclick="x()" as="p">t</Box>', config)).violations).toStrictEqual([]);
+});

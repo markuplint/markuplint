@@ -177,3 +177,11 @@ test.each([' blank', '\u00A0blank', ' _blank'])(
 		expect(violations).toStrictEqual([]);
 	},
 );
+
+test('[no-ambiguous-navigable-target-names-014] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<a href="path/to" target="blank"></a>', config)).violations.length).toBe(1);
+	expect(
+		(await mlRuleTest(rule, '<Link href="path/to" target="blank" as="a"></Link>', config)).violations,
+	).toStrictEqual([]);
+});

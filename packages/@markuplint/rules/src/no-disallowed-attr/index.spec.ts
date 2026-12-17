@@ -1344,3 +1344,11 @@ test('[no-disallowed-attr-097] a source of model takes src, type and media, not 
 		},
 	]);
 });
+
+test('[no-disallowed-attr-098] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<dialog tabindex="-1"></dialog>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Dialog tabindex="-1" as="dialog"></Dialog>', config)).violations).toStrictEqual(
+		[],
+	);
+});

@@ -10,6 +10,10 @@ export default createRule({
 	defaultSeverity: 'warning',
 	async verify({ document, report, t }) {
 		await document.walkOn('Attr', attr => {
+			// A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
+			if (attr.mayBeConsumed) {
+				return;
+			}
 			// An attribute that the framework does not output (`defer={false}`) is not an attribute of the element
 			if (attr.isAbsent) {
 				return;

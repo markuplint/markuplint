@@ -11,7 +11,7 @@ const { isJsxAttribute, isJsxExpression, isJsxSpreadAttribute, isStringLiteral }
  * Classifies each attribute by node type: static (string literal), boolean (no value), prop
  * (an expression that is just a prop of the component, when `resolveProp` is given),
  * expression (any other expression, which is reported as the code it is written as), or
- * spread (`{...props}`).
+ * spread (`{...props}`, with the code of the expression as its value).
  *
  * The value is classified by the initializer itself and never by the literals
  * found inside it: `type={a ? 'x' : 'y'}` is one expression, not two static ones.
@@ -33,7 +33,7 @@ export function getAttributes(
 			attrs.push({
 				nodeType: 'spread',
 				name: 'N/A',
-				value: 'N/A',
+				value: attr.expression.getText(sourceFile),
 			});
 			continue;
 		}

@@ -1269,15 +1269,26 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
-	 * Whether this element has any spread attributes (e.g., `{...props}` in JSX, `v-bind="obj"` in Vue):
-	 * an attribute that gives the element attributes that the markup does not show ({@link MLAttr.isSpread}).
+	 * Whether this element has attributes that the markup does not show: a spread attribute (e.g., `{...props}`
+	 * in JSX, `v-bind="obj"` in Vue: {@link MLAttr.isSpread}), or a component that its `as` attribute makes stand
+	 * for an element, which may set attributes of its own
+	 * (`PretenderContextPretender#fromAsAttribute`, {@link MLElement.mayHaveUnknownAttribute}).
 	 * It reads the attributes that are written on the element itself: for an element that a pretender makes
 	 * stand for a component, it does not follow the pretender (`MLElement#attributes` does). It does not
 	 * read where the spread is: what a spread may override depends on the attributes before it
 	 * (`isRoleUnknown` of `@markuplint/rules` and `helper/unknown-id.ts` read that).
 	 */
 	get hasSpreadAttr() {
-		return this.#attributes.some(attr => attr.isSpread === true);
+		return this.#isMadeOfAsAttribute || this.#attributes.some(attr => attr.isSpread === true);
+	}
+
+	/**
+	 * Whether this element is a component that its `as` attribute makes stand for an element, or the element
+	 * that stands for it (`PretenderContextPretender#fromAsAttribute`).
+	 */
+	get #isMadeOfAsAttribute(): boolean {
+		const context = this.pretenderContext;
+		return context?.fromAsAttribute === true;
 	}
 
 	/**
@@ -4292,11 +4303,16 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	/**
 	 * Checks whether this element has any mutable attributes, such as spread
 	 * attributes or attributes with dynamic values from template expressions.
+	 * It is true as well for a component that its `as` attribute makes stand for an element, which may set
+	 * attributes of its own (`PretenderContextPretender#fromAsAttribute`).
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @returns True if any attribute is dynamic or lacks a name node (spread)
 	 */
 	hasMutableAttributes() {
+		if (this.#isMadeOfAsAttribute) {
+			return true;
+		}
 		for (const attr of this.attributes) {
 			if (!attr.nameNode) {
 				return true;
@@ -4341,6 +4357,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * - the element is a component that no pretender resolved ({@link isUnresolvedComponent}), which renders what
 	 *   the markup does not show, unless the language says it renders what it is given
 	 *   (`MLParser#isPassThroughComponent`, Vue's built-in components);
+	 * - the element is a component that its `as` attribute makes stand for an element
+	 *   (`PretenderContextPretender#fromAsAttribute`): the element is known, and what the component sets on it is not;
 	 * - the element is a custom element name that a language resolves to a component unless the project says it is
 	 *   a custom element (`tagNameKind` is `component`: Vue).
 	 *
@@ -4375,6 +4393,10 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		}
 		// Which element this is does not depend on the attribute, and the heading walk asks it for every ancestor of
 		// every heading
+		// What the pretender context says is not cached: it is set when the pretender is made
+		if (this.#isMadeOfAsAttribute) {
+			return true;
+		}
 		this.#rendersWhatIsNotKnown ??= this.#computeRendersWhatIsNotKnown();
 		return this.#rendersWhatIsNotKnown;
 	}
@@ -4771,17 +4793,28 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				throw error;
 			}
 		});
-		const asAttrValue = this.getAttribute('as');
-		const pretenderElement: Pretender['as'] | null =
-			pretenderConfig?.as ??
-			(this.elementType === 'html' || !asAttrValue
-				? null
-				: {
-						element: asAttrValue,
-						inheritAttrs: true,
-					});
+		// Without a pretender given for it, a component that has the `as` attribute stands for the element that
+		// it names. That is a guess from one attribute: what is rendered is the element, and nothing of its
+		// attributes is known (`PretenderContextPretender#fromAsAttribute`). Not so for a custom element, which
+		// is the element that it is written as, with the attributes it is written with.
+		let fromAsAttribute = false;
+		let pretenderElement: Pretender['as'] | null;
+		if (pretenderConfig?.as == null) {
+			const asName = this.elementType === 'html' ? null : this.#readKnownAttrValue('as');
+			if (asName) {
+				fromAsAttribute = this.#computeRendersWhatIsNotKnown();
+				// The component takes `as` for itself, and it is not an attribute of the element it stands for
+				pretenderElement = fromAsAttribute
+					? { element: asName, inheritAttrs: true, elementFromAttr: 'as' }
+					: { element: asName, inheritAttrs: true };
+			} else {
+				pretenderElement = null;
+			}
+		} else {
+			pretenderElement = pretenderConfig.as;
+		}
 
-		if (pretenderElement == null) {
+		if (pretenderElement === null) {
 			return;
 		}
 
@@ -4792,8 +4825,28 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			nodeName = pretenderElement;
 		} else {
 			nodeName = pretenderElement.element;
+			if (pretenderElement.elementFromAttr !== undefined) {
+				// A value that is not known until it is rendered (`as={tag}`) names no element: the component is not resolved
+				const written = this.#readKnownAttrValue(pretenderElement.elementFromAttr);
+				if (written === null || written === '') {
+					return;
+				}
+				if (written !== undefined) {
+					nodeName = written;
+				}
+			}
 			if (pretenderElement.inheritAttrs) {
-				attributes.push(...this._astToken.attributes);
+				// A name is compared without regard to case, as `@markuplint/pretenders` composes them
+				const fold = (name: string) => name.toLowerCase();
+				const omitted = new Set((pretenderElement.omitInheritedAttrs ?? []).map(name => fold(name)));
+				if (pretenderElement.elementFromAttr !== undefined) {
+					omitted.add(fold(pretenderElement.elementFromAttr));
+				}
+				attributes.push(
+					...this._astToken.attributes.filter(
+						attr => attr.type === 'spread' || !omitted.has(fold(attr.potentialName ?? attr.nodeName)),
+					),
+				);
 			}
 			if (pretenderElement.attrs) {
 				attributes.push(...this.#createPretenderAttrs(pretenderElement.attrs, this.uuid));
@@ -4834,6 +4887,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		as.pretenderContext = {
 			type: 'origin',
 			origin: this,
+			...(fromAsAttribute ? { fromAsAttribute: true as const } : {}),
 		};
 
 		const slotContent =
@@ -4844,7 +4898,21 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			as,
 			aria,
 			...(slotContent ? { slotContent } : {}),
+			...(fromAsAttribute ? { fromAsAttribute: true as const } : {}),
 		};
+	}
+
+	/**
+	 * The value of an attribute that the markup tells: `undefined` when it is not written, `null` when
+	 * its value is known only when it is rendered (`as={tag}`, `as={undefined}`: `MLAttr#isDynamicValue`).
+	 * A literal written as code (`as={"p"}`) is a value.
+	 */
+	#readKnownAttrValue(name: string): string | null | undefined {
+		const attr = this.getAttributeNode(name);
+		if (!attr) {
+			return undefined;
+		}
+		return attr.isDynamicValue ? null : attr.value;
 	}
 
 	/**
