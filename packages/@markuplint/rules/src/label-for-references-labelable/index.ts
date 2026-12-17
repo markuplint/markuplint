@@ -60,7 +60,7 @@ export default createRule<boolean, null>({
 			// here, leave that diagnostic to the dedicated rule and stay silent.
 			if (!target) return;
 
-			if (!target.matches(LABELABLE_SELECTOR)) {
+			if (!target.mayMatch(LABELABLE_SELECTOR)) {
 				report({
 					scope: forAttr,
 					line: forAttr.valueNode?.startLine,

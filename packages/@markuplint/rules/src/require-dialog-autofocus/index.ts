@@ -1,6 +1,6 @@
 import { createRule, isPretenderDeclaredElement } from '@markuplint/ml-core';
 
-import { getElementByIdInTree } from '../helpers.js';
+import { getElementByIdInTree, someDescendantMayMatch } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -54,8 +54,7 @@ export default createRule({
 				continue;
 			}
 
-			const autofocusDescendants = target.querySelectorAll('[autofocus]');
-			if (autofocusDescendants.length > 0) {
+			if (someDescendantMayMatch(target, '[autofocus]')) {
 				continue;
 			}
 

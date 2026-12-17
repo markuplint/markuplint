@@ -325,3 +325,29 @@ test('[permitted-roles-024] the discard element takes any role, as the other obs
 		(await mlRuleTest(rule, '<svg><discard role="button" aria-label="x"></discard></svg>')).violations,
 	).toStrictEqual([]);
 });
+
+test('[permitted-roles-025] a role is judged by the type that is written, and not by the code that gives it', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<input type="text" role="button" />', config)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 26,
+			message:
+				'Cannot overwrite the "button" role to the "input" element according to ARIA in HTML specification',
+			raw: 'button',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<input type={t} role="button" />', config)).violations).toStrictEqual([]);
+	// No type that the element may have permits it
+	expect((await mlRuleTest(rule, '<input type={t} role="banner" />', config)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 23,
+			message:
+				'Cannot overwrite the "banner" role to the "input" element according to ARIA in HTML specification',
+			raw: 'banner',
+		},
+	]);
+});

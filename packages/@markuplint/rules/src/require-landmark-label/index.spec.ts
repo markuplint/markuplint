@@ -182,3 +182,11 @@ test('[require-landmark-label-010] duplicated navs without a heading or label st
 		},
 	]);
 });
+
+test('[require-landmark-label-011] a label that is known only when it is rendered may be there', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(await mlRuleTest(rule, '<html><body><nav {...props}></nav><nav {...props}></nav></body></html>', jsx))
+			.violations,
+	).toStrictEqual([]);
+});

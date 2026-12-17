@@ -6,7 +6,7 @@ import type { Attribute } from '@markuplint/ml-spec';
 import { isConditionalAttributeTypeArray } from '@markuplint/ml-spec';
 import { check, getCandidate } from '@markuplint/types';
 
-import { attrMatches, conditionDependsOnDynamicAttr, findAttrSpec, namespaceKeyOf } from './helpers.js';
+import { attrMatchState, findAttrSpec, namespaceKeyOf } from './helpers.js';
 
 /**
  * Attribute namespaces that are exempt from spec-based name/eligibility
@@ -20,9 +20,12 @@ const EXEMPT_NAME_PATTERN = /^(?:data-.+|adapt-.+|aria-.+|role)$/;
  * Result of resolving whether an attribute name is known to the spec and,
  * if so, whether it currently applies. Shared by `no-unknown-attr` (acts on
  * `unknown`), `no-disallowed-attr` (acts on `no-use`/
- * `condition-not-met`), and `no-invalid-attr-value` (acts on `ok`, using the
- * resolved `spec.type` for value-checking). Splitting this into one function
- * keeps the three rules' notion of "what the spec says about this name" in
+ * `condition-not-met`), and `no-invalid-attr-value` (acts on `ok` and `condition-unknown`, using the
+ * resolved `spec.type` for value-checking). `condition-unknown` is a condition that the markup does not decide
+ * (a value known only when it is rendered, an attribute that a spread attribute may set): the attribute is not
+ * known to be disallowed, and its value is checked against the type that the spec gives it, as it is for an
+ * attribute that applies: a value that the type rejects is wrong whether the attribute applies or not. Splitting this
+ * into one function keeps the three rules' notion of "what the spec says about this name" in
  * sync without re-deriving it three times.
  */
 export type AttrEligibility =
@@ -30,6 +33,7 @@ export type AttrEligibility =
 	| { readonly status: 'unknown'; readonly candidate: string | undefined }
 	| { readonly status: 'no-use' }
 	| { readonly status: 'condition-not-met' }
+	| { readonly status: 'condition-unknown'; readonly spec: Attribute }
 	| { readonly status: 'ok'; readonly spec: Attribute };
 
 /**
@@ -84,13 +88,14 @@ export function resolveAttrEligibility<T extends RuleConfigValue, O extends Plai
 		spec = { ...spec, type: combineMatchedConditionalTypes(matched) };
 	}
 
-	if (
-		spec.condition != null &&
-		!node.hasSpreadAttr &&
-		!conditionDependsOnDynamicAttr(node, spec.condition) &&
-		!attrMatches(node, spec.condition)
-	) {
-		return { status: 'condition-not-met' };
+	if (spec.condition != null) {
+		const state = attrMatchState(node, spec.condition);
+		if (state === 'unmatched') {
+			return { status: 'condition-not-met' };
+		}
+		if (state === 'unknown') {
+			return { status: 'condition-unknown', spec };
+		}
 	}
 
 	return { status: 'ok', spec };

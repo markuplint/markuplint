@@ -390,3 +390,21 @@ test.each([
 		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
 	},
 );
+
+test('[no-contradictory-aria-prop-030] an element whose type is known only when it is rendered has no implicit property to contradict', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(await mlRuleTest(rule, '<input type="checkbox" checked aria-checked="false" />', config)).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 32,
+			message: 'The "aria-checked" ARIA state contradicts the current "checked" attribute',
+			raw: 'aria-checked="false"',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<input type={t} checked aria-checked="false" />', config)).violations,
+	).toStrictEqual([]);
+});

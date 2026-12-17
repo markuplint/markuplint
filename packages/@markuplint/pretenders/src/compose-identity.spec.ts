@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 
-import { composeIdentity } from './compose-identity.js';
+import { composeIdentity, isElementUnknown } from './compose-identity.js';
 import { dependencyMapper } from './dependency-mapper.js';
 
 describe('composeIdentity', () => {
@@ -567,6 +567,145 @@ describe('composeIdentity', () => {
 				},
 				{ selector: 'Pic', as: { element: 'picture', slots: true } },
 			]);
+		});
+	});
+});
+
+describe('an inner component that renders the element that the usage site writes (`elementFromAttr`)', () => {
+	const inner = {
+		element: 'p',
+		slots: true,
+		elementFromAttr: 'as',
+		inheritAttrs: true,
+		omitInheritedAttrs: ['as', 'align'],
+	} as const;
+
+	test('the outer component writes the element: it is the element', () => {
+		const outer = { element: 'Text', attrs: [{ name: 'as', value: 'h2' }] } as const;
+		expect(composeIdentity(outer, inner)).toStrictEqual({ element: 'h2', slots: true });
+		expect(isElementUnknown(outer, inner)).toBe(false);
+	});
+
+	test('the outer component takes the element from one of its props: the prop tells it', () => {
+		const outer = {
+			element: 'Text',
+			attrs: [{ name: 'as', value: { fromAttr: 'tag', omitIfMissing: true } }],
+		} as const;
+		expect(composeIdentity(outer, inner)).toStrictEqual({ element: 'p', slots: true, elementFromAttr: 'tag' });
+		expect(isElementUnknown(outer, inner)).toBe(false);
+	});
+
+	test('the outer component spreads its props: the prop of the usage site tells it, and the omitted props are both', () => {
+		const outer = { element: 'Text', inheritAttrs: true, omitInheritedAttrs: ['variant'] } as const;
+		expect(composeIdentity(outer, inner)).toStrictEqual({
+			element: 'p',
+			slots: true,
+			elementFromAttr: 'as',
+			inheritAttrs: true,
+			omitInheritedAttrs: ['variant', 'as', 'align'],
+		});
+	});
+
+	test('the outer component takes the prop for itself: the usage site does not tell the element', () => {
+		const outer = { element: 'Text', inheritAttrs: true, omitInheritedAttrs: ['as'] } as const;
+		expect(composeIdentity(outer, inner)).toStrictEqual({
+			element: 'p',
+			slots: true,
+			inheritAttrs: true,
+			omitInheritedAttrs: ['as', 'align'],
+		});
+	});
+
+	test('the outer component writes nothing and spreads nothing: the element is the default', () => {
+		expect(composeIdentity({ element: 'Text' }, inner)).toStrictEqual({ element: 'p', slots: true });
+		expect(composeIdentity('Text', inner)).toStrictEqual({ element: 'p', slots: true });
+	});
+
+	test('what the outer component writes that the inner one takes for itself is not an attribute of the element', () => {
+		const outer = {
+			element: 'Text',
+			attrs: [
+				{ name: 'align', value: 'center' },
+				{ name: 'title', value: 'x' },
+			],
+		} as const;
+		expect(composeIdentity(outer, inner)).toStrictEqual({
+			element: 'p',
+			slots: true,
+			attrs: [{ name: 'title', value: 'x' }],
+		});
+	});
+
+	test.each([
+		['an expression', { name: 'as', value: { expression: 'tag' } }],
+		['a value that is not known', { name: 'as', value: { dynamic: true } }],
+		['a boolean', { name: 'as' }],
+		['an empty string', { name: 'as', value: '' }],
+	] as const)('the outer component writes %s: the element is not known', (_, attr) => {
+		expect(isElementUnknown({ element: 'Text', attrs: [attr] }, inner)).toBe(true);
+	});
+
+	test('the outer component writes the prop beside a spread: which of them wins is not known', () => {
+		const outer = { element: 'Text', attrs: [{ name: 'as', value: 'h2' }], inheritAttrs: true } as const;
+		expect(isElementUnknown(outer, inner)).toBe(true);
+	});
+
+	test('an inner component that renders a fixed element has nothing unknown', () => {
+		expect(
+			isElementUnknown({ element: 'Text', attrs: [{ name: 'as', value: { dynamic: true } }] }, { element: 'p' }),
+		).toBe(false);
+		expect(isElementUnknown('Text', inner)).toBe(false);
+	});
+
+	test('through dependencyMapper: the chain stops at the component whose element is not known', () => {
+		const result = dependencyMapper(
+			new Map([
+				['Heading', ['Heading', { element: 'Text', attrs: [{ name: 'as', value: { expression: 'level' } }] }]],
+				['Text', ['Text', inner]],
+			]),
+		);
+		expect(result.find(pretender => pretender.selector === 'Heading')?.as).toStrictEqual({
+			element: 'Text',
+			attrs: [{ name: 'as', value: { expression: 'level' } }],
+		});
+	});
+
+	test('through dependencyMapper: the tag of a prop with no default is not the name of a component', () => {
+		const noDefault = { element: 'Tag', slots: true, elementFromAttr: 'as', inheritAttrs: true } as const;
+		const result = dependencyMapper(
+			new Map([
+				['Text', ['Text', noDefault]],
+				['Tag', ['Tag', { element: 'img', slots: null }]],
+			]),
+		);
+		expect(result.find(pretender => pretender.selector === 'Text')?.as).toStrictEqual(noDefault);
+	});
+
+	test('through dependencyMapper: the tag of a prop with no default that the outer component does not write is not the name of a component', () => {
+		const noDefault = { element: 'Tag', slots: true, elementFromAttr: 'as' } as const;
+		const result = dependencyMapper(
+			new Map([
+				['Box', ['Box', { element: 'Text', slots: true }]],
+				['Text', ['Text', noDefault]],
+				['Tag', ['Tag', { element: 'img', slots: null }]],
+			]),
+		);
+		expect(result.find(pretender => pretender.selector === 'Box')?.as).toStrictEqual({
+			element: 'Tag',
+			slots: true,
+		});
+	});
+
+	test('through dependencyMapper: a written element is the element of the wrapper', () => {
+		const result = dependencyMapper(
+			new Map([
+				['Heading', ['Heading', { element: 'Text', attrs: [{ name: 'as', value: 'h2' }] }]],
+				['Text', ['Text', inner]],
+			]),
+		);
+		expect(result.find(pretender => pretender.selector === 'Heading')?.as).toStrictEqual({
+			element: 'h2',
+			slots: true,
 		});
 	});
 });

@@ -85,8 +85,18 @@ export default createRule<boolean, Options>({
 				return;
 			}
 
-			if (el.rule.options.ignoreIfAriaBusy && isAriaTrue(el.getAttribute('aria-busy'))) {
-				return;
+			if (el.rule.options.ignoreIfAriaBusy) {
+				// The value that code gives (`aria-busy={loading}`) is not the code, and a spread attribute may set it:
+				// the element may be busy when it is rendered
+				if (
+					el.getAttributeNode('aria-busy')?.isDynamicValue === true ||
+					el.attributeMayBeSetByCode('aria-busy')
+				) {
+					return;
+				}
+				if (isAriaTrue(el.getAttribute('aria-busy'))) {
+					return;
+				}
 			}
 
 			const isEmpty = [...el.childNodes].every(node => node.is(node.TEXT_NODE) && node.isWhitespace());

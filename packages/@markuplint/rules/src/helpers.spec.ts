@@ -30,6 +30,7 @@ import {
 	mayMatchContextRole,
 	memoizeByContent,
 	memoizeByObject,
+	toNormalizedValue,
 } from './helpers.js';
 
 let t: Translator;
@@ -671,4 +672,16 @@ test('mayMatchContextRole agrees with getComputedRole where no ancestor has a ro
 			results.map(({ source, accepted }) => ({ source, matches: accepted })),
 		);
 	}
+});
+
+test.each([
+	[{ enum: ['abc'], caseInsensitive: false }, 'ABC'],
+	[{ enum: ['abc'] }, 'abc'],
+	[{ enum: ['abc'], caseInsensitive: true }, 'abc'],
+	[{ token: { enum: ['abc'], caseInsensitive: false }, separator: 'space' }, 'ABC'],
+	[{ token: { enum: ['abc'], caseInsensitive: false }, separator: 'space', caseInsensitive: true }, 'ABC'],
+	[{ token: { enum: ['abc'] }, separator: 'space', caseInsensitive: false }, 'abc'],
+	[[{ enum: ['abc'], caseInsensitive: false }], 'abc'],
+])('toNormalizedValue of "ABC" with the type %j is "%s"', (type, expected) => {
+	expect(toNormalizedValue('ABC', { name: 'x', type } as unknown as Attribute)).toBe(expected);
 });

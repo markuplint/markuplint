@@ -22,13 +22,17 @@ Not included in any preset: `markuplint:html-standard` only admits rules for a H
   const code = 'It is inline';
 </script>
 
-<script type="module" async>
+<script type="module" defer>
   export const code = 'It is inline module';
 </script>
 
 <script async>
   const code = 'It is inline';
 </script>
+
+<svg>
+  <animate attributeName="opacity" from="0" to="1" dur="media" />
+</svg>
 ```
 
 ✅ Examples of **correct** code for this rule
@@ -47,4 +51,8 @@ Not included in any preset: `markuplint:html-standard` only admits rules for a H
 <script>
   const code = 'It is inline';
 </script>
+
+<svg>
+  <animate attributeName="opacity" from="0" to="1" dur="1s" />
+</svg>
 ```

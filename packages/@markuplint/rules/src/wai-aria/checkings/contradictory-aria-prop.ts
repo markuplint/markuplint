@@ -106,7 +106,11 @@ export const checkingContradictoryAriaProp: AttrChecker<
 			// `invalidType === 'non-existent'` check. `noUse` still proceeds: an
 			// explicitly-forbidden native attribute can still be "implicit" for
 			// equivalence purposes.
-			if (eligibility.status === 'unknown' || eligibility.status === 'condition-not-met') {
+			if (
+				eligibility.status === 'unknown' ||
+				eligibility.status === 'condition-not-met' ||
+				eligibility.status === 'condition-unknown'
+			) {
 				continue;
 			}
 

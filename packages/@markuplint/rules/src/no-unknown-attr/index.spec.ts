@@ -1,5 +1,5 @@
 import { mlRuleTest } from 'markuplint';
-import { test, expect } from 'vitest';
+import { describe, test, expect } from 'vitest';
 
 import rule from './index.js';
 
@@ -1627,4 +1627,52 @@ test('[no-unknown-attr-077] the discard element takes what SVG 2 gives every ele
 	expect((await mlRuleTest(rule, '<svg><discard foo="1"></discard></svg>')).violations).toStrictEqual([
 		{ severity: 'error', line: 1, col: 15, message: 'The "foo" attribute is disallowed', raw: 'foo' },
 	]);
+});
+
+// > The ‘lang’ attribute in the XML namespace may be used on SVG elements in XML documents.
+// @see https://w3c.github.io/svgwg/svg2-draft/struct.html#LangSpaceAttrs
+// Every SVG element is held to have it by `test/structure.spec.mjs` of `@markuplint/html-spec`.
+test.each([
+	'<svg><animate xml:lang="en" attributeName="x" to="1"/></svg>',
+	'<svg><linearGradient><stop xml:lang="en"/></linearGradient></svg>',
+	'<svg><title xml:lang="en">T</title></svg>',
+])('[no-unknown-attr-078] xml:lang is known on the SVG elements that lacked it: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test('[no-unknown-attr-079] an attribute in the XML namespace that no specification defines is still not allowed', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><linearGradient><stop xml:foo="x"/></linearGradient></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 28,
+			message: 'The "xml:foo" attribute is disallowed. Did you mean "xml:lang"?',
+			raw: 'xml:foo',
+		},
+	]);
+});
+
+describe('a prop of a component that its `as` attribute makes stand for an element', () => {
+	const react = { parser: { '.*': '@markuplint/jsx-parser' }, specs: { '.*': '@markuplint/react-spec' } };
+
+	test('[no-unknown-attr-080] is not judged against the element: the component may take it for itself', async () => {
+		expect((await mlRuleTest(rule, '<p foo="x">p</p>', react)).violations.length).toBe(1);
+		expect((await mlRuleTest(rule, '<Text foo="x" as="p">p</Text>', react)).violations).toStrictEqual([]);
+	});
+
+	test('[no-unknown-attr-081] is not given the name of its IDL property as a suggestion', async () => {
+		expect((await mlRuleTest(rule, '<p tabindex="0">p</p>', react)).violations.length).toBe(1);
+		expect((await mlRuleTest(rule, '<Text tabindex="0" as="p">p</Text>', react)).violations).toStrictEqual([]);
+	});
+
+	test('[no-unknown-attr-082] is judged when `allowToAddPropertiesForPretender` is `false`', async () => {
+		const { violations } = await mlRuleTest(rule, '<Text foo="x" as="p">p</Text>', {
+			...react,
+			rule: { options: { allowToAddPropertiesForPretender: false } },
+		});
+		expect(violations.length).toBe(1);
+		expect(violations[0]?.raw).toBe('foo');
+	});
 });

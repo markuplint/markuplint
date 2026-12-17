@@ -22,8 +22,11 @@
  * The records are files (`fixtures/expected/`), written by `toMatchFileSnapshot` of `diagnostics.spec.ts`. A change of
  * a rule, of a message or of the data that alters what a rule says about an input fails that spec, and the change is
  * accepted by writing the records again: `npx vitest run scripts/spec-baseline/diagnostics -u`, then reading the diff
- * of the records, which is the list of what changed. The generated inputs (`fixtures/inputs/generated-*.html`) are not
- * written by the spec: `yarn spec-baseline coverage` writes them (`coverage.ts`).
+ * of the records, which is the list of what changed. The generated inputs (`fixtures/inputs/generated-*.html`) follow
+ * the data, and after a change of the data they are written before the records (`coverage.ts` gives the two runs).
+ * A record has the position of each violation, so an element that the data gains or loses
+ * moves the line of every record after it in the same document: compare the records without their positions to read
+ * what changed.
  *
  * @module
  */

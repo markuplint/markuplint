@@ -2,6 +2,7 @@ import type { AttributeType } from '@markuplint/ml-spec';
 import type { Pattern } from '@markuplint/types';
 
 import { createRule, getAttrSpecs } from '@markuplint/ml-core';
+import { compareClockValues } from '@markuplint/types';
 
 import { attrCheck } from '../attr-check.js';
 import { resolveAttrEligibility } from '../attr-eligibility.js';
@@ -58,6 +59,10 @@ export default createRule<boolean, Option>({
 		const lookupAllowed = createNameOptionLookup<AttributeType | Pattern>('Any');
 
 		await document.walkOn('Attr', attr => {
+			// A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
+			if (attr.mayBeConsumed) {
+				return;
+			}
 			// Of two attributes of one name, the element has the other one (`no-duplicate-attr` reports this one)
 			if (attr.overridden) {
 				return;
@@ -74,6 +79,9 @@ export default createRule<boolean, Option>({
 
 			let invalid: ReturnType<typeof attrCheck> = false;
 			let sameValueAs: string | undefined;
+			// The attribute whose clock value this one's must not be greater than, when its value is one that its own
+			// type accepts: an invalid value has its own report, and the user agent ignores it, so it is not compared
+			let notGreaterThan: { readonly name: string; readonly value: string } | undefined;
 
 			if (allowType === undefined) {
 				if (attr.ownerElement.elementType !== 'html') {
@@ -87,11 +95,32 @@ export default createRule<boolean, Option>({
 					log('Checking %s[%s="%s"]', attr.nodeName, name, value);
 				}
 				const eligibility = resolveAttrEligibility(name, attr.ownerElement, attrSpecs, attr);
-				if (eligibility.status !== 'ok') {
+				if (eligibility.status !== 'ok' && eligibility.status !== 'condition-unknown') {
 					return;
 				}
 				invalid = attrCheck(t, name, value, false, eligibility.spec);
 				sameValueAs = eligibility.spec.sameValueAs;
+
+				// Only on this path, with the types of the specification: a type of `allowAttrs` has no bound
+				const upperName = eligibility.spec.clockValueNotGreaterThan;
+				const upper = upperName === undefined ? null : attr.ownerElement.getAttributeNode(upperName);
+				// A spread attribute after either of the two may set it: the values that the markup shows are not compared
+				if (
+					upperName !== undefined &&
+					upper &&
+					!upper.isDynamicValue &&
+					!upper.isAbsent &&
+					!attr.ownerElement.mayHaveUnknownAttribute(name) &&
+					!attr.ownerElement.mayHaveUnknownAttribute(upperName)
+				) {
+					const upperEligibility = resolveAttrEligibility(upperName, attr.ownerElement, attrSpecs, upper);
+					if (
+						upperEligibility.status === 'ok' &&
+						attrCheck(t, upperName, upper.value, false, upperEligibility.spec) === false
+					) {
+						notGreaterThan = { name: upperName, value: upper.value };
+					}
+				}
 			} else {
 				invalid = attrCheck(t, name, value, true, {
 					name,
@@ -116,6 +145,22 @@ export default createRule<boolean, Option>({
 				report({
 					scope: attr,
 					message: t('{0} expects {1}', t('the "{0*}" {1}', name, 'attribute'), `"${other.value}"`),
+					...(valueNode ? { line: valueNode.startLine, col: valueNode.startCol, raw: valueNode.raw } : {}),
+				});
+			}
+
+			// > If both min and max attributes are specified then the max value must be greater than or equal to the
+			// > min value. If this requirement is not fulfilled then both attributes are ignored.
+			// @see https://www.w3.org/TR/smil-animation/#MinMax
+			// A value that is not a clock value (`media`, `indefinite`) sets no bound and is not compared.
+			if (notGreaterThan && invalid === false && compareClockValues(value, notGreaterThan.value) === 1) {
+				report({
+					scope: attr,
+					message: t(
+						'The value of the "{0*}" attribute must be less than or equal to {1}',
+						name,
+						t('the value of the "{0*}" attribute', notGreaterThan.name),
+					),
 					...(valueNode ? { line: valueNode.startLine, col: valueNode.startCol, raw: valueNode.raw } : {}),
 				});
 			}

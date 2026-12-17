@@ -128,9 +128,11 @@
 			"animatable": true
 		},
 		// https://drafts.csswg.org/filter-effects-1/#element-attrdef-feconvolvematrix-edgemode
+		//
+		// > edgeMode = "duplicate | wrap | mirror | none"
 		"edgeMode": {
 			"type": {
-				"enum": ["duplicate", "wrap", "none"],
+				"enum": ["duplicate", "wrap", "mirror", "none"],
 				"disallowToSurroundBySpaces": false
 			},
 			"defaultValue": "duplicate",

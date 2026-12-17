@@ -7,6 +7,13 @@ import { isList, isKeyword, isEnum, isNumber, isDirective, isPattern } from '@ma
 
 import { noTranslate } from './no-translate.js';
 
+/**
+ * The part name that `@markuplint/types` gives a token of a list (`checkList` in `src/list.ts` and `TokenCollection`
+ * in `src/token/token-collection.ts`). It is already a noun phrase, so it is used as it is, not wrapped in
+ * `the {0} part`.
+ */
+const LIST_CONTENT = 'the content of the list';
+
 export function createMessageValueExpected(
 	t: Translator,
 	baseTarget: string,
@@ -26,18 +33,14 @@ export function createMessageValueExpected(
 
 		tokenType = type.token;
 
-		target = 'the content of the list';
+		target = LIST_CONTENT;
 	} else {
 		tokenType = type;
 	}
 
 	const expected = createExpectedObject(tokenType, matches, t);
 
-	const message = [listDescriptionPart, __createMessageValueExpected(t, target, expected, matches)]
-		.filter(Boolean)
-		.join(t('. '));
-
-	return message;
+	return joinSentences(t, [listDescriptionPart, __createMessageValueExpected(t, target, expected, matches)]);
 }
 
 /**
@@ -59,8 +62,8 @@ export function __createMessageValueExpected(
 	let expectOrNeed: 'expects' | 'needs' = 'expects';
 
 	if (matches.partName) {
-		if (matches.partName === 'the content of the list') {
-			target = 'the content of the list';
+		if (matches.partName === LIST_CONTENT) {
+			target = LIST_CONTENT;
 		} else {
 			target = t('{0} part of {1}', t('the {0}', matches.partName), target);
 		}
@@ -81,7 +84,7 @@ export function __createMessageValueExpected(
 			break;
 		}
 		case 'extra-token': {
-			const token = matches.partName ?? 'token';
+			const token = matches.partName == null || matches.partName === LIST_CONTENT ? 'token' : matches.partName;
 			reasonPart = t('Found {0}', t('extra {0}', token)) + ' ' + t([noTranslate(matches.raw)]);
 			if (matches.extra) {
 				const extra = expectValueToWord(t, matches.extra, 'Any');
@@ -98,7 +101,7 @@ export function __createMessageValueExpected(
 		}
 		case 'missing-comma': {
 			if (matches.partName) {
-				reasonPart = t('Missing {0} in {1}', t('a {0}', 'comma'), t('the {0} part', matches.partName));
+				reasonPart = t('Missing {0} in {1}', t('a {0}', 'comma'), partNoun(t, matches.partName));
 				target = 'it';
 			} else {
 				reasonPart = t('Missing {0}', t('a {0}', 'comma'));
@@ -106,7 +109,9 @@ export function __createMessageValueExpected(
 			break;
 		}
 		case 'missing-token': {
-			if (matches.partName) {
+			// A token missing from a list is a token: "Missing the content of the list" would name the whole list,
+			// and with no expected value it would be what the list needs, the list itself.
+			if (matches.partName && matches.partName !== LIST_CONTENT) {
 				const part = t('the {0} part', matches.partName);
 				reasonPart = t('Missing {0}', part);
 				if (!expected) {
@@ -149,7 +154,7 @@ export function __createMessageValueExpected(
 		case 'unexpected-token': {
 			const chars = t('unexpected {0}', 'characters');
 			if (matches.partName) {
-				const part = t('the {0} part', matches.partName);
+				const part = partNoun(t, matches.partName);
 				reasonPart = t('{0} includes {1}', part, chars);
 				target = 'it';
 			} else {
@@ -218,9 +223,7 @@ export function __createMessageValueExpected(
 		fallbackToPart = t('The user agent will automatically use "{0*}" instead', matches.fallbackTo);
 	}
 
-	let message = [reasonPart, unnecessaryPart, expectPart, candidatePart, fallbackToPart]
-		.filter(Boolean)
-		.join(t('. '));
+	let message = joinSentences(t, [reasonPart, unnecessaryPart, expectPart, candidatePart, fallbackToPart]);
 
 	if (matches.ref) {
 		message += ` (${matches.ref})`;
@@ -229,14 +232,56 @@ export function __createMessageValueExpected(
 	return message;
 }
 
+/**
+ * The noun phrase of a part of a value: `the C part`, or the content of a list as it is.
+ */
+function partNoun(t: Translator, partName: string) {
+	return partName === LIST_CONTENT ? LIST_CONTENT : t('the {0} part', partName);
+}
+
+/**
+ * Joins the sentences of a message, each sentence after the first starting with a capital letter.
+ *
+ * The templates of a sentence that can come first or after another (`{0} expects {1:c}`, whose `{0}` is the
+ * lowercase noun phrase the caller passes, such as `the "content" attribute`) cannot be capitalized by an `en.json`
+ * override, the only means that the dictionary contract of `@markuplint/i18n` provides: the first letter is the
+ * placeholder's. So the first letter of each following sentence is capitalized here, by the same test as
+ * `MLRuleContext` uses for the first letter of the message that a rule reports (an ASCII lowercase letter), in any
+ * locale and whatever the letter comes from: a translated sentence that starts with a placeholder whose value is an
+ * untranslated lowercase word (`iframe`) starts with a capital too, as the first sentence of a message does. A
+ * sentence that starts with a letter of a script that has no case is left as it is. The first sentence is left to the caller, which may put
+ * the message after other words (`attr-check.ts` puts the message of each further type it tried after `Or, `).
+ */
+function joinSentences(t: Translator, sentences: readonly (string | undefined)[]) {
+	return sentences
+		.filter((sentence): sentence is string => !!sentence)
+		.map((sentence, i) => (i === 0 ? sentence : sentence.replace(/^[a-z]/, letter => letter.toUpperCase())))
+		.join(t('. '));
+}
+
+/**
+ * What the value is expected to be, as the object of `{0} expects {1}`: one expectation as it is, or several as
+ * `either …`. A keyword (an item of an enumerated type, a `const` expect) is quoted, also alone; a description
+ * (`common`, `format`, …) is not. The spec-baseline records hold the resulting messages.
+ *
+ * @param type - The type the value was checked against
+ * @param matches - The result of the check
+ * @param t - The translator
+ * @returns The expected object, or `null` when nothing is expected
+ */
 function createExpectedObject(
 	type: ReadonlyDeep<Exclude<AttributeType | Type, List>>,
 	matches: UnmatchedResult,
 	t: Translator,
 ): string | null {
 	const expectedObject: string[] = [];
+	// A keyword the value can be (an item of an enumerated type, a `const` expect) is quoted as an item of a list
+	// is (`either "media", "indefinite"`), also when it is the only one (`expects "media"`); a description of what is
+	// expected (`integer`, `the CSS Syntax "…"`) is not
+	let keywordOnly = false;
 
 	if (matches.expects && matches.expects.length > 0) {
+		keywordOnly = matches.expects.every(expect => expect.type === 'const');
 		expectedObject.push(
 			...matches.expects.map(expect => {
 				return expectValueToWord(t, expect, type);
@@ -247,6 +292,7 @@ function createExpectedObject(
 			expectedObject.push(t('the CSS Syntax "{0*}"', type));
 		}
 	} else if (isEnum(type)) {
+		keywordOnly = true;
 		expectedObject.push(...type.enum.map(noTranslate));
 	} else if (isNumber(type)) {
 		expectedObject.push(createExpectedNumber(t, type));
@@ -261,7 +307,9 @@ function createExpectedObject(
 			? null
 			: 1 < expectedObject.length
 				? t('either {0}', t(expectedObject))
-				: (expectedObject[0] ?? null);
+				: keywordOnly
+					? t(expectedObject)
+					: (expectedObject[0] ?? null);
 
 	return expects;
 }

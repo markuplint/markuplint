@@ -1239,6 +1239,8 @@
 				"<number-optional-number>",
 				"<origin>",
 				"<points>",
+				"<positive-clock-value>",
+				"<positive-number>",
 				"<preserve-aspect-ratio>",
 				"<rotate>",
 				"<svg-font-size-adjust>",
@@ -1370,7 +1372,10 @@
 			"properties": {
 				"enum": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
 				"disallowToSurroundBySpaces": { "type": "boolean" },
-				"caseInsensitive": { "type": "boolean" },
+				"caseInsensitive": {
+					"type": "boolean",
+					"description": "Whether a value matches a keyword in any ASCII letter case. Defaults to true; false where the specification gives the values as exact strings."
+				},
 				"invalidValueDefault": { "type": "string" },
 				"missingValueDefault": { "type": "string" },
 				"sameStates": {

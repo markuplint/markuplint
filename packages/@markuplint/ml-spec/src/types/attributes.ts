@@ -1238,6 +1238,8 @@ export type AttributeType =
           | "<number-optional-number>"
           | "<origin>"
           | "<points>"
+          | "<positive-clock-value>"
+          | "<positive-number>"
           | "<preserve-aspect-ratio>"
           | "<rotate>"
           | "<svg-font-size-adjust>"
@@ -1653,6 +1655,10 @@ export interface AttributeJSON {
    * The name of another attribute of the same element whose value this attribute has to have, compared as ASCII case-insensitive strings: `xml:lang` of an HTML element has to have the value of `lang` (HTML Standard, "The lang and xml:lang attributes"). The presence of that attribute is the business of `condition`.
    */
   sameValueAs?: string;
+  /**
+   * The name of another attribute of the same element whose value this attribute's value must not be greater than, both read as SMIL clock values: `min` of an SVG animation element must not be greater than `max` (SMIL Animation, "The min and max attributes"). A value that is not a clock value (`media`, `indefinite`) or that its own type rejects is not compared.
+   */
+  clockValueNotGreaterThan?: string;
   deprecated?: boolean;
   /**
    * Deprecated for the elements that one of the selectors matches, as the "obsolete but conforming" features of the HTML Standard are: they depend on the value of the attribute or on another attribute. `deprecated: true` is the unconditional one.
@@ -1666,7 +1672,10 @@ export interface AttributeJSON {
   requiredEither?: string[];
   noUse?: boolean;
   condition?: AttributeCondition;
-  ineffective?: AttributeCondition;
+  /**
+   * Selectors of the elements on which the attribute has no effect. A condition on the value of the attribute itself (`[dur~='media']`) does not hold for a value known only at run time, which the selector would read as written (`dur={media}`).
+   */
+  ineffective?: string | [string, string, ...string[]];
   /**
    * The CSS property that the attribute stands for is inherited: an element that leaves it out takes the value of its parent, so a value equal to the default value is not redundant.
    */
@@ -1713,6 +1722,8 @@ export interface List {
         | "<number-optional-number>"
         | "<origin>"
         | "<points>"
+        | "<positive-clock-value>"
+        | "<positive-number>"
         | "<preserve-aspect-ratio>"
         | "<rotate>"
         | "<svg-font-size-adjust>"
@@ -1816,6 +1827,9 @@ export interface Enum {
    */
   enum: [string, ...string[]];
   disallowToSurroundBySpaces?: boolean;
+  /**
+   * Whether a value matches a keyword in any ASCII letter case. Defaults to true; false where the specification gives the values as exact strings.
+   */
   caseInsensitive?: boolean;
   invalidValueDefault?: string;
   missingValueDefault?: string;

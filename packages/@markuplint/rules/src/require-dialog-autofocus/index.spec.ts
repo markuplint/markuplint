@@ -327,3 +327,21 @@ test('[require-dialog-autofocus-025] a dialog that is written before the compone
 	);
 	expect(violations.map(v => v.raw)).toStrictEqual(['<dialog id="dlg" />']);
 });
+
+test('[require-dialog-autofocus-026] an autofocus that is known only when it is rendered may be there', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const trigger = '<button command="show-modal" commandfor="d">Open</button>';
+	expect(
+		(await mlRuleTest(rule, `<>${trigger}<dialog id="d"><input {...props} /></dialog></>`, jsx)).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, `<>${trigger}<dialog id="d"><input /></dialog></>`, jsx)).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 60,
+			message:
+				'The "dialog" element referenced by a "show-modal" command requires an element with the "autofocus" attribute',
+			raw: '<dialog id="d">',
+		},
+	]);
+});

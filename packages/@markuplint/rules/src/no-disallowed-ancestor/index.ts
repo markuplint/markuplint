@@ -127,7 +127,7 @@ function matchesPermitted<T extends RuleConfigValue, O extends PlainData>(
 	ancestor: Element<T, O>,
 	selector: string,
 ): boolean {
-	return selector === '#custom' ? ancestor.isCustomElement : ancestor.matches(selector);
+	return selector === '#custom' ? ancestor.isCustomElement : ancestor.mayMatch(selector);
 }
 
 const asIs = (selector: string) => selector;

@@ -563,6 +563,17 @@ function checkSerializedPolicyGrammar(
  * Chromium, the only implementation, drops a value that contains either
  * (`HTMLIFrameElement::ParseAttribute`, https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/core/html/html_iframe_element.cc).
  * FF stays white space, as in the grammar and in Chromium.
+ * White space at the end of a directive value (`script-src 'none' `) is
+ * accepted, as the grammar and Chromium accept it, although a header value
+ * cannot end with it either:
+ *
+ * > Has no leading or trailing HTTP tab or space bytes.
+ * > Contains no 0x00 (NUL) or HTTP newline bytes.
+ *
+ * (https://fetch.spec.whatwg.org/#header-value). The section's conditions
+ * exclude neither; the missing condition is reported upstream as
+ * https://github.com/w3c/webappsec-cspee/issues/45, and #5219 follows its
+ * outcome (`UPSTREAM_TRACKING` of `scripts/spec-citations/upstream.ts`).
  *
  * The grammar is followed where Chromium is looser: leading white space, a
  * leading `;` and white space after the last `;` are reported.

@@ -948,6 +948,74 @@ const MyComponent = props => {
 </div>
 ```
 
+#### `as.omitInheritedAttrs`
+
+属性名の配列を受け取ります。コンポーネントが自分で消費して渡さないpropsで、`as.inheritAttrs`はこれらを要素に与えません。省略可能です。`as.inheritAttrs`がなければ何もしません。
+
+```jsx
+const Text = ({ align, ...rest }) => {
+  return <p {...rest} />;
+};
+```
+
+```json class=config
+{
+  "pretenders": [
+    {
+      "selector": "Text",
+      "as": {
+        "element": "p",
+        "inheritAttrs": true,
+        "omitInheritedAttrs": ["align"]
+      }
+    }
+  ]
+}
+```
+
+```jsx
+{
+  /* <p title="Lorem Ipsam">として評価します。`align`はTextのpropsで、p要素の属性ではありません。 */
+}
+<Text align="center" title="Lorem Ipsam">
+  Lorem Ipsam
+</Text>;
+```
+
+名前は大文字小文字を区別せずに比較します。JSXのスキャナー（Vue・Svelte・Astroのテンプレートのスキャナーは書き出しません）は、コンポーネントが残りのpropsと並べて分割代入したpropsを書き出します（`({ align, ...rest }) => <p {...rest} />`）。
+
+#### `as.elementFromAttr`
+
+属性名を受け取ります。省略可能です。
+
+要素は、コンポーネントを使う側が書いたその属性の値になります。`as.element`は、その属性が書かれていないときにコンポーネントが描画する要素です。その属性はコンポーネントが自分で消費するpropなので、`as.inheritAttrs`は要素に与えません。描画されるときまで分からない値（`as={tag}`）と空の値は要素を指さず、コンポーネントはどのpretenderにも記述されていないものとして評価されます。コンポーネント名（`as="Link"`）はコンポーネントです。
+
+```jsx
+const Text = ({ as: Tag = 'p', ...rest }) => {
+  return <Tag {...rest} />;
+};
+```
+
+```json class=config
+{
+  "pretenders": [
+    {
+      "selector": "Text",
+      "as": {
+        "element": "p",
+        "elementFromAttr": "as",
+        "inheritAttrs": true
+      }
+    }
+  ]
+}
+```
+
+```jsx
+<Text>{/* <p>として評価します */}</Text>
+<Text as="h2">{/* <h2>として評価します */}</Text>
+```
+
 #### `as.attrs`
 
 配列を受け取ります。レンダリングされた要素に指定した属性を持っているものとして評価されます。省略可能です。
@@ -1328,6 +1396,8 @@ type OriginalNode = {
   namespace?: 'html' | 'svg' | 'math';
 
   inheritAttrs?: boolean;
+  omitInheritedAttrs?: string[];
+  elementFromAttr?: string;
   attrs?: {
     name: string;
     value?:

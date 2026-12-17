@@ -259,3 +259,21 @@ test('[label-for-references-labelable-025] the element that a pretender declares
 		},
 	]);
 });
+
+test('[label-for-references-labelable-026] an input whose type is known only when it is rendered may be labelable', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(await mlRuleTest(rule, '<><input type={t} id="x" /><label for="x">a</label></>', jsx)).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<><input type="hidden" id="x" /><label for="x">a</label></>', jsx)).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 45,
+			message: 'The "for" attribute of the "label" element must reference a labelable element',
+			raw: 'x',
+		},
+	]);
+});

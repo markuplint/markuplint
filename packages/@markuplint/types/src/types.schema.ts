@@ -1237,6 +1237,8 @@ export type ExtendedType =
   | "<number-optional-number>"
   | "<origin>"
   | "<points>"
+  | "<positive-clock-value>"
+  | "<positive-number>"
   | "<preserve-aspect-ratio>"
   | "<rotate>"
   | "<svg-font-size-adjust>"
@@ -1349,6 +1351,9 @@ export interface Enum {
    */
   enum: [string, ...string[]];
   disallowToSurroundBySpaces?: boolean;
+  /**
+   * Whether a value matches a keyword in any ASCII letter case. Defaults to true; false where the specification gives the values as exact strings.
+   */
   caseInsensitive?: boolean;
   invalidValueDefault?: string;
   missingValueDefault?: string;

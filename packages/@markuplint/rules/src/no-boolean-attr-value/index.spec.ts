@@ -253,3 +253,11 @@ test.each([
 		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
 	},
 );
+
+test('[no-boolean-attr-value-025] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<input type="text" required="required" />', config)).violations.length).toBe(1);
+	expect(
+		(await mlRuleTest(rule, '<Input type="text" required="required" as="input" />', config)).violations,
+	).toStrictEqual([]);
+});

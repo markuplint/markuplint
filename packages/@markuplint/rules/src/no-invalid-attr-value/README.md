@@ -11,6 +11,14 @@ This rule according to [HTML Living Standard](https://html.spec.whatwg.org/). It
 
 An attribute that has to have the value of another attribute of the element is checked as well: `xml:lang` of an HTML element has to have the value of `lang`, compared as ASCII case-insensitive strings.
 
+So is the bound of `min` and `max` on an SVG animation element: when both are clock values, `min` must not be greater than `max` (`min="5s" max="2s"` is reported on `min`). A value that is not a clock value (`media`, `indefinite`), or that is invalid, is not compared.
+
+> If both min and max attributes are specified then the max value must be greater than or equal to the min value. If this requirement is not fulfilled then both attributes are ignored.
+
+Cite: [SMIL Animation](https://www.w3.org/TR/smil-animation/#MinMax)
+
+A keyword value matches in any letter case (`spreadMethod="PAD"`), as HTML's enumerated attributes and the keywords of the CSS grammars that SVG writes its attributes in do; a value that the specification gives as an exact string matches only in that case (`xml:space="preserve"`, not `"PRESERVE"`).
+
 Whether the attribute name is known and applicable at all is [`no-unknown-attr`](/docs/rules/no-unknown-attr)'s and [`no-disallowed-attr`](/docs/rules/no-disallowed-attr)'s concern; this rule only checks the value of an attribute both of those already accept.
 
 ❌ Examples of **incorrect** code for this rule
@@ -28,6 +36,8 @@ Whether the attribute name is known and applicable at all is [`no-unknown-attr`]
 :::note
 
 This rule doesn't evaluate the element that has the **spread attribute** (`{...props}` of JSX, `v-bind="obj"` and `:[key]` of Vue, `&attributes` of Pug, a block of a template language in the place of an attribute such as `<?= $attrs ?>`) in some condition, mirroring [`no-disallowed-attr`](/docs/rules/no-disallowed-attr)'s note on the same subject — dynamic (template-interpolated) values are never reported as invalid, since their content isn't known at lint time. A literal written as code (`type={"bogus"}`) is judged as the value that the framework renders it to; a literal that the framework does not output (`null`, `false`) or renders in a way that is not known is skipped, as a dynamic value is.
+
+An attribute that applies only under a condition that the markup does not decide (`<feComposite operator={op} k1="abc">`: `k1` is for `operator="arithmetic"`, and `op` is known only when it is rendered) is still checked: a value that its type rejects is wrong whether or not the attribute applies.
 
 :::
 
