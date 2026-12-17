@@ -45,6 +45,8 @@ A problem handed over from a carry-over ledger — a bullet of the plan file's `
    <!-- Cause location and the proposed change: files, functions, approach. -->
    ```
 
+   A skill that hands the issue over may add a section after `## How`, and says which (the `## Checklist` of a proposal that the `spec-check` skill tracks); nothing else goes into the body.
+
    Verify every path and package name you mention (`ls`, `npm view`) before it goes into the body. Pick a title that names the symptom or the capability, not the fix.
 
 6. **Confirm with the user** through `AskUserQuestion` (kind: confirmation), not in the text of a response — a question in the text ends the turn. Show the title, the labels, and the full body, with a summary in the user's language if it is not English. Adjust and ask again if asked. Under the `auto-impl` exception above, skip the question and go to step 7.

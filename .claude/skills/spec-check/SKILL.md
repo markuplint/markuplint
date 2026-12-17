@@ -49,6 +49,28 @@ they do not name. Which check notices which kind of change is the table in the m
      skill (one issue per root cause), then list it in `CATALOG_TRACKED` (`catalogs.ts`) or
      `UPSTREAM_TRACKING` (`upstream.ts`) with the issue number. A proposal whose pull request
      `UPSTREAM_TRACKING` already follows takes its issue URL beside it, with the same issue.
+     The issue of an `UPSTREAM_TRACKING` entry carries the checklist below as the section after
+     `## How` that `create-issue` lets this skill add: it owns the markup of the proposal from the
+     start, not only once the proposal settles. The first item names what the proposal adds
+     (elements, attributes, attribute values), and it is left out when the proposal adds none (a
+     change of a content model, of an algorithm, a defect of a specification); the third item then
+     names the change that the issue's `How` gives. For a `section` entry the second item waits for
+     `section-changed` of that section. Each item is implemented with the `impl` skill. Only the pull
+     request that ticks the last open item closes the issue (`Fixes #N`); one for an earlier item
+     refers to it without a closing keyword, as a closed issue would end the watch of its entry
+     (`upstream-entry-stale`).
+
+     ```markdown
+     ## Checklist
+
+     - [ ] The data has what the proposal adds, with the proposal's citation in `src/*.jsonc`: flagged `"experimental": true` by hand while BCD lacks it, and with BCD's flags once BCD has it. Adds: <`element`, `element[attribute]`, …>
+     - [ ] The watch reported the proposal settled (`upstream-settled` on the spec watch Issue)
+     - [ ] Followed: adopted → the citations point to the specification that adopted it and the hand-written `experimental` is taken back (BCD's flag applies), with the rules it affects; dropped → its entries are removed from the sources (an attribute that BCD still has for the element comes back from BCD as `nonStandard`)
+     - [ ] The entry of `UPSTREAM_TRACKING` (`scripts/spec-citations/upstream.ts`) removed
+     ```
+
+   - **Upstream settled** (`upstream-settled`): tick the second item of the issue it names, then read
+     what was merged or why it was closed, and follow it as the third item says, with the `impl` skill.
    - **Not a gap**: a definition of webref that names more elements than the specification gives the
      attribute. Add it to `CATALOG_EXCEPTIONS` with the reason and the passage that shows it, after
      reading that passage. (`INDEX_EXCEPTIONS` of `index-tables.ts` is another list: an attribute that the
@@ -79,7 +101,9 @@ they do not name. Which check notices which kind of change is the table in the m
    (before: `git show origin/dev:scripts/spec-citations/spec-citations.lock.json`) in the PR body.
 
 5. Check the issues labelled `Waiting for Upstream` that `UPSTREAM_TRACKING` does not list: read their
-   upstream state by hand, and add the entry.
+   upstream state by hand, and add the entry. Check too that every issue that `UPSTREAM_TRACKING`
+   lists carries the checklist of step 2, its ticks matching the data and the upstream state; edit
+   the body where it does not.
 
 6. Report with the conclusion first: what changed upstream, what this run sorted where, and the pull
    requests and issues it opened. The merge of a pull request that touches `scripts/spec-citations/`, the
