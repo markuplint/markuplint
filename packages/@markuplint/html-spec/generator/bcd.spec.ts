@@ -1,8 +1,17 @@
 import { describe, expect, test } from 'vitest';
 
-import type { BCDNode, ElementLike } from './bcd.ts';
+import type { BCDNode, Categories, ElementLike } from './bcd.ts';
 
-import { applyBCD, fromBCDKey, loadBCD, lookupAttributeStatus, readStatus, resolveFlags, toBCDKey } from './bcd.ts';
+import {
+	applyBCD,
+	fromBCDKey,
+	handWrittenExperimentalThatBCDHas,
+	loadBCD,
+	lookupAttributeStatus,
+	readStatus,
+	resolveFlags,
+	toBCDKey,
+} from './bcd.ts';
 
 const standard = { deprecated: false, experimental: false, standard_track: true };
 
@@ -419,5 +428,163 @@ describe('applyBCD', () => {
 		];
 		const once = applyBCD(specs, globals(), bcd);
 		expect(applyBCD(once.specs, once.globalAttrs, bcd)).toStrictEqual(once);
+	});
+});
+
+describe('handWrittenExperimentalThatBCDHas', () => {
+	const none = {};
+	test.each<[string, ElementLike[], Record<string, Record<string, Record<string, unknown>>>, string[]]>([
+		['an element', [{ name: 'selectedcontent', experimental: true }], none, ['selectedcontent']],
+		[
+			'an attribute of an element',
+			[{ name: 'img', attributes: { loading: { experimental: true } } }],
+			none,
+			['img[loading]'],
+		],
+		[
+			'an attribute of an element that BCD has among the global attributes of its namespace',
+			[{ name: 'img', attributes: { part: { experimental: true } } }],
+			none,
+			['img[part]'],
+		],
+		[
+			'an entry of a global category',
+			[],
+			{ '#HTMLGlobalAttrs': { title: { experimental: true } } },
+			['#HTMLGlobalAttrs[title]'],
+		],
+		[
+			'an entry of a category, by the BCD key of its name',
+			[],
+			{ '#SVGCoreAttrs': { 'xml:lang': { experimental: true } } },
+			['#SVGCoreAttrs[xml:lang]'],
+		],
+		[
+			'an entry of an element category that an element selects, by the attribute of that element',
+			[{ name: 'a', globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['ping'] } }],
+			{ '#HTMLLinkAndFetchingAttrs': { ping: { experimental: true } } },
+			['#HTMLLinkAndFetchingAttrs[ping]'],
+		],
+		[
+			'an entry of a global category that BCD has for an element that selects it only',
+			[{ name: 'img', globalAttrs: { '#HTMLGlobalAttrs': true } }],
+			{ '#HTMLGlobalAttrs': { loading: { experimental: true } } },
+			['#HTMLGlobalAttrs[loading]'],
+		],
+		[
+			'an attribute whatever BCD says of experimental: BCD decides the flag once it has the feature',
+			[{ name: 'a', attributes: { ping: { experimental: true } } }],
+			none,
+			['a[ping]'],
+		],
+		[
+			'SVG in its own namespace',
+			[{ name: 'svg:image', attributes: { decoding: { experimental: true } } }],
+			{ '#SVGCoreAttrs': { clip: { experimental: true } } },
+			['#SVGCoreAttrs[clip]', 'svg:image[decoding]'],
+		],
+		['MathML in its own namespace', [{ name: 'mml:mi', experimental: true }], none, ['mml:mi']],
+	])('names a hand-written experimental of %s that BCD has', (_, specs, categories, expected) => {
+		expect(handWrittenExperimentalThatBCDHas(specs, categories as Categories, bcd)).toStrictEqual(expected);
+	});
+
+	test('names an entry of a category once, though BCD has it among the global attributes and for each element', () => {
+		const specs: ElementLike[] = [
+			{ name: 'a', globalAttrs: { '#HTMLGlobalAttrs': true } },
+			{ name: 'img', globalAttrs: { '#HTMLGlobalAttrs': ['focusgroup'] } },
+		];
+		const categories = { '#HTMLGlobalAttrs': { focusgroup: { experimental: true } } };
+		expect(handWrittenExperimentalThatBCDHas(specs, categories, bcd)).toStrictEqual([
+			'#HTMLGlobalAttrs[focusgroup]',
+		]);
+	});
+
+	test('matches the name of an HTML attribute ASCII case-insensitively, as applyBCD does', () => {
+		const specs: ElementLike[] = [
+			{
+				name: 'install',
+				attributes: { manifestid: { experimental: true } },
+				globalAttrs: { '#HTMLGlobalAttrs': true },
+			},
+		];
+		const categories = { '#HTMLGlobalAttrs': { foobar: { experimental: true } } };
+		expect(handWrittenExperimentalThatBCDHas(specs, categories, cased)).toStrictEqual([
+			'#HTMLGlobalAttrs[foobar]',
+			'install[manifestid]',
+		]);
+	});
+
+	test.each<[string, ElementLike[], Record<string, Record<string, Record<string, unknown>>>]>([
+		[
+			'a feature that BCD does not have',
+			[{ name: 'toolbar', experimental: true, attributes: { orientation: { experimental: true } } }],
+			none,
+		],
+		[
+			'an attribute that BCD does not have of an element that it has',
+			[{ name: 'img', attributes: { priority: { experimental: true } } }],
+			none,
+		],
+		[
+			// BCD has `title` among the global attributes of HTML only, as it has `elementtiming`
+			'a copy in SVG and MathML of a global attribute that BCD has for HTML only',
+			[],
+			{
+				'#SVGCoreAttrs': { title: { experimental: true } },
+				'#MathMLGlobalAttrs': { title: { experimental: true } },
+			},
+		],
+		[
+			'an entry that carries no hand-written experimental, or carries it as false',
+			[{ name: 'img', attributes: { loading: { experimental: false }, border: {} } }],
+			{ '#HTMLGlobalAttrs': { focusgroup: { nonStandard: true } } },
+		],
+		[
+			'an element category that no element selects',
+			[],
+			{ '#HTMLLinkAndFetchingAttrs': { ping: { experimental: true } } },
+		],
+	])('passes %s', (_, specs, categories) => {
+		expect(handWrittenExperimentalThatBCDHas(specs, categories as Categories, bcd)).toStrictEqual([]);
+	});
+
+	/**
+	 * Where applyBCD gives no flag of BCD, the hand-written one is not waiting for BCD: it stays.
+	 */
+	test.each<[string, ElementLike[], Record<string, Record<string, Record<string, unknown>>>]>([
+		[
+			'an obsolete element, its attributes and what it selects',
+			[
+				{
+					name: 'img',
+					obsolete: true,
+					experimental: true,
+					attributes: { loading: { experimental: true } },
+					globalAttrs: { '#HTMLGlobalAttrs': ['border'] },
+				},
+			],
+			{ '#HTMLGlobalAttrs': { border: { experimental: true } } },
+		],
+		[
+			'an entry that carries a flag of the specification',
+			[
+				{
+					name: 'a',
+					attributes: {
+						ping: { deprecated: true, experimental: true },
+						attributionsrc: { obsolete: true, experimental: true },
+						foo: { deprecatedWhen: [], experimental: true },
+					},
+				},
+			],
+			none,
+		],
+		[
+			'an entry of a category that the attribute of the element itself shadows',
+			[{ name: 'a', attributes: { ping: {} }, globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['ping'] } }],
+			{ '#HTMLLinkAndFetchingAttrs': { ping: { experimental: true } } },
+		],
+	])('passes %s, to which applyBCD gives no flag of BCD', (_, specs, categories) => {
+		expect(handWrittenExperimentalThatBCDHas(specs, categories as Categories, bcd)).toStrictEqual([]);
 	});
 });

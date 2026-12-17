@@ -19,9 +19,11 @@ export type UpstreamEntry =
  * The citation watch reads a passage of a specification once it is published; it does not see a proposal that is
  * still a pull request or an issue of the specification's repository, so each of these issues would be settled only
  * when someone happened to look. `checkUpstream` reads the state of each URL through the API of GitHub every week
- * and reports a proposal that is no longer open, naming the issue that tracks it; an issue stays open until a
- * maintainer settles it (its `How` is the change to make), and its entry is removed here then, or the report says
- * the entry is stale.
+ * and reports a proposal that is no longer open, naming the issue that tracks it. The issue does not wait idle: it
+ * owns the markup of the proposal from the start, in the data with `experimental` (`generator/bcd.ts` of
+ * `@markuplint/html-spec`), and carries a checklist to its close (`spec-check` skill, step 2, "Tracked"). It stays
+ * open until a maintainer settles it (its `How` is the change to make), and its entry is removed here then, or the
+ * report says the entry is stale.
  *
  * A change to the list: add the entry with the issue that opens the tracking, and remove it when that issue closes.
  * Nothing else has to change with it: no spec pins the list, and an entry that has done its work is reported
