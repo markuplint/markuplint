@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **selector:** do not read the code of a dynamic attribute value as its value ([069d16f](https://github.com/markuplint/markuplint/commit/069d16f84a8fe7d00b05ce717c01fe3a903debca))
+
+
 # [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
 
 ### Bug Fixes

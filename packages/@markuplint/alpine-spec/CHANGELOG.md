@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **alpine-spec:** render autolocate and watch as Alpine does ([9354bc7](https://github.com/markuplint/markuplint/commit/9354bc76854775c9c6696f312ce21df748d57ad4))
+
+
 # [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
 
 **Note:** Version bump only for package @markuplint/alpine-spec

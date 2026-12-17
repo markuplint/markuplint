@@ -3,6 +3,24 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **ml-spec:** give install the accessible name of the user agent ([98b1f92](https://github.com/markuplint/markuplint/commit/98b1f9232a387152e462c1c2019ea10cbb6170e6))
+* **ml-spec:** treat fencedframe as an element with the nothing content model ([2327cf8](https://github.com/markuplint/markuplint/commit/2327cf8313f47162935c57f2b3c57c661e9c5640))
+
+### Features
+
+* add the onfencedtreeclick event handler attribute ([757bb3c](https://github.com/markuplint/markuplint/commit/757bb3cf9d8b882f2b5b7798e4e0d2e5e0042331))
+* **ml-spec:** add the clockValueNotGreaterThan attribute property ([c202f87](https://github.com/markuplint/markuplint/commit/c202f87708f96bfdc98e8ab5a5d691b0f0abf972))
+* **ml-spec:** read a condition that the markup does not decide as unknown ([cff341c](https://github.com/markuplint/markuplint/commit/cff341cce29dd49266b406be2d0ee6c929d9b4ff))
+* **types:** add ConnectionAllowlist for the connectionallowlist attribute of iframe ([adf941c](https://github.com/markuplint/markuplint/commit/adf941cd27555b39654d93b15832c14fc006fb46))
+* **types:** add RequiredCSP for the csp attribute of iframe ([a1f2ea0](https://github.com/markuplint/markuplint/commit/a1f2ea041ae1a73a5ea7f21867eb30feb1955252))
+* **types:** add the conflicts option to the list type ([7b81aff](https://github.com/markuplint/markuplint/commit/7b81aff9b9147051677705fe0e42b92cb8cfd4ff))
+* **types:** check the values of the SVG animation timing attributes ([35c514b](https://github.com/markuplint/markuplint/commit/35c514b1066bb9d3b53b826bf03c551e40ae1a2c)), closes [#5210](https://github.com/markuplint/markuplint/issues/5210)
+
+
 # [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
 
 ### Bug Fixes

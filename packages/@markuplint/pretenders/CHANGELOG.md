@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Features
+
+* **pretenders:** record the props a component takes for itself and the prop that tells its element ([8b1273c](https://github.com/markuplint/markuplint/commit/8b1273c8407ae205a843609a89fc095b5f47ec99))
+
+
 # [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
 
 ### Bug Fixes

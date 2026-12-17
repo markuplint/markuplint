@@ -3,6 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **html-spec:** flag the svg discard element as obsolete ([162040d](https://github.com/markuplint/markuplint/commit/162040d7333ceaf38d14a3fe062e658b46d25479)), closes [#5184](https://github.com/markuplint/markuplint/issues/5184)
+* **html-spec:** name the animate element of the content model of stop with the namespace separator ([7a94267](https://github.com/markuplint/markuplint/commit/7a94267b5e5b951a16e82f4a9f408369bef54eb7))
+* **rules:** capitalize the following sentences of a value message and skip selectedcontent ([8aa722e](https://github.com/markuplint/markuplint/commit/8aa722e12be0682b1407cdfb808b27b27ccac306)), closes [#5189](https://github.com/markuplint/markuplint/issues/5189) [#5177](https://github.com/markuplint/markuplint/issues/5177)
+* **rules:** compare a value with the default in its type's letter case ([ff897e3](https://github.com/markuplint/markuplint/commit/ff897e3ddabd4a0892d7c227a20ce9910f733962))
+* **rules:** do not count the content of install as a name in no-redundant-accessible-name ([76fe18b](https://github.com/markuplint/markuplint/commit/76fe18b6287bd70088900565fa9d7d4ff1143c13))
+* **rules:** do not judge the props of a component with `as` against the element ([12f0b4a](https://github.com/markuplint/markuplint/commit/12f0b4aec70c5deaf305d56848bde5728a61ef06))
+* **rules:** do not report on what the markup does not decide ([37db283](https://github.com/markuplint/markuplint/commit/37db2832236436806291be451036c5b891b1147f)), closes [#5239](https://github.com/markuplint/markuplint/issues/5239)
+* **rules:** let install be empty in no-empty-palpable-content ([63f3590](https://github.com/markuplint/markuplint/commit/63f3590cd2cbe5319c9864ed41388e3ff9c87322))
+* **rules:** let model be empty in no-empty-palpable-content ([e08fe55](https://github.com/markuplint/markuplint/commit/e08fe5511f298585130aa69bf65861723420f867))
+* **rules:** let the capability elements be empty in no-empty-palpable-content ([36e0347](https://github.com/markuplint/markuplint/commit/36e0347a8b5ba6c01b268d985ae295d2f27163d3))
+* **types:** check a meta CSP as one policy without the directives HTML disallows ([3c6d206](https://github.com/markuplint/markuplint/commit/3c6d206e7268f85bf09ae0eea59f6d9160bb8ef1))
+
+### Features
+
+* **github:** read a ReSpec source that is served unrendered through the W3C spec generator ([f5b7f95](https://github.com/markuplint/markuplint/commit/f5b7f95ed4f2073c356c80a55109efaee5840331))
+* **rules:** report a min greater than max and media on SVG animations ([211f6cd](https://github.com/markuplint/markuplint/commit/211f6cd999c173020ef8a805700776869335f9ba)), closes [#5239](https://github.com/markuplint/markuplint/issues/5239)
+
+
 # [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
 
 ### Bug Fixes

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **react-spec:** render autolocate and watch as React does ([7d9f961](https://github.com/markuplint/markuplint/commit/7d9f9618f85174755b631e2bd9c19b9775f54c03))
+
+
 # [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
 
 **Note:** Version bump only for package @markuplint/react-spec

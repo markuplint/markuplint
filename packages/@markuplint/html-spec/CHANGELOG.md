@@ -3,6 +3,34 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **html-spec:** allow xml:lang on every SVG element and flag externalResourcesRequired obsolete ([c174950](https://github.com/markuplint/markuplint/commit/c1749502966b480b7b5ec72342a39996d3ae1a90)), closes [#5194](https://github.com/markuplint/markuplint/issues/5194) [#5195](https://github.com/markuplint/markuplint/issues/5195)
+* **html-spec:** bound min by max and mark media as ignored on SVG animations ([5e41751](https://github.com/markuplint/markuplint/commit/5e417511888c4ce24fce8d379422dfb8f98be96a)), closes [#5233](https://github.com/markuplint/markuplint/issues/5233) [#5234](https://github.com/markuplint/markuplint/issues/5234)
+* **html-spec:** cite each attribute's own definition ([3e16114](https://github.com/markuplint/markuplint/commit/3e1611473426bc1c6564d626335db29ee0f5f098)), closes [#5182](https://github.com/markuplint/markuplint/issues/5182)
+* **html-spec:** correct edgeMode, xml:space and the SVG animation timing attributes ([37fe1a0](https://github.com/markuplint/markuplint/commit/37fe1a0b62915223656f10c954a63cecc65fd91f)), closes [#5209](https://github.com/markuplint/markuplint/issues/5209) [#5211](https://github.com/markuplint/markuplint/issues/5211) [#5210](https://github.com/markuplint/markuplint/issues/5210)
+* **html-spec:** flag the svg discard element as obsolete ([162040d](https://github.com/markuplint/markuplint/commit/162040d7333ceaf38d14a3fe062e658b46d25479)), closes [#5184](https://github.com/markuplint/markuplint/issues/5184)
+* **html-spec:** follow the HTML Standard for the sandbox keywords of iframe ([0a50c7d](https://github.com/markuplint/markuplint/commit/0a50c7dfa4ba110e7d5e2e8ab054a32e418dccc4)), closes [whatwg/html#7468](https://github.com/whatwg/html/issues/7468) [#5181](https://github.com/markuplint/markuplint/issues/5181)
+* **html-spec:** mark actiontype and selection of maction as standard ([fa21f9d](https://github.com/markuplint/markuplint/commit/fa21f9deefd01ac6b8767e5e2c3fcd18f58c60ec)), closes [#5156](https://github.com/markuplint/markuplint/issues/5156)
+* **html-spec:** match an HTML attribute to its BCD key ASCII case-insensitively ([09666ab](https://github.com/markuplint/markuplint/commit/09666ab1872bc208613e5d013899de5df49df9c8))
+* **html-spec:** match the XML keyword values of SVG in their letter case ([df8fc44](https://github.com/markuplint/markuplint/commit/df8fc44a0a98dd0bdb35c2b9b4e5274359a3f2d3)), closes [#5186](https://github.com/markuplint/markuplint/issues/5186)
+* **html-spec:** name the animate element of the content model of stop with the namespace separator ([7a94267](https://github.com/markuplint/markuplint/commit/7a94267b5e5b951a16e82f4a9f408369bef54eb7))
+
+### Features
+
+* add the onfencedtreeclick event handler attribute ([757bb3c](https://github.com/markuplint/markuplint/commit/757bb3cf9d8b882f2b5b7798e4e0d2e5e0042331))
+* **html-spec:** add no-composite to feBlend ([a981f8c](https://github.com/markuplint/markuplint/commit/a981f8c1549b2bf81befbd6e2263e85a849aec10)), closes [#5154](https://github.com/markuplint/markuplint/issues/5154)
+* **html-spec:** add the connectionallowlist attribute of iframe ([82d3180](https://github.com/markuplint/markuplint/commit/82d3180beb362d429f5f40d4558b0010e114ed29)), closes [#5155](https://github.com/markuplint/markuplint/issues/5155)
+* **html-spec:** add the csp attribute of iframe ([ba79459](https://github.com/markuplint/markuplint/commit/ba79459ab9a4cfe9f3bc7d5b0d820f662d3810cd)), closes [#5157](https://github.com/markuplint/markuplint/issues/5157)
+* **html-spec:** add the fencedframe element ([283fe91](https://github.com/markuplint/markuplint/commit/283fe91d13a108a85252d74dd8bb741a2d7e7a48)), closes [#5151](https://github.com/markuplint/markuplint/issues/5151)
+* **html-spec:** add the geolocation, camera, microphone and usermedia elements ([2518b80](https://github.com/markuplint/markuplint/commit/2518b806ca842fad692c5a3ae7717c73ad884bad)), closes [#5148](https://github.com/markuplint/markuplint/issues/5148)
+* **html-spec:** add the install element ([160959d](https://github.com/markuplint/markuplint/commit/160959d56fd1d355218ac53adce692a7c5356cd7)), closes [#5149](https://github.com/markuplint/markuplint/issues/5149)
+* **html-spec:** add the model element ([965d918](https://github.com/markuplint/markuplint/commit/965d9181a6894b1a3ce027b8b6a73dd80e919afc)), closes [#5150](https://github.com/markuplint/markuplint/issues/5150)
+* **html-spec:** add the SVG 1.1 elements that SVG 2 removed, flagged obsolete ([140928a](https://github.com/markuplint/markuplint/commit/140928ac850cc658e648aeb63b42ec3eddd74601)), closes [#5152](https://github.com/markuplint/markuplint/issues/5152)
+
+
 # [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
 
 ### Bug Fixes

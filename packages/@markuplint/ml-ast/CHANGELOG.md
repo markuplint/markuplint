@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Features
+
+* **ml-ast:** add isValueOfPotentialName and isUnescapedValue to the attribute ([763afd3](https://github.com/markuplint/markuplint/commit/763afd3ae457e5f3f407f6990b06ec33cda5d925))
+
+
 # [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
 
 ### Bug Fixes

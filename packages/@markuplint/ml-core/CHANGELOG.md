@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **ml-core:** do not take the props of a component with `as` for attributes of its element ([a4ce691](https://github.com/markuplint/markuplint/commit/a4ce69199bf5613f498fe687b8c8bbddbb67013f)), closes [#5238](https://github.com/markuplint/markuplint/issues/5238)
+* **ml-core:** keep `as` out of the attributes and answer a selector that the markup does not decide ([a1cf2f0](https://github.com/markuplint/markuplint/commit/a1cf2f06a251802e100e9ee5682c5e78e5c45a87)), closes [#5248](https://github.com/markuplint/markuplint/issues/5248)
+* **ml-core:** read the literal of an attribute that is the value of its potential name ([5421a47](https://github.com/markuplint/markuplint/commit/5421a47a2e2161193b506825c5cb27d595262527))
+
+
 # [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
 
 ### Features

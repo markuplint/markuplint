@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **html-parser:** read the content of <template for> in the namespace it patches into ([8542de7](https://github.com/markuplint/markuplint/commit/8542de73b439ee1e1f26bb7d861eed8a3a5f4e57))
+
+
 # [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
 
 **Note:** Version bump only for package @markuplint/html-parser

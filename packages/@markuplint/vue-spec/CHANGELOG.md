@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **vue-spec:** render autolocate and watch as Vue does ([1df22d8](https://github.com/markuplint/markuplint/commit/1df22d8d8b6aa42d33f201d8c24e7a16646ca54a))
+
+
 # [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
 
 **Note:** Version bump only for package @markuplint/vue-spec

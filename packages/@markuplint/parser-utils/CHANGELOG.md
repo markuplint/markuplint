@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **parser-utils:** parse each document from a clean state and read an unreadable tag as text ([63c0c81](https://github.com/markuplint/markuplint/commit/63c0c81096324e88e54cdea0c900c72c904c4f5a))
+* **pug-parser:** read a quoted attribute name and an unescaped value as the attribute they are ([a2f9421](https://github.com/markuplint/markuplint/commit/a2f9421bc5cba51c1956bd871500b5705a16862a))
+
+### Features
+
+* **parser-utils:** let updateAttr set isValueOfPotentialName and isUnescapedValue ([423bfbd](https://github.com/markuplint/markuplint/commit/423bfbdbc3fd75d61dd75cb7ca0a538cd14efdbd))
+
+
 # [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
 
 ### Bug Fixes
