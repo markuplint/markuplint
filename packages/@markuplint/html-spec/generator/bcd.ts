@@ -17,6 +17,11 @@
  * - An element or an attribute that only a Community Group report defines is written in the sources with
  *   `nonStandard: true`, which stays whatever BCD's `standard_track` says: a report is not a specification
  *   (`geolocation`, `iframe[connectionallowlist]`). The flag of such an element covers its attributes.
+ * - The markup of a proposal that an issue follows (`UPSTREAM_TRACKING` of `scripts/spec-citations/upstream.ts`) is
+ *   written in the sources with the proposal's citation, and with `experimental: true` while BCD lacks it. Once BCD
+ *   has the feature, the hand-written `true` is taken out and BCD gives the flag: a hand-written `true` wins over
+ *   BCD, and would outlive BCD taking the flag back ({@link handWrittenExperimentalThatBCDHas}, which
+ *   `test/structure.spec.mjs` holds the sources to).
  * - An obsolete element takes no flag from BCD for itself or its attributes: the specification calls the element
  *   obsolete, and the attributes it defines for it (HTML Standard 16.3) carry no flag of their own.
  * - An attribute that BCD has for an element and the sources lack is added with `nonStandard: true`: the sources
@@ -224,6 +229,14 @@ export function lookupAttributeStatus(bcd: BCDNode, ns: BCDNamespace, element: s
 }
 
 /**
+ * @returns Whether the entry carries a flag that a specification defines (`obsolete`, `deprecated`), which closes it to
+ *   BCD
+ */
+function hasSpecFlag(entry: FlagFields) {
+	return !!entry.obsolete || entry.deprecated === true || entry.deprecatedWhen !== undefined;
+}
+
+/**
  * Decides the flags of one entry.
  *
  * @param manual - The flags written in the sources
@@ -232,7 +245,7 @@ export function lookupAttributeStatus(bcd: BCDNode, ns: BCDNamespace, element: s
  *   closes the entry to BCD. A flag written as `false` is the maintainers' decision against BCD's.
  */
 export function resolveFlags(manual: FlagFields, status?: BCDFlags): BCDFlags {
-	const specFlag = !!manual.obsolete || manual.deprecated === true || manual.deprecatedWhen !== undefined;
+	const specFlag = hasSpecFlag(manual);
 	const flags: BCDFlags = {};
 	for (const flag of FLAGS) {
 		if (manual[flag] === true || (manual[flag] === undefined && !specFlag && status?.[flag])) {
@@ -447,4 +460,75 @@ export function applyBCD<T extends ElementLike>(specs: readonly T[], categories:
 		applyToElement(el, copiedCategories, given, added, bcd);
 	}
 	return { specs: copiedSpecs, globalAttrs: copiedCategories };
+}
+
+/**
+ * The entries of the sources that write `experimental: true` for a feature that BCD has, by every path where
+ * {@link applyBCD} reads BCD for them: the element (`<namespace>.elements.<element>`), its attribute
+ * ({@link lookupAttributeStatus}), and the attribute of a category, among the global attributes of the category's
+ * namespace and beneath each element that selects it (where a hand-written `true` wins over BCD's flag for that
+ * element too).
+ *
+ * The flag is written by hand only for a feature that BCD lacks in that namespace: the markup of a proposal that an
+ * issue follows (`spec-check` skill, step 2, "Tracked"), what no specification defines, or the SVG and MathML copy of
+ * a global attribute that BCD flags for HTML only (`elementtiming`). A hand-written `true` wins over BCD
+ * ({@link resolveFlags}), so once BCD has the feature the flag is BCD's to give, and a hand-written one would outlive
+ * BCD taking it back when browsers ship the feature.
+ *
+ * Left out, as {@link applyBCD} gives them no flag of BCD: an obsolete element with its attributes and what it
+ * selects, an entry that carries a flag of a specification, and the entry of a category that an attribute of the
+ * element itself shadows. `nonStandard: true` is not looked at: written for a feature that only a Community Group
+ * report defines, it stays whatever BCD says.
+ *
+ * @param specs - The element specs as the sources write them
+ * @param categories - The global attribute categories as the sources write them
+ * @param bcd - The root of the BCD tree
+ * @returns `<element>`, `<element>[<attribute>]` or `<category>[<attribute>]`, sorted
+ */
+export function handWrittenExperimentalThatBCDHas(
+	specs: readonly ElementLike[],
+	categories: Readonly<Categories>,
+	bcd: BCDNode,
+) {
+	/** A hand-written `true` that BCD would decide, which a flag of a specification does not keep from it. */
+	const handWritten = (entry: FlagFields) => entry.experimental === true && !hasSpecFlag(entry);
+	const found = new Set<string>();
+	for (const [category, attrs] of Object.entries(categories)) {
+		const ns = categoryNamespace(category);
+		if (!ns) {
+			continue;
+		}
+		const globals = child(child(bcd, ns), 'global_attributes');
+		for (const [name, entry] of Object.entries(attrs)) {
+			if (handWritten(entry) && readStatus(attrChild(globals, ns, toBCDKey(name)))) {
+				found.add(`${category}[${name}]`);
+			}
+		}
+	}
+	for (const el of specs) {
+		const { ns, localName } = getNamespace(el.name);
+		if (el.obsolete) {
+			continue;
+		}
+		const node = child(child(child(bcd, ns), 'elements'), localName);
+		if (handWritten(el) && readStatus(node)) {
+			found.add(el.name);
+		}
+		const own = Object.keys(el.attributes ?? {});
+		for (const [name, entry] of Object.entries(el.attributes ?? {})) {
+			if (handWritten(entry) && lookupAttributeStatus(bcd, ns, localName, name)) {
+				found.add(`${el.name}[${name}]`);
+			}
+		}
+		for (const [name, { entry, category }] of selectedAttributes(el, categories)) {
+			// An attribute of the element itself shadows the entry of the category for this element.
+			if (findName(ns, own, name) !== undefined) {
+				continue;
+			}
+			if (handWritten(entry) && readStatus(attrChild(node, ns, toBCDKey(name)))) {
+				found.add(`${category}[${name}]`);
+			}
+		}
+	}
+	return [...found].toSorted();
 }

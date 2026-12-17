@@ -9,6 +9,9 @@ import Ajv from 'ajv';
 import { parse } from 'jsonc-parser';
 import { describe, test, expect } from 'vitest';
 
+import { handWrittenExperimentalThatBCDHas, loadBCD } from '../generator/bcd.ts';
+import { getGlobalAttrs } from '../generator/global-attrs.ts';
+import { getElements } from '../generator/html-elements.ts';
 import { getDefinitionCite } from '../generator/read-json.ts';
 import htmlSpec from '../index.js';
 
@@ -1020,4 +1023,24 @@ describe('the manual override of separator in the generator', () => {
 			});
 		},
 	);
+});
+
+/**
+ * A hand-written `experimental: true` is for a feature that BCD lacks (`handWrittenExperimentalThatBCDHas` in
+ * `generator/bcd.ts` says why); once the pinned BCD has the feature, take the flag out of the source and let BCD give it.
+ */
+test('no source writes experimental: true for a feature that BCD has', async () => {
+	const srcDir = path.resolve(__dirname, '..', 'src');
+	const [specs, categories, bcd] = await Promise.all([
+		getElements(path.join(srcDir, 'spec.*.jsonc')),
+		getGlobalAttrs(path.join(srcDir, 'spec-common.attributes.jsonc')),
+		loadBCD(),
+	]);
+	// A pattern that matches nothing checks nothing and passes: the source files are in `src/`.
+	expect(specs.length).toBeGreaterThan(0);
+	expect(Object.keys(categories).length).toBeGreaterThan(0);
+	expect(
+		handWrittenExperimentalThatBCDHas(specs, categories, bcd),
+		'BCD has these features now: take "experimental": true out of their sources, regenerate, and let BCD give the flag',
+	).toStrictEqual([]);
 });
