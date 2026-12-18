@@ -249,6 +249,15 @@ function hasSpecFlag(entry: FlagFields) {
 }
 
 /**
+ * Whether a specification flags the attribute itself, so that its keywords take nothing from BCD. `deprecatedWhen`
+ * marks some values of the attribute (`script[type]`: the JavaScript MIME types), not the attribute, and leaves the
+ * other keywords to BCD.
+ */
+function closesKeywords(entry: FlagFields) {
+	return !!entry.obsolete || entry.deprecated === true;
+}
+
+/**
  * Decides the flags of one entry.
  *
  * @param manual - The flags written in the sources
@@ -386,7 +395,7 @@ function shippedByBCD(nodes: KeywordNodes, keyword: string) {
  * @returns The keywords of the entry that {@link resolveKeywords} takes out
  */
 function keywordsBCDShips(entry: AttributeEntry, nodes: KeywordNodes) {
-	if (hasSpecFlag(entry)) {
+	if (closesKeywords(entry)) {
 		return [];
 	}
 	return KEYWORD_FIELDS.flatMap(field => entry[field] ?? []).filter(keyword => shippedByBCD(nodes, keyword));
@@ -426,7 +435,7 @@ function applyToCategories(categories: Categories, bcd: BCDNode) {
 			const key = findName(ns, attrs?.keys() ?? [], name);
 			const attrNode = key === undefined ? undefined : attrs?.get(key);
 			// An entry that a specification flags takes nothing from BCD (module comment), its keywords included
-			if (!hasSpecFlag(entry)) {
+			if (!closesKeywords(entry)) {
 				resolveKeywords(entry, [attrNode]);
 			}
 			const flags = resolveFlags(entry, readStatus(attrNode));
@@ -482,7 +491,7 @@ function applyToElement(
 	for (const [name, entry] of Object.entries(attributes)) {
 		if (!obsolete) {
 			// Read before BCD's flags are set: a `deprecated` that BCD gives is no flag of a specification
-			const ownFlagged = hasSpecFlag(entry);
+			const ownFlagged = closesKeywords(entry);
 			setFlags(entry, resolveFlags(entry, lookupAttributeStatus(bcd, ns, localName, name)));
 			// An obsolete element takes nothing from BCD (module comment), its keywords included, and neither does an
 			// entry that a specification flags.
@@ -512,7 +521,7 @@ function applyToElement(
 						delete entry[field];
 					}
 				}
-				if (categorySource && !hasSpecFlag(categorySource)) {
+				if (categorySource && !closesKeywords(categorySource)) {
 					resolveKeywords(inherited, nodes, true);
 				}
 			}
@@ -530,7 +539,7 @@ function applyToElement(
 	const own = Object.keys(attributes);
 	for (const [name, { entry, category }] of selected) {
 		const source = sourceCategories[category]?.[name];
-		if (!source || hasSpecFlag(source) || findName(ns, own, name) !== undefined) {
+		if (!source || closesKeywords(source) || findName(ns, own, name) !== undefined) {
 			continue;
 		}
 		const decided: AttributeEntry = { ...source };
@@ -690,11 +699,11 @@ export function handWrittenExperimentalThatBCDHas(
 					inherited[field] = entry[field];
 				}
 			}
-			if (hasSpecFlag(entry)) {
+			if (closesKeywords(entry)) {
 				continue;
 			}
 			// An own entry that a specification flags keeps the category's keywords as written (`applyToElement`)
-			const keptAsWritten = !!ownEntry && hasSpecFlag(ownEntry);
+			const keptAsWritten = !!ownEntry && closesKeywords(ownEntry);
 			const nodes = keywordNodesOf(bcd, ns, node, name);
 			for (const keyword of KEYWORD_FIELDS.flatMap(field => inherited[field] ?? [])) {
 				const key = `${category}[${name}=${keyword}]`;

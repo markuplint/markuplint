@@ -888,3 +888,17 @@ describe('applyBCD: a flag of a specification, read apart from the flags of BCD'
 		expect(handWrittenExperimentalThatBCDHas(specs, categories, keywordBCD)).toStrictEqual([]);
 	});
 });
+
+test('the keywords of an attribute that a specification deprecates some values of are decided by BCD', () => {
+	const keywordBCD: BCDNode = {
+		html: { elements: { e: feature({}, { x: feature({}, { k: feature() }) }) }, global_attributes: {} },
+	};
+	const specs: ElementLike[] = [
+		{ name: 'e', attributes: { x: { deprecatedWhen: "[x='old']", experimentalValues: ['k', 'n'] } } },
+	];
+	expect(applyBCD(specs, {}, keywordBCD).specs[0]?.attributes?.x).toStrictEqual({
+		deprecatedWhen: "[x='old']",
+		experimentalValues: ['n'],
+	});
+	expect(handWrittenExperimentalThatBCDHas(specs, {}, keywordBCD)).toStrictEqual(['e[x=k]']);
+});
