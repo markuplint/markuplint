@@ -1665,6 +1665,18 @@ export interface AttributeJSON {
    */
   deprecatedWhen?: AttributeCondition;
   /**
+   * The keywords that are experimental as the whole value of the attribute, compared ASCII case-insensitively (an enumerated attribute): the keywords that a proposal adds to an attribute that is not experimental itself. `experimental: true` is the flag of the attribute itself.
+   *
+   * @minItems 1
+   */
+  experimentalValues?: [string, ...string[]];
+  /**
+   * The keywords that are experimental as a token of the value, a set of tokens separated by ASCII whitespace, compared ASCII case-insensitively: the keywords that a proposal adds to an attribute that is not experimental itself. `experimental: true` is the flag of the attribute itself.
+   *
+   * @minItems 1
+   */
+  experimentalTokens?: [string, ...string[]];
+  /**
    * Obsolete: removed from the specification and must not be used by authors.
    */
   obsolete?: true;

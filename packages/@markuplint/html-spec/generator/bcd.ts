@@ -89,7 +89,19 @@ export type FlagFields = {
 /**
  * An attribute of an element or of a global attribute category, as the sources write it.
  */
-export type AttributeEntry = FlagFields & { [key: string]: unknown };
+export type AttributeEntry = FlagFields & {
+	/**
+	 * The keywords that are experimental as the whole value while the attribute is not (hand-written: the markup of a
+	 * proposal; {@link resolveKeywords}). Not a flag of the attribute, so `hasSpecFlag` does not count it.
+	 */
+	experimentalValues?: readonly string[];
+	/**
+	 * The keywords that are experimental as a token of the value, a set of space-separated tokens, while the attribute
+	 * is not; as `experimentalValues` otherwise.
+	 */
+	experimentalTokens?: readonly string[];
+	[key: string]: unknown;
+};
 
 /**
  * The global attribute categories (`#HTMLGlobalAttrs`, ...) that elements select from, by category name and attribute
@@ -315,6 +327,60 @@ function selectedAttributes(el: ElementLike, categories: Categories) {
 }
 
 /**
+ * Decides the experimental keywords of an attribute (`experimentalValues`, `experimentalTokens`), which the sources
+ * write by hand for the markup of a proposal: a keyword that BCD lacks stays, one that BCD marks experimental stays,
+ * and one that BCD has without that mark is taken out. Only BCD's `experimental` is read: the fields say nothing else
+ * of a keyword. BCD keys the keyword beneath the feature of the attribute (`html.elements.link.rel.preload`,
+ * `html.elements.script.type.importmap`); a keyword that BCD keys otherwise (`input.type_color`,
+ * `a.target.unfencedTop` for `_unfencedTop`) is not found there and stays as written. A keyword taken out here is also
+ * named by {@link handWrittenExperimentalThatBCDHas}, so the source is cleaned up.
+ *
+ * @param entry - The attribute, changed in place
+ * @param node - BCD's feature of the attribute
+ */
+function resolveKeywords(entry: AttributeEntry, node: BCDNode | undefined) {
+	for (const field of KEYWORD_FIELDS) {
+		const keywords = entry[field];
+		if (!keywords) {
+			continue;
+		}
+		const kept = keywords.filter(keyword => !shippedByBCD(node, keyword));
+		if (kept.length > 0) {
+			entry[field] = kept;
+		} else {
+			delete entry[field];
+		}
+	}
+}
+
+const KEYWORD_FIELDS = ['experimentalValues', 'experimentalTokens'] as const;
+
+/**
+ * @returns BCD's feature of the attribute for the element: beneath the element when BCD has it there, else the global
+ *   attribute of the namespace (the path of {@link lookupAttributeStatus})
+ */
+function attributeNodeOf(bcd: BCDNode, ns: BCDNamespace, element: BCDNode | undefined, name: string) {
+	const key = toBCDKey(name);
+	const own = attrChild(element, ns, key);
+	return own?.__compat ? own : attrChild(child(child(bcd, ns), 'global_attributes'), ns, key);
+}
+
+/**
+ * @returns Whether BCD has the keyword beneath the feature of the attribute without marking it experimental
+ */
+function shippedByBCD(node: BCDNode | undefined, keyword: string) {
+	const status = readStatus(child(node, keyword));
+	return !!status && !status.experimental;
+}
+
+/**
+ * @returns The keywords of the entry that {@link resolveKeywords} takes out
+ */
+function keywordsBCDShips(entry: AttributeEntry, node: BCDNode | undefined) {
+	return KEYWORD_FIELDS.flatMap(field => entry[field] ?? []).filter(keyword => shippedByBCD(node, keyword));
+}
+
+/**
  * @returns `given`: the flags that BCD gave to the entries of the categories, as `<category>|<name>|<flag>` (an element
  *   that BCD flags differently has to be able to take them back); `added`: the names that it added to a category, by
  *   category (an element that selects the category by a list of names has to take them).
@@ -346,7 +412,9 @@ function applyToCategories(categories: Categories, bcd: BCDNode) {
 			known[ns].add(name);
 			const attrs = globals.get(ns);
 			const key = findName(ns, attrs?.keys() ?? [], name);
-			const flags = resolveFlags(entry, readStatus(key === undefined ? undefined : attrs?.get(key)));
+			const attrNode = key === undefined ? undefined : attrs?.get(key);
+			resolveKeywords(entry, attrNode);
+			const flags = resolveFlags(entry, readStatus(attrNode));
 			for (const flag of FLAGS) {
 				if (flags[flag] && entry[flag] !== true) {
 					given.add(`${category}|${name}|${flag}`);
@@ -374,6 +442,7 @@ function applyToCategories(categories: Categories, bcd: BCDNode) {
 function applyToElement(
 	el: ElementLike,
 	categories: Categories,
+	sourceCategories: Readonly<Categories>,
 	given: ReadonlySet<string>,
 	added: ReadonlyMap<string, readonly string[]>,
 	bcd: BCDNode,
@@ -398,17 +467,43 @@ function applyToElement(
 	for (const [name, entry] of Object.entries(attributes)) {
 		if (!obsolete) {
 			setFlags(entry, resolveFlags(entry, lookupAttributeStatus(bcd, ns, localName, name)));
+			// An obsolete element takes nothing from BCD (module comment), its keywords included.
+			resolveKeywords(entry, attributeNodeOf(bcd, ns, node, name));
 		}
 	}
 
-	if (obsolete || !node) {
+	if (obsolete) {
+		return;
+	}
+
+	// The keywords of a category's attribute are decided for each element that selects it, as those of its own
+	// attributes are: what BCD says beneath the element is more specific than the global attribute, and a category
+	// that is no namespace's global attributes (`#HTMLLinkAndFetchingAttrs`) is read only here.
+	const own = Object.keys(attributes);
+	for (const [name, { entry, category }] of selected) {
+		const source = sourceCategories[category]?.[name];
+		if (!source || findName(ns, own, name) !== undefined) {
+			continue;
+		}
+		const decided: AttributeEntry = { ...source };
+		resolveKeywords(decided, attributeNodeOf(bcd, ns, node, name));
+		for (const field of KEYWORD_FIELDS) {
+			if (!source[field] || (decided[field] ?? []).join(' ') === (entry[field] ?? []).join(' ')) {
+				continue;
+			}
+			// An empty list overrides the category's: no keyword of it is experimental on this element.
+			attributes[name] = { ...attributes[name], [field]: decided[field] ?? [] };
+		}
+	}
+
+	if (!node) {
 		return;
 	}
 
 	for (const key of Object.keys(node)) {
 		const name = fromBCDKey(key);
 		const attr = child(node, key);
-		if (name === null || !attr?.__compat || findName(ns, Object.keys(attributes), name) !== undefined) {
+		if (name === null || !attr?.__compat || findName(ns, own, name) !== undefined) {
 			continue;
 		}
 		const status = readStatus(attr);
@@ -434,7 +529,8 @@ function applyToElement(
 				}
 			}
 			if (Object.keys(override).length > 0) {
-				attributes[selectedName] = override;
+				// Merged with the override of the keywords above
+				attributes[selectedName] = { ...attributes[selectedName], ...override };
 			}
 		} else {
 			attributes[name] = { ...status, nonStandard: true };
@@ -457,7 +553,7 @@ export function applyBCD<T extends ElementLike>(specs: readonly T[], categories:
 	const { given, added } = applyToCategories(copiedCategories, bcd);
 	const copiedSpecs = structuredClone(specs) as T[];
 	for (const el of copiedSpecs) {
-		applyToElement(el, copiedCategories, given, added, bcd);
+		applyToElement(el, copiedCategories, categories, given, added, bcd);
 	}
 	return { specs: copiedSpecs, globalAttrs: copiedCategories };
 }
@@ -483,7 +579,12 @@ export function applyBCD<T extends ElementLike>(specs: readonly T[], categories:
  * @param specs - The element specs as the sources write them
  * @param categories - The global attribute categories as the sources write them
  * @param bcd - The root of the BCD tree
- * @returns `<element>`, `<element>[<attribute>]` or `<category>[<attribute>]`, sorted
+ * A keyword of `experimentalValues` / `experimentalTokens` that BCD has without marking it experimental, which
+ * {@link resolveKeywords} leaves out of the data, is named too (`<element>[<attribute>=<keyword>]`), so that it is taken
+ * out of the source. It is looked up beneath the element's attribute (or the global attribute), and beneath the global
+ * attribute for an entry of a category.
+ *
+ * @returns `<element>`, `<element>[<attribute>]`, `<category>[<attribute>]` or either with `=<keyword>`, sorted
  */
 export function handWrittenExperimentalThatBCDHas(
 	specs: readonly ElementLike[],
@@ -500,8 +601,12 @@ export function handWrittenExperimentalThatBCDHas(
 		}
 		const globals = child(child(bcd, ns), 'global_attributes');
 		for (const [name, entry] of Object.entries(attrs)) {
-			if (handWritten(entry) && readStatus(attrChild(globals, ns, toBCDKey(name)))) {
+			const node = attrChild(globals, ns, toBCDKey(name));
+			if (handWritten(entry) && readStatus(node)) {
 				found.add(`${category}[${name}]`);
+			}
+			for (const keyword of keywordsBCDShips(entry, node)) {
+				found.add(`${category}[${name}=${keyword}]`);
 			}
 		}
 	}
@@ -519,6 +624,14 @@ export function handWrittenExperimentalThatBCDHas(
 			if (handWritten(entry) && lookupAttributeStatus(bcd, ns, localName, name)) {
 				found.add(`${el.name}[${name}]`);
 			}
+			const key = toBCDKey(name);
+			const ownNode = attrChild(node, ns, key);
+			const attrNode = ownNode?.__compat
+				? ownNode
+				: attrChild(child(child(bcd, ns), 'global_attributes'), ns, key);
+			for (const keyword of keywordsBCDShips(entry, attrNode)) {
+				found.add(`${el.name}[${name}=${keyword}]`);
+			}
 		}
 		for (const [name, { entry, category }] of selectedAttributes(el, categories)) {
 			// An attribute of the element itself shadows the entry of the category for this element.
@@ -527,6 +640,9 @@ export function handWrittenExperimentalThatBCDHas(
 			}
 			if (handWritten(entry) && readStatus(attrChild(node, ns, toBCDKey(name)))) {
 				found.add(`${category}[${name}]`);
+			}
+			for (const keyword of keywordsBCDShips(entry, attributeNodeOf(bcd, ns, node, name))) {
+				found.add(`${category}[${name}=${keyword}]`);
 			}
 		}
 	}

@@ -500,3 +500,224 @@ test('[no-experimental-features-028] a prop of a component that its `as` attribu
 	expect((await mlRuleTest(rule, '<iframe credentialless></iframe>', config)).violations.length).toBe(1);
 	expect((await mlRuleTest(rule, '<Frame credentialless as="iframe"></Frame>', config)).violations).toStrictEqual([]);
 });
+
+// The bundled spec data has no attribute with `experimentalValues` / `experimentalTokens`: the fixture says why.
+const valueSpecs = { '.*': fileURLToPath(new URL('value-flagged-fixture.mjs', import.meta.url)) };
+
+describe('a value that the spec flags experimental', () => {
+	test('[no-experimental-features-029] a value that experimentalValues lists is reported at the value', async () => {
+		const { violations } = await mlRuleTest(rule, '<math><mi mode="b">x</mi></math>', {
+			rule: true,
+			specs: valueSpecs,
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 17,
+				raw: 'b',
+				message: 'The "b" value is experimental',
+			},
+		]);
+	});
+
+	test('[no-experimental-features-030] a value that experimentalValues does not list is not reported', async () => {
+		const { violations } = await mlRuleTest(rule, '<math><mi mode="a">x</mi></math>', {
+			rule: true,
+			specs: valueSpecs,
+		});
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-experimental-features-031] an attribute that is experimental itself is reported once, not again for its value', async () => {
+		const { violations } = await mlRuleTest(rule, '<math><mi flag="x">x</mi></math>', {
+			rule: true,
+			specs: valueSpecs,
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 11,
+				raw: 'flag',
+				message: 'The "flag" attribute is experimental',
+			},
+		]);
+	});
+
+	test('[no-experimental-features-032] ignoreFeatures of the attribute ignores its value too', async () => {
+		const { violations } = await mlRuleTest(rule, '<math><mi mode="b">x</mi></math>', {
+			rule: { options: { ignoreFeatures: ['mi[mode]'] } },
+			specs: valueSpecs,
+		});
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-experimental-features-033] experimentalValues does not judge an attribute whose value is code that is not a literal', async () => {
+		const { violations } = await mlRuleTest(rule, '<math><mi mode={b}>x</mi></math>', {
+			rule: true,
+			specs: valueSpecs,
+			parser: { '.*': '@markuplint/jsx-parser' },
+		});
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-experimental-features-034] a token that experimentalTokens lists is reported at the token, ASCII case-insensitively', async () => {
+		const { violations } = await mlRuleTest(rule, '<math><mi tokens="old NEW\r\n  new">x</mi></math>', {
+			rule: true,
+			specs: valueSpecs,
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 23,
+				raw: 'NEW',
+				message: 'The "NEW" value is experimental',
+			},
+			{
+				severity: 'warning',
+				line: 2,
+				col: 3,
+				raw: 'new',
+				message: 'The "new" value is experimental',
+			},
+		]);
+	});
+
+	test('[no-experimental-features-035] a value written with a character reference is reported where it is written', async () => {
+		const { violations } = await mlRuleTest(rule, '<math><mi mode="&#98;">x</mi></math>', {
+			rule: true,
+			specs: valueSpecs,
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 17,
+				raw: '&#98;',
+				message: 'The "b" value is experimental',
+			},
+		]);
+	});
+
+	test('[no-experimental-features-036] a literal of JSX is judged by its value and reported at the value that is written', async () => {
+		const parser = { '.*': '@markuplint/jsx-parser' };
+		const single = await mlRuleTest(rule, '<math><mi mode={"b"}>x</mi></math>', {
+			rule: true,
+			specs: valueSpecs,
+			parser,
+		});
+		expect(single.violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 17,
+				raw: '"b"',
+				message: 'The "b" value is experimental',
+			},
+		]);
+		const tokens = await mlRuleTest(rule, '<math><mi tokens={"old new"}>x</mi></math>', {
+			rule: true,
+			specs: valueSpecs,
+			parser,
+		});
+		expect(tokens.violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 19,
+				raw: '"old new"',
+				message: 'The "new" value is experimental',
+			},
+		]);
+	});
+
+	test.each(['b c', ' b', 'B '])(
+		'[no-experimental-features-037] experimentalValues compares the whole value: %j only contains the keyword and is not reported',
+		async value => {
+			const { violations } = await mlRuleTest(rule, `<math><mi mode="${value}">x</mi></math>`, {
+				rule: true,
+				specs: valueSpecs,
+			});
+			expect(violations).toStrictEqual([]);
+		},
+	);
+
+	test('[no-experimental-features-038] experimentalValues compares the whole value ASCII case-insensitively', async () => {
+		const { violations } = await mlRuleTest(rule, '<math><mi mode="B">x</mi></math>', {
+			rule: true,
+			specs: valueSpecs,
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 17,
+				raw: 'B',
+				message: 'The "B" value is experimental',
+			},
+		]);
+	});
+
+	test('[no-experimental-features-039] an attribute with no value or an empty value is not reported', async () => {
+		for (const markup of ['<math><mi mode>x</mi></math>', '<math><mi mode="" tokens="">x</mi></math>']) {
+			expect((await mlRuleTest(rule, markup, { rule: true, specs: valueSpecs })).violations).toStrictEqual([]);
+		}
+	});
+
+	test('[no-experimental-features-040] a value of an experimental element is reported as the element is', async () => {
+		const { violations } = await mlRuleTest(rule, '<math><mo mode="b">x</mo></math>', {
+			rule: true,
+			specs: valueSpecs,
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 7,
+				raw: '<mo mode="b">',
+				message: 'The "mo" element is experimental',
+			},
+			{
+				severity: 'warning',
+				line: 1,
+				col: 17,
+				raw: 'b',
+				message: 'The "b" value is experimental',
+			},
+		]);
+	});
+
+	test('[no-experimental-features-041] a keyword that an extended spec adds to an attribute of the bundled spec is reported', async () => {
+		const { violations } = await mlRuleTest(rule, '<link rel="stylesheet messages" href="a.css">', {
+			rule: true,
+			specs: valueSpecs,
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 23,
+				raw: 'messages',
+				message: 'The "messages" value is experimental',
+			},
+		]);
+	});
+
+	test('[no-experimental-features-042] a value of one token that both lists have is reported once', async () => {
+		const { violations } = await mlRuleTest(rule, '<math><mi both="b">x</mi></math>', {
+			rule: true,
+			specs: valueSpecs,
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 17,
+				raw: 'b',
+				message: 'The "b" value is experimental',
+			},
+		]);
+	});
+});

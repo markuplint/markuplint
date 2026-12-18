@@ -211,6 +211,27 @@ fs.writeFileSync(
 						description:
 							'Deprecated for the elements that one of the selectors matches, as the "obsolete but conforming" features of the HTML Standard are: they depend on the value of the attribute or on another attribute. `deprecated: true` is the unconditional one.',
 					},
+					// The keywords that a proposal adds to an attribute that is not experimental itself (`messages` of
+					// `rel` of `link`): the value, or a token of the value, that is one of them is experimental. Keywords,
+					// not selectors as `deprecatedWhen` has: the report names the keyword, and BCD's status of the keyword
+					// (keyed beneath the attribute, `html.elements.link.rel.preload`) decides once BCD has it
+					// (`@markuplint/html-spec`, `generator/bcd.ts`). Lowercase and without whitespace, as they are
+					// compared with the value folded to ASCII lowercase and looked up as BCD keys.
+					// `experimental: true` is the flag of the attribute itself.
+					experimentalValues: {
+						type: 'array',
+						minItems: 1,
+						items: { type: 'string', pattern: '^[^A-Z\\t\\n\\f\\r ]+$' },
+						description:
+							'The keywords that are experimental as the whole value of the attribute, compared ASCII case-insensitively (an enumerated attribute): the keywords that a proposal adds to an attribute that is not experimental itself. `experimental: true` is the flag of the attribute itself.',
+					},
+					experimentalTokens: {
+						type: 'array',
+						minItems: 1,
+						items: { type: 'string', pattern: '^[^A-Z\\t\\n\\f\\r ]+$' },
+						description:
+							'The keywords that are experimental as a token of the value, a set of tokens separated by ASCII whitespace, compared ASCII case-insensitively: the keywords that a proposal adds to an attribute that is not experimental itself. `experimental: true` is the flag of the attribute itself.',
+					},
 					// `const: true`: a flag is written when it holds, never as `false`.
 					// What the HTML Standard lists as non-conforming (obsolete.html §16.2), which `deprecated`
 					// does not say: the attribute "must not be used by authors".

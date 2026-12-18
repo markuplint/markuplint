@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import type { BCDNode, Categories, ElementLike } from './bcd.ts';
+import type { AttributeEntry, BCDNode, Categories, ElementLike } from './bcd.ts';
 
 import {
 	applyBCD,
@@ -586,5 +586,167 @@ describe('handWrittenExperimentalThatBCDHas', () => {
 		],
 	])('passes %s, to which applyBCD gives no flag of BCD', (_, specs, categories) => {
 		expect(handWrittenExperimentalThatBCDHas(specs, categories as Categories, bcd)).toStrictEqual([]);
+	});
+});
+
+describe('applyBCD: the experimental keywords of an attribute', () => {
+	const keywordBCD: BCDNode = {
+		html: {
+			elements: {
+				link: feature(
+					{},
+					{
+						rel: feature(
+							{},
+							{
+								preload: feature(),
+								prefetch: feature({ experimental: true }),
+								dns: feature({ deprecated: true, standard_track: false }),
+							},
+						),
+					},
+				),
+				div: feature(),
+				span: feature({}, { dir: feature({}, { rtl: feature({ experimental: true }) }) }),
+			},
+			global_attributes: { dir: feature({}, { auto: feature(), rtl: feature() }) },
+		},
+	};
+
+	test.each<[string, ElementLike, string, AttributeEntry]>([
+		[
+			"keeps a keyword that BCD lacks, keeps one that BCD marks experimental, and takes out one that BCD has as shipped, beneath the element's attribute",
+			{ name: 'link', attributes: { rel: { experimentalTokens: ['messages', 'prefetch', 'preload'] } } },
+			'rel',
+			{ experimentalTokens: ['messages', 'prefetch'] },
+		],
+		[
+			'takes out a keyword that BCD has deprecated or off the standards track but not experimental',
+			{ name: 'link', attributes: { rel: { experimentalTokens: ['dns', 'messages'] } } },
+			'rel',
+			{ experimentalTokens: ['messages'] },
+		],
+		[
+			'takes the field out when no keyword is left',
+			{ name: 'link', attributes: { rel: { experimentalValues: ['preload'] } } },
+			'rel',
+			{},
+		],
+		[
+			'reads the global attribute when BCD has no feature of the attribute beneath the element',
+			{ name: 'div', attributes: { dir: { experimentalValues: ['auto', 'new'] } } },
+			'dir',
+			{ experimentalValues: ['new'] },
+		],
+		[
+			'reads the feature beneath the element before the global attribute',
+			{ name: 'span', attributes: { dir: { experimentalValues: ['auto', 'rtl'] } } },
+			'dir',
+			{ experimentalValues: ['auto', 'rtl'] },
+		],
+		[
+			'keeps every keyword when BCD has neither the element nor the attribute',
+			{ name: 'unknown', attributes: { foo: { experimentalValues: ['a', 'b'] } } },
+			'foo',
+			{ experimentalValues: ['a', 'b'] },
+		],
+		[
+			'keeps the keywords of an attribute of an obsolete element, which takes nothing from BCD',
+			{ name: 'link', obsolete: true, attributes: { rel: { experimentalTokens: ['preload'] } } },
+			'rel',
+			{ experimentalTokens: ['preload'] },
+		],
+	])('%s', (_, el, attr, expected) => {
+		expect(applyBCD([el], {}, keywordBCD).specs[0]?.attributes?.[attr]).toStrictEqual(expected);
+	});
+
+	test('reads the global attribute for an entry of a category', () => {
+		const { globalAttrs } = applyBCD(
+			[],
+			{ '#HTMLGlobalAttrs': { dir: { experimentalValues: ['auto', 'new'] } } },
+			keywordBCD,
+		);
+		expect(globalAttrs['#HTMLGlobalAttrs']?.dir).toStrictEqual({ experimentalValues: ['new'] });
+	});
+});
+
+test('handWrittenExperimentalThatBCDHas names a keyword that BCD has without marking it experimental', () => {
+	const keywordBCD: BCDNode = {
+		html: {
+			elements: {
+				link: feature(
+					{},
+					{ rel: feature({}, { preload: feature(), prefetch: feature({ experimental: true }) }) },
+				),
+				div: feature(),
+			},
+			global_attributes: { dir: feature({}, { auto: feature() }) },
+		},
+	};
+	const specs: ElementLike[] = [
+		{ name: 'link', attributes: { rel: { experimentalTokens: ['messages', 'prefetch', 'preload'] } } },
+		{ name: 'div', attributes: { dir: { experimentalValues: ['auto'] } } },
+	];
+	const categories = { '#HTMLGlobalAttrs': { dir: { experimentalValues: ['auto', 'new'] } } };
+	expect(handWrittenExperimentalThatBCDHas(specs, categories, keywordBCD)).toStrictEqual([
+		'#HTMLGlobalAttrs[dir=auto]',
+		'div[dir=auto]',
+		'link[rel=preload]',
+	]);
+});
+
+describe('applyBCD: the experimental keywords of a category, for each element that selects it', () => {
+	const keywordBCD: BCDNode = {
+		html: {
+			elements: {
+				a: feature({}, { rel: feature({}, { foo: feature() }) }),
+				span: feature({}, { dir: feature({ experimental: true }, { new: feature() }) }),
+				div: feature(),
+			},
+			global_attributes: { dir: feature({}, { new: feature({ experimental: true }) }) },
+		},
+	};
+
+	test("a category that is no namespace's global attributes is decided beneath the element", () => {
+		const result = applyBCD(
+			[
+				{ name: 'a', globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['rel'] } },
+				{ name: 'link', globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['rel'] } },
+			],
+			{ '#HTMLLinkAndFetchingAttrs': { rel: { experimentalTokens: ['foo', 'bar'] } } },
+			keywordBCD,
+		);
+		expect(result.specs.map((el: ElementLike) => el.attributes)).toStrictEqual([
+			{ rel: { experimentalTokens: ['bar'] } },
+			{},
+		]);
+		expect(result.globalAttrs['#HTMLLinkAndFetchingAttrs']?.rel).toStrictEqual({
+			experimentalTokens: ['foo', 'bar'],
+		});
+	});
+
+	test("what BCD says beneath the element decides over the global attribute, merged with the element's flags", () => {
+		const result = applyBCD(
+			[
+				{ name: 'span', globalAttrs: { '#HTMLGlobalAttrs': ['dir'] } },
+				{ name: 'div', globalAttrs: { '#HTMLGlobalAttrs': ['dir'] } },
+			],
+			{ '#HTMLGlobalAttrs': { dir: { experimentalValues: ['new'] } } },
+			keywordBCD,
+		);
+		expect(result.specs.map((el: ElementLike) => el.attributes)).toStrictEqual([
+			{ dir: { experimentalValues: [], experimental: true } },
+			{},
+		]);
+	});
+
+	test('handWrittenExperimentalThatBCDHas names the keyword that BCD has beneath an element that selects the category', () => {
+		expect(
+			handWrittenExperimentalThatBCDHas(
+				[{ name: 'a', globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['rel'] } }],
+				{ '#HTMLLinkAndFetchingAttrs': { rel: { experimentalTokens: ['foo', 'bar'] } } },
+				keywordBCD,
+			),
+		).toStrictEqual(['#HTMLLinkAndFetchingAttrs[rel=foo]']);
 	});
 });

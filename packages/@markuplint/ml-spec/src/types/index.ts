@@ -441,6 +441,8 @@ export type Attribute = {
 	// deprecated = discouraged but still defined; nonStandard = never standard.
 	// `deprecatedWhen` (in `AttributeJSON`) is `deprecated` for the elements that one of its selectors matches: the
 	// HTML Standard's "obsolete but conforming" features depend on the value or on another attribute.
+	// `experimentalValues` and `experimentalTokens` (in `AttributeJSON`) are the keywords of the value, or of a token of
+	// it, that are `experimental`: the ones that a proposal adds to an attribute that is not experimental itself.
 	readonly experimental?: boolean;
 	readonly obsolete?: true;
 	readonly deprecated?: boolean;
