@@ -60,7 +60,8 @@ export function getElementSpecificName(
 		case 'button': {
 			return handleButton(el, resolver, visited, computeFn, inLabelledbyTraversal);
 		}
-		case 'fieldset': {
+		case 'fieldset':
+		case 'toolbar': {
 			return handleFieldset(el, resolver, visited, computeFn, inLabelledbyTraversal);
 		}
 		case 'table': {
@@ -270,9 +271,13 @@ function handleButton(
 }
 
 /**
- * HTML-AAM §3.5.40 (fieldset).
+ * HTML-AAM §3.5.40 (fieldset), and the `toolbar` element of the proposal that whatwg/html#12255 tracks, which is named
+ * as the `fieldset` is: the scan of the `legend` children is the one of `fieldset`, and a legend that is not the first
+ * child is reported by `permitted-contents` already.
  * Name sources: legend (content) → title.
  * @see https://www.w3.org/TR/html-aam/#el-fieldset
+ * @see https://open-ui.org/components/toolbar.explainer/#naming
+ * > The first child legend, if present, will be used for calculating the accessible name of the toolbar.
  */
 function handleFieldset(
 	el: AccnameElement,
