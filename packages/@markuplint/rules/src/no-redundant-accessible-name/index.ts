@@ -3,7 +3,7 @@ import type { PlainData } from '@markuplint/ml-config';
 import type { Element, RuleConfigValue, Document } from '@markuplint/ml-core';
 import type { ComputedRole } from '@markuplint/ml-spec';
 
-import { createRule, expandConditionalBlocks, getComputedRole } from '@markuplint/ml-core';
+import { createRule, expandConditionalBlocks, getComputedRole, mayBeAbsentWith } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION, isExposed } from '@markuplint/ml-spec';
 import { hasText, splitOnAsciiWhitespace } from '@markuplint/shared';
 
@@ -171,7 +171,7 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 
 	// 7. legend — fieldset, and toolbar (the first child legend names it: https://open-ui.org/components/toolbar.explainer/#naming)
 	// (direct child only, in any branch of a conditional block)
-	if (el.matches('fieldset, toolbar') && hasChildWithText(el, 'legend')) {
+	if (el.matches('fieldset, toolbar') && hasFirstLegendWithText(el)) {
 		sources.push({ label: 'legend' });
 	}
 
@@ -197,6 +197,33 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	}
 
 	return sources;
+}
+
+/**
+ * Whether the first child `legend` has a text: HTML-AAM names a `fieldset` from the first `legend` child, and the
+ * explainer of `toolbar` from the first child `legend`. A later `legend` is read only where a conditional block may
+ * leave the earlier one out, as `findChildrenByLocalName` of `@markuplint/ml-spec` reads it.
+ *
+ * @see https://www.w3.org/TR/html-aam/#fieldset-element-accessible-name-computation
+ * > use the subtree of the first such element.
+ * @see https://open-ui.org/components/toolbar.explainer/#naming
+ * > The first child legend, if present, will be used for calculating the accessible name of the toolbar.
+ */
+function hasFirstLegendWithText<V extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<V, O>,
+): boolean {
+	const earlier: Element<V, O>[] = [];
+	for (const child of expandConditionalBlocks(el.childNodes)) {
+		if (!child.is(child.ELEMENT_NODE) || child.localName !== 'legend') {
+			continue;
+		}
+		if (earlier.every(other => mayBeAbsentWith(other, child)) && hasText(textContentOfEveryBranch(child))) {
+			return true;
+		}
+		earlier.push(child);
+	}
+	return false;
 }
 
 function hasChildWithText<V extends RuleConfigValue, O extends PlainData>(

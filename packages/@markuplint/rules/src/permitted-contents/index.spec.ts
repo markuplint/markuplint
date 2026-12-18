@@ -5033,3 +5033,102 @@ test.each([
 		]);
 	},
 );
+
+const POSTER_IMG = '<img alt="x" src="a" width="1" height="1">';
+
+test.each([
+	`<div><video src="a.mp4"><poster>${POSTER_IMG}</poster></video></div>`,
+	`<div><video><source src="a.mp4"><track src="t.vtt"><poster>${POSTER_IMG}</poster><p>fallback</p></video></div>`,
+	`<div><video src="a.mp4"><track src="t.vtt"><poster><picture><source srcset="a">${POSTER_IMG}</picture></poster></video></div>`,
+	`<div><video src="a.mp4"><poster><script></script>${POSTER_IMG}<template></template></poster></video></div>`,
+	`<div><video src="a.mp4"><poster><!-- c -->${POSTER_IMG}</poster></video></div>`,
+	`<span><video src="a.mp4"><poster>${POSTER_IMG}</poster></video></span>`,
+])(
+	'[permitted-contents-333] the video element takes one poster element after its tracks, which holds one img or one picture: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	['<div><video src="a.mp4"><poster></poster></video></div>', 25, 'Require an element. (Need "img")', '<poster>'],
+	[
+		`<div><video src="a.mp4"><poster>${POSTER_IMG}${POSTER_IMG}</poster></video></div>`,
+		75,
+		'The "img" element is not allowed in the "poster" element in this context',
+		POSTER_IMG,
+	],
+	[
+		`<div><video src="a.mp4"><poster>${POSTER_IMG}<picture>${POSTER_IMG}</picture></poster></video></div>`,
+		75,
+		'The "picture" element is not allowed in the "poster" element in this context',
+		'<picture>',
+	],
+	[
+		`<div><video src="a.mp4"><poster>${POSTER_IMG}</poster><poster>${POSTER_IMG}</poster></video></div>`,
+		84,
+		'The "poster" element is not allowed in the "div" element through the transparent model in this context',
+		'<poster>',
+	],
+	[
+		`<div><video src="a.mp4"><p>fallback</p><poster>${POSTER_IMG}</poster></video></div>`,
+		40,
+		'The "poster" element is not allowed in the "div" element through the transparent model in this context',
+		'<poster>',
+	],
+	[
+		`<div><video src="a.mp4"><poster>${POSTER_IMG}</poster><track src="t.vtt"></video></div>`,
+		84,
+		'The "track" element is not allowed in the "div" element through the transparent model in this context',
+		'<track src="t.vtt">',
+	],
+	[
+		`<div><audio src="a.mp4"><poster>${POSTER_IMG}</poster></audio></div>`,
+		25,
+		'The "poster" element is not allowed in the "div" element through the transparent model in this context',
+		'<poster>',
+	],
+	[
+		`<div><video><poster>${POSTER_IMG}</poster><source src="a"></video></div>`,
+		72,
+		'The "source" element is not allowed in the "div" element through the transparent model in this context',
+		'<source src="a">',
+	],
+	[
+		`<div><video src="a"><track src="t"><poster>${POSTER_IMG}</poster><track src="u"></video></div>`,
+		95,
+		'The "track" element is not allowed in the "div" element through the transparent model in this context',
+		'<track src="u">',
+	],
+	[
+		`<div><video src="a"><poster>${POSTER_IMG}<source srcset="a"></poster></video></div>`,
+		71,
+		'The "source" element is not allowed in the "poster" element in this context',
+		'<source srcset="a">',
+	],
+	[
+		'<div><video src="a"><poster><picture><source srcset="a"></picture></poster></video></div>',
+		29,
+		'Require an element. (Need "img")',
+		'<picture>',
+	],
+	[
+		`<div><video src="a.mp4"><poster>text${POSTER_IMG}</poster></video></div>`,
+		25,
+		'Require an element. (Need "img")',
+		'<poster>',
+	],
+	[
+		`<div><poster>${POSTER_IMG}</poster></div>`,
+		6,
+		'The "poster" element is not allowed in the "div" element in this context',
+		'<poster>',
+	],
+])(
+	'[permitted-contents-334] the poster element is a child of video only, once and after the tracks, and holds exactly one img or picture: %s',
+	async (html, col, message, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);

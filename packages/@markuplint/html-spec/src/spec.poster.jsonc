@@ -1,0 +1,45 @@
+// https://whatpr.org/html/12585/media.html#the-poster-element
+{
+	// @see https://github.com/whatwg/html/issues/10378
+	// @see https://github.com/whatwg/html/pull/12585
+	// The pull request is open (2026-12) and no published specification defines the element yet: its preview above is
+	// the only definition (it moves to the HTML Standard's own page once the pull request merges), so the element is
+	// experimental by this source, as BCD has no entry for it (Data precedence in
+	// `packages/@markuplint/html-spec/CLAUDE.md`). It is not `nonStandard`: it is a change to the HTML Standard itself,
+	// not a Community Group report.
+	"experimental": true,
+	"contentModel": {
+		"contents": [
+			{
+				// @see https://whatpr.org/html/12585/media.html#the-poster-element
+				// > One img element, or one picture element, optionally intermixed with script-supporting elements.
+				"zeroOrMore": ":model(script-supporting)"
+			},
+			{
+				"choice": [[{ "require": "img" }], [{ "require": "picture" }]]
+			},
+			{
+				"zeroOrMore": ":model(script-supporting)"
+			}
+		]
+	},
+	"globalAttrs": {
+		"#HTMLGlobalAttrs": true,
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true
+	},
+	"attributes": {},
+	// @see https://whatpr.org/html/12585/media.html#the-poster-element
+	// > It does not represent anything on its own.
+	// The draft points its accessibility considerations at html-aria#el-poster and html-aam#el-poster, which are
+	// placeholders (the issues w3c/html-aria#608 and w3c/html-aam#618 are open), so the data restricts neither the
+	// roles (`permittedRoles: true`) nor the ARIA properties (`properties.global`): none is reported (report less on
+	// what no specification says yet).
+	"aria": {
+		"implicitRole": false,
+		"permittedRoles": true,
+		"properties": {
+			"global": true
+		}
+	}
+}

@@ -54,6 +54,17 @@ describe('parseSpecUrl', () => {
 		expect(parseSpecUrl('https://open-ui.org/components')).toBeNull();
 		expect(parseSpecUrl('https://open-ui.org/components/accordion.research')).not.toBeNull();
 	});
+
+	test('[collect-058] watches the preview of a pull request to the HTML Standard at `/html/<n>/`, and no other path of the host', () => {
+		expect(parseSpecUrl('https://whatpr.org/html/12585/media.html#the-poster-element')).toMatchObject({
+			page: 'https://whatpr.org/html/12585/media.html',
+			fragment: 'the-poster-element',
+		});
+		expect(parseSpecUrl('https://whatpr.org/dom/1/index.html')).toBeNull();
+		expect(parseSpecUrl('https://whatpr.org/')).toBeNull();
+		expect(parseSpecUrl('https://whatpr.org/html')).toBeNull();
+		expect(parseSpecUrl('https://whatpr.org/htmlx/1/a.html')).toBeNull();
+	});
 });
 
 describe('collectFromMarkdown', () => {

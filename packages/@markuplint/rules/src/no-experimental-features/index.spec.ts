@@ -1099,3 +1099,22 @@ test('[no-experimental-features-061] the toolbar element, and disabled of it, ar
 		},
 	]);
 });
+
+test('[no-experimental-features-062] the poster element is experimental, the poster attribute of video is not', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<video src="a.mp4" poster="a.jpg"><poster><img alt="x" src="a.jpg" width="1" height="1"></poster></video>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 35,
+			message: 'The "poster" element is experimental',
+			raw: '<poster>',
+		},
+	]);
+});

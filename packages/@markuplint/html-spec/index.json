@@ -53394,6 +53394,48 @@
 			"cite": "https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features"
 		},
 		{
+			"name": "poster",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": ":model(script-supporting)"
+					},
+					{
+						"choice": [
+							[
+								{
+									"require": "img"
+								}
+							],
+							[
+								{
+									"require": "picture"
+								}
+							]
+						]
+					},
+					{
+						"zeroOrMore": ":model(script-supporting)"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": true,
+				"properties": {
+					"global": true
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {},
+			"cite": "https://whatpr.org/html/12585/media.html#the-poster-element",
+			"experimental": true
+		},
+		{
 			"name": "pre",
 			"contentModel": {
 				"contents": [
@@ -55324,6 +55366,9 @@
 						"zeroOrMore": "track"
 					},
 					{
+						"optional": "poster"
+					},
+					{
 						"transparent": ":not(audio, video, :has(audio, video))"
 					}
 				],
@@ -55333,6 +55378,9 @@
 						"contents": [
 							{
 								"zeroOrMore": "track"
+							},
+							{
+								"optional": "poster"
 							},
 							{
 								"transparent": ":not(audio, video, :has(audio, video))"

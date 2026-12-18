@@ -17,6 +17,11 @@ export {
 	isPretenderDeclaredElement,
 	withPretenderDeclaredElements,
 } from './helper/declared-elements.js';
-export { expandConditionalBlocks, isConditionalBlock, mayBeLeftOut } from './helper/conditional-block.js';
+export {
+	expandConditionalBlocks,
+	isConditionalBlock,
+	mayBeAbsentWith,
+	mayBeLeftOut,
+} from './helper/conditional-block.js';
 
 export { MLDocument as Document } from './node/document.js';

@@ -10,6 +10,11 @@
 				"zeroOrMore": "track"
 			},
 			{
+				// @see https://whatpr.org/html/12585/media.html#the-video-element
+				// > optionally one poster element
+				"optional": "poster"
+			},
+			{
 				"transparent": ":not(audio, video, :has(audio, video))"
 			}
 		],
@@ -19,6 +24,11 @@
 				"contents": [
 					{
 						"zeroOrMore": "track"
+					},
+					{
+						// @see https://whatpr.org/html/12585/media.html#the-video-element
+						// > optionally one poster element
+						"optional": "poster"
 					},
 					{
 						"transparent": ":not(audio, video, :has(audio, video))"
