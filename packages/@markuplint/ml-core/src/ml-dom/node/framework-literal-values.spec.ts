@@ -342,7 +342,9 @@ describeCases(
 			inJSX,
 			[
 				'alpha',
+				'autolocate',
 				'customelementregistry',
+				'drawable',
 				'focusgroupstart',
 				'headingreset',
 				'ismap',
@@ -351,6 +353,7 @@ describeCases(
 				'shadowrootdelegatesfocus',
 				'shadowrootserializable',
 				'switch',
+				'watch',
 				'suppresscontenteditablewarning',
 				'suppresshydrationwarning',
 			],
@@ -405,7 +408,9 @@ describeCases(
 			inJSX,
 			[
 				'alpha',
+				'autolocate',
 				'customelementregistry',
+				'drawable',
 				'focusgroupstart',
 				'headingreset',
 				'shadowrootclonable',
@@ -413,6 +418,7 @@ describeCases(
 				'shadowrootdelegatesfocus',
 				'shadowrootserializable',
 				'switch',
+				'watch',
 			],
 			[
 				['true', 'true'],
@@ -442,7 +448,9 @@ describeCases(
 			inJSX,
 			[
 				'alpha',
+				'autolocate',
 				'customelementregistry',
+				'drawable',
 				'focusgroupstart',
 				'headingreset',
 				'ismap',
@@ -452,6 +460,7 @@ describeCases(
 				'shadowrootdelegatesfocus',
 				'shadowrootserializable',
 				'switch',
+				'watch',
 			],
 			[
 				['true', 'true'],
@@ -555,11 +564,14 @@ describeCases(
 			inVue,
 			[
 				'alpha',
+				'autolocate',
 				'customelementregistry',
+				'drawable',
 				'focusgroupstart',
 				'headingreset',
 				'shadowrootcustomelementregistry',
 				'switch',
+				'watch',
 			],
 			[
 				['true', 'true'],
@@ -620,7 +632,9 @@ describeCases(
 			inVue,
 			[
 				'alpha',
+				'autolocate',
 				'customelementregistry',
+				'drawable',
 				'focusgroupstart',
 				'headingreset',
 				'shadowrootclonable',
@@ -628,6 +642,7 @@ describeCases(
 				'shadowrootdelegatesfocus',
 				'shadowrootserializable',
 				'switch',
+				'watch',
 				'webkitdirectory',
 			],
 			[
