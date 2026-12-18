@@ -47625,6 +47625,7 @@
 				"template",
 				"textarea",
 				"time",
+				"toolbar",
 				"u",
 				"ul",
 				"usermedia",
@@ -47826,6 +47827,7 @@
 				"table",
 				"textarea",
 				"time",
+				"toolbar",
 				"u",
 				"ul:has(>li)",
 				"usermedia",
@@ -55039,6 +55041,40 @@
 			},
 			"attributes": {},
 			"cite": "https://html.spec.whatwg.org/multipage/semantics.html#the-title-element"
+		},
+		{
+			"name": "toolbar",
+			"contentModel": {
+				"contents": [
+					{
+						"optional": "legend"
+					},
+					{
+						"oneOrMore": ":model(flow)"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": "toolbar",
+				"permittedRoles": true,
+				"properties": {
+					"global": true,
+					"role": "toolbar"
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"disabled": {
+					"type": "Boolean",
+					"experimental": true
+				}
+			},
+			"cite": "https://open-ui.org/components/toolbar.explainer/#new-toolbar-element",
+			"experimental": true
 		},
 		{
 			"name": "tr",

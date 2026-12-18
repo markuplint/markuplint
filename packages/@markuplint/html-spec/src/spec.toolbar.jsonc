@@ -1,10 +1,10 @@
 // https://open-ui.org/components/toolbar.explainer/#new-toolbar-element
 {
 	// @see https://github.com/whatwg/html/issues/12255
-	// The proposal is at stage 1 of the WHATWG Staging process and no specification defines the element yet: the explainer
-	// of Open UI is the only definition, so the element is experimental by this source, as BCD has no entry for it
-	// (`CLAUDE.md`, Data precedence). It is not `nonStandard`: that is for an element that only a Community Group report
-	// defines (`model`), and this one is on its way into the HTML Standard.
+	// The proposal is tracked at stage 1 of the WHATWG Staging process (2026-12) and no specification defines the element
+	// yet: the explainer of Open UI is the only definition, so the element is experimental by this source, as BCD has no
+	// entry for it (Data precedence in `packages/@markuplint/html-spec/CLAUDE.md`). It is not `nonStandard`: that is for an
+	// element that only a Community Group report defines (`model`), and this one is a proposal to the HTML Standard.
 	"experimental": true,
 	"contentModel": {
 		"contents": [
@@ -29,7 +29,8 @@
 		// @see https://open-ui.org/components/toolbar.explainer/#new-toolbar-element
 		// > Toolbars will support a disabled attribute, when specified it will cause all descendents that support a disabled state to be disabled; with the exception of any descendents within its first <legend> element (this matches fieldset).
 		// The attribute is the explainer's own, not the form control attribute of the HTML Standard that the category
-		// `#HTMLFormControlElementAttrs` carries, and BCD has no entry for it.
+		// `#HTMLFormControlElementAttrs` carries, and BCD has no entry for it. The explainer's IDL has no `name` or `form`:
+		// the element matches `fieldset` in how `disabled` and the legend work, not as a form control.
 		"disabled": {
 			"type": "Boolean",
 			"experimental": true

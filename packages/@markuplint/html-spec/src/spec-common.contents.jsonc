@@ -129,6 +129,9 @@
 			"template",
 			"textarea",
 			"time",
+			// @see https://open-ui.org/components/toolbar.explainer/#new-toolbar-element
+			// The explainer states no categories: it is flow content that is a box of controls, and palpable as `fieldset` is.
+			"toolbar",
 			"u",
 			"ul",
 			// @see https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element
@@ -381,6 +384,9 @@
 			"table",
 			"textarea",
 			"time",
+			// @see https://open-ui.org/components/toolbar.explainer/#new-toolbar-element
+			// The explainer states no categories: it is flow content that is a box of controls, and palpable as `fieldset` is.
+			"toolbar",
 			"u",
 			"ul:has(>li)",
 			// @see https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element
