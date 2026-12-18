@@ -5082,3 +5082,46 @@ test('[no-invalid-attr-value-365] overscrollcontainer and overscrollarea take an
 		(await mlRuleTest(rule, '<div overscrollcontainer="overlay"><nav overscrollarea="x"></nav></div>')).violations,
 	).toStrictEqual([]);
 });
+
+test.each(['drawable', 'fallback', 'DRAWABLE'])(
+	'[no-invalid-attr-value-366] %s is a valid value of canvas[content] of HTML-in-Canvas',
+	async value => {
+		expect((await mlRuleTest(rule, `<canvas content="${value}"></canvas>`)).violations).toStrictEqual([]);
+	},
+);
+
+test('[no-invalid-attr-value-367] another value of canvas[content] is invalid', async () => {
+	expect((await mlRuleTest(rule, '<canvas content="x"></canvas>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 18,
+			message: 'The "content" attribute expects either "fallback", "drawable"',
+			raw: 'x',
+		},
+	]);
+});
+
+test('[no-invalid-attr-value-368] an empty canvas[content] is invalid', async () => {
+	expect((await mlRuleTest(rule, '<canvas content=""></canvas>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 18,
+			message: 'The "content" attribute expects either "fallback", "drawable"',
+			raw: '',
+		},
+	]);
+});
+
+test('[no-invalid-attr-value-369] drawable is a boolean attribute', async () => {
+	expect((await mlRuleTest(rule, '<div drawable="x"></div>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 16,
+			message: 'The "drawable" attribute expects either "", "drawable"',
+			raw: 'x',
+		},
+	]);
+});

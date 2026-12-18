@@ -863,3 +863,28 @@ test('[no-experimental-features-048] an overscroll command is matched ASCII case
 		},
 	]);
 });
+
+test('[no-experimental-features-049] the event handlers of HTML-in-Canvas, a proposal, are experimental', async () => {
+	expect(
+		(await mlRuleTest(rule, '<canvas onpaint="draw()" onelementgeometryupdate="f()"></canvas>', { rule: true }))
+			.violations,
+	).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 9, message: 'The "onpaint" attribute is experimental', raw: 'onpaint' },
+		{
+			severity: 'warning',
+			line: 1,
+			col: 26,
+			message: 'The "onelementgeometryupdate" attribute is experimental',
+			raw: 'onelementgeometryupdate',
+		},
+	]);
+});
+
+test('[no-experimental-features-050] canvas[content] and drawable keep the experimental flag of BCD', async () => {
+	expect(
+		(await mlRuleTest(rule, '<canvas content="drawable"><p drawable>x</p></canvas>', { rule: true })).violations,
+	).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 9, message: 'The "content" attribute is experimental', raw: 'content' },
+		{ severity: 'warning', line: 1, col: 31, message: 'The "drawable" attribute is experimental', raw: 'drawable' },
+	]);
+});
