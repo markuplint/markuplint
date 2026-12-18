@@ -48112,6 +48112,12 @@
 				},
 				"urn": {
 					"obsolete": true
+				},
+				"windowfeatures": {
+					"type": "Any",
+					"condition": "[href]",
+					"ineffective": "[target='_self' i], [target='_parent' i], [target='_top' i]",
+					"experimental": true
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-a-element"
@@ -48282,6 +48288,12 @@
 				},
 				"type": {
 					"obsolete": true
+				},
+				"windowfeatures": {
+					"type": "Any",
+					"condition": "[href]",
+					"ineffective": "[target='_self' i], [target='_parent' i], [target='_top' i]",
+					"experimental": true
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/image-maps.html#the-area-element"
@@ -49980,6 +49992,10 @@
 				},
 				"target": {
 					"type": "NavigableTargetNameOrKeyword"
+				},
+				"windowfeatures": {
+					"type": "Any",
+					"experimental": true
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/forms.html#the-form-element"

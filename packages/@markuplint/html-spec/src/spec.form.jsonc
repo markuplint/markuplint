@@ -14,6 +14,19 @@
 		"#ARIAAttrs": true
 	},
 	"attributes": {
+		// A hint about how the new top-level traversable that submitting the form opens is presented (a split view or a popup).
+		// The proposal is open and its names may change; #5011 follows it (`UPSTREAM_TRACKING` of
+		// `scripts/spec-citations/upstream.ts`). The value is a "valid window features list", whose grammar is not a type
+		// until the proposal settles (#5011 item 3). Experimental while BCD lacks it.
+		// No `ineffective`: a `button[formtarget]` can override the `target` of the form, and `method="dialog"` never
+		// navigates, so a selector on the form alone would guess.
+		// https://github.com/whatwg/html/pull/13245
+		// https://github.com/whatwg/html/issues/13153
+		// https://github.com/mfreed7/split-tabs
+		"windowfeatures": {
+			"type": "Any",
+			"experimental": true
+		},
 		// https://html.spec.whatwg.org/multipage/obsolete.html#attr-form-accept
 		"accept": {
 			"obsolete": true
