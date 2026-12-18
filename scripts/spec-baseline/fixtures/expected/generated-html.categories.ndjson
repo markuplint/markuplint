@@ -156,15 +156,16 @@
 {"line":136,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
 {"line":136,"col":8,"raw":"<thead align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","categories":[]}
 {"line":137,"col":1,"raw":"<time calendar=\"\" datefields=\"\" datelength=\"\" datetime=\"\" format=\"\" hour12=\"\" timeprecision=\"\" timezone=\"\" timezonestyle=\"\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":138,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
-{"line":138,"col":8,"raw":"","categories":[]}
-{"line":139,"col":1,"raw":"<audio>","categories":["#embedded","#flow","#phrasing"]}
-{"line":139,"col":8,"raw":"<track default=\"\" kind=\"\" label=\"\" src=\"\" srclang=\"\">","categories":[]}
-{"line":140,"col":1,"raw":"<tt>","categories":[]}
-{"line":141,"col":1,"raw":"<u>","categories":["#flow","#palpable","#phrasing"]}
-{"line":142,"col":1,"raw":"<ul compact=\"\" type=\"\">","categories":["#flow"]}
-{"line":143,"col":1,"raw":"<usermedia onstream=\"\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
-{"line":144,"col":1,"raw":"<var>","categories":["#flow","#palpable","#phrasing"]}
-{"line":145,"col":1,"raw":"<video controlslist=\"\" disablepictureinpicture=\"\" disableremoteplayback=\"\" loading=\"\" playsinline=\"\" poster=\"\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
-{"line":146,"col":1,"raw":"<wbr>","categories":["#flow","#phrasing"]}
-{"line":147,"col":1,"raw":"<xmp>","categories":[]}
+{"line":138,"col":1,"raw":"<toolbar disabled=\"\">","categories":["#flow","#palpable"]}
+{"line":139,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
+{"line":139,"col":8,"raw":"","categories":[]}
+{"line":140,"col":1,"raw":"<audio>","categories":["#embedded","#flow","#phrasing"]}
+{"line":140,"col":8,"raw":"<track default=\"\" kind=\"\" label=\"\" src=\"\" srclang=\"\">","categories":[]}
+{"line":141,"col":1,"raw":"<tt>","categories":[]}
+{"line":142,"col":1,"raw":"<u>","categories":["#flow","#palpable","#phrasing"]}
+{"line":143,"col":1,"raw":"<ul compact=\"\" type=\"\">","categories":["#flow"]}
+{"line":144,"col":1,"raw":"<usermedia onstream=\"\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
+{"line":145,"col":1,"raw":"<var>","categories":["#flow","#palpable","#phrasing"]}
+{"line":146,"col":1,"raw":"<video controlslist=\"\" disablepictureinpicture=\"\" disableremoteplayback=\"\" loading=\"\" playsinline=\"\" poster=\"\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
+{"line":147,"col":1,"raw":"<wbr>","categories":["#flow","#phrasing"]}
+{"line":148,"col":1,"raw":"<xmp>","categories":[]}

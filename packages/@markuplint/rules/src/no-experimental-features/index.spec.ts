@@ -1071,3 +1071,31 @@ test.each(['img', 'video', 'audio', 'script', 'link'])(
 		expect((await mlRuleTest(rule, `<${name} crossorigin="anonymous"></${name}>`)).violations).toStrictEqual([]);
 	},
 );
+
+test('[no-experimental-features-061] the toolbar element, and disabled of it, are experimental', async () => {
+	expect((await mlRuleTest(rule, '<toolbar><button>a</button></toolbar>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The "toolbar" element is experimental',
+			raw: '<toolbar>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<toolbar disabled><button>a</button></toolbar>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The "toolbar" element is experimental',
+			raw: '<toolbar disabled>',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 10,
+			message: 'The "disabled" attribute is experimental',
+			raw: 'disabled',
+		},
+	]);
+});

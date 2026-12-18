@@ -280,55 +280,56 @@
 {"line":261,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
 {"line":261,"col":8,"raw":"<thead role=\"rowgroup\">","categories":[]}
 {"line":262,"col":1,"raw":"<time role=\"time\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":263,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
-{"line":263,"col":8,"raw":"","categories":[]}
-{"line":264,"col":1,"raw":"<u role=\"generic\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":265,"col":1,"raw":"<ul role=\"list\">","categories":["#flow"]}
-{"line":266,"col":1,"raw":"<ul role=\"group\">","categories":["#flow"]}
-{"line":267,"col":1,"raw":"<ul role=\"listbox\">","categories":["#flow"]}
-{"line":268,"col":1,"raw":"<ul role=\"menu\">","categories":["#flow"]}
-{"line":269,"col":1,"raw":"<ul role=\"menubar\">","categories":["#flow"]}
-{"line":270,"col":1,"raw":"<ul role=\"none\">","categories":["#flow"]}
-{"line":271,"col":1,"raw":"<ul role=\"presentation\">","categories":["#flow"]}
-{"line":272,"col":1,"raw":"<ul role=\"radiogroup\">","categories":["#flow"]}
-{"line":273,"col":1,"raw":"<ul role=\"tablist\">","categories":["#flow"]}
-{"line":274,"col":1,"raw":"<ul role=\"toolbar\">","categories":["#flow"]}
-{"line":275,"col":1,"raw":"<ul role=\"tree\">","categories":["#flow"]}
-{"line":276,"col":1,"raw":"<ul role=\"directory\">","categories":["#flow"]}
-{"line":277,"col":1,"raw":"<video role=\"application\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
-{"line":278,"col":1,"raw":"<wbr role=\"none\">","categories":["#flow","#phrasing"]}
-{"line":279,"col":1,"raw":"<wbr role=\"presentation\">","categories":["#flow","#phrasing"]}
-{"line":280,"col":1,"raw":"<math role=\"math\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
-{"line":281,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":281,"col":6,"raw":"<a role=\"group\">","categories":["#SVGContainer","#SVGRenderable","#flow","#palpable","#phrasing"]}
+{"line":263,"col":1,"raw":"<toolbar role=\"toolbar\">","categories":["#flow","#palpable"]}
+{"line":264,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
+{"line":264,"col":8,"raw":"","categories":[]}
+{"line":265,"col":1,"raw":"<u role=\"generic\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":266,"col":1,"raw":"<ul role=\"list\">","categories":["#flow"]}
+{"line":267,"col":1,"raw":"<ul role=\"group\">","categories":["#flow"]}
+{"line":268,"col":1,"raw":"<ul role=\"listbox\">","categories":["#flow"]}
+{"line":269,"col":1,"raw":"<ul role=\"menu\">","categories":["#flow"]}
+{"line":270,"col":1,"raw":"<ul role=\"menubar\">","categories":["#flow"]}
+{"line":271,"col":1,"raw":"<ul role=\"none\">","categories":["#flow"]}
+{"line":272,"col":1,"raw":"<ul role=\"presentation\">","categories":["#flow"]}
+{"line":273,"col":1,"raw":"<ul role=\"radiogroup\">","categories":["#flow"]}
+{"line":274,"col":1,"raw":"<ul role=\"tablist\">","categories":["#flow"]}
+{"line":275,"col":1,"raw":"<ul role=\"toolbar\">","categories":["#flow"]}
+{"line":276,"col":1,"raw":"<ul role=\"tree\">","categories":["#flow"]}
+{"line":277,"col":1,"raw":"<ul role=\"directory\">","categories":["#flow"]}
+{"line":278,"col":1,"raw":"<video role=\"application\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
+{"line":279,"col":1,"raw":"<wbr role=\"none\">","categories":["#flow","#phrasing"]}
+{"line":280,"col":1,"raw":"<wbr role=\"presentation\">","categories":["#flow","#phrasing"]}
+{"line":281,"col":1,"raw":"<math role=\"math\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
 {"line":282,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":282,"col":6,"raw":"<ellipse role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
+{"line":282,"col":6,"raw":"<a role=\"group\">","categories":["#SVGContainer","#SVGRenderable","#flow","#palpable","#phrasing"]}
 {"line":283,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":283,"col":6,"raw":"<foreignObject role=\"group\">","categories":["#SVGRenderable"]}
+{"line":283,"col":6,"raw":"<ellipse role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
 {"line":284,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":284,"col":6,"raw":"<g role=\"group\">","categories":["#SVGContainer","#SVGRenderable","#SVGStructural"]}
+{"line":284,"col":6,"raw":"<foreignObject role=\"group\">","categories":["#SVGRenderable"]}
 {"line":285,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":285,"col":6,"raw":"<image role=\"img\">","categories":["#SVGGraphics","#SVGRenderable"]}
+{"line":285,"col":6,"raw":"<g role=\"group\">","categories":["#SVGContainer","#SVGRenderable","#SVGStructural"]}
 {"line":286,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":286,"col":6,"raw":"<line role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
+{"line":286,"col":6,"raw":"<image role=\"img\">","categories":["#SVGGraphics","#SVGRenderable"]}
 {"line":287,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":287,"col":6,"raw":"<path role=\"graphics-symbol\">","categories":["#SVGGraphics","#SVGRenderable","#SVGShape"]}
+{"line":287,"col":6,"raw":"<line role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
 {"line":288,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":288,"col":6,"raw":"<polygon role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
+{"line":288,"col":6,"raw":"<path role=\"graphics-symbol\">","categories":["#SVGGraphics","#SVGRenderable","#SVGShape"]}
 {"line":289,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":289,"col":6,"raw":"<polyline role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
+{"line":289,"col":6,"raw":"<polygon role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
 {"line":290,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":290,"col":6,"raw":"<rect role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
-{"line":291,"col":1,"raw":"<svg role=\"graphics-document\">","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":292,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":292,"col":6,"raw":"<symbol role=\"graphics-object\">","categories":["#SVGContainer","#SVGNeverRendered","#SVGRenderable","#SVGStructural"]}
+{"line":290,"col":6,"raw":"<polyline role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
+{"line":291,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
+{"line":291,"col":6,"raw":"<rect role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
+{"line":292,"col":1,"raw":"<svg role=\"graphics-document\">","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
 {"line":293,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":293,"col":6,"raw":"<text role=\"group\">","categories":["#SVGGraphics","#SVGRenderable","#SVGTextContent"]}
+{"line":293,"col":6,"raw":"<symbol role=\"graphics-object\">","categories":["#SVGContainer","#SVGNeverRendered","#SVGRenderable","#SVGStructural"]}
 {"line":294,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":294,"col":6,"raw":"<text>","categories":["#SVGGraphics","#SVGRenderable","#SVGTextContent"]}
-{"line":294,"col":12,"raw":"<textPath role=\"group\">","categories":["#SVGRenderable","#SVGTextContent","#SVGTextContentChild"]}
+{"line":294,"col":6,"raw":"<text role=\"group\">","categories":["#SVGGraphics","#SVGRenderable","#SVGTextContent"]}
 {"line":295,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
 {"line":295,"col":6,"raw":"<text>","categories":["#SVGGraphics","#SVGRenderable","#SVGTextContent"]}
-{"line":295,"col":12,"raw":"<tspan role=\"group\">","categories":["#SVGRenderable","#SVGTextContent","#SVGTextContentChild"]}
+{"line":295,"col":12,"raw":"<textPath role=\"group\">","categories":["#SVGRenderable","#SVGTextContent","#SVGTextContentChild"]}
 {"line":296,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":296,"col":6,"raw":"<use role=\"graphics-object\">","categories":["#SVGGraphics","#SVGGraphicsReferencing","#SVGRenderable","#SVGStructural"]}
+{"line":296,"col":6,"raw":"<text>","categories":["#SVGGraphics","#SVGRenderable","#SVGTextContent"]}
+{"line":296,"col":12,"raw":"<tspan role=\"group\">","categories":["#SVGRenderable","#SVGTextContent","#SVGTextContentChild"]}
+{"line":297,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
+{"line":297,"col":6,"raw":"<use role=\"graphics-object\">","categories":["#SVGGraphics","#SVGGraphicsReferencing","#SVGRenderable","#SVGStructural"]}

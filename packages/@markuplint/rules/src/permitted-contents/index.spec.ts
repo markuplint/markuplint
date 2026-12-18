@@ -4994,3 +4994,42 @@ test.each([
 		]);
 	},
 );
+
+test.each([
+	'<div><toolbar><legend>L</legend><button>a</button></toolbar></div>',
+	'<div><toolbar></toolbar></div>',
+	'<div><toolbar><legend>L</legend></toolbar></div>',
+])(
+	'[permitted-contents-331] the toolbar element holds an optional first legend and then flow content: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	[
+		'<div><toolbar><button>a</button><legend>L</legend></toolbar></div>',
+		33,
+		'The "legend" element is not allowed in the "toolbar" element in this context',
+		'<legend>',
+	],
+	[
+		'<toolbar><legend>L</legend><legend>M</legend><button>a</button></toolbar>',
+		28,
+		'The "legend" element is not allowed in the "toolbar" element in this context',
+		'<legend>',
+	],
+	[
+		'<p><toolbar><button>a</button></toolbar></p>',
+		4,
+		'The "toolbar" element is not allowed in the "p" element in this context',
+		'<toolbar>',
+	],
+])(
+	'[permitted-contents-332] the toolbar element refuses a late legend and a place of phrasing content: %s',
+	async (html, col, message, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);

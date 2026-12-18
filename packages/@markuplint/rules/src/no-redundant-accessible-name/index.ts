@@ -169,8 +169,9 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 		}
 	}
 
-	// 7. legend — fieldset (direct child only, in any branch of a conditional block)
-	if (el.matches('fieldset') && hasChildWithText(el, 'legend')) {
+	// 7. legend — fieldset, and toolbar (the first child legend names it: https://open-ui.org/components/toolbar.explainer/#naming)
+	// (direct child only, in any branch of a conditional block)
+	if (el.matches('fieldset, toolbar') && hasChildWithText(el, 'legend')) {
 		sources.push({ label: 'legend' });
 	}
 

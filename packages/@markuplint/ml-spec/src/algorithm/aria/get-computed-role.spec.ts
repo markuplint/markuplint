@@ -80,6 +80,22 @@ describe('1.2', () => {
 		expect(c('<div role="navigation" aria-label="foo"></div>', '1.2').role?.name).toBe('navigation');
 	});
 
+	/**
+	 * The `toolbar` element of the proposal that whatwg/html#12255 tracks disables the descendants that support a disabled
+	 * state, so a control in it is not focusable and its presentational role is exposed, as it is in a disabled fieldset.
+	 *
+	 * @see https://open-ui.org/components/toolbar.explainer/#new-toolbar-element
+	 * > Toolbars will support a disabled attribute, when specified it will cause all descendents that support a disabled state to be disabled
+	 */
+	test('Presentational Roles Conflict Resolution (1) Interactive Elements in a disabled toolbar', () => {
+		// An enabled toolbar: the button is focusable, so the presentational role is not applied
+		expect(c('<toolbar><button role="none"></button></toolbar>', '1.2', 'button').role?.name).toBe('button'); // No permitted role
+		expect(c('<toolbar disabled><button role="none"></button></toolbar>', '1.2', 'button').role?.name).toBe('none');
+		expect(c('<fieldset disabled><button role="none"></button></fieldset>', '1.2', 'button').role?.name).toBe(
+			'none',
+		);
+	});
+
 	test('Presentational Roles Conflict Resolution (1) Interactive Elements', () => {
 		expect(c('<a href="path/to"></a>', '1.2').role?.name).toBe('link');
 		expect(c('<a role="none" href="path/to"></a>', '1.2').role?.name).toBe('link'); // No permitted role

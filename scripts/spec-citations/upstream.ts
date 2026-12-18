@@ -6,8 +6,9 @@ import type { PageResult, Problem } from './types.ts';
  * - `proposal`: a pull request or an issue upstream (of a specification, of a parser) that the issue's change
  *   depends on, a report of a defect of a specification included. Once it is merged or closed, the issue can be
  *   settled, so the weekly report names it.
- * - `section`: a section that is already in the lock. A change of it is reported as `section-changed` as for any
- *   citation; the entry only names the issue that tracks it in that report.
+ * - `section`: a section that the lock holds, or will hold once the `spec-check` skill refreshes it. A change of
+ *   it is reported as `section-changed` as for any citation; the entry only names
+ *   the issue that tracks it in that report.
  */
 export type UpstreamEntry =
 	| { readonly kind: 'proposal'; readonly url: string; readonly issue: number }
@@ -62,8 +63,10 @@ export const UPSTREAM_TRACKING: readonly UpstreamEntry[] = [
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/12584', issue: 5161 },
 	// `command="toggle-overscroll"`.
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/12273', issue: 5162 },
-	// The `<toolbar>` element.
+	// The `<toolbar>` element, which the data has from the explainer of Open UI (the sections it cites).
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/12255', issue: 5163 },
+	{ kind: 'section', section: 'https://open-ui.org/components/toolbar.explainer/#new-toolbar-element', issue: 5163 },
+	{ kind: 'section', section: 'https://open-ui.org/components/toolbar.explainer/#naming', issue: 5163 },
 	// Slotted `<option>` elements in `<select>`.
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/11535', issue: 5164 },
 	// Fragment references in `<link href>`.

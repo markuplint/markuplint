@@ -36,6 +36,8 @@ The AccName algorithm resolves the accessible name in this priority order:
 
 > **Note:** This table reflects the detection priority used by this rule. Sources at the same AccName step (e.g., `label`, `alt`, `legend`, and `caption` are all Step 2E) are ordered by their typical applicability scope, not by strict algorithm precedence. `aria-labelledby` counts as a source only when a referenced element gives a text that is known and not empty (see [`aria-labelledby` That Gives No Text](#aria-labelledby-that-gives-no-text)).
 
+The `legend` source also applies to `<toolbar>`, an experimental proposal ([its explainer](https://open-ui.org/components/toolbar.explainer/#naming) names it by its first child `legend`): `<toolbar aria-label="Main"><legend>Main</legend>…</toolbar>`.
+
 ## Rule Details
 
 ### :x: Incorrect

@@ -655,3 +655,8 @@ test('[no-nonstandard-features-046] surfacecolor of the model element is not fla
 		},
 	]);
 });
+
+// A regression pin: the toolbar element is a proposal on its way into the HTML Standard, not a Community Group report only
+test('[no-nonstandard-features-047] the toolbar element is not non-standard', async () => {
+	expect((await mlRuleTest(rule, '<toolbar disabled><button>a</button></toolbar>')).violations).toStrictEqual([]);
+});

@@ -30,10 +30,10 @@ name: Spec citation watch
 # A pull request that touches the script, or what it reads from the generated
 # data (`index.json`, the ARIA documents of the generator, the pinned BCD), runs
 # the check read-only, which proves that the runner can install, run the script
-# and reach the hosts that it fetches (the specifications, the documentation,
-# the sources of the frameworks, webref and the API of GitHub), that the
-# sections that the data stands for exist, and that the script still reads the
-# tables of the index on the live page. Findings do not fail it, except a table
+# and reach the hosts that it fetches (the specifications, the explainers of Open
+# UI, the documentation, the sources of the frameworks, webref and the API of
+# GitHub), that the sections that the data stands for exist, and that the script
+# still reads the tables of the index on the live page. Findings do not fail it, except a table
 # of the index that cannot be read: the specs move on their own. Its job summary
 # shows what a bump of BCD adds.
 

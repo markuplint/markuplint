@@ -221,3 +221,16 @@ test('[no-empty-palpable-content-016] an element that may be busy when it is ren
 		},
 	]);
 });
+
+test('[no-empty-palpable-content-017] an empty toolbar element is reported, as an empty fieldset is, and one with a legend is not', async () => {
+	expect((await mlRuleTest(rule, '<div><toolbar></toolbar></div>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 6,
+			message: 'The element should not empty',
+			raw: '<toolbar>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<div><toolbar><legend>L</legend></toolbar></div>')).violations).toStrictEqual([]);
+});

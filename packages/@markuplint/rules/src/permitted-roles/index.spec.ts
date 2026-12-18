@@ -351,3 +351,26 @@ test('[permitted-roles-025] a role is judged by the type that is written, and no
 		},
 	]);
 });
+
+// The explainer says only that the element has the implicit role toolbar, so no other role is refused
+test.each(['button', 'group', 'none'])('[permitted-roles-026] the toolbar element accepts role=%s', async role => {
+	expect(
+		(await mlRuleTest(rule, `<div><toolbar role="${role}"><button>a</button></toolbar></div>`)).violations,
+	).toStrictEqual([]);
+});
+
+// The control of the test above: the same markup on an element whose roles the data restricts is reported
+test('[permitted-roles-027] the fieldset element, unlike the toolbar element, refuses role=button', async () => {
+	expect(
+		(await mlRuleTest(rule, '<div><fieldset role="button"><button>a</button></fieldset></div>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 22,
+			message:
+				'Cannot overwrite the "button" role to the "fieldset" element according to ARIA in HTML specification',
+			raw: 'button',
+		},
+	]);
+});

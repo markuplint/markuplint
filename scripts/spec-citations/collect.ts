@@ -107,9 +107,10 @@ function rawPathOf(url: URL): string | null {
  * Whether the monitor watches a URL: the specification hosts (the WHATWG standards, the W3C and IETF
  * specifications and the others of `SPEC_HOSTS`), the documentation sites of the frameworks, and a link to a
  * file of a listed repository. A host that serves more than a specification is limited to the path of the
- * specification: the translation at `momdo.github.io/html`, `www.w3.org/TR` and the JSX specification at
- * `react.github.io/jsx`; `www.w3.org` also to `/standards/types/`, the page of the kinds of W3C documents that the
- * data cites for the status of a Community Group report. The csstree documentation is watched for its syntax reference only, which
+ * specification: the translation at `momdo.github.io/html`, `www.w3.org/TR`, the JSX specification at
+ * `react.github.io/jsx` and the explainers of Open UI at `open-ui.org/components/`; `www.w3.org` also to
+ * `/standards/types/`, the page of the kinds of W3C documents that the data cites for the status of a Community Group
+ * report. The csstree documentation is watched for its syntax reference only, which
  * `@markuplint/types` cites for the grammar of a CSS type; the page is drawn by script, so it is read from the
  * installed css-tree rather than fetched (`csstree.ts`). Anything else is informative, and not worth a report when
  * it changes.
@@ -136,6 +137,13 @@ function isWatched(url: URL): boolean {
 		}
 		case 'csstree.github.io': {
 			return isCsstreeSyntaxPath(url.pathname);
+		}
+		// The explainers of Open UI are the only definition of the markup of a proposal that no specification has taken
+		// up yet (`toolbar`), so the first line of its source file cites one. The host also serves the meetings, the
+		// guides and the charter of the group, which are not definitions. Its research pages are under `/components/` too,
+		// so one that is cited is read as an explainer is; one that nothing cites is not fetched.
+		case 'open-ui.org': {
+			return url.pathname.startsWith('/components/');
 		}
 		// The specifications, and the page that defines the kinds of W3C documents, which the data cites for the
 		// status of a Community Group report whose draft does not state it in a stable passage (`model`).
@@ -189,7 +197,7 @@ function parseDirective(raw: string): TextDirective | null {
 
 /**
  * Parses a URL written in a document. Returns `null` for a host the monitor
- * does not watch (MDN, open-ui, translations on waic.jp, `www.w3.org/WAI`…),
+ * does not watch (MDN, the pages of open-ui.org outside `/components/`, translations on waic.jp, `www.w3.org/WAI`…),
  * which are informative and are not worth a report when they change.
  *
  * A link to a source file of a framework (`github.com/<owner>/<repo>/blob/…#<name>`) is parsed as the raw

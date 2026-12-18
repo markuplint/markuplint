@@ -658,31 +658,35 @@
 {"col":94,"line":137,"message":"The \"timeprecision\" attribute expects either \"hour\", \"minute\", \"second\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":96,"line":137,"message":"The \"timezone\" attribute is experimental","raw":"timezone","ruleId":"no-experimental-features","severity":"warning"}
 {"col":108,"line":137,"message":"The \"timezonestyle\" attribute is experimental","raw":"timezonestyle","ruleId":"no-experimental-features","severity":"warning"}
-{"col":8,"line":138,"message":"The element should not empty","raw":"<tr align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":8,"line":138,"message":"One row has no cells beginning in it","raw":"<tr align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","ruleId":"no-empty-table-track","severity":"error"}
-{"col":8,"line":138,"message":"The child element requires the roles: \"cell\", \"columnheader\", \"gridcell\", \"rowheader\". Or, require aria-busy=\"true\"","raw":"<tr align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":12,"line":138,"message":"The \"align\" attribute is obsolete","raw":"align","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":21,"line":138,"message":"The \"background\" attribute is obsolete","raw":"background","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":35,"line":138,"message":"The \"bgcolor\" attribute is obsolete","raw":"bgcolor","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":46,"line":138,"message":"The \"char\" attribute is obsolete","raw":"char","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":54,"line":138,"message":"The \"charoff\" attribute is obsolete","raw":"charoff","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":65,"line":138,"message":"The \"height\" attribute is obsolete","raw":"height","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":75,"line":138,"message":"The \"valign\" attribute is obsolete","raw":"valign","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":22,"line":139,"message":"The \"default\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
-{"col":32,"line":139,"message":"The \"kind\" attribute expects either \"subtitles\", \"captions\", \"descriptions\", \"chapters\", \"metadata\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":41,"line":139,"message":"The \"label\" attribute must not be empty","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":48,"line":139,"message":"The \"src\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":1,"line":140,"message":"The \"tt\" element is obsolete","raw":"<tt>","ruleId":"no-obsolete-element","severity":"error"}
-{"col":1,"line":141,"message":"The element should not empty","raw":"<u>","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":142,"message":"The child element requires the \"listitem\" role. Or, require aria-busy=\"true\"","raw":"<ul compact=\"\" type=\"\">","ruleId":"require-owned-elements","severity":"error"}
-{"col":5,"line":142,"message":"The \"compact\" attribute is obsolete","raw":"compact","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":16,"line":142,"message":"The \"type\" attribute is obsolete","raw":"type","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":1,"line":143,"message":"The \"usermedia\" element is experimental","raw":"<usermedia onstream=\"\">","ruleId":"no-experimental-features","severity":"warning"}
-{"col":12,"line":143,"message":"The \"onstream\" attribute is disallowed","raw":"onstream=\"\"","ruleId":"no-event-handler-attr","severity":"warning"}
-{"col":1,"line":144,"message":"The element should not empty","raw":"<var>","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":47,"line":145,"message":"The \"disablepictureinpicture\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
-{"col":72,"line":145,"message":"The \"disableremoteplayback\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
-{"col":85,"line":145,"message":"The \"loading\" attribute expects either \"lazy\", \"eager\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":98,"line":145,"message":"The \"playsinline\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
-{"col":110,"line":145,"message":"The \"poster\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":1,"line":147,"message":"The \"xmp\" element is obsolete","raw":"<xmp>","ruleId":"no-obsolete-element","severity":"error"}
+{"col":1,"line":138,"message":"The element should not empty","raw":"<toolbar disabled=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":138,"message":"The \"toolbar\" element is experimental","raw":"<toolbar disabled=\"\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":10,"line":138,"message":"The \"disabled\" attribute is experimental","raw":"disabled","ruleId":"no-experimental-features","severity":"warning"}
+{"col":18,"line":138,"message":"The \"disabled\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
+{"col":8,"line":139,"message":"The element should not empty","raw":"<tr align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":8,"line":139,"message":"One row has no cells beginning in it","raw":"<tr align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","ruleId":"no-empty-table-track","severity":"error"}
+{"col":8,"line":139,"message":"The child element requires the roles: \"cell\", \"columnheader\", \"gridcell\", \"rowheader\". Or, require aria-busy=\"true\"","raw":"<tr align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":12,"line":139,"message":"The \"align\" attribute is obsolete","raw":"align","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":21,"line":139,"message":"The \"background\" attribute is obsolete","raw":"background","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":35,"line":139,"message":"The \"bgcolor\" attribute is obsolete","raw":"bgcolor","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":46,"line":139,"message":"The \"char\" attribute is obsolete","raw":"char","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":54,"line":139,"message":"The \"charoff\" attribute is obsolete","raw":"charoff","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":65,"line":139,"message":"The \"height\" attribute is obsolete","raw":"height","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":75,"line":139,"message":"The \"valign\" attribute is obsolete","raw":"valign","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":22,"line":140,"message":"The \"default\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
+{"col":32,"line":140,"message":"The \"kind\" attribute expects either \"subtitles\", \"captions\", \"descriptions\", \"chapters\", \"metadata\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":41,"line":140,"message":"The \"label\" attribute must not be empty","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":48,"line":140,"message":"The \"src\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":1,"line":141,"message":"The \"tt\" element is obsolete","raw":"<tt>","ruleId":"no-obsolete-element","severity":"error"}
+{"col":1,"line":142,"message":"The element should not empty","raw":"<u>","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":143,"message":"The child element requires the \"listitem\" role. Or, require aria-busy=\"true\"","raw":"<ul compact=\"\" type=\"\">","ruleId":"require-owned-elements","severity":"error"}
+{"col":5,"line":143,"message":"The \"compact\" attribute is obsolete","raw":"compact","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":16,"line":143,"message":"The \"type\" attribute is obsolete","raw":"type","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":1,"line":144,"message":"The \"usermedia\" element is experimental","raw":"<usermedia onstream=\"\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":12,"line":144,"message":"The \"onstream\" attribute is disallowed","raw":"onstream=\"\"","ruleId":"no-event-handler-attr","severity":"warning"}
+{"col":1,"line":145,"message":"The element should not empty","raw":"<var>","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":47,"line":146,"message":"The \"disablepictureinpicture\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
+{"col":72,"line":146,"message":"The \"disableremoteplayback\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
+{"col":85,"line":146,"message":"The \"loading\" attribute expects either \"lazy\", \"eager\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":98,"line":146,"message":"The \"playsinline\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
+{"col":110,"line":146,"message":"The \"poster\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":1,"line":148,"message":"The \"xmp\" element is obsolete","raw":"<xmp>","ruleId":"no-obsolete-element","severity":"error"}
