@@ -7812,9 +7812,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cz-conventional-changelog@npm:6.1.2":
-  version: 6.1.2
-  resolution: "cz-conventional-changelog@npm:6.1.2"
+"cz-conventional-changelog@npm:6.1.3":
+  version: 6.1.3
+  resolution: "cz-conventional-changelog@npm:6.1.3"
   dependencies:
     "@commitizen/config": "npm:^1.0.1"
     "@commitlint/load": "npm:^21.3.0"
@@ -7824,7 +7824,7 @@ __metadata:
   dependenciesMeta:
     "@commitlint/load":
       optional: true
-  checksum: 10c0/60472bc626e9fd51a49ae0770b7dac4f483e88c69f8b4f76f258ecc5e6487db06e1e3e8d119eccea7a5c46c39a23e57eb4e64fd107bbb623876321bb3327d92e
+  checksum: 10c0/cb66a59402d0dd659d132fbe4f5d320652214a0fdc33a5604aef812ee493d0d8ac89d804877371bbb8cd01b8d2eb5734f782afd5d5c14e3fc2f01f0150ae0b84
   languageName: node
   linkType: hard
 
@@ -11763,7 +11763,7 @@ __metadata:
     "@commitlint/config-lerna-scopes": "npm:21.3.0"
     cheerio: "npm:1.2.0"
     commitizen: "npm:6.0.0"
-    cz-conventional-changelog: "npm:6.1.2"
+    cz-conventional-changelog: "npm:6.1.3"
     eslint-plugin-regexp: "npm:3.3.3"
     husky: "npm:9.1.7"
     lerna: "npm:10.1.2"
