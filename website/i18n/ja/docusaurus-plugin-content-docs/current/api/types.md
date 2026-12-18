@@ -243,8 +243,11 @@ interface List {
 interface Enum {
   enum: string[];
   caseInsensitive?: boolean;
+  disallowToSurroundBySpaces?: boolean;
   invalidValueDefault?: string;
   missingValueDefault?: string;
+  provisionalDefaults?: boolean;
+  sameStates?: Record<string, string[]>;
 }
 
 interface Number {
