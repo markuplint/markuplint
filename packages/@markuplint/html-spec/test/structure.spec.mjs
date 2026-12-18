@@ -371,6 +371,53 @@ test('the attribute that sameValueAs or clockValueNotGreaterThan names is an att
 	expect([...found.entries()].filter(([, has]) => !has)).toStrictEqual([]);
 });
 
+/**
+ * A key ending with `-*` is a family of names (`findAttrSpec` of `@markuplint/rules` matches its members), and some
+ * readers take the key as a name: `require-attr` expects an attribute of that name (`required`, `requiredEither`),
+ * and `getBooleanAttrNames` of `@markuplint/ml-core` lists the names of Boolean attributes. A family carries neither.
+ */
+test('no family of attribute names is required or Boolean, and no attribute requires one', () => {
+	/** Whether a type has `Boolean` anywhere, as `getBooleanAttrNames` reads it: in a list or a conditional type. */
+	const hasBoolean = type =>
+		[type].flat().some(t => t === 'Boolean' || (typeof t === 'object' && t !== null && hasBoolean(t.type)));
+	const wrong = [];
+	for (const el of htmlSpec.specs) {
+		const { localName, namespaceURI } = resolveNamespace(el.name);
+		for (const attr of getAttrSpecsByNames(localName, namespaceURI, htmlSpec)) {
+			const family = attr.name.endsWith('-*');
+			if (family && (attr.required || attr.requiredEither || hasBoolean(attr.type))) {
+				wrong.push(`${el.name}[${attr.name}]`);
+			}
+			for (const other of attr.requiredEither ?? []) {
+				if (other.endsWith('-*')) {
+					wrong.push(`${el.name}[${attr.name}] requiredEither ${other}`);
+				}
+			}
+		}
+	}
+	expect(wrong).toStrictEqual([]);
+});
+
+test.each([
+	['x-*', true],
+	['msg-*', true],
+	['*', false],
+	['x*', false],
+	['-*', false],
+	['x-*-*', false],
+	['xml:lang', true],
+	['xml:x-*', false],
+	['msg-user-*', true],
+	['data-*', true],
+	['X-*', false],
+	['x-Y-*', false],
+])('the schema of an attribute name takes %j: %s', (name, valid) => {
+	const validator = new Ajv({ schemas: [schemas.globalAttributes, schemas.attributes, schemas.types] }).compile({
+		$ref: `${schemas.attributes.$id}#/definitions/AttributeName`,
+	});
+	expect(validator(name)).toBe(valid);
+});
+
 test('every SVG element that selects #SVGCoreAttrs selects xml:lang or defines it', () => {
 	const without = htmlSpec.specs
 		.filter(el => el.name.startsWith('svg:'))
@@ -1008,13 +1055,14 @@ describe('schema', () => {
 
 /**
  * The keywords of `experimentalValues` / `experimentalTokens` are compared with the value folded to ASCII lowercase and
- * looked up as BCD keys (`generator/bcd.ts`): one with an uppercase letter or whitespace would never match.
+ * looked up as BCD keys (`generator/bcd.ts`): one with an uppercase letter or whitespace would never match. An empty
+ * list is what the generator writes for an element on which BCD has shipped every keyword of a category's entry.
  */
 test.each([
-	['an uppercase letter', { experimentalValues: ['Messages'] }],
-	['whitespace', { experimentalTokens: ['a b'] }],
-	['no keyword', { experimentalTokens: [] }],
-])('the schema rejects an experimental keyword list with %s', async (_, attr) => {
+	['an uppercase letter', { experimentalValues: ['Messages'] }, false],
+	['whitespace', { experimentalTokens: ['a b'] }, false],
+	['no keyword', { experimentalTokens: [] }, true],
+])('the schema takes an experimental keyword list with %s: %s', async (_, attr, valid) => {
 	const validator = new Ajv({ schemas: [schemas.globalAttributes, schemas.attributes, schemas.types] }).getSchema(
 		schemas.globalAttributes.$id,
 	);
@@ -1023,7 +1071,27 @@ test.each([
 	);
 	const withDir = dir => ({ ...source, '#HTMLGlobalAttrs': { ...source['#HTMLGlobalAttrs'], dir } });
 	expect(validator(withDir({ ...source['#HTMLGlobalAttrs'].dir, experimentalValues: ['messages'] }))).toBe(true);
-	expect(validator(withDir({ ...source['#HTMLGlobalAttrs'].dir, ...attr }))).toBe(false);
+	expect(validator(withDir({ ...source['#HTMLGlobalAttrs'].dir, ...attr }))).toBe(valid);
+});
+
+test('the sources write one experimental keyword or more in a list', async () => {
+	const srcDir = path.resolve(__dirname, '..', 'src');
+	const [elements, categories] = await Promise.all([
+		getElements(path.join(srcDir, 'spec.*.jsonc')),
+		getGlobalAttrs(path.join(srcDir, 'spec-common.attributes.jsonc')),
+	]);
+	const entries = [
+		...elements.flatMap(el =>
+			Object.entries(el.attributes ?? {}).map(([name, attr]) => [`${el.name}[${name}]`, attr]),
+		),
+		...Object.entries(categories).flatMap(([category, attrs]) =>
+			Object.entries(attrs).map(([name, attr]) => [`${category}[${name}]`, attr]),
+		),
+	];
+	const empty = entries
+		.filter(([, attr]) => [attr.experimentalValues, attr.experimentalTokens].some(list => list?.length === 0))
+		.map(([where]) => where);
+	expect(empty).toStrictEqual([]);
 });
 
 describe('the manual override of separator in the generator', () => {
