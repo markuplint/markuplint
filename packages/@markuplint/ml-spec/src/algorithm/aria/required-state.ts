@@ -48,7 +48,8 @@ export type ARIARequiredState = {
  *
  * @param specs - The full markup language specification
  * @param el - The element
- * @param role - The computed role of the element (`isImplicit` when it is the element's implicit role)
+ * @param role - The computed role of the element (`isImplicit` when it is the element's implicit role); its name
+ * decides whether a native state is a value that the role takes (`mixed` is not for `switch`)
  * @param version - The ARIA specification version to use
  * @returns The required state of each owned property, by its name
  */
@@ -57,7 +58,7 @@ export function getARIARequiredStates(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 	role: {
-		readonly name?: string;
+		readonly name: string;
 		readonly ownedProperties: readonly ARIARoleOwnedProperties[];
 		readonly isImplicit?: boolean;
 	},
