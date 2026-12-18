@@ -67,6 +67,7 @@ const spec: ExtendedSpec = {
 			alpha: { true: 'true', false: 'false', '0': '0', '""': '' },
 			autolocate: { true: 'true', false: 'false', '0': '0', '""': '' },
 			customelementregistry: { true: 'true', false: 'false', '0': '0', '""': '' },
+			defaultindeterminate: { true: 'true', false: 'false', '0': '0', '""': '' },
 			drawable: { true: 'true', false: 'false', '0': '0', '""': '' },
 			focusgroupstart: { true: 'true', false: 'false', '0': '0', '""': '' },
 			headingreset: { true: 'true', false: 'false', '0': '0', '""': '' },
