@@ -5201,3 +5201,17 @@ test('[no-invalid-attr-value-375] an invalid shadowrootmode is reported, and src
 		},
 	]);
 });
+
+test.each(['', 'popup', 'bogus', 'SPLIT,SplitPosition=RIGHT,splitsize=40', 'split,split'])(
+	'[no-invalid-attr-value-376] the value of windowfeatures, which has no type until its list grammar is settled, is not checked: "%s"',
+	async value => {
+		expect(
+			(
+				await mlRuleTest(
+					rule,
+					`<a href="/a" windowfeatures="${value}">a</a><area href="/a" windowfeatures="${value}" alt="x"><form windowfeatures="${value}"></form>`,
+				)
+			).violations,
+		).toStrictEqual([]);
+	},
+);

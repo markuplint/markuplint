@@ -1521,3 +1521,28 @@ test('[no-disallowed-attr-111] the fetch attributes stay allowed when src itself
 		),
 	).toStrictEqual(['src']);
 });
+
+test.each([
+	'<a href="/a" windowfeatures="popup">a</a>',
+	'<a href="" windowfeatures="popup">a</a>',
+	'<area href="/a" windowfeatures="popup" alt="x">',
+	'<form windowfeatures="popup"></form>',
+	'<form action="/r" windowfeatures="popup"></form>',
+])('[no-disallowed-attr-112] windowfeatures, a proposal, is allowed: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<a windowfeatures="popup">a</a>', 4],
+	['<area windowfeatures="popup">', 7],
+])('[no-disallowed-attr-113] windowfeatures is disallowed on a and area without href: %s', async (html, col) => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col,
+			message: 'The "windowfeatures" attribute is disallowed',
+			raw: 'windowfeatures',
+		},
+	]);
+});

@@ -919,3 +919,21 @@ test.each([
 		]);
 	},
 );
+
+test.each([
+	['<a href="/a" windowfeatures="split">a</a>', 14, 'windowfeatures'],
+	['<area href="/a" windowfeatures="split" alt="x">', 17, 'windowfeatures'],
+	['<form windowfeatures="split"></form>', 7, 'windowfeatures'],
+	['<a href="/a" WINDOWFEATURES="split">a</a>', 14, 'WINDOWFEATURES'],
+])('[no-experimental-features-053] windowfeatures, a proposal, is experimental: %s', async (html, col, name) => {
+	const { violations } = await mlRuleTest(rule, html, { rule: true });
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col,
+			message: `The "${name}" attribute is experimental`,
+			raw: name,
+		},
+	]);
+});

@@ -1827,3 +1827,21 @@ test('[no-unknown-attr-094] the other fetching attributes stay unknown on templa
 		),
 	).toStrictEqual(['src', 'crossorigin', 'sanitizer']);
 });
+
+test.each([
+	'<a href="/a" windowfeatures="split,splitposition=right,splitsize=40">a</a>',
+	'<area href="/a" windowfeatures="popup,width=640" alt="x">',
+	'<form action="/r" windowfeatures="popup,width=640,height=480"></form>',
+	'<a href="" WINDOWFEATURES="popup">a</a>',
+])('[no-unknown-attr-096] windowfeatures, a proposal, is known on a, area and form: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<div windowfeatures="popup"></div>', 6],
+	['<button windowfeatures="popup">b</button>', 9],
+	['<svg><a href="/a" windowfeatures="popup"></a></svg>', 19],
+])('[no-unknown-attr-097] windowfeatures is unknown on another element: %s', async (html, col) => {
+	const { violations } = await mlRuleTest(rule, html);
+	expect(violations.map(v => [v.col, v.raw])).toStrictEqual([[col, 'windowfeatures']]);
+});
