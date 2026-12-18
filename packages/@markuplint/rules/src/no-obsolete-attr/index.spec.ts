@@ -380,3 +380,18 @@ describe('a prop of a component that its `as` attribute makes stand for an eleme
 		).toBe(1);
 	});
 });
+
+const patternSpecs = { '.*': fileURLToPath(new URL('../name-pattern-fixture.mjs', import.meta.url)) };
+
+test('[no-obsolete-attr-026] a member of an obsolete family of names is reported by its written name', async () => {
+	const { violations } = await mlRuleTest(rule, '<div old-x></div>', { specs: patternSpecs });
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			raw: 'old-x',
+			message: 'The "old-x" attribute is obsolete',
+		},
+	]);
+});

@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { mlRuleTest } from 'markuplint';
 import { describe, test, expect } from 'vitest';
 
@@ -253,4 +255,14 @@ test('[case-sensitive-attr-name-022] a prop of a component that its `as` attribu
 	expect((await mlRuleTest(rule, '<Box data-UPPERCASE="value" as="div"></Box>', config)).violations).toStrictEqual(
 		[],
 	);
+});
+
+const patternSpecs = { '.*': fileURLToPath(new URL('../name-pattern-fixture.mjs', import.meta.url)) };
+
+test('[case-sensitive-attr-name-023] a member of a family of names on a foreign element is not compared with the key', async () => {
+	// The bundled spec has `data-*` in `#MathMLGlobalAttrs`; the fixture adds `foo-*` for every element.
+	const { violations } = await mlRuleTest(rule, '<math><mi data-foo foo-bar>x</mi></math><svg foo-bar></svg>', {
+		specs: patternSpecs,
+	});
+	expect(violations).toStrictEqual([]);
 });

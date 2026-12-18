@@ -633,14 +633,18 @@ describe('a value that the spec flags experimental', () => {
 		]);
 	});
 
-	test.each(['b c', ' b', 'B '])(
-		'[no-experimental-features-037] experimentalValues compares the whole value: %j only contains the keyword and is not reported',
-		async value => {
+	test.each([
+		['b c', []],
+		[' b', [{ severity: 'warning', line: 1, col: 18, raw: 'b', message: 'The "b" value is experimental' }]],
+		['B ', [{ severity: 'warning', line: 1, col: 17, raw: 'B', message: 'The "B" value is experimental' }]],
+	])(
+		'[no-experimental-features-037] experimentalValues compares the whole value stripped of leading and trailing ASCII whitespace: %j',
+		async (value, expected) => {
 			const { violations } = await mlRuleTest(rule, `<math><mi mode="${value}">x</mi></math>`, {
 				rule: true,
 				specs: valueSpecs,
 			});
-			expect(violations).toStrictEqual([]);
+			expect(violations).toStrictEqual(expected);
 		},
 	);
 
@@ -720,4 +724,27 @@ describe('a value that the spec flags experimental', () => {
 			},
 		]);
 	});
+});
+
+const patternSpecs = { '.*': fileURLToPath(new URL('../name-pattern-fixture.mjs', import.meta.url)) };
+
+test('[no-experimental-features-043] a member of an experimental family of names is reported by its written name', async () => {
+	const { violations } = await mlRuleTest(rule, '<div foo-name></div>', { rule: true, specs: patternSpecs });
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 6,
+			raw: 'foo-name',
+			message: 'The "foo-name" attribute is experimental',
+		},
+	]);
+});
+
+test('[no-experimental-features-044] a key of ignoreFeatures with a family of names ignores every member', async () => {
+	const ignored = await mlRuleTest(rule, '<div foo-name foo-x></div>', {
+		rule: { options: { ignoreFeatures: ['div[foo-*]'] } },
+		specs: patternSpecs,
+	});
+	expect(ignored.violations).toStrictEqual([]);
 });

@@ -107,7 +107,15 @@ fs.writeFileSync(
 		definitions: {
 			AttributeName: {
 				type: 'string',
-				pattern: '^(?:(xml|xlink):)?[a-z][a-zA-Z0-9-]*$',
+				// A key ending with `-*` is a family of names (`msg-*`, as the HTML Standard writes `data-*`): every
+				// attribute whose name is the part before `*` followed by one character or more. Its prefix is lowercase,
+				// as no member of a family has an ASCII upper alpha. No namespaced family: `data-*` is in no namespace,
+				// and no source needs one. A family is never required, Boolean or named by `requiredEither` (those
+				// read a name as written: `require-attr`, `getBooleanAttrNames` of `@markuplint/ml-core`); the bundled
+				// data is held to it by `test/structure.spec.mjs` of `@markuplint/html-spec`, an extended spec is not.
+				pattern: '^(?:(?:xml|xlink):[a-z][a-zA-Z0-9-]*|[a-z][a-zA-Z0-9-]*|[a-z][a-z0-9-]*-\\*)$',
+				description:
+					"The name of the attribute, or, a lowercase prefix ending with `-*`, a family of names (`msg-*`): every attribute whose name is the part before `*` followed by one character or more, with no ASCII upper alpha and no `*`. An attribute that the data also has by its own name takes that entry, not the family's. A family is never required, Boolean or named by `requiredEither`.",
 			},
 			AttributeCondition: {
 				$ref: '#/definitions/Selectors',
@@ -216,18 +224,18 @@ fs.writeFileSync(
 					// not selectors as `deprecatedWhen` has: the report names the keyword, and BCD's status of the keyword
 					// (keyed beneath the attribute, `html.elements.link.rel.preload`) decides once BCD has it
 					// (`@markuplint/html-spec`, `generator/bcd.ts`). Lowercase and without whitespace, as they are
-					// compared with the value folded to ASCII lowercase and looked up as BCD keys.
+					// compared with the value folded to ASCII lowercase and looked up as BCD keys. An empty list is what the
+					// generator writes for an element on which BCD has shipped every keyword of a category's entry (the
+					// sources write one keyword or more: `test/structure.spec.mjs` of `@markuplint/html-spec`).
 					// `experimental: true` is the flag of the attribute itself.
 					experimentalValues: {
 						type: 'array',
-						minItems: 1,
 						items: { type: 'string', pattern: '^[^A-Z\\t\\n\\f\\r ]+$' },
 						description:
 							'The keywords that are experimental as the whole value of the attribute, compared ASCII case-insensitively (an enumerated attribute): the keywords that a proposal adds to an attribute that is not experimental itself. `experimental: true` is the flag of the attribute itself.',
 					},
 					experimentalTokens: {
 						type: 'array',
-						minItems: 1,
 						items: { type: 'string', pattern: '^[^A-Z\\t\\n\\f\\r ]+$' },
 						description:
 							'The keywords that are experimental as a token of the value, a set of tokens separated by ASCII whitespace, compared ASCII case-insensitively: the keywords that a proposal adds to an attribute that is not experimental itself. `experimental: true` is the flag of the attribute itself.',

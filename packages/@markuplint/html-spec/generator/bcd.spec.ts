@@ -639,10 +639,10 @@ describe('applyBCD: the experimental keywords of an attribute', () => {
 			{ experimentalValues: ['new'] },
 		],
 		[
-			'reads the feature beneath the element before the global attribute',
+			'reads the feature beneath the element before the global attribute, and the global attribute for a keyword that the element has not',
 			{ name: 'span', attributes: { dir: { experimentalValues: ['auto', 'rtl'] } } },
 			'dir',
-			{ experimentalValues: ['auto', 'rtl'] },
+			{ experimentalValues: ['rtl'] },
 		],
 		[
 			'keeps every keyword when BCD has neither the element nor the attribute',
@@ -688,8 +688,8 @@ test('handWrittenExperimentalThatBCDHas names a keyword that BCD has without mar
 		{ name: 'div', attributes: { dir: { experimentalValues: ['auto'] } } },
 	];
 	const categories = { '#HTMLGlobalAttrs': { dir: { experimentalValues: ['auto', 'new'] } } };
+	// No element selects the category, so its keyword is decided nowhere
 	expect(handWrittenExperimentalThatBCDHas(specs, categories, keywordBCD)).toStrictEqual([
-		'#HTMLGlobalAttrs[dir=auto]',
 		'div[dir=auto]',
 		'link[rel=preload]',
 	]);
@@ -749,4 +749,156 @@ describe('applyBCD: the experimental keywords of a category, for each element th
 			),
 		).toStrictEqual(['#HTMLLinkAndFetchingAttrs[rel=foo]']);
 	});
+
+	test('handWrittenExperimentalThatBCDHas does not name a keyword of a category that an element selecting it still lacks', () => {
+		expect(
+			handWrittenExperimentalThatBCDHas(
+				[
+					{ name: 'a', globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['rel'] } },
+					{ name: 'link', globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['rel'] } },
+				],
+				{ '#HTMLLinkAndFetchingAttrs': { rel: { experimentalTokens: ['foo', 'bar'] } } },
+				keywordBCD,
+			),
+		).toStrictEqual([]);
+	});
+});
+
+describe('applyBCD: the keywords of an entry that a specification flags', () => {
+	const keywordBCD: BCDNode = {
+		html: {
+			elements: { e: feature({}, { x: feature({}, { k: feature() }) }) },
+			global_attributes: { y: feature({}, { k: feature() }) },
+		},
+	};
+
+	test('are kept, as the entry takes nothing from BCD', () => {
+		const result = applyBCD(
+			[{ name: 'e', attributes: { x: { deprecated: true, experimentalValues: ['k'] } } }],
+			{ '#HTMLGlobalAttrs': { y: { obsolete: true, experimentalValues: ['k'] } } },
+			keywordBCD,
+		);
+		expect(result.specs[0]?.attributes?.x).toStrictEqual({ deprecated: true, experimentalValues: ['k'] });
+		expect(result.globalAttrs['#HTMLGlobalAttrs']?.y).toStrictEqual({ obsolete: true, experimentalValues: ['k'] });
+		expect(
+			handWrittenExperimentalThatBCDHas(
+				[{ name: 'e', attributes: { x: { deprecated: true, experimentalValues: ['k'] } } }],
+				{ '#HTMLGlobalAttrs': { y: { obsolete: true, experimentalValues: ['k'] } } },
+				keywordBCD,
+			),
+		).toStrictEqual([]);
+	});
+});
+
+describe('applyBCD: the keywords of a category for an element with its own entry of the attribute', () => {
+	const keywordBCD: BCDNode = {
+		html: {
+			elements: { e: feature({}, { x: feature({}, { k: feature() }) }), f: feature() },
+			global_attributes: {},
+		},
+	};
+
+	test("an own entry without the field takes the category's keywords, decided beneath the element", () => {
+		const result = applyBCD(
+			[
+				{ name: 'e', attributes: { x: { type: 'Any' } }, globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['x'] } },
+				{ name: 'f', attributes: { x: { type: 'Any' } }, globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['x'] } },
+			],
+			{ '#HTMLLinkAndFetchingAttrs': { x: { experimentalValues: ['k', 'n'] } } },
+			keywordBCD,
+		);
+		expect(result.specs.map((el: ElementLike) => el.attributes?.x)).toStrictEqual([
+			{ type: 'Any', experimentalValues: ['n'] },
+			{ type: 'Any', experimentalValues: ['k', 'n'] },
+		]);
+	});
+
+	test('an empty list stands for none, where every keyword of the category is shipped beneath the element', () => {
+		const result = applyBCD(
+			[{ name: 'e', attributes: { x: { type: 'Any' } }, globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['x'] } }],
+			{ '#HTMLLinkAndFetchingAttrs': { x: { experimentalValues: ['k'] } } },
+			keywordBCD,
+		);
+		expect(result.specs[0]?.attributes?.x).toStrictEqual({ type: 'Any', experimentalValues: [] });
+	});
+
+	test('handWrittenExperimentalThatBCDHas names the keyword of a category that an own entry without the field takes', () => {
+		expect(
+			handWrittenExperimentalThatBCDHas(
+				[
+					{
+						name: 'e',
+						attributes: { x: { type: 'Any' } },
+						globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['x'] },
+					},
+				],
+				{ '#HTMLLinkAndFetchingAttrs': { x: { experimentalValues: ['k', 'n'] } } },
+				keywordBCD,
+			),
+		).toStrictEqual(['#HTMLLinkAndFetchingAttrs[x=k]']);
+	});
+});
+
+describe('applyBCD: a flag of a specification, read apart from the flags of BCD', () => {
+	const keywordBCD: BCDNode = {
+		html: {
+			elements: {
+				e: feature({}, { x: feature({ deprecated: true }, { k: feature() }) }),
+				f: feature({}, { x: feature({}, { k: feature() }) }),
+			},
+			global_attributes: {},
+		},
+	};
+
+	test('an own entry that only BCD deprecates still has its keywords decided by BCD', () => {
+		const specs: ElementLike[] = [{ name: 'e', attributes: { x: { experimentalValues: ['k', 'n'] } } }];
+		expect(applyBCD(specs, {}, keywordBCD).specs[0]?.attributes?.x).toStrictEqual({
+			deprecated: true,
+			experimentalValues: ['n'],
+		});
+		expect(handWrittenExperimentalThatBCDHas(specs, {}, keywordBCD)).toStrictEqual(['e[x=k]']);
+	});
+
+	test("an own entry beside a category's entry that a specification flags has its own keywords decided, the category's kept", () => {
+		const specs: ElementLike[] = [
+			{
+				name: 'f',
+				attributes: { x: { experimentalTokens: ['k', 'n'] } },
+				globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['x'] },
+			},
+		];
+		const categories = {
+			'#HTMLLinkAndFetchingAttrs': { x: { obsolete: true as const, experimentalValues: ['k'] } },
+		};
+		expect(applyBCD(specs, categories, keywordBCD).specs[0]?.attributes?.x).toStrictEqual({
+			experimentalTokens: ['n'],
+			experimentalValues: ['k'],
+		});
+		expect(handWrittenExperimentalThatBCDHas(specs, categories, keywordBCD)).toStrictEqual(['f[x=k]']);
+	});
+
+	test("a category's keyword is not named while an element's own entry that a specification flags keeps it", () => {
+		const specs: ElementLike[] = [
+			{ name: 'e', attributes: { x: { obsolete: true } }, globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['x'] } },
+			{ name: 'f', globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['x'] } },
+		];
+		const categories = { '#HTMLLinkAndFetchingAttrs': { x: { experimentalValues: ['k'] } } };
+		const result = applyBCD(specs, categories, keywordBCD);
+		expect(result.specs[0]?.attributes?.x).toStrictEqual({ obsolete: true, experimentalValues: ['k'] });
+		expect(handWrittenExperimentalThatBCDHas(specs, categories, keywordBCD)).toStrictEqual([]);
+	});
+});
+
+test('the keywords of an attribute that a specification deprecates some values of are decided by BCD', () => {
+	const keywordBCD: BCDNode = {
+		html: { elements: { e: feature({}, { x: feature({}, { k: feature() }) }) }, global_attributes: {} },
+	};
+	const specs: ElementLike[] = [
+		{ name: 'e', attributes: { x: { deprecatedWhen: "[x='old']", experimentalValues: ['k', 'n'] } } },
+	];
+	expect(applyBCD(specs, {}, keywordBCD).specs[0]?.attributes?.x).toStrictEqual({
+		deprecatedWhen: "[x='old']",
+		experimentalValues: ['n'],
+	});
+	expect(handWrittenExperimentalThatBCDHas(specs, {}, keywordBCD)).toStrictEqual(['e[x=k]']);
 });

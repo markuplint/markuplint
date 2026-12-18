@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { mlRuleTest } from 'markuplint';
 import { describe, expect, test } from 'vitest';
 
@@ -4967,4 +4969,19 @@ test('[no-invalid-attr-value-359] a value is validated even when whether the att
 	expect(
 		(await mlRuleTest(rule, '<svg><feComposite operator={op} k1="abc" /></svg>', config)).violations,
 	).toStrictEqual([{ severity: 'error', line: 1, col: 37, message, raw: 'abc' }]);
+});
+
+const patternSpecs = { '.*': fileURLToPath(new URL('../name-pattern-fixture.mjs', import.meta.url)) };
+
+test('[no-invalid-attr-value-360] the type of a family of names checks the value of each member, and the longest prefix decides', async () => {
+	const { violations } = await mlRuleTest(rule, '<div bar-x="a" bar-baz-y="a"></div>', { specs: patternSpecs });
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			raw: 'a',
+			message: 'It includes unexpected characters. The "bar-x" attribute expects integer',
+		},
+	]);
 });

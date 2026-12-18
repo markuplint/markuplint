@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { mlRuleTest } from 'markuplint';
 import { describe, expect, test } from 'vitest';
 
@@ -1360,4 +1362,21 @@ test('[no-disallowed-attr-099] an attribute is judged by the type that is writte
 	]);
 	expect((await mlRuleTest(rule, '<input type={t} checked />', config)).violations).toStrictEqual([]);
 	expect((await mlRuleTest(rule, '<input {...props} checked />', config)).violations).toStrictEqual([]);
+});
+
+const patternSpecs = { '.*': fileURLToPath(new URL('../name-pattern-fixture.mjs', import.meta.url)) };
+
+test('[no-disallowed-attr-100] the condition of a family of names applies to each member', async () => {
+	const { violations } = await mlRuleTest(rule, '<div cond-x></div><div hidden cond-y></div>', {
+		specs: patternSpecs,
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			raw: 'cond-x',
+			message: 'The "cond-x" attribute is disallowed',
+		},
+	]);
 });

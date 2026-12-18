@@ -6,13 +6,15 @@ import type { Attribute } from '@markuplint/ml-spec';
 import { isConditionalAttributeTypeArray } from '@markuplint/ml-spec';
 import { check, getCandidate } from '@markuplint/types';
 
-import { attrMatchState, findAttrSpec, namespaceKeyOf } from './helpers.js';
+import { attrMatchState, findAttrSpec, namePatternOf, namespaceKeyOf } from './helpers.js';
 
 /**
  * Attribute namespaces that are exempt from spec-based name/eligibility
  * checking regardless of what `attrSpecs` says: `data-*` and `adapt-*` are
  * any-type by definition, and ARIA (`aria-*` / `role`) is validated by the
- * dedicated ARIA rules, not here.
+ * dedicated ARIA rules, not here. A family of names that the spec data defines
+ * (`msg-*`) is an entry with a key ending with `-*` instead (`findAttrSpec`), so
+ * that its flags and type apply to every member.
  */
 const EXEMPT_NAME_PATTERN = /^(?:data-.+|adapt-.+|aria-.+|role)$/;
 
@@ -44,7 +46,8 @@ export type AttrEligibility =
  *
  * Whether a spelling is the name of a spec is up to the attribute, and the DOM decides it
  * (`MLAttr#isNamedBy`): `viewbox` is `viewBox` where the HTML parser reads it, and is not where
- * code sets the name. Ask with the attribute (`attr`); without it, `name` is a name of the spec
+ * code sets the name. Ask with the attribute (`attr`), which also finds the family of names it is a
+ * member of (`msg-*`: `findAttrSpec` of `./helpers.ts`); without it, `name` is a name of the spec
  * and is looked up as written, which is what a rule does for the native attribute of an ARIA one.
  *
  * @param name - The attribute name (a name of the spec when `attr` is not given)
@@ -68,9 +71,10 @@ export function resolveAttrEligibility<T extends RuleConfigValue, O extends Plai
 	let spec = attr ? findAttrSpec(attrSpecs, attr) : attrSpecs.find(s => s.name === name);
 
 	if (!spec) {
+		// The key of a family of names (`msg-*`) is no name to suggest
 		const candidate = getCandidate(
 			name,
-			attrSpecs.map(s => s.name),
+			attrSpecs.filter(s => namePatternOf(s) === null).map(s => s.name),
 		);
 		return { status: 'unknown', candidate };
 	}
