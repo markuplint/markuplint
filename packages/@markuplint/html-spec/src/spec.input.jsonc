@@ -107,6 +107,7 @@
 			"condition": ["[type='checkbox' i]", "[type='radio' i]"]
 		},
 		// https://html.spec.whatwg.org/multipage/input.html#attr-input-colorspace
+		// The HTML Standard defines the defaults, so there is no `provisionalDefaults` here though BCD flags it experimental.
 		"colorspace": {
 			"type": {
 				"enum": ["limited-srgb", "display-p3"],

@@ -267,7 +267,8 @@ describe('index.json carries what the sources own', () => {
 
 	/**
 	 * `no-default-value` reads the missing value default of an enumerated attribute as the default value where it is a
-	 * keyword of the attribute, the attribute is not experimental and the keyword is not the empty string, so an edit
+	 * keyword of the attribute, the attribute does not mark its defaults `provisionalDefaults` and the keyword is not the empty
+	 * string (`experimental` is not read: `input[colorspace]` is experimental while the HTML Standard defines its default), so an edit
 	 * of the data that makes another attribute one widens what the rule reports and a fix removes. The attributes are
 	 * listed: when one joins, check against the specification that leaving the attribute out is the same as the keyword
 	 * wherever the attribute may be written.
@@ -276,7 +277,7 @@ describe('index.json carries what the sources own', () => {
 		const read = (where, attributes) =>
 			Object.entries(attributes ?? {}).flatMap(([name, attribute]) => {
 				const type = attribute.type;
-				if (attribute.experimental || typeof type !== 'object' || Array.isArray(type) || !('enum' in type)) {
+				if (typeof type !== 'object' || Array.isArray(type) || !('enum' in type) || type.provisionalDefaults) {
 					return [];
 				}
 				const state = type.missingValueDefault;
@@ -298,9 +299,12 @@ describe('index.json carries what the sources own', () => {
 			'form[enctype]',
 			'form[method]',
 			'img[decoding]',
+			'input[colorspace]',
 			'input[popovertargetaction]',
 			'input[type]',
+			'model[stagemode]',
 			'svg:image[decoding]',
+			'template[shadowrootslotassignment]',
 			'textarea[wrap]',
 			'track[kind]',
 		]);
@@ -1241,6 +1245,59 @@ test('the sources write one experimental keyword or more in a list', async () =>
 		.filter(([, attr]) => [attr.experimentalValues, attr.experimentalTokens].some(list => list?.length === 0))
 		.map(([where]) => where);
 	expect(empty).toStrictEqual([]);
+});
+
+/**
+ * The enumerated attributes of the data, with where they are: an element's and a category of the global attributes.
+ *
+ * @returns Pairs of `Element[name]` (or `#Category[name]`) and the attribute
+ */
+function allAttributes() {
+	return [
+		...htmlSpec.specs.flatMap(el =>
+			Object.entries(el.attributes ?? {}).map(([name, attr]) => [`${el.name}[${name}]`, attr]),
+		),
+		...Object.entries(htmlSpec.def['#globalAttrs']).flatMap(([category, attrs]) =>
+			Object.entries(attrs).map(([name, attr]) => [`${category}[${name}]`, attr]),
+		),
+	].filter(([, attr]) => typeof attr === 'object' && typeof attr.type === 'object' && !Array.isArray(attr.type));
+}
+
+/**
+ * An experimental attribute is BCD's status of the implementation, not the specification's of the values, so
+ * `provisionalDefaults` is what says that the defaults of an attribute may change (`no-default-value` reads it, not
+ * `experimental`). An experimental attribute that has a default without it is one that a stable specification, or a
+ * report that states the defaults outright, defines: the exceptions name each with its passage.
+ */
+const DEFAULTS_STATED_OUTRIGHT = [
+	// https://html.spec.whatwg.org/multipage/input.html#attr-input-colorspace
+	// > The attribute's missing value default and invalid value default are both the Limited sRGB state.
+	'input[colorspace]',
+	// https://immersive-web.github.io/model-element/#stagemode-attribute
+	// > Its missing value default and invalid value default are the none state.
+	'model[stagemode]',
+	// https://html.spec.whatwg.org/multipage/scripting.html#attr-template-shadowrootslotassignment
+	// > The attribute's missing value default and invalid value default are both the Named state.
+	'template[shadowrootslotassignment]',
+];
+
+test('an experimental attribute with a default is marked provisionalDefaults, or its source states the default outright', () => {
+	const unmarked = allAttributes()
+		.filter(
+			([, attr]) =>
+				attr.experimental === true &&
+				('missingValueDefault' in attr.type || 'invalidValueDefault' in attr.type) &&
+				attr.type.provisionalDefaults !== true,
+		)
+		.map(([where]) => where);
+	expect(unmarked.toSorted()).toStrictEqual(DEFAULTS_STATED_OUTRIGHT);
+});
+
+test('provisionalDefaults is written on an attribute of a proposal only: one that is experimental or nonStandard', () => {
+	const stray = allAttributes()
+		.filter(([, attr]) => attr.type.provisionalDefaults === true && !attr.experimental && !attr.nonStandard)
+		.map(([where]) => where);
+	expect(stray).toStrictEqual([]);
 });
 
 describe('the manual override of separator in the generator', () => {

@@ -46,6 +46,7 @@
 		},
 		// @see https://immersive-web.github.io/model-element/#stagemode-attribute
 		// > It is an enumerated attribute. The none keyword selects the none mode, and the orbit keyword selects the orbit mode. Its missing value default and invalid value default are the none state.
+		// The report states the defaults outright, so there is no `provisionalDefaults` here though the element is nonStandard.
 		"stagemode": {
 			"type": {
 				"enum": ["none", "orbit"],

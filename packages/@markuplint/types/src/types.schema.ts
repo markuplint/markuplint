@@ -1360,6 +1360,10 @@ export interface Enum {
    * The state that the attribute is in when it is missing. A state that has no keyword is written as its name (`auto` of `button[type]`), which is not in `enum`: a consumer that needs the keyword reads it only when it is in `enum`.
    */
   missingValueDefault?: string;
+  /**
+   * Whether `missingValueDefault` and `invalidValueDefault` are those of a proposal that leaves the values open, so that a keyword it calls the default may stop being one. Written by hand for the attributes of a proposal whose specification is not yet stable, and read by `no-default-value`; `experimental` (BCD's implementation status) is not read for this.
+   */
+  provisionalDefaults?: boolean;
   sameStates?: {
     [k: string]: unknown;
   };

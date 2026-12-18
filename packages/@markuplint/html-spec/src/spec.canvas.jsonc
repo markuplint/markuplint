@@ -43,12 +43,15 @@
 		// HTML-in-Canvas, a proposal that #5173 follows (`UPSTREAM_TRACKING`): `drawable` lays the descendants out for the
 		// canvas to draw them, `fallback` (the default, and the value of a missing or invalid attribute by the IDL's
 		// Reflect defaults) keeps them as fallback content. BCD flags it experimental and off the standards track.
+		// The proposal's values are open, which `provisionalDefaults` says (`no-default-value` does not report
+		// `content="fallback"`).
 		// https://github.com/WICG/html-in-canvas#1-the-canvas-content-attribute
 		"content": {
 			"type": {
 				"enum": ["fallback", "drawable"],
 				"invalidValueDefault": "fallback",
-				"missingValueDefault": "fallback"
+				"missingValueDefault": "fallback",
+				"provisionalDefaults": true
 			}
 		},
 		// https://html.spec.whatwg.org/multipage/canvas.html#attr-canvas-height

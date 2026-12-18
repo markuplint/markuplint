@@ -22,6 +22,8 @@
 		// https://github.com/whatwg/html/issues/12591
 		// https://github.com/unicode-org/message-format-wg/blob/main/spec/functions/datetime.md
 		// An ECMA-402 calendar identifier or `input` (default): no type checks the identifier.
+		// The enumerated attributes of the proposal carry `provisionalDefaults` for the same reason: the values are open,
+		// so `no-default-value` does not report their keyword defaults.
 		"calendar": {
 			"type": "Any",
 			"ineffective": ":not([format])",
@@ -42,7 +44,8 @@
 					"year-month-day",
 					"year-month-day-weekday"
 				],
-				"missingValueDefault": "year-month-day"
+				"missingValueDefault": "year-month-day",
+				"provisionalDefaults": true
 			},
 			"ineffective": [":not([format])", "[format='time' i]"],
 			"experimental": true
@@ -54,7 +57,8 @@
 		"datelength": {
 			"type": {
 				"enum": ["long", "medium", "short"],
-				"missingValueDefault": "long"
+				"missingValueDefault": "long",
+				"provisionalDefaults": true
 			},
 			"ineffective": [":not([format])", "[format='time' i]"],
 			"experimental": true
@@ -106,7 +110,8 @@
 		"timeprecision": {
 			"type": {
 				"enum": ["hour", "minute", "second"],
-				"missingValueDefault": "second"
+				"missingValueDefault": "second",
+				"provisionalDefaults": true
 			},
 			"ineffective": [":not([format])", "[format='date' i]"],
 			"experimental": true
@@ -121,13 +126,15 @@
 			"experimental": true
 		},
 		// `timezonestyle` of the localized time formatting proposal (the note at `calendar` applies).
-		// Read for any `format` (the JS algorithm of the issue's "Proposed solution").
+		// Read for any `format` (the JS algorithm of the issue's "Proposed solution"). Its empty default is never read as a
+		// default value; `provisionalDefaults` is there like on the other enumerated attributes of the proposal.
 		// https://github.com/whatwg/html/issues/12591
 		// https://github.com/unicode-org/message-format-wg/blob/main/spec/functions/datetime.md
 		"timezonestyle": {
 			"type": {
 				"enum": ["long", "short", ""],
-				"missingValueDefault": ""
+				"missingValueDefault": "",
+				"provisionalDefaults": true
 			},
 			"ineffective": ":not([format])",
 			"experimental": true
