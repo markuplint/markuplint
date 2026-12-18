@@ -291,6 +291,46 @@ describe('element-specific name computation (HTML-AAM §4.1, and the specificati
 		});
 	});
 
+	/**
+	 * The `toolbar` element of the proposal that whatwg/html#12255 tracks takes its name from the first child `legend`, as
+	 * `fieldset` does.
+	 *
+	 * @see https://open-ui.org/components/toolbar.explainer/#naming
+	 * > The first child legend, if present, will be used for calculating the accessible name of the toolbar.
+	 */
+	describe('toolbar', () => {
+		test('legend child', () => {
+			const legend = element('legend', { children: [textNode('Formatting')] });
+			const el = element('toolbar', { children: [legend, element('button')] });
+			const resolver = createTestResolver({ nameFromContent: new Set(['legend']) });
+			const result = computeAccessibleName(el, resolver);
+			expect(result.name).toBe('Formatting');
+			expect(result.source).toBe('legend');
+		});
+
+		test('aria-label comes before the legend', () => {
+			const legend = element('legend', { children: [textNode('Formatting')] });
+			const el = element('toolbar', { attrs: { 'aria-label': 'Main' }, children: [legend] });
+			const resolver = createTestResolver({ nameFromContent: new Set(['legend']) });
+			const result = computeAccessibleName(el, resolver);
+			expect(result.name).toBe('Main');
+			expect(result.source).toBe('aria-label');
+		});
+
+		test('title is the fallback, as for fieldset', () => {
+			const el = element('toolbar', { attrs: { title: 'Tools' }, children: [element('button')] });
+			const result = computeAccessibleName(el, createTestResolver({ nameFromContent: new Set(['legend']) }));
+			expect(result.name).toBe('Tools');
+			expect(result.source).toBe('title');
+		});
+
+		test('no name without a legend', () => {
+			const el = element('toolbar', { children: [element('button', { children: [textNode('Undo')] })] });
+			const result = computeAccessibleName(el, createTestResolver({ nameFromContent: new Set(['legend']) }));
+			expect(result.name).toBe('');
+		});
+	});
+
 	describe('textarea, select, meter, progress, output', () => {
 		test('textarea with label', () => {
 			const textarea = element('textarea', {

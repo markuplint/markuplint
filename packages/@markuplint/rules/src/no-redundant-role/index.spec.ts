@@ -81,3 +81,20 @@ test('[no-redundant-role-006] the implicit role of install is button', async () 
 		},
 	]);
 });
+
+test('[no-redundant-role-007] toolbar is the implicit role of the toolbar element', async () => {
+	expect(
+		(await mlRuleTest(rule, '<div><toolbar role="toolbar"><button>a</button></toolbar></div>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 21,
+			message: 'The "toolbar" role is the implicit role of the "toolbar" element',
+			raw: 'toolbar',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<div><toolbar role="group"><button>a</button></toolbar></div>')).violations,
+	).toStrictEqual([]);
+});

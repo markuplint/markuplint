@@ -5517,3 +5517,17 @@ test.each([
 		]);
 	},
 );
+
+test('[no-invalid-attr-value-394] disabled of the toolbar element is a boolean attribute', async () => {
+	expect((await mlRuleTest(rule, '<toolbar disabled></toolbar>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<toolbar disabled="disabled"></toolbar>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<toolbar disabled="x"></toolbar>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 20,
+			message: 'The "disabled" attribute expects either "", "disabled"',
+			raw: 'x',
+		},
+	]);
+});

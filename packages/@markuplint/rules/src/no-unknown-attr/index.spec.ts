@@ -1937,3 +1937,21 @@ test('[no-unknown-attr-105] surfacecolor is an attribute of the model element on
 		},
 	]);
 });
+
+test('[no-unknown-attr-106] disabled is known on the toolbar element, and orientation, which the proposal leaves open, is not', async () => {
+	expect((await mlRuleTest(rule, '<toolbar disabled></toolbar>')).violations).toStrictEqual([]);
+	// The explainer's IDL has no name or form: the element is not a form control
+	expect((await mlRuleTest(rule, '<toolbar name="x" form="f"></toolbar>')).violations.map(v => v.raw)).toStrictEqual([
+		'name',
+		'form',
+	]);
+	expect((await mlRuleTest(rule, '<toolbar orientation="vertical"></toolbar>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 10,
+			message: 'The "orientation" attribute is disallowed',
+			raw: 'orientation',
+		},
+	]);
+});

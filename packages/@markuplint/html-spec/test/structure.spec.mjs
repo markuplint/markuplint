@@ -972,6 +972,26 @@ test('the model element is flow, phrasing, embedded and palpable content, and in
 	]);
 });
 
+test('the toolbar element and its disabled attribute are experimental and not non-standard', () => {
+	const toolbar = htmlSpec.specs.find(spec => spec.name === 'toolbar');
+	expect(toolbar?.experimental).toBe(true);
+	expect(toolbar?.nonStandard).toBeUndefined();
+	expect(toolbar?.attributes.disabled).toMatchObject({ experimental: true, type: 'Boolean' });
+	expect(toolbar?.attributes.disabled.nonStandard).toBeUndefined();
+});
+
+/**
+ * The categories that the explainer of the `toolbar` element states none of: it is a box of controls with flow content in it,
+ * so it is flow and palpable content as `fieldset` is, and neither phrasing (its content is flow) nor interactive (a container).
+ * @see https://open-ui.org/components/toolbar.explainer/#new-toolbar-element
+ */
+test('the toolbar element is flow and palpable content, and neither phrasing nor interactive content', () => {
+	const models = htmlSpec.def['#contentModels'];
+	expect(
+		['#flow', '#phrasing', '#interactive', '#palpable'].filter(category => models[category].includes('toolbar')),
+	).toStrictEqual(['#flow', '#palpable']);
+});
+
 test('every keyword that a `conflicts` entry names is a keyword of its list, and no keyword conflicts with itself', () => {
 	/** Every list type in the data, with the path to it: wherever an attribute's type sits. */
 	function* listTypes(node, path) {

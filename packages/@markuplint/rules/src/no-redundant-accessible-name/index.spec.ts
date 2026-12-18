@@ -845,3 +845,25 @@ test('[no-redundant-accessible-name-081] a label of the host names the element t
 		).violations.map(v => v.message),
 	).toStrictEqual(['The accessible name from "aria-label" overrides "label"']);
 });
+
+test('[no-redundant-accessible-name-082] aria-label + legend (toolbar, whose first child legend names it)', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<toolbar aria-label="Main"><legend>Formatting</legend><button>Bold</button></toolbar>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The accessible name from "aria-label" overrides "legend"',
+			raw: '<toolbar aria-label="Main">',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<toolbar aria-label="Main"><button>Bold</button></toolbar>')).violations,
+	).toStrictEqual([]);
+});
