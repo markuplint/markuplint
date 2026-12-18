@@ -582,16 +582,22 @@
 {"col":63,"line":132,"message":"The \"referrerpolicy\" attribute is experimental","raw":"referrerpolicy","ruleId":"no-experimental-features","severity":"warning"}
 {"col":81,"line":132,"message":"The \"sanitizer\" attribute is experimental","raw":"sanitizer","ruleId":"no-experimental-features","severity":"warning"}
 {"col":92,"line":132,"message":"The \"sanitizer\" attribute expects \"unsafe\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":94,"line":132,"message":"The \"shadowrootclonable\" attribute is ineffective. It doesn't need the attribute","raw":"shadowrootclonable=\"\"","ruleId":"no-ineffective-attr","severity":"warning"}
 {"col":112,"line":132,"message":"The \"shadowrootclonable\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
+{"col":116,"line":132,"message":"The \"shadowrootcustomelementregistry\" attribute is ineffective. It doesn't need the attribute","raw":"shadowrootcustomelementregistry=\"\"","ruleId":"no-ineffective-attr","severity":"warning"}
 {"col":147,"line":132,"message":"The \"shadowrootcustomelementregistry\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
+{"col":151,"line":132,"message":"The \"shadowrootdelegatesfocus\" attribute is ineffective. It doesn't need the attribute","raw":"shadowrootdelegatesfocus=\"\"","ruleId":"no-ineffective-attr","severity":"warning"}
 {"col":175,"line":132,"message":"The \"shadowrootdelegatesfocus\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
 {"col":195,"line":132,"message":"The \"shadowrootmode\" attribute expects either \"open\", \"closed\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":197,"line":132,"message":"The \"shadowrootreferencetarget\" attribute is experimental","raw":"shadowrootreferencetarget","ruleId":"no-experimental-features","severity":"warning"}
+{"col":197,"line":132,"message":"The \"shadowrootreferencetarget\" attribute is ineffective. It doesn't need the attribute","raw":"shadowrootreferencetarget=\"\"","ruleId":"no-ineffective-attr","severity":"warning"}
 {"col":197,"line":132,"message":"The \"shadowrootreferencetarget\" attribute is non-standard","raw":"shadowrootreferencetarget","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":224,"line":132,"message":"The \"shadowrootreferencetarget\" attribute must not be empty. It expects the ID format (https://html.spec.whatwg.org/multipage/dom.html#global-attributes:concept-id)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":224,"line":132,"message":"Missing \"\" ID","raw":"","ruleId":"no-refer-to-non-existent-id","severity":"error"}
+{"col":226,"line":132,"message":"The \"shadowrootserializable\" attribute is ineffective. It doesn't need the attribute","raw":"shadowrootserializable=\"\"","ruleId":"no-ineffective-attr","severity":"warning"}
 {"col":248,"line":132,"message":"The \"shadowrootserializable\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
 {"col":252,"line":132,"message":"The \"shadowrootslotassignment\" attribute is experimental","raw":"shadowrootslotassignment","ruleId":"no-experimental-features","severity":"warning"}
+{"col":252,"line":132,"message":"The \"shadowrootslotassignment\" attribute is ineffective. It doesn't need the attribute","raw":"shadowrootslotassignment=\"\"","ruleId":"no-ineffective-attr","severity":"warning"}
 {"col":278,"line":132,"message":"The \"shadowrootslotassignment\" attribute expects either \"named\", \"manual\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":280,"line":132,"message":"The \"src\" attribute is experimental","raw":"src","ruleId":"no-experimental-features","severity":"warning"}
 {"col":285,"line":132,"message":"The \"src\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
