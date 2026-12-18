@@ -146,7 +146,7 @@
 {"line":131,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
 {"line":131,"col":8,"raw":"","categories":[]}
 {"line":131,"col":12,"raw":"<td abbr=\"\" align=\"\" axis=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" nowrap=\"\" scope=\"\" valign=\"\" width=\"\">","categories":[]}
-{"line":132,"col":1,"raw":"<template for=\"\" shadowrootclonable=\"\" shadowrootcustomelementregistry=\"\" shadowrootdelegatesfocus=\"\" shadowrootmode=\"\" shadowrootreferencetarget=\"\" shadowrootserializable=\"\" shadowrootslotassignment=\"\">","categories":["#flow","#metadata","#phrasing","#script-supporting"]}
+{"line":132,"col":1,"raw":"<template crossorigin=\"\" fetchpriority=\"\" for=\"\" integrity=\"\" referrerpolicy=\"\" sanitizer=\"\" shadowrootclonable=\"\" shadowrootcustomelementregistry=\"\" shadowrootdelegatesfocus=\"\" shadowrootmode=\"\" shadowrootreferencetarget=\"\" shadowrootserializable=\"\" shadowrootslotassignment=\"\" src=\"\">","categories":["#flow","#metadata","#phrasing","#script-supporting"]}
 {"line":133,"col":1,"raw":"<textarea cols=\"\" datafld=\"\" datasrc=\"\" placeholder=\"\" rows=\"\" wrap=\"\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
 {"line":134,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
 {"line":134,"col":8,"raw":"<tfoot align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","categories":[]}

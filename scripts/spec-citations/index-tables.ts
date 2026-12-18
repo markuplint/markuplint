@@ -139,6 +139,37 @@ export const INDEX_EXCEPTIONS: readonly IndexException[] = [
 		attribute: 'langfallback',
 		source: 'https://github.com/whatwg/proposal-dom-localization#link-attributes',
 	},
+	// Fragment include (#5010)
+	{
+		element: 'template',
+		attribute: 'src',
+		source: 'https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#activation-and-targeting',
+	},
+	{
+		element: 'template',
+		attribute: 'crossorigin',
+		source: 'https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle',
+	},
+	{
+		element: 'template',
+		attribute: 'referrerpolicy',
+		source: 'https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle',
+	},
+	{
+		element: 'template',
+		attribute: 'integrity',
+		source: 'https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle',
+	},
+	{
+		element: 'template',
+		attribute: 'fetchpriority',
+		source: 'https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle',
+	},
+	{
+		element: 'template',
+		attribute: 'sanitizer',
+		source: 'https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#security--sanitization-sanitizer',
+	},
 	// defaultindeterminate (#5008)
 	{ element: 'input', attribute: 'defaultindeterminate', source: 'https://github.com/whatwg/html/pull/13224' },
 	// HTML-in-Canvas (#5173)
