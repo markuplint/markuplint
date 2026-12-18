@@ -423,7 +423,7 @@ test('[no-experimental-features-025] the install element and its attributes are 
 	);
 });
 
-test('[no-experimental-features-026] the model element and the attributes of it that BCD has are experimental (BCD-derived: bumping BCD can change this)', async () => {
+test('[no-experimental-features-026] the model element and its attributes are experimental (the flags are BCD flags for those it has, the source flags for crossorigin and poster)', async () => {
 	expect(
 		(
 			await mlRuleTest(
@@ -470,6 +470,13 @@ test('[no-experimental-features-026] the model element and the attributes of it 
 		{
 			severity: 'warning',
 			line: 1,
+			col: 52,
+			message: 'The "crossorigin" attribute is experimental',
+			raw: 'crossorigin',
+		},
+		{
+			severity: 'warning',
+			line: 1,
 			col: 76,
 			message: 'The "width" attribute is experimental',
 			raw: 'width',
@@ -480,6 +487,13 @@ test('[no-experimental-features-026] the model element and the attributes of it 
 			col: 86,
 			message: 'The "height" attribute is experimental',
 			raw: 'height',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 97,
+			message: 'The "poster" attribute is experimental',
+			raw: 'poster',
 		},
 	]);
 });
@@ -1010,3 +1024,50 @@ test("[no-experimental-features-058] shadowrootreferencetarget of the reference 
 		},
 	]);
 });
+
+/**
+ * @see https://immersive-web.github.io/model-element/#surfacecolor-attribute
+ * > If present, its value MUST be a CSS <color> as defined in [CSS-COLOR-4].
+ */
+test('[no-experimental-features-059] the attributes of the model element that BCD lacks are experimental by the source: surfacecolor, poster, crossorigin', async () => {
+	expect(
+		(await mlRuleTest(rule, '<model crossorigin="anonymous" poster="a.png" surfacecolor="red"></model>'))
+			.violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The "model" element is experimental',
+			raw: '<model crossorigin="anonymous" poster="a.png" surfacecolor="red">',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 8,
+			message: 'The "crossorigin" attribute is experimental',
+			raw: 'crossorigin',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 32,
+			message: 'The "poster" attribute is experimental',
+			raw: 'poster',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 47,
+			message: 'The "surfacecolor" attribute is experimental',
+			raw: 'surfacecolor',
+		},
+	]);
+});
+
+test.each(['img', 'video', 'audio', 'script', 'link'])(
+	'[no-experimental-features-060] crossorigin is experimental only on the model element, not on %s',
+	async name => {
+		expect((await mlRuleTest(rule, `<${name} crossorigin="anonymous"></${name}>`)).violations).toStrictEqual([]);
+	},
+);

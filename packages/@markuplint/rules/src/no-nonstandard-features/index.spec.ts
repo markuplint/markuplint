@@ -643,3 +643,15 @@ test("[no-nonstandard-features-045] shadowrootreferencetarget is non-standard wh
 		},
 	]);
 });
+
+test('[no-nonstandard-features-046] surfacecolor of the model element is not flagged by itself: the element is non-standard', async () => {
+	expect((await mlRuleTest(rule, '<model src="a.glb" surfacecolor="red"></model>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The "model" element is non-standard',
+			raw: '<model src="a.glb" surfacecolor="red">',
+		},
+	]);
+});
