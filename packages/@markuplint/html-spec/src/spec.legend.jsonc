@@ -6,6 +6,32 @@
 			{
 				"zeroOrMore": [":model(phrasing)", ":model(heading)"]
 			}
+		],
+		"conditional": [
+			{
+				// @see https://html.spec.whatwg.org/multipage/form-elements.html#the-legend-element
+				// > If the element is a child of an optgroup element: Phrasing content, but there must be no interactive content and no descendant with the tabindex attribute.
+				// The data did not model this sentence of the HTML Standard before the menu elements (#5171) made the pull request
+				// whatwg/html#12011 rewrite it; it is its own entry so that it stays if that pull request is closed.
+				"condition": "optgroup > legend",
+				"contents": [
+					{
+						"zeroOrMore": ":model(phrasing):not(:model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+					}
+				]
+			},
+			{
+				// @see https://whatpr.org/html/12011/form-elements.html#the-legend-element
+				// > If the element is a child of an optgroup element, or a child of a fieldset element that is a descendant of a menubar or menulist element: Phrasing content, but there must be no interactive content and no descendant with the tabindex attribute.
+				// The menu elements are a proposal that the pull request whatwg/html#12011 defines (#5171); the `optgroup` half of
+				// this sentence is the entry above.
+				"condition": ":is(menubar, menulist) fieldset > legend",
+				"contents": [
+					{
+						"zeroOrMore": ":model(phrasing):not(:model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+					}
+				]
+			}
 		]
 	},
 	"globalAttrs": {

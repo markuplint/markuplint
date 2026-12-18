@@ -1,0 +1,38 @@
+// https://whatpr.org/html/12011/interactive-elements.html#the-menubar-element
+{
+	// @see https://github.com/whatwg/html/issues/11729
+	// @see https://github.com/whatwg/html/pull/12011
+	// The pull request is open (2026-12) and no published specification defines the element yet: its preview above is
+	// the only definition (it moves to the HTML Standard's own page once the pull request merges), so the element is
+	// experimental by this source, as BCD has no entry for it (Data precedence in
+	// `packages/@markuplint/html-spec/CLAUDE.md`). It is not `nonStandard`: it is a change to the HTML Standard itself,
+	// not a Community Group report.
+	"experimental": true,
+	"contentModel": {
+		"contents": [
+			{
+				// @see https://whatpr.org/html/12011/interactive-elements.html#the-menubar-element
+				// > Zero or more div elements, fieldset elements, menuitem elements, menuitemcheckbox elements, menuitemradio elements, or submenu elements.
+				// The draft gives no allowance for script-supporting elements here (only `submenu` has it).
+				"zeroOrMore": ["div", "fieldset", "menuitem", "menuitemcheckbox", "menuitemradio", "submenu"]
+			}
+		]
+	},
+	"globalAttrs": {
+		"#HTMLGlobalAttrs": true,
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true
+	},
+	"attributes": {},
+	// @see https://whatpr.org/html/12011/interactive-elements.html#the-menubar-element
+	// The Open UI explainer says the element provides the implicit role; html-aria#el-menubar and html-aam#el-menubar that the draft
+	// points at are placeholders (w3c/aria#2782 is open), so no other role is refused (report less).
+	"aria": {
+		"implicitRole": "menubar",
+		"permittedRoles": true,
+		"properties": {
+			"global": true,
+			"role": "menubar"
+		}
+	}
+}

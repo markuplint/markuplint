@@ -1,0 +1,50 @@
+// https://whatpr.org/html/12011/interactive-elements.html#the-menuitemcheckbox-element
+{
+	// @see https://github.com/whatwg/html/issues/11729
+	// @see https://github.com/whatwg/html/pull/12011
+	// Experimental for the reason given in `spec.menubar.jsonc`: the pull request is the only definition of the menu elements.
+	"experimental": true,
+	"contentModel": {
+		"contents": [
+			{
+				// @see https://whatpr.org/html/12011/interactive-elements.html#the-menuitemcheckbox-element
+				// > Zero or more div elements or phrasing content, except there must be no descendant that is a datalist element, an object element, interactive content, or an element with the tabindex attribute specified.
+				"zeroOrMore": [
+					"div:not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))",
+					":model(phrasing):not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))"
+				]
+			}
+		]
+	},
+	"globalAttrs": {
+		"#HTMLGlobalAttrs": true,
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true
+	},
+	"attributes": {
+		// @see https://whatpr.org/html/12011/interactive-elements.html#attr-menuitem-disabled
+		// > The disabled content attribute is a boolean attribute.
+		// The pull request defines `disabled` once for the three item elements and `defaultchecked` once for the two checkable ones.
+		"disabled": {
+			"type": "Boolean",
+			"experimental": true
+		},
+		// @see https://whatpr.org/html/12011/interactive-elements.html#attr-menuitem-defaultchecked
+		// > The defaultchecked content attribute is a boolean attribute that gives the default checkedness of the element.
+		"defaultchecked": {
+			"type": "Boolean",
+			"experimental": true
+		}
+	},
+	// @see https://whatpr.org/html/12011/interactive-elements.html#the-menuitemcheckbox-element
+	// The Open UI explainer says the element provides the implicit role; html-aria#el-menuitemcheckbox and html-aam#el-menuitemcheckbox that the draft
+	// points at are placeholders (w3c/aria#2782 is open), so no other role is refused (report less).
+	"aria": {
+		"implicitRole": "menuitemcheckbox",
+		"permittedRoles": true,
+		"properties": {
+			"global": true,
+			"role": "menuitemcheckbox"
+		}
+	}
+}

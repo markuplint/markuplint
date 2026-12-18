@@ -94,6 +94,13 @@
 			"model",
 			"mml|math",
 			"menu",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menubar-element
+			// > Categories: Flow content. Interactive content.
+			// The menu elements are a proposal that the pull request whatwg/html#12011 defines (#5171).
+			"menubar",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menulist-element
+			// > Categories: Flow content. Interactive content.
+			"menulist",
 			"meta[itemprop]",
 			"meter",
 			"nav",
@@ -280,6 +287,12 @@
 			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
 			"install",
 			"label",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menubar-element
+			// > Categories: Flow content. Interactive content.
+			"menubar",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menulist-element
+			// > Categories: Flow content. Interactive content.
+			"menulist",
 			// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
 			// > The microphone element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
 			"microphone",
@@ -359,6 +372,24 @@
 			"model",
 			"mml|math",
 			"menu:has(>li)",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menubar-element
+			// > If the element's descendants include at least one menuitem element: Palpable content.
+			// The pull request's table of element content categories in the index (a non-normative table) names the three item
+			// elements for `menubar` and `menulist`, while the sentence of `menubar` itself names `menuitem` only: the broader
+			// one is written, which reports less.
+			"menubar:has(menuitem, menuitemcheckbox, menuitemradio)",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menulist-element
+			// > If the element's descendants include at least one menuitem, menuitemcheckbox, or menuitemradio element: Palpable content.
+			"menulist:has(menuitem, menuitemcheckbox, menuitemradio)",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menuitem-element
+			// > Categories: Palpable content.
+			"menuitem",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menuitemcheckbox-element
+			// > Categories: Palpable content.
+			"menuitemcheckbox",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menuitemradio-element
+			// > Categories: Palpable content.
+			"menuitemradio",
 			"meter",
 			"nav",
 			"object",
@@ -379,6 +410,9 @@
 			"span",
 			"strong",
 			"sub",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-submenu-element
+			// > Categories: Palpable content.
+			"submenu",
 			"sup ",
 			"svg",
 			"table",

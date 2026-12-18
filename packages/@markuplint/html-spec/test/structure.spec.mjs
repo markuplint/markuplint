@@ -287,6 +287,15 @@ describe('index.json carries what the sources own', () => {
 });
 
 /**
+ * The elements that 16.2 lists as obsolete and that the data defines anew from a proposal that re-uses the name: the pull
+ * request whatwg/html#12011 renames the legacy `menuitem` to `legacy-menuitem` and defines the new `menuitem` of the menu
+ * elements (#5171). The page of `obsolete-features.json` still lists the legacy element, so the list stays as it was
+ * read, and the data follows the proposal until the pull request merges or closes.
+ * @see https://whatpr.org/html/12011/obsolete.html#non-conforming-features
+ */
+const REDEFINED_BY_PROPOSAL = ['menuitem'];
+
+/**
  * The elements of SVG 1.1 that SVG 2 removed ("Changes from SVG 1.1"), `animateColor`, which SVG Animations removed,
  * and `discard`, which SVG 2 moved to SVG Animations, a module that does not define it (SVG Tiny 1.2 is its only
  * definition): the sources flag them `obsolete`.
@@ -464,9 +473,20 @@ describe('obsolete features of the HTML Standard', () => {
 		expect(obsoleteElements.length).toBeGreaterThan(0);
 	});
 
+	test('every element that the proposal redefines is one that 16.2 lists, so the carve-out is not stale', () => {
+		for (const name of REDEFINED_BY_PROPOSAL) {
+			expect(obsoleteElements, name).toContain(name);
+		}
+	});
+
 	test('the elements that 16.2 lists and the SVG elements that SVG 2 removed or moved out (`discard`) are the obsolete elements of the data', () => {
 		const obsolete = htmlSpec.specs.filter(el => el.obsolete).map(el => el.name);
-		expect(obsolete.toSorted()).toStrictEqual([...obsoleteElements, ...SVG_OBSOLETE_ELEMENTS].toSorted());
+		expect(obsolete.toSorted()).toStrictEqual(
+			[
+				...obsoleteElements.filter(name => !REDEFINED_BY_PROPOSAL.includes(name)),
+				...SVG_OBSOLETE_ELEMENTS,
+			].toSorted(),
+		);
 	});
 
 	test('no HTML attribute is obsolete that 16.2 does not list', () => {
@@ -548,7 +568,9 @@ describe('obsolete features of the HTML Standard', () => {
 	 */
 	test('an obsolete HTML element takes the global attributes of HTML', () => {
 		const obsoleteInData = htmlSpec.specs.filter(el => el.obsolete);
-		expect(obsoleteInData.length).toBe(obsoleteElements.length + SVG_OBSOLETE_ELEMENTS.length);
+		expect(obsoleteInData.length).toBe(
+			obsoleteElements.length - REDEFINED_BY_PROPOSAL.length + SVG_OBSOLETE_ELEMENTS.length,
+		);
 		const without = obsoleteInData
 			.filter(el => !['#HTMLGlobalAttrs', '#GlobalEventAttrs', '#ARIAAttrs'].every(c => el.globalAttrs?.[c]))
 			.map(el => el.name);
@@ -1007,6 +1029,35 @@ test('the toolbar element is flow and palpable content, and neither phrasing nor
 	expect(
 		['#flow', '#phrasing', '#interactive', '#palpable'].filter(category => models[category].includes('toolbar')),
 	).toStrictEqual(['#flow', '#palpable']);
+});
+
+/**
+ * The menu elements of the pull request whatwg/html#12011: `menubar` and `menulist` are flow and interactive content, and
+ * palpable when they hold an item; the items and `submenu` are palpable only (no flow, no phrasing).
+ * @see https://whatpr.org/html/12011/interactive-elements.html#the-menubar-element
+ */
+test('the menu elements are in the content categories that the pull request gives them', () => {
+	const models = htmlSpec.def['#contentModels'];
+	const categoriesOf = name =>
+		['#flow', '#phrasing', '#interactive', '#palpable'].filter(category =>
+			models[category].some(entry => entry === name || entry.startsWith(`${name}:`)),
+		);
+	expect(models['#palpable']).toContain('menubar:has(menuitem, menuitemcheckbox, menuitemradio)');
+	expect(models['#palpable']).toContain('menulist:has(menuitem, menuitemcheckbox, menuitemradio)');
+	expect(categoriesOf('menubar')).toStrictEqual(['#flow', '#interactive', '#palpable']);
+	expect(categoriesOf('menulist')).toStrictEqual(['#flow', '#interactive', '#palpable']);
+	for (const name of ['submenu', 'menuitem', 'menuitemcheckbox', 'menuitemradio']) {
+		expect(categoriesOf(name), name).toStrictEqual(['#palpable']);
+	}
+});
+
+test('the menu elements are experimental and not non-standard, and the new menuitem is no longer the obsolete one', () => {
+	for (const name of ['menubar', 'menulist', 'submenu', 'menuitem', 'menuitemcheckbox', 'menuitemradio']) {
+		const spec = htmlSpec.specs.find(s => s.name === name);
+		expect(spec?.experimental, name).toBe(true);
+		expect(spec?.nonStandard, name).toBeUndefined();
+		expect(spec?.obsolete, name).toBeUndefined();
+	}
 });
 
 test('every keyword that a `conflicts` entry names is a keyword of its list, and no keyword conflicts with itself', () => {
