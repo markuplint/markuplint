@@ -119,11 +119,14 @@
 			"experimental": true
 		},
 		// https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-type
+		// > The attribute's missing value default and invalid value default are both the Auto state.
+		// The Auto state has no keyword: the button is a submit button only where `command` and `commandfor` are both
+		// absent and the parent is not a `select`, so `type="submit"` is not what leaving the attribute out is.
 		"type": {
 			"type": {
 				"enum": ["submit", "reset", "button"],
-				"invalidValueDefault": "submit",
-				"missingValueDefault": "submit"
+				"invalidValueDefault": "auto",
+				"missingValueDefault": "auto"
 			}
 		},
 		// https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-value

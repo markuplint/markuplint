@@ -266,6 +266,67 @@ describe('index.json carries what the sources own', () => {
 	});
 
 	/**
+	 * `no-default-value` reads the missing value default of an enumerated attribute as the default value where it is a
+	 * keyword of the attribute, the attribute is not experimental and the keyword is not the empty string, so an edit
+	 * of the data that makes another attribute one widens what the rule reports and a fix removes. The attributes are
+	 * listed: when one joins, check against the specification that leaving the attribute out is the same as the keyword
+	 * wherever the attribute may be written.
+	 */
+	test('the attributes whose missing value default no-default-value reads as the default value', () => {
+		const read = (where, attributes) =>
+			Object.entries(attributes ?? {}).flatMap(([name, attribute]) => {
+				const type = attribute.type;
+				if (attribute.experimental || typeof type !== 'object' || Array.isArray(type) || !('enum' in type)) {
+					return [];
+				}
+				const state = type.missingValueDefault;
+				return state && type.enum.includes(state) ? [`${where}[${name}]`] : [];
+			});
+		const names = [
+			...htmlSpec.specs.flatMap(el => read(el.name, el.attributes)),
+			...Object.entries(htmlSpec.def['#globalAttrs']).flatMap(([category, attributes]) =>
+				read(category, attributes),
+			),
+		];
+		expect(names.toSorted()).toStrictEqual([
+			'#HTMLGlobalAttrs[autocorrect]',
+			'#HTMLLinkAndFetchingAttrs[fetchpriority]',
+			'#HTMLLinkAndFetchingAttrs[loading]',
+			'area[shape]',
+			'button[popovertargetaction]',
+			'form[autocomplete]',
+			'form[enctype]',
+			'form[method]',
+			'img[decoding]',
+			'input[popovertargetaction]',
+			'input[type]',
+			'svg:image[decoding]',
+			'textarea[wrap]',
+			'track[kind]',
+		]);
+	});
+
+	/**
+	 * The missing value default of `button[type]` is the Auto state, which has no keyword and is not `submit` (a submit
+	 * button only without `command` and `commandfor` and outside a `select`): `no-default-value` reads the state as a
+	 * keyword only when it is in `enum`. That of `track[kind]` is `subtitles`; `metadata` is its invalid value default.
+	 */
+	test('the missing value default of button[type] is a state with no keyword, that of track[kind] is subtitles', () => {
+		const button = htmlSpec.specs.find(el => el.name === 'button')?.attributes.type;
+		expect(button?.type).toStrictEqual({
+			enum: ['submit', 'reset', 'button'],
+			invalidValueDefault: 'auto',
+			missingValueDefault: 'auto',
+		});
+		const track = htmlSpec.specs.find(el => el.name === 'track')?.attributes.kind;
+		expect(track?.type).toStrictEqual({
+			enum: ['subtitles', 'captions', 'descriptions', 'chapters', 'metadata'],
+			missingValueDefault: 'subtitles',
+			invalidValueDefault: 'metadata',
+		});
+	});
+
+	/**
 	 * No specification defines `decoding` for the SVG `image` element (SVG 2 lists none, and the HTML Standard
 	 * defines it for `img`), while browsers implement it: it is known, and flagged as no specification's.
 	 */

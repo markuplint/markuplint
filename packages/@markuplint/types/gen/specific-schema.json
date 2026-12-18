@@ -83,7 +83,10 @@
 					"description": "Whether a value matches a keyword in any ASCII letter case. Defaults to true; false where the specification gives the values as exact strings."
 				},
 				"invalidValueDefault": { "type": "string" },
-				"missingValueDefault": { "type": "string" },
+				"missingValueDefault": {
+					"type": "string",
+					"description": "The state that the attribute is in when it is missing. A state that has no keyword is written as its name (`auto` of `button[type]`), which is not in `enum`: a consumer that needs the keyword reads it only when it is in `enum`."
+				},
 				"sameStates": {
 					"type": "object",
 					"additionalProperties": true,

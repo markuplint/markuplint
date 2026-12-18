@@ -1356,6 +1356,9 @@ export interface Enum {
    */
   caseInsensitive?: boolean;
   invalidValueDefault?: string;
+  /**
+   * The state that the attribute is in when it is missing. A state that has no keyword is written as its name (`auto` of `button[type]`), which is not in `enum`: a consumer that needs the keyword reads it only when it is in `enum`.
+   */
   missingValueDefault?: string;
   sameStates?: {
     [k: string]: unknown;
