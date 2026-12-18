@@ -2510,7 +2510,7 @@ __metadata:
     "@types/debug": "npm:^4.1.13"
     "@types/jsdom": "npm:30.0.0"
     debug: "npm:^4.4.3"
-    jsdom: "npm:31.1.0"
+    jsdom: "npm:31.2.0"
     postcss-selector-parser: "npm:^7.2.1"
     type-fest: "npm:^6.0.3"
   languageName: unknown
@@ -2576,7 +2576,7 @@ __metadata:
     browser-resolve: "npm:2.0.0"
     execa: "npm:10.2.1"
     glob: "npm:14.0.9"
-    jsdom: "npm:31.1.0"
+    jsdom: "npm:31.2.0"
     textlint-rule-prh: "npm:6.1.1"
     type-fest: "npm:6.0.3"
     typescript: "npm:6.0.3"
@@ -10309,9 +10309,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jsdom@npm:31.1.0":
-  version: 31.1.0
-  resolution: "jsdom@npm:31.1.0"
+"jsdom@npm:31.2.0":
+  version: 31.2.0
+  resolution: "jsdom@npm:31.2.0"
   dependencies:
     "@exodus/bytes": "npm:^1.16.0"
     bcp-47: "npm:^3.0.1"
@@ -10336,7 +10336,7 @@ __metadata:
   peerDependenciesMeta:
     "@napi-rs/canvas":
       optional: true
-  checksum: 10c0/9bf01d54474aedbe5b2f3087e283cd6fa5aa81023748e280836e137b2775c03f9129e5b944fa2f2659b2399e423eb982b309320fcdef30846c6b5dcdff925fa0
+  checksum: 10c0/8519d9cff28a24d608702f04e4966e28208f9fa3c32cc79b1357551dbba4d8bb5955b13b7a629cf445e1d77a20d30723a0bfa9c622293ef2c33dc5c220c96d5c
   languageName: node
   linkType: hard
 
