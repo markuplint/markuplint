@@ -178,6 +178,10 @@ export function getComputedAriaProps(
  * > When the placeholder and aria-placeholder attributes are both present, and the placeholder attribute's value is
  * > non-empty, user agents MUST expose the value of the placeholder attribute, and ignore aria-placeholder.
  *
+ * The passages qualify the `aria-*` attribute "with a valid value" (`aria-checked`, `aria-disabled`, `aria-readonly`,
+ * `aria-required`); an invalid value is not exposed either, so the HTML attribute is the state whether the `aria-*`
+ * value is valid or not.
+ *
  * The other equivalents (`colspan`, `hidden`, `max`, `min`, `rowspan`) have no such passage, and the `aria-*`
  * attribute is read first for them.
  *
