@@ -1023,6 +1023,7 @@ describe('a checkbox with defaultindeterminate (a proposal, #5008)', () => {
 describe('the HTML attributes that HTML-AAM exposes over the aria-* attribute', () => {
 	test.each([
 		['<input type="checkbox" checked aria-checked="false">', 'aria-checked', 'true', 'html-attr'],
+		['<input type="checkbox" checked aria-checked="garbage">', 'aria-checked', 'true', 'html-attr'],
 		['<input type="radio" checked aria-checked="false">', 'aria-checked', 'true', 'html-attr'],
 		['<button disabled aria-disabled="false"></button>', 'aria-disabled', 'true', 'html-attr'],
 		['<input readonly aria-readonly="false">', 'aria-readonly', 'true', 'html-attr'],

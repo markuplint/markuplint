@@ -44,7 +44,12 @@ describe('getARIARequiredStates', () => {
 		// An element whose ARIA spec allows no property (`properties: false`) has no attribute in its place
 		['<col tabindex="0">', WHEN_FOCUSABLE, false, { required: true, satisfiedByElement: false }],
 	] as const)('%s %j (implicit: %s)', (html, ownedProp, isImplicit, expected) => {
-		const states = getARIARequiredStates(specs, _(html), { ownedProperties: [ownedProp], isImplicit }, '1.3');
+		const states = getARIARequiredStates(
+			specs,
+			_(html),
+			{ name: 'role', ownedProperties: [ownedProp], isImplicit },
+			'1.3',
+		);
 		expect(states.get(ownedProp.name)).toStrictEqual(expected);
 	});
 
@@ -52,7 +57,7 @@ describe('getARIARequiredStates', () => {
 		const states = getARIARequiredStates(
 			specs,
 			_('<div tabindex="0"></div>'),
-			{ ownedProperties: [OPTIONAL, REQUIRED, WHEN_FOCUSABLE] },
+			{ name: 'role', ownedProperties: [OPTIONAL, REQUIRED, WHEN_FOCUSABLE] },
 			'1.3',
 		);
 		expect([...states]).toStrictEqual([
@@ -69,7 +74,7 @@ describe('getARIARequiredStates', () => {
 		const states = getARIARequiredStates(
 			specs,
 			el,
-			{ ownedProperties: [{ name: 'aria-expanded', required: true }] },
+			{ name: 'combobox', ownedProperties: [{ name: 'aria-expanded', required: true }] },
 			'1.3',
 		);
 		expect(states.get('aria-expanded')).toStrictEqual({ required: true, satisfiedByElement: true });
@@ -82,7 +87,7 @@ describe('getARIARequiredStates', () => {
 		const states = getARIARequiredStates(
 			specs,
 			el,
-			{ ownedProperties: [{ name: 'aria-checked', required: true }] },
+			{ name: 'switch', ownedProperties: [{ name: 'aria-checked', required: true }] },
 			'1.3',
 		);
 		expect(states.get('aria-checked')).toStrictEqual({ required: true, satisfiedByElement: true });
