@@ -3359,15 +3359,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/instrumentation-bunyan@npm:0.70.0":
-  version: 0.70.0
-  resolution: "@opentelemetry/instrumentation-bunyan@npm:0.70.0"
+"@opentelemetry/instrumentation-bunyan@npm:0.71.1":
+  version: 0.71.1
+  resolution: "@opentelemetry/instrumentation-bunyan@npm:0.71.1"
   dependencies:
-    "@opentelemetry/instrumentation": "npm:^0.301.0"
+    "@opentelemetry/instrumentation": "npm:^0.302.0"
     "@opentelemetry/semantic-conventions": "npm:^1.41.1"
   peerDependencies:
     "@opentelemetry/api": ^1.10.0
-  checksum: 10c0/a180d50a85304ad12b364af8eb2dfd8125af6199df0703f3e0297940f6c04ebf8adbb5babd841553151c190495707b7c62eb7b942099cf14f9a30eb73b7c8cb4
+  checksum: 10c0/903ba13c66ca8b598d6944296e6ca35b32ef4df33e45d6a9340dfe2ed11e4b674e0e392f38d963bbbfe9ba1a743d9dbd7722101f5899f6a0c72f6c32d87ca57c
   languageName: node
   linkType: hard
 
@@ -3386,20 +3386,20 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/instrumentation-redis@npm:0.73.0":
-  version: 0.73.0
-  resolution: "@opentelemetry/instrumentation-redis@npm:0.73.0"
+"@opentelemetry/instrumentation-redis@npm:0.74.1":
+  version: 0.74.1
+  resolution: "@opentelemetry/instrumentation-redis@npm:0.74.1"
   dependencies:
-    "@opentelemetry/instrumentation": "npm:^0.301.0"
+    "@opentelemetry/instrumentation": "npm:^0.302.0"
     "@opentelemetry/redis-common": "npm:^0.39.0"
     "@opentelemetry/semantic-conventions": "npm:^1.27.0"
   peerDependencies:
     "@opentelemetry/api": ^1.10.0
-  checksum: 10c0/545bac23d7dcdd97c7d27c40ac35c19a64b4521f591928796e7400687358aec16354567896edf4e1c651637a6e20cbaf2c8bc5fdedc3dfc4bd293bbda9aa23c3
+  checksum: 10c0/c22082cfa3a67ec85abc381d2410eab8e17cd6f2d0746e7568b5449de0809a7bc1f85d0e7142c239cc9e3efee1523a8a47080e244fc5f7b84ac2b881fe0f4788
   languageName: node
   linkType: hard
 
-"@opentelemetry/instrumentation@npm:0.302.0":
+"@opentelemetry/instrumentation@npm:0.302.0, @opentelemetry/instrumentation@npm:^0.302.0":
   version: 0.302.0
   resolution: "@opentelemetry/instrumentation@npm:0.302.0"
   dependencies:
@@ -3409,18 +3409,6 @@ __metadata:
   peerDependencies:
     "@opentelemetry/api": ">=1.10.0 <1.11.0"
   checksum: 10c0/a025a2b150d4b53bf43c5bd4bd1e7c293487f823170707961f9fe7c8283bc5dafd9cbc05d0a884eb61b48319fc45919a4400861c76c058927effcadd153c35c4
-  languageName: node
-  linkType: hard
-
-"@opentelemetry/instrumentation@npm:^0.301.0":
-  version: 0.301.2
-  resolution: "@opentelemetry/instrumentation@npm:0.301.2"
-  dependencies:
-    import-in-the-middle: "npm:^3.0.0"
-    require-in-the-middle: "npm:^8.0.0"
-  peerDependencies:
-    "@opentelemetry/api": ">=1.10.0 <1.11.0"
-  checksum: 10c0/2130010b0e816d09f5736ebafbce5ecb03cdf63af1b2badc0c8e6a873efcab5cadcd79a3da08212863bcc4d33fa7e38d4ca984ee9504b57efc794d9ac7ea8b68
   languageName: node
   linkType: hard
 
@@ -3472,42 +3460,42 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/resource-detector-aws@npm:3.1.0":
-  version: 3.1.0
-  resolution: "@opentelemetry/resource-detector-aws@npm:3.1.0"
+"@opentelemetry/resource-detector-aws@npm:3.2.1":
+  version: 3.2.1
+  resolution: "@opentelemetry/resource-detector-aws@npm:3.2.1"
   dependencies:
     "@opentelemetry/core": "npm:^3.0.0"
     "@opentelemetry/resources": "npm:^3.0.0"
     "@opentelemetry/semantic-conventions": "npm:^1.27.0"
   peerDependencies:
     "@opentelemetry/api": ^1.10.0
-  checksum: 10c0/41ad83c21475530eb393280841ee5414427801595a3c9f9409cc232b349aa4f046b0eafc2c1fd91c2edc47fb6a097b8f89fb88fac2ad77ea207485790a44e169
+  checksum: 10c0/7f2c2ac8266cf0f4ffedf822bc499e3d920d3a8bd862128d640e67b4e8ab0e227d703a705299fbec5cc04f825027af011ea514c08678278ce0219c14d5d1ceff
   languageName: node
   linkType: hard
 
-"@opentelemetry/resource-detector-azure@npm:0.33.0":
-  version: 0.33.0
-  resolution: "@opentelemetry/resource-detector-azure@npm:0.33.0"
+"@opentelemetry/resource-detector-azure@npm:0.34.1":
+  version: 0.34.1
+  resolution: "@opentelemetry/resource-detector-azure@npm:0.34.1"
   dependencies:
     "@opentelemetry/core": "npm:^3.0.0"
     "@opentelemetry/resources": "npm:^3.0.0"
     "@opentelemetry/semantic-conventions": "npm:^1.37.0"
   peerDependencies:
     "@opentelemetry/api": ^1.10.0
-  checksum: 10c0/f21634caf4dc90dae45ef7fb64ad0cb6b06a6ecafc0181f2582032e643027911bbd19df2fa21443ba95e40b080b9e216e53be78c52b73bbdd235a72087682914
+  checksum: 10c0/91bb82e078517e476d5398a3caabc7ad022e6472a1af4169d7c25ddab1db965251f9eb875983b1e0ed357e9979c4c807f36d0d8240c93812b671eaa1aa13d4bc
   languageName: node
   linkType: hard
 
-"@opentelemetry/resource-detector-gcp@npm:0.60.0":
-  version: 0.60.0
-  resolution: "@opentelemetry/resource-detector-gcp@npm:0.60.0"
+"@opentelemetry/resource-detector-gcp@npm:0.61.1":
+  version: 0.61.1
+  resolution: "@opentelemetry/resource-detector-gcp@npm:0.61.1"
   dependencies:
     "@opentelemetry/core": "npm:^3.0.0"
     "@opentelemetry/resources": "npm:^3.0.0"
     gcp-metadata: "npm:^8.0.0"
   peerDependencies:
     "@opentelemetry/api": ^1.10.0
-  checksum: 10c0/5e57355fcfd85552ec2eb87482d18195a97174b1e848217a004d1778bcc53649aac9ac0e8507fb404d8d3d17c5e05e28579be07cbbb58bce668b2c6149a0acdd
+  checksum: 10c0/5fde9237c61d9a323f6d6ab5bdd559ea8c30535c4654aee03807da9fdde668ff56300d16f957bb96e16cb7b4c1103e1e531c3301101f0f5dff5473a62137717b
   languageName: node
   linkType: hard
 
@@ -7183,12 +7171,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cronstrue@npm:3.54.0":
-  version: 3.54.0
-  resolution: "cronstrue@npm:3.54.0"
+"cronstrue@npm:3.59.0":
+  version: 3.59.0
+  resolution: "cronstrue@npm:3.59.0"
   bin:
     cronstrue: bin/cli.js
-  checksum: 10c0/9959a3c7bc9e1cbd48bdb0c01c6ab22e29770ae0b7df838150fc60732289db1ffb652fa54daba6d6ad562e075d0f3d6fc3f1d3281fe6b6f54ead924fdf8ed511
+  checksum: 10c0/57fbd39ea123fb6aaaa7538cdf71761f79fe3781a74aaafb50596eeafe8db66d6778ab1407fd27ffe9047543cc64c9b907bde091beeede3d23cbc962683b7a03
   languageName: node
   linkType: hard
 
@@ -7655,17 +7643,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"editorconfig@npm:4.0.2":
-  version: 4.0.2
-  resolution: "editorconfig@npm:4.0.2"
+"editorconfig@npm:4.0.3":
+  version: 4.0.3
+  resolution: "editorconfig@npm:4.0.3"
   dependencies:
     "@one-ini/wasm": "npm:0.2.3"
     commander: "npm:^15.1.0"
-    minimatch: "npm:~11.0.5"
-    semver: "npm:^7.8.6"
+    minimatch: "npm:~11.0.10"
+    verkit: "npm:^0.5.0"
   bin:
     editorconfig: bin/editorconfig
-  checksum: 10c0/5d2c10ed02462ec0dd8842b7a16a31e167f6ba761b748d3d2953181435082e877bbd77246d59f0ec6f3b94905a1c2642976a107326840370f8b2c9e50f96c8ad
+  checksum: 10c0/a0f6e183503c1b3f6ccb1d67afd2cbf0d17b9d9e611d0d9490755d4b8887c3342fb2783ab297acceb62e0c606a28da769e6c5df497e0544593fc965361015187
   languageName: node
   linkType: hard
 
@@ -11217,7 +11205,7 @@ __metadata:
     npm-run-all2: "npm:9.1.0"
     oxfmt: "npm:0.82.0"
     oxlint: "npm:1.97.0"
-    renovate: "npm:45.25.3"
+    renovate: "npm:45.28.5"
     textlint: "npm:16.1.4"
     textlint-filter-rule-comments: "npm:1.3.0"
     textlint-rule-preset-ja-spacing: "npm:3.1.0"
@@ -12359,7 +12347,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.12":
+"minimatch@npm:^11.0.12, minimatch@npm:~11.0.10":
   version: 11.0.12
   resolution: "minimatch@npm:11.0.12"
   dependencies:
@@ -12375,16 +12363,6 @@ __metadata:
   dependencies:
     brace-expansion: "npm:^2.0.2"
   checksum: 10c0/0b6a58530dbb00361745aa6c8cffaba4c90f551afe7c734830bd95fd88ebf469dd7355a027824ea1d09e37181cfeb0a797fb17df60c15ac174303ac110eb7e86
-  languageName: node
-  linkType: hard
-
-"minimatch@npm:~11.0.5":
-  version: 11.0.11
-  resolution: "minimatch@npm:11.0.11"
-  dependencies:
-    "@isaacs/nonrecursive-glob-match": "npm:^1.1.0"
-    brace-expansion: "npm:^5.0.12"
-  checksum: 10c0/84efdfafe202130b5be9bdb7ab972e25309706a9a1a58f333c6bf316479e774e8243dd67a4c488330249ae19a0d42b73d42a264682e273926c26ded4e8ec55d5
   languageName: node
   linkType: hard
 
@@ -12707,13 +12685,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"node-html-parser@npm:9.0.7":
-  version: 9.0.7
-  resolution: "node-html-parser@npm:9.0.7"
+"node-html-parser@npm:9.0.10":
+  version: 9.0.10
+  resolution: "node-html-parser@npm:9.0.10"
   dependencies:
     css-select: "npm:^5.1.0"
     entities: "npm:^8.0.0"
-  checksum: 10c0/f9ba9e4d840e8c408d6aac1d384f435e6aa09e34a7a5b6a1773e6926b0aaa36d428dd2a2eb9a45de88b6f44db42efc86d59ce22f6d71bb2a219debfe135dce88
+  checksum: 10c0/9d36e21e76e2b808eb84ce23112ec3e30be38133c218b0a0fa5424692e9a3037445ae82769196dee2a46f5c90bee2816bd2420318e3f4f20a6ca4df3682d50c0
   languageName: node
   linkType: hard
 
@@ -13897,16 +13875,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prettier@npm:3.10.1":
-  version: 3.10.1
-  resolution: "prettier@npm:3.10.1"
-  bin:
-    prettier: bin/prettier.cjs
-  checksum: 10c0/e8c03ea575a30e15afa75a3700e94609050502980d7c906374aea4cf623eef4dce0816100126207e675cc1ed54b7dfce60f02dbee8d61ec27dc69ce5df6c3723
-  languageName: node
-  linkType: hard
-
-"prettier@npm:^3.10.2, prettier@npm:^3.9.6":
+"prettier@npm:3.10.2, prettier@npm:^3.10.2, prettier@npm:^3.9.6":
   version: 3.10.2
   resolution: "prettier@npm:3.10.2"
   bin:
@@ -14448,9 +14417,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"renovate@npm:45.25.3":
-  version: 45.25.3
-  resolution: "renovate@npm:45.25.3"
+"renovate@npm:45.28.5":
+  version: 45.28.5
+  resolution: "renovate@npm:45.28.5"
   dependencies:
     "@aws-sdk/client-codecommit": "npm:3.1176.0"
     "@aws-sdk/client-ec2": "npm:3.1176.0"
@@ -14469,13 +14438,13 @@ __metadata:
     "@opentelemetry/exporter-trace-otlp-http": "npm:0.302.0"
     "@opentelemetry/exporter-trace-otlp-proto": "npm:0.302.0"
     "@opentelemetry/instrumentation": "npm:0.302.0"
-    "@opentelemetry/instrumentation-bunyan": "npm:0.70.0"
+    "@opentelemetry/instrumentation-bunyan": "npm:0.71.1"
     "@opentelemetry/instrumentation-http": "npm:0.302.0"
-    "@opentelemetry/instrumentation-redis": "npm:0.73.0"
+    "@opentelemetry/instrumentation-redis": "npm:0.74.1"
     "@opentelemetry/otlp-transformer": "npm:0.302.0"
-    "@opentelemetry/resource-detector-aws": "npm:3.1.0"
-    "@opentelemetry/resource-detector-azure": "npm:0.33.0"
-    "@opentelemetry/resource-detector-gcp": "npm:0.60.0"
+    "@opentelemetry/resource-detector-aws": "npm:3.2.1"
+    "@opentelemetry/resource-detector-azure": "npm:0.34.1"
+    "@opentelemetry/resource-detector-gcp": "npm:0.61.1"
     "@opentelemetry/resource-detector-github": "npm:0.34.1"
     "@opentelemetry/resources": "npm:3.1.2"
     "@opentelemetry/sdk-trace": "npm:3.1.2"
@@ -14506,12 +14475,12 @@ __metadata:
     commander: "npm:15.1.0"
     common-tags: "npm:1.8.2"
     croner: "npm:11.0.1"
-    cronstrue: "npm:3.54.0"
+    cronstrue: "npm:3.59.0"
     deepmerge: "npm:4.3.1"
     dequal: "npm:2.0.3"
     detect-indent: "npm:7.0.2"
     diff: "npm:9.0.0"
-    editorconfig: "npm:4.0.2"
+    editorconfig: "npm:4.0.3"
     email-addresses: "npm:5.0.0"
     emoji-regex: "npm:11.0.0"
     emojibase: "npm:17.0.0"
@@ -14543,14 +14512,14 @@ __metadata:
     moo: "npm:0.5.3"
     ms: "npm:2.1.3"
     neotraverse: "npm:1.0.2"
-    node-html-parser: "npm:9.0.7"
+    node-html-parser: "npm:9.0.10"
     openpgp: "npm:6.3.3"
     p-all: "npm:5.0.1"
     p-map: "npm:7.1.1"
     p-queue: "npm:10.0.0"
     p-throttle: "npm:8.1.1"
     parse-link-header: "npm:2.0.0"
-    prettier: "npm:3.10.1"
+    prettier: "npm:3.10.2"
     protobufjs: "npm:8.8.1"
     punycode: "npm:2.3.1"
     re2: "npm:1.27.2"
@@ -14567,7 +14536,7 @@ __metadata:
     slugify: "npm:1.6.9"
     source-map-support: "npm:0.5.21"
     strip-json-comments: "npm:5.1.0"
-    tar: "npm:8.1.0"
+    tar: "npm:8.1.2"
     toml-eslint-parser: "npm:1.0.3"
     upath: "npm:3.0.8"
     url-join: "npm:6.0.0"
@@ -14584,7 +14553,7 @@ __metadata:
   bin:
     renovate: dist/renovate.js
     renovate-config-validator: dist/config-validator.js
-  checksum: 10c0/ca21565f80bd3283c739892b627496cd032276de94add3dfe1b9ab2375933aea9fa1674106864ac9fac04fd2d00a5fd1cd60920de0e72ce23eab018ecefd094a
+  checksum: 10c0/1a451531a09f5b5a5ce5f2357a749e75495103a6892c6b507cff06d6a9e9a46760eba84f979066cf06e77b4fc7ab146a72ff0eae8efac709e85aee15d46d313b
   languageName: node
   linkType: hard
 
@@ -15677,10 +15646,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar@npm:8.1.0":
-  version: 8.1.0
-  resolution: "tar@npm:8.1.0"
-  checksum: 10c0/aae3ccadce895a36eace9250b788b2b8c2ca577b2e26f5a0852ac2a4ee2fed59ce54f70f44611b5ceae8ac213bd2c863384792f4cdc0305a79f6ec07c66b42cb
+"tar@npm:8.1.2":
+  version: 8.1.2
+  resolution: "tar@npm:8.1.2"
+  checksum: 10c0/3091bf74117e90f9336188cee038cd6c692118c97311bc692edd8ad3d6b8ebd838c14b7ebd462724483a1d089d3c5e979df988c38c2a2ca207f452b98841df3e
   languageName: node
   linkType: hard
 
