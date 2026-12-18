@@ -2,12 +2,12 @@
 {"line":3,"col":1,"raw":"<head>","categories":[]}
 {"line":4,"col":1,"raw":"<title>","categories":["#metadata"]}
 {"line":6,"col":1,"raw":"<body>","categories":[]}
-{"line":7,"col":1,"raw":"<a attributionsourceid=\"\" attributionsrc=\"\" charset=\"\" coords=\"\" datafld=\"\" datasrc=\"\" hreftranslate=\"\" interestfor=\"\" methods=\"\" name=\"\" rev=\"\" shape=\"\" urn=\"\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":7,"col":1,"raw":"<a attributionsourceid=\"\" attributionsrc=\"\" charset=\"\" coords=\"\" datafld=\"\" datasrc=\"\" hreftranslate=\"\" interestfor=\"\" methods=\"\" name=\"\" rev=\"\" shape=\"\" urn=\"\" windowfeatures=\"\">","categories":["#flow","#palpable","#phrasing"]}
 {"line":8,"col":1,"raw":"<abbr>","categories":["#flow","#palpable","#phrasing"]}
 {"line":9,"col":1,"raw":"<acronym>","categories":[]}
 {"line":10,"col":1,"raw":"<address>","categories":["#flow","#palpable"]}
 {"line":11,"col":1,"raw":"<applet>","categories":[]}
-{"line":12,"col":1,"raw":"<area alt=\"\" attributionsrc=\"\" coords=\"\" hreflang=\"\" interestfor=\"\" nohref=\"\" shape=\"\" type=\"\">","categories":["#flow","#phrasing"]}
+{"line":12,"col":1,"raw":"<area alt=\"\" attributionsrc=\"\" coords=\"\" hreflang=\"\" interestfor=\"\" nohref=\"\" shape=\"\" type=\"\" windowfeatures=\"\">","categories":["#flow","#phrasing"]}
 {"line":13,"col":1,"raw":"<article>","categories":["#flow","#palpable","#sectioning"]}
 {"line":14,"col":1,"raw":"<aside>","categories":["#flow","#palpable","#sectioning"]}
 {"line":15,"col":1,"raw":"<audio controlslist=\"\" disableremoteplayback=\"\" loading=\"\">","categories":["#embedded","#flow","#phrasing"]}
@@ -56,7 +56,7 @@
 {"line":51,"col":1,"raw":"<figure>","categories":["#flow","#palpable"]}
 {"line":52,"col":1,"raw":"<font color=\"\" face=\"\" size=\"\">","categories":[]}
 {"line":53,"col":1,"raw":"<footer>","categories":["#flow","#palpable"]}
-{"line":54,"col":1,"raw":"<form accept=\"\" accept-charset=\"\" action=\"\" autocomplete=\"\" enctype=\"\" method=\"\" name=\"\" novalidate=\"\" rel=\"\" target=\"\">","categories":["#flow","#palpable"]}
+{"line":54,"col":1,"raw":"<form accept=\"\" accept-charset=\"\" action=\"\" autocomplete=\"\" enctype=\"\" method=\"\" name=\"\" novalidate=\"\" rel=\"\" target=\"\" windowfeatures=\"\">","categories":["#flow","#palpable"]}
 {"line":55,"col":1,"raw":"<geolocation autolocate=\"\" onlocation=\"\" onpromptaction=\"\" onpromptdismiss=\"\" onvalidationstatuschange=\"\" watch=\"\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
 {"line":56,"col":1,"raw":"<h1 align=\"\">","categories":["#flow","#heading","#palpable"]}
 {"line":57,"col":1,"raw":"<h2 align=\"\">","categories":["#flow","#heading","#palpable"]}
