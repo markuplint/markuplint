@@ -80,6 +80,7 @@ export const UPSTREAM_TRACKING: readonly UpstreamEntry[] = [
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/11641', issue: 5169 },
 	// Style module imports with `<link>`.
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/10673', issue: 5170 },
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/pull/12860', issue: 5170 },
 	// The menu elements.
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/11729', issue: 5171 },
 	// Reference Target, `shadowrootreferencetarget` of which the data has from MDN.

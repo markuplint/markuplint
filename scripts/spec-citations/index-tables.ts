@@ -139,6 +139,8 @@ export const INDEX_EXCEPTIONS: readonly IndexException[] = [
 		attribute: 'langfallback',
 		source: 'https://github.com/whatwg/proposal-dom-localization#link-attributes',
 	},
+	// style module imports (#5170)
+	{ element: 'link', attribute: 'import', source: 'https://github.com/whatwg/html/pull/12860' },
 	// time formatting (#5160)
 	{ element: 'time', attribute: 'calendar', source: 'https://github.com/whatwg/html/issues/12591' },
 	{ element: 'time', attribute: 'datefields', source: 'https://github.com/whatwg/html/issues/12591' },
