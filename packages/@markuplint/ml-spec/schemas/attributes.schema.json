@@ -62,6 +62,18 @@
 					"allOf": [{ "$ref": "#/definitions/Selectors" }],
 					"description": "Deprecated for the elements that one of the selectors matches, as the \"obsolete but conforming\" features of the HTML Standard are: they depend on the value of the attribute or on another attribute. `deprecated: true` is the unconditional one."
 				},
+				"experimentalValues": {
+					"type": "array",
+					"minItems": 1,
+					"items": { "type": "string", "pattern": "^[^A-Z\\t\\n\\f\\r ]+$" },
+					"description": "The keywords that are experimental as the whole value of the attribute, compared ASCII case-insensitively (an enumerated attribute): the keywords that a proposal adds to an attribute that is not experimental itself. `experimental: true` is the flag of the attribute itself."
+				},
+				"experimentalTokens": {
+					"type": "array",
+					"minItems": 1,
+					"items": { "type": "string", "pattern": "^[^A-Z\\t\\n\\f\\r ]+$" },
+					"description": "The keywords that are experimental as a token of the value, a set of tokens separated by ASCII whitespace, compared ASCII case-insensitively: the keywords that a proposal adds to an attribute that is not experimental itself. `experimental: true` is the flag of the attribute itself."
+				},
 				"obsolete": {
 					"const": true,
 					"description": "Obsolete: removed from the specification and must not be used by authors."
