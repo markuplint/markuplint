@@ -52781,6 +52781,9 @@
 					"type": "Boolean",
 					"experimental": true
 				},
+				"crossorigin": {
+					"experimental": true
+				},
 				"height": {
 					"type": "Uint",
 					"experimental": true
@@ -52790,7 +52793,8 @@
 					"experimental": true
 				},
 				"poster": {
-					"type": "NonEmptyURL"
+					"type": "NonEmptyURL",
+					"experimental": true
 				},
 				"src": {
 					"type": "NonEmptyURL",
@@ -52802,6 +52806,10 @@
 						"missingValueDefault": "none",
 						"invalidValueDefault": "none"
 					},
+					"experimental": true
+				},
+				"surfacecolor": {
+					"type": "<color>",
 					"experimental": true
 				},
 				"width": {
