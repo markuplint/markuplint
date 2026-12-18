@@ -85,10 +85,10 @@ test('[element-supports-aria-prop-007] button without popovertarget allows aria-
 	expect((await mlRuleTest(rule, '<button aria-expanded="false">x</button>')).violations).toStrictEqual([]);
 });
 
-// button[commandfor] must not have aria-expanded. The Invoker Commands
-// API manages the expanded state automatically (same reasoning as popovertarget),
-// so a manual aria-expanded is redundant and may drift from the actual state.
-test('[element-supports-aria-prop-008] button[commandfor] aria-expanded is must-not', async () => {
+// A button whose command shows or hides a popover must not have aria-expanded: the popover
+// gives the expanded state (same reasoning as popovertarget), so a manual aria-expanded is
+// redundant and may drift from the actual state.
+test('[element-supports-aria-prop-008] button[commandfor] with a popover command: aria-expanded is must-not', async () => {
 	const { violations } = await mlRuleTest(
 		rule,
 		'<button command="toggle-popover" commandfor="p" aria-expanded="false">x</button>',
@@ -412,4 +412,65 @@ test('[element-supports-aria-prop-035] a prop of a component that its `as` attri
 	expect(
 		(await mlRuleTest(rule, '<Box href="/" aria-disabled="true" as="a">t</Box>', config)).violations,
 	).toStrictEqual([]);
+});
+
+test.each([
+	'<button commandfor="p" command="show-modal" aria-expanded="false">x</button>',
+	'<button commandfor="p" command="close" aria-expanded="false">x</button>',
+	'<button commandfor="p" command="request-close" aria-expanded="false">x</button>',
+	'<button commandfor="p" command="--custom" aria-expanded="false">x</button>',
+	'<button commandfor="p" command="toggle-overscroll" aria-expanded="false">x</button>',
+	'<button commandfor="p" aria-expanded="false">x</button>',
+])(
+	'[element-supports-aria-prop-036] aria-expanded is allowed beside a command that is no popover command: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	'<button commandfor="p" command={cmd} aria-expanded="false">x</button>',
+	'<button commandfor="p" {...p} aria-expanded="false">x</button>',
+])(
+	'[element-supports-aria-prop-037] aria-expanded is allowed beside a command known only at run time: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html, jsx)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	['<button commandfor="p" command="show-popover" aria-expanded="false">x</button>', 47],
+	['<button commandfor="p" command="hide-popover" aria-expanded="false">x</button>', 47],
+	['<button commandfor="p" command="TOGGLE-POPOVER" aria-expanded="false">x</button>', 49],
+])('[element-supports-aria-prop-038] aria-expanded must not be beside a popover command: %s', async (html, col) => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col,
+			message:
+				'The "aria-expanded" ARIA state must not use on the "button" element. As its state is already provided by the "commandfor" attribute',
+			raw: 'aria-expanded="false"',
+		},
+	]);
+});
+
+test('[element-supports-aria-prop-039] popovertarget forbids aria-expanded beside a command with no mapping', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<button popovertarget="p" commandfor="d" command="show-modal" aria-expanded="false">x</button>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 63,
+			message:
+				'The "aria-expanded" ARIA state must not use on the "button" element. As its state is already provided by the "popovertarget" attribute',
+			raw: 'aria-expanded="false"',
+		},
+	]);
 });

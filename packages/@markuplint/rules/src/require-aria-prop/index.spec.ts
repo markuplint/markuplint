@@ -297,3 +297,36 @@ test.each(['1.1', '1.3'] as const)(
 		expect(violations).toStrictEqual([]);
 	},
 );
+
+test('[require-aria-prop-030] a command with no aria-expanded mapping does not stand for the aria-expanded of a combobox button', async () => {
+	expect(
+		(await mlRuleTest(rule, '<button role="combobox" commandfor="m" command="show-modal">x</button>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require the "aria-expanded" ARIA state on the "combobox" role',
+			raw: '<button role="combobox" commandfor="m" command="show-modal">',
+		},
+	]);
+});
+
+test('[require-aria-prop-031] a popover command stands for the aria-expanded of a combobox button', async () => {
+	expect(
+		(await mlRuleTest(rule, '<button role="combobox" commandfor="m" command="toggle-popover">x</button>'))
+			.violations,
+	).toStrictEqual([]);
+});
+
+test.each([
+	'<button role="combobox" commandfor="m" command={cmd}>x</button>',
+	'<button role="combobox" {...p} commandfor="m">x</button>',
+])(
+	'[require-aria-prop-032] a command known only at run time may stand for the aria-expanded of a combobox button: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html, { parser: { '.*': '@markuplint/jsx-parser' } })).violations).toStrictEqual(
+			[],
+		);
+	},
+);

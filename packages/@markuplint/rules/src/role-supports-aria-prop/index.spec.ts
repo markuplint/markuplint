@@ -612,3 +612,18 @@ test('[role-supports-aria-prop-043] an input whose type is known only when it is
 	]);
 	expect((await mlRuleTest(rule, '<input type={t} aria-checked="true" />', config)).violations).toStrictEqual([]);
 });
+
+test('[role-supports-aria-prop-044] a command known only at run time leaves the role of a button known', async () => {
+	expect(
+		(await mlRuleTest(rule, '<button commandfor="m" command={cmd} aria-checked="true">x</button>', { parser: jsx }))
+			.violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 38,
+			message: 'The "aria-checked" ARIA state is disallowed on the "button" role',
+			raw: 'aria-checked="true"',
+		},
+	]);
+});
