@@ -54624,13 +54624,16 @@
 					"experimental": true
 				},
 				"shadowrootclonable": {
-					"type": "Boolean"
+					"type": "Boolean",
+					"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])"
 				},
 				"shadowrootcustomelementregistry": {
-					"type": "Boolean"
+					"type": "Boolean",
+					"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])"
 				},
 				"shadowrootdelegatesfocus": {
-					"type": "Boolean"
+					"type": "Boolean",
+					"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])"
 				},
 				"shadowrootmode": {
 					"type": {
@@ -54641,11 +54644,13 @@
 				},
 				"shadowrootreferencetarget": {
 					"type": "DOMID",
+					"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])",
 					"nonStandard": true,
 					"experimental": true
 				},
 				"shadowrootserializable": {
-					"type": "Boolean"
+					"type": "Boolean",
+					"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])"
 				},
 				"shadowrootslotassignment": {
 					"type": {
@@ -54653,6 +54658,7 @@
 						"missingValueDefault": "named",
 						"invalidValueDefault": "named"
 					},
+					"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])",
 					"experimental": true
 				},
 				"src": {
