@@ -67,8 +67,8 @@ const WEBAPPAPIS = 'https://html.spec.whatwg.org/multipage/webappapis.html';
 
 /**
  * Each `source` is the citation that the attribute carries in `packages/@markuplint/html-spec/src`, which the monitor
- * checks there and `index-tables.spec.ts` holds the entry to. Two kinds of reason for an attribute to be in the data
- * and not in the index:
+ * checks there and `index-tables.spec.ts` holds the entry to. Kinds of reason for an attribute to be in the data and
+ * not in the index:
  *
  * - Another specification defines it: the W3C and the WICG for media, files and capture, CSS Shadow Parts, Element
  *   Timing, Virtual Keyboard, and, for the event handlers of the global category, UI Events, CSS Animations, CSS
@@ -76,6 +76,9 @@ const WEBAPPAPIS = 'https://html.spec.whatwg.org/multipage/webappapis.html';
  * - The HTML Standard defines it and the index leaves it out: `xmlns`, `xml:lang` and `xml:space` are in the section
  *   on global attributes, `onabort` and the four `onwebkit*` handlers in the section on event handlers. The list of
  *   event handler content attributes in the index is not every one that the HTML Standard defines.
+ * - No specification defines it yet: the markup of a proposal that a `Waiting for Upstream` issue follows
+ *   (`UPSTREAM_TRACKING` of `upstream.ts`), which the data writes as experimental with the proposal's citation. Its
+ *   entry goes once the proposal is adopted (the index lists the attribute) or dropped (the data loses it).
  *
  * An entry is reported as soon as the index lists the attribute it excuses (the index has caught up, or the data
  * flags it): the finding says to remove the entry, so the list never carries one that nothing needs.
@@ -112,6 +115,30 @@ export const INDEX_EXCEPTIONS: readonly IndexException[] = [
 	},
 
 	{ attribute: 'elementtiming', source: 'https://w3c.github.io/element-timing/#sec-elements-exposed' },
+	// DOM Localization (#5161)
+	{
+		attribute: 'msg',
+		source: 'https://github.com/whatwg/proposal-dom-localization#outline-of-a-proposed-solution',
+	},
+	{
+		attribute: 'msg-*',
+		source: 'https://github.com/whatwg/proposal-dom-localization#examples-and-sample-code',
+	},
+	{
+		element: 'link',
+		attribute: 'hreftemplate',
+		source: 'https://github.com/whatwg/proposal-dom-localization#link-attributes',
+	},
+	{
+		element: 'link',
+		attribute: 'langavailable',
+		source: 'https://github.com/whatwg/proposal-dom-localization#link-attributes',
+	},
+	{
+		element: 'link',
+		attribute: 'langfallback',
+		source: 'https://github.com/whatwg/proposal-dom-localization#link-attributes',
+	},
 	{ attribute: 'part', source: 'https://drafts.csswg.org/css-shadow-1/#part-attr' },
 	{ attribute: 'exportparts', source: 'https://drafts.csswg.org/css-shadow-1/#exportparts-attr' },
 	{
