@@ -5470,3 +5470,50 @@ test.each([
 		]);
 	},
 );
+
+test.each([
+	'red',
+	'RED',
+	'#f00',
+	'rgb(255 0 0 / 50%)',
+	'transparent',
+	'currentcolor',
+	'light-dark(red, blue)',
+	' red ',
+])('[no-invalid-attr-value-392] surfacecolor of the model element is a CSS <color>: valid %j', async value => {
+	expect((await mlRuleTest(rule, `<model surfacecolor="${value}"></model>`)).violations).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'<model surfacecolor=""></model>',
+		22,
+		'',
+		'The "surfacecolor" attribute expects the CSS Syntax "<color>" (https://csstree.github.io/docs/syntax/#Type:color)',
+	],
+	[
+		'<model surfacecolor></model>',
+		20,
+		'',
+		'The "surfacecolor" attribute expects the CSS Syntax "<color>" (https://csstree.github.io/docs/syntax/#Type:color)',
+	],
+	[
+		'<model surfacecolor="bogus"></model>',
+		22,
+		'bogus',
+		'The "surfacecolor" attribute expects the CSS Syntax "<color>" (https://csstree.github.io/docs/syntax/#Type:color)',
+	],
+	[
+		'<model surfacecolor="red blue"></model>',
+		26,
+		'blue',
+		'The value part of the "surfacecolor" attribute expects the CSS Syntax "<color>" (https://csstree.github.io/docs/syntax/#Type:color)',
+	],
+])(
+	'[no-invalid-attr-value-393] surfacecolor of the model element is a CSS <color>: invalid %j',
+	async (html, col, raw, message) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);

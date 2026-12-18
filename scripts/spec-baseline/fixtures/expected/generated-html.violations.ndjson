@@ -403,21 +403,25 @@
 {"col":55,"line":86,"message":"It includes unexpected characters. The \"value\" attribute expects number","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":1,"line":87,"message":"The \"microphone\" element is experimental","raw":"<microphone ontrack=\"\">","ruleId":"no-experimental-features","severity":"warning"}
 {"col":13,"line":87,"message":"The \"ontrack\" attribute is disallowed","raw":"ontrack=\"\"","ruleId":"no-event-handler-attr","severity":"warning"}
-{"col":1,"line":88,"message":"The \"model\" element is experimental","raw":"<model autoplay=\"\" height=\"\" loop=\"\" poster=\"\" src=\"\" stagemode=\"\" width=\"\">","ruleId":"no-experimental-features","severity":"warning"}
-{"col":1,"line":88,"message":"The \"model\" element is non-standard","raw":"<model autoplay=\"\" height=\"\" loop=\"\" poster=\"\" src=\"\" stagemode=\"\" width=\"\">","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":1,"line":88,"message":"The \"model\" element is experimental","raw":"<model autoplay=\"\" crossorigin=\"\" height=\"\" loop=\"\" poster=\"\" src=\"\" stagemode=\"\" surfacecolor=\"\" width=\"\">","ruleId":"no-experimental-features","severity":"warning"}
+{"col":1,"line":88,"message":"The \"model\" element is non-standard","raw":"<model autoplay=\"\" crossorigin=\"\" height=\"\" loop=\"\" poster=\"\" src=\"\" stagemode=\"\" surfacecolor=\"\" width=\"\">","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":8,"line":88,"message":"The \"autoplay\" attribute is experimental","raw":"autoplay","ruleId":"no-experimental-features","severity":"warning"}
 {"col":16,"line":88,"message":"The \"autoplay\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
-{"col":20,"line":88,"message":"The \"height\" attribute is experimental","raw":"height","ruleId":"no-experimental-features","severity":"warning"}
-{"col":28,"line":88,"message":"It includes unexpected characters. The \"height\" attribute expects non-negative integer","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":30,"line":88,"message":"The \"loop\" attribute is experimental","raw":"loop","ruleId":"no-experimental-features","severity":"warning"}
-{"col":34,"line":88,"message":"The \"loop\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
-{"col":46,"line":88,"message":"The \"poster\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":48,"line":88,"message":"The \"src\" attribute is experimental","raw":"src","ruleId":"no-experimental-features","severity":"warning"}
-{"col":53,"line":88,"message":"The \"src\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":55,"line":88,"message":"The \"stagemode\" attribute is experimental","raw":"stagemode","ruleId":"no-experimental-features","severity":"warning"}
-{"col":66,"line":88,"message":"The \"stagemode\" attribute expects either \"none\", \"orbit\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":68,"line":88,"message":"The \"width\" attribute is experimental","raw":"width","ruleId":"no-experimental-features","severity":"warning"}
-{"col":75,"line":88,"message":"It includes unexpected characters. The \"width\" attribute expects non-negative integer","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":20,"line":88,"message":"The \"crossorigin\" attribute is experimental","raw":"crossorigin","ruleId":"no-experimental-features","severity":"warning"}
+{"col":35,"line":88,"message":"The \"height\" attribute is experimental","raw":"height","ruleId":"no-experimental-features","severity":"warning"}
+{"col":43,"line":88,"message":"It includes unexpected characters. The \"height\" attribute expects non-negative integer","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":45,"line":88,"message":"The \"loop\" attribute is experimental","raw":"loop","ruleId":"no-experimental-features","severity":"warning"}
+{"col":49,"line":88,"message":"The \"loop\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
+{"col":53,"line":88,"message":"The \"poster\" attribute is experimental","raw":"poster","ruleId":"no-experimental-features","severity":"warning"}
+{"col":61,"line":88,"message":"The \"poster\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":63,"line":88,"message":"The \"src\" attribute is experimental","raw":"src","ruleId":"no-experimental-features","severity":"warning"}
+{"col":68,"line":88,"message":"The \"src\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":70,"line":88,"message":"The \"stagemode\" attribute is experimental","raw":"stagemode","ruleId":"no-experimental-features","severity":"warning"}
+{"col":81,"line":88,"message":"The \"stagemode\" attribute expects either \"none\", \"orbit\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":83,"line":88,"message":"The \"surfacecolor\" attribute is experimental","raw":"surfacecolor","ruleId":"no-experimental-features","severity":"warning"}
+{"col":97,"line":88,"message":"The \"surfacecolor\" attribute expects the CSS Syntax \"<color>\" (https://csstree.github.io/docs/syntax/#Type:color)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":99,"line":88,"message":"The \"width\" attribute is experimental","raw":"width","ruleId":"no-experimental-features","severity":"warning"}
+{"col":106,"line":88,"message":"It includes unexpected characters. The \"width\" attribute expects non-negative integer","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":1,"line":89,"message":"The \"multicol\" element is obsolete","raw":"<multicol>","ruleId":"no-obsolete-element","severity":"error"}
 {"col":1,"line":90,"message":"The element should not empty","raw":"<nav>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":91,"message":"The \"nextid\" element is obsolete","raw":"<nextid>","ruleId":"no-obsolete-element","severity":"error"}

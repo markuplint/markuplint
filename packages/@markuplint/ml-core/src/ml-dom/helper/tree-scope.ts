@@ -414,8 +414,10 @@ export function getReferenceForwardingHosts<T extends RuleConfigValue, O extends
 		if (!isShadowRoot<MLElement<T, O>>(root)) {
 			return hosts;
 		}
-		const id = getDOMValue(current.getAttributeNode('id'));
-		if (!id || (root as unknown as MLShadowRoot<T, O>).referenceTarget !== id) {
+		const shadowRoot = root as unknown as MLShadowRoot<T, O>;
+		const target = shadowRoot.referenceTarget;
+		// The element that the shadow root finds by the ID, not another element that has the same ID
+		if (!target || shadowRoot.getElementById(target) !== current) {
 			return hosts;
 		}
 		// The host is in a tree above the one of the shadow root, so the walk ends at a document

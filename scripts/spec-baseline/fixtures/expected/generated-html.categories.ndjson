@@ -92,7 +92,7 @@
 {"line":85,"col":1,"raw":"<meta charset=\"\" content=\"\" http-equiv=\"\" itemprop=\"\" media=\"\" name=\"\" scheme=\"\">","categories":["#flow","#metadata","#phrasing"]}
 {"line":86,"col":1,"raw":"<meter high=\"\" low=\"\" max=\"\" min=\"\" optimum=\"\" value=\"\">","categories":["#flow","#palpable","#phrasing"]}
 {"line":87,"col":1,"raw":"<microphone ontrack=\"\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
-{"line":88,"col":1,"raw":"<model autoplay=\"\" height=\"\" loop=\"\" poster=\"\" src=\"\" stagemode=\"\" width=\"\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
+{"line":88,"col":1,"raw":"<model autoplay=\"\" crossorigin=\"\" height=\"\" loop=\"\" poster=\"\" src=\"\" stagemode=\"\" surfacecolor=\"\" width=\"\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
 {"line":89,"col":1,"raw":"<multicol>","categories":[]}
 {"line":90,"col":1,"raw":"<nav>","categories":["#flow","#palpable","#sectioning"]}
 {"line":91,"col":1,"raw":"<nextid>","categories":[]}

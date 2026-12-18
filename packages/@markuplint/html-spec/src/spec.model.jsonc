@@ -53,6 +53,11 @@
 				"invalidValueDefault": "none"
 			}
 		},
+		// Defined by the section cited under `globalAttrs`, whose type and defaults this entry keeps: it only adds the flag.
+		// BCD has no entry for it, so it is experimental by this source (`CLAUDE.md`, Data precedence).
+		"crossorigin": {
+			"experimental": true
+		},
 		// @see https://immersive-web.github.io/model-element/#height-attribute
 		// > The height attribute, if specified, MUST have a value that is a valid non-negative integer.
 		"height": {
@@ -65,13 +70,24 @@
 		},
 		// @see https://immersive-web.github.io/model-element/#poster-attribute
 		// > The attribute, if present, MUST contain a valid non-empty URL potentially surrounded by spaces.
+		// BCD has no entry for it, so it is experimental by this source (`CLAUDE.md`, Data precedence).
 		"poster": {
-			"type": "NonEmptyURL"
+			"type": "NonEmptyURL",
+			"experimental": true
 		},
 		// @see https://immersive-web.github.io/model-element/#src-attribute
 		// > If present, it MUST contain a valid non-empty URL potentially surrounded by spaces.
 		"src": {
 			"type": "NonEmptyURL"
+		},
+		// @see https://immersive-web.github.io/model-element/#surfacecolor-attribute
+		// > If present, its value MUST be a CSS <color> as defined in [CSS-COLOR-4].
+		// The user agent falls back to opaque white for an empty or invalid value, which the author is still told about.
+		// BCD has no entry for it, so it is experimental by this source (`CLAUDE.md`, Data precedence). It has no
+		// `defaultValue`: opaque white is a color that `white`, `#fff` and `rgb(255 255 255)` all spell, not one keyword.
+		"surfacecolor": {
+			"type": "<color>",
+			"experimental": true
 		},
 		// @see https://immersive-web.github.io/model-element/#width-attribute
 		// > The width attribute, if specified, MUST have a value that is a valid non-negative integer.

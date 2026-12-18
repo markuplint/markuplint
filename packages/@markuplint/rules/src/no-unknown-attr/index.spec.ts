@@ -1920,3 +1920,20 @@ test.each([
 ])('[no-unknown-attr-104] shadowrootreferencetarget is known on template: %s', async html => {
 	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
 });
+
+/**
+ * @see https://immersive-web.github.io/model-element/#surfacecolor-attribute
+ * > If present, its value MUST be a CSS <color> as defined in [CSS-COLOR-4].
+ */
+test('[no-unknown-attr-105] surfacecolor is an attribute of the model element only', async () => {
+	expect((await mlRuleTest(rule, '<model surfacecolor="red"></model>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div surfacecolor="red"></div>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "surfacecolor" attribute is disallowed',
+			raw: 'surfacecolor',
+		},
+	]);
+});
