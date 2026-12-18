@@ -74,7 +74,6 @@ export default createRule<boolean, null>({
 			if (controls.length === 0) return;
 
 			const forAttr = el.getAttributeNode('for');
-			let forwardedToUnknown = false;
 			const hasExternalLabeledControl = (() => {
 				if (!forAttr || forAttr.isDynamicValue) return false;
 				const target = getElementByIdInTree(el, forAttr.value);
@@ -85,15 +84,10 @@ export default createRule<boolean, null>({
 				if (el.contains(target)) return false;
 				// A shadow root with a reference target forwards the reference to an element in it (whatwg/html#10995)
 				const resolved = resolveForwardedReference(target);
-				if (!resolved) {
-					forwardedToUnknown = true;
-					return false;
-				}
+				// Where it is not known, the external control is not either, and only what holds with or without it is reported
+				if (!resolved) return false;
 				return resolved.matches(LABELABLE_SELECTOR);
 			})();
-
-			// The labeled control is not known from the markup, so whether the controls under the label are too many is not
-			if (forwardedToUnknown) return;
 
 			if (hasExternalLabeledControl) {
 				for (const control of controls) {
