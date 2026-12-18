@@ -888,3 +888,17 @@ test('[no-experimental-features-050] canvas[content] and drawable keep the exper
 		{ severity: 'warning', line: 1, col: 31, message: 'The "drawable" attribute is experimental', raw: 'drawable' },
 	]);
 });
+
+test('[no-experimental-features-051] defaultindeterminate, a proposal, is experimental', async () => {
+	expect(
+		(await mlRuleTest(rule, '<input type="checkbox" defaultindeterminate>', { rule: true })).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 24,
+			message: 'The "defaultindeterminate" attribute is experimental',
+			raw: 'defaultindeterminate',
+		},
+	]);
+});

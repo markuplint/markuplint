@@ -587,3 +587,7 @@ test('[no-nonstandard-features-038] canvas[content] and drawable keep the non-st
 		{ severity: 'warning', line: 1, col: 78, message: 'The "drawable" attribute is non-standard', raw: 'drawable' },
 	]);
 });
+
+test('[no-nonstandard-features-039] defaultindeterminate, a proposal of the HTML Standard, is not non-standard', async () => {
+	expect((await mlRuleTest(rule, '<input type="checkbox" defaultindeterminate>')).violations).toStrictEqual([]);
+});
