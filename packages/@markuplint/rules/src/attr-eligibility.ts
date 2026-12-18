@@ -145,9 +145,16 @@ type PlainEnum = {
 	readonly caseInsensitive?: boolean;
 	readonly disallowToSurroundBySpaces?: boolean;
 	readonly invalidValueDefault?: string;
+	readonly missingValueDefault?: string;
 };
 
-function isPlainEnum(type: Attribute['type']): type is PlainEnum {
+/**
+ * Whether the type of an attribute is a list of keywords, which is the only type that has a state per keyword.
+ *
+ * @param type - The type of an attribute
+ * @returns `true` when the type is an enum with at least one keyword
+ */
+export function isPlainEnum(type: Attribute['type']): type is PlainEnum {
 	if (typeof type === 'string' || Array.isArray(type)) {
 		return false;
 	}
