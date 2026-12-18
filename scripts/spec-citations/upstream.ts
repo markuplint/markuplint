@@ -83,8 +83,9 @@ export const UPSTREAM_TRACKING: readonly UpstreamEntry[] = [
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/pull/12860', issue: 5170 },
 	// The menu elements.
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/11729', issue: 5171 },
-	// Reference Target, `shadowrootreferencetarget` of which the data has from MDN.
+	// Reference Target: `shadowrootreferencetarget` of `template`, whose normative text is the pull request.
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/10707', issue: 5172 },
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/pull/10995', issue: 5172 },
 	// HTML-in-Canvas.
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/10650', issue: 5173 },
 	// The `for` of the animation event attributes in SVG 2 naming `discard` (`CATALOG_EXCEPTIONS` of `catalogs.ts`).

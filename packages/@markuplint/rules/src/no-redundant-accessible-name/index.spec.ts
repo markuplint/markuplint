@@ -834,3 +834,14 @@ test('[no-redundant-accessible-name-080] the fallback content of install is not 
 		(await mlRuleTest(rule, '<install role="link" aria-label="Install app">Get the app</install>')).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-redundant-accessible-name-081] a label of the host names the element that the reference target of its shadow root forwards to', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">Name</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i" aria-label="Name"></template></x-a>',
+			)
+		).violations.map(v => v.message),
+	).toStrictEqual(['The accessible name from "aria-label" overrides "label"']);
+});

@@ -5421,3 +5421,52 @@ test('[no-invalid-attr-value-389] referrerpolicy that an import allows is still 
 		]),
 	).toStrictEqual([[36, 'bogus']]);
 });
+
+test.each([
+	'<template shadowrootreferencetarget="real-input"></template>',
+	'<template shadowrootreferencetarget="a:b"></template>',
+	'<template shadowrootreferencetarget="1"></template>',
+	'<template shadowrootreferencetarget="a\u00A0b"></template>',
+])('[no-invalid-attr-value-390] the reference target of a declarative shadow root is an ID: valid %j', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'<template shadowrootreferencetarget=""></template>',
+		38,
+		'',
+		'The "shadowrootreferencetarget" attribute must not be empty. It expects the ID format (https://html.spec.whatwg.org/multipage/dom.html#global-attributes:concept-id)',
+	],
+	[
+		'<template shadowrootreferencetarget></template>',
+		36,
+		'',
+		'The "shadowrootreferencetarget" attribute must not be empty. It expects the ID format (https://html.spec.whatwg.org/multipage/dom.html#global-attributes:concept-id)',
+	],
+	[
+		'<template shadowrootreferencetarget="a b"></template>',
+		39,
+		' ',
+		'Found unexpected whitespace. The "shadowrootreferencetarget" attribute expects the ID format (https://html.spec.whatwg.org/multipage/dom.html#global-attributes:concept-id)',
+	],
+	[
+		'<template shadowrootreferencetarget="a\tb"></template>',
+		39,
+		'\t',
+		'Found unexpected whitespace. The "shadowrootreferencetarget" attribute expects the ID format (https://html.spec.whatwg.org/multipage/dom.html#global-attributes:concept-id)',
+	],
+])(
+	'[no-invalid-attr-value-391] the reference target of a declarative shadow root is an ID: invalid %j',
+	async (html, col, raw, message) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message,
+				raw,
+			},
+		]);
+	},
+);

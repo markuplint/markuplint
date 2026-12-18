@@ -1,6 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { getElementByIdInTree } from '../helpers.js';
+import { getElementByIdInTree, resolveForwardedReference } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -74,6 +74,7 @@ export default createRule<boolean, null>({
 			if (controls.length === 0) return;
 
 			const forAttr = el.getAttributeNode('for');
+			let forwardedToUnknown = false;
 			const hasExternalLabeledControl = (() => {
 				if (!forAttr || forAttr.isDynamicValue) return false;
 				const target = getElementByIdInTree(el, forAttr.value);
@@ -82,8 +83,17 @@ export default createRule<boolean, null>({
 				// per the same-tree resolution rule; treat only truly external targets
 				// as the external-labeled-control case.
 				if (el.contains(target)) return false;
-				return target.matches(LABELABLE_SELECTOR);
+				// A shadow root with a reference target forwards the reference to an element in it (whatwg/html#10995)
+				const resolved = resolveForwardedReference(target);
+				if (!resolved) {
+					forwardedToUnknown = true;
+					return false;
+				}
+				return resolved.matches(LABELABLE_SELECTOR);
 			})();
+
+			// The labeled control is not known from the markup, so whether the controls under the label are too many is not
+			if (forwardedToUnknown) return;
 
 			if (hasExternalLabeledControl) {
 				for (const control of controls) {

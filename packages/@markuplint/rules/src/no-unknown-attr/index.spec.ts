@@ -1913,3 +1913,10 @@ test.each([
 		{ severity: 'error', line: 1, col, message: 'The "import" attribute is disallowed', raw: 'import' },
 	]);
 });
+
+test.each([
+	'<template shadowrootmode="open" shadowrootreferencetarget="i"></template>',
+	'<template SHADOWROOTREFERENCETARGET="i"></template>',
+])('[no-unknown-attr-104] shadowrootreferencetarget is known on template: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
