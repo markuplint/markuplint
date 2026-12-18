@@ -437,3 +437,7 @@ test('[no-default-value-027] referrerpolicy of a template include keeps the defa
 		).violations.map(v => v.raw),
 	).toStrictEqual(['strict-origin-when-cross-origin']);
 });
+
+test('[no-default-value-028] priority="normal" of the button proposal is not reported while its values are open', async () => {
+	expect((await mlRuleTest(rule, '<button priority="normal">b</button>')).violations).toStrictEqual([]);
+});

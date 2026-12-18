@@ -937,3 +937,30 @@ test.each([
 		},
 	]);
 });
+
+test.each([
+	['<button priority="higher">b</button>', 9, 'priority'],
+	['<button hint="destructive">b</button>', 9, 'hint'],
+	['<button PRIORITY="lower">b</button>', 9, 'PRIORITY'],
+])(
+	'[no-experimental-features-054] priority and hint of the button proposal are experimental: %s',
+	async (html, col, name) => {
+		const { violations } = await mlRuleTest(rule, html, { rule: true });
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col,
+				message: `The "${name}" attribute is experimental`,
+				raw: name,
+			},
+		]);
+	},
+);
+
+test.each(['<div priority="higher"></div>', '<input type="button" hint="destructive">'])(
+	'[no-experimental-features-055] priority and hint of the button proposal are not experimental features of another element: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html, { rule: true })).violations).toStrictEqual([]);
+	},
+);
