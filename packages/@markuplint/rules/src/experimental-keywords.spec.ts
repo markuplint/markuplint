@@ -33,6 +33,9 @@ const listed = htmlSpec.specs.flatMap(el => {
 test('the bundled data lists these experimental keywords', () => {
 	// A keyword added to the data fails here too, as a reminder to check that the cases below reach it
 	expect(listed.map(([el, attr, keyword]) => `${el}[${attr}=${keyword}]`)).toStrictEqual([
+		'button[command=toggle-overscroll]',
+		'button[command=show-overscroll]',
+		'button[command=hide-overscroll]',
 		'link[rel=messages]',
 		'script[type=messages]',
 	]);

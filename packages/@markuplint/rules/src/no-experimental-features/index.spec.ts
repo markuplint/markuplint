@@ -800,3 +800,66 @@ test('[no-experimental-features-045] the markup of DOM Localization, a proposal,
 		{ severity: 'warning', line: 1, col: 15, message: 'The "messages" value is experimental', raw: 'messages' },
 	]);
 });
+
+test('[no-experimental-features-046] the attributes of Declarative Overscroll Actions, a proposal, are experimental', async () => {
+	expect(
+		(
+			await mlRuleTest(rule, '<div overscrollcontainer><nav overscrollarea id="m"></nav></div>', {
+				rule: true,
+			})
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 6,
+			message: 'The "overscrollcontainer" attribute is experimental',
+			raw: 'overscrollcontainer',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 31,
+			message: 'The "overscrollarea" attribute is experimental',
+			raw: 'overscrollarea',
+		},
+	]);
+});
+
+test.each(['toggle-overscroll', 'show-overscroll', 'hide-overscroll'])(
+	'[no-experimental-features-047] the command %s of Declarative Overscroll Actions is experimental',
+	async value => {
+		expect(
+			(await mlRuleTest(rule, `<button commandfor="m" command="${value}">x</button>`, { rule: true })).violations,
+		).toStrictEqual([
+			{ severity: 'warning', line: 1, col: 33, message: `The "${value}" value is experimental`, raw: value },
+		]);
+	},
+);
+
+test('[no-experimental-features-048] an overscroll command is matched ASCII case-insensitively and without ASCII whitespace around it', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<button commandfor="m" command="TOGGLE-OVERSCROLL">x</button><button commandfor="m" command=" show-overscroll ">x</button>',
+				{ rule: true },
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 33,
+			message: 'The "TOGGLE-OVERSCROLL" value is experimental',
+			raw: 'TOGGLE-OVERSCROLL',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 95,
+			message: 'The "show-overscroll" value is experimental',
+			raw: 'show-overscroll',
+		},
+	]);
+});
