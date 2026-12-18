@@ -48,10 +48,24 @@
 	},
 	"attributes": {
 		// https://developer.mozilla.org/ja/docs/Web/HTML/Element/button#command
+		// `toggle-overscroll`, `show-overscroll` and `hide-overscroll` are the commands of Declarative Overscroll Actions,
+		// a proposal that #5162 follows (`UPSTREAM_TRACKING`): experimental while BCD lacks them.
+		// https://open-ui.org/components/overscroll-actions.explainer/
 		"command": {
+			"experimentalValues": ["toggle-overscroll", "show-overscroll", "hide-overscroll"],
 			"type": [
 				{
-					"enum": ["toggle-popover", "show-popover", "hide-popover", "close", "request-close", "show-modal"],
+					"enum": [
+						"toggle-popover",
+						"show-popover",
+						"hide-popover",
+						"close",
+						"request-close",
+						"show-modal",
+						"toggle-overscroll",
+						"show-overscroll",
+						"hide-overscroll"
+					],
 					"invalidValueDefault": "unknown",
 					"missingValueDefault": "unknown"
 				},
