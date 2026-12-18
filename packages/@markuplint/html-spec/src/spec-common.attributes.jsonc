@@ -307,6 +307,20 @@
 		"elementtiming": {
 			"type": "NoEmptyAny"
 		},
+		// DOM Localization, a proposal that #5161 follows (`UPSTREAM_TRACKING`): the message identifier of the element. The
+		// explainer leaves the syntax of an identifier to the message resource format, a strawman, so any value is taken,
+		// and the names may be namespaced. Experimental while BCD lacks it.
+		// https://github.com/whatwg/proposal-dom-localization#outline-of-a-proposed-solution
+		"msg": {
+			"type": "Any",
+			"experimental": true
+		},
+		// The localization arguments of the message, one attribute for each (`msg-username="John"`).
+		// https://github.com/whatwg/proposal-dom-localization#examples-and-sample-code
+		"msg-*": {
+			"type": "Any",
+			"experimental": true
+		},
 		// https://drafts.csswg.org/css-shadow-1/#part-attr
 		"part": {
 			"type": {
