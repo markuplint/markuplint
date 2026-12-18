@@ -7,7 +7,9 @@
 	"globalAttrs": {
 		"#HTMLGlobalAttrs": true,
 		"#GlobalEventAttrs": true,
-		"#ARIAAttrs": true
+		"#ARIAAttrs": true,
+		// The fetch attributes of a template include, a proposal (#5010); the types come from the category
+		"#HTMLLinkAndFetchingAttrs": ["crossorigin", "referrerpolicy", "integrity", "fetchpriority"]
 	},
 	"attributes": {
 		// https://html.spec.whatwg.org/multipage/scripting.html#attr-template-for
@@ -46,6 +48,67 @@
 		// https://html.spec.whatwg.org/multipage/scripting.html#attr-template-shadowrootcustomelementregistry
 		"shadowrootcustomelementregistry": {
 			"type": "Boolean"
+		},
+		// The external fragment include, a proposal that #5010 follows (`UPSTREAM_TRACKING` of
+		// `scripts/spec-citations/upstream.ts`): `src` with `for` fetches a fragment into the marker or range that `for`
+		// names; without `for` the template is inert. An open or closed shadow root template does not fetch. Experimental while BCD lacks
+		// them.
+		// https://github.com/whatwg/html/issues/13195
+		// https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#activation-and-targeting
+		"src": {
+			"type": "NonEmptyURL",
+			"condition": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])",
+			"ineffective": ":not([for])",
+			"experimental": true
+		},
+		// https://github.com/whatwg/html/issues/13195
+		// https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle
+		// The fetch always uses the CORS mode, and an omitted attribute is `anonymous` as for a module script ("CORS by
+		// default"), unlike the category's `No CORS`.
+		"crossorigin": {
+			"type": {
+				"enum": ["", "anonymous", "use-credentials"],
+				"invalidValueDefault": "anonymous",
+				"missingValueDefault": "anonymous",
+				"sameStates": {
+					"anonymous": [""]
+				}
+			},
+			"condition": "[src]",
+			"ineffective": ":not([for])",
+			"experimental": true
+		},
+		// https://github.com/whatwg/html/issues/13195
+		// https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle
+		"referrerpolicy": {
+			"condition": "[src]",
+			"ineffective": ":not([for])",
+			"experimental": true
+		},
+		// https://github.com/whatwg/html/issues/13195
+		// https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle
+		"integrity": {
+			"condition": "[src]",
+			"ineffective": ":not([for])",
+			"experimental": true
+		},
+		// https://github.com/whatwg/html/issues/13195
+		// https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle
+		"fetchpriority": {
+			"condition": "[src]",
+			"ineffective": ":not([for])",
+			"experimental": true
+		},
+		// Only `unsafe` is named; the omitted attribute is the safe mode.
+		// https://github.com/whatwg/html/issues/13195
+		// https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#security--sanitization-sanitizer
+		"sanitizer": {
+			"type": {
+				"enum": ["unsafe"]
+			},
+			"condition": "[src]",
+			"ineffective": ":not([for])",
+			"experimental": true
 		},
 		// https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/template#shadowrootreferencetarget
 		"shadowrootreferencetarget": {

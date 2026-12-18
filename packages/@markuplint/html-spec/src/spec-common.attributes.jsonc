@@ -817,7 +817,7 @@
 				]
 			},
 			// `[href]`: `<a>`, `<area>`, `<link>`, `<svg|a>`
-			// `[src]`: `<iframe>`, `<img>`, `<portal>`, `<script>`,
+			// `[src]`: `<iframe>`, `<img>`, `<portal>`, `<script>`, `<template>`,
 			"condition": "[href], [src]",
 			"defaultValue": "strict-origin-when-cross-origin"
 		},

@@ -54542,11 +54542,48 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true
+				"#HTMLGlobalAttrs": true,
+				"#HTMLLinkAndFetchingAttrs": ["crossorigin", "referrerpolicy", "integrity", "fetchpriority"]
 			},
 			"attributes": {
+				"crossorigin": {
+					"type": {
+						"enum": ["", "anonymous", "use-credentials"],
+						"invalidValueDefault": "anonymous",
+						"missingValueDefault": "anonymous",
+						"sameStates": {
+							"anonymous": [""]
+						}
+					},
+					"condition": "[src]",
+					"ineffective": ":not([for])",
+					"experimental": true
+				},
+				"fetchpriority": {
+					"condition": "[src]",
+					"ineffective": ":not([for])",
+					"experimental": true
+				},
 				"for": {
 					"type": "Any",
+					"experimental": true
+				},
+				"integrity": {
+					"condition": "[src]",
+					"ineffective": ":not([for])",
+					"experimental": true
+				},
+				"referrerpolicy": {
+					"condition": "[src]",
+					"ineffective": ":not([for])",
+					"experimental": true
+				},
+				"sanitizer": {
+					"type": {
+						"enum": ["unsafe"]
+					},
+					"condition": "[src]",
+					"ineffective": ":not([for])",
 					"experimental": true
 				},
 				"shadowrootclonable": {
@@ -54579,6 +54616,12 @@
 						"missingValueDefault": "named",
 						"invalidValueDefault": "named"
 					},
+					"experimental": true
+				},
+				"src": {
+					"type": "NonEmptyURL",
+					"condition": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])",
+					"ineffective": ":not([for])",
 					"experimental": true
 				}
 			},
