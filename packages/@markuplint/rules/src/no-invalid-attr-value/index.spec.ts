@@ -5146,3 +5146,58 @@ test('[no-invalid-attr-value-371] defaultindeterminate is a boolean attribute', 
 		},
 	]);
 });
+
+test.each([
+	'<template for="a" src="  /a.fragment  "></template>',
+	'<template for="a" src="/a" crossorigin="use-credentials"></template>',
+	'<template for="a" src="/a" CROSSORIGIN="USE-CREDENTIALS" FETCHPRIORITY="HIGH" SANITIZER="UNSAFE"></template>',
+	'<template for="a" src="/a" integrity="sha256-abc"></template>',
+])('[no-invalid-attr-value-372] template include values are valid: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'<template for="a" src=""></template>',
+		'',
+		'The "src" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)',
+		24,
+	],
+	['<template for="a" src="/a" sanitizer="x"></template>', 'x', 'The "sanitizer" attribute expects "unsafe"', 39],
+	['<template for="a" src="/a" sanitizer></template>', '', 'The "sanitizer" attribute expects "unsafe"', 37],
+	[
+		'<template for="a" src="/a" fetchpriority="x"></template>',
+		'x',
+		'The "fetchpriority" attribute expects either "high", "low", "auto"',
+		43,
+	],
+])('[no-invalid-attr-value-373] template include value is invalid: %s', async (html, raw, message, col) => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col, message, raw },
+	]);
+});
+
+test('[no-invalid-attr-value-374] referrerpolicy and integrity of a template include are checked as of the other elements', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<template for="a" src="/a" referrerpolicy="x" integrity=""></template>',
+	);
+	expect(violations.map(v => [v.col, v.raw])).toStrictEqual([
+		[44, 'x'],
+		[58, ''],
+	]);
+});
+
+test('[no-invalid-attr-value-375] an invalid shadowrootmode is reported, and src beside it is still known', async () => {
+	expect(
+		(await mlRuleTest(rule, '<template shadowrootmode="x" for="a" src="/a"></template>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 27,
+			message: 'The "shadowrootmode" attribute expects either "open", "closed"',
+			raw: 'x',
+		},
+	]);
+});

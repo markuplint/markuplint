@@ -343,3 +343,48 @@ test('[no-ineffective-attr-023] a namespaced attribute whose value is known only
 		},
 	]);
 });
+
+test('[no-ineffective-attr-024] template[src], a proposal, without for is ineffective', async () => {
+	expect((await mlRuleTest(rule, '<template src="/a.fragment"></template>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 11,
+			message: 'The "src" attribute is ineffective. It doesn\'t need the attribute',
+			raw: 'src="/a.fragment"',
+		},
+	]);
+});
+
+test.each([
+	'<template for="a" src="/a.fragment" crossorigin referrerpolicy="no-referrer" integrity="sha256-abc" fetchpriority="low" sanitizer="unsafe"></template>',
+	'<template shadowrootmode="open"><?marker name="w"><template for="w" src="w.fragment"></template></template>',
+	'<section><?start name="feed"><p>Loading</p><?end></section><template for="feed" src="/partials/feed.fragment"></template>',
+])('[no-ineffective-attr-025] template[src] with for is effective: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	'crossorigin',
+	'referrerpolicy="no-referrer"',
+	'integrity="sha256-abc"',
+	'fetchpriority="low"',
+	'sanitizer="unsafe"',
+])('[no-ineffective-attr-026] %s without for is ineffective', async attr => {
+	const name = attr.split('=')[0];
+	const { violations } = await mlRuleTest(rule, `<template src="/a" ${attr}></template>`);
+	expect(violations.filter(v => v.message.includes(`"${name}"`))).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 20,
+			message: `The "${name}" attribute is ineffective. It doesn't need the attribute`,
+			raw: attr,
+		},
+	]);
+});
+
+test('[no-ineffective-attr-027] src beside a shadow root and without for is disallowed and ineffective, each by its own rule', async () => {
+	const html = '<template shadowrootmode="open" src="/a" crossorigin></template>';
+	expect((await mlRuleTest(rule, html)).violations.map(v => v.raw)).toStrictEqual(['src="/a"', 'crossorigin']);
+});

@@ -1802,3 +1802,28 @@ test('[no-unknown-attr-092] defaultindeterminate is unknown on an element other 
 		},
 	]);
 });
+
+test('[no-unknown-attr-093] the fetch attributes of a template include, a proposal, are known on template', async () => {
+	const html =
+		'<template for="a" src="/a.fragment" crossorigin="anonymous" referrerpolicy="no-referrer" integrity="sha256-abc" fetchpriority="low" sanitizer="unsafe"></template>';
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test('[no-unknown-attr-095] the global nonce is known on a template include', async () => {
+	expect(
+		(await mlRuleTest(rule, '<template for="a" src="/a.fragment" nonce="x"></template>')).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-unknown-attr-094] the other fetching attributes stay unknown on template, and the names on another element', async () => {
+	expect(
+		(await mlRuleTest(rule, '<template for="a" src="/a" href="/b" loading="lazy"></template>')).violations.map(
+			v => v.raw,
+		),
+	).toStrictEqual(['href', 'loading']);
+	expect(
+		(await mlRuleTest(rule, '<div src="/a" crossorigin="anonymous" sanitizer="unsafe"></div>')).violations.map(
+			v => v.raw,
+		),
+	).toStrictEqual(['src', 'crossorigin', 'sanitizer']);
+});

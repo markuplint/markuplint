@@ -902,3 +902,20 @@ test('[no-experimental-features-051] defaultindeterminate, a proposal, is experi
 		},
 	]);
 });
+
+test.each([
+	['<template for="a" src="/a"></template>', 'src', 19],
+	['<template for="a" src="/a" crossorigin></template>', 'crossorigin', 28],
+	['<template for="a" src="/a" referrerpolicy="no-referrer"></template>', 'referrerpolicy', 28],
+	['<template for="a" src="/a" integrity="sha256-abc"></template>', 'integrity', 28],
+	['<template for="a" src="/a" fetchpriority="low"></template>', 'fetchpriority', 28],
+	['<template for="a" src="/a" sanitizer="unsafe"></template>', 'sanitizer', 28],
+])(
+	'[no-experimental-features-052] template include attribute, a proposal, is experimental: %s',
+	async (html, name, col) => {
+		const { violations } = await mlRuleTest(rule, html, { rule: true });
+		expect(violations.filter(v => v.raw === name)).toStrictEqual([
+			{ severity: 'warning', line: 1, col, message: `The "${name}" attribute is experimental`, raw: name },
+		]);
+	},
+);
