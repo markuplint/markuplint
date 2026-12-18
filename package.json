@@ -85,7 +85,7 @@
 		"@commitlint/config-conventional": "21.3.0",
 		"@commitlint/config-lerna-scopes": "21.3.0",
 		"cheerio": "1.2.0",
-		"commitizen": "4.3.2",
+		"commitizen": "6.0.0",
 		"cz-conventional-changelog": "6.1.2",
 		"eslint-plugin-regexp": "3.3.3",
 		"husky": "9.1.7",
