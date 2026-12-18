@@ -8,7 +8,7 @@
 		"#HTMLGlobalAttrs": true,
 		"#GlobalEventAttrs": true,
 		"#ARIAAttrs": true,
-		"#HTMLLinkAndFetchingAttrs": ["href", "target"]
+		"#HTMLLinkAndFetchingAttrs": ["href"]
 	},
 	"attributes": {
 		// @see https://html.spec.whatwg.org/multipage/semantics.html#attr-base-href
@@ -19,8 +19,11 @@
 			"type": "BaseURL",
 			"requiredEither": ["target"]
 		},
-		// https://html.spec.whatwg.org/multipage/semantics.html#attr-base-target
+		// @see https://html.spec.whatwg.org/multipage/semantics.html#attr-base-target
+		// > The target attribute, if specified, must contain a valid navigable target name or keyword
+		// Its own entry, not the hyperlink's of `#HTMLLinkAndFetchingAttrs`, which applies only with `href`.
 		"target": {
+			"type": "NavigableTargetNameOrKeyword",
 			"requiredEither": ["href"]
 		}
 	},

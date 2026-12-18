@@ -48429,7 +48429,7 @@
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
 				"#HTMLGlobalAttrs": true,
-				"#HTMLLinkAndFetchingAttrs": ["href", "target"]
+				"#HTMLLinkAndFetchingAttrs": ["href"]
 			},
 			"attributes": {
 				"href": {
@@ -48437,6 +48437,7 @@
 					"requiredEither": ["target"]
 				},
 				"target": {
+					"type": "NavigableTargetNameOrKeyword",
 					"requiredEither": ["href"]
 				}
 			},
@@ -52179,7 +52180,7 @@
 				},
 				"imagesrcset": {
 					"type": "Srcset",
-					"condition": "[imagesizes][rel~='preload' i][as='image' i]",
+					"condition": "[rel~='preload' i][as='image' i]",
 					"required": "[imagesizes]"
 				},
 				"integrity": {

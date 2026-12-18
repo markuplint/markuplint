@@ -56,9 +56,13 @@
 			"condition": ["[rel~='icon' i]", "[rel~='apple-touch-icon' i]"]
 		},
 		// https://html.spec.whatwg.org/multipage/semantics.html#attr-link-imagesrcset
+		// @see https://html.spec.whatwg.org/multipage/semantics.html#the-link-element
+		// > The imagesrcset and imagesizes attributes must only be specified on link elements that have both a rel
+		// > attribute that specifies the preload keyword, as well as an as attribute in the "image" state.
+		// `imagesizes` is needed only beside width descriptors, so it is no condition of `imagesrcset`.
 		"imagesrcset": {
 			"type": "Srcset",
-			"condition": "[imagesizes][rel~='preload' i][as='image' i]",
+			"condition": "[rel~='preload' i][as='image' i]",
 			"required": "[imagesizes]"
 		},
 		// https://html.spec.whatwg.org/multipage/semantics.html#attr-link-imagesizes
