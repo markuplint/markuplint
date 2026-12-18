@@ -414,8 +414,6 @@ test.each([
 	'a > b',
 	'svg|a',
 	'',
-	'p[*]',
-	'p[msg*]',
 	'p[-*]',
 	'p[msg-*-*]',
 	'p[MSG-*]',
@@ -475,10 +473,10 @@ test.each(['no-unsupported-browser-features', 'no-nonstandard-features', 'no-exp
 		expect(pattern).toBe(IGNORE_FEATURE_PATTERN);
 		// A JSON Schema pattern is read as a regular expression with the `u` flag
 		const re = new RegExp(pattern, 'u');
-		for (const accepted of ['dialog', 'textPath', 'input[list]', 'svg[xml:lang]', 'p[msg-*]']) {
+		for (const accepted of ['dialog', 'textPath', 'input[list]', 'svg[xml:lang]', 'p[msg-*]', 'p[msg*]', 'p[*]']) {
 			expect(re.test(accepted)).toBe(true);
 		}
-		for (const rejected of ['input[type=text]', '.foo', 'a b', '', 'p[msg*]', 'p[MSG-*]']) {
+		for (const rejected of ['input[type=text]', '.foo', 'a b', '', 'p[-*]', 'p[MSG-*]', 'p[x-*-*]']) {
 			expect(re.test(rejected)).toBe(false);
 		}
 	},
@@ -770,4 +768,12 @@ test.each([
 	[[{ enum: ['abc'], caseInsensitive: false }], 'abc'],
 ])('toNormalizedValue of "ABC" with the type %j is "%s"', (type, expected) => {
 	expect(toNormalizedValue('ABC', { name: 'x', type } as unknown as Attribute)).toBe(expected);
+});
+
+test('createIgnoreFeaturesLookup takes a name with `*` that does not end with `-*` as the name of one attribute', () => {
+	const lookup = createIgnoreFeaturesLookup(false, ['p[msg*]', 'p[a*b]']);
+	const [star, inner, other] = attrsOf('<p msg* a*b msgx></p>');
+	expect(lookup.isAttrIgnored(undefined, 'p', star!)).toBe(true);
+	expect(lookup.isAttrIgnored(undefined, 'p', inner!)).toBe(true);
+	expect(lookup.isAttrIgnored(undefined, 'p', other!)).toBe(false);
 });

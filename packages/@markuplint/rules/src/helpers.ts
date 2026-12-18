@@ -992,7 +992,8 @@ interface IgnoreFeaturesTable {
  *
  * @see https://github.com/markuplint/markuplint/issues/4706
  */
-export const IGNORE_FEATURE_PATTERN = '^[A-Za-z][A-Za-z0-9-]*(?:\\[(?:[^\\s"\'>/=[\\]*]+|[a-z][a-z0-9-]*-\\*)\\])?$';
+export const IGNORE_FEATURE_PATTERN =
+	'^[A-Za-z][A-Za-z0-9-]*(?:\\[(?:[a-z][a-z0-9-]*-\\*|(?![^\\]]*-\\*\\])[^\\s"\'>/=[\\]]+)\\])?$';
 
 // The pattern is the one of `schema.json`, which is a JSON Schema pattern: it has no flags, so the case is in the classes
 // oxlint-disable-next-line regexp/use-ignore-case

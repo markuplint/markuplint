@@ -35,7 +35,7 @@
 					"type": "array",
 					"items": {
 						"type": "string",
-						"pattern": "^[A-Za-z][A-Za-z0-9-]*(?:\\[(?:[^\\s\"'>/=[\\]*]+|[a-z][a-z0-9-]*-\\*)\\])?$"
+						"pattern": "^[A-Za-z][A-Za-z0-9-]*(?:\\[(?:[a-z][a-z0-9-]*-\\*|(?![^\\]]*-\\*\\])[^\\s\"'>/=[\\]]+)\\])?$"
 					},
 					"description": "Features to ignore. The name of an element (\"dialog\") or an attribute of an element (\"input[list]\"), or a family of attribute names of an element (\"p[msg-*]\"). It is a feature name, not a selector."
 				}
