@@ -48978,8 +48978,8 @@
 				"type": {
 					"type": {
 						"enum": ["submit", "reset", "button"],
-						"invalidValueDefault": "submit",
-						"missingValueDefault": "submit"
+						"invalidValueDefault": "auto",
+						"missingValueDefault": "auto"
 					}
 				},
 				"value": {
@@ -52309,13 +52309,11 @@
 				},
 				"imagesizes": {
 					"type": "SourceSizeListWithoutAuto",
-					"condition": "[imagesrcset][rel~='preload' i][as='image' i]",
-					"required": "[imagesrcset]"
+					"condition": "[imagesrcset][rel~='preload' i][as='image' i]"
 				},
 				"imagesrcset": {
 					"type": "Srcset",
-					"condition": "[rel~='preload' i][as='image' i]",
-					"required": "[imagesizes]"
+					"condition": "[rel~='preload' i][as='image' i]"
 				},
 				"import": {
 					"type": "Any",
@@ -55461,7 +55459,7 @@
 				"kind": {
 					"type": {
 						"enum": ["subtitles", "captions", "descriptions", "chapters", "metadata"],
-						"missingValueDefault": "metadata",
+						"missingValueDefault": "subtitles",
 						"invalidValueDefault": "metadata"
 					}
 				},

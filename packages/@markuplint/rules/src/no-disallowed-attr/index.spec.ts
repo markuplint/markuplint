@@ -1637,3 +1637,17 @@ test('[no-disallowed-attr-119] command and commandfor are disallowed on a menuit
 		{ severity: 'error', line: 1, col: 57, message: 'The "commandfor" attribute is disallowed', raw: 'commandfor' },
 	]);
 });
+
+// `imagesizes` is allowed only beside `imagesrcset` on an image preload (its `condition`), so `require-attr` has no
+// need to ask for `imagesrcset` beside it
+test('[no-disallowed-attr-120] imagesizes without imagesrcset is disallowed, beside it on an image preload it is allowed', async () => {
+	expect(
+		(await mlRuleTest(rule, '<link rel="preload" as="image" imagesrcset="a.png 100w" imagesizes="100vw">'))
+			.violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<link rel="preload" as="image" href="a.png" imagesizes="100vw">')).violations,
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 45, message: 'The "imagesizes" attribute is disallowed', raw: 'imagesizes' },
+	]);
+});

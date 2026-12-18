@@ -465,3 +465,78 @@ test('[no-default-value-030] aria-checked of a menuitemcheckbox is no default wh
 		).violations,
 	).toStrictEqual([]);
 });
+
+// https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#enumerated-attribute
+// > These special states are the invalid value default, the missing value default, and the empty value default.
+test.each([
+	['<form method="get"></form>', 15, 'get'],
+	['<form method="GET"></form>', 15, 'GET'],
+	['<form enctype="application/x-www-form-urlencoded"></form>', 16, 'application/x-www-form-urlencoded'],
+	['<form autocomplete="on"></form>', 21, 'on'],
+	['<map name="m"><area shape="rect" coords="0,0,1,1" href="/" alt="a"></map>', 28, 'rect'],
+	['<img src="a.png" alt="" loading="eager">', 34, 'eager'],
+	['<img src="a.png" alt="" decoding="auto">', 35, 'auto'],
+	['<img src="a.png" alt="" fetchpriority="auto">', 40, 'auto'],
+	['<textarea wrap="soft"></textarea>', 17, 'soft'],
+	['<video><track kind="subtitles" src="a.vtt"></video>', 21, 'subtitles'],
+	['<button popovertargetaction="toggle">b</button>', 30, 'toggle'],
+	['<input type="submit" popovertargetaction="toggle">', 43, 'toggle'],
+	['<p autocorrect="on">p</p>', 17, 'on'],
+	// The empty value default is the same state as the missing value default (`sameStates`)
+	['<p autocorrect="">p</p>', 17, ''],
+])(
+	'[no-default-value-031] the keyword of the missing value default of an enumerated attribute is reported: %s',
+	async (html, col, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'warning', line: 1, col, raw, message: 'It is the default value' },
+		]);
+	},
+);
+
+// The missing value default of these is a state that no keyword of the attribute names, or one that the attribute
+// takes only in part of the cases
+test.each([
+	// Auto state: a submit button unless `command` or `commandfor` is present or the parent is a `select`
+	'<form><button type="submit">b</button></form>',
+	'<button type="submit" commandfor="x" command="show-modal">b</button>',
+	// No CORS state, which no keyword names (`crossorigin=""` is the Anonymous state)
+	'<img src="a.png" alt="" crossorigin="anonymous">',
+	'<img src="a.png" alt="" crossorigin="">',
+	// The HTML Standard gives `type` of `ol` no missing value default: `decimal` of the data is no keyword of the attribute
+	'<ol type="1"><li>a</li></ol>',
+	// The missing value default of these is the Auto state, which has no keyword
+	'<th scope="auto">t</th>',
+	// No Popover state
+	'<div popover="auto">d</div>',
+	// The empty string is an empty value default, not a keyword that an author chooses to leave out
+	'<input type="file" accept="image/*" capture="">',
+])('[no-default-value-032] a state that no keyword of the attribute names is not reported: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	'<form method="post"></form>',
+	'<form method="dialog"></form>',
+	'<img src="a.png" alt="" loading="lazy">',
+	'<textarea wrap="hard"></textarea>',
+	'<video><track kind="metadata" src="a.vtt"></video>',
+	'<video><track kind="captions" src="a.vtt"></video>',
+])('[no-default-value-033] a keyword other than the missing value default is not reported: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test('[no-default-value-034] the missing value default of an experimental attribute is not read', async () => {
+	expect((await mlRuleTest(rule, '<canvas content="fallback" width="300"></canvas>')).violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 35, raw: '300', message: 'It is the default value' },
+	]);
+});
+
+test('[no-default-value-035] the fix removes the attribute of a keyword default', async () => {
+	const { fixedCode } = await mlRuleTest(
+		rule,
+		'<video><track kind="subtitles" src="a.vtt"></video>',
+		undefined,
+		true,
+	);
+	expect(fixedCode).toBe('<video><track src="a.vtt"></video>');
+});

@@ -34,6 +34,7 @@
 {"col":24,"line":62,"message":"The \"param\" element is obsolete","raw":"<param name=\"p\" value=\"v\" />","ruleId":"no-obsolete-element","severity":"error"}
 {"col":24,"line":62,"message":"The \"param\" element is not allowed in the \"object\" element in this context","raw":"<param name=\"p\" value=\"v\" />","ruleId":"permitted-contents","severity":"error"}
 {"col":24,"line":62,"message":"Missing the end tag","raw":"<param name=\"p\" value=\"v\" />","ruleId":"require-end-tag","severity":"warning"}
+{"col":30,"line":64,"message":"It is the default value","raw":"rect","ruleId":"no-default-value","severity":"warning"}
 {"col":59,"line":64,"message":"Missing \"x\" ID","raw":"#x","ruleId":"no-broken-fragment-link","severity":"warning"}
 {"col":63,"line":64,"message":"\"alt\" should be before \"shape\"","raw":"alt","ruleId":"attr-order","severity":"warning"}
 {"col":52,"line":65,"message":"The \"div\" element is not allowed in the \"span\" element through the transparent model in this context","raw":"<div>","ruleId":"permitted-contents","severity":"error"}

@@ -24,9 +24,9 @@
 		// > If the href attribute is present, then its value must be a valid non-empty URL
 		// > potentially surrounded by spaces. One or both of the href or imagesrcset attributes must
 		// > be present.
-		// `requiredEither` is written on `href` only, not on `imagesrcset`: `require-attr` would read it in place of the
-		// `required` of `imagesrcset` (`[imagesizes]`). An alternative counts only where its own condition holds, so
-		// `imagesrcset` is one only on an image preload.
+		// The alternatives are declared once, on `href`: `require-attr` reads `requiredEither` of an attribute as the whole
+		// set, so writing it on `imagesrcset` too would ask twice. An alternative counts only where its own condition
+		// holds, so `imagesrcset` is one only on an image preload.
 		// `hreftemplate` is the alternative to `href` that DOM Localization proposes for `rel=messages`, one of the two and
 		// never both, read only where its condition holds.
 		// https://github.com/whatwg/proposal-dom-localization#link-attributes
@@ -90,13 +90,15 @@
 		// @see https://html.spec.whatwg.org/multipage/semantics.html#the-link-element
 		// > The imagesrcset and imagesizes attributes must only be specified on link elements that have both a rel
 		// > attribute that specifies the preload keyword, as well as an as attribute in the "image" state.
-		// `imagesizes` is needed only beside width descriptors, so it is no condition of `imagesrcset`.
+		// `imagesizes` is needed only beside width descriptors, which a selector cannot read: `no-unpaired-srcset-sizes`
+		// asks for it, so neither attribute has a `required` of the other.
 		"imagesrcset": {
 			"type": "Srcset",
-			"condition": "[rel~='preload' i][as='image' i]",
-			"required": "[imagesizes]"
+			"condition": "[rel~='preload' i][as='image' i]"
 		},
 		// https://html.spec.whatwg.org/multipage/semantics.html#attr-link-imagesizes
+		// > If the imagesrcset attribute is present and has any image candidate strings using a width descriptor, the
+		// > imagesizes attribute must also be present, and is a sizes attribute.
 		// @see https://html.spec.whatwg.org/multipage/images.html#sizes-attributes
 		// > The auto keyword may be specified in the sizes attribute of source elements and sizes
 		// > attribute of img elements, if the following conditions are met. Otherwise, auto must not
@@ -104,8 +106,7 @@
 		// imagesizes is a sizes attribute of neither, so it must not have auto.
 		"imagesizes": {
 			"type": "SourceSizeListWithoutAuto",
-			"condition": "[imagesrcset][rel~='preload' i][as='image' i]",
-			"required": "[imagesrcset]"
+			"condition": "[imagesrcset][rel~='preload' i][as='image' i]"
 		},
 		// @see https://html.spec.whatwg.org/multipage/semantics.html#attr-link-as
 		// > The attribute must be specified on link elements that have a rel attribute that contains

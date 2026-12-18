@@ -15,10 +15,11 @@
 	},
 	"attributes": {
 		// https://html.spec.whatwg.org/multipage/media.html#attr-track-kind
+		// > The attribute's missing value default is the subtitles state, and its invalid value default is the metadata state.
 		"kind": {
 			"type": {
 				"enum": ["subtitles", "captions", "descriptions", "chapters", "metadata"],
-				"missingValueDefault": "metadata",
+				"missingValueDefault": "subtitles",
 				"invalidValueDefault": "metadata"
 			}
 		},

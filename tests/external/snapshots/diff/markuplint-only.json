@@ -9863,14 +9863,6 @@
 			]
 		},
 		{
-			"path": "html/elements/link/imagesrcset-valid.html",
-			"category": "attribute-errors",
-			"ruleIds": [
-				"no-disallowed-attr",
-				"require-attr"
-			]
-		},
-		{
 			"path": "html/elements/math/unnecessary-role-math-haswarn.html",
 			"category": "attribute-errors",
 			"ruleIds": [

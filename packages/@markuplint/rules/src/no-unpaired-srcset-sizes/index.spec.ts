@@ -393,3 +393,89 @@ describe('source with width descriptors: the following img must allow auto-sizes
 		).toStrictEqual([]);
 	});
 });
+
+describe('link', () => {
+	// https://html.spec.whatwg.org/multipage/semantics.html#attr-link-imagesizes
+	// > If the imagesrcset attribute is present and has any image candidate strings using a width descriptor, the
+	// > imagesizes attribute must also be present, and is a sizes attribute.
+	test('[no-unpaired-srcset-sizes-040] imagesrcset with width descriptors, without imagesizes, on an image preload → violation', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<link rel="preload" as="image" imagesrcset="a.png 100w, b.png 200w">',
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message:
+					'The "imagesizes" attribute is required when the "imagesrcset" attribute uses width descriptors',
+				raw: '<link rel="preload" as="image" imagesrcset="a.png 100w, b.png 200w">',
+			},
+		]);
+	});
+
+	test.each([
+		'<link rel="preload" as="image" imagesrcset="a.png 100w, b.png 200w" imagesizes="100vw">',
+		'<link rel="preload" as="image" imagesrcset="a.png 1x, b.png 2x">',
+		'<link rel="preload" as="image" imagesrcset="a.png">',
+		'<link rel="preload" as="image" href="a.png">',
+	])('[no-unpaired-srcset-sizes-041] paired, density-only or without imagesrcset → no violation: %s', async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	});
+
+	test('[no-unpaired-srcset-sizes-042] imagesrcset where it is not allowed → no violation (no-disallowed-attr reports it)', async () => {
+		expect(
+			(await mlRuleTest(rule, '<link rel="stylesheet" href="a.css" imagesrcset="a.png 100w">')).violations,
+		).toStrictEqual([]);
+	});
+
+	test.each([
+		'<link rel="preload" as="image" imagesrcset={s} />',
+		'<link {...p} rel="preload" as="image" imagesrcset="a.png 100w" />',
+		'<link rel="preload" as="image" imagesrcset="a.png 100w" imagesizes={s} />',
+	])(
+		'[no-unpaired-srcset-sizes-043] dynamic imagesrcset or imagesizes, spread props → no violation: %s',
+		async html => {
+			expect(
+				(await mlRuleTest(rule, html, { parser: { '.*': '@markuplint/jsx-parser' } })).violations,
+			).toStrictEqual([]);
+		},
+	);
+
+	test('[no-unpaired-srcset-sizes-045] an empty imagesizes is present, a literal rendered as code is read as its value', async () => {
+		const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+		expect(
+			(await mlRuleTest(rule, '<link rel="preload" as="image" imagesrcset="a.png 100w" imagesizes="" />', config))
+				.violations,
+		).toStrictEqual([]);
+		expect(
+			(await mlRuleTest(rule, '<link rel="preload" as="image" imagesrcset={"a.png 100w"} />', config)).violations,
+		).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message:
+					'The "imagesizes" attribute is required when the "imagesrcset" attribute uses width descriptors',
+				raw: '<link rel="preload" as="image" imagesrcset={"a.png 100w"} />',
+			},
+		]);
+	});
+
+	test('[no-unpaired-srcset-sizes-044] a rel that the markup does not decide may be an image preload → violation', async () => {
+		const { violations } = await mlRuleTest(rule, '<link rel={r} as="image" imagesrcset="a.png 100w" />', {
+			parser: { '.*': '@markuplint/jsx-parser' },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message:
+					'The "imagesizes" attribute is required when the "imagesrcset" attribute uses width descriptors',
+				raw: '<link rel={r} as="image" imagesrcset="a.png 100w" />',
+			},
+		]);
+	});
+});
