@@ -4926,3 +4926,22 @@ test('[permitted-contents-326] a content model whose condition is not decided by
 		(await mlRuleTest(rule, '<div><audio src="a" {...props}><source /></audio></div>', config)).violations,
 	).toStrictEqual([{ severity: 'error', line: 1, col: 32, message, raw: '<source />' }]);
 });
+
+test('[permitted-contents-327] a messages link of DOM Localization is no body-ok link', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<html><head><title>t</title><link rel="messages" href="m.msg"></head><body><link rel="messages" href="m.msg"></body></html>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 76,
+			message: 'The "link" element is not allowed in the "body" element in this context',
+			raw: '<link rel="messages" href="m.msg">',
+		},
+	]);
+});

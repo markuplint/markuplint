@@ -4,7 +4,7 @@ import type { Attr, RuleConfigValue } from '@markuplint/ml-core';
 import { createRule } from '@markuplint/ml-core';
 import { regexParser } from '@markuplint/shared';
 
-import { namespaceKeyOf } from '../helpers.js';
+import { matchesNamePattern, namePatternOf, namespaceKeyOf } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -110,6 +110,33 @@ function getAttrRange(attrs: readonly AttrInfo[]): readonly [number, number] | n
 	return [firstToken.startOffset, lastToken.startOffset + lastToken.raw.length];
 }
 
+/**
+ * The names of a predefined group of attributes: the keys of a category of the spec data, a key ending with `-*` being
+ * a family of names (`msg-*`, {@link namePatternOf}), whose members it matches and which is no name itself.
+ */
+interface GroupNames {
+	readonly exact: ReadonlySet<string>;
+	readonly families: readonly string[];
+}
+
+function groupNamesOf(keys: readonly string[]): GroupNames {
+	const exact = new Set<string>();
+	const families: string[] = [];
+	for (const key of keys) {
+		const prefix = namePatternOf({ name: key });
+		if (prefix === null) {
+			exact.add(key);
+		} else {
+			families.push(prefix);
+		}
+	}
+	return { exact, families };
+}
+
+function inGroup(names: GroupNames, attr: NamedAttr) {
+	return names.exact.has(namespaceKeyOf(attr)) || names.families.some(prefix => matchesNamePattern(attr, prefix));
+}
+
 interface CompiledEntry {
 	readonly entryIndex: number;
 	readonly order: SortOrder;
@@ -119,10 +146,8 @@ interface CompiledEntry {
 function compileEntries(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	entries: readonly OrderEntry[],
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	globalAttrs: ReadonlySet<string>,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	eventAttrs: ReadonlySet<string>,
+	globalAttrs: GroupNames,
+	eventAttrs: GroupNames,
 ): CompiledEntry[] {
 	return entries.map((entry, entryIndex) => {
 		if (typeof entry === 'string') {
@@ -186,14 +211,14 @@ function compileEntries(
 					return {
 						entryIndex,
 						order: groupOrder,
-						match: (attr: NamedAttr) => globalAttrs.has(namespaceKeyOf(attr)),
+						match: (attr: NamedAttr) => inGroup(globalAttrs, attr),
 					};
 				}
 				case 'event': {
 					return {
 						entryIndex,
 						order: groupOrder,
-						match: (attr: NamedAttr) => eventAttrs.has(namespaceKeyOf(attr)),
+						match: (attr: NamedAttr) => inGroup(eventAttrs, attr),
 					};
 				}
 				case 'aria': {
@@ -311,25 +336,10 @@ export default createRule<Value, Options>({
 		alphabetical: true,
 	},
 	async verify({ document, report, t }) {
-		const globalAttrs = new Set<string>();
-		const eventAttrs = new Set<string>();
-
 		const defs = document.specs.def?.['#globalAttrs'];
-		if (defs != null) {
-			// `#HTMLGlobalAttrs` only: framework `#extends` names are not HTML globals.
-			const htmlGlobal = defs['#HTMLGlobalAttrs'];
-			if (htmlGlobal) {
-				for (const name of Object.keys(htmlGlobal)) {
-					globalAttrs.add(name);
-				}
-			}
-			const eventGlobal = defs['#GlobalEventAttrs'];
-			if (eventGlobal) {
-				for (const name of Object.keys(eventGlobal)) {
-					eventAttrs.add(name);
-				}
-			}
-		}
+		// `#HTMLGlobalAttrs` only: framework `#extends` names are not HTML globals.
+		const globalAttrs = groupNamesOf(Object.keys(defs?.['#HTMLGlobalAttrs'] ?? {}));
+		const eventAttrs = groupNamesOf(Object.keys(defs?.['#GlobalEventAttrs'] ?? {}));
 
 		let cachedValue: readonly OrderEntry[] | undefined;
 		let cachedCompiled: CompiledEntry[] | undefined;

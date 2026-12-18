@@ -2510,7 +2510,7 @@ test('[no-invalid-attr-value-243] script[type] still reports a value that is not
 			line: 1,
 			col: 15,
 			message:
-				'The "type" attribute expects the MIME Type format (https://mimesniff.spec.whatwg.org/#valid-mime-type). Or, the "type" attribute expects either "", "module", "importmap", "speculationrules"',
+				'The "type" attribute expects the MIME Type format (https://mimesniff.spec.whatwg.org/#valid-mime-type). Or, the "type" attribute expects either "", "module", "importmap", "speculationrules", "messages"',
 			raw: 'not a mime',
 		},
 	]);
@@ -2622,7 +2622,7 @@ test('[no-invalid-attr-value-252] script[type] still reports a whitespace-only v
 			line: 1,
 			col: 15,
 			message:
-				'The "type" attribute expects the MIME Type format (https://mimesniff.spec.whatwg.org/#valid-mime-type). Or, the "type" attribute expects either "", "module", "importmap", "speculationrules"',
+				'The "type" attribute expects the MIME Type format (https://mimesniff.spec.whatwg.org/#valid-mime-type). Or, the "type" attribute expects either "", "module", "importmap", "speculationrules", "messages"',
 			raw: ' ',
 		},
 	]);
@@ -4982,6 +4982,66 @@ test('[no-invalid-attr-value-360] the type of a family of names checks the value
 			col: 13,
 			raw: 'a',
 			message: 'It includes unexpected characters. The "bar-x" attribute expects integer',
+		},
+	]);
+});
+
+test('[no-invalid-attr-value-361] the values of DOM Localization, a proposal', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<link rel="messages" hreftemplate="/l/{:lang_lang}_{:lang_region}.msg" langavailable="ar ar-ae fr it" langfallback="und"><script type="messages"></script>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<link rel="messages" href="m.msg" langavailable="ar AR" langfallback="12">'))
+			.violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 53,
+			message:
+				'The "langavailable" attribute expects space-separated list. The content of the list is duplicated',
+			raw: 'AR',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 71,
+			message:
+				'It includes unexpected characters. The "langfallback" attribute expects the BCP47 format (https://www.rfc-editor.org/info/bcp47)',
+			raw: '12',
+		},
+	]);
+});
+
+test('[no-invalid-attr-value-362] the edge values of the link attributes of DOM Localization', async () => {
+	expect(
+		(await mlRuleTest(rule, '<link rel="messages" href="m.msg" langfallback="" langavailable="ar ar">')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 69,
+			message:
+				'The "langavailable" attribute expects space-separated list. The content of the list is duplicated',
+			raw: 'ar',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<link rel="messages" hreftemplate="" langavailable="">')).violations).toStrictEqual(
+		[{ severity: 'error', line: 1, col: 36, message: 'The "hreftemplate" attribute must not be empty', raw: '' }],
+	);
+	expect((await mlRuleTest(rule, '<form rel="messages"></form>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 12,
+			message:
+				'The content of the list expects either "external", "help", "license", "next", "nofollow", "noopener", "noreferrer", "opener", "prev", "search" (https://html.spec.whatwg.org/multipage/links.html#linkTypes)',
+			raw: 'messages',
 		},
 	]);
 });

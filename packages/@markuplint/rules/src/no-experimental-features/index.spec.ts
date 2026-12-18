@@ -748,3 +748,55 @@ test('[no-experimental-features-044] a key of ignoreFeatures with a family of na
 	});
 	expect(ignored.violations).toStrictEqual([]);
 });
+
+test('[no-experimental-features-045] the markup of DOM Localization, a proposal, is experimental', async () => {
+	expect(
+		(await mlRuleTest(rule, '<h1 msg="greeting" msg-username="John"></h1>', { rule: true })).violations,
+	).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 5, message: 'The "msg" attribute is experimental', raw: 'msg' },
+		{
+			severity: 'warning',
+			line: 1,
+			col: 20,
+			message: 'The "msg-username" attribute is experimental',
+			raw: 'msg-username',
+		},
+	]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<link rel="stylesheet messages" hreftemplate="/l/:lang.msg" langavailable="ar fr" langfallback="fr">',
+				{ rule: true },
+			)
+		).violations,
+	).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 23, message: 'The "messages" value is experimental', raw: 'messages' },
+		{
+			severity: 'warning',
+			line: 1,
+			col: 33,
+			message: 'The "hreftemplate" attribute is experimental',
+			raw: 'hreftemplate',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 61,
+			message: 'The "langavailable" attribute is experimental',
+			raw: 'langavailable',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 83,
+			message: 'The "langfallback" attribute is experimental',
+			raw: 'langfallback',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<script type="messages">greeting = Hi</script>', { rule: true })).violations,
+	).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 15, message: 'The "messages" value is experimental', raw: 'messages' },
+	]);
+});

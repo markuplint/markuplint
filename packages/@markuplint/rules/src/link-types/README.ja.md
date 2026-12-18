@@ -15,6 +15,8 @@ description: WHATWG標準に対して`rel`属性のリンクタイプキーワ�
 - `<body>`内の`<link>`要素が[body-ok](https://momdo.github.io/html/links.html#body-ok)キーワードのみを使用しているかどうか
 - キーワードがMicroformatsレジストリで[ドロップ、リジェクト、または非HTML](https://microformats.org/wiki/existing-rel-values)とされたキーワードかどうか
 
+HTML標準への提案が追加するキーワード（[DOM Localization](https://github.com/whatwg/proposal-dom-localization)の`messages`）は、提案が検討中の間、`allowMicroformats`の値にかかわらずWHATWG標準キーワードと同じようにチェックします。[`no-experimental-features`](/docs/rules/no-experimental-features)ルールはそれを実験的なものとして報告します。
+
 :::note
 
 `no-invalid-attr-value`ルールも型システム経由で`rel`属性値を検証しますが、body-okコンテキストはチェックせず、Microformatsキーワードを常に許可します。`link-types`ルールはbody-okチェックとMicroformats制御をより詳細なエラーメッセージとともに提供します。両方のルールを併用でき、チェック内容は補完的です。

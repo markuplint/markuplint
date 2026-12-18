@@ -1380,3 +1380,72 @@ test('[no-disallowed-attr-100] the condition of a family of names applies to eac
 		},
 	]);
 });
+
+test('[no-disallowed-attr-101] the link attributes of DOM Localization apply to a messages link, hreftemplate only without href', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<link rel="messages" hreftemplate="/l/:lang.msg" langavailable="ar" langfallback="ar">',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<link rel="messages" href="m.msg" hreftemplate="/l/:lang.msg"><link rel="stylesheet" href="a.css" langavailable="ar" langfallback="ar">',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 35,
+			message: 'The "hreftemplate" attribute is disallowed',
+			raw: 'hreftemplate',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 99,
+			message: 'The "langavailable" attribute is disallowed',
+			raw: 'langavailable',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 118,
+			message: 'The "langfallback" attribute is disallowed',
+			raw: 'langfallback',
+		},
+	]);
+});
+
+test('[no-disallowed-attr-102] imagesrcset of an image preload does not need imagesizes', async () => {
+	expect(
+		(await mlRuleTest(rule, '<link rel="preload" as="image" imagesrcset="a.png 1x, b.png 2x">')).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-disallowed-attr-103] target of base does not need href', async () => {
+	expect((await mlRuleTest(rule, '<base target="_blank">')).violations).toStrictEqual([]);
+});
+
+test('[no-disallowed-attr-104] a messages script of DOM Localization is a data block', async () => {
+	expect((await mlRuleTest(rule, '<script type="messages" src="m.msg"></script>')).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 25, message: 'The "src" attribute is disallowed', raw: 'src' },
+	]);
+});
+
+test('[no-disallowed-attr-105] hreftemplate applies to a messages link only', async () => {
+	expect((await mlRuleTest(rule, '<link rel="stylesheet" hreftemplate="/l/:lang.css">')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 24,
+			message: 'The "hreftemplate" attribute is disallowed',
+			raw: 'hreftemplate',
+		},
+	]);
+});

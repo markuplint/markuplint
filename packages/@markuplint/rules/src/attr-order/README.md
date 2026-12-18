@@ -51,14 +51,14 @@ Attributes matching the list are placed first in the specified order. Unmatched 
 }
 ```
 
-| Group    | Matches                                                |
-| -------- | ------------------------------------------------------ |
-| `global` | HTML global attributes (`id`, `class`, `style`, etc.)  |
-| `event`  | Event handler attributes (`onclick`, `onchange`, etc.) |
-| `aria`   | ARIA attributes (`aria-label`, `aria-hidden`, etc.)    |
-| `role`   | The `role` attribute                                   |
-| `data`   | Custom data attributes (`data-*`)                      |
-| `spread` | Spread attributes (JSX `{...props}`)                   |
+| Group    | Matches                                                                                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `global` | HTML global attributes (`id`, `class`, `style`, etc.), with the members of a family of them (`msg-username` of `msg-*`) |
+| `event`  | Event handler attributes (`onclick`, `onchange`, etc.)                                                                  |
+| `aria`   | ARIA attributes (`aria-label`, `aria-hidden`, etc.)                                                                     |
+| `role`   | The `role` attribute                                                                                                    |
+| `data`   | Custom data attributes (`data-*`)                                                                                       |
+| `spread` | Spread attributes (JSX `{...props}`)                                                                                    |
 
 ### Pattern matching
 

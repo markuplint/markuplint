@@ -1696,3 +1696,42 @@ test('[no-unknown-attr-083] a member of a family of names (a key ending with -*)
 	});
 	expect(jsx.violations).toStrictEqual([]);
 });
+
+test('[no-unknown-attr-084] the attributes of DOM Localization, a proposal, are known; msg- and msgx are not', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<h1 msg="greeting" msg-username="John" msg- msgx></h1><link rel="messages" hreftemplate="/l/:lang.msg" langavailable="ar" langfallback="ar">',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 40,
+			message: 'The "msg-" attribute is disallowed. Did you mean "msg"?',
+			raw: 'msg-',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 45,
+			message: 'The "msgx" attribute is disallowed. Did you mean "msg"?',
+			raw: 'msgx',
+		},
+	]);
+});
+
+test('[no-unknown-attr-085] msg and msg-* of DOM Localization are attributes of HTML elements only', async () => {
+	expect((await mlRuleTest(rule, '<svg msg="a" msg-x="b"></svg>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "msg" attribute is disallowed. Did you mean "mask"?',
+			raw: 'msg',
+		},
+		{ severity: 'error', line: 1, col: 14, message: 'The "msg-x" attribute is disallowed', raw: 'msg-x' },
+	]);
+});
