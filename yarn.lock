@@ -7182,12 +7182,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cronstrue@npm:3.59.0":
-  version: 3.59.0
-  resolution: "cronstrue@npm:3.59.0"
+"cronstrue@npm:3.60.0":
+  version: 3.60.0
+  resolution: "cronstrue@npm:3.60.0"
   bin:
     cronstrue: bin/cli.js
-  checksum: 10c0/57fbd39ea123fb6aaaa7538cdf71761f79fe3781a74aaafb50596eeafe8db66d6778ab1407fd27ffe9047543cc64c9b907bde091beeede3d23cbc962683b7a03
+  checksum: 10c0/86a0edbff78f0df8c8725f63ee085bdb45a2e9d109184349579242a658023ed2589df95ecd834a883487672e55455878c81e3eea214311a920cf58055109488b
   languageName: node
   linkType: hard
 
@@ -8828,6 +8828,15 @@ __metadata:
   dependencies:
     git-up: "npm:^8.1.0"
   checksum: 10c0/b8f5ebcbd5b2baf9f1bb77a217376f0247c47fe1d42811ccaac3015768eebb0759a59051f758e50e70adf5c67ae059d1975bf6b750164f36bfd39138d11b940b
+  languageName: node
+  linkType: hard
+
+"git-url-parse@npm:16.1.1":
+  version: 16.1.1
+  resolution: "git-url-parse@npm:16.1.1"
+  dependencies:
+    git-up: "npm:^8.1.0"
+  checksum: 10c0/a0d55115b017d2a1dca071459117a47f69c635441b385bc8db5c0757265c55902fef62930fb88217746164703589551988f6b24c914c2ba91b598fcf2854a774
   languageName: node
   linkType: hard
 
@@ -11223,7 +11232,7 @@ __metadata:
     npm-run-all2: "npm:9.1.0"
     oxfmt: "npm:0.82.0"
     oxlint: "npm:1.97.0"
-    renovate: "npm:45.28.5"
+    renovate: "npm:45.30.2"
     textlint: "npm:16.1.4"
     textlint-filter-rule-comments: "npm:1.3.0"
     textlint-rule-preset-ja-spacing: "npm:3.1.0"
@@ -14435,9 +14444,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"renovate@npm:45.28.5":
-  version: 45.28.5
-  resolution: "renovate@npm:45.28.5"
+"renovate@npm:45.30.2":
+  version: 45.30.2
+  resolution: "renovate@npm:45.30.2"
   dependencies:
     "@aws-sdk/client-codecommit": "npm:3.1176.0"
     "@aws-sdk/client-ec2": "npm:3.1176.0"
@@ -14493,7 +14502,7 @@ __metadata:
     commander: "npm:15.1.0"
     common-tags: "npm:1.8.2"
     croner: "npm:11.0.1"
-    cronstrue: "npm:3.59.0"
+    cronstrue: "npm:3.60.0"
     deepmerge: "npm:4.3.1"
     dequal: "npm:2.0.3"
     detect-indent: "npm:7.0.2"
@@ -14507,7 +14516,7 @@ __metadata:
     find-packages: "npm:10.0.4"
     find-up: "npm:8.0.0"
     fs-extra: "npm:11.4.1"
-    git-url-parse: "npm:16.1.0"
+    git-url-parse: "npm:16.1.1"
     github-url-from-git: "npm:1.5.0"
     glob: "npm:14.0.7"
     global-agent: "npm:3.0.0"
@@ -14571,7 +14580,7 @@ __metadata:
   bin:
     renovate: dist/renovate.js
     renovate-config-validator: dist/config-validator.js
-  checksum: 10c0/1a451531a09f5b5a5ce5f2357a749e75495103a6892c6b507cff06d6a9e9a46760eba84f979066cf06e77b4fc7ab146a72ff0eae8efac709e85aee15d46d313b
+  checksum: 10c0/4f8308468b855b59861ee2f0cbeaed9fa53c510ccdc51c264049c68f80a1727ba70cbcffad7a1b62d374dc47add74ac8cc788d532fdd5a3416a461e9ac7be02e
   languageName: node
   linkType: hard
 
