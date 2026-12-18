@@ -591,3 +591,9 @@ test('[no-nonstandard-features-038] canvas[content] and drawable keep the non-st
 test('[no-nonstandard-features-039] defaultindeterminate, a proposal of the HTML Standard, is not non-standard', async () => {
 	expect((await mlRuleTest(rule, '<input type="checkbox" defaultindeterminate>')).violations).toStrictEqual([]);
 });
+
+test('[no-nonstandard-features-040] the template include attributes, a proposal, are not non-standard', async () => {
+	expect(
+		(await mlRuleTest(rule, '<template for="a" src="/a" crossorigin sanitizer="unsafe"></template>')).violations,
+	).toStrictEqual([]);
+});

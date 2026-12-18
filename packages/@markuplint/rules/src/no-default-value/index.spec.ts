@@ -426,3 +426,14 @@ test('[no-default-value-026] a prop of a component that its `as` attribute makes
 		(await mlRuleTest(rule, '<Canvas width="300" height="150" as="canvas"></Canvas>', config)).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-default-value-027] referrerpolicy of a template include keeps the default of its category', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<template for="a" src="/a" referrerpolicy="strict-origin-when-cross-origin"></template>',
+			)
+		).violations.map(v => v.raw),
+	).toStrictEqual(['strict-origin-when-cross-origin']);
+});

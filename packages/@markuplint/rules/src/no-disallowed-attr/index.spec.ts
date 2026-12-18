@@ -1476,3 +1476,48 @@ test.each([
 		]);
 	},
 );
+
+test.each([
+	'<template for="a" src="/a.fragment"></template>',
+	'<template for="a" src="/a.fragment" crossorigin referrerpolicy="no-referrer" integrity="sha256-abc" fetchpriority="low" sanitizer="unsafe"></template>',
+	'<template shadowrootmode="x" for="a" src="/a.fragment"></template>',
+	'<template shadowrootmode="open"><?marker name="w"><template for="w" src="w.fragment"></template></template>',
+])('[no-disallowed-attr-108] template[src], a proposal, is allowed: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['crossorigin', 'crossorigin'],
+	['referrerpolicy="no-referrer"', 'referrerpolicy'],
+	['integrity="sha256-abc"', 'integrity'],
+	['fetchpriority="low"', 'fetchpriority'],
+	['sanitizer="unsafe"', 'sanitizer'],
+])('[no-disallowed-attr-109] %s is disallowed on a template without src', async (attr, name) => {
+	expect((await mlRuleTest(rule, `<template for="a" ${attr}></template>`)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 19, message: `The "${name}" attribute is disallowed`, raw: name },
+	]);
+});
+
+test.each([
+	['open', '<template shadowrootmode="open" src="/a.fragment"></template>', 33],
+	['CLOSED', '<template shadowrootmode="CLOSED" src="/a.fragment"></template>', 35],
+	['open (for first)', '<template shadowrootmode="open" for="a" src="/a.fragment"></template>', 41],
+])('[no-disallowed-attr-110] src is disallowed beside shadowrootmode=%s', async (_, html, col) => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col,
+			message: 'The "src" attribute is disallowed',
+			raw: 'src',
+		},
+	]);
+});
+
+test('[no-disallowed-attr-111] the fetch attributes stay allowed when src itself is disallowed', async () => {
+	expect(
+		(await mlRuleTest(rule, '<template shadowrootmode="open" src="/a" crossorigin></template>')).violations.map(
+			v => v.raw,
+		),
+	).toStrictEqual(['src']);
+});
