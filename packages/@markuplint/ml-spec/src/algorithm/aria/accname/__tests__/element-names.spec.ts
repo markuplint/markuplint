@@ -324,6 +324,14 @@ describe('element-specific name computation (HTML-AAM §4.1, and the specificati
 			expect(result.source).toBe('title');
 		});
 
+		test('a second legend does not name it when the first has no text', () => {
+			const first = element('legend');
+			const second = element('legend', { children: [textNode('Second')] });
+			const el = element('toolbar', { children: [first, second] });
+			const resolver = createTestResolver({ nameFromContent: new Set(['legend']) });
+			expect(computeAccessibleName(el, resolver).name).toBe('');
+		});
+
 		test('no name without a legend', () => {
 			const el = element('toolbar', { children: [element('button', { children: [textNode('Undo')] })] });
 			const result = computeAccessibleName(el, createTestResolver({ nameFromContent: new Set(['legend']) }));
