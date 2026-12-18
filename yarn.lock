@@ -2254,6 +2254,7 @@ __metadata:
     "@markuplint/parser-utils": "npm:5.10.0"
     "@typescript-eslint/types": "npm:8.75.0"
     "@typescript-eslint/typescript-estree": "npm:8.75.0"
+    typescript: "npm:~6.0.3"
   languageName: unknown
   linkType: soft
 
@@ -2562,6 +2563,7 @@ __metadata:
     "@markuplint/parser-utils": "npm:5.10.0"
     "@typescript-eslint/types": "npm:8.75.0"
     "@typescript-eslint/typescript-estree": "npm:8.75.0"
+    typescript: "npm:~6.0.3"
   languageName: unknown
   linkType: soft
 
