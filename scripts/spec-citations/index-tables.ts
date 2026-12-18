@@ -139,6 +139,8 @@ export const INDEX_EXCEPTIONS: readonly IndexException[] = [
 		attribute: 'langfallback',
 		source: 'https://github.com/whatwg/proposal-dom-localization#link-attributes',
 	},
+	// defaultindeterminate (#5008)
+	{ element: 'input', attribute: 'defaultindeterminate', source: 'https://github.com/whatwg/html/pull/13224' },
 	// HTML-in-Canvas (#5173)
 	{
 		element: 'canvas',
