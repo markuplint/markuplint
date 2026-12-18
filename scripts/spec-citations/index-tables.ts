@@ -139,6 +139,15 @@ export const INDEX_EXCEPTIONS: readonly IndexException[] = [
 		attribute: 'langfallback',
 		source: 'https://github.com/whatwg/proposal-dom-localization#link-attributes',
 	},
+	// time formatting (#5160)
+	{ element: 'time', attribute: 'calendar', source: 'https://github.com/whatwg/html/issues/12591' },
+	{ element: 'time', attribute: 'datefields', source: 'https://github.com/whatwg/html/issues/12591' },
+	{ element: 'time', attribute: 'datelength', source: 'https://github.com/whatwg/html/issues/12591' },
+	{ element: 'time', attribute: 'format', source: 'https://github.com/whatwg/html/issues/12591' },
+	{ element: 'time', attribute: 'hour12', source: 'https://github.com/whatwg/html/issues/12591' },
+	{ element: 'time', attribute: 'timeprecision', source: 'https://github.com/whatwg/html/issues/12591' },
+	{ element: 'time', attribute: 'timezone', source: 'https://github.com/whatwg/html/issues/12591' },
+	{ element: 'time', attribute: 'timezonestyle', source: 'https://github.com/whatwg/html/issues/12591' },
 	// button priority and hint (#5158)
 	{ element: 'button', attribute: 'hint', source: 'https://github.com/whatwg/html/issues/12615' },
 	{ element: 'button', attribute: 'priority', source: 'https://github.com/whatwg/html/issues/12615' },
