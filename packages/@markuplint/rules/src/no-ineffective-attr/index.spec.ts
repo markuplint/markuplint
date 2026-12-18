@@ -571,3 +571,15 @@ test.each([
 		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
 	},
 );
+
+test('[no-ineffective-attr-035] an attribute of a declarative shadow root is not judged where shadowrootmode is known only when it is rendered', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(await mlRuleTest(rule, '<div><template shadowrootmode={mode} shadowrootclonable></template></div>', config))
+			.violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<div><template {...props} shadowrootserializable></template></div>', config))
+			.violations,
+	).toStrictEqual([]);
+});

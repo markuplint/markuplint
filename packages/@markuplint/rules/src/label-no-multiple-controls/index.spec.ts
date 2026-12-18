@@ -199,7 +199,8 @@ test('[label-no-multiple-controls-019] a label of a host whose shadow root forwa
 			raw: '<input>',
 		},
 	]);
-	// The element that it names is not known from the markup, which is a dynamic value in a template
+	// The element that it names is not in the shadow root: whether the label has an external control is not known, and
+	// the second control is one too many either way
 	expect(
 		(
 			await mlRuleTest(
@@ -207,5 +208,14 @@ test('[label-no-multiple-controls-019] a label of a host whose shadow root forwa
 				'<label for="n"><input><input></label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="nothere"><input id="i"></template></x-a>',
 			)
 		).violations,
-	).toStrictEqual([]);
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 23,
+			message:
+				'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)',
+			raw: '<input>',
+		},
+	]);
 });

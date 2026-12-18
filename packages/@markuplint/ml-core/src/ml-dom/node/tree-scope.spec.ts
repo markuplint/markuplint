@@ -355,6 +355,16 @@ describe('a declarative shadow root', () => {
 		expect(getReferenceForwardingHosts(outer)).toStrictEqual([]);
 	});
 
+	test('only the element that the shadow root finds by the reference target is forwarded to, not another one with the same ID', () => {
+		const doc = createTestDocument(
+			'<x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i"><input id="i" name="second"></template></x-a>',
+		);
+		const host = must(doc.getElementById('n'));
+		const [first, second] = must(host.declarativeShadowRoot).querySelectorAll('input');
+		expect(getReferenceForwardingHosts(must(first))).toStrictEqual([host]);
+		expect(getReferenceForwardingHosts(must(second))).toStrictEqual([]);
+	});
+
 	test('its template is in no tree: the document does not find it, and it is its own root', () => {
 		const doc = createTestDocument('<div><template shadowrootmode="open" id="t"></template></div>');
 		const template = must(doc.deepQuerySelectorAll('template')[0]);
