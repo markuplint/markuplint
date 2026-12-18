@@ -82,6 +82,22 @@ export const DEF_LINK_TYPE_WHATWG: DefLinkTypeWhatwg[] = [
 ];
 
 /**
+ * Link types that a proposal adds, which a `Waiting for Upstream` issue follows (`UPSTREAM_TRACKING` of
+ * `scripts/spec-citations/upstream.ts`), in the shape of the table of the HTML Standard. They are accepted while the
+ * proposal is open; the data of `@markuplint/html-spec` reports them as experimental (`experimentalTokens` of
+ * `link[rel]`). A proposal adopted moves its keyword to {@link DEF_LINK_TYPE_WHATWG}; one dropped removes it.
+ *
+ * - `messages` (DOM Localization, #5161): a localization resource "declared in the `<head>` of the document", so it is
+ *   not body-ok.
+ *
+ * @experimental Its entries move or go as the proposals are decided.
+ * @see https://github.com/whatwg/proposal-dom-localization#outline-of-a-proposed-solution
+ */
+export const DEF_LINK_TYPE_PROPOSALS: DefLinkTypeWhatwg[] = [
+	{ keyword: 'messages', link: 'External Resource', a: 'not allowed', form: 'not allowed', bodyOk: '·' },
+];
+
+/**
  * @see https://microformats.org/wiki/existing-rel-values#formats
  *
  * Scraping:
@@ -149,6 +165,9 @@ const DEF_LINK_TYPE_MICROFORMATS_FORMATS: DefLinkTypeMicroformats[] = [
  * }));
  * ```
  */
+/** The link types of the HTML Standard and of the proposals, read alike. */
+const DEF_LINK_TYPES: readonly DefLinkTypeWhatwg[] = [...DEF_LINK_TYPE_WHATWG, ...DEF_LINK_TYPE_PROPOSALS];
+
 const DEF_LINK_TYPE_MICROFORMATS_PROPOSALS: DefLinkTypeMicroformats[] = [
 	{ keyword: 'pronunciation', link: true, a: true },
 	{ keyword: 'directory', link: true, a: true },
@@ -597,7 +616,7 @@ export const checkLinkType: CustomSyntaxChecker<{
 
 	const enumList: string[] = [];
 
-	for (const def of DEF_LINK_TYPE_WHATWG) {
+	for (const def of DEF_LINK_TYPES) {
 		if (options.el === 'link' && def.link !== 'not allowed') {
 			enumList.push(def.keyword);
 		}

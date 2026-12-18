@@ -61,6 +61,17 @@ test('forFormElement', () => {
 	expect(forFormElement('license').matched).toBe(true);
 });
 
+test('messages of DOM Localization, a proposal, is a link type of link', () => {
+	expect(forLinkElement('messages').matched).toBe(true);
+	expect(forLinkElement('stylesheet messages').matched).toBe(true);
+});
+
+test('messages of DOM Localization is not body-ok, and no link type of a, area or form', () => {
+	expect(forLinkElementInBody('messages').matched).toBe(false);
+	expect(forAnchorAndAreaElement('messages').matched).toBe(false);
+	expect(forFormElement('messages').matched).toBe(false);
+});
+
 test('Dropped', () => {
 	expect(forLinkElement('self').matched).toBe(false);
 	expect(forLinkElement('sub').matched).toBe(false);
