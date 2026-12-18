@@ -98,3 +98,57 @@ test('[no-redundant-role-007] toolbar is the implicit role of the toolbar elemen
 		(await mlRuleTest(rule, '<div><toolbar role="group"><button>a</button></toolbar></div>')).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-redundant-role-008] the implicit roles of the menu elements are redundant', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar role="menubar"><menuitem role="menuitem">A</menuitem><menuitemcheckbox role="menuitemcheckbox" aria-checked="true">B</menuitemcheckbox><menuitemradio role="menuitemradio" aria-checked="true">C</menuitemradio><menulist role="menu"></menulist><submenu role="generic"></submenu></menubar></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 21,
+			message: 'The "menubar" role is the implicit role of the "menubar" element',
+			raw: 'menubar',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 46,
+			message: 'The "menuitem" role is the implicit role of the "menuitem" element',
+			raw: 'menuitem',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 92,
+			message: 'The "menuitemcheckbox" role is the implicit role of the "menuitemcheckbox" element',
+			raw: 'menuitemcheckbox',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 171,
+			message: 'The "menuitemradio" role is the implicit role of the "menuitemradio" element',
+			raw: 'menuitemradio',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 239,
+			message: 'The "menu" role is the implicit role of the "menulist" element',
+			raw: 'menu',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 271,
+			message: 'The "generic" role is the implicit role of the "submenu" element',
+			raw: 'generic',
+		},
+	]);
+});

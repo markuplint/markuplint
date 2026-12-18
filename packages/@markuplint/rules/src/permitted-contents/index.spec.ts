@@ -5132,3 +5132,291 @@ test.each([
 		]);
 	},
 );
+
+const MENU_ITEM_VALID = [
+	'<div><menubar><div><menuitem>a</menuitem></div><fieldset><legend>L</legend><menuitemradio>r</menuitemradio></fieldset><submenu><menuitem>F</menuitem><script></script><menulist><hr><menuitemcheckbox>c</menuitemcheckbox></menulist></submenu></menubar></div>',
+	'<div><menulist><menuitem>a</menuitem><hr><fieldset><menuitemcheckbox>b</menuitemcheckbox></fieldset></menulist></div>',
+	'<div><menubar><menuitem tabindex="0">a</menuitem></menubar></div>',
+	'<div><menubar><menuitem><b>a</b> <i>b</i><div><span>x</span></div></menuitem></menubar></div>',
+	'<div><menubar><menuitem><span><b>x</b></span></menuitem></menubar></div>',
+	'<div><menubar><fieldset><legend><b>b</b></legend><menuitem>x</menuitem></fieldset></menubar></div>',
+	'<div><menubar><div><div><menuitem>x</menuitem></div></div></menubar></div>',
+];
+
+// The menu elements of the proposal (#5171; the pull request whatwg/html#12011 defines them)
+test.each(MENU_ITEM_VALID)(
+	'[permitted-contents-335] the menu elements take the content that the pull request gives them: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	[
+		'<div><menubar><a href="/">x</a></menubar></div>',
+		15,
+		'The "a" element is not allowed in the "menubar" element in this context',
+		'<a href="/">',
+	],
+	[
+		'<div><menulist><p>t</p></menulist></div>',
+		16,
+		'The "p" element is not allowed in the "menulist" element in this context',
+		'<p>',
+	],
+	[
+		'<div><menulist>text</menulist></div>',
+		16,
+		'The text node is not allowed in the "menulist" element in this context',
+		'text',
+	],
+	[
+		'<div><menubar><hr></menubar></div>',
+		15,
+		'The "hr" element is not allowed in the "menubar" element in this context',
+		'<hr>',
+	],
+	[
+		'<div><menubar><menuitem>x</menuitem><script></script></menubar></div>',
+		37,
+		'The "script" element is not allowed in the "menubar" element in this context',
+		'<script>',
+	],
+	[
+		'<div><menubar><menu><li></li></menu></menubar></div>',
+		15,
+		'The "menu" element is not allowed in the "menubar" element in this context',
+		'<menu>',
+	],
+	[
+		'<div><menuitem>x</menuitem></div>',
+		6,
+		'The "menuitem" element is not allowed in the "div" element in this context',
+		'<menuitem>',
+	],
+	[
+		'<div><menuitemcheckbox>x</menuitemcheckbox></div>',
+		6,
+		'The "menuitemcheckbox" element is not allowed in the "div" element in this context',
+		'<menuitemcheckbox>',
+	],
+	[
+		'<p><menubar></menubar></p>',
+		4,
+		'The "menubar" element is not allowed in the "p" element in this context',
+		'<menubar>',
+	],
+	[
+		'<span><menubar></menubar></span>',
+		7,
+		'The "menubar" element is not allowed in the "span" element in this context',
+		'<menubar>',
+	],
+	[
+		'<div><menubar><submenu><menuitem>F</menuitem></submenu></menubar></div>',
+		15,
+		'Require an element. (Need "menulist")',
+		'<submenu>',
+	],
+	[
+		'<div><menubar><submenu><menulist></menulist><menuitem>F</menuitem></submenu></menubar></div>',
+		15,
+		'Require an element. (Need "menuitem")',
+		'<submenu>',
+	],
+	[
+		'<div><menubar><submenu><menuitem>F</menuitem><menulist></menulist><menulist></menulist></submenu></menubar></div>',
+		67,
+		'The "menulist" element is not allowed in the "submenu" element in this context',
+		'<menulist>',
+	],
+	[
+		'<div><menubar><menuitem><menuitem>x</menuitem></menuitem></menubar></div>',
+		25,
+		'The "menuitem" element is not allowed in the "menuitem" element in this context',
+		'<menuitem>',
+	],
+	[
+		'<menu><menuitem label="x">x</menuitem></menu>',
+		7,
+		'The "menuitem" element is not allowed in the "menu" element in this context',
+		'<menuitem label="x">',
+	],
+])(
+	'[permitted-contents-336] the menu elements refuse a place or content that the pull request does not give them: %s',
+	async (html, col, message, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+test.each([
+	[
+		'<div><menubar><menuitem><button>b</button></menuitem></menubar></div>',
+		25,
+		'The "button" element is not allowed in the "menuitem" element in this context',
+		'<button>',
+	],
+	[
+		'<div><menubar><menuitem><a href="/">l</a></menuitem></menubar></div>',
+		25,
+		'The "a" element is not allowed in the "menuitem" element in this context',
+		'<a href="/">',
+	],
+	[
+		'<div><menubar><menuitem><datalist></datalist></menuitem></menubar></div>',
+		25,
+		'The "datalist" element is not allowed in the "menuitem" element in this context',
+		'<datalist>',
+	],
+	[
+		'<div><menubar><menuitem><object></object></menuitem></menubar></div>',
+		25,
+		'The "object" element is not allowed in the "menuitem" element in this context',
+		'<object>',
+	],
+	[
+		'<div><menubar><menuitem><div tabindex="0">x</div></menuitem></menubar></div>',
+		25,
+		'The "div" element is not allowed in the "menuitem" element in this context',
+		'<div tabindex="0">',
+	],
+	[
+		'<div><menubar><menuitem><span tabindex="0">x</span></menuitem></menubar></div>',
+		25,
+		'The "span" element is not allowed in the "menuitem" element in this context',
+		'<span tabindex="0">',
+	],
+	[
+		'<div><menubar><menuitem><span><a href="/">x</a></span></menuitem></menubar></div>',
+		31,
+		'The "a" element is not allowed in the "menuitem" element in this context',
+		'<a href="/">',
+	],
+	[
+		'<div><menubar><menuitemradio><button>b</button></menuitemradio></menubar></div>',
+		30,
+		'The "button" element is not allowed in the "menuitemradio" element in this context',
+		'<button>',
+	],
+])(
+	'[permitted-contents-337] a menu item takes no interactive content, datalist, object or tabindex descendant: %s',
+	async (html, col, message, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+test.each([
+	[
+		'<div><menubar><menuitem><span><div>x</div></span></menuitem></menubar></div>',
+		31,
+		'The "span" element is a transparent model but also disallows the "div" element in this context',
+		'<div>',
+	],
+	[
+		'<div><menubar><fieldset><fieldset><menuitem>x</menuitem></fieldset></fieldset></menubar></div>',
+		25,
+		'The "fieldset" element is a transparent model but also disallows the "fieldset" element in this context',
+		'<fieldset>',
+	],
+	[
+		'<div><menubar><fieldset><div><fieldset></fieldset></div></fieldset></menubar></div>',
+		30,
+		'The "fieldset" element is a transparent model but also disallows the "fieldset" element in this context',
+		'<fieldset>',
+	],
+	[
+		'<div><menubar><fieldset><legend><button>b</button></legend><menuitem>x</menuitem></fieldset></menubar></div>',
+		33,
+		'The "button" element is not allowed in the "legend" element in this context',
+		'<button>',
+	],
+	[
+		'<div><menubar><fieldset><legend>a</legend><legend>b</legend><menuitem>x</menuitem></fieldset></menubar></div>',
+		43,
+		'The "legend" element is not allowed in the "menubar" element through the transparent model in this context',
+		'<legend>',
+	],
+	[
+		'<div><menubar><fieldset><legend><h2>h</h2></legend><menuitem>x</menuitem></fieldset></menubar></div>',
+		33,
+		'The "h2" element is not allowed in the "legend" element in this context',
+		'<h2>',
+	],
+	[
+		'<div><menubar><fieldset><menuitem>x</menuitem><legend>b</legend></fieldset></menubar></div>',
+		47,
+		'The "legend" element is not allowed in the "menubar" element through the transparent model in this context',
+		'<legend>',
+	],
+	[
+		'<div><menubar><div><div><p>x</p></div></div></menubar></div>',
+		25,
+		'The "p" element is not allowed in the "menubar" element through the transparent model in this context',
+		'<p>',
+	],
+])(
+	'[permitted-contents-338] div, span, fieldset and legend change their model inside the menu elements: %s',
+	async (html, col, message, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+// The changes apply inside the menu elements only
+test('[permitted-contents-339] outside the menu elements span still takes phrasing content only', async () => {
+	expect((await mlRuleTest(rule, '<div><span><div>x</div></span></div>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 12,
+			message: 'The "div" element is not allowed in the "span" element in this context',
+			raw: '<div>',
+		},
+	]);
+});
+
+// The legend of an optgroup: the HTML parser drops a legend inside a select, so the optgroup stands in a div here; the
+// report on the misplaced optgroup is left out
+test('[permitted-contents-340] the legend of an optgroup takes no interactive content', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<div><optgroup><legend><button>b</button></legend></optgroup></div>',
+	);
+	expect(violations.filter(v => v.raw !== '<optgroup>')).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 24,
+			message: 'The "button" element is not allowed in the "legend" element in this context',
+			raw: '<button>',
+		},
+	]);
+});
+
+test.each([
+	['<div><optgroup><legend><h2>h</h2></legend></optgroup></div>', 24],
+	['<div><menubar><fieldset><legend><h2>h</h2></legend><menuitem>x</menuitem></fieldset></menubar></div>', 33],
+])(
+	'[permitted-contents-341] the legend of an optgroup or of a menu fieldset takes no heading: %s',
+	async (html, col) => {
+		const { violations } = await mlRuleTest(rule, html);
+		expect(violations.filter(v => v.raw === '<h2>')).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message: 'The "h2" element is not allowed in the "legend" element in this context',
+				raw: '<h2>',
+			},
+		]);
+	},
+);
+
+test('[permitted-contents-342] the legend of a fieldset outside the menu elements still takes a heading', async () => {
+	expect((await mlRuleTest(rule, '<fieldset><legend><h2>h</h2></legend>x</fieldset>')).violations).toStrictEqual([]);
+});

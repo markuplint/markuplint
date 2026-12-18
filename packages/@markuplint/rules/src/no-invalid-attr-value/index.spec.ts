@@ -5531,3 +5531,53 @@ test('[no-invalid-attr-value-394] disabled of the toolbar element is a boolean a
 		},
 	]);
 });
+
+test.each([
+	'<div><menubar><menuitem command="--custom" commandfor="d">a</menuitem><menuitem command="TOGGLE-POPOVER">a</menuitem></menubar></div>',
+	'<div><menubar><menuitem command="show-modal" commandfor="d">a</menuitem></menubar></div>',
+])(
+	'[no-invalid-attr-value-395] the command of a menuitem takes the keywords of button and a custom command: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	[
+		'<div><menubar><menuitem command="bogus">b</menuitem></menubar></div>',
+		34,
+		'The "command" attribute expects either "toggle-popover", "show-popover", "hide-popover", "close", "request-close", "show-modal". Or, the "command" attribute expects the custom command format. Did you mean "--bogus"? (https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-command-custom)',
+		'bogus',
+	],
+	[
+		'<div><menubar><menuitem command="">c</menuitem></menubar></div>',
+		34,
+		'The "command" attribute expects either "toggle-popover", "show-popover", "hide-popover", "close", "request-close", "show-modal". Or, the "command" attribute expects the custom command format. Did you mean "--"? (https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-command-custom)',
+		'',
+	],
+	[
+		'<div><menubar><menuitem command="toggle-overscroll">f</menuitem></menubar></div>',
+		34,
+		'The "command" attribute expects either "toggle-popover", "show-popover", "hide-popover", "close", "request-close", "show-modal". Or, the "command" attribute expects the custom command format. Did you mean "--toggle-overscroll"? (https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-command-custom)',
+		'toggle-overscroll',
+	],
+	[
+		'<div><menubar><menuitem commandfor="">d</menuitem></menubar></div>',
+		37,
+		'The "commandfor" attribute must not be empty. It expects the ID format (https://html.spec.whatwg.org/multipage/dom.html#global-attributes:concept-id)',
+		'',
+	],
+	[
+		'<div><menubar><menuitem commandfor="a b">e</menuitem></menubar></div>',
+		38,
+		'Found unexpected whitespace. The "commandfor" attribute expects the ID format (https://html.spec.whatwg.org/multipage/dom.html#global-attributes:concept-id)',
+		' ',
+	],
+])(
+	'[no-invalid-attr-value-396] the command and commandfor of a menuitem are checked as those of button: %s',
+	async (html, col, message, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);

@@ -454,3 +454,14 @@ test.each([
 		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
 	},
 );
+
+test('[no-default-value-030] aria-checked of a menuitemcheckbox is no default whatever defaultchecked says', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><menuitemcheckbox aria-checked="false">a</menuitemcheckbox><menuitemcheckbox aria-checked="true" defaultchecked>b</menuitemcheckbox></menubar></div>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});

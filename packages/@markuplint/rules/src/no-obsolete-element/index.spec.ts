@@ -234,3 +234,9 @@ test('[no-obsolete-element-012] a component that its `as` attribute makes stand 
 	});
 	expect(violations.length).toBe(1);
 });
+
+test('[no-obsolete-element-013] the menuitem element of the menu elements is not obsolete, the legacy one is no longer reported as such', async () => {
+	expect(
+		(await mlRuleTest(rule, '<menu type="context"><menuitem label="x">x</menuitem></menu>')).violations,
+	).toStrictEqual([]);
+});

@@ -299,3 +299,29 @@ test.each([
 		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
 	},
 );
+
+test('[no-boolean-attr-value-029] disabled and defaultchecked of the menu items are boolean attributes', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><menuitem disabled="false">a</menuitem><menuitemradio defaultchecked="defaultchecked">b</menuitemradio></menubar></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 33,
+			message: 'The "disabled" attribute is a boolean attribute. It doesn\'t need the value',
+			raw: '="false"',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 83,
+			message: 'The "defaultchecked" attribute is a boolean attribute. It doesn\'t need the value',
+			raw: '="defaultchecked"',
+		},
+	]);
+});

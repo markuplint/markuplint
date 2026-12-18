@@ -234,3 +234,17 @@ test('[no-empty-palpable-content-017] an empty toolbar element is reported, as a
 	]);
 	expect((await mlRuleTest(rule, '<div><toolbar><legend>L</legend></toolbar></div>')).violations).toStrictEqual([]);
 });
+
+test('[no-empty-palpable-content-018] an empty menu item or submenu warns, an empty menubar or menulist does not', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><menuitem></menuitem></menubar><menubar></menubar><menulist></menulist><menubar><menuitemradio>r</menuitemradio></menubar><submenu></submenu></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 15, message: 'The element should not empty', raw: '<menuitem>' },
+		{ severity: 'warning', line: 1, col: 137, message: 'The element should not empty', raw: '<submenu>' },
+	]);
+});

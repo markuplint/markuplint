@@ -672,3 +672,15 @@ test('[no-nonstandard-features-048] regression pin: the poster element is not no
 		).violations,
 	).toStrictEqual([]);
 });
+
+// A regression pin: the menu elements are a change to the HTML Standard itself, not a Community Group report
+test('[no-nonstandard-features-049] regression pin: the menu elements are not non-standard', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><menuitem command="show-modal" commandfor="d" disabled>a</menuitem></menubar></div>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});

@@ -1187,3 +1187,14 @@ test('[require-owned-elements-101] an aria-owns that refers to an element a comp
 		},
 	]);
 });
+
+test('[require-owned-elements-103] a submenu between a menu and its items does not hide them', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><submenu><menuitem>F</menuitem><menulist><menuitem>x</menuitem></menulist></submenu></menubar><menulist><submenu><menuitem>F</menuitem><menulist><menuitem>a</menuitem></menulist></submenu></menulist></div>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});

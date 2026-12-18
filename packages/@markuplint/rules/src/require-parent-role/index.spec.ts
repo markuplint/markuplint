@@ -568,3 +568,23 @@ test('[require-parent-role-041] an element that a component renders may own thro
 		},
 	]);
 });
+
+test('[require-parent-role-042] an explicit menuitem role needs a menu or menubar parent, the menuitem element has one', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><div role="menuitem">a</div><menubar><menuitem role="menuitem">b</menuitem></menubar></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 17,
+			message:
+				'The "menuitem" role requires an accessibility parent with one of the roles: "menu", "menubar", "menu > group", "menubar > group"',
+			raw: 'menuitem',
+		},
+	]);
+});

@@ -360,3 +360,22 @@ test('[require-aria-prop-035] defaultindeterminate gives no aria-checked to a ro
 		},
 	]);
 });
+
+test('[require-aria-prop-036] an explicit menuitemcheckbox role asks for aria-checked, the element does not', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><menuitemcheckbox role="menuitemcheckbox">A</menuitemcheckbox><menuitemcheckbox>B</menuitemcheckbox><menuitemradio role="menuitemradio" aria-checked="true">C</menuitemradio></menubar></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 15,
+			message: 'Require the "aria-checked" ARIA state on the "menuitemcheckbox" role',
+			raw: '<menuitemcheckbox role="menuitemcheckbox">',
+		},
+	]);
+});

@@ -389,3 +389,10 @@ test.each(['none', 'button', 'img'])(
 		).toStrictEqual([]);
 	},
 );
+
+test('[permitted-roles-029] the roles of the menu elements are not restricted while HTML-ARIA defines none', async () => {
+	expect(
+		(await mlRuleTest(rule, '<div><menubar role="toolbar"><menuitem role="button">a</menuitem></menubar></div>'))
+			.violations,
+	).toStrictEqual([]);
+});
