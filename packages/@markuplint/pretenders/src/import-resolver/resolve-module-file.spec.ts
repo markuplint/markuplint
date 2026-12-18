@@ -511,7 +511,7 @@ describe('a tsconfig with a `baseUrl`', () => {
 		await write('node_modules/other/package.json', { name: 'other', types: 'index.d.ts' });
 		// A package is resolved to its real path, as the compiler does.
 		expect(resolveModuleFile(importer, 'other')).toBe(
-			normalizePath(fs.realpathSync(path.join(tmpDir, 'node_modules', 'other', 'index.d.ts'))),
+			normalizePath(fs.realpathSync.native(path.join(tmpDir, 'node_modules', 'other', 'index.d.ts'))),
 		);
 	});
 
@@ -734,7 +734,7 @@ describe('resolveModuleFile: the settings read from the config files', () => {
 
 		// A file under node_modules is reported by its real path, as the compiler resolves it.
 		expect(resolveModuleFile(path.join(tmpDir, 'src', 'main.tsx'), 'ui')).toBe(
-			normalizePath(fs.realpathSync(path.join(tmpDir, 'node_modules', 'ui-lib', 'index.tsx'))),
+			normalizePath(fs.realpathSync.native(path.join(tmpDir, 'node_modules', 'ui-lib', 'index.tsx'))),
 		);
 	});
 
