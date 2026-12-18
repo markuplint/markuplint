@@ -547,13 +547,14 @@ test('[require-attr-020] a source in a picture expects srcset, and one in a vide
 
 // https://html.spec.whatwg.org/multipage/semantics.html#the-link-element
 // > One or both of the href or imagesrcset attributes must be present.
-test('[require-attr-021] violation: link without href, imagesrcset applying only to an image preload', async () => {
+// The proposal of whatwg/html#12860 adds `import` as a third alternative.
+test('[require-attr-021] violation: link without href or import, imagesrcset applying only to an image preload', async () => {
 	expect((await mlRuleTest(rule, '<link rel="stylesheet">')).violations).toStrictEqual([
 		{
 			severity: 'error',
 			line: 1,
 			col: 1,
-			message: 'The "link" element expects the "href" attribute',
+			message: 'The "link" element expects the "href" or the "import" attribute',
 			raw: '<link rel="stylesheet">',
 		},
 	]);
@@ -780,8 +781,27 @@ test('[require-attr-035] empty ignoreAttrs behaves the same as no option', async
 	]);
 });
 
-test('[require-attr-036] requiredEither: ignoring one candidate leaves no other that applies to a stylesheet link', async () => {
+test('[require-attr-036] requiredEither: ignoring one candidate leaves the other that applies to a stylesheet link', async () => {
 	const { violations } = await mlRuleTest(rule, '<link rel="stylesheet">', {
+		rule: {
+			options: {
+				ignoreAttrs: ['href'],
+			},
+		},
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'The "link" element expects the "import" attribute',
+			raw: '<link rel="stylesheet">',
+		},
+	]);
+});
+
+test('[require-attr-071] requiredEither: ignoring one candidate leaves no other that applies to an icon link', async () => {
+	const { violations } = await mlRuleTest(rule, '<link rel="icon">', {
 		rule: {
 			options: {
 				ignoreAttrs: ['href'],
@@ -1294,7 +1314,7 @@ test('[require-attr-067] an alternative of requiredEither counts only where its 
 			severity: 'error',
 			line: 1,
 			col: 1,
-			message: 'The "link" element expects the "href" attribute',
+			message: 'The "link" element expects the "href" or the "import" attribute',
 			raw: '<link rel="stylesheet" hreftemplate="/a.css">',
 		},
 	]);
@@ -1333,7 +1353,7 @@ test('[require-attr-070] an alternative out of its condition does not satisfy th
 			severity: 'error',
 			line: 1,
 			col: 1,
-			message: 'The "link" element expects the "href" attribute',
+			message: 'The "link" element expects the "href" or the "import" attribute',
 			raw: '<link rel="stylesheet" imagesrcset="a.png">',
 		},
 		{
@@ -1362,8 +1382,55 @@ test('[require-attr-070] an alternative out of its condition does not satisfy th
 			severity: 'error',
 			line: 1,
 			col: 1,
-			message: 'The "link" element expects the "hreftemplate" attribute',
+			message: 'The "link" element expects the "hreftemplate" or the "import" attribute',
 			raw: '<link rel={r} />',
 		},
 	]);
+});
+
+test.each([
+	'<link import="foo" rel="stylesheet">',
+	'<link href="/a.css" import="foo" rel="stylesheet">',
+	'<link import="foo" rel="alternate stylesheet" title="x">',
+	'<link import="foo" rel="STYLESHEET">',
+	'<link import="" rel="stylesheet">',
+	'<link import rel="stylesheet">',
+])('[require-attr-072] a stylesheet link with an import needs no href: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test('[require-attr-073] an alternate stylesheet with an import still asks for the title; a preload or an icon with an import still asks for href', async () => {
+	expect((await mlRuleTest(rule, '<link import="foo" rel="alternate stylesheet">')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'The "link" element expects the "title" attribute',
+			raw: '<link import="foo" rel="alternate stylesheet">',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<link as="style" import="foo" rel="preload">')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'The "link" element expects the "href" attribute',
+			raw: '<link as="style" import="foo" rel="preload">',
+		},
+	]);
+
+	expect((await mlRuleTest(rule, '<link import="foo" rel="icon">')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'The "link" element expects the "href" attribute',
+			raw: '<link import="foo" rel="icon">',
+		},
+	]);
+	// An undecided rel counts as holding, so the import satisfies the requirement
+	expect(
+		(await mlRuleTest(rule, '<link rel={r} import="foo" />', { parser: { '.*': '@markuplint/jsx-parser' } }))
+			.violations,
+	).toStrictEqual([]);
 });

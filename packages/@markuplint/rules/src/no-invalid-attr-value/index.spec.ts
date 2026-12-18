@@ -5388,3 +5388,36 @@ test.each([
 		]);
 	},
 );
+
+test.each([
+	'<link import="foo" rel="stylesheet">',
+	'<link import="./foo.css" rel="stylesheet">',
+	'<link import="https://example.com/foo.css" rel="stylesheet">',
+	'<link import="#foo" rel="stylesheet">',
+	'<link import rel="stylesheet">',
+])(
+	'[no-invalid-attr-value-387] a module specifier of the module stylesheet link proposal is not checked: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	'<link import="foo bar" rel="stylesheet">',
+	'<link import="  foo " rel="stylesheet">',
+	'<link import="" rel="stylesheet">',
+])(
+	'[no-invalid-attr-value-388] the value of import is no URL and may be empty while the proposal is open: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test('[no-invalid-attr-value-389] referrerpolicy that an import allows is still checked', async () => {
+	expect(
+		(await mlRuleTest(rule, '<link import="foo" referrerpolicy="bogus" rel="stylesheet">')).violations.map(v => [
+			v.col,
+			v.raw,
+		]),
+	).toStrictEqual([[36, 'bogus']]);
+});

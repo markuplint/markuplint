@@ -347,7 +347,7 @@
 {"col":7,"line":76,"message":"The element should not empty","raw":"<li type=\"\" value=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":11,"line":76,"message":"The \"type\" attribute is obsolete","raw":"type","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":19,"line":76,"message":"The \"value\" attribute is disallowed","raw":"value","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":1,"line":77,"message":"The element must belong to an item via an ancestor `itemscope` or be referenced by an `itemref`","raw":"<link as=\"\" blocking=\"\" charset=\"\" color=\"\" disabled=\"\" href=\"\" hreftemplate=\"\" imagesizes=\"\" imagesrcset=\"\" integrity=\"\" itemprop=\"\" langavailable=\"\" langfallback=\"\" methods=\"\" rel=\"\" rev=\"\" sizes=\"\" target=\"\" title=\"\" urn=\"\">","ruleId":"itemprop-requires-itemscope","severity":"error"}
+{"col":1,"line":77,"message":"The element must belong to an item via an ancestor `itemscope` or be referenced by an `itemref`","raw":"<link as=\"\" blocking=\"\" charset=\"\" color=\"\" disabled=\"\" href=\"\" hreftemplate=\"\" imagesizes=\"\" imagesrcset=\"\" import=\"\" integrity=\"\" itemprop=\"\" langavailable=\"\" langfallback=\"\" methods=\"\" referrerpolicy=\"\" rel=\"\" rev=\"\" sizes=\"\" target=\"\" title=\"\" urn=\"\">","ruleId":"itemprop-requires-itemscope","severity":"error"}
 {"col":7,"line":77,"message":"The \"as\" attribute is disallowed","raw":"as","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":13,"line":77,"message":"The \"blocking\" attribute is disallowed","raw":"blocking","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":25,"line":77,"message":"The \"charset\" attribute is obsolete","raw":"charset","ruleId":"no-obsolete-attr","severity":"error"}
@@ -359,16 +359,18 @@
 {"col":65,"line":77,"message":"The \"hreftemplate\" attribute is experimental","raw":"hreftemplate","ruleId":"no-experimental-features","severity":"warning"}
 {"col":81,"line":77,"message":"The \"imagesizes\" attribute is disallowed","raw":"imagesizes","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":95,"line":77,"message":"The \"imagesrcset\" attribute is disallowed","raw":"imagesrcset","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":110,"line":77,"message":"The \"integrity\" attribute is disallowed","raw":"integrity","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":135,"line":77,"message":"The \"langavailable\" attribute is disallowed","raw":"langavailable","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":135,"line":77,"message":"The \"langavailable\" attribute is experimental","raw":"langavailable","ruleId":"no-experimental-features","severity":"warning"}
-{"col":152,"line":77,"message":"The \"langfallback\" attribute is disallowed","raw":"langfallback","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":152,"line":77,"message":"The \"langfallback\" attribute is experimental","raw":"langfallback","ruleId":"no-experimental-features","severity":"warning"}
-{"col":168,"line":77,"message":"The \"methods\" attribute is obsolete","raw":"methods","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":186,"line":77,"message":"The \"rev\" attribute is obsolete","raw":"rev","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":193,"line":77,"message":"The \"sizes\" attribute is disallowed","raw":"sizes","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":202,"line":77,"message":"The \"target\" attribute is obsolete","raw":"target","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":221,"line":77,"message":"The \"urn\" attribute is obsolete","raw":"urn","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":110,"line":77,"message":"The \"import\" attribute is disallowed","raw":"import","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":110,"line":77,"message":"The \"import\" attribute is experimental","raw":"import","ruleId":"no-experimental-features","severity":"warning"}
+{"col":120,"line":77,"message":"The \"integrity\" attribute is disallowed","raw":"integrity","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":145,"line":77,"message":"The \"langavailable\" attribute is disallowed","raw":"langavailable","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":145,"line":77,"message":"The \"langavailable\" attribute is experimental","raw":"langavailable","ruleId":"no-experimental-features","severity":"warning"}
+{"col":162,"line":77,"message":"The \"langfallback\" attribute is disallowed","raw":"langfallback","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":162,"line":77,"message":"The \"langfallback\" attribute is experimental","raw":"langfallback","ruleId":"no-experimental-features","severity":"warning"}
+{"col":178,"line":77,"message":"The \"methods\" attribute is obsolete","raw":"methods","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":214,"line":77,"message":"The \"rev\" attribute is obsolete","raw":"rev","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":221,"line":77,"message":"The \"sizes\" attribute is disallowed","raw":"sizes","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":230,"line":77,"message":"The \"target\" attribute is obsolete","raw":"target","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":249,"line":77,"message":"The \"urn\" attribute is obsolete","raw":"urn","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":1,"line":78,"message":"The \"listing\" element is obsolete","raw":"<listing>","ruleId":"no-obsolete-element","severity":"error"}
 {"col":1,"line":79,"message":"The element should not empty","raw":"<main>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":80,"message":"The element should not empty","raw":"<map name=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}

@@ -980,3 +980,15 @@ test.each([
 		{ severity: 'warning', line: 1, col: 7, message: `The "${name}" attribute is experimental`, raw: name },
 	]);
 });
+
+test.each([
+	['<link import="foo" rel="stylesheet">', 7],
+	['<link href="/a.css" import="foo" rel="stylesheet">', 21],
+])(
+	'[no-experimental-features-057] import of the module stylesheet link proposal is experimental: %s',
+	async (html, col) => {
+		expect((await mlRuleTest(rule, html, { rule: true })).violations).toStrictEqual([
+			{ severity: 'warning', line: 1, col, message: 'The "import" attribute is experimental', raw: 'import' },
+		]);
+	},
+);

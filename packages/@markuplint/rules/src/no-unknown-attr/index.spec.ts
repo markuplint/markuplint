@@ -1894,3 +1894,22 @@ test.each([
 		]);
 	},
 );
+
+test.each([
+	'<link import="foo" rel="stylesheet">',
+	'<link import="./foo.css" rel="stylesheet">',
+	'<link import="foo" rel="STYLESHEET">',
+	'<link href="/a.css" import="foo" rel="stylesheet">',
+])('[no-unknown-attr-102] import, a proposal, is known on link: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<style import="foo"></style>', 8],
+	['<script import="foo"></script>', 9],
+	['<a import="foo">a</a>', 4],
+])('[no-unknown-attr-103] import stays unknown beyond link: %s', async (html, col) => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col, message: 'The "import" attribute is disallowed', raw: 'import' },
+	]);
+});
