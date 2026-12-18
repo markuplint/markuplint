@@ -6974,9 +6974,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"commitizen@npm:6.0.0":
-  version: 6.0.0
-  resolution: "commitizen@npm:6.0.0"
+"commitizen@npm:6.1.0":
+  version: 6.1.0
+  resolution: "commitizen@npm:6.1.0"
   dependencies:
     "@commitizen/config": "npm:1.0.1"
     cachedir: "npm:2.4.0"
@@ -6988,7 +6988,7 @@ __metadata:
     commitizen: bin/commitizen
     cz: bin/git-cz
     git-cz: bin/git-cz
-  checksum: 10c0/f7983d05246cbea18420a2a210726315a9df4ddd7bc7fd3bc8ffa0b31c7d74f1c1dfce53d85270230d73147f29ffd46f75eb465c57e5e2860e48ea54de817c9e
+  checksum: 10c0/e5bf565b5857ef987df86ee95a281fc85b3d4fee9df742f42c592bbd0f723446392b5eb306ad31c3799488c093312790f3ce4b38c7034bcc710b041fef221b23
   languageName: node
   linkType: hard
 
@@ -11214,7 +11214,7 @@ __metadata:
     "@commitlint/config-conventional": "npm:21.3.0"
     "@commitlint/config-lerna-scopes": "npm:21.3.0"
     cheerio: "npm:1.2.0"
-    commitizen: "npm:6.0.0"
+    commitizen: "npm:6.1.0"
     cz-conventional-changelog: "npm:6.1.3"
     eslint-plugin-regexp: "npm:3.3.3"
     husky: "npm:9.1.7"
