@@ -59,8 +59,10 @@ export function getARIARequiredStates(
 	let focusable: boolean | undefined;
 	// `null` is a result (an element with no ARIA spec), so `undefined` alone marks "not looked up"
 	let elAriaSpec: ReturnType<typeof getARIA> | undefined;
-	// The ARIA spec read with every condition that the markup does not decide taken as holding
-	let elAriaSpecIfUnknownHolds: ReturnType<typeof getARIA> | undefined;
+	// The ARIA specs read with each condition that the markup does not decide taken as holding, one at a time: a
+	// later condition replaces the properties an earlier one gives (`getARIA`), so taking them all at once would hide
+	// the alternative of every condition but the last (`input` with `type={t}`)
+	let elAriaSpecsIfUnknownHolds: ReturnType<typeof getARIA>[] | undefined;
 
 	const states = new Map<string, ARIARequiredState>();
 	for (const ownedProp of role.ownedProperties) {
@@ -76,20 +78,46 @@ export function getARIARequiredStates(
 		}
 		let satisfiedByElement = givenByAttr(elAriaSpec, ownedProp.name, el);
 		if (!satisfiedByElement) {
-			if (elAriaSpecIfUnknownHolds === undefined) {
-				elAriaSpecIfUnknownHolds = getARIA(
-					specs,
-					el.localName,
-					el.namespaceURI,
-					version,
-					selector => getMatchState(el, selector) !== 'unmatched',
-				);
-			}
-			satisfiedByElement = givenByAttr(elAriaSpecIfUnknownHolds, ownedProp.name, el);
+			elAriaSpecsIfUnknownHolds ??= ariaSpecsIfUnknownHolds(specs, el, version);
+			satisfiedByElement = elAriaSpecsIfUnknownHolds.some(ariaSpec => givenByAttr(ariaSpec, ownedProp.name, el));
 		}
 		states.set(ownedProp.name, { required, satisfiedByElement });
 	}
 	return states;
+}
+
+/**
+ * The ARIA spec of the element read once for each condition that the markup does not decide (`getMatchState` is
+ * `unknown`), with that condition taken as holding and the others as the markup decides them.
+ *
+ * @param specs - The full markup language specification
+ * @param el - The element
+ * @param version - The ARIA specification version to use
+ * @returns One ARIA spec per undecided condition
+ */
+function ariaSpecsIfUnknownHolds(
+	specs: MLMLSpec,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	version: ARIAVersion,
+): ReturnType<typeof getARIA>[] {
+	const unknown: string[] = [];
+	getARIA(specs, el.localName, el.namespaceURI, version, selector => {
+		const state = getMatchState(el, selector);
+		if (state === 'unknown') {
+			unknown.push(selector);
+		}
+		return state === 'matched';
+	});
+	return unknown.map(condition =>
+		getARIA(
+			specs,
+			el.localName,
+			el.namespaceURI,
+			version,
+			selector => selector === condition || getMatchState(el, selector) === 'matched',
+		),
+	);
 }
 
 /**
