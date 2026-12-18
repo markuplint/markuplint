@@ -330,3 +330,13 @@ test.each([
 		);
 	},
 );
+
+test('[require-aria-prop-033] a type known only at run time may make checked stand for the aria-checked of a switch', async () => {
+	expect(
+		(
+			await mlRuleTest(rule, '<input type={t} role="switch" checked />', {
+				parser: { '.*': '@markuplint/jsx-parser' },
+			})
+		).violations,
+	).toStrictEqual([]);
+});
