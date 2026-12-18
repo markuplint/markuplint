@@ -955,6 +955,16 @@ describe('Accessibility', () => {
 		});
 	});
 
+	test('a checkbox with defaultindeterminate (a proposal, #5008) is mixed', () => {
+		const doc = createTestDocument('<input type="checkbox" defaultindeterminate checked>', { specs });
+		expect(doc.getAccessibilityProp(doc.querySelector('input'), '1.3').props?.checked).toStrictEqual({
+			value: 'mixed',
+			required: true,
+			from: 'html-attr',
+			satisfiedByElement: true,
+		});
+	});
+
 	test('a required state that a native attribute gives in its place is marked so only when the attribute is there', () => {
 		const doc = createTestDocument(
 			'<input type="checkbox" role="switch" checked><input type="checkbox" role="switch">',

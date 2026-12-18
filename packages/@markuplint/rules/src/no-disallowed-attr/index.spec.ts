@@ -1449,3 +1449,30 @@ test('[no-disallowed-attr-105] hreftemplate applies to a messages link only', as
 		},
 	]);
 });
+
+test.each([
+	'<input type="checkbox" defaultindeterminate>',
+	'<input type="CHECKBOX" defaultindeterminate>',
+	'<input type="checkbox" switch defaultindeterminate>',
+])('[no-disallowed-attr-106] defaultindeterminate, a proposal, is allowed on a checkbox: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<input type="radio" defaultindeterminate>', 21],
+	['<input defaultindeterminate>', 8],
+	['<input type="text" defaultindeterminate>', 20],
+])(
+	'[no-disallowed-attr-107] defaultindeterminate is disallowed on an input that is no checkbox: %s',
+	async (html, col) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message: 'The "defaultindeterminate" attribute is disallowed',
+				raw: 'defaultindeterminate',
+			},
+		]);
+	},
+);

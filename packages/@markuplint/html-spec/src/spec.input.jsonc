@@ -115,6 +115,16 @@
 			},
 			"condition": "[type='color' i]"
 		},
+		// The default indeterminateness of a checkbox, a proposal of the HTML Standard that #5008 follows
+		// (`UPSTREAM_TRACKING` of `scripts/spec-citations/upstream.ts`): a boolean attribute that applies to the
+		// Checkbox state only. Experimental while BCD lacks it.
+		// https://github.com/whatwg/html/pull/13224
+		// https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/DefaultIndeterminate/explainer.md
+		"defaultindeterminate": {
+			"type": "Boolean",
+			"condition": "[type='checkbox' i]",
+			"experimental": true
+		},
 		// https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-dirname
 		"dirname": {
 			"condition": [

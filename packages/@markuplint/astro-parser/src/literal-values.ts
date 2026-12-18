@@ -41,6 +41,7 @@ export const ASTRO_LITERAL_VALUES: LiteralValueDeclaration = {
 		alpha: AS_STRING,
 		autolocate: AS_STRING,
 		customelementregistry: AS_STRING,
+		defaultindeterminate: AS_STRING,
 		drawable: AS_STRING,
 		focusgroupstart: AS_STRING,
 		headingreset: AS_STRING,

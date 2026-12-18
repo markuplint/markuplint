@@ -253,7 +253,7 @@
 {"col":169,"line":67,"message":"The \"srcset\" attribute requires width descriptors when the \"sizes\" attribute is present","raw":"","ruleId":"no-unpaired-srcset-sizes","severity":"error"}
 {"col":179,"line":67,"message":"It includes unexpected characters. The \"usemap\" attribute expects the hash name format (https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#valid-hash-name-reference)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":181,"line":67,"message":"The \"vspace\" attribute is obsolete","raw":"vspace","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":1,"line":68,"message":"Require accessible name","raw":"<input accept=\"\" align=\"\" alpha=\"\" alt=\"\" autocomplete=\"\" border=\"\" capture=\"\" checked=\"\" colorspace=\"\" datafld=\"\" dataformatas=\"\" datasrc=\"\" dirname=\"\" height=\"\" hspace=\"\" incremental=\"\" ismap=\"\" list=\"\" max=\"\" maxlength=\"\" min=\"\" minlength=\"\" multiple=\"\" name=\"\" orient=\"\" pattern=\"\" placeholder=\"\" popovertarget=\"\" popovertargetaction=\"\" readonly=\"\" required=\"\" results=\"\" size=\"\" src=\"\" step=\"\" switch=\"\" type=\"\" usemap=\"\" value=\"\" vspace=\"\" webkitdirectory=\"\" width=\"\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":1,"line":68,"message":"Require accessible name","raw":"<input accept=\"\" align=\"\" alpha=\"\" alt=\"\" autocomplete=\"\" border=\"\" capture=\"\" checked=\"\" colorspace=\"\" datafld=\"\" dataformatas=\"\" datasrc=\"\" defaultindeterminate=\"\" dirname=\"\" height=\"\" hspace=\"\" incremental=\"\" ismap=\"\" list=\"\" max=\"\" maxlength=\"\" min=\"\" minlength=\"\" multiple=\"\" name=\"\" orient=\"\" pattern=\"\" placeholder=\"\" popovertarget=\"\" popovertargetaction=\"\" readonly=\"\" required=\"\" results=\"\" size=\"\" src=\"\" step=\"\" switch=\"\" type=\"\" usemap=\"\" value=\"\" vspace=\"\" webkitdirectory=\"\" width=\"\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":8,"line":68,"message":"The \"accept\" attribute is disallowed","raw":"accept","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":18,"line":68,"message":"The \"align\" attribute is obsolete","raw":"align","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":27,"line":68,"message":"The \"alpha\" attribute is disallowed","raw":"alpha","ruleId":"no-disallowed-attr","severity":"error"}
@@ -270,43 +270,46 @@
 {"col":105,"line":68,"message":"The \"datafld\" attribute is obsolete","raw":"datafld","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":116,"line":68,"message":"The \"dataformatas\" attribute is obsolete","raw":"dataformatas","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":132,"line":68,"message":"The \"datasrc\" attribute is obsolete","raw":"datasrc","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":143,"line":68,"message":"The \"dirname\" attribute is disallowed","raw":"dirname","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":154,"line":68,"message":"The \"height\" attribute is disallowed","raw":"height","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":164,"line":68,"message":"The \"hspace\" attribute is obsolete","raw":"hspace","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":174,"line":68,"message":"The \"incremental\" attribute is non-standard","raw":"incremental","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":189,"line":68,"message":"The \"ismap\" attribute is obsolete","raw":"ismap","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":198,"line":68,"message":"The \"list\" attribute is disallowed","raw":"list","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":204,"line":68,"message":"Missing \"\" ID","raw":"","ruleId":"no-refer-to-non-existent-id","severity":"error"}
-{"col":206,"line":68,"message":"The \"max\" attribute is disallowed","raw":"max","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":213,"line":68,"message":"The \"maxlength\" attribute is disallowed","raw":"maxlength","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":226,"line":68,"message":"The \"min\" attribute is disallowed","raw":"min","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":233,"line":68,"message":"The \"minlength\" attribute is disallowed","raw":"minlength","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":246,"line":68,"message":"The \"multiple\" attribute is disallowed","raw":"multiple","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":254,"line":68,"message":"The \"multiple\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
-{"col":264,"line":68,"message":"The \"name\" attribute expects regular expression (/^(?!isindex$).+/)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":266,"line":68,"message":"The \"orient\" attribute is non-standard","raw":"orient","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":276,"line":68,"message":"The \"pattern\" attribute is disallowed","raw":"pattern","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":287,"line":68,"message":"The \"placeholder\" attribute is disallowed","raw":"placeholder","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":302,"line":68,"message":"The \"popovertarget\" attribute is disallowed","raw":"popovertarget","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":317,"line":68,"message":"Missing \"\" ID","raw":"","ruleId":"no-refer-to-non-existent-id","severity":"error"}
-{"col":319,"line":68,"message":"The \"popovertargetaction\" attribute is disallowed","raw":"popovertargetaction","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":342,"line":68,"message":"The \"readonly\" attribute is disallowed","raw":"readonly","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":350,"line":68,"message":"The \"readonly\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
-{"col":354,"line":68,"message":"The \"required\" attribute is disallowed","raw":"required","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":362,"line":68,"message":"The \"required\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
-{"col":366,"line":68,"message":"The \"results\" attribute is non-standard","raw":"results","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":377,"line":68,"message":"The \"size\" attribute is disallowed","raw":"size","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":385,"line":68,"message":"The \"src\" attribute is disallowed","raw":"src","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":392,"line":68,"message":"The \"step\" attribute is disallowed","raw":"step","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":400,"line":68,"message":"The \"switch\" attribute is disallowed","raw":"switch","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":400,"line":68,"message":"The \"switch\" attribute is experimental","raw":"switch","ruleId":"no-experimental-features","severity":"warning"}
-{"col":406,"line":68,"message":"The \"switch\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
-{"col":416,"line":68,"message":"The \"type\" attribute expects either \"hidden\", \"text\", \"search\", \"tel\", \"url\", \"email\", \"password\", \"date\", \"month\", \"week\", \"time\", \"datetime-local\", \"number\", \"range\", \"color\", \"checkbox\", \"radio\", \"file\", \"submit\", \"image\", \"reset\", \"button\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":418,"line":68,"message":"The \"usemap\" attribute is obsolete","raw":"usemap","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":437,"line":68,"message":"The \"vspace\" attribute is obsolete","raw":"vspace","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":447,"line":68,"message":"The \"webkitdirectory\" attribute is disallowed","raw":"webkitdirectory","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":462,"line":68,"message":"The \"webkitdirectory\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
-{"col":466,"line":68,"message":"The \"width\" attribute is disallowed","raw":"width","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":143,"line":68,"message":"The \"defaultindeterminate\" attribute is disallowed","raw":"defaultindeterminate","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":143,"line":68,"message":"The \"defaultindeterminate\" attribute is experimental","raw":"defaultindeterminate","ruleId":"no-experimental-features","severity":"warning"}
+{"col":163,"line":68,"message":"The \"defaultindeterminate\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
+{"col":167,"line":68,"message":"The \"dirname\" attribute is disallowed","raw":"dirname","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":178,"line":68,"message":"The \"height\" attribute is disallowed","raw":"height","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":188,"line":68,"message":"The \"hspace\" attribute is obsolete","raw":"hspace","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":198,"line":68,"message":"The \"incremental\" attribute is non-standard","raw":"incremental","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":213,"line":68,"message":"The \"ismap\" attribute is obsolete","raw":"ismap","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":222,"line":68,"message":"The \"list\" attribute is disallowed","raw":"list","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":228,"line":68,"message":"Missing \"\" ID","raw":"","ruleId":"no-refer-to-non-existent-id","severity":"error"}
+{"col":230,"line":68,"message":"The \"max\" attribute is disallowed","raw":"max","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":237,"line":68,"message":"The \"maxlength\" attribute is disallowed","raw":"maxlength","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":250,"line":68,"message":"The \"min\" attribute is disallowed","raw":"min","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":257,"line":68,"message":"The \"minlength\" attribute is disallowed","raw":"minlength","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":270,"line":68,"message":"The \"multiple\" attribute is disallowed","raw":"multiple","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":278,"line":68,"message":"The \"multiple\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
+{"col":288,"line":68,"message":"The \"name\" attribute expects regular expression (/^(?!isindex$).+/)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":290,"line":68,"message":"The \"orient\" attribute is non-standard","raw":"orient","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":300,"line":68,"message":"The \"pattern\" attribute is disallowed","raw":"pattern","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":311,"line":68,"message":"The \"placeholder\" attribute is disallowed","raw":"placeholder","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":326,"line":68,"message":"The \"popovertarget\" attribute is disallowed","raw":"popovertarget","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":341,"line":68,"message":"Missing \"\" ID","raw":"","ruleId":"no-refer-to-non-existent-id","severity":"error"}
+{"col":343,"line":68,"message":"The \"popovertargetaction\" attribute is disallowed","raw":"popovertargetaction","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":366,"line":68,"message":"The \"readonly\" attribute is disallowed","raw":"readonly","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":374,"line":68,"message":"The \"readonly\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
+{"col":378,"line":68,"message":"The \"required\" attribute is disallowed","raw":"required","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":386,"line":68,"message":"The \"required\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
+{"col":390,"line":68,"message":"The \"results\" attribute is non-standard","raw":"results","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":401,"line":68,"message":"The \"size\" attribute is disallowed","raw":"size","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":409,"line":68,"message":"The \"src\" attribute is disallowed","raw":"src","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":416,"line":68,"message":"The \"step\" attribute is disallowed","raw":"step","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":424,"line":68,"message":"The \"switch\" attribute is disallowed","raw":"switch","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":424,"line":68,"message":"The \"switch\" attribute is experimental","raw":"switch","ruleId":"no-experimental-features","severity":"warning"}
+{"col":430,"line":68,"message":"The \"switch\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
+{"col":440,"line":68,"message":"The \"type\" attribute expects either \"hidden\", \"text\", \"search\", \"tel\", \"url\", \"email\", \"password\", \"date\", \"month\", \"week\", \"time\", \"datetime-local\", \"number\", \"range\", \"color\", \"checkbox\", \"radio\", \"file\", \"submit\", \"image\", \"reset\", \"button\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":442,"line":68,"message":"The \"usemap\" attribute is obsolete","raw":"usemap","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":461,"line":68,"message":"The \"vspace\" attribute is obsolete","raw":"vspace","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":471,"line":68,"message":"The \"webkitdirectory\" attribute is disallowed","raw":"webkitdirectory","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":486,"line":68,"message":"The \"webkitdirectory\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
+{"col":490,"line":68,"message":"The \"width\" attribute is disallowed","raw":"width","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":1,"line":69,"message":"The element should not empty","raw":"<ins cite=\"\" datetime=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":24,"line":69,"message":"The year part of the \"datetime\" attribute must not be empty. It expects the date string with optional time format (https://html.spec.whatwg.org/multipage/edits.html#attr-mod-datetime)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":1,"line":70,"message":"The \"install\" element is experimental","raw":"<install manifest=\"\" manifestid=\"\" oninstallresult=\"\" onvalidationstatuschange=\"\">","ruleId":"no-experimental-features","severity":"warning"}

@@ -5125,3 +5125,24 @@ test('[no-invalid-attr-value-369] drawable is a boolean attribute', async () => 
 		},
 	]);
 });
+
+test.each(['', 'defaultindeterminate', 'DEFAULTINDETERMINATE'])(
+	'[no-invalid-attr-value-370] "%s" is a valid value of defaultindeterminate',
+	async value => {
+		expect(
+			(await mlRuleTest(rule, `<input type="checkbox" defaultindeterminate="${value}">`)).violations,
+		).toStrictEqual([]);
+	},
+);
+
+test('[no-invalid-attr-value-371] defaultindeterminate is a boolean attribute', async () => {
+	expect((await mlRuleTest(rule, '<input type="checkbox" defaultindeterminate="x">')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 46,
+			message: 'The "defaultindeterminate" attribute expects either "", "defaultindeterminate"',
+			raw: 'x',
+		},
+	]);
+});

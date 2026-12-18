@@ -51499,6 +51499,11 @@
 				"datasrc": {
 					"obsolete": true
 				},
+				"defaultindeterminate": {
+					"type": "Boolean",
+					"condition": "[type='checkbox' i]",
+					"experimental": true
+				},
 				"dirname": {
 					"condition": [
 						":not([type])",

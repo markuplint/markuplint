@@ -340,3 +340,23 @@ test('[require-aria-prop-033] a type known only at run time may make checked sta
 		).violations,
 	).toStrictEqual([]);
 });
+
+test('[require-aria-prop-034] defaultindeterminate, a proposal, gives the aria-checked of a menuitemcheckbox', async () => {
+	expect(
+		(await mlRuleTest(rule, '<input type="checkbox" role="menuitemcheckbox" defaultindeterminate>')).violations,
+	).toStrictEqual([]);
+});
+
+test('[require-aria-prop-035] defaultindeterminate gives no aria-checked to a role that takes no mixed', async () => {
+	expect(
+		(await mlRuleTest(rule, '<input type="checkbox" role="switch" defaultindeterminate>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require the "aria-checked" ARIA state on the "switch" role',
+			raw: '<input type="checkbox" role="switch" defaultindeterminate>',
+		},
+	]);
+});

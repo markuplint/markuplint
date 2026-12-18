@@ -104,6 +104,7 @@ const spec: ExtendedSpec = {
 			alpha: { true: null, false: null },
 			autolocate: { true: null, false: null },
 			customelementregistry: { true: null, false: null },
+			defaultindeterminate: { true: null, false: null },
 			drawable: { true: null, false: null },
 			focusgroupstart: { true: null, false: null },
 			headingreset: { true: null, false: null },

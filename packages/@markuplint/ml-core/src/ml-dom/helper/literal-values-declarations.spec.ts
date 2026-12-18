@@ -126,6 +126,7 @@ describe('the names that the specs type as Boolean are the ones that the tables 
 		'controls',
 		'customelementregistry',
 		'default',
+		'defaultindeterminate',
 		'defer',
 		'disabled',
 		'disablepictureinpicture',

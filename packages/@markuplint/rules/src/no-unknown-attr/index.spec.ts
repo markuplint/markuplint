@@ -1786,3 +1786,19 @@ test.each([
 		{ severity: 'error', line: 1, col, message: 'The "drawable" attribute is disallowed', raw: 'drawable' },
 	]);
 });
+
+test('[no-unknown-attr-091] defaultindeterminate, a proposal, is known on input', async () => {
+	expect((await mlRuleTest(rule, '<input type="checkbox" defaultindeterminate>')).violations).toStrictEqual([]);
+});
+
+test('[no-unknown-attr-092] defaultindeterminate is unknown on an element other than input', async () => {
+	expect((await mlRuleTest(rule, '<div defaultindeterminate></div>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "defaultindeterminate" attribute is disallowed',
+			raw: 'defaultindeterminate',
+		},
+	]);
+});

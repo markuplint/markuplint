@@ -273,3 +273,17 @@ test('[no-boolean-attr-value-026] drawable of HTML-in-Canvas is a boolean attrib
 		},
 	]);
 });
+
+test('[no-boolean-attr-value-027] defaultindeterminate is a boolean attribute', async () => {
+	expect(
+		(await mlRuleTest(rule, '<input type="checkbox" defaultindeterminate="defaultindeterminate">')).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 44,
+			message: 'The "defaultindeterminate" attribute is a boolean attribute. It doesn\'t need the value',
+			raw: '="defaultindeterminate"',
+		},
+	]);
+});
