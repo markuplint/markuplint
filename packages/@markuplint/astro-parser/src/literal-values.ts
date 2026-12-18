@@ -39,6 +39,7 @@ export const ASTRO_LITERAL_VALUES: LiteralValueDeclaration = {
 		hidden: { '0': '0' },
 		// Boolean attributes of the spec that Astro does not render as boolean
 		alpha: AS_STRING,
+		autolocate: AS_STRING,
 		customelementregistry: AS_STRING,
 		focusgroupstart: AS_STRING,
 		headingreset: AS_STRING,
@@ -49,6 +50,7 @@ export const ASTRO_LITERAL_VALUES: LiteralValueDeclaration = {
 		shadowrootdelegatesfocus: AS_STRING,
 		shadowrootserializable: AS_STRING,
 		switch: AS_STRING,
+		watch: AS_STRING,
 		// Not in `htmlBooleanAttributes`, so `addAttribute` renders the value as a string
 		webkitdirectory: AS_STRING,
 	},
