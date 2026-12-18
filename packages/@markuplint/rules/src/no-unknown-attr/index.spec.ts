@@ -1809,12 +1809,6 @@ test('[no-unknown-attr-093] the fetch attributes of a template include, a propos
 	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
 });
 
-test('[no-unknown-attr-095] the global nonce is known on a template include', async () => {
-	expect(
-		(await mlRuleTest(rule, '<template for="a" src="/a.fragment" nonce="x"></template>')).violations,
-	).toStrictEqual([]);
-});
-
 test('[no-unknown-attr-094] the other fetching attributes stay unknown on template, and the names on another element', async () => {
 	expect(
 		(await mlRuleTest(rule, '<template for="a" src="/a" href="/b" loading="lazy"></template>')).violations.map(
@@ -1826,6 +1820,12 @@ test('[no-unknown-attr-094] the other fetching attributes stay unknown on templa
 			v => v.raw,
 		),
 	).toStrictEqual(['src', 'crossorigin', 'sanitizer']);
+});
+
+test('[no-unknown-attr-095] the global nonce is known on a template include', async () => {
+	expect(
+		(await mlRuleTest(rule, '<template for="a" src="/a.fragment" nonce="x"></template>')).violations,
+	).toStrictEqual([]);
 });
 
 test.each([
