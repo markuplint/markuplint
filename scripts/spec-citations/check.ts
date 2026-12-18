@@ -328,7 +328,7 @@ export function check(input: CheckInput): CheckResult {
 			problems.push({
 				kind: 'secno-stale',
 				citation,
-				message: `Cites §${citation.secno}, but \`#${citation.fragment}\` is now in §${section.secno}`,
+				message: `Cites §${citation.secno}, but \`#${citation.fragment}\` is now in \`§${section.secno}\``,
 			});
 		}
 	}

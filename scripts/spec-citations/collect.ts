@@ -108,9 +108,9 @@ function rawPathOf(url: URL): string | null {
  * specifications and the others of `SPEC_HOSTS`), the documentation sites of the frameworks, and a link to a
  * file of a listed repository. A host that serves more than a specification is limited to the path of the
  * specification: the translation at `momdo.github.io/html`, `www.w3.org/TR`, the JSX specification at
- * `react.github.io/jsx` and the explainers of Open UI at `open-ui.org/components/`; `www.w3.org` also to
- * `/standards/types/`, the page of the kinds of W3C documents that the data cites for the status of a Community Group
- * report. The csstree documentation is watched for its syntax reference only, which
+ * `react.github.io/jsx`, the explainers of Open UI at `open-ui.org/components/` and the previews of the pull requests to
+ * the HTML Standard at `whatpr.org/html/`; `www.w3.org` also to `/standards/types/`, the page of the kinds of W3C
+ * documents that the data cites for the status of a Community Group report. The csstree documentation is watched for its syntax reference only, which
  * `@markuplint/types` cites for the grammar of a CSS type; the page is drawn by script, so it is read from the
  * installed css-tree rather than fetched (`csstree.ts`). Anything else is informative, and not worth a report when
  * it changes.
@@ -144,6 +144,14 @@ function isWatched(url: URL): boolean {
 		// so one that is cited is read as an explainer is; one that nothing cites is not fetched.
 		case 'open-ui.org': {
 			return url.pathname.startsWith('/components/');
+		}
+		// The preview of a pull request to the HTML Standard, built from its head (`whatpr.org/html/<n>/`): the only text
+		// that defines the markup a pull request proposes (`poster`) until it merges, so the first line of its source file
+		// cites one. The host serves the previews of the other WHATWG standards under other paths, which are not watched.
+		// A preview is not stable: once the pull request merges, the citations move to the HTML Standard itself (and the
+		// entries of `UPSTREAM_TRACKING` that name the preview go); if it is closed, the data written from it goes.
+		case 'whatpr.org': {
+			return url.pathname.startsWith('/html/');
 		}
 		// The specifications, and the page that defines the kinds of W3C documents, which the data cites for the
 		// status of a Community Group report whose draft does not state it in a stable passage (`model`).

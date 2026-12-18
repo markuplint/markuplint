@@ -79,6 +79,9 @@ export const UPSTREAM_TRACKING: readonly UpstreamEntry[] = [
 	// The `<poster>` element of `<video>`.
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/pull/12585', issue: 5168 },
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/10378', issue: 5168 },
+	// The sections of the preview of the pull request that the data cites for the element and for the content model of `video`.
+	{ kind: 'section', section: 'https://whatpr.org/html/12585/media.html#the-poster-element', issue: 5168 },
+	{ kind: 'section', section: 'https://whatpr.org/html/12585/media.html#the-video-element', issue: 5168 },
 	// `focusgroup`, which the data has from the explainer.
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/11641', issue: 5169 },
 	// Style module imports with `<link>`.
