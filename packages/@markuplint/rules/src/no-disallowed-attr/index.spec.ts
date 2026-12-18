@@ -1546,3 +1546,80 @@ test.each([
 		},
 	]);
 });
+
+test.each([
+	'<link import="foo" rel="stylesheet">',
+	'<link import="foo" rel="STYLESHEET">',
+	'<link import="foo" rel="alternate stylesheet" title="x">',
+	'<link import="foo" rel="stylesheet preload" as="style">',
+	'<link href="/a.css" import="foo" rel="stylesheet">',
+	'<link import="foo" referrerpolicy="no-referrer" rel="stylesheet">',
+	'<link import="foo" integrity="sha384-abc" crossorigin="anonymous" media="print" rel="stylesheet">',
+])(
+	'[no-disallowed-attr-114] import, a proposal, and what its fetch reads are allowed on a stylesheet link: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	'<link import="foo" rel="preload" as="style">',
+	'<link import="foo" rel="modulepreload">',
+	'<link import="foo" rel="icon">',
+	'<link import="foo">',
+])('[no-disallowed-attr-115] import is disallowed without the stylesheet keyword: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 7,
+			message: 'The "import" attribute is disallowed',
+			raw: 'import',
+		},
+	]);
+});
+
+test('[no-disallowed-attr-116] referrerpolicy is disallowed on a link with neither href nor import', async () => {
+	expect((await mlRuleTest(rule, '<link referrerpolicy="no-referrer" rel="stylesheet">')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 7,
+			message: 'The "referrerpolicy" attribute is disallowed',
+			raw: 'referrerpolicy',
+		},
+	]);
+});
+
+test('[no-disallowed-attr-117] referrerpolicy is not allowed by an import that is itself disallowed', async () => {
+	expect(
+		(await mlRuleTest(rule, '<link import="foo" referrerpolicy="no-referrer" rel="icon">')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 7,
+			message: 'The "import" attribute is disallowed',
+			raw: 'import',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 20,
+			message: 'The "referrerpolicy" attribute is disallowed',
+			raw: 'referrerpolicy',
+		},
+	]);
+});
+
+test.each([
+	['<link import="foo" rel="stylesheet" type="text/css">', 37, 'type'],
+	['<link hreflang="en" import="foo" rel="stylesheet">', 7, 'hreflang'],
+])(
+	'[no-disallowed-attr-118] type and hreflang stay href-only: the module fetch does not read them: %s',
+	async (html, col, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message: `The "${raw}" attribute is disallowed`, raw },
+		]);
+	},
+);

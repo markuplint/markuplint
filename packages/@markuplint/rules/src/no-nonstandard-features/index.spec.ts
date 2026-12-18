@@ -621,3 +621,7 @@ test('[no-nonstandard-features-043] three of the formatting attributes of the ti
 			.violations,
 	).toStrictEqual([]);
 });
+
+test('[no-nonstandard-features-044] regression pin: import, a proposal of the HTML Standard, is not reported as non-standard', async () => {
+	expect((await mlRuleTest(rule, '<link import="foo" rel="stylesheet">')).violations).toStrictEqual([]);
+});
