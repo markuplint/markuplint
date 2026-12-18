@@ -1,10 +1,12 @@
 ---
-description: 実験的とマークされたHTML・SVG・MathMLの要素や属性を使用している場合に警告します。
+description: 実験的とマークされたHTML・SVG・MathMLの要素・属性・属性値を使用している場合に警告します。
 ---
 
 # `no-experimental-features`
 
-markuplint にバンドルされた仕様データで**実験的（experimental）**とマークされた、HTML・SVG・MathMLの要素・属性について警告します。
+markuplint にバンドルされた仕様データで**実験的（experimental）**とマークされた、HTML・SVG・MathMLの要素・属性・属性値について警告します。
+
+属性そのものは実験的でなく、提案がその属性に足したキーワード（`<link>` の `rel` の `messages` など）だけが実験的とマークされている場合は、その値（`rel` のような空白区切りのリストならそのトークン）を ASCII の大文字小文字を区別せずに比べ、書かれた位置で報告します。フレームワークのリテラル（`rel={"messages"}`）はその値で判定してリテラル全体の位置で報告し、リテラルでないコードで書かれた値（`rel={x}`）は判定しません。`ignoreFeatures` の属性のキー（`link[rel]`）は、その値の報告も無視します。
 
 :::info
 
@@ -14,7 +16,7 @@ markuplint にバンドルされた仕様データで**実験的（experimental�
 
 :::
 
-> **注意:** 要素や属性が実験的かどうかは、markuplint にバンドルされた仕様データに依存します。機能が実験的でなくなった場合、このルールは報告しません。
+> **注意:** 要素・属性・値が実験的かどうかは、markuplint にバンドルされた仕様データに依存します。機能が実験的でなくなった場合、このルールは報告しません。
 
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
 

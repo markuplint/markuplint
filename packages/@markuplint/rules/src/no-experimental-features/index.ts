@@ -1,4 +1,7 @@
+import type { Attribute } from '@markuplint/ml-spec';
+
 import { createRule, getAttrSpecs, getSpec } from '@markuplint/ml-core';
+import { asciiLowerCase } from '@markuplint/shared';
 
 import { createIgnoreFeaturesLookup, findAttrSpec, isFlagCheckedElement } from '../helpers.js';
 import meta from './meta.js';
@@ -12,8 +15,8 @@ type Options = {
 	 * element name is a local name with no namespace, so it names the element of that name in HTML, SVG
 	 * and MathML alike ("a[interestfor]" covers the HTML and the SVG `a`). It is compared as the
 	 * document compares tag names, the attribute name as the DOM compares it with the attribute that is
-	 * checked. A key that names no feature (a selector such as `input[type=text]`) is an error: see
-	 * `IGNORE_FEATURE_PATTERN` of `../helpers.ts`.
+	 * checked; a key of an attribute also ignores its experimental values. A key that names no feature (a
+	 * selector such as `input[type=text]`) is an error: see `IGNORE_FEATURE_PATTERN` of `../helpers.ts`.
 	 */
 	readonly ignoreFeatures?: readonly string[];
 };
@@ -70,8 +73,55 @@ export default createRule<boolean, Options>({
 						raw: attr.nameNode?.raw,
 						message: t('{0} is {1:c}', t('the "{0*}" {1}', attrName, 'attribute'), 'experimental'),
 					});
+					continue;
+				}
+
+				// The keywords that a proposal adds to an attribute that is not experimental itself: the value
+				// (`experimentalValues`), or a token of a space-separated list (`experimentalTokens`), is the
+				// experimental feature, so the report names it and is placed at it. The value is what the language
+				// makes of the source (character references decoded, the literal of an expression rendered); a value
+				// known only at run time is not judged.
+				if (attrSpec && !attr.isDynamicValue) {
+					for (const part of experimentalParts(attr.value, attrSpec)) {
+						// An expression's value is what its code results in, so `locateInValue` gives no place in
+						// it and the whole value that is written is reported
+						const where = attr.locateInValue(part.start, part.end) ?? attr.valueNode;
+						report({
+							scope: attr,
+							line: where?.startLine,
+							col: where?.startCol,
+							raw: where?.raw,
+							message: t('{0} is {1:c}', t('the "{0*}" {1}', part.keyword, 'value'), 'experimental'),
+						});
+					}
 				}
 			}
 		});
 	},
 });
+
+/**
+ * The parts of the value that the spec of the attribute lists as experimental: the whole value, compared ASCII
+ * case-insensitively, as an enumerated attribute compares its keywords, and each token of a list of tokens separated by
+ * ASCII whitespace, as a set of space-separated tokens is split.
+ *
+ * @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#enumerated-attribute
+ * @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#set-of-space-separated-tokens
+ * @param value - The value of the attribute
+ * @param spec - The spec of the attribute
+ * @returns The keyword as written, with its offsets in the value
+ */
+function experimentalParts(value: string, spec: Pick<Attribute, 'experimentalValues' | 'experimentalTokens'>) {
+	const parts: { keyword: string; start: number; end: number }[] = [];
+	if (spec.experimentalValues?.includes(asciiLowerCase(value))) {
+		parts.push({ keyword: value, start: 0, end: value.length });
+	}
+	if (spec.experimentalTokens) {
+		for (const token of value.matchAll(/[^\t\n\f\r ]+/g)) {
+			if (spec.experimentalTokens.includes(asciiLowerCase(token[0]))) {
+				parts.push({ keyword: token[0], start: token.index, end: token.index + token[0].length });
+			}
+		}
+	}
+	return parts;
+}

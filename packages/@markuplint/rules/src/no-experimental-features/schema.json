@@ -14,7 +14,7 @@
 						"type": "string",
 						"pattern": "^[A-Za-z][A-Za-z0-9-]*(?:\\[[^\\s\"'>/=[\\]]+\\])?$"
 					},
-					"description": "Features to ignore. The local name of an element (\"dialog\"), which names the element of that name in every namespace, or an attribute of an element (\"input[list]\"). It is a feature name, not a selector."
+					"description": "Features to ignore. The local name of an element (\"dialog\"), which names the element of that name in every namespace, or an attribute of an element (\"input[list]\"), which also ignores the experimental values of that attribute. It is a feature name, not a selector."
 				}
 			}
 		}

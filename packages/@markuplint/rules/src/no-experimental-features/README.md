@@ -1,11 +1,13 @@
 ---
 id: no-experimental-features
-description: Warns when using HTML, SVG or MathML elements or attributes marked as experimental.
+description: Warns when using HTML, SVG or MathML elements, attributes or attribute values marked as experimental.
 ---
 
 # `no-experimental-features`
 
-Warns about elements and attributes of HTML, SVG and MathML marked as **experimental** in the specification data bundled with markuplint.
+Warns about elements, attributes and attribute values of HTML, SVG and MathML marked as **experimental** in the specification data bundled with markuplint.
+
+A keyword that a proposal adds to an attribute that is not experimental itself (such as `messages` of `rel` of `<link>`) is marked by itself, and the rule reports that value, or that token of a space-separated list such as `rel`, compared without regard to ASCII case, where it is written. A literal of a framework (`rel={"messages"}`) is judged by the value it gives and reported at the whole literal; a value written as code that is not a literal (`rel={x}`) is not judged. The attribute's key in `ignoreFeatures` (`link[rel]`) ignores its values too.
 
 :::info
 
@@ -15,7 +17,7 @@ Not included in any preset: `checkExperimental` defaulted to `false`, so this ch
 
 :::
 
-> **Note:** Whether an element or attribute is experimental depends on the specification data bundled with markuplint. If a feature is no longer marked as experimental, this rule will not report it.
+> **Note:** Whether an element, attribute or value is experimental depends on the specification data bundled with markuplint. If a feature is no longer marked as experimental, this rule will not report it.
 
 ## Default Severity
 
