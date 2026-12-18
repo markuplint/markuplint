@@ -867,3 +867,32 @@ test('[no-redundant-accessible-name-082] aria-label + legend (toolbar, whose fir
 		(await mlRuleTest(rule, '<toolbar aria-label="Main"><button>Bold</button></toolbar>')).violations,
 	).toStrictEqual([]);
 });
+
+// HTML-AAM names a fieldset from its first legend child, and the explainer a toolbar from its first child legend: a later
+// legend does not take over an empty first one, unless a conditional block may leave the first one out
+test.each([
+	'<fieldset aria-label="X"><legend></legend><legend>Name</legend></fieldset>',
+	'<toolbar aria-label="X"><legend></legend><legend>Name</legend></toolbar>',
+])('[no-redundant-accessible-name-083] an empty first legend is the legend that names the element: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test('[no-redundant-accessible-name-084] a legend in the other branch of a conditional block still takes over from an empty one', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<fieldset aria-label="X">{#if a}<legend></legend>{:else}<legend>Name</legend>{/if}</fieldset>',
+				{ parser: { '.*': '@markuplint/svelte-parser' } },
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			raw: '<fieldset aria-label="X">',
+			message: 'The accessible name from "aria-label" overrides "legend"',
+		},
+	]);
+});
