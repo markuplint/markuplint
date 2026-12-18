@@ -970,6 +970,56 @@ describe('a required property that the element satisfies itself', () => {
 	});
 });
 
+describe('a checkbox with defaultindeterminate (a proposal, #5008)', () => {
+	function checked(value: string, from: 'html-attr' | 'aria-attr' | 'default') {
+		return { name: 'aria-checked', value, deprecated: false, required: true, satisfiedByElement: true, from };
+	}
+
+	test.each([
+		'<input type="checkbox" defaultindeterminate>',
+		'<input type="checkbox" defaultindeterminate checked>',
+		'<input type="CHECKBOX" defaultindeterminate>',
+		'<input type="checkbox" defaultindeterminate aria-checked="">',
+		'<input type="checkbox" defaultindeterminate aria-checked="bogus">',
+	])('%s is mixed', html => {
+		expect(c(html, '1.3')['aria-checked']).toStrictEqual(checked('mixed', 'html-attr'));
+		expect(c(html, '1.2')['aria-checked']).toStrictEqual(checked('mixed', 'html-attr'));
+	});
+
+	test.each([
+		['<input type="checkbox" switch defaultindeterminate checked>', checked('true', 'html-attr')],
+		['<input type="checkbox" switch defaultindeterminate>', checked('undefined', 'default')],
+		['<input type="checkbox" role="switch" defaultindeterminate checked>', checked('true', 'html-attr')],
+		[
+			'<input type="checkbox" role="option" defaultindeterminate checked>',
+			{ name: 'aria-checked', value: 'true', deprecated: false, required: false, from: 'html-attr' },
+		],
+		['<input type="radio" defaultindeterminate checked>', checked('true', 'html-attr')],
+		['<input type="radio" defaultindeterminate>', checked('undefined', 'default')],
+	])('%s takes no mixed (a switch or a role without it, or no checkbox)', (html, expected) => {
+		expect(c(html, '1.3')['aria-checked']).toStrictEqual(expected);
+	});
+
+	test.each(['<input defaultindeterminate>', '<div role="checkbox" type="checkbox" defaultindeterminate></div>'])(
+		'%s is no checkbox input',
+		html => {
+			expect(c(html, '1.3')['aria-checked']?.value).not.toBe('mixed');
+		},
+	);
+
+	test('menuitemcheckbox takes mixed too, and the state needs no aria-checked', () => {
+		expect(
+			c('<input type="checkbox" role="menuitemcheckbox" defaultindeterminate>', '1.3')['aria-checked'],
+		).toStrictEqual(checked('mixed', 'html-attr'));
+	});
+
+	test('the indeterminate state is exposed over an aria-checked attribute (HTML-AAM)', () => {
+		expect(
+			c('<input type="checkbox" defaultindeterminate aria-checked="true">', '1.3')['aria-checked'],
+		).toStrictEqual(checked('mixed', 'html-attr'));
+	});
+});
+
 describe('the HTML attributes that HTML-AAM exposes over the aria-* attribute', () => {
 	test.each([
 		['<input type="checkbox" checked aria-checked="false">', 'aria-checked', 'true', 'html-attr'],

@@ -8,6 +8,7 @@ import { ariaSpecs as _ariaSpecs } from './aria-specs.js';
 import { getComputedRole } from './get-computed-role.js';
 import { isValidAriaValue } from './is-valid-aria-value.js';
 import { getImplicitValueOfRole } from './implicit-value.js';
+import { getNativeStateValue } from './native-state.js';
 import { getARIARequiredStates } from './required-state.js';
 
 /**
@@ -35,14 +36,16 @@ type ARIAProp = {
 /**
  * Indicates the source from which an ARIA property value was derived:
  * - `'default'`: The property's default value from the ARIA spec
- * - `'html-attr'`: A value mapped from an equivalent HTML attribute
+ * - `'html-attr'`: A value mapped from an equivalent HTML attribute, or given by a native state of the element
+ *   (`defaultindeterminate`)
  * - `'aria-attr'`: A value explicitly set via an `aria-*` attribute
  */
 type ARIAPropReferenceType = 'default' | 'html-attr' | 'aria-attr';
 
 /**
  * Computes the resolved ARIA properties for an element based on its computed role.
- * Resolves property values by checking the equivalent HTML attributes that HTML-AAM exposes over the `aria-*` attribute
+ * Resolves property values by checking the native state that HTML-AAM exposes over an attribute first
+ * (`getNativeStateValue`), then the equivalent HTML attributes that HTML-AAM exposes over the `aria-*` attribute
  * (`HTML_OVER_ARIA`), then explicit `aria-*` attributes, then the other equivalent HTML attributes,
  * and finally falling back to spec-defined defaults.
  * `required` and `satisfiedByElement` come from `getARIARequiredStates`, the resolution
@@ -80,6 +83,18 @@ export function getComputedAriaProps(
 		const requiredState = requiredStates.get(ownedProp.name)?.satisfiedByElement
 			? { required, satisfiedByElement: true as const }
 			: { required };
+
+		const nativeValue = getNativeStateValue(el, spec, role.name);
+		if (nativeValue != null) {
+			props[ownedProp.name] = {
+				name: ownedProp.name,
+				value: nativeValue,
+				deprecated: !!spec.deprecated,
+				...requiredState,
+				from: 'html-attr',
+			};
+			continue;
+		}
 
 		const overAria = HTML_OVER_ARIA.has(spec.name) ? equivalentOverAria(specs, el, spec) : null;
 		if (overAria != null) {

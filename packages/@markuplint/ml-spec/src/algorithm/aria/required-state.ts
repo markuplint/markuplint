@@ -4,7 +4,9 @@ import { mayBeFocusable } from '../html/may-be-focusable.js';
 
 import { getMatchState } from '../../utils/match-state.js';
 
+import { ariaSpecs } from './aria-specs.js';
 import { getARIA } from './get-aria.js';
+import { getNativeStateValue } from './native-state.js';
 
 /**
  * How a state or property that the role of an element owns is required of the element.
@@ -26,6 +28,7 @@ export type ARIARequiredState = {
 	 *   cite the passage at each entry). A condition of the ARIA spec that the markup does not decide (`command={cmd}`
 	 *   beside `commandfor`, a spread attribute) may hold, so the alternative it gives counts as well: the element is
 	 *   not told to write what it may already give.
+	 * - A native state of the element gives it (`getNativeStateValue`: `defaultindeterminate` gives `aria-checked`).
 	 *
 	 * > Features with implicit WAI-ARIA semantics satisfy WAI-ARIA structural requirements such as Required Accessibility Parent Roles, Allowed Accessibility Child Roles, required states and properties, etc. and do not require explicit WAI-ARIA semantics to be provided.
 	 *
@@ -53,7 +56,11 @@ export function getARIARequiredStates(
 	specs: MLMLSpec,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
-	role: { readonly ownedProperties: readonly ARIARoleOwnedProperties[]; readonly isImplicit?: boolean },
+	role: {
+		readonly name?: string;
+		readonly ownedProperties: readonly ARIARoleOwnedProperties[];
+		readonly isImplicit?: boolean;
+	},
 	version: ARIAVersion,
 ): ReadonlyMap<string, ARIARequiredState> {
 	let focusable: boolean | undefined;
@@ -76,7 +83,10 @@ export function getARIARequiredStates(
 		if (elAriaSpec === undefined) {
 			elAriaSpec = getARIA(specs, el.localName, el.namespaceURI, version, el.matches.bind(el));
 		}
-		let satisfiedByElement = givenByAttr(elAriaSpec, ownedProp.name, el);
+		const propSpec = ariaSpecs(specs, version).props.find(spec => spec.name === ownedProp.name);
+		let satisfiedByElement =
+			givenByAttr(elAriaSpec, ownedProp.name, el) ||
+			(propSpec !== undefined && getNativeStateValue(el, propSpec, role.name) !== null);
 		if (!satisfiedByElement) {
 			elAriaSpecsIfUnknownHolds ??= ariaSpecsIfUnknownHolds(specs, el, version);
 			satisfiedByElement = elAriaSpecsIfUnknownHolds.some(ariaSpec => givenByAttr(ariaSpec, ownedProp.name, el));
