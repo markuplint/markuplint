@@ -1,12 +1,15 @@
-import { createRule } from '@markuplint/ml-core';
+import type { Element } from '@markuplint/ml-core';
 
+import { createRule, getAttrSpecs } from '@markuplint/ml-core';
+
+import { attrMatchState } from '../helpers.js';
 import { parseSrcset } from '../srcset-sizes-constraint/parse-srcset.js';
 import { allowsAutoSizes, findFollowingImg, isLazyLoading } from '../srcset-sizes-constraint/sibling-helpers.js';
 
 import meta from './meta.js';
 
 /**
- * HTML LS § img/source `srcset` attributes: `sizes` and a width-descriptor
+ * HTML LS § img/source `srcset` attributes and link `imagesrcset`: `sizes` and a width-descriptor
  * `srcset` are mutually required. Split out of the former
  * `srcset-sizes-constraint` rule's Checks 1 and 5, the two directions of this
  * one constraint.
@@ -15,15 +18,47 @@ import meta from './meta.js';
  * when the following sibling `<img>` allows auto-sizes (`loading="lazy"` and
  * `sizes="auto"`; see `allowsAutoSizes`). `<img>`'s direction (Check 1) has no
  * such escape.
+ *
+ * `<link>` pairs `imagesrcset` with `imagesizes` in this direction only, on an image preload: `imagesizes` is no
+ * `sizes` that may be `auto`, so there is no escape. `require-attr` cannot ask for it: its `required` is a selector,
+ * which does not read descriptors.
+ *
+ * @see https://html.spec.whatwg.org/multipage/semantics.html#attr-link-imagesizes
+ * > If the imagesrcset attribute is present and has any image candidate strings using a width descriptor, the
+ * > imagesizes attribute must also be present, and is a sizes attribute.
  */
 export default createRule<boolean>({
 	meta,
 	async verify({ document, report }) {
+		const verifyLink = (el: Element<boolean, undefined>) => {
+			// `imagesrcset` of a `link` has no `sizes` to be paired with where it may not be specified (not an image
+			// preload): `no-disallowed-attr` reports the `imagesrcset` there. A rel or an as that is known only when it
+			// is rendered may be an image preload.
+			const imagesrcsetSpec = getAttrSpecs(el, document.specs)?.find(spec => spec.name === 'imagesrcset');
+			if (attrMatchState(el, imagesrcsetSpec?.condition) === 'unmatched') {
+				return;
+			}
+
+			const imagesrcset = el.getAttributeNode('imagesrcset');
+			// `imagesizes` of a `link` is no `sizes` that may be `auto`, so there is no escape as `source` has
+			if (!imagesrcset || imagesrcset.isDynamicValue || el.hasAttribute('imagesizes')) {
+				return;
+			}
+
+			if (parseSrcset(imagesrcset.value).hasWidth) {
+				report({
+					scope: el,
+					message:
+						'The "imagesizes" attribute is required when the "imagesrcset" attribute uses width descriptors',
+				});
+			}
+		};
+
 		await document.walkOn('Element', el => {
 			const localName = el.localName;
 
-			// Only check img and source (inside picture) elements
-			if (localName !== 'img' && localName !== 'source') {
+			// Only check img, source (inside picture) and link elements
+			if (localName !== 'img' && localName !== 'source' && localName !== 'link') {
 				return;
 			}
 
@@ -34,6 +69,11 @@ export default createRule<boolean>({
 
 			// Skip if element has spread attributes (dynamic props)
 			if (el.hasSpreadAttr) {
+				return;
+			}
+
+			if (localName === 'link') {
+				verifyLink(el);
 				return;
 			}
 

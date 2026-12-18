@@ -1356,13 +1356,6 @@ test('[require-attr-070] an alternative out of its condition does not satisfy th
 			message: 'The "link" element expects the "href" or the "import" attribute',
 			raw: '<link rel="stylesheet" imagesrcset="a.png">',
 		},
-		{
-			severity: 'error',
-			line: 1,
-			col: 1,
-			message: 'The "link" element expects the "imagesizes" attribute',
-			raw: '<link rel="stylesheet" imagesrcset="a.png">',
-		},
 	]);
 	expect((await mlRuleTest(rule, '<link rel="messages preload" as="image">')).violations).toStrictEqual([
 		{
@@ -1433,4 +1426,19 @@ test('[require-attr-073] an alternate stylesheet with an import still asks for t
 		(await mlRuleTest(rule, '<link rel={r} import="foo" />', { parser: { '.*': '@markuplint/jsx-parser' } }))
 			.violations,
 	).toStrictEqual([]);
+});
+
+// The pairing of `imagesrcset` and `imagesizes` is no-unpaired-srcset-sizes's: only a width descriptor asks for
+// `imagesizes`, which a selector cannot read
+// https://html.spec.whatwg.org/multipage/semantics.html#attr-link-imagesizes
+// > If the imagesrcset attribute is present and has any image candidate strings using a width descriptor, the
+// > imagesizes attribute must also be present, and is a sizes attribute.
+test.each([
+	'<link rel="preload" as="image" imagesrcset="a.png 1x">',
+	'<link rel="preload" as="image" imagesrcset="a.png">',
+	'<link rel="preload" as="image" imagesrcset="a.png 100w">',
+	'<link rel="stylesheet" href="a.css" imagesrcset="a.png">',
+	'<link rel="preload" as="image" href="a.png" imagesizes="100vw">',
+])('[require-attr-074] imagesizes and imagesrcset do not ask for each other: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
 });
