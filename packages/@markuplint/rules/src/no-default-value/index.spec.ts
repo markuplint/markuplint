@@ -441,3 +441,16 @@ test('[no-default-value-027] referrerpolicy of a template include keeps the defa
 test('[no-default-value-028] priority="normal" of the button proposal is not reported while its values are open', async () => {
 	expect((await mlRuleTest(rule, '<button priority="normal">b</button>')).violations).toStrictEqual([]);
 });
+
+test.each([
+	'<time datelength="long" datetime="2026-06-17" format="date">t</time>',
+	'<time datetime="2026-06-17T08:13:41Z" format="datetime" timeprecision="second">t</time>',
+	'<time datetime="2026-06-17" datefields="year-month-day" format="date">t</time>',
+	'<time datetime="2026-06-17T08:13:41Z" format="datetime" timezonestyle="">t</time>',
+	'<time datetime="2026-06-17T08:13:41Z" format="datetime" timezonestyle="short">t</time>',
+])(
+	'[no-default-value-029] the defaults of the time proposal are not reported while its values are open: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);

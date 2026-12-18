@@ -964,3 +964,19 @@ test.each(['<div priority="higher"></div>', '<input type="button" hint="destruct
 		expect((await mlRuleTest(rule, html, { rule: true })).violations).toStrictEqual([]);
 	},
 );
+
+test.each([
+	['calendar', 'gregory'],
+	['datefields', 'year-month'],
+	['datelength', 'short'],
+	['format', 'date'],
+	['hour12', ''],
+	['timeprecision', 'hour'],
+	['timezone', 'input'],
+	['timezonestyle', 'long'],
+])('[no-experimental-features-056] %s of the time proposal is experimental', async (name, value) => {
+	const html = `<time ${name}="${value}">t</time>`;
+	expect((await mlRuleTest(rule, html, { rule: true })).violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 7, message: `The "${name}" attribute is experimental`, raw: name },
+	]);
+});

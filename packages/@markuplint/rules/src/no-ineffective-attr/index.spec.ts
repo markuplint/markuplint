@@ -436,3 +436,85 @@ test('[no-ineffective-attr-030] windowfeatures is ineffective for an existing na
 		},
 	]);
 });
+
+test.each([
+	['<time calendar="gregory" datetime="2026-06-17">t</time>', 7, 'calendar', 'calendar="gregory"'],
+	['<time datefields="year-month" datetime="2026-06-17">t</time>', 7, 'datefields', 'datefields="year-month"'],
+	['<time datelength="short" datetime="2026-06-17">t</time>', 7, 'datelength', 'datelength="short"'],
+	[
+		'<time datetime="2026-06-17T08:13:41Z" timeprecision="hour">t</time>',
+		39,
+		'timeprecision',
+		'timeprecision="hour"',
+	],
+	['<time datetime="2026-06-17T08:13:41Z" timezone="input">t</time>', 39, 'timezone', 'timezone="input"'],
+	[
+		'<time datetime="2026-06-17T08:13:41Z" timezonestyle="short">t</time>',
+		39,
+		'timezonestyle',
+		'timezonestyle="short"',
+	],
+	['<time datetime="2026-06-17T08:13:41Z" hour12>t</time>', 39, 'hour12', 'hour12'],
+	[
+		'<time datefields="year-month" datetime="2026-06-17" format="time">t</time>',
+		7,
+		'datefields',
+		'datefields="year-month"',
+	],
+	[
+		'<time datefields="year-month" datetime="2026-06-17" format="TIME">t</time>',
+		7,
+		'datefields',
+		'datefields="year-month"',
+	],
+	['<time datelength="short" datetime="2026-06-17" format="time">t</time>', 7, 'datelength', 'datelength="short"'],
+	[
+		'<time datetime="2026-06-17T08:13:41Z" format="date" timeprecision="hour">t</time>',
+		53,
+		'timeprecision',
+		'timeprecision="hour"',
+	],
+	[
+		'<time datetime="2026-06-17T08:13:41Z" format="DATE" timeprecision="hour">t</time>',
+		53,
+		'timeprecision',
+		'timeprecision="hour"',
+	],
+])(
+	'[no-ineffective-attr-031] the formatting attribute of the time proposal is ineffective without the format that reads it: %s',
+	async (html, col, name, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col,
+				message: `The "${name}" attribute is ineffective. It doesn't need the attribute`,
+				raw,
+			},
+		]);
+	},
+);
+
+test.each([
+	'<time datefields="year-month" datetime="2026-06-17" format="date">t</time>',
+	'<time datefields="year-month" datetime="2026-06-17" format="datetime">t</time>',
+	'<time datefields="year-month" datetime="2026-06-17" format="date time">t</time>',
+	'<time datelength="short" datetime="2026-06-17" format="date">t</time>',
+	'<time datelength="short" datetime="2026-06-17" format="datetime">t</time>',
+	'<time datetime="2026-06-17T08:13:41Z" format="time" timeprecision="hour">t</time>',
+	'<time datetime="2026-06-17T08:13:41Z" format="datetime" timeprecision="hour">t</time>',
+	'<time datetime="2026-06-17T08:13:41Z" format="date time" timeprecision="hour">t</time>',
+	'<time calendar="gregory" datetime="2026-06-17" format="date">t</time>',
+	'<time datetime="2026-06-17T08:13:41Z" format="datetime" timezone="input">t</time>',
+	'<time datetime="2026-06-17T08:13:41Z" format="time" hour12>t</time>',
+	'<time datetime="2026-06-17T08:13:41Z" format="DATE TIME" timezonestyle="short">t</time>',
+	'<time datefields="year-month" format="">t</time>',
+	'<time datefields="year-month" format="x">t</time>',
+	'<time format="" timeprecision="hour">t</time>',
+	'<time format="x" timeprecision="hour">t</time>',
+])(
+	'[no-ineffective-attr-032] the formatting attribute of the time proposal is not reported where a format reads it or the format is not valid: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);

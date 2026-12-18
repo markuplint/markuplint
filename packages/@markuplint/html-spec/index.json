@@ -54920,8 +54920,78 @@
 				"#HTMLGlobalAttrs": true
 			},
 			"attributes": {
+				"calendar": {
+					"type": "Any",
+					"ineffective": ":not([format])",
+					"experimental": true
+				},
+				"datefields": {
+					"type": {
+						"enum": [
+							"weekday",
+							"day-weekday",
+							"month-day",
+							"month-day-weekday",
+							"year-month",
+							"year-month-day",
+							"year-month-day-weekday"
+						],
+						"missingValueDefault": "year-month-day"
+					},
+					"ineffective": [":not([format])", "[format='time' i]"],
+					"experimental": true
+				},
+				"datelength": {
+					"type": {
+						"enum": ["long", "medium", "short"],
+						"missingValueDefault": "long"
+					},
+					"ineffective": [":not([format])", "[format='time' i]"],
+					"experimental": true
+				},
 				"datetime": {
-					"type": "DateTime"
+					"type": [
+						{
+							"condition": "[format]",
+							"type": "Any"
+						},
+						{
+							"condition": ":not([format])",
+							"type": "DateTime"
+						}
+					]
+				},
+				"format": {
+					"type": {
+						"enum": ["date", "time", "datetime", "date time"]
+					},
+					"experimental": true
+				},
+				"hour12": {
+					"type": "Any",
+					"ineffective": ":not([format])",
+					"experimental": true
+				},
+				"timeprecision": {
+					"type": {
+						"enum": ["hour", "minute", "second"],
+						"missingValueDefault": "second"
+					},
+					"ineffective": [":not([format])", "[format='date' i]"],
+					"experimental": true
+				},
+				"timezone": {
+					"type": "Any",
+					"ineffective": ":not([format])",
+					"experimental": true
+				},
+				"timezonestyle": {
+					"type": {
+						"enum": ["long", "short", ""],
+						"missingValueDefault": ""
+					},
+					"ineffective": ":not([format])",
+					"experimental": true
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-time-element"

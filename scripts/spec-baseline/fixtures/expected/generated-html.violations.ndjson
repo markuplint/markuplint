@@ -633,8 +633,19 @@
 {"col":57,"line":136,"message":"The \"charoff\" attribute is obsolete","raw":"charoff","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":68,"line":136,"message":"The \"height\" attribute is obsolete","raw":"height","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":78,"line":136,"message":"The \"valign\" attribute is obsolete","raw":"valign","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":1,"line":137,"message":"The element should not empty","raw":"<time datetime=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":17,"line":137,"message":"The \"datetime\" attribute must not be empty. It expects time (https://html.spec.whatwg.org/multipage/text-level-semantics.html#datetime-value)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":1,"line":137,"message":"The element should not empty","raw":"<time calendar=\"\" datefields=\"\" datelength=\"\" datetime=\"\" format=\"\" hour12=\"\" timeprecision=\"\" timezone=\"\" timezonestyle=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":7,"line":137,"message":"The \"calendar\" attribute is experimental","raw":"calendar","ruleId":"no-experimental-features","severity":"warning"}
+{"col":19,"line":137,"message":"The \"datefields\" attribute is experimental","raw":"datefields","ruleId":"no-experimental-features","severity":"warning"}
+{"col":31,"line":137,"message":"The \"datefields\" attribute expects either \"weekday\", \"day-weekday\", \"month-day\", \"month-day-weekday\", \"year-month\", \"year-month-day\", \"year-month-day-weekday\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":33,"line":137,"message":"The \"datelength\" attribute is experimental","raw":"datelength","ruleId":"no-experimental-features","severity":"warning"}
+{"col":45,"line":137,"message":"The \"datelength\" attribute expects either \"long\", \"medium\", \"short\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":59,"line":137,"message":"The \"format\" attribute is experimental","raw":"format","ruleId":"no-experimental-features","severity":"warning"}
+{"col":67,"line":137,"message":"The \"format\" attribute expects either \"date\", \"time\", \"datetime\", \"date time\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":69,"line":137,"message":"The \"hour12\" attribute is experimental","raw":"hour12","ruleId":"no-experimental-features","severity":"warning"}
+{"col":79,"line":137,"message":"The \"timeprecision\" attribute is experimental","raw":"timeprecision","ruleId":"no-experimental-features","severity":"warning"}
+{"col":94,"line":137,"message":"The \"timeprecision\" attribute expects either \"hour\", \"minute\", \"second\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":96,"line":137,"message":"The \"timezone\" attribute is experimental","raw":"timezone","ruleId":"no-experimental-features","severity":"warning"}
+{"col":108,"line":137,"message":"The \"timezonestyle\" attribute is experimental","raw":"timezonestyle","ruleId":"no-experimental-features","severity":"warning"}
 {"col":8,"line":138,"message":"The element should not empty","raw":"<tr align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":8,"line":138,"message":"One row has no cells beginning in it","raw":"<tr align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","ruleId":"no-empty-table-track","severity":"error"}
 {"col":8,"line":138,"message":"The child element requires the roles: \"cell\", \"columnheader\", \"gridcell\", \"rowheader\". Or, require aria-busy=\"true\"","raw":"<tr align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","ruleId":"require-owned-elements","severity":"error"}

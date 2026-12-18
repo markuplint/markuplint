@@ -1873,3 +1873,24 @@ test.each([
 		]);
 	},
 );
+
+test.each([
+	'<time calendar="gregory" datefields="year-month-day" datelength="long" datetime="2026-06-17" format="date" hour12 timeprecision="second" timezone="input" timezonestyle="short">t</time>',
+	'<time datetime="2026-06-17T08:13:41.099Z" format="datetime">fallback</time>',
+	'<time FORMAT="date" datetime="2026-06-17">t</time>',
+])('[no-unknown-attr-100] the formatting attributes of the time proposal are known on time: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<div format="date"></div>', 6, 'format', 'The "format" attribute is disallowed. Did you mean "onformdata"?'],
+	['<ins datefields="year-month"></ins>', 6, 'datefields', 'The "datefields" attribute is disallowed'],
+	['<div timezone="input"></div>', 6, 'timezone', 'The "timezone" attribute is disallowed. Did you mean "dropzone"?'],
+])(
+	'[no-unknown-attr-101] the formatting attributes of the time proposal stay unknown beyond time: %s',
+	async (html, col, raw, message) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);

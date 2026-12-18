@@ -5258,3 +5258,133 @@ test.each([
 test('[no-invalid-attr-value-380] the hint keyword of popover is untouched by hint of the button proposal', async () => {
 	expect((await mlRuleTest(rule, '<div popover="hint"></div>')).violations).toStrictEqual([]);
 });
+
+test.each([
+	'<time format="date">t</time>',
+	'<time format="time">t</time>',
+	'<time format="datetime">t</time>',
+	'<time format="date time">t</time>',
+	'<time format="DATE">t</time>',
+	'<time datefields="weekday">t</time>',
+	'<time datefields="day-weekday">t</time>',
+	'<time datefields="month-day">t</time>',
+	'<time datefields="month-day-weekday">t</time>',
+	'<time datefields="year-month">t</time>',
+	'<time datefields="year-month-day">t</time>',
+	'<time datefields="year-month-day-weekday">t</time>',
+	'<time datelength="long">t</time>',
+	'<time datelength="medium">t</time>',
+	'<time datelength="short">t</time>',
+	'<time timeprecision="hour">t</time>',
+	'<time timeprecision="minute">t</time>',
+	'<time timeprecision="second">t</time>',
+	'<time timezonestyle="long">t</time>',
+	'<time timezonestyle="short">t</time>',
+	'<time timezonestyle="">t</time>',
+	'<time hour12>t</time>',
+	'<time hour12="">t</time>',
+	'<time hour12="true">t</time>',
+	'<time hour12="false">t</time>',
+	'<time calendar="japanese" timezone="Europe/Amsterdam">t</time>',
+	'<time calendar="" timezone="">t</time>',
+	'<time calendar="input" timezone="input">t</time>',
+	'<time hour12="maybe">t</time>',
+])('[no-invalid-attr-value-381] the value of a formatting attribute of the time proposal is valid: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+const FORMAT_MESSAGE = 'The "format" attribute expects either "date", "time", "datetime", "date time"';
+const FIELDS_MESSAGE =
+	'The "datefields" attribute expects either "weekday", "day-weekday", "month-day", "month-day-weekday", "year-month", "year-month-day", "year-month-day-weekday"';
+const LENGTH_MESSAGE = 'The "datelength" attribute expects either "long", "medium", "short"';
+const PRECISION_MESSAGE = 'The "timeprecision" attribute expects either "hour", "minute", "second"';
+const STYLE_MESSAGE = 'The "timezonestyle" attribute expects either "long", "short", ""';
+
+test.each([
+	['<time format="">t</time>', 15, '', FORMAT_MESSAGE],
+	['<time format>t</time>', 13, '', FORMAT_MESSAGE],
+	['<time format="x">t</time>', 15, 'x', FORMAT_MESSAGE],
+	['<time datefields="">t</time>', 19, '', FIELDS_MESSAGE],
+	['<time datefields="year">t</time>', 19, 'year', FIELDS_MESSAGE],
+	['<time datelength="">t</time>', 19, '', LENGTH_MESSAGE],
+	['<time datelength="narrow">t</time>', 19, 'narrow', LENGTH_MESSAGE],
+	['<time timeprecision="">t</time>', 22, '', PRECISION_MESSAGE],
+	['<time timeprecision="millisecond">t</time>', 22, 'millisecond', PRECISION_MESSAGE],
+	['<time timezonestyle=" long ">t</time>', 22, ' long ', STYLE_MESSAGE],
+	['<time timezonestyle="x">t</time>', 22, 'x', STYLE_MESSAGE],
+])(
+	'[no-invalid-attr-value-382] the value of a formatting attribute of the time proposal is invalid: %s',
+	async (html, col, raw, message) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+test.each([
+	'<time datetime="2026-06-23T20:37:07.255570068+02:00[Europe/Amsterdam]" format="datetime" timezone="input">fallback</time>',
+	'<time datetime="2026-06-23[u-ca=japanese]" format="date">t</time>',
+	'<time datetime="2026-06-23T20:37:07.255570068Z" format="datetime">t</time>',
+	'<time datetime="2026-06-23">t</time>',
+	'<time datetime="2026-06-23T20:37:07.255Z">t</time>',
+	'<time datetime="garbage" format="date">t</time>',
+	'<time datetime="" format="date">t</time>',
+])(
+	'[no-invalid-attr-value-383] datetime is read as the HTML grammar without format, and as anything with it: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+const FRACTION_MESSAGE =
+	'The fractional part part of the "datetime" attribute expects one to three digits (https://html.spec.whatwg.org/multipage/text-level-semantics.html#datetime-value)';
+const EXTRA_TOKEN_MESSAGE =
+	'Found extra token "[u-ca=japanese]". The "datetime" attribute expects the date time format (https://html.spec.whatwg.org/multipage/text-level-semantics.html#datetime-value)';
+const ZONE_MESSAGE =
+	'The time-zone part includes unexpected characters. It expects either "+", "-" (https://html.spec.whatwg.org/multipage/text-level-semantics.html#datetime-value)';
+const EMPTY_MESSAGE =
+	'The "datetime" attribute must not be empty. It expects time (https://html.spec.whatwg.org/multipage/text-level-semantics.html#datetime-value)';
+
+test.each([
+	[
+		'<time datetime="2026-06-23T20:37:07.255570068+02:00[Europe/Amsterdam]">t</time>',
+		37,
+		'255570068',
+		FRACTION_MESSAGE,
+	],
+	['<time datetime="2026-06-23[u-ca=japanese]">t</time>', 27, '[u-ca=japanese]', EXTRA_TOKEN_MESSAGE],
+	['<time datetime="garbage">t</time>', 17, 'g', ZONE_MESSAGE],
+	['<time datetime="">t</time>', 17, '', EMPTY_MESSAGE],
+])(
+	'[no-invalid-attr-value-384] datetime without format is invalid by the HTML grammar: %s',
+	async (html, col, raw, message) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+test.each([
+	'<time {...props} dateTime="garbage" />',
+	'<time dateTime="garbage" {...props} />',
+	'<time format={format} dateTime="garbage" />',
+])(
+	'[no-invalid-attr-value-385] datetime is not checked where the format of the time proposal may be set: %s',
+	async code => {
+		expect((await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } })).violations).toStrictEqual(
+			[],
+		);
+	},
+);
+
+test.each([
+	['<time datetime="garbage" format="">t</time>', 34, ''],
+	['<time datetime="garbage" format="x">t</time>', 34, 'x'],
+])(
+	'[no-invalid-attr-value-386] only an invalid format is reported, not the datetime that it would read: %s',
+	async (html, col, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message: FORMAT_MESSAGE, raw },
+		]);
+	},
+);
