@@ -349,25 +349,25 @@ describe('1.2', () => {
 		});
 	});
 
-	test('overwrite aria-attr', () => {
+	test('the checked attribute is exposed over aria-checked="false" (HTML-AAM)', () => {
 		expect(c('<input type="checkbox" checked aria-checked="false">', '1.2')['aria-checked']).toStrictEqual({
 			name: 'aria-checked',
-			value: 'false',
+			value: 'true',
 			deprecated: false,
 			required: true,
 			satisfiedByElement: true,
-			from: 'aria-attr',
+			from: 'html-attr',
 		});
 	});
 
-	test('overwrite aria-attr', () => {
+	test('the checked attribute is exposed over aria-checked="mixed" (HTML-AAM)', () => {
 		expect(c('<input type="checkbox" checked aria-checked="mixed">', '1.2')['aria-checked']).toStrictEqual({
 			name: 'aria-checked',
-			value: 'mixed',
+			value: 'true',
 			deprecated: false,
 			required: true,
 			satisfiedByElement: true,
-			from: 'aria-attr',
+			from: 'html-attr',
 		});
 	});
 });
@@ -745,25 +745,25 @@ describe('1.3', () => {
 		});
 	});
 
-	test('overwrite aria-attr', () => {
+	test('the checked attribute is exposed over aria-checked="false" (HTML-AAM)', () => {
 		expect(c('<input type="checkbox" checked aria-checked="false">', '1.3')['aria-checked']).toStrictEqual({
 			name: 'aria-checked',
-			value: 'false',
+			value: 'true',
 			deprecated: false,
 			required: true,
 			satisfiedByElement: true,
-			from: 'aria-attr',
+			from: 'html-attr',
 		});
 	});
 
-	test('overwrite aria-attr', () => {
+	test('the checked attribute is exposed over aria-checked="mixed" (HTML-AAM)', () => {
 		expect(c('<input type="checkbox" checked aria-checked="mixed">', '1.3')['aria-checked']).toStrictEqual({
 			name: 'aria-checked',
-			value: 'mixed',
+			value: 'true',
 			deprecated: false,
 			required: true,
 			satisfiedByElement: true,
-			from: 'aria-attr',
+			from: 'html-attr',
 		});
 	});
 });
@@ -967,5 +967,26 @@ describe('a required property that the element satisfies itself', () => {
 	] as const)('%s: %s', (html, name, expected) => {
 		const prop = c(html, '1.3')[name];
 		expect({ required: prop?.required, satisfiedByElement: prop?.satisfiedByElement }).toStrictEqual(expected);
+	});
+});
+
+describe('the HTML attributes that HTML-AAM exposes over the aria-* attribute', () => {
+	test.each([
+		['<input type="checkbox" checked aria-checked="false">', 'aria-checked', 'true', 'html-attr'],
+		['<input type="radio" checked aria-checked="false">', 'aria-checked', 'true', 'html-attr'],
+		['<button disabled aria-disabled="false"></button>', 'aria-disabled', 'true', 'html-attr'],
+		['<input readonly aria-readonly="false">', 'aria-readonly', 'true', 'html-attr'],
+		['<input required aria-required="false">', 'aria-required', 'true', 'html-attr'],
+		['<input placeholder="a" aria-placeholder="b">', 'aria-placeholder', 'a', 'html-attr'],
+		// An empty placeholder: HTML-AAM exposes aria-placeholder
+		['<input placeholder="" aria-placeholder="b">', 'aria-placeholder', 'b', 'aria-attr'],
+		// Not an attribute of the element: the aria-* attribute stands
+		['<div role="checkbox" checked aria-checked="false"></div>', 'aria-checked', 'false', 'aria-attr'],
+		['<div role="button" disabled aria-disabled="false"></div>', 'aria-disabled', 'false', 'aria-attr'],
+		// `checked` of a text input does not apply (its condition)
+		['<input role="checkbox" checked aria-checked="false">', 'aria-checked', 'false', 'aria-attr'],
+	])('%s: %s', (html, name, value, from) => {
+		const prop = c(html, '1.3')[name];
+		expect({ value: prop?.value, from: prop?.from }).toStrictEqual({ value, from });
 	});
 });

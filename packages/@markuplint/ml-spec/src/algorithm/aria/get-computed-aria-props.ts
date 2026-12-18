@@ -1,4 +1,7 @@
-import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
+import type { ARIAProperty, ARIAVersion, MLMLSpec } from '../../types/index.js';
+import type { NamespaceURI } from '@markuplint/ml-ast';
+
+import { getAttrSpecs } from '../../utils/get-attr-specs-spec.js';
 
 import { ariaSpecs as _ariaSpecs } from './aria-specs.js';
 
@@ -39,8 +42,9 @@ type ARIAPropReferenceType = 'default' | 'html-attr' | 'aria-attr';
 
 /**
  * Computes the resolved ARIA properties for an element based on its computed role.
- * Resolves property values by checking explicit `aria-*` attributes first,
- * then equivalent HTML attributes, and finally falling back to spec-defined defaults.
+ * Resolves property values by checking the equivalent HTML attributes that HTML-AAM exposes over the `aria-*` attribute
+ * (`HTML_OVER_ARIA`), then explicit `aria-*` attributes, then the other equivalent HTML attributes,
+ * and finally falling back to spec-defined defaults.
  * `required` and `satisfiedByElement` come from `getARIARequiredStates`, the resolution
  * that the rules share.
  *
@@ -76,6 +80,18 @@ export function getComputedAriaProps(
 		const requiredState = requiredStates.get(ownedProp.name)?.satisfiedByElement
 			? { required, satisfiedByElement: true as const }
 			: { required };
+
+		const overAria = HTML_OVER_ARIA.has(spec.name) ? equivalentOverAria(specs, el, spec) : null;
+		if (overAria != null) {
+			props[ownedProp.name] = {
+				name: ownedProp.name,
+				value: overAria,
+				deprecated: !!spec.deprecated,
+				...requiredState,
+				from: 'html-attr',
+			};
+			continue;
+		}
 
 		if (el.hasAttribute(spec.name)) {
 			const attrValue = el.getAttribute(spec.name);
@@ -127,4 +143,73 @@ export function getComputedAriaProps(
 	}
 
 	return props;
+}
+
+/**
+ * The states whose HTML attribute HTML-AAM exposes over the `aria-*` attribute when the element has both:
+ *
+ * > If an input element in the checkbox or radio state includes both the checked attribute and the aria-checked
+ * > attribute with a valid value, User Agents MUST expose only the checked attribute value.
+ *
+ * > If the element has both the disabled attribute and the aria-disabled attribute with a valid value, User Agents MUST
+ * > expose only the disabled attribute value.
+ *
+ * > If the element includes both the readonly attribute and the aria-readonly attribute with a valid value, User Agents
+ * > MUST expose only the readonly attribute value.
+ *
+ * > If the element includes both the required attribute and the aria-required attribute with a valid value, User
+ * > Agents MUST expose only the required attribute value.
+ *
+ * > When the placeholder and aria-placeholder attributes are both present, and the placeholder attribute's value is
+ * > non-empty, user agents MUST expose the value of the placeholder attribute, and ignore aria-placeholder.
+ *
+ * The other equivalents (`colspan`, `hidden`, `max`, `min`, `rowspan`) have no such passage, and the `aria-*`
+ * attribute is read first for them.
+ *
+ * @see https://w3c.github.io/html-aam/#att-checked
+ * @see https://w3c.github.io/html-aam/#att-disabled
+ * @see https://w3c.github.io/html-aam/#att-readonly
+ * @see https://w3c.github.io/html-aam/#att-required
+ * @see https://w3c.github.io/html-aam/#att-placeholder
+ */
+const HTML_OVER_ARIA: ReadonlySet<string> = new Set([
+	'aria-checked',
+	'aria-disabled',
+	'aria-readonly',
+	'aria-required',
+	'aria-placeholder',
+]);
+
+/**
+ * The value that the HTML attribute equivalent to the state gives when HTML-AAM exposes it over the `aria-*`
+ * attribute: only where the element has the attribute as one of its own (its condition holding: `checked` of a
+ * checkbox or radio, `disabled` of a form control), and a `placeholder` that is not empty.
+ *
+ * @param specs - The full markup language specification
+ * @param el - The element
+ * @param spec - The state
+ * @returns The value, or `null` if the attribute does not give it over the `aria-*` attribute
+ */
+function equivalentOverAria(
+	specs: MLMLSpec,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	spec: ARIAProperty,
+): string | null {
+	const equivalent = spec.equivalentHtmlAttrs?.find(attr => !attr.condition);
+	if (!equivalent || !el.hasAttribute(equivalent.htmlAttrName)) {
+		return null;
+	}
+	const attrSpec = getAttrSpecs(el.localName, el.namespaceURI as NamespaceURI | null, specs)?.find(
+		attr => attr.name === equivalent.htmlAttrName,
+	);
+	if (!attrSpec) {
+		return null;
+	}
+	const conditions = attrSpec.condition == null ? [] : [attrSpec.condition].flat();
+	if (conditions.length > 0 && !conditions.some(condition => el.matches(condition))) {
+		return null;
+	}
+	const value = equivalent.value ?? el.getAttribute(equivalent.htmlAttrName);
+	return value == null || value === '' ? null : value;
 }
