@@ -1,6 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { getElementByIdInTree } from '../helpers.js';
+import { getElementByIdInTree, resolveForwardedReference } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -60,7 +60,12 @@ export default createRule<boolean, null>({
 			// here, leave that diagnostic to the dedicated rule and stay silent.
 			if (!target) return;
 
-			if (!target.mayMatch(LABELABLE_SELECTOR)) {
+			// A shadow root with a reference target forwards the reference to an element in it: that element is the one whose
+			// kind matters, and where the markup does not tell it there is nothing to report
+			const resolved = resolveForwardedReference(target);
+			if (!resolved) return;
+
+			if (!resolved.mayMatch(LABELABLE_SELECTOR)) {
 				report({
 					scope: forAttr,
 					line: forAttr.valueNode?.startLine,

@@ -3,7 +3,12 @@ import type { Attr, ChildNode, Element, RuleConfigValue } from '@markuplint/ml-c
 import type { ARIAVersion, Attribute, MLMLSpec } from '@markuplint/ml-spec';
 import type { WritableDeep } from 'type-fest';
 
-import { expandConditionalBlocks, getDOMValue, hasUnknownContent } from '@markuplint/ml-core';
+import {
+	expandConditionalBlocks,
+	getDOMValue,
+	getReferenceForwardingHosts,
+	hasUnknownContent,
+} from '@markuplint/ml-core';
 import {
 	getComputedRole,
 	getOwningParentElement,
@@ -38,6 +43,56 @@ export function getElementByIdInTree<T extends RuleConfigValue, O extends PlainD
 	const root = el.getRootNode();
 	if (root.is(root.DOCUMENT_NODE) || root.is(root.DOCUMENT_FRAGMENT_NODE)) {
 		return root.getElementById(reference);
+	}
+	return null;
+}
+
+/**
+ * The element that a reference to the element resolves to. When the `template` that declares the element's shadow root
+ * has a `shadowrootreferencetarget`, the reference is forwarded to the element of the shadow root that the value names,
+ * and on to that element's own reference target if it has one (a proposal of the HTML Standard, whatwg/html#10995).
+ * What the reference means is then the kind of that element, not the host's (the `label` of `<label for>` labels the
+ * `input` in the shadow root).
+ *
+ * An empty `shadowrootreferencetarget` finds no element (the proposal's reference target is then null), so the element
+ * is its own target there.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - The referenced element
+ * @returns `el` when its shadow root has no reference target; the element it is forwarded to; or `null` when it is
+ *   forwarded and the markup does not tell where (a dynamic value, an ID that no element of the shadow root has, a
+ *   `template` that may attach the shadow root)
+ * @see https://github.com/whatwg/html/pull/10995
+ */
+export function resolveForwardedReference<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+): Element<T, O> | null {
+	let current = el;
+	// A chain ends at the first element without a reference target; a bound keeps a cycle of IDs from looping
+	for (let depth = 0; depth < 32; depth++) {
+		const shadowRoot = current.declarativeShadowRoot;
+		if (!shadowRoot) {
+			// A `template` that asks for a reference target but whose shadow root is not known to attach (its
+			// `shadowrootmode` is known only when it is rendered) may forward the reference
+			const undecided = [...current.childNodes].some(
+				child =>
+					child.is(child.ELEMENT_NODE) &&
+					child.hasAttribute('shadowrootreferencetarget') &&
+					child.declarativeShadowRootAttachment === 'unknown',
+			);
+			return undecided ? null : current;
+		}
+		if (!shadowRoot.mayHaveReferenceTarget) {
+			return current;
+		}
+		const id = shadowRoot.referenceTarget;
+		const next = id === null ? null : shadowRoot.getElementById(id);
+		if (!next) {
+			return null;
+		}
+		current = next;
 	}
 	return null;
 }
@@ -843,6 +898,22 @@ export function getOwnedLabel<V extends RuleConfigValue, O extends PlainData>(
 				querySelectorAllInTree(el, 'label[for]').find(
 					label => getDOMValue(label.getAttributeNode('for')) === id,
 				) ?? null;
+		}
+	}
+
+	// A label of a host whose shadow root forwards its references to the element labels it too (whatwg/html#10995)
+	if (!ownedLabel) {
+		for (const host of getReferenceForwardingHosts(el)) {
+			const hostId = getDOMValue(host.getAttributeNode('id'));
+			ownedLabel =
+				(hostId &&
+					querySelectorAllInTree(host, 'label[for]').find(
+						label => getDOMValue(label.getAttributeNode('for')) === hostId,
+					)) ||
+				null;
+			if (ownedLabel) {
+				break;
+			}
 		}
 	}
 
