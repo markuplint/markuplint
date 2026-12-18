@@ -139,6 +139,13 @@ export const INDEX_EXCEPTIONS: readonly IndexException[] = [
 		attribute: 'langfallback',
 		source: 'https://github.com/whatwg/proposal-dom-localization#link-attributes',
 	},
+	// HTML-in-Canvas (#5173)
+	{
+		element: 'canvas',
+		attribute: 'onelementgeometryupdate',
+		source: 'https://github.com/WICG/html-in-canvas#idl-changes',
+	},
+	{ element: 'canvas', attribute: 'onpaint', source: 'https://github.com/WICG/html-in-canvas#idl-changes' },
 	// Declarative Overscroll Actions (#5162)
 	{ attribute: 'overscrollarea', source: 'https://open-ui.org/components/overscroll-actions.explainer/' },
 	{ attribute: 'overscrollcontainer', source: 'https://open-ui.org/components/overscroll-actions.explainer/' },

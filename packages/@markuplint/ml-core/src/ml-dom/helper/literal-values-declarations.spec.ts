@@ -130,6 +130,7 @@ describe('the names that the specs type as Boolean are the ones that the tables 
 		'disabled',
 		'disablepictureinpicture',
 		'disableremoteplayback',
+		'drawable',
 		'focusgroupstart',
 		'formnovalidate',
 		'headingreset',

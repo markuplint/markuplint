@@ -4945,3 +4945,52 @@ test('[permitted-contents-327] a messages link of DOM Localization is no body-ok
 		},
 	]);
 });
+
+test.each([
+	'<canvas content="drawable"><form drawable><label for="name">name:</label> <input id="name"></form></canvas>',
+	'<canvas content="DRAWABLE"><form drawable><label for="name">name:</label> <input id="name"></form></canvas>',
+])('[permitted-contents-328] canvas[content=drawable] of HTML-in-Canvas takes interactive content: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<canvas><form drawable><label for="name">name:</label> <input id="name"></form></canvas>', 56],
+	['<canvas content="fallback"><form drawable><label for="name">name:</label> <input id="name"></form></canvas>', 75],
+	['<canvas content="x"><form drawable><label for="name">name:</label> <input id="name"></form></canvas>', 68],
+])(
+	'[permitted-contents-329] a canvas whose content is not drawable takes no interactive content: %s',
+	async (html, col) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message:
+					'The "canvas" element is a transparent model but also disallows the "input" element in this context',
+				raw: '<input id="name">',
+			},
+		]);
+	},
+);
+
+test.each([
+	[
+		'<span><canvas content="drawable"><div>x</div></canvas></span>',
+		34,
+		'The "div" element is not allowed in the "span" element through the transparent model in this context',
+		'<div>',
+	],
+	[
+		'<a href="#"><canvas content="drawable"><button>b</button></canvas></a>',
+		40,
+		'The "a" element is a transparent model but also disallows the "button" element in this context',
+		'<button>',
+	],
+])(
+	'[permitted-contents-330] a drawable canvas still takes the model of its parent through its transparency: %s',
+	async (html, col, message, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);

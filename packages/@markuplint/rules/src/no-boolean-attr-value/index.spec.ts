@@ -261,3 +261,15 @@ test('[no-boolean-attr-value-025] a prop of a component that its `as` attribute 
 		(await mlRuleTest(rule, '<Input type="text" required="required" as="input" />', config)).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-boolean-attr-value-026] drawable of HTML-in-Canvas is a boolean attribute', async () => {
+	expect((await mlRuleTest(rule, '<div drawable="drawable"></div>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 14,
+			message: 'The "drawable" attribute is a boolean attribute. It doesn\'t need the value',
+			raw: '="drawable"',
+		},
+	]);
+});

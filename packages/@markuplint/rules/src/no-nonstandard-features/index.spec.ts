@@ -573,3 +573,17 @@ test('[no-nonstandard-features-037] a member of a non-standard family of names i
 	});
 	expect(ignored.violations).toStrictEqual([]);
 });
+
+test('[no-nonstandard-features-038] canvas[content] and drawable keep the non-standard flag of BCD; the event handlers of HTML-in-Canvas have none', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<canvas content="drawable" onpaint="draw()" onelementgeometryupdate="f()"><p drawable>x</p></canvas>',
+			)
+		).violations,
+	).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 9, message: 'The "content" attribute is non-standard', raw: 'content' },
+		{ severity: 'warning', line: 1, col: 78, message: 'The "drawable" attribute is non-standard', raw: 'drawable' },
+	]);
+});

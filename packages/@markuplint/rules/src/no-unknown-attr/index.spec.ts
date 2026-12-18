@@ -1753,3 +1753,36 @@ test('[no-unknown-attr-087] overscrollcontainer is unknown on an SVG element', a
 		},
 	]);
 });
+
+test.each([
+	'<canvas content="drawable" onpaint="draw()" onelementgeometryupdate="f()"><p drawable>x</p></canvas>',
+	'<div drawable></div>',
+])('[no-unknown-attr-088] the attributes of HTML-in-Canvas are known where it puts them: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<div onpaint="draw()"></div>', 'onpaint', 6, 'The "onpaint" attribute is disallowed. Did you mean "onplaying"?'],
+	[
+		'<div onelementgeometryupdate="f()"></div>',
+		'onelementgeometryupdate',
+		6,
+		'The "onelementgeometryupdate" attribute is disallowed',
+	],
+])(
+	'[no-unknown-attr-089] an event handler of HTML-in-Canvas is unknown on an element other than canvas: %s',
+	async (html, raw, col, message) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+test.each([
+	['<svg><rect drawable /></svg>', 12],
+	['<math><mi drawable>x</mi></math>', 11],
+])('[no-unknown-attr-090] drawable of HTML-in-Canvas is unknown on an SVG or MathML element: %s', async (html, col) => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col, message: 'The "drawable" attribute is disallowed', raw: 'drawable' },
+	]);
+});

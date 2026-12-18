@@ -252,6 +252,11 @@
 					"type": "NoEmptyAny",
 					"experimental": true
 				},
+				"drawable": {
+					"type": "Boolean",
+					"nonStandard": true,
+					"experimental": true
+				},
 				"msg": {
 					"type": "Any",
 					"experimental": true
@@ -296,10 +301,6 @@
 				"containertimingignore": {
 					"experimental": true,
 					"nonStandard": true
-				},
-				"drawable": {
-					"nonStandard": true,
-					"experimental": true
 				}
 			},
 			"#GlobalEventAttrs": {
@@ -48983,6 +48984,16 @@
 					{
 						"transparent": ":not(:model(interactive):not(a, img[usemap], button, input:is([type='checkbox' i], [type='radio' i], [type='submit' i], [type='reset' i], [type='button' i], [type='image' i]), select:is([multiple], :display-size(> 1))), :has(:model(interactive):not(a, img[usemap], button, input:is([type='checkbox' i], [type='radio' i], [type='submit' i], [type='reset' i], [type='button' i], [type='image' i]), select:is([multiple], :display-size(> 1)))))"
 					}
+				],
+				"conditional": [
+					{
+						"condition": "[content='drawable' i]",
+						"contents": [
+							{
+								"transparent": "*"
+							}
+						]
+					}
 				]
 			},
 			"aria": {
@@ -48997,6 +49008,11 @@
 			},
 			"attributes": {
 				"content": {
+					"type": {
+						"enum": ["fallback", "drawable"],
+						"invalidValueDefault": "fallback",
+						"missingValueDefault": "fallback"
+					},
 					"nonStandard": true,
 					"experimental": true
 				},
@@ -49006,6 +49022,14 @@
 				"moz-opaque": {
 					"nonStandard": true,
 					"deprecated": true
+				},
+				"onelementgeometryupdate": {
+					"type": "FunctionBody",
+					"experimental": true
+				},
+				"onpaint": {
+					"type": "FunctionBody",
+					"experimental": true
 				},
 				"width": {
 					"defaultValue": "300"

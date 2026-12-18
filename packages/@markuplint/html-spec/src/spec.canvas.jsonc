@@ -15,6 +15,22 @@
 				// as an attribute selector cannot parse `size` as the HTML Standard does.
 				"transparent": ":not(:model(interactive):not(a, img[usemap], button, input:is([type='checkbox' i], [type='radio' i], [type='submit' i], [type='reset' i], [type='button' i], [type='image' i]), select:is([multiple], :display-size(> 1))), :has(:model(interactive):not(a, img[usemap], button, input:is([type='checkbox' i], [type='radio' i], [type='submit' i], [type='reset' i], [type='button' i], [type='image' i]), select:is([multiple], :display-size(> 1)))))"
 			}
+		],
+		"conditional": [
+			{
+				// HTML-in-Canvas (#5173): both examples of the explainer put a form with a label and a text input in a
+				// canvas whose content is drawable, so the interactive content that the model above excludes is taken
+				// there. Nothing else of the model is defined, so the canvas stays transparent, and a descendant need not
+				// be drawable.
+				// https://github.com/WICG/html-in-canvas#basic-example
+				// https://github.com/WICG/html-in-canvas#offscreencanvas-example
+				"condition": "[content='drawable' i]",
+				"contents": [
+					{
+						"transparent": "*"
+					}
+				]
+			}
 		]
 	},
 	"globalAttrs": {
@@ -24,9 +40,34 @@
 		"#HTMLEmbededAndMediaContentAttrs": ["height", "width"]
 	},
 	"attributes": {
+		// HTML-in-Canvas, a proposal that #5173 follows (`UPSTREAM_TRACKING`): `drawable` lays the descendants out for the
+		// canvas to draw them, `fallback` (the default, and the value of a missing or invalid attribute by the IDL's
+		// Reflect defaults) keeps them as fallback content. BCD flags it experimental and off the standards track.
+		// https://github.com/WICG/html-in-canvas#1-the-canvas-content-attribute
+		"content": {
+			"type": {
+				"enum": ["fallback", "drawable"],
+				"invalidValueDefault": "fallback",
+				"missingValueDefault": "fallback"
+			}
+		},
 		// https://html.spec.whatwg.org/multipage/canvas.html#attr-canvas-height
 		"height": {
 			"defaultValue": "150"
+		},
+		// The handler of the elementgeometryupdate event of HTML-in-Canvas (#5173), an IDL attribute of
+		// HTMLCanvasElement in the explainer; BCD has no content attribute for it, so it is experimental by hand.
+		// https://github.com/WICG/html-in-canvas#idl-changes
+		"onelementgeometryupdate": {
+			"type": "FunctionBody",
+			"experimental": true
+		},
+		// The handler of the paint event of HTML-in-Canvas (#5173), an IDL attribute of HTMLCanvasElement in the
+		// explainer; BCD has no content attribute for it, so it is experimental by hand.
+		// https://github.com/WICG/html-in-canvas#idl-changes
+		"onpaint": {
+			"type": "FunctionBody",
+			"experimental": true
 		},
 		// https://html.spec.whatwg.org/multipage/canvas.html#attr-canvas-width
 		"width": {

@@ -76,10 +76,15 @@
 {"col":9,"line":27,"message":"The \"ontrack\" attribute is disallowed","raw":"ontrack=\"\"","ruleId":"no-event-handler-attr","severity":"warning"}
 {"col":9,"line":28,"message":"The \"content\" attribute is experimental","raw":"content","ruleId":"no-experimental-features","severity":"warning"}
 {"col":9,"line":28,"message":"The \"content\" attribute is non-standard","raw":"content","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":18,"line":28,"message":"The \"content\" attribute expects either \"fallback\", \"drawable\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":28,"line":28,"message":"It includes unexpected characters. The \"height\" attribute expects non-negative integer","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":30,"line":28,"message":"The \"moz-opaque\" attribute is deprecated","raw":"moz-opaque","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":30,"line":28,"message":"The \"moz-opaque\" attribute is non-standard","raw":"moz-opaque","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":51,"line":28,"message":"It includes unexpected characters. The \"width\" attribute expects non-negative integer","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":44,"line":28,"message":"The \"onelementgeometryupdate\" attribute is disallowed","raw":"onelementgeometryupdate=\"\"","ruleId":"no-event-handler-attr","severity":"warning"}
+{"col":44,"line":28,"message":"The \"onelementgeometryupdate\" attribute is experimental","raw":"onelementgeometryupdate","ruleId":"no-experimental-features","severity":"warning"}
+{"col":71,"line":28,"message":"The \"onpaint\" attribute is disallowed","raw":"onpaint=\"\"","ruleId":"no-event-handler-attr","severity":"warning"}
+{"col":71,"line":28,"message":"The \"onpaint\" attribute is experimental","raw":"onpaint","ruleId":"no-experimental-features","severity":"warning"}
+{"col":89,"line":28,"message":"It includes unexpected characters. The \"width\" attribute expects non-negative integer","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":17,"line":29,"message":"The \"align\" attribute is obsolete","raw":"align","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":1,"line":30,"message":"The \"center\" element is obsolete","raw":"<center>","ruleId":"no-obsolete-element","severity":"error"}
 {"col":1,"line":31,"message":"The element should not empty","raw":"<cite>","ruleId":"no-empty-palpable-content","severity":"warning"}

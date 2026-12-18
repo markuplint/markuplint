@@ -307,6 +307,14 @@
 		"elementtiming": {
 			"type": "NoEmptyAny"
 		},
+		// HTML-in-Canvas, a proposal that #5173 follows (`UPSTREAM_TRACKING`): an element whose rendering a canvas draws.
+		// The explainer puts it on canvas descendant elements and writes it without a value; where it is placed is the
+		// structure of a strawman and is not checked. BCD flags it experimental
+		// and off the standards track, which the generator takes (Data precedence in this package's CLAUDE.md).
+		// https://github.com/WICG/html-in-canvas#2-the-drawable-attribute
+		"drawable": {
+			"type": "Boolean"
+		},
 		// DOM Localization, a proposal that #5161 follows (`UPSTREAM_TRACKING`): the message identifier of the element. The
 		// explainer leaves the syntax of an identifier to the message resource format, a strawman, so any value is taken,
 		// and the names may be namespaced. Experimental while BCD lacks it.
