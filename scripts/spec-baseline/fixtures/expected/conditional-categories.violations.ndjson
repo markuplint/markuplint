@@ -78,5 +78,6 @@
 {"col":3,"line":97,"message":"The child element requires the \"listitem\" role. Or, require aria-busy=\"true\"","raw":"<ul>","ruleId":"require-owned-elements","severity":"error"}
 {"col":3,"line":98,"message":"The element should not empty","raw":"<table>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":3,"line":98,"message":"The child element requires the roles: \"caption\", \"row\", \"rowgroup > row\". Or, require aria-busy=\"true\"","raw":"<table>","ruleId":"require-owned-elements","severity":"error"}
+{"col":30,"line":100,"message":"It is the default value","raw":"rect","ruleId":"no-default-value","severity":"warning"}
 {"col":59,"line":100,"message":"Missing \"x\" ID","raw":"#x","ruleId":"no-broken-fragment-link","severity":"warning"}
 {"col":63,"line":100,"message":"\"alt\" should be before \"shape\"","raw":"alt","ruleId":"attr-order","severity":"warning"}

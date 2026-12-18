@@ -1,3 +1,4 @@
+{"col":37,"line":9,"message":"It is the default value","raw":"get","ruleId":"no-default-value","severity":"warning"}
 {"col":118,"line":9,"message":"\"accept-charset\" should be before \"id\"","raw":"accept-charset","ruleId":"attr-order","severity":"warning"}
 {"col":33,"line":12,"message":"It is the default value","raw":"text","ruleId":"no-default-value","severity":"warning"}
 {"col":16,"line":13,"message":"Missing \"missing\" ID","raw":"missing","ruleId":"no-refer-to-non-existent-id","severity":"error"}

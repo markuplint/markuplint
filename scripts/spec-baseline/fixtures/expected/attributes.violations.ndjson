@@ -103,6 +103,7 @@
 {"col":49,"line":47,"message":"It includes unexpected characters. The \"height\" attribute expects non-negative integer","raw":"10px","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":20,"line":48,"message":"\"alt\" should be before \"src\"","raw":"alt","ruleId":"attr-order","severity":"warning"}
 {"col":36,"line":48,"message":"The \"srcset\" attribute requires width descriptors when the \"sizes\" attribute is present","raw":"b.png 2x","ruleId":"no-unpaired-srcset-sizes","severity":"error"}
+{"col":69,"line":48,"message":"It is the default value","raw":"eager","ruleId":"no-default-value","severity":"warning"}
 {"col":126,"line":48,"message":"The \"crossorigin\" attribute expects either \"\", \"anonymous\", \"use-credentials\"","raw":"x","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":20,"line":49,"message":"\"alt\" should be before \"src\"","raw":"alt","ruleId":"attr-order","severity":"warning"}
 {"col":36,"line":49,"message":"The \"srcset\" attribute is duplicated. It expects the unique pixel density descriptor format (https://html.spec.whatwg.org/multipage/images.html#srcset-attributes)","raw":"b.png 2x, c.png 2x","ruleId":"no-invalid-attr-value","severity":"error"}
