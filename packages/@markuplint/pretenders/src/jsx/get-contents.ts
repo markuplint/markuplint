@@ -9,9 +9,9 @@ import { uriToPretenderNamespace } from '@markuplint/ml-config';
 import type { NamespaceSubject } from '@markuplint/parser-utils';
 import { getNamespaceBelow } from '@markuplint/parser-utils';
 import * as ts from 'typescript/ast';
-import { forEachChild } from '../ts-ast.js';
 
 import { isTrivialContents, resolveTextEntries } from '../contents.js';
+import { forEachChild } from '../ts-ast.js';
 
 import { getAttributes, toPretenderAttrs } from './get-attributes.js';
 

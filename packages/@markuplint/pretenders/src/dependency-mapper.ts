@@ -7,11 +7,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { isFatalError } from '@markuplint/shared';
-import { parseSource, TsApiError } from './ts-api.js';
 
 import { composeIdentity, isElementUnknown } from './compose-identity.js';
 import { DEFAULT_LOCAL_NAME, getExportTable } from './export-table.js';
 import { scriptKindForPath } from './import-resolver/analyze-jsx-imports.js';
+import { parseSource, TsApiError } from './ts-api.js';
 import {
 	isComponentBinding,
 	isVueFile,

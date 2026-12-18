@@ -5,6 +5,7 @@ import {
 	clearTsSourceFileCache,
 	closeTsApi,
 	hasSyntaxError,
+	offTsApiClose,
 	onTsApiClose,
 	parseSource,
 	peekTsApi,
@@ -69,27 +70,28 @@ describe('hasSyntaxError', () => {
 });
 
 describe('withVirtualSources', () => {
-	test('restores the previous sources when the callback returns', () => {
-		const outer = new Map([['/virtual/outer.ts', 'outer']]);
-		const inner = new Map([['/virtual/inner.ts', 'inner']]);
-		const seen: string[] = [];
-		withVirtualSources(outer, () => {
-			withVirtualSources(inner, () => {
-				seen.push('inner');
-			});
-			seen.push('outer');
+	// The compiler reads a config file through the same callbacks as the sources of a program.
+	const file = '/virtual/tsconfig.json';
+	const read = () => tsApi().readConfigFile(file);
+
+	test('has the compiler read the sources in place of the files, and restores the previous ones when the callback returns', () => {
+		const outer = new Map([[file, '{ "outer": true }']]);
+		const inner = new Map([[file, '{ "inner": true }']]);
+		const seen = withVirtualSources(outer, () => {
+			const innerRead = withVirtualSources(inner, read);
+			return [innerRead.config, read().config];
 		});
-		expect(seen).toStrictEqual(['inner', 'outer']);
+		expect(seen).toStrictEqual([{ inner: true }, { outer: true }]);
+		expect(read().error).toBeDefined();
 	});
 
 	test('restores the previous sources when the callback throws', () => {
 		expect(() =>
-			withVirtualSources(new Map(), () => {
+			withVirtualSources(new Map([[file, '{ "gone": true }']]), () => {
 				throw new Error('boom');
 			}),
 		).toThrow('boom');
-		// A source of a program is not found once the sources are gone, but a later call still works.
-		expect(parseSource('a.ts', 'const a = 1;').statements).toHaveLength(1);
+		expect(read().error).toBeDefined();
 	});
 
 	test('returns what the callback returns', () => {
@@ -139,6 +141,23 @@ describe('the lifecycle of the API', () => {
 		}).not.toThrow();
 	});
 
+	test('stops the process even when a listener throws', () => {
+		const listener = () => {
+			throw new Error('a listener failed');
+		};
+		onTsApiClose(listener);
+		const running = tsApi();
+		try {
+			expect(() => {
+				closeTsApi();
+			}).toThrow('a listener failed');
+		} finally {
+			offTsApiClose(listener);
+		}
+		expect(peekTsApi()).toBeNull();
+		expect(() => running.parseConfigFileTextToJson('a.json', '{}')).toThrow();
+	});
+
 	test('tells the listeners when a running instance is closed, and not when there is none', () => {
 		const listener = vi.fn();
 		onTsApiClose(listener);
@@ -148,6 +167,7 @@ describe('the lifecycle of the API', () => {
 		tsApi();
 		closeTsApi();
 		expect(listener).toHaveBeenCalledTimes(1);
+		offTsApiClose(listener);
 	});
 });
 
@@ -157,27 +177,52 @@ describe('a failure of the compiler process', () => {
 		closeTsApi();
 	});
 
-	function breakApi() {
+	/**
+	 * Makes `createSourceFile` throw. With `dies`, the process stops first, as when it has gone under the
+	 * call; without, the process still answers, as when it returns an error for the call.
+	 */
+	function breakApi({ dies = true } = {}) {
+		const running = tsApi();
+		const fail = () => {
+			if (dies) {
+				running.close();
+			}
+			throw new Error('spawn failed');
+		};
 		// `createSourceFile` is a getter that returns the function; typed as a plain property so that `spyOn` takes it.
-		vi.spyOn(tsApi() as unknown as { createSourceFile: string }, 'createSourceFile', 'get').mockReturnValue(
-			Object.assign(
-				() => {
-					throw new Error('spawn failed');
-				},
-				{
-					gen: () => {
-						throw new Error('spawn failed');
-					},
-				},
-			) as never,
+		vi.spyOn(running as unknown as { createSourceFile: string }, 'createSourceFile', 'get').mockReturnValue(
+			Object.assign(fail, { gen: fail }) as never,
 		);
 	}
 
-	test('is a TsApiError that names the cause and the platform package', () => {
+	test('is not an error that the process returns for one call: that is raised as it is, and the process is kept', () => {
+		breakApi({ dies: false });
+		const running = peekTsApi();
+		expect(() => parseSource('a.ts', 'const a = 1;')).toThrow(new Error('spawn failed'));
+		expect(() => parseSource('a.ts', 'const a = 1;')).not.toThrow(TsApiError);
+		expect(peekTsApi()).toBe(running);
+	});
+
+	test('is a TsApiError that names the cause, and that the next scan starts the process again', () => {
 		breakApi();
 		expect(() => parseSource('a.ts', 'const a = 1;')).toThrow(TsApiError);
 		breakApi();
-		expect(() => parseSource('a.ts', 'const a = 1;')).toThrow(/spawn failed.*@typescript\/typescript-<platform>/s);
+		expect(() => parseSource('a.ts', 'const a = 1;')).toThrow(/spawn failed.*next scan starts it again/s);
+	});
+
+	test('names the platform package only when the process could not be started', () => {
+		expect(new TsApiError(new Error('ENOENT'), true).message).toMatch(
+			/ENOENT.*@typescript\/typescript-<platform>/s,
+		);
+		expect(new TsApiError(new Error('closed')).message).not.toMatch('@typescript/typescript-<platform>');
+	});
+
+	test('is what a process that was closed under the API raises, and the next call starts a new one', () => {
+		const closed = tsApi();
+		closed.close();
+		expect(() => parseSource('a.ts', 'const a = 1;')).toThrow(TsApiError);
+		expect(peekTsApi()).toBeNull();
+		expect(parseSource('b.ts', 'const b = 2;').statements).toHaveLength(1);
 	});
 
 	test('drops the instance, so that the next call starts a new process and works', () => {

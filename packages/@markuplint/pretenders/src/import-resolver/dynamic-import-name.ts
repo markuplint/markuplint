@@ -46,6 +46,7 @@
 import type { ImportBinding } from './types.js';
 
 import * as ts from 'typescript/ast';
+
 import { forEachChild, isTypeOnlyImportClause } from '../ts-ast.js';
 
 /**

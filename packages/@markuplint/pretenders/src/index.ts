@@ -51,10 +51,10 @@
  * ## Caching
  *
  * - {@link clearPretenderCaches} — Clears the module-level caches that back import/export
- *   resolution (module resolution, tsconfig parsing, export tables, parsed JSX
- *   `SourceFile`s, auto-scan results) and what was settled about the parsers: one that
- *   was not installed is looked for again, as the parsers are the user's to install while
- *   the host runs. It also stops the TypeScript compiler process (`ts-api.ts`), which the
+ *   resolution (module resolution, tsconfig parsing, export tables, auto-scan results) and
+ *   what was settled about the parsers: one that was not installed is looked for again, as
+ *   the parsers are the user's to install while the host runs. It also stops the TypeScript
+ *   compiler process (`ts-api.ts`), with everything it holds, which the
  *   next scan starts again: each call costs one start of it, so a host should not call this
  *   more often than the contract below needs. A long-running host (watch mode, an editor
  *   extension) that re-resolves pretenders across file edits must call this after each
@@ -104,13 +104,11 @@ export function clearPretenderCaches() {
 	clearExportTableCache();
 	clearAutoScanCache();
 	clearScannerLoaderCaches();
-	try {
-		// These ask the compiler process, which may have died: the process is stopped whatever happens.
-		clearModuleResolutionCaches();
-		clearSourceFileCache();
-	} finally {
-		closeTsApi();
-	}
+	// Stopped first: what the process holds (module resolvers, parsed files) goes with it, so nothing
+	// is asked of a process that may have died, and clearing never throws for one.
+	closeTsApi();
+	clearModuleResolutionCaches();
+	clearSourceFileCache();
 }
 
 // Companion Module pattern types

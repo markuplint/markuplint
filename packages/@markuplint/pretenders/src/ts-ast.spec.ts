@@ -1,9 +1,9 @@
 import type { Node } from 'typescript/ast';
 
 import { SyntaxKind } from 'typescript/ast';
-import { describe, expect, test } from 'vitest';
+import { afterAll, describe, expect, test } from 'vitest';
 
-import { parseSource } from './ts-api.js';
+import { closeTsApi, parseSource } from './ts-api.js';
 import { forEachChild, isTypeOnlyImportClause } from './ts-ast.js';
 
 /** The first node of the source, in a walk of the tree, that `predicate` accepts. */
@@ -12,12 +12,19 @@ function find(source: string, predicate: (node: Node) => boolean, fileName = 'a.
 	return walk(parseSource(fileName, source));
 }
 
+afterAll(() => {
+	closeTsApi();
+});
+
 const named = (kind: SyntaxKind) => (node: Node) => node.kind === kind;
 
 describe('isTypeOnlyImportClause', () => {
 	const clauseOf = (source: string) => {
 		const declaration = find(source, named(SyntaxKind.ImportDeclaration));
-		return declaration && 'importClause' in declaration
+		if (!declaration) {
+			throw new Error(`no import declaration in: ${source}`);
+		}
+		return 'importClause' in declaration
 			? (declaration.importClause as Parameters<typeof isTypeOnlyImportClause>[0])
 			: undefined;
 	};

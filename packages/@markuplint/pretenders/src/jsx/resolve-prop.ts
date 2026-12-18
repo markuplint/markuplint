@@ -1,6 +1,7 @@
 import type { Expression, Node, ObjectBindingPattern, SignatureDeclaration } from 'typescript/ast';
 
 import * as ts from 'typescript/ast';
+
 import { forEachChild } from '../ts-ast.js';
 
 import { skipWrappers } from './collect-roots.js';

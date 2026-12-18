@@ -20,6 +20,7 @@ import type { ImportBinding } from './types.js';
 import { isFatalError } from '@markuplint/shared';
 import { init, parse } from 'es-module-lexer';
 import * as ts from 'typescript/ast';
+
 import { hasSyntaxError, parseSource } from '../ts-api.js';
 
 import { collectImportBindings } from './analyze-jsx-imports.js';
@@ -191,7 +192,9 @@ const EXTENSIONS: ReadonlyMap<ts.ScriptKind, string> = new Map([
 /**
  * The source parsed by the TypeScript parser, or `null` when it finds a syntax error in it. It runs
  * only for a source the lexer has rejected, which is the exception except for MDX, whose markdown
- * the lexer rejects whenever the file has any.
+ * the lexer rejects whenever the file has any. It asks the compiler process twice, as the API has no
+ * call that returns both the syntactic diagnostics and the tree: `transpileModule` for the
+ * diagnostics, then `createSourceFile`.
  */
 function parseWithoutSyntaxError(source: string, scriptKind: ts.ScriptKind): ts.SourceFile | null {
 	const fileName = `script${EXTENSIONS.get(scriptKind) ?? '.ts'}`;

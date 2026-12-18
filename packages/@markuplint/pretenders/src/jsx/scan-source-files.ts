@@ -5,8 +5,8 @@
  * files they import (`noResolve` stops that), and its source files are read from it. Each scan
  * creates a new program, which reads every file as it is at that moment, so a changed file (an
  * editor's dirty buffer included, passed as in-memory content) is always seen: there is no cache
- * of ours that could go stale, and none is relied on to be kept by the compiler. The compiler's
- * parsed source files can be dropped with {@link clearSourceFileCache}.
+ * of ours that could go stale, and none is relied on to be kept by the API. The source files the
+ * API keeps can be dropped with {@link clearSourceFileCache}.
  */
 
 import type { SourceFile } from 'typescript/ast';
@@ -15,8 +15,9 @@ import type { RawCompilerOptions } from 'typescript/proto';
 import { callTsApi, clearTsSourceFileCache, withVirtualSources } from '../ts-api.js';
 
 /**
- * Drops the parsed source files that the compiler keeps between scans, to release their memory
- * between long-running scan batches. A scan reads every file anew whether or not this was called.
+ * Drops the source files that the API keeps on this side (`clearSourceFileCache` of its `API`), to
+ * release their memory between long-running scan batches. A scan reads every file anew whether or
+ * not this was called.
  */
 export function clearSourceFileCache() {
 	clearTsSourceFileCache();

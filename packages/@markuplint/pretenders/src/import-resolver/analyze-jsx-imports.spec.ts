@@ -1,13 +1,17 @@
-import { describe, test, expect } from 'vitest';
+import { afterAll, describe, test, expect } from 'vitest';
 
 import * as ts from 'typescript/ast';
 
 import { collectImportBindings, scriptKindForJsxLang } from './analyze-jsx-imports.js';
-import { parseSource } from '../ts-api.js';
+import { closeTsApi, parseSource } from '../ts-api.js';
 
 function sourceFile(code: string) {
 	return parseSource('test.tsx', code, ts.ScriptKind.TSX);
 }
+
+afterAll(() => {
+	closeTsApi();
+});
 
 describe('scriptKindForJsxLang', () => {
 	test.each([

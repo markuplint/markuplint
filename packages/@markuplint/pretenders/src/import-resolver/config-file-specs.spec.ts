@@ -82,3 +82,23 @@ describe('matchesConfigFileSpecs', () => {
 		expect(matches('/project/src/APP.vue', { files: ['src/App.vue'] }, false)).toBe(true);
 	});
 });
+
+describe('matchesConfigFileSpecs on a path with a drive letter', () => {
+	const specs = (include: string, exclude: string[] = []) => ({ files: undefined, include: [include], exclude });
+
+	test('matches below the drive as below a POSIX root', () => {
+		expect(matchesConfigFileSpecs('C:/project/src/App.vue', specs('C:/project/src/**/*'), false)).toBe(true);
+		expect(matchesConfigFileSpecs('C:/project/other/App.vue', specs('C:/project/src/**/*'), false)).toBe(false);
+		expect(
+			matchesConfigFileSpecs(
+				'C:/project/src/legacy/App.vue',
+				specs('C:/project/src/**/*', ['C:/project/src/legacy']),
+				false,
+			),
+		).toBe(false);
+	});
+
+	test('takes a drive letter of either case for the same drive on a case-insensitive file system', () => {
+		expect(matchesConfigFileSpecs('c:/project/src/App.vue', specs('C:/project/src/**/*'), false)).toBe(true);
+	});
+});

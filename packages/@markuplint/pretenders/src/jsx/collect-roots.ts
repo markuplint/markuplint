@@ -9,6 +9,7 @@ import type {
 } from 'typescript/ast';
 
 import * as ts from 'typescript/ast';
+
 import { forEachChild } from '../ts-ast.js';
 
 const {

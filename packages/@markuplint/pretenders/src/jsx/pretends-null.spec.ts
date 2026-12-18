@@ -1,8 +1,10 @@
 import path from 'node:path';
 
-import { describe, expect, test } from 'vitest';
+import { afterAll, describe, expect, test } from 'vitest';
 
 import { normalizePath } from '../import-resolver/resolve-module-file.js';
+
+import { closeTsApi } from '../ts-api.js';
 
 import { jsxScanner } from './index.js';
 
@@ -13,6 +15,10 @@ function scan(jsDoc: string) {
 	const source = `${jsDoc}\nexport function Component() {\n\treturn <div />;\n}`;
 	return jsxScanner([FILE], { cwd: DIR, sources: new Map([[FILE, source]]) });
 }
+
+afterAll(() => {
+	closeTsApi();
+});
 
 describe('`@pretends null` of the JSDoc of a component', () => {
 	test.each([

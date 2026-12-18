@@ -2,11 +2,16 @@ import { writeFile, mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { describe, test, expect, beforeEach, afterEach } from 'vitest';
+import { describe, test, expect, beforeEach, afterEach, afterAll } from 'vitest';
 
 import { normalizePath } from '../import-resolver/resolve-module-file.js';
+import { closeTsApi } from '../ts-api.js';
 
 import { readScanSourceFiles, clearSourceFileCache } from './scan-source-files.js';
+
+afterAll(() => {
+	closeTsApi();
+});
 
 describe('readScanSourceFiles', () => {
 	let tmpDir: string;
@@ -19,9 +24,13 @@ describe('readScanSourceFiles', () => {
 	});
 
 	function scan(sources?: ReadonlyMap<string, string>) {
-		return readScanSourceFiles([filePath], { noLib: true, types: [] }, sources).find(
-			sourceFile => normalizePath(sourceFile.fileName) === normalizePath(filePath),
+		const sourceFile = readScanSourceFiles([filePath], { noLib: true, types: [] }, sources).find(
+			file => normalizePath(file.fileName) === normalizePath(filePath),
 		);
+		if (!sourceFile) {
+			throw new Error(`the scan did not read ${filePath}`);
+		}
+		return sourceFile;
 	}
 
 	afterEach(async () => {

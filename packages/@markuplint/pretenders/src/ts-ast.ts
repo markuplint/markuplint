@@ -2,7 +2,9 @@
  * @module ts-ast
  *
  * Small predicates and walkers over the syntax trees of `typescript/ast` that the package exports no
- * function for, or only as a node method. Each is pinned by `ts-ast.spec.ts`.
+ * function for, or only as a node method. Each is pinned by `ts-ast.spec.ts`. A node method is given
+ * the form of a function so that it can be passed as a callback and called on a node of any type, as
+ * the walkers of this package do with `forEachChild(node, visit)`.
  */
 
 import type { ImportClause, Node } from 'typescript/ast';

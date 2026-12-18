@@ -8,17 +8,19 @@
  * and parsing is cached per config file path, and a module resolver of the
  * compiler (which holds its own resolution cache) is kept per config file path.
  *
- * What the compiler API does not give is read here instead, from the JSON of the
+ * What the compiler API does not report is read here instead, from the JSON of the
  * config files (`readConfigChain`): the files a config `extends`, to report them as
- * dependencies; the directory `compilerOptions.baseUrl` names and the one `paths` is
- * relative to; and the `files`, `include` and `exclude` that apply, to tell whether a
- * template file belongs to a referenced project (`./config-file-specs.js`). The compiler
- * no longer resolves through `baseUrl`, so {@link resolveModuleFile} does what the
- * compiler did with it: a bare specifier is looked for below that directory, ahead of
- * `node_modules` and after `paths`. It also turns off {@link isPackageSpecifier}. A package named in
- * `extends` is found by module resolution, else by the `tsconfig.json` of the package
- * in `node_modules`; the `tsconfig` field of its `package.json` is not read. These
- * go when the API reports the files and the options itself.
+ * dependencies; the directory of the config that sets `paths`; and the `files`, `include`
+ * and `exclude` that apply, to tell whether a template file belongs to a referenced project
+ * (`./config-file-specs.js`). A package named in `extends` is found by module resolution,
+ * else by the `tsconfig.json` of the package in `node_modules`; the `tsconfig` field of its
+ * `package.json` is not read.
+ *
+ * `compilerOptions.baseUrl` is applied here as TypeScript 6 did, because the compiler (7.x)
+ * reports it but no longer resolves through it, and a config that has one was written for a
+ * compiler that did: a bare specifier is looked for below that directory, ahead of
+ * `node_modules` and after `paths`; the targets of `paths` are relative to it; and with it,
+ * {@link isPackageSpecifier} takes no bare specifier for a package.
  *
  * TypeScript has no knowledge of `.vue`/`.svelte`/`.astro` files, so when
  * the compiler's resolution fails, relative specifiers and `paths`/`baseUrl`
@@ -41,7 +43,6 @@ import type { CompilerOptions, ProjectReference } from 'typescript/sync';
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { isFatalError } from '@markuplint/shared';
 import { JsxEmit, ModuleKind, ModuleResolutionKind } from 'typescript/sync';
@@ -104,16 +105,21 @@ onTsApiClose(() => {
  */
 export function clearModuleResolutionCaches() {
 	parsedConfigCache.clear();
+	caseSensitiveFileNamesByDir.clear();
 	const resolvers = [...moduleResolverByConfig.values()];
-	// Emptied before anything can fail: releasing a resolver asks the compiler process, which may have died.
+	// Emptied before anything can fail: releasing a resolver asks the compiler process, which may have
+	// died.
 	moduleResolverByConfig.clear();
-	// ...and none is started for it.
-	if (peekTsApi()) {
-		for (const resolver of resolvers) {
-			callTsApi(() => {
-				resolver.dispose();
-			});
+	// A process that is not running holds no resolver, and none is started to release them: not at
+	// first, and not after releasing one has stopped the process.
+	const api = peekTsApi();
+	for (const resolver of resolvers) {
+		if (!api || peekTsApi() !== api) {
+			return;
 		}
+		callTsApi(() => {
+			resolver.dispose();
+		});
 	}
 }
 
@@ -131,32 +137,47 @@ export function normalizePath(filePath: string): string {
 	return filePath.split('\\').join('/');
 }
 
-let caseSensitiveFileNames: boolean | undefined;
+const caseSensitiveFileNamesByDir = new Map<string, boolean>();
 
 /**
- * Whether the file system tells names apart by case, found as the compiler's `sys` did: the path
- * of this module with its case swapped is not there when it does.
+ * Whether the file system that `filePath` is on tells names apart by case, found as the compiler's
+ * `sys` does (`inferUseCaseSensitiveFileNames` of `typescript/dist/api/options.js`): a path with its
+ * case swapped is not there when it does. The path probed is the nearest directory of `filePath` that
+ * exists and has a letter in it, so that it is on the volume of the project being resolved (not the
+ * working directory's, nor that of this module, which may be inside a zip archive of Yarn Plug'n'Play
+ * where the swapped path is never found). A path with no such directory is taken as case-sensitive.
  */
-function useCaseSensitiveFileNames(): boolean {
-	if (caseSensitiveFileNames === undefined) {
-		const self = fileURLToPath(import.meta.url);
-		const swapped = [...self]
-			.map(char => (char === char.toUpperCase() ? char.toLowerCase() : char.toUpperCase()))
-			.join('');
-		caseSensitiveFileNames = swapped === self || !isFile(swapped);
+function useCaseSensitiveFileNames(filePath: string): boolean {
+	for (let dir = path.resolve(filePath); ; dir = path.dirname(dir)) {
+		const cached = caseSensitiveFileNamesByDir.get(dir);
+		if (cached !== undefined) {
+			return cached;
+		}
+		if (swapCase(dir) !== dir && exists(dir)) {
+			const sensitive = !exists(swapCase(dir));
+			caseSensitiveFileNamesByDir.set(dir, sensitive);
+			return sensitive;
+		}
+		if (dir === path.dirname(dir)) {
+			return true;
+		}
 	}
-	return caseSensitiveFileNames;
+}
+
+function swapCase(value: string): string {
+	return [...value].map(char => (char === char.toUpperCase() ? char.toLowerCase() : char.toUpperCase())).join('');
 }
 
 /**
- * Path equality for config membership: case-folds when the host FS does.
+ * Path equality for config membership: case-folds when the file system of the importer does.
  *
  * @param filePath - A filesystem path
+ * @param caseSensitive - Whether names differ by case, from {@link useCaseSensitiveFileNames}
  * @returns Normalized path suitable for equality checks
  */
-function pathKey(filePath: string): string {
+function pathKey(filePath: string, caseSensitive: boolean): string {
 	const normalized = normalizePath(path.resolve(filePath));
-	return useCaseSensitiveFileNames() ? normalized : normalized.toLowerCase();
+	return caseSensitive ? normalized : normalized.toLowerCase();
 }
 
 /**
@@ -205,7 +226,7 @@ type ConfigChain = {
 	 * The directory `compilerOptions.baseUrl` names, relative to the config that sets it: `undefined`
 	 * when none of the configs says anything about it, and `null` when one unsets it with `null`, as it
 	 * does for the compiler. A later `extends` overrides an earlier one, and the config overrides what
-	 * it extends.
+	 * it extends; a config that two of them share is applied through each.
 	 */
 	readonly baseUrl: string | null | undefined;
 	/** The directory of the config that sets `compilerOptions.paths`, with the same precedence. */
@@ -227,17 +248,18 @@ type ConfigChain = {
  * config's ancestors. A file that cannot be read or parsed is still listed, and contributes nothing else.
  */
 function readConfigChain(
-	api: TsApi,
-	getResolver: () => ModuleResolver,
+	readConfig: (configPath: string) => unknown,
+	resolveModule: (specifier: string, dir: string) => string | undefined,
 	configPath: string,
-	seen = new Set<string>([configPath]),
-	config: unknown = api.readConfigFile(configPath).config,
+	ancestors: ReadonlySet<string> = new Set([configPath]),
+	config: unknown = readConfig(configPath),
+	rootDir = path.dirname(configPath),
 ): ConfigChain {
 	const raw = config as
 		| ({ extends?: unknown; compilerOptions?: Record<string, unknown> } & Record<string, unknown>)
 		| null;
 	const dir = path.dirname(configPath);
-	const files = [configPath];
+	const files = new Set([configPath]);
 	let baseUrl: string | null | undefined;
 	let pathsBaseDir: string | undefined;
 	let fileSpecs: ConfigChain['fileSpecs'] = {};
@@ -245,11 +267,20 @@ function readConfigChain(
 		(specifier): specifier is string => typeof specifier === 'string',
 	);
 	for (const specifier of specifiers) {
-		const resolved = resolveExtendedConfig(getResolver, dir, specifier);
-		if (resolved !== undefined && !seen.has(resolved)) {
-			seen.add(resolved);
-			const chain = readConfigChain(api, getResolver, resolved, seen);
-			files.push(...chain.files);
+		const resolved = resolveExtendedConfig(resolveModule, dir, specifier);
+		// Only a cycle is cut: a config two of the `extends` share is applied through each, as the compiler does.
+		if (resolved !== undefined && !ancestors.has(resolved)) {
+			const chain = readConfigChain(
+				readConfig,
+				resolveModule,
+				resolved,
+				new Set([...ancestors, resolved]),
+				undefined,
+				rootDir,
+			);
+			for (const file of chain.files) {
+				files.add(file);
+			}
 			baseUrl = chain.baseUrl === undefined ? baseUrl : chain.baseUrl;
 			pathsBaseDir = chain.pathsBaseDir ?? pathsBaseDir;
 			fileSpecs = { ...fileSpecs, ...chain.fileSpecs };
@@ -257,7 +288,7 @@ function readConfigChain(
 	}
 	if (raw?.compilerOptions && 'baseUrl' in raw.compilerOptions) {
 		const value = raw.compilerOptions.baseUrl;
-		baseUrl = typeof value === 'string' ? path.resolve(dir, value) : null;
+		baseUrl = typeof value === 'string' ? resolveConfigPath(value, dir, rootDir) : null;
 	}
 	if (raw?.compilerOptions && 'paths' in raw.compilerOptions) {
 		pathsBaseDir = dir;
@@ -267,15 +298,25 @@ function readConfigChain(
 			fileSpecs = { ...fileSpecs, [key]: { value: raw[key], dir } };
 		}
 	}
-	return { files, baseUrl, pathsBaseDir, fileSpecs };
+	return { files: [...files], baseUrl, pathsBaseDir, fileSpecs };
 }
 
-function resolveExtendedConfig(getResolver: () => ModuleResolver, dir: string, specifier: string): string | undefined {
+function resolveExtendedConfig(
+	resolveModule: (specifier: string, dir: string) => string | undefined,
+	dir: string,
+	written: string,
+): string | undefined {
+	// Backslashes are separators here, as the compiler normalizes them before it looks at the form.
+	const specifier = normalizePath(written);
 	if (specifier.startsWith('./') || specifier.startsWith('../') || path.isAbsolute(specifier)) {
+		// The path as written when it is a file, else with `.json` appended unless it has it, as the compiler does.
 		const base = path.resolve(dir, specifier);
-		return [base, `${base}.json`].find(candidate => isFile(candidate) && candidate.endsWith('.json'));
+		if (isFile(base)) {
+			return base;
+		}
+		return base.endsWith('.json') || !isFile(`${base}.json`) ? undefined : `${base}.json`;
 	}
-	const resolved = getResolver().resolveModuleName(specifier, dir).resolvedModule?.resolvedFileName;
+	const resolved = resolveModule(specifier, dir);
 	return resolved?.endsWith('.json') ? resolved : lookUpPackageConfig(dir, specifier);
 }
 
@@ -295,16 +336,23 @@ function lookUpPackageConfig(dir: string, specifier: string): string | undefined
 }
 
 /**
+ * A path of a config as an absolute one: relative to the config that writes it (`dir`), and
+ * `${configDir}` stands for the directory of the config being parsed (`rootDir`), whichever config
+ * of its `extends` writes it (https://www.typescriptlang.org/tsconfig/#configDir).
+ */
+function resolveConfigPath(value: string, dir: string, rootDir: string): string {
+	const template = '${configDir}';
+	return value.startsWith(template) ? path.join(rootDir, value.slice(template.length)) : path.resolve(dir, value);
+}
+
+/**
  * The specs of the chain as absolute patterns. A spec is relative to the config that sets it, and
  * `${configDir}` stands for the directory of the config being parsed
  * (https://www.typescriptlang.org/tsconfig/#configDir). With neither `files` nor `include`, every
- * file below the config is included; without `exclude`, `outDir` and `declarationDir` are excluded.
+ * file below the config is included; without `exclude`, the `outDir` and `declarationDir` that the
+ * config itself sets (not what it `extends`) are excluded, as the compiler does.
  */
-function toConfigFileSpecs(
-	configPath: string,
-	fileSpecs: ConfigChain['fileSpecs'],
-	options: CompilerOptions | undefined,
-): ConfigFileSpecs {
+function toConfigFileSpecs(configPath: string, fileSpecs: ConfigChain['fileSpecs'], config: unknown): ConfigFileSpecs {
 	const configDir = path.dirname(configPath);
 	const absolute = (setting: Setting<unknown> | undefined): string[] | undefined => {
 		if (!setting || !Array.isArray(setting.value)) {
@@ -312,23 +360,42 @@ function toConfigFileSpecs(
 		}
 		return (setting.value as unknown[])
 			.filter((spec): spec is string => typeof spec === 'string')
-			.map(spec =>
-				normalizePath(
-					spec.startsWith('${configDir}')
-						? path.join(configDir, spec.slice('${configDir}'.length))
-						: path.resolve(setting.dir, spec),
-				),
-			);
+			.map(spec => normalizePath(resolveConfigPath(spec, setting.dir, configDir)));
 	};
 	const files = absolute(fileSpecs.files);
 	const include =
 		absolute(fileSpecs.include) ?? (files === undefined ? [normalizePath(path.join(configDir, '**/*'))] : []);
+	const ownOptions = (config as { compilerOptions?: Record<string, unknown> } | null)?.compilerOptions;
 	const exclude =
 		absolute(fileSpecs.exclude) ??
-		[options?.outDir, options?.declarationDir]
-			.filter(dir => typeof dir === 'string')
-			.map(dir => normalizePath(path.resolve(configDir, dir)));
+		absolute({ value: [ownOptions?.outDir, ownOptions?.declarationDir], dir: configDir }) ??
+		[];
 	return { files, include, exclude };
+}
+
+/**
+ * Releases the resolver that {@link getParsedConfig} made, in the process that made it. A process
+ * that has stopped since holds nothing to release, and none is started for it. While the reading of
+ * the chain is failing, a failure to release it is not raised: the caller gets the error that
+ * happened first.
+ */
+function disposeResolver(
+	resolver: ModuleResolver | undefined,
+	maker: TsApi | undefined,
+	failure: { readonly error: unknown } | undefined,
+) {
+	if (!resolver || peekTsApi() !== maker) {
+		return;
+	}
+	try {
+		callTsApi(() => {
+			resolver.dispose();
+		});
+	} catch (error) {
+		if (isFatalError(error) || !failure) {
+			throw error;
+		}
+	}
 }
 
 function getParsedConfig(configPath: string): ParsedConfig {
@@ -337,43 +404,80 @@ function getParsedConfig(configPath: string): ParsedConfig {
 		return cached;
 	}
 
-	const entry = callTsApi((api): ParsedConfig => {
-		const configFile = api.readConfigFile(configPath);
-		if (configFile.error) {
-			return {
-				parsed: null,
-				files: [configPath],
-				baseUrlDir: undefined,
-				pathsBaseDir: undefined,
-				specs: { files: [], include: [], exclude: [] },
-			};
-		}
-		const parsed = api.parseJsonConfigFileContent(configFile.config as unknown, { configFileName: configPath });
-		// One resolver for the packages the chain extends, made only when it has one.
-		let resolver: ModuleResolver | undefined;
-		const getResolver = () => {
+	const configFile = callTsApi(api => api.readConfigFile(configPath));
+	if (configFile.error) {
+		const entry: ParsedConfig = {
+			parsed: null,
+			files: [configPath],
+			baseUrlDir: undefined,
+			pathsBaseDir: undefined,
+			specs: { files: [], include: [], exclude: [] },
+		};
+		parsedConfigCache.set(configPath, entry);
+		return entry;
+	}
+	const parsed = callTsApi(api =>
+		api.parseJsonConfigFileContent(configFile.config as unknown, { configFileName: configPath }),
+	);
+	// One resolver for the packages the chain extends, made only when it has one.
+	let resolver: ModuleResolver | undefined;
+	let maker: TsApi | undefined;
+	const resolveModule = (specifier: string, dir: string) =>
+		callTsApi(api => {
+			maker = api;
 			resolver ??= api.createModuleResolver({
 				module: ModuleKind.ESNext,
 				moduleResolution: ModuleResolutionKind.Bundler,
 				resolveJsonModule: true,
 			});
-			return resolver;
-		};
-		try {
-			const chain = readConfigChain(api, getResolver, configPath, undefined, configFile.config);
-			return {
-				parsed,
-				files: chain.files,
-				baseUrlDir: chain.baseUrl ?? undefined,
-				pathsBaseDir: chain.pathsBaseDir,
-				specs: toConfigFileSpecs(configPath, chain.fileSpecs, parsed.options),
-			};
-		} finally {
-			resolver?.dispose();
-		}
-	});
+			return resolver.resolveModuleName(specifier, dir).resolvedModule?.resolvedFileName;
+		});
+	let chain: ConfigChain;
+	let failure: { readonly error: unknown } | undefined;
+	try {
+		chain = readConfigChain(
+			file => callTsApi(api => api.readConfigFile(file).config),
+			resolveModule,
+			configPath,
+			undefined,
+			configFile.config,
+		);
+	} catch (error) {
+		failure = { error };
+		throw error;
+	} finally {
+		disposeResolver(resolver, maker, failure);
+	}
+	const baseUrlDir = chain.baseUrl ?? undefined;
+	const entry: ParsedConfig = {
+		parsed: { ...parsed, options: withPathsBelowBaseUrl(parsed.options, baseUrlDir) },
+		files: chain.files,
+		baseUrlDir,
+		pathsBaseDir: chain.pathsBaseDir,
+		specs: toConfigFileSpecs(configPath, chain.fileSpecs, configFile.config),
+	};
 	parsedConfigCache.set(configPath, entry);
 	return entry;
+}
+
+/**
+ * The options with every target of `paths` made absolute below `baseUrl`, where TypeScript 6 looked
+ * for it; the compiler (7.x) takes a relative target from the config that sets `paths` whatever
+ * `baseUrl` says.
+ */
+function withPathsBelowBaseUrl(options: CompilerOptions, baseUrlDir: string | undefined): CompilerOptions {
+	if (baseUrlDir === undefined || !options.paths) {
+		return options;
+	}
+	return {
+		...options,
+		paths: Object.fromEntries(
+			Object.entries(options.paths).map(([pattern, targets]) => [
+				pattern,
+				targets.map(target => normalizePath(path.resolve(baseUrlDir, target))),
+			]),
+		),
+	};
 }
 
 function getModuleResolver(configPath: string, compilerOptions: CompilerOptions): ModuleResolver {
@@ -487,13 +591,14 @@ function loadCompilerOptions(importerAbsPath: string, dependencies: Set<string> 
  * project's `files`, `include` and `exclude`.
  */
 function projectContainsImporter(config: ParsedConfig, importerAbsPath: string): boolean {
-	const importer = pathKey(importerAbsPath);
-	if (config.parsed?.fileNames.some(fileName => pathKey(fileName) === importer)) {
+	const caseSensitive = useCaseSensitiveFileNames(importerAbsPath);
+	const importer = pathKey(importerAbsPath, caseSensitive);
+	if (config.parsed?.fileNames.some(fileName => pathKey(fileName, caseSensitive) === importer)) {
 		return true;
 	}
 	return (
 		TEMPLATE_EXTENSIONS.includes(path.extname(importerAbsPath)) &&
-		matchesConfigFileSpecs(normalizePath(path.resolve(importerAbsPath)), config.specs, useCaseSensitiveFileNames())
+		matchesConfigFileSpecs(normalizePath(path.resolve(importerAbsPath)), config.specs, caseSensitive)
 	);
 }
 
@@ -502,8 +607,9 @@ function projectContainsImporter(config: ParsedConfig, importerAbsPath: string):
  * that both include it; when scores tie, the first referenced project wins.
  */
 function specificityScore(configPath: string, importerAbsPath: string): number {
-	const configDir = pathKey(path.dirname(configPath));
-	const importer = pathKey(importerAbsPath);
+	const caseSensitive = useCaseSensitiveFileNames(importerAbsPath);
+	const configDir = pathKey(path.dirname(configPath), caseSensitive);
+	const importer = pathKey(importerAbsPath, caseSensitive);
 	if (importer === configDir || importer.startsWith(`${configDir}/`)) {
 		return configDir.length;
 	}
@@ -535,12 +641,16 @@ export function resolveModuleFile(
 	const resolver = getModuleResolver(configPath ?? '__default__', compilerOptions);
 
 	const { resolvedModule } = callTsApi(() => resolver.resolveModuleName(specifier, importerDir));
-	// A file below `baseUrl` comes before a package, as it did for the compiler that applied the option;
-	// what `paths` resolved to a file of the project stays.
+	// A file below `baseUrl` comes before a package, as it did for the compiler that applied the option.
+	// What a `paths` target resolved stays, wherever it is: the compiler tried `paths` before `baseUrl`.
 	if (
 		baseUrlDir !== undefined &&
 		isBareSpecifier(specifier) &&
-		(!resolvedModule || resolvedModule.isExternalLibraryImport)
+		(!resolvedModule ||
+			(resolvedModule.isExternalLibraryImport &&
+				!pathsTargets(compilerOptions.paths, specifier).some(
+					target => callTsApi(() => resolver.resolveModuleName(target, importerDir)).resolvedModule,
+				)))
 	) {
 		const below = callTsApi(() => resolver.resolveModuleName(`./${specifier}`, baseUrlDir)).resolvedModule;
 		if (below) {
@@ -604,6 +714,26 @@ function resolveAliasFilesystemFallback(specifier: string, loaded: LoadedCompile
 	}
 
 	return null;
+}
+
+/**
+ * The targets of the one `paths` pattern that the compiler tries for `specifier`: the pattern written
+ * out, else the wildcard pattern with the longest prefix (`tryLoadModuleUsingPaths` and
+ * `matchPatternOrExact` of TypeScript 6), with `*` replaced by what it matched. The compiler goes on to
+ * `baseUrl` when none of them resolves, and does not try another pattern.
+ *
+ * @see https://github.com/microsoft/TypeScript/blob/v6.0.3/src/compiler/moduleNameResolver.ts
+ */
+function pathsTargets(paths: CompilerOptions['paths'], specifier: string): readonly string[] {
+	const [pattern] = Object.keys(paths ?? {})
+		.filter(key => matchesPathsPattern(key, specifier))
+		.toSorted((a, b) => pathPatternRank(b) - pathPatternRank(a));
+	if (pattern === undefined) {
+		return [];
+	}
+	const star = pattern.indexOf('*');
+	const captured = star === -1 ? '' : specifier.slice(star, specifier.length - (pattern.length - star - 1));
+	return (paths?.[pattern] ?? []).map(target => (star === -1 ? target : target.replaceAll('*', captured)));
 }
 
 /** Whether the specifier is neither relative nor absolute, so a `baseUrl` is what it can be below. */
@@ -718,6 +848,18 @@ function resolveFilesystemFallback(absoluteBase: string): string | null {
 	}
 
 	return null;
+}
+
+function exists(candidate: string): boolean {
+	try {
+		fs.statSync(candidate);
+		return true;
+	} catch (error) {
+		if (isFatalError(error)) {
+			throw error;
+		}
+		return false;
+	}
 }
 
 function isFile(candidate: string): boolean {

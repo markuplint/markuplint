@@ -1,7 +1,7 @@
 import * as ts from 'typescript/ast';
-import { describe, test, expect } from 'vitest';
+import { afterAll, describe, test, expect } from 'vitest';
 
-import { parseSource } from '../ts-api.js';
+import { closeTsApi, parseSource } from '../ts-api.js';
 
 import { collectImportBindings } from './analyze-jsx-imports.js';
 import { dynamicImportNames, forEachDynamicImportCall, loadedExport } from './dynamic-import-name.js';
@@ -56,6 +56,10 @@ function initializerOf(code: string) {
 	}
 	return initializer;
 }
+
+afterAll(() => {
+	closeTsApi();
+});
 
 describe('forEachDynamicImportCall', () => {
 	test('visits the dynamic imports of a function body, an arrow function and the top level', () => {
@@ -170,6 +174,11 @@ describe('dynamicImportNames', () => {
 		['a bare import', "import('./a');"],
 		['an `export default`', "export default lazy(() => import('./a'));"],
 		['a `.then` that reads two things', "const A = lazy(() => import('./a').then(m => ({ default: m.B, o: 1 })));"],
+		['an array pattern with a hole, as the import is no array', "const [, A] = await import('./a');"],
+		[
+			'a `.then` whose parameter is an array pattern with a hole',
+			"const A = lazy(() => import('./a').then(([, m]) => m));",
+		],
 	])('is none for %s', (_, code) => {
 		expect(names(code)).toStrictEqual([]);
 	});
@@ -335,6 +344,10 @@ describe('a variable that a `.then` callback assigns the module to', () => {
 		['a member of an object', assign('const o = {};', 'm => { o.Item = m.default }')],
 		['a parameter of that name', "function f(Item) { import('./a').then(m => { Item = m.default }); }"],
 		['a name that no scope declares', "import('./a').then(m => { Item = m.default });"],
+		[
+			'a name that an array pattern with a hole declares',
+			"let Item;\nfunction f() { const [, Item] = list; import('./a').then(m => { Item = m.default }); }",
+		],
 	])('is none for %s', (_, code) => {
 		expect(names(code)).toStrictEqual([]);
 	});

@@ -6,8 +6,9 @@
  * the transitively-referenced component files, then scans all of them in one
  * batch. This lets `pretenders: { auto: true }` work without any
  * pre-configured `files`/`scan` glob, at the cost of running a scan per lint
- * target instead of once per project (see `jsx/scan-source-files.ts` for how the
- * files of a scan are read).
+ * target instead of once per project: each scan makes a new program of its files in the
+ * compiler process and reads their trees from it (see `jsx/scan-source-files.ts`), so a
+ * file that several targets reach is read once for each.
  *
  * Traversal is extension-agnostic — a `.tsx` entry can import a `.vue` file
  * and vice versa, even though TypeScript's own module resolution can't

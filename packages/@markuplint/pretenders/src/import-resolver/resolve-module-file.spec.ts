@@ -680,3 +680,180 @@ describe('normalizePath', () => {
 		expect(normalizePath('foo/bar/baz.tsx')).toBe('foo/bar/baz.tsx');
 	});
 });
+
+describe('resolveModuleFile: the settings read from the config files', () => {
+	let tmpDir: string;
+
+	beforeEach(async () => {
+		tmpDir = await mkdtemp(path.join(os.tmpdir(), 'resolve-module-file-settings-'));
+		clearModuleResolutionCaches();
+	});
+
+	afterEach(async () => {
+		await rm(tmpDir, { recursive: true, force: true });
+		clearModuleResolutionCaches();
+	});
+
+	const write = async (relative: string, content: string) => {
+		await mkdir(path.dirname(path.join(tmpDir, relative)), { recursive: true });
+		await writeFile(path.join(tmpDir, relative), content);
+	};
+	const at = (relative: string) => normalizePath(path.join(tmpDir, relative));
+
+	test('takes `${configDir}` of a `baseUrl` in an extended config for the directory of the config that extends it', async () => {
+		await write('base/tsconfig.json', JSON.stringify({ compilerOptions: { baseUrl: '${configDir}/src' } }));
+		await write('app/tsconfig.json', JSON.stringify({ extends: '../base/tsconfig.json' }));
+		await write('app/src/ui/Card.tsx', 'export const Card = () => null;');
+		await write('app/main.tsx', "import { Card } from 'ui/Card';");
+
+		expect(resolveModuleFile(path.join(tmpDir, 'app', 'main.tsx'), 'ui/Card')).toBe(at('app/src/ui/Card.tsx'));
+	});
+
+	test('takes the targets of `paths` below `baseUrl`, as TypeScript 6 did', async () => {
+		await write(
+			'tsconfig.json',
+			JSON.stringify({ compilerOptions: { baseUrl: './src', paths: { '@/*': ['./ui/*'] } } }),
+		);
+		await write('src/ui/Card.tsx', 'export const Card = () => null;');
+		await write('ui/Card.tsx', 'export const Card = () => null;');
+		await write('src/main.tsx', "import { Card } from '@/Card';");
+
+		expect(resolveModuleFile(path.join(tmpDir, 'src', 'main.tsx'), '@/Card')).toBe(at('src/ui/Card.tsx'));
+	});
+
+	test('keeps what a `paths` pattern resolved into node_modules over a file below `baseUrl`', async () => {
+		await write(
+			'tsconfig.json',
+			JSON.stringify({
+				compilerOptions: { baseUrl: './src', paths: { ui: ['../node_modules/ui-lib/index.tsx'] } },
+			}),
+		);
+		await write('node_modules/ui-lib/index.tsx', 'export const Card = () => null;');
+		await write('src/ui.tsx', 'export const Card = () => null;');
+		await write('src/main.tsx', "import { Card } from 'ui';");
+
+		// A file under node_modules is reported by its real path, as the compiler resolves it.
+		expect(resolveModuleFile(path.join(tmpDir, 'src', 'main.tsx'), 'ui')).toBe(
+			normalizePath(fs.realpathSync(path.join(tmpDir, 'node_modules', 'ui-lib', 'index.tsx'))),
+		);
+	});
+
+	test.each([
+		['a file named as written, without `.json`', './tsconfig.base'],
+		['a path written with backslashes', '.\\tsconfig.base.json'],
+	])('reads the `baseUrl` of a config that `extends` %s', async (_, specifier) => {
+		const base = specifier.endsWith('.json') ? 'tsconfig.base.json' : 'tsconfig.base';
+		await write(base, JSON.stringify({ compilerOptions: { baseUrl: './lib' } }));
+		await write('tsconfig.json', JSON.stringify({ extends: specifier }));
+		await write('lib/ui/Card.tsx', 'export const Card = () => null;');
+		const dependencies = new Set<string>();
+
+		expect(resolveModuleFile(path.join(tmpDir, 'main.tsx'), 'ui/Card', dependencies)).toBe(at('lib/ui/Card.tsx'));
+		expect(dependencies).toContain(at(base));
+	});
+
+	test('applies a config two of the `extends` share through each, so the later one wins', async () => {
+		await write('x.json', JSON.stringify({ compilerOptions: { baseUrl: './x' } }));
+		await write('a.json', JSON.stringify({ extends: './x.json', compilerOptions: { baseUrl: './a' } }));
+		await write('b.json', JSON.stringify({ extends: './x.json' }));
+		await write('tsconfig.json', JSON.stringify({ extends: ['./a.json', './b.json'] }));
+		await write('x/ui/Card.tsx', 'export const Card = () => null;');
+		await write('a/ui/Card.tsx', 'export const Card = () => null;');
+
+		expect(resolveModuleFile(path.join(tmpDir, 'main.tsx'), 'ui/Card')).toBe(at('x/ui/Card.tsx'));
+	});
+
+	test.each([
+		['the `outDir` the config itself sets excludes', { compilerOptions: { outDir: './src/dist' } }, null],
+		['an `outDir` an extended config sets does not exclude', { extends: './tsconfig.out.json' }, 'src/Button.vue'],
+		[
+			'`${configDir}` of an `include` stands for the config that is parsed',
+			{ include: ['${configDir}/src/**/*'] },
+			'src/Button.vue',
+		],
+		['a template file listed in `files` belongs', { files: ['./src/dist/Page.vue'] }, 'src/Button.vue'],
+	])('a referenced project: %s', async (_, project, expected) => {
+		await write('tsconfig.json', JSON.stringify({ files: [], references: [{ path: './tsconfig.app.json' }] }));
+		await write('tsconfig.out.json', JSON.stringify({ compilerOptions: { outDir: './src/dist' } }));
+		await write(
+			'tsconfig.app.json',
+			JSON.stringify({
+				...project,
+				compilerOptions: {
+					...(project as { compilerOptions?: object }).compilerOptions,
+					paths: { 'widgets/*': ['./src/*'] },
+				},
+			}),
+		);
+		await write('src/Button.vue', '<template><button /></template>');
+		await write('src/dist/Page.vue', '<template />');
+
+		expect(resolveModuleFile(path.join(tmpDir, 'src', 'dist', 'Page.vue'), 'widgets/Button.vue')).toBe(
+			expected === null ? null : at(expected),
+		);
+	});
+});
+
+describe('resolveModuleFile: a `paths` pattern none of whose targets is a file', () => {
+	let tmpDir: string;
+
+	beforeEach(async () => {
+		tmpDir = await mkdtemp(path.join(os.tmpdir(), 'resolve-module-file-paths-miss-'));
+		clearModuleResolutionCaches();
+	});
+
+	afterEach(async () => {
+		await rm(tmpDir, { recursive: true, force: true });
+		clearModuleResolutionCaches();
+	});
+
+	test('leaves the specifier to `baseUrl` before a package of the name, as TypeScript 6 did', async () => {
+		await writeFile(
+			path.join(tmpDir, 'tsconfig.json'),
+			JSON.stringify({ compilerOptions: { baseUrl: '.', paths: { '*': ['types/*'] } } }),
+		);
+		await writeFile(path.join(tmpDir, 'Button.tsx'), 'export const Button = () => null;');
+		await mkdir(path.join(tmpDir, 'node_modules', 'Button'), { recursive: true });
+		await writeFile(path.join(tmpDir, 'node_modules', 'Button', 'index.tsx'), 'export const Button = () => null;');
+
+		expect(resolveModuleFile(path.join(tmpDir, 'main.tsx'), 'Button')).toBe(
+			normalizePath(path.join(tmpDir, 'Button.tsx')),
+		);
+	});
+});
+
+describe('resolveModuleFile: the working directory', () => {
+	let tmpDir: string;
+
+	beforeEach(async () => {
+		tmpDir = await mkdtemp(path.join(os.tmpdir(), 'resolve-module-file-cwd-'));
+		clearModuleResolutionCaches();
+	});
+
+	afterEach(async () => {
+		vi.restoreAllMocks();
+		await rm(tmpDir, { recursive: true, force: true });
+		clearModuleResolutionCaches();
+	});
+
+	test('is not read to tell whether the project belongs to a referenced config, so it may be gone', async () => {
+		await writeFile(
+			path.join(tmpDir, 'tsconfig.json'),
+			JSON.stringify({ files: [], references: [{ path: './tsconfig.app.json' }] }),
+		);
+		await writeFile(
+			path.join(tmpDir, 'tsconfig.app.json'),
+			JSON.stringify({ include: ['src'], compilerOptions: { paths: { 'widgets/*': ['./src/*'] } } }),
+		);
+		await mkdir(path.join(tmpDir, 'src'));
+		await writeFile(path.join(tmpDir, 'src', 'Button.vue'), '<template><button /></template>');
+		await writeFile(path.join(tmpDir, 'src', 'Page.vue'), '<template />');
+		vi.spyOn(process, 'cwd').mockImplementation(() => {
+			throw new Error('ENOENT: process.cwd failed with error no such file or directory, uv_cwd');
+		});
+
+		expect(resolveModuleFile(path.join(tmpDir, 'src', 'Page.vue'), 'widgets/Button.vue')).toBe(
+			normalizePath(path.join(tmpDir, 'src', 'Button.vue')),
+		);
+	});
+});

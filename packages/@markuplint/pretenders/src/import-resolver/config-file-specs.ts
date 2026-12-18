@@ -7,9 +7,13 @@
  * against the specs the way the compiler does for the extensions it knows, so that a template file can
  * be told to belong to a referenced project too.
  *
- * The patterns are TypeScript's (`getSubPatternFromSpec` and its wildcard matchers in
- * https://github.com/microsoft/TypeScript/blob/main/src/compiler/utilities.ts, kept by
- * https://github.com/microsoft/typescript-go in `internal/vfs/vfsmatch`):
+ * The patterns are TypeScript's: `getSubPatternFromSpec` and its wildcard matchers in
+ * https://github.com/microsoft/TypeScript/blob/v6.0.3/src/compiler/utilities.ts, which the compiler of
+ * 7.x keeps in
+ * https://github.com/microsoft/typescript-go/blob/ff5823b15f8e54e7606ec5c10cacd4f46e8ca2ed/internal/vfs/vfsmatch/vfsmatch.go
+ * (its `MATCHING_ALGORITHM.md` beside it describes them). When the `typescript` dependency is updated,
+ * compare that file's history since this commit with the rules below; `config-file-specs.spec.ts` pins
+ * them:
  * - `*` matches any part of a name and `?` one character, neither of them a `/`; `**` matches any
  *   number of directories.
  * - In `include`, a wildcard matches no name that starts with a `.`, and does not walk into

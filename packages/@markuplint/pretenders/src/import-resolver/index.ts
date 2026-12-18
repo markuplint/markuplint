@@ -62,9 +62,9 @@ import path from 'node:path';
 import { isComponentName, isSVGElement } from '@markuplint/parser-utils';
 import { camelize, capitalize, isMultiWordName, vueTagNameMatches } from '@markuplint/shared';
 import * as ts from 'typescript/ast';
-import { parseSource } from '../ts-api.js';
 
 import { getExportTable, getReExportSources } from '../export-table.js';
+import { parseSource } from '../ts-api.js';
 import {
 	getLoadedComponentNameRule,
 	getLoadedNativeTagRule,
