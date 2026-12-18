@@ -1623,3 +1623,17 @@ test.each([
 		]);
 	},
 );
+
+test('[no-disallowed-attr-119] command and commandfor are disallowed on a menuitem that is a child of a submenu', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><submenu><menuitem command="show-popover" commandfor="m">F</menuitem><menulist id="m"><menuitem command="show-popover" commandfor="m">x</menuitem></menulist></submenu></menubar></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 34, message: 'The "command" attribute is disallowed', raw: 'command' },
+		{ severity: 'error', line: 1, col: 57, message: 'The "commandfor" attribute is disallowed', raw: 'commandfor' },
+	]);
+});

@@ -203,133 +203,143 @@
 {"line":189,"col":1,"raw":"<menu role=\"toolbar\">","categories":["#flow"]}
 {"line":190,"col":1,"raw":"<menu role=\"tree\">","categories":["#flow"]}
 {"line":191,"col":1,"raw":"<menu role=\"directory\">","categories":["#flow"]}
-{"line":192,"col":1,"raw":"<meter role=\"meter\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":193,"col":1,"raw":"<nav role=\"navigation\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":194,"col":1,"raw":"<nav role=\"menu\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":195,"col":1,"raw":"<nav role=\"menubar\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":196,"col":1,"raw":"<nav role=\"none\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":197,"col":1,"raw":"<nav role=\"presentation\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":198,"col":1,"raw":"<nav role=\"tablist\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":199,"col":1,"raw":"<object role=\"application\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
-{"line":200,"col":1,"raw":"<object role=\"document\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
-{"line":201,"col":1,"raw":"<object role=\"img\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
-{"line":202,"col":1,"raw":"<ol role=\"list\">","categories":["#flow"]}
-{"line":203,"col":1,"raw":"<ol role=\"group\">","categories":["#flow"]}
-{"line":204,"col":1,"raw":"<ol role=\"listbox\">","categories":["#flow"]}
-{"line":205,"col":1,"raw":"<ol role=\"menu\">","categories":["#flow"]}
-{"line":206,"col":1,"raw":"<ol role=\"menubar\">","categories":["#flow"]}
-{"line":207,"col":1,"raw":"<ol role=\"none\">","categories":["#flow"]}
-{"line":208,"col":1,"raw":"<ol role=\"presentation\">","categories":["#flow"]}
-{"line":209,"col":1,"raw":"<ol role=\"radiogroup\">","categories":["#flow"]}
-{"line":210,"col":1,"raw":"<ol role=\"tablist\">","categories":["#flow"]}
-{"line":211,"col":1,"raw":"<ol role=\"toolbar\">","categories":["#flow"]}
-{"line":212,"col":1,"raw":"<ol role=\"tree\">","categories":["#flow"]}
-{"line":213,"col":1,"raw":"<ol role=\"directory\">","categories":["#flow"]}
-{"line":214,"col":1,"raw":"<select>","categories":["#flow","#interactive","#palpable","#phrasing"]}
-{"line":214,"col":9,"raw":"<optgroup role=\"group\">","categories":[]}
-{"line":215,"col":1,"raw":"<output role=\"status\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":216,"col":1,"raw":"<p role=\"paragraph\">","categories":["#flow","#palpable"]}
-{"line":217,"col":1,"raw":"<pre role=\"generic\">","categories":["#flow","#palpable"]}
-{"line":218,"col":1,"raw":"<progress role=\"progressbar\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":219,"col":1,"raw":"<q role=\"generic\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":220,"col":1,"raw":"<s role=\"deletion\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":221,"col":1,"raw":"<samp role=\"generic\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":222,"col":1,"raw":"<search role=\"search\">","categories":["#flow","#palpable"]}
-{"line":223,"col":1,"raw":"<search role=\"form\">","categories":["#flow","#palpable"]}
-{"line":224,"col":1,"raw":"<search role=\"group\">","categories":["#flow","#palpable"]}
-{"line":225,"col":1,"raw":"<search role=\"none\">","categories":["#flow","#palpable"]}
-{"line":226,"col":1,"raw":"<search role=\"presentation\">","categories":["#flow","#palpable"]}
-{"line":227,"col":1,"raw":"<search role=\"region\">","categories":["#flow","#palpable"]}
-{"line":228,"col":1,"raw":"<section role=\"alert\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":229,"col":1,"raw":"<section role=\"alertdialog\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":230,"col":1,"raw":"<section role=\"application\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":231,"col":1,"raw":"<section role=\"banner\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":232,"col":1,"raw":"<section role=\"complementary\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":233,"col":1,"raw":"<section role=\"contentinfo\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":234,"col":1,"raw":"<section role=\"dialog\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":235,"col":1,"raw":"<section role=\"document\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":236,"col":1,"raw":"<section role=\"feed\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":237,"col":1,"raw":"<section role=\"group\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":238,"col":1,"raw":"<section role=\"log\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":239,"col":1,"raw":"<section role=\"main\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":240,"col":1,"raw":"<section role=\"marquee\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":241,"col":1,"raw":"<section role=\"navigation\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":242,"col":1,"raw":"<section role=\"none\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":243,"col":1,"raw":"<section role=\"note\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":244,"col":1,"raw":"<section role=\"presentation\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":245,"col":1,"raw":"<section role=\"search\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":246,"col":1,"raw":"<section role=\"status\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":247,"col":1,"raw":"<section role=\"tabpanel\">","categories":["#flow","#palpable","#sectioning"]}
-{"line":248,"col":1,"raw":"<select role=\"combobox\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
-{"line":249,"col":1,"raw":"<select role=\"menu\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
-{"line":250,"col":1,"raw":"<abbr>","categories":["#flow","#palpable","#phrasing"]}
-{"line":250,"col":7,"raw":"<selectedcontent role=\"generic\">","categories":["#phrasing"]}
-{"line":251,"col":1,"raw":"<small role=\"generic\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":252,"col":1,"raw":"<span role=\"generic\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":253,"col":1,"raw":"<strong role=\"strong\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":254,"col":1,"raw":"<sub role=\"subscript\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":255,"col":1,"raw":"<details>","categories":["#flow","#interactive","#palpable"]}
-{"line":255,"col":10,"raw":"<summary role=\"button\">","categories":[]}
-{"line":256,"col":1,"raw":"<sup role=\"superscript\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":257,"col":1,"raw":"<table role=\"table\">","categories":["#flow","#palpable"]}
-{"line":258,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
-{"line":258,"col":8,"raw":"<tbody role=\"rowgroup\">","categories":[]}
-{"line":259,"col":1,"raw":"<textarea role=\"textbox\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
-{"line":260,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
-{"line":260,"col":8,"raw":"<tfoot role=\"rowgroup\">","categories":[]}
-{"line":261,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
-{"line":261,"col":8,"raw":"<thead role=\"rowgroup\">","categories":[]}
-{"line":262,"col":1,"raw":"<time role=\"time\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":263,"col":1,"raw":"<toolbar role=\"toolbar\">","categories":["#flow","#palpable"]}
+{"line":192,"col":1,"raw":"<menubar role=\"menubar\">","categories":["#flow","#interactive"]}
+{"line":193,"col":1,"raw":"<menubar>","categories":["#flow","#interactive","#palpable"]}
+{"line":193,"col":10,"raw":"<menuitem role=\"menuitem\">","categories":["#palpable"]}
+{"line":194,"col":1,"raw":"<menubar>","categories":["#flow","#interactive","#palpable"]}
+{"line":194,"col":10,"raw":"<menuitemcheckbox role=\"menuitemcheckbox\">","categories":["#palpable"]}
+{"line":195,"col":1,"raw":"<menubar>","categories":["#flow","#interactive","#palpable"]}
+{"line":195,"col":10,"raw":"<menuitemradio role=\"menuitemradio\">","categories":["#palpable"]}
+{"line":196,"col":1,"raw":"<menulist role=\"menu\">","categories":["#flow","#interactive"]}
+{"line":197,"col":1,"raw":"<meter role=\"meter\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":198,"col":1,"raw":"<nav role=\"navigation\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":199,"col":1,"raw":"<nav role=\"menu\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":200,"col":1,"raw":"<nav role=\"menubar\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":201,"col":1,"raw":"<nav role=\"none\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":202,"col":1,"raw":"<nav role=\"presentation\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":203,"col":1,"raw":"<nav role=\"tablist\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":204,"col":1,"raw":"<object role=\"application\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
+{"line":205,"col":1,"raw":"<object role=\"document\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
+{"line":206,"col":1,"raw":"<object role=\"img\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
+{"line":207,"col":1,"raw":"<ol role=\"list\">","categories":["#flow"]}
+{"line":208,"col":1,"raw":"<ol role=\"group\">","categories":["#flow"]}
+{"line":209,"col":1,"raw":"<ol role=\"listbox\">","categories":["#flow"]}
+{"line":210,"col":1,"raw":"<ol role=\"menu\">","categories":["#flow"]}
+{"line":211,"col":1,"raw":"<ol role=\"menubar\">","categories":["#flow"]}
+{"line":212,"col":1,"raw":"<ol role=\"none\">","categories":["#flow"]}
+{"line":213,"col":1,"raw":"<ol role=\"presentation\">","categories":["#flow"]}
+{"line":214,"col":1,"raw":"<ol role=\"radiogroup\">","categories":["#flow"]}
+{"line":215,"col":1,"raw":"<ol role=\"tablist\">","categories":["#flow"]}
+{"line":216,"col":1,"raw":"<ol role=\"toolbar\">","categories":["#flow"]}
+{"line":217,"col":1,"raw":"<ol role=\"tree\">","categories":["#flow"]}
+{"line":218,"col":1,"raw":"<ol role=\"directory\">","categories":["#flow"]}
+{"line":219,"col":1,"raw":"<select>","categories":["#flow","#interactive","#palpable","#phrasing"]}
+{"line":219,"col":9,"raw":"<optgroup role=\"group\">","categories":[]}
+{"line":220,"col":1,"raw":"<output role=\"status\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":221,"col":1,"raw":"<p role=\"paragraph\">","categories":["#flow","#palpable"]}
+{"line":222,"col":1,"raw":"<pre role=\"generic\">","categories":["#flow","#palpable"]}
+{"line":223,"col":1,"raw":"<progress role=\"progressbar\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":224,"col":1,"raw":"<q role=\"generic\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":225,"col":1,"raw":"<s role=\"deletion\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":226,"col":1,"raw":"<samp role=\"generic\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":227,"col":1,"raw":"<search role=\"search\">","categories":["#flow","#palpable"]}
+{"line":228,"col":1,"raw":"<search role=\"form\">","categories":["#flow","#palpable"]}
+{"line":229,"col":1,"raw":"<search role=\"group\">","categories":["#flow","#palpable"]}
+{"line":230,"col":1,"raw":"<search role=\"none\">","categories":["#flow","#palpable"]}
+{"line":231,"col":1,"raw":"<search role=\"presentation\">","categories":["#flow","#palpable"]}
+{"line":232,"col":1,"raw":"<search role=\"region\">","categories":["#flow","#palpable"]}
+{"line":233,"col":1,"raw":"<section role=\"alert\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":234,"col":1,"raw":"<section role=\"alertdialog\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":235,"col":1,"raw":"<section role=\"application\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":236,"col":1,"raw":"<section role=\"banner\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":237,"col":1,"raw":"<section role=\"complementary\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":238,"col":1,"raw":"<section role=\"contentinfo\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":239,"col":1,"raw":"<section role=\"dialog\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":240,"col":1,"raw":"<section role=\"document\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":241,"col":1,"raw":"<section role=\"feed\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":242,"col":1,"raw":"<section role=\"group\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":243,"col":1,"raw":"<section role=\"log\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":244,"col":1,"raw":"<section role=\"main\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":245,"col":1,"raw":"<section role=\"marquee\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":246,"col":1,"raw":"<section role=\"navigation\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":247,"col":1,"raw":"<section role=\"none\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":248,"col":1,"raw":"<section role=\"note\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":249,"col":1,"raw":"<section role=\"presentation\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":250,"col":1,"raw":"<section role=\"search\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":251,"col":1,"raw":"<section role=\"status\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":252,"col":1,"raw":"<section role=\"tabpanel\">","categories":["#flow","#palpable","#sectioning"]}
+{"line":253,"col":1,"raw":"<select role=\"combobox\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
+{"line":254,"col":1,"raw":"<select role=\"menu\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
+{"line":255,"col":1,"raw":"<abbr>","categories":["#flow","#palpable","#phrasing"]}
+{"line":255,"col":7,"raw":"<selectedcontent role=\"generic\">","categories":["#phrasing"]}
+{"line":256,"col":1,"raw":"<small role=\"generic\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":257,"col":1,"raw":"<span role=\"generic\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":258,"col":1,"raw":"<strong role=\"strong\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":259,"col":1,"raw":"<sub role=\"subscript\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":260,"col":1,"raw":"<menubar>","categories":["#flow","#interactive"]}
+{"line":260,"col":10,"raw":"<submenu role=\"generic\">","categories":["#palpable"]}
+{"line":261,"col":1,"raw":"<details>","categories":["#flow","#interactive","#palpable"]}
+{"line":261,"col":10,"raw":"<summary role=\"button\">","categories":[]}
+{"line":262,"col":1,"raw":"<sup role=\"superscript\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":263,"col":1,"raw":"<table role=\"table\">","categories":["#flow","#palpable"]}
 {"line":264,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
-{"line":264,"col":8,"raw":"","categories":[]}
-{"line":265,"col":1,"raw":"<u role=\"generic\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":266,"col":1,"raw":"<ul role=\"list\">","categories":["#flow"]}
-{"line":267,"col":1,"raw":"<ul role=\"group\">","categories":["#flow"]}
-{"line":268,"col":1,"raw":"<ul role=\"listbox\">","categories":["#flow"]}
-{"line":269,"col":1,"raw":"<ul role=\"menu\">","categories":["#flow"]}
-{"line":270,"col":1,"raw":"<ul role=\"menubar\">","categories":["#flow"]}
-{"line":271,"col":1,"raw":"<ul role=\"none\">","categories":["#flow"]}
-{"line":272,"col":1,"raw":"<ul role=\"presentation\">","categories":["#flow"]}
-{"line":273,"col":1,"raw":"<ul role=\"radiogroup\">","categories":["#flow"]}
-{"line":274,"col":1,"raw":"<ul role=\"tablist\">","categories":["#flow"]}
-{"line":275,"col":1,"raw":"<ul role=\"toolbar\">","categories":["#flow"]}
-{"line":276,"col":1,"raw":"<ul role=\"tree\">","categories":["#flow"]}
-{"line":277,"col":1,"raw":"<ul role=\"directory\">","categories":["#flow"]}
-{"line":278,"col":1,"raw":"<video role=\"application\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
-{"line":279,"col":1,"raw":"<wbr role=\"none\">","categories":["#flow","#phrasing"]}
-{"line":280,"col":1,"raw":"<wbr role=\"presentation\">","categories":["#flow","#phrasing"]}
-{"line":281,"col":1,"raw":"<math role=\"math\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
-{"line":282,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":282,"col":6,"raw":"<a role=\"group\">","categories":["#SVGContainer","#SVGRenderable","#flow","#palpable","#phrasing"]}
-{"line":283,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":283,"col":6,"raw":"<ellipse role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
-{"line":284,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":284,"col":6,"raw":"<foreignObject role=\"group\">","categories":["#SVGRenderable"]}
-{"line":285,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":285,"col":6,"raw":"<g role=\"group\">","categories":["#SVGContainer","#SVGRenderable","#SVGStructural"]}
-{"line":286,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":286,"col":6,"raw":"<image role=\"img\">","categories":["#SVGGraphics","#SVGRenderable"]}
-{"line":287,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":287,"col":6,"raw":"<line role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
+{"line":264,"col":8,"raw":"<tbody role=\"rowgroup\">","categories":[]}
+{"line":265,"col":1,"raw":"<textarea role=\"textbox\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
+{"line":266,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
+{"line":266,"col":8,"raw":"<tfoot role=\"rowgroup\">","categories":[]}
+{"line":267,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
+{"line":267,"col":8,"raw":"<thead role=\"rowgroup\">","categories":[]}
+{"line":268,"col":1,"raw":"<time role=\"time\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":269,"col":1,"raw":"<toolbar role=\"toolbar\">","categories":["#flow","#palpable"]}
+{"line":270,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
+{"line":270,"col":8,"raw":"","categories":[]}
+{"line":271,"col":1,"raw":"<u role=\"generic\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":272,"col":1,"raw":"<ul role=\"list\">","categories":["#flow"]}
+{"line":273,"col":1,"raw":"<ul role=\"group\">","categories":["#flow"]}
+{"line":274,"col":1,"raw":"<ul role=\"listbox\">","categories":["#flow"]}
+{"line":275,"col":1,"raw":"<ul role=\"menu\">","categories":["#flow"]}
+{"line":276,"col":1,"raw":"<ul role=\"menubar\">","categories":["#flow"]}
+{"line":277,"col":1,"raw":"<ul role=\"none\">","categories":["#flow"]}
+{"line":278,"col":1,"raw":"<ul role=\"presentation\">","categories":["#flow"]}
+{"line":279,"col":1,"raw":"<ul role=\"radiogroup\">","categories":["#flow"]}
+{"line":280,"col":1,"raw":"<ul role=\"tablist\">","categories":["#flow"]}
+{"line":281,"col":1,"raw":"<ul role=\"toolbar\">","categories":["#flow"]}
+{"line":282,"col":1,"raw":"<ul role=\"tree\">","categories":["#flow"]}
+{"line":283,"col":1,"raw":"<ul role=\"directory\">","categories":["#flow"]}
+{"line":284,"col":1,"raw":"<video role=\"application\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
+{"line":285,"col":1,"raw":"<wbr role=\"none\">","categories":["#flow","#phrasing"]}
+{"line":286,"col":1,"raw":"<wbr role=\"presentation\">","categories":["#flow","#phrasing"]}
+{"line":287,"col":1,"raw":"<math role=\"math\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
 {"line":288,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":288,"col":6,"raw":"<path role=\"graphics-symbol\">","categories":["#SVGGraphics","#SVGRenderable","#SVGShape"]}
+{"line":288,"col":6,"raw":"<a role=\"group\">","categories":["#SVGContainer","#SVGRenderable","#flow","#palpable","#phrasing"]}
 {"line":289,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":289,"col":6,"raw":"<polygon role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
+{"line":289,"col":6,"raw":"<ellipse role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
 {"line":290,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":290,"col":6,"raw":"<polyline role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
+{"line":290,"col":6,"raw":"<foreignObject role=\"group\">","categories":["#SVGRenderable"]}
 {"line":291,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":291,"col":6,"raw":"<rect role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
-{"line":292,"col":1,"raw":"<svg role=\"graphics-document\">","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
+{"line":291,"col":6,"raw":"<g role=\"group\">","categories":["#SVGContainer","#SVGRenderable","#SVGStructural"]}
+{"line":292,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
+{"line":292,"col":6,"raw":"<image role=\"img\">","categories":["#SVGGraphics","#SVGRenderable"]}
 {"line":293,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":293,"col":6,"raw":"<symbol role=\"graphics-object\">","categories":["#SVGContainer","#SVGNeverRendered","#SVGRenderable","#SVGStructural"]}
+{"line":293,"col":6,"raw":"<line role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
 {"line":294,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":294,"col":6,"raw":"<text role=\"group\">","categories":["#SVGGraphics","#SVGRenderable","#SVGTextContent"]}
+{"line":294,"col":6,"raw":"<path role=\"graphics-symbol\">","categories":["#SVGGraphics","#SVGRenderable","#SVGShape"]}
 {"line":295,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":295,"col":6,"raw":"<text>","categories":["#SVGGraphics","#SVGRenderable","#SVGTextContent"]}
-{"line":295,"col":12,"raw":"<textPath role=\"group\">","categories":["#SVGRenderable","#SVGTextContent","#SVGTextContentChild"]}
+{"line":295,"col":6,"raw":"<polygon role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
 {"line":296,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":296,"col":6,"raw":"<text>","categories":["#SVGGraphics","#SVGRenderable","#SVGTextContent"]}
-{"line":296,"col":12,"raw":"<tspan role=\"group\">","categories":["#SVGRenderable","#SVGTextContent","#SVGTextContentChild"]}
+{"line":296,"col":6,"raw":"<polyline role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
 {"line":297,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":297,"col":6,"raw":"<use role=\"graphics-object\">","categories":["#SVGGraphics","#SVGGraphicsReferencing","#SVGRenderable","#SVGStructural"]}
+{"line":297,"col":6,"raw":"<rect role=\"graphics-symbol\">","categories":["#SVGBasicShapes","#SVGGraphics","#SVGRenderable","#SVGShape"]}
+{"line":298,"col":1,"raw":"<svg role=\"graphics-document\">","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
+{"line":299,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
+{"line":299,"col":6,"raw":"<symbol role=\"graphics-object\">","categories":["#SVGContainer","#SVGNeverRendered","#SVGRenderable","#SVGStructural"]}
+{"line":300,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
+{"line":300,"col":6,"raw":"<text role=\"group\">","categories":["#SVGGraphics","#SVGRenderable","#SVGTextContent"]}
+{"line":301,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
+{"line":301,"col":6,"raw":"<text>","categories":["#SVGGraphics","#SVGRenderable","#SVGTextContent"]}
+{"line":301,"col":12,"raw":"<textPath role=\"group\">","categories":["#SVGRenderable","#SVGTextContent","#SVGTextContentChild"]}
+{"line":302,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
+{"line":302,"col":6,"raw":"<text>","categories":["#SVGGraphics","#SVGRenderable","#SVGTextContent"]}
+{"line":302,"col":12,"raw":"<tspan role=\"group\">","categories":["#SVGRenderable","#SVGTextContent","#SVGTextContentChild"]}
+{"line":303,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
+{"line":303,"col":6,"raw":"<use role=\"graphics-object\">","categories":["#SVGGraphics","#SVGGraphicsReferencing","#SVGRenderable","#SVGStructural"]}

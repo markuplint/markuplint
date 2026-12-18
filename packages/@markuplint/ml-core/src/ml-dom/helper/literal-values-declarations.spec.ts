@@ -126,6 +126,7 @@ describe('the names that the specs type as Boolean are the ones that the tables 
 		'controls',
 		'customelementregistry',
 		'default',
+		'defaultchecked',
 		'defaultindeterminate',
 		'defer',
 		'disabled',
@@ -164,14 +165,10 @@ describe('the names that the specs type as Boolean are the ones that the tables 
 		[
 			'react-spec',
 			async () => [(await import('@markuplint/react-spec')).default],
-			['defaultchecked', 'suppresscontenteditablewarning', 'suppresshydrationwarning'],
+			['suppresscontenteditablewarning', 'suppresshydrationwarning'],
 		],
 		['vue-spec', async () => [(await import('@markuplint/vue-spec')).default], []],
-		[
-			'svelte-spec',
-			async () => [(await import('@markuplint/svelte-spec')).default],
-			['defaultchecked', 'indeterminate'],
-		],
+		['svelte-spec', async () => [(await import('@markuplint/svelte-spec')).default], ['indeterminate']],
 		['alpine-spec', async () => [(await import('@markuplint/alpine-spec')).default], ['x-cloak', 'x-ignore']],
 	];
 

@@ -1968,3 +1968,66 @@ test('[no-unknown-attr-107] the poster element takes the global attributes only'
 		{ severity: 'error', line: 1, col: 40, message: 'The "foo" attribute is disallowed', raw: 'foo' },
 	]);
 });
+
+test('[no-unknown-attr-108] the menu elements take the attributes that the pull request gives them', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><menuitem command="show-modal" commandfor="d" disabled>a</menuitem><menuitemcheckbox defaultchecked disabled>b</menuitemcheckbox><menuitemradio defaultchecked disabled>c</menuitemradio></menubar></div>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'<div><menubar><menuitem checked>a</menuitem></menubar></div>',
+		25,
+		'The "checked" attribute is disallowed. Did you mean "onseeked"?',
+		'checked',
+	],
+	[
+		'<div><menubar><menuitemcheckbox command="show-modal">b</menuitemcheckbox></menubar></div>',
+		33,
+		'The "command" attribute is disallowed. Did you mean "oncommand"?',
+		'command',
+	],
+	[
+		'<div><menubar><menuitemradio commandfor="d">c</menuitemradio></menubar></div>',
+		30,
+		'The "commandfor" attribute is disallowed',
+		'commandfor',
+	],
+	[
+		'<div><menubar><menuitem defaultchecked>d</menuitem></menubar></div>',
+		25,
+		'The "defaultchecked" attribute is disallowed',
+		'defaultchecked',
+	],
+	[
+		'<div><menubar disabled></menubar></div>',
+		15,
+		'The "disabled" attribute is disallowed. Did you mean "onstalled"?',
+		'disabled',
+	],
+	[
+		'<div><menulist command></menulist></div>',
+		16,
+		'The "command" attribute is disallowed. Did you mean "oncommand"?',
+		'command',
+	],
+	[
+		'<div><menubar><submenu disabled></submenu></menubar></div>',
+		24,
+		'The "disabled" attribute is disallowed. Did you mean "onstalled"?',
+		'disabled',
+	],
+])(
+	'[no-unknown-attr-109] an attribute that the pull request does not give the menu element is unknown: %s',
+	async (html, col, message, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);

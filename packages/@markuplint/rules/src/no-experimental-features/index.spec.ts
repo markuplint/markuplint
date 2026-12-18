@@ -1118,3 +1118,61 @@ test('[no-experimental-features-062] the poster element is experimental, the pos
 		},
 	]);
 });
+
+test('[no-experimental-features-063] the menu elements and their attributes are experimental', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><menuitem command="show-modal" commandfor="d" disabled>a</menuitem><menuitemcheckbox defaultchecked disabled>b</menuitemcheckbox></menubar><menulist></menulist><submenu></submenu></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 6, message: 'The "menubar" element is experimental', raw: '<menubar>' },
+		{
+			severity: 'warning',
+			line: 1,
+			col: 15,
+			message: 'The "menuitem" element is experimental',
+			raw: '<menuitem command="show-modal" commandfor="d" disabled>',
+		},
+		{ severity: 'warning', line: 1, col: 25, message: 'The "command" attribute is experimental', raw: 'command' },
+		{
+			severity: 'warning',
+			line: 1,
+			col: 46,
+			message: 'The "commandfor" attribute is experimental',
+			raw: 'commandfor',
+		},
+		{ severity: 'warning', line: 1, col: 61, message: 'The "disabled" attribute is experimental', raw: 'disabled' },
+		{
+			severity: 'warning',
+			line: 1,
+			col: 82,
+			message: 'The "menuitemcheckbox" element is experimental',
+			raw: '<menuitemcheckbox defaultchecked disabled>',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 100,
+			message: 'The "defaultchecked" attribute is experimental',
+			raw: 'defaultchecked',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 115,
+			message: 'The "disabled" attribute is experimental',
+			raw: 'disabled',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 154,
+			message: 'The "menulist" element is experimental',
+			raw: '<menulist>',
+		},
+		{ severity: 'warning', line: 1, col: 175, message: 'The "submenu" element is experimental', raw: '<submenu>' },
+	]);
+});

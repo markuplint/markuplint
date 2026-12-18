@@ -2332,3 +2332,10 @@ test('[require-accessible-name-159] a label of the host names the element at the
 		).violations.map(v => v.raw),
 	).toStrictEqual(['<input id="i" type="text">']);
 });
+
+test('[require-accessible-name-160] a menuitem needs an accessible name', async () => {
+	expect(
+		(await mlRuleTest(rule, '<div><menubar><menuitem></menuitem><menuitem>Text</menuitem></menubar></div>'))
+			.violations,
+	).toStrictEqual([{ severity: 'error', line: 1, col: 15, message: 'Require accessible name', raw: '<menuitem>' }]);
+});

@@ -9,6 +9,22 @@
 			{
 				"oneOrMore": ":model(flow)"
 			}
+		],
+		"conditional": [
+			{
+				// @see https://whatpr.org/html/12011/form-elements.html#the-fieldset-element
+				// > If the element is a descendant of a menubar element or a menulist element: Optionally, a legend element, followed by transparent, except that the transparent part must have no fieldset element descendants.
+				// The menu elements are a proposal that the pull request whatwg/html#12011 defines (#5171).
+				"condition": ":is(menubar, menulist) fieldset",
+				"contents": [
+					{
+						"optional": "legend"
+					},
+					{
+						"transparent": ":not(fieldset, :has(fieldset))"
+					}
+				]
+			}
 		]
 	},
 	"globalAttrs": {

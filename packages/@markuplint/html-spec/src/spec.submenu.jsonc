@@ -1,0 +1,46 @@
+// https://whatpr.org/html/12011/interactive-elements.html#the-submenu-element
+{
+	// @see https://github.com/whatwg/html/issues/11729
+	// @see https://github.com/whatwg/html/pull/12011
+	// Experimental for the reason given in `spec.menubar.jsonc`: the pull request is the only definition of the menu elements.
+	"experimental": true,
+	"contentModel": {
+		"contents": [
+			{
+				// @see https://whatpr.org/html/12011/interactive-elements.html#the-submenu-element
+				// > One menuitem element followed by one menulist element, optionally intermixed with script-supporting elements.
+				"zeroOrMore": ":model(script-supporting)"
+			},
+			{
+				"require": "menuitem"
+			},
+			{
+				"zeroOrMore": ":model(script-supporting)"
+			},
+			{
+				"require": "menulist"
+			},
+			{
+				"zeroOrMore": ":model(script-supporting)"
+			}
+		]
+	},
+	"globalAttrs": {
+		"#HTMLGlobalAttrs": true,
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true
+	},
+	"attributes": {},
+	// @see https://whatpr.org/html/12011/interactive-elements.html#the-submenu-element
+	// The draft points its accessibility considerations at html-aria#el-submenu and html-aam#el-submenu, which are
+	// placeholders, and the explainer gives the element no role: it only groups a menu item and its menulist, so it is
+	// `generic` as `div` is (a role-less element between a `menubar` and its items would make `require-owned-elements`
+	// report), and no role is refused (report less).
+	"aria": {
+		"implicitRole": "generic",
+		"permittedRoles": true,
+		"properties": {
+			"global": true
+		}
+	}
+}

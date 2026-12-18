@@ -65,6 +65,7 @@ const spec: ExtendedSpec = {
 			alpha: { true: 'true', '0': '0', '""': '' },
 			autolocate: { true: 'true', '0': '0', '""': '' },
 			customelementregistry: { true: 'true', '0': '0', '""': '' },
+			defaultchecked: { true: 'true', '0': '0', '""': '' },
 			defaultindeterminate: { true: 'true', '0': '0', '""': '' },
 			disablepictureinpicture: { true: 'true', '0': '0', '""': '' },
 			disableremoteplayback: { true: 'true', '0': '0', '""': '' },

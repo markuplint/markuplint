@@ -89,6 +89,49 @@ export const UPSTREAM_TRACKING: readonly UpstreamEntry[] = [
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/pull/12860', issue: 5170 },
 	// The menu elements.
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/11729', issue: 5171 },
+	{ kind: 'proposal', url: 'https://github.com/whatwg/html/pull/12011', issue: 5171 },
+	// The sections of the preview of the pull request that the data cites for the six elements, for the elements it changes and for
+	// the attributes that `menuitem` shares with `button`.
+	{
+		kind: 'section',
+		section: 'https://whatpr.org/html/12011/interactive-elements.html#the-menubar-element',
+		issue: 5171,
+	},
+	{
+		kind: 'section',
+		section: 'https://whatpr.org/html/12011/interactive-elements.html#the-menulist-element',
+		issue: 5171,
+	},
+	{
+		kind: 'section',
+		section: 'https://whatpr.org/html/12011/interactive-elements.html#the-submenu-element',
+		issue: 5171,
+	},
+	{
+		kind: 'section',
+		section: 'https://whatpr.org/html/12011/interactive-elements.html#the-menuitem-element',
+		issue: 5171,
+	},
+	{
+		kind: 'section',
+		section: 'https://whatpr.org/html/12011/interactive-elements.html#the-menuitemcheckbox-element',
+		issue: 5171,
+	},
+	{
+		kind: 'section',
+		section: 'https://whatpr.org/html/12011/interactive-elements.html#the-menuitemradio-element',
+		issue: 5171,
+	},
+	{ kind: 'section', section: 'https://whatpr.org/html/12011/grouping-content.html#the-div-element', issue: 5171 },
+	{ kind: 'section', section: 'https://whatpr.org/html/12011/form-elements.html#the-fieldset-element', issue: 5171 },
+	{ kind: 'section', section: 'https://whatpr.org/html/12011/form-elements.html#the-legend-element', issue: 5171 },
+	{
+		kind: 'section',
+		section: 'https://whatpr.org/html/12011/text-level-semantics.html#the-span-element',
+		issue: 5171,
+	},
+	{ kind: 'section', section: 'https://whatpr.org/html/12011/popover.html#attr-command', issue: 5171 },
+	{ kind: 'section', section: 'https://whatpr.org/html/12011/popover.html#attr-commandfor', issue: 5171 },
 	// Reference Target: `shadowrootreferencetarget` of `template`, whose normative text is the pull request.
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/issues/10707', issue: 5172 },
 	{ kind: 'proposal', url: 'https://github.com/whatwg/html/pull/10995', issue: 5172 },

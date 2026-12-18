@@ -47594,6 +47594,8 @@
 				"model",
 				"mml|math",
 				"menu",
+				"menubar",
+				"menulist",
 				"meta[itemprop]",
 				"meter",
 				"nav",
@@ -47742,6 +47744,8 @@
 				"input:not([type='hidden' i])",
 				"install",
 				"label",
+				"menubar",
+				"menulist",
 				"microphone",
 				"model[stagemode='orbit' i]",
 				"select",
@@ -47802,6 +47806,11 @@
 				"model",
 				"mml|math",
 				"menu:has(>li)",
+				"menubar:has(menuitem, menuitemcheckbox, menuitemradio)",
+				"menulist:has(menuitem, menuitemcheckbox, menuitemradio)",
+				"menuitem",
+				"menuitemcheckbox",
+				"menuitemradio",
 				"meter",
 				"nav",
 				"object",
@@ -47822,6 +47831,7 @@
 				"span",
 				"strong",
 				"sub",
+				"submenu",
 				"sup ",
 				"svg",
 				"table",
@@ -49538,6 +49548,14 @@
 								"transparent": "*"
 							}
 						]
+					},
+					{
+						"condition": ":is(menubar, menulist, menuitem, menuitemcheckbox, menuitemradio) div",
+						"contents": [
+							{
+								"transparent": "*"
+							}
+						]
 					}
 				]
 			},
@@ -49785,6 +49803,19 @@
 					},
 					{
 						"oneOrMore": ":model(flow)"
+					}
+				],
+				"conditional": [
+					{
+						"condition": ":is(menubar, menulist) fieldset",
+						"contents": [
+							{
+								"optional": "legend"
+							},
+							{
+								"transparent": ":not(fieldset, :has(fieldset))"
+							}
+						]
 					}
 				]
 			},
@@ -52106,6 +52137,24 @@
 					{
 						"zeroOrMore": [":model(phrasing)", ":model(heading)"]
 					}
+				],
+				"conditional": [
+					{
+						"condition": "optgroup > legend",
+						"contents": [
+							{
+								"zeroOrMore": ":model(phrasing):not(:model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+							}
+						]
+					},
+					{
+						"condition": ":is(menubar, menulist) fieldset > legend",
+						"contents": [
+							{
+								"zeroOrMore": ":model(phrasing):not(:model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+							}
+						]
+					}
 				]
 			},
 			"aria": {
@@ -52551,22 +52600,198 @@
 			"cite": "https://html.spec.whatwg.org/multipage/grouping-content.html#the-menu-element"
 		},
 		{
-			"name": "menuitem",
+			"name": "menubar",
 			"contentModel": {
-				"contents": true
+				"contents": [
+					{
+						"zeroOrMore": ["div", "fieldset", "menuitem", "menuitemcheckbox", "menuitemradio", "submenu"]
+					}
+				]
 			},
 			"aria": {
+				"implicitRole": "menubar",
 				"permittedRoles": true,
-				"implicitRole": false
+				"properties": {
+					"global": true,
+					"role": "menubar"
+				}
 			},
-			"obsolete": true,
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
 				"#HTMLGlobalAttrs": true
 			},
 			"attributes": {},
-			"cite": "https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features"
+			"cite": "https://whatpr.org/html/12011/interactive-elements.html#the-menubar-element",
+			"experimental": true
+		},
+		{
+			"name": "menuitem",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": [
+							"div:not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))",
+							":model(phrasing):not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))"
+						]
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": "menuitem",
+				"permittedRoles": true,
+				"properties": {
+					"global": true,
+					"role": "menuitem"
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"command": {
+					"condition": ":not(submenu > :scope)",
+					"type": [
+						{
+							"enum": [
+								"toggle-popover",
+								"show-popover",
+								"hide-popover",
+								"close",
+								"request-close",
+								"show-modal"
+							],
+							"invalidValueDefault": "unknown",
+							"missingValueDefault": "unknown"
+						},
+						"ValidCustomCommand"
+					],
+					"experimental": true
+				},
+				"commandfor": {
+					"condition": ":not(submenu > :scope)",
+					"type": "DOMID",
+					"experimental": true
+				},
+				"disabled": {
+					"type": "Boolean",
+					"experimental": true
+				}
+			},
+			"cite": "https://whatpr.org/html/12011/interactive-elements.html#the-menuitem-element",
+			"experimental": true
+		},
+		{
+			"name": "menuitemcheckbox",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": [
+							"div:not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))",
+							":model(phrasing):not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))"
+						]
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": "menuitemcheckbox",
+				"permittedRoles": true,
+				"properties": {
+					"global": true,
+					"role": "menuitemcheckbox"
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"defaultchecked": {
+					"type": "Boolean",
+					"experimental": true
+				},
+				"disabled": {
+					"type": "Boolean",
+					"experimental": true
+				}
+			},
+			"cite": "https://whatpr.org/html/12011/interactive-elements.html#the-menuitemcheckbox-element",
+			"experimental": true
+		},
+		{
+			"name": "menuitemradio",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": [
+							"div:not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))",
+							":model(phrasing):not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))"
+						]
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": "menuitemradio",
+				"permittedRoles": true,
+				"properties": {
+					"global": true,
+					"role": "menuitemradio"
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"defaultchecked": {
+					"type": "Boolean",
+					"experimental": true
+				},
+				"disabled": {
+					"type": "Boolean",
+					"experimental": true
+				}
+			},
+			"cite": "https://whatpr.org/html/12011/interactive-elements.html#the-menuitemradio-element",
+			"experimental": true
+		},
+		{
+			"name": "menulist",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": [
+							"div",
+							"fieldset",
+							"hr",
+							"menuitem",
+							"menuitemcheckbox",
+							"menuitemradio",
+							"submenu"
+						]
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": "menu",
+				"permittedRoles": true,
+				"properties": {
+					"global": true,
+					"role": "menu"
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {},
+			"cite": "https://whatpr.org/html/12011/interactive-elements.html#the-menulist-element",
+			"experimental": true
 		},
 		{
 			"name": "meta",
@@ -54179,6 +54404,16 @@
 					{
 						"oneOrMore": ":model(phrasing)"
 					}
+				],
+				"conditional": [
+					{
+						"condition": ":is(menuitem, menuitemcheckbox, menuitemradio) span",
+						"contents": [
+							{
+								"transparent": ":not(div, :has(div))"
+							}
+						]
+					}
 				]
 			},
 			"aria": {
@@ -54316,6 +54551,43 @@
 			},
 			"attributes": {},
 			"cite": "https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-sub-and-sup-elements"
+		},
+		{
+			"name": "submenu",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": ":model(script-supporting)"
+					},
+					{
+						"require": "menuitem"
+					},
+					{
+						"zeroOrMore": ":model(script-supporting)"
+					},
+					{
+						"require": "menulist"
+					},
+					{
+						"zeroOrMore": ":model(script-supporting)"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": "generic",
+				"permittedRoles": true,
+				"properties": {
+					"global": true
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {},
+			"cite": "https://whatpr.org/html/12011/interactive-elements.html#the-submenu-element",
+			"experimental": true
 		},
 		{
 			"name": "summary",

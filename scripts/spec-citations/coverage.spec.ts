@@ -40,7 +40,6 @@ const SHARED_SECTIONS: Readonly<Record<string, string>> = {
 	frameset: 'non-conforming-features',
 	isindex: 'non-conforming-features',
 	listing: 'non-conforming-features',
-	menuitem: 'non-conforming-features',
 	nextid: 'non-conforming-features',
 	noembed: 'non-conforming-features',
 	param: 'non-conforming-features',

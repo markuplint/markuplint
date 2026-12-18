@@ -45,6 +45,17 @@
 						"transparent": "*"
 					}
 				]
+			},
+			{
+				// @see https://whatpr.org/html/12011/grouping-content.html#the-div-element
+				// > Otherwise, if the element is a descendant of an option element, an optgroup element, a select element, a menuitem element, a menuitemcheckbox element, a menuitemradio element, a menubar element, or a menulist element: transparent.
+				// The menu elements are a proposal that the pull request whatwg/html#12011 defines (#5171).
+				"condition": ":is(menubar, menulist, menuitem, menuitemcheckbox, menuitemradio) div",
+				"contents": [
+					{
+						"transparent": "*"
+					}
+				]
 			}
 		]
 	},

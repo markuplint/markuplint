@@ -655,3 +655,22 @@ test('[no-refer-to-non-existent-id-057] the reference target of a template that 
 		).violations,
 	).toStrictEqual([{ severity: 'error', line: 1, col: 43, message: 'Missing "real-input" ID', raw: 'real-input' }]);
 });
+
+test('[no-refer-to-non-existent-id-058] the commandfor of a menuitem refers to an ID of the document', async () => {
+	expect(
+		(
+			await mlRuleTest(rule, '<div><menubar><menuitem commandfor="missing">a</menuitem></menubar></div>', {
+				parserOptions: { documentMode: 'document' },
+			})
+		).violations,
+	).toStrictEqual([{ severity: 'error', line: 1, col: 37, message: 'Missing "missing" ID', raw: 'missing' }]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><menuitem commandfor="d">a</menuitem></menubar><dialog id="d"></dialog></div>',
+				{ parserOptions: { documentMode: 'document' } },
+			)
+		).violations,
+	).toStrictEqual([]);
+});

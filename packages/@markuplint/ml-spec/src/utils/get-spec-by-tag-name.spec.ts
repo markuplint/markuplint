@@ -33,6 +33,14 @@ const divSpec = {
 				},
 			],
 		},
+		{
+			condition: ':is(menubar, menulist, menuitem, menuitemcheckbox, menuitemradio) div',
+			contents: [
+				{
+					transparent: '*',
+				},
+			],
+		},
 	],
 	contents: [
 		{
