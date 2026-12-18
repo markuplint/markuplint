@@ -236,7 +236,7 @@ This feature is **experimental** and may change in future releases.
 
 Instead of manually listing every component, you can let Markuplint **scan your component source files** and discover pretender mappings automatically.
 
-Scanning needs `@markuplint/pretenders`, which `markuplint` does not install. To scan Vue, Svelte or Astro files it also needs the parser package of the language (`@markuplint/vue-parser`, `@markuplint/svelte-parser`, `@markuplint/astro-parser`):
+Scanning needs `@markuplint/pretenders`, which `markuplint` does not install. `@markuplint/pretenders` reads scripts and `tsconfig.json` with the compiler of the `typescript` package, which runs as a child process: the platform package that `typescript` installs for your machine (`@typescript/typescript-<platform>`, an optional dependency of `typescript`) must be installed, so do not install without optional dependencies. To scan Vue, Svelte or Astro files it also needs the parser package of the language (`@markuplint/vue-parser`, `@markuplint/svelte-parser`, `@markuplint/astro-parser`):
 
 ```shell npm2yarn
 npm install -D @markuplint/pretenders

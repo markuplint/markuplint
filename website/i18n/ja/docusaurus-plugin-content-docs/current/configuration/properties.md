@@ -1271,7 +1271,7 @@ const Details = ({ children }) => <details>{children}</details>;
 
 `pretenders`の**オブジェクト形式**を使用する場合、`scan`フィールドで**動的コンポーネントスキャン**を有効にできます。すべてのコンポーネントを手動でリストアップする代わりに、markuplintがコンポーネントファイルをスキャンしてプリテンダーマッピングを自動的に発見します。
 
-`markuplint`がインストールしない`@markuplint/pretenders`が必要です。プロジェクトに追加してください。Vue、Svelte、Astroのファイルをスキャンするには、その言語のパーサーパッケージ（`@markuplint/vue-parser`、`@markuplint/svelte-parser`、`@markuplint/astro-parser`）も必要です。`@markuplint/pretenders`がない場合、markuplintはインストール方法を示すメッセージで失敗します。
+`markuplint`がインストールしない`@markuplint/pretenders`が必要です。プロジェクトに追加してください。Vue、Svelte、Astroのファイルをスキャンするには、その言語のパーサーパッケージ（`@markuplint/vue-parser`、`@markuplint/svelte-parser`、`@markuplint/astro-parser`）も必要です。`@markuplint/pretenders`がない場合、markuplintはインストール方法を示すメッセージで失敗します。`@markuplint/pretenders`はスクリプトと`tsconfig.json`を`typescript`パッケージのコンパイラーで読みます。コンパイラーは子プロセスとして動くため、`typescript`がマシンに合わせてインストールするプラットフォームパッケージ（`typescript`のoptional dependencyである`@typescript/typescript-<platform>`）が必要です。optional dependenciesを除いてインストールしないでください。
 
 ```shell npm2yarn
 npm install -D @markuplint/pretenders

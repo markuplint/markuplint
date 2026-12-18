@@ -237,7 +237,7 @@ const Component = ({ list }) => {
 
 すべてのコンポーネントを手動でリスト化する代わりに、Markuplintにコンポーネントの**ソースファイルをスキャン**させ、プリテンダーマッピングを自動的に発見させることができます。
 
-スキャンには、`markuplint`がインストールしない`@markuplint/pretenders`が必要です。Vue、Svelte、Astroのファイルをスキャンするには、その言語のパーサーパッケージ（`@markuplint/vue-parser`、`@markuplint/svelte-parser`、`@markuplint/astro-parser`）も必要です:
+スキャンには、`markuplint`がインストールしない`@markuplint/pretenders`が必要です。`@markuplint/pretenders`はスクリプトと`tsconfig.json`を`typescript`パッケージのコンパイラーで読みます。コンパイラーは子プロセスとして動くため、`typescript`がマシンに合わせてインストールするプラットフォームパッケージ（`typescript`のoptional dependencyである`@typescript/typescript-<platform>`）が必要です。optional dependenciesを除いてインストールしないでください。Vue、Svelte、Astroのファイルをスキャンするには、その言語のパーサーパッケージ（`@markuplint/vue-parser`、`@markuplint/svelte-parser`、`@markuplint/astro-parser`）も必要です:
 
 ```shell npm2yarn
 npm install -D @markuplint/pretenders
