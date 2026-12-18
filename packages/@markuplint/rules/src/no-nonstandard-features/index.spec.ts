@@ -614,3 +614,10 @@ test('[no-nonstandard-features-042] priority and hint, a proposal of the HTML St
 		(await mlRuleTest(rule, '<button hint="destructive" priority="higher">b</button>')).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-nonstandard-features-043] three of the formatting attributes of the time proposal stay unreported as non-standard', async () => {
+	expect(
+		(await mlRuleTest(rule, '<time datetime="2026-06-17" format="date" datefields="year-month" hour12>t</time>'))
+			.violations,
+	).toStrictEqual([]);
+});

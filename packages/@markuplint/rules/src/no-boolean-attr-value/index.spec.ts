@@ -287,3 +287,15 @@ test('[no-boolean-attr-value-027] defaultindeterminate is a boolean attribute', 
 		},
 	]);
 });
+
+test.each([
+	'<time format="date" hour12>t</time>',
+	'<time format="date" hour12="">t</time>',
+	'<time format="date" hour12="true">t</time>',
+	'<time format="date" hour12="false">t</time>',
+])(
+	'[no-boolean-attr-value-028] hour12 of the time proposal is not a boolean attribute while true and false are its values: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
