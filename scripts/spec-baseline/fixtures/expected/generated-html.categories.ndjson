@@ -109,63 +109,65 @@
 {"line":100,"col":1,"raw":"<p align=\"\">","categories":["#flow","#palpable"]}
 {"line":101,"col":1,"raw":"<param name=\"\" type=\"\" value=\"\" valuetype=\"\">","categories":[]}
 {"line":102,"col":1,"raw":"<picture>","categories":["#embedded","#flow","#palpable","#phrasing"]}
-{"line":103,"col":1,"raw":"<pre width=\"\" wrap=\"\">","categories":["#flow","#palpable"]}
-{"line":104,"col":1,"raw":"<progress max=\"\" value=\"\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":105,"col":1,"raw":"<q cite=\"\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":106,"col":1,"raw":"<rb>","categories":[]}
-{"line":107,"col":1,"raw":"<ruby>","categories":["#flow","#palpable","#phrasing"]}
-{"line":107,"col":7,"raw":"<rp>","categories":[]}
+{"line":103,"col":1,"raw":"<video>","categories":["#embedded","#flow","#palpable","#phrasing"]}
+{"line":103,"col":8,"raw":"<poster>","categories":[]}
+{"line":104,"col":1,"raw":"<pre width=\"\" wrap=\"\">","categories":["#flow","#palpable"]}
+{"line":105,"col":1,"raw":"<progress max=\"\" value=\"\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":106,"col":1,"raw":"<q cite=\"\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":107,"col":1,"raw":"<rb>","categories":[]}
 {"line":108,"col":1,"raw":"<ruby>","categories":["#flow","#palpable","#phrasing"]}
-{"line":108,"col":7,"raw":"<rt>","categories":[]}
-{"line":109,"col":1,"raw":"<rtc>","categories":[]}
-{"line":110,"col":1,"raw":"<ruby>","categories":["#flow","#palpable","#phrasing"]}
-{"line":111,"col":1,"raw":"<s>","categories":["#flow","#palpable","#phrasing"]}
-{"line":112,"col":1,"raw":"<samp>","categories":["#flow","#palpable","#phrasing"]}
-{"line":113,"col":1,"raw":"<script async=\"\" attributionsrc=\"\" blocking=\"\" charset=\"\" crossorigin=\"\" defer=\"\" event=\"\" fetchpriority=\"\" for=\"\" integrity=\"\" language=\"\" nomodule=\"\" referrerpolicy=\"\" src=\"\" type=\"\">","categories":["#flow","#metadata","#phrasing","#script-supporting"]}
-{"line":114,"col":1,"raw":"<search>","categories":["#flow","#palpable"]}
-{"line":115,"col":1,"raw":"<section>","categories":["#flow","#palpable","#sectioning"]}
-{"line":116,"col":1,"raw":"<select autocomplete=\"\" datafld=\"\" dataformatas=\"\" datasrc=\"\" multiple=\"\" size=\"\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
-{"line":117,"col":1,"raw":"<abbr>","categories":["#flow","#palpable","#phrasing"]}
-{"line":117,"col":7,"raw":"<selectedcontent>","categories":["#phrasing"]}
-{"line":118,"col":1,"raw":"<slot name=\"\">","categories":["#flow","#phrasing"]}
-{"line":119,"col":1,"raw":"<small>","categories":["#flow","#palpable","#phrasing"]}
-{"line":120,"col":1,"raw":"<audio>","categories":["#embedded","#flow","#phrasing"]}
-{"line":120,"col":8,"raw":"<source height=\"\" media=\"\" sizes=\"\" src=\"\" srcset=\"\" type=\"\" width=\"\">","categories":[]}
-{"line":121,"col":1,"raw":"<spacer>","categories":[]}
-{"line":122,"col":1,"raw":"<span datafld=\"\" dataformatas=\"\" datasrc=\"\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":123,"col":1,"raw":"<strike>","categories":[]}
-{"line":124,"col":1,"raw":"<strong>","categories":["#flow","#palpable","#phrasing"]}
-{"line":125,"col":1,"raw":"<style blocking=\"\" media=\"\" type=\"\">","categories":["#metadata"]}
-{"line":126,"col":1,"raw":"<sub>","categories":["#flow","#palpable","#phrasing"]}
-{"line":127,"col":1,"raw":"<details>","categories":["#flow","#interactive","#palpable"]}
-{"line":127,"col":10,"raw":"<summary>","categories":[]}
-{"line":128,"col":1,"raw":"<sup>","categories":["#flow","#palpable","#phrasing"]}
-{"line":129,"col":1,"raw":"<table align=\"\" background=\"\" bgcolor=\"\" border=\"\" bordercolor=\"\" cellpadding=\"\" cellspacing=\"\" dataformatas=\"\" datapagesize=\"\" datasrc=\"\" frame=\"\" height=\"\" rules=\"\" summary=\"\" width=\"\">","categories":["#flow","#palpable"]}
-{"line":130,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
-{"line":130,"col":8,"raw":"<tbody align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","categories":[]}
+{"line":108,"col":7,"raw":"<rp>","categories":[]}
+{"line":109,"col":1,"raw":"<ruby>","categories":["#flow","#palpable","#phrasing"]}
+{"line":109,"col":7,"raw":"<rt>","categories":[]}
+{"line":110,"col":1,"raw":"<rtc>","categories":[]}
+{"line":111,"col":1,"raw":"<ruby>","categories":["#flow","#palpable","#phrasing"]}
+{"line":112,"col":1,"raw":"<s>","categories":["#flow","#palpable","#phrasing"]}
+{"line":113,"col":1,"raw":"<samp>","categories":["#flow","#palpable","#phrasing"]}
+{"line":114,"col":1,"raw":"<script async=\"\" attributionsrc=\"\" blocking=\"\" charset=\"\" crossorigin=\"\" defer=\"\" event=\"\" fetchpriority=\"\" for=\"\" integrity=\"\" language=\"\" nomodule=\"\" referrerpolicy=\"\" src=\"\" type=\"\">","categories":["#flow","#metadata","#phrasing","#script-supporting"]}
+{"line":115,"col":1,"raw":"<search>","categories":["#flow","#palpable"]}
+{"line":116,"col":1,"raw":"<section>","categories":["#flow","#palpable","#sectioning"]}
+{"line":117,"col":1,"raw":"<select autocomplete=\"\" datafld=\"\" dataformatas=\"\" datasrc=\"\" multiple=\"\" size=\"\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
+{"line":118,"col":1,"raw":"<abbr>","categories":["#flow","#palpable","#phrasing"]}
+{"line":118,"col":7,"raw":"<selectedcontent>","categories":["#phrasing"]}
+{"line":119,"col":1,"raw":"<slot name=\"\">","categories":["#flow","#phrasing"]}
+{"line":120,"col":1,"raw":"<small>","categories":["#flow","#palpable","#phrasing"]}
+{"line":121,"col":1,"raw":"<audio>","categories":["#embedded","#flow","#phrasing"]}
+{"line":121,"col":8,"raw":"<source height=\"\" media=\"\" sizes=\"\" src=\"\" srcset=\"\" type=\"\" width=\"\">","categories":[]}
+{"line":122,"col":1,"raw":"<spacer>","categories":[]}
+{"line":123,"col":1,"raw":"<span datafld=\"\" dataformatas=\"\" datasrc=\"\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":124,"col":1,"raw":"<strike>","categories":[]}
+{"line":125,"col":1,"raw":"<strong>","categories":["#flow","#palpable","#phrasing"]}
+{"line":126,"col":1,"raw":"<style blocking=\"\" media=\"\" type=\"\">","categories":["#metadata"]}
+{"line":127,"col":1,"raw":"<sub>","categories":["#flow","#palpable","#phrasing"]}
+{"line":128,"col":1,"raw":"<details>","categories":["#flow","#interactive","#palpable"]}
+{"line":128,"col":10,"raw":"<summary>","categories":[]}
+{"line":129,"col":1,"raw":"<sup>","categories":["#flow","#palpable","#phrasing"]}
+{"line":130,"col":1,"raw":"<table align=\"\" background=\"\" bgcolor=\"\" border=\"\" bordercolor=\"\" cellpadding=\"\" cellspacing=\"\" dataformatas=\"\" datapagesize=\"\" datasrc=\"\" frame=\"\" height=\"\" rules=\"\" summary=\"\" width=\"\">","categories":["#flow","#palpable"]}
 {"line":131,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
-{"line":131,"col":8,"raw":"","categories":[]}
-{"line":131,"col":12,"raw":"<td abbr=\"\" align=\"\" axis=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" nowrap=\"\" scope=\"\" valign=\"\" width=\"\">","categories":[]}
-{"line":132,"col":1,"raw":"<template crossorigin=\"\" fetchpriority=\"\" for=\"\" integrity=\"\" referrerpolicy=\"\" sanitizer=\"\" shadowrootclonable=\"\" shadowrootcustomelementregistry=\"\" shadowrootdelegatesfocus=\"\" shadowrootmode=\"\" shadowrootreferencetarget=\"\" shadowrootserializable=\"\" shadowrootslotassignment=\"\" src=\"\">","categories":["#flow","#metadata","#phrasing","#script-supporting"]}
-{"line":133,"col":1,"raw":"<textarea cols=\"\" datafld=\"\" datasrc=\"\" placeholder=\"\" rows=\"\" wrap=\"\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
-{"line":134,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
-{"line":134,"col":8,"raw":"<tfoot align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","categories":[]}
+{"line":131,"col":8,"raw":"<tbody align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","categories":[]}
+{"line":132,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
+{"line":132,"col":8,"raw":"","categories":[]}
+{"line":132,"col":12,"raw":"<td abbr=\"\" align=\"\" axis=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" nowrap=\"\" scope=\"\" valign=\"\" width=\"\">","categories":[]}
+{"line":133,"col":1,"raw":"<template crossorigin=\"\" fetchpriority=\"\" for=\"\" integrity=\"\" referrerpolicy=\"\" sanitizer=\"\" shadowrootclonable=\"\" shadowrootcustomelementregistry=\"\" shadowrootdelegatesfocus=\"\" shadowrootmode=\"\" shadowrootreferencetarget=\"\" shadowrootserializable=\"\" shadowrootslotassignment=\"\" src=\"\">","categories":["#flow","#metadata","#phrasing","#script-supporting"]}
+{"line":134,"col":1,"raw":"<textarea cols=\"\" datafld=\"\" datasrc=\"\" placeholder=\"\" rows=\"\" wrap=\"\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
 {"line":135,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
-{"line":135,"col":8,"raw":"","categories":[]}
-{"line":135,"col":12,"raw":"<th abbr=\"\" align=\"\" axis=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" nowrap=\"\" scope=\"\" valign=\"\" width=\"\">","categories":[]}
+{"line":135,"col":8,"raw":"<tfoot align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","categories":[]}
 {"line":136,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
-{"line":136,"col":8,"raw":"<thead align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","categories":[]}
-{"line":137,"col":1,"raw":"<time calendar=\"\" datefields=\"\" datelength=\"\" datetime=\"\" format=\"\" hour12=\"\" timeprecision=\"\" timezone=\"\" timezonestyle=\"\">","categories":["#flow","#palpable","#phrasing"]}
-{"line":138,"col":1,"raw":"<toolbar disabled=\"\">","categories":["#flow","#palpable"]}
-{"line":139,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
-{"line":139,"col":8,"raw":"","categories":[]}
-{"line":140,"col":1,"raw":"<audio>","categories":["#embedded","#flow","#phrasing"]}
-{"line":140,"col":8,"raw":"<track default=\"\" kind=\"\" label=\"\" src=\"\" srclang=\"\">","categories":[]}
-{"line":141,"col":1,"raw":"<tt>","categories":[]}
-{"line":142,"col":1,"raw":"<u>","categories":["#flow","#palpable","#phrasing"]}
-{"line":143,"col":1,"raw":"<ul compact=\"\" type=\"\">","categories":["#flow"]}
-{"line":144,"col":1,"raw":"<usermedia onstream=\"\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
-{"line":145,"col":1,"raw":"<var>","categories":["#flow","#palpable","#phrasing"]}
-{"line":146,"col":1,"raw":"<video controlslist=\"\" disablepictureinpicture=\"\" disableremoteplayback=\"\" loading=\"\" playsinline=\"\" poster=\"\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
-{"line":147,"col":1,"raw":"<wbr>","categories":["#flow","#phrasing"]}
-{"line":148,"col":1,"raw":"<xmp>","categories":[]}
+{"line":136,"col":8,"raw":"","categories":[]}
+{"line":136,"col":12,"raw":"<th abbr=\"\" align=\"\" axis=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" nowrap=\"\" scope=\"\" valign=\"\" width=\"\">","categories":[]}
+{"line":137,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
+{"line":137,"col":8,"raw":"<thead align=\"\" background=\"\" bgcolor=\"\" char=\"\" charoff=\"\" height=\"\" valign=\"\">","categories":[]}
+{"line":138,"col":1,"raw":"<time calendar=\"\" datefields=\"\" datelength=\"\" datetime=\"\" format=\"\" hour12=\"\" timeprecision=\"\" timezone=\"\" timezonestyle=\"\">","categories":["#flow","#palpable","#phrasing"]}
+{"line":139,"col":1,"raw":"<toolbar disabled=\"\">","categories":["#flow","#palpable"]}
+{"line":140,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}
+{"line":140,"col":8,"raw":"","categories":[]}
+{"line":141,"col":1,"raw":"<audio>","categories":["#embedded","#flow","#phrasing"]}
+{"line":141,"col":8,"raw":"<track default=\"\" kind=\"\" label=\"\" src=\"\" srclang=\"\">","categories":[]}
+{"line":142,"col":1,"raw":"<tt>","categories":[]}
+{"line":143,"col":1,"raw":"<u>","categories":["#flow","#palpable","#phrasing"]}
+{"line":144,"col":1,"raw":"<ul compact=\"\" type=\"\">","categories":["#flow"]}
+{"line":145,"col":1,"raw":"<usermedia onstream=\"\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
+{"line":146,"col":1,"raw":"<var>","categories":["#flow","#palpable","#phrasing"]}
+{"line":147,"col":1,"raw":"<video controlslist=\"\" disablepictureinpicture=\"\" disableremoteplayback=\"\" loading=\"\" playsinline=\"\" poster=\"\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
+{"line":148,"col":1,"raw":"<wbr>","categories":["#flow","#phrasing"]}
+{"line":149,"col":1,"raw":"<xmp>","categories":[]}
