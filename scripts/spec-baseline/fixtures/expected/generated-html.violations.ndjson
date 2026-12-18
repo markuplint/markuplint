@@ -60,22 +60,26 @@
 {"col":1,"line":23,"message":"The \"blink\" element is obsolete","raw":"<blink>","ruleId":"no-obsolete-element","severity":"error"}
 {"col":1,"line":24,"message":"The element should not empty","raw":"<blockquote cite=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":5,"line":25,"message":"The \"clear\" attribute is obsolete","raw":"clear","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":1,"line":26,"message":"The element should not empty","raw":"<button command=\"\" commandfor=\"\" datafld=\"\" dataformatas=\"\" datasrc=\"\" interestfor=\"\" popovertarget=\"\" popovertargetaction=\"\" type=\"\" value=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":26,"message":"Require accessible name","raw":"<button command=\"\" commandfor=\"\" datafld=\"\" dataformatas=\"\" datasrc=\"\" interestfor=\"\" popovertarget=\"\" popovertargetaction=\"\" type=\"\" value=\"\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":1,"line":26,"message":"The element should not empty","raw":"<button command=\"\" commandfor=\"\" datafld=\"\" dataformatas=\"\" datasrc=\"\" hint=\"\" interestfor=\"\" popovertarget=\"\" popovertargetaction=\"\" priority=\"\" type=\"\" value=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":26,"message":"Require accessible name","raw":"<button command=\"\" commandfor=\"\" datafld=\"\" dataformatas=\"\" datasrc=\"\" hint=\"\" interestfor=\"\" popovertarget=\"\" popovertargetaction=\"\" priority=\"\" type=\"\" value=\"\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":18,"line":26,"message":"The \"command\" attribute expects either \"toggle-popover\", \"show-popover\", \"hide-popover\", \"close\", \"request-close\", \"show-modal\", \"toggle-overscroll\", \"show-overscroll\", \"hide-overscroll\". Or, the \"command\" attribute expects the custom command format. Did you mean \"--\"? (https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-command-custom)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":32,"line":26,"message":"The \"commandfor\" attribute must not be empty. It expects the ID format (https://html.spec.whatwg.org/multipage/dom.html#global-attributes:concept-id)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":32,"line":26,"message":"Missing \"\" ID","raw":"","ruleId":"no-refer-to-non-existent-id","severity":"error"}
 {"col":34,"line":26,"message":"The \"datafld\" attribute is obsolete","raw":"datafld","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":45,"line":26,"message":"The \"dataformatas\" attribute is obsolete","raw":"dataformatas","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":61,"line":26,"message":"The \"datasrc\" attribute is obsolete","raw":"datasrc","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":72,"line":26,"message":"The \"interestfor\" attribute is experimental","raw":"interestfor","ruleId":"no-experimental-features","severity":"warning"}
-{"col":72,"line":26,"message":"The \"interestfor\" attribute is non-standard","raw":"interestfor","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":85,"line":26,"message":"The \"interestfor\" attribute must not be empty. It expects the ID format (https://html.spec.whatwg.org/multipage/dom.html#global-attributes:concept-id)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":85,"line":26,"message":"Missing \"\" ID","raw":"","ruleId":"no-refer-to-non-existent-id","severity":"error"}
-{"col":102,"line":26,"message":"The \"popovertarget\" attribute must not be empty. It expects the ID format (https://html.spec.whatwg.org/multipage/dom.html#global-attributes:concept-id)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":102,"line":26,"message":"Missing \"\" ID","raw":"","ruleId":"no-refer-to-non-existent-id","severity":"error"}
-{"col":125,"line":26,"message":"The \"popovertargetaction\" attribute expects either \"toggle\", \"show\", \"hide\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":133,"line":26,"message":"The \"type\" attribute expects either \"submit\", \"reset\", \"button\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":72,"line":26,"message":"The \"hint\" attribute is experimental","raw":"hint","ruleId":"no-experimental-features","severity":"warning"}
+{"col":78,"line":26,"message":"The \"hint\" attribute expects \"destructive\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":80,"line":26,"message":"The \"interestfor\" attribute is experimental","raw":"interestfor","ruleId":"no-experimental-features","severity":"warning"}
+{"col":80,"line":26,"message":"The \"interestfor\" attribute is non-standard","raw":"interestfor","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":93,"line":26,"message":"The \"interestfor\" attribute must not be empty. It expects the ID format (https://html.spec.whatwg.org/multipage/dom.html#global-attributes:concept-id)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":93,"line":26,"message":"Missing \"\" ID","raw":"","ruleId":"no-refer-to-non-existent-id","severity":"error"}
+{"col":110,"line":26,"message":"The \"popovertarget\" attribute must not be empty. It expects the ID format (https://html.spec.whatwg.org/multipage/dom.html#global-attributes:concept-id)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":110,"line":26,"message":"Missing \"\" ID","raw":"","ruleId":"no-refer-to-non-existent-id","severity":"error"}
+{"col":133,"line":26,"message":"The \"popovertargetaction\" attribute expects either \"toggle\", \"show\", \"hide\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":135,"line":26,"message":"The \"priority\" attribute is experimental","raw":"priority","ruleId":"no-experimental-features","severity":"warning"}
+{"col":145,"line":26,"message":"The \"priority\" attribute expects either \"higher\", \"normal\", \"lower\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":153,"line":26,"message":"The \"type\" attribute expects either \"submit\", \"reset\", \"button\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":1,"line":27,"message":"The \"camera\" element is experimental","raw":"<camera ontrack=\"\">","ruleId":"no-experimental-features","severity":"warning"}
 {"col":9,"line":27,"message":"The \"ontrack\" attribute is disallowed","raw":"ontrack=\"\"","ruleId":"no-event-handler-attr","severity":"warning"}
 {"col":9,"line":28,"message":"The \"content\" attribute is experimental","raw":"content","ruleId":"no-experimental-features","severity":"warning"}

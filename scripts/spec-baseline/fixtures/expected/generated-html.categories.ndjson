@@ -21,7 +21,7 @@
 {"line":23,"col":1,"raw":"<blink>","categories":[]}
 {"line":24,"col":1,"raw":"<blockquote cite=\"\">","categories":["#flow","#palpable"]}
 {"line":25,"col":1,"raw":"<br clear=\"\">","categories":["#flow","#phrasing"]}
-{"line":26,"col":1,"raw":"<button command=\"\" commandfor=\"\" datafld=\"\" dataformatas=\"\" datasrc=\"\" interestfor=\"\" popovertarget=\"\" popovertargetaction=\"\" type=\"\" value=\"\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
+{"line":26,"col":1,"raw":"<button command=\"\" commandfor=\"\" datafld=\"\" dataformatas=\"\" datasrc=\"\" hint=\"\" interestfor=\"\" popovertarget=\"\" popovertargetaction=\"\" priority=\"\" type=\"\" value=\"\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
 {"line":27,"col":1,"raw":"<camera ontrack=\"\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
 {"line":28,"col":1,"raw":"<canvas content=\"\" height=\"\" moz-opaque=\"\" onelementgeometryupdate=\"\" onpaint=\"\" width=\"\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
 {"line":29,"col":1,"raw":"<table>","categories":["#flow","#palpable"]}

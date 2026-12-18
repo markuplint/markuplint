@@ -139,6 +139,9 @@ export const INDEX_EXCEPTIONS: readonly IndexException[] = [
 		attribute: 'langfallback',
 		source: 'https://github.com/whatwg/proposal-dom-localization#link-attributes',
 	},
+	// button priority and hint (#5158)
+	{ element: 'button', attribute: 'hint', source: 'https://github.com/whatwg/html/issues/12615' },
+	{ element: 'button', attribute: 'priority', source: 'https://github.com/whatwg/html/issues/12615' },
 	// windowfeatures (#5011)
 	{ element: 'a', attribute: 'windowfeatures', source: 'https://github.com/whatwg/html/pull/13245' },
 	{ element: 'area', attribute: 'windowfeatures', source: 'https://github.com/whatwg/html/pull/13245' },
