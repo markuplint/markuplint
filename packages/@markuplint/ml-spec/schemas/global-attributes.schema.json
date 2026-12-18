@@ -72,7 +72,9 @@
 				"virtualkeyboardpolicy",
 				"elementtiming",
 				"msg",
-				"msg-*"
+				"msg-*",
+				"overscrollarea",
+				"overscrollcontainer"
 			]
 		},
 		"GlobalEventAttrs": {
@@ -467,7 +469,9 @@
 				"virtualkeyboardpolicy",
 				"elementtiming",
 				"msg",
-				"msg-*"
+				"msg-*",
+				"overscrollarea",
+				"overscrollcontainer"
 			],
 			"propertyNames": { "$ref": "#/definitions/HTMLGlobalAttrs" },
 			"patternProperties": { ".+": { "$ref": "./attributes.schema.json#/definitions/AttributeJSON" } }

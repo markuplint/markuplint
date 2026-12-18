@@ -48,10 +48,24 @@
 	},
 	"attributes": {
 		// https://developer.mozilla.org/ja/docs/Web/HTML/Element/button#command
+		// `toggle-overscroll`, `show-overscroll` and `hide-overscroll` are the commands of Declarative Overscroll Actions,
+		// a proposal that #5162 follows (`UPSTREAM_TRACKING`): experimental while BCD lacks them.
+		// https://open-ui.org/components/overscroll-actions.explainer/
 		"command": {
+			"experimentalValues": ["toggle-overscroll", "show-overscroll", "hide-overscroll"],
 			"type": [
 				{
-					"enum": ["toggle-popover", "show-popover", "hide-popover", "close", "request-close", "show-modal"],
+					"enum": [
+						"toggle-popover",
+						"show-popover",
+						"hide-popover",
+						"close",
+						"request-close",
+						"show-modal",
+						"toggle-overscroll",
+						"show-overscroll",
+						"hide-overscroll"
+					],
 					"invalidValueDefault": "unknown",
 					"missingValueDefault": "unknown"
 				},
@@ -150,12 +164,16 @@
 					]
 				}
 			},
-			// HTML LS Invoker Commands API: a button that invokes a popover or
-			// dialog via commandfor manages the expanded state automatically
-			// (same reasoning as popovertarget), so a manual aria-expanded would
-			// drift from the actual UI state.
-			// @see https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-commandfor
-			"[commandfor]": {
+			// A button whose command shows or hides a popover through commandfor exposes the expanded state of the popover,
+			// as popovertarget does, so a manual aria-expanded would drift from it. HTML-AAM maps aria-expanded for these
+			// three states only: close and show-modal provide no mapping (quoted below), and request-close, a custom
+			// command, a proposed one and a missing or invalid value are in neither section, so they have none either.
+			// @see https://www.w3.org/TR/html-aam/#att-command-popovers
+			// > If the associated element is displayed as a popover: aria-expanded=true
+			// @see https://www.w3.org/TR/html-aam/#att-command-dialogs
+			// > A command attribute in the close and show-modal states provide no additional accessibility mappings to the
+			// > button element.
+			"[commandfor]:is([command='toggle-popover' i], [command='show-popover' i], [command='hide-popover' i])": {
 				"properties": {
 					"global": true,
 					"role": true,

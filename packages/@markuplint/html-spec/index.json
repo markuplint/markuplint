@@ -260,6 +260,14 @@
 					"type": "Any",
 					"experimental": true
 				},
+				"overscrollarea": {
+					"type": "Any",
+					"experimental": true
+				},
+				"overscrollcontainer": {
+					"type": "Any",
+					"experimental": true
+				},
 				"part": {
 					"type": {
 						"token": "NoEmptyAny",
@@ -48833,7 +48841,7 @@
 							]
 						}
 					},
-					"[commandfor]": {
+					"[commandfor]:is([command='toggle-popover' i], [command='show-popover' i], [command='hide-popover' i])": {
 						"properties": {
 							"global": true,
 							"role": true,
@@ -48881,6 +48889,7 @@
 			},
 			"attributes": {
 				"command": {
+					"experimentalValues": ["toggle-overscroll", "show-overscroll", "hide-overscroll"],
 					"type": [
 						{
 							"enum": [
@@ -48889,7 +48898,10 @@
 								"hide-popover",
 								"close",
 								"request-close",
-								"show-modal"
+								"show-modal",
+								"toggle-overscroll",
+								"show-overscroll",
+								"hide-overscroll"
 							],
 							"invalidValueDefault": "unknown",
 							"missingValueDefault": "unknown"

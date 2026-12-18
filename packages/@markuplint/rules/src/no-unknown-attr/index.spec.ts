@@ -1735,3 +1735,21 @@ test('[no-unknown-attr-085] msg and msg-* of DOM Localization are attributes of 
 		{ severity: 'error', line: 1, col: 14, message: 'The "msg-x" attribute is disallowed', raw: 'msg-x' },
 	]);
 });
+
+test('[no-unknown-attr-086] overscrollcontainer and overscrollarea of Declarative Overscroll Actions are known on HTML elements', async () => {
+	expect(
+		(await mlRuleTest(rule, '<div overscrollcontainer="overlay"><nav overscrollarea></nav></div>')).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-unknown-attr-087] overscrollcontainer is unknown on an SVG element', async () => {
+	expect((await mlRuleTest(rule, '<svg overscrollcontainer></svg>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "overscrollcontainer" attribute is disallowed',
+			raw: 'overscrollcontainer',
+		},
+	]);
+});

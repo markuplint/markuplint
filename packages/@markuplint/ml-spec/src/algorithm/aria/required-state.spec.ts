@@ -61,4 +61,30 @@ describe('getARIARequiredStates', () => {
 			['aria-valuenow', { required: true, satisfiedByElement: false }],
 		]);
 	});
+
+	test('an attribute that an undecided condition may give stands for the property', () => {
+		const el = Object.assign(_('<button role="combobox" commandfor="m"></button>'), {
+			matchState: (selector: string) => (selector.includes('[command=') ? 'unknown' : 'unmatched'),
+		});
+		const states = getARIARequiredStates(
+			specs,
+			el,
+			{ ownedProperties: [{ name: 'aria-expanded', required: true }] },
+			'1.3',
+		);
+		expect(states.get('aria-expanded')).toStrictEqual({ required: true, satisfiedByElement: true });
+	});
+
+	test('each undecided condition gives its alternative on its own: a later one does not hide it', () => {
+		const el = Object.assign(_('<input role="switch" checked>'), {
+			matchState: (selector: string) => (selector.includes('[type=') ? 'unknown' : 'unmatched'),
+		});
+		const states = getARIARequiredStates(
+			specs,
+			el,
+			{ ownedProperties: [{ name: 'aria-checked', required: true }] },
+			'1.3',
+		);
+		expect(states.get('aria-checked')).toStrictEqual({ required: true, satisfiedByElement: true });
+	});
 });

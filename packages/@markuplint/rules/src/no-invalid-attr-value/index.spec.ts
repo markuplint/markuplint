@@ -625,7 +625,7 @@ test('[no-invalid-attr-value-026] Multiple Type', async () => {
 			col: 18,
 			line: 1,
 			message:
-				'The "command" attribute expects either "toggle-popover", "show-popover", "hide-popover", "close", "request-close", "show-modal". Or, the "command" attribute expects the custom command format. Did you mean "--invalid"? (https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-command-custom)',
+				'The "command" attribute expects either "toggle-popover", "show-popover", "hide-popover", "close", "request-close", "show-modal", "toggle-overscroll", "show-overscroll", "hide-overscroll". Or, the "command" attribute expects the custom command format. Did you mean "--invalid"? (https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-command-custom)',
 			raw: 'invalid',
 		},
 	]);
@@ -737,7 +737,7 @@ test('[no-invalid-attr-value-033] command="invalid-value" is invalid', async () 
 			line: 1,
 			col: 33,
 			message:
-				'The "command" attribute expects either "toggle-popover", "show-popover", "hide-popover", "close", "request-close", "show-modal". Or, the "command" attribute expects the custom command format. Did you mean "--invalid-value"? (https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-command-custom)',
+				'The "command" attribute expects either "toggle-popover", "show-popover", "hide-popover", "close", "request-close", "show-modal", "toggle-overscroll", "show-overscroll", "hide-overscroll". Or, the "command" attribute expects the custom command format. Did you mean "--invalid-value"? (https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-command-custom)',
 			raw: 'invalid-value',
 		},
 	]);
@@ -5044,4 +5044,41 @@ test('[no-invalid-attr-value-362] the edge values of the link attributes of DOM 
 			raw: 'messages',
 		},
 	]);
+});
+
+test('[no-invalid-attr-value-363] the commands of Declarative Overscroll Actions are valid', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<button commandfor="m" command="toggle-overscroll">x</button><button commandfor="m" command="show-overscroll">x</button><button commandfor="m" command="hide-overscroll">x</button>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-invalid-attr-value-364] an overscroll command is matched ASCII case-insensitively, and not with ASCII whitespace around it', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<button commandfor="m" command="TOGGLE-OVERSCROLL">x</button><button commandfor="m" command=" show-overscroll ">x</button>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 94,
+			message:
+				'The "command" attribute expects either "toggle-popover", "show-popover", "hide-popover", "close", "request-close", "show-modal", "toggle-overscroll", "show-overscroll", "hide-overscroll". Or, the "command" attribute expects the custom command format. Did you mean "-- show-overscroll "? (https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-command-custom)',
+			raw: ' show-overscroll ',
+		},
+	]);
+});
+
+test('[no-invalid-attr-value-365] overscrollcontainer and overscrollarea take any value', async () => {
+	expect(
+		(await mlRuleTest(rule, '<div overscrollcontainer="overlay"><nav overscrollarea="x"></nav></div>')).violations,
+	).toStrictEqual([]);
 });

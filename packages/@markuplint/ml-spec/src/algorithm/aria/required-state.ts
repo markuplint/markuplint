@@ -2,6 +2,8 @@ import type { ARIARoleOwnedProperties, ARIAVersion, MLMLSpec } from '../../types
 
 import { mayBeFocusable } from '../html/may-be-focusable.js';
 
+import { getMatchState } from '../../utils/match-state.js';
+
 import { getARIA } from './get-aria.js';
 
 /**
@@ -21,7 +23,9 @@ export type ARIARequiredState = {
 	 * - A native attribute of the element gives it in its place: `properties.without[].alt` with `method: 'set-attr'`
 	 *   of the element's ARIA spec, which records what ARIA in HTML says of the element (the `checked` attribute of
 	 *   `input[type=checkbox]` in place of `aria-checked` under the role `switch`; the sources of `@markuplint/html-spec`
-	 *   cite the passage at each entry).
+	 *   cite the passage at each entry). A condition of the ARIA spec that the markup does not decide (`command={cmd}`
+	 *   beside `commandfor`, a spread attribute) may hold, so the alternative it gives counts as well: the element is
+	 *   not told to write what it may already give.
 	 *
 	 * > Features with implicit WAI-ARIA semantics satisfy WAI-ARIA structural requirements such as Required Accessibility Parent Roles, Allowed Accessibility Child Roles, required states and properties, etc. and do not require explicit WAI-ARIA semantics to be provided.
 	 *
@@ -55,6 +59,10 @@ export function getARIARequiredStates(
 	let focusable: boolean | undefined;
 	// `null` is a result (an element with no ARIA spec), so `undefined` alone marks "not looked up"
 	let elAriaSpec: ReturnType<typeof getARIA> | undefined;
+	// The ARIA specs read with each condition that the markup does not decide taken as holding, one at a time: a
+	// later condition replaces the properties an earlier one gives (`getARIA`), so taking them all at once would hide
+	// the alternative of every condition but the last (`input` with `type={t}`)
+	let elAriaSpecsIfUnknownHolds: ReturnType<typeof getARIA>[] | undefined;
 
 	const states = new Map<string, ARIARequiredState>();
 	for (const ownedProp of role.ownedProperties) {
@@ -68,14 +76,68 @@ export function getARIARequiredStates(
 		if (elAriaSpec === undefined) {
 			elAriaSpec = getARIA(specs, el.localName, el.namespaceURI, version, el.matches.bind(el));
 		}
-		const alt =
-			elAriaSpec?.properties === false
-				? null
-				: (elAriaSpec?.properties?.without?.find(p => p.name === ownedProp.name)?.alt ?? null);
-		states.set(ownedProp.name, {
-			required,
-			satisfiedByElement: alt?.method === 'set-attr' && el.hasAttribute(alt.target),
-		});
+		let satisfiedByElement = givenByAttr(elAriaSpec, ownedProp.name, el);
+		if (!satisfiedByElement) {
+			elAriaSpecsIfUnknownHolds ??= ariaSpecsIfUnknownHolds(specs, el, version);
+			satisfiedByElement = elAriaSpecsIfUnknownHolds.some(ariaSpec => givenByAttr(ariaSpec, ownedProp.name, el));
+		}
+		states.set(ownedProp.name, { required, satisfiedByElement });
 	}
 	return states;
+}
+
+/**
+ * The ARIA spec of the element read once for each condition that the markup does not decide (`getMatchState` is
+ * `unknown`), with that condition taken as holding and the others as the markup decides them.
+ *
+ * @param specs - The full markup language specification
+ * @param el - The element
+ * @param version - The ARIA specification version to use
+ * @returns One ARIA spec per undecided condition
+ */
+function ariaSpecsIfUnknownHolds(
+	specs: MLMLSpec,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	version: ARIAVersion,
+): ReturnType<typeof getARIA>[] {
+	const unknown: string[] = [];
+	getARIA(specs, el.localName, el.namespaceURI, version, selector => {
+		const state = getMatchState(el, selector);
+		if (state === 'unknown') {
+			unknown.push(selector);
+		}
+		return state === 'matched';
+	});
+	return unknown.map(condition =>
+		getARIA(
+			specs,
+			el.localName,
+			el.namespaceURI,
+			version,
+			selector => selector === condition || getMatchState(el, selector) === 'matched',
+		),
+	);
+}
+
+/**
+ * Whether a native attribute of the element gives the property in its place (`properties.without[].alt` with
+ * `method: 'set-attr'`).
+ *
+ * @param ariaSpec - The ARIA spec of the element
+ * @param name - The name of the property
+ * @param el - The element
+ * @returns `true` if the attribute that gives it is on the element
+ */
+function givenByAttr(
+	ariaSpec: ReturnType<typeof getARIA>,
+	name: string,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): boolean {
+	if (!ariaSpec || ariaSpec.properties === false) {
+		return false;
+	}
+	const alt = ariaSpec.properties?.without?.find(p => p.name === name)?.alt;
+	return alt?.method === 'set-attr' && el.hasAttribute(alt.target);
 }

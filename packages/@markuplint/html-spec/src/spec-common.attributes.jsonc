@@ -321,6 +321,22 @@
 			"type": "Any",
 			"experimental": true
 		},
+		// Declarative Overscroll Actions, a proposal that #5162 follows (`UPSTREAM_TRACKING`): the overscroll area, which
+		// the explainer says must be a direct child of an overscroll container, shown and hidden by the overscroll commands
+		// of `button[command]`. The explainer
+		// says "specifying" the attribute and writes no value for it. Experimental while BCD lacks it.
+		// https://open-ui.org/components/overscroll-actions.explainer/
+		"overscrollarea": {
+			"type": "Any",
+			"experimental": true
+		},
+		// The overscroll container of Declarative Overscroll Actions (#5162). One example of the explainer writes a value
+		// (`overlay`), which the explainer gives to the CSS property `overscroll-container-type`, so no value is checked.
+		// https://open-ui.org/components/overscroll-actions.explainer/
+		"overscrollcontainer": {
+			"type": "Any",
+			"experimental": true
+		},
 		// https://drafts.csswg.org/css-shadow-1/#part-attr
 		"part": {
 			"type": {

@@ -139,6 +139,9 @@ export const INDEX_EXCEPTIONS: readonly IndexException[] = [
 		attribute: 'langfallback',
 		source: 'https://github.com/whatwg/proposal-dom-localization#link-attributes',
 	},
+	// Declarative Overscroll Actions (#5162)
+	{ attribute: 'overscrollarea', source: 'https://open-ui.org/components/overscroll-actions.explainer/' },
+	{ attribute: 'overscrollcontainer', source: 'https://open-ui.org/components/overscroll-actions.explainer/' },
 	{ attribute: 'part', source: 'https://drafts.csswg.org/css-shadow-1/#part-attr' },
 	{ attribute: 'exportparts', source: 'https://drafts.csswg.org/css-shadow-1/#exportparts-attr' },
 	{
