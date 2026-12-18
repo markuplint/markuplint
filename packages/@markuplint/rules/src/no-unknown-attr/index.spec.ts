@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { mlRuleTest } from 'markuplint';
 import { describe, test, expect } from 'vitest';
 
@@ -1675,4 +1677,22 @@ describe('a prop of a component that its `as` attribute makes stand for an eleme
 		expect(violations.length).toBe(1);
 		expect(violations[0]?.raw).toBe('foo');
 	});
+});
+
+const patternSpecs = { '.*': fileURLToPath(new URL('../name-pattern-fixture.mjs', import.meta.url)) };
+
+test('[no-unknown-attr-083] a member of a family of names (a key ending with -*) is known; the prefix alone, the key and a name without the prefix are not, and the key is never suggested', async () => {
+	const { violations } = await mlRuleTest(rule, '<div foo-name bar-x="1" bar-baz-y foo- foox></div><p foo-*></p>', {
+		specs: patternSpecs,
+	});
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 35, raw: 'foo-', message: 'The "foo-" attribute is disallowed' },
+		{ severity: 'error', line: 1, col: 40, raw: 'foox', message: 'The "foox" attribute is disallowed' },
+		{ severity: 'error', line: 1, col: 54, raw: 'foo-*', message: 'The "foo-*" attribute is disallowed' },
+	]);
+	const jsx = await mlRuleTest(rule, '<div foo-user-name bar-x={1} />', {
+		specs: patternSpecs,
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(jsx.violations).toStrictEqual([]);
 });

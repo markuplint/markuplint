@@ -8,7 +8,8 @@ import meta from './meta.js';
  */
 type Options = {
 	/**
-	 * Features to ignore: an element name ("dialog") or an attribute of an element ("input[list]"). The
+	 * Features to ignore: an element name ("dialog"), an attribute of an element ("input[list]") or a family
+	 * of attribute names of an element ("p[msg-*]", which ignores every member of the family). The
 	 * element name is a local name with no namespace, so it names the element of that name in HTML, SVG
 	 * and MathML alike ("a[interestfor]" covers the HTML and the SVG `a`). It is compared as the
 	 * document compares tag names, the attribute name as the DOM compares it with the attribute that is

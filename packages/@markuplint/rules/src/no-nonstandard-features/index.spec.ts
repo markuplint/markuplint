@@ -560,3 +560,16 @@ test('[no-nonstandard-features-036] a prop of a component that its `as` attribut
 	expect((await mlRuleTest(rule, '<canvas moz-opaque></canvas>', config)).violations.length).toBe(1);
 	expect((await mlRuleTest(rule, '<Canvas moz-opaque as="canvas"></Canvas>', config)).violations).toStrictEqual([]);
 });
+
+test('[no-nonstandard-features-037] a member of a non-standard family of names is reported by its written name, and a key of ignoreFeatures with the family ignores every member', async () => {
+	const specs = { '.*': fileURLToPath(new URL('../name-pattern-fixture.mjs', import.meta.url)) };
+	const { violations } = await mlRuleTest(rule, '<div ns-name></div>', { rule: true, specs });
+	expect(violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 6, raw: 'ns-name', message: 'The "ns-name" attribute is non-standard' },
+	]);
+	const ignored = await mlRuleTest(rule, '<div ns-name ns-x></div>', {
+		rule: { options: { ignoreFeatures: ['div[ns-*]'] } },
+		specs,
+	});
+	expect(ignored.violations).toStrictEqual([]);
+});

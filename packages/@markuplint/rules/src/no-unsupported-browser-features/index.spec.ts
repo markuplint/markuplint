@@ -362,3 +362,24 @@ test('[no-unsupported-browser-features-023] a prop of a component that its `as` 
 		{ ...element, raw: '<Dialog open as="dialog">' },
 	]);
 });
+
+test('[no-unsupported-browser-features-024] a key of ignoreFeatures with a family of names ignores every member', async () => {
+	const options = { browserslist: 'ie 11' };
+	const { violations } = await mlRuleTest(rule, '<div moz-opaque></div><canvas moz-opaque></canvas>', {
+		rule: { options },
+	});
+	// `moz-opaque` is BCD's for `canvas` only
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 31,
+			raw: 'moz-opaque',
+			message: 'The "moz-opaque" attribute is not supported in Internet Explorer (not supported)',
+		},
+	]);
+	const ignored = await mlRuleTest(rule, '<canvas moz-opaque></canvas>', {
+		rule: { options: { ...options, ignoreFeatures: ['canvas[moz-*]'] } },
+	});
+	expect(ignored.violations).toStrictEqual([]);
+});

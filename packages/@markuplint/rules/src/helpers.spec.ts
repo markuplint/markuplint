@@ -27,9 +27,11 @@ import {
 	isFlagCheckedElement,
 	isRoleUnknown,
 	match,
+	matchesNamePattern,
 	mayMatchContextRole,
 	memoizeByContent,
 	memoizeByObject,
+	namePatternOf,
 	toNormalizedValue,
 } from './helpers.js';
 
@@ -287,6 +289,29 @@ test('findAttrSpec prefers the exact name and asks the attribute for another spe
 	expect(findAttrSpec([defaultValue], attrsOf('<input defaultvalue />', true)[0]!)).toBeUndefined();
 });
 
+test('findAttrSpec matches a key ending with -* by its prefix, after the exact names', () => {
+	const msg: Attribute = { name: 'msg-*', type: 'Any' };
+	const msgUser: Attribute = { name: 'msg-user-*', type: 'Any' };
+	const exact: Attribute = { name: 'msg-x', type: 'Any' };
+	const specs = [msg, msgUser];
+	expect(findAttrSpec(specs, attrsOf('<p msg-name></p>')[0]!)).toBe(msg);
+	// The HTML parser folds the name
+	expect(findAttrSpec(specs, attrsOf('<p MSG-Name></p>')[0]!)).toBe(msg);
+	// The longest prefix wins
+	expect(findAttrSpec(specs, attrsOf('<p msg-user-name></p>')[0]!)).toBe(msgUser);
+	// An exact name wins over a pattern
+	expect(findAttrSpec([msg, exact], attrsOf('<p msg-x></p>')[0]!)).toBe(exact);
+	// The prefix alone, the key itself, and a name without the prefix are no member of the family
+	expect(findAttrSpec(specs, attrsOf('<p msg-></p>')[0]!)).toBeUndefined();
+	expect(findAttrSpec(specs, attrsOf('<p msg-*></p>')[0]!)).toBeUndefined();
+	expect(findAttrSpec(specs, attrsOf('<p msgx></p>')[0]!)).toBeUndefined();
+	// What follows the prefix has no ASCII upper alpha, as the name of a data-* attribute: the DOM folds the name
+	// that code sets on an HTML element, and keeps it on an SVG one
+	expect(findAttrSpec(specs, attrsOf('<p msg-Name />', true)[0]!)).toBe(msg);
+	expect(findAttrSpec(specs, attrsOf('<svg msg-name />', true)[0]!)).toBe(msg);
+	expect(findAttrSpec(specs, attrsOf('<svg msg-Name />', true)[0]!)).toBeUndefined();
+});
+
 test('isAriaAttr reads the name that the DOM gives', () => {
 	expect(isAriaAttr(attrsOf('<div ARIA-LABEL></div>')[0]!)).toBe(true);
 	expect(isAriaAttr(attrsOf('<div ARIA-LABEL />', true)[0]!)).toBe(true);
@@ -378,14 +403,44 @@ test('createIgnoreFeaturesLookup reads the element part by the case of tag names
 	expect(exact.isAttrIgnored(undefined, 'DIALOG', attrsOf('<dialog OPEN></dialog>')[0]!)).toBe(false);
 });
 
-test.each(['input[type=text]', '.foo', 'a b', 'input[list', 'input[]', '[list]', '*', 'a > b', 'svg|a', ''])(
-	'createIgnoreFeaturesLookup rejects %j, which names no element or attribute of an element',
-	feature => {
-		expect(() => createIgnoreFeaturesLookup(false, ['dialog', feature])).toThrow(
-			`"${feature}" of "ignoreFeatures" is not a feature`,
-		);
-	},
-);
+test.each([
+	'input[type=text]',
+	'.foo',
+	'a b',
+	'input[list',
+	'input[]',
+	'[list]',
+	'*',
+	'a > b',
+	'svg|a',
+	'',
+	'p[*]',
+	'p[msg*]',
+	'p[-*]',
+	'p[msg-*-*]',
+	'p[MSG-*]',
+	'svg[xml:x-*]',
+])('createIgnoreFeaturesLookup rejects %j, which names no element or attribute of an element', feature => {
+	expect(() => createIgnoreFeaturesLookup(false, ['dialog', feature])).toThrow(
+		`"${feature}" of "ignoreFeatures" is not a feature`,
+	);
+});
+
+test('createIgnoreFeaturesLookup ignores every member of a family key and nothing else', () => {
+	const lookup = createIgnoreFeaturesLookup(false, ['p[msg-*]']);
+	const [member, prefixOnly, other] = attrsOf('<p msg-name msg- msgx></p>');
+	expect(lookup.isAttrIgnored(undefined, 'p', member!)).toBe(true);
+	expect(lookup.isAttrIgnored(undefined, 'p', prefixOnly!)).toBe(false);
+	expect(lookup.isAttrIgnored(undefined, 'p', other!)).toBe(false);
+	expect(lookup.isAttrIgnored(undefined, 'div', member!)).toBe(false);
+	// The option of an element replaces that of the rule
+	expect(lookup.isAttrIgnored(['p[other-*]'], 'p', member!)).toBe(false);
+	// The DOM keeps the case of a name that code sets on an SVG element, and no member has an ASCII upper alpha
+	const jsx = createIgnoreFeaturesLookup(true, ['svg[msg-*]']);
+	const [lower, upper] = attrsOf('<svg msg-name msg-Name />', true);
+	expect(jsx.isAttrIgnored(undefined, 'svg', lower!)).toBe(true);
+	expect(jsx.isAttrIgnored(undefined, 'svg', upper!)).toBe(false);
+});
 
 test('createIgnoreFeaturesLookup rejects a key of the option of an element as it does one of the rule', () => {
 	const lookup = createIgnoreFeaturesLookup(false, ['dialog']);
@@ -403,6 +458,8 @@ test.each([
 	'svg[xml:lang]',
 	'a[data-x]',
 	'image[fetchpriority]',
+	'p[msg-*]',
+	'p[msg-user-*]',
 ])('createIgnoreFeaturesLookup accepts %j', feature => {
 	expect(() => createIgnoreFeaturesLookup(false, [feature])).not.toThrow();
 });
@@ -418,10 +475,10 @@ test.each(['no-unsupported-browser-features', 'no-nonstandard-features', 'no-exp
 		expect(pattern).toBe(IGNORE_FEATURE_PATTERN);
 		// A JSON Schema pattern is read as a regular expression with the `u` flag
 		const re = new RegExp(pattern, 'u');
-		for (const accepted of ['dialog', 'textPath', 'input[list]', 'svg[xml:lang]']) {
+		for (const accepted of ['dialog', 'textPath', 'input[list]', 'svg[xml:lang]', 'p[msg-*]']) {
 			expect(re.test(accepted)).toBe(true);
 		}
-		for (const rejected of ['input[type=text]', '.foo', 'a b', '']) {
+		for (const rejected of ['input[type=text]', '.foo', 'a b', '', 'p[msg*]', 'p[MSG-*]']) {
 			expect(re.test(rejected)).toBe(false);
 		}
 	},
@@ -498,6 +555,35 @@ test('createIgnoreFeaturesLookup parses the option once for every copy of its co
 	expect(parsed).toBe(1);
 	expect(lookup.isElementIgnored(copyOf(['p']), 'p')).toBe(true);
 	expect(parsed).toBe(2);
+});
+
+test.each([
+	['msg-*', 'msg-'],
+	['msg-user-*', 'msg-user-'],
+	['msg', null],
+	['msg*', null],
+	['msg-x', null],
+])('namePatternOf(%j) is %j', (name, prefix) => {
+	expect(namePatternOf({ name })).toBe(prefix);
+});
+
+test.each([
+	['<p msg-name></p>', 'msg-', true],
+	['<p msg-></p>', 'msg-', false],
+	['<p msg-a*></p>', 'msg-', false],
+	['<p msgx></p>', 'msg-', false],
+	['<p data-msg-x></p>', 'msg-', false],
+])('matchesNamePattern(%j, %j) is %j', (code, prefix, member) => {
+	expect(matchesNamePattern(attrsOf(code)[0]!, prefix)).toBe(member);
+});
+
+test('findAttrSpec takes a name that the attribute says it is over a family it is a member of, and the first of a family listed twice', () => {
+	const family: Attribute = { name: 'msg-*', type: 'Any' };
+	const familyAgain: Attribute = { name: 'msg-*', type: 'Int' };
+	const named: Attribute = { name: 'msg-Foo', type: 'Any' };
+	// In HTML, the camelCase name of an SVG attribute is told by the attribute (`MLAttr#isNamedBy`)
+	expect(findAttrSpec([family, named], attrsOf('<svg msg-foo></svg>')[0]!)).toBe(named);
+	expect(findAttrSpec([family, familyAgain], attrsOf('<p msg-x></p>')[0]!)).toBe(family);
 });
 
 test('findAttrSpec takes the first spec of a name that is listed twice', () => {

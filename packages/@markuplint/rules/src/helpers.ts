@@ -218,20 +218,58 @@ export function memoizeByContent<K extends object, V>(fn: (key: K) => V): (key: 
 	});
 }
 
-const exactSpecsOf = memoizeByObject((attrSpecs: readonly Attribute[]) => {
+/**
+ * The prefix of a spec whose name is a family of names: a key ending with `-*` (`msg-*` of DOM Localization, the
+ * `data-*` of MathML), as the HTML Standard writes `data-*`. The key itself is no attribute.
+ *
+ * @see https://html.spec.whatwg.org/multipage/dom.html#embedding-custom-non-visible-data-with-the-data-*-attributes
+ * @param spec - The spec of an attribute
+ * @returns The prefix (`msg-`), or `null` when the name is a name
+ */
+export function namePatternOf(spec: Pick<Attribute, 'name'>): string | null {
+	return spec.name.endsWith('-*') ? spec.name.slice(0, -1) : null;
+}
+
+/**
+ * Whether the attribute is a member of the family of a prefix ({@link namePatternOf}): the name that a namespace of
+ * names is told by ({@link namespaceKeyOf}) starts with the prefix, and the rest is one character or more, with no
+ * ASCII upper alpha (as the name of a `data-*` attribute) and no `*`.
+ *
+ * @param attr - The attribute, with the element type of its owner
+ * @param prefix - The prefix
+ * @returns `true` if the attribute is a member
+ */
+export function matchesNamePattern(attr: Parameters<typeof namespaceKeyOf>[0], prefix: string): boolean {
+	const key = namespaceKeyOf(attr);
+	return key.startsWith(prefix) && /^[^A-Z*]+$/.test(key.slice(prefix.length));
+}
+
+const specIndexOf = memoizeByObject((attrSpecs: readonly Attribute[]) => {
 	const exact = new Map<string, Attribute>();
+	const named: Attribute[] = [];
+	const patterns: { prefix: string; spec: Attribute }[] = [];
 	for (const spec of attrSpecs) {
+		const prefix = namePatternOf(spec);
+		if (prefix !== null) {
+			patterns.push({ prefix, spec });
+			continue;
+		}
+		named.push(spec);
 		if (!exact.has(spec.name)) {
 			exact.set(spec.name, spec);
 		}
 	}
-	return exact;
+	// The longest prefix is the most specific family
+	patterns.sort((a, b) => b.prefix.length - a.prefix.length);
+	return { exact, named, patterns };
 });
 
 /**
- * Finds the spec of an attribute: the spec named as the attribute is written, and otherwise the
- * first one that the attribute says it is (`MLAttr#isNamedBy`). The case of a name is decided by
- * the attribute, so the rules that look an attribute up share one answer.
+ * Finds the spec of an attribute: the spec named as the attribute is written, otherwise the
+ * first one that the attribute says it is (`MLAttr#isNamedBy`), and otherwise the family of names
+ * (`msg-*`, {@link namePatternOf}) with the longest prefix that the attribute is a member of: a name
+ * is more specific than a family. The case of a name is decided by the attribute, so the rules that
+ * look an attribute up share one answer.
  *
  * `getAttrSpecs` hands out the same array for every element of a name, so the exact names are
  * indexed once per array and the scan runs only for a name that is not written as the spec spells it.
@@ -246,7 +284,12 @@ export function findAttrSpec<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	attr: Attr<T, O>,
 ): Attribute | undefined {
-	return exactSpecsOf(attrSpecs).get(attr.name) ?? attrSpecs.find(spec => attr.isNamedBy(spec.name));
+	const { exact, named, patterns } = specIndexOf(attrSpecs);
+	return (
+		exact.get(attr.name) ??
+		named.find(spec => attr.isNamedBy(spec.name)) ??
+		patterns.find(({ prefix }) => matchesNamePattern(attr, prefix))?.spec
+	);
 }
 
 /**
@@ -935,8 +978,11 @@ interface IgnoreFeaturesTable {
 }
 
 /**
- * The grammar of a key of `ignoreFeatures`: the local name of an element (`dialog`), or an attribute
- * of an element (`input[list]`, `svg[xml:lang]`). The `schema.json` of the three rules holds the same
+ * The grammar of a key of `ignoreFeatures`: the local name of an element (`dialog`), an attribute of an
+ * element (`input[list]`, `svg[xml:lang]`), or a family of attribute names of an element (`p[msg-*]`,
+ * {@link namePatternOf}). A `*` is only the end of a family, after a lowercase prefix that ends with `-`, as
+ * the spec data writes one (the `AttributeName` of `@markuplint/ml-spec`): no member of a family has an ASCII
+ * upper alpha, so a prefix with one would match nothing. The `schema.json` of the three rules holds the same
  * pattern, which a spec compares with this one.
  *
  * A key names a feature, not a node, so it is not a selector: `nodeRules` turns a rule off for the
@@ -946,7 +992,7 @@ interface IgnoreFeaturesTable {
  *
  * @see https://github.com/markuplint/markuplint/issues/4706
  */
-export const IGNORE_FEATURE_PATTERN = '^[A-Za-z][A-Za-z0-9-]*(?:\\[[^\\s"\'>/=[\\]]+\\])?$';
+export const IGNORE_FEATURE_PATTERN = '^[A-Za-z][A-Za-z0-9-]*(?:\\[(?:[^\\s"\'>/=[\\]*]+|[a-z][a-z0-9-]*-\\*)\\])?$';
 
 // The pattern is the one of `schema.json`, which is a JSON Schema pattern: it has no flags, so the case is in the classes
 // oxlint-disable-next-line regexp/use-ignore-case
@@ -966,7 +1012,7 @@ function parseIgnoreFeatures(features: readonly string[]): IgnoreFeaturesTable {
 	for (const feature of features) {
 		if (!ignoreFeaturePattern.test(feature)) {
 			throw new Error(
-				`"${feature}" of "ignoreFeatures" is not a feature: write the name of an element ("dialog") or an attribute of an element ("input[list]"). It is not a selector`,
+				`"${feature}" of "ignoreFeatures" is not a feature: write the name of an element ("dialog"), an attribute of an element ("input[list]") or a family of attribute names of an element ("p[msg-*]"). It is not a selector`,
 			);
 		}
 		const open = feature.indexOf('[');
@@ -984,11 +1030,12 @@ function parseIgnoreFeatures(features: readonly string[]): IgnoreFeaturesTable {
 }
 
 /**
- * Creates the lookup of `ignoreFeatures`, whose keys are an element (`dialog`) or an attribute of
- * an element (`img[loading]`). The element part of a key is compared as the document compares tag
- * names (`tagNameCaseSensitive`), so `DIALOG` is not `<dialog>` in Svelte. The attribute part is
- * compared by the attribute that is checked (`MLAttr#isNamedBy`). An element key does not ignore
- * the attributes of the element.
+ * Creates the lookup of `ignoreFeatures`, whose keys are an element (`dialog`), an attribute of an
+ * element (`img[loading]`) or a family of attribute names of an element (`p[msg-*]`). The element part
+ * of a key is compared as the document compares tag names (`tagNameCaseSensitive`), so `DIALOG` is not
+ * `<dialog>` in Svelte. The attribute part is compared by the attribute that is checked
+ * (`MLAttr#isNamedBy`), and a family by its members ({@link matchesNamePattern}). An element key does not
+ * ignore the attributes of the element.
  *
  * The option of an element replaces the option of the rule for that element. The options of the
  * elements a `nodeRule` selects arrive as a copy for each element, so the table of an option is built
@@ -1027,7 +1074,13 @@ export function createIgnoreFeaturesLookup(
 		isAttrIgnored(elementOption, elementName, attr) {
 			const { exact, folded } = pick(elementOption).attrs;
 			const names = tagNameCaseSensitive ? exact.get(elementName) : folded.get(asciiLowerCase(elementName));
-			return names?.some(name => attr.isNamedBy(name)) ?? false;
+			// A key of a family of names (`p[msg-*]`) ignores every member of it
+			return (
+				names?.some(name => {
+					const prefix = namePatternOf({ name });
+					return prefix === null ? attr.isNamedBy(name) : matchesNamePattern(attr, prefix);
+				}) ?? false
+			);
 		},
 	};
 }

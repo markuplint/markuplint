@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { mlRuleTest } from 'markuplint';
 import { test, expect } from 'vitest';
 
@@ -342,4 +344,12 @@ test('[no-deprecated-attr-025] a prop of a component that its `as` attribute mak
 	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
 	expect((await mlRuleTest(rule, '<a name="top">Top</a>', config)).violations.length).toBe(1);
 	expect((await mlRuleTest(rule, '<Link name="top" as="a">Top</Link>', config)).violations).toStrictEqual([]);
+});
+
+test('[no-deprecated-attr-026] a member of a deprecated family of names is reported by its written name', async () => {
+	const specs = { '.*': fileURLToPath(new URL('../name-pattern-fixture.mjs', import.meta.url)) };
+	const { violations } = await mlRuleTest(rule, '<div dep-name></div>', { specs });
+	expect(violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 6, raw: 'dep-name', message: 'The "dep-name" attribute is deprecated' },
+	]);
 });

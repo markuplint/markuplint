@@ -11,7 +11,8 @@ import meta from './meta.js';
  */
 type Options = {
 	/**
-	 * Features to ignore: an element name ("dialog") or an attribute of an element ("input[list]"). The
+	 * Features to ignore: an element name ("dialog"), an attribute of an element ("input[list]") or a family
+	 * of attribute names of an element ("p[msg-*]", which ignores every member of the family). The
 	 * element name is a local name with no namespace, so it names the element of that name in HTML, SVG
 	 * and MathML alike ("a[interestfor]" covers the HTML and the SVG `a`). It is compared as the
 	 * document compares tag names, the attribute name as the DOM compares it with the attribute that is
@@ -100,11 +101,15 @@ export default createRule<boolean, Options>({
 	},
 });
 
+const ASCII_WHITESPACE: ReadonlySet<string> = new Set(['\t', '\n', '\f', '\r', ' ']);
+
 /**
- * The parts of the value that the spec of the attribute lists as experimental: the whole value, compared ASCII
- * case-insensitively, as an enumerated attribute compares its keywords, and each token of a list of tokens separated by
- * ASCII whitespace, as a set of space-separated tokens is split.
+ * The parts of the value that the spec of the attribute lists as experimental: the whole value stripped of leading and
+ * trailing ASCII whitespace, as the type of a script is read, compared ASCII case-insensitively, as an enumerated
+ * attribute compares its keywords; and each token of a list of tokens separated by ASCII whitespace, as a set of
+ * space-separated tokens is split.
  *
+ * @see https://html.spec.whatwg.org/multipage/scripting.html#prepare-the-script-element
  * @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#enumerated-attribute
  * @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#set-of-space-separated-tokens
  * @param value - The value of the attribute
@@ -113,8 +118,19 @@ export default createRule<boolean, Options>({
  */
 function experimentalParts(value: string, spec: Pick<Attribute, 'experimentalValues' | 'experimentalTokens'>) {
 	const parts: { keyword: string; start: number; end: number }[] = [];
-	if (spec.experimentalValues?.includes(asciiLowerCase(value))) {
-		parts.push({ keyword: value, start: 0, end: value.length });
+	// The value stripped of leading and trailing ASCII whitespace, as the type of a script is read; a keyword of an
+	// enumerated attribute with whitespace around it is no valid value either, which `no-invalid-attr-value` reports
+	let start = 0;
+	let end = value.length;
+	while (start < end && ASCII_WHITESPACE.has(value[start]!)) {
+		start++;
+	}
+	while (end > start && ASCII_WHITESPACE.has(value[end - 1]!)) {
+		end--;
+	}
+	const keyword = value.slice(start, end);
+	if (keyword !== '' && spec.experimentalValues?.includes(asciiLowerCase(keyword))) {
+		parts.push({ keyword, start, end });
 	}
 	if (spec.experimentalTokens) {
 		for (const token of value.matchAll(/[^\t\n\f\r ]+/g)) {

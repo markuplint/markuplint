@@ -1,6 +1,6 @@
 import { createRule, getAttrSpecs } from '@markuplint/ml-core';
 
-import { findAttrSpec } from '../helpers.js';
+import { findAttrSpec, namePatternOf } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -48,8 +48,9 @@ export default createRule<Value>({
 			const spec = attrSpecs ? findAttrSpec(attrSpecs, attr) : undefined;
 
 			if (el.isForeignElement) {
-				// What the browser has for the name is the spelling of the spec, whatever the option says.
-				if (spec && spec.name !== name) {
+				// What the browser has for the name is the spelling of the spec, whatever the option says. A family
+				// of names (`data-*`) has no spelling to compare with: its members are told by `findAttrSpec`.
+				if (spec && namePatternOf(spec) === null && spec.name !== name) {
 					const nameNode = attr.nameNode;
 					report({
 						scope: attr,
