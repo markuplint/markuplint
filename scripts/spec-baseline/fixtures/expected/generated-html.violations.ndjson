@@ -1,5 +1,5 @@
 {"col":1,"line":4,"message":"Require an element. (Need \"#nonEmptyText\")","raw":"<title>","ruleId":"permitted-contents","severity":"error"}
-{"col":1,"line":7,"message":"The element should not empty","raw":"<a attributionsourceid=\"\" attributionsrc=\"\" charset=\"\" coords=\"\" datafld=\"\" datasrc=\"\" hreftranslate=\"\" interestfor=\"\" methods=\"\" name=\"\" rev=\"\" shape=\"\" urn=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":7,"message":"The element should not empty","raw":"<a attributionsourceid=\"\" attributionsrc=\"\" charset=\"\" coords=\"\" datafld=\"\" datasrc=\"\" hreftranslate=\"\" interestfor=\"\" methods=\"\" name=\"\" rev=\"\" shape=\"\" urn=\"\" windowfeatures=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":4,"line":7,"message":"The \"attributionsourceid\" attribute is experimental","raw":"attributionsourceid","ruleId":"no-experimental-features","severity":"warning"}
 {"col":4,"line":7,"message":"The \"attributionsourceid\" attribute is non-standard","raw":"attributionsourceid","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":27,"line":7,"message":"The \"attributionsrc\" attribute is deprecated","raw":"attributionsrc","ruleId":"no-deprecated-attr","severity":"warning"}
@@ -20,12 +20,14 @@
 {"col":139,"line":7,"message":"The \"rev\" attribute is obsolete","raw":"rev","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":146,"line":7,"message":"The \"shape\" attribute is obsolete","raw":"shape","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":155,"line":7,"message":"The \"urn\" attribute is obsolete","raw":"urn","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":162,"line":7,"message":"The \"windowfeatures\" attribute is disallowed","raw":"windowfeatures","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":162,"line":7,"message":"The \"windowfeatures\" attribute is experimental","raw":"windowfeatures","ruleId":"no-experimental-features","severity":"warning"}
 {"col":1,"line":8,"message":"The element should not empty","raw":"<abbr>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":9,"message":"The \"acronym\" element is obsolete","raw":"<acronym>","ruleId":"no-obsolete-element","severity":"error"}
 {"col":1,"line":9,"message":"The \"acronym\" element is not allowed in the \"body\" element in this context","raw":"<acronym>","ruleId":"permitted-contents","severity":"error"}
 {"col":1,"line":10,"message":"The element should not empty","raw":"<address>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":11,"message":"The \"applet\" element is obsolete","raw":"<applet>","ruleId":"no-obsolete-element","severity":"error"}
-{"col":1,"line":12,"message":"The \"area\" element must appear as a descendant of the \"map\" element","raw":"<area alt=\"\" attributionsrc=\"\" coords=\"\" hreflang=\"\" interestfor=\"\" nohref=\"\" shape=\"\" type=\"\">","ruleId":"require-ancestor","severity":"error"}
+{"col":1,"line":12,"message":"The \"area\" element must appear as a descendant of the \"map\" element","raw":"<area alt=\"\" attributionsrc=\"\" coords=\"\" hreflang=\"\" interestfor=\"\" nohref=\"\" shape=\"\" type=\"\" windowfeatures=\"\">","ruleId":"require-ancestor","severity":"error"}
 {"col":7,"line":12,"message":"The \"alt\" attribute is disallowed","raw":"alt","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":14,"line":12,"message":"The \"attributionsrc\" attribute is deprecated","raw":"attributionsrc","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":14,"line":12,"message":"The \"attributionsrc\" attribute is non-standard","raw":"attributionsrc","ruleId":"no-nonstandard-features","severity":"warning"}
@@ -39,6 +41,8 @@
 {"col":86,"line":12,"message":"The \"shape\" attribute expects either \"rect\", \"circle\", \"poly\", \"default\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":88,"line":12,"message":"The \"type\" attribute is disallowed","raw":"type","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":88,"line":12,"message":"The \"type\" attribute is obsolete","raw":"type","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":96,"line":12,"message":"The \"windowfeatures\" attribute is disallowed","raw":"windowfeatures","ruleId":"no-disallowed-attr","severity":"error"}
+{"col":96,"line":12,"message":"The \"windowfeatures\" attribute is experimental","raw":"windowfeatures","ruleId":"no-experimental-features","severity":"warning"}
 {"col":1,"line":13,"message":"The element should not empty","raw":"<article>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":14,"message":"The element should not empty","raw":"<aside>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":45,"line":15,"message":"The \"disableremoteplayback\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
@@ -154,7 +158,7 @@
 {"col":1,"line":51,"message":"The element should not empty","raw":"<figure>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":52,"message":"The \"font\" element is obsolete","raw":"<font color=\"\" face=\"\" size=\"\">","ruleId":"no-obsolete-element","severity":"error"}
 {"col":1,"line":53,"message":"The element should not empty","raw":"<footer>","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":54,"message":"The element should not empty","raw":"<form accept=\"\" accept-charset=\"\" action=\"\" autocomplete=\"\" enctype=\"\" method=\"\" name=\"\" novalidate=\"\" rel=\"\" target=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
+{"col":1,"line":54,"message":"The element should not empty","raw":"<form accept=\"\" accept-charset=\"\" action=\"\" autocomplete=\"\" enctype=\"\" method=\"\" name=\"\" novalidate=\"\" rel=\"\" target=\"\" windowfeatures=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":7,"line":54,"message":"The \"accept\" attribute is obsolete","raw":"accept","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":33,"line":54,"message":"The \"accept-charset\" attribute expects \"utf-8\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":43,"line":54,"message":"The \"action\" attribute must not be empty (https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
@@ -164,6 +168,7 @@
 {"col":88,"line":54,"message":"The \"name\" attribute must not be empty","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":100,"line":54,"message":"The \"novalidate\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
 {"col":119,"line":54,"message":"It includes unexpected characters. The \"target\" attribute expects either \"_blank\", \"_self\", \"_parent\", \"_top\", \"navigable target name\" (https://html.spec.whatwg.org/multipage/document-sequences.html#valid-navigable-target-name-or-keyword)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":121,"line":54,"message":"The \"windowfeatures\" attribute is experimental","raw":"windowfeatures","ruleId":"no-experimental-features","severity":"warning"}
 {"col":1,"line":55,"message":"The \"geolocation\" element is experimental","raw":"<geolocation autolocate=\"\" onlocation=\"\" onpromptaction=\"\" onpromptdismiss=\"\" onvalidationstatuschange=\"\" watch=\"\">","ruleId":"no-experimental-features","severity":"warning"}
 {"col":1,"line":55,"message":"The \"geolocation\" element is non-standard","raw":"<geolocation autolocate=\"\" onlocation=\"\" onpromptaction=\"\" onpromptdismiss=\"\" onvalidationstatuschange=\"\" watch=\"\">","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":14,"line":55,"message":"The \"autolocate\" attribute is experimental","raw":"autolocate","ruleId":"no-experimental-features","severity":"warning"}

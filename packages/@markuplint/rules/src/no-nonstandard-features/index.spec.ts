@@ -597,3 +597,14 @@ test('[no-nonstandard-features-040] the template include attributes, a proposal,
 		(await mlRuleTest(rule, '<template for="a" src="/a" crossorigin sanitizer="unsafe"></template>')).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-nonstandard-features-041] windowfeatures, a proposal of the HTML Standard, is not non-standard', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<a href="/a" windowfeatures="popup">a</a><area href="/a" windowfeatures="popup" alt="x"><form windowfeatures="popup"></form>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});

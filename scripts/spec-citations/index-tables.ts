@@ -139,6 +139,10 @@ export const INDEX_EXCEPTIONS: readonly IndexException[] = [
 		attribute: 'langfallback',
 		source: 'https://github.com/whatwg/proposal-dom-localization#link-attributes',
 	},
+	// windowfeatures (#5011)
+	{ element: 'a', attribute: 'windowfeatures', source: 'https://github.com/whatwg/html/pull/13245' },
+	{ element: 'area', attribute: 'windowfeatures', source: 'https://github.com/whatwg/html/pull/13245' },
+	{ element: 'form', attribute: 'windowfeatures', source: 'https://github.com/whatwg/html/pull/13245' },
 	// Fragment include (#5010)
 	{
 		element: 'template',

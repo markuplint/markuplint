@@ -388,3 +388,51 @@ test('[no-ineffective-attr-027] src beside a shadow root and without for is disa
 	const html = '<template shadowrootmode="open" src="/a" crossorigin></template>';
 	expect((await mlRuleTest(rule, html)).violations.map(v => v.raw)).toStrictEqual(['src="/a"', 'crossorigin']);
 });
+
+test.each([
+	['<a href="/a" target="_self" windowfeatures="popup">a</a>', 'windowfeatures="popup"', 29],
+	['<a href="/a" target="_PARENT" windowfeatures="popup">a</a>', 'windowfeatures="popup"', 31],
+	['<area href="/a" target="_top" windowfeatures="popup" alt="x">', 'windowfeatures="popup"', 31],
+])(
+	'[no-ineffective-attr-028] windowfeatures, a proposal, is ineffective for a target that is an existing navigable: %s',
+	async (html, raw, col) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col,
+				message: 'The "windowfeatures" attribute is ineffective. It doesn\'t need the attribute',
+				raw,
+			},
+		]);
+	},
+);
+
+test.each([
+	'<a href="/a" windowfeatures="popup">a</a>',
+	'<a href="/a" target="_blank" windowfeatures="popup">a</a>',
+	'<a href="/a" target="details" windowfeatures="split">a</a>',
+	'<form action="/r" target="_self" windowfeatures="popup"></form>',
+	'<form action="/r" method="dialog" windowfeatures="popup"></form>',
+	'<area href="/a" target="_blank" windowfeatures="popup" alt="x">',
+	'<a target="" href="/a" windowfeatures="popup">a</a>',
+	'<a href="/a" target=" _self" windowfeatures="popup">a</a>',
+	'<base target="_self"><a href="/a" windowfeatures="popup">a</a>',
+])(
+	'[no-ineffective-attr-029] windowfeatures is not reported without target (a base may give one), with a new context, or on a form: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test('[no-ineffective-attr-030] windowfeatures is ineffective for an existing navigable also where it is disallowed without href', async () => {
+	expect((await mlRuleTest(rule, '<a target="_self" windowfeatures="popup">a</a>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 19,
+			message: 'The "windowfeatures" attribute is ineffective. It doesn\'t need the attribute',
+			raw: 'windowfeatures="popup"',
+		},
+	]);
+});
