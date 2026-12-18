@@ -52249,7 +52249,7 @@
 				},
 				"href": {
 					"type": "NonEmptyURL",
-					"requiredEither": ["imagesrcset", "hreftemplate"]
+					"requiredEither": ["imagesrcset", "hreftemplate", "import"]
 				},
 				"hreftemplate": {
 					"type": "NoEmptyAny",
@@ -52265,6 +52265,11 @@
 					"type": "Srcset",
 					"condition": "[rel~='preload' i][as='image' i]",
 					"required": "[imagesizes]"
+				},
+				"import": {
+					"type": "Any",
+					"condition": "[rel~='stylesheet' i]",
+					"experimental": true
 				},
 				"integrity": {
 					"condition": ["[rel~='stylesheet' i]", "[rel~='preload' i]", "[rel~='modulepreload' i]"]
@@ -52289,6 +52294,9 @@
 				},
 				"methods": {
 					"obsolete": true
+				},
+				"referrerpolicy": {
+					"condition": ["[href]", "[import][rel~='stylesheet' i]"]
 				},
 				"rel": {
 					"type": "LinkTypeForLinkElement",
