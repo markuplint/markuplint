@@ -908,7 +908,9 @@ export function getOwnedLabel<V extends RuleConfigValue, O extends PlainData>(
 			ownedLabel =
 				(hostId &&
 					querySelectorAllInTree(host, 'label[for]').find(
-						label => getDOMValue(label.getAttributeNode('for')) === hostId,
+						label =>
+							getDOMValue(label.getAttributeNode('for')) === hostId &&
+							getElementByIdInTree(label, hostId) === host,
 					)) ||
 				null;
 			if (ownedLabel) {
