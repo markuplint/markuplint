@@ -4,6 +4,7 @@ import type { Translator } from '@markuplint/i18n';
 import { createRule } from '@markuplint/ml-core';
 import {
 	DEF_LINK_TYPE_WHATWG,
+	DEF_LINK_TYPE_PROPOSALS,
 	ALLOWED_LINK_TYPE_MICROFORMATS,
 	DEF_LINK_TYPE_MICROFORMATS_DROPPED,
 	DEF_LINK_TYPE_MICROFORMATS_DROPPED_WITHOUT_PREJUDICE,
@@ -13,6 +14,9 @@ import {
 
 import meta from './meta.js';
 import { asciiLowerCase } from '@markuplint/shared';
+
+/** The link types of the HTML Standard and of the proposals (`DEF_LINK_TYPE_PROPOSALS`), read alike. */
+const LINK_TYPE_DEFS = [...DEF_LINK_TYPE_WHATWG, ...DEF_LINK_TYPE_PROPOSALS];
 
 type Options = {
 	readonly allowMicroformats?: boolean | readonly string[];
@@ -117,9 +121,10 @@ function validateKeyword(
 	t: Translator,
 ): string | null {
 	// Check WHATWG standard keywords
-	const whatwgDef = DEF_LINK_TYPE_WHATWG.find(def => def.keyword.toLowerCase() === keyword);
-	if (whatwgDef) {
-		return validateWhatwgKeyword(whatwgDef, context, t);
+	// A keyword of a proposal (`messages`) is read as the table of the HTML Standard is
+	const def = LINK_TYPE_DEFS.find(def => def.keyword.toLowerCase() === keyword);
+	if (def) {
+		return validateWhatwgKeyword(def, context, t);
 	}
 
 	// Check dropped keywords

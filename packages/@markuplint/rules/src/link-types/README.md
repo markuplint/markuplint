@@ -13,6 +13,8 @@ This rule checks:
 - Whether a `<link>` element inside `<body>` uses only [body-ok](https://html.spec.whatwg.org/multipage/links.html#body-ok) keywords
 - Whether the keyword is a [dropped, rejected, or non-HTML](https://microformats.org/wiki/existing-rel-values) keyword from the Microformats registry
 
+A keyword that a proposal for the HTML Standard adds (`messages` of [DOM Localization](https://github.com/whatwg/proposal-dom-localization)) is checked as the WHATWG keywords are, whatever `allowMicroformats` says, while the proposal is open. The [`no-experimental-features`](/docs/rules/no-experimental-features) rule reports it as experimental.
+
 :::note
 
 The `no-invalid-attr-value` rule also validates `rel` attribute values via the type system, but it does not check body-ok context and always permits Microformats keywords. The `link-types` rule provides body-ok checking and Microformats control with more detailed error messages. Both rules can be used together; their checks are complementary.

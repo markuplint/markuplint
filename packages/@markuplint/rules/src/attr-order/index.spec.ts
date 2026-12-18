@@ -924,3 +924,30 @@ describe('pattern in the form of a regular expression literal', () => {
 		expect(violations).toStrictEqual([]);
 	});
 });
+
+test('[attr-order-080] a member of a family of global attributes (msg-*) is in the global group, the key itself is not', async () => {
+	const value = [{ group: 'global' as const }, { group: 'data' as const }];
+	expect(
+		(await mlRuleTest(rule, '<h1 data-x="1" msg-username="John"></h1>', { rule: { value } })).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 16,
+			message: '"msg-username" should be before "data-x"',
+			raw: 'msg-username',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<h1 data-x="1" msg-*="a"></h1>', { rule: { value } })).violations).toStrictEqual(
+		[],
+	);
+});
+
+test('[attr-order-081] a member of a family of global attributes sorts among them by name', async () => {
+	const { violations } = await mlRuleTest(rule, '<h1 msg-username="John" id="a"></h1>', {
+		rule: { value: [{ group: 'global', order: 'alphabetical' }] },
+	});
+	expect(violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 25, message: '"id" should be before "msg-username"', raw: 'id' },
+	]);
+});

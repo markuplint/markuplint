@@ -262,6 +262,8 @@ fs.writeFileSync(
 						items: {
 							type: 'string',
 						},
+						description:
+							'The other attributes, any of which satisfies the requirement of this one. An attribute of the list counts only where its own `condition` holds on the element (a condition that the markup does not decide counts).',
 					},
 					noUse: {
 						type: 'boolean',

@@ -393,3 +393,55 @@ test('[link-types-043] a prop of a component that its `as` attribute makes stand
 	expect((await mlRuleTest(rule, '<a href="/" rel="foo">t</a>', config)).violations.length).toBe(1);
 	expect((await mlRuleTest(rule, '<Box href="/" rel="foo" as="a">t</Box>', config)).violations).toStrictEqual([]);
 });
+
+test('[link-types-044] messages of DOM Localization, a proposal, is a link type of link in head', async () => {
+	expect(
+		(await mlRuleTest(rule, '<html><head><link rel="messages" href="m.msg"></head><body></body></html>'))
+			.violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<html><head></head><body><link rel="messages" href="m.msg"></body></html>'))
+			.violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 37,
+			message: 'The "messages" keyword is not allowed on the "link" element inside the "body" element',
+			raw: 'messages',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<a href="x" rel="messages">a</a><form rel="messages"></form>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 18,
+			message: 'The "messages" keyword is not allowed on the "a" element',
+			raw: 'messages',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 44,
+			message: 'The "messages" keyword is not allowed on the "form" element',
+			raw: 'messages',
+		},
+	]);
+});
+
+test('[link-types-045] messages is reported in a body link beside a body-ok keyword', async () => {
+	expect(
+		(await mlRuleTest(rule, '<html><head></head><body><link rel="stylesheet messages" href="a.css"></body></html>'))
+			.violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 48,
+			message: 'The "messages" keyword is not allowed on the "link" element inside the "body" element',
+			raw: 'messages',
+		},
+	]);
+});

@@ -70,7 +70,9 @@
 				"part",
 				"exportparts",
 				"virtualkeyboardpolicy",
-				"elementtiming"
+				"elementtiming",
+				"msg",
+				"msg-*"
 			]
 		},
 		"GlobalEventAttrs": {
@@ -463,7 +465,9 @@
 				"part",
 				"exportparts",
 				"virtualkeyboardpolicy",
-				"elementtiming"
+				"elementtiming",
+				"msg",
+				"msg-*"
 			],
 			"propertyNames": { "$ref": "#/definitions/HTMLGlobalAttrs" },
 			"patternProperties": { ".+": { "$ref": "./attributes.schema.json#/definitions/AttributeJSON" } }

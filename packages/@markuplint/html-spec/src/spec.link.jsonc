@@ -24,17 +24,23 @@
 		// > If the href attribute is present, then its value must be a valid non-empty URL
 		// > potentially surrounded by spaces. One or both of the href or imagesrcset attributes must
 		// > be present.
-		// Note: requiredEither is NOT added to imagesrcset because it already has
-		// condition/required for imagesizes interaction, and requiredEither would
-		// take precedence (index.ts:88), bypassing that logic.
+		// `requiredEither` is written on `href` only, not on `imagesrcset`: `require-attr` would read it in place of the
+		// `required` of `imagesrcset` (`[imagesizes]`). An alternative counts only where its own condition holds, so
+		// `imagesrcset` is one only on an image preload.
+		// `hreftemplate` is the alternative to `href` that DOM Localization proposes for `rel=messages`, one of the two and
+		// never both, read only where its condition holds.
+		// https://github.com/whatwg/proposal-dom-localization#link-attributes
 		"href": {
 			"type": "NonEmptyURL",
-			"requiredEither": ["imagesrcset"]
+			"requiredEither": ["imagesrcset", "hreftemplate"]
 		},
 		// https://html.spec.whatwg.org/multipage/semantics.html#attr-link-rel
+		// `messages` is the link type of DOM Localization, a proposal that #5161 follows: experimental while BCD lacks it.
+		// https://github.com/whatwg/proposal-dom-localization#outline-of-a-proposed-solution
 		"rel": {
 			"type": "LinkTypeForLinkElement",
-			"requiredEither": ["itemprop"]
+			"requiredEither": ["itemprop"],
+			"experimentalTokens": ["messages"]
 		},
 		// https://html.spec.whatwg.org/multipage/semantics.html#the-link-element:names:-the-itemprop-attribute
 		"itemprop": {
@@ -56,9 +62,13 @@
 			"condition": ["[rel~='icon' i]", "[rel~='apple-touch-icon' i]"]
 		},
 		// https://html.spec.whatwg.org/multipage/semantics.html#attr-link-imagesrcset
+		// @see https://html.spec.whatwg.org/multipage/semantics.html#the-link-element
+		// > The imagesrcset and imagesizes attributes must only be specified on link elements that have both a rel
+		// > attribute that specifies the preload keyword, as well as an as attribute in the "image" state.
+		// `imagesizes` is needed only beside width descriptors, so it is no condition of `imagesrcset`.
 		"imagesrcset": {
 			"type": "Srcset",
-			"condition": "[imagesizes][rel~='preload' i][as='image' i]",
+			"condition": "[rel~='preload' i][as='image' i]",
 			"required": "[imagesizes]"
 		},
 		// https://html.spec.whatwg.org/multipage/semantics.html#attr-link-imagesizes
@@ -169,6 +179,36 @@
 		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
 		"urn": {
 			"obsolete": true
+		},
+		// DOM Localization, a proposal that #5161 follows (`UPSTREAM_TRACKING`): a URL Pattern with the placeholders
+		// `:lang`, `:lang_lang`, `:lang_script` and `:lang_region`, the alternative to `href` for `rel=messages`, never
+		// beside it. No type checks such a template; the names may be namespaced. Experimental while BCD lacks it.
+		// https://github.com/whatwg/proposal-dom-localization#link-attributes
+		"hreftemplate": {
+			"type": "NoEmptyAny",
+			"condition": "[rel~='messages' i]:not([href])",
+			"experimental": true
+		},
+		// The locale identifiers that the localization is available in, a set separated by spaces (BCP 47 tags, which
+		// compare case-insensitively). It also filters the `Accept-Language` of an `href`, so it does not need
+		// `hreftemplate`.
+		// https://github.com/whatwg/proposal-dom-localization#link-attributes
+		"langavailable": {
+			"type": {
+				"token": "BCP47",
+				"separator": "space",
+				"unique": true,
+				"caseInsensitive": true
+			},
+			"condition": "[rel~='messages' i]",
+			"experimental": true
+		},
+		// The locale identifier of the ultimate fallback; the explainer writes the root locale as `und` or the empty string.
+		// https://github.com/whatwg/proposal-dom-localization#link-attributes
+		"langfallback": {
+			"type": "BCP47",
+			"condition": "[rel~='messages' i]",
+			"experimental": true
 		}
 	},
 	"aria": {

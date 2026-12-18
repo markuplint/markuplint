@@ -252,6 +252,14 @@
 					"type": "NoEmptyAny",
 					"experimental": true
 				},
+				"msg": {
+					"type": "Any",
+					"experimental": true
+				},
+				"msg-*": {
+					"type": "Any",
+					"experimental": true
+				},
 				"part": {
 					"type": {
 						"token": "NoEmptyAny",
@@ -48429,7 +48437,7 @@
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
 				"#HTMLGlobalAttrs": true,
-				"#HTMLLinkAndFetchingAttrs": ["href", "target"]
+				"#HTMLLinkAndFetchingAttrs": ["href"]
 			},
 			"attributes": {
 				"href": {
@@ -48437,6 +48445,7 @@
 					"requiredEither": ["target"]
 				},
 				"target": {
+					"type": "NavigableTargetNameOrKeyword",
 					"requiredEither": ["href"]
 				}
 			},
@@ -52170,7 +52179,12 @@
 				},
 				"href": {
 					"type": "NonEmptyURL",
-					"requiredEither": ["imagesrcset"]
+					"requiredEither": ["imagesrcset", "hreftemplate"]
+				},
+				"hreftemplate": {
+					"type": "NoEmptyAny",
+					"condition": "[rel~='messages' i]:not([href])",
+					"experimental": true
 				},
 				"imagesizes": {
 					"type": "SourceSizeListWithoutAuto",
@@ -52179,7 +52193,7 @@
 				},
 				"imagesrcset": {
 					"type": "Srcset",
-					"condition": "[imagesizes][rel~='preload' i][as='image' i]",
+					"condition": "[rel~='preload' i][as='image' i]",
 					"required": "[imagesizes]"
 				},
 				"integrity": {
@@ -52188,12 +52202,28 @@
 				"itemprop": {
 					"requiredEither": ["rel"]
 				},
+				"langavailable": {
+					"type": {
+						"token": "BCP47",
+						"separator": "space",
+						"unique": true,
+						"caseInsensitive": true
+					},
+					"condition": "[rel~='messages' i]",
+					"experimental": true
+				},
+				"langfallback": {
+					"type": "BCP47",
+					"condition": "[rel~='messages' i]",
+					"experimental": true
+				},
 				"methods": {
 					"obsolete": true
 				},
 				"rel": {
 					"type": "LinkTypeForLinkElement",
-					"requiredEither": ["itemprop"]
+					"requiredEither": ["itemprop"],
+					"experimentalTokens": ["messages"]
 				},
 				"rev": {
 					"obsolete": true
@@ -53664,11 +53694,12 @@
 					"type": [
 						"MIMEType",
 						{
-							"enum": ["", "module", "importmap", "speculationrules"],
+							"enum": ["", "module", "importmap", "speculationrules", "messages"],
 							"caseInsensitive": true
 						}
 					],
-					"deprecatedWhen": ":is([type=''], [type='application/ecmascript' i], [type='application/javascript' i], [type='application/x-ecmascript' i], [type='application/x-javascript' i], [type='text/ecmascript' i], [type='text/javascript' i], [type='text/javascript1.0' i], [type='text/javascript1.1' i], [type='text/javascript1.2' i], [type='text/javascript1.3' i], [type='text/javascript1.4' i], [type='text/javascript1.5' i], [type='text/jscript' i], [type='text/livescript' i], [type='text/x-ecmascript' i], [type='text/x-javascript' i])"
+					"deprecatedWhen": ":is([type=''], [type='application/ecmascript' i], [type='application/javascript' i], [type='application/x-ecmascript' i], [type='application/x-javascript' i], [type='text/ecmascript' i], [type='text/javascript' i], [type='text/javascript1.0' i], [type='text/javascript1.1' i], [type='text/javascript1.2' i], [type='text/javascript1.3' i], [type='text/javascript1.4' i], [type='text/javascript1.5' i], [type='text/jscript' i], [type='text/livescript' i], [type='text/x-ecmascript' i], [type='text/x-javascript' i])",
+					"experimentalValues": ["messages"]
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/scripting.html#the-script-element"

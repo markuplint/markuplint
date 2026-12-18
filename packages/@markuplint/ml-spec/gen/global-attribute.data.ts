@@ -56,6 +56,8 @@ export const globalAttrs: Record<
 			 * Experimental
 			 */
 			'elementtiming', // @see https://w3c.github.io/element-timing/#sec-elements-exposed https://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/elementtiming
+			'msg', // DOM Localization, a proposal (#5161) @see https://github.com/whatwg/proposal-dom-localization#outline-of-a-proposed-solution
+			'msg-*', // the arguments of a message of DOM Localization @see https://github.com/whatwg/proposal-dom-localization#examples-and-sample-code
 		],
 	},
 	'#GlobalEventAttrs': {

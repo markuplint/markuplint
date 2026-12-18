@@ -81,7 +81,7 @@
 {"line":75,"col":11,"raw":"<legend align=\"\" datafld=\"\" dataformatas=\"\" datasrc=\"\">","categories":[]}
 {"line":76,"col":1,"raw":"<menu>","categories":["#flow","#palpable"]}
 {"line":76,"col":7,"raw":"<li type=\"\" value=\"\">","categories":[]}
-{"line":77,"col":1,"raw":"<link as=\"\" blocking=\"\" charset=\"\" color=\"\" disabled=\"\" href=\"\" imagesizes=\"\" imagesrcset=\"\" integrity=\"\" itemprop=\"\" methods=\"\" rel=\"\" rev=\"\" sizes=\"\" target=\"\" title=\"\" urn=\"\">","categories":["#flow","#metadata","#phrasing"]}
+{"line":77,"col":1,"raw":"<link as=\"\" blocking=\"\" charset=\"\" color=\"\" disabled=\"\" href=\"\" hreftemplate=\"\" imagesizes=\"\" imagesrcset=\"\" integrity=\"\" itemprop=\"\" langavailable=\"\" langfallback=\"\" methods=\"\" rel=\"\" rev=\"\" sizes=\"\" target=\"\" title=\"\" urn=\"\">","categories":["#flow","#metadata","#phrasing"]}
 {"line":78,"col":1,"raw":"<listing>","categories":[]}
 {"line":79,"col":1,"raw":"<main>","categories":["#flow","#palpable"]}
 {"line":80,"col":1,"raw":"<map name=\"\">","categories":["#flow","#palpable","#phrasing"]}
