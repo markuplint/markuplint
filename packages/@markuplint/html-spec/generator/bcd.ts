@@ -481,26 +481,42 @@ function applyToElement(
 
 	for (const [name, entry] of Object.entries(attributes)) {
 		if (!obsolete) {
+			// Read before BCD's flags are set: a `deprecated` that BCD gives is no flag of a specification
+			const ownFlagged = hasSpecFlag(entry);
 			setFlags(entry, resolveFlags(entry, lookupAttributeStatus(bcd, ns, localName, name)));
-			// An obsolete element takes nothing from BCD (module comment), its keywords included.
+			// An obsolete element takes nothing from BCD (module comment), its keywords included, and neither does an
+			// entry that a specification flags.
 			// An own attribute replaces a field of a category's entry of the same name only where it writes the field
 			// (`getAttrSpecs` merges the two), so the category's keywords are decided for this element as well, and
-			// an empty list stands for none.
+			// an empty list stands for none. The keywords of a category's entry that a specification flags are kept
+			// as written.
 			const nodes = keywordNodesOf(bcd, ns, node, name);
 			const fromCategory = findName(ns, selected.keys(), name);
 			const categorySource =
 				fromCategory === undefined
 					? undefined
 					: sourceCategories[selected.get(fromCategory)?.category ?? '']?.[fromCategory];
+			const inherited: AttributeEntry = {};
 			for (const field of KEYWORD_FIELDS) {
-				const inherited = categorySource?.[field];
-				if (entry[field] === undefined && inherited) {
-					entry[field] = [...inherited];
+				const keywords = categorySource?.[field];
+				if (entry[field] === undefined && keywords) {
+					inherited[field] = [...keywords];
 				}
 			}
-			if (!hasSpecFlag(entry) && !(categorySource && hasSpecFlag(categorySource))) {
-				resolveKeywords(entry, nodes, !!categorySource && KEYWORD_FIELDS.some(field => categorySource[field]));
+			if (!ownFlagged) {
+				// An own field that BCD ships every keyword of is an empty list where a category's entry has the field
+				// too, so that it still replaces the category's
+				resolveKeywords(entry, nodes, true);
+				for (const field of KEYWORD_FIELDS) {
+					if (entry[field]?.length === 0 && !categorySource?.[field]) {
+						delete entry[field];
+					}
+				}
+				if (categorySource && !hasSpecFlag(categorySource)) {
+					resolveKeywords(inherited, nodes, true);
+				}
 			}
+			Object.assign(entry, inherited);
 		}
 	}
 
@@ -677,10 +693,15 @@ export function handWrittenExperimentalThatBCDHas(
 			if (hasSpecFlag(entry)) {
 				continue;
 			}
+			// An own entry that a specification flags keeps the category's keywords as written (`applyToElement`)
+			const keptAsWritten = !!ownEntry && hasSpecFlag(ownEntry);
 			const nodes = keywordNodesOf(bcd, ns, node, name);
 			for (const keyword of KEYWORD_FIELDS.flatMap(field => inherited[field] ?? [])) {
 				const key = `${category}[${name}=${keyword}]`;
-				categoryKeywords.set(key, (categoryKeywords.get(key) ?? true) && shippedByBCD(nodes, keyword));
+				categoryKeywords.set(
+					key,
+					(categoryKeywords.get(key) ?? true) && !keptAsWritten && shippedByBCD(nodes, keyword),
+				);
 			}
 		}
 	}

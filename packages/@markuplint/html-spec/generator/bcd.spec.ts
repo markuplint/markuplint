@@ -838,3 +838,53 @@ describe('applyBCD: the keywords of a category for an element with its own entry
 		).toStrictEqual(['#HTMLLinkAndFetchingAttrs[x=k]']);
 	});
 });
+
+describe('applyBCD: a flag of a specification, read apart from the flags of BCD', () => {
+	const keywordBCD: BCDNode = {
+		html: {
+			elements: {
+				e: feature({}, { x: feature({ deprecated: true }, { k: feature() }) }),
+				f: feature({}, { x: feature({}, { k: feature() }) }),
+			},
+			global_attributes: {},
+		},
+	};
+
+	test('an own entry that only BCD deprecates still has its keywords decided by BCD', () => {
+		const specs: ElementLike[] = [{ name: 'e', attributes: { x: { experimentalValues: ['k', 'n'] } } }];
+		expect(applyBCD(specs, {}, keywordBCD).specs[0]?.attributes?.x).toStrictEqual({
+			deprecated: true,
+			experimentalValues: ['n'],
+		});
+		expect(handWrittenExperimentalThatBCDHas(specs, {}, keywordBCD)).toStrictEqual(['e[x=k]']);
+	});
+
+	test("an own entry beside a category's entry that a specification flags has its own keywords decided, the category's kept", () => {
+		const specs: ElementLike[] = [
+			{
+				name: 'f',
+				attributes: { x: { experimentalTokens: ['k', 'n'] } },
+				globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['x'] },
+			},
+		];
+		const categories = {
+			'#HTMLLinkAndFetchingAttrs': { x: { obsolete: true as const, experimentalValues: ['k'] } },
+		};
+		expect(applyBCD(specs, categories, keywordBCD).specs[0]?.attributes?.x).toStrictEqual({
+			experimentalTokens: ['n'],
+			experimentalValues: ['k'],
+		});
+		expect(handWrittenExperimentalThatBCDHas(specs, categories, keywordBCD)).toStrictEqual(['f[x=k]']);
+	});
+
+	test("a category's keyword is not named while an element's own entry that a specification flags keeps it", () => {
+		const specs: ElementLike[] = [
+			{ name: 'e', attributes: { x: { obsolete: true } }, globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['x'] } },
+			{ name: 'f', globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['x'] } },
+		];
+		const categories = { '#HTMLLinkAndFetchingAttrs': { x: { experimentalValues: ['k'] } } };
+		const result = applyBCD(specs, categories, keywordBCD);
+		expect(result.specs[0]?.attributes?.x).toStrictEqual({ obsolete: true, experimentalValues: ['k'] });
+		expect(handWrittenExperimentalThatBCDHas(specs, categories, keywordBCD)).toStrictEqual([]);
+	});
+});
