@@ -179,3 +179,33 @@ test('[label-no-multiple-controls-018] an external control is in Japanese with l
 		},
 	]);
 });
+
+test('[label-no-multiple-controls-019] a label of a host whose shadow root forwards the reference is for the element that the reference target names', async () => {
+	// The reference is forwarded to the input of the shadow root, which is a labelable element outside the label
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">F<input></label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i"></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 17,
+			message:
+				'The "label" element must not contain a form-control descendant when the "for" attribute references an external labelable element',
+			raw: '<input>',
+		},
+	]);
+	// The element that it names is not known from the markup, which is a dynamic value in a template
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n"><input><input></label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="nothere"><input id="i"></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});

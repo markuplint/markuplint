@@ -167,3 +167,33 @@ test('[input-list-references-datalist-014] the name of the attribute is shown as
 		},
 	]);
 });
+
+test('[input-list-references-datalist-015] a reference to a host whose shadow root has a reference target is forwarded: not reported', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<input list="n"><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="d"><datalist id="d"></datalist></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});
+
+test('[input-list-references-datalist-016] a reference to a host whose shadow root has no reference target is still checked', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<input list="n"><x-a id="n"><template shadowrootmode="open"><datalist id="d"></datalist></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 14,
+			message: 'The "list" attribute of the "input" element must reference a "datalist" element',
+			raw: 'n',
+		},
+	]);
+});

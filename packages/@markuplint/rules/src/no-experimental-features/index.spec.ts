@@ -992,3 +992,21 @@ test.each([
 		]);
 	},
 );
+
+test("[no-experimental-features-058] shadowrootreferencetarget of the reference target proposal is experimental (BCD's flag)", async () => {
+	expect(
+		(
+			await mlRuleTest(rule, '<template shadowrootmode="open" shadowrootreferencetarget="i"></template>', {
+				rule: true,
+			})
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 33,
+			message: 'The "shadowrootreferencetarget" attribute is experimental',
+			raw: 'shadowrootreferencetarget',
+		},
+	]);
+});

@@ -2267,3 +2267,68 @@ test('[require-accessible-name-157] an input whose type is known only when it is
 	expect((await mlRuleTest(rule, '<input type="hidden" />', config)).violations).toStrictEqual([]);
 	expect((await mlRuleTest(rule, '<input type={t} />', config)).violations).toStrictEqual([]);
 });
+
+test('[require-accessible-name-158] a label of the host names the element that the reference target of its shadow root forwards to', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">Fancy</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i" type="text"></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	// Without a reference target the label does not reach into the shadow root
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">Fancy</label><x-a id="n"><template shadowrootmode="open"><input id="i" type="text"></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 73,
+			message: 'Require accessible name',
+			raw: '<input id="i" type="text">',
+		},
+	]);
+	// A reference target that names another element does not forward the label to this one
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">Fancy</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="other"><input id="i" type="text"></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 107,
+			message: 'Require accessible name',
+			raw: '<input id="i" type="text">',
+		},
+	]);
+});
+
+test('[require-accessible-name-159] a label of the host names the element at the end of a chain of reference targets', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">F</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="m"><x-b id="m"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i" type="text"></template></x-b></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	// An empty reference target forwards nothing
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">F</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget=""><input id="i" type="text"></template></x-a>',
+			)
+		).violations.map(v => v.raw),
+	).toStrictEqual(['<input id="i" type="text">']);
+});

@@ -630,3 +630,28 @@ test('[no-refer-to-non-existent-id-055] a file that is a part of a page may be c
 		(await mlRuleTest(rule, '<label for="a"></label>', { parserOptions: { documentMode: 'document' } })).violations,
 	).toStrictEqual([{ severity: 'error', line: 1, col: 13, message: 'Missing "a" ID', raw: 'a' }]);
 });
+
+test('[no-refer-to-non-existent-id-056] the reference target of a declarative shadow root is an ID in its shadow root, which the document does not have', async () => {
+	// The ID is looked up in the shadow root, which the content of the `template` is, and not in the document
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<x-a><template shadowrootmode="open" shadowrootreferencetarget="nothere"></template></x-a>',
+				{ parserOptions: { documentMode: 'document' } },
+			)
+		).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-refer-to-non-existent-id-057] the reference target of a template that attaches no shadow root is an ID of the document', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><template shadowrootreferencetarget="real-input"><input id="real-input"></template></div>',
+				{ parserOptions: { documentMode: 'document' } },
+			)
+		).violations,
+	).toStrictEqual([{ severity: 'error', line: 1, col: 43, message: 'Missing "real-input" ID', raw: 'real-input' }]);
+});

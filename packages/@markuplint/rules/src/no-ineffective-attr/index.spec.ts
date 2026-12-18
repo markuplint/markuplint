@@ -518,3 +518,56 @@ test.each([
 		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
 	},
 );
+
+test.each([
+	['<template shadowrootdelegatesfocus></template>', 'shadowrootdelegatesfocus', 'shadowrootdelegatesfocus', 11],
+	[
+		'<template shadowrootslotassignment="named"></template>',
+		'shadowrootslotassignment',
+		'shadowrootslotassignment="named"',
+		11,
+	],
+	['<template shadowrootclonable></template>', 'shadowrootclonable', 'shadowrootclonable', 11],
+	['<template shadowrootserializable></template>', 'shadowrootserializable', 'shadowrootserializable', 11],
+	[
+		'<template shadowrootcustomelementregistry></template>',
+		'shadowrootcustomelementregistry',
+		'shadowrootcustomelementregistry',
+		11,
+	],
+	[
+		'<template shadowrootreferencetarget="i"></template>',
+		'shadowrootreferencetarget',
+		'shadowrootreferencetarget="i"',
+		11,
+	],
+	['<template shadowrootmode="x" shadowrootclonable></template>', 'shadowrootclonable', 'shadowrootclonable', 30],
+	['<template shadowrootmode="" shadowrootclonable></template>', 'shadowrootclonable', 'shadowrootclonable', 29],
+	['<template shadowrootmode shadowrootclonable></template>', 'shadowrootclonable', 'shadowrootclonable', 26],
+])(
+	'[no-ineffective-attr-033] an attribute of a declarative shadow root is ineffective without a shadowrootmode that attaches it: %s',
+	async (html, name, raw, col) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col,
+				message: `The "${name}" attribute is ineffective. It doesn't need the attribute`,
+				raw,
+			},
+		]);
+	},
+);
+
+test.each([
+	'<div><template shadowrootmode="open" shadowrootdelegatesfocus></template></div>',
+	'<div><template shadowrootmode="closed" shadowrootclonable shadowrootserializable></template></div>',
+	'<div><template shadowrootmode="OPEN" shadowrootslotassignment="manual"></template></div>',
+	'<div><template shadowrootmode="open" shadowrootcustomelementregistry></template></div>',
+	'<div><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i"></template></div>',
+])(
+	'[no-ineffective-attr-034] an attribute of a declarative shadow root is effective beside shadowrootmode: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
