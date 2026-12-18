@@ -36,6 +36,8 @@ AccName アルゴリズムは以下の優先順位でアクセシブル名を解
 
 > **注意:** このテーブルは本ルールの検出優先度を示しています。同じ AccName ステップに属するソース（例: `label`、`alt`、`legend`、`caption` はすべて Step 2E）は、典型的な適用範囲に基づいて順序付けされており、アルゴリズムの厳密な優先順位とは異なります。`aria-labelledby` は、参照先の要素のうち、分かっていて空でないテキストを与えるものがあるときだけ命名ソースとして数えます（[テキストを与えない `aria-labelledby`](#テキストを与えない-aria-labelledby)を参照）。
 
+`legend`のソースは、実験的な提案である`<toolbar>`にも当てはまります（[explainer](https://open-ui.org/components/toolbar.explainer/#naming)は最初の子`legend`を名前とします）: `<toolbar aria-label="Main"><legend>Main</legend>…</toolbar>`。
+
 ## ルール詳細
 
 ### :x: 不正
