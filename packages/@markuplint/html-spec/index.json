@@ -48934,6 +48934,12 @@
 				"datasrc": {
 					"obsolete": true
 				},
+				"hint": {
+					"type": {
+						"enum": ["destructive"]
+					},
+					"experimental": true
+				},
 				"interestfor": {
 					"type": "DOMID",
 					"nonStandard": true,
@@ -48949,6 +48955,13 @@
 						"invalidValueDefault": "toggle",
 						"missingValueDefault": "toggle"
 					}
+				},
+				"priority": {
+					"type": {
+						"enum": ["higher", "normal", "lower"],
+						"missingValueDefault": "normal"
+					},
+					"experimental": true
 				},
 				"type": {
 					"type": {
