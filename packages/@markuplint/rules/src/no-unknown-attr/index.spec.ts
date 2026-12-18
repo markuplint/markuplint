@@ -1845,3 +1845,31 @@ test.each([
 	const { violations } = await mlRuleTest(rule, html);
 	expect(violations.map(v => [v.col, v.raw])).toStrictEqual([[col, 'windowfeatures']]);
 });
+
+test.each([
+	'<button priority="higher">b</button>',
+	'<button hint="destructive">b</button>',
+	'<button hint="destructive" priority="lower" type="button">b</button>',
+])('[no-unknown-attr-098] priority and hint of the button proposal are known on button: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<div priority="higher"></div>', 6, 'priority', 'The "priority" attribute is disallowed'],
+	['<div hint="destructive"></div>', 6, 'hint', 'The "hint" attribute is disallowed'],
+	['<a href="/a" priority="higher">a</a>', 14, 'priority', 'The "priority" attribute is disallowed'],
+	[
+		'<input type="button" hint="destructive">',
+		22,
+		'hint',
+		'The "hint" attribute is disallowed. Did you mean "height"?',
+	],
+	['<input type="button" priority="higher">', 22, 'priority', 'The "priority" attribute is disallowed'],
+])(
+	'[no-unknown-attr-099] priority and hint of the button proposal stay unknown beyond button: %s',
+	async (html, col, raw, message) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);

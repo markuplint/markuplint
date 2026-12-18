@@ -608,3 +608,9 @@ test('[no-nonstandard-features-041] windowfeatures, a proposal of the HTML Stand
 		).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-nonstandard-features-042] priority and hint, a proposal of the HTML Standard, stay unreported as non-standard', async () => {
+	expect(
+		(await mlRuleTest(rule, '<button hint="destructive" priority="higher">b</button>')).violations,
+	).toStrictEqual([]);
+});

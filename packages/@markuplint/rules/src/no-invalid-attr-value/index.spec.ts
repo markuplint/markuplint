@@ -5215,3 +5215,46 @@ test.each(['', 'popup', 'bogus', 'SPLIT,SplitPosition=RIGHT,splitsize=40', 'spli
 		).toStrictEqual([]);
 	},
 );
+
+test.each(['higher', 'normal', 'lower', 'Higher', 'LOWER'])(
+	'[no-invalid-attr-value-377] priority of the button proposal accepts %s',
+	async value => {
+		expect((await mlRuleTest(rule, `<button priority="${value}">b</button>`)).violations).toStrictEqual([]);
+	},
+);
+
+const PRIORITY_MESSAGE = 'The "priority" attribute expects either "higher", "normal", "lower"';
+const HINT_MESSAGE = 'The "hint" attribute expects "destructive"';
+
+test.each([
+	['<button priority="primary">b</button>', 19, 'primary', PRIORITY_MESSAGE],
+	['<button priority="">b</button>', 19, '', PRIORITY_MESSAGE],
+	['<button priority=" higher ">b</button>', 19, ' higher ', PRIORITY_MESSAGE],
+	['<button hint="other">b</button>', 15, 'other', HINT_MESSAGE],
+	['<button hint="">b</button>', 15, '', HINT_MESSAGE],
+	['<button priority>b</button>', 17, '', PRIORITY_MESSAGE],
+	['<button hint="destructive priority">b</button>', 15, 'destructive priority', HINT_MESSAGE],
+])(
+	'[no-invalid-attr-value-378] the value of priority and hint of the button proposal is invalid: %s',
+	async (html, col, raw, message) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+test.each([
+	'<button hint="destructive">b</button>',
+	'<button hint="DESTRUCTIVE">b</button>',
+	'<button disabled hint="destructive" priority="lower" type="button">b</button>',
+	'<button hint="destructive" priority="higher" type="reset">b</button>',
+])(
+	'[no-invalid-attr-value-379] hint of the button proposal accepts destructive, alone or with priority: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test('[no-invalid-attr-value-380] the hint keyword of popover is untouched by hint of the button proposal', async () => {
+	expect((await mlRuleTest(rule, '<div popover="hint"></div>')).violations).toStrictEqual([]);
+});
