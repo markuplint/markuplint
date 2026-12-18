@@ -94,7 +94,9 @@ const ARIA_VERSIONS = ['1.1', '1.2', '1.3'] as const;
  * does not decide: each names a value that is known only when it is rendered (`type={t}`), or an attribute that a
  * spread attribute may set. {@link getARIA} reads such a condition as not met, so the role it gives is the base one;
  * the element may have what another condition gives, and its role is not known. The conditions of every version of
- * ARIA are asked: which version a rule judges by does not change which attribute decides the role.
+ * ARIA are asked: which version a rule judges by does not change which attribute decides the role. Only a condition
+ * that gives a role (`implicitRole` or `permittedRoles`) is asked: one that gives properties alone
+ * (`button[commandfor]` with a popover command) leaves the role as it is.
  *
  * The answer is kept per element: it holds as long as the element and its attributes are the ones it was asked of (a
  * verification parses its document anew, so a fix pass asks new elements).
@@ -115,11 +117,11 @@ export function getUnknownARIAConditions(
 	const aria = getSpecByTagName(specs.specs, el.localName, el.namespaceURI)?.aria;
 	const unknown: string[] = [];
 	if (aria) {
-		const selectors = new Set<string>(Object.keys(aria.conditions ?? {}));
-		for (const version of ARIA_VERSIONS) {
-			const conditions = aria[version]?.conditions;
-			if (conditions) {
-				for (const selector of Object.keys(conditions)) {
+		const selectors = new Set<string>();
+		for (const conditions of [aria.conditions, ...ARIA_VERSIONS.map(version => aria[version]?.conditions)]) {
+			for (const [selector, condition] of Object.entries(conditions || {})) {
+				// The fields of a condition that `getARIA` reads into the role; the others give properties
+				if (condition.implicitRole !== undefined || condition.permittedRoles !== undefined) {
 					selectors.add(selector);
 				}
 			}

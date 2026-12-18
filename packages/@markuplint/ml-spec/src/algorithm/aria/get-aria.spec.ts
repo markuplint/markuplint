@@ -7,7 +7,7 @@ import { describe, test, expect, vi } from 'vitest';
 
 import { resolveVersion } from '../../utils/resolve-version.js';
 
-import { getARIA } from './get-aria.js';
+import { getARIA, getUnknownARIAConditions } from './get-aria.js';
 
 vi.mock('../../utils/resolve-version.js', async importOriginal => {
 	const actual = await importOriginal<typeof ResolveVersionModule>();
@@ -131,5 +131,31 @@ describe('getARIA — the cache is per spec', () => {
 		getARIA(first, 'article', xhtml, '1.3', noMatch);
 		getARIA(second, 'article', xhtml, '1.3', noMatch);
 		expect(resolveVersion).toHaveBeenCalledTimes(2);
+	});
+});
+
+/**
+ * An element of the markup whose `command` is known only at run time (`command={cmd}`), as `@markuplint/ml-core`
+ * answers it through `matchState`.
+ */
+function undecidedCommand(html: string) {
+	const el = createJSDOMElement(html);
+	const matches = (selector: string) => createSelector(selector, specs).match(el) !== false;
+	return Object.assign(el, {
+		matchState: (selector: string) =>
+			selector.includes('[command=') ? 'unknown' : matches(selector) ? 'matched' : 'unmatched',
+	});
+}
+
+describe('getUnknownARIAConditions', () => {
+	test('a condition that gives properties alone does not make the role unknown', () => {
+		expect(getUnknownARIAConditions(specs, undecidedCommand('<button commandfor="m"></button>'))).toStrictEqual([]);
+	});
+
+	test('a condition that gives a role does', () => {
+		const el = Object.assign(createJSDOMElement('<input>'), {
+			matchState: (selector: string) => (selector.includes('[type=') ? 'unknown' : 'unmatched'),
+		});
+		expect(getUnknownARIAConditions(specs, el)).toContain("[type='checkbox' i]");
 	});
 });
