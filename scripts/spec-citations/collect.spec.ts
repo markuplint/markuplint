@@ -43,6 +43,17 @@ describe('parseSpecUrl', () => {
 		expect(parseSpecUrl('https://waic.jp/docs/WCAG20/Overview.html#a')).toBeNull();
 		expect(parseSpecUrl('https://momdo.github.io/other/')).toBeNull();
 	});
+
+	test('[collect-057] watches the explainers of Open UI at `/components/`, which define the markup of a proposal, and no other page of the host', () => {
+		expect(parseSpecUrl('https://open-ui.org/components/toolbar.explainer/#new-toolbar-element')).toMatchObject({
+			page: 'https://open-ui.org/components/toolbar.explainer/',
+			fragment: 'new-toolbar-element',
+		});
+		expect(parseSpecUrl('https://open-ui.org/meetings')).toBeNull();
+		expect(parseSpecUrl('https://open-ui.org/componentsx/a')).toBeNull();
+		expect(parseSpecUrl('https://open-ui.org/components')).toBeNull();
+		expect(parseSpecUrl('https://open-ui.org/components/accordion.research')).not.toBeNull();
+	});
 });
 
 describe('collectFromMarkdown', () => {

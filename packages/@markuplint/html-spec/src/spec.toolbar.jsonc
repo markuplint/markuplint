@@ -1,0 +1,49 @@
+// https://open-ui.org/components/toolbar.explainer/#new-toolbar-element
+{
+	// @see https://github.com/whatwg/html/issues/12255
+	// The proposal is at stage 1 of the WHATWG Staging process and no specification defines the element yet: the explainer
+	// of Open UI is the only definition, so the element is experimental by this source, as BCD has no entry for it
+	// (`CLAUDE.md`, Data precedence). It is not `nonStandard`: that is for an element that only a Community Group report
+	// defines (`model`), and this one is on its way into the HTML Standard.
+	"experimental": true,
+	"contentModel": {
+		"contents": [
+			{
+				// @see https://open-ui.org/components/toolbar.explainer/#naming
+				// > toolbars will support the <legend> element similarly to its use in fieldset, and more recently its allowance within the optgroup element.
+				// The explainer states no content model beyond the legend, and its example holds buttons and an input directly
+				// inside, so the rest is flow content, as that of `fieldset` is.
+				"optional": "legend"
+			},
+			{
+				"oneOrMore": ":model(flow)"
+			}
+		]
+	},
+	"globalAttrs": {
+		"#HTMLGlobalAttrs": true,
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true
+	},
+	"attributes": {
+		// @see https://open-ui.org/components/toolbar.explainer/#new-toolbar-element
+		// > Toolbars will support a disabled attribute, when specified it will cause all descendents that support a disabled state to be disabled; with the exception of any descendents within its first <legend> element (this matches fieldset).
+		// The attribute is the explainer's own, not the form control attribute of the HTML Standard that the category
+		// `#HTMLFormControlElementAttrs` carries, and BCD has no entry for it.
+		"disabled": {
+			"type": "Boolean",
+			"experimental": true
+		}
+	},
+	// @see https://open-ui.org/components/toolbar.explainer/#new-toolbar-element
+	// > Provides implicit role="toolbar".
+	// The explainer says nothing of other roles, so none is refused.
+	"aria": {
+		"implicitRole": "toolbar",
+		"permittedRoles": true,
+		"properties": {
+			"global": true,
+			"role": "toolbar"
+		}
+	}
+}

@@ -58,9 +58,10 @@
  * comments), from the rules' READMEs and `schema.json`, from the HTML spec data
  * and from the website's hand-written pages; `discover.ts` lists which files and
  * how each is read. Which hosts are watched is fixed in `collect.ts`: the
- * specifications (WHATWG, W3C, IETF and the others it lists), the documentation
- * sites of the frameworks, and the source files of the listed repositories. A
- * framework that is not in those lists is not monitored, and no check says so.
+ * specifications (WHATWG, W3C, IETF and the others it lists), the explainers of
+ * Open UI, the documentation sites of the frameworks, and the source files of the
+ * listed repositories. A framework that is not in those lists is not monitored,
+ * and no check says so.
  *
  * One cited page is not fetched: the syntax reference of the csstree documentation, which `@markuplint/types`
  * cites for the grammar of a CSS type, is drawn by script in the browser and has no section in its HTML. It is
