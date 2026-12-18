@@ -981,6 +981,23 @@ test('the toolbar element and its disabled attribute are experimental and not no
 });
 
 /**
+ * @see https://whatpr.org/html/12585/media.html#the-poster-element
+ * > Categories: None.
+ */
+test('the poster element is in no content category', () => {
+	const models = htmlSpec.def['#contentModels'];
+	for (const [category, names] of Object.entries(models)) {
+		expect(names, category).not.toContain('poster');
+	}
+});
+
+test('the poster element is experimental and not non-standard', () => {
+	const poster = htmlSpec.specs.find(spec => spec.name === 'poster');
+	expect(poster?.experimental).toBe(true);
+	expect(poster?.nonStandard).toBeUndefined();
+});
+
+/**
  * The categories that the explainer of the `toolbar` element states none of: it is a box of controls with flow content in it,
  * so it is flow and palpable content as `fieldset` is, and neither phrasing (its content is flow) nor interactive (a container).
  * @see https://open-ui.org/components/toolbar.explainer/#new-toolbar-element
