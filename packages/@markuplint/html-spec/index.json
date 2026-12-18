@@ -48833,7 +48833,7 @@
 							]
 						}
 					},
-					"[commandfor]": {
+					"[commandfor]:is([command='toggle-popover' i], [command='show-popover' i], [command='hide-popover' i])": {
 						"properties": {
 							"global": true,
 							"role": true,
