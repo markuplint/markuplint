@@ -399,7 +399,9 @@ export function hasResolvableCollision(pretenders: readonly Pretender[]): boolea
  * caches. Call this whenever a lint host re-resolves config without cache
  * (e.g. watch mode after a file change) — otherwise a renamed export or a
  * newly valid tsconfig `paths` alias keeps resolving as it did before the
- * change for the rest of the process's lifetime. A no-op (not an error) when
+ * change for the rest of the process's lifetime. It also stops the TypeScript
+ * compiler process that `@markuplint/pretenders` reads scripts with, so the next
+ * scan pays for starting it again. A no-op (not an error) when
  * `@markuplint/pretenders` isn't installed, since nothing has populated its
  * caches in that case either, and when it is installed but fails to load, which
  * is logged under the `ml-fr` debug namespace: what needs it fails on its own, with the reason.
