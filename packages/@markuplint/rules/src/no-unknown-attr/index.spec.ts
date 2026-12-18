@@ -1955,3 +1955,16 @@ test('[no-unknown-attr-106] disabled is known on the toolbar element, and orient
 		},
 	]);
 });
+
+test('[no-unknown-attr-107] the poster element takes the global attributes only', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><video src="a.mp4"><poster hidden foo="1"><img alt="x" src="a" width="1" height="1"></poster></video></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 40, message: 'The "foo" attribute is disallowed', raw: 'foo' },
+	]);
+});

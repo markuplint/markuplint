@@ -374,3 +374,18 @@ test('[permitted-roles-027] the fieldset element, unlike the toolbar element, re
 		},
 	]);
 });
+
+// The draft's accessibility considerations point at placeholders, so no role is refused (report less)
+test.each(['none', 'button', 'img'])(
+	'[permitted-roles-028] regression pin: the poster element accepts role=%s while no specification restricts it',
+	async role => {
+		expect(
+			(
+				await mlRuleTest(
+					rule,
+					`<div><video src="a.mp4"><poster role="${role}"><img alt="x" src="a" width="1" height="1"></poster></video></div>`,
+				)
+			).violations,
+		).toStrictEqual([]);
+	},
+);

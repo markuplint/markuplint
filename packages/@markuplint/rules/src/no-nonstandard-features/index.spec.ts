@@ -660,3 +660,15 @@ test('[no-nonstandard-features-046] surfacecolor of the model element is not fla
 test('[no-nonstandard-features-047] the toolbar element is not non-standard', async () => {
 	expect((await mlRuleTest(rule, '<toolbar disabled><button>a</button></toolbar>')).violations).toStrictEqual([]);
 });
+
+// A regression pin: the poster element is a change to the HTML Standard itself, not a Community Group report
+test('[no-nonstandard-features-048] regression pin: the poster element is not non-standard', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<video src="a.mp4"><poster><img alt="x" src="a" width="1" height="1"></poster></video>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});
