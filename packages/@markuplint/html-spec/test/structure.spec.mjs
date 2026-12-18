@@ -1006,6 +1006,26 @@ describe('schema', () => {
 	}
 });
 
+/**
+ * The keywords of `experimentalValues` / `experimentalTokens` are compared with the value folded to ASCII lowercase and
+ * looked up as BCD keys (`generator/bcd.ts`): one with an uppercase letter or whitespace would never match.
+ */
+test.each([
+	['an uppercase letter', { experimentalValues: ['Messages'] }],
+	['whitespace', { experimentalTokens: ['a b'] }],
+	['no keyword', { experimentalTokens: [] }],
+])('the schema rejects an experimental keyword list with %s', async (_, attr) => {
+	const validator = new Ajv({ schemas: [schemas.globalAttributes, schemas.attributes, schemas.types] }).getSchema(
+		schemas.globalAttributes.$id,
+	);
+	const source = parse(
+		await readFile(path.resolve(__dirname, '..', 'src', 'spec-common.attributes.jsonc'), { encoding: 'utf-8' }),
+	);
+	const withDir = dir => ({ ...source, '#HTMLGlobalAttrs': { ...source['#HTMLGlobalAttrs'], dir } });
+	expect(validator(withDir({ ...source['#HTMLGlobalAttrs'].dir, experimentalValues: ['messages'] }))).toBe(true);
+	expect(validator(withDir({ ...source['#HTMLGlobalAttrs'].dir, ...attr }))).toBe(false);
+});
+
 describe('the manual override of separator in the generator', () => {
 	test.each(['1.1', '1.2', '1.3'])(
 		'ARIA %s: aria-valuenow is required when focusable, aria-valuemin / aria-valuemax never',
@@ -1028,6 +1048,8 @@ describe('the manual override of separator in the generator', () => {
 /**
  * A hand-written `experimental: true` is for a feature that BCD lacks (`handWrittenExperimentalThatBCDHas` in
  * `generator/bcd.ts` says why); once the pinned BCD has the feature, take the flag out of the source and let BCD give it.
+ * A keyword of `experimentalValues` / `experimentalTokens` (`<attribute>=<keyword>`) is taken out once BCD has it
+ * without marking it experimental: the generator already leaves it out of the data.
  */
 test('no source writes experimental: true for a feature that BCD has', async () => {
 	const srcDir = path.resolve(__dirname, '..', 'src');
@@ -1041,6 +1063,6 @@ test('no source writes experimental: true for a feature that BCD has', async () 
 	expect(Object.keys(categories).length).toBeGreaterThan(0);
 	expect(
 		handWrittenExperimentalThatBCDHas(specs, categories, bcd),
-		'BCD has these features now: take "experimental": true out of their sources, regenerate, and let BCD give the flag',
+		'BCD has these features now: take "experimental": true (or, for <attribute>=<keyword>, the keyword of experimentalValues / experimentalTokens) out of their sources, regenerate, and let BCD give the flag',
 	).toStrictEqual([]);
 });
