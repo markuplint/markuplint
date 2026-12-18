@@ -525,7 +525,7 @@ test.each([
 	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
 });
 
-test('[no-default-value-034] the missing value default of an experimental attribute is not read', async () => {
+test('[no-default-value-034] the missing value default of an attribute of a proposal whose values are open is not read', async () => {
 	expect((await mlRuleTest(rule, '<canvas content="fallback" width="300"></canvas>')).violations).toStrictEqual([
 		{ severity: 'warning', line: 1, col: 35, raw: '300', message: 'It is the default value' },
 	]);
@@ -539,4 +539,97 @@ test('[no-default-value-035] the fix removes the attribute of a keyword default'
 		true,
 	);
 	expect(fixedCode).toBe('<video><track src="a.vtt"></video>');
+});
+
+// https://html.spec.whatwg.org/multipage/input.html#attr-input-size
+// > The size attribute gives the number of characters that, in a visual rendering, the user agent is to allow the user
+// > to see while editing the element's value.
+// https://html.spec.whatwg.org/multipage/input.html#attr-input-colorspace
+// > The colorspace attribute only applies to inputs whose type attribute is in the Color state.
+test.each([
+	'<input colorspace="limited-srgb">',
+	'<input type="checkbox" size="20">',
+	'<input type="email" popovertargetaction="toggle">',
+	'<input type="range" colorspace="limited-srgb">',
+])(
+	'[no-default-value-036] an attribute that its condition does not allow on the element is not reported: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	['<input type="email" size="20">', 27, '20'],
+	['<input size="20">', 14, '20'],
+	['<input type="button" popovertargetaction="toggle">', 43, 'toggle'],
+])(
+	'[no-default-value-037] an attribute that its condition allows on the element is reported: %s',
+	async (html, col, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'warning', line: 1, col, raw, message: 'It is the default value' },
+		]);
+	},
+);
+
+test.each([
+	['<input type={t} size="20" />', '20'],
+	['<input type={t} popovertargetaction="toggle" />', 'toggle'],
+	['<input {...p} size="20" />', '20'],
+])(
+	'[no-default-value-038] an attribute whose condition the markup does not decide is reported: %s',
+	async (html, raw) => {
+		const { violations } = await mlRuleTest(rule, html, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations.map(v => v.raw)).toStrictEqual([raw]);
+	},
+);
+
+// https://html.spec.whatwg.org/multipage/input.html#attr-input-colorspace
+// > The attribute's missing value default and invalid value default are both the Limited sRGB state.
+// https://html.spec.whatwg.org/multipage/scripting.html#attr-template-shadowrootslotassignment
+// > The attribute's missing value default and invalid value default are both the Named state.
+// https://immersive-web.github.io/model-element/#stagemode-attribute
+// > Its missing value default and invalid value default are the none state.
+test.each([
+	['<input type="color" colorspace="limited-srgb">', 33, 'limited-srgb'],
+	['<model stagemode="none"></model>', 19, 'none'],
+	['<template shadowrootmode="open" shadowrootslotassignment="named"></template>', 59, 'named'],
+])(
+	'[no-default-value-039] the keyword default of an experimental attribute whose specification states it outright is reported: %s',
+	async (html, col, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'warning', line: 1, col, raw, message: 'It is the default value' },
+		]);
+	},
+);
+
+test.each([
+	'<canvas content="fallback"></canvas>',
+	'<button priority="normal">b</button>',
+	'<template src="/a" for="a" crossorigin="anonymous"></template>',
+	'<time datetime="2026-06-17" format="date" datelength="long">t</time>',
+])('[no-default-value-040] the keyword default of a proposal whose values are open is not reported: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+// The attribute is allowed, but the data says it has no effect there (`ineffective`): that is what `no-ineffective-attr`
+// reports, so there is no default to be the same as.
+test.each([
+	['<template shadowrootslotassignment="named"></template>', []],
+	['<svg><feComposite operator="over" k1="0" /></svg>', ['over']],
+])('[no-default-value-041] an attribute that has no effect on the element is not reported: %s', async (html, raws) => {
+	expect((await mlRuleTest(rule, html)).violations.map(v => v.raw)).toStrictEqual(raws);
+});
+
+test.each([
+	['<template shadowrootmode="open" shadowrootslotassignment="named"></template>', 'named'],
+	['<svg><feComposite operator="arithmetic" k1="0" /></svg>', '0'],
+])('[no-default-value-042] an attribute that has an effect on the element is reported: %s', async (html, raw) => {
+	expect((await mlRuleTest(rule, html)).violations.map(v => v.raw)).toContain(raw);
+});
+
+test('[no-default-value-043] an attribute whose ineffectiveness the markup does not decide is reported', async () => {
+	const { violations } = await mlRuleTest(rule, '<template shadowrootmode={m} shadowrootslotassignment="named" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations.map(v => v.raw)).toStrictEqual(['named']);
 });

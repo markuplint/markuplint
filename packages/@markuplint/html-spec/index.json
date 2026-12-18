@@ -48971,7 +48971,8 @@
 				"priority": {
 					"type": {
 						"enum": ["higher", "normal", "lower"],
-						"missingValueDefault": "normal"
+						"missingValueDefault": "normal",
+						"provisionalDefaults": true
 					},
 					"experimental": true
 				},
@@ -49048,7 +49049,8 @@
 					"type": {
 						"enum": ["fallback", "drawable"],
 						"invalidValueDefault": "fallback",
-						"missingValueDefault": "fallback"
+						"missingValueDefault": "fallback",
+						"provisionalDefaults": true
 					},
 					"nonStandard": true,
 					"experimental": true
@@ -54910,6 +54912,7 @@
 						"enum": ["", "anonymous", "use-credentials"],
 						"invalidValueDefault": "anonymous",
 						"missingValueDefault": "anonymous",
+						"provisionalDefaults": true,
 						"sameStates": {
 							"anonymous": [""]
 						}
@@ -55272,7 +55275,8 @@
 							"year-month-day",
 							"year-month-day-weekday"
 						],
-						"missingValueDefault": "year-month-day"
+						"missingValueDefault": "year-month-day",
+						"provisionalDefaults": true
 					},
 					"ineffective": [":not([format])", "[format='time' i]"],
 					"experimental": true
@@ -55280,7 +55284,8 @@
 				"datelength": {
 					"type": {
 						"enum": ["long", "medium", "short"],
-						"missingValueDefault": "long"
+						"missingValueDefault": "long",
+						"provisionalDefaults": true
 					},
 					"ineffective": [":not([format])", "[format='time' i]"],
 					"experimental": true
@@ -55311,7 +55316,8 @@
 				"timeprecision": {
 					"type": {
 						"enum": ["hour", "minute", "second"],
-						"missingValueDefault": "second"
+						"missingValueDefault": "second",
+						"provisionalDefaults": true
 					},
 					"ineffective": [":not([format])", "[format='date' i]"],
 					"experimental": true
@@ -55324,7 +55330,8 @@
 				"timezonestyle": {
 					"type": {
 						"enum": ["long", "short", ""],
-						"missingValueDefault": ""
+						"missingValueDefault": "",
+						"provisionalDefaults": true
 					},
 					"ineffective": ":not([format])",
 					"experimental": true

@@ -106,15 +106,16 @@
 			}
 		},
 		// How likely the button is to be activated, so how much visual weight it gets. The strawman makes the middle value
-		// the default ("secondary being the default"), so `missingValueDefault` is `normal`; no rule reads it. It says
-		// nothing of what an invalid value means, so there is no `invalidValueDefault`, and `defaultValue` is left out while
-		// the values are open (`no-default-value` would report `priority="normal"`; pinned by no-default-value-028). The
-		// proposal is the same as for `hint` above.
+		// the default ("secondary being the default"), so `missingValueDefault` is `normal`. It says nothing of what an invalid
+		// value means, so there is no `invalidValueDefault`, and `defaultValue` is left out while the values are open.
+		// `provisionalDefaults` keeps `no-default-value` from reporting `priority="normal"` (no-default-value-028 and 040).
+		// The proposal is the same as for `hint` above.
 		// https://github.com/whatwg/html/issues/12615
 		"priority": {
 			"type": {
 				"enum": ["higher", "normal", "lower"],
-				"missingValueDefault": "normal"
+				"missingValueDefault": "normal",
+				"provisionalDefaults": true
 			},
 			"experimental": true
 		},

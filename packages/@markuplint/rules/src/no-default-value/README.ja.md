@@ -16,7 +16,9 @@ CSS プロパティが継承される SVG のプレゼンテーション属性�
 
 値とデフォルト値は、その属性の型が値を比べるときの大文字・小文字の扱いで比べます。`xml:space` の値は完全一致で比べるため、`xml:space="DEFAULT"` はデフォルト値の `default` ではありません。大文字・小文字を区別しないキーワードは、どの書き方でもデフォルト値です。
 
-列挙属性の欠損値のデフォルト（missing value default）のキーワードも、デフォルト値です。`<input type="text">`、`<form method="get">`、`<img loading="eager">`、`<track kind="subtitles">` を指摘し、自動修正はその属性を取り除きます。デフォルトと同じ状態を表すキーワードもデフォルト値です（`<p autocorrect="">`。`on` と同じ状態です）。欠損値のデフォルトがキーワードを持たない状態の場合は指摘しません（`<button type="submit">`: Auto 状態は `command` と `commandfor` がなく、`select` の子でないときだけ送信ボタンになります。`<img crossorigin="anonymous">`: No CORS 状態にはキーワードがありません）。欠損値のデフォルトが空文字列の場合も指摘しません。実験的な属性の欠損値のデフォルトは、提案の値が確定していないため読みません。
+条件を満たさない要素上の属性は、デフォルトの種類によらず指摘しません（`<input type="checkbox" size="20">`）。そこでは属性が意味を持たず、同じになるべきデフォルトがないためで、`no-disallowed-attr` が指摘します。要素上で効果がない属性（`shadowrootmode` のない `<template shadowrootslotassignment="named">`）も指摘しません。`no-ineffective-attr` が指摘します。マークアップから決まらない条件（動的な `type`、スプレッド属性）は、満たすものとして扱い、決まらない「効果がない」は、効果がないものとして扱いません。
+
+列挙属性の欠損値のデフォルト（missing value default）のキーワードも、デフォルト値です。`<input type="text">`、`<form method="get">`、`<img loading="eager">`、`<track kind="subtitles">` を指摘し、自動修正はその属性を取り除きます。デフォルトと同じ状態を表すキーワードもデフォルト値です（`<p autocorrect="">`。`on` と同じ状態です）。欠損値のデフォルトがキーワードを持たない状態の場合は指摘しません（`<button type="submit">`: Auto 状態は `command` と `commandfor` がなく、`select` の子でないときだけ送信ボタンになります。`<img crossorigin="anonymous">`: No CORS 状態にはキーワードがありません）。欠損値のデフォルトが空文字列の場合も指摘しません。値がまだ確定していない提案の属性（`button[priority]`、`time[datefields]` など）の欠損値のデフォルトは、デフォルトとされたキーワードがそうでなくなる可能性があるため読みません。
 
 > これらの特殊な状態は、無効値のデフォルト、欠損値のデフォルト、および空の値のデフォルトである。
 

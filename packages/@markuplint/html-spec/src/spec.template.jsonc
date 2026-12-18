@@ -36,6 +36,7 @@
 			"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])"
 		},
 		// https://html.spec.whatwg.org/multipage/scripting.html#attr-template-shadowrootslotassignment
+		// The HTML Standard defines the defaults, so there is no `provisionalDefaults` here though BCD flags it experimental.
 		"shadowrootslotassignment": {
 			"type": {
 				"enum": ["named", "manual"],
@@ -75,11 +76,14 @@
 		// https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle
 		// The fetch always uses the CORS mode, and an omitted attribute is `anonymous` as for a module script ("CORS by
 		// default"), unlike the category's `No CORS`.
+		// A proposal whose values are open, so `provisionalDefaults` keeps `no-default-value` from reporting
+		// `crossorigin="anonymous"`.
 		"crossorigin": {
 			"type": {
 				"enum": ["", "anonymous", "use-credentials"],
 				"invalidValueDefault": "anonymous",
 				"missingValueDefault": "anonymous",
+				"provisionalDefaults": true,
 				"sameStates": {
 					"anonymous": [""]
 				}
