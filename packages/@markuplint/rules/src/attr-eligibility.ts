@@ -146,6 +146,7 @@ type PlainEnum = {
 	readonly disallowToSurroundBySpaces?: boolean;
 	readonly invalidValueDefault?: string;
 	readonly missingValueDefault?: string;
+	readonly provisionalDefaults?: boolean;
 };
 
 /**
@@ -162,7 +163,7 @@ export function isPlainEnum(type: Attribute['type']): type is PlainEnum {
 }
 
 /**
- * `invalidValueDefault` is not carried over: a fallback of one set may be a
+ * `invalidValueDefault`, `missingValueDefault` and `provisionalDefaults` are not carried over: a fallback of one set may be a
  * value another set forbids. A case-sensitive spelling is kept when an earlier
  * entry only has another case. Case and surrounding spaces follow the stricter
  * side, because the value has to satisfy every entry.

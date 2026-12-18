@@ -1,9 +1,10 @@
 import type { Attribute } from '@markuplint/ml-spec';
 
 import { createRule, getAttrSpecs } from '@markuplint/ml-core';
+import { toNoEmptyStringArrayFromStringOrArray } from '@markuplint/shared';
 
 import { isPlainEnum } from '../attr-eligibility.js';
-import { findAttrSpec, removeAttr, toNormalizedValue } from '../helpers.js';
+import { attrMatchState, findAttrSpec, removeAttr, toNormalizedValue } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -13,8 +14,13 @@ import meta from './meta.js';
  * with no keyword (`No CORS` of `crossorigin`, the Auto state of `button[type]`) is not one, and neither is the empty
  * string as the missing value default (an empty value default, not a keyword that an author leaves out).
  *
- * An experimental attribute's missing value default is not read: the values of a proposal are open, so a keyword
- * that it calls the default may stop being one.
+ * The missing value default of an enumerated attribute that the data marks `provisionalDefaults` is not read: the
+ * values of a proposal are open, so a keyword that it calls the default may stop being one. `experimental` is BCD's
+ * implementation status, not a statement about the specification, so it is not what is read
+ * (`input[colorspace]` is experimental while the HTML Standard defines its default).
+ *
+ * An attribute whose `condition` does not hold on the element, or that the data says has no effect on it
+ * (`ineffective`), is not read at all, whatever kind of default it has (`verify`).
  *
  * @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#enumerated-attribute
  * > These special states are the invalid value default, the missing value default, and the empty value default.
@@ -26,7 +32,7 @@ function getDefaultValues(spec: Attribute): readonly string[] {
 		return [spec.defaultValue];
 	}
 
-	if (spec.experimental || !isPlainEnum(spec.type)) {
+	if (!isPlainEnum(spec.type) || spec.type.provisionalDefaults) {
 		return [];
 	}
 
@@ -69,6 +75,23 @@ export default createRule({
 			const spec = findAttrSpec(attrSpec, attr);
 
 			if (!spec) {
+				return;
+			}
+
+			// Where the condition of the attribute does not hold it has no meaning, so there is no default to be the same
+			// as (`no-disallowed-attr` reports it). A condition that the markup does not decide counts as holding.
+			if (attrMatchState(attr.ownerElement, spec.condition) === 'unmatched') {
+				return;
+			}
+
+			// An attribute that the data says has no effect on the element (`ineffective`) is one that `no-ineffective-attr`
+			// reports; the specification does not say that leaving it out is the same as its default value. A selector that
+			// the markup does not decide (a dynamic `shadowrootmode`) does not say it has no effect.
+			if (
+				toNoEmptyStringArrayFromStringOrArray(spec.ineffective).some(
+					selector => attr.ownerElement.matchState(selector) === 'matched',
+				)
+			) {
 				return;
 			}
 
