@@ -26,7 +26,7 @@ import {
 import { log } from '../../debug.js';
 
 import { expandConditionalBlocks, mayBeAbsentWith } from './conditional-block.js';
-import { getDOMValue } from './tree-scope.js';
+import { getDOMValue, getReferenceForwardingHosts } from './tree-scope.js';
 
 const accnameLog = log.extend('accname');
 
@@ -281,11 +281,25 @@ function createMLCoreResolver(
 			return root?.getElementById(id) ?? null;
 		},
 		getLabelsForId(id: string): readonly AccnameElement[] {
-			return root
-				? [...root.querySelectorAll('label[for]')].filter(
-						label => getDOMValue(label.getAttributeNode('for')) === id,
-					)
-				: [];
+			if (!root) {
+				return [];
+			}
+			const labelsIn = (tree: MLDocument<any, any> | MLDocumentFragment<any, any>, forId: string) =>
+				[...tree.querySelectorAll('label[for]')].filter(
+					label => getDOMValue(label.getAttributeNode('for')) === forId,
+				);
+			const labels = labelsIn(root, id);
+			// A reference to a host resolves to the element that the reference target of its shadow root names, so a label
+			// of the host labels that element (a proposal, whatwg/html#10995)
+			const element = root.getElementById(id);
+			for (const host of element ? getReferenceForwardingHosts(element) : []) {
+				const hostRoot = host.getRootNode();
+				const hostId = getDOMValue(host.getAttributeNode('id'));
+				if (hostId && (hostRoot.is(hostRoot.DOCUMENT_NODE) || hostRoot.is(hostRoot.DOCUMENT_FRAGMENT_NODE))) {
+					labels.push(...labelsIn(hostRoot, hostId));
+				}
+			}
+			return labels;
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		allowsNameFromContent(target: AccnameElement): boolean {
