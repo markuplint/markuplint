@@ -52,6 +52,8 @@ fn html_arena(html: &str) -> markuplint_dom::arena::DomArena {
     html_builder::build_from_html_arena(html, &parser_arena, is_fragment)
 }
 
+const LITERAL_MESSAGE: &str = "The \"sizes\" attribute with \"auto\" must be exactly \"auto\" or start with \"auto,\" on the \"img\" element, with no whitespace or comments before or directly after \"auto\"";
+
 fn run_rule(html: &str, value: serde_json::Value) -> Vec<Violation> {
     let config: LintConfig = serde_json::from_value(serde_json::json!({ "rules": { RULE: value } })).unwrap();
     lint(&html_arena(html), &spec(), &config).violations
@@ -197,7 +199,7 @@ fn sizes_auto_requires_lazy_loading_013() {
     const _ID: &str = "sizes-auto-requires-lazy-loading-013";
     assert_violations(
         &run(r#"<img srcset="s.png 480w" sizes=" auto " loading="lazy" src="s.png" alt="p">"#),
-        &[],
+        &[(Severity::Error, 1, 33, LITERAL_MESSAGE, " auto ")],
     );
 }
 

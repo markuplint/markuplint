@@ -80,6 +80,19 @@ const WHATWG: &[WhatwgLinkType] = &[
     WhatwgLinkType { keyword: "terms-of-service", link: true, a: true, form: false, body_ok: false },
 ];
 
+/// TS `DEF_LINK_TYPE_PROPOSALS`: link types that a proposal adds, in the shape of the table of the
+/// HTML Standard. They are accepted while the proposal is open; the data of `html-spec` reports them
+/// as experimental (`experimentalTokens` of `link[rel]`).
+///
+/// - `messages` (DOM Localization): a localization resource "declared in the `<head>` of the
+///   document", so it is not body-ok.
+///
+/// @see <https://github.com/whatwg/proposal-dom-localization#outline-of-a-proposed-solution>
+#[rustfmt::skip]
+const PROPOSALS: &[WhatwgLinkType] = &[
+    WhatwgLinkType { keyword: "messages", link: true, a: false, form: false, body_ok: false },
+];
+
 #[rustfmt::skip]
 const ALLOWED_MICROFORMATS: &[MicroformatsLinkType] = &[
     MicroformatsLinkType { keyword: "acquaintance", link: false, a: true },
@@ -371,7 +384,8 @@ pub fn check_link_type(value: &str, context: LinkTypeContext) -> CheckResult {
     }
 
     let mut enum_values: Vec<String> = Vec::new();
-    for def in WHATWG {
+    // The link types of the HTML Standard and of the proposals, read alike
+    for def in WHATWG.iter().chain(PROPOSALS) {
         let allowed = match context {
             LinkTypeContext::Link => def.link,
             LinkTypeContext::BodyLink => def.link && def.body_ok,

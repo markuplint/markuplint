@@ -225,8 +225,10 @@ pub fn get_def(keyword: &str) -> Option<Def> {
             "https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces",
             &[],
             |v| {
+                // What is left once the spaces around the URL are stripped is empty: nothing is
+                // unexpected, the URL is missing
                 if custom::trim_ascii_ws(v).is_empty() {
-                    return unmatched(v, Reason::UnexpectedToken);
+                    return unmatched(v, Reason::EmptyToken);
                 }
                 custom::check_url(v)
             },
@@ -360,6 +362,11 @@ pub fn get_def(keyword: &str) -> Option<Def> {
             &[(Syntax, "<source-size-list>")],
             crate::whatwg::source_size_list::check_source_size_list,
         ),
+        "SourceSizeListWithoutAuto" => def(
+            "https://html.spec.whatwg.org/multipage/images.html#sizes-attributes",
+            &[(Syntax, "<source-size-list>")],
+            crate::whatwg::source_size_list::check_source_size_list_without_auto,
+        ),
         "IconSize" => def(
             "https://html.spec.whatwg.org/multipage/semantics.html#attr-link-sizes",
             &[(Const, "any"), (Syntax, "[WIDTH]x[HEIGHT]")],
@@ -403,28 +410,24 @@ pub fn get_def(keyword: &str) -> Option<Def> {
         ),
         "LinkTypeForLinkElement" => def(
             "https://html.spec.whatwg.org/multipage/links.html#linkTypes",
-            &[(
-                Const,
-                "Link types allowed in the `link` element when used in the `body` element",
+            &[(Common, "Link types allowed in the `link` element when used in the `body` element",
             )],
             |v| check_link_type(v, LinkTypeContext::Link),
         ),
         "LinkTypeForLinkElementInBody" => def(
             "https://html.spec.whatwg.org/multipage/links.html#body-ok",
-            &[(
-                Const,
-                "Link types allowed in the `link` element when used in the `body` element",
+            &[(Common, "Link types allowed in the `link` element when used in the `body` element",
             )],
             |v| check_link_type(v, LinkTypeContext::BodyLink),
         ),
         "LinkTypeForAnchorAndAreaElement" => def(
             "https://html.spec.whatwg.org/multipage/links.html#linkTypes",
-            &[(Const, "Link types allowed in `a` and `area` elements")],
+            &[(Common, "Link types allowed in `a` and `area` elements")],
             |v| check_link_type(v, LinkTypeContext::AnchorAndArea),
         ),
         "LinkTypeForFormElement" => def(
             "https://html.spec.whatwg.org/multipage/links.html#linkTypes",
-            &[(Const, "Link types allowed in the `form` element")],
+            &[(Common, "Link types allowed in the `form` element")],
             |v| check_link_type(v, LinkTypeContext::Form),
         ),
         _ => return None,

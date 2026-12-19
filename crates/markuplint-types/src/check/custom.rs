@@ -152,10 +152,16 @@ pub fn check_url(value: &str) -> CheckResult {
 /// TS `BaseURL`.
 #[must_use]
 pub fn check_base_url(value: &str) -> CheckResult {
-    let normalised = value.to_lowercase();
-    // JS `String.prototype.trim()`: its white space includes U+FEFF and excludes U+0085, which
-    // `char::is_whitespace` does the other way round.
-    let normalised = normalised.trim_matches(|c: char| (c.is_whitespace() && c != '\u{85}') || c == '\u{FEFF}');
+    // The URL parser strips the leading and trailing C0 controls and spaces, and removes every ASCII
+    // tab and newline in the input; a scheme is ASCII case-insensitive
+    //
+    // @see https://url.spec.whatwg.org/#concept-basic-url-parser
+    let normalised: String = value
+        .trim_matches(|c: char| c <= '\u{20}')
+        .chars()
+        .filter(|c| !matches!(c, '\t' | '\n' | '\r'))
+        .collect::<String>()
+        .to_ascii_lowercase();
     if normalised.starts_with("data:") || normalised.starts_with("javascript:") {
         return unmatched(value, Reason::UnexpectedToken);
     }
@@ -503,7 +509,8 @@ use crate::whatwg::navigable_target_name::{has_tab_or_newline_and_less_than, is_
 /// TS `NavigableTargetNameOrKeyword`.
 #[must_use]
 pub fn check_navigable_target_name_or_keyword(value: &str) -> CheckResult {
-    let lower = value.to_lowercase();
+    // A keyword is compared ASCII case-insensitively: the Kelvin sign is not `k`
+    let lower = value.to_ascii_lowercase();
     if KEYWORDS.contains(&lower.as_str()) {
         return matched();
     }

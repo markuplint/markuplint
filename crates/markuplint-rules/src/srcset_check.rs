@@ -73,7 +73,7 @@ pub(crate) fn parse_srcset(value: &str) -> SrcsetDescriptors {
 ///
 /// <https://html.spec.whatwg.org/multipage/images.html#sizes-attributes>
 pub(crate) fn has_sizes_auto(value: &str) -> bool {
-    let value = value.to_lowercase();
+    let value = value.to_ascii_lowercase();
     value == "auto" || value.starts_with("auto,")
 }
 
@@ -90,7 +90,8 @@ pub(crate) fn is_lazy_loading(img: &ElementData) -> Option<bool> {
     if loading.is_some_and(is_dynamic) || (loading.is_none() && img.has_spread_attr) {
         return None;
     }
-    Some(loading.is_some_and(|loading| markuplint_dom::helpers::attr_value(loading).to_lowercase() == "lazy"))
+    // The keyword is matched ASCII case-insensitively (HTML LS § lazy-loading attributes)
+    Some(loading.is_some_and(|loading| markuplint_dom::helpers::attr_value(loading).eq_ignore_ascii_case("lazy")))
 }
 
 /// TS `isAutoSizes`: whether the `sizes` of `img` is auto ([`has_sizes_auto`]); `None` when it

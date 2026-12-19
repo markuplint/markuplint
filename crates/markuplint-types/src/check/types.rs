@@ -119,8 +119,19 @@ pub struct ListType {
     pub disallow_to_surround_by_spaces: bool,
     pub ordered: bool,
     pub unique: bool,
+    /// TS `List.conflicts`: keywords of the list that must not be specified together; each
+    /// entry's keyword must not be present when any keyword of its `with` is, and is the one
+    /// reported.
+    pub conflicts: Vec<ListConflict>,
     pub case_insensitive: bool,
     pub number: Option<ListNumber>,
+}
+
+/// An entry of TS `List.conflicts`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListConflict {
+    pub keyword: String,
+    pub with: Vec<String>,
 }
 
 impl Default for ListType {
@@ -132,6 +143,7 @@ impl Default for ListType {
             disallow_to_surround_by_spaces: false,
             ordered: false,
             unique: false,
+            conflicts: Vec::new(),
             case_insensitive: true,
             number: None,
         }
@@ -293,6 +305,26 @@ fn parse_object_type(obj: &serde_json::Map<String, serde_json::Value>) -> Option
             disallow_to_surround_by_spaces: flag("disallowToSurroundBySpaces").unwrap_or(false),
             ordered: flag("ordered").unwrap_or(false),
             unique: flag("unique").unwrap_or(false),
+            conflicts: obj
+                .get("conflicts")
+                .and_then(serde_json::Value::as_array)
+                .map(|entries| {
+                    entries
+                        .iter()
+                        .filter_map(|entry| {
+                            Some(ListConflict {
+                                keyword: entry.get("keyword")?.as_str()?.to_owned(),
+                                with: entry
+                                    .get("with")?
+                                    .as_array()?
+                                    .iter()
+                                    .filter_map(|w| w.as_str().map(str::to_owned))
+                                    .collect(),
+                            })
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             case_insensitive: flag("caseInsensitive").unwrap_or(true),
             number,
         }));

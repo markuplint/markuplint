@@ -8,7 +8,8 @@
 use std::rc::Rc;
 
 use crate::check::types::{
-    CheckResult, Expect, ListNumber, ListType, Reason, Separator, UnmatchedOpts, UnmatchedResult, matched,
+    CheckResult, Expect, ExpectType, ListConflict, ListNumber, ListType, Reason, Separator, UnmatchedOpts,
+    UnmatchedResult, matched,
     unmatched_with,
 };
 
@@ -106,7 +107,7 @@ impl Token {
     #[must_use]
     pub fn matches_str(&self, value: &str, case_insensitive: bool) -> bool {
         if case_insensitive {
-            self.value.to_lowercase() == value.to_lowercase()
+            self.value.eq_ignore_ascii_case(value)
         } else {
             self.value == value
         }
@@ -122,7 +123,7 @@ impl Token {
     #[must_use]
     pub fn includes_str(&self, value: &str, case_insensitive: bool) -> bool {
         if case_insensitive {
-            self.value.to_lowercase().contains(&value.to_lowercase())
+            self.value.to_ascii_lowercase().contains(&value.to_ascii_lowercase())
         } else {
             self.value.contains(value)
         }
@@ -174,6 +175,7 @@ pub struct TokenCollectionOptions {
     pub ordered: bool,
     pub separator: Separator,
     pub unique: bool,
+    pub conflicts: Vec<ListConflict>,
     pub specific_separator: Vec<char>,
 }
 
@@ -187,6 +189,7 @@ impl Default for TokenCollectionOptions {
             ordered: false,
             separator: Separator::Space,
             unique: false,
+            conflicts: Vec::new(),
             specific_separator: Vec::new(),
         }
     }
@@ -204,6 +207,7 @@ impl TokenCollectionOptions {
             ordered: list.ordered,
             separator: list.separator.clone(),
             unique: list.unique,
+            conflicts: list.conflicts.clone(),
             specific_separator: Vec::new(),
         }
     }
@@ -431,7 +435,53 @@ impl TokenCollection {
             return duplicated.unmatched_result(Some(Reason::Duplicated), o);
         }
 
+        if let Some((token, keyword)) = self.find_conflict(&ident_tokens) {
+            let value = format!("\"{}\" to be absent when \"{keyword}\" is present", token.value);
+            return token.unmatched_result(
+                Some(Reason::IllegalCombination),
+                UnmatchedOpts {
+                    part_name: Some("the content of the list".to_owned()),
+                    ref_: ref_.map(str::to_owned),
+                    expects: Some(vec![Expect {
+                        type_: ExpectType::Common,
+                        value,
+                    }]),
+                    ..Default::default()
+                },
+            );
+        }
+
         matched()
+    }
+
+    /// TS `#findConflict`: the first entry of `conflicts`, in the order of the entries, whose
+    /// `keyword` is in the list beside one of its `with` keywords. The token reported is named as
+    /// the value spells it; the keyword it conflicts with, as `with` spells it, is the first of
+    /// them in the list. [`Self::check`] runs this after `unique` and before each token is checked
+    /// against its type, so a value gets one report: a duplicate first, then a conflict, then an
+    /// unknown keyword.
+    fn find_conflict<'a>(&self, ident_tokens: &'a Self) -> Option<(&'a Token, String)> {
+        let same = |a: &str, b: &str| {
+            if self.options.case_insensitive {
+                a.eq_ignore_ascii_case(b)
+            } else {
+                a == b
+            }
+        };
+        for entry in &self.options.conflicts {
+            let Some(token) = ident_tokens.tokens.iter().find(|t| same(&t.value, &entry.keyword)) else {
+                continue;
+            };
+            for t in &ident_tokens.tokens {
+                if std::ptr::eq(t, token) {
+                    continue;
+                }
+                if let Some(keyword) = entry.with.iter().find(|w| same(w, &t.value)) {
+                    return Some((token, keyword.clone()));
+                }
+            }
+        }
+        None
     }
 
     /// TS `collection.chunk(split)`.
@@ -562,7 +612,7 @@ impl TokenCollection {
                     continue;
                 }
                 let same = if self.options.case_insensitive {
-                    a.value.to_lowercase() == b.value.to_lowercase()
+                    a.value.eq_ignore_ascii_case(&b.value)
                 } else {
                     a.value == b.value
                 };
