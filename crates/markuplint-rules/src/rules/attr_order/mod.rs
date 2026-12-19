@@ -38,7 +38,7 @@ enum Matcher<'s> {
     Name(String),
     Pattern(std::rc::Rc<markuplint_types::check::js_regex::JsRegex>),
     /// The `global` and `event` groups: membership in a set of names from the spec.
-    InSet(&'s HashSet<String>),
+    InSet(&'s GroupNames),
     Aria,
     Role,
     Data,
@@ -262,13 +262,83 @@ fn display_name(name: &str) -> &str {
     if name.is_empty() { "(spread)" } else { name }
 }
 
+/// TS `GroupNames`: the names of a predefined group of attributes, the keys of a category of the
+/// spec data, a key ending with `-*` being a family of names (`msg-*`), whose members it matches
+/// and which is no name itself.
+struct GroupNames {
+    exact: HashSet<String>,
+    /// The prefixes of the families (`msg-`).
+    families: Vec<String>,
+}
+
+impl GroupNames {
+    /// TS `inGroup`: `key` (TS `namespaceKeyOf`) is a name of the group, or a member of a family of
+    /// it (TS `matchesNamePattern`).
+    fn contains(&self, key: &str) -> bool {
+        self.exact.contains(key)
+            || self.families.iter().any(|prefix| {
+                key.strip_prefix(prefix.as_str())
+                    .is_some_and(|rest| !rest.is_empty() && !rest.chars().any(|c| c.is_ascii_uppercase() || c == '*'))
+            })
+    }
+}
+
 /// The attribute names of one `#globalAttrs` category (`#HTMLGlobalAttrs`,
-/// `#GlobalEventAttrs`), as TS reads them from `document.specs.def`.
-fn spec_attr_names(spec: &MLMLSpec, category: &str) -> HashSet<String> {
-    spec.def
+/// `#GlobalEventAttrs`), as TS reads them from `document.specs.def` (TS `groupNamesOf`).
+fn spec_attr_names(spec: &MLMLSpec, category: &str) -> GroupNames {
+    let mut names = GroupNames {
+        exact: HashSet::new(),
+        families: Vec::new(),
+    };
+    for key in spec
+        .def
         .global_attrs
         .get(category)
-        .map_or_default(|attrs| attrs.keys().cloned().collect())
+        .into_iter()
+        .flat_map(|attrs| attrs.keys())
+    {
+        match key.strip_suffix('*').filter(|prefix| prefix.ends_with('-')) {
+            Some(prefix) => names.families.push(prefix.to_owned()),
+            None => {
+                names.exact.insert(key.clone());
+            }
+        }
+    }
+    names
+}
+
+/// The flag letters of a JavaScript regular expression literal (TS `regexParser`).
+const REGEX_FLAGS: &str = "dgimsuvy";
+
+/// What an entry `pattern` matches the name as written with (TS `compileEntries`).
+///
+/// `/pattern/flags` is read with its flags (TS `regexParser` of `@markuplint/shared`). A literal
+/// that `RegExp` rejects (a pattern that cannot be read, a flag given twice, `u` with `v`) fails the
+/// file with the configuration that holds it (TS `InvalidRegexLiteralError`). `g` and `y` would
+/// carry `lastIndex` from one attribute to the next, which TS resets: `g` changes nothing then, and
+/// `y` anchors the match at the start of the name. Any other string is a pattern with no flags, and
+/// one that cannot be read matches nothing.
+fn compile_pattern(pattern: &str) -> Option<std::rc::Rc<markuplint_types::check::js_regex::JsRegex>> {
+    use markuplint_types::check::js_regex::{JsRegex, split_literal};
+    let Some((body, flags)) = split_literal(pattern, REGEX_FLAGS).filter(|(body, _)| !body.is_empty()) else {
+        return JsRegex::cached(pattern, "");
+    };
+    let repeated = flags.char_indices().any(|(i, c)| flags[i + c.len_utf8()..].contains(c));
+    let compiled = if repeated || (flags.contains('u') && flags.contains('v')) {
+        None
+    } else if flags.contains('y') {
+        JsRegex::cached(&format!("^(?:{body})"), &flags.replace('m', ""))
+    } else {
+        JsRegex::cached(body, flags)
+    };
+    if compiled.is_none() {
+        crate::diagnostic::report_option_error(
+            "attr-order pattern",
+            pattern,
+            &format!("Invalid regular expression literal \"{pattern}\""),
+        );
+    }
+    compiled
 }
 
 /// TS `compareStrings`: the `<` of JavaScript strings, which compares UTF-16 code units.
@@ -291,8 +361,8 @@ fn parse_order(value: Option<&Value>) -> SortOrder {
 /// what an object entry matches.
 fn compile_entries<'s>(
     entries: &[Value],
-    global_attrs: &'s HashSet<String>,
-    event_attrs: &'s HashSet<String>,
+    global_attrs: &'s GroupNames,
+    event_attrs: &'s GroupNames,
 ) -> Vec<CompiledEntry<'s>> {
     entries
         .iter()
@@ -315,10 +385,9 @@ fn compile_entries<'s>(
             }
 
             if let Some(pattern) = present("pattern") {
-                // TS skips an entry whose pattern is not a valid regular expression.
                 let matcher = pattern
                     .as_str()
-                    .and_then(|pattern| markuplint_types::check::js_regex::JsRegex::cached(pattern, ""))
+                    .and_then(compile_pattern)
                     .map_or(Matcher::Never, Matcher::Pattern);
                 return CompiledEntry { order, matcher };
             }

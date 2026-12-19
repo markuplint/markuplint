@@ -910,3 +910,122 @@ fn attr_order_070() {
         [warning(1, 22, r#""id" should be before "type""#, "id")]
     );
 }
+
+/// TS: `[attr-order-072]` /pattern/i matches the name in every case
+#[test]
+fn attr_order_072() {
+    const _ID: &str = "attr-order-072";
+    assert_eq!(
+        run_with(
+            r#"<div class="a" ID="b"></div>"#,
+            serde_json::json!({ "value": [{ "pattern": "/^id$/i" }, { "name": "class" }] })
+        ),
+        [warning(1, 16, r#""ID" should be before "class""#, "ID")]
+    );
+}
+
+/// TS: `[attr-order-075]` the g flag does not carry a match position from one attribute to the next
+#[test]
+fn attr_order_075() {
+    const _ID: &str = "attr-order-075";
+    assert_eq!(
+        run_with(
+            r#"<div data-a="1" data-b="2" data-c="3" class="c"></div>"#,
+            serde_json::json!({ "value": [{ "pattern": "/^data-/g" }, { "name": "class" }] })
+        ),
+        []
+    );
+}
+
+/// TS: `[attr-order-076]` an invalid /pattern/flags is an error of the file, not an entry that
+/// matches nothing
+#[test]
+fn attr_order_076() {
+    const _ID: &str = "attr-order-076";
+    for pattern in ["/[class/i", "/^class$/gg"] {
+        let config: LintConfig = serde_json::from_value(serde_json::json!({
+            "rules": { "attr-order": { "value": [{ "pattern": pattern }, { "name": "id" }] } }
+        }))
+        .unwrap();
+        let error = lint(&html_arena(r#"<div id="b" class="a"></div>"#), &spec(), &config).fatal_error();
+        assert!(
+            error
+                .as_deref()
+                .is_some_and(|e| e.contains(&format!(r#"Invalid regular expression literal "{pattern}""#))),
+            "{pattern}: {error:?}"
+        );
+    }
+}
+
+/// TS: `[attr-order-077]` the u and s flags are read
+#[test]
+fn attr_order_077() {
+    const _ID: &str = "attr-order-077";
+    assert_eq!(
+        run_with(
+            r#"<div id="b" data-a="1"></div>"#,
+            serde_json::json!({ "value": [{ "pattern": r"/^data-\p{Ll}$/u" }, { "name": "id" }] })
+        ),
+        [warning(1, 13, r#""data-a" should be before "id""#, "data-a")]
+    );
+}
+
+/// TS: `[attr-order-078]` the y flag does not carry a match position from one attribute to the next
+#[test]
+fn attr_order_078() {
+    const _ID: &str = "attr-order-078";
+    assert_eq!(
+        run_with(
+            r#"<div data-a="1" data-b="2" data-c="3" class="c"></div>"#,
+            serde_json::json!({ "value": [{ "pattern": "/^data-/y" }, { "name": "class" }] })
+        ),
+        []
+    );
+}
+
+/// TS: `[attr-order-079]` a valid /pattern/flags puts its attribute first
+#[test]
+fn attr_order_079() {
+    const _ID: &str = "attr-order-079";
+    assert_eq!(
+        run_with(
+            r#"<div id="b" class="a"></div>"#,
+            serde_json::json!({ "value": [{ "pattern": "/^class$/i" }, { "name": "id" }] })
+        ),
+        [warning(1, 13, r#""class" should be before "id""#, "class")]
+    );
+}
+
+/// TS: `[attr-order-080]` a member of a family of global attributes (msg-*) is in the global group,
+/// the key itself is not
+#[test]
+fn attr_order_080() {
+    const _ID: &str = "attr-order-080";
+    let value = serde_json::json!({ "value": [{ "group": "global" }, { "group": "data" }] });
+    assert_eq!(
+        run_with(r#"<h1 data-x="1" msg-username="John"></h1>"#, value.clone()),
+        [warning(
+            1,
+            16,
+            r#""msg-username" should be before "data-x""#,
+            "msg-username"
+        )]
+    );
+    assert_eq!(run_with(r#"<h1 data-x="1" msg-*="a"></h1>"#, value), []);
+}
+
+/// `y` anchors the match at the start of the name, as `lastIndex` 0 does in JavaScript: `xdata-a`
+/// is not matched, so it goes after `class`. Expected values from the TS rule on the same input.
+#[test]
+fn v6_attr_order_sticky_001() {
+    let rule = || serde_json::json!({ "value": [{ "pattern": "/data-/y" }, { "name": "class" }] });
+    assert_eq!(
+        run_with(r#"<div xdata-a="1" class="c"></div>"#, rule()),
+        [warning(1, 18, r#""class" should be before "xdata-a""#, "class")]
+    );
+    assert_eq!(run_with(r#"<div class="c" xdata-a="1"></div>"#, rule()), []);
+    assert_eq!(
+        run_with(r#"<div class="c" data-a="1"></div>"#, rule()),
+        [warning(1, 16, r#""data-a" should be before "class""#, "data-a")]
+    );
+}
