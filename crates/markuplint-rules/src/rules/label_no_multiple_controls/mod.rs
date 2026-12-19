@@ -24,6 +24,7 @@ use markuplint_selector::{matcher, parser};
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::helpers::is_pretender_without_as_attr;
+use crate::reference_target::resolve_forwarded_reference;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::rules::label_for_references_labelable::LABELABLE_SELECTOR;
 use crate::tree_scope::{Trees, is_expression};
@@ -148,5 +149,10 @@ fn has_external_labeled_control(
     if trees.contains(label_id, target) {
         return false;
     }
-    matcher::matches(labelable, arena, target, None, Some(spec), None)
+    // A shadow root with a reference target forwards the reference to an element in it (whatwg/html#10995). Where it
+    // is not known, the external control is not either, and only what holds with or without it is reported
+    let Some(resolved) = resolve_forwarded_reference(arena, spec, target) else {
+        return false;
+    };
+    matcher::matches(labelable, arena, resolved, None, Some(spec), None)
 }
