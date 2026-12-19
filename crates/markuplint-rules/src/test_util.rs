@@ -23,6 +23,12 @@ pub(crate) fn html_arena(html: &str) -> DomArena {
     markuplint_dom::html_builder::build_from_html_arena(html, &parser_arena, !as_doc)
 }
 
+/// Parses `html` as the whole document, as the HTML parser does with `parserOptions.documentMode: 'document'`: a
+/// document that is not a part of a page, whose ids the markup decides (TS `MLDocument#isFragment` is `false`).
+pub(crate) fn document_arena(html: &str) -> DomArena {
+    markuplint_dom::html_builder::build_document_from_html_arena(html, &markuplint_html_parser::parse_document(html))
+}
+
 /// Makes the `id` of the element whose `id` is `id` not known until it is rendered (`<h2 id={x}>`), as the TS engine
 /// does for the attribute of a framework parser's AST: its value is code that is not a literal.
 pub(crate) fn make_id_dynamic(arena: &mut DomArena, id: &str) {

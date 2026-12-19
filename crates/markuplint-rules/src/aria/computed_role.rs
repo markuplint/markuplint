@@ -842,7 +842,7 @@ mod tests {
     /// decide what it cannot know. `role` is `region` on a `div`, with the reference given by `labelledby`.
     fn region_role(html: &str, dynamic_id: Option<&str>, reference_id: &str) -> Option<String> {
         let s = spec();
-        let mut arena = crate::test_util::html_arena(html);
+        let mut arena = crate::test_util::document_arena(html);
         if let Some(id) = dynamic_id {
             crate::test_util::make_id_dynamic(&mut arena, id);
         }
@@ -895,7 +895,13 @@ mod tests {
     #[test]
     fn v6_landmark_whose_labelledby_is_not_known_is_named() {
         let s = spec();
-        let (mut arena, id) = make_arena("div", &[("role", "region"), ("aria-labelledby", "x")]);
+        // A whole document, whose ids the markup decides
+        let mut arena = crate::test_util::document_arena(r#"<div role="region" aria-labelledby="x">a</div>"#);
+        let id = arena
+            .elements()
+            .find(|(_, el)| el.base.node_name == "div")
+            .map(|(id, _)| id)
+            .unwrap();
         assert_eq!(
             get_computed_role(&s, &arena, id, ARIAVersion::V1_2, false)
                 .role

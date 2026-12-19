@@ -299,7 +299,12 @@ pub fn is_unknown_value_attr(attr: Option<&MLASTHTMLAttr>) -> bool {
 /// the criterion belongs to all of them. What counts is [`may_bring_unknown_id`].
 ///
 /// That is a decision of markuplint, as it does not decide what it cannot know, and not text of a specification:
-/// the specifications define an id and an id reference, and not an id that is not known yet.
+/// the specifications define an id and an id reference, and not an id that is not known yet. Nor do they say
+/// anything of a source file: a file that is a part of a page (a component of a framework, a partial: TS
+/// `MLDocument#isFragment`, the arena's [`DomArena::is_fragment`], which a parser gives, an HTML file without a
+/// document type and an `html` element, or any file in `parserOptions.documentMode: 'fragment'`) is completed by
+/// another file, which may hold the id, so its document is a tree that may hold it. A file that is the whole
+/// document (`<!doctype html><html>`, or `documentMode: 'document'`) is decided by its markup.
 ///
 /// `false` for an element that is in no tree ([`TreeRoot::NoTree`]). The answer is the same for every element of
 /// the tree, so the trees that have such an element are found once per arena.
@@ -310,6 +315,10 @@ pub fn has_element_of_unknown_id(arena: &DomArena, spec: &MLMLSpec, node_id: Nod
     let root = root_of(arena, spec, node_id);
     if matches!(root, TreeRoot::NoTree(_)) {
         return false;
+    }
+    // The document of a file that is a part of a page (TS `MLDocument#isFragment`)
+    if root == TreeRoot::Document && arena.is_fragment() {
+        return true;
     }
     roots_of_unknown_id(arena, spec).contains(&root)
 }

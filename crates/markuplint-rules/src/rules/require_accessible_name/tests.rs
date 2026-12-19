@@ -459,7 +459,7 @@ fn v6_require_accessible_name_018() {
 #[test]
 fn v6_require_accessible_name_019() {
     let lint = |html: &str, dynamic: Option<&str>| {
-        let mut arena = crate::test_util::html_arena(html);
+        let mut arena = crate::test_util::document_arena(html);
         if let Some(id) = dynamic {
             crate::test_util::make_id_dynamic(&mut arena, id);
         }

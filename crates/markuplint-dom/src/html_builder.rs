@@ -16,7 +16,23 @@ use crate::node::{CommentData, DoctypeData, DocumentData, DomNode, ElementData, 
 #[must_use]
 pub fn build_from_html_arena(source: &str, parser_arena: &ParserArena, is_fragment: bool) -> DomArena {
     let as_fragment_of_ts = !is_fragment && markuplint_html_parser::is_document_fragment(source);
-    let is_fragment = is_fragment || as_fragment_of_ts;
+    build(
+        source,
+        parser_arena,
+        is_fragment || as_fragment_of_ts,
+        as_fragment_of_ts,
+    )
+}
+
+/// [`build_from_html_arena`] of a source that the configuration says is the whole document (TS
+/// `parserOptions.documentMode: 'document'`), parsed as a document: its `isFragment` is `false`, whatever it
+/// opens with, and the `html`, `head` and `body` that the parser implies are in its DOM, as they are in TS.
+#[must_use]
+pub fn build_document_from_html_arena(source: &str, parser_arena: &ParserArena) -> DomArena {
+    build(source, parser_arena, false, false)
+}
+
+fn build(source: &str, parser_arena: &ParserArena, is_fragment: bool, as_fragment_of_ts: bool) -> DomArena {
     let mut dom = DomArena::new();
     dom.source = Some(source.to_owned());
 
