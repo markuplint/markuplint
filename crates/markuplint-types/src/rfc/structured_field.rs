@@ -86,7 +86,10 @@ impl Parser<'_> {
     /// Records the failure (the first one only) and returns `false`.
     fn fail(&mut self, reason: Reason, start: usize, end: usize) -> bool {
         if self.failure.is_none() {
-            self.failure = Some(self.token(start, end).unmatched_result(Some(reason), UnmatchedOpts::default()));
+            self.failure = Some(
+                self.token(start, end)
+                    .unmatched_result(Some(reason), UnmatchedOpts::default()),
+            );
         }
         false
     }

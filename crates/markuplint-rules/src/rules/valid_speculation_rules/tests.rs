@@ -834,18 +834,14 @@ fn v6_valid_speculation_rules_008() {
 /// Expected values from the TS rule on the same input.
 #[test]
 fn v6_valid_speculation_rules_009() {
+    // dev (a4ce69199): `as` is not an attribute of the element it tells, so the rule, which
+    // skips a pretended element without `as` (TS `!el.hasAttr('as')`), skips this one too
     assert_eq!(
         lint(
             r#"<x-s as="script" type="speculationrules">{"prefetch":[]}</x-s><x-s as="script" type="speculationrules">{}</x-s>"#,
             rule_only()
         ),
-        [brief(
-            Severity::Error,
-            1,
-            63,
-            r#"Speculation rules must be an object with a "prefetch" or "prerender" property"#,
-            r#"<x-s as="script" type="speculationrules">"#
-        )]
+        []
     );
     assert_eq!(
         lint(

@@ -96,6 +96,17 @@ pub struct OriginalNode {
 
     #[serde(default)]
     pub aria: Option<PretenderAria>,
+
+    /// TS `elementFromAttr` (experimental): the attribute written at the usage site that tells
+    /// which element the component renders (`as` of a polymorphic component); `element` is its
+    /// default.
+    #[serde(default)]
+    pub element_from_attr: Option<String>,
+
+    /// TS `omitInheritedAttrs` (experimental): the props that the component takes for itself, so
+    /// `inheritAttrs` does not give them to the element. Compared without regard to case.
+    #[serde(default)]
+    pub omit_inherited_attrs: Option<Vec<String>>,
 }
 
 /// TS `Slot` (`Omit<OriginalNode, 'slots'>`).

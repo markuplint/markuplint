@@ -41,6 +41,11 @@ fn check(options: &serde_json::Value, html_attr: &MLASTHTMLAttr, ctx: &AttrCheck
     if helpers::is_absent(html_attr) {
         return None;
     }
+    // A prop that the component may take for itself is not an attribute that the markup tells
+    // (TS `MLAttr#mayBeConsumed`)
+    if ctx.el.attrs_may_be_consumed() {
+        return None;
+    }
 
     let name = helpers::attr_name(html_attr);
 

@@ -142,10 +142,9 @@ fn v6_form_attr_references_form_005() {
         ),
         []
     );
-    assert_eq!(
-        run(r#"<div id="d"></div><x-input as="input" form="d"></x-input>"#),
-        [brief(Severity::Error, 1, 45, MESSAGE, "d")]
-    );
+    // dev (a4ce69199): `as` is not an attribute of the element it tells, so the rule, which
+    // skips a pretended element without `as` (TS `!el.hasAttr('as')`), skips this one too
+    assert_eq!(run(r#"<div id="d"></div><x-input as="input" form="d"></x-input>"#), []);
 }
 
 /// The target is classified by what it pretends to be. A bare-name pretender has no

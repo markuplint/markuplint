@@ -352,6 +352,11 @@ impl Rule for NoUnsupportedBrowserFeatures {
                 let MLASTAttr::HTMLAttr(html_attr) = attr else {
                     continue;
                 };
+                // A prop that the component may take for itself is not an attribute that the markup
+                // tells (TS `MLAttr#mayBeConsumed`)
+                if el.attrs_may_be_consumed() {
+                    continue;
+                }
                 if html_attr.is_directive == Some(true) {
                     continue;
                 }

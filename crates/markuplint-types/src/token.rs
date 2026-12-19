@@ -9,8 +9,7 @@ use std::rc::Rc;
 
 use crate::check::types::{
     CheckResult, Expect, ExpectType, ListConflict, ListNumber, ListType, Reason, Separator, UnmatchedOpts,
-    UnmatchedResult, matched,
-    unmatched_with,
+    UnmatchedResult, matched, unmatched_with,
 };
 
 /// A token pattern of [`TokenCollection::from_patterns`]: the length in bytes of the match that

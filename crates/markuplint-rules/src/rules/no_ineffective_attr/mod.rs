@@ -45,6 +45,11 @@ impl Rule for NoIneffectiveAttr {
                 let MLASTAttr::HTMLAttr(html_attr) = attr else {
                     continue;
                 };
+                // A prop that the component may take for itself is not an attribute that the markup
+                // tells (TS `MLAttr#mayBeConsumed`)
+                if el.attrs_may_be_consumed() {
+                    continue;
+                }
                 // TS `attr.isAbsent`: an attribute that the framework does not output (`defer={false}`)
                 // is not an attribute of the element
                 if markuplint_dom::helpers::is_absent(html_attr) {

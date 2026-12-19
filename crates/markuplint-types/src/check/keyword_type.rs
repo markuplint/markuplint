@@ -420,13 +420,17 @@ pub fn get_def(keyword: &str) -> Option<Def> {
         ),
         "LinkTypeForLinkElement" => def(
             "https://html.spec.whatwg.org/multipage/links.html#linkTypes",
-            &[(Common, "Link types allowed in the `link` element when used in the `body` element",
+            &[(
+                Common,
+                "Link types allowed in the `link` element when used in the `body` element",
             )],
             |v| check_link_type(v, LinkTypeContext::Link),
         ),
         "LinkTypeForLinkElementInBody" => def(
             "https://html.spec.whatwg.org/multipage/links.html#body-ok",
-            &[(Common, "Link types allowed in the `link` element when used in the `body` element",
+            &[(
+                Common,
+                "Link types allowed in the `link` element when used in the `body` element",
             )],
             |v| check_link_type(v, LinkTypeContext::BodyLink),
         ),

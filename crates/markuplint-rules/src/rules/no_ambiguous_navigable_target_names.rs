@@ -46,6 +46,11 @@ impl Rule for NoAmbiguousNavigableTargetNames {
                 let MLASTAttr::HTMLAttr(html_attr) = attr else {
                     continue;
                 };
+                // A prop that the component may take for itself is not an attribute that the markup
+                // tells (TS `MLAttr#mayBeConsumed`)
+                if el.attrs_may_be_consumed() {
+                    continue;
+                }
                 // TS `attr.valueNode`: an attribute written without a value names no target
                 if html_attr.value.raw.is_empty() && html_attr.equal.raw.is_empty() {
                     continue;

@@ -80,10 +80,9 @@ fn v6_map_id_name_match_001() {
         ),
         []
     );
-    assert_eq!(
-        run(r#"<x-map as="map" id="a" name="b"></x-map>"#),
-        [brief(Severity::Error, 1, 21, MESSAGE, "a")]
-    );
+    // dev (a4ce69199): `as` is not an attribute of the element it tells, so the rule, which
+    // skips a pretended element without `as` (TS `!el.hasAttr('as')`), skips this one too
+    assert_eq!(run(r#"<x-map as="map" id="a" name="b"></x-map>"#), []);
 }
 
 /// `ID` and `NAME` are the `id` and `name` attributes of an HTML element, as the DOM names

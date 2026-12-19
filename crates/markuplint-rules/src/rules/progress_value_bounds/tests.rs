@@ -164,8 +164,10 @@ fn v6_progress_value_bounds_003() {
         }),
     );
     assert_eq!(pretended, []);
+    // dev (a4ce69199): `as` is not an attribute of the element it tells, so the rule, which
+    // skips a pretended element without `as` (TS `!el.hasAttr('as')`), skips this one too
     assert_eq!(
         run(r#"<x-progress as="progress" value="10" max="5">x</x-progress>"#),
-        [brief(Severity::Error, 1, 34, VALUE_LE_MAX, "10")]
+        []
     );
 }

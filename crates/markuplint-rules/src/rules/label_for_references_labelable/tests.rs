@@ -212,10 +212,9 @@ fn v6_label_for_references_labelable_001() {
         ),
         []
     );
-    assert_eq!(
-        run(r#"<x-label as="label" for="t"></x-label><div id="t"></div>"#),
-        [brief(Severity::Error, 1, 26, MESSAGE, "t")]
-    );
+    // dev (a4ce69199): `as` is not an attribute of the element it tells, so the rule, which
+    // skips a pretended element without `as` (TS `!el.hasAttr('as')`), skips this one too
+    assert_eq!(run(r#"<x-label as="label" for="t"></x-label><div id="t"></div>"#), []);
 }
 
 /// The target is classified by what it pretends to be, its attributes included.

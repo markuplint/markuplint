@@ -11,8 +11,8 @@
 use std::rc::Rc;
 
 use crate::check::css_syntax::{CssSyntax, CustomCssSyntax, css_syntax_match};
-use crate::css::csstree::tokenizer::{TokenType, tokenize};
 use crate::check::types::{CheckResult, Expect, ExpectType, Reason, UnmatchedOpts, matched, unmatched_with};
+use crate::css::csstree::tokenizer::{TokenType, tokenize};
 use crate::js_string::is_white_space;
 use crate::token::Token;
 use crate::whatwg::media_query_list::find_general_enclosed;
@@ -23,7 +23,10 @@ const SYNTAX: CustomCssSyntax<'static> = CustomCssSyntax {
     ref_: REF,
     apply: "<source-size-list>",
     def: &[
-        ("source-size-list", "auto | [ auto , ]? [ <source-size># , ]? <source-size-value>"),
+        (
+            "source-size-list",
+            "auto | [ auto , ]? [ <source-size># , ]? <source-size-value>",
+        ),
         ("source-size", "<media-condition> <source-size-value>"),
         // > Percentages are not allowed in a `<source-size-value>`, to avoid confusion about what
         // > it would be relative to. The 'vw' unit can be used for sizes relative to the viewport

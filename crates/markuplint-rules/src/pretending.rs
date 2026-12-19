@@ -255,7 +255,7 @@ fn pretend(
         if el.element_type == ElementType::Html {
             return;
         }
-        let Some(value) = get_attr(&el.attributes, "as").filter(|v| !v.is_empty()) else {
+        let Some(Some(value)) = read_known_attr_value(&el.attributes, "as").filter(|v| v != &Some("")) else {
             return;
         };
         from_as_attr = PretenderAs::Node(OriginalNode {
@@ -269,6 +269,9 @@ fn pretend(
             attrs: None,
             inherit_attrs: Some(true),
             aria: None,
+            // `as` is what makes the element, never an attribute of it
+            element_from_attr: Some("as".to_owned()),
+            omit_inherited_attrs: None,
         });
         // TS `#computeRendersWhatIsNotKnown`: a component (not one that passes its attributes
         // through, `<Transition as="div">`) is a guess from one attribute, and nothing of what it
@@ -290,7 +293,17 @@ fn pretend(
             stated_namespace = node.namespace.map(PretenderNamespace::uri);
             inherit_attrs = node.inherit_attrs == Some(true);
             is_component = node.is_component;
-            node.element.clone()
+            match node
+                .element_from_attr
+                .as_deref()
+                .map(|name| read_known_attr_value(&origin.attributes, name))
+            {
+                // A value that is not known until it is rendered (`as={tag}`) names no element:
+                // the component is not resolved
+                Some(Some(None | Some(""))) => return,
+                Some(Some(Some(written))) => written.to_owned(),
+                _ => node.element.clone(),
+            }
         }
     };
     // A component is given no name for the namespace (`Svg` would enter SVG), and is `authored`
@@ -308,7 +321,27 @@ fn pretend(
     let mut aria = None;
     if let PretenderAs::Node(node) = as_ {
         if inherit_attrs {
-            attributes.extend(origin.attributes.iter().cloned());
+            // A name is compared without regard to case, as `@markuplint/pretenders` composes them
+            let omitted: Vec<String> = node
+                .omit_inherited_attrs
+                .iter()
+                .flatten()
+                .chain(&node.element_from_attr)
+                .map(|name| name.to_lowercase())
+                .collect();
+            attributes.extend(
+                origin
+                    .attributes
+                    .iter()
+                    .filter(|attr| match attr {
+                        MLASTAttr::HTMLAttr(a) => {
+                            let name = a.potential_name.as_deref().unwrap_or(&a.node_name);
+                            !omitted.contains(&name.to_lowercase())
+                        }
+                        _ => true,
+                    })
+                    .cloned(),
+            );
         }
         if let Some(attrs) = &node.attrs {
             let target = AttrTarget::new(&element_type, &namespace, &node_name);
@@ -369,6 +402,17 @@ fn local_name(name: String, element_type: &ElementType, namespace: &NamespaceURI
 fn get_attr<'a>(attributes: &'a [MLASTAttr], name: &str) -> Option<&'a str> {
     attributes.iter().find_map(|attr| match attr {
         MLASTAttr::HTMLAttr(a) if !is_absent(a) && a.node_name.eq_ignore_ascii_case(name) => Some(attr_value(a)),
+        _ => None,
+    })
+}
+
+/// TS `#readKnownAttrValue`: the value of an attribute that the markup tells: `None` when it is
+/// not written, `Some(None)` when its value is known only when it is rendered (`as={tag}`).
+fn read_known_attr_value<'a>(attributes: &'a [MLASTAttr], name: &str) -> Option<Option<&'a str>> {
+    attributes.iter().find_map(|attr| match attr {
+        MLASTAttr::HTMLAttr(a) if !is_absent(a) && a.node_name.eq_ignore_ascii_case(name) => {
+            Some((a.is_dynamic_value != Some(true)).then(|| attr_value(a)))
+        }
         _ => None,
     })
 }

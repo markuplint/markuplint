@@ -162,10 +162,9 @@ fn v6_label_no_multiple_controls_001() {
         ),
         []
     );
-    assert_eq!(
-        run(r#"<x-label as="label"><input><input></x-label>"#),
-        [brief(Severity::Error, 1, 28, AT_MOST_ONE, "<input>")]
-    );
+    // dev (a4ce69199): `as` is not an attribute of the element it tells, so the rule, which
+    // skips a pretended element without `as` (TS `!el.hasAttr('as')`), skips this one too
+    assert_eq!(run(r#"<x-label as="label"><input><input></x-label>"#), []);
 }
 
 /// A descendant that pretends to be a control counts as one.

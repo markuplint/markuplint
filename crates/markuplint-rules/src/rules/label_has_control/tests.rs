@@ -114,14 +114,10 @@ fn v6_label_has_control_001() {
 /// is reported.
 #[test]
 fn v6_label_has_control_002() {
+    // dev (a4ce69199): `as` is not an attribute of the element it tells, so the rule, which
+    // skips a pretended element without `as` (TS `!el.hasAttr('as')`), skips this one too
     assert_eq!(
         run_pretended(r#"<x-label as="label"></x-label>"#, serde_json::json!([])),
-        [crate::test_util::brief(
-            Severity::Warning,
-            1,
-            1,
-            "The \"label\" element should associate with a control",
-            r#"<x-label as="label">"#
-        )]
+        []
     );
 }

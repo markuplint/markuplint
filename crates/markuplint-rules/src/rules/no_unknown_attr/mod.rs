@@ -58,6 +58,15 @@ fn disallowed(tr: Translator<'_>, name: &str, candidate: Option<&str>) -> String
 }
 
 fn check(options: &serde_json::Value, html_attr: &MLASTHTMLAttr, ctx: &AttrCheckContext<'_>) -> Option<Violation> {
+    let allow_pretender_properties = options
+        .get("allowToAddPropertiesForPretender")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(true);
+    // A prop that the component may take for itself is not an attribute that the markup tells
+    // (TS `MLAttr#mayBeConsumed`), unless the option asks to judge what a pretender is given
+    if allow_pretender_properties && ctx.el.attrs_may_be_consumed() {
+        return None;
+    }
     let name = helpers::attr_name(html_attr);
 
     // A parser-supplied IDL naming suggestion (e.g. `tabindex` -> `tabIndex` in JSX)
@@ -95,10 +104,6 @@ fn check(options: &serde_json::Value, html_attr: &MLASTHTMLAttr, ctx: &AttrCheck
 
     // TS: the attribute's owner element is the pretender's `as` element, whose context is
     // `origin`, i.e. the element pretends.
-    let allow_pretender_properties = options
-        .get("allowToAddPropertiesForPretender")
-        .and_then(serde_json::Value::as_bool)
-        .unwrap_or(true);
     if allow_pretender_properties && ctx.el.pretended().is_some() {
         return None;
     }

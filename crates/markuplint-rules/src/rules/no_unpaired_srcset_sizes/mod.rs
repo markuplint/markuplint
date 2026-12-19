@@ -64,9 +64,15 @@ impl Rule for NoUnpairedSrcsetSizes {
 /// specified (not an image preload): `no-disallowed-attr` reports the `imagesrcset` there. A rel
 /// or an as that is known only when it is rendered may be an image preload.
 fn check_link(ctx: &CandidateContext<'_>, spec: &MLMLSpec) -> Option<Violation> {
-    let imagesrcset_spec = attr_specs_of(spec, ctx.el)
-        .and_then(|specs| specs.iter().find(|attr_spec| attr_spec.name.as_deref() == Some("imagesrcset")).cloned());
-    let condition = imagesrcset_spec.as_ref().and_then(|attr_spec| attr_spec.condition.as_ref());
+    let imagesrcset_spec = attr_specs_of(spec, ctx.el).and_then(|specs| {
+        specs
+            .iter()
+            .find(|attr_spec| attr_spec.name.as_deref() == Some("imagesrcset"))
+            .cloned()
+    });
+    let condition = imagesrcset_spec
+        .as_ref()
+        .and_then(|attr_spec| attr_spec.condition.as_ref());
     if attr_match_state(ctx.arena, ctx.node_id, spec, ctx.el, condition) == MatchState::Unmatched {
         return None;
     }
