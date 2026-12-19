@@ -6,9 +6,10 @@ import path from 'node:path';
  * run under Bun.
  *
  * Bun answers `require('undici')` with a shim of its own that lacks parts of the API. jsdom calls
- * `interceptors.decompress()` in every `new JSDOM()` (each spec that built a document failed with
- * "undiciInterceptors.decompress is not a function"), and `JSDOM.fromURL()` and the loading of
- * subresources call `dispatcher.request()` on the global dispatcher, which the shim lacks too.
+ * `interceptors.decompress()` in every `new JSDOM()` (Bun 1.4.5: each spec that built a document
+ * failed with "undiciInterceptors.decompress is not a function"), and `JSDOM.fromURL()` and the
+ * loading of subresources call `dispatcher.request()` on the global dispatcher, which the shim
+ * lacks too (Bun 1.5.0 added `decompress` to the shim but not `request()`).
  * Lending one function is not enough: the global dispatcher has to be the real package's, so that
  * it and the interceptors belong together. A Vite plugin cannot reroute that `require`, since
  * vitest leaves a dependency of `node_modules` to the runtime, so this runs as a `setupFiles`
@@ -30,26 +31,38 @@ export function useRealUndiciUnderBun() {
 		return;
 	}
 	const root = path.resolve(import.meta.dirname, '..');
-	let shim: { interceptors?: { decompress?: unknown } };
-	let real: typeof shim;
+	type Undici = {
+		interceptors?: { decompress?: unknown };
+		getGlobalDispatcher: () => { request?: unknown };
+	};
+	let shim: Undici;
+	let real: Undici;
 	try {
 		const fromTestTools = createRequire(path.join(root, 'packages/@markuplint/test-tools/package.json'));
 		const fromJsdom = createRequire(fromTestTools.resolve('jsdom/package.json'));
 		shim = fromJsdom('undici') as typeof shim;
-		if (typeof shim.interceptors?.decompress === 'function') {
+		// The shim is complete when it has both of what jsdom calls (Bun 1.5.0 has `decompress`, and
+		// still no `request()` on its global dispatcher).
+		if (
+			typeof shim.interceptors?.decompress === 'function' &&
+			typeof shim.getGlobalDispatcher().request === 'function'
+		) {
 			return;
 		}
 		// By the file path, which bypasses the override of Bun that answers the name `undici`.
-		real = fromJsdom(fromJsdom.resolve('undici/package.json').replace(/package\.json$/, 'index.js')) as typeof shim;
+		real = fromJsdom(fromJsdom.resolve('undici/package.json').replace(/package\.json$/, 'index.js')) as Undici;
 		Object.assign(shim, real);
 	} catch (error) {
 		throw new Error('scripts/vitest-bun-undici.ts cannot replace the undici of Bun with the real one', {
 			cause: error,
 		});
 	}
-	if (typeof shim.interceptors?.decompress !== 'function') {
+	if (
+		typeof shim.interceptors?.decompress !== 'function' ||
+		typeof shim.getGlobalDispatcher().request !== 'function'
+	) {
 		throw new TypeError(
-			'scripts/vitest-bun-undici.ts: the undici of Bun has no interceptors.decompress after the copy',
+			'scripts/vitest-bun-undici.ts: the undici of Bun lacks interceptors.decompress or request() after the copy',
 		);
 	}
 }
