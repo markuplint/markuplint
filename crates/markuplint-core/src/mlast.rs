@@ -33,31 +33,6 @@ pub enum AttrNameRoute {
     DomApiWhenDynamic,
 }
 
-/// TS `DuplicateAttrPrecedence`: which of two attributes written under one name the language keeps.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
-pub enum DuplicateAttrPrecedence {
-    /// The first, as the HTML parser keeps it. Absent means this.
-    #[default]
-    #[serde(rename = "first")]
-    First,
-    /// The last: a later key of an object replaces an earlier one (JSX).
-    #[serde(rename = "last")]
-    Last,
-}
-
-/// What [`crate::mlast::MLASTHTMLAttr`] carries of the settings of the document for TS
-/// `findDecidingAttr`: whether its name reaches the DOM through code, and which of two
-/// attributes of one name an element and a component keep.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct DuplicatePolicy {
-    /// TS `MLAttr#isSetThroughDOMAPI`.
-    pub set_through_dom_api: bool,
-    /// TS `MLDocument#duplicateAttrPrecedence` is `last`.
-    pub keeps_last: bool,
-    /// TS `MLDocument#componentDuplicateAttrPrecedence` is `last`.
-    pub component_keeps_last: bool,
-}
-
 /// TS `MLParser#slotElement`: what the `slot` element is in the language of the document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 pub enum SlotElement {
@@ -106,14 +81,6 @@ pub struct DocumentSettings {
     /// How the name of an attribute gets into the DOM (TS `MLParser.attrNameRoute`).
     #[serde(default)]
     pub attr_name_route: AttrNameRoute,
-    /// Which of two attributes written under one name the language keeps (TS
-    /// `MLParser.duplicateAttrPrecedence`).
-    #[serde(default)]
-    pub duplicate_attr_precedence: DuplicateAttrPrecedence,
-    /// What a component or a custom element keeps (TS `MLParser.componentDuplicateAttrPrecedence`);
-    /// absent means [`Self::duplicate_attr_precedence`].
-    #[serde(default)]
-    pub component_duplicate_attr_precedence: Option<DuplicateAttrPrecedence>,
     /// A component is referred to by any spelling of its name, and the attribute of its usage
     /// site is a prop that Vue camelizes (TS `MLParser.componentNameVariants`).
     #[serde(default)]
@@ -488,10 +455,6 @@ pub struct MLASTHTMLAttr {
     /// does ([`AttrNameFold::of_parser`]).
     #[serde(skip)]
     pub name_fold: Option<AttrNameFold>,
-    /// What `DomArena::set_settings` gives the attribute for TS `findDecidingAttr`; the default
-    /// is what the HTML parser does.
-    #[serde(skip)]
-    pub duplicate_policy: DuplicatePolicy,
     #[serde(default)]
     pub candidate: Option<String>,
     pub is_duplicatable: bool,
