@@ -6,6 +6,19 @@
 			{
 				"oneOrMore": ":model(phrasing)"
 			}
+		],
+		"conditional": [
+			{
+				// @see https://whatpr.org/html/12011/text-level-semantics.html#the-span-element
+				// > If the element is a descendant of a menuitem, menuitemcheckbox, or menuitemradio element: transparent, except there must be no div element descendants.
+				// The menu elements are a proposal that the pull request whatwg/html#12011 defines (#5171).
+				"condition": ":is(menuitem, menuitemcheckbox, menuitemradio) span",
+				"contents": [
+					{
+						"transparent": ":not(div, :has(div))"
+					}
+				]
+			}
 		]
 	},
 	"globalAttrs": {

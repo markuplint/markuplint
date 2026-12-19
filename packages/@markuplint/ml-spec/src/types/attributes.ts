@@ -1233,14 +1233,20 @@ export type AttributeType =
           | "<list-of-percentages>"
           | "<list-of-svg-feature-string>"
           | "<list-of-value>"
+          | "<non-negative-number>"
+          | "<non-negative-svg-length>"
           | "<number-optional-number>"
           | "<origin>"
           | "<points>"
+          | "<positive-clock-value>"
+          | "<positive-number>"
           | "<preserve-aspect-ratio>"
           | "<rotate>"
           | "<svg-font-size-adjust>"
           | "<svg-font-size>"
           | "<svg-path>"
+          | "<svg-stroke-dasharray>"
+          | "<svg-stroke-width>"
           | "<system-language>"
           | "<text-coordinate>"
           | "<view-box>"
@@ -1253,6 +1259,7 @@ export type AttributeType =
           | "AutoCompleteNoWebauthn"
           | "BCP47"
           | "BaseURL"
+          | "ConnectionAllowlist"
           | "ContentSecurityPolicy"
           | "CustomElementName"
           | "DOMID"
@@ -1286,10 +1293,12 @@ export type AttributeType =
           | "OneCodePointChar"
           | "OneLineAny"
           | "Pattern"
+          | "RequiredCSP"
           | "SRIHash"
           | "SerializedPermissionsPolicy"
           | "SimpleColor"
           | "SourceSizeList"
+          | "SourceSizeListWithoutAuto"
           | "Srcset"
           | "TabIndex"
           | "TimeString"
@@ -1353,6 +1362,7 @@ export interface GlobalAttributes {
         | "onemptied"
         | "onended"
         | "onerror"
+        | "onfencedtreeclick"
         | "onfocus"
         | "onfocusin"
         | "onfocusout"
@@ -1521,6 +1531,9 @@ export interface GlobalAttributes {
     | "xml:base"
     | "part"
     | "exportparts"
+    | "slot"
+    | "nonce"
+    | "elementtiming"
   )[];
   /**
    * @minItems 0
@@ -1641,20 +1654,46 @@ export interface AttributeJSON {
    * The name of another attribute of the same element whose value this attribute has to have, compared as ASCII case-insensitive strings: `xml:lang` of an HTML element has to have the value of `lang` (HTML Standard, "The lang and xml:lang attributes"). The presence of that attribute is the business of `condition`.
    */
   sameValueAs?: string;
+  /**
+   * The name of another attribute of the same element whose value this attribute's value must not be greater than, both read as SMIL clock values: `min` of an SVG animation element must not be greater than `max` (SMIL Animation, "The min and max attributes"). A value that is not a clock value (`media`, `indefinite`) or that its own type rejects is not compared.
+   */
+  clockValueNotGreaterThan?: string;
   deprecated?: boolean;
   /**
    * Deprecated for the elements that one of the selectors matches, as the "obsolete but conforming" features of the HTML Standard are: they depend on the value of the attribute or on another attribute. `deprecated: true` is the unconditional one.
    */
   deprecatedWhen?: AttributeCondition;
   /**
+   * The keywords that are experimental as the whole value of the attribute, compared ASCII case-insensitively (an enumerated attribute): the keywords that a proposal adds to an attribute that is not experimental itself. `experimental: true` is the flag of the attribute itself.
+   */
+  experimentalValues?: string[];
+  /**
+   * The keywords that are experimental as a token of the value, a set of tokens separated by ASCII whitespace, compared ASCII case-insensitively: the keywords that a proposal adds to an attribute that is not experimental itself. `experimental: true` is the flag of the attribute itself.
+   */
+  experimentalTokens?: string[];
+  /**
    * Obsolete: removed from the specification and must not be used by authors.
    */
   obsolete?: true;
   required?: boolean | AttributeCondition;
+  /**
+   * The other attributes, any of which satisfies the requirement of this one. An attribute of the list counts only where its own `condition` holds on the element (a condition that the markup does not decide counts).
+   */
   requiredEither?: string[];
   noUse?: boolean;
   condition?: AttributeCondition;
-  ineffective?: AttributeCondition;
+  /**
+   * Selectors of the elements on which the attribute has no effect. A condition on the value of the attribute itself (`[dur~='media']`) does not hold for a value known only at run time, which the selector would read as written (`dur={media}`).
+   */
+  ineffective?: string | [string, string, ...string[]];
+  /**
+   * The CSS property that the attribute stands for is inherited: an element that leaves it out takes the value of its parent, so a value equal to the default value is not redundant.
+   */
+  inherited?: boolean;
+  /**
+   * The attribute is a presentation attribute of SVG: its value is parsed as a value of the CSS property of the same name, so it accepts the CSS-wide keywords (`inherit`, `initial`, `unset`, `revert`, `revert-layer`) besides what its type says.
+   */
+  presentationAttribute?: boolean;
   animatable?: boolean;
   experimental?: boolean;
   /**
@@ -1688,14 +1727,20 @@ export interface List {
         | "<list-of-percentages>"
         | "<list-of-svg-feature-string>"
         | "<list-of-value>"
+        | "<non-negative-number>"
+        | "<non-negative-svg-length>"
         | "<number-optional-number>"
         | "<origin>"
         | "<points>"
+        | "<positive-clock-value>"
+        | "<positive-number>"
         | "<preserve-aspect-ratio>"
         | "<rotate>"
         | "<svg-font-size-adjust>"
         | "<svg-font-size>"
         | "<svg-path>"
+        | "<svg-stroke-dasharray>"
+        | "<svg-stroke-width>"
         | "<system-language>"
         | "<text-coordinate>"
         | "<view-box>"
@@ -1708,6 +1753,7 @@ export interface List {
         | "AutoCompleteNoWebauthn"
         | "BCP47"
         | "BaseURL"
+        | "ConnectionAllowlist"
         | "ContentSecurityPolicy"
         | "CustomElementName"
         | "DOMID"
@@ -1741,10 +1787,12 @@ export interface List {
         | "OneCodePointChar"
         | "OneLineAny"
         | "Pattern"
+        | "RequiredCSP"
         | "SRIHash"
         | "SerializedPermissionsPolicy"
         | "SimpleColor"
         | "SourceSizeList"
+        | "SourceSizeListWithoutAuto"
         | "Srcset"
         | "TabIndex"
         | "TimeString"
@@ -1760,6 +1808,16 @@ export interface List {
   allowEmpty?: boolean;
   ordered?: boolean;
   unique?: boolean;
+  /**
+   * Keywords of the list that must not be specified together: each `keyword` must not be present when any keyword of its `with` is, and is the one reported. Keywords are compared ASCII case-insensitively unless the list's `caseInsensitive` is false.
+   */
+  conflicts?: {
+    keyword: string;
+    /**
+     * @minItems 1
+     */
+    with: [string, ...string[]];
+  }[];
   caseInsensitive?: boolean;
   number?:
     | ("zeroOrMore" | "oneOrMore")
@@ -1778,9 +1836,19 @@ export interface Enum {
    */
   enum: [string, ...string[]];
   disallowToSurroundBySpaces?: boolean;
+  /**
+   * Whether a value matches a keyword in any ASCII letter case. Defaults to true; false where the specification gives the values as exact strings.
+   */
   caseInsensitive?: boolean;
   invalidValueDefault?: string;
+  /**
+   * The state that the attribute is in when it is missing. A state that has no keyword is written as its name (`auto` of `button[type]`), which is not in `enum`: a consumer that needs the keyword reads it only when it is in `enum`.
+   */
   missingValueDefault?: string;
+  /**
+   * Whether `missingValueDefault` and `invalidValueDefault` are those of a proposal that leaves the values open, so that a keyword it calls the default may stop being one. Written by hand for the attributes of a proposal whose specification is not yet stable, and read by `no-default-value`; `experimental` (BCD's implementation status) is not read for this.
+   */
+  provisionalDefaults?: boolean;
   sameStates?: {
     [k: string]: unknown;
   };

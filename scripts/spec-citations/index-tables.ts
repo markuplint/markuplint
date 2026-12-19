@@ -9,8 +9,8 @@ import { unlistedSections } from './indices.ts';
  * (`packages/@markuplint/html-spec/index.json`).
  *
  * The weekly monitor reads a passage that something cites and says that it changed. It cannot say that the
- * specification gained an element, an event handler or a category that nothing cites yet, and once a lock
- * pull request is merged it is silent about a passage whether or not the data followed. The index lists every
+ * specification gained an element, an event handler or a category that nothing cites yet, and once the lock is
+ * refreshed it is silent about a passage whether or not the data followed. The index lists every
  * element, attribute and event handler content attribute, so the sets are compared on every run, and a
  * difference is reported until the data (or `INDEX_EXCEPTIONS`) answers it. It is not part of the lock: it
  * describes the data, not a change of the page.
@@ -18,7 +18,9 @@ import { unlistedSections } from './indices.ts';
  * What is compared, by name only:
  *
  * - The elements (`#elements-3`) with the elements of the data. `math` and `svg` are `mml:math` and `svg:svg`
- *   there. An element that the data flags `obsolete` is not asked for, and is a finding when the index lists it.
+ *   there. An element that the data flags `obsolete` is not asked for, and is a finding when the index lists it. An
+ *   HTML element whose source cites another specification on its first line (`geolocation`, `camera`) is not
+ *   compared, nor are its own attributes and its categories, and it is a finding when the index lists it.
  * - The attributes of each element: the union of the `Attributes` column of the elements, the list of attributes and
  *   the list of event handler content attributes, so that a difference is one finding whichever table shows it.
  *   An attribute listed for "HTML elements" is a global one, compared with the global categories of the data.
@@ -65,8 +67,8 @@ const WEBAPPAPIS = 'https://html.spec.whatwg.org/multipage/webappapis.html';
 
 /**
  * Each `source` is the citation that the attribute carries in `packages/@markuplint/html-spec/src`, which the monitor
- * checks there and `index-tables.spec.ts` holds the entry to. Two kinds of reason for an attribute to be in the data
- * and not in the index:
+ * checks there and `index-tables.spec.ts` holds the entry to. Kinds of reason for an attribute to be in the data and
+ * not in the index:
  *
  * - Another specification defines it: the W3C and the WICG for media, files and capture, CSS Shadow Parts, Element
  *   Timing, Virtual Keyboard, and, for the event handlers of the global category, UI Events, CSS Animations, CSS
@@ -74,6 +76,9 @@ const WEBAPPAPIS = 'https://html.spec.whatwg.org/multipage/webappapis.html';
  * - The HTML Standard defines it and the index leaves it out: `xmlns`, `xml:lang` and `xml:space` are in the section
  *   on global attributes, `onabort` and the four `onwebkit*` handlers in the section on event handlers. The list of
  *   event handler content attributes in the index is not every one that the HTML Standard defines.
+ * - No specification defines it yet: the markup of a proposal that a `Waiting for Upstream` issue follows
+ *   (`UPSTREAM_TRACKING` of `upstream.ts`), which the data writes as experimental with the proposal's citation. Its
+ *   entry goes once the proposal is adopted (the index lists the attribute) or dropped (the data loses it).
  *
  * An entry is reported as soon as the index lists the attribute it excuses (the index has caught up, or the data
  * flags it): the finding says to remove the entry, so the list never carries one that nothing needs.
@@ -102,6 +107,7 @@ export const INDEX_EXCEPTIONS: readonly IndexException[] = [
 		source: 'https://w3c.github.io/picture-in-picture/#disable-pip',
 	},
 	{ element: 'input', attribute: 'webkitdirectory', source: 'https://wicg.github.io/entries-api/#html-forms' },
+	{ element: 'iframe', attribute: 'csp', source: 'https://w3c.github.io/webappsec-cspee/#csp-attribute' },
 	{
 		element: 'iframe',
 		attribute: 'privateToken',
@@ -109,6 +115,91 @@ export const INDEX_EXCEPTIONS: readonly IndexException[] = [
 	},
 
 	{ attribute: 'elementtiming', source: 'https://w3c.github.io/element-timing/#sec-elements-exposed' },
+	// DOM Localization (#5161)
+	{
+		attribute: 'msg',
+		source: 'https://github.com/whatwg/proposal-dom-localization#outline-of-a-proposed-solution',
+	},
+	{
+		attribute: 'msg-*',
+		source: 'https://github.com/whatwg/proposal-dom-localization#examples-and-sample-code',
+	},
+	{
+		element: 'link',
+		attribute: 'hreftemplate',
+		source: 'https://github.com/whatwg/proposal-dom-localization#link-attributes',
+	},
+	{
+		element: 'link',
+		attribute: 'langavailable',
+		source: 'https://github.com/whatwg/proposal-dom-localization#link-attributes',
+	},
+	{
+		element: 'link',
+		attribute: 'langfallback',
+		source: 'https://github.com/whatwg/proposal-dom-localization#link-attributes',
+	},
+	// style module imports (#5170)
+	{ element: 'link', attribute: 'import', source: 'https://github.com/whatwg/html/pull/12860' },
+	// time formatting (#5160)
+	{ element: 'time', attribute: 'calendar', source: 'https://github.com/whatwg/html/issues/12591' },
+	{ element: 'time', attribute: 'datefields', source: 'https://github.com/whatwg/html/issues/12591' },
+	{ element: 'time', attribute: 'datelength', source: 'https://github.com/whatwg/html/issues/12591' },
+	{ element: 'time', attribute: 'format', source: 'https://github.com/whatwg/html/issues/12591' },
+	{ element: 'time', attribute: 'hour12', source: 'https://github.com/whatwg/html/issues/12591' },
+	{ element: 'time', attribute: 'timeprecision', source: 'https://github.com/whatwg/html/issues/12591' },
+	{ element: 'time', attribute: 'timezone', source: 'https://github.com/whatwg/html/issues/12591' },
+	{ element: 'time', attribute: 'timezonestyle', source: 'https://github.com/whatwg/html/issues/12591' },
+	// button priority and hint (#5158)
+	{ element: 'button', attribute: 'hint', source: 'https://github.com/whatwg/html/issues/12615' },
+	{ element: 'button', attribute: 'priority', source: 'https://github.com/whatwg/html/issues/12615' },
+	// windowfeatures (#5011)
+	{ element: 'a', attribute: 'windowfeatures', source: 'https://github.com/whatwg/html/pull/13245' },
+	{ element: 'area', attribute: 'windowfeatures', source: 'https://github.com/whatwg/html/pull/13245' },
+	{ element: 'form', attribute: 'windowfeatures', source: 'https://github.com/whatwg/html/pull/13245' },
+	// Fragment include (#5010)
+	{
+		element: 'template',
+		attribute: 'src',
+		source: 'https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#activation-and-targeting',
+	},
+	{
+		element: 'template',
+		attribute: 'crossorigin',
+		source: 'https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle',
+	},
+	{
+		element: 'template',
+		attribute: 'referrerpolicy',
+		source: 'https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle',
+	},
+	{
+		element: 'template',
+		attribute: 'integrity',
+		source: 'https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle',
+	},
+	{
+		element: 'template',
+		attribute: 'fetchpriority',
+		source: 'https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle',
+	},
+	{
+		element: 'template',
+		attribute: 'sanitizer',
+		source: 'https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#security--sanitization-sanitizer',
+	},
+	// defaultindeterminate (#5008)
+	{ element: 'input', attribute: 'defaultindeterminate', source: 'https://github.com/whatwg/html/pull/13224' },
+	// HTML-in-Canvas (#5173)
+	{
+		element: 'canvas',
+		attribute: 'onelementgeometryupdate',
+		source: 'https://github.com/WICG/html-in-canvas#idl-changes',
+	},
+	{ element: 'canvas', attribute: 'onpaint', source: 'https://github.com/WICG/html-in-canvas#idl-changes' },
+	// Declarative Overscroll Actions (#5162)
+	{ attribute: 'overscrollarea', source: 'https://open-ui.org/components/overscroll-actions.explainer/' },
+	{ attribute: 'overscrollcontainer', source: 'https://open-ui.org/components/overscroll-actions.explainer/' },
 	{ attribute: 'part', source: 'https://drafts.csswg.org/css-shadow-1/#part-attr' },
 	{ attribute: 'exportparts', source: 'https://drafts.csswg.org/css-shadow-1/#exportparts-attr' },
 	{
@@ -200,6 +291,8 @@ const NAMESPACED: ReadonlyMap<string, string> = new Map([
 type Flags = { readonly obsolete?: boolean; readonly deprecated?: boolean; readonly nonStandard?: boolean };
 type DataSpec = {
 	readonly name: string;
+	/** The section that defines the element (the first line of its source). */
+	readonly cite?: string;
 	readonly obsolete?: boolean;
 	readonly attributes?: Readonly<Record<string, Flags>>;
 	readonly globalAttrs?: Readonly<Record<string, boolean | readonly string[]>>;
@@ -436,6 +529,18 @@ function elementOfSelector(selector: string): string | null {
 
 const byMessage = (a: IndexFinding, b: IndexFinding) => a.message.localeCompare(b.message);
 
+const HTML_STANDARD = 'https://html.spec.whatwg.org/';
+
+/**
+ * The citation of an HTML element that another specification defines (`geolocation`, `camera`), or `null`. `svg`
+ * and `math` are listed by the index under the name of their own specifications' elements, and stay compared. The index lists
+ * the elements of the HTML Standard, so such an element, its attributes and its categories are not compared with it;
+ * the index listing one is reported: the HTML Standard has then taken it over, and the first line of its source is
+ * re-pointed at the HTML Standard.
+ */
+const citedElsewhere = (spec: DataSpec): string | null =>
+	ELEMENT_NAME.test(spec.name) && spec.cite !== undefined && !spec.cite.startsWith(HTML_STANDARD) ? spec.cite : null;
+
 function compareElements(rows: readonly Row[], specs: readonly DataSpec[]): IndexFinding[] {
 	const findings: IndexFinding[] = [];
 	const byName = new Map(specs.map(spec => [spec.name, spec]));
@@ -450,6 +555,16 @@ function compareElements(rows: readonly Row[], specs: readonly DataSpec[]): Inde
 			findings.push(
 				mismatch(ELEMENTS.section, `The index lists the element \`${name}\`, which the data flags as obsolete`),
 			);
+		} else {
+			const cite = citedElsewhere(spec);
+			if (cite !== null) {
+				findings.push(
+					mismatch(
+						ELEMENTS.section,
+						`The index lists the element \`${name}\`, whose definition the data cites from ${cite}`,
+					),
+				);
+			}
 		}
 	}
 	const namespaced = new Set(NAMESPACED.values());
@@ -458,6 +573,7 @@ function compareElements(rows: readonly Row[], specs: readonly DataSpec[]): Inde
 			ELEMENT_NAME.test(spec.name) &&
 			!namespaced.has(spec.name) &&
 			spec.obsolete !== true &&
+			citedElsewhere(spec) === null &&
 			!listed.has(spec.name)
 		) {
 			findings.push(
@@ -479,7 +595,7 @@ function compareAttributes(
 ): IndexFinding[] {
 	const findings: IndexFinding[] = [];
 	const categories = data.def?.['#globalAttrs'] ?? {};
-	const htmlSpecs = (data.specs ?? []).filter(spec => ELEMENT_NAME.test(spec.name));
+	const htmlSpecs = (data.specs ?? []).filter(spec => ELEMENT_NAME.test(spec.name) && citedElsewhere(spec) === null);
 	const excepted = (element: string | undefined, attribute: string) => {
 		const exception = exceptions.find(e => e.element === element && e.attribute === attribute);
 		if (exception !== undefined) {
@@ -570,12 +686,18 @@ function compareAttributes(
 
 function compareCategories(rows: readonly Row[], data: Data): IndexFinding[] {
 	const findings: IndexFinding[] = [];
+	const elsewhere = new Set((data.specs ?? []).filter(spec => citedElsewhere(spec) !== null).map(spec => spec.name));
 	for (const [key, name] of Object.entries(CATEGORIES)) {
 		const row = rows.find(r => r['Category']?.text === name);
 		if (row === undefined) {
 			continue;
 		}
-		const listed = new Set([...elementNames(row['Elements']), ...elementNames(row['Elements with exceptions'])]);
+		// The finding on the list of elements covers an element that the index lists and another specification defines.
+		const listed = new Set(
+			[...elementNames(row['Elements']), ...elementNames(row['Elements with exceptions'])].filter(
+				element => !elsewhere.has(element),
+			),
+		);
 		const selectors = data.def?.['#contentModels']?.[key] ?? [];
 		for (const selector of selectors) {
 			if (!selector.startsWith('#') && !SELECTOR_START.test(selector)) {
@@ -586,7 +708,9 @@ function compareCategories(rows: readonly Row[], data: Data): IndexFinding[] {
 				});
 			}
 		}
-		const modeled = new Set(selectors.flatMap(selector => elementOfSelector(selector) ?? []));
+		const modeled = new Set(
+			selectors.flatMap(selector => elementOfSelector(selector) ?? []).filter(element => !elsewhere.has(element)),
+		);
 		for (const element of listed) {
 			if (!modeled.has(element)) {
 				findings.push(

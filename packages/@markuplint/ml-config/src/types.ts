@@ -294,10 +294,11 @@ export type Pretender = {
 	 * Where the component is declared, as `<path>:<line>:<column>`: not where a component
 	 * it renders is, however many it wraps.
 	 *
-	 * Matching a pretender to an element is by `selector` alone. When several entries share
-	 * a selector, though, the lint of a file keeps the one declared in the file that its
-	 * import of that name resolves to (`disambiguatePretenders` of `@markuplint/pretenders`);
-	 * an entry without `filePath` can never be told apart that way.
+	 * `MLElement.pretending()` matches by `selector` alone. Before that, the lint of a file
+	 * runs `disambiguatePretenders` of `@markuplint/pretenders`, which keeps the entry whose
+	 * `filePath` / `localName` agree with the file's binding of that name (and drops a
+	 * Svelte/Astro file's own filename-derived entry when it has no such binding). An entry
+	 * without `filePath` can never be told apart that way and stays matched by `selector` only.
 	 *
 	 * `@markuplint/pretenders` scanners emit `<path>` relative to the JSON file this entry
 	 * will be written into, not the scan-time cwd, so it stays resolvable regardless of
@@ -434,6 +435,13 @@ export type OriginalNode = {
 	 * `require-accessible-name` does not report it because the expression may
 	 * be the name.
 	 *
+	 * The id of an element declared here (and of a slot wrapper) is resolved as the id of an element
+	 * of the tree the component is in, and `no-duplicate-id` counts it: a reference to it is not
+	 * reported by `no-refer-to-non-existent-id`, and a landmark that refers to it has a name. What the
+	 * element holds is not declared, so `require-accessible-name` does not report a name that comes
+	 * from a reference to it, and `require-adjacent-popover`, `require-dialog-autofocus` and
+	 * `no-redundant-accessible-name` do not judge against it.
+	 *
 	 * @experimental
 	 */
 	readonly contents?: readonly PretenderContent[];
@@ -459,6 +467,39 @@ export type OriginalNode = {
 	readonly inheritAttrs?: boolean;
 
 	/**
+	 * The names of the attributes that {@link OriginalNode.inheritAttrs} does not give to the
+	 * element: the props that the component takes for itself and does not pass on.
+	 *
+	 * ```jsx
+	 * const Text = ({ align, ...rest }) => <p {...rest} />;
+	 * ```
+	 *
+	 * `align` of `<Text align="center">` is a prop of the component, not an attribute of `p`.
+	 * A name is compared without regard to case.
+	 *
+	 * @experimental
+	 */
+	readonly omitInheritedAttrs?: readonly string[];
+
+	/**
+	 * The name of the attribute written at the usage site that tells which element the component renders
+	 * (`as` of a polymorphic component):
+	 *
+	 * ```jsx
+	 * const Text = ({ as: Tag = 'p', ...rest }) => <Tag {...rest} />;
+	 * ```
+	 *
+	 * The element is the value of that attribute, and {@link OriginalNode.element} is the one the
+	 * component renders when the attribute is not written. A value that is not known until it is
+	 * rendered (`as={tag}`) is not an element: the component is then not resolved, as one that no
+	 * pretender is given for. The attribute is consumed by the component, so it is not one of the
+	 * attributes that {@link OriginalNode.inheritAttrs} gives to the element.
+	 *
+	 * @experimental
+	 */
+	readonly elementFromAttr?: string;
+
+	/**
 	 * ARIA properties
 	 */
 	readonly aria?: PretenderARIA;
@@ -467,7 +508,7 @@ export type OriginalNode = {
 /**
  * @experimental
  */
-export type Slot = Omit<OriginalNode, 'slots'>;
+export type Slot = Omit<OriginalNode, 'slots' | 'elementFromAttr' | 'omitInheritedAttrs'>;
 
 /**
  * A static direct child of the element that wraps the slot.

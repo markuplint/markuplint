@@ -3,6 +3,8 @@ import { test, expect } from 'vitest';
 
 import rule from './index.js';
 
+const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+
 test('[element-supports-aria-prop-001] element with no element-specific restriction is allowed', async () => {
 	expect((await mlRuleTest(rule, '<div aria-pressed="true">y</div>')).violations).toStrictEqual([]);
 });
@@ -83,10 +85,10 @@ test('[element-supports-aria-prop-007] button without popovertarget allows aria-
 	expect((await mlRuleTest(rule, '<button aria-expanded="false">x</button>')).violations).toStrictEqual([]);
 });
 
-// button[commandfor] must not have aria-expanded. The Invoker Commands
-// API manages the expanded state automatically (same reasoning as popovertarget),
-// so a manual aria-expanded is redundant and may drift from the actual state.
-test('[element-supports-aria-prop-008] button[commandfor] aria-expanded is must-not', async () => {
+// A button whose command shows or hides a popover must not have aria-expanded: the popover
+// gives the expanded state (same reasoning as popovertarget), so a manual aria-expanded is
+// redundant and may drift from the actual state.
+test('[element-supports-aria-prop-008] button[commandfor] with a popover command: aria-expanded is must-not', async () => {
 	const { violations } = await mlRuleTest(
 		rule,
 		'<button command="toggle-popover" commandfor="p" aria-expanded="false">x</button>',
@@ -281,6 +283,194 @@ test('[element-supports-aria-prop-024] JSX: an upper-case aria-* on an svg eleme
 			col: 14,
 			message: 'The "aria-label" ARIA property is disallowed on the "circle" element',
 			raw: 'aria-label="x"',
+		},
+	]);
+});
+
+test('[element-supports-aria-prop-025] JSX: an img named by an aria-labelledby whose value is not known until it is rendered is allowed', async () => {
+	const source = '<div><img src="a.svg" aria-labelledby={id} /><p id={id}>Label</p></div>';
+	expect((await mlRuleTest(rule, source, jsx)).violations).toStrictEqual([]);
+});
+
+test('[element-supports-aria-prop-026] JSX: an img whose aria-labelledby refers to an element of an id that is not known until it is rendered is allowed', async () => {
+	const source = '<div><img src="a.svg" aria-labelledby="label" /><p id={id}>Label</p></div>';
+	expect((await mlRuleTest(rule, source, jsx)).violations).toStrictEqual([]);
+});
+
+test('[element-supports-aria-prop-027] JSX: an aria-labelledby that refers to no element is still reported while every id is known', async () => {
+	const source = '<div><img src="a.svg" aria-labelledby="label" /><p id="other">Label</p></div>';
+	expect((await mlRuleTest(rule, source, jsx)).violations).toStrictEqual([]);
+});
+
+test('[element-supports-aria-prop-028] JSX: an aria-labelledby that the framework does not output gives no name', async () => {
+	const source = '<div><img src="a.svg" aria-labelledby={undefined} aria-relevant="all" /><p id={id}>Label</p></div>';
+	expect((await mlRuleTest(rule, source, jsx)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 51,
+			message: 'The "aria-relevant" ARIA property is disallowed on the "img" element',
+			raw: 'aria-relevant="all"',
+		},
+	]);
+});
+
+test('[element-supports-aria-prop-029] Vue: an img named by a bound aria-labelledby is allowed', async () => {
+	const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+	const source = '<template><div><img src="a.svg" :aria-labelledby="id" /><p :id="id">Label</p></div></template>';
+	expect((await mlRuleTest(rule, source, vue)).violations).toStrictEqual([]);
+});
+
+test('[element-supports-aria-prop-030] Svelte: an img named by a bound aria-labelledby is allowed', async () => {
+	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+	const source = '<div><img src="a.svg" aria-labelledby={id} /><p {id}>Label</p></div>';
+	expect((await mlRuleTest(rule, source, svelte)).violations).toStrictEqual([]);
+});
+
+test('[element-supports-aria-prop-031] an img named by an element that a component renders is allowed', async () => {
+	const pretenders = [
+		{
+			selector: 'Heading',
+			as: { element: 'div', contents: [{ element: 'h2', attrs: [{ name: 'id', value: 't' }] }] },
+		},
+	] as const;
+	const code = '<div><img src="a.svg" aria-labelledby="t" /><Heading id="t">Label</Heading></div>';
+	expect((await mlRuleTest(rule, code, { ...jsx, pretenders })).violations).toStrictEqual([]);
+
+	// Control: a reference to an element of the markup with no text gives no name
+	expect(
+		(await mlRuleTest(rule, '<div><img src="a.svg" aria-labelledby="t" /><h2 id="t"></h2></div>', jsx)).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 23,
+			message: 'The "aria-labelledby" ARIA property is disallowed on the "img" element',
+			raw: 'aria-labelledby="t"',
+		},
+	]);
+});
+
+test('[element-supports-aria-prop-032] an img named by an element whose content is not known is allowed', async () => {
+	const pretenders = [{ selector: 'Dyn', as: { element: 'span', contents: [{ dynamic: true }] } }] as const;
+	const code = '<div><img src="a.svg" aria-labelledby="t" /><p id="t"><Dyn /></p></div>';
+	expect((await mlRuleTest(rule, code, { ...jsx, pretenders })).violations).toStrictEqual([]);
+
+	// Control: content that the name computation does not read gives no name
+	const hidden =
+		'<div><img src="a.svg" aria-labelledby="t" /><p id="t"><span aria-hidden="true"><Dyn /></span></p></div>';
+	expect((await mlRuleTest(rule, hidden, { ...jsx, pretenders })).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 23,
+			message: 'The "aria-labelledby" ARIA property is disallowed on the "img" element',
+			raw: 'aria-labelledby="t"',
+		},
+	]);
+});
+
+test('[element-supports-aria-prop-033] select first-child button must not have aria-label', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const { violations } = await mlRuleTest(
+		rule,
+		'<select><button type="button" aria-label="Pick">x</button><option>One</option></select>',
+		jsx,
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 31,
+			message: 'The "aria-label" ARIA property is disallowed on the "button" element',
+			raw: 'aria-label="Pick"',
+		},
+	]);
+});
+
+test('[element-supports-aria-prop-034] selectedcontent inside select must not have aria-hidden', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const { violations } = await mlRuleTest(
+		rule,
+		'<select><button type="button"><selectedcontent aria-hidden="true"></selectedcontent></button><option>One</option></select>',
+		jsx,
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 48,
+			message: 'The "aria-hidden" ARIA state is disallowed on the "selectedcontent" element',
+			raw: 'aria-hidden="true"',
+		},
+	]);
+});
+
+test('[element-supports-aria-prop-035] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<a href="/" aria-disabled="true">t</a>', config)).violations.length).toBe(1);
+	expect(
+		(await mlRuleTest(rule, '<Box href="/" aria-disabled="true" as="a">t</Box>', config)).violations,
+	).toStrictEqual([]);
+});
+
+test.each([
+	'<button commandfor="p" command="show-modal" aria-expanded="false">x</button>',
+	'<button commandfor="p" command="close" aria-expanded="false">x</button>',
+	'<button commandfor="p" command="request-close" aria-expanded="false">x</button>',
+	'<button commandfor="p" command="--custom" aria-expanded="false">x</button>',
+	'<button commandfor="p" command="toggle-overscroll" aria-expanded="false">x</button>',
+	'<button commandfor="p" aria-expanded="false">x</button>',
+])(
+	'[element-supports-aria-prop-036] aria-expanded is allowed beside a command that is no popover command: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	'<button commandfor="p" command={cmd} aria-expanded="false">x</button>',
+	'<button commandfor="p" {...p} aria-expanded="false">x</button>',
+])(
+	'[element-supports-aria-prop-037] aria-expanded is allowed beside a command known only at run time: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html, jsx)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	['<button commandfor="p" command="show-popover" aria-expanded="false">x</button>', 47],
+	['<button commandfor="p" command="hide-popover" aria-expanded="false">x</button>', 47],
+	['<button commandfor="p" command="TOGGLE-POPOVER" aria-expanded="false">x</button>', 49],
+])('[element-supports-aria-prop-038] aria-expanded must not be beside a popover command: %s', async (html, col) => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col,
+			message:
+				'The "aria-expanded" ARIA state must not use on the "button" element. As its state is already provided by the "commandfor" attribute',
+			raw: 'aria-expanded="false"',
+		},
+	]);
+});
+
+test('[element-supports-aria-prop-039] popovertarget forbids aria-expanded beside a command with no mapping', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<button popovertarget="p" commandfor="d" command="show-modal" aria-expanded="false">x</button>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 63,
+			message:
+				'The "aria-expanded" ARIA state must not use on the "button" element. As its state is already provided by the "popovertarget" attribute',
+			raw: 'aria-expanded="false"',
 		},
 	]);
 });

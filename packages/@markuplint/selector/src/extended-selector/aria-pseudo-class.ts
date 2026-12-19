@@ -18,6 +18,11 @@ import { InvalidSelectorError } from '../invalid-selector-error.js';
  * An element whose name is in a branch of a conditional block has no name as written, but may have
  * one, so `has name` matches it and `has no name` does not: `SelectorElement#mayHaveAccessibleName`
  * is asked when the name as written is empty.
+ *
+ * An element whose `aria-labelledby` may refer to an element that the markup does not tell
+ * (`aria-labelledby={id}`, `<p id={id}>`) has a name in the same way: markuplint does not decide what it
+ * cannot know (`labelledbyMayReferToUnknownId` of `@markuplint/ml-spec`, which `mayHaveAccessibleName()`
+ * reads too).
  */
 export function ariaPseudoClass() {
 	return (content: string) => {

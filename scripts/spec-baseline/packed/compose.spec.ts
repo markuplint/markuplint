@@ -205,7 +205,7 @@ describe.each(VARIANTS)('compose (%o)', variant => {
 		if (!global) {
 			throw new Error('no region');
 		}
-		const html = only.get(global, global.root, '#HTMLGlobalAttrs');
+		const html = only.get(global, global.root, '#extends');
 		expect(only.get(global, html, 'x-user-attr')).toBe(NONE);
 		const added = Object.keys(
 			(vue as { def: { '#globalAttrs': { '#extends': object } } }).def['#globalAttrs']['#extends'],
@@ -238,7 +238,7 @@ describe.each(VARIANTS)('compose (%o)', variant => {
 		if (!global) {
 			throw new Error('no region');
 		}
-		const html = composed.get(global, global.root, '#HTMLGlobalAttrs');
+		const html = composed.get(global, global.root, '#extends');
 		expect(composed.get(global, html, 'x-user-attr')).not.toBe(NONE);
 		expect(base.get(base.regions[1] as never, base.regions[1]?.root ?? 0, '#HTMLGlobalAttrs')).not.toBe(NONE);
 	});

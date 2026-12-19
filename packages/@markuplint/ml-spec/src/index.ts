@@ -45,15 +45,24 @@ export * from './algorithm/aria/get-permitted-roles.js';
 export { getPermittedRoles as getPermittedRolesByTagName } from './algorithm/aria/get-permitted-roles-spec.js';
 export * from './algorithm/aria/matches-context-role.js';
 export * from './algorithm/aria/has-required-owned-elements.js';
+export * from './algorithm/aria/implicit-value.js';
+export * from './algorithm/aria/is-aria-true.js';
 export * from './algorithm/aria/is-exposed.js';
 export * from './algorithm/aria/aria-owns.js';
 export * from './algorithm/aria/aria-specs.js';
 export * from './algorithm/aria/get-aria.js';
 export * from './algorithm/aria/get-role-spec.js';
 export * from './algorithm/aria/is-presentational.js';
+export * from './algorithm/aria/is-valid-aria-value.js';
+export * from './algorithm/aria/required-state.js';
+export { getNativeStateValue } from './algorithm/aria/native-state.js';
 
 // DOM algorithms
-export { hasElementOfUnknownId, isUnknownValueAttr } from './algorithm/dom/has-unknown-id.js';
+export {
+	hasElementOfUnknownId,
+	isUnknownValueAttr,
+	labelledbyMayReferToUnknownId,
+} from './algorithm/dom/has-unknown-id.js';
 export * from './algorithm/dom/tree-boundary.js';
 
 // HTML algorithms
@@ -64,10 +73,18 @@ export * from './algorithm/html/get-selectors-by-content-model-category.js';
 export * from './algorithm/html/is-nothing-content-model.js';
 export * from './algorithm/html/is-palpable-elements.js';
 export * from './algorithm/html/is-void-element.js';
-export { getSelectDisplaySize } from './algorithm/html/select-display-size.js';
+export { getSelectDisplaySize, parseNonNegativeInteger } from './algorithm/html/select-display-size.js';
+export {
+	getComputedHeadingLevel,
+	getComputedHeadingOffset,
+	getPossibleHeadingLevelPairs,
+	getPossibleHeadingLevels,
+} from './algorithm/html/computed-heading-level.js';
+export type { PossibleHeadingLevelsOptions } from './algorithm/html/computed-heading-level.js';
 
 // Shared utilities
 export * from './utils/get-attr-specs.js';
+export * from './utils/match-state.js';
 export * from './utils/get-spec.js';
 export * from './utils/get-spec-by-tag-name.js';
 export * from './utils/schema-to-spec.js';

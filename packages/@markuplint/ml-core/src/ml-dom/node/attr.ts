@@ -3,6 +3,7 @@ import type { AttributeNodeType } from './types.js';
 import type { LiteralRenderingContext } from '../helper/literal-values.js';
 import type { ExpressionLanguage, MLASTAttr } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
+import type { DecodedAttrValue } from '@markuplint/shared';
 import type { LiteralExpression } from '@markuplint/parser-utils';
 
 import { resolveNamespace } from '@markuplint/ml-spec';
@@ -16,7 +17,7 @@ import { MLToken } from '../token/token.js';
 
 import { MLDomTokenList } from './dom-token-list.js';
 import { MLNode } from './node.js';
-import { asciiLowerCase, vuePropKey } from '@markuplint/shared';
+import { asciiLowerCase, decodeAttrValue, getPosition, vuePropKey } from '@markuplint/shared';
 
 /**
  * Represents a DOM Attr (attribute) node wrapper in the markuplint DOM tree.
@@ -63,7 +64,8 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined> 
 
 	/**
 	 * Whether this attribute replaces the children of the element with markup that the template does not
-	 * show (`v-html`, `x-html`, `dangerouslySetInnerHTML`: `DirectivePattern#isInnerHTML`). The elements
+	 * show (`v-html`, `x-html`, `dangerouslySetInnerHTML`: `DirectivePattern#isInnerHTML`; `set:html` of Astro:
+	 * `MLASTHTMLAttr#isInnerHTML`, as the parser declares it). The elements
 	 * that the markup holds are not all that the element has.
 	 */
 	readonly isInnerHTML?: true;
@@ -114,6 +116,12 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined> 
 	readonly #matchedDirectivePattern: boolean = false;
 	readonly #valueType: 'string' | 'number' | 'boolean' | 'code' = 'string';
 	#rendering?: Rendering;
+
+	/**
+	 * The value written in the markup with its character references decoded, or null for a value that is not (code,
+	 * a value that the parser gives, a directive, a spread).
+	 */
+	#decoded: DecodedAttrValue | null | undefined;
 	/**
 	 * The whitespace token after the equal sign, or null if absent.
 	 */
@@ -251,6 +259,37 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined> 
 	 */
 	get isDynamicValue(): true | undefined {
 		return this.#render().dynamic ? true : undefined;
+	}
+
+	/**
+	 * Whether the component that this attribute is a prop of may take it for itself and not pass it on to
+	 * the element: it is an attribute of the element that a component stands for by its `as` attribute
+	 * (`PretenderContextPretender#fromAsAttribute`), where it is taken from the props that are written
+	 * on the component. What the component renders of them is not known (Chakra UI consumes its style
+	 * props, such as `align`, and styled-components passes on a prop that is not transient or filtered
+	 * by `shouldForwardProp`), so a rule that judges the name or the value of an attribute against the
+	 * element does not judge it.
+	 *
+	 * > By default, the chakra factory only filters chakra related style props from getting to the DOM.
+	 *
+	 * @see https://chakra-ui.com/docs/styling/chakra-factory
+	 *
+	 * > If you want to prevent props meant to be consumed by styled components from being passed to the underlying React node or rendered to the DOM element, you can prefix the prop name with a dollar sign ($), turning it into a transient prop.
+	 *
+	 * @see https://styled-components.com/docs/api#transient-props
+	 *
+	 * It is not whether the attribute is output ({@link MLAttr.isAbsent}), and the element's role and its
+	 * content model read the attribute as it is written (a selector reads a value that is known only when it is rendered
+	 * as not decided, {@link MLAttr.dynamicValue}). A rule that judges how the
+	 * attribute is written in the source, whatever the element is (`attr-value-quotes`, `attr-order`,
+	 * `no-duplicate-attr`, `no-unescaped-char`), does not ask either.
+	 *
+	 * A pretender that is given by a configuration says what the component passes on
+	 * (`inheritAttrs`, `omitInheritedAttrs`), so its attributes are not asked here.
+	 */
+	get mayBeConsumed(): boolean {
+		const context = this.ownerElement.pretenderContext;
+		return context?.type === 'origin' && context.fromAsAttribute === true && !this.#isPretended;
 	}
 
 	/**
@@ -488,6 +527,17 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined> 
 	}
 
 	/**
+	 * Whether the value is known only when it is rendered ({@link MLAttr.isDynamicValue}): a selector must not compare
+	 * its code as a value. It is a boolean because `SelectorAttr#dynamicValue` of `@markuplint/selector` is the one that
+	 * a selector reads.
+	 *
+	 * @implements `SelectorAttr#dynamicValue` of `@markuplint/selector`
+	 */
+	get dynamicValue(): boolean {
+		return this.isDynamicValue === true;
+	}
+
+	/**
 	 * Whether the framework does not output this attribute, so that no selector matches it
 	 * ({@link MLAttr.isAbsent}). It is a boolean because `SelectorAttr#absent` of `@markuplint/selector`
 	 * is the one that a selector reads.
@@ -497,6 +547,33 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined> 
 	get absent(): boolean {
 		return this.isAbsent === true;
 	}
+
+	/**
+	 * Whether another attribute of the same name is the one that the element has
+	 * (`MLElement#getAttrNode`, which reads the one that the language keeps), so that no selector matches this
+	 * one. A directive, a spread, and an attribute that the framework merges with another of its name (`:class`) are
+	 * not overridden, and do not override the attribute they are merged with.
+	 *
+	 * @implements `SelectorAttr#overridden` of `@markuplint/selector`
+	 */
+	get overridden(): boolean {
+		if (this.#overridden !== undefined) {
+			return this.#overridden;
+		}
+		if (this.isDirective || this.isSpread || this.isDuplicatable) {
+			return false;
+		}
+		const deciding = this.ownerElement.getAttrNode(this.name);
+		// One that the framework merges with this one (`:class`, `class:list`) adds to it, and overrides nothing
+		const overridden = deciding !== null && deciding !== this && !deciding.isDuplicatable && !deciding.isDirective;
+		// Read once the element is complete: which attribute decides depends on its type (`MLElement#elementType`)
+		if (this.ownerElement.elementType !== undefined) {
+			this.#overridden = overridden;
+		}
+		return overridden;
+	}
+
+	#overridden: boolean | undefined;
 
 	/**
 	 * The name that a selector is matched with.
@@ -592,9 +669,11 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined> 
 	 *
 	 * An attribute that has no value (`:disabled`, which Vue reads as `:disabled="disabled"`) is not the
 	 * empty string, and a value that is not an attribute value (the condition of a directive, a
-	 * `{name}` shorthand, which have a `potentialName`) is not read.
+	 * `{name}` shorthand, which have a `potentialName`) is not read, unless the parser says that the value is the one
+	 * of the attribute that `potentialName` names (`MLASTAttr#isValueOfPotentialName`).
 	 *
-	 * @param language - The language that the parser or the pattern says
+	 * @param language - The language that the parser or the pattern says, or the language of the expressions of the
+	 *   document for a value that the parser says is the one of `potentialName`
 	 */
 	#readLiteral(language: ExpressionLanguage | undefined): LiteralExpression | null {
 		if (this.isDirective || !this.valueNode) {
@@ -642,7 +721,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined> 
 		let rendering: Rendering;
 		if (!literal) {
 			rendering = {
-				value: this.#potentialValue,
+				value: this.#decode()?.value ?? this.#potentialValue,
 				dynamic: this.isExpressionValue === true,
 				absent: false,
 				resolved: false,
@@ -655,7 +734,11 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined> 
 			const rendered = renderLiteral(literal, this.#renderingContext());
 			switch (rendered.kind) {
 				case 'value': {
-					rendering = { value: rendered.value, dynamic: false, absent: false, resolved: true };
+					const value = this.#readUnescaped(literal, rendered.value);
+					rendering =
+						value === null
+							? { value: '', dynamic: true, absent: false, resolved: false }
+							: { value, dynamic: false, absent: false, resolved: true };
 					break;
 				}
 				case 'absent': {
@@ -673,6 +756,106 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined> 
 			this.#rendering = rendering;
 		}
 		return rendering;
+	}
+
+	/**
+	 * A string that the language outputs as it is (`isUnescapedValue`) is read as the markup does: the character
+	 * references in it are decoded. One that holds a `"` ends the value in the output, so what the attribute has is
+	 * not known. The character references are decoded as the tokenizer of HTML does for the value of an attribute.
+	 *
+	 * @see https://github.com/pugjs/pug/blob/master/packages/pug-runtime/index.js#pug_attr
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#character-reference-state
+	 * @param literal - The literal that the value is written as
+	 * @param rendered - What the language renders it as
+	 * @returns The value, or null when it is not known
+	 */
+	#readUnescaped(literal: LiteralExpression, rendered: string): string | null {
+		if (this._astToken.type !== 'attr' || !this._astToken.isUnescapedValue || literal.type !== 'string') {
+			return rendered;
+		}
+		if (rendered.includes('"')) {
+			return null;
+		}
+		return decodeAttrValue(rendered, this.ownerElement.ownerMLDocument.attrValueDecoding).value;
+	}
+
+	/**
+	 * The value written in the markup is what the language makes of it: the tokenizer of HTML (and the templates of
+	 * Vue, Svelte and Astro) decodes its character references, as JSX and MDX do by their own rules
+	 * (`MLDocument#attrValueDecoding`), and Astro passes the value of a component as written
+	 * (`MLDocument#componentAttrValueDecoding`). A value that is code, that the parser gives (`potentialValue`), or
+	 * that is not the value of the attribute (a directive, a name the parser sets) is not decoded.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#attribute-value-(double-quoted)-state
+	 * @returns The decoded value with the offsets of its characters in `valueNode`, or null when it is not decoded
+	 */
+	#decode(): DecodedAttrValue | null {
+		if (this.#decoded !== undefined) {
+			return this.#decoded;
+		}
+		const token = this._astToken;
+		// The value of an attribute that a pretender makes is a string already: the value of the attribute of the usage
+		// (`fromAttr`), which is decoded, or a string of the configuration, which is no markup
+		const decodable =
+			!this.#isPretended &&
+			token.type === 'attr' &&
+			token.potentialValue == null &&
+			token.potentialName == null &&
+			!this.isExpressionValue &&
+			!this.isDirective &&
+			this.valueNode != null;
+		const el = this.ownerElement;
+		const document = el.ownerMLDocument;
+		const isComponent = el.elementType === 'authored' || el.elementType === 'web-component';
+		const decoded = decodable
+			? decodeAttrValue(
+					this.valueNode?.raw ?? '',
+					isComponent ? document.componentAttrValueDecoding : document.attrValueDecoding,
+				)
+			: null;
+		// Before the owner element is complete, its type (which decides the decoding) is not final
+		if (el.elementType !== undefined) {
+			this.#decoded = decoded;
+		}
+		return decoded;
+	}
+
+	/**
+	 * Where a part of the value is in the source. The value is what the language makes of the source (its character
+	 * references decoded), so an offset in it is not an offset in `valueNode`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLAttr`
+	 * @param start - The offset in `value` where the part starts
+	 * @param end - The offset in `value` where the part ends
+	 * @returns The part as written and where it starts, or null when the value is not a text written in the markup
+	 */
+	locateInValue(
+		start: number,
+		end: number,
+	): {
+		readonly raw: string;
+		readonly startOffset: number;
+		readonly startLine: number;
+		readonly startCol: number;
+	} | null {
+		const decoded = this.#decode();
+		const valueNode = this.valueNode;
+		if (!decoded || !valueNode) {
+			return null;
+		}
+		const rawStart = decoded.offsets[start];
+		const rawEnd = decoded.offsets[end];
+		if (rawStart === undefined || rawEnd === undefined) {
+			return null;
+		}
+		const position = getPosition(valueNode.raw, rawStart);
+		return {
+			raw: valueNode.raw.slice(rawStart, rawEnd),
+			startOffset: valueNode.startOffset + rawStart,
+			startLine: valueNode.startLine + position.line - 1,
+			// The value starts after the quote on its first line only
+			startCol: position.line > 1 ? position.column : valueNode.startCol + position.column - 1,
+		};
 	}
 
 	#renderingContext(): LiteralRenderingContext {

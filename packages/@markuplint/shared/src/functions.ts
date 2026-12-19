@@ -1,6 +1,8 @@
 import type { Nullable } from './types.js';
 
-import { decode as decodeHtmlEntities } from 'html-entities';
+import { decode as decodeHtmlEntities, decodeEntity } from 'html-entities';
+
+import { InvalidRegexLiteralError } from './errors/regex-literal-error.js';
 
 /**
  * Converts a given value of string, string array, null, or undefined
@@ -68,7 +70,199 @@ export function nonNullableFilter<T>(item: Nullable<T>): item is T {
  * @returns The decoded text with HTML entities replaced by their corresponding characters.
  */
 export function decodeEntities(text: string) {
-	return decodeHtmlEntities(text, { level: 'html5' });
+	// A numeric character reference to a surrogate is U+FFFD (a surrogate-character-reference parse error), where
+	// `html-entities` would make a lone surrogate of it.
+	// @see https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-end-state
+	const withoutSurrogates = text.includes('&#')
+		? text.replaceAll(/&#(x[\dA-F]+|\d+);?/gi, (reference, digits: string) => {
+				const code = /^x/i.test(digits) ? Number.parseInt(digits.slice(1), 16) : Number.parseInt(digits, 10);
+				// U+D800 to U+DFFF
+				return code >= 55_296 && code <= 57_343 ? '\uFFFD' : reference;
+			})
+		: text;
+	return decodeHtmlEntities(withoutSurrogates, { level: 'html5' });
+}
+
+/**
+ * How the character references of an attribute value are decoded (`AttrValueDecoding` of `@markuplint/ml-ast`, which
+ * this package does not depend on, says which language does which): `html` as the HTML tokenizer decodes an attribute
+ * value, `jsx` as JSX decodes a string attribute (the XHTML set of names, a semicolon required), `mdx` as MDX does
+ * (the HTML set of names, a semicolon required), and `none` not at all.
+ */
+export type AttrValueDecoding = 'html' | 'jsx' | 'mdx' | 'none';
+
+/**
+ * An attribute value with its character references decoded, and where each of its characters is in the source.
+ */
+export interface DecodedAttrValue {
+	/** The value */
+	readonly value: string;
+	/**
+	 * The offset in the source of each code unit of the value, and the length of the source after the last: the code
+	 * units of a reference are at the start of the reference, so a range `[start, end)` of the value is the range
+	 * `[offsets[start], offsets[end])` of the source.
+	 */
+	readonly offsets: readonly number[];
+}
+
+/**
+ * The numbers that `parseEntities` reads as another character (`characterReferenceInvalid`), as the table of the
+ * numeric character reference end state of HTML does.
+ *
+ * @see https://github.com/wooorm/character-reference-invalid/blob/main/index.js#characterReferenceInvalid
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-end-state
+ */
+const MDX_INVALID_REFERENCE: Readonly<Record<number, string>> = {
+	0: '\uFFFD',
+	128: '\u20AC',
+	130: '\u201A',
+	131: '\u0192',
+	132: '\u201E',
+	133: '\u2026',
+	134: '\u2020',
+	135: '\u2021',
+	136: '\u02C6',
+	137: '\u2030',
+	138: '\u0160',
+	139: '\u2039',
+	140: '\u0152',
+	142: '\u017D',
+	145: '\u2018',
+	146: '\u2019',
+	147: '\u201C',
+	148: '\u201D',
+	149: '\u2022',
+	150: '\u2013',
+	151: '\u2014',
+	152: '\u02DC',
+	153: '\u2122',
+	154: '\u0161',
+	155: '\u203A',
+	156: '\u0153',
+	158: '\u017E',
+	159: '\u0178',
+};
+
+/**
+ * Decodes the character references of an attribute value as written in the source, keeping where each character of
+ * the value is in it.
+ *
+ * In the HTML syntax a named reference that does not end with a semicolon is not decoded in an attribute value when
+ * the next character is `=` or an ASCII alphanumeric (`title="&notit"` is `&notit`), as the named character reference
+ * state says:
+ *
+ * > If the character reference was consumed as part of an attribute, and the last character matched is not a U+003B SEMICOLON character (;), and the next input character is either a U+003D EQUALS SIGN character (=) or an ASCII alphanumeric, then, for historical reasons, flush code points consumed as a character reference and switch to the return state.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#named-character-reference-state
+ * @see https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/typescript-estree/src/node-utils.ts#unescapeStringLiteralText
+ * @see https://github.com/syntax-tree/mdast-util-mdx-jsx/blob/main/lib/index.js#exitMdxJsxTagAttributeValueLiteral
+ * @see https://github.com/wooorm/parse-entities/blob/main/lib/index.js#parseEntities
+ * @param raw - The value as written, without its quotes
+ * @param decoding - How the language decodes it
+ * @returns The value and the offsets of its characters in `raw`
+ */
+export function decodeAttrValue(raw: string, decoding: AttrValueDecoding = 'html'): DecodedAttrValue {
+	if (decoding === 'none' || !raw.includes('&')) {
+		return { value: raw, offsets: Array.from({ length: raw.length + 1 }, (_, i) => i) };
+	}
+	let value = '';
+	const offsets: number[] = [];
+	const append = (chars: string, offset: number) => {
+		value += chars;
+		for (let i = 0; i < chars.length; i++) {
+			offsets.push(offset);
+		}
+	};
+	let index = 0;
+	while (index < raw.length) {
+		const reference = raw[index] === '&' ? readReference(raw, index, decoding) : null;
+		if (reference) {
+			append(reference.chars, index);
+			index += reference.length;
+			continue;
+		}
+		append(raw[index] ?? '', index);
+		index++;
+	}
+	offsets.push(raw.length);
+	return { value, offsets };
+}
+
+/**
+ * @param raw - The value as written
+ * @param index - The offset of a `&` in it
+ * @param decoding - How the language decodes it
+ * @returns The characters of the reference that starts there and its length in `raw`, or null if none starts there
+ */
+function readReference(
+	raw: string,
+	index: number,
+	decoding: AttrValueDecoding,
+): { readonly chars: string; readonly length: number } | null {
+	const rest = raw.slice(index);
+	if (decoding === 'jsx') {
+		// JSX takes the code point as it is, with a lower-case `x` and a semicolon (`unescapeStringLiteralText`)
+		const jsxNumeric = /^&#(?:x([\dA-Fa-f]+)|(\d+));/.exec(rest);
+		if (jsxNumeric) {
+			const code = jsxNumeric[1] === undefined ? Number(jsxNumeric[2]) : Number.parseInt(jsxNumeric[1], 16);
+			return code <= 1_114_111 ? { chars: String.fromCodePoint(code), length: jsxNumeric[0].length } : null;
+		}
+	}
+	if (decoding === 'mdx') {
+		// MDX decodes a string attribute with `parseEntities` (`nonTerminated: false`): a semicolon is required, a
+		// surrogate or a number out of range is U+FFFD, a number of the table of invalid references of HTML
+		// (`characterReferenceInvalid`: 0 and most of 0x80 to 0x9F, as Windows-1252) is its character, and any
+		// other number is its code point
+		const mdxNumeric = /^&#(?:X([\dA-F]+)|(\d+));/i.exec(rest);
+		if (mdxNumeric) {
+			const code = mdxNumeric[1] === undefined ? Number(mdxNumeric[2]) : Number.parseInt(mdxNumeric[1], 16);
+			const chars =
+				(code >= 55_296 && code <= 57_343) || code > 1_114_111
+					? '\uFFFD'
+					: (MDX_INVALID_REFERENCE[code] ?? String.fromCodePoint(code));
+			return { chars, length: mdxNumeric[0].length };
+		}
+	}
+	const numeric = /^&#(?:X[\dA-F]+|\d+);?/i.exec(rest);
+	if (numeric) {
+		// JSX and MDX require the semicolon, and read it above
+		if (decoding !== 'html') {
+			return null;
+		}
+		return { chars: decodeEntities(numeric[0]), length: numeric[0].length };
+	}
+	const run = /^&[A-Z][\dA-Z]*;?/i.exec(rest)?.[0];
+	if (!run) {
+		return null;
+	}
+	for (let length = run.length; length > 1; length--) {
+		const candidate = run.slice(0, length);
+		const hasSemicolon = candidate.endsWith(';');
+		if (decoding !== 'html') {
+			if (!hasSemicolon) {
+				continue;
+			}
+			// The XHTML set of JSX is the HTML 4 set and `apos`; MDX has the HTML set
+			const chars =
+				decoding === 'jsx' && candidate === '&apos;'
+					? "'"
+					: decodeEntity(candidate, { level: decoding === 'jsx' ? 'html4' : 'html5' });
+			if (chars !== candidate) {
+				return { chars, length };
+			}
+			continue;
+		}
+		const chars = decodeEntity(candidate, { level: 'html5' });
+		if (chars === candidate) {
+			continue;
+		}
+		const next = raw[index + length] ?? '';
+		if (!hasSemicolon && /^[\d=A-Z]$/i.test(next)) {
+			return null;
+		}
+		return { chars, length };
+	}
+	return null;
 }
 
 /**
@@ -127,16 +321,6 @@ export function branchesToPatterns<T>(branches: ReadonlyArray<Nullable<T> | Read
 }
 
 /**
- * Parses a regular expression pattern in the form of `/pattern/flags`.
- * The pattern is parsed using the `RegExp` constructor.
- * If the pattern is invalid, `null` is returned.
- * The pattern must be a valid regular expression pattern.
- * Throws an error if the pattern or flags are invalid.
- *
- * @param regexpLikeString - The regular expression pattern to parse.
- * @returns - The parsed regular expression or null if the pattern is invalid.
- */
-/**
  * Computes the line and column of a position within a code fragment.
  *
  * @param rawCodeFragment - The full raw source text
@@ -150,6 +334,26 @@ export function getPosition(rawCodeFragment: string, startOffset: number) {
 	return { line, column } as const;
 }
 
+/**
+ * Reads a string in the form of a regular expression literal, `/pattern/flags`, as that regular
+ * expression. It is the one reader of this notation: a configuration value that accepts it (a
+ * pattern of `attr-order`, a key of `parser` / `specs`, `pretenders` options, `regexSelector`, ...)
+ * reads the flags the same way, whichever package reads it.
+ *
+ * The flags are `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y`. A string that is not in this form
+ * (it has no leading solidus, an empty pattern, or a letter that is not a flag after the last
+ * solidus) is a plain string, and gets `null`. A pattern or a combination of flags that the
+ * `RegExp` constructor rejects throws `InvalidRegexLiteralError`: it is the fault of the configuration
+ * that holds the literal, so it is not the `SyntaxError` that `isFatalError` takes for a bug of markuplint.
+ *
+ * `g` and `y` make `test()` / `exec()` stateful (`lastIndex`): a caller that keeps the returned
+ * regular expression and tests it more than once has to reset `lastIndex`, or read a new one each
+ * time.
+ *
+ * @param regexpLikeString - The string to read.
+ * @returns The regular expression, or `null` for a plain string.
+ * @throws {InvalidRegexLiteralError} When the pattern or the flags are not valid.
+ */
 export function regexParser(regexpLikeString: string): RegExp | null {
 	if (!regexpLikeString.startsWith('/')) {
 		// Early return if the string does not start with a slash.
@@ -163,8 +367,16 @@ export function regexParser(regexpLikeString: string): RegExp | null {
 	if (!pattern) {
 		return null;
 	}
-	// Throws an error if `pattern` or `flags` is invalid.
-	return new RegExp(pattern, flags);
+	try {
+		return new RegExp(pattern, flags);
+	} catch (error: unknown) {
+		// The `SyntaxError` of `RegExp` is the fault of the literal that the user wrote, not of
+		// markuplint, so it is not a fatal error; anything else is re-thrown as it is
+		if (error instanceof SyntaxError) {
+			throw new InvalidRegexLiteralError(regexpLikeString, { cause: error });
+		}
+		throw error;
+	}
 }
 
 /**
@@ -181,4 +393,130 @@ export function regexParser(regexpLikeString: string): RegExp | null {
 export function asciiLowerCase(name: string): string {
 	// Most names are lower case already, so skip the replace (and its allocation) for them.
 	return /[A-Z]/.test(name) ? name.replaceAll(/[A-Z]/g, c => c.toLowerCase()) : name;
+}
+
+/**
+ * Splits a string into its tokens on ASCII white space only (U+0009, U+000A, U+000C, U+000D, U+0020),
+ * dropping the empty ones.
+ * `split(/\s+/)` also splits on U+00A0, U+2028, U+FEFF and the other non-ASCII white space, which
+ * turns one token of a space-separated list (an ID reference list, `class`, `role`) into several.
+ *
+ * @see https://infra.spec.whatwg.org/#split-on-ascii-whitespace
+ * @see https://infra.spec.whatwg.org/#ascii-whitespace
+ * @param value - A string as written
+ * @returns The tokens; `[]` for a string that is white space only
+ */
+export function splitOnAsciiWhitespace(value: string): string[] {
+	return value.split(/[\t\n\f\r ]+/).filter(Boolean);
+}
+
+/**
+ * ASCII white space: U+0009, U+000A, U+000C, U+000D and U+0020.
+ *
+ * @see https://infra.spec.whatwg.org/#ascii-whitespace
+ */
+const ASCII_WHITESPACE: ReadonlySet<string> = new Set(['\t', '\n', '\f', '\r', ' ']);
+
+/**
+ * Trims ASCII white space only (U+0009, U+000A, U+000C, U+000D, U+0020).
+ * `String#trim` also removes U+00A0, U+FEFF and the other non-ASCII white space, which are part of a
+ * value as the HTML syntax reads it.
+ *
+ * @see https://infra.spec.whatwg.org/#strip-leading-and-trailing-ascii-whitespace
+ * @param value - A string as written
+ * @returns The string without the ASCII white space at both ends
+ */
+export function trimAsciiWhitespace(value: string): string {
+	// Two scans from the ends, not a regular expression with an `$` alternative, which scans the rest of
+	// a long run of white space in the middle of the string again from each of its positions.
+	let start = 0;
+	let end = value.length;
+	while (start < end && ASCII_WHITESPACE.has(value.charAt(start))) {
+		start++;
+	}
+	while (end > start && ASCII_WHITESPACE.has(value.charAt(end - 1))) {
+		end--;
+	}
+	return value.slice(start, end);
+}
+
+/**
+ * Whether a value holds a character other than ASCII white space (U+0009, U+000A, U+000C, U+000D, U+0020).
+ * `null` and `undefined` (an absent attribute) hold none. U+00A0, U+FEFF, U+2028 and the other
+ * non-ASCII white space are characters, so a value made of them only has text.
+ *
+ * @see https://infra.spec.whatwg.org/#ascii-whitespace
+ * @param value - A string as written, or an absent value
+ * @returns `true` if the value is a string that is not empty after {@link trimAsciiWhitespace}
+ */
+export function hasText(value?: string | null): boolean {
+	return value != null && trimAsciiWhitespace(value) !== '';
+}
+
+/**
+ * Whether the whole of a string is a valid integer.
+ * `Number.parseInt` and `Number.parseFloat` skip leading non-ASCII white space (U+00A0, …) and ignore what
+ * follows the number, so they take `\u00A05` and `5abc` for 5.
+ *
+ * WAI-ARIA defines no syntax for its `integer` value type. The HTML microsyntax stands in for it, as it does
+ * for the numbers of HTML attributes, so `+5` and `5.0` are not integers.
+ *
+ * > A string is a valid integer if it consists of one or more ASCII digits, optionally prefixed with a U+002D HYPHEN-MINUS character (-).
+ *
+ * @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#signed-integers
+ * @see https://w3c.github.io/aria/#valuetype_integer
+ * @param value - A string as written; it is not trimmed
+ * @returns `true` if the string is a valid integer
+ */
+export function isValidInteger(value: string): boolean {
+	return /^-?\d+$/.test(value);
+}
+
+/**
+ * Whether the whole of a string is a valid floating-point number: `5.0`, `05` and `.5` are, `5.` and `+5` are not.
+ * WAI-ARIA defines no syntax for its `number` value type. The HTML microsyntax stands in for it, as it does
+ * for the numbers of HTML attributes.
+ *
+ * > A string is a valid floating-point number if it consists of:
+ *
+ * @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#valid-floating-point-number
+ * @see https://w3c.github.io/aria/#valuetype_number
+ * @param value - A string as written; it is not trimmed
+ * @returns `true` if the string is a valid floating-point number
+ */
+export function isValidFloatingPointNumber(value: string): boolean {
+	return /^-?(?:\d+|\d*\.\d+)(?:E[+-]?\d+)?$/i.test(value);
+}
+
+/**
+ * The number that a browser reads from a value by the rules for parsing floating-point number values: ASCII white
+ * space before it is skipped, and what follows the number is ignored (`" 2 "` and `"2px"` are 2). U+00A0 is not ASCII
+ * white space, so `"\u00A02"` has no number.
+ *
+ * @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-floating-point-number-values
+ * @param value - A string as written
+ * @returns The number, or null when the value has none
+ */
+export function parseFloatingPointNumberValue(value: string): number | null {
+	const number = /^[\t\n\f\r ]*([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:E[+-]?\d+)?)/i.exec(value)?.[1];
+	if (number === undefined) {
+		return null;
+	}
+	const n = Number(number);
+	return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * The dimension that a browser reads from a value by the rules for parsing dimension values (`width` and `height` of
+ * an image): ASCII white space before it is skipped, and what follows the number is ignored but a `%`, which makes it
+ * a percentage (`" 100"` and `"100px"` are the length 100, `"100%"` the percentage 100). U+00A0 is not ASCII white
+ * space, so `"\u00A0100"` has no number.
+ *
+ * @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-dimension-values
+ * @param value - A string as written
+ * @returns The number and whether it is a percentage, or null when the value has none
+ */
+export function parseDimensionValue(value: string): { readonly value: number; readonly isPercentage: boolean } | null {
+	const match = /^[\t\n\f\r ]*(\d+(?:\.\d+)?)(%)?/.exec(value);
+	return match?.[1] === undefined ? null : { value: Number(match[1]), isPercentage: match[2] === '%' };
 }

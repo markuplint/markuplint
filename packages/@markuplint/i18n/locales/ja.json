@@ -401,6 +401,8 @@
 		"unexpected {0}": "期待されない{0}",
 		"unique {0}": "一意の{0}",
 		"use {0}": "{0}を使いましょう",
-		"valid {0}": "妥当な{0}"
+		"valid {0}": "妥当な{0}",
+		"The HTML heading level and the accessibility heading level do not match": "HTMLの見出しレベルとアクセシビリティの見出しレベルが一致しません",
+		"a heading of level {0}": "レベル{0}の見出し"
 	}
 }

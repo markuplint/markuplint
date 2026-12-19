@@ -3,14 +3,20 @@ import type { Attr, ChildNode, Element, RuleConfigValue } from '@markuplint/ml-c
 import type { ARIAVersion, Attribute, MLMLSpec } from '@markuplint/ml-spec';
 import type { WritableDeep } from 'type-fest';
 
-import { expandConditionalBlocks, getDOMValue, getRenderedChildNodes } from '@markuplint/ml-core';
+import {
+	expandConditionalBlocks,
+	getDOMValue,
+	getReferenceForwardingHosts,
+	hasUnknownContent,
+} from '@markuplint/ml-core';
 import {
 	getComputedRole,
 	getOwningParentElement,
-	hasElementOfUnknownId,
+	hasUnknownARIACondition,
 	isTransparentForOwnership,
+	labelledbyMayReferToUnknownId,
 } from '@markuplint/ml-spec';
-import { asciiLowerCase, decodeEntities } from '@markuplint/shared';
+import { asciiLowerCase, regexParser, trimAsciiWhitespace } from '@markuplint/shared';
 
 export { getDOMValue };
 
@@ -20,13 +26,12 @@ export { getDOMValue };
  * declarative shadow root are trees of their own, so a reference there does not reach an id of the
  * document, nor the other way around.
  *
- * The reference is compared with the character references in the markup resolved, as the id is.
+ * The reference and the id are the values the DOM has (`MLAttr#value`, whose character references are decoded).
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param el - The element that has the attribute
- * @param reference - The value of the attribute, or one token of it, as written in the markup
- * @param isExpression - Whether the value is written as code, which has no character reference in it
+ * @param reference - The value of the attribute, or one token of it
  * @returns The element, or `null` when the tree has none, or `el` is in no tree
  * @see https://html.spec.whatwg.org/multipage/dom.html#the-id-attribute
  */
@@ -34,11 +39,60 @@ export function getElementByIdInTree<T extends RuleConfigValue, O extends PlainD
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 	reference: string,
-	isExpression = false,
 ): Element<T, O> | null {
 	const root = el.getRootNode();
 	if (root.is(root.DOCUMENT_NODE) || root.is(root.DOCUMENT_FRAGMENT_NODE)) {
-		return root.findElementById(isExpression ? reference : decodeEntities(reference));
+		return root.findElementById(reference);
+	}
+	return null;
+}
+
+/**
+ * The element that a reference to the element resolves to. When the `template` that declares the element's shadow root
+ * has a `shadowrootreferencetarget`, the reference is forwarded to the element of the shadow root that the value names,
+ * and on to that element's own reference target if it has one (a proposal of the HTML Standard, whatwg/html#10995).
+ * What the reference means is then the kind of that element, not the host's (the `label` of `<label for>` labels the
+ * `input` in the shadow root).
+ *
+ * An empty `shadowrootreferencetarget` finds no element (the proposal's reference target is then null), so the element
+ * is its own target there.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - The referenced element
+ * @returns `el` when its shadow root has no reference target; the element it is forwarded to; or `null` when it is
+ *   forwarded and the markup does not tell where (a dynamic value, an ID that no element of the shadow root has, a
+ *   `template` that may attach the shadow root)
+ * @see https://github.com/whatwg/html/pull/10995
+ */
+export function resolveForwardedReference<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+): Element<T, O> | null {
+	let current = el;
+	// A chain ends at the first element without a reference target; a bound keeps a cycle of IDs from looping
+	for (let depth = 0; depth < 32; depth++) {
+		const shadowRoot = current.declarativeShadowRoot;
+		if (!shadowRoot) {
+			// A `template` that asks for a reference target but whose shadow root is not known to attach (its
+			// `shadowrootmode` is known only when it is rendered) may forward the reference
+			const undecided = [...current.childNodes].some(
+				child =>
+					child.is(child.ELEMENT_NODE) &&
+					child.hasAttr('shadowrootreferencetarget') &&
+					child.declarativeShadowRootAttachment === 'unknown',
+			);
+			return undecided ? null : current;
+		}
+		if (!shadowRoot.mayHaveReferenceTarget) {
+			return current;
+		}
+		const id = shadowRoot.referenceTarget;
+		const next = id === null ? null : shadowRoot.findElementById(id);
+		if (!next) {
+			return null;
+		}
+		current = next;
 	}
 	return null;
 }
@@ -59,6 +113,58 @@ export function isUnknownOutput<T extends RuleConfigValue, O extends PlainData>(
 	el: Element<T, O>,
 ): boolean {
 	return !el.isRenderedAway && el.isUnresolvedComponent();
+}
+
+/**
+ * Whether an element in the subtree of a node (not the node itself) may match the selector: one matches, or the
+ * markup does not decide it (`MLElement#mayMatch`). A rule that reports an element for which nothing matches asks
+ * this, so that what the markup does not tell (an attribute that code may set, a value known only when it is
+ * rendered) is not reported.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param root - The node whose descendants are tested
+ * @param selector - A selector
+ * @param filter - Which descendants are asked
+ * @returns `true` if a descendant matches or may match
+ */
+export function someDescendantMayMatch<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	root: { querySelectorAll(selectors: string): Iterable<Element<T, O>> },
+	selector: string,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	filter?: (el: Element<T, O>) => boolean,
+): boolean {
+	for (const el of root.querySelectorAll('*')) {
+		if ((!filter || filter(el)) && el.mayMatch(selector)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * `Element#closest` that reads a selector that the markup does not decide as matched, as `MLElement#mayMatch` does.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - The element to start from
+ * @param selector - A selector
+ * @returns `true` if the element or an ancestor of its tree matches or may match
+ */
+export function closestMayMatch<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+	selector: string,
+): boolean {
+	let current: Element<T, O> | null = el;
+	while (current?.is(current.ELEMENT_NODE)) {
+		if (current.mayMatch(selector)) {
+			return true;
+		}
+		current = current.treeParentElement;
+	}
+	return false;
 }
 
 /**
@@ -99,33 +205,26 @@ export function attrMatches<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
- * Conditions are evaluated against literal attribute values, so when a referenced
- * attribute's value is dynamic (template-interpolated) the condition result is
- * indeterminate and must not be used to report a violation.
+ * Whether an attribute is in force on the element, as {@link attrMatches} asks, and whether the markup does not
+ * decide it: a condition on a value that is known only when it is rendered, or on an attribute that a spread attribute
+ * may set (`MLElement#matchState`). Such a condition must not be used to report a violation, nor to take the
+ * attribute for one that does not apply.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - The element
+ * @param condition - The condition of the attribute spec
+ * @returns `'matched'` when there is no condition or it holds, `'unmatched'` when it does not, `'unknown'` otherwise
  */
-export function conditionDependsOnDynamicAttr<T extends RuleConfigValue, O extends PlainData>(
+export function attrMatchState<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: Element<T, O>,
-	condition: NonNullable<Attribute['condition']>,
-) {
-	const selectors = typeof condition === 'string' ? [condition] : condition;
-	const referencedNames = new Set<string>();
-	for (const selector of selectors) {
-		// Collect attribute names from attribute selectors (e.g. `[type='module' i]` -> `type`)
-		for (const matched of selector.matchAll(/\[\s*([^\s\]=~|^$*]+)/g)) {
-			const name = matched[1];
-			if (name) {
-				referencedNames.add(name);
-			}
-		}
+	condition: Attribute['condition'],
+): 'matched' | 'unmatched' | 'unknown' {
+	if (condition == null) {
+		return 'matched';
 	}
-	// Whether the attribute is the one that the selector names is up to the attribute (`isNamedBy`).
-	// An attribute that the framework does not output (`type={null}`) is known not to be there, so the
-	// condition is decided: it is not met.
-	const names = [...referencedNames];
-	return node.attributes.some(
-		attr => attr.isDynamicValue && !attr.isAbsent && names.some(name => attr.isNamedBy(name)),
-	);
+	return node.matchState(typeof condition === 'string' ? condition : condition.join(','));
 }
 
 /**
@@ -174,20 +273,58 @@ export function memoizeByContent<K extends object, V>(fn: (key: K) => V): (key: 
 	});
 }
 
-const exactSpecsOf = memoizeByObject((attrSpecs: readonly Attribute[]) => {
+/**
+ * The prefix of a spec whose name is a family of names: a key ending with `-*` (`msg-*` of DOM Localization, the
+ * `data-*` of MathML), as the HTML Standard writes `data-*`. The key itself is no attribute.
+ *
+ * @see https://html.spec.whatwg.org/multipage/dom.html#embedding-custom-non-visible-data-with-the-data-*-attributes
+ * @param spec - The spec of an attribute
+ * @returns The prefix (`msg-`), or `null` when the name is a name
+ */
+export function namePatternOf(spec: Pick<Attribute, 'name'>): string | null {
+	return spec.name.endsWith('-*') ? spec.name.slice(0, -1) : null;
+}
+
+/**
+ * Whether the attribute is a member of the family of a prefix ({@link namePatternOf}): the name that a namespace of
+ * names is told by ({@link namespaceKeyOf}) starts with the prefix, and the rest is one character or more, with no
+ * ASCII upper alpha (as the name of a `data-*` attribute) and no `*`.
+ *
+ * @param attr - The attribute, with the element type of its owner
+ * @param prefix - The prefix
+ * @returns `true` if the attribute is a member
+ */
+export function matchesNamePattern(attr: Parameters<typeof namespaceKeyOf>[0], prefix: string): boolean {
+	const key = namespaceKeyOf(attr);
+	return key.startsWith(prefix) && /^[^A-Z*]+$/.test(key.slice(prefix.length));
+}
+
+const specIndexOf = memoizeByObject((attrSpecs: readonly Attribute[]) => {
 	const exact = new Map<string, Attribute>();
+	const named: Attribute[] = [];
+	const patterns: { prefix: string; spec: Attribute }[] = [];
 	for (const spec of attrSpecs) {
+		const prefix = namePatternOf(spec);
+		if (prefix !== null) {
+			patterns.push({ prefix, spec });
+			continue;
+		}
+		named.push(spec);
 		if (!exact.has(spec.name)) {
 			exact.set(spec.name, spec);
 		}
 	}
-	return exact;
+	// The longest prefix is the most specific family
+	patterns.sort((a, b) => b.prefix.length - a.prefix.length);
+	return { exact, named, patterns };
 });
 
 /**
- * Finds the spec of an attribute: the spec named as the attribute is written, and otherwise the
- * first one that the attribute says it is (`MLAttr#isNamedBy`). The case of a name is decided by
- * the attribute, so the rules that look an attribute up share one answer.
+ * Finds the spec of an attribute: the spec named as the attribute is written, otherwise the
+ * first one that the attribute says it is (`MLAttr#isNamedBy`), and otherwise the family of names
+ * (`msg-*`, {@link namePatternOf}) with the longest prefix that the attribute is a member of: a name
+ * is more specific than a family. The case of a name is decided by the attribute, so the rules that
+ * look an attribute up share one answer.
  *
  * `getAttrSpecs` hands out the same array for every element of a name, so the exact names are
  * indexed once per array and the scan runs only for a name that is not written as the spec spells it.
@@ -202,7 +339,12 @@ export function findAttrSpec<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	attr: Attr<T, O>,
 ): Attribute | undefined {
-	return exactSpecsOf(attrSpecs).get(attr.name) ?? attrSpecs.find(spec => attr.isNamedBy(spec.name));
+	const { exact, named, patterns } = specIndexOf(attrSpecs);
+	return (
+		exact.get(attr.name) ??
+		named.find(spec => attr.isNamedBy(spec.name)) ??
+		patterns.find(({ prefix }) => matchesNamePattern(attr, prefix))?.spec
+	);
 }
 
 /**
@@ -226,7 +368,8 @@ export function namespaceKeyOf(
  * The `aria-*` attributes that the element has. An attribute that the framework does not output
  * (`aria-label={null}`, `MLAttr#isAbsent`) is not one of them: the DOM does not have it, so what a rule
  * says of an attribute of the element (it is unsupported, deprecated, redundant, or its value is
- * invalid) is not said of it.
+ * invalid) is not said of it. Nor is it said of a prop that the component may take for itself
+ * (`MLAttr#mayBeConsumed`).
  *
  * @param el - The element
  * @returns The `aria-*` attributes that are output
@@ -235,7 +378,7 @@ export function getAriaAttrs<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 ): Attr<T, O>[] {
-	return el.attributes.filter(attr => !attr.isAbsent && isAriaAttr(attr));
+	return el.attributes.filter(attr => !attr.isAbsent && !attr.mayBeConsumed && isAriaAttr(attr));
 }
 
 /**
@@ -272,8 +415,10 @@ export function isAriaAttr<T extends RuleConfigValue, O extends PlainData>(
  * declares `MLAttr#spreadOverridesWritten` (`x-bind="obj"` of Alpine.js): it overrides the attributes
  * before it and after it, so it makes the role unknown wherever it is. A `role` that the framework
  * does not output (`role={undefined}`, `MLAttr#isAbsent`) is not returned by `getAttrNode`, so the
- * element has no role attribute and is judged by its implicit role. `getAttrNode` returns the
- * first `role` attribute, so a second one is not looked at.
+ * element has no role attribute and is judged by its implicit role. Of two `role` attributes,
+ * `getAttrNode` returns the one that decides the role, the one that `getAttrValue` (and so
+ * `getComputedRole`) reads: the first in the HTML syntax and in Vue, the last in JSX and MDX
+ * (`MLDocument#duplicateAttrPrecedence` of `@markuplint/ml-core`).
  *
  * The spread is read from `el.attributes`, as the role is by `getAttrNode`, so that both follow a
  * pretender: `MLElement#hasSpreadAttr` reads the attributes that are written on the element itself and
@@ -292,9 +437,15 @@ export function isRoleUnknown<T extends RuleConfigValue, O extends PlainData>(
 	}
 	const attrs = el.attributes;
 	const roleIndex = roleAttr ? attrs.indexOf(roleAttr) : -1;
-	return attrs.some(
-		(attr, index) => attr.isSpread === true && (index > roleIndex || attr.spreadOverridesWritten === true),
-	);
+	if (
+		attrs.some(
+			(attr, index) => attr.isSpread === true && (index > roleIndex || attr.spreadOverridesWritten === true),
+		)
+	) {
+		return true;
+	}
+	// The implicit role of an element is decided by conditions on its attributes (`input[type=checkbox]`)
+	return !roleAttr && hasUnknownARIACondition(el.ownerMLDocument.specs, el);
 }
 
 /**
@@ -442,15 +593,14 @@ export function createPrefixMatcher(): <T extends RuleConfigValue, O extends Pla
 	};
 }
 
-/** `pattern` is a regex literal of the form `/pattern/flags` if it matches that shape, otherwise an exact string. */
+/**
+ * `pattern` is a regex literal of the form `/pattern/flags` (read by `regexParser` of
+ * `@markuplint/shared`) if it has that shape, otherwise an exact string. The regular expression is
+ * read for each call, so a `g` / `y` flag keeps no `lastIndex` from one call to the next.
+ */
 export function match(needle: string, pattern: string) {
-	const matches = pattern.match(/^\/(.*)\/([gim])*$/);
-	if (matches && matches[1]) {
-		const re = matches[1];
-		const flag = matches[2];
-		return new RegExp(re, flag).test(needle);
-	}
-	return needle === pattern;
+	const re = regexParser(pattern);
+	return re ? re.test(needle) : needle === pattern;
 }
 
 /**
@@ -489,37 +639,70 @@ export const rePCENChar = [
 	'[\uD800-\uDBFF][\uDC00-\uDFFF]',
 ].join('|');
 
+/**
+ * Normalizes an attribute value so that two spellings of the same value compare equal (`no-default-value` compares
+ * the value with the attribute's default).
+ *
+ * The letter case is folded unless the type compares its values in their letter case: `caseSensitive` of the
+ * attribute is about its name, while the keyword types default to ASCII case-insensitive (`checkEnum`,
+ * `TokenCollection`) and a keyword type whose values are matched exactly says `caseInsensitive: false`
+ * (`xml:space`). An array of types keeps the folding.
+ *
+ * @param value - The value, as written or as the default
+ * @param spec - The attribute's definition
+ * @returns The value to compare
+ */
 export function toNormalizedValue(value: string, spec: Attribute) {
 	let normalized = value;
 
-	if (!spec.caseSensitive) {
-		normalized = normalized.toLowerCase();
+	if (!spec.caseSensitive && !matchesExactly(spec.type)) {
+		normalized = asciiLowerCase(normalized);
 	}
 
 	// When spec.type is an array (AttributeType[] or ConditionalAttributeType[]),
 	// type-specific normalization is skipped — only caseSensitive applies above.
 	if (typeof spec.type === 'string') {
 		if (spec.type[0] === '<') {
-			normalized = normalized.toLowerCase().trim().replaceAll(/\s+/g, ' ');
+			normalized = trimAsciiWhitespace(asciiLowerCase(normalized)).replaceAll(/[\t\n\f\r ]+/g, ' ');
 		}
 	} else {
 		if ('separator' in spec.type) {
-			if (spec.type.caseInsensitive) {
-				normalized = normalized.toLowerCase();
+			if (spec.type.caseInsensitive && !matchesExactly(spec.type)) {
+				normalized = asciiLowerCase(normalized);
 			}
 			if (!spec.type.disallowToSurroundBySpaces) {
-				normalized = normalized.trim();
+				normalized = trimAsciiWhitespace(normalized);
 			}
 			if (spec.type.separator === 'space') {
-				normalized = normalized.replaceAll(/\s+/g, ' ');
+				normalized = normalized.replaceAll(/[\t\n\f\r ]+/g, ' ');
 			}
 			if (spec.type.separator === 'comma') {
-				normalized = normalized.replaceAll(/\s*,\s*/g, ',');
+				normalized = normalized.replaceAll(/[\t\n\f\r ]*,[\t\n\f\r ]*/g, ',');
 			}
 		}
 	}
 
 	return normalized;
+}
+
+/**
+ * Whether the keywords of a type are matched in their letter case: an enum with `caseInsensitive: false`, or a list
+ * whose tokens are such an enum (a list's own `caseInsensitive` decides only its duplicates and conflicts).
+ *
+ * @param type - The type of an attribute
+ * @returns `true` when a value in another letter case is another value
+ */
+function matchesExactly(type: Attribute['type']): boolean {
+	if (typeof type !== 'object' || Array.isArray(type)) {
+		return false;
+	}
+	if ('enum' in type) {
+		return type.caseInsensitive === false;
+	}
+	if ('token' in type && typeof type.token === 'object' && 'enum' in type.token) {
+		return type.token.caseInsensitive === false;
+	}
+	return false;
 }
 
 /**
@@ -591,6 +774,34 @@ export function accnameMayBeMutable(
 }
 
 /**
+ * Whether an element that an `aria-labelledby` refers to gives a text, as far as the markup tells.
+ *
+ * > Return the accumulated text if it is not the empty string ("").
+ *
+ * It returns `false` for an element whose text is not known until it is rendered (a mutable attribute or
+ * child, unknown content of a component, an element that a pretender declares, which has no content
+ * declared), and for one whose computation of the text failed: markuplint does not decide what it cannot
+ * know, so the caller counts neither a name nor an empty one. `labelledbyGivesText` of
+ * `wai-aria/checkings/presentational-children.ts` asks the same question of the text alone, with no such
+ * guard.
+ *
+ * @see https://w3c.github.io/accname/#comp_labelledby
+ * @param target - The element that a token of `aria-labelledby` refers to
+ * @param ariaVersion - The ARIA version
+ * @returns `true` if the text that `target` gives is known and not empty
+ */
+export function labelledbyTargetGivesKnownText(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	target: Element<any, any>,
+	ariaVersion: ARIAVersion,
+): boolean {
+	if (target.referencedTextMayBeUnknown() || accnameMayBeMutable(target)) {
+		return false;
+	}
+	return target.getReferencedTextAlternative(ariaVersion) !== '';
+}
+
+/**
  * Whether a `slot` renders what the markup does not tell: the nodes assigned to it, or its children, are
  * not known (`MLElement#getAssignedNodes` is `null`). A slot whose assignment is known renders them, which
  * the rule reads itself.
@@ -611,20 +822,21 @@ function isSlotOfUnknownAssignment(
  * `el`, of a pretended descendant among the children the name computation
  * traverses, of an element `aria-labelledby` refers to, or of the owned label.
  *
- * A token of `aria-labelledby` that refers to no element may refer to one whose `id`
- * the markup does not tell (`hasElementOfUnknownId` of `@markuplint/ml-spec` says which: `<h2 id={x}>`,
- * `<h2 {...props}>`, a component that no pretender resolved, content that is not known): such an
- * element is not found by an id, and what it renders is not known either.
- * `no-refer-to-non-existent-id` reports no reference in such a tree for the same reason. An
- * element whose attribute the framework does not output (`id={undefined}`, `isAbsent`) has no id
- * to be referred to. A value of nothing but white space has no token (`isValidLandmarkRole` of
- * `@markuplint/ml-spec` reads the same tokens), so it refers to no element and is not a reference that
- * such an element may satisfy.
+ * A reference to an element whose `id` the markup does not tell (`aria-labelledby={id}`, or a token that
+ * refers to no element in a tree that has `<p id={id}>`), or to an element whose text the markup does not tell
+ * (an element that a pretender declares, which declares no content, or one with unknown content), is
+ * `labelledbyMayReferToUnknownId` of `@markuplint/ml-spec`, which `MLElement#mayHaveAccessibleName` reads too.
+ * It is asked here as well, so that the answer does not depend on the caller having asked
+ * `mayHaveAccessibleName` first.
  *
  * Not folded into {@link accnameMayBeMutable}: a component with an unknown
  * entry and a static name (`aria-label`, static text) is still decidable and
  * must stay checked (and reported as redundant by `no-redundant-accessible-name`).
  * Call it only once the static name has been computed and found empty.
+ *
+ * It asks whether the name of `el` may come from what the markup does not tell. `labelledbyTargetGivesKnownText`
+ * asks, of one referenced element, whether the text it gives is known and not empty, so it also reads the
+ * mutable attributes and children of that element (`accnameMayBeMutable`), which this one does not.
  */
 export function accnameMayComeFromUnknownContent(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -634,59 +846,12 @@ export function accnameMayComeFromUnknownContent(
 		return true;
 	}
 
-	const labelledbyAttr = el.getAttrNode('aria-labelledby');
-	const labelledby = labelledbyAttr?.value;
-	if (labelledby) {
-		const referenced = labelledby
-			.split(/\s+/)
-			.filter(Boolean)
-			.map(id => getElementByIdInTree(el, id, labelledbyAttr.isExpressionValue));
-		if (referenced.some(target => target && hasUnknownContent(target))) {
-			return true;
-		}
-		if (referenced.some(target => !target) && hasElementOfUnknownId(el)) {
-			return true;
-		}
+	if (labelledbyMayReferToUnknownId(el)) {
+		return true;
 	}
 
 	const ownedLabel = getOwnedLabel(el);
 	return !!ownedLabel && hasUnknownContent(ownedLabel);
-}
-
-/**
- * Walks the children {@link getRenderedChildNodes} returns, with the branches of the conditional
- * blocks read as one (`everyBranch`): which branch is rendered is not known, so an element in any of
- * them may be the one whose content is unknown. A hidden child is
- * skipped because the name computation never reads it (`isHidden` in that resolver).
- *
- * A `template` whose shadow root is only maybe attached returns `true` before
- * that walk. Its content is omitted from the computed name, so an ancestor
- * whose computed name is empty is not reported: the rule calls this only after
- * the computed name is empty. Light DOM text that remains in the computed name
- * is still a name, and the rule does not reach this function.
- *
- * Unknown `contents` of a pretended component count only when no declarative
- * shadow root is attached to it: the shadow root is rendered in their place.
- */
-function hasUnknownContent(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: Element<any, any>,
-): boolean {
-	const context = el.pretenderContext;
-	if (context?.type === 'pretender' && context.slotContent?.mutable && !el.declarativeShadowRoot) {
-		return true;
-	}
-	if (context?.type !== 'pretender' && el.isHTMLTemplateElement && el.declarativeShadowRootAttachment === 'unknown') {
-		return true;
-	}
-	const children = [...getRenderedChildNodes(el, { everyBranch: true })];
-	return children.some(
-		child =>
-			child.is(child.ELEMENT_NODE) &&
-			child.getAttrValue('aria-hidden') !== 'true' &&
-			!child.hasAttr('hidden') &&
-			hasUnknownContent(child),
-	);
 }
 
 /**
@@ -732,6 +897,24 @@ export function getOwnedLabel<V extends RuleConfigValue, O extends PlainData>(
 			ownedLabel =
 				querySelectorAllInTree(el, 'label[for]').find(label => getDOMValue(label.getAttrNode('for')) === id) ??
 				null;
+		}
+	}
+
+	// A label of a host whose shadow root forwards its references to the element labels it too (whatwg/html#10995)
+	if (!ownedLabel) {
+		for (const host of getReferenceForwardingHosts(el)) {
+			const hostId = getDOMValue(host.getAttrNode('id'));
+			ownedLabel =
+				(hostId &&
+					querySelectorAllInTree(host, 'label[for]').find(
+						label =>
+							getDOMValue(label.getAttrNode('for')) === hostId &&
+							getElementByIdInTree(label, hostId) === host,
+					)) ||
+				null;
+			if (ownedLabel) {
+				break;
+			}
 		}
 	}
 
@@ -866,6 +1049,28 @@ interface IgnoreFeaturesTable {
 	};
 }
 
+/**
+ * The grammar of a key of `ignoreFeatures`: the local name of an element (`dialog`), an attribute of an
+ * element (`input[list]`, `svg[xml:lang]`), or a family of attribute names of an element (`p[msg-*]`,
+ * {@link namePatternOf}). A `*` is only the end of a family, after a lowercase prefix that ends with `-`, as
+ * the spec data writes one (the `AttributeName` of `@markuplint/ml-spec`): no member of a family has an ASCII
+ * upper alpha, so a prefix with one would match nothing. The `schema.json` of the three rules holds the same
+ * pattern, which a spec compares with this one.
+ *
+ * A key names a feature, not a node, so it is not a selector: `nodeRules` turns a rule off for the
+ * nodes a selector picks, which cannot say "ignore the report of this one attribute on these
+ * elements". A key that looks like a selector (`input[type=text]`, `.foo`, `a b`) names no feature
+ * and would match nothing, so it is rejected instead of being silently ignored.
+ *
+ * @see https://github.com/markuplint/markuplint/issues/4706
+ */
+export const IGNORE_FEATURE_PATTERN =
+	'^[A-Za-z][A-Za-z0-9-]*(?:\\[(?:[a-z][a-z0-9-]*-\\*|(?![^\\]]*-\\*\\])[^\\s"\'>/=[\\]]+)\\])?$';
+
+// The pattern is the one of `schema.json`, which is a JSON Schema pattern: it has no flags, so the case is in the classes
+// oxlint-disable-next-line regexp/use-ignore-case
+const ignoreFeaturePattern = new RegExp(IGNORE_FEATURE_PATTERN);
+
 function parseIgnoreFeatures(features: readonly string[]): IgnoreFeaturesTable {
 	const elements = { exact: new Set<string>(), folded: new Set<string>() };
 	const attrs = { exact: new Map<string, string[]>(), folded: new Map<string, string[]>() };
@@ -878,6 +1083,11 @@ function parseIgnoreFeatures(features: readonly string[]): IgnoreFeaturesTable {
 		}
 	};
 	for (const feature of features) {
+		if (!ignoreFeaturePattern.test(feature)) {
+			throw new Error(
+				`"${feature}" of "ignoreFeatures" is not a feature: write the name of an element ("dialog"), an attribute of an element ("input[list]") or a family of attribute names of an element ("p[msg-*]"). It is not a selector`,
+			);
+		}
 		const open = feature.indexOf('[');
 		if (open === -1 || !feature.endsWith(']')) {
 			elements.exact.add(feature);
@@ -893,11 +1103,12 @@ function parseIgnoreFeatures(features: readonly string[]): IgnoreFeaturesTable {
 }
 
 /**
- * Creates the lookup of `ignoreFeatures`, whose keys are an element (`dialog`) or an attribute of
- * an element (`img[loading]`). The element part of a key is compared as the document compares tag
- * names (`tagNameCaseSensitive`), so `DIALOG` is not `<dialog>` in Svelte. The attribute part is
- * compared by the attribute that is checked (`MLAttr#isNamedBy`). An element key does not ignore
- * the attributes of the element.
+ * Creates the lookup of `ignoreFeatures`, whose keys are an element (`dialog`), an attribute of an
+ * element (`img[loading]`) or a family of attribute names of an element (`p[msg-*]`). The element part
+ * of a key is compared as the document compares tag names (`tagNameCaseSensitive`), so `DIALOG` is not
+ * `<dialog>` in Svelte. The attribute part is compared by the attribute that is checked
+ * (`MLAttr#isNamedBy`), and a family by its members ({@link matchesNamePattern}). An element key does not
+ * ignore the attributes of the element.
  *
  * The option of an element replaces the option of the rule for that element. The options of the
  * elements a `nodeRule` selects arrive as a copy for each element, so the table of an option is built
@@ -906,6 +1117,10 @@ function parseIgnoreFeatures(features: readonly string[]): IgnoreFeaturesTable {
  * @param tagNameCaseSensitive - `MLDocument#tagNameCaseSensitive`
  * @param ruleOption - `ignoreFeatures` of the rule
  * @returns The lookup for an element and for an attribute of an element
+ * @throws {Error} For a key outside {@link IGNORE_FEATURE_PATTERN}: from this function for a key of the
+ * rule, and from the lookup for a key of the option of an element, which is read when the element is
+ * met. A plain `Error`, so that `MLEngine` reports it as the error of the file, as it does for any
+ * non-fatal failure of a rule.
  */
 export function createIgnoreFeaturesLookup(
 	tagNameCaseSensitive: boolean,
@@ -932,7 +1147,13 @@ export function createIgnoreFeaturesLookup(
 		isAttrIgnored(elementOption, elementName, attr) {
 			const { exact, folded } = pick(elementOption).attrs;
 			const names = tagNameCaseSensitive ? exact.get(elementName) : folded.get(asciiLowerCase(elementName));
-			return names?.some(name => attr.isNamedBy(name)) ?? false;
+			// A key of a family of names (`p[msg-*]`) ignores every member of it
+			return (
+				names?.some(name => {
+					const prefix = namePatternOf({ name });
+					return prefix === null ? attr.isNamedBy(name) : matchesNamePattern(attr, prefix);
+				}) ?? false
+			);
 		},
 	};
 }

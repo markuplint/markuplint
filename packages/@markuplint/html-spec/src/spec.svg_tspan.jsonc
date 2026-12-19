@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/text.html#TextElement
+// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElement
 // https://www.w3.org/TR/svg-aam/#role-map-tspan
 {
 	"contentModel": {
@@ -19,11 +19,24 @@
 		]
 	},
 	"globalAttrs": {
-		"#HTMLGlobalAttrs": true,
 		"#GlobalEventAttrs": true,
 		"#ARIAAttrs": true,
 		"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
-		"#SVGCoreAttrs": ["id", "tabindex", "autofocus", "lang", "xml:space", "class", "style"],
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
 		"#SVGPresentationAttrs": [
 			"alignment-baseline",
 			"baseline-shift",
@@ -96,37 +109,39 @@
 		]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/text.html#TextElementXAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementXAttribute
 		"x": {
 			"type": "<text-coordinate>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextElementYAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementYAttribute
 		"y": {
 			"type": "<text-coordinate>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextElementDXAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementDXAttribute
 		"dx": {
 			"type": "<text-coordinate>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextElementDYAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementDYAttribute
 		"dy": {
 			"type": "<text-coordinate>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextElementRotateAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementRotateAttribute
 		"rotate": {
 			"type": "<list-of-numbers>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextElementTextLengthAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementTextLengthAttribute
+		// > A negative value is out of range, so the attribute is treated as its initial value
+		// @see https://w3c.github.io/svgwg/svg2-draft/text.html#TextElement
 		"textLength": {
-			"type": ["<svg-length>", "<percentage>"],
+			"type": "<non-negative-svg-length>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/text.html#TextElementLengthAdjustAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementLengthAdjustAttribute
 		"lengthAdjust": {
 			"type": {
 				"enum": ["spacing", "spacingAndGlyphs"],

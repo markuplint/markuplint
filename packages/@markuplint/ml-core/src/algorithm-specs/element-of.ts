@@ -29,3 +29,17 @@ export function elementOf(html: string, selector?: string, options?: CreateTestO
 	}
 	return first;
 }
+
+/**
+ * Makes the document of an element answer as a whole document (`MLDocument#isFragment` false). A document of the JSX
+ * parser is always a fragment, and a fragment may be completed by another file that holds an id
+ * (`hasElementOfUnknownId`) or offsets a heading: a spec of what a whole document decides by its markup, written in
+ * JSX for the values that only code knows (`id={x}`), reads its markup this way.
+ *
+ * @param el - An element of the document
+ * @returns The same element
+ */
+export function asWholeDocument<T extends MLElement<any, any>>(el: T): T {
+	Object.defineProperty(el.ownerMLDocument, 'isFragment', { value: false });
+	return el;
+}

@@ -514,3 +514,77 @@ describe('a template that Vue renders away', () => {
 		});
 	});
 });
+
+test('[require-parent-role-040] of two `role` attributes, the one that the element has is checked', async () => {
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	// In JSX, the later `role` is the role: a `listitem` whose parent is a `section`
+	expect(
+		(await mlRuleTest(rule, '<section><div role={x} role="listitem" /></section>', { parser })).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 30,
+			message: 'The "listitem" role requires an accessibility parent with one of the roles: "directory", "list"',
+			raw: 'listitem',
+		},
+	]);
+	// The role that code gives last is not known
+	expect(
+		(await mlRuleTest(rule, '<section><div role="listitem" role={x} /></section>', { parser })).violations,
+	).toStrictEqual([]);
+});
+
+test('[require-parent-role-041] an element that a component renders may own through aria-owns', async () => {
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	const pretenders = [
+		{
+			selector: 'List',
+			as: {
+				element: 'div',
+				contents: [
+					{
+						element: 'div',
+						attrs: [
+							{ name: 'role', value: 'list' },
+							{ name: 'aria-owns', value: 'i' },
+						],
+					},
+				],
+			},
+		},
+	] as const;
+	const code = '<><List /><div id="i" role="listitem">a</div></>';
+	expect((await mlRuleTest(rule, code, { parser, pretenders })).violations).toStrictEqual([]);
+
+	// Control: without the component the listitem has no list
+	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 29,
+			message: 'The "listitem" role requires an accessibility parent with one of the roles: "directory", "list"',
+			raw: 'listitem',
+		},
+	]);
+});
+
+test('[require-parent-role-042] an explicit menuitem role needs a menu or menubar parent, the menuitem element has one', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><div role="menuitem">a</div><menubar><menuitem role="menuitem">b</menuitem></menubar></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 17,
+			message:
+				'The "menuitem" role requires an accessibility parent with one of the roles: "menu", "menubar", "menu > group", "menubar > group"',
+			raw: 'menuitem',
+		},
+	]);
+});

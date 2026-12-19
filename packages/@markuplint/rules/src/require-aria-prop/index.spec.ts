@@ -173,3 +173,211 @@ test('[require-aria-prop-019] code that is not a literal may be the property', a
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test('[require-aria-prop-020] of two `role` attributes, the one that the element has is checked', async () => {
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	// The later `role` is the role in JSX: `button` requires no state
+	expect((await mlRuleTest(rule, '<div role="checkbox" role="button" />', { parser })).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div role="button" role="checkbox" />', { parser })).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require the "aria-checked" ARIA state on the "checkbox" role',
+			raw: '<div role="button" role="checkbox" />',
+		},
+	]);
+});
+
+test('[require-aria-prop-021] a property that a native attribute gives does not hide another that is missing', async () => {
+	const { violations } = await mlRuleTest(rule, '<input type="number" role="spinbutton" max="10" min="0">', {
+		ruleCommonSettings: { ariaVersion: '1.1' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require the "aria-valuenow" ARIA property on the "spinbutton" role',
+			raw: '<input type="number" role="spinbutton" max="10" min="0">',
+		},
+	]);
+});
+
+test.each([
+	[
+		'<div role="menuitemradio" tabindex="0">a</div>',
+		'1.2',
+		'Require the "aria-checked" ARIA state on the "menuitemradio" role',
+		'<div role="menuitemradio" tabindex="0">',
+	],
+	[
+		'<div role="menuitemcheckbox" tabindex="0">a</div>',
+		'1.1',
+		'Require the "aria-checked" ARIA state on the "menuitemcheckbox" role',
+		'<div role="menuitemcheckbox" tabindex="0">',
+	],
+])(
+	'[require-aria-prop-022] a subclass role requires what its superclass requires: %s (ARIA %s)',
+	async (code, version, message, raw) => {
+		const ariaVersion = version as '1.1' | '1.2';
+		expect((await mlRuleTest(rule, code, { ruleCommonSettings: { ariaVersion } })).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col: 1, message, raw },
+		]);
+	},
+);
+
+test('[require-aria-prop-023] a condition of the superclass goes with the property it requires', async () => {
+	expect((await mlRuleTest(rule, '<hr role="doc-pagebreak" aria-label="page 1">')).violations).toStrictEqual([]);
+});
+
+test('[require-aria-prop-024] a treeitem requires aria-selected in ARIA 1.2, as its superclass option does', async () => {
+	const { violations } = await mlRuleTest(rule, '<ul role="tree"><li role="treeitem" tabindex="0">a</li></ul>', {
+		ruleCommonSettings: { ariaVersion: '1.2' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 17,
+			message: 'Require the "aria-selected" ARIA state on the "treeitem" role',
+			raw: '<li role="treeitem" tabindex="0">',
+		},
+	]);
+});
+
+test('[require-aria-prop-025] a non-focusable separator requires no property in ARIA 1.1', async () => {
+	const { violations } = await mlRuleTest(rule, '<div role="separator"></div>', {
+		ruleCommonSettings: { ariaVersion: '1.1' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-aria-prop-026] a focusable separator requires aria-valuenow but not aria-valuemin / aria-valuemax in ARIA 1.1', async () => {
+	const { violations } = await mlRuleTest(rule, '<div role="separator" tabindex="0"></div>', {
+		ruleCommonSettings: { ariaVersion: '1.1' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require the "aria-valuenow" ARIA property on the "separator" role',
+			raw: '<div role="separator" tabindex="0">',
+		},
+	]);
+});
+
+test('[require-aria-prop-027] a focusable separator with aria-valuenow is valid in ARIA 1.1', async () => {
+	const { violations } = await mlRuleTest(rule, '<div role="separator" tabindex="0" aria-valuenow="5"></div>', {
+		ruleCommonSettings: { ariaVersion: '1.1' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-aria-prop-028] a button with role="separator" requires only aria-valuenow in ARIA 1.1 (button is interactive)', async () => {
+	const { violations } = await mlRuleTest(rule, '<button role="separator">Drag</button>', {
+		ruleCommonSettings: { ariaVersion: '1.1' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require the "aria-valuenow" ARIA property on the "separator" role',
+			raw: '<button role="separator">',
+		},
+	]);
+});
+
+test.each(['1.1', '1.3'] as const)(
+	'[require-aria-prop-029] a focusable hr, whose implicit role is separator, requires no property (ARIA %s)',
+	async version => {
+		const { violations } = await mlRuleTest(rule, '<hr tabindex="0">', {
+			ruleCommonSettings: { ariaVersion: version },
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test('[require-aria-prop-030] a command with no aria-expanded mapping does not stand for the aria-expanded of a combobox button', async () => {
+	expect(
+		(await mlRuleTest(rule, '<button role="combobox" commandfor="m" command="show-modal">x</button>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require the "aria-expanded" ARIA state on the "combobox" role',
+			raw: '<button role="combobox" commandfor="m" command="show-modal">',
+		},
+	]);
+});
+
+test('[require-aria-prop-031] a popover command stands for the aria-expanded of a combobox button', async () => {
+	expect(
+		(await mlRuleTest(rule, '<button role="combobox" commandfor="m" command="toggle-popover">x</button>'))
+			.violations,
+	).toStrictEqual([]);
+});
+
+test.each([
+	'<button role="combobox" commandfor="m" command={cmd}>x</button>',
+	'<button role="combobox" {...p} commandfor="m">x</button>',
+])(
+	'[require-aria-prop-032] a command known only at run time may stand for the aria-expanded of a combobox button: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html, { parser: { '.*': '@markuplint/jsx-parser' } })).violations).toStrictEqual(
+			[],
+		);
+	},
+);
+
+test('[require-aria-prop-033] a type known only at run time may make checked stand for the aria-checked of a switch', async () => {
+	expect(
+		(
+			await mlRuleTest(rule, '<input type={t} role="switch" checked />', {
+				parser: { '.*': '@markuplint/jsx-parser' },
+			})
+		).violations,
+	).toStrictEqual([]);
+});
+
+test('[require-aria-prop-034] defaultindeterminate, a proposal, gives the aria-checked of a menuitemcheckbox', async () => {
+	expect(
+		(await mlRuleTest(rule, '<input type="checkbox" role="menuitemcheckbox" defaultindeterminate>')).violations,
+	).toStrictEqual([]);
+});
+
+test('[require-aria-prop-035] defaultindeterminate gives no aria-checked to a role that takes no mixed', async () => {
+	expect(
+		(await mlRuleTest(rule, '<input type="checkbox" role="switch" defaultindeterminate>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require the "aria-checked" ARIA state on the "switch" role',
+			raw: '<input type="checkbox" role="switch" defaultindeterminate>',
+		},
+	]);
+});
+
+test('[require-aria-prop-036] an explicit menuitemcheckbox role asks for aria-checked, the element does not', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><menuitemcheckbox role="menuitemcheckbox">A</menuitemcheckbox><menuitemcheckbox>B</menuitemcheckbox><menuitemradio role="menuitemradio" aria-checked="true">C</menuitemradio></menubar></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 15,
+			message: 'Require the "aria-checked" ARIA state on the "menuitemcheckbox" role',
+			raw: '<menuitemcheckbox role="menuitemcheckbox">',
+		},
+	]);
+});

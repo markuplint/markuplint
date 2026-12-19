@@ -107,7 +107,15 @@ fs.writeFileSync(
 		definitions: {
 			AttributeName: {
 				type: 'string',
-				pattern: '^(?:(xml|xlink):)?[a-z][a-zA-Z0-9-]*$',
+				// A key ending with `-*` is a family of names (`msg-*`, as the HTML Standard writes `data-*`): every
+				// attribute whose name is the part before `*` followed by one character or more. Its prefix is lowercase,
+				// as no member of a family has an ASCII upper alpha. No namespaced family: `data-*` is in no namespace,
+				// and no source needs one. A family is never required, Boolean or named by `requiredEither` (those
+				// read a name as written: `require-attr`, `getBooleanAttrNames` of `@markuplint/ml-core`); the bundled
+				// data is held to it by `test/structure.spec.mjs` of `@markuplint/html-spec`, an extended spec is not.
+				pattern: '^(?:(?:xml|xlink):[a-z][a-zA-Z0-9-]*|[a-z][a-zA-Z0-9-]*|[a-z][a-z0-9-]*-\\*)$',
+				description:
+					"The name of the attribute, or, a lowercase prefix ending with `-*`, a family of names (`msg-*`): every attribute whose name is the part before `*` followed by one character or more, with no ASCII upper alpha and no `*`. An attribute that the data also has by its own name takes that entry, not the family's. A family is never required, Boolean or named by `requiredEither`.",
 			},
 			AttributeCondition: {
 				$ref: '#/definitions/Selectors',
@@ -196,6 +204,11 @@ fs.writeFileSync(
 						description:
 							'The name of another attribute of the same element whose value this attribute has to have, compared as ASCII case-insensitive strings: `xml:lang` of an HTML element has to have the value of `lang` (HTML Standard, "The lang and xml:lang attributes"). The presence of that attribute is the business of `condition`.',
 					},
+					clockValueNotGreaterThan: {
+						type: 'string',
+						description:
+							'The name of another attribute of the same element whose value this attribute\'s value must not be greater than, both read as SMIL clock values: `min` of an SVG animation element must not be greater than `max` (SMIL Animation, "The min and max attributes"). A value that is not a clock value (`media`, `indefinite`) or that its own type rejects is not compared.',
+					},
 					// Status-flag semantics are documented on `ElementSpec`/`Attribute` in ../src/types/index.ts.
 					deprecated: { type: 'boolean' },
 					// A deprecation that depends on the element (the value of the attribute or another attribute),
@@ -205,6 +218,27 @@ fs.writeFileSync(
 						allOf: [{ $ref: '#/definitions/Selectors' }],
 						description:
 							'Deprecated for the elements that one of the selectors matches, as the "obsolete but conforming" features of the HTML Standard are: they depend on the value of the attribute or on another attribute. `deprecated: true` is the unconditional one.',
+					},
+					// The keywords that a proposal adds to an attribute that is not experimental itself (`messages` of
+					// `rel` of `link`): the value, or a token of the value, that is one of them is experimental. Keywords,
+					// not selectors as `deprecatedWhen` has: the report names the keyword, and BCD's status of the keyword
+					// (keyed beneath the attribute, `html.elements.link.rel.preload`) decides once BCD has it
+					// (`@markuplint/html-spec`, `generator/bcd.ts`). Lowercase and without whitespace, as they are
+					// compared with the value folded to ASCII lowercase and looked up as BCD keys. An empty list is what the
+					// generator writes for an element on which BCD has shipped every keyword of a category's entry (the
+					// sources write one keyword or more: `test/structure.spec.mjs` of `@markuplint/html-spec`).
+					// `experimental: true` is the flag of the attribute itself.
+					experimentalValues: {
+						type: 'array',
+						items: { type: 'string', pattern: '^[^A-Z\\t\\n\\f\\r ]+$' },
+						description:
+							'The keywords that are experimental as the whole value of the attribute, compared ASCII case-insensitively (an enumerated attribute): the keywords that a proposal adds to an attribute that is not experimental itself. `experimental: true` is the flag of the attribute itself.',
+					},
+					experimentalTokens: {
+						type: 'array',
+						items: { type: 'string', pattern: '^[^A-Z\\t\\n\\f\\r ]+$' },
+						description:
+							'The keywords that are experimental as a token of the value, a set of tokens separated by ASCII whitespace, compared ASCII case-insensitively: the keywords that a proposal adds to an attribute that is not experimental itself. `experimental: true` is the flag of the attribute itself.',
 					},
 					// `const: true`: a flag is written when it holds, never as `false`.
 					// What the HTML Standard lists as non-conforming (obsolete.html §16.2), which `deprecated`
@@ -228,6 +262,8 @@ fs.writeFileSync(
 						items: {
 							type: 'string',
 						},
+						description:
+							'The other attributes, any of which satisfies the requirement of this one. An attribute of the list counts only where its own `condition` holds on the element (a condition that the markup does not decide counts).',
 					},
 					noUse: {
 						type: 'boolean',
@@ -237,6 +273,18 @@ fs.writeFileSync(
 					},
 					ineffective: {
 						$ref: '#/definitions/Selectors',
+						description:
+							"Selectors of the elements on which the attribute has no effect. A condition on the value of the attribute itself (`[dur~='media']`) does not hold for a value known only at run time, which the selector would read as written (`dur={media}`).",
+					},
+					inherited: {
+						type: 'boolean',
+						description:
+							'The CSS property that the attribute stands for is inherited: an element that leaves it out takes the value of its parent, so a value equal to the default value is not redundant.',
+					},
+					presentationAttribute: {
+						type: 'boolean',
+						description:
+							'The attribute is a presentation attribute of SVG: its value is parsed as a value of the CSS property of the same name, so it accepts the CSS-wide keywords (`inherit`, `initial`, `unset`, `revert`, `revert-layer`) besides what its type says.',
 					},
 					animatable: {
 						type: 'boolean',

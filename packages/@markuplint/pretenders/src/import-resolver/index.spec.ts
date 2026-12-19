@@ -515,6 +515,45 @@ import C from './A.svelte'
 		});
 	});
 
+	describe('Svelte: a `.then` that assigns the module to a variable', () => {
+		test('binds the variable as the default export', async () => {
+			const source = `<script>
+let Item
+import('./Item.svelte').then(m => { Item = m.default })
+</script>
+<Item />`;
+			const result = await analyzeImports('App.svelte', source);
+			expect(result!.bindings).toStrictEqual([
+				{ localName: 'Item', importedName: 'default', source: './Item.svelte', type: 'dynamic' },
+			]);
+		});
+
+		test('binds a variable of `$state`', async () => {
+			const source = `<script lang="ts">
+let Item = $state<typeof import('./Item.svelte').default | null>(null)
+import('./Item.svelte').then(m => { Item = m.default })
+</script>
+<Item />`;
+			const result = await analyzeImports('App.svelte', source);
+			expect(result!.bindings).toStrictEqual([
+				{ localName: 'Item', importedName: 'default', source: './Item.svelte', type: 'dynamic' },
+			]);
+		});
+
+		test('binds nothing by name for a variable that is assigned twice', async () => {
+			const source = `<script>
+let Item
+Item = Fallback
+import('./Item.svelte').then(m => { Item = m.default })
+</script>
+<Item />`;
+			const result = await analyzeImports('App.svelte', source);
+			expect(result!.bindings).toStrictEqual([
+				{ localName: '*', importedName: '*', source: './Item.svelte', type: 'dynamic' },
+			]);
+		});
+	});
+
 	describe('Astro', () => {
 		test('extracts imports from frontmatter', async () => {
 			const source = `---

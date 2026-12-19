@@ -184,7 +184,7 @@ test('[label-for-references-labelable-020] unresolved JSX pretender label is ski
 	// test pins that behavior against future changes to pretender resolution or the localName guard.
 	const { violations } = await mlRuleTest(
 		rule,
-		'<div><Label htmlFor="x">Label</Label><div id="x">not labelable</div></div>',
+		'<div><Label for="x">Label</Label><div id="x">not labelable</div></div>',
 		{
 			parser: { '.*': '@markuplint/jsx-parser' },
 		},
@@ -235,4 +235,167 @@ test('[label-for-references-labelable-024] the message is in Japanese with local
 			raw: 'x',
 		},
 	]);
+});
+
+test('[label-for-references-labelable-025] the element that a pretender declares is judged by what it is declared as', async () => {
+	const options = (element: string) => ({
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{
+				selector: 'Field',
+				as: { element: 'div', contents: [{ element, attrs: [{ name: 'id', value: 'x' }] }] },
+			},
+		],
+	});
+	const source = '<><Field /><label for="x">a</label></>';
+	expect((await mlRuleTest(rule, source, options('textarea'))).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, source, options('div'))).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 24,
+			message: 'The "for" attribute of the "label" element must reference a labelable element',
+			raw: 'x',
+		},
+	]);
+});
+
+test('[label-for-references-labelable-026] an input whose type is known only when it is rendered may be labelable', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(await mlRuleTest(rule, '<><input type={t} id="x" /><label for="x">a</label></>', jsx)).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<><input type="hidden" id="x" /><label for="x">a</label></>', jsx)).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 45,
+			message: 'The "for" attribute of the "label" element must reference a labelable element',
+			raw: 'x',
+		},
+	]);
+});
+
+test.each(['open', 'closed'])(
+	'[label-for-references-labelable-027] a reference to a host whose %s shadow root has a reference target is forwarded: not reported',
+	async mode => {
+		expect(
+			(
+				await mlRuleTest(
+					rule,
+					`<label for="n">a</label><x-a id="n"><template shadowrootmode="${mode}" shadowrootreferencetarget="i"><input id="i"></template></x-a>`,
+				)
+			).violations,
+		).toStrictEqual([]);
+	},
+);
+
+test('[label-for-references-labelable-028] a reference to a host whose shadow root has no reference target is still checked', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">a</label><x-a id="n"><template shadowrootmode="open"><input id="i"></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "for" attribute of the "label" element must reference a labelable element',
+			raw: 'n',
+		},
+	]);
+});
+
+test.each([
+	'<label for="n">a</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget=""><input id="i"></template></x-a>',
+	'<label for="n">a</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget><input id="i"></template></x-a>',
+	'<label for="n">a</label><x-a id="n"><template shadowrootreferencetarget="i"><input id="i"></template></x-a>',
+])(
+	'[label-for-references-labelable-029] a reference to a host is not forwarded when its reference target is empty or its template attaches no shadow root: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 13,
+				message: 'The "for" attribute of the "label" element must reference a labelable element',
+				raw: 'n',
+			},
+		]);
+	},
+);
+
+test('[label-for-references-labelable-030] a reference to a host is judged by the element that the reference target names', async () => {
+	// A reference target that is an element in the shadow root, but not a labelable one
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">a</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="d"><div id="d"></div></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "for" attribute of the "label" element must reference a labelable element',
+			raw: 'n',
+		},
+	]);
+	// A chain of reference targets ends at the labelable element
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">a</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="m"><x-b id="m"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i"></template></x-b></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});
+
+test('[label-for-references-labelable-031] a reference to a host whose reference target, or whose shadow root, is known only when it is rendered is not judged', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<><label for="n">a</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget={t}><input id="i" /></template></x-a></>',
+				config,
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<><label for="n">a</label><x-a id="n"><template shadowrootmode={m} shadowrootreferencetarget="i"><input id="i" /></template></x-a></>',
+				config,
+			)
+		).violations,
+	).toStrictEqual([]);
+	// The same markup with the mode written out is judged: the reference goes to the labelable input
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<><label for="n">a</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i" /></template></x-a></>',
+				config,
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<><label for="n">a</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget=""><input id="i" /></template></x-a></>',
+				config,
+			)
+		).violations.length,
+	).toBe(1);
 });

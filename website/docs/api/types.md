@@ -55,13 +55,16 @@ For example, determine the type to the [`allowAttrs`](/docs/rules/no-unknown-att
 | `HTTPEquivRefresh`             | `meta[content]` when `http-equiv=refresh`                 | [WHATWG](https://html.spec.whatwg.org/multipage/semantics.html#attr-meta-http-equiv-refresh)                       | ✅        |
 | `HTTPEquivContentType`         | `meta[content]` when `http-equiv=content-type`            | [WHATWG](https://html.spec.whatwg.org/multipage/semantics.html#attr-meta-http-equiv-content-type)                  | ✅        |
 | `ContentSecurityPolicy`        | `meta[content]` when `http-equiv=content-security-policy` | [W3C](https://www.w3.org/TR/CSP3/#framework-policy)                                                                | ✅        |
+| `RequiredCSP`                  | `iframe[csp]`                                             | [W3C](https://w3c.github.io/webappsec-cspee/#csp-attribute)                                                        | ✅        |
+| `ConnectionAllowlist`          | `iframe[connectionallowlist]`                             | [WICG](https://w3c.github.io/connection-allowlists/#connection-allowlist-attribute)                                | ✅        |
 | `ItemProp`                     | The `itemprop` attribute (as list)                        | [WHATWG](https://html.spec.whatwg.org/multipage/microdata.html#names:-the-itemprop-attribute)                      | ✅        |
 | `Srcset`                       | `img[srcset]` and more                                    | [WHATWG](https://html.spec.whatwg.org/multipage/images.html#srcset-attributes)                                     | ✅        |
 | `SourceSizeList`               | `img[sizes]` and more                                     | [WHATWG](https://html.spec.whatwg.org/multipage/images.html#sizes-attributes)                                      | ✅        |
+| `SourceSizeListWithoutAuto`    | `link[imagesizes]`                                        | [WHATWG](https://html.spec.whatwg.org/multipage/images.html#sizes-attributes)                                      | ✅        |
 | `IconSize`                     | `link[sizes]` (as list)                                   | [WHATWG](https://html.spec.whatwg.org/multipage/semantics.html#attr-link-sizes)                                    | ✅        |
 | `AutoComplete`                 | `input[autocomplete]` and more                            | [WHATWG](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-autocomplete)             | ✅        |
 | `Accept`                       | `input[accept]`                                           | [WHATWG](https://html.spec.whatwg.org/multipage/input.html#attr-input-accept)                                      | ✅        |
-| `SerializedPermissionsPolicy`  | `iframe[allow]`                                           | [W3C](https://w3c.github.io/webappsec-permissions-policy/#serialized-permissions-policy)                           | ✅        |
+| `SerializedPermissionsPolicy`  | `fencedframe[allow]`, `iframe[allow]`                     | [W3C](https://w3c.github.io/webappsec-permissions-policy/#serialized-permissions-policy)                           | ✅        |
 | `<css-declaration-list>`       | The `style` attribute                                     | [CSS](https://drafts.csswg.org/css-style-attr/#syntax)                                                             | ✅        |
 | `<class-list>`                 | The `class` attribute                                     | [SVG](https://www.w3.org/TR/SVG/styling.html#ClassAttribute)                                                       | ✅        |
 | `<svg-font-size>`              | Some attributes for SVG                                   | [CSS](https://drafts.csswg.org/css-fonts-5/#descdef-font-face-font-size)                                           | 🚧        |
@@ -70,28 +73,32 @@ For example, determine the type to the [`allowAttrs`](/docs/rules/no-unknown-att
 | `<'color-rendering'>`          | Some attributes for SVG                                   | [SVG](https://www.w3.org/TR/SVG11/painting.html#ColorRenderingProperty)                                            | 🚧        |
 | `<'enable-background'>`        | Some attributes for SVG                                   | [SVG](https://www.w3.org/TR/SVG11/filters.html#EnableBackgroundProperty)                                           | 🚧        |
 | `<list-of-svg-feature-string>` | Some attributes for SVG                                   | [SVG](https://www.w3.org/TR/SVG11/feature.html)                                                                    | 🚧        |
-| `<animatable-value>`           | Some attributes for SVG                                   | [SVG](https://svgwg.org/specs/animations/#FromAttribute)                                                           | 🚧        |
-| `<begin-value-list>`           | Some attributes for SVG                                   | [SVG](https://svgwg.org/specs/animations/#BeginValueListSyntax)                                                    | 🚧        |
-| `<end-value-list>`             | Some attributes for SVG                                   | [SVG](https://svgwg.org/specs/animations/#EndValueListSyntax)                                                      | 🚧        |
-| `<list-of-value>`              | Some attributes for SVG                                   | [SVG](https://svgwg.org/specs/animations/#ValuesAttribute)                                                         | 🚧        |
+| `<animatable-value>`           | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#FromAttribute)                                                 | 🚧        |
+| `<begin-value-list>`           | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)                                          | 🚧        |
+| `<end-value-list>`             | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#EndValueListSyntax)                                            | 🚧        |
+| `<list-of-value>`              | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#ValuesAttribute)                                               | 🚧        |
 | `<clock-value>`                | Some attributes for SVG                                   | [SMIL](https://www.w3.org/TR/2001/REC-smil-animation-20010904/#Timing-ClockValueSyntax)                            | 🚧        |
 | `<color-matrix>`               | Some attributes for SVG                                   | [W3C](https://drafts.csswg.org/filter-effects-1/#element-attrdef-fecolormatrix-values)                             | ✅        |
-| `<dasharray>`                  | Some attributes for SVG                                   | [SVG](https://svgwg.org/svg2-draft/painting.html#StrokeDasharrayProperty)                                          | ✅        |
-| `<key-points>`                 | Some attributes for SVG                                   | [SVG](https://svgwg.org/specs/animations/#KeyPointsAttribute)                                                      | ✅        |
-| `<key-splines>`                | Some attributes for SVG                                   | [SVG](https://svgwg.org/specs/animations/#KeyTimesAttribute)                                                       | ✅        |
-| `<key-times>`                  | Some attributes for SVG                                   | [SVG](https://svgwg.org/specs/animations/#KeyTimesAttribute)                                                       | ✅        |
-| `<system-language>`            | Some attributes for SVG                                   | [SVG](https://svgwg.org/svg2-draft/struct.html#SystemLanguageAttribute)                                            | ✅        |
+| `<dasharray>`                  | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDasharrayProperty)                                | ✅        |
+| `<key-points>`                 | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#KeyPointsAttribute)                                            | ✅        |
+| `<key-splines>`                | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#KeySplinesAttribute)                                           | ✅        |
+| `<key-times>`                  | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#KeyTimesAttribute)                                             | ✅        |
+| `<system-language>`            | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/svg2-draft/struct.html#SystemLanguageAttribute)                                  | ✅        |
 | `<origin>`                     | Some attributes for SVG                                   | [SMIL](https://www.w3.org/TR/2001/REC-smil-animation-20010904/#MotionOriginAttribute)                              | ✅        |
-| `<svg-path>`                   | Some attributes for SVG                                   | [SVG](https://svgwg.org/svg2-draft/paths.html#PathDataBNF)                                                         | 🚧        |
-| `<points>`                     | Some attributes for SVG                                   | [SVG](https://svgwg.org/svg2-draft/shapes.html#DataTypePoints)                                                     | ✅        |
-| `<preserve-aspect-ratio>`      | Some attributes for SVG                                   | [SVG](https://svgwg.org/svg2-draft/coords.html#PreserveAspectRatioAttribute)                                       | ✅        |
-| `<view-box>`                   | Some attributes for SVG                                   | [SVG](https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute)                                                   | ✅        |
-| `<rotate>`                     | Some attributes for SVG                                   | [SVG](https://svgwg.org/specs/animations/#RotateAttribute)                                                         | ✅        |
-| `<text-coordinate>`            | Some attributes for SVG                                   | [SVG](https://svgwg.org/svg2-draft/text.html#TSpanAttributes)                                                      | ✅        |
+| `<svg-path>`                   | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/svg2-draft/paths.html#PathDataBNF)                                               | 🚧        |
+| `<points>`                     | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/svg2-draft/shapes.html#DataTypePoints)                                           | ✅        |
+| `<preserve-aspect-ratio>`      | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/svg2-draft/coords.html#PreserveAspectRatioAttribute)                             | ✅        |
+| `<view-box>`                   | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute)                                         | ✅        |
+| `<rotate>`                     | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#RotateAttribute)                                               | ✅        |
+| `<text-coordinate>`            | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/svg2-draft/text.html#TSpanAttributes)                                            | ✅        |
 | `<list-of-lengths>`            | Some attributes for SVG                                   |                                                                                                                    | ✅        |
 | `<list-of-numbers>`            | Some attributes for SVG                                   |                                                                                                                    | ✅        |
 | `<list-of-percentages>`        | Some attributes for SVG                                   |                                                                                                                    | ✅        |
+| `<non-negative-number>`        | `pathLength` for SVG                                      | [SVG](https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute)                                       | ✅        |
+| `<non-negative-svg-length>`    | Some attributes for SVG that are 0 or more                | [SVG](https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)                                                      | ✅        |
 | `<number-optional-number>`     | Some attributes for SVG                                   |                                                                                                                    | ✅        |
+| `<svg-stroke-dasharray>`       | `stroke-dasharray` for SVG                                | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashing)                                          | ✅        |
+| `<svg-stroke-width>`           | `stroke-width` for SVG                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth)                                            | ✅        |
 
 In addition, you can use types **[CSSTree](https://github.com/csstree/csstree)** defined.
 
@@ -115,6 +122,7 @@ It also needs `<`, `>`, and `'`.
 - Specify a token type
 - Specify a separator either `space` of `comma`
 - Optionally, specify whether it requires uniqueness
+- Optionally, specify the keywords that must not be specified together (`conflicts`: each `keyword` must not be present when any keyword of its `with` is, and is the one reported; compared ASCII case-insensitively unless the list is case-sensitive)
 - Optionally, specify whether it is orderable
 - Optionally, specify whether it is case-sensitive
 - Optionally, specify whether it doesn't matter empty
@@ -226,14 +234,18 @@ interface List {
   allowEmpty?: boolean;
   ordered?: boolean;
   unique?: boolean;
+  conflicts?: { keyword: string; with: string[] }[];
   caseInsensitive?: boolean;
 }
 
 interface Enum {
   enum: string[];
   caseInsensitive?: boolean;
+  disallowToSurroundBySpaces?: boolean;
   invalidValueDefault?: string;
   missingValueDefault?: string;
+  provisionalDefaults?: boolean;
+  sameStates?: Record<string, string[]>;
 }
 
 interface Number {

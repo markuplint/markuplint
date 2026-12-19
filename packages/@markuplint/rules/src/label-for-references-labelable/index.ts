@@ -1,6 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { getElementByIdInTree } from '../helpers.js';
+import { getElementByIdInTree, resolveForwardedReference } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -54,13 +54,18 @@ export default createRule<boolean, null>({
 			if (!forAttr) return;
 			if (forAttr.isDynamicValue) return;
 
-			const target = getElementByIdInTree(el, forAttr.value, forAttr.isExpressionValue);
+			const target = getElementByIdInTree(el, forAttr.value);
 
 			// Existence is checked by `no-refer-to-non-existent-id`. If the ID does not resolve
 			// here, leave that diagnostic to the dedicated rule and stay silent.
 			if (!target) return;
 
-			if (!target.matches(LABELABLE_SELECTOR)) {
+			// A shadow root with a reference target forwards the reference to an element in it: that element is the one whose
+			// kind matters, and where the markup does not tell it there is nothing to report
+			const resolved = resolveForwardedReference(target);
+			if (!resolved) return;
+
+			if (!resolved.mayMatch(LABELABLE_SELECTOR)) {
 				report({
 					scope: forAttr,
 					line: forAttr.valueNode?.startLine,

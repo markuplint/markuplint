@@ -1,17 +1,67 @@
-// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
+// https://whatpr.org/html/12011/interactive-elements.html#the-menuitem-element
 {
-	"obsolete": true,
+	// @see https://github.com/whatwg/html/issues/11729
+	// @see https://github.com/whatwg/html/pull/12011
+	// Experimental for the reason given in `spec.menubar.jsonc`: the pull request is the only definition of the menu elements.
+	"experimental": true,
 	"contentModel": {
-		"contents": true
+		"contents": [
+			{
+				// @see https://whatpr.org/html/12011/interactive-elements.html#the-menuitem-element
+				// > Zero or more div elements or phrasing content, except there must be no descendant that is a datalist element, an object element, interactive content, or an element with the tabindex attribute specified.
+				"zeroOrMore": [
+					"div:not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))",
+					":model(phrasing):not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))"
+				]
+			}
+		]
 	},
 	"globalAttrs": {
 		"#HTMLGlobalAttrs": true,
 		"#GlobalEventAttrs": true,
 		"#ARIAAttrs": true
 	},
-	"attributes": {},
+	"attributes": {
+		// @see https://whatpr.org/html/12011/popover.html#attr-command
+		// The `command` and `commandfor` attributes are shared with `button` (the keyword table is that of `button/command,menuitem/command`),
+		// without the keywords of Declarative Overscroll Actions, which are the proposal of `button`.
+		// @see https://whatpr.org/html/12011/interactive-elements.html#the-menuitem-element
+		// > The command and commandfor attributes must not be specified on a menuitem element that is a child of a submenu element.
+		"command": {
+			"condition": ":not(submenu > :scope)",
+			"experimental": true,
+			"type": [
+				{
+					"enum": ["toggle-popover", "show-popover", "hide-popover", "close", "request-close", "show-modal"],
+					"invalidValueDefault": "unknown",
+					"missingValueDefault": "unknown"
+				},
+				"ValidCustomCommand"
+			]
+		},
+		// @see https://whatpr.org/html/12011/popover.html#attr-commandfor
+		"commandfor": {
+			"condition": ":not(submenu > :scope)",
+			"experimental": true,
+			"type": "DOMID"
+		},
+		// @see https://whatpr.org/html/12011/interactive-elements.html#attr-menuitem-disabled
+		// > The disabled content attribute is a boolean attribute.
+		// The pull request defines `disabled` once for the three item elements and `defaultchecked` once for the two checkable ones.
+		"disabled": {
+			"type": "Boolean",
+			"experimental": true
+		}
+	},
+	// @see https://whatpr.org/html/12011/interactive-elements.html#the-menuitem-element
+	// The Open UI explainer says the element provides the implicit role; html-aria#el-menuitem and html-aam#el-menuitem that the draft
+	// points at are placeholders (w3c/aria#2782 is open), so no other role is refused (report less).
 	"aria": {
+		"implicitRole": "menuitem",
 		"permittedRoles": true,
-		"implicitRole": false
+		"properties": {
+			"global": true,
+			"role": "menuitem"
+		}
 	}
 }

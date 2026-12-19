@@ -159,6 +159,185 @@ test('[no-skipped-heading-level-009] Descending then ascending fires only on the
 	]);
 });
 
+test('[no-skipped-heading-level-018] headingoffset that skips a computed level is reported', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<h1>Title</h1><section headingoffset="2"><h1>Section</h1></section>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 42,
+			message: 'Heading levels must not be skipped',
+			raw: '<h1>',
+		},
+	]);
+});
+
+test('[no-skipped-heading-level-019] own headingoffset that fills the step is not reported', async () => {
+	const { violations } = await mlRuleTest(rule, '<h1 headingoffset="1">Title</h1><h3>Section</h3>');
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-skipped-heading-level-020] without headingreset an outer offset that skips is reported', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<h1>a</h1><div headingoffset="3"><section><h2>b</h2></section></div>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 43,
+			message: 'Heading levels must not be skipped',
+			raw: '<h2>',
+		},
+	]);
+});
+
+test('[no-skipped-heading-level-021] headingreset stops an outer offset from causing a skip', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<h1>a</h1><div headingoffset="3"><section headingreset><h2>b</h2></section></div>',
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-skipped-heading-level-022] headingoffset inside a declarative shadow root is used in that tree', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<div><template shadowrootmode="open"><h1>a</h1><section headingoffset="2"><h1>b</h1></section></template></div>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 75,
+			message: 'Heading levels must not be skipped',
+			raw: '<h1>',
+		},
+	]);
+});
+
+test('[no-skipped-heading-level-023] aria-level does not change the compared level', async () => {
+	const { violations } = await mlRuleTest(rule, '<h1>a</h1><h3 aria-level="2">b</h3>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 11,
+			message: 'Heading levels must not be skipped',
+			raw: '<h3 aria-level="2">',
+		},
+	]);
+});
+
+describe('a heading offset that is known only at run time', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+
+	test('[no-skipped-heading-level-024] a heading after one whose level is not known is not reported', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <><h1>a</h1><section headingoffset={n}><h2>b</h2></section><h4>c</h4></>;',
+			jsx,
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-skipped-heading-level-025] a skip that holds for every offset is reported', async () => {
+		// The `h3` is of level 3 or more whatever `n` is, and it follows a heading of level 1
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <><h1>a</h1><section headingoffset={n}><h3>b</h3></section></>;',
+			jsx,
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 56,
+				message: 'Heading levels must not be skipped',
+				raw: '<h3>',
+			},
+		]);
+	});
+
+	test('[no-skipped-heading-level-026] a dynamic offset on the heading itself', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <><h1>a</h1><h2 headingoffset={n}>b</h2><h4>c</h4></>;',
+			jsx,
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-skipped-heading-level-027] a dynamic headingreset gives the levels with and without the reset', async () => {
+		// The `h2` is of level 2 or 3, so the `h5` after it skips a level either way
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <><h1>a</h1><section headingoffset="1"><div headingreset={c}><h2>b</h2></div></section><h5>c</h5></>;',
+			jsx,
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 104,
+				message: 'Heading levels must not be skipped',
+				raw: '<h5>',
+			},
+		]);
+	});
+
+	test('[no-skipped-heading-level-028] an offset written as a literal is known', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <><h1>a</h1><section headingoffset={1}><h1>b</h1></section><div headingreset={true}><h2>c</h2></div><div headingreset={false}><h4>d</h4></div></>;',
+			jsx,
+		);
+		// The `h1` in `headingoffset={1}` is of level 2, and the `h2` under the reset of level 2; `headingreset={false}`
+		// is not output, so the `h4` is of level 4 after a heading of level 2
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 143,
+				message: 'Heading levels must not be skipped',
+				raw: '<h4>',
+			},
+		]);
+	});
+
+	test('[no-skipped-heading-level-029] the highest level that a dynamic headingreset may give is the heading lead', async () => {
+		// The `h2` is of level 2 or 3, so the `h4` after it may follow a heading of level 3
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <><h1>a</h1><section headingoffset="1"><div headingreset={c}><h2>b</h2></div></section><h4>c</h4></>;',
+			jsx,
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-skipped-heading-level-030] a dynamic headingoffset of Svelte', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<h1>a</h1><section headingoffset={n}><h2>b</h2></section><h4>c</h4>',
+			{ parser: { '.*': '@markuplint/svelte-parser' } },
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-skipped-heading-level-031] a dynamic headingoffset of Vue', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<template><h1>a</h1><section :headingoffset="n"><h2>b</h2></section><h4>c</h4></template>',
+			{ parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } },
+		);
+		expect(violations).toStrictEqual([]);
+	});
+});
+
 describe('Markdown parser', () => {
 	test('[no-skipped-heading-level-010] HTML headings in Markdown: h1 then h3 skips h2', async () => {
 		const { violations } = await mlRuleTest(rule, '<h1>Heading 1</h1>\n\n<h3>Heading 3</h3>\n', {
@@ -291,6 +470,148 @@ describe('MDX parser', () => {
 				col: 1,
 				message: 'Heading levels must not be skipped',
 				raw: '### Heading 3',
+			},
+		]);
+	});
+});
+
+describe('an offset that the markup does not tell', () => {
+	test('[no-skipped-heading-level-032] two headings under the same spread attribute skip a level whatever it gives', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <section {...p}><h1>a</h1><h3>b</h3></section>;',
+			{ parser: { '.*': '@markuplint/jsx-parser' } },
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 43,
+				message: 'Heading levels must not be skipped',
+				raw: '<h3>',
+			},
+		]);
+	});
+
+	test('[no-skipped-heading-level-033] a heading under a spread attribute that may set headingreset is not reported in a fragment, as the heading before it has the offset of the usage site', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <><h1>a</h1><section {...p}><h3>b</h3></section></>;',
+			{
+				parser: { '.*': '@markuplint/jsx-parser' },
+			},
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-skipped-heading-level-034] a heading after one under a spread attribute is not reported', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <><section {...p}><h1>a</h1></section><h4>b</h4></>;',
+			{ parser: { '.*': '@markuplint/jsx-parser' } },
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-skipped-heading-level-035] two headings under the same component that no pretender resolved skip a level', async () => {
+		const { violations } = await mlRuleTest(rule, 'const A = () => <Section><h1>a</h1><h3>b</h3></Section>;', {
+			parser: { '.*': '@markuplint/jsx-parser' },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 36,
+				message: 'Heading levels must not be skipped',
+				raw: '<h3>',
+			},
+		]);
+	});
+
+	test('[no-skipped-heading-level-036] two headings of a fragment skip a level whatever the usage site gives', async () => {
+		const { violations } = await mlRuleTest(rule, 'const A = () => <><h1>a</h1><h3>b</h3></>;', {
+			parser: { '.*': '@markuplint/jsx-parser' },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 29,
+				message: 'Heading levels must not be skipped',
+				raw: '<h3>',
+			},
+		]);
+	});
+
+	test('[no-skipped-heading-level-037] two headings under the same dynamic offset skip a level', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'const A = () => <section headingoffset={n}><h1>a</h1><h3>b</h3></section>;',
+			{ parser: { '.*': '@markuplint/jsx-parser' } },
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 54,
+				message: 'Heading levels must not be skipped',
+				raw: '<h3>',
+			},
+		]);
+	});
+
+	test('[no-skipped-heading-level-038] two headings under the same spread attribute of a document skip a level', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<!doctype html><html><body><section x-bind="o"><h1>a</h1><h3>b</h3></section></body></html>',
+			{ parser: { '.*': '@markuplint/alpine-parser' }, specs: { '.*': '@markuplint/alpine-spec' } },
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 58,
+				message: 'Heading levels must not be skipped',
+				raw: '<h3>',
+			},
+		]);
+	});
+
+	test('[no-skipped-heading-level-039] a heading after one under a spread attribute of a document is not reported', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<!doctype html><html><body><h1>a</h1><section x-bind="o"><h2>b</h2></section><h4>c</h4></body></html>',
+			{ parser: { '.*': '@markuplint/alpine-parser' }, specs: { '.*': '@markuplint/alpine-spec' } },
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-skipped-heading-level-040] a heading under a spread attribute of a document is of level 3 or more', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<!doctype html><html><body><h1>a</h1><section x-bind="o"><h3>b</h3></section></body></html>',
+			{ parser: { '.*': '@markuplint/alpine-parser' }, specs: { '.*': '@markuplint/alpine-spec' } },
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 58,
+				message: 'Heading levels must not be skipped',
+				raw: '<h3>',
+			},
+		]);
+	});
+
+	test('[no-skipped-heading-level-041] two headings in the content of a template skip a level whatever the place of the template gives', async () => {
+		const { violations } = await mlRuleTest(rule, '<template><h1>a</h1><h3>b</h3></template>');
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 21,
+				message: 'Heading levels must not be skipped',
+				raw: '<h3>',
 			},
 		]);
 	});

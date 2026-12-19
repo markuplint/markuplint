@@ -6,13 +6,15 @@ import type { Attribute } from '@markuplint/ml-spec';
 import { isConditionalAttributeTypeArray } from '@markuplint/ml-spec';
 import { check, getCandidate } from '@markuplint/types';
 
-import { attrMatches, conditionDependsOnDynamicAttr, findAttrSpec, namespaceKeyOf } from './helpers.js';
+import { attrMatchState, findAttrSpec, namePatternOf, namespaceKeyOf } from './helpers.js';
 
 /**
  * Attribute namespaces that are exempt from spec-based name/eligibility
  * checking regardless of what `attrSpecs` says: `data-*` and `adapt-*` are
  * any-type by definition, and ARIA (`aria-*` / `role`) is validated by the
- * dedicated ARIA rules, not here.
+ * dedicated ARIA rules, not here. A family of names that the spec data defines
+ * (`msg-*`) is an entry with a key ending with `-*` instead (`findAttrSpec`), so
+ * that its flags and type apply to every member.
  */
 const EXEMPT_NAME_PATTERN = /^(?:data-.+|adapt-.+|aria-.+|role)$/;
 
@@ -20,9 +22,12 @@ const EXEMPT_NAME_PATTERN = /^(?:data-.+|adapt-.+|aria-.+|role)$/;
  * Result of resolving whether an attribute name is known to the spec and,
  * if so, whether it currently applies. Shared by `no-unknown-attr` (acts on
  * `unknown`), `no-disallowed-attr` (acts on `no-use`/
- * `condition-not-met`), and `no-invalid-attr-value` (acts on `ok`, using the
- * resolved `spec.type` for value-checking). Splitting this into one function
- * keeps the three rules' notion of "what the spec says about this name" in
+ * `condition-not-met`), and `no-invalid-attr-value` (acts on `ok` and `condition-unknown`, using the
+ * resolved `spec.type` for value-checking). `condition-unknown` is a condition that the markup does not decide
+ * (a value known only when it is rendered, an attribute that a spread attribute may set): the attribute is not
+ * known to be disallowed, and its value is checked against the type that the spec gives it, as it is for an
+ * attribute that applies: a value that the type rejects is wrong whether the attribute applies or not. Splitting this
+ * into one function keeps the three rules' notion of "what the spec says about this name" in
  * sync without re-deriving it three times.
  */
 export type AttrEligibility =
@@ -30,6 +35,7 @@ export type AttrEligibility =
 	| { readonly status: 'unknown'; readonly candidate: string | undefined }
 	| { readonly status: 'no-use' }
 	| { readonly status: 'condition-not-met' }
+	| { readonly status: 'condition-unknown'; readonly spec: Attribute }
 	| { readonly status: 'ok'; readonly spec: Attribute };
 
 /**
@@ -40,7 +46,8 @@ export type AttrEligibility =
  *
  * Whether a spelling is the name of a spec is up to the attribute, and the DOM decides it
  * (`MLAttr#isNamedBy`): `viewbox` is `viewBox` where the HTML parser reads it, and is not where
- * code sets the name. Ask with the attribute (`attr`); without it, `name` is a name of the spec
+ * code sets the name. Ask with the attribute (`attr`), which also finds the family of names it is a
+ * member of (`msg-*`: `findAttrSpec` of `./helpers.ts`); without it, `name` is a name of the spec
  * and is looked up as written, which is what a rule does for the native attribute of an ARIA one.
  *
  * @param name - The attribute name (a name of the spec when `attr` is not given)
@@ -64,9 +71,10 @@ export function resolveAttrEligibility<T extends RuleConfigValue, O extends Plai
 	let spec = attr ? findAttrSpec(attrSpecs, attr) : attrSpecs.find(s => s.name === name);
 
 	if (!spec) {
+		// The key of a family of names (`msg-*`) is no name to suggest
 		const candidate = getCandidate(
 			name,
-			attrSpecs.map(s => s.name),
+			attrSpecs.filter(s => namePatternOf(s) === null).map(s => s.name),
 		);
 		return { status: 'unknown', candidate };
 	}
@@ -84,13 +92,14 @@ export function resolveAttrEligibility<T extends RuleConfigValue, O extends Plai
 		spec = { ...spec, type: combineMatchedConditionalTypes(matched) };
 	}
 
-	if (
-		spec.condition != null &&
-		!node.hasSpreadAttr &&
-		!conditionDependsOnDynamicAttr(node, spec.condition) &&
-		!attrMatches(node, spec.condition)
-	) {
-		return { status: 'condition-not-met' };
+	if (spec.condition != null) {
+		const state = attrMatchState(node, spec.condition);
+		if (state === 'unmatched') {
+			return { status: 'condition-not-met' };
+		}
+		if (state === 'unknown') {
+			return { status: 'condition-unknown', spec };
+		}
 	}
 
 	return { status: 'ok', spec };
@@ -136,9 +145,17 @@ type PlainEnum = {
 	readonly caseInsensitive?: boolean;
 	readonly disallowToSurroundBySpaces?: boolean;
 	readonly invalidValueDefault?: string;
+	readonly missingValueDefault?: string;
+	readonly provisionalDefaults?: boolean;
 };
 
-function isPlainEnum(type: Attribute['type']): type is PlainEnum {
+/**
+ * Whether the type of an attribute is a list of keywords, which is the only type that has a state per keyword.
+ *
+ * @param type - The type of an attribute
+ * @returns `true` when the type is an enum with at least one keyword
+ */
+export function isPlainEnum(type: Attribute['type']): type is PlainEnum {
 	if (typeof type === 'string' || Array.isArray(type)) {
 		return false;
 	}
@@ -146,7 +163,7 @@ function isPlainEnum(type: Attribute['type']): type is PlainEnum {
 }
 
 /**
- * `invalidValueDefault` is not carried over: a fallback of one set may be a
+ * `invalidValueDefault`, `missingValueDefault` and `provisionalDefaults` are not carried over: a fallback of one set may be a
  * value another set forbids. A case-sensitive spelling is kept when an earlier
  * entry only has another case. Case and surrounding spaces follow the stricter
  * side, because the value has to satisfy every entry.

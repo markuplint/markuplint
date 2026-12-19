@@ -4,7 +4,7 @@ import { describe, test, expect } from 'vitest';
 
 import { elementOf } from '../element-of.js';
 
-import { getARIA } from '@markuplint/ml-spec';
+import { getARIA, getUnknownARIAConditions } from '@markuplint/ml-spec';
 
 function a(html: string, version: '1.1' | '1.2' | '1.3', selector?: string) {
 	const el = elementOf(html, selector);
@@ -76,5 +76,23 @@ describe('getARIA — optimizePermittedRoles on conditions (#3724)', () => {
 		// div base permittedRoles is true (any role allowed)
 		const aria = a('<div></div>', '1.2');
 		expect(aria?.permittedRoles).toBe(true);
+	});
+});
+
+async function jsx(html: string) {
+	return elementOf(html, undefined, { parser: (await import('@markuplint/jsx-parser')).parser });
+}
+
+describe('getUnknownARIAConditions', () => {
+	test('a condition that gives properties alone does not make the role unknown', async () => {
+		// The value of `command` is known only at run time (`command={cmd}`)
+		const el = await jsx('<button commandfor="m" command={cmd}></button>');
+		expect(getUnknownARIAConditions(specs, el)).toStrictEqual([]);
+	});
+
+	test('a condition that gives a role does', async () => {
+		// The value of `type` is known only at run time (`type={t}`)
+		const el = await jsx('<input type={t} />');
+		expect(getUnknownARIAConditions(specs, el)).toContain("[type='checkbox' i]");
 	});
 });

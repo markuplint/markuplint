@@ -2,7 +2,6 @@ import type { Element } from '@markuplint/ml-core';
 
 import { createRule } from '@markuplint/ml-core';
 import { getSelectDisplaySize } from '@markuplint/ml-spec';
-import { decodeEntities } from '@markuplint/shared';
 
 import meta from './meta.js';
 
@@ -126,7 +125,7 @@ function displaySize(
  *
  * Following the algorithm literally, an `option` found while descending is
  * appended and its subtree is skipped; so are the subtrees of a nested `select`,
- * `hr` or `datalist`, and of an `optgroup` that has an `optgroup` ancestor below
+ * `hr`, `datalist` or `selectedcontent`, and of an `optgroup` that has an `optgroup` ancestor below
  * the select. Any other element, such as the wrapper that a customizable select
  * allows, is looked through.
  *
@@ -147,7 +146,8 @@ function firstOption(
 			}
 			case 'select':
 			case 'hr':
-			case 'datalist': {
+			case 'datalist':
+			case 'selectedcontent': {
 				continue;
 			}
 			case 'optgroup': {
@@ -208,8 +208,8 @@ function htmlAwareTextContent(
 	let text = '';
 	for (const child of element.childNodes) {
 		if (child.is(child.TEXT_NODE)) {
-			// The node holds the source text; a character reference such as `&#32;` has to be decoded first.
-			text += decodeEntities(child.textContent ?? '');
+			// The data of the node, with the character references (`&#32;`) decoded
+			text += child.textContent ?? '';
 		} else if (child.is(child.ELEMENT_NODE)) {
 			const inner = htmlAwareTextContent(child);
 			if (inner === null) {

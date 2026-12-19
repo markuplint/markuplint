@@ -12,6 +12,8 @@ Per [HTML Living Standard §4.10.4 (the label element)](https://html.spec.whatwg
 
 This rule enforces both branches. `for` referencing a non-labelable element is reported by [`label-for-references-labelable`](../label-for-references-labelable/); missing target IDs are reported by [`no-refer-to-non-existent-id`](../no-refer-to-non-existent-id/). The a11y heuristic that every label associates with a control is handled by [`label-has-control`](../label-has-control/).
 
+When `for` references a host whose declarative shadow root has a `shadowrootreferencetarget` ([whatwg/html#10995](https://github.com/whatwg/html/pull/10995), a proposal), the labeled control is the element that the reference resolves to; where the markup does not tell it, the rule does not report.
+
 ❌ Examples of **incorrect** code for this rule
 
 ```html

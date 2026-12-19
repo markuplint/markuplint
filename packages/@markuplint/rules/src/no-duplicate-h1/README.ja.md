@@ -1,10 +1,12 @@
 ---
-description: ドキュメント内にh1要素が複数あれば警告します。
+description: ドキュメント内にレベル1の見出しが複数あれば警告します。
 ---
 
 # `no-duplicate-h1`
 
-ドキュメント内にh1要素が複数あれば警告します。
+ツリー内にレベル1の見出しが複数あれば警告します。
+
+レベル1の見出しとは、アクセシビリティの見出しレベルが`1`である要素、[HTMLの計算された見出しレベル](https://momdo.github.io/html/sections.html#get-an-element%27s-computed-heading-level)が`1`である要素、またはHTMLのアルゴリズムからは見えないpretenderの`h1`です。[`require-h1`](/docs/rules/require-h1)と同じ契約です。アクセシビリティの見出しレベルが`1`でなく（明示の`aria-level`）、`headingoffset`や`headingreset`がマークアップから分からない（実行時にしか分からないフレームワークの`headingoffset={n}`、`headingreset={cond}`や、スプレッド属性やどのプリテンダーにも解決されなかったコンポーネントが与えるかもしれないもの）ためにHTMLの計算された見出しレベルが`1`かもしれないだけの見出しは、2つ目として数えません。ルールをドキュメントフラグメントに適用するとき（`in-document-fragment`）、フラグメントはそれだけで1つのドキュメントとして読み、使用側の offset は考慮しません。
 
 <!-- textlint-disable ja-technical-writing/sentence-length -->
 
@@ -12,7 +14,7 @@ description: ドキュメント内にh1要素が複数あれば警告します�
 
 <!-- textlint-enable ja-technical-writing/sentence-length -->
 
-`h1`要素はツリーごとに数えます。`template`要素の内容と宣言的シャドウルートは独立したツリーで、どこに挿入されるかはマークアップからはわからないため、その中の`h1`は、ドキュメントの`h1`の重複にはなりません。ReactとVueでは、ディレクティブのない`template`要素の子要素はドキュメントのツリーにあります。
+レベル1の見出しはツリーごとに数えます。`template`要素の内容と宣言的シャドウルートは独立したツリーで、どこに挿入されるかはマークアップからはわからないため、その中の見出しはドキュメントの見出しの重複にはなりません。ReactとVueでは、ディレクティブのない`template`要素の子要素はドキュメントのツリーにあります。
 
 旧`required-h1`ルールから、[`require-h1`](/docs/rules/require-h1)とともに分割されました。
 
@@ -27,6 +29,15 @@ description: ドキュメント内にh1要素が複数あれば警告します�
     <main>
       <h1>another heading</h1>
     </main>
+  </body>
+</html>
+```
+
+```html
+<html>
+  <body>
+    <h1>heading</h1>
+    <div role="heading" aria-level="1">another</div>
   </body>
 </html>
 ```

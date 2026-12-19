@@ -1,0 +1,140 @@
+// https://www.w3.org/TR/SVG11/text.html#AlternateGlyphDefinitions
+{
+	// https://w3c.github.io/svgwg/svg2-draft/changes.html#text
+	//
+	// > Removed the ‘altGlyph’, ‘altGlyphDef’, ‘altGlyphItem’ and ‘glyphRef’ elements.
+	"obsolete": true,
+	"contentModel": {
+		"contents": true
+	},
+	"globalAttrs": {
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true,
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"xml:base",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
+		"#SVGPresentationAttrs": [
+			"alignment-baseline",
+			"baseline-shift",
+			"clip",
+			"clip-path",
+			"clip-rule",
+			"color",
+			"color-interpolation",
+			"color-interpolation-filters",
+			"color-profile",
+			"color-rendering",
+			"cursor",
+			"direction",
+			"display",
+			"dominant-baseline",
+			"enable-background",
+			"fill",
+			"fill-opacity",
+			"fill-rule",
+			"filter",
+			"flood-color",
+			"flood-opacity",
+			"font",
+			"font-family",
+			"font-size",
+			"font-size-adjust",
+			"font-stretch",
+			"font-style",
+			"font-variant",
+			"font-weight",
+			"glyph-orientation-horizontal",
+			"glyph-orientation-vertical",
+			"image-rendering",
+			"isolation",
+			"kerning",
+			"letter-spacing",
+			"lighting-color",
+			"marker",
+			"marker-end",
+			"marker-mid",
+			"marker-start",
+			"mask",
+			"mask-type",
+			"opacity",
+			"overflow",
+			"paint-order",
+			"pointer-events",
+			"shape-rendering",
+			"stop-color",
+			"stop-opacity",
+			"stroke",
+			"stroke-dasharray",
+			"stroke-dashoffset",
+			"stroke-linecap",
+			"stroke-linejoin",
+			"stroke-miterlimit",
+			"stroke-opacity",
+			"stroke-width",
+			"text-anchor",
+			"text-decoration",
+			"text-overflow",
+			"text-rendering",
+			"transform",
+			"transform-origin",
+			"unicode-bidi",
+			"vector-effect",
+			"visibility",
+			"white-space",
+			"word-spacing",
+			"writing-mode"
+		],
+		"#XLinkAttrs": [
+			"xlink:href",
+			"xlink:title",
+			"xlink:type",
+			"xlink:role",
+			"xlink:arcrole",
+			"xlink:show",
+			"xlink:actuate"
+		]
+	},
+	"attributes": {
+		// https://www.w3.org/TR/SVG11/text.html#AlternateGlyphDefinitions
+		"x": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/text.html#AlternateGlyphDefinitions
+		"y": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/text.html#AlternateGlyphDefinitions
+		"dx": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/text.html#AlternateGlyphDefinitions
+		"dy": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/text.html#AlternateGlyphDefinitions
+		"glyphRef": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/SVG11/text.html#AlternateGlyphDefinitions
+		"format": {
+			"type": "Any"
+		}
+	},
+	"aria": {
+		"permittedRoles": true,
+		"implicitRole": false
+	}
+}

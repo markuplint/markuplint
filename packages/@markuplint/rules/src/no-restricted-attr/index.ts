@@ -48,6 +48,10 @@ export default createRule<boolean, Option>({
 		const lookupDisallowed = createNameOptionLookup<AttributeType | Pattern | 'Any'>('Any');
 
 		await document.walkOn('Attr', attr => {
+			// A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
+			if (attr.mayBeConsumed) {
+				return;
+			}
 			if (attr.isDirective) {
 				return;
 			}

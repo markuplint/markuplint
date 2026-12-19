@@ -14,6 +14,22 @@
 		"#HTMLLinkAndFetchingAttrs": ["href", "target", "download", "ping", "rel", "hreflang", "type", "referrerpolicy"]
 	},
 	"attributes": {
+		// A hint about how the new top-level traversable that following the hyperlink opens is presented (a split view or a popup).
+		// The proposal is open and its names may change; #5011 follows it (`UPSTREAM_TRACKING` of
+		// `scripts/spec-citations/upstream.ts`). The value is a "valid window features list", whose grammar is not a type
+		// until the proposal settles (#5011 item 3). Experimental while BCD lacks it.
+		// `[href]`: the draft requires the attribute to be omitted without `href`. `ineffective`: the features apply only
+		// when the link opens a new top-level traversable, which `_self`, `_parent` and `_top` never do. A link with no
+		// `target` is not ineffective, because `<base target>` or the features themselves may give a new context.
+		// https://github.com/whatwg/html/pull/13245
+		// https://github.com/whatwg/html/issues/13153
+		// https://github.com/mfreed7/split-tabs
+		"windowfeatures": {
+			"type": "Any",
+			"condition": "[href]",
+			"ineffective": "[target='_self' i], [target='_parent' i], [target='_top' i]",
+			"experimental": true
+		},
 		// https://html.spec.whatwg.org/multipage/image-maps.html#attr-area-alt
 		"alt": {
 			"type": "Any",

@@ -29,6 +29,9 @@
 			"blockquote",
 			"br",
 			"button",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+			// > The camera element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"camera",
 			"canvas",
 			"cite",
 			"code",
@@ -42,10 +45,16 @@
 			"dl",
 			"em",
 			"embed",
+			// @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+			// > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.
+			"fencedframe",
 			"fieldset",
 			"figure",
 			"footer",
 			"form",
+			// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"geolocation",
 			"h1",
 			"h2",
 			"h3",
@@ -60,6 +69,9 @@
 			"img",
 			"input",
 			"ins",
+			// @see https://wicg.github.io/install-element/#install-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"install",
 			"kbd",
 			"label",
 			"link[itemprop]",
@@ -74,8 +86,21 @@
 			"main",
 			"map",
 			"mark",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
+			// > The microphone element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"microphone",
+			// @see https://immersive-web.github.io/model-element/#the-model-element
+			// > Categories Flow content. Phrasing content. Embedded content. If the element’s stagemode attribute is in the orbit state: interactive content. Palpable content.
+			"model",
 			"mml|math",
 			"menu",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menubar-element
+			// > Categories: Flow content. Interactive content.
+			// The menu elements are a proposal that the pull request whatwg/html#12011 defines (#5171).
+			"menubar",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menulist-element
+			// > Categories: Flow content. Interactive content.
+			"menulist",
 			"meta[itemprop]",
 			"meter",
 			"nav",
@@ -111,8 +136,14 @@
 			"template",
 			"textarea",
 			"time",
+			// @see https://open-ui.org/components/toolbar.explainer/#new-toolbar-element
+			// The explainer states no categories: it is flow content that is a box of controls, and palpable as `fieldset` is.
+			"toolbar",
 			"u",
 			"ul",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element
+			// > The usermedia element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"usermedia",
 			"var",
 			"video",
 			"wbr",
@@ -132,6 +163,9 @@
 			"bdo",
 			"br",
 			"button",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+			// > The camera element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"camera",
 			"canvas",
 			"cite",
 			"code",
@@ -141,11 +175,20 @@
 			"dfn",
 			"em",
 			"embed",
+			// @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+			// > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.
+			"fencedframe",
+			// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"geolocation",
 			"i",
 			"iframe",
 			"img",
 			"input",
 			"ins",
+			// @see https://wicg.github.io/install-element/#install-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"install",
 			"kbd",
 			"label",
 			"link[itemprop]",
@@ -159,6 +202,12 @@
 			"link[rel=stylesheet]",
 			"map",
 			"mark",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
+			// > The microphone element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"microphone",
+			// @see https://immersive-web.github.io/model-element/#the-model-element
+			// > Categories Flow content. Phrasing content. Embedded content. If the element’s stagemode attribute is in the orbit state: interactive content. Palpable content.
+			"model",
 			"mml|math",
 			"meta[itemprop]",
 			"meter",
@@ -173,6 +222,7 @@
 			"samp",
 			"script",
 			"select",
+			"selectedcontent",
 			"slot",
 			"small",
 			"span",
@@ -184,29 +234,76 @@
 			"textarea",
 			"time",
 			"u",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element
+			// > The usermedia element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"usermedia",
 			"var",
 			"video",
 			"wbr",
 			"#custom",
 			"#text"
 		],
-		"#embedded": ["audio", "canvas", "embed", "iframe", "img", "mml|math", "object", "picture", "svg|svg", "video"],
+		"#embedded": [
+			"audio",
+			"canvas",
+			"embed",
+			// @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+			// > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.
+			"fencedframe",
+			"iframe",
+			"img",
+			"mml|math",
+			// @see https://immersive-web.github.io/model-element/#the-model-element
+			// > Categories Flow content. Phrasing content. Embedded content. If the element’s stagemode attribute is in the orbit state: interactive content. Palpable content.
+			"model",
+			"object",
+			"picture",
+			"svg|svg",
+			"video"
+		],
 		// https://html.spec.whatwg.org/multipage/dom.html#interactive-content
 		"#interactive": [
 			"a[href]",
 			"audio[controls]",
 			"button",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+			// > The camera element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"camera",
 			"details",
 			"embed",
+			// @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+			// > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.
+			"fencedframe",
+			// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"geolocation",
 			"iframe",
 			// @see https://html.spec.whatwg.org/multipage/embedded-content.html#the-img-element
 			// > If the element has a usemap or controls attribute: Interactive content.
 			"img[controls]",
 			"img[usemap]",
 			"input:not([type='hidden' i])",
+			// @see https://wicg.github.io/install-element/#install-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"install",
 			"label",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menubar-element
+			// > Categories: Flow content. Interactive content.
+			"menubar",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menulist-element
+			// > Categories: Flow content. Interactive content.
+			"menulist",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
+			// > The microphone element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"microphone",
+			// @see https://immersive-web.github.io/model-element/#the-model-element
+			// > Categories Flow content. Phrasing content. Embedded content. If the element’s stagemode attribute is in the orbit state: interactive content. Palpable content.
+			"model[stagemode='orbit' i]",
 			"select",
 			"textarea",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element
+			// > The usermedia element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"usermedia",
 			"video[controls]"
 		],
 		// https://html.spec.whatwg.org/multipage/dom.html#palpable-content
@@ -222,6 +319,9 @@
 			"bdo",
 			"blockquote",
 			"button",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+			// > The camera element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"camera",
 			"canvas",
 			"cite",
 			"code",
@@ -233,10 +333,16 @@
 			"dl:has(>:is(dt+dd))",
 			"em",
 			"embed",
+			// @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+			// > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.
+			"fencedframe",
 			"fieldset",
 			"figure",
 			"footer",
 			"form",
+			// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"geolocation",
 			"h1",
 			"h2",
 			"h3",
@@ -250,13 +356,40 @@
 			"img",
 			"input:not([type='hidden' i])",
 			"ins",
+			// @see https://wicg.github.io/install-element/#install-element
+			// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+			"install",
 			"kbd",
 			"label",
 			"main",
 			"map",
 			"mark",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
+			// > The microphone element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"microphone",
+			// @see https://immersive-web.github.io/model-element/#the-model-element
+			// > Categories Flow content. Phrasing content. Embedded content. If the element’s stagemode attribute is in the orbit state: interactive content. Palpable content.
+			"model",
 			"mml|math",
 			"menu:has(>li)",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menubar-element
+			// > If the element's descendants include at least one menuitem element: Palpable content.
+			// The pull request's table of element content categories in the index (a non-normative table) names the three item
+			// elements for `menubar` and `menulist`, while the sentence of `menubar` itself names `menuitem` only: the broader
+			// one is written, which reports less.
+			"menubar:has(menuitem, menuitemcheckbox, menuitemradio)",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menulist-element
+			// > If the element's descendants include at least one menuitem, menuitemcheckbox, or menuitemradio element: Palpable content.
+			"menulist:has(menuitem, menuitemcheckbox, menuitemradio)",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menuitem-element
+			// > Categories: Palpable content.
+			"menuitem",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menuitemcheckbox-element
+			// > Categories: Palpable content.
+			"menuitemcheckbox",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-menuitemradio-element
+			// > Categories: Palpable content.
+			"menuitemradio",
 			"meter",
 			"nav",
 			"object",
@@ -277,13 +410,22 @@
 			"span",
 			"strong",
 			"sub",
+			// @see https://whatpr.org/html/12011/interactive-elements.html#the-submenu-element
+			// > Categories: Palpable content.
+			"submenu",
 			"sup ",
 			"svg",
 			"table",
 			"textarea",
 			"time",
+			// @see https://open-ui.org/components/toolbar.explainer/#new-toolbar-element
+			// The explainer states no categories: it is flow content that is a box of controls, and palpable as `fieldset` is.
+			"toolbar",
 			"u",
 			"ul:has(>li)",
+			// @see https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element
+			// > The usermedia element belongs to the flow content, phrasing content, interactive content, and palpable content categories.
+			"usermedia",
 			"var",
 			"video",
 			"#custom",
@@ -415,6 +557,7 @@
 		"#SVGTextContentChild": ["svg|altGlyph", "svg|textPath", "svg|tref", "svg|tspan"],
 		// https://www.w3.org/TR/mathml-core/#dom-and-javascript
 		"#MathMLPresentation": [
+			"mml|a",
 			"mml|merror",
 			"mml|mfrac",
 			"mml|mi",
@@ -441,16 +584,7 @@
 			"mml|menclose",
 			"mml|mfenced"
 		],
-		"#MathMLScript": [
-			"mml|msub",
-			"mml|msup",
-			"mml|msubsup",
-			"mml|mmultiscripts"
-		],
-		"#MathMLTabular": [
-			"mml|mtable",
-			"mml|mtr",
-			"mml|mtd"
-		]
+		"#MathMLScript": ["mml|msub", "mml|msup", "mml|msubsup", "mml|mmultiscripts"],
+		"#MathMLTabular": ["mml|mtable", "mml|mtr", "mml|mtd"]
 	}
 }

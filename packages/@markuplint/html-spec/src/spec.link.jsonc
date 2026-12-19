@@ -24,21 +24,52 @@
 		// > If the href attribute is present, then its value must be a valid non-empty URL
 		// > potentially surrounded by spaces. One or both of the href or imagesrcset attributes must
 		// > be present.
-		// Note: requiredEither is NOT added to imagesrcset because it already has
-		// condition/required for imagesizes interaction, and requiredEither would
-		// take precedence (index.ts:88), bypassing that logic.
+		// The alternatives are declared once, on `href`: `require-attr` reads `requiredEither` of an attribute as the whole
+		// set, so writing it on `imagesrcset` too would ask twice. An alternative counts only where its own condition
+		// holds, so `imagesrcset` is one only on an image preload.
+		// `hreftemplate` is the alternative to `href` that DOM Localization proposes for `rel=messages`, one of the two and
+		// never both, read only where its condition holds.
+		// https://github.com/whatwg/proposal-dom-localization#link-attributes
+		// `import` is the third alternative of the module stylesheet link that a proposal adds (#5170): the pull request says
+		// that one or more of `href`, `import` and `imagesrcset` must be present, and the explainer's examples write
+		// `import` alone.
+		// https://github.com/whatwg/html/pull/12860
 		"href": {
 			"type": "NonEmptyURL",
-			"requiredEither": ["imagesrcset"]
+			"requiredEither": ["imagesrcset", "hreftemplate", "import"]
 		},
 		// https://html.spec.whatwg.org/multipage/semantics.html#attr-link-rel
+		// `messages` is the link type of DOM Localization, a proposal that #5161 follows: experimental while BCD lacks it.
+		// https://github.com/whatwg/proposal-dom-localization#outline-of-a-proposed-solution
 		"rel": {
 			"type": "LinkTypeForLinkElement",
-			"requiredEither": ["itemprop"]
+			"requiredEither": ["itemprop"],
+			"experimentalTokens": ["messages"]
 		},
 		// https://html.spec.whatwg.org/multipage/semantics.html#the-link-element:names:-the-itemprop-attribute
 		"itemprop": {
 			"requiredEither": ["rel"]
+		},
+		// The module stylesheet link that the proposal of #5170 adds: `import` holds a module specifier (a URL or a key of
+		// an import map, so `foo bar` is one) that is resolved, and the stylesheet that the module exports is applied the way
+		// a `<link rel=stylesheet>`'s is. The proposal is stage 2 and its syntax is not settled (the TPAC notes in the issue
+		// record no consensus on the `import` / `href` question, and an empty `import` that falls back to `href` is
+		// floated), so it takes `Any`, and `href` stays allowed beside it as the fallback for a browser that does not know
+		// `import`. `title` and `media` are the explainer's to settle and are not changed here. Experimental while BCD lacks
+		// it.
+		// https://github.com/whatwg/html/pull/12860
+		// https://github.com/whatwg/html/issues/10673
+		// https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/ShadowDOM/explainer.md
+		"import": {
+			"type": "Any",
+			"condition": "[rel~='stylesheet' i]",
+			"experimental": true
+		},
+		// The fetch of a module stylesheet link reads `referrerpolicy` (the proposal of #5170), so an `import` without `href`
+		// has it too; `type` and `hreflang` stay `[href]`-only: that fetch does not read them.
+		// https://github.com/whatwg/html/pull/12860
+		"referrerpolicy": {
+			"condition": ["[href]", "[import][rel~='stylesheet' i]"]
 		},
 		// https://html.spec.whatwg.org/multipage/semantics.html#attr-link-integrity
 		"integrity": {
@@ -56,16 +87,26 @@
 			"condition": ["[rel~='icon' i]", "[rel~='apple-touch-icon' i]"]
 		},
 		// https://html.spec.whatwg.org/multipage/semantics.html#attr-link-imagesrcset
+		// @see https://html.spec.whatwg.org/multipage/semantics.html#the-link-element
+		// > The imagesrcset and imagesizes attributes must only be specified on link elements that have both a rel
+		// > attribute that specifies the preload keyword, as well as an as attribute in the "image" state.
+		// `imagesizes` is needed only beside width descriptors, which a selector cannot read: `no-unpaired-srcset-sizes`
+		// asks for it, so neither attribute has a `required` of the other.
 		"imagesrcset": {
 			"type": "Srcset",
-			"condition": "[imagesizes][rel~='preload' i][as='image' i]",
-			"required": "[imagesizes]"
+			"condition": "[rel~='preload' i][as='image' i]"
 		},
 		// https://html.spec.whatwg.org/multipage/semantics.html#attr-link-imagesizes
+		// > If the imagesrcset attribute is present and has any image candidate strings using a width descriptor, the
+		// > imagesizes attribute must also be present, and is a sizes attribute.
+		// @see https://html.spec.whatwg.org/multipage/images.html#sizes-attributes
+		// > The auto keyword may be specified in the sizes attribute of source elements and sizes
+		// > attribute of img elements, if the following conditions are met. Otherwise, auto must not
+		// > be specified.
+		// imagesizes is a sizes attribute of neither, so it must not have auto.
 		"imagesizes": {
-			"type": "SourceSizeList",
-			"condition": "[imagesrcset][rel~='preload' i][as='image' i]",
-			"required": "[imagesrcset]"
+			"type": "SourceSizeListWithoutAuto",
+			"condition": "[imagesrcset][rel~='preload' i][as='image' i]"
 		},
 		// @see https://html.spec.whatwg.org/multipage/semantics.html#attr-link-as
 		// > The attribute must be specified on link elements that have a rel attribute that contains
@@ -92,7 +133,17 @@
 				{
 					"condition": "[rel~='modulepreload' i]",
 					"type": {
-						"enum": ["audioworklet", "json", "paintworklet", "script", "serviceworker", "sharedworker", "style", "text", "worker"]
+						"enum": [
+							"audioworklet",
+							"json",
+							"paintworklet",
+							"script",
+							"serviceworker",
+							"sharedworker",
+							"style",
+							"text",
+							"worker"
+						]
 					}
 				}
 			],
@@ -132,9 +183,7 @@
 		// `NoEmptyAny` type covers the "non-empty" half so an explicit empty
 		// `title=""` also fires.
 		"title": {
-			"type": [
-				{ "condition": "[rel~='alternate' i][rel~='stylesheet' i]", "type": "NoEmptyAny" }
-			],
+			"type": [{ "condition": "[rel~='alternate' i][rel~='stylesheet' i]", "type": "NoEmptyAny" }],
 			"required": "[rel~='alternate' i][rel~='stylesheet' i]"
 		},
 		// https://html.spec.whatwg.org/multipage/obsolete.html#attr-link-target
@@ -156,6 +205,36 @@
 		// https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features
 		"urn": {
 			"obsolete": true
+		},
+		// DOM Localization, a proposal that #5161 follows (`UPSTREAM_TRACKING`): a URL Pattern with the placeholders
+		// `:lang`, `:lang_lang`, `:lang_script` and `:lang_region`, the alternative to `href` for `rel=messages`, never
+		// beside it. No type checks such a template; the names may be namespaced. Experimental while BCD lacks it.
+		// https://github.com/whatwg/proposal-dom-localization#link-attributes
+		"hreftemplate": {
+			"type": "NoEmptyAny",
+			"condition": "[rel~='messages' i]:not([href])",
+			"experimental": true
+		},
+		// The locale identifiers that the localization is available in, a set separated by spaces (BCP 47 tags, which
+		// compare case-insensitively). It also filters the `Accept-Language` of an `href`, so it does not need
+		// `hreftemplate`.
+		// https://github.com/whatwg/proposal-dom-localization#link-attributes
+		"langavailable": {
+			"type": {
+				"token": "BCP47",
+				"separator": "space",
+				"unique": true,
+				"caseInsensitive": true
+			},
+			"condition": "[rel~='messages' i]",
+			"experimental": true
+		},
+		// The locale identifier of the ultimate fallback; the explainer writes the root locale as `und` or the empty string.
+		// https://github.com/whatwg/proposal-dom-localization#link-attributes
+		"langfallback": {
+			"type": "BCP47",
+			"condition": "[rel~='messages' i]",
+			"experimental": true
 		}
 	},
 	"aria": {

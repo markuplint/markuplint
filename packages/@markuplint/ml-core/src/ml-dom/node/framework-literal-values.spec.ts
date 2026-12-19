@@ -169,8 +169,8 @@ describeCases('vue', [
 	// Not a literal, and not an attribute of the same name
 	['<div :class="{ a: b }"></div>', 'class', UNKNOWN],
 	['<div :title="cond ? 1 : 2"></div>', 'title', UNKNOWN],
-	// A modifier that sets the property is a directive that has no attribute name
-	['<div :title.prop="true"></div>', ':title.prop', UNKNOWN],
+	// A modifier sets the attribute of the argument in a way of its own (`.prop`), and the value is not a literal
+	['<div :title.prop="true"></div>', 'title', UNKNOWN],
 	['<button :disabled></button>', 'disabled', UNKNOWN],
 ]);
 
@@ -342,6 +342,10 @@ describeCases(
 			inJSX,
 			[
 				'alpha',
+				'autolocate',
+				'customelementregistry',
+				'defaultindeterminate',
+				'drawable',
 				'focusgroupstart',
 				'headingreset',
 				'ismap',
@@ -350,6 +354,7 @@ describeCases(
 				'shadowrootdelegatesfocus',
 				'shadowrootserializable',
 				'switch',
+				'watch',
 				'suppresscontenteditablewarning',
 				'suppresshydrationwarning',
 			],
@@ -404,6 +409,10 @@ describeCases(
 			inJSX,
 			[
 				'alpha',
+				'autolocate',
+				'customelementregistry',
+				'defaultindeterminate',
+				'drawable',
 				'focusgroupstart',
 				'headingreset',
 				'shadowrootclonable',
@@ -411,6 +420,7 @@ describeCases(
 				'shadowrootdelegatesfocus',
 				'shadowrootserializable',
 				'switch',
+				'watch',
 			],
 			[
 				['true', 'true'],
@@ -440,6 +450,11 @@ describeCases(
 			inJSX,
 			[
 				'alpha',
+				'autolocate',
+				'customelementregistry',
+				'defaultchecked',
+				'defaultindeterminate',
+				'drawable',
 				'focusgroupstart',
 				'headingreset',
 				'ismap',
@@ -449,6 +464,7 @@ describeCases(
 				'shadowrootdelegatesfocus',
 				'shadowrootserializable',
 				'switch',
+				'watch',
 			],
 			[
 				['true', 'true'],
@@ -550,7 +566,19 @@ describeCases(
 		),
 		...rowsOf(
 			inVue,
-			['alpha', 'focusgroupstart', 'headingreset', 'shadowrootcustomelementregistry', 'switch'],
+			[
+				'alpha',
+				'autolocate',
+				'customelementregistry',
+				'defaultchecked',
+				'defaultindeterminate',
+				'drawable',
+				'focusgroupstart',
+				'headingreset',
+				'shadowrootcustomelementregistry',
+				'switch',
+				'watch',
+			],
 			[
 				['true', 'true'],
 				['0', '0'],
@@ -610,6 +638,11 @@ describeCases(
 			inVue,
 			[
 				'alpha',
+				'autolocate',
+				'customelementregistry',
+				'defaultchecked',
+				'defaultindeterminate',
+				'drawable',
 				'focusgroupstart',
 				'headingreset',
 				'shadowrootclonable',
@@ -617,6 +650,7 @@ describeCases(
 				'shadowrootdelegatesfocus',
 				'shadowrootserializable',
 				'switch',
+				'watch',
 				'webkitdirectory',
 			],
 			[
@@ -694,4 +728,43 @@ describeCases(
 		),
 	],
 	'pug: the boolean attributes of Remote Playback, Picture-in-Picture and the Entries API, by the default',
+);
+
+/**
+ * A name in quotes (`'data-value'="x"`) is only a way to write a name, and `!=` only turns the escaping off, so the value
+ * is the value of the attribute, as it is without them. An unescaped string is output as it is, so the markup that
+ * reads it decodes its character references, and one that holds a `"` ends the value in the output.
+ *
+ * @see https://pugjs.org/language/attributes.html#quoted-attributes
+ * @see https://pugjs.org/language/attributes.html#unescaped-attributes
+ * @see https://github.com/pugjs/pug/blob/master/packages/pug-runtime/index.js#pug_attr
+ */
+describeCases(
+	'pug',
+	[
+		['a(\'data-value\'="x")', 'data-value', 'x'],
+		['a("data-value"="x")', 'data-value', 'x'],
+		["a('title'=true)", 'title', ''],
+		["a('title'=false)", 'title', null],
+		["a('title'=foo)", 'title', UNKNOWN],
+		['div(\'class\'="a")', 'class', 'a'],
+		['a(href!="javascript:x")', 'href', 'javascript:x'],
+		['div(title!=0)', 'title', '0'],
+		['button(disabled!=false)', 'disabled', null],
+		['a(href!=foo)', 'href', UNKNOWN],
+		['a(\'data-x\'!="y")', 'data-x', 'y'],
+		// The escaped string is the value, and the unescaped one is read as markup
+		['a(title="&amp;")', 'title', '&amp;'],
+		['a(title!="&amp;")', 'title', '&'],
+		['a(title!="&lt;b&gt;")', 'title', '<b>'],
+		['a(title!="a&amp;b")', 'title', 'a&b'],
+		// A `"` in an unescaped string ends the value of the output
+		["a(title!='a\"b')", 'title', UNKNOWN],
+		["a(title='a\"b')", 'title', 'a"b'],
+		// What is not a literal is not known
+		['a(title!="a"+"b")', 'title', UNKNOWN],
+		['a(title!=`a${b}`)', 'title', UNKNOWN],
+		['a(title!=`&amp;`)', 'title', '&'],
+	],
+	'pug: a name in quotes and an unescaped value are the value of the attribute',
 );

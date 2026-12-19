@@ -112,6 +112,10 @@ describe('basic test', () => {
 			'The "font" element is obsolete',
 			'Never declare obsolete doctype',
 			'The value of the "id" attribute is duplicated',
+			'Orphaned end tag detected',
+			'Orphaned end tag detected',
+			'Content after the end tag of the "html" element is not allowed',
+			'The "div" element is not closed at the end of the file',
 			'The "font" element is not allowed in the "body" element in this context',
 			'The value of the "id" attribute is duplicated',
 			'Require accessible name',
@@ -147,7 +151,7 @@ describe('basic test', () => {
 		expect(violations).toEqual([
 			{
 				severity: 'warning',
-				message: 'Require the "h1" element',
+				message: 'Require a heading of level 1',
 				line: 1,
 				col: 1,
 				raw: '<',

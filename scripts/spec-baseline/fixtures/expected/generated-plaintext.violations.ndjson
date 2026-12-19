@@ -1,4 +1,4 @@
-{"col":1,"line":1,"message":"Require the \"h1\" element","raw":"<","ruleId":"require-h1","severity":"warning"}
+{"col":1,"line":1,"message":"Require a heading of level 1","raw":"<","ruleId":"require-h1","severity":"warning"}
 {"col":1,"line":2,"message":"Missing the end tag","raw":"<html lang=\"en\">","ruleId":"require-end-tag","severity":"warning"}
 {"col":1,"line":3,"message":"Require an element. (Need \"title\")","raw":"<head>","ruleId":"permitted-contents","severity":"error"}
 {"col":1,"line":5,"message":"Missing the end tag","raw":"<body>","ruleId":"require-end-tag","severity":"warning"}

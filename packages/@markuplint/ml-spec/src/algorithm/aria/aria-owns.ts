@@ -7,6 +7,7 @@ import { getExplicitRole } from './get-explicit-role.js';
 import { getImplicitRole } from './get-implicit-role.js';
 import { getTreeElements, splitIdReferences } from './id-reference.js';
 import { isPresentational } from './is-presentational.js';
+import { isAriaTrue } from './is-aria-true.js';
 
 /**
  * @module
@@ -39,7 +40,9 @@ import { isPresentational } from './is-presentational.js';
  * first. Ignoring them gives the elements of the cycle their DOM parents, which can close another
  * cycle through the references left, so the references are removed until no cycle is left.
  *
- * An ID is looked up as `id-reference.ts` describes. Being hidden from all users is read from the
+ * An ID is looked up as `id-reference.ts` describes, among the elements of the tree and the ones that a
+ * component renders there, which the root of `@markuplint/ml-core` tells (`getTreeElements`); an
+ * element that a component renders may own and be owned as well. Being hidden from all users is read from the
  * markup of the element and its ancestors of the flat tree, as `isExposed` reads it: the `hidden`
  * attribute, an inline style of `display: none` or `visibility: hidden`, or a light child that no slot
  * takes. Those, `aria-hidden="true"`, and an ancestor whose role has presentational children exclude an
@@ -433,7 +436,7 @@ function isExcludedOwner(
 			isNotRendered(current) ||
 			current.hasAttr('hidden') ||
 			hasDisplayNoneOrVisibilityHiddenStyle(current) ||
-			current.getAttrValue('aria-hidden')?.trim().toLowerCase() === 'true'
+			isAriaTrue(current.getAttrValue('aria-hidden'))
 		) {
 			return true;
 		}

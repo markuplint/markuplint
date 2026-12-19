@@ -50,18 +50,15 @@ describe('an attribute that the framework does not output', () => {
 	test('is not an id, and an id of code that is not a literal is', async () => {
 		expect((await jsx('<div id={null}></div>', 'div')).el.id).toBe('');
 		expect((await jsx('<div id={"a"}></div>', 'div')).el.id).toBe('a');
-		expect((await jsx('<div id={"a"} id={null}></div>', 'div')).el.id).toBe('a');
+		expect((await jsx('<div id={"a"} id={null}></div>', 'div')).el.id).toBe('');
 	});
 
 	test('is not a class', async () => {
 		const { el } = await jsx('<div class={null} class="a"></div>', 'div');
 		expect([...el.classList]).toStrictEqual(['a']);
 		expect((await jsx('<div class={"a b"}></div>', 'div')).el.classList.value).toBe('a b');
-		// A boolean on `class` is the string, as the default of ml-core says
-		expect([...(await jsx('<div class={false} class="a"></div>', 'div')).el.classList]).toStrictEqual([
-			'false',
-			'a',
-		]);
+		// Of two `class` props, the later one is the one the element has
+		expect([...(await jsx('<div class={false} class="a"></div>', 'div')).el.classList]).toStrictEqual(['a']);
 	});
 
 	test('does not make the attributes of the element mutable, and code that is not a literal does', async () => {
@@ -92,9 +89,9 @@ describe('an attribute that the framework does not output', () => {
 		expect(document.querySelectorAll('a[title=""]')).toHaveLength(0);
 	});
 
-	test('is one of the two that has the name when the same name is written twice', async () => {
+	test('takes the place of the one written before it under the same name', async () => {
 		const { el } = await jsx('<div title="a" title={null}></div>', 'div');
-		expect(el.getAttrValue('title')).toBe('a');
+		expect(el.getAttrValue('title')).toBeNull();
 		expect(el.getAttributeToken('title')).toHaveLength(1);
 	});
 

@@ -22,7 +22,7 @@ import { init, parse } from 'es-module-lexer';
 import ts from 'typescript';
 
 import { collectImportBindings } from './analyze-jsx-imports.js';
-import { dynamicBindings, dynamicImportNames } from './dynamic-import-name.js';
+import { dynamicBindings, dynamicImportNames, forEachDynamicImportCall } from './dynamic-import-name.js';
 
 /** Matches `import type` — TypeScript type-only import (no runtime binding) */
 const RE_TYPE_ONLY_IMPORT = /^import\s+type\s/;
@@ -226,21 +226,23 @@ function parseWithoutSyntaxError(source: string, scriptKind: ts.ScriptKind): ts.
  * position of their `import` keyword, which is where es-module-lexer reports them (`importStart`).
  * es-module-lexer has no notion of what a call is assigned to, so the source is read once more,
  * with the TypeScript parser: it is done only for a source that has a dynamic import to name.
+ *
+ * Every call is in the map, with an empty list when it is assigned to nothing. The lexer reports
+ * the `import('./a')` of a type, `typeof import('./a')`, as a dynamic import too, though it loads
+ * nothing and is no call ({@link forEachDynamicImportCall}): a position that is not in the map is
+ * one of those, so the caller leaves it out, unless the parser found a syntax error in the source.
  */
-function namesOfDynamicImports(
+function scanDynamicImports(
 	source: string,
 	scriptKind: ts.ScriptKind,
 ): ReadonlyMap<number, readonly DynamicImportName[]> {
 	const names = new Map<number, readonly DynamicImportName[]>();
 	const sourceFile = ts.createSourceFile('script', source, ts.ScriptTarget.Latest, true, scriptKind);
 
-	const visit = (node: ts.Node) => {
-		if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-			names.set(node.getStart(sourceFile), dynamicImportNames(node));
-		}
-		ts.forEachChild(node, visit);
-	};
-	visit(sourceFile);
+	forEachDynamicImportCall(sourceFile, call => {
+		names.set(call.getStart(sourceFile), dynamicImportNames(call));
+		return;
+	});
 
 	return names;
 }
@@ -276,7 +278,8 @@ export async function parseImports(
 	}
 
 	const bindings: ImportBinding[] = [];
-	let namesByPosition: ReadonlyMap<number, readonly DynamicImportName[]> | undefined;
+	let callNames: ReadonlyMap<number, readonly DynamicImportName[]> | undefined;
+	let cleanParse: boolean | undefined;
 
 	for (const imp of imports) {
 		if (imp.type === 'import-meta') {
@@ -301,8 +304,18 @@ export async function parseImports(
 			// It has a local binding name only when it is assigned to one (see `dynamicImportNames`);
 			// otherwise we use '*' as a sentinel with `type: 'dynamic'`. The whole module read into a
 			// variable (`const UI = await import('./ui')`) is a `type: 'namespace'` binding.
-			namesByPosition ??= namesOfDynamicImports(source, scriptKind);
-			bindings.push(...dynamicBindings(namesByPosition.get(imp.importStart) ?? [], imp.specifier));
+			callNames ??= scanDynamicImports(source, scriptKind);
+			const names = callNames.get(imp.importStart);
+			if (!names) {
+				// No call there. A type (`typeof import('./Item.svelte')`) loads nothing, as the syntax
+				// tree reader knows. But when the parser found a syntax error it may have recovered
+				// to something else than the lexer read, so the import is kept as a bare one then.
+				cleanParse ??= parseWithoutSyntaxError(source, scriptKind) !== null;
+				if (cleanParse) {
+					continue;
+				}
+			}
+			bindings.push(...dynamicBindings(names ?? [], imp.specifier));
 			continue;
 		}
 

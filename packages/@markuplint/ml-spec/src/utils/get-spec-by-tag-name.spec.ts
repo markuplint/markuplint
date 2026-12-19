@@ -25,6 +25,22 @@ const divSpec = {
 				},
 			],
 		},
+		{
+			condition: ':is(select, optgroup, option) div',
+			contents: [
+				{
+					transparent: '*',
+				},
+			],
+		},
+		{
+			condition: ':is(menubar, menulist, menuitem, menuitemcheckbox, menuitemradio) div',
+			contents: [
+				{
+					transparent: '*',
+				},
+			],
+		},
 	],
 	contents: [
 		{

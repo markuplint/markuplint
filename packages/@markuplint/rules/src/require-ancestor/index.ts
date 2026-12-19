@@ -55,7 +55,7 @@ export default createRule({
 			let ancestor = el.treeParentElement;
 			let found = false;
 			while (ancestor) {
-				if (ancestor.matches(descendantOf)) {
+				if (ancestor.mayMatch(descendantOf)) {
 					found = true;
 					break;
 				}

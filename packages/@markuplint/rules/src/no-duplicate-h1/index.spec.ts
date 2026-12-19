@@ -8,7 +8,7 @@ test('[no-duplicate-h1-001] h1', async () => {
 	expect(violations).toStrictEqual([
 		{
 			severity: 'warning',
-			message: 'The "h1" element is duplicated',
+			message: 'A heading of level 1 is duplicated',
 			line: 1,
 			col: 26,
 			raw: '<h1>',
@@ -32,7 +32,7 @@ test('[no-duplicate-h1-003] the h1 elements in the content of a template are che
 	expect(violations).toStrictEqual([
 		{
 			severity: 'warning',
-			message: 'The "h1" element is duplicated',
+			message: 'A heading of level 1 is duplicated',
 			line: 1,
 			col: 49,
 			raw: '<h1>',
@@ -79,4 +79,94 @@ test('[no-duplicate-h1-008] enable option "in-document-fragment"', async () => {
 test('[no-duplicate-h1-009] Issue #57', async () => {
 	const { violations } = await mlRuleTest(rule, '');
 	expect(violations.length).toBe(0);
+});
+
+test('[no-duplicate-h1-010] two role=heading aria-level=1 are duplicated', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<html><body><div role="heading" aria-level="1">a</div><div role="heading" aria-level="1">b</div></body></html>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'A heading of level 1 is duplicated',
+			line: 1,
+			col: 55,
+			raw: '<div role="heading" aria-level="1">',
+		},
+	]);
+});
+
+test('[no-duplicate-h1-011] h1 and role=heading aria-level=1 are duplicated', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<html><body><h1>a</h1><div role="heading" aria-level="1">b</div></body></html>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'A heading of level 1 is duplicated',
+			line: 1,
+			col: 23,
+			raw: '<div role="heading" aria-level="1">',
+		},
+	]);
+});
+
+test('[no-duplicate-h1-012] h1 and h1 with aria-level=2 are still duplicated via HTML level 1', async () => {
+	const { violations } = await mlRuleTest(rule, '<html><body><h1>a</h1><h1 aria-level="2">b</h1></body></html>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'A heading of level 1 is duplicated',
+			line: 1,
+			col: 23,
+			raw: '<h1 aria-level="2">',
+		},
+	]);
+});
+
+test('[no-duplicate-h1-013] an h1 whose HTML level may be 1 under a dynamic headingreset is not counted as a second one', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'const A = () => <><h1>a</h1><section headingoffset="1"><div headingreset={c}><h1 aria-level="2">b</h1></div></section></>;',
+		{ parser: { '.*': '@markuplint/jsx-parser' }, rule: { options: { 'in-document-fragment': true } } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-duplicate-h1-014] an h1 whose HTML level is 1 for every value of a dynamic headingreset is counted', async () => {
+	// No offset is above the reset, so the level is 1 with and without it
+	const { violations } = await mlRuleTest(
+		rule,
+		'const A = () => <><h1>a</h1><div headingreset={c}><h1 aria-level="2">b</h1></div></>;',
+		{ parser: { '.*': '@markuplint/jsx-parser' }, rule: { options: { 'in-document-fragment': true } } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'A heading of level 1 is duplicated',
+			line: 1,
+			col: 51,
+			raw: '<h1 aria-level="2">',
+		},
+	]);
+});
+
+test('[no-duplicate-h1-015] an h1 under a spread attribute that may give an offset is not counted as a second one', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'const A = () => <><h1>a</h1><section {...p}><h1 aria-level="2">b</h1></section></>;',
+		{ parser: { '.*': '@markuplint/jsx-parser' }, rule: { options: { 'in-document-fragment': true } } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-duplicate-h1-016] an h1 under a component that no pretender resolved is not counted as a second one', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'const A = () => <><h1>a</h1><Section><h1 aria-level="2">b</h1></Section></>;',
+		{ parser: { '.*': '@markuplint/jsx-parser' }, rule: { options: { 'in-document-fragment': true } } },
+	);
+	expect(violations).toStrictEqual([]);
 });

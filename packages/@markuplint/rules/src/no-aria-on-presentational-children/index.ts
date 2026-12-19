@@ -16,6 +16,10 @@ export default createRule<boolean>({
 				if (attr.isAbsent) {
 					continue;
 				}
+				// A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
+				if (attr.mayBeConsumed) {
+					continue;
+				}
 				report(checkingPresentationalChildren({ attr, el }));
 			}
 		});

@@ -440,6 +440,11 @@ export class MLCore {
 				isPassThroughComponent: this.#parser.isPassThroughComponent?.bind(this.#parser),
 				attrNameCaseSensitive: this.#parser.attrNameCaseSensitive,
 				attrNameRoute: this.#parser.attrNameRoute,
+				duplicateAttrPrecedence: this.#parser.duplicateAttrPrecedence,
+				componentDuplicateAttrPrecedence: this.#parser.componentDuplicateAttrPrecedence,
+				attrValueDecoding: this.#parser.attrValueDecoding,
+				componentAttrValueDecoding: this.#parser.componentAttrValueDecoding,
+				integrationPoints: this.#parser.integrationPoints,
 				pretenders: this.#pretenders,
 			});
 			// Collect errors from rule mapping (e.g., invalid wildcard usage).
@@ -613,7 +618,41 @@ export class MLCore {
 		});
 	}
 
+	/**
+	 * Runs every rule. A selector of `nodeRules` or `childNodeRules` that the markup does not decide for an element (a
+	 * condition on a value known only when it is rendered, on an attribute that a spread attribute may set) maps the
+	 * rules as if it were not met; the rules are then run again as if it were met, and a violation is kept only when both
+	 * runs report it, identically (the same rule, position, message and severity, and the same fix, which is dropped
+	 * when it differs): the markup does not tell which configuration the element has. A document that has such a selector
+	 * runs every rule twice.
+	 */
 	async #runAllRules(fix: boolean): Promise<Violation[]> {
+		const violations = await this.#runRulesOnce(fix);
+		if (this.#document instanceof ParserError || !this.#document.hasUndecidedRuleSelector) {
+			return violations;
+		}
+		const restore = this.#document.applyUndecidedRuleSelectors();
+		let others: Violation[];
+		try {
+			others = await this.#runRulesOnce(fix);
+		} finally {
+			restore();
+		}
+		const key = (v: Violation) => JSON.stringify([v.ruleId, v.name, v.severity, v.line, v.col, v.message, v.raw]);
+		const otherByKey = new Map(others.map(v => [key(v), v]));
+		return violations.flatMap(v => {
+			const other = otherByKey.get(key(v));
+			if (!other) {
+				return [];
+			}
+			if (JSON.stringify(v.fix) === JSON.stringify(other.fix)) {
+				return [v];
+			}
+			return [{ ...v, fix: undefined }];
+		});
+	}
+
+	async #runRulesOnce(fix: boolean): Promise<Violation[]> {
 		const logEnabled = log.enabled;
 		const violations: Violation[] = [];
 		if (this.#document instanceof ParserError) {

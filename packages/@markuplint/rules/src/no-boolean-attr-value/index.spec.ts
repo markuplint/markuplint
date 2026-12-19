@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { mlRuleTest } from 'markuplint';
 import { describe, expect, test } from 'vitest';
 
@@ -219,6 +221,107 @@ test('[no-boolean-attr-value-022] a boolean attribute that is written with a val
 			col: 17,
 			message: 'The "disabled" attribute is a boolean attribute. It doesn\'t need the value',
 			raw: '="disabled"',
+		},
+	]);
+});
+
+test.each([
+	{ name: 'HTML', code: '<svg flag="flag"></svg>', options: {} },
+	{ name: 'JSX', code: '<svg flag="flag" />', options: { parser: { '.*': '@markuplint/jsx-parser' } } },
+])(
+	'[no-boolean-attr-value-024] a spec passed to mlRuleTest applies to its own call only, not to the runs before or after it ($name)',
+	async ({ code, options }) => {
+		const specs = { '.*': fileURLToPath(new URL('boolean-fixture.mjs', import.meta.url)) };
+		const expected = [
+			{
+				severity: 'warning',
+				line: 1,
+				col: 10,
+				message: 'The "flag" attribute is a boolean attribute. It doesn\'t need the value',
+				raw: '="flag"',
+			},
+		];
+
+		// The bundled spec data gives the rule nothing to report on this element
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
+
+		// The spec of its own, passed after that run, is the one in effect, each time it is passed
+		expect((await mlRuleTest(rule, code, { ...options, specs })).violations).toStrictEqual(expected);
+		expect((await mlRuleTest(rule, code, { ...options, specs })).violations).toStrictEqual(expected);
+
+		// A run without `specs` after them is back to the bundled spec
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
+	},
+);
+
+test('[no-boolean-attr-value-025] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<input type="text" required="required" />', config)).violations.length).toBe(1);
+	expect(
+		(await mlRuleTest(rule, '<Input type="text" required="required" as="input" />', config)).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-boolean-attr-value-026] drawable of HTML-in-Canvas is a boolean attribute', async () => {
+	expect((await mlRuleTest(rule, '<div drawable="drawable"></div>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 14,
+			message: 'The "drawable" attribute is a boolean attribute. It doesn\'t need the value',
+			raw: '="drawable"',
+		},
+	]);
+});
+
+test('[no-boolean-attr-value-027] defaultindeterminate is a boolean attribute', async () => {
+	expect(
+		(await mlRuleTest(rule, '<input type="checkbox" defaultindeterminate="defaultindeterminate">')).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 44,
+			message: 'The "defaultindeterminate" attribute is a boolean attribute. It doesn\'t need the value',
+			raw: '="defaultindeterminate"',
+		},
+	]);
+});
+
+test.each([
+	'<time format="date" hour12>t</time>',
+	'<time format="date" hour12="">t</time>',
+	'<time format="date" hour12="true">t</time>',
+	'<time format="date" hour12="false">t</time>',
+])(
+	'[no-boolean-attr-value-028] hour12 of the time proposal is not a boolean attribute while true and false are its values: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test('[no-boolean-attr-value-029] disabled and defaultchecked of the menu items are boolean attributes', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><menuitem disabled="false">a</menuitem><menuitemradio defaultchecked="defaultchecked">b</menuitemradio></menubar></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 33,
+			message: 'The "disabled" attribute is a boolean attribute. It doesn\'t need the value',
+			raw: '="false"',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 83,
+			message: 'The "defaultchecked" attribute is a boolean attribute. It doesn\'t need the value',
+			raw: '="defaultchecked"',
 		},
 	]);
 });

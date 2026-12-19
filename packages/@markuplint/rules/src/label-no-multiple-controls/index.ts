@@ -1,6 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { getElementByIdInTree } from '../helpers.js';
+import { getElementByIdInTree, resolveForwardedReference } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -76,13 +76,17 @@ export default createRule<boolean, null>({
 			const forAttr = el.getAttrNode('for');
 			const hasExternalLabeledControl = (() => {
 				if (!forAttr || forAttr.isDynamicValue) return false;
-				const target = getElementByIdInTree(el, forAttr.value, forAttr.isExpressionValue);
+				const target = getElementByIdInTree(el, forAttr.value);
 				if (!target) return false;
 				// A descendant with a matching id is still the label's labeled control
 				// per the same-tree resolution rule; treat only truly external targets
 				// as the external-labeled-control case.
 				if (el.contains(target)) return false;
-				return target.matches(LABELABLE_SELECTOR);
+				// A shadow root with a reference target forwards the reference to an element in it (whatwg/html#10995)
+				const resolved = resolveForwardedReference(target);
+				// Where it is not known, the external control is not either, and only what holds with or without it is reported
+				if (!resolved) return false;
+				return resolved.matches(LABELABLE_SELECTOR);
 			})();
 
 			if (hasExternalLabeledControl) {

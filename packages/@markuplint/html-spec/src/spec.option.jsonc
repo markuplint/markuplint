@@ -2,20 +2,32 @@
 // https://www.w3.org/TR/html-aria/#el-option
 {
 	"contentModel": {
-		// https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element
-		// Without the label attribute, the text content must not be empty.
+		// @see https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element
+		// > If the element has no label attribute and is not a descendant of a datalist element: Zero or more div elements or phrasing content, but there must be no interactive content descendant, datalist element descendant, object element descendant, or descendant with the tabindex attribute specified
+		// selectedcontent is Phrasing but only valid under select's button; exclude it here.
+		// `#text` is listed separately: `:not(:has(...))` does not match text nodes.
+		// Keep `#` out of CSS-selector ContentType strings (schema: `^[^#]+$`).
 		"contents": [
 			{
-				"require": "#nonEmptyText"
+				"zeroOrMore": [
+					"#text",
+					"div",
+					":model(phrasing):not(selectedcontent, :model(interactive), :has(:model(interactive), datalist, object, [tabindex]))"
+				]
 			}
 		],
 		"conditional": [
 			{
+				// @see https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element
+				// > If the element has a label attribute and a value attribute: Nothing.
 				"condition": "[label][value]",
 				"contents": false
 			},
 			{
-				"condition": "label",
+				// @see https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element
+				// > If the element has a label attribute but no value attribute: Text.
+				// `el.matches` needs an attribute selector; a bare `label` is a type selector.
+				"condition": "[label]:not([value])",
 				"contents": [
 					{
 						"optional": "#text"
@@ -23,7 +35,8 @@
 				]
 			},
 			{
-				// In datalist, option text is optional (value attribute is used as suggestion)
+				// @see https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element
+				// > If the element has no label attribute and is a descendant of a datalist element: Text.
 				"condition": "datalist > :scope",
 				"contents": [
 					{

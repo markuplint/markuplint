@@ -1,6 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { mayRenderUnknownChildren } from '../helpers.js';
+import { mayRenderUnknownChildren, someDescendantMayMatch } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -33,7 +33,15 @@ export default createRule<string[], Options>({
 				const exists = document.rule.options.ignoreOmittedElements
 					? [...matched].filter(el => !el.isOmitted)
 					: [...matched];
-				if (exists.length === 0) {
+				// What the markup does not decide (an attribute that code may set) may be the element that is required
+				if (
+					exists.length === 0 &&
+					!someDescendantMayMatch(
+						document,
+						query,
+						el => !(document.rule.options.ignoreOmittedElements && el.isOmitted),
+					)
+				) {
 					const message = t('Require {0}', t('the "{0*}" {1}', query, 'element'));
 					report({
 						message,
@@ -58,7 +66,7 @@ export default createRule<string[], Options>({
 			}
 			for (const query of el.rule.value) {
 				const exists = [...el.childElements].find(
-					child => !(el.rule.options.ignoreOmittedElements && child.isOmitted) && child.matches(query),
+					child => !(el.rule.options.ignoreOmittedElements && child.isOmitted) && child.mayMatch(query),
 				);
 				if (!exists) {
 					const message = t('Require {0}', t('the "{0*}" {1}', query, 'element'));

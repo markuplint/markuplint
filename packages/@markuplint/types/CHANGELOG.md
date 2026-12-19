@@ -3,6 +3,53 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **types:** check a meta CSP as one policy without the directives HTML disallows ([3c6d206](https://github.com/markuplint/markuplint/commit/3c6d206e7268f85bf09ae0eea59f6d9160bb8ef1))
+* **types:** report an empty NonEmptyURL as empty ([f124ced](https://github.com/markuplint/markuplint/commit/f124ced5f596071be8f1cfb253d1ab4d5c432a65))
+
+### Features
+
+* **types:** add ConnectionAllowlist for the connectionallowlist attribute of iframe ([adf941c](https://github.com/markuplint/markuplint/commit/adf941cd27555b39654d93b15832c14fc006fb46))
+* **types:** add RequiredCSP for the csp attribute of iframe ([a1f2ea0](https://github.com/markuplint/markuplint/commit/a1f2ea041ae1a73a5ea7f21867eb30feb1955252))
+* **types:** add the conflicts option to the list type ([7b81aff](https://github.com/markuplint/markuplint/commit/7b81aff9b9147051677705fe0e42b92cb8cfd4ff))
+* **types:** check the values of the SVG animation timing attributes ([35c514b](https://github.com/markuplint/markuplint/commit/35c514b1066bb9d3b53b826bf03c551e40ae1a2c)), closes [#5210](https://github.com/markuplint/markuplint/issues/5210)
+* **types:** compare two SMIL clock values ([936fa95](https://github.com/markuplint/markuplint/commit/936fa9532a58ed03a62c046584afbe31dfa39b5d))
+
+
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+### Bug Fixes
+
+* **types:** cite the maintained SVG drafts and the keySplines section ([e727c7f](https://github.com/markuplint/markuplint/commit/e727c7fbbdc742b884d6ff81557f754f48ffff2e)), closes [#5056](https://github.com/markuplint/markuplint/issues/5056)
+* **types:** read the flags of a pattern literal as regexParser does ([1a439e1](https://github.com/markuplint/markuplint/commit/1a439e1ee26696ffbceb1e3102a38c27e82e9977))
+
+### Features
+
+* **types:** add types that refuse the negative values SVG 2 does not allow ([cda0f1b](https://github.com/markuplint/markuplint/commit/cda0f1baaeabc78a17cbd9af6e0129b4406c8015))
+
+
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* compare keywords ASCII case-insensitively in the types and the selector ([c8fd929](https://github.com/markuplint/markuplint/commit/c8fd929cd03b5f72dc6aa817e774621802444969))
+* satisfy oxlint 1.93 no-useless-undefined rule ([c1dfacf](https://github.com/markuplint/markuplint/commit/c1dfacf3628f99febb0ba09d87d0dc907aada6ef))
+* **types:** check the paths of URLs with an authority and the lone surrogates in check-url ([d1cc282](https://github.com/markuplint/markuplint/commit/d1cc282c2fb70b779cefd142bca369fdd639346c))
+* **types:** compile the pattern value with the v flag, alone and wrapped ([61932a4](https://github.com/markuplint/markuplint/commit/61932a4732f44b252e7518e075030b1061d3f6c0))
+* **types:** decode escaped auto in sizes and add a sizes type without auto ([4ffec12](https://github.com/markuplint/markuplint/commit/4ffec124212edf4faa909ddcfad298d820d15647))
+* **types:** follow the new source-size-list grammar of sizes attributes ([ae22c0a](https://github.com/markuplint/markuplint/commit/ae22c0aac64e237a36c604101c793a1f78a9c133))
+* **types:** report a Windows drive letter only as the host of a file URL ([d368090](https://github.com/markuplint/markuplint/commit/d3680902b6a414a6e32af3cbd580031c77f8d2c9))
+* **types:** report the code points that are not URL code points, and a drive letter as a file host ([53466d2](https://github.com/markuplint/markuplint/commit/53466d2ac8eb330cf8fca6a67332bcbe3d199f8e))
+* **types:** split an SRI hash on ASCII white space only ([135c465](https://github.com/markuplint/markuplint/commit/135c46541d437333588ebe3a42948b780febee97))
+
+### Reverts
+
+* **types:** restore the drive-letter check of file URLs ([1a36a3d](https://github.com/markuplint/markuplint/commit/1a36a3d559a53e6193f406eedd7c6905baf1bfd6))
+
+
 # [5.6.0](https://github.com/markuplint/markuplint/compare/v5.5.0...v5.6.0) (2026-11-12)
 
 ### Bug Fixes

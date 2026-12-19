@@ -8,6 +8,7 @@ import type {
 } from '@markuplint/ml-ast';
 
 import { ParserError, Parser, isPotentialCustomElementName, isSVGElement } from '@markuplint/parser-utils';
+import { decodeEntities } from '@markuplint/shared';
 import { isHTMLTag, isMathMLTag, isSVGTag } from '@vue/shared';
 
 import { vueParse } from './vue-parser/index.js';
@@ -15,6 +16,21 @@ import { vueParse } from './vue-parser/index.js';
 type State = {
 	comments: readonly ASTComment[];
 };
+
+/**
+ * The elements whose content vue-eslint-parser reads as raw text (`value` keeps the character references) and the
+ * compiler of Vue decodes: the tokenizer of the compiler reads only `script` and `style` as raw text, and `title`
+ * and `textarea` as RCDATA, which it decodes.
+ *
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/tokenizer.ts#Tokenizer
+ */
+const VUE_DECODED_RAW_TEXT_ELEMENTS: ReadonlySet<string> = new Set([
+	'iframe',
+	'noscript',
+	'noembed',
+	'noframes',
+	'xmp',
+]);
 
 /**
  * The directives of an element that Vue renders or leaves out, and the behavior the element carries
@@ -187,6 +203,9 @@ class VueParser extends Parser<ASTNode, State> {
 				// The compiler of Vue makes an element by `setAttribute` unless it can put the whole static tree into
 				// an HTML string, which it does only for a name it knows by its exact spelling.
 				attrNameRoute: 'dom-api',
+				// The compiler keeps the first of two static keys, as the HTML parser does
+				// @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/transformElement.ts#dedupeProperties
+				duplicateAttrPrecedence: 'first',
 				// `<slot>` is replaced with what is passed to it, not the HTML `slot` element of a shadow tree
 				// @see https://vuejs.org/guide/components/slots.html
 				slotElement: 'framework',
@@ -252,11 +271,18 @@ class VueParser extends Parser<ASTNode, State> {
 
 		switch (originNode.type) {
 			case 'VText': {
+				// The text as the compiler of Vue reads it: `value` (the character references decoded), except in an
+				// element that vue-eslint-parser reads as raw text and the compiler does not, whose text it decodes
+				// (`VUE_DECODED_RAW_TEXT_ELEMENTS`)
+				const parentName = originNode.parent.type === 'VElement' ? originNode.parent.rawName.toLowerCase() : '';
+				const data = VUE_DECODED_RAW_TEXT_ELEMENTS.has(parentName)
+					? decodeEntities(token.raw)
+					: originNode.value;
 				return this.visitText({
 					...token,
 					depth,
 					parentNode,
-				});
+				}).map(node => (node.type === 'text' ? Object.assign(node, { data }) : node));
 			}
 			case 'VExpressionContainer': {
 				// Template expressions (`{{ ... }}`) are treated as opaque

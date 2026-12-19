@@ -1,6 +1,7 @@
 import type { AttrChecker } from '@markuplint/ml-core';
 
-import { ARIA_RECOMMENDED_VERSION, getPermittedRoles } from '@markuplint/ml-spec';
+import { ARIA_RECOMMENDED_VERSION, getPermittedRolesUnderAnyCondition } from '@markuplint/ml-spec';
+import { asciiLowerCase } from '@markuplint/shared';
 
 /**
  * Checks whether the explicit `role` attribute value is permitted on the element
@@ -17,7 +18,8 @@ export const checkingPermittedRoles: AttrChecker<boolean, undefined> =
 	t => {
 		const ariaVersion = attr.ownerMLDocument.ruleCommonSettings?.ariaVersion ?? ARIA_RECOMMENDED_VERSION;
 		const el = attr.ownerElement;
-		const permittedRoles = getPermittedRoles(el, ariaVersion, attr.ownerMLDocument.specs);
+		// A condition that the markup does not decide (`type={t}`) may give the element the roles of another type
+		const permittedRoles = getPermittedRolesUnderAnyCondition(el, ariaVersion, attr.ownerMLDocument.specs);
 		const tokens = attr.tokenList?.allTokens();
 		// When no explicit role is permitted on this element, report against each token
 		// so the offending role name is preserved in the message (same scope as the
@@ -46,7 +48,7 @@ export const checkingPermittedRoles: AttrChecker<boolean, undefined> =
 					'{0} according to {1}',
 					t(
 						'Cannot overwrite {0} to {1}',
-						t('the "{0*}" {1}', firstToken.raw, 'role'),
+						t('the "{0*}" {1}', firstToken.value, 'role'),
 						t('the "{0*}" {1}', el.localName, 'element'),
 					),
 					'ARIA in HTML specification',
@@ -57,14 +59,17 @@ export const checkingPermittedRoles: AttrChecker<boolean, undefined> =
 			return;
 		}
 		for (const token of tokens) {
-			if (Array.isArray(permittedRoles) && !permittedRoles.map(r => r.name).includes(token.raw)) {
+			if (
+				Array.isArray(permittedRoles) &&
+				!permittedRoles.map(r => r.name).includes(asciiLowerCase(token.value))
+			) {
 				return {
 					scope: token,
 					message: t(
 						'{0} according to {1}',
 						t(
 							'Cannot overwrite {0} to {1}',
-							t('the "{0*}" {1}', token.raw, 'role'),
+							t('the "{0*}" {1}', token.value, 'role'),
 							t('the "{0*}" {1}', el.localName, 'element'),
 						),
 						'ARIA in HTML specification',

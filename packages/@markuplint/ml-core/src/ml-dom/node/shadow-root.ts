@@ -3,7 +3,7 @@ import type { MLElement } from './element.js';
 import type { MLASTNode } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
-import { getShadowHost } from '../helper/tree-scope.js';
+import { getDOMValue, getShadowHost } from '../helper/tree-scope.js';
 
 import { MLDocumentFragment } from './document-fragment.js';
 
@@ -50,6 +50,15 @@ export class MLShadowRoot<T extends RuleConfigValue, O extends PlainData = undef
 	}
 
 	/**
+	 * A shadow root is attached to its host: what is above it is the host and its ancestors.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLDocumentFragment`
+	 */
+	override get isTemplateContent(): boolean {
+		return false;
+	}
+
+	/**
 	 * The `shadowrootmode` attribute of the `template` element.
 	 *
 	 * @see https://dom.spec.whatwg.org/#dom-shadowroot-mode
@@ -83,6 +92,38 @@ export class MLShadowRoot<T extends RuleConfigValue, O extends PlainData = undef
 	 */
 	get serializable(): boolean {
 		return this.#template.hasAttr('shadowrootserializable');
+	}
+
+	/**
+	 * The value of the `shadowrootreferencetarget` attribute of the `template` element: the ID of the element in the
+	 * shadow root that a reference to the host is forwarded to. `null` when the template does not have the attribute, and
+	 * when its value is not known until it is rendered (a dynamic value; see {@link MLShadowRoot.mayHaveReferenceTarget}).
+	 * The content attribute is a proposal that the HTML Standard does not have yet; the property that the DOM would give
+	 * (`ShadowRoot.referenceTarget`, whatwg/dom#1353) is script's and is not in the markup.
+	 *
+	 * @experimental
+	 * @see https://github.com/whatwg/html/pull/10995
+	 * @see https://github.com/whatwg/html/issues/10707
+	 */
+	get referenceTarget(): string | null {
+		return getDOMValue(this.#template.getAttrNode('shadowrootreferencetarget'));
+	}
+
+	/**
+	 * Whether a reference to the host may be forwarded into this shadow root: the `template` element has a
+	 * `shadowrootreferencetarget` whose value is not empty (an empty ID finds no element, so the reference target is
+	 * null) or is not known until it is rendered.
+	 *
+	 * @experimental
+	 * @see https://github.com/whatwg/html/pull/10995
+	 */
+	get mayHaveReferenceTarget(): boolean {
+		const attr = this.#template.getAttrNode('shadowrootreferencetarget');
+		if (!attr) {
+			return false;
+		}
+		const value = getDOMValue(attr);
+		return value === null || value !== '';
 	}
 
 	/**

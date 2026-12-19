@@ -1109,22 +1109,92 @@ describe('a role that code gives in JSX', () => {
 		]);
 	});
 
-	test('[require-owned-elements-099] JSX: the role that the element has is the one written where no spread attribute is after it', async () => {
+	test('[require-owned-elements-099] JSX: the role that the element has is the one written where no spread attribute is after it, and a spread attribute may set `aria-busy`', async () => {
 		expect(
 			(await mlRuleTest(rule, '<ul role="list" {...props}><div>x</div></ul>', { parser })).violations,
 		).toStrictEqual([]);
 
-		// Control: the spread is before the `role` attribute, so the role is the one written
+		// The spread is before the `role` attribute, so the role is the one written; it may set `aria-busy` as well
 		expect(
 			(await mlRuleTest(rule, '<ul {...props} role="list"><div>x</div></ul>', { parser })).violations,
+		).toStrictEqual([]);
+	});
+
+	test('[require-owned-elements-102] JSX: the `aria-busy` that is written before the spread attribute is the one that the element has', async () => {
+		// The spread is before the `role` attribute and the `aria-busy` attribute, so what is written decides both
+		expect(
+			(await mlRuleTest(rule, '<ul {...props} role="list" aria-busy="false"><div>x</div></ul>', { parser }))
+				.violations,
 		).toStrictEqual([
 			{
 				severity: 'error',
 				line: 1,
 				col: 1,
 				message: 'The "list" role expects the "listitem" role',
-				raw: '<ul {...props} role="list">',
+				raw: '<ul {...props} role="list" aria-busy="false">',
 			},
 		]);
 	});
+});
+
+test('[require-owned-elements-100] an owner that has a text and no element is reported the same, whatever the text is', async () => {
+	// An owner that has no element yet may get its owned elements later
+	const expected = [
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'The child element requires the "listitem" role. Or, require aria-busy="true"',
+			raw: '<div role="list">',
+		},
+	];
+	expect((await mlRuleTest(rule, '<div role="list"> \t\n</div>')).violations).toStrictEqual(expected);
+	expect((await mlRuleTest(rule, '<div role="list">\u00A0</div>')).violations).toStrictEqual(expected);
+});
+
+test('[require-owned-elements-101] an aria-owns that refers to an element a component renders owns it', async () => {
+	const pretenders = [
+		{
+			selector: 'Item',
+			as: {
+				element: 'div',
+				contents: [
+					{
+						element: 'div',
+						attrs: [
+							{ name: 'id', value: 'i' },
+							{ name: 'role', value: 'listitem' },
+						],
+					},
+				],
+			},
+		},
+	] as const;
+	const code = '<><div role="list" aria-owns="i"></div><Item /></>';
+	expect((await mlRuleTest(rule, code, { ...jsx, pretenders })).violations).toStrictEqual([]);
+
+	// Control: a reference to an id that nothing renders owns nothing
+	expect(
+		(await mlRuleTest(rule, '<><div role="list" aria-owns="x"></div><Item /></>', { ...jsx, pretenders }))
+			.violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 3,
+			message: REQUIRES_LISTITEM,
+			raw: '<div role="list" aria-owns="x">',
+		},
+	]);
+});
+
+test('[require-owned-elements-103] a submenu between a menu and its items does not hide them', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><submenu><menuitem>F</menuitem><menulist><menuitem>x</menuitem></menulist></submenu></menubar><menulist><submenu><menuitem>F</menuitem><menulist><menuitem>a</menuitem></menulist></submenu></menulist></div>',
+			)
+		).violations,
+	).toStrictEqual([]);
 });

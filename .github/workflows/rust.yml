@@ -92,15 +92,8 @@ jobs:
               with:
                   node-version: 26
 
-            # Node.js 25 and later do not ship Corepack, so the shims `corepack enable` writes by
-            # default are not ahead of the Yarn 1 that windows-latest has on PATH. Writing them next
-            # to `node`, whose directory setup-node puts first, makes `yarn` the Yarn of
-            # `packageManager` on every OS.
-            - name: Enable Corepack and setup Yarn v4
-              shell: bash
-              run: |
-                  corepack enable --install-directory "$(dirname "$(command -v node)")"
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             # `shell: bash` for the same reason as the Verify Cargo.lock step
             # below: under PowerShell `$GITHUB_OUTPUT` is an undefined variable,

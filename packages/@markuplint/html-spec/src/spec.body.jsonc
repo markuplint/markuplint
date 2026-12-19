@@ -54,7 +54,7 @@
 		"onpagehide": {
 			"type": "FunctionBody"
 		},
-		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-window-onpageshow
+		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-window-onpagereveal
 		"onpagereveal": {
 			"type": "FunctionBody"
 		},
@@ -62,7 +62,7 @@
 		"onpageswap": {
 			"type": "FunctionBody"
 		},
-		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-window-onpagereveal
+		// https://html.spec.whatwg.org/multipage/webappapis.html#handler-window-onpageshow
 		"onpageshow": {
 			"type": "FunctionBody"
 		},

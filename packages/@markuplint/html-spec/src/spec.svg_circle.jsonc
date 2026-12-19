@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/shapes.html#CircleElement
+// https://w3c.github.io/svgwg/svg2-draft/shapes.html#CircleElement
 // https://www.w3.org/TR/svg-aam/#role-map-circle
 {
 	"contentModel": {
@@ -18,11 +18,24 @@
 		]
 	},
 	"globalAttrs": {
-		"#HTMLGlobalAttrs": true,
 		"#GlobalEventAttrs": true,
 		"#ARIAAttrs": true,
 		"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
-		"#SVGCoreAttrs": ["id", "tabindex", "autofocus", "lang", "xml:space", "class", "style"],
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
 		"#SVGPresentationAttrs": [
 			"cx",
 			"cy",
@@ -98,9 +111,11 @@
 		]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/paths.html#PathLengthAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute
+		// > A negative value is out of range, so the attribute is treated as its initial value
+		// @see https://w3c.github.io/svgwg/svg2-draft/paths.html#PathElement
 		"pathLength": {
-			"type": "<number>",
+			"type": "<non-negative-number>",
 			"animatable": true
 		}
 	},

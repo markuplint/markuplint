@@ -165,7 +165,8 @@
 		 *
 		 * Split from the former `required-h1` rule (#3989); this group keeps its name and wraps
 		 * only this one rule. The duplicate-`<h1>` half lives in the new `a11y/no-duplicate-h1`
-		 * sibling group below.
+		 * sibling group below. Satisfaction is a level-1 heading (HTML computed level, accessibility
+		 * level, while the computed role is still heading), not the `h1` tag alone.
 		 */
 		"a11y/required-h1": {
 			"specConformance": "non-normative",
@@ -177,11 +178,24 @@
 		/**
 		 * No duplicate `<h1>`
 		 *
+		 * Duplicate means more than one level-1 heading in a tree (same contract as `require-h1`).
 		 */
 		"a11y/no-duplicate-h1": {
 			"specConformance": "non-normative",
 			"rules": {
 				"no-duplicate-h1": true
+			}
+		},
+
+		/**
+		 * HTML heading level matches accessibility level
+		 *
+		 * Warns when the HTML computed heading level and the accessibility-exposed `aria-level` differ.
+		 */
+		"a11y/heading-levels-match-aria": {
+			"specConformance": "non-normative",
+			"rules": {
+				"heading-levels-match-aria": true
 			}
 		},
 

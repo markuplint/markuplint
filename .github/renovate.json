@@ -26,7 +26,23 @@
 	},
 	"autoApprove": true,
 	"labels": ["Dependencies", "Renovate"],
+	"customManagers": [
+		{
+			"description": "The dockerfile and github-actions managers read image references and `uses:` only, not the Corepack that the Dockerfile and the setup-yarn action install with npm, as Node.js ships none from 25 on. A value with a `# renovate: datasource=<datasource> depName=<name>` line above it (an ARG of the Dockerfile, an env entry of an action) is read as that package's version, so the pin gets the same update rules (automerge after minimumReleaseAge) as the other exact pins. The nightly docker job notices a release that breaks the image; test-vscode.yml runs on Windows when the action changes",
+			"customType": "regex",
+			"managerFilePatterns": ["/(^|/)Dockerfile$/", "/(^|/)\\.github/actions/[^/]+/action\\.ya?ml$/"],
+			"matchStrings": [
+				"# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+ARG [A-Z_]+=(?<currentValue>\\S+)",
+				"# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+[A-Z_]+:\\s*['\"]?(?<currentValue>[^'\"\\s]+)"
+			]
+		}
+	],
 	"packageRules": [
+		{
+			"description": "The Dockerfile and the setup-yarn action pin the same Corepack; one PR raises both, so that CI and the image never run different ones",
+			"matchPackageNames": ["corepack"],
+			"groupName": "corepack"
+		},
 		{
 			"matchDepTypes": ["optionalDependencies"],
 			"addLabels": ["Dependencies: Optional"]
@@ -110,6 +126,7 @@
 			"ignoreDeps": ["string-width", "strip-ansi", "wrap-ansi"]
 		},
 		{
+			"description": "The Node.js major of the Dockerfile's image is chosen by hand, to one that every dependency's `engines` accepts. Renovate kept raising the tag, once to a Current release (21.7) that the `engines` of `glob` rejected, which broke the build; the tag already follows the minor and patch releases of its major",
 			"matchPackageNames": ["node"],
 			"matchManagers": ["dockerfile"],
 			"enabled": false

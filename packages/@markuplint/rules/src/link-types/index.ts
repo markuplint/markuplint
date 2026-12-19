@@ -4,6 +4,7 @@ import type { Translator } from '@markuplint/i18n';
 import { createRule } from '@markuplint/ml-core';
 import {
 	DEF_LINK_TYPE_WHATWG,
+	DEF_LINK_TYPE_PROPOSALS,
 	ALLOWED_LINK_TYPE_MICROFORMATS,
 	DEF_LINK_TYPE_MICROFORMATS_DROPPED,
 	DEF_LINK_TYPE_MICROFORMATS_DROPPED_WITHOUT_PREJUDICE,
@@ -12,6 +13,10 @@ import {
 } from '@markuplint/types';
 
 import meta from './meta.js';
+import { asciiLowerCase } from '@markuplint/shared';
+
+/** The link types of the HTML Standard and of the proposals (`DEF_LINK_TYPE_PROPOSALS`), read alike. */
+const LINK_TYPE_DEFS = [...DEF_LINK_TYPE_WHATWG, ...DEF_LINK_TYPE_PROPOSALS];
 
 type Options = {
 	readonly allowMicroformats?: boolean | readonly string[];
@@ -45,6 +50,11 @@ export default createRule<boolean, Options>({
 				return;
 			}
 
+			// A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
+			if (relAttr.mayBeConsumed) {
+				return;
+			}
+
 			const tokenList = relAttr.tokenList;
 			if (!tokenList || tokenList.length === 0) {
 				return;
@@ -58,8 +68,8 @@ export default createRule<boolean, Options>({
 			const options = el.rule.options;
 
 			for (const tokenInfo of tokenList.allTokens()) {
-				const keyword = tokenInfo.raw;
-				const keywordLower = keyword.toLowerCase();
+				const keyword = tokenInfo.value;
+				const keywordLower = asciiLowerCase(keyword);
 
 				const message = validateKeyword(keywordLower, context, options, t);
 
@@ -111,9 +121,10 @@ function validateKeyword(
 	t: Translator,
 ): string | null {
 	// Check WHATWG standard keywords
-	const whatwgDef = DEF_LINK_TYPE_WHATWG.find(def => def.keyword.toLowerCase() === keyword);
-	if (whatwgDef) {
-		return validateWhatwgKeyword(whatwgDef, context, t);
+	// A keyword of a proposal (`messages`) is read as the table of the HTML Standard is
+	const def = LINK_TYPE_DEFS.find(def => def.keyword.toLowerCase() === keyword);
+	if (def) {
+		return validateWhatwgKeyword(def, context, t);
 	}
 
 	// Check dropped keywords

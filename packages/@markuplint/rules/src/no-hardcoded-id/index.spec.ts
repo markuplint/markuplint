@@ -138,3 +138,9 @@ test('[no-hardcoded-id-011] an HTML element in JSX folds the name, an SVG elemen
 	const svgUpper = await mlRuleTest(rule, '<svg ID="foo" />', options);
 	expect(svgUpper.violations).toStrictEqual([]);
 });
+
+test('[no-hardcoded-id-012] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<p id="a">t</p>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Box id="a" as="p">t</Box>', config)).violations).toStrictEqual([]);
+});

@@ -11,9 +11,10 @@
 				"ignoreFeatures": {
 					"type": "array",
 					"items": {
-						"type": "string"
+						"type": "string",
+						"pattern": "^[A-Za-z][A-Za-z0-9-]*(?:\\[(?:[a-z][a-z0-9-]*-\\*|(?![^\\]]*-\\*\\])[^\\s\"'>/=[\\]]+)\\])?$"
 					},
-					"description": "Features to ignore. The local name of an element (\"dialog\"), which names the element of that name in every namespace, or an attribute of an element (\"input[list]\")."
+					"description": "Features to ignore. The local name of an element (\"dialog\"), which names the element of that name in every namespace, or an attribute of an element (\"input[list]\"), or a family of attribute names of an element (\"p[msg-*]\"). A key of an attribute or a family also ignores the experimental values of the attribute. It is a feature name, not a selector."
 				}
 			}
 		}

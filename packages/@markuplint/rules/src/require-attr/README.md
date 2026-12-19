@@ -11,6 +11,8 @@ This rule refers to the [HTML Living Standard](https://html.spec.whatwg.org/). I
 
 Some attributes are required only under certain conditions (for example, `<link rel="preload">` must carry an `as` attribute, but `<link rel="modulepreload">` may omit it). Those conditional rules live in the per-element spec files under [`@markuplint/html-spec/src/spec.<element>.jsonc`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src) — search for `"required":` to see which attributes carry a conditional selector and on which other attribute values they depend.
 
+Where one of several attributes is required (`"requiredEither":`, as `href`, `imagesrcset` or `import` of `<link>`), an attribute counts only where it may be specified: `imagesrcset` only on `<link rel="preload" as="image">` and `import` (an experimental proposal) only on a stylesheet link, so `<link rel="icon">` without `href` is reported as lacking `href`.
+
 The `<img>` element's `src` attribute is required by the [HTML Living Standard](https://html.spec.whatwg.org/).
 
 👎 Example of **incorrect** code for this rule
@@ -33,7 +35,7 @@ The `<img>` element's `src` attribute is required by the [HTML Living Standard](
 
 :::note
 
-This rule doesn't evaluate the element that has the **spread attribute** (`{...props}` of JSX, `v-bind="obj"` of Vue). In the below code, it doesn't evaluate whether the `img` element includes the `src` attribute. Because Markuplint can't know whether the spread attribute includes the `src` property.
+This rule doesn't evaluate the element that has the **spread attribute** (`{...props}` of JSX, `v-bind="obj"` and `:[key]` of Vue, `&attributes` of Pug, a block of a template language in the place of an attribute such as `<?= $attrs ?>`). In the below code, it doesn't evaluate whether the `img` element includes the `src` attribute. Because Markuplint can't know whether the spread attribute includes the `src` property.
 
 ```jsx
 const Component = (props) => {

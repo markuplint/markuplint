@@ -1,16 +1,30 @@
-// https://svgwg.org/svg2-draft/pservers.html#StopElement
+// https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopElement
 // https://www.w3.org/TR/svg-aam/#role-map-stop
 {
 	"contentModel": {
 		"contents": [
 			{
-				"zeroOrMore": ["svg:animate", "svg|animateColor", "svg|script", "svg|set", "svg|style"]
+				"zeroOrMore": ["svg|animate", "svg|animateColor", "svg|script", "svg|set", "svg|style"]
 			}
 		]
 	},
 	"globalAttrs": {
 		"#GlobalEventAttrs": true,
-		"#SVGCoreAttrs": ["id", "tabindex", "autofocus", "lang", "xml:space", "class", "style", "part", "exportparts"],
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
 		"#SVGPresentationAttrs": [
 			"alignment-baseline",
 			"baseline-shift",
@@ -83,19 +97,19 @@
 		]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/pservers.html#StopElementOffsetAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopElementOffsetAttribute
 		"offset": {
 			"type": ["<number>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#StopColorProperty
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopColorProperty
 		"stop-color": {
 			"type": "<color>",
 			"defaultValue": "black",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#StopOpacityProperty
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopOpacityProperty
 		"stop-opacity": {
 			"type": "<'opacity'>",
 			"defaultValue": "1",

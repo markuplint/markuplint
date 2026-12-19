@@ -316,3 +316,70 @@ test('[no-unsupported-browser-features-021] the support of the browser is in Jap
 		},
 	]);
 });
+
+test.each(['dialog[open=x]', '.dialog'])(
+	// The engine reports an error of a rule as the one violation of the file (its message has the stack)
+	'[no-unsupported-browser-features-022] an ignoreFeatures key %j that is not a feature name is an error, not a key that matches nothing',
+	async key => {
+		const { violations } = await mlRuleTest(rule, '<dialog></dialog>', {
+			rule: { options: { browserslist: 'ie 11', ignoreFeatures: [key] } },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 0,
+				col: 0,
+				message: expect.stringContaining(`"${key}" of "ignoreFeatures" is not a feature`),
+				raw: '',
+			},
+		]);
+	},
+);
+
+test('[no-unsupported-browser-features-023] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		rule: { options: { browserslist: 'ie 11' } },
+	};
+	const element = {
+		severity: 'warning',
+		line: 1,
+		col: 1,
+		message: 'The "dialog" element is not supported in Internet Explorer (not supported)',
+	};
+
+	expect((await mlRuleTest(rule, '<dialog open></dialog>', config)).violations).toStrictEqual([
+		{ ...element, raw: '<dialog open>' },
+		{
+			severity: 'warning',
+			line: 1,
+			col: 9,
+			message: 'The "open" attribute is not supported in Internet Explorer (not supported)',
+			raw: 'open',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<Dialog open as="dialog"></Dialog>', config)).violations).toStrictEqual([
+		{ ...element, raw: '<Dialog open as="dialog">' },
+	]);
+});
+
+test('[no-unsupported-browser-features-024] a key of ignoreFeatures with a family of names ignores every member', async () => {
+	const options = { browserslist: 'ie 11' };
+	const { violations } = await mlRuleTest(rule, '<div moz-opaque></div><canvas moz-opaque></canvas>', {
+		rule: { options },
+	});
+	// `moz-opaque` is BCD's for `canvas` only
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 31,
+			raw: 'moz-opaque',
+			message: 'The "moz-opaque" attribute is not supported in Internet Explorer (not supported)',
+		},
+	]);
+	const ignored = await mlRuleTest(rule, '<canvas moz-opaque></canvas>', {
+		rule: { options: { ...options, ignoreFeatures: ['canvas[moz-*]'] } },
+	});
+	expect(ignored.violations).toStrictEqual([]);
+});

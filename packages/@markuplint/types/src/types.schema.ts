@@ -1232,14 +1232,20 @@ export type ExtendedType =
   | "<list-of-percentages>"
   | "<list-of-svg-feature-string>"
   | "<list-of-value>"
+  | "<non-negative-number>"
+  | "<non-negative-svg-length>"
   | "<number-optional-number>"
   | "<origin>"
   | "<points>"
+  | "<positive-clock-value>"
+  | "<positive-number>"
   | "<preserve-aspect-ratio>"
   | "<rotate>"
   | "<svg-font-size-adjust>"
   | "<svg-font-size>"
   | "<svg-path>"
+  | "<svg-stroke-dasharray>"
+  | "<svg-stroke-width>"
   | "<system-language>"
   | "<text-coordinate>"
   | "<view-box>"
@@ -1252,6 +1258,7 @@ export type ExtendedType =
   | "AutoCompleteNoWebauthn"
   | "BCP47"
   | "BaseURL"
+  | "ConnectionAllowlist"
   | "ContentSecurityPolicy"
   | "CustomElementName"
   | "DOMID"
@@ -1285,10 +1292,12 @@ export type ExtendedType =
   | "OneCodePointChar"
   | "OneLineAny"
   | "Pattern"
+  | "RequiredCSP"
   | "SRIHash"
   | "SerializedPermissionsPolicy"
   | "SimpleColor"
   | "SourceSizeList"
+  | "SourceSizeListWithoutAuto"
   | "Srcset"
   | "TabIndex"
   | "TimeString"
@@ -1313,6 +1322,16 @@ export interface List {
   allowEmpty?: boolean;
   ordered?: boolean;
   unique?: boolean;
+  /**
+   * Keywords of the list that must not be specified together: each `keyword` must not be present when any keyword of its `with` is, and is the one reported. Keywords are compared ASCII case-insensitively unless the list's `caseInsensitive` is false.
+   */
+  conflicts?: {
+    keyword: string;
+    /**
+     * @minItems 1
+     */
+    with: [string, ...string[]];
+  }[];
   caseInsensitive?: boolean;
   number?:
     | ("zeroOrMore" | "oneOrMore")
@@ -1331,9 +1350,19 @@ export interface Enum {
    */
   enum: [string, ...string[]];
   disallowToSurroundBySpaces?: boolean;
+  /**
+   * Whether a value matches a keyword in any ASCII letter case. Defaults to true; false where the specification gives the values as exact strings.
+   */
   caseInsensitive?: boolean;
   invalidValueDefault?: string;
+  /**
+   * The state that the attribute is in when it is missing. A state that has no keyword is written as its name (`auto` of `button[type]`), which is not in `enum`: a consumer that needs the keyword reads it only when it is in `enum`.
+   */
   missingValueDefault?: string;
+  /**
+   * Whether `missingValueDefault` and `invalidValueDefault` are those of a proposal that leaves the values open, so that a keyword it calls the default may stop being one. Written by hand for the attributes of a proposal whose specification is not yet stable, and read by `no-default-value`; `experimental` (BCD's implementation status) is not read for this.
+   */
+  provisionalDefaults?: boolean;
   sameStates?: {
     [k: string]: unknown;
   };

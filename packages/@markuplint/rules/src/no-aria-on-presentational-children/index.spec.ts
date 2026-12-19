@@ -771,3 +771,75 @@ test('[no-aria-on-presentational-children-056] JSX: a spread attribute after the
 		},
 	]);
 });
+
+test('[no-aria-on-presentational-children-057] aria-label of U+00A0 only on a child of a button, which reads it, is not reported', async () => {
+	const { violations } = await mlRuleTest(rule, '<button type="button"><span aria-label="\u00A0">x</span></button>');
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-aria-on-presentational-children-058] aria-valuenow beside an aria-valuetext of U+00A0 only on a range control in a button is reported as shadowed', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<button><span role="slider" aria-valuetext="\u00A0" aria-valuenow="5">volume</span></button>',
+	);
+	expect(violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 48, message: ineffective('button'), raw: 'aria-valuenow="5"' },
+	]);
+});
+
+test('[no-aria-on-presentational-children-059] aria-valuenow of U+00A0 only on a range control in a button, which reads it, is not reported', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<button><span role="slider" aria-valuenow="\u00A0">volume</span></button>',
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	['TRUE', []],
+	[
+		' true ',
+		[
+			{
+				severity: 'warning',
+				line: 1,
+				col: 15,
+				message:
+					'It may be ineffective because it has the "button" role as an ancestor that doesn\'t expose its descendants to the accessibility tree',
+				raw: 'aria-hidden=" true "',
+			},
+		],
+	],
+])('[no-aria-on-presentational-children-060] aria-hidden is true as browsers read it: %j', async (value, expected) => {
+	const { violations } = await mlRuleTest(rule, `<button><span aria-hidden="${value}">x</span>a</button>`);
+	expect(violations).toStrictEqual(expected);
+});
+
+/**
+ * @see https://wicg.github.io/install-element/#install-element
+ * > The child nodes of an <install> element are fallback content. While the native control is rendered, those nodes are not rendered, focusable, or exposed in the accessibility tree.
+ */
+test('[no-aria-on-presentational-children-061] the fallback content of install is not exposed', async () => {
+	expect((await mlRuleTest(rule, '<install><span aria-label="x">Get</span></install>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 16,
+			message:
+				'It may be ineffective because it has the "button" role as an ancestor that doesn\'t expose its descendants to the accessibility tree',
+			raw: 'aria-label="x"',
+		},
+	]);
+});
+
+test('[no-aria-on-presentational-children-062] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(await mlRuleTest(rule, '<div role="button"><span aria-describedby="d"></span></div>', config)).violations
+			.length,
+	).toBe(1);
+	expect(
+		(await mlRuleTest(rule, '<div role="button"><Box aria-describedby="d" as="span"></Box></div>', config))
+			.violations,
+	).toStrictEqual([]);
+});

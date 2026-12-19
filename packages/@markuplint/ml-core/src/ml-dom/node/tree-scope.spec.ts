@@ -12,6 +12,7 @@ import { InvalidSelectorError } from '@markuplint/selector';
 import { describe, test, expect } from 'vitest';
 
 import { createTestDocument } from '../../test/index.js';
+import { getReferenceForwardingHosts } from '../helper/tree-scope.js';
 
 import { MLShadowRoot } from './shadow-root.js';
 
@@ -292,6 +293,49 @@ describe('a declarative shadow root', () => {
 		expect(shadowRoot.clonable).toBe(false);
 		expect(shadowRoot.serializable).toBe(false);
 		expect(shadowRoot.slotAssignment).toBe('named');
+	});
+
+	test('has the reference target that its template says, null when it does not say one', () => {
+		const doc = createTestDocument(
+			'<div id="a"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i"></template></div><div id="b"><template shadowrootmode="closed"></template></div>',
+		);
+		expect(must(doc.findElementById('a')).declarativeShadowRoot?.referenceTarget).toBe('i');
+		expect(must(doc.findElementById('b')).declarativeShadowRoot?.referenceTarget).toBeNull();
+	});
+
+	test.each([
+		['<div id="a"><template shadowrootmode="open" shadowrootreferencetarget="i"></template></div>', 'i', true],
+		['<div id="a"><template shadowrootmode="open" shadowrootreferencetarget=""></template></div>', '', false],
+		['<div id="a"><template shadowrootmode="open" shadowrootreferencetarget></template></div>', '', false],
+		['<div id="a"><template shadowrootmode="open"></template></div>', null, false],
+	])('the reference target of %s is %j, and a reference may be forwarded: %j', (html, target, may) => {
+		const shadowRoot = must(createTestDocument(html).findElementById('a')?.declarativeShadowRoot);
+		expect(shadowRoot.referenceTarget).toBe(target);
+		expect(shadowRoot.mayHaveReferenceTarget).toBe(may);
+	});
+
+	test('the hosts that forward their references to an element are the hosts up the chain of reference targets', () => {
+		const doc = createTestDocument(
+			'<x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="m"><x-b id="m"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i"><input id="j"></template></x-b></template></x-a>',
+		);
+		const outer = must(doc.findElementById('n'));
+		const inner = must(outer.declarativeShadowRoot?.findElementById('m'));
+		const input = must(inner.declarativeShadowRoot?.findElementById('i'));
+		const other = must(inner.declarativeShadowRoot?.findElementById('j'));
+		expect(getReferenceForwardingHosts(input)).toStrictEqual([inner, outer]);
+		expect(getReferenceForwardingHosts(inner)).toStrictEqual([outer]);
+		expect(getReferenceForwardingHosts(other)).toStrictEqual([]);
+		expect(getReferenceForwardingHosts(outer)).toStrictEqual([]);
+	});
+
+	test('only the element that the shadow root finds by the reference target is forwarded to, not another one with the same ID', () => {
+		const doc = createTestDocument(
+			'<x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i"><input id="i" name="second"></template></x-a>',
+		);
+		const host = must(doc.findElementById('n'));
+		const [first, second] = must(host.declarativeShadowRoot).querySelectorAll('input');
+		expect(getReferenceForwardingHosts(must(first))).toStrictEqual([host]);
+		expect(getReferenceForwardingHosts(must(second))).toStrictEqual([]);
 	});
 
 	test('its template is in no tree: the document does not find it, and it is its own root', () => {

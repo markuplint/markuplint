@@ -1,8 +1,13 @@
 import type { Translator } from '@markuplint/i18n';
 import type { Attribute, ExtendedSpec, MLMLSpec } from '@markuplint/ml-spec';
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import htmlSpec from '@markuplint/html-spec';
 import { translator } from '@markuplint/i18n';
+import { InvalidRegexLiteralError } from '@markuplint/shared';
 import { ariaSpecs, createTestDocument, createTestElement, getComputedRole } from '@markuplint/ml-core';
 import { schemaToSpec } from '@markuplint/ml-spec';
 import { i18n } from 'markuplint';
@@ -13,6 +18,7 @@ import * as jsxParser from '@markuplint/jsx-parser';
 import { attrCheck } from './attr-check.js';
 import { resolveAttrEligibility } from './attr-eligibility.js';
 import {
+	IGNORE_FEATURE_PATTERN,
 	createIgnoreFeaturesLookup,
 	createNameOptionLookup,
 	createPrefixMatcher,
@@ -20,9 +26,13 @@ import {
 	isAriaAttr,
 	isFlagCheckedElement,
 	isRoleUnknown,
+	match,
+	matchesNamePattern,
 	mayMatchContextRole,
 	memoizeByContent,
 	memoizeByObject,
+	namePatternOf,
+	toNormalizedValue,
 } from './helpers.js';
 
 let t: Translator;
@@ -279,6 +289,29 @@ test('findAttrSpec prefers the exact name and asks the attribute for another spe
 	expect(findAttrSpec([defaultValue], attrsOf('<input defaultvalue />', true)[0]!)).toBeUndefined();
 });
 
+test('findAttrSpec matches a key ending with -* by its prefix, after the exact names', () => {
+	const msg: Attribute = { name: 'msg-*', type: 'Any' };
+	const msgUser: Attribute = { name: 'msg-user-*', type: 'Any' };
+	const exact: Attribute = { name: 'msg-x', type: 'Any' };
+	const specs = [msg, msgUser];
+	expect(findAttrSpec(specs, attrsOf('<p msg-name></p>')[0]!)).toBe(msg);
+	// The HTML parser folds the name
+	expect(findAttrSpec(specs, attrsOf('<p MSG-Name></p>')[0]!)).toBe(msg);
+	// The longest prefix wins
+	expect(findAttrSpec(specs, attrsOf('<p msg-user-name></p>')[0]!)).toBe(msgUser);
+	// An exact name wins over a pattern
+	expect(findAttrSpec([msg, exact], attrsOf('<p msg-x></p>')[0]!)).toBe(exact);
+	// The prefix alone, the key itself, and a name without the prefix are no member of the family
+	expect(findAttrSpec(specs, attrsOf('<p msg-></p>')[0]!)).toBeUndefined();
+	expect(findAttrSpec(specs, attrsOf('<p msg-*></p>')[0]!)).toBeUndefined();
+	expect(findAttrSpec(specs, attrsOf('<p msgx></p>')[0]!)).toBeUndefined();
+	// What follows the prefix has no ASCII upper alpha, as the name of a data-* attribute: the DOM folds the name
+	// that code sets on an HTML element, and keeps it on an SVG one
+	expect(findAttrSpec(specs, attrsOf('<p msg-Name />', true)[0]!)).toBe(msg);
+	expect(findAttrSpec(specs, attrsOf('<svg msg-name />', true)[0]!)).toBe(msg);
+	expect(findAttrSpec(specs, attrsOf('<svg msg-Name />', true)[0]!)).toBeUndefined();
+});
+
 test('isAriaAttr reads the name that the DOM gives', () => {
 	expect(isAriaAttr(attrsOf('<div ARIA-LABEL></div>')[0]!)).toBe(true);
 	expect(isAriaAttr(attrsOf('<div ARIA-LABEL />', true)[0]!)).toBe(true);
@@ -370,6 +403,108 @@ test('createIgnoreFeaturesLookup reads the element part by the case of tag names
 	expect(exact.isAttrIgnored(undefined, 'DIALOG', attrsOf('<dialog OPEN></dialog>')[0]!)).toBe(false);
 });
 
+test.each([
+	'input[type=text]',
+	'.foo',
+	'a b',
+	'input[list',
+	'input[]',
+	'[list]',
+	'*',
+	'a > b',
+	'svg|a',
+	'',
+	'p[-*]',
+	'p[msg-*-*]',
+	'p[MSG-*]',
+	'svg[xml:x-*]',
+])('createIgnoreFeaturesLookup rejects %j, which names no element or attribute of an element', feature => {
+	expect(() => createIgnoreFeaturesLookup(false, ['dialog', feature])).toThrow(
+		`"${feature}" of "ignoreFeatures" is not a feature`,
+	);
+});
+
+test('createIgnoreFeaturesLookup ignores every member of a family key and nothing else', () => {
+	const lookup = createIgnoreFeaturesLookup(false, ['p[msg-*]']);
+	const [member, prefixOnly, other] = attrsOf('<p msg-name msg- msgx></p>');
+	expect(lookup.isAttrIgnored(undefined, 'p', member!)).toBe(true);
+	expect(lookup.isAttrIgnored(undefined, 'p', prefixOnly!)).toBe(false);
+	expect(lookup.isAttrIgnored(undefined, 'p', other!)).toBe(false);
+	expect(lookup.isAttrIgnored(undefined, 'div', member!)).toBe(false);
+	// The option of an element replaces that of the rule
+	expect(lookup.isAttrIgnored(['p[other-*]'], 'p', member!)).toBe(false);
+	// The DOM keeps the case of a name that code sets on an SVG element, and no member has an ASCII upper alpha
+	const jsx = createIgnoreFeaturesLookup(true, ['svg[msg-*]']);
+	const [lower, upper] = attrsOf('<svg msg-name msg-Name />', true);
+	expect(jsx.isAttrIgnored(undefined, 'svg', lower!)).toBe(true);
+	expect(jsx.isAttrIgnored(undefined, 'svg', upper!)).toBe(false);
+});
+
+test('createIgnoreFeaturesLookup rejects a key of the option of an element as it does one of the rule', () => {
+	const lookup = createIgnoreFeaturesLookup(false, ['dialog']);
+	expect(() => lookup.isElementIgnored(['input[type=text]'], 'input')).toThrow(
+		'"input[type=text]" of "ignoreFeatures"',
+	);
+});
+
+test.each([
+	'dialog',
+	'DIALOG',
+	'textPath',
+	'my-element',
+	'input[list]',
+	'svg[xml:lang]',
+	'a[data-x]',
+	'image[fetchpriority]',
+	'p[msg-*]',
+	'p[msg-user-*]',
+])('createIgnoreFeaturesLookup accepts %j', feature => {
+	expect(() => createIgnoreFeaturesLookup(false, [feature])).not.toThrow();
+});
+
+test.each(['no-unsupported-browser-features', 'no-nonstandard-features', 'no-experimental-features'])(
+	'the schema of %s accepts a feature name by the grammar the rule reads',
+	rule => {
+		const schemaPath = path.join(path.dirname(fileURLToPath(import.meta.url)), rule, 'schema.json');
+		const schema = JSON.parse(readFileSync(schemaPath, 'utf8')) as {
+			definitions: { options: { properties: { ignoreFeatures: { items: { pattern: string } } } } };
+		};
+		const { pattern } = schema.definitions.options.properties.ignoreFeatures.items;
+		expect(pattern).toBe(IGNORE_FEATURE_PATTERN);
+		// A JSON Schema pattern is read as a regular expression with the `u` flag
+		const re = new RegExp(pattern, 'u');
+		for (const accepted of ['dialog', 'textPath', 'input[list]', 'svg[xml:lang]', 'p[msg-*]', 'p[msg*]', 'p[*]']) {
+			expect(re.test(accepted)).toBe(true);
+		}
+		for (const rejected of ['input[type=text]', '.foo', 'a b', '', 'p[-*]', 'p[MSG-*]', 'p[x-*-*]']) {
+			expect(re.test(rejected)).toBe(false);
+		}
+	},
+);
+
+test.each([
+	['a\nb', '/^a.b$/s', true],
+	['a\nb', '/^a.b$/', false],
+	['É', String.raw`/^\p{Lu}$/u`, true],
+	['A', '/^a$/gi', true],
+	['A', '/^a$/ig', true],
+	['A', '^a$', false],
+	['a', 'a', true],
+	['/a/x', '/a/x', true],
+	['a', '/a/x', false],
+])('match(%j, %j) is %s', (needle, pattern, expected) => {
+	expect(match(needle, pattern)).toBe(expected);
+});
+
+test('match() reads the regular expression for each call, so a g flag keeps no lastIndex', () => {
+	expect(match('data-a', '/^data-/g')).toBe(true);
+	expect(match('data-b', '/^data-/g')).toBe(true);
+});
+
+test('match() throws an error that is not fatal for a regular expression literal that is not valid', () => {
+	expect(() => match('a', '/[/')).toThrow(InvalidRegexLiteralError);
+});
+
 test('createIgnoreFeaturesLookup asks the attribute whether its name is the key', () => {
 	const lookup = createIgnoreFeaturesLookup(true, ['svg[viewBox]', 'svg[ROLE]', 'div[defaultValue]']);
 	const svg = attrsOf('<svg viewBox ROLE role />', true);
@@ -418,6 +553,35 @@ test('createIgnoreFeaturesLookup parses the option once for every copy of its co
 	expect(parsed).toBe(1);
 	expect(lookup.isElementIgnored(copyOf(['p']), 'p')).toBe(true);
 	expect(parsed).toBe(2);
+});
+
+test.each([
+	['msg-*', 'msg-'],
+	['msg-user-*', 'msg-user-'],
+	['msg', null],
+	['msg*', null],
+	['msg-x', null],
+])('namePatternOf(%j) is %j', (name, prefix) => {
+	expect(namePatternOf({ name })).toBe(prefix);
+});
+
+test.each([
+	['<p msg-name></p>', 'msg-', true],
+	['<p msg-></p>', 'msg-', false],
+	['<p msg-a*></p>', 'msg-', false],
+	['<p msgx></p>', 'msg-', false],
+	['<p data-msg-x></p>', 'msg-', false],
+])('matchesNamePattern(%j, %j) is %j', (code, prefix, member) => {
+	expect(matchesNamePattern(attrsOf(code)[0]!, prefix)).toBe(member);
+});
+
+test('findAttrSpec takes a name that the attribute says it is over a family it is a member of, and the first of a family listed twice', () => {
+	const family: Attribute = { name: 'msg-*', type: 'Any' };
+	const familyAgain: Attribute = { name: 'msg-*', type: 'Int' };
+	const named: Attribute = { name: 'msg-Foo', type: 'Any' };
+	// In HTML, the camelCase name of an SVG attribute is told by the attribute (`MLAttr#isNamedBy`)
+	expect(findAttrSpec([family, named], attrsOf('<svg msg-foo></svg>')[0]!)).toBe(named);
+	expect(findAttrSpec([family, familyAgain], attrsOf('<p msg-x></p>')[0]!)).toBe(family);
 });
 
 test('findAttrSpec takes the first spec of a name that is listed twice', () => {
@@ -593,4 +757,24 @@ test('mayMatchContextRole agrees with getComputedRole where no ancestor has a ro
 			results.map(({ source, accepted }) => ({ source, matches: accepted })),
 		);
 	}
+});
+
+test.each([
+	[{ enum: ['abc'], caseInsensitive: false }, 'ABC'],
+	[{ enum: ['abc'] }, 'abc'],
+	[{ enum: ['abc'], caseInsensitive: true }, 'abc'],
+	[{ token: { enum: ['abc'], caseInsensitive: false }, separator: 'space' }, 'ABC'],
+	[{ token: { enum: ['abc'], caseInsensitive: false }, separator: 'space', caseInsensitive: true }, 'ABC'],
+	[{ token: { enum: ['abc'] }, separator: 'space', caseInsensitive: false }, 'abc'],
+	[[{ enum: ['abc'], caseInsensitive: false }], 'abc'],
+])('toNormalizedValue of "ABC" with the type %j is "%s"', (type, expected) => {
+	expect(toNormalizedValue('ABC', { name: 'x', type } as unknown as Attribute)).toBe(expected);
+});
+
+test('createIgnoreFeaturesLookup takes a name with `*` that does not end with `-*` as the name of one attribute', () => {
+	const lookup = createIgnoreFeaturesLookup(false, ['p[msg*]', 'p[a*b]']);
+	const [star, inner, other] = attrsOf('<p msg* a*b msgx></p>');
+	expect(lookup.isAttrIgnored(undefined, 'p', star!)).toBe(true);
+	expect(lookup.isAttrIgnored(undefined, 'p', inner!)).toBe(true);
+	expect(lookup.isAttrIgnored(undefined, 'p', other!)).toBe(false);
 });

@@ -1,5 +1,7 @@
+import { fileURLToPath } from 'node:url';
+
 import { mlRuleTest } from 'markuplint';
-import { test, expect } from 'vitest';
+import { describe, test, expect } from 'vitest';
 
 import rule from './index.js';
 
@@ -1104,7 +1106,7 @@ test('[no-unknown-attr-054] HTML: the attributes that specifications other than 
 });
 
 test('[no-unknown-attr-055] SVG: pattern x and y, mask-type of mask and in of feDisplacementMap are known', async () => {
-	// https://svgwg.org/svg2-draft/pservers.html#PatternElementXAttribute
+	// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementXAttribute
 	// https://drafts.csswg.org/css-masking-1/#propdef-mask-type
 	// https://drafts.csswg.org/filter-effects-1/#feDisplacementMapElement
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg">
@@ -1179,3 +1181,853 @@ test('[no-unknown-attr-061] part and exportparts are known on HTML, SVG and Math
 <math><mi part="a" exportparts="b"></mi></math>`;
 	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
 });
+
+test('[no-unknown-attr-062] customelementregistry is known on every HTML element', async () => {
+	// https://html.spec.whatwg.org/multipage/custom-elements.html#the-customelementregistry-attribute
+	const html =
+		'<div customelementregistry><span customelementregistry></span><my-element customelementregistry></my-element></div>';
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test('[no-unknown-attr-063] customelementregistry is not an attribute of an SVG or a MathML element', async () => {
+	// > All HTML elements may have the customelementregistry content attribute set.
+	// @see https://html.spec.whatwg.org/multipage/custom-elements.html#the-customelementregistry-attribute
+	expect((await mlRuleTest(rule, '<svg customelementregistry></svg>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "customelementregistry" attribute is disallowed',
+			raw: 'customelementregistry',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<math customelementregistry></math>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 7,
+			message: 'The "customelementregistry" attribute is disallowed',
+			raw: 'customelementregistry',
+		},
+	]);
+});
+
+test.each([
+	['<svg hidden></svg>', 6, 'hidden'],
+	['<svg accesskey="a"></svg>', 6, 'accesskey'],
+	['<svg popover></svg>', 6, 'popover'],
+	['<svg><circle hidden></circle></svg>', 14, 'hidden'],
+	['<svg><g popover></g></svg>', 9, 'popover'],
+	['<svg><a href="#" accesskey="a"></a></svg>', 18, 'accesskey'],
+])(
+	'[no-unknown-attr-064] an SVG element does not take the global attributes of HTML elements: %s',
+	async (html, col, raw) => {
+		// > The following attributes are common to and may be specified on all HTML elements (even those not defined in this specification):
+		// @see https://html.spec.whatwg.org/multipage/dom.html#global-attributes
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message: `The "${raw}" attribute is disallowed`, raw },
+		]);
+	},
+);
+
+test('[no-unknown-attr-067] the attributes of the HTML a element are known on the MathML a element', async () => {
+	// > The a element accepts the attributes described in 2.1.3 Global Attributes as well as corresponding attributes of the HTML <a> element: href, target, download, ping, rel, hreflang, type, referrerpolicy
+	// @see https://w3c.github.io/mathml-core/#the-a-element
+	const html =
+		'<math><a href="/x" target="_blank" download ping="https://example.com/p" rel="noopener" hreflang="en" type="text/html" referrerpolicy="origin"><mi>x</mi></a></math>';
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<math><a foo="x"><mi>x</mi></a></math>')).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 10, message: 'The "foo" attribute is disallowed', raw: 'foo' },
+	]);
+});
+
+test.each([
+	'<svg><defs slot="icon" nonce="abc" elementtiming="c"></defs><desc slot="x"></desc></svg>',
+	'<svg><linearGradient slot="icon"></linearGradient><script nonce="abc"></script></svg>',
+	'<math slot="a" nonce="b" elementtiming="c"><mi slot="x">x</mi></math>',
+])(
+	'[no-unknown-attr-066] the attributes that any element takes are known on every SVG and MathML element: %s',
+	async html => {
+		// > DOM defines the user agent requirements for the class, id, and slot attributes for any element in any namespace.
+		// @see https://html.spec.whatwg.org/multipage/dom.html#global-attributes
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	'<svg slot="icon" nonce="abc" xml:lang="en" lang="en" part="a" exportparts="b" elementtiming="c"></svg>',
+	'<svg><g slot="icon" nonce="abc" xml:lang="en"></g><text elementtiming="c">a</text></svg>',
+	'<svg><image href="a.png" slot="icon" elementtiming="c"></image></svg>',
+])('[no-unknown-attr-065] the attributes that any element takes are known on an SVG element: %s', async html => {
+	// > DOM defines the user agent requirements for the class, id, and slot attributes for any element in any namespace.
+	// @see https://html.spec.whatwg.org/multipage/dom.html#global-attributes
+	//
+	// > Elements that have a nonce content attribute ensure that the cryptographic nonce is only exposed to script […] exposing it to script via the HTMLOrSVGOrMathMLElement interface mixin
+	// @see https://html.spec.whatwg.org/multipage/urls-and-fetching.html#nonce-attributes
+	//
+	// > Elements that have a "elementtiming" content attribute are reported in the report image element timing and the report text element timing algorithms.
+	// @see https://w3c.github.io/element-timing/#sec-elements-exposed
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test('[no-unknown-attr-068] React: framework attributes from #extends are known on an SVG element', async () => {
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	const specs = { '.*': '@markuplint/react-spec' };
+	// Known when the React spec supplies `#extends`
+	expect((await mlRuleTest(rule, '<svg ref={svgRef} />', { parser, specs })).violations).toStrictEqual([]);
+	// HTML-only globals still do not leak onto SVG through that path
+	expect((await mlRuleTest(rule, '<svg hidden />', { parser, specs })).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "hidden" attribute is disallowed',
+			raw: 'hidden',
+		},
+	]);
+	// Without a framework spec, `ref` stays unknown on SVG
+	expect((await mlRuleTest(rule, '<svg ref={svgRef} />', { parser })).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "ref" attribute is disallowed',
+			raw: 'ref',
+		},
+	]);
+});
+
+test('[no-unknown-attr-069] SVG: the animation event attributes belong to the animation elements, not to discard', async () => {
+	// > Below are the definitions for the animation event attributes. These can be specified on the animation elements.
+	// @see https://w3c.github.io/svgwg/svg2-draft/interact.html#AnimationEvents
+	// > The event attributes for these animation events have no effect on other elements.
+	// @see https://w3c.github.io/svgwg/svg2-draft/interact.html#RelationshipWithUIEVENTS
+	// `discard`, which the `for` of the definition also names (as webref extracts it), is defined by neither SVG 2
+	// nor SVG Animations any more.
+	for (const name of ['animate', 'animateMotion', 'animateTransform', 'set']) {
+		const html = `<svg><${name} onbegin="a()" onend="b()" onrepeat="c()"></${name}></svg>`;
+		expect((await mlRuleTest(rule, html)).violations, name).toStrictEqual([]);
+	}
+	expect((await mlRuleTest(rule, '<svg><rect onbegin="a()"></rect></svg>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 12,
+			message: 'The "onbegin" attribute is disallowed. Did you mean "onseeking"?',
+			raw: 'onbegin',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<svg><discard onbegin="a()" onend="b()" onrepeat="c()"></discard></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 15,
+			message: 'The "onbegin" attribute is disallowed. Did you mean "begin"?',
+			raw: 'onbegin',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 29,
+			message: 'The "onend" attribute is disallowed. Did you mean "onended"?',
+			raw: 'onend',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 41,
+			message: 'The "onrepeat" attribute is disallowed. Did you mean "onreset"?',
+			raw: 'onrepeat',
+		},
+	]);
+});
+
+test('[no-unknown-attr-070] SVG: feBlend takes no-composite', async () => {
+	// > no-composite = "no-composite"
+	// @see https://drafts.csswg.org/filter-effects-1/#element-attrdef-feblend-no-composite
+	expect(
+		(await mlRuleTest(rule, '<svg><feBlend no-composite="no-composite"></feBlend></svg>')).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<svg><feBlend no-composite></feBlend></svg>')).violations).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<svg><feComposite no-composite="no-composite"></feComposite></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 19,
+			message: 'The "no-composite" attribute is disallowed',
+			raw: 'no-composite',
+		},
+	]);
+});
+
+test('[no-unknown-attr-071] iframe takes connectionallowlist, in either case', async () => {
+	// > The connectionAllowlist content attribute gives the connection allowlist which the embedder requires of the Document the iframe frames.
+	// @see https://w3c.github.io/connection-allowlists/#connection-allowlist-attribute
+	expect(
+		(await mlRuleTest(rule, '<iframe connectionallowlist="(response-origin)"></iframe>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<iframe connectionAllowlist="(response-origin)"></iframe>')).violations,
+	).toStrictEqual([]);
+});
+
+// The attributes of each element are the ones its SVG 1.1 element summary lists (`Attributes:`).
+// @see https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement
+// @see https://www.w3.org/TR/SVG11/fonts.html#KernElements
+test('[no-unknown-attr-072] the attributes that SVG 1.1 gives the elements that SVG 2 removed are known', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<svg><defs><font-face units-per-em="1000" panose-1="0" font-family="x"/><font horiz-adv-x="1"><hkern u1="a" u2="b" k="1"/><glyph unicode="a" glyph-name="a" d="M0 0"/></font></defs><text><tref xml:base="a" requiredFeatures="x" xlink:type="simple" alignment-baseline="middle"/></text><animateColor attributeType="CSS" attributeName="fill" to="red"/></svg>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<svg><defs><font><hkern foo="1"/></font></defs></svg>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 25,
+			message: 'The "foo" attribute is disallowed',
+			raw: 'foo',
+		},
+	]);
+});
+
+// > Content attributes: Global attributes. ActivationBlockersMixin attributes. PowerfulFeatureObserver attributes.
+// > autolocate — Whether to locate right away (if permission has already been granted).
+// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+// > ontrack — Event handler IDL attribute for the track event handler of type Event. It is fired when activation was
+// > successful and a media stream is available.
+// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+test('[no-unknown-attr-073] the attributes of the capability elements', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<geolocation autolocate watch onlocation="f()" onpromptaction="f()" onpromptdismiss="f()" onvalidationstatuschange="f()"></geolocation><camera ontrack="f()"></camera><microphone ontrack="f()"></microphone><usermedia onstream="f()"></usermedia>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<microphone onstream="f()"></microphone><usermedia ontrack="f()"></usermedia><geolocation ontrack="f()"></geolocation>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "onstream" attribute is disallowed. Did you mean "onscroll"?',
+			raw: 'onstream',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 52,
+			message: 'The "ontrack" attribute is disallowed. Did you mean "onclick"?',
+			raw: 'ontrack',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 91,
+			message: 'The "ontrack" attribute is disallowed. Did you mean "onclick"?',
+			raw: 'ontrack',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<camera onstream="f()"></camera>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 9,
+			message: 'The "onstream" attribute is disallowed. Did you mean "onscroll"?',
+			raw: 'onstream',
+		},
+	]);
+});
+
+/**
+ * @see https://wicg.github.io/install-element/#install-element
+ * > Content attributes: Global attributes. manifest. manifestid. oninstallresult. onvalidationstatuschange.
+ * > The <install> element is not form-associated. It does not define a disabled content attribute; activation blockers represent whether the native control can currently be activated.
+ */
+test('[no-unknown-attr-074] the install element takes manifest, manifestid and its two event handlers, which no other element takes', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<install manifest="/m.json" manifestid="/app" oninstallresult="f()" onvalidationstatuschange="f()"></install>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<install ontrack="f()" onpromptaction="f()" disabled></install>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 10,
+			message: 'The "ontrack" attribute is disallowed. Did you mean "onclick"?',
+			raw: 'ontrack',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 24,
+			message: 'The "onpromptaction" attribute is disallowed. Did you mean "oncompositionend"?',
+			raw: 'onpromptaction',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 45,
+			message: 'The "disabled" attribute is disallowed. Did you mean "onstalled"?',
+			raw: 'disabled',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<div oninstallresult="f()"></div>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "oninstallresult" attribute is disallowed',
+			raw: 'oninstallresult',
+		},
+	]);
+});
+
+/**
+ * @see https://immersive-web.github.io/model-element/#the-model-element
+ * > Content Attributes: Global attributes autoplay — Start the model’s animation automatically when the resource is loaded stagemode — Allows the user to interact with the model in a specified mode crossorigin — Credentials mode for model, environment-map, and poster requests height — Vertical dimension loop — Whether to repeat the model’s animation poster — Image preview to show before the model is ready to display src — Address of the resource width — Horizontal dimension
+ */
+test('[no-unknown-attr-075] the model element takes its attributes, not controls or the other attributes of video', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<model src="a.glb" autoplay loop stagemode="orbit" crossorigin="anonymous" width="1" height="1" poster="a.png"></model>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<model controls playsinline></model>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 8,
+			message: 'The "controls" attribute is disallowed. Did you mean "onscroll"?',
+			raw: 'controls',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 17,
+			message: 'The "playsinline" attribute is disallowed',
+			raw: 'playsinline',
+		},
+	]);
+});
+
+/**
+ * @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+ * > Content attributes: Global attributes width — Horizontal dimension height — Vertical dimension allow — Permissions policy to be applied to the fencedframe’s contents
+ *
+ * @see https://wicg.github.io/fenced-frame/#onfencedtreeclick-header
+ * > Additionally, the list of event handler content attributes which may be specified on any HTML element in [HTML] is modified to include a new row: onfencedtreeclick
+ */
+test('[no-unknown-attr-076] the fencedframe element takes allow, sandbox, width and height, not src, name or srcdoc of iframe nor its config IDL attribute; any element takes onfencedtreeclick', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<fencedframe allow="fullscreen" sandbox="allow-scripts" width="300" height="150"></fencedframe>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<fencedframe src="a.html" name="a" srcdoc="x" config="c"></fencedframe>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 14,
+			message: 'The "src" attribute is disallowed',
+			raw: 'src',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 27,
+			message: 'The "name" attribute is disallowed',
+			raw: 'name',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 36,
+			message: 'The "srcdoc" attribute is disallowed',
+			raw: 'srcdoc',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 47,
+			message: 'The "config" attribute is disallowed',
+			raw: 'config',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<div onfencedtreeclick="f()"></div>')).violations).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<fencedframe allowfullscreen loading="lazy"></fencedframe>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 14,
+			message: 'The "allowfullscreen" attribute is disallowed',
+			raw: 'allowfullscreen',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 30,
+			message: 'The "loading" attribute is disallowed',
+			raw: 'loading',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<fencedframe onfencedtreeclick="f()"></fencedframe>')).violations).toStrictEqual(
+		[],
+	);
+	// The handler joins the `GlobalEventHandlers` mixin, which SVG elements include, and the data gives SVG elements
+	// every handler of that mixin (`#GlobalEventAttrs`), as it does `onscrollend`.
+	// @see https://wicg.github.io/fenced-frame/#onfencedtreeclick-header
+	// > The GlobalEventHandlers interface is modified as follows:
+	expect((await mlRuleTest(rule, '<svg><rect onfencedtreeclick="f()"/></svg>')).violations).toStrictEqual([]);
+});
+
+// > Moved the ‘discard’ element to the split-out SVG Animations module.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+// (SVG Animations does not define it; SVG Tiny 1.2 is its only definition)
+// > attributes are available on all elements defined by SVG Tiny 1.2
+// @see https://www.w3.org/TR/SVGTiny12/struct.html#Core.attrib
+test('[no-unknown-attr-077] the discard element takes what SVG 2 gives every element and what SVG Tiny 1.2 gives it', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<svg><discard onclick="a()" begin="1s" href="#a" xlink:href="#a" xml:base="a" xml:lang="en" xml:id="d" requiredFeatures="x" requiredFonts="f" requiredFormats="image/png" about="#a" typeof="t" content="c" datatype="d" property="p" rel="r" resource="r" rev="r" xlink:title="t" xlink:type="simple" xlink:role="r" xlink:arcrole="r" xlink:show="other" xlink:actuate="onLoad"></discard></svg>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<svg><discard foo="1"></discard></svg>')).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 15, message: 'The "foo" attribute is disallowed', raw: 'foo' },
+	]);
+});
+
+// > The ‘lang’ attribute in the XML namespace may be used on SVG elements in XML documents.
+// @see https://w3c.github.io/svgwg/svg2-draft/struct.html#LangSpaceAttrs
+// Every SVG element is held to have it by `test/structure.spec.mjs` of `@markuplint/html-spec`.
+test.each([
+	'<svg><animate xml:lang="en" attributeName="x" to="1"/></svg>',
+	'<svg><linearGradient><stop xml:lang="en"/></linearGradient></svg>',
+	'<svg><title xml:lang="en">T</title></svg>',
+])('[no-unknown-attr-078] xml:lang is known on the SVG elements that lacked it: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test('[no-unknown-attr-079] an attribute in the XML namespace that no specification defines is still not allowed', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><linearGradient><stop xml:foo="x"/></linearGradient></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 28,
+			message: 'The "xml:foo" attribute is disallowed. Did you mean "xml:lang"?',
+			raw: 'xml:foo',
+		},
+	]);
+});
+
+describe('a prop of a component that its `as` attribute makes stand for an element', () => {
+	const react = { parser: { '.*': '@markuplint/jsx-parser' }, specs: { '.*': '@markuplint/react-spec' } };
+
+	test('[no-unknown-attr-080] is not judged against the element: the component may take it for itself', async () => {
+		expect((await mlRuleTest(rule, '<p foo="x">p</p>', react)).violations.length).toBe(1);
+		expect((await mlRuleTest(rule, '<Text foo="x" as="p">p</Text>', react)).violations).toStrictEqual([]);
+	});
+
+	test('[no-unknown-attr-081] is not given the name of its IDL property as a suggestion', async () => {
+		expect((await mlRuleTest(rule, '<p tabindex="0">p</p>', react)).violations.length).toBe(1);
+		expect((await mlRuleTest(rule, '<Text tabindex="0" as="p">p</Text>', react)).violations).toStrictEqual([]);
+	});
+
+	test('[no-unknown-attr-082] is judged when `allowToAddPropertiesForPretender` is `false`', async () => {
+		const { violations } = await mlRuleTest(rule, '<Text foo="x" as="p">p</Text>', {
+			...react,
+			rule: { options: { allowToAddPropertiesForPretender: false } },
+		});
+		expect(violations.length).toBe(1);
+		expect(violations[0]?.raw).toBe('foo');
+	});
+});
+
+const patternSpecs = { '.*': fileURLToPath(new URL('../name-pattern-fixture.mjs', import.meta.url)) };
+
+test('[no-unknown-attr-083] a member of a family of names (a key ending with -*) is known; the prefix alone, the key and a name without the prefix are not, and the key is never suggested', async () => {
+	const { violations } = await mlRuleTest(rule, '<div foo-name bar-x="1" bar-baz-y foo- foox></div><p foo-*></p>', {
+		specs: patternSpecs,
+	});
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 35, raw: 'foo-', message: 'The "foo-" attribute is disallowed' },
+		{ severity: 'error', line: 1, col: 40, raw: 'foox', message: 'The "foox" attribute is disallowed' },
+		{ severity: 'error', line: 1, col: 54, raw: 'foo-*', message: 'The "foo-*" attribute is disallowed' },
+	]);
+	const jsx = await mlRuleTest(rule, '<div foo-user-name bar-x={1} />', {
+		specs: patternSpecs,
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(jsx.violations).toStrictEqual([]);
+});
+
+test('[no-unknown-attr-084] the attributes of DOM Localization, a proposal, are known; msg- and msgx are not', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<h1 msg="greeting" msg-username="John" msg- msgx></h1><link rel="messages" hreftemplate="/l/:lang.msg" langavailable="ar" langfallback="ar">',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 40,
+			message: 'The "msg-" attribute is disallowed. Did you mean "msg"?',
+			raw: 'msg-',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 45,
+			message: 'The "msgx" attribute is disallowed. Did you mean "msg"?',
+			raw: 'msgx',
+		},
+	]);
+});
+
+test('[no-unknown-attr-085] msg and msg-* of DOM Localization are attributes of HTML elements only', async () => {
+	expect((await mlRuleTest(rule, '<svg msg="a" msg-x="b"></svg>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "msg" attribute is disallowed. Did you mean "mask"?',
+			raw: 'msg',
+		},
+		{ severity: 'error', line: 1, col: 14, message: 'The "msg-x" attribute is disallowed', raw: 'msg-x' },
+	]);
+});
+
+test('[no-unknown-attr-086] overscrollcontainer and overscrollarea of Declarative Overscroll Actions are known on HTML elements', async () => {
+	expect(
+		(await mlRuleTest(rule, '<div overscrollcontainer="overlay"><nav overscrollarea></nav></div>')).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-unknown-attr-087] overscrollcontainer is unknown on an SVG element', async () => {
+	expect((await mlRuleTest(rule, '<svg overscrollcontainer></svg>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "overscrollcontainer" attribute is disallowed',
+			raw: 'overscrollcontainer',
+		},
+	]);
+});
+
+test.each([
+	'<canvas content="drawable" onpaint="draw()" onelementgeometryupdate="f()"><p drawable>x</p></canvas>',
+	'<div drawable></div>',
+])('[no-unknown-attr-088] the attributes of HTML-in-Canvas are known where it puts them: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<div onpaint="draw()"></div>', 'onpaint', 6, 'The "onpaint" attribute is disallowed. Did you mean "onplaying"?'],
+	[
+		'<div onelementgeometryupdate="f()"></div>',
+		'onelementgeometryupdate',
+		6,
+		'The "onelementgeometryupdate" attribute is disallowed',
+	],
+])(
+	'[no-unknown-attr-089] an event handler of HTML-in-Canvas is unknown on an element other than canvas: %s',
+	async (html, raw, col, message) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+test.each([
+	['<svg><rect drawable /></svg>', 12],
+	['<math><mi drawable>x</mi></math>', 11],
+])('[no-unknown-attr-090] drawable of HTML-in-Canvas is unknown on an SVG or MathML element: %s', async (html, col) => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col, message: 'The "drawable" attribute is disallowed', raw: 'drawable' },
+	]);
+});
+
+test('[no-unknown-attr-091] defaultindeterminate, a proposal, is known on input', async () => {
+	expect((await mlRuleTest(rule, '<input type="checkbox" defaultindeterminate>')).violations).toStrictEqual([]);
+});
+
+test('[no-unknown-attr-092] defaultindeterminate is unknown on an element other than input', async () => {
+	expect((await mlRuleTest(rule, '<div defaultindeterminate></div>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "defaultindeterminate" attribute is disallowed',
+			raw: 'defaultindeterminate',
+		},
+	]);
+});
+
+test('[no-unknown-attr-093] the fetch attributes of a template include, a proposal, are known on template', async () => {
+	const html =
+		'<template for="a" src="/a.fragment" crossorigin="anonymous" referrerpolicy="no-referrer" integrity="sha256-abc" fetchpriority="low" sanitizer="unsafe"></template>';
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test('[no-unknown-attr-094] the other fetching attributes stay unknown on template, and the names on another element', async () => {
+	expect(
+		(await mlRuleTest(rule, '<template for="a" src="/a" href="/b" loading="lazy"></template>')).violations.map(
+			v => v.raw,
+		),
+	).toStrictEqual(['href', 'loading']);
+	expect(
+		(await mlRuleTest(rule, '<div src="/a" crossorigin="anonymous" sanitizer="unsafe"></div>')).violations.map(
+			v => v.raw,
+		),
+	).toStrictEqual(['src', 'crossorigin', 'sanitizer']);
+});
+
+test('[no-unknown-attr-095] the global nonce is known on a template include', async () => {
+	expect(
+		(await mlRuleTest(rule, '<template for="a" src="/a.fragment" nonce="x"></template>')).violations,
+	).toStrictEqual([]);
+});
+
+test.each([
+	'<a href="/a" windowfeatures="split,splitposition=right,splitsize=40">a</a>',
+	'<area href="/a" windowfeatures="popup,width=640" alt="x">',
+	'<form action="/r" windowfeatures="popup,width=640,height=480"></form>',
+	'<a href="" WINDOWFEATURES="popup">a</a>',
+])('[no-unknown-attr-096] windowfeatures, a proposal, is known on a, area and form: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<div windowfeatures="popup"></div>', 6],
+	['<button windowfeatures="popup">b</button>', 9],
+	['<svg><a href="/a" windowfeatures="popup"></a></svg>', 19],
+])('[no-unknown-attr-097] windowfeatures is unknown on another element: %s', async (html, col) => {
+	const { violations } = await mlRuleTest(rule, html);
+	expect(violations.map(v => [v.col, v.raw])).toStrictEqual([[col, 'windowfeatures']]);
+});
+
+test.each([
+	'<button priority="higher">b</button>',
+	'<button hint="destructive">b</button>',
+	'<button hint="destructive" priority="lower" type="button">b</button>',
+])('[no-unknown-attr-098] priority and hint of the button proposal are known on button: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<div priority="higher"></div>', 6, 'priority', 'The "priority" attribute is disallowed'],
+	['<div hint="destructive"></div>', 6, 'hint', 'The "hint" attribute is disallowed'],
+	['<a href="/a" priority="higher">a</a>', 14, 'priority', 'The "priority" attribute is disallowed'],
+	[
+		'<input type="button" hint="destructive">',
+		22,
+		'hint',
+		'The "hint" attribute is disallowed. Did you mean "height"?',
+	],
+	['<input type="button" priority="higher">', 22, 'priority', 'The "priority" attribute is disallowed'],
+])(
+	'[no-unknown-attr-099] priority and hint of the button proposal stay unknown beyond button: %s',
+	async (html, col, raw, message) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+test.each([
+	'<time calendar="gregory" datefields="year-month-day" datelength="long" datetime="2026-06-17" format="date" hour12 timeprecision="second" timezone="input" timezonestyle="short">t</time>',
+	'<time datetime="2026-06-17T08:13:41.099Z" format="datetime">fallback</time>',
+	'<time FORMAT="date" datetime="2026-06-17">t</time>',
+])('[no-unknown-attr-100] the formatting attributes of the time proposal are known on time: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<div format="date"></div>', 6, 'format', 'The "format" attribute is disallowed. Did you mean "onformdata"?'],
+	['<ins datefields="year-month"></ins>', 6, 'datefields', 'The "datefields" attribute is disallowed'],
+	['<div timezone="input"></div>', 6, 'timezone', 'The "timezone" attribute is disallowed. Did you mean "dropzone"?'],
+])(
+	'[no-unknown-attr-101] the formatting attributes of the time proposal stay unknown beyond time: %s',
+	async (html, col, raw, message) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+test.each([
+	'<link import="foo" rel="stylesheet">',
+	'<link import="./foo.css" rel="stylesheet">',
+	'<link import="foo" rel="STYLESHEET">',
+	'<link href="/a.css" import="foo" rel="stylesheet">',
+])('[no-unknown-attr-102] import, a proposal, is known on link: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<style import="foo"></style>', 8],
+	['<script import="foo"></script>', 9],
+	['<a import="foo">a</a>', 4],
+])('[no-unknown-attr-103] import stays unknown beyond link: %s', async (html, col) => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col, message: 'The "import" attribute is disallowed', raw: 'import' },
+	]);
+});
+
+test.each([
+	'<template shadowrootmode="open" shadowrootreferencetarget="i"></template>',
+	'<template SHADOWROOTREFERENCETARGET="i"></template>',
+])('[no-unknown-attr-104] shadowrootreferencetarget is known on template: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+/**
+ * @see https://immersive-web.github.io/model-element/#surfacecolor-attribute
+ * > If present, its value MUST be a CSS <color> as defined in [CSS-COLOR-4].
+ */
+test('[no-unknown-attr-105] surfacecolor is an attribute of the model element only', async () => {
+	expect((await mlRuleTest(rule, '<model surfacecolor="red"></model>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div surfacecolor="red"></div>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "surfacecolor" attribute is disallowed',
+			raw: 'surfacecolor',
+		},
+	]);
+});
+
+test('[no-unknown-attr-106] disabled is known on the toolbar element, and orientation, which the proposal leaves open, is not', async () => {
+	expect((await mlRuleTest(rule, '<toolbar disabled></toolbar>')).violations).toStrictEqual([]);
+	// The explainer's IDL has no name or form: the element is not a form control
+	expect((await mlRuleTest(rule, '<toolbar name="x" form="f"></toolbar>')).violations.map(v => v.raw)).toStrictEqual([
+		'name',
+		'form',
+	]);
+	expect((await mlRuleTest(rule, '<toolbar orientation="vertical"></toolbar>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 10,
+			message: 'The "orientation" attribute is disallowed',
+			raw: 'orientation',
+		},
+	]);
+});
+
+test('[no-unknown-attr-107] the poster element takes the global attributes only', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><video src="a.mp4"><poster hidden foo="1"><img alt="x" src="a" width="1" height="1"></poster></video></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 40, message: 'The "foo" attribute is disallowed', raw: 'foo' },
+	]);
+});
+
+test('[no-unknown-attr-108] the menu elements take the attributes that the pull request gives them', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><menuitem command="show-modal" commandfor="d" disabled>a</menuitem><menuitemcheckbox defaultchecked disabled>b</menuitemcheckbox><menuitemradio defaultchecked disabled>c</menuitemradio></menubar></div>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'<div><menubar><menuitem checked>a</menuitem></menubar></div>',
+		25,
+		'The "checked" attribute is disallowed. Did you mean "onseeked"?',
+		'checked',
+	],
+	[
+		'<div><menubar><menuitemcheckbox command="show-modal">b</menuitemcheckbox></menubar></div>',
+		33,
+		'The "command" attribute is disallowed. Did you mean "oncommand"?',
+		'command',
+	],
+	[
+		'<div><menubar><menuitemradio commandfor="d">c</menuitemradio></menubar></div>',
+		30,
+		'The "commandfor" attribute is disallowed',
+		'commandfor',
+	],
+	[
+		'<div><menubar><menuitem defaultchecked>d</menuitem></menubar></div>',
+		25,
+		'The "defaultchecked" attribute is disallowed',
+		'defaultchecked',
+	],
+	[
+		'<div><menubar disabled></menubar></div>',
+		15,
+		'The "disabled" attribute is disallowed. Did you mean "onstalled"?',
+		'disabled',
+	],
+	[
+		'<div><menulist command></menulist></div>',
+		16,
+		'The "command" attribute is disallowed. Did you mean "oncommand"?',
+		'command',
+	],
+	[
+		'<div><menubar><submenu disabled></submenu></menubar></div>',
+		24,
+		'The "disabled" attribute is disallowed. Did you mean "onstalled"?',
+		'disabled',
+	],
+])(
+	'[no-unknown-attr-109] an attribute that the pull request does not give the menu element is unknown: %s',
+	async (html, col, message, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);

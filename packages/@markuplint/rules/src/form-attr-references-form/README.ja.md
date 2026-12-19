@@ -9,6 +9,8 @@ description: フォーム関連要素の `form` 属性は、実在する form �
 
 ID の存在自体は [`no-refer-to-non-existent-id`](../no-refer-to-non-existent-id/) ルールが扱います。本ルールは ID が存在し、かつ参照先が `<form>` 以外の要素の場合にのみ発火します。
 
+宣言的シャドウルートの `template` の `shadowrootreferencetarget` 属性([whatwg/html#10995](https://github.com/whatwg/html/pull/10995)、HTML Standard にまだない提案)は、ホストへの参照を、その値が指すシャドウルート内の要素へ転送します。そのようなホストについては、参照が解決される先の要素を判定し、マークアップから分からないとき(描画されるまで値が分からない、シャドウルートにその ID の要素がない)は報告しません。
+
 ❌ このルールに適合しない**誤った**コードの例
 
 ```html

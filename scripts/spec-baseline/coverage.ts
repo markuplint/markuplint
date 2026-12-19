@@ -7,14 +7,21 @@
  * element once with each of its attributes, and each element once with each role that it permits, is
  * what puts a rule in front of those places.
  *
- * The documents are written from the data as it is, **once**, and committed: a change of the data does not
- * change them, so a change of how the data is read stays visible as a change of what the rules say about
- * the same documents. Writing them again is a decision to widen what is reached (for an element that the
- * data has since got), and the records are written again with them.
+ * The documents are committed, and `coverage.spec.ts` fails when they are not what the data of the commit gives:
+ * a change of the data (an element, an attribute or a role added or removed, a content model that puts an element
+ * somewhere else) changes the documents in the same change, and the records are written again from them, so no
+ * element, attribute of its own or role of the data goes unrecorded. Which global attributes an element selects is
+ * not written into the documents; `test/structure.spec.mjs` of `@markuplint/html-spec` holds what it can of those.
+ * The documents are written first and the records after, in two runs:
+ * `npx vitest run scripts/spec-baseline/coverage -u`, then `npx vitest run scripts/spec-baseline/diagnostics -u`
+ * (`diagnostics.spec.ts` reads the documents when it is loaded, which one run of both does before `coverage.spec.ts`
+ * has written them). A change of how the data is read leaves the documents as they are, and stays visible as a
+ * change of what the rules say about the same documents.
  *
  * Where an element goes is found from the data: a flow element goes in the body, and any other
  * in the nearest element whose content model names it, up to one that goes in the body (a table cell in a row in a
- * table) or in the head. Attributes get the empty value, which no rule needs to be valid.
+ * table) or in the head. An SVG element that no content model names goes in an `svg` in the body. Attributes get the
+ * empty value, which no rule needs to be valid.
  *
  * @module
  */
@@ -52,7 +59,7 @@ const FRAMESET_ELEMENTS = new Set(['frameset', 'frame', 'noframes']);
  *
  * @see https://html.spec.whatwg.org/multipage/syntax.html#void-elements
  */
-const VOID_ELEMENTS = new Set([
+export const VOID_ELEMENTS: ReadonlySet<string> = new Set([
 	'area',
 	'base',
 	'basefont',
@@ -190,6 +197,16 @@ export function placementOf(spec: CoverageSpec, name: string): Placement | null 
 
 const localName = (name: string) => name.slice(name.indexOf(':') + 1);
 
+/**
+ * Where an element goes that no content model of the data names: in the body, and an SVG element inside an `svg`, so
+ * that the parser keeps it in the SVG namespace. The SVG elements that SVG 2 removed are such elements: SVG 1.1 named
+ * them in the content models of other removed elements, whose content model is any content in the data, or of no
+ * element of SVG 2 (`cursor`, `color-profile`).
+ */
+function fallbackPlacement(name: string): Placement {
+	return { root: 'body', ancestors: name.startsWith('svg:') ? ['svg:svg'] : [] };
+}
+
 const SKELETON = (head: string, body: string) =>
 	`<!doctype html>\n<html lang="en">\n<head>\n${head}</head>\n<body>\n${body}</body>\n</html>\n`;
 
@@ -211,7 +228,7 @@ export function generateCoverageInputs(spec: CoverageSpec): Record<string, strin
 		attributes: readonly string[],
 		role?: string,
 	): { root: 'body' | 'head'; text: string } => {
-		const place = placementOf(spec, name) ?? { root: 'body' as const, ancestors: [] };
+		const place = placementOf(spec, name) ?? fallbackPlacement(name);
 		const open = place.ancestors.map(ancestor => tag(ancestor, [])).join('');
 		const close = place.ancestors
 			.toReversed()

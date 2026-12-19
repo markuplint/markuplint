@@ -3,6 +3,94 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
+
+### Bug Fixes
+
+* **ml-spec:** give install the accessible name of the user agent ([98b1f92](https://github.com/markuplint/markuplint/commit/98b1f9232a387152e462c1c2019ea10cbb6170e6))
+* **ml-spec:** treat fencedframe as an element with the nothing content model ([2327cf8](https://github.com/markuplint/markuplint/commit/2327cf8313f47162935c57f2b3c57c661e9c5640))
+
+### Features
+
+* add the onfencedtreeclick event handler attribute ([757bb3c](https://github.com/markuplint/markuplint/commit/757bb3cf9d8b882f2b5b7798e4e0d2e5e0042331))
+* **ml-spec:** add the clockValueNotGreaterThan attribute property ([c202f87](https://github.com/markuplint/markuplint/commit/c202f87708f96bfdc98e8ab5a5d691b0f0abf972))
+* **ml-spec:** read a condition that the markup does not decide as unknown ([cff341c](https://github.com/markuplint/markuplint/commit/cff341cce29dd49266b406be2d0ee6c929d9b4ff))
+* **types:** add ConnectionAllowlist for the connectionallowlist attribute of iframe ([adf941c](https://github.com/markuplint/markuplint/commit/adf941cd27555b39654d93b15832c14fc006fb46))
+* **types:** add RequiredCSP for the csp attribute of iframe ([a1f2ea0](https://github.com/markuplint/markuplint/commit/a1f2ea041ae1a73a5ea7f21867eb30feb1955252))
+* **types:** add the conflicts option to the list type ([7b81aff](https://github.com/markuplint/markuplint/commit/7b81aff9b9147051677705fe0e42b92cb8cfd4ff))
+* **types:** check the values of the SVG animation timing attributes ([35c514b](https://github.com/markuplint/markuplint/commit/35c514b1066bb9d3b53b826bf03c551e40ae1a2c)), closes [#5210](https://github.com/markuplint/markuplint/issues/5210)
+
+
+# [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
+
+### Bug Fixes
+
+* **html-spec:** flag the SVG presentation attributes and leave fill of animate to its animation ([ee8d559](https://github.com/markuplint/markuplint/commit/ee8d5598cf16d7c0eea2d9f2c2b02eaf8a613e0e)), closes [#5094](https://github.com/markuplint/markuplint/issues/5094)
+* **ml-spec:** apply framework #extends on every namespace ([455bed3](https://github.com/markuplint/markuplint/commit/455bed317a5601284067324b0e51c99827fcc89d))
+* **ml-spec:** cite the maintained SVG 2 draft at w3c.github.io/svgwg ([9e8de75](https://github.com/markuplint/markuplint/commit/9e8de7552051f146f1f1e2b2381681b63d734a0d)), closes [#5056](https://github.com/markuplint/markuplint/issues/5056)
+* **ml-spec:** do not take a key of the object prototype for a heading rank ([92d77d4](https://github.com/markuplint/markuplint/commit/92d77d45ec964660ba23e02042ac38c01389ed20))
+* **ml-spec:** read an offset the markup does not tell as unknown in the heading level ([d3fcdac](https://github.com/markuplint/markuplint/commit/d3fcdac827785e6933339d5d5b8c6f654546972c))
+
+### Features
+
+* **ml-spec:** add getPossibleHeadingLevels for a heading offset known only at run time ([b0e4635](https://github.com/markuplint/markuplint/commit/b0e4635cf16b8e1c7747e4648bd40ed2170bfcb5)), closes [#5085](https://github.com/markuplint/markuplint/issues/5085) [#5086](https://github.com/markuplint/markuplint/issues/5086) [#5073](https://github.com/markuplint/markuplint/issues/5073)
+* **ml-spec:** add the inherited flag to the attribute spec ([bc94b13](https://github.com/markuplint/markuplint/commit/bc94b13194e9db894fe6d195426733009d3eac55))
+* **ml-spec:** add the presentationAttribute flag to the attribute data ([42d6166](https://github.com/markuplint/markuplint/commit/42d616678beb223408721eb1b8ab5574db5038bc))
+
+
+# [5.8.0](https://github.com/markuplint/markuplint/compare/v5.7.0...v5.8.0) (2026-12-02)
+
+### Features
+
+* **ml-spec:** add HTML computed heading level and offset ([8e99be4](https://github.com/markuplint/markuplint/commit/8e99be460bcfa9754803b6c4c6607dd7fbcf20b3))
+
+
+# [5.7.0](https://github.com/markuplint/markuplint/compare/v5.6.1...v5.7.0) (2026-11-30)
+
+### Bug Fixes
+
+* **html-spec:** extract the contenteditable row of ARIA in HTML ([912988b](https://github.com/markuplint/markuplint/commit/912988b69afa31cb92b50c823e39d032269d4fa0)), closes [#3896](https://github.com/markuplint/markuplint/issues/3896)
+* **html-spec:** give SVG and MathML elements the attributes of any element, not those of HTML ([96af7d8](https://github.com/markuplint/markuplint/commit/96af7d8ad8b67d6d03f7b155542003f31a9bf3eb))
+* **ml-spec:** add labelledbyMayReferToUnknownId for a reference that may be to an unknown id ([9d7c005](https://github.com/markuplint/markuplint/commit/9d7c005ef43b8191d49c39874e786dc31be12017)), closes [#4893](https://github.com/markuplint/markuplint/issues/4893)
+* **ml-spec:** cache the ARIA and the content model categories per spec ([db401eb](https://github.com/markuplint/markuplint/commit/db401eb3d4959865ac231459278cb85997d0ced2))
+* **ml-spec:** give a heading element its rank as aria-level only for its heading role ([8b000db](https://github.com/markuplint/markuplint/commit/8b000db3e5fd5d23268dbe61a6343a6fc94da5fe))
+* **ml-spec:** give a role its implicit values, and its superclass's required properties ([7ee886c](https://github.com/markuplint/markuplint/commit/7ee886c63caf909551ce9c4e3a776e98e2e43277)), closes [#4940](https://github.com/markuplint/markuplint/issues/4940)
+* **ml-spec:** give the rank of a heading element only to its heading role ([6428261](https://github.com/markuplint/markuplint/commit/6428261b0ae455b0e006a5ebb3445a4895ad0170))
+* **ml-spec:** make the schemas accept the source files of html-spec ([3d24aa4](https://github.com/markuplint/markuplint/commit/3d24aa46a29056df9a37b62f62e920b0d4399f9a))
+* **ml-spec:** pass through elements the framework renders away in the ancestor walk ([bb610db](https://github.com/markuplint/markuplint/commit/bb610dbf95c8bce6edcdb5466f96ab394db1a414))
+* **ml-spec:** propagate the error of getComputedStyle in the accname hidden check ([474a3d1](https://github.com/markuplint/markuplint/commit/474a3d142b4b4be3b9db39f349ccd4cf3ba58e4d))
+* **ml-spec:** read an ARIA keyword as browsers do, and only an editing host as focusable ([0c33883](https://github.com/markuplint/markuplint/commit/0c33883e826fd21350b2c6d24546863517c58d58))
+* **ml-spec:** read aria-hidden and keywords as browsers read them ([f00cde7](https://github.com/markuplint/markuplint/commit/f00cde789a433fee7d6b8bfbd9e371b84c34fbaa))
+* **ml-spec:** read each legend, caption and title that a branch may leave out ([75c7d3b](https://github.com/markuplint/markuplint/commit/75c7d3ba036f88ef42d5ac2915a3108ee7e7d6ff))
+* **ml-spec:** read ID reference lists and role tokens as ASCII white space separates them ([c33eac4](https://github.com/markuplint/markuplint/commit/c33eac47d56b8816b06a6491c49c7249db2d79e7))
+* **ml-spec:** read implicit values per edition, and keep the condition of a superclass ([ae6f604](https://github.com/markuplint/markuplint/commit/ae6f6043df50ba3b370734f67b9aa66e818f9888))
+* **ml-spec:** read the value of an ARIA attribute with ASCII white space and whole numbers ([ee18f23](https://github.com/markuplint/markuplint/commit/ee18f2317ab2575c37e9ea5440da840fcf57691f)), closes [#4867](https://github.com/markuplint/markuplint/issues/4867) [#4879](https://github.com/markuplint/markuplint/issues/4879)
+* **ml-spec:** resolve aria-owns and aria-labelledby against what a component renders ([21a22d0](https://github.com/markuplint/markuplint/commit/21a22d00e0246e7760178afc691c020d41149b67)), closes [#4874](https://github.com/markuplint/markuplint/issues/4874)
+* **ml-spec:** resolve aria-owns in the accessibility tree ([c05ec92](https://github.com/markuplint/markuplint/commit/c05ec929f1228db9e1544b24d13cd1ff9deefa2d))
+* **ml-spec:** take no implicit value for the own state of an input or an option ([1261126](https://github.com/markuplint/markuplint/commit/126112635912a6c0ec7becf0621c5047eaa64c37))
+* **ml-spec:** take non-ASCII white space only for text in the accessible name ([64bca3a](https://github.com/markuplint/markuplint/commit/64bca3aed04245ebade7cb75deea3b545199b0d8))
+* **ml-spec:** take the document of a part of a page as one that may hold an unknown id ([96449d3](https://github.com/markuplint/markuplint/commit/96449d335c0a15ec085a6bdb0f8e646824caacd7)), closes [#4844](https://github.com/markuplint/markuplint/issues/4844)
+* **ml-spec:** treat a landmark that refers to what is not known as named ([c32bf35](https://github.com/markuplint/markuplint/commit/c32bf355f20799f317e2617acad724afd51ef8f1))
+* **ml-spec:** treat a tree that may hold an id the markup does not tell as undecidable ([44ae3a8](https://github.com/markuplint/markuplint/commit/44ae3a828ef9f66cebfa1f2265f0e29005948cae))
+* **rules:** read no token from a white-space-only aria-labelledby in require-accessible-name ([a4ae6a1](https://github.com/markuplint/markuplint/commit/a4ae6a17f6da4072d19f5ea9db13c1ccd087114a)), closes [#4851](https://github.com/markuplint/markuplint/issues/4851)
+* **types:** decode escaped auto in sizes and add a sizes type without auto ([4ffec12](https://github.com/markuplint/markuplint/commit/4ffec124212edf4faa909ddcfad298d820d15647))
+
+### Features
+
+* **html-spec:** write the flags of the specifications, read the others from BCD ([3d60fe2](https://github.com/markuplint/markuplint/commit/3d60fe2987c533b1051c597d1f7db6c44cd9f210))
+* **ml-spec:** allow nonStandard on an attribute of the sources ([dd2819a](https://github.com/markuplint/markuplint/commit/dd2819aa2a00e0ae695f81cb42e59595d6b80d19)), closes [#4678](https://github.com/markuplint/markuplint/issues/4678)
+* **ml-spec:** describe an obsolete attribute, a conditional deprecation and a same value ([ad8bf3c](https://github.com/markuplint/markuplint/commit/ad8bf3c18bd2f2f1faec18ab6450d2d1907e22ff))
+* **ml-spec:** let a directive pattern declare an attribute as a spread ([e5e17f4](https://github.com/markuplint/markuplint/commit/e5e17f499c04944f29db313aca87a547188ce658))
+* **ml-spec:** let a directive pattern declare an inner HTML attribute and a winning spread ([1dea4cd](https://github.com/markuplint/markuplint/commit/1dea4cd44759493c429d273c7309ad7bb2061090))
+* **ml-spec:** list customelementregistry in the global attributes of HTML ([ddbf8fe](https://github.com/markuplint/markuplint/commit/ddbf8fe825e3d8c65750cdd3a4993261afc9994d))
+* **ml-spec:** read an ARIA value with one validator ([82fc9ed](https://github.com/markuplint/markuplint/commit/82fc9ed3c16951351c4b73c1a667b4adfcc6814f)), closes [#4908](https://github.com/markuplint/markuplint/issues/4908)
+* **ml-spec:** resolve the required state of ARIA properties in one place ([b0e6a25](https://github.com/markuplint/markuplint/commit/b0e6a2566cb5ee5ba5100ba52fde42feb5b02485)), closes [#4946](https://github.com/markuplint/markuplint/issues/4946)
+
+### Performance Improvements
+
+* **html-spec:** stop shipping the descriptions copied from MDN and the W3C ([a08a10c](https://github.com/markuplint/markuplint/commit/a08a10ce36d8052b6eada034233293de251f9b27))
+
+
 ## [5.6.1](https://github.com/markuplint/markuplint/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 ### Bug Fixes

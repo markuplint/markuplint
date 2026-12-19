@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElement
+// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElement
 // https://www.w3.org/TR/svg-aam/#role-map-radialgradient
 {
 	"contentModel": {
@@ -18,7 +18,21 @@
 	},
 	"globalAttrs": {
 		"#GlobalEventAttrs": true,
-		"#SVGCoreAttrs": ["id", "tabindex", "autofocus", "lang", "xml:space", "class", "style", "part", "exportparts"],
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
 		"#SVGPresentationAttrs": [
 			"alignment-baseline",
 			"baseline-shift",
@@ -50,6 +64,7 @@
 			"font-weight",
 			"glyph-orientation-horizontal",
 			"glyph-orientation-vertical",
+			"gradientTransform",
 			"image-rendering",
 			"isolation",
 			"kerning",
@@ -91,41 +106,50 @@
 		"#XLinkAttrs": ["xlink:href", "xlink:title"]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementCXAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementCXAttribute
 		"cx": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "50%",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementCYAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementCYAttribute
 		"cy": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "50%",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementRAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementRAttribute
+		// > A negative value is out of range, so the attribute is treated as its initial value
+		// @see https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElement
 		"r": {
+			"type": "<non-negative-svg-length>",
+			"defaultValue": "50%",
+			"animatable": true
+		},
+		// The initial value of `fx` and `fy` is 50%. The Editor's Draft no longer says that an unspecified `fx` (`fy`)
+		// coincides with `cx` (`cy`), which it said until it moved from svgwg.org (#5067).
+		// > initial value 50%
+		// @see https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementFXAttribute
+		"fx": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "50%",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementFXAttribute
-		"fx": {
-			"type": ["<svg-length>", "<percentage>"],
-			"animatable": true
-		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementFYAttribute
+		// @see https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementFYAttribute
 		"fy": {
 			"type": ["<svg-length>", "<percentage>"],
+			"defaultValue": "50%",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementFRAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementFRAttribute
+		// > A negative value is out of range, so the attribute is treated as its initial value
+		// @see https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElement
 		"fr": {
-			"type": ["<svg-length>", "<percentage>"],
+			"type": "<non-negative-svg-length>",
 			"defaultValue": "0%",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementGradientUnitsAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementGradientUnitsAttribute
 		"gradientUnits": {
 			"type": {
 				"enum": ["userSpaceOnUse", "objectBoundingBox"],
@@ -134,12 +158,7 @@
 			"defaultValue": "objectBoundingBox",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementGradientTransformAttribute
-		"gradientTransform": {
-			"type": "<transform-list>",
-			"animatable": true
-		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementSpreadMethodAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementSpreadMethodAttribute
 		"spreadMethod": {
 			"type": {
 				"enum": ["pad", "reflect", "repeat"],
@@ -148,7 +167,7 @@
 			"defaultValue": "pad",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#RadialGradientElementHrefAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementHrefAttribute
 		"href": {
 			"type": "URL",
 			"animatable": true

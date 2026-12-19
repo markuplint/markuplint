@@ -7,7 +7,9 @@
 	"globalAttrs": {
 		"#HTMLGlobalAttrs": true,
 		"#GlobalEventAttrs": true,
-		"#ARIAAttrs": true
+		"#ARIAAttrs": true,
+		// The fetch attributes of a template include, a proposal (#5010); the types come from the category
+		"#HTMLLinkAndFetchingAttrs": ["crossorigin", "referrerpolicy", "integrity", "fetchpriority"]
 	},
 	"attributes": {
 		// https://html.spec.whatwg.org/multipage/scripting.html#attr-template-for
@@ -23,33 +25,117 @@
 				"invalidValueDefault": "none"
 			}
 		},
+		// The attributes of a declarative shadow root act only where `shadowrootmode` has the parser attach one: the template
+		// start tag algorithm reads them inside the `shadowrootmode` branch (an invalid `shadowrootmode` is the None state).
+		// The selector reads `shadowrootmode` alone, so what the markup tells is reported: a host that cannot have a shadow
+		// root, or a second `template` for the same host, is not.
+		// https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inhead
 		// https://html.spec.whatwg.org/multipage/scripting.html#attr-template-shadowrootdelegatesfocus
 		"shadowrootdelegatesfocus": {
-			"type": "Boolean"
+			"type": "Boolean",
+			"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])"
 		},
 		// https://html.spec.whatwg.org/multipage/scripting.html#attr-template-shadowrootslotassignment
+		// The HTML Standard defines the defaults, so there is no `provisionalDefaults` here though BCD flags it experimental.
 		"shadowrootslotassignment": {
 			"type": {
 				"enum": ["named", "manual"],
 				"missingValueDefault": "named",
 				"invalidValueDefault": "named"
-			}
+			},
+			"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])"
 		},
 		// https://html.spec.whatwg.org/multipage/scripting.html#attr-template-shadowrootclonable
 		"shadowrootclonable": {
-			"type": "Boolean"
+			"type": "Boolean",
+			"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])"
 		},
 		// https://html.spec.whatwg.org/multipage/scripting.html#attr-template-shadowrootserializable
 		"shadowrootserializable": {
-			"type": "Boolean"
+			"type": "Boolean",
+			"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])"
 		},
 		// https://html.spec.whatwg.org/multipage/scripting.html#attr-template-shadowrootcustomelementregistry
 		"shadowrootcustomelementregistry": {
-			"type": "Boolean"
+			"type": "Boolean",
+			"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])"
 		},
-		// https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/template#shadowrootreferencetarget
+		// The external fragment include, a proposal that #5010 follows (`UPSTREAM_TRACKING` of
+		// `scripts/spec-citations/upstream.ts`): `src` with `for` fetches a fragment into the marker or range that `for`
+		// names; without `for` the template is inert. An open or closed shadow root template does not fetch. Experimental while BCD lacks
+		// them.
+		// https://github.com/whatwg/html/issues/13195
+		// https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#activation-and-targeting
+		"src": {
+			"type": "NonEmptyURL",
+			"condition": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])",
+			"ineffective": ":not([for])",
+			"experimental": true
+		},
+		// https://github.com/whatwg/html/issues/13195
+		// https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle
+		// The fetch always uses the CORS mode, and an omitted attribute is `anonymous` as for a module script ("CORS by
+		// default"), unlike the category's `No CORS`.
+		// A proposal whose values are open, so `provisionalDefaults` keeps `no-default-value` from reporting
+		// `crossorigin="anonymous"`.
+		"crossorigin": {
+			"type": {
+				"enum": ["", "anonymous", "use-credentials"],
+				"invalidValueDefault": "anonymous",
+				"missingValueDefault": "anonymous",
+				"provisionalDefaults": true,
+				"sameStates": {
+					"anonymous": [""]
+				}
+			},
+			"condition": "[src]",
+			"ineffective": ":not([for])",
+			"experimental": true
+		},
+		// https://github.com/whatwg/html/issues/13195
+		// https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle
+		"referrerpolicy": {
+			"condition": "[src]",
+			"ineffective": ":not([for])",
+			"experimental": true
+		},
+		// https://github.com/whatwg/html/issues/13195
+		// https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle
+		"integrity": {
+			"condition": "[src]",
+			"ineffective": ":not([for])",
+			"experimental": true
+		},
+		// https://github.com/whatwg/html/issues/13195
+		// https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#resource-fetching-and-lifecycle
+		"fetchpriority": {
+			"condition": "[src]",
+			"ineffective": ":not([for])",
+			"experimental": true
+		},
+		// Only `unsafe` is named; the omitted attribute is the safe mode.
+		// https://github.com/whatwg/html/issues/13195
+		// https://github.com/WICG/declarative-partial-updates/blob/main/fragment-include-explainer.md#security--sanitization-sanitizer
+		"sanitizer": {
+			"type": {
+				"enum": ["unsafe"]
+			},
+			"condition": "[src]",
+			"ineffective": ":not([for])",
+			"experimental": true
+		},
+		// The reference target of a declarative shadow root, a proposal that #5172 follows (`UPSTREAM_TRACKING` of
+		// `scripts/spec-citations/upstream.ts`): a reference by ID to the host resolves to the element of the shadow root
+		// that the value names. The value is an ID, and the pull request does not ask that an element of that ID exists.
+		// BCD has it `experimental` and off the standards track (`nonStandard`), which are not repeated here: a hand-written
+		// `experimental` that BCD has fails `test/structure.spec.mjs`, and `nonStandard` stays until a merged specification
+		// contradicts it. It acts only where `shadowrootmode` attaches a shadow root, as the other attributes above.
+		// https://github.com/whatwg/html/pull/10995
+		// https://github.com/whatwg/html/issues/10707
+		// https://github.com/WICG/webcomponents/blob/gh-pages/proposals/reference-target-explainer.md
 		"shadowrootreferencetarget": {
-			"type": "DOMID"
+			"type": "DOMID",
+			"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])"
 		}
 	},
 	"aria": {

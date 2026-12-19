@@ -2,10 +2,10 @@ import type { SpecElement } from '../../types/spec-element.js';
 import type { ARIAVersion, ComputedRole, MLMLSpec, RoleComputationError } from '../../types/index.js';
 import type { ReadonlyDeep } from 'type-fest';
 
-import { decodeEntities } from '@markuplint/shared';
+import { asciiLowerCase, splitOnAsciiWhitespace } from '@markuplint/shared';
 
 import { XHTML_NAMESPACE } from '../../const/index.js';
-import { hasElementOfUnknownId, isUnknownValueAttr } from '../dom/has-unknown-id.js';
+import { labelledbyMayReferToUnknownId, labelledbyRefersToElement } from '../dom/has-unknown-id.js';
 import { getRoleSpec } from './get-role-spec.js';
 import { resolveNamespace } from '../../utils/resolve-namespace.js';
 
@@ -29,11 +29,12 @@ export function getExplicitRole(
 	version: ARIAVersion,
 ): ComputedRole {
 	const roleValue = el.getAttrValue('role');
-	const roleNames = roleValue?.toLowerCase().trim().split(/\s+/) ?? [];
+	const roleNames = splitOnAsciiWhitespace(asciiLowerCase(roleValue ?? ''));
 	const permittedRoles = getPermittedRoles(el, version, specs);
 	const { namespaceURI } = resolveNamespace(el.localName, el.namespaceURI);
 
-	let error: RoleComputationError = 'NO_EXPLICIT';
+	// A `role` attribute with no token (`role=""`) is still a `role` that names no role that exists
+	let error: RoleComputationError = roleValue != null && roleNames.length === 0 ? 'ROLE_NO_EXISTS' : 'NO_EXPLICIT';
 
 	/**
 	 * Resolve from values and **Handling Author Errors**
@@ -171,7 +172,8 @@ function isNeverRendered(
 	if (NEVER_RENDERED_HTML_ELEMENTS.has(el.localName)) {
 		return true;
 	}
-	return el.localName === 'input' && el.getAttrValue('type')?.trim().toLowerCase() === 'hidden';
+	// An enumerated attribute: the keyword ASCII case-insensitively, with no white space trimmed
+	return el.localName === 'input' && asciiLowerCase(el.getAttrValue('type') ?? '') === 'hidden';
 }
 
 function isLandmarkRole(role: ReadonlyDeep<NonNullable<ReturnType<typeof getRoleSpec>>>) {
@@ -190,9 +192,9 @@ function isLandmarkRole(role: ReadonlyDeep<NonNullable<ReturnType<typeof getRole
  * - the value of `aria-labelledby` is not known (`aria-labelledby={id}`): the ids it refers to
  *   are not either, or
  * - a token refers to no element but the tree may have an element whose `id` the markup does not tell
- *   ({@link hasElementOfUnknownId} says which: `<h2 id={x}>`, `<h2 {...props}>`, a component that no
- *   pretender resolved, content that is not known): it may be the one. An id of such an element is not
- *   in the map that `findElementById` looks up.
+ *   (`<h2 id={x}>`, `<h2 {...props}>`, a component that no pretender resolved, content that is not
+ *   known: {@link labelledbyMayReferToUnknownId} asks it): it may be the one. An id of such an element
+ *   is not in the map that `findElementById` looks up.
  *   `no-refer-to-non-existent-id` reports no reference in such a tree either.
  *
  * An attribute that the framework does not output (`aria-labelledby={undefined}`) is not returned by
@@ -212,22 +214,8 @@ function isValidLandmarkRole(
 		if (el.getAttrValue('aria-label')) {
 			return true;
 		}
-		if (isUnknownValueAttr(el.getAttrNode('aria-labelledby'))) {
+		if (labelledbyRefersToElement(el) || labelledbyMayReferToUnknownId(el)) {
 			return true;
-		}
-		// `aria-labelledby` is a list of ids, and each is resolved in the tree of the element: the
-		// content of a `template` element and a shadow root are trees of their own. A DOM has resolved the
-		// character references of a token already, but the markuplint DOM gives it as written in the markup,
-		// so the token is looked for as it is, and then with its character references resolved.
-		const ids = el.getAttrValue('aria-labelledby')?.split(/\s+/).filter(Boolean) ?? [];
-		const root = el.getRootNode();
-		if (root.nodeType === 9 || root.nodeType === 11) {
-			if (ids.some(id => root.findElementById?.(id) ?? root.findElementById?.(decodeEntities(id)))) {
-				return true;
-			}
-			if (ids.length > 0 && hasElementOfUnknownId(el)) {
-				return true;
-			}
 		}
 	}
 	// The landmark role does not require names from the content

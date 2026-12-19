@@ -1,5 +1,5 @@
 import { createRule } from '@markuplint/ml-core';
-import { isNothingContentModel, isPalpableElement } from '@markuplint/ml-spec';
+import { isAriaTrue, isNothingContentModel, isPalpableElement } from '@markuplint/ml-spec';
 
 import meta from './meta.js';
 
@@ -27,6 +27,36 @@ const allowedElements = new Set([
 	'canvas',
 	'video',
 	'img',
+	// What `model` renders is its model, its poster or a transparent black box, never its children, and it does so
+	// without a model source as well: a `model` with nothing in it is an empty box, as an empty `canvas` is, whose
+	// source a script may set later. It represents nothing only when a load fails and it has no fallback content.
+	// @see https://immersive-web.github.io/model-element/#model-poster-display
+	// > Otherwise, if its poster frame is not null, the element represents that poster frame. Otherwise, the element
+	// > represents transparent black with no natural dimensions. The absence of a model source alone MUST NOT be treated
+	// > as a load failure for these display rules.
+	'model',
+
+	// The user agent draws the control of these elements itself; what they hold is rendered by a user agent that does
+	// not support them.
+	// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-rendering
+	// > The geolocation element is a non-devolvable widget and is chiefly rendered like a button.
+	// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+	// > It's expected that the presentation is chiefly that of a button, with text and/or an icon to indicate this is
+	// > managing camera access.
+	// @see https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element
+	// > It's expected that the presentation is chiefly that of a button, with text and/or an icon to indicate this is
+	// > managing microphone access.
+	// @see https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element
+	// > It's expected that the presentation is chiefly that of a button, with text and/or an icon to indicate this is
+	// > managing camera and microphone access.
+	'geolocation',
+	'camera',
+	'microphone',
+	'usermedia',
+	// @see https://wicg.github.io/install-element/#install-element
+	// > The child nodes of an <install> element are fallback content. While the native control is rendered, those
+	// > nodes are not rendered, focusable, or exposed in the accessibility tree.
+	'install',
 ]);
 
 export default createRule<boolean, Options>({
@@ -55,8 +85,15 @@ export default createRule<boolean, Options>({
 				return;
 			}
 
-			if (el.rule.options.ignoreIfAriaBusy && el.getAttrValue('aria-busy') === 'true') {
-				return;
+			if (el.rule.options.ignoreIfAriaBusy) {
+				// The value that code gives (`aria-busy={loading}`) is not the code, and a spread attribute may set it:
+				// the element may be busy when it is rendered
+				if (el.getAttrNode('aria-busy')?.isDynamicValue === true || el.attributeMayBeSetByCode('aria-busy')) {
+					return;
+				}
+				if (isAriaTrue(el.getAttrValue('aria-busy'))) {
+					return;
+				}
 			}
 
 			const isEmpty = [...el.childNodes].every(node => node.is(node.TEXT_NODE) && node.isWhitespace());

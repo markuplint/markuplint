@@ -8,11 +8,13 @@ import meta from './meta.js';
  */
 type Options = {
 	/**
-	 * Features to ignore: an element name ("dialog") or an attribute of an element ("input[list]"). The
+	 * Features to ignore: an element name ("dialog"), an attribute of an element ("input[list]") or a family
+	 * of attribute names of an element ("p[msg-*]", which ignores every member of the family). The
 	 * element name is a local name with no namespace, so it names the element of that name in HTML, SVG
 	 * and MathML alike ("a[interestfor]" covers the HTML and the SVG `a`). It is compared as the
 	 * document compares tag names, the attribute name as the DOM compares it with the attribute that is
-	 * checked.
+	 * checked. A key that names no feature (a selector such as `input[type=text]`) is an error: see
+	 * `IGNORE_FEATURE_PATTERN` of `../helpers.ts`.
 	 */
 	readonly ignoreFeatures?: readonly string[];
 };
@@ -45,6 +47,10 @@ export default createRule<boolean, Options>({
 			const attrSpecs = getAttrSpecs(el, document.specs);
 
 			for (const attr of el.attributes) {
+				// A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
+				if (attr.mayBeConsumed) {
+					continue;
+				}
 				if (attr.isDirective) {
 					continue;
 				}

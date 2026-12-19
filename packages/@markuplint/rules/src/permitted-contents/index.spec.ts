@@ -2169,15 +2169,9 @@ test('[permitted-contents-067] non-empty title is valid', async () => {
 	expect(titleViolations).toStrictEqual([]);
 });
 
-test('[permitted-contents-068] empty option without label is invalid', async () => {
+test('[permitted-contents-068] empty option without label is valid (HTML LS allows zero phrasing/div)', async () => {
 	const { violations } = await mlRuleTest(rule, '<select><option></option></select>');
-	expect(violations).toContainEqual(
-		expect.objectContaining({
-			severity: 'error',
-			raw: '<option>',
-			message: 'Require an element. (Need "#nonEmptyText")',
-		}),
-	);
+	expect(violations).toStrictEqual([]);
 });
 
 test('[permitted-contents-069] option with label can be empty', async () => {
@@ -2465,15 +2459,10 @@ describe('the rule of a user tag that applies to a pretender', () => {
 		]);
 	});
 
-	test('[permitted-contents-091] pretended-mode detects HTML-spec violation independently of origin user rule', async () => {
-		// `<Opt>` pretends to `<option>` whose content model is text-only.
-		// The user tag rule on `<Opt>` permits any combination of text and
-		// `<Span>`, so origin mode has no objection. Embedding `<Span>`
-		// (pretends to `<span>`) as a child must still be rejected by the
-		// pretended pass because HTML's `<option>` forbids element children.
-		// Ensures the historical pretended-mode path is not weakened by the
-		// new origin-mode plumbing.
-		const source = '<Opt>Label<Span>nope</Span></Opt>';
+	test('[permitted-contents-091] pretended-mode accepts phrasing that the HTML option model now allows', async () => {
+		// `<Opt>` pretends to `<option>`; user rule allows `<Span>`. Phrasing is
+		// permitted in the HTML option model, so pretended mode stays clean.
+		const source = '<Opt>Label<Span>ok</Span></Opt>';
 		const { violations } = await mlRuleTest(rule, source, {
 			parser: { '.*': '@markuplint/jsx-parser' },
 			pretenders: [
@@ -2482,13 +2471,27 @@ describe('the rule of a user tag that applies to a pretender', () => {
 			],
 			rule: [{ tag: 'Opt', contents: [{ zeroOrMore: ['#text', 'Span'] }] }],
 		});
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-309] pretended-mode rejects interactive content the HTML option model forbids', async () => {
+		// User tag rule permits `<Btn>`; pretended `<button>` is still rejected.
+		const source = '<Opt>Label<Btn>nope</Btn></Opt>';
+		const { violations } = await mlRuleTest(rule, source, {
+			parser: { '.*': '@markuplint/jsx-parser' },
+			pretenders: [
+				{ selector: 'Opt', as: 'option' },
+				{ selector: 'Btn', as: 'button' },
+			],
+			rule: [{ tag: 'Opt', contents: [{ zeroOrMore: ['#text', 'Btn'] }] }],
+		});
 		expect(violations).toStrictEqual([
 			{
 				severity: 'error',
 				line: 1,
 				col: 11,
-				raw: '<Span>',
-				message: 'The "span" element is not allowed in the "option" element in this context',
+				raw: '<Btn>',
+				message: 'The "button" element is not allowed in the "option" element in this context',
 			},
 		]);
 	});
@@ -3152,7 +3155,7 @@ describe('inter-element whitespace', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[permitted-contents-144] an svg discard element needs no child: its content is zero or more', async () => {
+	test('[permitted-contents-144] an svg discard element needs no child', async () => {
 		const { violations } = await mlRuleTest(rule, '<svg><discard begin="2s" href="#a"></discard></svg>');
 		expect(violations).toStrictEqual([]);
 	});
@@ -4577,4 +4580,843 @@ describe('what a framework renders away', () => {
 			expect(violations).toStrictEqual([]);
 		});
 	});
+});
+
+test('[permitted-contents-301] a reference to U+0020 between list items is inter-element white space', async () => {
+	const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+	expect((await mlRuleTest(rule, '<ul>&#32;<li>x</li></ul>')).violations).toStrictEqual([]);
+	// A reference written as text (`&amp;#32;`) is the text `&#32;`, which is not white space
+	expect((await mlRuleTest(rule, '<ul>&amp;#32;<li>x</li></ul>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 5,
+			message: 'The text node is not allowed in the "ul" element in this context',
+			raw: '&amp;#32;',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<template><ul><li v-if="a">x</li>&#32;<li v-else>y</li></ul></template>', vue))
+			.violations,
+	).toStrictEqual([]);
+});
+
+test.each([
+	'<math><mrow><a href="/x"><mi>x</mi></a></mrow></math>',
+	'<math><a href="/x"><mi>x</mi><mo>+</mo><mn>1</mn></a></math>',
+	'<math><mfrac><a href="/x"><mi>x</mi></a><mn>2</mn></mfrac></math>',
+	'<math><mrow><a><mi>x</mi></a></mrow></math>',
+])(
+	'[permitted-contents-302] the MathML a element is permitted wherever MathML Core allows its sub-expressions: %s',
+	async html => {
+		// > The a element is used to group together any number of sub-expressions equivalently to mrow.
+		// @see https://w3c.github.io/mathml-core/#the-a-element
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test('[permitted-contents-303] the MathML a element takes sub-expressions only', async () => {
+	// > The a element is used to group together any number of sub-expressions equivalently to mrow.
+	// @see https://w3c.github.io/mathml-core/#the-a-element
+	expect((await mlRuleTest(rule, '<math><a href="/x"><foo></foo></a></math>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 20,
+			message: 'The "foo" element is not allowed in the "a" element in this context',
+			raw: '<foo>',
+		},
+	]);
+});
+
+// > Content model: Any number of the following elements, in any order: animate, script, set, style
+// @see https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopElement
+test('[permitted-contents-319] the stop element takes the animation elements', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<svg><linearGradient><stop><animate attributeName="offset" to="1"/><set attributeName="offset" to="1"/></stop></linearGradient></svg>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});
+
+// > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+// > Contexts in which this element can be used: Where phrasing content is expected.
+// > Content model: Flow content.
+// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+// > The camera element belongs to the flow content, phrasing content, interactive content, and palpable content
+// > categories. It can be used in contexts where phrasing content is expected. Its content, if any, is its fallback
+// > content.
+// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+test('[permitted-contents-320] the capability elements are interactive phrasing content', async () => {
+	expect((await mlRuleTest(rule, '<p><geolocation><button>x</button></geolocation></p>')).violations).toStrictEqual(
+		[],
+	);
+	expect(
+		(await mlRuleTest(rule, '<p><camera></camera><microphone></microphone><usermedia></usermedia></p>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><geolocation></geolocation><camera></camera><microphone></microphone><usermedia></usermedia></div>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<a href="x"><geolocation></geolocation><microphone></microphone><usermedia></usermedia></a>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message:
+				'The "a" element is a transparent model but also disallows the "geolocation" element in this context',
+			raw: '<geolocation>',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 40,
+			message:
+				'The "a" element is a transparent model but also disallows the "microphone" element in this context',
+			raw: '<microphone>',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 65,
+			message:
+				'The "a" element is a transparent model but also disallows the "usermedia" element in this context',
+			raw: '<usermedia>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<a href="x"><camera></camera></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "a" element is a transparent model but also disallows the "camera" element in this context',
+			raw: '<camera>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<button><camera></camera></button>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 9,
+			message: 'The "camera" element is not allowed in the "button" element in this context',
+			raw: '<camera>',
+		},
+	]);
+	// The fallback content of a media capture element is in the content model of its parent.
+	expect((await mlRuleTest(rule, '<span><camera><div>x</div></camera></span>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 15,
+			message:
+				'The "div" element is not allowed in the "span" element through the transparent model in this context',
+			raw: '<div>',
+		},
+	]);
+});
+
+/**
+ * @see https://wicg.github.io/install-element/#install-element
+ * > Categories: Flow content. Phrasing content. Interactive content. Palpable content.
+ * > Contexts in which this element can be used: Where phrasing content is expected.
+ * > Content model: Phrasing content.
+ */
+test('[permitted-contents-321] the install element is interactive phrasing content that holds phrasing content', async () => {
+	expect((await mlRuleTest(rule, '<p><install>Install</install></p>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<install></install>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<install><div>x</div></install>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 10,
+			message: 'The "div" element is not allowed in the "install" element in this context',
+			raw: '<div>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<a href="x"><install></install></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "a" element is a transparent model but also disallows the "install" element in this context',
+			raw: '<install>',
+		},
+	]);
+});
+
+/**
+ * @see https://immersive-web.github.io/model-element/#the-model-element
+ * > Categories Flow content. Phrasing content. Embedded content. If the element’s stagemode attribute is in the orbit state: interactive content. Palpable content.
+ * > Content model: If the element has a src attribute: Transparent. If the element has no src attribute: Zero or more source children, then transparent, optionally intermixed with script-supporting elements.
+ */
+test('[permitted-contents-322] the model element is phrasing content of a transparent model, with source children only without src', async () => {
+	expect(
+		(await mlRuleTest(rule, '<p><model src="a.glb"><img src="a.png" alt="a"></model></p>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<p><model><source src="a.glb" type="model/gltf-binary"><img src="a.png" alt="a"></model></p>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><model><script></script><source src="a.glb"><script></script><source src="b.glb"></model></div>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<div><model src="a.glb"><source src="b.glb"></model></div>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 25,
+			message:
+				'The "source" element is not allowed in the "div" element through the transparent model in this context',
+			raw: '<source src="b.glb">',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<span><model src="a.glb"><div>x</div></model></span>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 26,
+			message:
+				'The "div" element is not allowed in the "span" element through the transparent model in this context',
+			raw: '<div>',
+		},
+	]);
+	// Interactive content in the orbit stage mode only
+	expect((await mlRuleTest(rule, '<a href="x"><model stagemode="orbit"></model></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "a" element is a transparent model but also disallows the "model" element in this context',
+			raw: '<model stagemode="orbit">',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<a href="x"><model stagemode="ORBIT"></model></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'The "a" element is a transparent model but also disallows the "model" element in this context',
+			raw: '<model stagemode="ORBIT">',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<a href="x"><model></model></a>')).violations).toStrictEqual([]);
+	// The invalid value default is the none state, and an enumerated attribute is not stripped
+	expect((await mlRuleTest(rule, '<a href="x"><model stagemode="spin"></model></a>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<a href="x"><model stagemode=" orbit "></model></a>')).violations).toStrictEqual(
+		[],
+	);
+	// Source children come first, then the transparent part
+	expect(
+		(await mlRuleTest(rule, '<div><model><img src="a.png" alt="a"><source src="a.glb"></model></div>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 38,
+			message:
+				'The "source" element is not allowed in the "div" element through the transparent model in this context',
+			raw: '<source src="a.glb">',
+		},
+	]);
+});
+
+/**
+ * @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+ * > Categories: Flow content. Phrasing content. Embedded content. Interactive content. Palpable content.
+ * > Content model: Nothing.
+ */
+test('[permitted-contents-323] the fencedframe element is phrasing and interactive content, and holds nothing', async () => {
+	expect((await mlRuleTest(rule, '<p><fencedframe></fencedframe></p>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<fencedframe><span>x</span></fencedframe>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'The element disallows contents',
+			raw: '<fencedframe>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<a href="x"><fencedframe></fencedframe></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message:
+				'The "a" element is a transparent model but also disallows the "fencedframe" element in this context',
+			raw: '<fencedframe>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<fencedframe> </fencedframe>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<fencedframe>x</fencedframe>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'The element disallows contents',
+			raw: '<fencedframe>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<button><fencedframe></fencedframe></button>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 9,
+			message: 'The "fencedframe" element is not allowed in the "button" element in this context',
+			raw: '<fencedframe>',
+		},
+	]);
+});
+
+// > Moved the ‘discard’ element to the split-out SVG Animations module.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+// (SVG Animations does not define it; SVG Tiny 1.2 is its only definition)
+test('[permitted-contents-324] the discard element, obsolete, accepts any content', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><discard begin="1s"><rect width="1" height="1"/><desc>x</desc></discard></svg>'))
+			.violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<svg><discard begin="1s"><p>x</p></discard></svg>')).violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-325] a value of the `as` attribute that is not known until it is rendered is no element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<ul><Text as="p">x</Text></ul>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<ul><Text as={tag}>x</Text></ul>', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<ul><Text as={cond ? "li" : "p"}>x</Text></ul>', config)).violations).toStrictEqual(
+		[],
+	);
+});
+
+test('[permitted-contents-326] a content model whose condition is not decided by the markup reports only what every model reports', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const message =
+		'The "source" element is not allowed in the "div" element through the transparent model in this context';
+	expect((await mlRuleTest(rule, '<div><audio src="a"><source /></audio></div>', config)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 21, message, raw: '<source />' },
+	]);
+	expect(
+		(await mlRuleTest(rule, '<div><audio {...props}><source /></audio></div>', config)).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<div><audio src="a" {...props}><source /></audio></div>', config)).violations,
+	).toStrictEqual([{ severity: 'error', line: 1, col: 32, message, raw: '<source />' }]);
+});
+
+test('[permitted-contents-327] a messages link of DOM Localization is no body-ok link', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<html><head><title>t</title><link rel="messages" href="m.msg"></head><body><link rel="messages" href="m.msg"></body></html>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 76,
+			message: 'The "link" element is not allowed in the "body" element in this context',
+			raw: '<link rel="messages" href="m.msg">',
+		},
+	]);
+});
+
+test.each([
+	'<canvas content="drawable"><form drawable><label for="name">name:</label> <input id="name"></form></canvas>',
+	'<canvas content="DRAWABLE"><form drawable><label for="name">name:</label> <input id="name"></form></canvas>',
+])('[permitted-contents-328] canvas[content=drawable] of HTML-in-Canvas takes interactive content: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<canvas><form drawable><label for="name">name:</label> <input id="name"></form></canvas>', 56],
+	['<canvas content="fallback"><form drawable><label for="name">name:</label> <input id="name"></form></canvas>', 75],
+	['<canvas content="x"><form drawable><label for="name">name:</label> <input id="name"></form></canvas>', 68],
+])(
+	'[permitted-contents-329] a canvas whose content is not drawable takes no interactive content: %s',
+	async (html, col) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message:
+					'The "canvas" element is a transparent model but also disallows the "input" element in this context',
+				raw: '<input id="name">',
+			},
+		]);
+	},
+);
+
+test.each([
+	[
+		'<span><canvas content="drawable"><div>x</div></canvas></span>',
+		34,
+		'The "div" element is not allowed in the "span" element through the transparent model in this context',
+		'<div>',
+	],
+	[
+		'<a href="#"><canvas content="drawable"><button>b</button></canvas></a>',
+		40,
+		'The "a" element is a transparent model but also disallows the "button" element in this context',
+		'<button>',
+	],
+])(
+	'[permitted-contents-330] a drawable canvas still takes the model of its parent through its transparency: %s',
+	async (html, col, message, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+test.each([
+	'<div><toolbar><legend>L</legend><button>a</button></toolbar></div>',
+	'<div><toolbar></toolbar></div>',
+	'<div><toolbar><legend>L</legend></toolbar></div>',
+])(
+	'[permitted-contents-331] the toolbar element holds an optional first legend and then flow content: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	[
+		'<div><toolbar><button>a</button><legend>L</legend></toolbar></div>',
+		33,
+		'The "legend" element is not allowed in the "toolbar" element in this context',
+		'<legend>',
+	],
+	[
+		'<toolbar><legend>L</legend><legend>M</legend><button>a</button></toolbar>',
+		28,
+		'The "legend" element is not allowed in the "toolbar" element in this context',
+		'<legend>',
+	],
+	[
+		'<p><toolbar><button>a</button></toolbar></p>',
+		4,
+		'The "toolbar" element is not allowed in the "p" element in this context',
+		'<toolbar>',
+	],
+])(
+	'[permitted-contents-332] the toolbar element refuses a late legend and a place of phrasing content: %s',
+	async (html, col, message, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+const POSTER_IMG = '<img alt="x" src="a" width="1" height="1">';
+
+test.each([
+	`<div><video src="a.mp4"><poster>${POSTER_IMG}</poster></video></div>`,
+	`<div><video><source src="a.mp4"><track src="t.vtt"><poster>${POSTER_IMG}</poster><p>fallback</p></video></div>`,
+	`<div><video src="a.mp4"><track src="t.vtt"><poster><picture><source srcset="a">${POSTER_IMG}</picture></poster></video></div>`,
+	`<div><video src="a.mp4"><poster><script></script>${POSTER_IMG}<template></template></poster></video></div>`,
+	`<div><video src="a.mp4"><poster><!-- c -->${POSTER_IMG}</poster></video></div>`,
+	`<span><video src="a.mp4"><poster>${POSTER_IMG}</poster></video></span>`,
+])(
+	'[permitted-contents-333] the video element takes one poster element after its tracks, which holds one img or one picture: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	['<div><video src="a.mp4"><poster></poster></video></div>', 25, 'Require an element. (Need "img")', '<poster>'],
+	[
+		`<div><video src="a.mp4"><poster>${POSTER_IMG}${POSTER_IMG}</poster></video></div>`,
+		75,
+		'The "img" element is not allowed in the "poster" element in this context',
+		POSTER_IMG,
+	],
+	[
+		`<div><video src="a.mp4"><poster>${POSTER_IMG}<picture>${POSTER_IMG}</picture></poster></video></div>`,
+		75,
+		'The "picture" element is not allowed in the "poster" element in this context',
+		'<picture>',
+	],
+	[
+		`<div><video src="a.mp4"><poster>${POSTER_IMG}</poster><poster>${POSTER_IMG}</poster></video></div>`,
+		84,
+		'The "poster" element is not allowed in the "div" element through the transparent model in this context',
+		'<poster>',
+	],
+	[
+		`<div><video src="a.mp4"><p>fallback</p><poster>${POSTER_IMG}</poster></video></div>`,
+		40,
+		'The "poster" element is not allowed in the "div" element through the transparent model in this context',
+		'<poster>',
+	],
+	[
+		`<div><video src="a.mp4"><poster>${POSTER_IMG}</poster><track src="t.vtt"></video></div>`,
+		84,
+		'The "track" element is not allowed in the "div" element through the transparent model in this context',
+		'<track src="t.vtt">',
+	],
+	[
+		`<div><audio src="a.mp4"><poster>${POSTER_IMG}</poster></audio></div>`,
+		25,
+		'The "poster" element is not allowed in the "div" element through the transparent model in this context',
+		'<poster>',
+	],
+	[
+		`<div><video><poster>${POSTER_IMG}</poster><source src="a"></video></div>`,
+		72,
+		'The "source" element is not allowed in the "div" element through the transparent model in this context',
+		'<source src="a">',
+	],
+	[
+		`<div><video src="a"><track src="t"><poster>${POSTER_IMG}</poster><track src="u"></video></div>`,
+		95,
+		'The "track" element is not allowed in the "div" element through the transparent model in this context',
+		'<track src="u">',
+	],
+	[
+		`<div><video src="a"><poster>${POSTER_IMG}<source srcset="a"></poster></video></div>`,
+		71,
+		'The "source" element is not allowed in the "poster" element in this context',
+		'<source srcset="a">',
+	],
+	[
+		'<div><video src="a"><poster><picture><source srcset="a"></picture></poster></video></div>',
+		29,
+		'Require an element. (Need "img")',
+		'<picture>',
+	],
+	[
+		`<div><video src="a.mp4"><poster>text${POSTER_IMG}</poster></video></div>`,
+		25,
+		'Require an element. (Need "img")',
+		'<poster>',
+	],
+	[
+		`<div><poster>${POSTER_IMG}</poster></div>`,
+		6,
+		'The "poster" element is not allowed in the "div" element in this context',
+		'<poster>',
+	],
+])(
+	'[permitted-contents-334] the poster element is a child of video only, once and after the tracks, and holds exactly one img or picture: %s',
+	async (html, col, message, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+const MENU_ITEM_VALID = [
+	'<div><menubar><div><menuitem>a</menuitem></div><fieldset><legend>L</legend><menuitemradio>r</menuitemradio></fieldset><submenu><menuitem>F</menuitem><script></script><menulist><hr><menuitemcheckbox>c</menuitemcheckbox></menulist></submenu></menubar></div>',
+	'<div><menulist><menuitem>a</menuitem><hr><fieldset><menuitemcheckbox>b</menuitemcheckbox></fieldset></menulist></div>',
+	'<div><menubar><menuitem tabindex="0">a</menuitem></menubar></div>',
+	'<div><menubar><menuitem><b>a</b> <i>b</i><div><span>x</span></div></menuitem></menubar></div>',
+	'<div><menubar><menuitem><span><b>x</b></span></menuitem></menubar></div>',
+	'<div><menubar><fieldset><legend><b>b</b></legend><menuitem>x</menuitem></fieldset></menubar></div>',
+	'<div><menubar><div><div><menuitem>x</menuitem></div></div></menubar></div>',
+];
+
+// The menu elements of the proposal (#5171; the pull request whatwg/html#12011 defines them)
+test.each(MENU_ITEM_VALID)(
+	'[permitted-contents-335] the menu elements take the content that the pull request gives them: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	[
+		'<div><menubar><a href="/">x</a></menubar></div>',
+		15,
+		'The "a" element is not allowed in the "menubar" element in this context',
+		'<a href="/">',
+	],
+	[
+		'<div><menulist><p>t</p></menulist></div>',
+		16,
+		'The "p" element is not allowed in the "menulist" element in this context',
+		'<p>',
+	],
+	[
+		'<div><menulist>text</menulist></div>',
+		16,
+		'The text node is not allowed in the "menulist" element in this context',
+		'text',
+	],
+	[
+		'<div><menubar><hr></menubar></div>',
+		15,
+		'The "hr" element is not allowed in the "menubar" element in this context',
+		'<hr>',
+	],
+	[
+		'<div><menubar><menuitem>x</menuitem><script></script></menubar></div>',
+		37,
+		'The "script" element is not allowed in the "menubar" element in this context',
+		'<script>',
+	],
+	[
+		'<div><menubar><menu><li></li></menu></menubar></div>',
+		15,
+		'The "menu" element is not allowed in the "menubar" element in this context',
+		'<menu>',
+	],
+	[
+		'<div><menuitem>x</menuitem></div>',
+		6,
+		'The "menuitem" element is not allowed in the "div" element in this context',
+		'<menuitem>',
+	],
+	[
+		'<div><menuitemcheckbox>x</menuitemcheckbox></div>',
+		6,
+		'The "menuitemcheckbox" element is not allowed in the "div" element in this context',
+		'<menuitemcheckbox>',
+	],
+	[
+		'<p><menubar></menubar></p>',
+		4,
+		'The "menubar" element is not allowed in the "p" element in this context',
+		'<menubar>',
+	],
+	[
+		'<span><menubar></menubar></span>',
+		7,
+		'The "menubar" element is not allowed in the "span" element in this context',
+		'<menubar>',
+	],
+	[
+		'<div><menubar><submenu><menuitem>F</menuitem></submenu></menubar></div>',
+		15,
+		'Require an element. (Need "menulist")',
+		'<submenu>',
+	],
+	[
+		'<div><menubar><submenu><menulist></menulist><menuitem>F</menuitem></submenu></menubar></div>',
+		15,
+		'Require an element. (Need "menuitem")',
+		'<submenu>',
+	],
+	[
+		'<div><menubar><submenu><menuitem>F</menuitem><menulist></menulist><menulist></menulist></submenu></menubar></div>',
+		67,
+		'The "menulist" element is not allowed in the "submenu" element in this context',
+		'<menulist>',
+	],
+	[
+		'<div><menubar><menuitem><menuitem>x</menuitem></menuitem></menubar></div>',
+		25,
+		'The "menuitem" element is not allowed in the "menuitem" element in this context',
+		'<menuitem>',
+	],
+	[
+		'<menu><menuitem label="x">x</menuitem></menu>',
+		7,
+		'The "menuitem" element is not allowed in the "menu" element in this context',
+		'<menuitem label="x">',
+	],
+])(
+	'[permitted-contents-336] the menu elements refuse a place or content that the pull request does not give them: %s',
+	async (html, col, message, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+test.each([
+	[
+		'<div><menubar><menuitem><button>b</button></menuitem></menubar></div>',
+		25,
+		'The "button" element is not allowed in the "menuitem" element in this context',
+		'<button>',
+	],
+	[
+		'<div><menubar><menuitem><a href="/">l</a></menuitem></menubar></div>',
+		25,
+		'The "a" element is not allowed in the "menuitem" element in this context',
+		'<a href="/">',
+	],
+	[
+		'<div><menubar><menuitem><datalist></datalist></menuitem></menubar></div>',
+		25,
+		'The "datalist" element is not allowed in the "menuitem" element in this context',
+		'<datalist>',
+	],
+	[
+		'<div><menubar><menuitem><object></object></menuitem></menubar></div>',
+		25,
+		'The "object" element is not allowed in the "menuitem" element in this context',
+		'<object>',
+	],
+	[
+		'<div><menubar><menuitem><div tabindex="0">x</div></menuitem></menubar></div>',
+		25,
+		'The "div" element is not allowed in the "menuitem" element in this context',
+		'<div tabindex="0">',
+	],
+	[
+		'<div><menubar><menuitem><span tabindex="0">x</span></menuitem></menubar></div>',
+		25,
+		'The "span" element is not allowed in the "menuitem" element in this context',
+		'<span tabindex="0">',
+	],
+	[
+		'<div><menubar><menuitem><span><a href="/">x</a></span></menuitem></menubar></div>',
+		31,
+		'The "a" element is not allowed in the "menuitem" element in this context',
+		'<a href="/">',
+	],
+	[
+		'<div><menubar><menuitemradio><button>b</button></menuitemradio></menubar></div>',
+		30,
+		'The "button" element is not allowed in the "menuitemradio" element in this context',
+		'<button>',
+	],
+])(
+	'[permitted-contents-337] a menu item takes no interactive content, datalist, object or tabindex descendant: %s',
+	async (html, col, message, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+test.each([
+	[
+		'<div><menubar><menuitem><span><div>x</div></span></menuitem></menubar></div>',
+		31,
+		'The "span" element is a transparent model but also disallows the "div" element in this context',
+		'<div>',
+	],
+	[
+		'<div><menubar><fieldset><fieldset><menuitem>x</menuitem></fieldset></fieldset></menubar></div>',
+		25,
+		'The "fieldset" element is a transparent model but also disallows the "fieldset" element in this context',
+		'<fieldset>',
+	],
+	[
+		'<div><menubar><fieldset><div><fieldset></fieldset></div></fieldset></menubar></div>',
+		30,
+		'The "fieldset" element is a transparent model but also disallows the "fieldset" element in this context',
+		'<fieldset>',
+	],
+	[
+		'<div><menubar><fieldset><legend><button>b</button></legend><menuitem>x</menuitem></fieldset></menubar></div>',
+		33,
+		'The "button" element is not allowed in the "legend" element in this context',
+		'<button>',
+	],
+	[
+		'<div><menubar><fieldset><legend>a</legend><legend>b</legend><menuitem>x</menuitem></fieldset></menubar></div>',
+		43,
+		'The "legend" element is not allowed in the "menubar" element through the transparent model in this context',
+		'<legend>',
+	],
+	[
+		'<div><menubar><fieldset><legend><h2>h</h2></legend><menuitem>x</menuitem></fieldset></menubar></div>',
+		33,
+		'The "h2" element is not allowed in the "legend" element in this context',
+		'<h2>',
+	],
+	[
+		'<div><menubar><fieldset><menuitem>x</menuitem><legend>b</legend></fieldset></menubar></div>',
+		47,
+		'The "legend" element is not allowed in the "menubar" element through the transparent model in this context',
+		'<legend>',
+	],
+	[
+		'<div><menubar><div><div><p>x</p></div></div></menubar></div>',
+		25,
+		'The "p" element is not allowed in the "menubar" element through the transparent model in this context',
+		'<p>',
+	],
+])(
+	'[permitted-contents-338] div, span, fieldset and legend change their model inside the menu elements: %s',
+	async (html, col, message, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message, raw },
+		]);
+	},
+);
+
+// The changes apply inside the menu elements only
+test('[permitted-contents-339] outside the menu elements span still takes phrasing content only', async () => {
+	expect((await mlRuleTest(rule, '<div><span><div>x</div></span></div>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 12,
+			message: 'The "div" element is not allowed in the "span" element in this context',
+			raw: '<div>',
+		},
+	]);
+});
+
+// The legend of an optgroup: the HTML parser drops a legend inside a select, so the optgroup stands in a div here; the
+// report on the misplaced optgroup is left out
+test('[permitted-contents-340] the legend of an optgroup takes no interactive content', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<div><optgroup><legend><button>b</button></legend></optgroup></div>',
+	);
+	expect(violations.filter(v => v.raw !== '<optgroup>')).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 24,
+			message: 'The "button" element is not allowed in the "legend" element in this context',
+			raw: '<button>',
+		},
+	]);
+});
+
+test.each([
+	['<div><optgroup><legend><h2>h</h2></legend></optgroup></div>', 24],
+	['<div><menubar><fieldset><legend><h2>h</h2></legend><menuitem>x</menuitem></fieldset></menubar></div>', 33],
+])(
+	'[permitted-contents-341] the legend of an optgroup or of a menu fieldset takes no heading: %s',
+	async (html, col) => {
+		const { violations } = await mlRuleTest(rule, html);
+		expect(violations.filter(v => v.raw === '<h2>')).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message: 'The "h2" element is not allowed in the "legend" element in this context',
+				raw: '<h2>',
+			},
+		]);
+	},
+);
+
+test('[permitted-contents-342] the legend of a fieldset outside the menu elements still takes a heading', async () => {
+	expect((await mlRuleTest(rule, '<fieldset><legend><h2>h</h2></legend>x</fieldset>')).violations).toStrictEqual([]);
 });

@@ -177,6 +177,14 @@ describe('jsxScanner: issue #4054', () => {
 			});
 		});
 
+		test('a provider is transparent by a pattern written as a string with the g and i flags', async () => {
+			const pretenders = await jsxScanner([fixture], { asFragment: ['/\\.provider$/gi'] });
+			expect(pretenders.find(pretender => pretender.selector === 'Providers')?.as).toStrictEqual({
+				element: 'div',
+				slots: true,
+			});
+		});
+
 		test('the children used in several places are several slot positions', () => {
 			expect(asOf('Figure')).toStrictEqual({
 				element: 'figure',

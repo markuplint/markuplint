@@ -2,6 +2,8 @@
 
 import type { AccnameComputeFn, AccnameElement, AccnameResolver, AccnameResult } from './types.js';
 
+import { hasText, splitOnAsciiWhitespace } from '@markuplint/shared';
+
 import { XHTML_NAMESPACE } from '../../../const/index.js';
 
 import { flattenText, makeResult } from './result.js';
@@ -31,11 +33,10 @@ export function resolveAriaLabelledby(
 	computeFn: AccnameComputeFn,
 ): AccnameResult | null {
 	const labelledbyAttr = el.getAttrValue('aria-labelledby');
-	if (!labelledbyAttr?.trim()) {
+	const ids = splitOnAsciiWhitespace(labelledbyAttr ?? '');
+	if (ids.length === 0) {
 		return null;
 	}
-
-	const ids = labelledbyAttr.trim().split(/\s+/);
 	const parts: string[] = [];
 	const newVisited = new Set(visited);
 
@@ -125,7 +126,7 @@ export function resolveAriaLabel(el: AccnameElement): AccnameResult | null {
 		return null;
 	}
 	const label = el.getAttrValue('aria-label');
-	if (label?.trim()) {
+	if (label != null && hasText(label)) {
 		return makeResult(label, 'aria-label');
 	}
 	return null;

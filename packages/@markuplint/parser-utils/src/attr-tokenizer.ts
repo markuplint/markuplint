@@ -1,5 +1,6 @@
 import type { CustomParser, QuoteSet, ValueType } from './types.js';
 
+import { CharQueue } from './char-queue.js';
 import { defaultSpaces } from './const.js';
 import { AttrState } from './enums.js';
 import { safeScriptParser } from './script-parser.js';
@@ -45,15 +46,15 @@ export function attrTokenizer(
 	// If the `quoteSet` contains a `script` type quotation mark and an attribute starts with that quotation mark,
 	// the attribute name and equals sign are considered omitted.
 	const scriptStartChars = quoteSet.filter(quote => quote.type === 'script').map(quote => quote.start);
-	if (scriptStartChars.some(scriptStartChar => raw.trim().startsWith(scriptStartChar))) {
+	if (scriptStartChars.some(scriptStartChar => raw.trimStart().startsWith(scriptStartChar))) {
 		state = AttrState.BeforeValue;
 	}
 
 	const isBeforeValueStarted = state === AttrState.BeforeValue;
 
-	const chars = [...raw];
+	const chars = new CharQueue(raw);
 
-	while (chars.length > 0) {
+	while (chars.hasNext) {
 		if (state === AttrState.AfterValue) {
 			break;
 		}
@@ -162,11 +163,11 @@ export function attrTokenizer(
 				}
 
 				if (valueType === 'script') {
-					const raw = char + chars.join('');
+					chars.unshift(char);
+					const raw = chars.rest();
 					const { validScript } = safeScriptParser(raw, parser);
 					attrValue += validScript;
-					const length = [...validScript].length;
-					chars.splice(0, length - 1);
+					chars.skip([...validScript].length);
 					break;
 				}
 
@@ -180,7 +181,7 @@ export function attrTokenizer(
 		throw new SyntaxError(`Unclosed attribute value: ${raw}`);
 	}
 
-	const leftover = chars.join('');
+	const leftover = chars.rest();
 
 	return {
 		spacesBeforeAttrName,

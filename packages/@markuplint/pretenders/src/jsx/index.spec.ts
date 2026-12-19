@@ -181,6 +181,26 @@ describe('jsxScanner', () => {
 		]);
 	});
 
+	test('a RegExp with the g flag in extendingWrapper reads every caller from its start', async () => {
+		const pretenders = await jsxScanner([path.resolve(testDir, 'regexp-with-g-flag.tsx')], {
+			extendingWrapper: [/^secondary$/g],
+		});
+		expect(pretenders.map(pretender => pretender.selector)).toStrictEqual(['FirstButton', 'SecondButton']);
+	});
+
+	test('a RegExp with the g flag in taggedStylingComponent reads every tag from its start', async () => {
+		const pretenders = await jsxScanner([path.resolve(testDir, 'regexp-with-g-flag-tagged.tsx')], {
+			taggedStylingComponent: [/^ORIGINAL_IDENTIFIER\.(?<tagName>[a-z][\da-z]*)$/g],
+		});
+		expect(pretenders.map(pretender => pretender.selector)).toStrictEqual(['FirstBox', 'SecondBox']);
+	});
+
+	test('a RegExp that the caller gave keeps its lastIndex', async () => {
+		const pattern = /^secondary$/g;
+		await jsxScanner([path.resolve(testDir, 'regexp-with-g-flag.tsx')], { extendingWrapper: [pattern] });
+		expect(pattern.lastIndex).toBe(0);
+	});
+
 	test('005 — children slot detection', async () => {
 		expect(await jsxScanner([path.resolve(testDir, '005.tsx')])).toStrictEqual([
 			{

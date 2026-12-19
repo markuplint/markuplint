@@ -323,6 +323,18 @@ export interface MLASTText extends MLASTAbstractNode {
 	readonly nodeName: '#text';
 	/** Nesting depth in the document tree */
 	readonly depth: number;
+	/**
+	 * The characters of the text as the DOM has them, when the language reads its source otherwise than the
+	 * tokenizer of HTML does (JSX decodes its own set of character references; Markdown decodes them outside a
+	 * code span and keeps a backslash escape out). Absent means the text is read as the tokenizer of HTML reads
+	 * it (`MLText#data` of `@markuplint/ml-core` decodes the character references of `raw`).
+	 *
+	 * It is the data of `raw` as the parser hands it over: `Parser` of `@markuplint/parser-utils` joins it when it
+	 * joins text nodes (a node without it decoded as the tokenizer of HTML would), slices it with the offset spaces
+	 * of an embedded parse, and drops it when it trims `raw` to end before the next node (there the text falls back
+	 * to the reading of HTML, as no map from `raw` to `data` is kept).
+	 */
+	readonly data?: string;
 }
 
 /**
@@ -384,8 +396,28 @@ export interface MLASTHTMLAttr extends MLASTToken {
 	readonly isDynamicValue?: true;
 	/** Whether the attribute is a framework directive (e.g. `v-if`, `@click`) */
 	readonly isDirective?: true;
-	/** The resolved attribute name when the actual name is a framework-specific directive (e.g. Vue's `:class` resolves to `class`, `@click` to `onclick`) */
+	/**
+	 * The resolved attribute name when the actual name is a framework-specific directive (e.g. Vue's `:class` resolves to `class`, `@click` to `onclick`),
+	 * or a name that the language writes in another way (Pug's `'data-value'`, see {@link MLASTHTMLAttr.isValueOfPotentialName}).
+	 */
 	readonly potentialName?: string;
+	/**
+	 * Whether the value is the value of the attribute that `potentialName` names, although the name is not the one
+	 * written. A `potentialName` says that the value is not the value of the attribute (a condition of Astro's
+	 * `class:list`, the variable of a Svelte `{name}` shorthand), so `MLAttr` does not read a literal from it; a name that
+	 * the language only writes in another way (Pug's `'data-value'="x"` and `href!="x"`) says so by this, and its value
+	 * is read as the value of any attribute written as code. It means nothing without `potentialName`.
+	 */
+	readonly isValueOfPotentialName?: true;
+	/**
+	 * Whether the language outputs the value as it is, where it escapes the value of an attribute that is written
+	 * as code otherwise (Pug's `href!="x"`). A string literal of it is read as markup: its character references are
+	 * decoded, and one that holds a `"` is not known, as it ends the value in the output (`pug_attr` writes the value
+	 * in `"`). It is not applied to the prop of a component, which is not output as an attribute.
+	 *
+	 * @see https://github.com/pugjs/pug/blob/master/packages/pug-runtime/index.js#pug_attr
+	 */
+	readonly isUnescapedValue?: true;
 	/** The resolved attribute value when the actual value is dynamic */
 	readonly potentialValue?: string;
 	/** The semantic type of the attribute value */
@@ -394,6 +426,12 @@ export interface MLASTHTMLAttr extends MLASTToken {
 	readonly candidate?: string;
 	/** Whether this attribute is allowed to appear multiple times on the same element (e.g. `class` in template engines that merge values) */
 	readonly isDuplicatable: boolean;
+	/**
+	 * Whether the attribute replaces the children of the element with markup that the template does not show, as
+	 * the parser of a language declares it (Astro's `set:html`). It is the source of `MLAttr#isInnerHTML` where no
+	 * `DirectivePattern` of a spec resolves the attribute.
+	 */
+	readonly isInnerHTML?: true;
 }
 
 /**
@@ -734,7 +772,99 @@ export interface MLParser {
 	 * parser of the browser reads it.
 	 */
 	attrNameRoute?: AttrNameRoute;
+
+	/**
+	 * Which of two attributes written under one name the language keeps (see {@link DuplicateAttrPrecedence}).
+	 * Absent means the first, as the HTML parser of the browser does.
+	 */
+	duplicateAttrPrecedence?: DuplicateAttrPrecedence;
+
+	/**
+	 * Which of two attributes written under one name a component (an `authored` element) or a custom element (a
+	 * `web-component` element) gets, where the language passes its attributes otherwise than those of an HTML element
+	 * (see {@link DuplicateAttrPrecedence}). Absent means what {@link MLParser.duplicateAttrPrecedence} says.
+	 */
+	componentDuplicateAttrPrecedence?: DuplicateAttrPrecedence;
+
+	/**
+	 * How the character references of an attribute value written in the markup are decoded (see
+	 * {@link AttrValueDecoding}). Absent means as the HTML tokenizer decodes them.
+	 */
+	attrValueDecoding?: AttrValueDecoding;
+
+	/**
+	 * How the character references of an attribute value of a component (an `authored` element) or a custom element
+	 * (a `web-component` element) are decoded, where the language passes it otherwise than that of an HTML element.
+	 * Absent means what {@link MLParser.attrValueDecoding} says.
+	 */
+	componentAttrValueDecoding?: AttrValueDecoding;
+
+	/**
+	 * Which integration points of SVG and MathML the language follows (see {@link IntegrationPoints}). Absent means
+	 * those of the HTML parser.
+	 */
+	integrationPoints?: IntegrationPoints;
 }
+
+/**
+ * How a language decodes the character references of an attribute value written in the markup (not code).
+ *
+ * - `"html"`: As the tokenizer of HTML decodes an attribute value, where a named reference without a semicolon
+ *   before `=` or an ASCII alphanumeric is kept as written. The HTML syntax, and the templates of Vue (its tokenizer
+ *   decodes an attribute value in the attribute mode of the HTML decoder), Svelte and Astro.
+ * - `"jsx"`: As JSX decodes a string attribute: the XHTML set of names, with a semicolon.
+ * - `"mdx"`: As MDX decodes a string attribute: the HTML set of names, with a semicolon.
+ * - `"none"`: Not at all: Astro passes a string attribute of a component and of a custom element to the component as
+ *   it is written.
+ *
+ * `AttrValueDecoding` of `@markuplint/shared`, which decodes, has the same values.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#named-character-reference-state
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/tokenizer.ts#Tokenizer
+ * @see https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/typescript-estree/src/node-utils.ts#unescapeStringLiteralText
+ * @see https://github.com/syntax-tree/mdast-util-mdx-jsx/blob/main/lib/index.js#exitMdxJsxTagAttributeValueLiteral
+ */
+export type AttrValueDecoding = 'html' | 'jsx' | 'mdx' | 'none';
+
+/**
+ * Which elements of SVG and MathML put what is in them in the HTML namespace.
+ *
+ * - `"html"`: The integration points of the HTML parser: `foreignObject`, `desc` and `title` of SVG, the MathML text
+ *   integration points (`mi`, `mo`, `mn`, `ms`, `mtext`) and an `annotation-xml` whose `encoding` is HTML. The HTML
+ *   syntax, Astro (whose output is an HTML string), Svelte (whose compiler hands the static markup of a template to
+ *   the HTML parser as an HTML string), and Vue, whose compiler decides the namespace of an element as the HTML
+ *   parser does.
+ * - `"foreign-object"`: `foreignObject` only. React makes an element in the namespace of its parent, and an element
+ *   in `foreignObject` in the HTML namespace.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#tree-construction-dispatcher
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-dom/src/parserOptions.ts#parserOptions
+ * @see https://github.com/facebook/react/blob/main/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js#getChildHostContextProd
+ */
+export type IntegrationPoints = 'html' | 'foreign-object';
+
+/**
+ * Which of two attributes written under one name (the same spelling) a language keeps.
+ *
+ * - `"first"`: The first, and the later one is dropped. The HTML parser of the browser (a duplicate attribute is
+ *   a parse error, and the attribute name state removes the new one from the token), and Vue, whose compiler keeps the
+ *   first of two static keys (`dedupeProperties` of `@vue/compiler-core`, which merges only `class`, `style`
+ *   and the listeners).
+ * - `"last"`: The last, as a later key of an object literal replaces the value of an earlier one. JSX and MDX,
+ *   whose attributes are the props object of the element.
+ *
+ * Two spellings of one name that the DOM takes for one attribute (`ID` and `id` set through the DOM API) are
+ * two keys, which are set one after another, so the later one is what the element has in either case.
+ *
+ * Svelte and Astro take the default: Svelte makes two attributes of one name a compile error, and Astro writes
+ * the attributes of an HTML element into an HTML string (the props of an Astro component and of a custom element are
+ * an object, where a later key replaces an earlier one, which `MLParser#componentDuplicateAttrPrecedence` says).
+ * TypeScript makes two props of one name in TSX an error too (TS17001), so the case of JSX is for its JavaScript.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#attribute-name-state
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/transformElement.ts#dedupeProperties
+ */
+export type DuplicateAttrPrecedence = 'first' | 'last';
 
 /**
  * How the name of an attribute gets into the DOM of the browser.

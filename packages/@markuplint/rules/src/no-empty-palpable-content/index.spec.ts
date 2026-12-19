@@ -115,3 +115,136 @@ test('[no-empty-palpable-content-008] audio, canvas, video, textarea and output 
 	expect((await mlRuleTest(rule, '<textarea></textarea>')).violations).toStrictEqual([]);
 	expect((await mlRuleTest(rule, '<output></output>')).violations).toStrictEqual([]);
 });
+
+test('[no-empty-palpable-content-009] only ASCII white space is empty: a text of U+00A0 is content', async () => {
+	// ASCII white space is inter-element whitespace, which is not content
+	expect((await mlRuleTest(rule, '<p> \t\n\f\r </p>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The element should not empty',
+			raw: '<p>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<p>\u00A0</p>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<p>\u2003</p>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<p>&nbsp;</p>')).violations).toStrictEqual([]);
+});
+
+test('[no-empty-palpable-content-010] a reference to U+0020 only is white space, which is empty', async () => {
+	const { violations } = await mlRuleTest(rule, '<p>&#32;</p>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The element should not empty',
+			raw: '<p>',
+		},
+	]);
+});
+
+test('[no-empty-palpable-content-011] aria-busy is true ASCII case-insensitively, and not with white space around it', async () => {
+	expect((await mlRuleTest(rule, '<p aria-busy="TRUE"></p>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<p aria-busy=" true "></p>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The element should not empty',
+			raw: '<p aria-busy=" true ">',
+		},
+	]);
+});
+
+// > The geolocation element is a non-devolvable widget and is chiefly rendered like a button.
+// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-rendering
+// > The camera element's presentation is left to the user agent. It's expected that the presentation is chiefly that
+// > of a button, with text and/or an icon to indicate this is managing camera access.
+// @see https://w3c.github.io/mediacapture-extensions/#the-camera-html-element
+test('[no-empty-palpable-content-012] the capability elements draw their own control', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><geolocation></geolocation><camera></camera><microphone></microphone><usermedia></usermedia></div>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-empty-palpable-content-013] the install element is drawn by the user agent, so it is not empty', async () => {
+	expect((await mlRuleTest(rule, '<div><install></install></div>')).violations).toStrictEqual([]);
+});
+
+/**
+ * @see https://immersive-web.github.io/model-element/#model-poster-display
+ * > Otherwise, the element represents transparent black with no natural dimensions. The absence of a model source alone MUST NOT be treated as a load failure for these display rules.
+ */
+test('[no-empty-palpable-content-014] the model element represents its model, its poster or transparent black, so it is not empty', async () => {
+	expect((await mlRuleTest(rule, '<div><model src="a.glb"></model></div>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div><model></model></div>')).violations).toStrictEqual([]);
+});
+
+/**
+ * @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+ * > Content model: Nothing.
+ */
+test('[no-empty-palpable-content-015] the fencedframe element holds nothing, so it is not empty', async () => {
+	expect((await mlRuleTest(rule, '<div><fencedframe></fencedframe></div>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div><fencedframe> </fencedframe></div>')).violations).toStrictEqual([]);
+});
+
+test('[no-empty-palpable-content-016] an element that may be busy when it is rendered is not reported', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<div aria-busy="true"></div>', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div aria-busy={busy}></div>', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div {...props}></div>', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div aria-busy="false"></div>', config)).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The element should not empty',
+			raw: '<div aria-busy="false">',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<div aria-busy="false" {...props}></div>', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div {...props} aria-busy="false"></div>', config)).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The element should not empty',
+			raw: '<div {...props} aria-busy="false">',
+		},
+	]);
+});
+
+test('[no-empty-palpable-content-017] an empty toolbar element is reported, as an empty fieldset is, and one with a legend is not', async () => {
+	expect((await mlRuleTest(rule, '<div><toolbar></toolbar></div>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 6,
+			message: 'The element should not empty',
+			raw: '<toolbar>',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<div><toolbar><legend>L</legend></toolbar></div>')).violations).toStrictEqual([]);
+});
+
+test('[no-empty-palpable-content-018] an empty menu item or submenu warns, an empty menubar or menulist does not', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><menuitem></menuitem></menubar><menubar></menubar><menulist></menulist><menubar><menuitemradio>r</menuitemradio></menubar><submenu></submenu></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 15, message: 'The element should not empty', raw: '<menuitem>' },
+		{ severity: 'warning', line: 1, col: 137, message: 'The element should not empty', raw: '<submenu>' },
+	]);
+});

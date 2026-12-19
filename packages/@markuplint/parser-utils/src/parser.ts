@@ -11,6 +11,9 @@ import type {
 } from './types.js';
 import type {
 	AttrNameRoute,
+	DuplicateAttrPrecedence,
+	AttrValueDecoding,
+	IntegrationPoints,
 	EndTagType,
 	ExpressionLanguage,
 	MLASTDocument,
@@ -49,12 +52,14 @@ import { isComponentName } from './decision.js';
 import { detectElementType } from './detect-element-type.js';
 import { AttrState, TagState } from './enums.js';
 import { getEndCol, getEndLine, getOffsetsFromCode, getPosition } from './get-location.js';
+import { CharQueue } from './char-queue.js';
 import { ignoreBlock, restoreNode } from './ignore-block.js';
 import { ignoreFrontMatter } from './ignore-front-matter.js';
 import { ParserError } from './parser-error.js';
 import { shiftPositions } from './shift-leading-bom.js';
 import { sortNodes } from './sort-nodes.js';
-import { getNamespace } from './get-namespace.js';
+import { getChildNamespace, getEncoding, getNamespace } from './get-namespace.js';
+import { decodeEntities, isFatalError } from '@markuplint/shared';
 
 const timer = new PerformanceTimer();
 
@@ -124,6 +129,11 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	readonly #componentNameVariants: boolean = false;
 	readonly #attrNameCaseSensitive: boolean = false;
 	readonly #attrNameRoute: AttrNameRoute = 'html-parser';
+	readonly #duplicateAttrPrecedence: DuplicateAttrPrecedence = 'first';
+	readonly #componentDuplicateAttrPrecedence: DuplicateAttrPrecedence | undefined;
+	readonly #attrValueDecoding: AttrValueDecoding = 'html';
+	readonly #componentAttrValueDecoding: AttrValueDecoding | undefined;
+	readonly #integrationPoints: IntegrationPoints = 'html';
 	readonly #selfCloseType: SelfCloseType = 'html';
 	readonly #spaceChars: readonly string[] = defaultSpaces;
 	readonly #rawTextElements: readonly string[] = ['style', 'script'];
@@ -139,7 +149,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * The base `parse()` merges them with the top-level tokenize result so
 	 * the final `MLASTDocument.parseErrors` is complete.
 	 *
-	 * Reset on every `parse()` invocation.
+	 * Reset when a `parse()` ends, whether it returned or threw.
 	 */
 	#embeddedParseErrors: MLASTParseError[] = [];
 	/**
@@ -152,6 +162,14 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	#originalRawCode = '';
 	#rawCode = '';
 	#defaultDepth = 0;
+	/** Whether a `parse()` of this instance is running: the state that it holds is one document's. */
+	#parsing = false;
+
+	/**
+	 * Whether `visitText` is searching a remnant: source that the language's tree does not cover, as opposed to a text
+	 * that the language has placed (`parseCodeFragment`'s `inPlacedText`).
+	 */
+	#inRemnant = false;
 	#walkMethodSequentailPrevNode: MLASTNodeTreeItem | null = null;
 
 	state: State;
@@ -175,6 +193,11 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		this.#componentNameVariants = options?.componentNameVariants ?? this.#componentNameVariants;
 		this.#attrNameCaseSensitive = options?.attrNameCaseSensitive ?? this.#attrNameCaseSensitive;
 		this.#attrNameRoute = options?.attrNameRoute ?? this.#attrNameRoute;
+		this.#duplicateAttrPrecedence = options?.duplicateAttrPrecedence ?? this.#duplicateAttrPrecedence;
+		this.#componentDuplicateAttrPrecedence = options?.componentDuplicateAttrPrecedence;
+		this.#attrValueDecoding = options?.attrValueDecoding ?? this.#attrValueDecoding;
+		this.#componentAttrValueDecoding = options?.componentAttrValueDecoding;
+		this.#integrationPoints = options?.integrationPoints ?? this.#integrationPoints;
 		this.#selfCloseType = options?.selfCloseType ?? this.#selfCloseType;
 		this.#spaceChars = options?.spaceChars ?? this.#spaceChars;
 		this.#rawTextElements = options?.rawTextElements ?? this.#rawTextElements;
@@ -294,6 +317,46 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	}
 
 	/**
+	 * Which of two attributes written under one name the language keeps (see `DuplicateAttrPrecedence`).
+	 * The first by default, as the HTML parser of the browser does.
+	 */
+	get duplicateAttrPrecedence(): DuplicateAttrPrecedence {
+		return this.#duplicateAttrPrecedence;
+	}
+
+	/**
+	 * Which of two attributes written under one name a component or a custom element gets (see
+	 * `MLParser#componentDuplicateAttrPrecedence`). What `duplicateAttrPrecedence` says by default.
+	 */
+	get componentDuplicateAttrPrecedence(): DuplicateAttrPrecedence {
+		return this.#componentDuplicateAttrPrecedence ?? this.#duplicateAttrPrecedence;
+	}
+
+	/**
+	 * How the character references of an attribute value are decoded (see `AttrValueDecoding`). As the HTML
+	 * tokenizer decodes them by default.
+	 */
+	get attrValueDecoding(): AttrValueDecoding {
+		return this.#attrValueDecoding;
+	}
+
+	/**
+	 * How the character references of an attribute value of a component or a custom element are decoded (see
+	 * `MLParser#componentAttrValueDecoding`). What `attrValueDecoding` says by default.
+	 */
+	get componentAttrValueDecoding(): AttrValueDecoding {
+		return this.#componentAttrValueDecoding ?? this.#attrValueDecoding;
+	}
+
+	/**
+	 * Which integration points of SVG and MathML the language follows (see `IntegrationPoints`). Those of the HTML
+	 * parser by default.
+	 */
+	get integrationPoints(): IntegrationPoints {
+		return this.#integrationPoints;
+	}
+
+	/**
 	 * Tokenizes the raw source code into language-specific AST nodes.
 	 * Subclasses should override this method to provide actual tokenization logic.
 	 *
@@ -354,6 +417,14 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * > A leading Byte Order Mark (BOM) causes the character encoding argument to be ignored and will itself be skipped.
 	 */
 	parse(rawCode: string, options?: ParseOptions): MLASTDocument {
+		if (this.#parsing) {
+			// A misuse of the instance, not a problem of the document: a `TypeError` is fatal (`isFatalError`), so no
+			// catch that reports a parse error takes it
+			throw new TypeError(
+				'Parser#parse was called while the same instance is parsing: an embedded document is parsed by another instance',
+			);
+		}
+		this.#parsing = true;
 		let strippedBom = false;
 		try {
 			// Initialize raw code
@@ -451,12 +522,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 
 			// Merge top-level tokenizer parseErrors with any parseErrors
 			// pushed by embedded parser delegations (Markdown / Pug HTML
-			// regions). Snapshot before #reset() clears the buffer.
+			// regions). The merged list is a copy: #reset() replaces the buffer when the parse ends.
 			const embeddedErrors = this.embeddedParseErrors;
 			const mergedParseErrors: readonly MLASTParseError[] | undefined =
 				parseErrors || embeddedErrors.length > 0 ? [...(parseErrors ?? []), ...embeddedErrors] : undefined;
-
-			this.#reset();
 
 			if (strippedBom) {
 				// Everything above counted from the character after the BOM
@@ -481,6 +550,9 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				});
 			}
 			throw parserError;
+		} finally {
+			this.#parsing = false;
+			this.#reset();
 		}
 	}
 
@@ -763,7 +835,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		};
 
 		if (options?.researchTags) {
-			const nodes = this.parseCodeFragment(token);
+			const nodes = this.parseCodeFragment(token, { inPlacedText: !this.#inRemnant });
 			const includedStartTags = nodes.some(node => node.type === 'starttag');
 
 			// Handle invalid tags as text nodes
@@ -825,7 +897,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				tagOpenChar: '',
 				isGhost: true,
 				isFragment: false,
-				namespace: getNamespace(null, token.parentNode),
+				namespace: getNamespace(null, token.parentNode, this.#integrationPoints),
 				...overwriteProps,
 			};
 
@@ -936,7 +1008,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		if (children.length === 0) {
 			return [];
 		}
-		if (parentNode && this.#rawTextElements.includes(parentNode.nodeName.toLowerCase())) {
+		if (parentNode && this.#isRawTextElement(parentNode)) {
 			return [];
 		}
 
@@ -989,6 +1061,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * Subclass contract: overrides must call `super.visitAttr()` first — the base
 	 * implementation owns the token decomposition; subclasses only post-process
 	 * the returned node (e.g. directive detection).
+	 *
+	 * An attribute that cannot be read (a value that is not closed) is reported by throwing a `ParserError`: the
+	 * text search of `parseCodeFragment` takes that type, and only that type, to mean "this tag is text". An override
+	 * that fails in another way is not taken for it.
 	 *
 	 * @param token - The token containing the raw attribute text and position
 	 * @param options - Controls quoting behavior, value types, and the initial parser state
@@ -1108,8 +1184,12 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * its tests are the most sensitive regression signal.
 	 *
 	 * @param token - The child token containing the code fragment to re-parse
-	 * @param options - Controls whether nameless fragments (JSX `<>`) are recognized
-	 * @returns An array of tag and text AST nodes discovered in the code fragment
+	 * @param options - Whether nameless fragments (JSX `<>`) are recognized, and whether the fragment is the content of
+	 *   a text that the language has already placed (`inPlacedText`)
+	 * @returns An array of tag and text AST nodes discovered in the code fragment. This method never gives up on
+	 *   what it is given: a tag that cannot be read (a value that is not closed, for which `visitAttr` throws a
+	 *   `ParserError`) is text, and what follows it is read again; a character after a solidus in a tag starts an
+	 *   attribute, as the HTML tokenizer reads it.
 	 * @see https://html.spec.whatwg.org/multipage/syntax.html#cdata-rcdata-restrictions
 	 * @see https://github.com/markuplint/markuplint/issues/3825
 	 */
@@ -1117,6 +1197,12 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		token: ChildToken,
 		options?: {
 			readonly namelessFragment?: boolean;
+			/**
+			 * The fragment is the content of a text that the language has already placed in its parent: an end tag
+			 * that no start tag of the fragment opens closes nothing (the language ignored it), so it does not move the
+			 * nodes after it to an ancestor.
+			 */
+			readonly inPlacedText?: boolean;
 		},
 	) {
 		const nodes: (MLASTTag | MLASTText)[] = [];
@@ -1133,6 +1219,16 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			// Depth
 			number
 		>();
+
+		// The elements of the fragment that are open, for the namespace of what is in them: a start tag of the fragment
+		// is in the namespace that the open element of the fragment around it gives, not the one of the text's parent
+		const openElements: {
+			readonly name: string;
+			// A component is no integration point, whatever its name
+			readonly isComponent: boolean;
+			readonly namespace: NamespaceURI;
+			readonly encoding: string | null;
+		}[] = [];
 
 		while (raw) {
 			const parsed = this.#parseTag(
@@ -1159,7 +1255,16 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 					parentNode: null,
 					parentNodeUuid: null,
 				};
-				nodes.push(textNode);
+				// The text that a tag which cannot be read leaves is one text with the text around it
+				const previous = nodes.at(-1);
+				if (previous?.type === 'text' && previous.offset + previous.raw.length === token.offset) {
+					this.updateRaw(previous, previous.raw + token.raw);
+				} else {
+					nodes.push(textNode);
+				}
+				// What follows starts where the text ends, also when no tag follows it (the `<` of a tag that
+				// cannot be read ends the text)
+				({ offset: curOffset, line: curLine, col: curCol } = this.#getEndLocation(token));
 			}
 
 			raw = parsed.__right ?? '';
@@ -1191,8 +1296,40 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				}
 			}
 
-			if (tag.type === 'starttag' && !isSelfClose) {
-				depthStack.set(tag.nodeName, depth);
+			if (tag.type === 'starttag') {
+				const parent = openElements.at(-1);
+				if (parent) {
+					const namespace = getChildNamespace(
+						tag.elementType === 'authored' ? null : tag.nodeName,
+						parent.namespace,
+						parent.isComponent ? null : parent.name,
+						parent.encoding,
+						this.#integrationPoints,
+					);
+					this.#setNamespace(tag, namespace);
+				}
+				// In foreign content `/>` closes the element (a self-closing flag that is acknowledged)
+				if (tag.namespace !== 'http://www.w3.org/1999/xhtml' && tag.tagCloseChar.startsWith('/')) {
+					isSelfClose = true;
+				}
+				if (!isSelfClose) {
+					depthStack.set(tag.nodeName, depth);
+				}
+				// A void element of HTML has no content, whatever its tag says
+				if (!isSelfClose && !(isVoidElement && tag.namespace === 'http://www.w3.org/1999/xhtml')) {
+					openElements.push({
+						name: tag.nodeName,
+						isComponent: tag.elementType === 'authored',
+						namespace: tag.namespace,
+						encoding: getEncoding(tag),
+					});
+				}
+			} else if (tag.type === 'endtag') {
+				const name = tag.nodeName.toLowerCase();
+				const index = openElements.findLastIndex(open => open.name.toLowerCase() === name);
+				if (index !== -1) {
+					openElements.splice(index);
+				}
 			}
 
 			if (tag.raw) {
@@ -1200,7 +1337,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 					if (depthStack.has(tag.nodeName)) {
 						depth = depthStack.get(tag.nodeName)!;
 						depthStack.delete(tag.nodeName);
-					} else {
+					} else if (!options?.inPlacedText) {
 						depth = Math.max(depth - 1, this.#defaultDepth);
 					}
 					this.updateLocation(tag, {
@@ -1210,11 +1347,9 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 					depth += 1;
 				}
 
-				/**
-				 * The DOM parser sometimes includes HTML closing tags as a text node child of the body element.
-				 * In that case, it is ignored.
-				 */
-				if (token.parentNode?.nodeName === 'body' && tag.nodeName === 'html' && tag.type === 'endtag') {
+				// An end tag that an element of the tree already owns, inside a text that the language merged across it
+				// (parse5 makes one text of `a</html>b` in `body`), is not made a second time
+				if (tag.type === 'endtag' && this.isOwnedEndTag(tag, token.parentNode ?? null)) {
 					continue;
 				}
 
@@ -1243,7 +1378,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			 * @see https://html.spec.whatwg.org/multipage/syntax.html#cdata-rcdata-restrictions
 			 * @see https://github.com/markuplint/markuplint/issues/3825
 			 */
-			if (tag.type === 'starttag' && !isSelfClose && this.#rawTextElements.includes(tag.nodeName.toLowerCase())) {
+			if (tag.type === 'starttag' && !isSelfClose && this.#isRawTextElement(tag)) {
 				const closeTagPattern = this.#getRawTextCloseTagPattern(tag.nodeName);
 				const match = closeTagPattern.exec(raw);
 				if (match) {
@@ -1329,6 +1464,8 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				| 'isDynamicValue'
 				| 'isDirective'
 				| 'potentialName'
+				| 'isValueOfPotentialName'
+				| 'isUnescapedValue'
 				| 'potentialValue'
 				| 'valueType'
 				| 'candidate'
@@ -1573,11 +1710,21 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			return firstNode;
 		}
 
+		// The data of the joined raw (`MLASTText#data`): when a node has it, the data of each node joined, a node without
+		// it read as the tokenizer of HTML reads it
+		const data = nodes.some(n => n.data !== undefined)
+			? nodes.map(n => n.data ?? decodeEntities(n.raw)).join('')
+			: undefined;
 		const textNode: MLASTText = {
 			...firstNode,
 			uuid: randomUUID().slice(0, 8),
 			raw: nodes.map(n => n.raw).join(''),
+			data,
 		};
+		if (data === undefined) {
+			// No key, as a text node of the tokenizer of HTML has none
+			delete (textNode as { data?: string }).data;
+		}
 
 		for (const node of nodes) {
 			this.#removeChild(node.parentNode ?? null, node);
@@ -1624,14 +1771,24 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		const codeFragment = this.sliceFragment(start, end);
 
 		if (codeFragment.raw) {
-			const remnantNodes = this.visitText(
-				{
-					...codeFragment,
-					depth: depth,
-					parentNode: parentNode,
-				},
-				{ researchTags: true },
-			).filter((node: MLASTNodeTreeItem): node is MLASTChildNode => 'parentNode' in node);
+			const inRemnant = this.#inRemnant;
+			this.#inRemnant = true;
+			let visited: readonly MLASTNodeTreeItem[];
+			try {
+				visited = this.visitText(
+					{
+						...codeFragment,
+						depth: depth,
+						parentNode: parentNode,
+					},
+					{ researchTags: true },
+				);
+			} finally {
+				this.#inRemnant = inRemnant;
+			}
+			const remnantNodes = visited.filter(
+				(node: MLASTNodeTreeItem): node is MLASTChildNode => 'parentNode' in node,
+			);
 
 			if (remnantNodes.length > 1) {
 				this.appendChild(parentNode, ...remnantNodes);
@@ -1666,7 +1823,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		for (const [i, node] of nodeList.entries()) {
 			const sequentailPrevNode = nodeList[i - 1] ?? null;
 
-			if (!this.#rawTextElements.includes(node.nodeName.toLowerCase())) {
+			if (!this.#isRawTextElement(node)) {
 				const prevEndOffset = sequentailPrevNode
 					? sequentailPrevNode.offset + sequentailPrevNode.raw.length
 					: 0;
@@ -1710,12 +1867,52 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		return newNodeList;
 	}
 
+	/**
+	 * @param tag - A start tag that the fragment's own open elements put in a namespace
+	 * @param namespace - That namespace
+	 */
+	#setNamespace(tag: MLASTTag, namespace: NamespaceURI) {
+		Object.assign(tag, { namespace });
+	}
+
 	#getEndLocation(token: Token) {
 		return {
 			offset: token.offset + token.raw.length,
 			line: getEndLine(token.raw, token.line),
 			col: getEndCol(token.raw, token.col),
 		} as const;
+	}
+
+	/**
+	 * Whether an end tag found in the content of a text is one that an element of the language's tree already owns.
+	 * A language may merge the text on both sides of an end tag into one text node (parse5 does for `a</html>b` in
+	 * `body`); searching that text for tags must not make a second copy of the end tag. A parser that knows the end
+	 * tags of its tree says so by their offsets (`HtmlParser`); the default takes the `</html>` in a text of `body`.
+	 *
+	 * @param tag - An end tag found in the content of a text
+	 * @param textParent - The parent of the text
+	 * @returns `true` if an element already owns it
+	 */
+	isOwnedEndTag(tag: MLASTTag, textParent: MLASTParentNode | null): boolean {
+		// Without the end tags of the language's tree: the `</html>` in a text of `body`, which the HTML tree owns
+		return tag.nodeName.toLowerCase() === 'html' && textParent?.nodeName.toLowerCase() === 'body';
+	}
+
+	/**
+	 * Whether a node is a raw-text element (`rawTextElements`): an element of that name in the HTML namespace. The
+	 * tree construction reads the content of `style` and `script` as raw text only in the HTML namespace; in SVG and
+	 * MathML (foreign content) they are ordinary elements whose content is markup and text.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
+	 * @param node - A node; one that has no namespace (a parser that does not resolve one) is taken by its name
+	 * @returns `true` if its content is raw text
+	 */
+	#isRawTextElement(node: MLASTNodeTreeItem | MLASTParentNode): boolean {
+		if (!this.#rawTextElements.includes(node.nodeName.toLowerCase())) {
+			return false;
+		}
+		const namespace = 'namespace' in node ? node.namespace : undefined;
+		return namespace === undefined || namespace === 'http://www.w3.org/1999/xhtml';
 	}
 
 	/**
@@ -1802,6 +1999,15 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		return startTag;
 	}
 
+	/**
+	 * Reads the first tag of the raw text of the token.
+	 *
+	 * @param token - The text that starts with the characters before the tag
+	 * @param praseAttr - Whether the attributes are parsed
+	 * @param failSafe - The text is searched for tags, not read as one: a tag that cannot be read does not throw, and
+	 *   the `<` is returned with what precedes it as text (`__left`) and the rest of the text as `__right`
+	 * @param namelessFragment - Whether a tag without a name (JSX `<>`) is recognized
+	 */
 	#parseTag(token: ChildToken, praseAttr: boolean, failSafe: boolean, namelessFragment: boolean) {
 		const raw = token.raw;
 		const depth = token.depth;
@@ -1824,8 +2030,8 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		let isOpenTag = true;
 		const attrs: MLASTAttr[] = [];
 
-		const chars = [...raw];
-		while (chars.length > 0) {
+		const chars = new CharQueue(raw);
+		while (chars.hasNext) {
 			if (state === TagState.AfterOpenTag) {
 				break;
 			}
@@ -1904,22 +2110,42 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 						break stateSwitch;
 					}
 
-					let leftover = char + chars.join('');
+					chars.unshift(char);
+					let leftover = chars.rest();
 
 					while (leftover.trim()) {
 						if (leftover.trim().startsWith('/') || leftover.trim().startsWith('>')) {
-							chars.length = 0;
-							chars.push(...leftover);
+							chars.replaceRest(leftover);
 							state = TagState.AfterAttrs;
 							break stateSwitch;
 						}
 
-						const attr = this.visitAttr({
-							raw: leftover,
-							offset,
-							line,
-							col,
-						});
+						let attr: ReturnType<Parser['visitAttr']>;
+						try {
+							attr = this.visitAttr({
+								raw: leftover,
+								offset,
+								line,
+								col,
+							});
+						} catch (error) {
+							if (isFatalError(error)) {
+								throw error;
+							}
+							// The text that is searched for tags (`failSafe`) is not a document that has to be well
+							// formed: a tag that cannot be read, such as one that has a value that is not closed, is
+							// text and what follows it is read again. The tokenizer drops such a tag together with
+							// the rest of the input (eof-in-tag); keeping the rest is a deliberate departure, so that
+							// one malformed fragment does not hide the markup after it.
+							// @see https://html.spec.whatwg.org/multipage/parsing.html#attribute-value-(double-quoted)-state
+							if (failSafe && error instanceof ParserError) {
+								return {
+									__left: beforeOpenTagChars + '<',
+									__right: raw.slice(beforeOpenTagChars.length + 1),
+								};
+							}
+							throw error;
+						}
 
 						({ offset, line, col } = this.#getEndLocation(attr));
 
@@ -1934,6 +2160,9 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 						attrs.push(attr);
 					}
 
+					// `leftover` was made of every character that was left: there is none after it
+					chars.clear();
+
 					break;
 				}
 				case TagState.AfterAttrs: {
@@ -1942,7 +2171,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 						break;
 					}
 
+					// A solidus is the start of `/>` only when `>` follows it at once: after any other character it is a
+					// parse error and is dropped (unexpected-solidus-in-tag)
 					if (this.#spaceChars.includes(char)) {
+						selfClosingSolidusChar = '';
 						break;
 					}
 
@@ -1955,12 +2187,28 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 						break;
 					}
 
-					throw new SyntaxError(`Invalid tag syntax: "${raw}"`);
+					// A character that is not `>` after a solidus is an unexpected-solidus-in-tag parse error, and it
+					// is read as the start of an attribute name: the tokenizer never gives up.
+					// @see https://html.spec.whatwg.org/multipage/parsing.html#self-closing-start-tag-state
+					selfClosingSolidusChar = '';
+					chars.unshift(char);
+					// The attribute starts where the characters that are read so far end: the name of the tag and the
+					// solidus are not counted in `offset` yet
+					({ offset, line, col } = this.#getEndLocation(
+						this.createToken(
+							raw.slice(0, raw.length - chars.rest().length),
+							initialOffset,
+							initialLine,
+							initialCol,
+						),
+					));
+					state = TagState.Attrs;
+					break;
 				}
 			}
 		}
 
-		const leftover = chars.join('');
+		const leftover = chars.rest();
 
 		if (!failSafe && !leftover && state === TagState.TagName) {
 			throw new SyntaxError(`Invalid tag syntax: "${raw}"`);
@@ -2003,7 +2251,11 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 					namespace:
 						'namespace' in token
 							? (token.namespace as NamespaceURI)
-							: getNamespace(elementType === 'authored' ? null : tagName, token.parentNode),
+							: getNamespace(
+									elementType === 'authored' ? null : tagName,
+									token.parentNode,
+									this.#integrationPoints,
+								),
 					attributes: attrs,
 					childNodes: [],
 					pairNode: null,
@@ -2116,6 +2368,17 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			return nodeList.toSpliced(0, 1);
 		}
 
+		// The data that the parser handed over (`MLASTText#data`) loses the same offset spaces, which are white space
+		// and so one character each in the data as in the raw; data that does not start with them is dropped
+		if (firstNode.data !== undefined) {
+			const removed = firstNode.raw.slice(0, offsetOffset);
+			if (firstNode.data.startsWith(removed)) {
+				Object.assign(firstNode, { data: firstNode.data.slice(offsetOffset) });
+			} else {
+				delete (firstNode as { data?: string }).data;
+			}
+		}
+
 		this.updateRaw(firstNode, raw);
 		this.updateLocation(firstNode, {
 			offset: offsetOffset,
@@ -2126,10 +2389,18 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		return nodeList;
 	}
 
+	/**
+	 * Puts back what a parse of one document keeps in the instance (the state of the subclass, the depth, the embedded
+	 * parse errors). It runs when a parse ends, whether it returned or threw: the result of a document does not depend on
+	 * what the same instance parsed before, and one instance (`parser` of `@markuplint/html-parser`) parses every file of
+	 * a run. A parse of an instance is not entered again from within the same instance (`parse` throws
+	 * a `TypeError`): the reset would take the state from the outer one.
+	 */
 	#reset() {
 		this.state = structuredClone(this.#defaultState);
 		this.#defaultDepth = 0;
 		this.#embeddedParseErrors = [];
+		this.#walkMethodSequentailPrevNode = null;
 	}
 
 	/**
@@ -2185,6 +2456,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 					const prevNodeRaw = prevNode.raw;
 					const prevNodeTrimmedRaw = prevNodeRaw.slice(0, nodeStartOffset - prevNode.offset);
 					this.updateRaw(prevNode, prevNodeTrimmedRaw);
+					// The data that the parser handed over is that of the whole raw (`MLASTText#data`)
+					if (prevNode.data !== undefined) {
+						delete (prevNode as { data?: string }).data;
+					}
 				}
 			}
 			newNodeList.push(node);

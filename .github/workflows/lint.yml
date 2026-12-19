@@ -31,10 +31,8 @@ jobs:
               with:
                   node-version: ${{ env.NODE_BUILD_VERSION }}
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Get yarn cache directory path
               id: yarn-cache-dir-path

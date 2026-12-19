@@ -1,6 +1,7 @@
 import type { AttrChecker } from '@markuplint/ml-core';
 
 import { ARIA_RECOMMENDED_VERSION, getImplicitRoleName } from '@markuplint/ml-spec';
+import { asciiLowerCase } from '@markuplint/shared';
 
 /**
  * Checks whether the explicit `role` attribute duplicates the element's implicit (native) role.
@@ -22,12 +23,12 @@ export const checkingImplicitRole: AttrChecker<boolean, undefined> =
 		const ariaVersion = attr.ownerMLDocument.ruleCommonSettings?.ariaVersion ?? ARIA_RECOMMENDED_VERSION;
 		const implicitRole = getImplicitRoleName(attr.ownerElement, ariaVersion, attr.ownerMLDocument.specs);
 		for (const token of tokens) {
-			if (implicitRole === token.raw) {
+			if (implicitRole === asciiLowerCase(token.value)) {
 				return {
 					scope: token,
 					message: t(
 						'{0} is {1}',
-						t('the "{0*}" {1}', token.raw, 'role'),
+						t('the "{0*}" {1}', token.value, 'role'),
 						t(
 							'{0} of {1}',
 							'the implicit role',

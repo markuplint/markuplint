@@ -24,6 +24,10 @@ describe('interleave', () => {
 		const orders = new Set([2, 3, 4, 5].map(seed => interleave(counts, seed).join('')));
 		expect(orders.size).toBeGreaterThan(1);
 	});
+
+	test('gives, for a seed, the order that seed has always given, so that a recorded run can be repeated', () => {
+		expect(interleave({ a: 3, b: 2, c: 2 }, 7)).toStrictEqual(['b', 'c', 'a', 'a', 'b', 'c', 'a']);
+	});
 });
 
 describe('parseChildOutput', () => {

@@ -192,3 +192,207 @@ describe('a role that code gives in JSX', () => {
 		]);
 	});
 });
+
+test('[permitted-roles-017] of two `role` attributes, the one that the element has is checked', async () => {
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	expect((await mlRuleTest(rule, '<a href="#" role="tab" role="img" />', { parser })).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 30,
+			message: 'Cannot overwrite the "img" role to the "a" element according to ARIA in HTML specification',
+			raw: 'img',
+		},
+	]);
+	// The later `role` is the role in JSX, and the first in the HTML syntax
+	expect((await mlRuleTest(rule, '<a href="#" role="img" role="tab" />', { parser })).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<a href="#" role="img" role="tab"></a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 19,
+			message: 'Cannot overwrite the "img" role to the "a" element according to ARIA in HTML specification',
+			raw: 'img',
+		},
+	]);
+});
+
+const jsxParser = { parser: { '.*': '@markuplint/jsx-parser' } };
+
+test('[permitted-roles-018] select first-child button must not have a role', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<select><button type="button" role="button">x</button><option>One</option></select>',
+		jsxParser,
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 37,
+			message:
+				'Cannot overwrite the "button" role to the "button" element according to ARIA in HTML specification',
+			raw: 'button',
+		},
+	]);
+});
+
+test('[permitted-roles-019] selectedcontent inside select must not have a role', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<select><button type="button"><selectedcontent role="generic"></selectedcontent></button><option>One</option></select>',
+		jsxParser,
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 54,
+			message:
+				'Cannot overwrite the "generic" role to the "selectedcontent" element according to ARIA in HTML specification',
+			raw: 'generic',
+		},
+	]);
+});
+
+// Neither ARIA in HTML nor HTML-AAM has a row for these elements, and their specifications give no role:
+// > It is yet unclear whether or how the geolocation element fits into the existing set of roles.
+// @see https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element
+test('[permitted-roles-020] the capability elements take any role', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<camera role="button"></camera><geolocation role="link"></geolocation><microphone role="switch"></microphone><usermedia role="none"></usermedia>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});
+
+/**
+ * The roles that ARIA in HTML allows on a button, the semantics that the install element maps to.
+ * @see https://wicg.github.io/install-element/#accessibility
+ * > A supporting <install> element maps to the accessibility semantics of a button.
+ */
+test('[permitted-roles-021] the install element takes the roles of a button', async () => {
+	expect((await mlRuleTest(rule, '<install role="link"></install>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<install role="none"></install>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 16,
+			message:
+				'Cannot overwrite the "none" role to the "install" element according to ARIA in HTML specification',
+			raw: 'none',
+		},
+	]);
+});
+
+/**
+ * The draft maps no role, so any role is allowed.
+ * @see https://immersive-web.github.io/model-element/#accessibility-for-authors
+ * > Rules of ARIA attribute usage by HTML element ([HTML-ARIA]) HTML element model Implicit ARIA semantics TBD ARIA roles, states and properties which MAY be used TBD
+ */
+test('[permitted-roles-022] the model element takes any role', async () => {
+	expect((await mlRuleTest(rule, '<model role="img" aria-label="A teapot"></model>')).violations).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<model role="application" aria-label="A teapot"></model>')).violations,
+	).toStrictEqual([]);
+});
+
+/**
+ * Nothing maps the element to a role, so any role is allowed.
+ * @see https://wicg.github.io/fenced-frame/#the-fencedframe-element
+ * > Accessibility considerations: TODO
+ */
+test('[permitted-roles-023] the fencedframe element takes any role', async () => {
+	expect(
+		(await mlRuleTest(rule, '<fencedframe role="img" aria-label="An ad"></fencedframe>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<fencedframe role="application" aria-label="An ad"></fencedframe>')).violations,
+	).toStrictEqual([]);
+});
+
+// > Moved the ‘discard’ element to the split-out SVG Animations module.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+// (SVG Animations does not define it; SVG Tiny 1.2 is its only definition)
+test('[permitted-roles-024] the discard element takes any role, as the other obsolete SVG elements', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><discard role="img" aria-label="x"></discard></svg>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<svg><discard role="button" aria-label="x"></discard></svg>')).violations,
+	).toStrictEqual([]);
+});
+
+test('[permitted-roles-025] a role is judged by the type that is written, and not by the code that gives it', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<input type="text" role="button" />', config)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 26,
+			message:
+				'Cannot overwrite the "button" role to the "input" element according to ARIA in HTML specification',
+			raw: 'button',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<input type={t} role="button" />', config)).violations).toStrictEqual([]);
+	// No type that the element may have permits it
+	expect((await mlRuleTest(rule, '<input type={t} role="banner" />', config)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 23,
+			message:
+				'Cannot overwrite the "banner" role to the "input" element according to ARIA in HTML specification',
+			raw: 'banner',
+		},
+	]);
+});
+
+// The explainer says only that the element has the implicit role toolbar, so no other role is refused
+test.each(['button', 'group', 'none'])('[permitted-roles-026] the toolbar element accepts role=%s', async role => {
+	expect(
+		(await mlRuleTest(rule, `<div><toolbar role="${role}"><button>a</button></toolbar></div>`)).violations,
+	).toStrictEqual([]);
+});
+
+// The control of the test above: the same markup on an element whose roles the data restricts is reported
+test('[permitted-roles-027] the fieldset element, unlike the toolbar element, refuses role=button', async () => {
+	expect(
+		(await mlRuleTest(rule, '<div><fieldset role="button"><button>a</button></fieldset></div>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 22,
+			message:
+				'Cannot overwrite the "button" role to the "fieldset" element according to ARIA in HTML specification',
+			raw: 'button',
+		},
+	]);
+});
+
+// The draft's accessibility considerations point at placeholders, so no role is refused (report less)
+test.each(['none', 'button', 'img'])(
+	'[permitted-roles-028] regression pin: the poster element accepts role=%s while no specification restricts it',
+	async role => {
+		expect(
+			(
+				await mlRuleTest(
+					rule,
+					`<div><video src="a.mp4"><poster role="${role}"><img alt="x" src="a" width="1" height="1"></poster></video></div>`,
+				)
+			).violations,
+		).toStrictEqual([]);
+	},
+);
+
+test('[permitted-roles-029] the roles of the menu elements are not restricted while HTML-ARIA defines none', async () => {
+	expect(
+		(await mlRuleTest(rule, '<div><menubar role="toolbar"><menuitem role="button">a</menuitem></menubar></div>'))
+			.violations,
+	).toStrictEqual([]);
+});

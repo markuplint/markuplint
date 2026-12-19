@@ -1,6 +1,8 @@
 import { createRule } from '@markuplint/ml-core';
 
 import meta from './meta.js';
+import { asciiLowerCase } from '@markuplint/shared';
+import { isAriaTrue } from '@markuplint/ml-spec';
 
 /**
  * ARIA in HTML, section Rules of ARIA attribute usage by HTML feature, the `hidden` row:
@@ -23,10 +25,11 @@ export default createRule<boolean>({
 			if (!ariaHidden || ariaHidden.isDynamicValue) {
 				return;
 			}
-			if (ariaHidden.value.trim().toLowerCase() !== 'true') {
+			if (!isAriaTrue(ariaHidden.value)) {
 				return;
 			}
-			if (el.getAttrValue('hidden')?.trim().toLowerCase() !== 'until-found') {
+			// An enumerated attribute: the keyword ASCII case-insensitively, with no white space trimmed
+			if (asciiLowerCase(el.getAttrValue('hidden') ?? '') !== 'until-found') {
 				return;
 			}
 			report({

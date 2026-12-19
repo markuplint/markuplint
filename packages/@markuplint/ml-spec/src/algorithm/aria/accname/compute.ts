@@ -2,6 +2,8 @@
 
 import type { AccnameElement, AccnameResolver, AccnameResult } from './types.js';
 
+import { hasText } from '@markuplint/shared';
+
 import { computeReferenced, resolveAriaLabel, resolveAriaLabelledby } from './aria-steps.js';
 import { getElementSpecificName } from './element-names.js';
 import { resolveNameFromContent } from './helpers.js';
@@ -70,7 +72,7 @@ export function computeReferencedTextAlternative(el: AccnameElement, resolver: A
  * Tells what an explicit `none` or `presentation` role drops from the name:
  * every source the HTML-AAM rules of Step 2E give (`label`, `alt`, `value`,
  * `placeholder`, `legend`, `caption`, `svg-title`, and the `default` label of a
- * submit, reset or image button). The sources that Step 2E shares with other
+ * submit, reset or image button or of `install`). The sources that Step 2E shares with other
  * steps (`content`, the `title` attribute) are not dropped by the role, and give
  * `null`.
  *
@@ -150,14 +152,14 @@ export function computeAccessibleNameInternal(
 			computeAccessibleNameInternal,
 			inLabelledbyTraversal,
 		);
-		if (content.trim()) {
+		if (hasText(content)) {
 			return makeResult(content, 'content');
 		}
 	}
 
 	// AccName 1.2 §4.3.2 Step 2I: Title attribute fallback
 	const title = el.getAttrValue('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 

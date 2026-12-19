@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/pservers.html#PatternElement
+// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElement
 // https://www.w3.org/TR/svg-aam/#role-map-pattern
 {
 	"contentModel": {
@@ -28,7 +28,21 @@
 	},
 	"globalAttrs": {
 		"#GlobalEventAttrs": true,
-		"#SVGCoreAttrs": ["id", "tabindex", "autofocus", "lang", "xml:space", "class", "style", "part", "exportparts"],
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
 		"#SVGPresentationAttrs": [
 			"alignment-baseline",
 			"baseline-shift",
@@ -74,6 +88,7 @@
 			"opacity",
 			"overflow",
 			"paint-order",
+			"patternTransform",
 			"pointer-events",
 			"shape-rendering",
 			"stop-color",
@@ -101,42 +116,44 @@
 		"#XLinkAttrs": ["xlink:href", "xlink:title"]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute
 		"viewBox": {
 			"type": "<view-box>",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/coords.html#PreserveAspectRatioAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/coords.html#PreserveAspectRatioAttribute
 		"preserveAspectRatio": {
 			"type": "<preserve-aspect-ratio>",
 			"defaultValue": "xMidYMid meet",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#PatternElementXAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementXAttribute
 		"x": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#PatternElementYAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementYAttribute
 		"y": {
 			"type": ["<svg-length>", "<percentage>"],
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#PatternElementWidthAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementWidthAttribute
+		// > A negative value is out of range, so the attribute is treated as its initial value
+		// @see https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElement
 		"width": {
-			"type": ["<svg-length>", "<percentage>"],
+			"type": "<non-negative-svg-length>",
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#PatternElementHeightAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementHeightAttribute
 		"height": {
-			"type": ["<svg-length>", "<percentage>"],
+			"type": "<non-negative-svg-length>",
 			"defaultValue": "0",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#PatternElementPatternUnitsAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementPatternUnitsAttribute
 		"patternUnits": {
 			"type": {
 				"enum": ["userSpaceOnUse", "objectBoundingBox"],
@@ -145,7 +162,7 @@
 			"defaultValue": "objectBoundingBox",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#PatternElementPatternContentUnitsAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementPatternContentUnitsAttribute
 		"patternContentUnits": {
 			"type": {
 				"enum": ["userSpaceOnUse", "objectBoundingBox"],
@@ -154,12 +171,7 @@
 			"defaultValue": "userSpaceOnUse",
 			"animatable": true
 		},
-		// https://svgwg.org/svg2-draft/pservers.html#PatternElementPatternTransformAttribute
-		"patternTransform": {
-			"type": "<transform-list>",
-			"animatable": true
-		},
-		// https://svgwg.org/svg2-draft/pservers.html#PatternElementHrefAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementHrefAttribute
 		"href": {
 			"type": "URL",
 			"animatable": true

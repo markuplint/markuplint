@@ -89,3 +89,33 @@ test('[form-attr-references-form-009] the message is in Japanese with locale ja'
 		},
 	]);
 });
+
+test('[form-attr-references-form-010] a reference to a host whose shadow root has a reference target is forwarded: not reported', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<input form="n"><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="f"><form id="f"></form></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([]);
+});
+
+test('[form-attr-references-form-011] a reference to a host whose shadow root has no reference target is still checked', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<input form="n"><x-a id="n"><template shadowrootmode="open"><form id="f"></form></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 14,
+			message: 'The "form" attribute on a form-associated element must reference a "form" element',
+			raw: 'n',
+		},
+	]);
+});

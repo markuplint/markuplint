@@ -1,3 +1,4 @@
+{"col":37,"line":9,"message":"It is the default value","raw":"get","ruleId":"no-default-value","severity":"warning"}
 {"col":118,"line":9,"message":"\"accept-charset\" should be before \"id\"","raw":"accept-charset","ruleId":"attr-order","severity":"warning"}
 {"col":33,"line":12,"message":"It is the default value","raw":"text","ruleId":"no-default-value","severity":"warning"}
 {"col":16,"line":13,"message":"Missing \"missing\" ID","raw":"missing","ruleId":"no-refer-to-non-existent-id","severity":"error"}
@@ -33,15 +34,15 @@
 {"col":4,"line":28,"message":"Require accessible name","raw":"<input type=\"text\" maxlength=\"-1\" minlength=\"x\" size=\"0\" pattern=\"[\" />","ruleId":"require-accessible-name","severity":"error"}
 {"col":17,"line":28,"message":"It is the default value","raw":"text","ruleId":"no-default-value","severity":"warning"}
 {"col":23,"line":28,"message":"\"maxlength\" should be before \"type\"","raw":"maxlength","ruleId":"attr-order","severity":"warning"}
-{"col":34,"line":28,"message":"It includes unexpected characters. the \"maxlength\" attribute expects non-negative integer","raw":"-1","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":49,"line":28,"message":"It includes unexpected characters. the \"minlength\" attribute expects non-negative integer","raw":"x","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":34,"line":28,"message":"It includes unexpected characters. The \"maxlength\" attribute expects non-negative integer","raw":"-1","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":49,"line":28,"message":"It includes unexpected characters. The \"minlength\" attribute expects non-negative integer","raw":"x","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":58,"line":28,"message":"The \"size\" attribute expects integer greater than 0","raw":"0","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":70,"line":28,"message":"The \"pattern\" attribute expects regular expression (https://html.spec.whatwg.org/multipage/input.html#compiled-pattern-regular-expression)","raw":"[","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":4,"line":29,"message":"Require accessible name","raw":"<input type=\"number\" min=\"1\" max=\"10\" step=\"2\" value=\"x\" />","ruleId":"require-accessible-name","severity":"error"}
 {"col":33,"line":29,"message":"\"max\" should be before \"type\"","raw":"max","ruleId":"attr-order","severity":"warning"}
-{"col":58,"line":29,"message":"It includes unexpected characters. the \"value\" attribute expects float","raw":"x","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":58,"line":29,"message":"It includes unexpected characters. The \"value\" attribute expects float","raw":"x","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":4,"line":30,"message":"Require accessible name","raw":"<input type=\"number\" min=\"x\" max=\"1\" step=\"0\" />","ruleId":"require-accessible-name","severity":"error"}
-{"col":30,"line":30,"message":"It includes unexpected characters. the \"min\" attribute expects float","raw":"x","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":30,"line":30,"message":"It includes unexpected characters. The \"min\" attribute expects float","raw":"x","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":33,"line":30,"message":"\"max\" should be before \"type\"","raw":"max","ruleId":"attr-order","severity":"warning"}
 {"col":4,"line":31,"message":"Require accessible name","raw":"<input type=\"range\" min=\"0\" max=\"10\" step=\"1\" value=\"5\" list=\"r\" />","ruleId":"require-accessible-name","severity":"error"}
 {"col":60,"line":31,"message":"\"list\" should be before \"type\"","raw":"list","ruleId":"attr-order","severity":"warning"}
@@ -75,7 +76,7 @@
 {"col":30,"line":49,"message":"The \"value\" attribute on a \"input\" element with \"type=file\" must be the empty string","raw":"not allowed","ruleId":"no-input-file-value","severity":"error"}
 {"col":27,"line":50,"message":"\"autocomplete\" should be before \"type\"","raw":"autocomplete","ruleId":"attr-order","severity":"warning"}
 {"col":27,"line":51,"message":"\"autocomplete\" should be before \"type\"","raw":"autocomplete","ruleId":"attr-order","severity":"warning"}
-{"col":41,"line":51,"message":"It includes unexpected characters. the \"autocomplete\" attribute expects either \"autofill named group\", \"autofill field name\" (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-field)","raw":"bogus","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":41,"line":51,"message":"It includes unexpected characters. The \"autocomplete\" attribute expects either \"autofill named group\", \"autofill field name\" (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-field)","raw":"bogus","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":4,"line":52,"message":"Require accessible name","raw":"<input type=\"search\" name=\"q\" dirname=\"q.dir\" />","ruleId":"require-accessible-name","severity":"error"}
 {"col":34,"line":52,"message":"\"dirname\" should be before \"type\"","raw":"dirname","ruleId":"attr-order","severity":"warning"}
 {"col":25,"line":53,"message":"\"name\" should be before \"type\"","raw":"name","ruleId":"attr-order","severity":"warning"}
@@ -111,7 +112,7 @@
 {"col":23,"line":77,"message":"\"selected\" should be before \"value\"","raw":"selected","ruleId":"attr-order","severity":"warning"}
 {"col":4,"line":79,"message":"Require accessible name","raw":"<select name=\"s2\" multiple size=\"x\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":22,"line":79,"message":"\"multiple\" should be before \"name\"","raw":"multiple","ruleId":"attr-order","severity":"warning"}
-{"col":37,"line":79,"message":"It includes unexpected characters. the \"size\" attribute expects integer greater than 0","raw":"x","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":37,"line":79,"message":"It includes unexpected characters. The \"size\" attribute expects integer greater than 0","raw":"x","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":23,"line":80,"message":"\"selected\" should be before \"value\"","raw":"selected","ruleId":"attr-order","severity":"warning"}
 {"col":23,"line":81,"message":"\"selected\" should be before \"value\"","raw":"selected","ruleId":"attr-order","severity":"warning"}
 {"col":5,"line":82,"message":"The element disallows contents","raw":"<option value=\"c\" disabled label=\"C\">","ruleId":"permitted-contents","severity":"error"}
@@ -127,7 +128,7 @@
 {"col":33,"line":104,"message":"\"cols\" should be before \"name\"","raw":"cols","ruleId":"attr-order","severity":"warning"}
 {"col":39,"line":104,"message":"It is the default value","raw":"20","ruleId":"no-default-value","severity":"warning"}
 {"col":4,"line":105,"message":"Require accessible name","raw":"<textarea name=\"t2\" rows=\"x\" cols=\"0\" wrap=\"bogus\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":30,"line":105,"message":"It includes unexpected characters. the \"rows\" attribute expects integer greater than 0","raw":"x","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":30,"line":105,"message":"It includes unexpected characters. The \"rows\" attribute expects integer greater than 0","raw":"x","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":33,"line":105,"message":"\"cols\" should be before \"name\"","raw":"cols","ruleId":"attr-order","severity":"warning"}
 {"col":39,"line":105,"message":"The \"cols\" attribute expects integer greater than 0","raw":"0","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":48,"line":105,"message":"The \"wrap\" attribute expects either \"soft\", \"hard\"","raw":"bogus","ruleId":"no-invalid-attr-value","severity":"error"}

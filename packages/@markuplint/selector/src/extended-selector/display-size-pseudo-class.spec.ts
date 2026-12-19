@@ -8,13 +8,18 @@ type Attribute = {
 	readonly localName: string;
 	readonly value?: string;
 	readonly absent?: boolean;
+	readonly dynamicValue?: boolean;
 	readonly nameCaseInsensitive?: boolean;
 	readonly domName?: string;
 };
 
 function select(
 	attributes: readonly Attribute[],
-	over: { readonly tagNameKind?: string; readonly namespaceURI?: string | null } = {},
+	over: {
+		readonly tagNameKind?: string;
+		readonly namespaceURI?: string | null;
+		readonly attributeMayBeSetByCode?: (name: string) => boolean;
+	} = {},
 ) {
 	return {
 		nodeType: 1,
@@ -97,5 +102,59 @@ describe(':display-size on an element that the host describes', () => {
 	test('a select of another namespace is not a select', () => {
 		const svg = select([{ localName: 'size', value: '2' }], { namespaceURI: 'http://www.w3.org/2000/svg' });
 		expect(matches(':display-size(> 1)', svg)).toBe(false);
+	});
+});
+
+describe('the argument of :display-size()', () => {
+	test('the message names the argument as written, its commas included', () => {
+		expect(() => new Selector(':display-size(> 1, < 2)', { 'display-size': displaySizePseudoClass() })).toThrow(
+			'Unsupported syntax: > 1, < 2',
+		);
+	});
+});
+
+describe(':display-size() on a size that the markup does not decide', () => {
+	function state(selector: string, el: ReturnType<typeof select>) {
+		const result = new Selector(selector, { 'display-size': displaySizePseudoClass() }).matchWithUnknown(el);
+		if (result === false) {
+			return 'unmatched';
+		}
+		return 'unknown' in result ? 'unknown' : 'matched';
+	}
+
+	test('a size that is known only when it is rendered is not decided, and its code is not the value', () => {
+		const el = select([{ localName: 'size', value: '4', dynamicValue: true }]);
+		expect(state(':display-size(> 3)', el)).toBe('unknown');
+		expect(state(':display-size(< 3)', el)).toBe('unknown');
+	});
+
+	test('a size that is written is read as it is', () => {
+		expect(state(':display-size(> 3)', select([{ localName: 'size', value: '4' }]))).toBe('matched');
+		expect(state(':display-size(> 3)', select([{ localName: 'size', value: '2' }]))).toBe('unmatched');
+	});
+
+	test('a size or `multiple` that code may set is not decided', () => {
+		const sizeSetByCode = select([], { attributeMayBeSetByCode: name => name === 'size' });
+		expect(state(':display-size(> 3)', sizeSetByCode)).toBe('unknown');
+		const multipleSetByCode = select([], { attributeMayBeSetByCode: name => name === 'multiple' });
+		expect(state(':display-size(> 3)', multipleSetByCode)).toBe('unknown');
+	});
+
+	test('the first `size` is the one that is read, and a later one that is not decided does not change it', () => {
+		const first = [
+			{ localName: 'size', value: '4' },
+			{ localName: 'size', value: 'n', dynamicValue: true },
+		];
+		expect(state(':display-size(> 3)', select(first))).toBe('matched');
+		const second = [
+			{ localName: 'size', value: 'n', dynamicValue: true },
+			{ localName: 'size', value: '4' },
+		];
+		expect(state(':display-size(> 3)', select(second))).toBe('unknown');
+	});
+
+	test('what is not a select is not decided by what it may have', () => {
+		const svg = select([], { namespaceURI: 'http://www.w3.org/2000/svg', attributeMayBeSetByCode: () => true });
+		expect(state(':display-size(> 3)', svg)).toBe('unmatched');
 	});
 });

@@ -14,9 +14,130 @@
 		"#ARIAAttrs": true
 	},
 	"attributes": {
+		// `calendar` of the localized time formatting proposal (#5160 follows it: `UPSTREAM_TRACKING` of
+		// `scripts/spec-citations/upstream.ts`), whose names come from Unicode MessageFormat 2. Experimental while BCD lacks
+		// it; the proposal is at stage 1 in 2026-12 and its names and values are open. Its trigger is `format`: "The trigger to enable this
+		// behaviour would be a new `format` attribute", so a dependent attribute without `format` is ineffective, and the
+		// ones that its JS algorithm ("Proposed solution") reads for some formats only say which.
+		// https://github.com/whatwg/html/issues/12591
+		// https://github.com/unicode-org/message-format-wg/blob/main/spec/functions/datetime.md
+		// An ECMA-402 calendar identifier or `input` (default): no type checks the identifier.
+		// The enumerated attributes of the proposal carry `provisionalDefaults` for the same reason: the values are open,
+		// so `no-default-value` does not report their keyword defaults.
+		"calendar": {
+			"type": "Any",
+			"ineffective": ":not([format])",
+			"experimental": true
+		},
+		// `datefields` of the localized time formatting proposal (the note at `calendar` applies).
+		// https://github.com/whatwg/html/issues/12591
+		// https://github.com/unicode-org/message-format-wg/blob/main/spec/functions/datetime.md
+		// Read for a `format` of `date` or `datetime` only (the JS algorithm of the issue's "Proposed solution").
+		"datefields": {
+			"type": {
+				"enum": [
+					"weekday",
+					"day-weekday",
+					"month-day",
+					"month-day-weekday",
+					"year-month",
+					"year-month-day",
+					"year-month-day-weekday"
+				],
+				"missingValueDefault": "year-month-day",
+				"provisionalDefaults": true
+			},
+			"ineffective": [":not([format])", "[format='time' i]"],
+			"experimental": true
+		},
+		// `datelength` of the localized time formatting proposal (the note at `calendar` applies).
+		// https://github.com/whatwg/html/issues/12591
+		// https://github.com/unicode-org/message-format-wg/blob/main/spec/functions/datetime.md
+		// The issue's default is `long` (MessageFormat 2's default is `medium`). Read for a `format` of `date` or `datetime` only.
+		"datelength": {
+			"type": {
+				"enum": ["long", "medium", "short"],
+				"missingValueDefault": "long",
+				"provisionalDefaults": true
+			},
+			"ineffective": [":not([format])", "[format='time' i]"],
+			"experimental": true
+		},
 		// https://html.spec.whatwg.org/multipage/text-level-semantics.html#attr-time-datetime
+		// With `format` the localized time formatting proposal (#5160) parses the value as an RFC 9557 string (https://www.rfc-editor.org/rfc/rfc9557: a time zone
+		// or a calendar annotation, a fraction of nine digits): its grammar is open, so any value is accepted there.
+		// A `time` that may have a `format` (a spread attribute, a binding a parser does not name) is not checked either: an
+		// undecided condition matches neither entry.
+		// https://github.com/whatwg/html/issues/12591
 		"datetime": {
-			"type": "DateTime"
+			"type": [
+				{
+					"condition": "[format]",
+					"type": "Any"
+				},
+				{
+					"condition": ":not([format])",
+					"type": "DateTime"
+				}
+			]
+		},
+		// `format` of the localized time formatting proposal (the note at `calendar` applies).
+		// https://github.com/whatwg/html/issues/12591
+		// https://github.com/unicode-org/message-format-wg/blob/main/spec/functions/datetime.md
+		// The trigger of the proposal. Its prose writes `date time` and its example and algorithm `datetime`: both are
+		// accepted.
+		"format": {
+			"type": {
+				"enum": ["date", "time", "datetime", "date time"]
+			},
+			"experimental": true
+		},
+		// `hour12` of the localized time formatting proposal (the note at `calendar` applies).
+		// https://github.com/whatwg/html/issues/12591
+		// https://github.com/unicode-org/message-format-wg/blob/main/spec/functions/datetime.md
+		// Written as a boolean attribute by the issue while its discussion and MessageFormat 2 give it `true` and `false`:
+		// a `Boolean` type would report `hour12="false"` and its fix would reverse it.
+		// It is not in the issue's JS algorithm: its dependence on `format` is the trigger's.
+		"hour12": {
+			"type": "Any",
+			"ineffective": ":not([format])",
+			"experimental": true
+		},
+		// `timeprecision` of the localized time formatting proposal (the note at `calendar` applies).
+		// https://github.com/whatwg/html/issues/12591
+		// https://github.com/unicode-org/message-format-wg/blob/main/spec/functions/datetime.md
+		// The issue's default is `second` (MessageFormat 2's default is `minute`). Read for a `format` of `time` or `datetime` only.
+		"timeprecision": {
+			"type": {
+				"enum": ["hour", "minute", "second"],
+				"missingValueDefault": "second",
+				"provisionalDefaults": true
+			},
+			"ineffective": [":not([format])", "[format='date' i]"],
+			"experimental": true
+		},
+		// `timezone` of the localized time formatting proposal (the note at `calendar` applies).
+		// https://github.com/whatwg/html/issues/12591
+		// https://github.com/unicode-org/message-format-wg/blob/main/spec/functions/datetime.md
+		// An IANA time zone identifier, `input` or an empty value (the UA's): no type checks the identifier.
+		"timezone": {
+			"type": "Any",
+			"ineffective": ":not([format])",
+			"experimental": true
+		},
+		// `timezonestyle` of the localized time formatting proposal (the note at `calendar` applies).
+		// Read for any `format` (the JS algorithm of the issue's "Proposed solution"). Its empty default is never read as a
+		// default value; `provisionalDefaults` is there like on the other enumerated attributes of the proposal.
+		// https://github.com/whatwg/html/issues/12591
+		// https://github.com/unicode-org/message-format-wg/blob/main/spec/functions/datetime.md
+		"timezonestyle": {
+			"type": {
+				"enum": ["long", "short", ""],
+				"missingValueDefault": "",
+				"provisionalDefaults": true
+			},
+			"ineffective": ":not([format])",
+			"experimental": true
 		}
 	},
 	"aria": {

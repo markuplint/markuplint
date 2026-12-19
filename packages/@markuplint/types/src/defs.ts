@@ -1,4 +1,6 @@
-import type { Defs } from './types.js';
+import type { CustomSyntaxCheck, Defs } from './types.js';
+
+import { asciiLowerCase, splitOnAsciiWhitespace } from '@markuplint/shared';
 
 import { checkMultiTypes } from './check-multi-types.js';
 import { cssSyntaxMatch } from './css-syntax.js';
@@ -7,7 +9,8 @@ import { matched, matches, unmatched } from './match-result.js';
 import { splitUnit, isFloat, isUint, isInt } from './primitive/index.js';
 import { isBCP47 } from './rfc/is-bcp-47.js';
 import { Token, TokenCollection } from './token/index.js';
-import { checkContentSecurityPolicy } from './w3c/check-content-security-policy.js';
+import { checkConnectionAllowlist } from './w3c/check-connection-allowlist.js';
+import { checkContentSecurityPolicy, checkRequiredCSP } from './w3c/check-content-security-policy.js';
 import { checkSerializedPermissionsPolicy } from './w3c/check-serialized-permissions-policy.js';
 import { checkAutoComplete } from './whatwg/check-autocomplete.js';
 import { checkDateTime } from './whatwg/check-datetime/index.js';
@@ -29,6 +32,7 @@ import { hasTabOrNewlineAndLessThan, isNavigableTargetName } from './whatwg/is-n
 import { checkLinkType } from './whatwg/check-link-type.js';
 import { isEmail } from './whatwg/check-email.js';
 import { isSimpleColor } from './whatwg/check-simple-color.js';
+import { findSourceSizeAuto, unescapeSourceSizeAuto } from './whatwg/source-size-list.js';
 
 // Hoist the URL Living Standard checker once so type entries that wrap it
 // (e.g. `BaseURL`, which adds the `<base>`-specific data:/javascript: filter
@@ -51,6 +55,104 @@ import { isSimpleColor } from './whatwg/check-simple-color.js';
 // All of these layer their per-attribute constraint on top of the shared
 // `checkURLOnce` so URL LS validation-error coverage stays uniform.
 const checkURLOnce = checkURL();
+
+/**
+ * The checker of a `<source-size-list>` (HTML LS § sizes attributes), shared
+ * by `SourceSizeList` and `SourceSizeListWithoutAuto`.
+ *
+ * @param value - The attribute value
+ * @returns The result of the check
+ * @see https://html.spec.whatwg.org/multipage/images.html#sizes-attributes
+ */
+const checkSourceSizeList: CustomSyntaxCheck = value => {
+	// css-tree does not decode the escapes of an ident: an escaped `auto` is
+	// written literally for the grammar match, at the same offsets.
+	const syntaxValue = unescapeSourceSizeAuto(value);
+	const result = cssSyntaxMatch(syntaxValue, {
+		ref: 'https://html.spec.whatwg.org/multipage/images.html#sizes-attributes',
+		syntax: {
+			apply: '<source-size-list>',
+			def: {
+				'source-size-list': 'auto | [ auto , ]? [ <source-size># , ]? <source-size-value>',
+				'source-size': '<media-condition> <source-size-value>',
+				/**
+				 * > Percentages are not allowed in a `<source-size-value>`,
+				 * > to avoid confusion about what it would be relative to.
+				 * > The 'vw' unit can be used for sizes relative to the viewport width.
+				 *
+				 * `<length>` doesn't allow percentages.
+				 * @see https://html.spec.whatwg.org/multipage/images.html#sizes-attributes
+				 * @see https://csstree.github.io/docs/syntax/#Type:length
+				 */
+				'source-size-value': '<length>',
+			},
+		},
+	});
+	if (!result.matched) {
+		return syntaxValue === value
+			? result
+			: { ...result, raw: value.slice(result.offset, result.offset + result.length) };
+	}
+	// HTML LS imposes a non-negative additional constraint on
+	// <source-size-value> ("A <source-size-value> must not be
+	// negative") beyond what css-tree's <length> grammar checks. A
+	// <source-size-value> always appears either at the start of the
+	// list, immediately after the `,` separator, or immediately after
+	// the `)` that closes a <media-condition>; a `-` followed by a
+	// digit at any of those boundaries is a negative length token.
+	//
+	// Regex breakdown: boundary (start-of-string | `,` | `)`)
+	// → optional whitespace → literal `-` → optional whitespace
+	// → digit. Note this only catches negative numbers that *start*
+	// a <source-size-value>; positive scientific notation like
+	// `1e-5px` is unaffected because the `-` is preceded by `e`.
+	const negativeAtSourceSizeBoundary = /(?:^|[,)])\s*-\s*\d/u;
+	if (negativeAtSourceSizeBoundary.test(value)) {
+		return unmatched(value, 'out-of-range', {
+			expects: [{ type: 'format', value: 'non-negative <length>' }],
+		});
+	}
+	// Each top-level `(<any-value>?)` group inside the sizes list is a
+	// `<media-condition>` per HTML LS. Media Queries Level 5 §3 forbids
+	// `<general-enclosed>` in author stylesheets, but css-tree accepts
+	// it grammatically (that's the point of the fallback — future syntax
+	// must parse in older UAs). Extract each balanced-parens group and
+	// route it through the media-query walker so malformed feature forms
+	// like `(min-width:)` (empty value) and `(123)` (non-ident content)
+	// surface as syntax errors rather than silently accepted GE matches.
+	let depth = 0;
+	let groupStart = -1;
+	for (let i = 0; i < value.length; i++) {
+		const c = value[i];
+		if (c === '(') {
+			if (depth === 0) {
+				// A `(` preceded by an identifier / digit character is a CSS
+				// function call (`clamp(...)`, `min(...)`, `calc(...)`, `env(...)`)
+				// inside a `<source-size-value>`, not a `<media-condition>`.
+				// Skip: its contents are function arguments, not a media query.
+				const prev = i > 0 ? (value[i - 1] ?? '') : '';
+				const isFunctionCall = /[\w-]/u.test(prev);
+				groupStart = isFunctionCall ? -1 : i;
+			}
+			depth++;
+		} else if (c === ')') {
+			depth--;
+			if (depth === 0 && groupStart >= 0) {
+				const groupText = value.slice(groupStart, i + 1);
+				const hit = findGeneralEnclosed(groupText);
+				if (hit) {
+					return new Token(hit.raw, groupStart + hit.offset, value).unmatched({
+						reason: 'syntax-error',
+						expects: [{ type: 'format', value: 'media condition' }],
+						partName: `unknown or malformed media condition ${JSON.stringify(hit.raw)} (Media Queries Level 5 §3 forbids <general-enclosed> in author stylesheets)`,
+					});
+				}
+				groupStart = -1;
+			}
+		}
+	}
+	return matched();
+};
 
 export const defs: Defs = {
 	Any: {
@@ -440,8 +542,9 @@ export const defs: Defs = {
 	NonEmptyURL: {
 		ref: 'https://html.spec.whatwg.org/multipage/urls-and-fetching.html#valid-non-empty-url-potentially-surrounded-by-spaces',
 		is(value) {
+			// What is left once the spaces around the URL are stripped is empty: nothing is unexpected, the URL is missing
 			if (value.replaceAll(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '') === '') {
-				return unmatched(value, 'unexpected-token');
+				return unmatched(value, 'empty-token');
 			}
 			return checkURLOnce(value);
 		},
@@ -466,7 +569,13 @@ export const defs: Defs = {
 			// validation errors (invalid-credentials, scheme-missing-solidus,
 			// invalid-reverse-solidus, etc.) are reported uniformly with
 			// `URL` / `HTTPSchemaURL` / etc.
-			const normalised = value.toLowerCase().trim();
+			// The URL parser strips the leading and trailing C0 controls and spaces, and a scheme is ASCII
+			// case-insensitive
+			// It also removes every ASCII tab and newline in the input
+			const normalised = asciiLowerCase(
+				// eslint-disable-next-line no-control-regex
+				value.replaceAll(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '').replaceAll(/[\t\n\r]/g, ''),
+			);
 			if (normalised.startsWith('data:') || normalised.startsWith('javascript:')) {
 				return unmatched(value, 'unexpected-token');
 			}
@@ -529,8 +638,8 @@ export const defs: Defs = {
 			},
 		],
 		is(value) {
-			const tokens = value.trim().split(/\s+/);
-			if (tokens.length === 0 || (tokens.length === 1 && tokens[0] === '')) {
+			const tokens = splitOnAsciiWhitespace(value);
+			if (tokens.length === 0) {
 				return unmatched(value, 'empty-token');
 			}
 			for (const token of tokens) {
@@ -613,14 +722,14 @@ export const defs: Defs = {
 			// The keywords are ASCII case-insensitive, a name is not: only the keyword is compared in lower case,
 			// and the value that the message shows is the one that was written.
 			const keywords = ['_blank', '_self', '_parent', '_top'];
-			if (keywords.includes(value.toLowerCase())) {
+			if (keywords.includes(asciiLowerCase(value))) {
 				return matched();
 			}
 			if (value === '') {
 				return unmatched(value, 'empty-token');
 			}
 			if (value[0] === '_') {
-				const candidate = getCandidate(value.toLowerCase(), keywords);
+				const candidate = getCandidate(asciiLowerCase(value), keywords);
 				return unmatched(value, 'unexpected-token', { candidate });
 			}
 			const res = matches(isNavigableTargetName())(value);
@@ -723,6 +832,32 @@ export const defs: Defs = {
 			},
 		],
 		is: checkContentSecurityPolicy(),
+	},
+
+	// `ref` is the definition of a valid value, which a message links to; the
+	// checker cites the section heading (`#csp-attribute`) so that the spec
+	// watch reads the whole list of conditions, not only that paragraph.
+	RequiredCSP: {
+		ref: 'https://w3c.github.io/webappsec-cspee/#iframe-csp-valid-attribute-value',
+		expects: [
+			{
+				type: 'format',
+				value: 'serialized Content Security Policy',
+			},
+		],
+		is: checkRequiredCSP(),
+	},
+	// `ref` is the definition of a valid value, which a message links to; the
+	// checker cites the section headings, which the spec watch reads whole.
+	ConnectionAllowlist: {
+		ref: 'https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value',
+		expects: [
+			{
+				type: 'format',
+				value: 'structured header list of inner lists',
+			},
+		],
+		is: checkConnectionAllowlist(),
 	},
 
 	ItemProp: {
@@ -903,89 +1038,60 @@ export const defs: Defs = {
 				value: '<source-size-list>',
 			},
 		],
+		/**
+		 * The grammar puts `auto` only at the start of the list, so the
+		 * position of `auto` is checked here. Whitespace and comments around
+		 * it are allowed by the grammar, which is what a `source` element's
+		 * `sizes` takes. The `img` element's own `sizes` has a stricter,
+		 * element-specific requirement that a value-only type cannot express:
+		 *
+		 * > So whenever auto is specified, whether on the img element or on a
+		 * > previous sibling source element, the img element's sizes attribute
+		 * > value has to be exactly "auto" or start with "auto," (ASCII
+		 * > case-insensitive), with no comments or whitespace before or
+		 * > directly after auto.
+		 *
+		 * The `sizes-auto-requires-lazy-loading` rule of `@markuplint/rules`
+		 * checks it, together with the other conditions under which `auto`
+		 * may be specified.
+		 *
+		 * @see https://html.spec.whatwg.org/multipage/images.html#sizes-attributes
+		 */
 		is(value) {
-			const result = cssSyntaxMatch(value, {
-				ref: 'https://html.spec.whatwg.org/multipage/images.html#sizes-attributes',
-				syntax: {
-					apply: '<source-size-list>',
-					def: {
-						'source-size-list': '[ <source-size># , ]? <source-size-value>',
-						'source-size': '<media-condition> <source-size-value> | auto',
-						/**
-						 * > Percentages are not allowed in a `<source-size-value>`,
-						 * > to avoid confusion about what it would be relative to.
-						 * > The 'vw' unit can be used for sizes relative to the viewport width.
-						 *
-						 * `<length>` doesn't allow percentages.
-						 * @see https://csstree.github.io/docs/syntax/#Type:length
-						 */
-						'source-size-value': '<length> | auto',
-					},
-				},
-			});
-			if (!result.matched) {
-				return result;
-			}
-			// HTML LS imposes a non-negative additional constraint on
-			// <source-size-value> ("a <length> that does not contain
-			// percentages [...] and that is greater than or equal to zero")
-			// beyond what css-tree's <length> grammar checks. A
-			// <source-size-value> always appears either at the start of the
-			// list, immediately after the `,` separator, or immediately after
-			// the `)` that closes a <media-condition>; a `-` followed by a
-			// digit at any of those boundaries is a negative length token.
-			//
-			// Regex breakdown: boundary (start-of-string | `,` | `)`)
-			// → optional whitespace → literal `-` → optional whitespace
-			// → digit. Note this only catches negative numbers that *start*
-			// a <source-size-value>; positive scientific notation like
-			// `1e-5px` is unaffected because the `-` is preceded by `e`.
-			const negativeAtSourceSizeBoundary = /(?:^|[,)])\s*-\s*\d/u;
-			if (negativeAtSourceSizeBoundary.test(value)) {
-				return unmatched(value, 'out-of-range', {
-					expects: [{ type: 'format', value: 'non-negative <length>' }],
+			return checkSourceSizeList(value);
+		},
+	},
+
+	SourceSizeListWithoutAuto: {
+		ref: 'https://html.spec.whatwg.org/multipage/images.html#sizes-attributes',
+		expects: [
+			{
+				type: 'syntax',
+				value: '<source-size-list>',
+			},
+		],
+		/**
+		 * A sizes attribute of an element other than `source` and `img`
+		 * (`link[imagesizes]`), where `auto` is not allowed:
+		 *
+		 * > The auto keyword may be specified in the sizes attribute of source
+		 * > elements and sizes attribute of img elements, if the following
+		 * > conditions are met. Otherwise, auto must not be specified.
+		 *
+		 * `auto` is read as the grammar reads it (`findSourceSizeAuto`); `auto`
+		 * after the first entry is a syntax error of the list itself.
+		 *
+		 * @see https://html.spec.whatwg.org/multipage/images.html#sizes-attributes
+		 */
+		is(value) {
+			const auto = findSourceSizeAuto(value);
+			if (auto) {
+				return new Token(value.slice(auto.start, auto.end), auto.start, value).unmatched({
+					reason: 'unexpected-token',
+					expects: [{ type: 'format', value: 'source size list without "auto"' }],
 				});
 			}
-			// Each top-level `(<any-value>?)` group inside the sizes list is a
-			// `<media-condition>` per HTML LS. Media Queries Level 5 §3 forbids
-			// `<general-enclosed>` in author stylesheets, but css-tree accepts
-			// it grammatically (that's the point of the fallback — future syntax
-			// must parse in older UAs). Extract each balanced-parens group and
-			// route it through the media-query walker so malformed feature forms
-			// like `(min-width:)` (empty value) and `(123)` (non-ident content)
-			// surface as syntax errors rather than silently accepted GE matches.
-			let depth = 0;
-			let groupStart = -1;
-			for (let i = 0; i < value.length; i++) {
-				const c = value[i];
-				if (c === '(') {
-					if (depth === 0) {
-						// A `(` preceded by an identifier / digit character is a CSS
-						// function call (`clamp(...)`, `min(...)`, `calc(...)`, `env(...)`)
-						// inside a `<source-size-value>`, not a `<media-condition>`.
-						// Skip: its contents are function arguments, not a media query.
-						const prev = i > 0 ? (value[i - 1] ?? '') : '';
-						const isFunctionCall = /[\w-]/u.test(prev);
-						groupStart = isFunctionCall ? -1 : i;
-					}
-					depth++;
-				} else if (c === ')') {
-					depth--;
-					if (depth === 0 && groupStart >= 0) {
-						const groupText = value.slice(groupStart, i + 1);
-						const hit = findGeneralEnclosed(groupText);
-						if (hit) {
-							return new Token(hit.raw, groupStart + hit.offset, value).unmatched({
-								reason: 'syntax-error',
-								expects: [{ type: 'format', value: 'media condition' }],
-								partName: `unknown or malformed media condition ${JSON.stringify(hit.raw)} (Media Queries Level 5 §3 forbids <general-enclosed> in author stylesheets)`,
-							});
-						}
-						groupStart = -1;
-					}
-				}
-			}
-			return matched();
+			return checkSourceSizeList(value);
 		},
 	},
 
@@ -1132,7 +1238,7 @@ export const defs: Defs = {
 		ref: 'https://html.spec.whatwg.org/multipage/links.html#linkTypes',
 		expects: [
 			{
-				type: 'const',
+				type: 'common',
 				value: 'Link types allowed in the `link` element when used in the `body` element',
 			},
 		],
@@ -1143,7 +1249,7 @@ export const defs: Defs = {
 		ref: 'https://html.spec.whatwg.org/multipage/links.html#body-ok',
 		expects: [
 			{
-				type: 'const',
+				type: 'common',
 				value: 'Link types allowed in the `link` element when used in the `body` element',
 			},
 		],
@@ -1154,7 +1260,7 @@ export const defs: Defs = {
 		ref: 'https://html.spec.whatwg.org/multipage/links.html#linkTypes',
 		expects: [
 			{
-				type: 'const',
+				type: 'common',
 				value: 'Link types allowed in `a` and `area` elements',
 			},
 		],
@@ -1165,7 +1271,7 @@ export const defs: Defs = {
 		ref: 'https://html.spec.whatwg.org/multipage/links.html#linkTypes',
 		expects: [
 			{
-				type: 'const',
+				type: 'common',
 				value: 'Link types allowed in the `form` element',
 			},
 		],

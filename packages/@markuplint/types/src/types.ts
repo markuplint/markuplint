@@ -102,6 +102,9 @@ export type MatchedResult = {
 /**
  * Describes an expected value or format that the input should conform to.
  * Used in error reporting to communicate what the validator anticipated.
+ *
+ * `const` is a literal that the value can be (a keyword, `"media"`), which a message quotes; a description of what
+ * is expected (`integer`, "Link types allowed in …") is `common`, which a message writes as it is.
  */
 export type Expect = {
 	readonly type: 'const' | 'format' | 'syntax' | 'regexp' | 'common';

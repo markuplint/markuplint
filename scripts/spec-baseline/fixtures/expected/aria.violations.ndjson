@@ -32,8 +32,6 @@
 {"col":14,"line":30,"message":"The \"widget\" role is the abstract role","raw":"widget","ruleId":"no-abstract-role","severity":"error"}
 {"col":14,"line":30,"message":"Cannot overwrite the \"widget\" role to the \"div\" element according to ARIA in HTML specification","raw":"widget","ruleId":"permitted-roles","severity":"error"}
 {"col":8,"line":31,"message":"The \"directory\" role is deprecated","raw":"role=\"directory\"","ruleId":"no-deprecated-role","severity":"warning"}
-{"col":14,"line":34,"message":"The \"BUTTON\" role does not exist according to the WAI-ARIA specification.","raw":"BUTTON","ruleId":"no-unknown-role","severity":"error"}
-{"col":14,"line":34,"message":"Cannot overwrite the \"BUTTON\" role to the \"div\" element according to ARIA in HTML specification","raw":"BUTTON","ruleId":"permitted-roles","severity":"error"}
 {"col":3,"line":37,"message":"Require the \"aria-checked\" ARIA state on the \"checkbox\" role","raw":"<div role=\"checkbox\">","ruleId":"require-aria-prop","severity":"error"}
 {"col":3,"line":38,"message":"The accessible name from \"aria-label\" overrides \"content\"","raw":"<div role=\"checkbox\" aria-checked=\"true\" aria-label=\"checked\">","ruleId":"no-redundant-accessible-name","severity":"warning"}
 {"col":24,"line":38,"message":"\"aria-checked\" should be before \"role\"","raw":"aria-checked","ruleId":"attr-order","severity":"warning"}
@@ -56,7 +54,9 @@
 {"col":22,"line":53,"message":"The \"maybe\" is disallowed on the \"aria-pressed\" ARIA state","raw":"aria-pressed=\"maybe\"","ruleId":"no-invalid-aria-prop-value","severity":"error"}
 {"col":22,"line":54,"message":"\"aria-pressed\" should be before \"role\"","raw":"aria-pressed","ruleId":"attr-order","severity":"warning"}
 {"col":22,"line":55,"message":"The \"abc\" is disallowed on the \"aria-valuenow\" ARIA property","raw":"aria-valuenow=\"abc\"","ruleId":"no-invalid-aria-prop-value","severity":"error"}
+{"col":42,"line":55,"message":"It is default value","raw":"aria-valuemin=\"0\"","ruleId":"no-default-aria-value","severity":"warning"}
 {"col":79,"line":55,"message":"\"aria-label\" should be before \"role\"","raw":"aria-label","ruleId":"attr-order","severity":"warning"}
+{"col":40,"line":56,"message":"It is default value","raw":"aria-valuemin=\"0\"","ruleId":"no-default-aria-value","severity":"warning"}
 {"col":77,"line":56,"message":"\"aria-label\" should be before \"role\"","raw":"aria-label","ruleId":"attr-order","severity":"warning"}
 {"col":8,"line":57,"message":"The \"yes\" is disallowed on the \"aria-hidden\" ARIA state","raw":"aria-hidden=\"yes\"","ruleId":"no-invalid-aria-prop-value","severity":"error"}
 {"col":8,"line":58,"message":"The \"aria-label\" ARIA property is disallowed on the \"generic\" role","raw":"aria-label=\"\"","ruleId":"role-supports-aria-prop","severity":"error"}
@@ -75,6 +75,7 @@
 {"col":3,"line":67,"message":"The element should not empty","raw":"<div role=\"textbox\" aria-multiline=\"true\" aria-label=\"t\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":45,"line":67,"message":"\"aria-label\" should be before \"role\"","raw":"aria-label","ruleId":"attr-order","severity":"warning"}
 {"col":23,"line":68,"message":"\"aria-level\" should be before \"role\"","raw":"aria-level","ruleId":"attr-order","severity":"warning"}
+{"col":3,"line":69,"message":"The HTML heading level and the accessibility heading level do not match","raw":"<h2 aria-level=\"3\">","ruleId":"heading-levels-match-aria","severity":"warning"}
 {"col":3,"line":70,"message":"Require accessible name","raw":"<input type=\"text\" aria-required=\"true\" required />","ruleId":"require-accessible-name","severity":"error"}
 {"col":16,"line":70,"message":"It is the default value","raw":"text","ruleId":"no-default-value","severity":"warning"}
 {"col":22,"line":70,"message":"\"aria-required\" should be before \"type\"","raw":"aria-required","ruleId":"attr-order","severity":"warning"}
@@ -147,3 +148,5 @@
 {"col":3,"line":115,"message":"Require unique accessible name","raw":"<div role=\"region\">","ruleId":"require-landmark-label","severity":"warning"}
 {"col":3,"line":124,"message":"The element should not empty","raw":"<svg role=\"img\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":3,"line":124,"message":"Require accessible name","raw":"<svg role=\"img\">","ruleId":"require-accessible-name","severity":"error"}
+{"col":10,"line":130,"message":"The \"aria-checked\" ARIA state must not use on the \"input\" element. Add the \"checked\" attribute if you use the ARIA state","raw":"aria-checked=\"true\"","ruleId":"element-supports-aria-prop","severity":"error"}
+{"col":10,"line":130,"message":"The \"aria-checked\" ARIA state contradicts the implicit \"checked\" attribute","raw":"aria-checked=\"true\"","ruleId":"no-contradictory-aria-prop","severity":"error"}

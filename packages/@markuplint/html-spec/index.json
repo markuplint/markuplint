@@ -51,6 +51,9 @@
 				"contextmenu": {
 					"obsolete": true
 				},
+				"customelementregistry": {
+					"type": "Boolean"
+				},
 				"dir": {
 					"type": {
 						"enum": ["ltr", "rtl", "auto"]
@@ -106,12 +109,10 @@
 						"type": "integer",
 						"gte": 0,
 						"lte": 8
-					},
-					"experimental": true
+					}
 				},
 				"headingreset": {
-					"type": "Boolean",
-					"experimental": true
+					"type": "Boolean"
 				},
 				"hidden": {
 					"type": {
@@ -241,12 +242,35 @@
 				},
 				"xml:space": {
 					"type": {
-						"enum": ["default", "preserve"]
+						"enum": ["default", "preserve"],
+						"caseInsensitive": false
 					},
-					"defaultValue": "default"
+					"defaultValue": "default",
+					"ineffective": "*"
 				},
 				"elementtiming": {
 					"type": "NoEmptyAny",
+					"experimental": true
+				},
+				"drawable": {
+					"type": "Boolean",
+					"nonStandard": true,
+					"experimental": true
+				},
+				"msg": {
+					"type": "Any",
+					"experimental": true
+				},
+				"msg-*": {
+					"type": "Any",
+					"experimental": true
+				},
+				"overscrollarea": {
+					"type": "Any",
+					"experimental": true
+				},
+				"overscrollcontainer": {
+					"type": "Any",
 					"experimental": true
 				},
 				"part": {
@@ -277,10 +301,6 @@
 				"containertimingignore": {
 					"experimental": true,
 					"nonStandard": true
-				},
-				"drawable": {
-					"nonStandard": true,
-					"experimental": true
 				}
 			},
 			"#GlobalEventAttrs": {
@@ -385,6 +405,10 @@
 				},
 				"onerror": {
 					"type": "FunctionBody"
+				},
+				"onfencedtreeclick": {
+					"type": "FunctionBody",
+					"nonStandard": true
 				},
 				"onfocus": {
 					"type": "FunctionBody"
@@ -823,22 +847,42 @@
 				},
 				"dur": {
 					"type": [
-						"<clock-value>",
+						"<positive-clock-value>",
 						{
-							"enum": ["media", "indefinite"]
+							"enum": ["media", "indefinite"],
+							"caseInsensitive": false,
+							"disallowToSurroundBySpaces": false
 						}
 					],
-					"defaultValue": "indefinite"
+					"defaultValue": "indefinite",
+					"ineffective": "[dur~='media']"
 				},
 				"end": {
 					"type": "<end-value-list>"
 				},
 				"min": {
-					"type": "<clock-value>",
-					"defaultValue": "0s"
+					"type": [
+						"<clock-value>",
+						{
+							"enum": ["media"],
+							"caseInsensitive": false,
+							"disallowToSurroundBySpaces": false
+						}
+					],
+					"defaultValue": "0s",
+					"clockValueNotGreaterThan": "max",
+					"ineffective": "[min~='media']"
 				},
 				"max": {
-					"type": "<clock-value>"
+					"type": [
+						"<positive-clock-value>",
+						{
+							"enum": ["media", "indefinite"],
+							"caseInsensitive": false,
+							"disallowToSurroundBySpaces": false
+						}
+					],
+					"ineffective": "[max~='media']"
 				},
 				"restart": {
 					"type": {
@@ -848,7 +892,7 @@
 				},
 				"repeatCount": {
 					"type": [
-						"<number>",
+						"<positive-number>",
 						{
 							"enum": ["indefinite"]
 						}
@@ -858,7 +902,9 @@
 					"type": [
 						"<clock-value>",
 						{
-							"enum": ["indefinite"]
+							"enum": ["indefinite"],
+							"caseInsensitive": false,
+							"disallowToSurroundBySpaces": false
 						}
 					]
 				},
@@ -957,13 +1003,15 @@
 				},
 				"xml:space": {
 					"type": {
-						"enum": ["default", "preserve"]
+						"enum": ["default", "preserve"],
+						"caseInsensitive": false
 					},
 					"defaultValue": "default",
 					"deprecated": true
 				},
 				"xml:lang": {
 					"type": "BCP47",
+					"sameValueAs": "lang",
 					"deprecated": true
 				},
 				"xml:base": {
@@ -980,6 +1028,16 @@
 					"type": {
 						"pattern": "/^\\s*(?:(?:::)?[^\\s:,]+(?:\\s*:\\s*[^\\s:,]+)?)?\\s*(?:,\\s*(?:(?:::)?[^\\s:,]+(?:\\s*:\\s*[^\\s:,]+)?)?\\s*)*$/"
 					}
+				},
+				"slot": {
+					"type": "NoEmptyAny"
+				},
+				"nonce": {
+					"type": "Any"
+				},
+				"elementtiming": {
+					"type": "NoEmptyAny",
+					"experimental": true
 				},
 				"focusgroup": {
 					"nonStandard": true,
@@ -1038,44 +1096,51 @@
 			},
 			"#SVGPresentationAttrs": {
 				"cx": {
+					"presentationAttribute": true,
 					"type": ["<svg-length>", "<percentage>"],
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"cy": {
+					"presentationAttribute": true,
 					"type": ["<svg-length>", "<percentage>"],
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"height": {
-					"type": ["<svg-length>", "<'height'>"],
+					"presentationAttribute": true,
+					"type": ["<non-negative-svg-length>", "<'height'>"],
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"width": {
-					"type": ["<svg-length>", "<'width'>"],
+					"presentationAttribute": true,
+					"type": ["<non-negative-svg-length>", "<'width'>"],
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"x": {
+					"presentationAttribute": true,
 					"type": ["<svg-length>", "<percentage>"],
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"y": {
+					"presentationAttribute": true,
 					"type": ["<svg-length>", "<percentage>"],
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"r": {
-					"type": ["<svg-length>", "<percentage>"],
+					"presentationAttribute": true,
+					"type": "<non-negative-svg-length>",
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"rx": {
+					"presentationAttribute": true,
 					"type": [
-						"<svg-length>",
-						"<percentage>",
+						"<non-negative-svg-length>",
 						{
 							"enum": ["auto"]
 						}
@@ -1084,9 +1149,9 @@
 					"animatable": true
 				},
 				"ry": {
+					"presentationAttribute": true,
 					"type": [
-						"<svg-length>",
-						"<percentage>",
+						"<non-negative-svg-length>",
 						{
 							"enum": ["auto"]
 						}
@@ -1095,306 +1160,414 @@
 					"animatable": true
 				},
 				"d": {
+					"presentationAttribute": true,
 					"type": "<svg-path>",
 					"defaultValue": "none"
 				},
 				"transform": {
+					"presentationAttribute": true,
 					"type": "<'transform'>",
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"transform-origin": {
+					"presentationAttribute": true,
 					"type": "<'transform-origin'>",
 					"defaultValue": "50%, 50%",
 					"animatable": true
 				},
 				"patternTransform": {
+					"presentationAttribute": true,
 					"type": "<transform-list>",
 					"animatable": true
 				},
 				"gradientTransform": {
+					"presentationAttribute": true,
 					"type": "<transform-list>",
 					"animatable": true
 				},
 				"alignment-baseline": {
+					"presentationAttribute": true,
 					"type": "<'alignment-baseline'>",
-					"defaultValue": "auto",
+					"defaultValue": "baseline",
 					"animatable": true
 				},
 				"baseline-shift": {
+					"presentationAttribute": true,
 					"type": "<'baseline-shift'>",
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"clip-path": {
+					"presentationAttribute": true,
 					"type": "<'clip-path'>",
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"clip-rule": {
+					"presentationAttribute": true,
 					"type": "<'clip-rule'>",
+					"inherited": true,
 					"defaultValue": "nonzero",
 					"animatable": true
 				},
 				"color": {
+					"presentationAttribute": true,
 					"type": "<color>",
+					"inherited": true,
+					"defaultValue": "CanvasText",
 					"animatable": true
 				},
 				"color-interpolation": {
-					"type": {
-						"enum": ["auto", "sRGB", "linearRGB"],
-						"disallowToSurroundBySpaces": false
-					},
+					"presentationAttribute": true,
+					"type": [
+						{
+							"enum": ["auto", "sRGB", "linearRGB"],
+							"disallowToSurroundBySpaces": false
+						},
+						"<color-interpolation-method>"
+					],
+					"inherited": true,
 					"defaultValue": "sRGB",
 					"animatable": true
 				},
 				"color-interpolation-filters": {
+					"presentationAttribute": true,
 					"type": {
 						"enum": ["auto", "sRGB", "linearRGB"],
 						"disallowToSurroundBySpaces": false
 					},
+					"inherited": true,
 					"defaultValue": "linearRGB",
 					"animatable": true
 				},
 				"cursor": {
+					"presentationAttribute": true,
 					"type": "<'cursor'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"direction": {
+					"presentationAttribute": true,
 					"type": "<'direction'>",
+					"inherited": true,
 					"defaultValue": "ltr"
 				},
 				"display": {
+					"presentationAttribute": true,
 					"type": "<'display'>",
 					"defaultValue": "inline"
 				},
 				"dominant-baseline": {
+					"presentationAttribute": true,
 					"type": "<'dominant-baseline'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"fill": {
+					"presentationAttribute": true,
 					"type": "<'fill'>",
+					"inherited": true,
 					"defaultValue": "black",
 					"animatable": true
 				},
 				"fill-opacity": {
+					"presentationAttribute": true,
 					"type": "<'fill-opacity'>",
+					"inherited": true,
 					"defaultValue": "1",
 					"animatable": true
 				},
 				"fill-rule": {
+					"presentationAttribute": true,
 					"type": "<'fill-rule'>",
+					"inherited": true,
 					"defaultValue": "nonzero",
 					"animatable": true
 				},
 				"filter": {
+					"presentationAttribute": true,
 					"type": "<'filter'>",
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"flood-color": {
+					"presentationAttribute": true,
 					"type": "<color>",
 					"defaultValue": "black",
 					"animatable": true
 				},
 				"flood-opacity": {
+					"presentationAttribute": true,
 					"type": "<alpha-value>",
 					"defaultValue": "1",
 					"animatable": true
 				},
 				"font": {
+					"presentationAttribute": true,
 					"type": "<'font'>",
+					"inherited": true,
 					"animatable": true
 				},
 				"font-family": {
+					"presentationAttribute": true,
 					"type": "<'font-family'>",
+					"inherited": true,
 					"animatable": true
 				},
 				"font-size": {
+					"presentationAttribute": true,
 					"type": "<svg-font-size>",
+					"inherited": true,
 					"defaultValue": "medium",
 					"animatable": true
 				},
 				"font-size-adjust": {
+					"presentationAttribute": true,
 					"type": "<svg-font-size-adjust>",
+					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"font-stretch": {
+					"presentationAttribute": true,
 					"type": "<'font-stretch'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"font-style": {
+					"presentationAttribute": true,
 					"type": "<'font-style'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"font-variant": {
+					"presentationAttribute": true,
 					"type": "<'font-variant'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"font-weight": {
+					"presentationAttribute": true,
 					"type": "<'font-weight'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"glyph-orientation-horizontal": {
+					"presentationAttribute": true,
 					"type": "<'glyph-orientation-horizontal'>",
+					"inherited": true,
 					"defaultValue": "0deg",
 					"obsolete": true
 				},
 				"glyph-orientation-vertical": {
+					"presentationAttribute": true,
 					"type": "<'glyph-orientation-vertical'>",
+					"inherited": true,
 					"obsolete": true
 				},
 				"image-rendering": {
+					"presentationAttribute": true,
 					"type": "<'image-rendering'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"isolation": {
+					"presentationAttribute": true,
 					"type": "<'isolation'>",
 					"defaultValue": "auto"
 				},
 				"letter-spacing": {
+					"presentationAttribute": true,
 					"type": "<'letter-spacing'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"lighting-color": {
+					"presentationAttribute": true,
 					"type": "<color>",
 					"defaultValue": "white",
 					"animatable": true
 				},
 				"marker": {
+					"presentationAttribute": true,
 					"type": "<'marker'>",
+					"inherited": true,
 					"animatable": true
 				},
 				"marker-end": {
+					"presentationAttribute": true,
 					"type": "<'marker-end'>",
+					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"marker-mid": {
+					"presentationAttribute": true,
 					"type": "<'marker-mid'>",
+					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"marker-start": {
+					"presentationAttribute": true,
 					"type": "<'marker-start'>",
+					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"mask": {
+					"presentationAttribute": true,
 					"type": "<'mask'>",
 					"animatable": true
 				},
 				"mask-type": {
+					"presentationAttribute": true,
 					"type": "<'mask-type'>",
+					"defaultValue": "luminance",
 					"animatable": true
 				},
 				"opacity": {
+					"presentationAttribute": true,
 					"type": "<alpha-value>",
 					"defaultValue": "1",
 					"animatable": true
 				},
 				"overflow": {
+					"presentationAttribute": true,
 					"type": "<'overflow'>",
 					"defaultValue": "visible",
 					"animatable": true
 				},
 				"paint-order": {
+					"presentationAttribute": true,
 					"type": "<'paint-order'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"pointer-events": {
+					"presentationAttribute": true,
 					"type": "<'pointer-events'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"shape-rendering": {
+					"presentationAttribute": true,
 					"type": "<'shape-rendering'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"stop-color": {
+					"presentationAttribute": true,
 					"type": "<'color'>",
 					"defaultValue": "black",
 					"animatable": true
 				},
 				"stop-opacity": {
+					"presentationAttribute": true,
 					"type": "<'opacity'>",
 					"defaultValue": "1",
 					"animatable": true
 				},
 				"stroke": {
+					"presentationAttribute": true,
 					"type": "<'stroke'>",
+					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"stroke-dasharray": {
-					"type": "<'stroke-dasharray'>",
+					"presentationAttribute": true,
+					"type": "<svg-stroke-dasharray>",
+					"inherited": true,
 					"defaultValue": "none",
 					"animatable": true
 				},
 				"stroke-dashoffset": {
+					"presentationAttribute": true,
 					"type": "<'stroke-dashoffset'>",
+					"inherited": true,
 					"defaultValue": "0",
 					"animatable": true
 				},
 				"stroke-linecap": {
+					"presentationAttribute": true,
 					"type": "<'stroke-linecap'>",
+					"inherited": true,
 					"defaultValue": "butt",
 					"animatable": true
 				},
 				"stroke-linejoin": {
+					"presentationAttribute": true,
 					"type": "<'stroke-linejoin'>",
+					"inherited": true,
 					"defaultValue": "miter",
 					"animatable": true
 				},
 				"stroke-miterlimit": {
+					"presentationAttribute": true,
 					"type": "<'stroke-miterlimit'>",
+					"inherited": true,
 					"defaultValue": "4",
 					"animatable": true
 				},
 				"stroke-opacity": {
+					"presentationAttribute": true,
 					"type": "<'stroke-opacity'>",
+					"inherited": true,
 					"defaultValue": "1",
 					"animatable": true
 				},
 				"stroke-width": {
-					"type": "<'stroke-width'>",
+					"presentationAttribute": true,
+					"type": "<svg-stroke-width>",
+					"inherited": true,
 					"defaultValue": "1px",
 					"animatable": true
 				},
 				"text-anchor": {
+					"presentationAttribute": true,
 					"type": "<'text-anchor'>",
+					"inherited": true,
 					"defaultValue": "start",
 					"animatable": true
 				},
 				"text-decoration": {
+					"presentationAttribute": true,
 					"type": "<'text-decoration'>",
 					"animatable": true
 				},
 				"text-overflow": {
+					"presentationAttribute": true,
 					"type": "<'text-overflow'>",
+					"defaultValue": "clip",
 					"animatable": true
 				},
 				"text-rendering": {
+					"presentationAttribute": true,
 					"type": "<'text-rendering'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true
 				},
 				"unicode-bidi": {
+					"presentationAttribute": true,
 					"type": "<'unicode-bidi'>",
 					"defaultValue": "normal"
 				},
 				"vector-effect": {
+					"presentationAttribute": true,
 					"type": {
 						"enum": ["none", "non-scaling-stroke", "non-scaling-size", "non-rotation", "fixed-position"]
 					},
@@ -1402,49 +1575,65 @@
 					"animatable": true
 				},
 				"visibility": {
+					"presentationAttribute": true,
 					"type": "<'visibility'>",
+					"inherited": true,
 					"defaultValue": "visible",
 					"animatable": true
 				},
 				"white-space": {
+					"presentationAttribute": true,
 					"type": "<'white-space'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"word-spacing": {
+					"presentationAttribute": true,
 					"type": "<'word-spacing'>",
+					"inherited": true,
 					"defaultValue": "normal",
 					"animatable": true
 				},
 				"writing-mode": {
+					"presentationAttribute": true,
 					"type": "<'writing-mode'>",
+					"inherited": true,
 					"defaultValue": "horizontal-tb"
 				},
 				"clip": {
+					"presentationAttribute": true,
 					"type": "<'clip'>",
 					"defaultValue": "auto",
 					"animatable": true,
 					"deprecated": true
 				},
 				"color-profile": {
+					"presentationAttribute": true,
 					"type": "<'color-profile'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true,
 					"obsolete": true
 				},
 				"color-rendering": {
+					"presentationAttribute": true,
 					"type": "<'color-rendering'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true,
 					"obsolete": true
 				},
 				"enable-background": {
+					"presentationAttribute": true,
 					"type": "<'enable-background'>",
 					"defaultValue": "accumulate",
 					"deprecated": true
 				},
 				"kerning": {
+					"presentationAttribute": true,
 					"type": "<'kerning'>",
+					"inherited": true,
 					"defaultValue": "auto",
 					"animatable": true,
 					"obsolete": true
@@ -1546,6 +1735,13 @@
 						"pattern": "/^\\s*(?:(?:::)?[^\\s:,]+(?:\\s*:\\s*[^\\s:,]+)?)?\\s*(?:,\\s*(?:(?:::)?[^\\s:,]+(?:\\s*:\\s*[^\\s:,]+)?)?\\s*)*$/"
 					}
 				},
+				"slot": {
+					"type": "NoEmptyAny"
+				},
+				"elementtiming": {
+					"type": "NoEmptyAny",
+					"experimental": true
+				},
 				"href": {
 					"nonStandard": true,
 					"deprecated": true
@@ -1562,7 +1758,8 @@
 				},
 				"xlink:type": {
 					"type": {
-						"enum": ["simple"]
+						"enum": ["simple"],
+						"caseInsensitive": false
 					},
 					"defaultValue": "simple",
 					"obsolete": true
@@ -1577,7 +1774,8 @@
 				},
 				"xlink:show": {
 					"type": {
-						"enum": ["new", "replace", "embed", "other", "none"]
+						"enum": ["new", "replace", "embed", "other", "none"],
+						"caseInsensitive": false
 					},
 					"defaultValue": "replace",
 					"obsolete": true
@@ -13564,6 +13762,11 @@
 							{
 								"htmlAttrName": "readonly",
 								"value": "true"
+							},
+							{
+								"htmlAttrName": "contenteditable",
+								"value": "false",
+								"condition": "editable"
 							}
 						]
 					},
@@ -28705,6 +28908,11 @@
 							{
 								"htmlAttrName": "readonly",
 								"value": "true"
+							},
+							{
+								"htmlAttrName": "contenteditable",
+								"value": "false",
+								"condition": "editable"
 							}
 						]
 					},
@@ -40205,12 +40413,10 @@
 								"inherited": true
 							},
 							{
-								"name": "aria-valuemax",
-								"required": true
+								"name": "aria-valuemax"
 							},
 							{
-								"name": "aria-valuemin",
-								"required": true
+								"name": "aria-valuemin"
 							},
 							{
 								"name": "aria-valuenow",
@@ -42589,6 +42795,11 @@
 							{
 								"htmlAttrName": "readonly",
 								"value": "true"
+							},
+							{
+								"htmlAttrName": "contenteditable",
+								"value": "false",
+								"condition": "editable"
 							}
 						]
 					},
@@ -47337,6 +47548,7 @@
 				"blockquote",
 				"br",
 				"button",
+				"camera",
 				"canvas",
 				"cite",
 				"code",
@@ -47350,10 +47562,12 @@
 				"dl",
 				"em",
 				"embed",
+				"fencedframe",
 				"fieldset",
 				"figure",
 				"footer",
 				"form",
+				"geolocation",
 				"h1",
 				"h2",
 				"h3",
@@ -47368,6 +47582,7 @@
 				"img",
 				"input",
 				"ins",
+				"install",
 				"kbd",
 				"label",
 				"link[itemprop]",
@@ -47382,8 +47597,12 @@
 				"main",
 				"map",
 				"mark",
+				"microphone",
+				"model",
 				"mml|math",
 				"menu",
+				"menubar",
+				"menulist",
 				"meta[itemprop]",
 				"meter",
 				"nav",
@@ -47415,8 +47634,10 @@
 				"template",
 				"textarea",
 				"time",
+				"toolbar",
 				"u",
 				"ul",
+				"usermedia",
 				"var",
 				"video",
 				"wbr",
@@ -47435,6 +47656,7 @@
 				"bdo",
 				"br",
 				"button",
+				"camera",
 				"canvas",
 				"cite",
 				"code",
@@ -47444,11 +47666,14 @@
 				"dfn",
 				"em",
 				"embed",
+				"fencedframe",
+				"geolocation",
 				"i",
 				"iframe",
 				"img",
 				"input",
 				"ins",
+				"install",
 				"kbd",
 				"label",
 				"link[itemprop]",
@@ -47462,6 +47687,8 @@
 				"link[rel=stylesheet]",
 				"map",
 				"mark",
+				"microphone",
+				"model",
 				"mml|math",
 				"meta[itemprop]",
 				"meter",
@@ -47476,6 +47703,7 @@
 				"samp",
 				"script",
 				"select",
+				"selectedcontent",
 				"slot",
 				"small",
 				"span",
@@ -47487,6 +47715,7 @@
 				"textarea",
 				"time",
 				"u",
+				"usermedia",
 				"var",
 				"video",
 				"wbr",
@@ -47497,9 +47726,11 @@
 				"audio",
 				"canvas",
 				"embed",
+				"fencedframe",
 				"iframe",
 				"img",
 				"mml|math",
+				"model",
 				"object",
 				"picture",
 				"svg|svg",
@@ -47509,15 +47740,24 @@
 				"a[href]",
 				"audio[controls]",
 				"button",
+				"camera",
 				"details",
 				"embed",
+				"fencedframe",
+				"geolocation",
 				"iframe",
 				"img[controls]",
 				"img[usemap]",
 				"input:not([type='hidden' i])",
+				"install",
 				"label",
+				"menubar",
+				"menulist",
+				"microphone",
+				"model[stagemode='orbit' i]",
 				"select",
 				"textarea",
+				"usermedia",
 				"video[controls]"
 			],
 			"#palpable": [
@@ -47532,6 +47772,7 @@
 				"bdo",
 				"blockquote",
 				"button",
+				"camera",
 				"canvas",
 				"cite",
 				"code",
@@ -47543,10 +47784,12 @@
 				"dl:has(>:is(dt+dd))",
 				"em",
 				"embed",
+				"fencedframe",
 				"fieldset",
 				"figure",
 				"footer",
 				"form",
+				"geolocation",
 				"h1",
 				"h2",
 				"h3",
@@ -47560,13 +47803,21 @@
 				"img",
 				"input:not([type='hidden' i])",
 				"ins",
+				"install",
 				"kbd",
 				"label",
 				"main",
 				"map",
 				"mark",
+				"microphone",
+				"model",
 				"mml|math",
 				"menu:has(>li)",
+				"menubar:has(menuitem, menuitemcheckbox, menuitemradio)",
+				"menulist:has(menuitem, menuitemcheckbox, menuitemradio)",
+				"menuitem",
+				"menuitemcheckbox",
+				"menuitemradio",
 				"meter",
 				"nav",
 				"object",
@@ -47587,13 +47838,16 @@
 				"span",
 				"strong",
 				"sub",
+				"submenu",
 				"sup ",
 				"svg",
 				"table",
 				"textarea",
 				"time",
+				"toolbar",
 				"u",
 				"ul:has(>li)",
+				"usermedia",
 				"var",
 				"video",
 				"#custom",
@@ -47732,6 +47986,7 @@
 			],
 			"#SVGTextContentChild": ["svg|altGlyph", "svg|textPath", "svg|tref", "svg|tspan"],
 			"#MathMLPresentation": [
+				"mml|a",
 				"mml|merror",
 				"mml|mfrac",
 				"mml|mi",
@@ -47876,6 +48131,12 @@
 				},
 				"urn": {
 					"obsolete": true
+				},
+				"windowfeatures": {
+					"type": "Any",
+					"condition": "[href]",
+					"ineffective": "[target='_self' i], [target='_parent' i], [target='_top' i]",
+					"experimental": true
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-a-element"
@@ -48046,6 +48307,12 @@
 				},
 				"type": {
 					"obsolete": true
+				},
+				"windowfeatures": {
+					"type": "Any",
+					"condition": "[href]",
+					"ineffective": "[target='_self' i], [target='_parent' i], [target='_top' i]",
+					"experimental": true
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/image-maps.html#the-area-element"
@@ -48210,7 +48477,7 @@
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
 				"#HTMLGlobalAttrs": true,
-				"#HTMLLinkAndFetchingAttrs": ["href", "target"]
+				"#HTMLLinkAndFetchingAttrs": ["href"]
 			},
 			"attributes": {
 				"href": {
@@ -48218,6 +48485,7 @@
 					"requiredEither": ["target"]
 				},
 				"target": {
+					"type": "NavigableTargetNameOrKeyword",
 					"requiredEither": ["href"]
 				}
 			},
@@ -48545,7 +48813,23 @@
 			"contentModel": {
 				"contents": [
 					{
-						"oneOrMore": ":model(phrasing):not(:model(interactive), :has(:model(interactive)))"
+						"oneOrMore": ":model(phrasing):not(selectedcontent, :model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+					}
+				],
+				"conditional": [
+					{
+						"condition": "select > :scope:first-child",
+						"contents": [
+							{
+								"zeroOrMore": ":model(phrasing):not(selectedcontent, :model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+							},
+							{
+								"optional": "selectedcontent"
+							},
+							{
+								"zeroOrMore": ":model(phrasing):not(selectedcontent, :model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+							}
+						]
 					}
 				]
 			},
@@ -48568,6 +48852,11 @@
 					"treeitem"
 				],
 				"conditions": {
+					"select > button:first-child": {
+						"implicitRole": false,
+						"permittedRoles": false,
+						"properties": false
+					},
 					"[popovertarget]": {
 						"properties": {
 							"global": true,
@@ -48584,7 +48873,7 @@
 							]
 						}
 					},
-					"[commandfor]": {
+					"[commandfor]:is([command='toggle-popover' i], [command='show-popover' i], [command='hide-popover' i])": {
 						"properties": {
 							"global": true,
 							"role": true,
@@ -48632,6 +48921,7 @@
 			},
 			"attributes": {
 				"command": {
+					"experimentalValues": ["toggle-overscroll", "show-overscroll", "hide-overscroll"],
 					"type": [
 						{
 							"enum": [
@@ -48640,7 +48930,10 @@
 								"hide-popover",
 								"close",
 								"request-close",
-								"show-modal"
+								"show-modal",
+								"toggle-overscroll",
+								"show-overscroll",
+								"hide-overscroll"
 							],
 							"invalidValueDefault": "unknown",
 							"missingValueDefault": "unknown"
@@ -48660,6 +48953,12 @@
 				"datasrc": {
 					"obsolete": true
 				},
+				"hint": {
+					"type": {
+						"enum": ["destructive"]
+					},
+					"experimental": true
+				},
 				"interestfor": {
 					"type": "DOMID",
 					"nonStandard": true,
@@ -48676,11 +48975,19 @@
 						"missingValueDefault": "toggle"
 					}
 				},
+				"priority": {
+					"type": {
+						"enum": ["higher", "normal", "lower"],
+						"missingValueDefault": "normal",
+						"provisionalDefaults": true
+					},
+					"experimental": true
+				},
 				"type": {
 					"type": {
 						"enum": ["submit", "reset", "button"],
-						"invalidValueDefault": "submit",
-						"missingValueDefault": "submit"
+						"invalidValueDefault": "auto",
+						"missingValueDefault": "auto"
 					}
 				},
 				"value": {
@@ -48690,11 +48997,47 @@
 			"cite": "https://html.spec.whatwg.org/multipage/form-elements.html#the-button-element"
 		},
 		{
+			"name": "camera",
+			"contentModel": {
+				"contents": [
+					{
+						"transparent": "*"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": true
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"ontrack": {
+					"type": "FunctionBody"
+				}
+			},
+			"cite": "https://w3c.github.io/mediacapture-extensions/#the-camera-html-element",
+			"experimental": true
+		},
+		{
 			"name": "canvas",
 			"contentModel": {
 				"contents": [
 					{
 						"transparent": ":not(:model(interactive):not(a, img[usemap], button, input:is([type='checkbox' i], [type='radio' i], [type='submit' i], [type='reset' i], [type='button' i], [type='image' i]), select:is([multiple], :display-size(> 1))), :has(:model(interactive):not(a, img[usemap], button, input:is([type='checkbox' i], [type='radio' i], [type='submit' i], [type='reset' i], [type='button' i], [type='image' i]), select:is([multiple], :display-size(> 1)))))"
+					}
+				],
+				"conditional": [
+					{
+						"condition": "[content='drawable' i]",
+						"contents": [
+							{
+								"transparent": "*"
+							}
+						]
 					}
 				]
 			},
@@ -48710,6 +49053,12 @@
 			},
 			"attributes": {
 				"content": {
+					"type": {
+						"enum": ["fallback", "drawable"],
+						"invalidValueDefault": "fallback",
+						"missingValueDefault": "fallback",
+						"provisionalDefaults": true
+					},
 					"nonStandard": true,
 					"experimental": true
 				},
@@ -48719,6 +49068,14 @@
 				"moz-opaque": {
 					"nonStandard": true,
 					"deprecated": true
+				},
+				"onelementgeometryupdate": {
+					"type": "FunctionBody",
+					"experimental": true
+				},
+				"onpaint": {
+					"type": "FunctionBody",
+					"experimental": true
 				},
 				"width": {
 					"defaultValue": "300"
@@ -49192,6 +49549,22 @@
 								"zeroOrMore": ["dd", ":model(script-supporting)"]
 							}
 						]
+					},
+					{
+						"condition": ":is(select, optgroup, option) div",
+						"contents": [
+							{
+								"transparent": "*"
+							}
+						]
+					},
+					{
+						"condition": ":is(menubar, menulist, menuitem, menuitemcheckbox, menuitemradio) div",
+						"contents": [
+							{
+								"transparent": "*"
+							}
+						]
 					}
 				]
 			},
@@ -49376,6 +49749,61 @@
 			"cite": "https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-embed-element"
 		},
 		{
+			"name": "fencedframe",
+			"contentModel": {
+				"contents": false
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": true
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLEmbededAndMediaContentAttrs": ["height", "width"],
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"allow": {
+					"type": "SerializedPermissionsPolicy",
+					"deprecated": true
+				},
+				"height": {
+					"deprecated": true
+				},
+				"sandbox": {
+					"type": {
+						"token": {
+							"enum": [
+								"allow-downloads",
+								"allow-forms",
+								"allow-modals",
+								"allow-orientation-lock",
+								"allow-pointer-lock",
+								"allow-popups",
+								"allow-popups-to-escape-sandbox",
+								"allow-presentation",
+								"allow-same-origin",
+								"allow-scripts",
+								"allow-top-navigation",
+								"allow-top-navigation-by-user-activation",
+								"allow-top-navigation-to-custom-protocols"
+							]
+						},
+						"caseInsensitive": true,
+						"unique": true,
+						"separator": "space"
+					}
+				},
+				"width": {
+					"deprecated": true
+				}
+			},
+			"cite": "https://wicg.github.io/fenced-frame/#the-fencedframe-element",
+			"nonStandard": true,
+			"deprecated": true
+		},
+		{
 			"name": "fieldset",
 			"contentModel": {
 				"contents": [
@@ -49384,6 +49812,19 @@
 					},
 					{
 						"oneOrMore": ":model(flow)"
+					}
+				],
+				"conditional": [
+					{
+						"condition": ":is(menubar, menulist) fieldset",
+						"contents": [
+							{
+								"optional": "legend"
+							},
+							{
+								"transparent": ":not(fieldset, :has(fieldset))"
+							}
+						]
 					}
 				]
 			},
@@ -49606,6 +50047,10 @@
 				},
 				"target": {
 					"type": "NavigableTargetNameOrKeyword"
+				},
+				"windowfeatures": {
+					"type": "Any",
+					"experimental": true
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/forms.html#the-form-element"
@@ -49683,6 +50128,50 @@
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features"
+		},
+		{
+			"name": "geolocation",
+			"contentModel": {
+				"contents": [
+					{
+						"oneOrMore": ":model(flow)"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": true
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"autolocate": {
+					"type": "Boolean",
+					"experimental": true
+				},
+				"onlocation": {
+					"type": "FunctionBody"
+				},
+				"onpromptaction": {
+					"type": "FunctionBody"
+				},
+				"onpromptdismiss": {
+					"type": "FunctionBody"
+				},
+				"onvalidationstatuschange": {
+					"type": "FunctionBody"
+				},
+				"watch": {
+					"type": "Boolean",
+					"experimental": true
+				}
+			},
+			"cite": "https://wicg.github.io/PEPC/geolocation-element.html#geolocation-element",
+			"nonStandard": true,
+			"experimental": true
 		},
 		{
 			"name": "h1",
@@ -50102,6 +50591,10 @@
 					"nonStandard": true,
 					"deprecated": true
 				},
+				"connectionallowlist": {
+					"type": "ConnectionAllowlist",
+					"nonStandard": true
+				},
 				"credentialless": {
 					"experimental": true,
 					"nonStandard": true
@@ -50110,8 +50603,8 @@
 					"nonStandard": true
 				},
 				"csp": {
-					"experimental": true,
-					"nonStandard": true
+					"type": "RequiredCSP",
+					"experimental": true
 				},
 				"datafld": {
 					"obsolete": true
@@ -50148,6 +50641,7 @@
 					"type": {
 						"token": {
 							"enum": [
+								"allow-downloads",
 								"allow-forms",
 								"allow-modals",
 								"allow-orientation-lock",
@@ -50159,13 +50653,22 @@
 								"allow-scripts",
 								"allow-top-navigation",
 								"allow-top-navigation-by-user-activation",
-								"allow-downloads",
-								"allow-custom-protocols-navigation"
+								"allow-top-navigation-to-custom-protocols"
 							]
 						},
 						"caseInsensitive": true,
-						"ordered": true,
+						"ordered": false,
 						"unique": true,
+						"conflicts": [
+							{
+								"keyword": "allow-top-navigation-by-user-activation",
+								"with": ["allow-top-navigation"]
+							},
+							{
+								"keyword": "allow-top-navigation-to-custom-protocols",
+								"with": ["allow-top-navigation", "allow-popups"]
+							}
+						],
 						"separator": "space"
 					}
 				},
@@ -51067,6 +51570,11 @@
 				"datasrc": {
 					"obsolete": true
 				},
+				"defaultindeterminate": {
+					"type": "Boolean",
+					"condition": "[type='checkbox' i]",
+					"experimental": true
+				},
 				"dirname": {
 					"condition": [
 						":not([type])",
@@ -51483,6 +51991,60 @@
 			"cite": "https://html.spec.whatwg.org/multipage/edits.html#the-ins-element"
 		},
 		{
+			"name": "install",
+			"contentModel": {
+				"contents": [
+					{
+						"oneOrMore": ":model(phrasing)"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": "button",
+				"permittedRoles": [
+					"checkbox",
+					"combobox",
+					"gridcell",
+					"link",
+					"menuitem",
+					"menuitemcheckbox",
+					"menuitemradio",
+					"option",
+					"radio",
+					"separator",
+					"slider",
+					"switch",
+					"tab",
+					"treeitem"
+				]
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"manifest": {
+					"type": "NonEmptyURL",
+					"experimental": true
+				},
+				"manifestid": {
+					"type": "NonEmptyURL",
+					"condition": "[manifest]",
+					"experimental": true
+				},
+				"oninstallresult": {
+					"type": "FunctionBody"
+				},
+				"onvalidationstatuschange": {
+					"type": "FunctionBody"
+				}
+			},
+			"cite": "https://wicg.github.io/install-element/#install-element",
+			"nonStandard": true,
+			"experimental": true
+		},
+		{
 			"name": "isindex",
 			"contentModel": {
 				"contents": true
@@ -51581,6 +52143,24 @@
 				"contents": [
 					{
 						"zeroOrMore": [":model(phrasing)", ":model(heading)"]
+					}
+				],
+				"conditional": [
+					{
+						"condition": "optgroup > legend",
+						"contents": [
+							{
+								"zeroOrMore": ":model(phrasing):not(:model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+							}
+						]
+					},
+					{
+						"condition": ":is(menubar, menulist) fieldset > legend",
+						"contents": [
+							{
+								"zeroOrMore": ":model(phrasing):not(:model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+							}
+						]
 					}
 				]
 			},
@@ -51727,17 +52307,25 @@
 				},
 				"href": {
 					"type": "NonEmptyURL",
-					"requiredEither": ["imagesrcset"]
+					"requiredEither": ["imagesrcset", "hreftemplate", "import"]
+				},
+				"hreftemplate": {
+					"type": "NoEmptyAny",
+					"condition": "[rel~='messages' i]:not([href])",
+					"experimental": true
 				},
 				"imagesizes": {
-					"type": "SourceSizeList",
-					"condition": "[imagesrcset][rel~='preload' i][as='image' i]",
-					"required": "[imagesrcset]"
+					"type": "SourceSizeListWithoutAuto",
+					"condition": "[imagesrcset][rel~='preload' i][as='image' i]"
 				},
 				"imagesrcset": {
 					"type": "Srcset",
-					"condition": "[imagesizes][rel~='preload' i][as='image' i]",
-					"required": "[imagesizes]"
+					"condition": "[rel~='preload' i][as='image' i]"
+				},
+				"import": {
+					"type": "Any",
+					"condition": "[rel~='stylesheet' i]",
+					"experimental": true
 				},
 				"integrity": {
 					"condition": ["[rel~='stylesheet' i]", "[rel~='preload' i]", "[rel~='modulepreload' i]"]
@@ -51745,12 +52333,31 @@
 				"itemprop": {
 					"requiredEither": ["rel"]
 				},
+				"langavailable": {
+					"type": {
+						"token": "BCP47",
+						"separator": "space",
+						"unique": true,
+						"caseInsensitive": true
+					},
+					"condition": "[rel~='messages' i]",
+					"experimental": true
+				},
+				"langfallback": {
+					"type": "BCP47",
+					"condition": "[rel~='messages' i]",
+					"experimental": true
+				},
 				"methods": {
 					"obsolete": true
 				},
+				"referrerpolicy": {
+					"condition": ["[href]", "[import][rel~='stylesheet' i]"]
+				},
 				"rel": {
 					"type": "LinkTypeForLinkElement",
-					"requiredEither": ["itemprop"]
+					"requiredEither": ["itemprop"],
+					"experimentalTokens": ["messages"]
 				},
 				"rev": {
 					"obsolete": true
@@ -51998,22 +52605,198 @@
 			"cite": "https://html.spec.whatwg.org/multipage/grouping-content.html#the-menu-element"
 		},
 		{
-			"name": "menuitem",
+			"name": "menubar",
 			"contentModel": {
-				"contents": true
+				"contents": [
+					{
+						"zeroOrMore": ["div", "fieldset", "menuitem", "menuitemcheckbox", "menuitemradio", "submenu"]
+					}
+				]
 			},
 			"aria": {
+				"implicitRole": "menubar",
 				"permittedRoles": true,
-				"implicitRole": false
+				"properties": {
+					"global": true,
+					"role": "menubar"
+				}
 			},
-			"obsolete": true,
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
 				"#HTMLGlobalAttrs": true
 			},
 			"attributes": {},
-			"cite": "https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features"
+			"cite": "https://whatpr.org/html/12011/interactive-elements.html#the-menubar-element",
+			"experimental": true
+		},
+		{
+			"name": "menuitem",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": [
+							"div:not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))",
+							":model(phrasing):not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))"
+						]
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": "menuitem",
+				"permittedRoles": true,
+				"properties": {
+					"global": true,
+					"role": "menuitem"
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"command": {
+					"condition": ":not(submenu > :scope)",
+					"type": [
+						{
+							"enum": [
+								"toggle-popover",
+								"show-popover",
+								"hide-popover",
+								"close",
+								"request-close",
+								"show-modal"
+							],
+							"invalidValueDefault": "unknown",
+							"missingValueDefault": "unknown"
+						},
+						"ValidCustomCommand"
+					],
+					"experimental": true
+				},
+				"commandfor": {
+					"condition": ":not(submenu > :scope)",
+					"type": "DOMID",
+					"experimental": true
+				},
+				"disabled": {
+					"type": "Boolean",
+					"experimental": true
+				}
+			},
+			"cite": "https://whatpr.org/html/12011/interactive-elements.html#the-menuitem-element",
+			"experimental": true
+		},
+		{
+			"name": "menuitemcheckbox",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": [
+							"div:not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))",
+							":model(phrasing):not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))"
+						]
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": "menuitemcheckbox",
+				"permittedRoles": true,
+				"properties": {
+					"global": true,
+					"role": "menuitemcheckbox"
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"defaultchecked": {
+					"type": "Boolean",
+					"experimental": true
+				},
+				"disabled": {
+					"type": "Boolean",
+					"experimental": true
+				}
+			},
+			"cite": "https://whatpr.org/html/12011/interactive-elements.html#the-menuitemcheckbox-element",
+			"experimental": true
+		},
+		{
+			"name": "menuitemradio",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": [
+							"div:not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))",
+							":model(phrasing):not(datalist, object, :model(interactive), [tabindex], :has(datalist, object, :model(interactive), [tabindex]))"
+						]
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": "menuitemradio",
+				"permittedRoles": true,
+				"properties": {
+					"global": true,
+					"role": "menuitemradio"
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"defaultchecked": {
+					"type": "Boolean",
+					"experimental": true
+				},
+				"disabled": {
+					"type": "Boolean",
+					"experimental": true
+				}
+			},
+			"cite": "https://whatpr.org/html/12011/interactive-elements.html#the-menuitemradio-element",
+			"experimental": true
+		},
+		{
+			"name": "menulist",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": [
+							"div",
+							"fieldset",
+							"hr",
+							"menuitem",
+							"menuitemcheckbox",
+							"menuitemradio",
+							"submenu"
+						]
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": "menu",
+				"permittedRoles": true,
+				"properties": {
+					"global": true,
+					"role": "menu"
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {},
+			"cite": "https://whatpr.org/html/12011/interactive-elements.html#the-menulist-element",
+			"experimental": true
 		},
 		{
 			"name": "meta",
@@ -52166,6 +52949,109 @@
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/form-elements.html#the-meter-element"
+		},
+		{
+			"name": "microphone",
+			"contentModel": {
+				"contents": [
+					{
+						"transparent": "*"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": true
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"ontrack": {
+					"type": "FunctionBody"
+				}
+			},
+			"cite": "https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element",
+			"experimental": true
+		},
+		{
+			"name": "model",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": ["source", ":model(script-supporting)"]
+					},
+					{
+						"transparent": "*"
+					}
+				],
+				"conditional": [
+					{
+						"condition": "[src]",
+						"contents": [
+							{
+								"transparent": "*"
+							}
+						]
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": true
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true,
+				"#HTMLLinkAndFetchingAttrs": ["crossorigin"]
+			},
+			"attributes": {
+				"autoplay": {
+					"type": "Boolean",
+					"experimental": true
+				},
+				"crossorigin": {
+					"experimental": true
+				},
+				"height": {
+					"type": "Uint",
+					"experimental": true
+				},
+				"loop": {
+					"type": "Boolean",
+					"experimental": true
+				},
+				"poster": {
+					"type": "NonEmptyURL",
+					"experimental": true
+				},
+				"src": {
+					"type": "NonEmptyURL",
+					"experimental": true
+				},
+				"stagemode": {
+					"type": {
+						"enum": ["none", "orbit"],
+						"missingValueDefault": "none",
+						"invalidValueDefault": "none"
+					},
+					"experimental": true
+				},
+				"surfacecolor": {
+					"type": "<color>",
+					"experimental": true
+				},
+				"width": {
+					"type": "Uint",
+					"experimental": true
+				}
+			},
+			"cite": "https://immersive-web.github.io/model-element/#the-model-element",
+			"nonStandard": true,
+			"experimental": true
 		},
 		{
 			"name": "multicol",
@@ -52460,7 +53346,10 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": "option"
+						"optional": "legend"
+					},
+					{
+						"zeroOrMore": ["option", "noscript", "div", "#script-supporting"]
 					}
 				]
 			},
@@ -52481,7 +53370,7 @@
 			"attributes": {
 				"label": {
 					"type": "NoEmptyAny",
-					"required": true
+					"required": ":not(:has(> legend))"
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/form-elements.html#the-optgroup-element"
@@ -52491,7 +53380,11 @@
 			"contentModel": {
 				"contents": [
 					{
-						"require": "#nonEmptyText"
+						"zeroOrMore": [
+							"#text",
+							"div",
+							":model(phrasing):not(selectedcontent, :model(interactive), :has(:model(interactive), datalist, object, [tabindex]))"
+						]
 					}
 				],
 				"conditional": [
@@ -52500,7 +53393,7 @@
 						"contents": false
 					},
 					{
-						"condition": "label",
+						"condition": "[label]:not([value])",
 						"contents": [
 							{
 								"optional": "#text"
@@ -52729,6 +53622,48 @@
 			},
 			"attributes": {},
 			"cite": "https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features"
+		},
+		{
+			"name": "poster",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": ":model(script-supporting)"
+					},
+					{
+						"choice": [
+							[
+								{
+									"require": "img"
+								}
+							],
+							[
+								{
+									"require": "picture"
+								}
+							]
+						]
+					},
+					{
+						"zeroOrMore": ":model(script-supporting)"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": true,
+				"properties": {
+					"global": true
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {},
+			"cite": "https://whatpr.org/html/12585/media.html#the-poster-element",
+			"experimental": true
 		},
 		{
 			"name": "pre",
@@ -53119,11 +54054,12 @@
 					"type": [
 						"MIMEType",
 						{
-							"enum": ["", "module", "importmap", "speculationrules"],
+							"enum": ["", "module", "importmap", "speculationrules", "messages"],
 							"caseInsensitive": true
 						}
 					],
-					"deprecatedWhen": ":is([type=''], [type='application/ecmascript' i], [type='application/javascript' i], [type='application/x-ecmascript' i], [type='application/x-javascript' i], [type='text/ecmascript' i], [type='text/javascript' i], [type='text/javascript1.0' i], [type='text/javascript1.1' i], [type='text/javascript1.2' i], [type='text/javascript1.3' i], [type='text/javascript1.4' i], [type='text/javascript1.5' i], [type='text/jscript' i], [type='text/livescript' i], [type='text/x-ecmascript' i], [type='text/x-javascript' i])"
+					"deprecatedWhen": ":is([type=''], [type='application/ecmascript' i], [type='application/javascript' i], [type='application/x-ecmascript' i], [type='application/x-javascript' i], [type='text/ecmascript' i], [type='text/javascript' i], [type='text/javascript1.0' i], [type='text/javascript1.1' i], [type='text/javascript1.2' i], [type='text/javascript1.3' i], [type='text/javascript1.4' i], [type='text/javascript1.5' i], [type='text/jscript' i], [type='text/livescript' i], [type='text/x-ecmascript' i], [type='text/x-javascript' i])",
+					"experimentalValues": ["messages"]
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/scripting.html#the-script-element"
@@ -53224,7 +54160,20 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": ["option", "optgroup", "hr", "#script-supporting"]
+						"zeroOrMore": ["option", "optgroup", "hr", "noscript", "div", "#script-supporting"]
+					}
+				],
+				"conditional": [
+					{
+						"condition": ":not([multiple]):display-size(<= 1)",
+						"contents": [
+							{
+								"optional": "button"
+							},
+							{
+								"zeroOrMore": ["option", "optgroup", "hr", "noscript", "div", "#script-supporting"]
+							}
+						]
 					}
 				]
 			},
@@ -53316,6 +54265,31 @@
 			"cite": "https://html.spec.whatwg.org/multipage/form-elements.html#the-select-element"
 		},
 		{
+			"name": "selectedcontent",
+			"contentModel": {
+				"contents": false
+			},
+			"aria": {
+				"implicitRole": "generic",
+				"permittedRoles": true,
+				"namingProhibited": true,
+				"conditions": {
+					"select selectedcontent": {
+						"implicitRole": false,
+						"permittedRoles": false,
+						"properties": false
+					}
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {},
+			"cite": "https://html.spec.whatwg.org/multipage/form-elements.html#the-selectedcontent-element"
+		},
+		{
 			"name": "slot",
 			"contentModel": {
 				"contents": [
@@ -53394,8 +54368,8 @@
 				},
 				"src": {
 					"type": "NonEmptyURL",
-					"required": ":is(video, audio) > source",
-					"condition": ":is(video, audio) > source"
+					"required": ":is(video, audio, model) > source",
+					"condition": ":is(video, audio, model) > source"
 				},
 				"srcset": {
 					"required": "picture > source",
@@ -53434,6 +54408,16 @@
 				"contents": [
 					{
 						"oneOrMore": ":model(phrasing)"
+					}
+				],
+				"conditional": [
+					{
+						"condition": ":is(menuitem, menuitemcheckbox, menuitemradio) span",
+						"contents": [
+							{
+								"transparent": ":not(div, :has(div))"
+							}
+						]
 					}
 				]
 			},
@@ -53572,6 +54556,43 @@
 			},
 			"attributes": {},
 			"cite": "https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-sub-and-sup-elements"
+		},
+		{
+			"name": "submenu",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": ":model(script-supporting)"
+					},
+					{
+						"require": "menuitem"
+					},
+					{
+						"zeroOrMore": ":model(script-supporting)"
+					},
+					{
+						"require": "menulist"
+					},
+					{
+						"zeroOrMore": ":model(script-supporting)"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": "generic",
+				"permittedRoles": true,
+				"properties": {
+					"global": true
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {},
+			"cite": "https://whatpr.org/html/12011/interactive-elements.html#the-submenu-element",
+			"experimental": true
 		},
 		{
 			"name": "summary",
@@ -53887,21 +54908,62 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true
+				"#HTMLGlobalAttrs": true,
+				"#HTMLLinkAndFetchingAttrs": ["crossorigin", "referrerpolicy", "integrity", "fetchpriority"]
 			},
 			"attributes": {
+				"crossorigin": {
+					"type": {
+						"enum": ["", "anonymous", "use-credentials"],
+						"invalidValueDefault": "anonymous",
+						"missingValueDefault": "anonymous",
+						"provisionalDefaults": true,
+						"sameStates": {
+							"anonymous": [""]
+						}
+					},
+					"condition": "[src]",
+					"ineffective": ":not([for])",
+					"experimental": true
+				},
+				"fetchpriority": {
+					"condition": "[src]",
+					"ineffective": ":not([for])",
+					"experimental": true
+				},
 				"for": {
 					"type": "Any",
 					"experimental": true
 				},
+				"integrity": {
+					"condition": "[src]",
+					"ineffective": ":not([for])",
+					"experimental": true
+				},
+				"referrerpolicy": {
+					"condition": "[src]",
+					"ineffective": ":not([for])",
+					"experimental": true
+				},
+				"sanitizer": {
+					"type": {
+						"enum": ["unsafe"]
+					},
+					"condition": "[src]",
+					"ineffective": ":not([for])",
+					"experimental": true
+				},
 				"shadowrootclonable": {
-					"type": "Boolean"
+					"type": "Boolean",
+					"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])"
 				},
 				"shadowrootcustomelementregistry": {
-					"type": "Boolean"
+					"type": "Boolean",
+					"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])"
 				},
 				"shadowrootdelegatesfocus": {
-					"type": "Boolean"
+					"type": "Boolean",
+					"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])"
 				},
 				"shadowrootmode": {
 					"type": {
@@ -53912,11 +54974,13 @@
 				},
 				"shadowrootreferencetarget": {
 					"type": "DOMID",
+					"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])",
 					"nonStandard": true,
 					"experimental": true
 				},
 				"shadowrootserializable": {
-					"type": "Boolean"
+					"type": "Boolean",
+					"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])"
 				},
 				"shadowrootslotassignment": {
 					"type": {
@@ -53924,6 +54988,13 @@
 						"missingValueDefault": "named",
 						"invalidValueDefault": "named"
 					},
+					"ineffective": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])",
+					"experimental": true
+				},
+				"src": {
+					"type": "NonEmptyURL",
+					"condition": ":not([shadowrootmode='open' i]):not([shadowrootmode='closed' i])",
+					"ineffective": ":not([for])",
 					"experimental": true
 				}
 			},
@@ -54193,8 +55264,82 @@
 				"#HTMLGlobalAttrs": true
 			},
 			"attributes": {
+				"calendar": {
+					"type": "Any",
+					"ineffective": ":not([format])",
+					"experimental": true
+				},
+				"datefields": {
+					"type": {
+						"enum": [
+							"weekday",
+							"day-weekday",
+							"month-day",
+							"month-day-weekday",
+							"year-month",
+							"year-month-day",
+							"year-month-day-weekday"
+						],
+						"missingValueDefault": "year-month-day",
+						"provisionalDefaults": true
+					},
+					"ineffective": [":not([format])", "[format='time' i]"],
+					"experimental": true
+				},
+				"datelength": {
+					"type": {
+						"enum": ["long", "medium", "short"],
+						"missingValueDefault": "long",
+						"provisionalDefaults": true
+					},
+					"ineffective": [":not([format])", "[format='time' i]"],
+					"experimental": true
+				},
 				"datetime": {
-					"type": "DateTime"
+					"type": [
+						{
+							"condition": "[format]",
+							"type": "Any"
+						},
+						{
+							"condition": ":not([format])",
+							"type": "DateTime"
+						}
+					]
+				},
+				"format": {
+					"type": {
+						"enum": ["date", "time", "datetime", "date time"]
+					},
+					"experimental": true
+				},
+				"hour12": {
+					"type": "Any",
+					"ineffective": ":not([format])",
+					"experimental": true
+				},
+				"timeprecision": {
+					"type": {
+						"enum": ["hour", "minute", "second"],
+						"missingValueDefault": "second",
+						"provisionalDefaults": true
+					},
+					"ineffective": [":not([format])", "[format='date' i]"],
+					"experimental": true
+				},
+				"timezone": {
+					"type": "Any",
+					"ineffective": ":not([format])",
+					"experimental": true
+				},
+				"timezonestyle": {
+					"type": {
+						"enum": ["long", "short", ""],
+						"missingValueDefault": "",
+						"provisionalDefaults": true
+					},
+					"ineffective": ":not([format])",
+					"experimental": true
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-time-element"
@@ -54220,6 +55365,40 @@
 			},
 			"attributes": {},
 			"cite": "https://html.spec.whatwg.org/multipage/semantics.html#the-title-element"
+		},
+		{
+			"name": "toolbar",
+			"contentModel": {
+				"contents": [
+					{
+						"optional": "legend"
+					},
+					{
+						"oneOrMore": ":model(flow)"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": "toolbar",
+				"permittedRoles": true,
+				"properties": {
+					"global": true,
+					"role": "toolbar"
+				}
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"disabled": {
+					"type": "Boolean",
+					"experimental": true
+				}
+			},
+			"cite": "https://open-ui.org/components/toolbar.explainer/#new-toolbar-element",
+			"experimental": true
 		},
 		{
 			"name": "tr",
@@ -54292,7 +55471,7 @@
 				"kind": {
 					"type": {
 						"enum": ["subtitles", "captions", "descriptions", "chapters", "metadata"],
-						"missingValueDefault": "metadata",
+						"missingValueDefault": "subtitles",
 						"invalidValueDefault": "metadata"
 					}
 				},
@@ -54411,6 +55590,32 @@
 			"cite": "https://html.spec.whatwg.org/multipage/grouping-content.html#the-ul-element"
 		},
 		{
+			"name": "usermedia",
+			"contentModel": {
+				"contents": [
+					{
+						"transparent": "*"
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": true
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLGlobalAttrs": true
+			},
+			"attributes": {
+				"onstream": {
+					"type": "FunctionBody"
+				}
+			},
+			"cite": "https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element",
+			"experimental": true
+		},
+		{
 			"name": "var",
 			"contentModel": {
 				"contents": [
@@ -54443,6 +55648,9 @@
 						"zeroOrMore": "track"
 					},
 					{
+						"optional": "poster"
+					},
+					{
 						"transparent": ":not(audio, video, :has(audio, video))"
 					}
 				],
@@ -54452,6 +55660,9 @@
 						"contents": [
 							{
 								"zeroOrMore": "track"
+							},
+							{
+								"optional": "poster"
 							},
 							{
 								"transparent": ":not(audio, video, :has(audio, video))"
@@ -54556,6 +55767,53 @@
 			"cite": "https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features"
 		},
 		{
+			"name": "mml:a",
+			"namespace": "http://www.w3.org/1998/Math/MathML",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": [
+							":model(MathMLPresentation)",
+							"mml|semantics",
+							"mml|annotation",
+							"mml|annotation-xml",
+							"mml|mtr",
+							"mml|mtd",
+							"mml|mprescripts",
+							"#text"
+						]
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": true
+			},
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#HTMLLinkAndFetchingAttrs": [
+					"href",
+					"target",
+					"download",
+					"ping",
+					"rel",
+					"hreflang",
+					"type",
+					"referrerpolicy"
+				],
+				"#MathMLGlobalAttrs": true
+			},
+			"attributes": {
+				"href": {
+					"type": "URL",
+					"nonStandard": false,
+					"deprecated": false
+				}
+			},
+			"cite": "https://w3c.github.io/mathml-core/#the-a-element"
+		},
+		{
 			"name": "mml:annotation",
 			"namespace": "http://www.w3.org/1998/Math/MathML",
 			"contentModel": {
@@ -54647,13 +55905,13 @@
 			"attributes": {
 				"actiontype": {
 					"type": "Any",
-					"nonStandard": true,
-					"deprecated": true
+					"deprecated": true,
+					"nonStandard": false
 				},
 				"selection": {
 					"type": "Any",
-					"nonStandard": true,
-					"deprecated": true
+					"deprecated": true,
+					"nonStandard": false
 				}
 			},
 			"cite": "https://w3c.github.io/mathml/#presm_maction",
@@ -55737,7 +56995,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#HTMLLinkAndFetchingAttrs": [
 					"href",
 					"target",
@@ -55757,6 +57014,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -55843,42 +57106,23 @@
 					"experimental": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/linking.html#AElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/linking.html#AElement"
 		},
 		{
-			"name": "svg:animate",
+			"name": "svg:altGlyph",
 			"namespace": "http://www.w3.org/2000/svg",
 			"contentModel": {
-				"contents": [
-					{
-						"zeroOrMore": [":model(SVGDescriptive)", "svg|script"]
-					}
-				]
+				"contents": true
 			},
 			"aria": {
-				"implicitRole": false,
-				"permittedRoles": false,
-				"properties": false
+				"permittedRoles": true,
+				"implicitRole": false
 			},
+			"obsolete": true,
 			"globalAttrs": {
+				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#SVGAnimationAdditionAttrs": ["additive", "accumulate"],
-				"#SVGAnimationAttributeTargetAttrs": ["attributeName"],
-				"#SVGAnimationEventAttrs": ["onbegin", "onend", "onrepeat"],
-				"#SVGAnimationTargetElementAttrs": ["href"],
-				"#SVGAnimationTimingAttrs": [
-					"begin",
-					"dur",
-					"end",
-					"min",
-					"max",
-					"restart",
-					"repeatCount",
-					"repeatDur",
-					"fill"
-				],
-				"#SVGAnimationValueAttrs": ["calcMode", "values", "keyTimes", "keySplines", "from", "to", "by"],
-				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
+				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage", "requiredFeatures"],
 				"#SVGCoreAttrs": [
 					"id",
 					"tabindex",
@@ -55889,6 +57133,11 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -55902,6 +57151,7 @@
 					"color",
 					"color-interpolation",
 					"color-interpolation-filters",
+					"color-profile",
 					"color-rendering",
 					"cursor",
 					"direction",
@@ -55962,6 +57212,239 @@
 					"white-space",
 					"word-spacing",
 					"writing-mode"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
+				]
+			},
+			"attributes": {
+				"dx": {
+					"type": "Any"
+				},
+				"dy": {
+					"type": "Any"
+				},
+				"externalResourcesRequired": {
+					"obsolete": true
+				},
+				"format": {
+					"type": "Any"
+				},
+				"glyphRef": {
+					"type": "Any"
+				},
+				"rotate": {
+					"type": "Any"
+				},
+				"x": {
+					"type": "Any"
+				},
+				"y": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/text.html#AltGlyphElement"
+		},
+		{
+			"name": "svg:altGlyphDef",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {},
+			"cite": "https://www.w3.org/TR/SVG11/text.html#AlternateGlyphDefinitions"
+		},
+		{
+			"name": "svg:altGlyphItem",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {},
+			"cite": "https://www.w3.org/TR/SVG11/text.html#AlternateGlyphDefinitions"
+		},
+		{
+			"name": "svg:animate",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": [
+					{
+						"zeroOrMore": [":model(SVGDescriptive)", "svg|script"]
+					}
+				]
+			},
+			"aria": {
+				"implicitRole": false,
+				"permittedRoles": false,
+				"properties": false
+			},
+			"globalAttrs": {
+				"#GlobalEventAttrs": true,
+				"#SVGAnimationAdditionAttrs": ["additive", "accumulate"],
+				"#SVGAnimationAttributeTargetAttrs": ["attributeName"],
+				"#SVGAnimationEventAttrs": ["onbegin", "onend", "onrepeat"],
+				"#SVGAnimationTargetElementAttrs": ["href"],
+				"#SVGAnimationTimingAttrs": [
+					"begin",
+					"dur",
+					"end",
+					"min",
+					"max",
+					"restart",
+					"repeatCount",
+					"repeatDur",
+					"fill"
+				],
+				"#SVGAnimationValueAttrs": ["calcMode", "values", "keyTimes", "keySplines", "from", "to", "by"],
+				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#SVGPresentationAttrs": [
+					"alignment-baseline",
+					"baseline-shift",
+					"clip",
+					"clip-path",
+					"clip-rule",
+					"color",
+					"color-interpolation",
+					"color-interpolation-filters",
+					"color-rendering",
+					"cursor",
+					"direction",
+					"display",
+					"dominant-baseline",
+					"enable-background",
+					"fill-opacity",
+					"fill-rule",
+					"filter",
+					"flood-color",
+					"flood-opacity",
+					"font",
+					"font-family",
+					"font-size",
+					"font-size-adjust",
+					"font-stretch",
+					"font-style",
+					"font-variant",
+					"font-weight",
+					"glyph-orientation-horizontal",
+					"glyph-orientation-vertical",
+					"image-rendering",
+					"isolation",
+					"kerning",
+					"letter-spacing",
+					"lighting-color",
+					"marker",
+					"marker-end",
+					"marker-mid",
+					"marker-start",
+					"mask",
+					"mask-type",
+					"opacity",
+					"overflow",
+					"paint-order",
+					"pointer-events",
+					"shape-rendering",
+					"stop-color",
+					"stop-opacity",
+					"stroke",
+					"stroke-dasharray",
+					"stroke-dashoffset",
+					"stroke-linecap",
+					"stroke-linejoin",
+					"stroke-miterlimit",
+					"stroke-opacity",
+					"stroke-width",
+					"text-anchor",
+					"text-decoration",
+					"text-overflow",
+					"text-rendering",
+					"transform",
+					"transform-origin",
+					"unicode-bidi",
+					"vector-effect",
+					"visibility",
+					"white-space",
+					"word-spacing",
+					"writing-mode"
 				]
 			},
 			"attributes": {
@@ -55969,7 +57452,147 @@
 					"obsolete": true
 				}
 			},
-			"cite": "https://svgwg.org/specs/animations/#AnimateElement"
+			"cite": "https://w3c.github.io/svgwg/specs/animations/#AnimateElement"
+		},
+		{
+			"name": "svg:animateColor",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGAnimationAdditionAttrs": ["additive", "accumulate"],
+				"#SVGAnimationAttributeTargetAttrs": ["attributeName"],
+				"#SVGAnimationEventAttrs": ["onbegin", "onend", "onrepeat"],
+				"#SVGAnimationTargetElementAttrs": ["href"],
+				"#SVGAnimationTimingAttrs": [
+					"begin",
+					"dur",
+					"end",
+					"min",
+					"max",
+					"restart",
+					"repeatCount",
+					"repeatDur",
+					"fill"
+				],
+				"#SVGAnimationValueAttrs": ["calcMode", "values", "keyTimes", "keySplines", "from", "to", "by"],
+				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage", "requiredFeatures"],
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#SVGPresentationAttrs": [
+					"alignment-baseline",
+					"baseline-shift",
+					"clip",
+					"clip-path",
+					"clip-rule",
+					"color",
+					"color-interpolation",
+					"color-interpolation-filters",
+					"color-profile",
+					"color-rendering",
+					"cursor",
+					"direction",
+					"display",
+					"dominant-baseline",
+					"enable-background",
+					"fill-opacity",
+					"fill-rule",
+					"filter",
+					"flood-color",
+					"flood-opacity",
+					"font",
+					"font-family",
+					"font-size",
+					"font-size-adjust",
+					"font-stretch",
+					"font-style",
+					"font-variant",
+					"font-weight",
+					"glyph-orientation-horizontal",
+					"glyph-orientation-vertical",
+					"image-rendering",
+					"isolation",
+					"kerning",
+					"letter-spacing",
+					"lighting-color",
+					"marker",
+					"marker-end",
+					"marker-mid",
+					"marker-start",
+					"mask",
+					"mask-type",
+					"opacity",
+					"overflow",
+					"paint-order",
+					"pointer-events",
+					"shape-rendering",
+					"stop-color",
+					"stop-opacity",
+					"stroke",
+					"stroke-dasharray",
+					"stroke-dashoffset",
+					"stroke-linecap",
+					"stroke-linejoin",
+					"stroke-miterlimit",
+					"stroke-opacity",
+					"stroke-width",
+					"text-anchor",
+					"text-decoration",
+					"text-overflow",
+					"text-rendering",
+					"transform",
+					"transform-origin",
+					"unicode-bidi",
+					"vector-effect",
+					"visibility",
+					"white-space",
+					"word-spacing",
+					"writing-mode"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
+				]
+			},
+			"attributes": {
+				"attributeType": {
+					"obsolete": true
+				},
+				"externalResourcesRequired": {
+					"obsolete": true
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/animate.html#AnimateColorElement"
 		},
 		{
 			"name": "svg:animateMotion",
@@ -56031,6 +57654,10 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -56051,7 +57678,7 @@
 					"type": "<rotate>"
 				}
 			},
-			"cite": "https://svgwg.org/specs/animations/#AnimateMotionElement"
+			"cite": "https://w3c.github.io/svgwg/specs/animations/#AnimateMotionElement"
 		},
 		{
 			"name": "svg:animateTransform",
@@ -56097,6 +57724,10 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -56110,7 +57741,7 @@
 					"defaultValue": "translate"
 				}
 			},
-			"cite": "https://svgwg.org/specs/animations/#AnimateTransformElement"
+			"cite": "https://w3c.github.io/svgwg/specs/animations/#AnimateTransformElement"
 		},
 		{
 			"name": "svg:circle",
@@ -56139,7 +57770,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -56149,6 +57779,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -56229,11 +57865,11 @@
 			},
 			"attributes": {
 				"pathLength": {
-					"type": "<number>",
+					"type": "<non-negative-number>",
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/shapes.html#CircleElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/shapes.html#CircleElement"
 		},
 		{
 			"name": "svg:clipPath",
@@ -56267,6 +57903,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -56347,12 +57986,127 @@
 				},
 				"externalResourcesRequired": {
 					"type": {
-						"enum": ["true", "false"]
+						"enum": ["true", "false"],
+						"caseInsensitive": false
 					},
-					"defaultValue": "true"
+					"defaultValue": "false",
+					"obsolete": true
 				}
 			},
 			"cite": "https://drafts.csswg.org/css-masking-1/#ClipPathElement"
+		},
+		{
+			"name": "svg:color-profile",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
+				]
+			},
+			"attributes": {
+				"local": {
+					"type": "Any"
+				},
+				"name": {
+					"type": "Any"
+				},
+				"rendering-intent": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/color.html#ColorProfileElement"
+		},
+		{
+			"name": "svg:cursor",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage", "requiredFeatures"],
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
+				]
+			},
+			"attributes": {
+				"externalResourcesRequired": {
+					"obsolete": true
+				},
+				"x": {
+					"type": "Any"
+				},
+				"y": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/interact.html#CursorElement"
 		},
 		{
 			"name": "svg:defs",
@@ -56398,6 +58152,10 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -56478,7 +58236,7 @@
 					"nonStandard": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#DefsElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#DefsElement"
 		},
 		{
 			"name": "svg:desc",
@@ -56506,53 +58264,102 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
 				]
 			},
 			"attributes": {},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#DescElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#DescElement"
 		},
 		{
 			"name": "svg:discard",
 			"namespace": "http://www.w3.org/2000/svg",
 			"contentModel": {
-				"contents": [
-					{
-						"zeroOrMore": [":model(SVGDescriptive)", "svg|script"]
-					}
-				]
+				"contents": true
 			},
 			"aria": {
-				"implicitRole": false,
-				"permittedRoles": false
+				"permittedRoles": true,
+				"implicitRole": false
 			},
+			"obsolete": true,
 			"globalAttrs": {
 				"#ARIAAttrs": true,
-				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
+				"#GlobalEventAttrs": true,
+				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage", "requiredFeatures"],
 				"#SVGCoreAttrs": [
 					"id",
 					"tabindex",
 					"autofocus",
 					"lang",
 					"xml:space",
+					"xml:lang",
+					"xml:base",
 					"class",
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
 				]
 			},
 			"attributes": {
+				"about": {
+					"type": "Any"
+				},
 				"begin": {
 					"type": "<begin-value-list>",
 					"defaultValue": "0s"
 				},
+				"content": {
+					"type": "Any"
+				},
+				"datatype": {
+					"type": "Any"
+				},
 				"href": {
 					"type": "URL"
+				},
+				"property": {
+					"type": "Any"
+				},
+				"rel": {
+					"type": "Any"
+				},
+				"requiredFonts": {
+					"type": "Any"
+				},
+				"requiredFormats": {
+					"type": "Any"
+				},
+				"resource": {
+					"type": "Any"
+				},
+				"rev": {
+					"type": "Any"
+				},
+				"typeof": {
+					"type": "Any"
+				},
+				"xml:id": {
+					"type": "Any"
 				}
 			},
 			"cite": "https://www.w3.org/TR/SVGTiny12/struct.html#DiscardElement"
@@ -56586,7 +58393,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -56596,6 +58402,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -56677,11 +58489,11 @@
 			},
 			"attributes": {
 				"pathLength": {
-					"type": "<number>",
+					"type": "<non-negative-number>",
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/shapes.html#EllipseElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/shapes.html#EllipseElement"
 		},
 		{
 			"name": "svg:feBlend",
@@ -56707,6 +58519,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -56805,6 +58620,11 @@
 					"type": "<blend-mode>",
 					"defaultValue": "normal",
 					"animatable": true
+				},
+				"no-composite": {
+					"type": {
+						"enum": ["no-composite"]
+					}
 				}
 			},
 			"cite": "https://drafts.csswg.org/filter-effects-1/#feBlendElement"
@@ -56833,6 +58653,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -56955,6 +58778,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57058,6 +58884,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57211,6 +59040,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57299,7 +59131,7 @@
 				},
 				"edgeMode": {
 					"type": {
-						"enum": ["duplicate", "wrap", "none"],
+						"enum": ["duplicate", "wrap", "mirror", "none"],
 						"disallowToSurroundBySpaces": false
 					},
 					"defaultValue": "duplicate",
@@ -57379,6 +59211,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57498,6 +59333,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57638,6 +59476,9 @@
 					"xml:space",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57681,6 +59522,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57800,6 +59644,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57910,6 +59757,9 @@
 					"xml:space",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57949,6 +59799,9 @@
 					"xml:space",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57988,6 +59841,9 @@
 					"xml:space",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58027,6 +59883,9 @@
 					"xml:space",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58068,6 +59927,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58147,7 +60009,7 @@
 			"attributes": {
 				"edgeMode": {
 					"type": {
-						"enum": ["duplicate", "wrap", "none"],
+						"enum": ["duplicate", "wrap", "mirror", "none"],
 						"disallowToSurroundBySpaces": false
 					},
 					"defaultValue": "none"
@@ -58190,6 +60052,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58276,9 +60141,11 @@
 				"externalResourcesRequired": {
 					"type": {
 						"enum": ["true", "false"],
+						"caseInsensitive": false,
 						"disallowToSurroundBySpaces": false
 					},
-					"defaultValue": "true"
+					"defaultValue": "false",
+					"obsolete": true
 				},
 				"fetchpriority": {
 					"nonStandard": true,
@@ -58292,6 +60159,9 @@
 					"type": "<preserve-aspect-ratio>",
 					"defaultValue": "xMidYMid meet",
 					"animatable": true
+				},
+				"referrerpolicy": {
+					"nonStandard": true
 				},
 				"xlink:href": {
 					"type": "URL",
@@ -58325,6 +60195,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58426,6 +60299,9 @@
 					"xml:space",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58459,6 +60335,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58576,6 +60455,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58688,6 +60570,9 @@
 					"xml:space",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58753,6 +60638,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58874,6 +60762,9 @@
 					"xml:space",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58946,6 +60837,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59049,6 +60943,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59188,6 +61085,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59268,9 +61168,11 @@
 				"externalResourcesRequired": {
 					"type": {
 						"enum": ["true", "false"],
+						"caseInsensitive": false,
 						"disallowToSurroundBySpaces": false
 					},
-					"defaultValue": "true"
+					"defaultValue": "false",
+					"obsolete": true
 				},
 				"filterRes": {
 					"type": "<number-optional-number>",
@@ -59312,6 +61214,438 @@
 			"cite": "https://drafts.csswg.org/filter-effects-1/#FilterElement"
 		},
 		{
+			"name": "svg:font",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#SVGPresentationAttrs": [
+					"alignment-baseline",
+					"baseline-shift",
+					"clip",
+					"clip-path",
+					"clip-rule",
+					"color",
+					"color-interpolation",
+					"color-interpolation-filters",
+					"color-profile",
+					"color-rendering",
+					"cursor",
+					"direction",
+					"display",
+					"dominant-baseline",
+					"enable-background",
+					"fill",
+					"fill-opacity",
+					"fill-rule",
+					"filter",
+					"flood-color",
+					"flood-opacity",
+					"font",
+					"font-family",
+					"font-size",
+					"font-size-adjust",
+					"font-stretch",
+					"font-style",
+					"font-variant",
+					"font-weight",
+					"glyph-orientation-horizontal",
+					"glyph-orientation-vertical",
+					"image-rendering",
+					"isolation",
+					"kerning",
+					"letter-spacing",
+					"lighting-color",
+					"marker",
+					"marker-end",
+					"marker-mid",
+					"marker-start",
+					"mask",
+					"mask-type",
+					"opacity",
+					"overflow",
+					"paint-order",
+					"pointer-events",
+					"shape-rendering",
+					"stop-color",
+					"stop-opacity",
+					"stroke",
+					"stroke-dasharray",
+					"stroke-dashoffset",
+					"stroke-linecap",
+					"stroke-linejoin",
+					"stroke-miterlimit",
+					"stroke-opacity",
+					"stroke-width",
+					"text-anchor",
+					"text-decoration",
+					"text-overflow",
+					"text-rendering",
+					"transform",
+					"transform-origin",
+					"unicode-bidi",
+					"vector-effect",
+					"visibility",
+					"white-space",
+					"word-spacing",
+					"writing-mode"
+				]
+			},
+			"attributes": {
+				"externalResourcesRequired": {
+					"obsolete": true
+				},
+				"horiz-adv-x": {
+					"type": "Any"
+				},
+				"horiz-origin-x": {
+					"type": "Any"
+				},
+				"horiz-origin-y": {
+					"type": "Any"
+				},
+				"vert-adv-y": {
+					"type": "Any"
+				},
+				"vert-origin-x": {
+					"type": "Any"
+				},
+				"vert-origin-y": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#FontElement"
+		},
+		{
+			"name": "svg:font-face",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {
+				"accent-height": {
+					"type": "Any"
+				},
+				"alphabetic": {
+					"type": "Any"
+				},
+				"ascent": {
+					"type": "Any"
+				},
+				"bbox": {
+					"type": "Any"
+				},
+				"cap-height": {
+					"type": "Any"
+				},
+				"descent": {
+					"type": "Any"
+				},
+				"font-family": {
+					"type": "Any"
+				},
+				"font-size": {
+					"type": "Any"
+				},
+				"font-stretch": {
+					"type": "Any"
+				},
+				"font-style": {
+					"type": "Any"
+				},
+				"font-variant": {
+					"type": "Any"
+				},
+				"font-weight": {
+					"type": "Any"
+				},
+				"hanging": {
+					"type": "Any"
+				},
+				"ideographic": {
+					"type": "Any"
+				},
+				"mathematical": {
+					"type": "Any"
+				},
+				"overline-position": {
+					"type": "Any"
+				},
+				"overline-thickness": {
+					"type": "Any"
+				},
+				"panose-1": {
+					"type": "Any"
+				},
+				"slope": {
+					"type": "Any"
+				},
+				"stemh": {
+					"type": "Any"
+				},
+				"stemv": {
+					"type": "Any"
+				},
+				"strikethrough-position": {
+					"type": "Any"
+				},
+				"strikethrough-thickness": {
+					"type": "Any"
+				},
+				"underline-position": {
+					"type": "Any"
+				},
+				"underline-thickness": {
+					"type": "Any"
+				},
+				"unicode-range": {
+					"type": "Any"
+				},
+				"units-per-em": {
+					"type": "Any"
+				},
+				"v-alphabetic": {
+					"type": "Any"
+				},
+				"v-hanging": {
+					"type": "Any"
+				},
+				"v-ideographic": {
+					"type": "Any"
+				},
+				"v-mathematical": {
+					"type": "Any"
+				},
+				"widths": {
+					"type": "Any"
+				},
+				"x-height": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#FontFaceElement"
+		},
+		{
+			"name": "svg:font-face-format",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {
+				"string": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#FontFaceURIElement"
+		},
+		{
+			"name": "svg:font-face-name",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {
+				"name": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#FontFaceNameElement"
+		},
+		{
+			"name": "svg:font-face-src",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#FontFaceSrcElement"
+		},
+		{
+			"name": "svg:font-face-uri",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
+				]
+			},
+			"attributes": {},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#FontFaceURIElement"
+		},
+		{
 			"name": "svg:foreignObject",
 			"namespace": "http://www.w3.org/2000/svg",
 			"contentModel": {
@@ -59327,7 +61661,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -59337,6 +61670,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59417,7 +61756,7 @@
 				]
 			},
 			"attributes": {},
-			"cite": "https://svgwg.org/svg2-draft/embedded.html#ForeignObjectElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/embedded.html#ForeignObjectElement"
 		},
 		{
 			"name": "svg:g",
@@ -59457,7 +61796,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -59467,6 +61805,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59543,7 +61887,337 @@
 				]
 			},
 			"attributes": {},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#GElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#GElement"
+		},
+		{
+			"name": "svg:glyph",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#SVGPresentationAttrs": [
+					"alignment-baseline",
+					"baseline-shift",
+					"clip",
+					"clip-path",
+					"clip-rule",
+					"color",
+					"color-interpolation",
+					"color-interpolation-filters",
+					"color-profile",
+					"color-rendering",
+					"cursor",
+					"direction",
+					"display",
+					"dominant-baseline",
+					"enable-background",
+					"fill",
+					"fill-opacity",
+					"fill-rule",
+					"filter",
+					"flood-color",
+					"flood-opacity",
+					"font",
+					"font-family",
+					"font-size",
+					"font-size-adjust",
+					"font-stretch",
+					"font-style",
+					"font-variant",
+					"font-weight",
+					"glyph-orientation-horizontal",
+					"glyph-orientation-vertical",
+					"image-rendering",
+					"isolation",
+					"kerning",
+					"letter-spacing",
+					"lighting-color",
+					"marker",
+					"marker-end",
+					"marker-mid",
+					"marker-start",
+					"mask",
+					"mask-type",
+					"opacity",
+					"overflow",
+					"paint-order",
+					"pointer-events",
+					"shape-rendering",
+					"stop-color",
+					"stop-opacity",
+					"stroke",
+					"stroke-dasharray",
+					"stroke-dashoffset",
+					"stroke-linecap",
+					"stroke-linejoin",
+					"stroke-miterlimit",
+					"stroke-opacity",
+					"stroke-width",
+					"text-anchor",
+					"text-decoration",
+					"text-overflow",
+					"text-rendering",
+					"transform",
+					"transform-origin",
+					"unicode-bidi",
+					"vector-effect",
+					"visibility",
+					"white-space",
+					"word-spacing",
+					"writing-mode"
+				]
+			},
+			"attributes": {
+				"arabic-form": {
+					"type": "Any"
+				},
+				"d": {
+					"type": "Any"
+				},
+				"glyph-name": {
+					"type": "Any"
+				},
+				"horiz-adv-x": {
+					"type": "Any"
+				},
+				"lang": {
+					"type": "Any"
+				},
+				"orientation": {
+					"type": "Any"
+				},
+				"unicode": {
+					"type": "Any"
+				},
+				"vert-adv-y": {
+					"type": "Any"
+				},
+				"vert-origin-x": {
+					"type": "Any"
+				},
+				"vert-origin-y": {
+					"type": "Any"
+				},
+				"xml:lang": {
+					"type": "BCP47"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#GlyphElement"
+		},
+		{
+			"name": "svg:glyphRef",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#SVGPresentationAttrs": [
+					"alignment-baseline",
+					"baseline-shift",
+					"clip",
+					"clip-path",
+					"clip-rule",
+					"color",
+					"color-interpolation",
+					"color-interpolation-filters",
+					"color-profile",
+					"color-rendering",
+					"cursor",
+					"direction",
+					"display",
+					"dominant-baseline",
+					"enable-background",
+					"fill",
+					"fill-opacity",
+					"fill-rule",
+					"filter",
+					"flood-color",
+					"flood-opacity",
+					"font",
+					"font-family",
+					"font-size",
+					"font-size-adjust",
+					"font-stretch",
+					"font-style",
+					"font-variant",
+					"font-weight",
+					"glyph-orientation-horizontal",
+					"glyph-orientation-vertical",
+					"image-rendering",
+					"isolation",
+					"kerning",
+					"letter-spacing",
+					"lighting-color",
+					"marker",
+					"marker-end",
+					"marker-mid",
+					"marker-start",
+					"mask",
+					"mask-type",
+					"opacity",
+					"overflow",
+					"paint-order",
+					"pointer-events",
+					"shape-rendering",
+					"stop-color",
+					"stop-opacity",
+					"stroke",
+					"stroke-dasharray",
+					"stroke-dashoffset",
+					"stroke-linecap",
+					"stroke-linejoin",
+					"stroke-miterlimit",
+					"stroke-opacity",
+					"stroke-width",
+					"text-anchor",
+					"text-decoration",
+					"text-overflow",
+					"text-rendering",
+					"transform",
+					"transform-origin",
+					"unicode-bidi",
+					"vector-effect",
+					"visibility",
+					"white-space",
+					"word-spacing",
+					"writing-mode"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
+				]
+			},
+			"attributes": {
+				"dx": {
+					"type": "Any"
+				},
+				"dy": {
+					"type": "Any"
+				},
+				"format": {
+					"type": "Any"
+				},
+				"glyphRef": {
+					"type": "Any"
+				},
+				"x": {
+					"type": "Any"
+				},
+				"y": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/text.html#AlternateGlyphDefinitions"
+		},
+		{
+			"name": "svg:hkern",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {
+				"g1": {
+					"type": "Any"
+				},
+				"g2": {
+					"type": "Any"
+				},
+				"k": {
+					"type": "Any"
+				},
+				"u1": {
+					"type": "Any"
+				},
+				"u2": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#KernElements"
 		},
 		{
 			"name": "svg:image",
@@ -59572,7 +62246,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -59582,6 +62255,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59689,9 +62368,24 @@
 				"preserveAspectRatio": {
 					"type": "<preserve-aspect-ratio>",
 					"defaultValue": "xMidYMid meet"
+				},
+				"referrerpolicy": {
+					"type": {
+						"enum": [
+							"",
+							"no-referrer",
+							"no-referrer-when-downgrade",
+							"same-origin",
+							"origin",
+							"strict-origin",
+							"origin-when-cross-origin",
+							"strict-origin-when-cross-origin",
+							"unsafe-url"
+						]
+					}
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/embedded.html#ImageElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/embedded.html#ImageElement"
 		},
 		{
 			"name": "svg:line",
@@ -59722,7 +62416,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -59732,6 +62425,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59809,7 +62508,7 @@
 			},
 			"attributes": {
 				"pathLength": {
-					"type": "<number>",
+					"type": "<non-negative-number>",
 					"animatable": true
 				},
 				"x1": {
@@ -59833,7 +62532,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/shapes.html#LineElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/shapes.html#LineElement"
 		},
 		{
 			"name": "svg:linearGradient",
@@ -59869,6 +62568,10 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59904,6 +62607,7 @@
 					"font-weight",
 					"glyph-orientation-horizontal",
 					"glyph-orientation-vertical",
+					"gradientTransform",
 					"image-rendering",
 					"isolation",
 					"kerning",
@@ -59945,10 +62649,6 @@
 				"#XLinkAttrs": ["xlink:href", "xlink:title"]
 			},
 			"attributes": {
-				"gradientTransform": {
-					"type": "<transform-list>",
-					"animatable": true
-				},
 				"gradientUnits": {
 					"type": {
 						"enum": ["userSpaceOnUse", "objectBoundingBox"],
@@ -59990,7 +62690,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/pservers.html#LinearGradientElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/pservers.html#LinearGradientElement"
 		},
 		{
 			"name": "svg:marker",
@@ -60036,6 +62736,10 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60113,7 +62817,7 @@
 			},
 			"attributes": {
 				"markerHeight": {
-					"type": ["<svg-length>", "<percentage>", "<number>"],
+					"type": "<non-negative-svg-length>",
 					"defaultValue": "3",
 					"animatable": true
 				},
@@ -60125,7 +62829,7 @@
 					"defaultValue": "strokeWidth"
 				},
 				"markerWidth": {
-					"type": ["<svg-length>", "<percentage>", "<number>"],
+					"type": "<non-negative-svg-length>",
 					"defaultValue": "3",
 					"animatable": true
 				},
@@ -60175,7 +62879,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/painting.html#MarkerElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/painting.html#MarkerElement"
 		},
 		{
 			"name": "svg:mask",
@@ -60226,6 +62930,9 @@
 					"style",
 					"part",
 					"exportparts",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60353,13 +63060,141 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
 				]
 			},
 			"attributes": {},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#MetadataElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#MetadataElement"
+		},
+		{
+			"name": "svg:missing-glyph",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#SVGPresentationAttrs": [
+					"alignment-baseline",
+					"baseline-shift",
+					"clip",
+					"clip-path",
+					"clip-rule",
+					"color",
+					"color-interpolation",
+					"color-interpolation-filters",
+					"color-profile",
+					"color-rendering",
+					"cursor",
+					"direction",
+					"display",
+					"dominant-baseline",
+					"enable-background",
+					"fill",
+					"fill-opacity",
+					"fill-rule",
+					"filter",
+					"flood-color",
+					"flood-opacity",
+					"font",
+					"font-family",
+					"font-size",
+					"font-size-adjust",
+					"font-stretch",
+					"font-style",
+					"font-variant",
+					"font-weight",
+					"glyph-orientation-horizontal",
+					"glyph-orientation-vertical",
+					"image-rendering",
+					"isolation",
+					"kerning",
+					"letter-spacing",
+					"lighting-color",
+					"marker",
+					"marker-end",
+					"marker-mid",
+					"marker-start",
+					"mask",
+					"mask-type",
+					"opacity",
+					"overflow",
+					"paint-order",
+					"pointer-events",
+					"shape-rendering",
+					"stop-color",
+					"stop-opacity",
+					"stroke",
+					"stroke-dasharray",
+					"stroke-dashoffset",
+					"stroke-linecap",
+					"stroke-linejoin",
+					"stroke-miterlimit",
+					"stroke-opacity",
+					"stroke-width",
+					"text-anchor",
+					"text-decoration",
+					"text-overflow",
+					"text-rendering",
+					"transform",
+					"transform-origin",
+					"unicode-bidi",
+					"vector-effect",
+					"visibility",
+					"white-space",
+					"word-spacing",
+					"writing-mode"
+				]
+			},
+			"attributes": {
+				"d": {
+					"type": "Any"
+				},
+				"horiz-adv-x": {
+					"type": "Any"
+				},
+				"vert-adv-y": {
+					"type": "Any"
+				},
+				"vert-origin-x": {
+					"type": "Any"
+				},
+				"vert-origin-y": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#MissingGlyphElement"
 		},
 		{
 			"name": "svg:mpath",
@@ -60387,6 +63222,10 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60398,7 +63237,7 @@
 					"type": "URL"
 				}
 			},
-			"cite": "https://svgwg.org/specs/animations/#MPathElement"
+			"cite": "https://w3c.github.io/svgwg/specs/animations/#MPathElement"
 		},
 		{
 			"name": "svg:path",
@@ -60429,7 +63268,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -60439,6 +63277,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60518,11 +63362,11 @@
 			},
 			"attributes": {
 				"pathLength": {
-					"type": "<number>",
+					"type": "<non-negative-number>",
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/paths.html#PathElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/paths.html#PathElement"
 		},
 		{
 			"name": "svg:pattern",
@@ -60568,6 +63412,10 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60617,6 +63465,7 @@
 					"opacity",
 					"overflow",
 					"paint-order",
+					"patternTransform",
 					"pointer-events",
 					"shape-rendering",
 					"stop-color",
@@ -60645,7 +63494,7 @@
 			},
 			"attributes": {
 				"height": {
-					"type": ["<svg-length>", "<percentage>"],
+					"type": "<non-negative-svg-length>",
 					"defaultValue": "0",
 					"animatable": true
 				},
@@ -60659,10 +63508,6 @@
 						"disallowToSurroundBySpaces": false
 					},
 					"defaultValue": "userSpaceOnUse",
-					"animatable": true
-				},
-				"patternTransform": {
-					"type": "<transform-list>",
 					"animatable": true
 				},
 				"patternUnits": {
@@ -60686,7 +63531,7 @@
 					"animatable": true
 				},
 				"width": {
-					"type": ["<svg-length>", "<percentage>"],
+					"type": "<non-negative-svg-length>",
 					"defaultValue": "0",
 					"animatable": true
 				},
@@ -60701,7 +63546,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/pservers.html#PatternElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElement"
 		},
 		{
 			"name": "svg:polygon",
@@ -60732,7 +63577,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -60742,6 +63586,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60819,7 +63669,7 @@
 			},
 			"attributes": {
 				"pathLength": {
-					"type": "<number>",
+					"type": "<non-negative-number>",
 					"animatable": true
 				},
 				"points": {
@@ -60827,7 +63677,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/shapes.html#PolygonElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/shapes.html#PolygonElement"
 		},
 		{
 			"name": "svg:polyline",
@@ -60858,7 +63708,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -60868,6 +63717,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60945,7 +63800,7 @@
 			},
 			"attributes": {
 				"pathLength": {
-					"type": "<number>",
+					"type": "<non-negative-number>",
 					"animatable": true
 				},
 				"points": {
@@ -60953,7 +63808,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/shapes.html#PolylineElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/shapes.html#PolylineElement"
 		},
 		{
 			"name": "svg:radialGradient",
@@ -60989,6 +63844,10 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61024,6 +63883,7 @@
 					"font-weight",
 					"glyph-orientation-horizontal",
 					"glyph-orientation-vertical",
+					"gradientTransform",
 					"image-rendering",
 					"isolation",
 					"kerning",
@@ -61076,20 +63936,18 @@
 					"animatable": true
 				},
 				"fr": {
-					"type": ["<svg-length>", "<percentage>"],
+					"type": "<non-negative-svg-length>",
 					"defaultValue": "0%",
 					"animatable": true
 				},
 				"fx": {
 					"type": ["<svg-length>", "<percentage>"],
+					"defaultValue": "50%",
 					"animatable": true
 				},
 				"fy": {
 					"type": ["<svg-length>", "<percentage>"],
-					"animatable": true
-				},
-				"gradientTransform": {
-					"type": "<transform-list>",
+					"defaultValue": "50%",
 					"animatable": true
 				},
 				"gradientUnits": {
@@ -61105,7 +63963,7 @@
 					"animatable": true
 				},
 				"r": {
-					"type": ["<svg-length>", "<percentage>"],
+					"type": "<non-negative-svg-length>",
 					"defaultValue": "50%",
 					"animatable": true
 				},
@@ -61118,7 +63976,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/pservers.html#RadialGradientElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElement"
 		},
 		{
 			"name": "svg:rect",
@@ -61149,7 +64007,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -61159,6 +64016,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61242,11 +64105,11 @@
 			},
 			"attributes": {
 				"pathLength": {
-					"type": "<number>",
+					"type": "<non-negative-number>",
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/shapes.html#RectElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/shapes.html#RectElement"
 		},
 		{
 			"name": "svg:script",
@@ -61274,6 +64137,10 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61305,12 +64172,27 @@
 				"href": {
 					"type": "URL"
 				},
+				"referrerpolicy": {
+					"type": {
+						"enum": [
+							"",
+							"no-referrer",
+							"no-referrer-when-downgrade",
+							"same-origin",
+							"origin",
+							"strict-origin",
+							"origin-when-cross-origin",
+							"strict-origin-when-cross-origin",
+							"unsafe-url"
+						]
+					},
+					"experimental": true
+				},
 				"type": {
-					"type": "MIMEType",
-					"defaultValue": "application/ecmascript"
+					"type": "MIMEType"
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/interact.html#ScriptElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/interact.html#ScriptElement"
 		},
 		{
 			"name": "svg:set",
@@ -61353,6 +64235,10 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61363,7 +64249,7 @@
 					"type": "NoEmptyAny"
 				}
 			},
-			"cite": "https://svgwg.org/specs/animations/#SetElement"
+			"cite": "https://w3c.github.io/svgwg/specs/animations/#SetElement"
 		},
 		{
 			"name": "svg:stop",
@@ -61371,7 +64257,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": ["svg:animate", "svg|animateColor", "svg|script", "svg|set", "svg|style"]
+						"zeroOrMore": ["svg|animate", "svg|animateColor", "svg|script", "svg|set", "svg|style"]
 					}
 				]
 			},
@@ -61391,6 +64277,10 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61483,7 +64373,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/pservers.html#StopElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopElement"
 		},
 		{
 			"name": "svg:style",
@@ -61511,6 +64401,10 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61518,18 +64412,17 @@
 			},
 			"attributes": {
 				"media": {
-					"type": "MediaQueryList",
-					"defaultValue": "all"
+					"type": "MediaQueryList"
 				},
 				"title": {
 					"type": "Any"
 				},
 				"type": {
 					"type": "MIMEType",
-					"defaultValue": "text/css"
+					"deprecated": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/styling.html#StyleElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElement"
 		},
 		{
 			"name": "svg:svg",
@@ -61569,7 +64462,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -61580,6 +64472,12 @@
 					"class",
 					"style",
 					"xmlns",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61700,7 +64598,7 @@
 					"obsolete": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#SVGElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#SVGElement"
 		},
 		{
 			"name": "svg:switch",
@@ -61730,7 +64628,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -61740,6 +64637,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61816,7 +64719,7 @@
 				]
 			},
 			"attributes": {},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#SwitchElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#SwitchElement"
 		},
 		{
 			"name": "svg:symbol",
@@ -61856,7 +64759,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGCoreAttrs": [
 					"id",
 					"tabindex",
@@ -61865,6 +64767,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61900,7 +64808,7 @@
 					"type": "<view-box>"
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#SymbolElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#SymbolElement"
 		},
 		{
 			"name": "svg:text",
@@ -61934,7 +64842,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -61944,6 +64851,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -62041,21 +64954,19 @@
 					"animatable": true
 				},
 				"textLength": {
-					"type": ["<svg-length>", "<percentage>"],
+					"type": "<non-negative-svg-length>",
 					"animatable": true
 				},
 				"x": {
 					"type": "<text-coordinate>",
-					"defaultValue": "0",
 					"animatable": true
 				},
 				"y": {
 					"type": "<text-coordinate>",
-					"defaultValue": "0",
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/text.html#TextElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/text.html#TextElement"
 		},
 		{
 			"name": "svg:textPath",
@@ -62090,7 +65001,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -62100,6 +65010,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -62199,8 +65115,7 @@
 				},
 				"path": {
 					"type": "<svg-path>",
-					"animatable": true,
-					"experimental": true
+					"animatable": true
 				},
 				"side": {
 					"type": {
@@ -62224,11 +65139,11 @@
 					"animatable": true
 				},
 				"textLength": {
-					"type": ["<svg-length>", "<percentage>"],
+					"type": "<non-negative-svg-length>",
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/text.html#TextPathElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/text.html#TextPathElement"
 		},
 		{
 			"name": "svg:title",
@@ -62256,13 +65171,139 @@
 					"style",
 					"part",
 					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
 				]
 			},
 			"attributes": {},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#TitleElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#TitleElement"
+		},
+		{
+			"name": "svg:tref",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage", "requiredFeatures"],
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				],
+				"#SVGPresentationAttrs": [
+					"alignment-baseline",
+					"baseline-shift",
+					"clip",
+					"clip-path",
+					"clip-rule",
+					"color",
+					"color-interpolation",
+					"color-interpolation-filters",
+					"color-profile",
+					"color-rendering",
+					"cursor",
+					"direction",
+					"display",
+					"dominant-baseline",
+					"enable-background",
+					"fill",
+					"fill-opacity",
+					"fill-rule",
+					"filter",
+					"flood-color",
+					"flood-opacity",
+					"font",
+					"font-family",
+					"font-size",
+					"font-size-adjust",
+					"font-stretch",
+					"font-style",
+					"font-variant",
+					"font-weight",
+					"glyph-orientation-horizontal",
+					"glyph-orientation-vertical",
+					"image-rendering",
+					"isolation",
+					"kerning",
+					"letter-spacing",
+					"lighting-color",
+					"marker",
+					"marker-end",
+					"marker-mid",
+					"marker-start",
+					"mask",
+					"mask-type",
+					"opacity",
+					"overflow",
+					"paint-order",
+					"pointer-events",
+					"shape-rendering",
+					"stop-color",
+					"stop-opacity",
+					"stroke",
+					"stroke-dasharray",
+					"stroke-dashoffset",
+					"stroke-linecap",
+					"stroke-linejoin",
+					"stroke-miterlimit",
+					"stroke-opacity",
+					"stroke-width",
+					"text-anchor",
+					"text-decoration",
+					"text-overflow",
+					"text-rendering",
+					"transform",
+					"transform-origin",
+					"unicode-bidi",
+					"vector-effect",
+					"visibility",
+					"white-space",
+					"word-spacing",
+					"writing-mode"
+				],
+				"#XLinkAttrs": [
+					"xlink:href",
+					"xlink:title",
+					"xlink:type",
+					"xlink:role",
+					"xlink:arcrole",
+					"xlink:show",
+					"xlink:actuate"
+				]
+			},
+			"attributes": {
+				"externalResourcesRequired": {
+					"obsolete": true
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/text.html#TRefElement"
 		},
 		{
 			"name": "svg:tspan",
@@ -62294,7 +65335,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -62304,6 +65344,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -62401,7 +65447,7 @@
 					"animatable": true
 				},
 				"textLength": {
-					"type": ["<svg-length>", "<percentage>"],
+					"type": "<non-negative-svg-length>",
 					"animatable": true
 				},
 				"x": {
@@ -62413,7 +65459,7 @@
 					"animatable": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/text.html#TextElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/text.html#TextElement"
 		},
 		{
 			"name": "svg:use",
@@ -62442,7 +65488,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGConditionalProcessingAttrs": ["requiredExtensions", "systemLanguage"],
 				"#SVGCoreAttrs": [
 					"id",
@@ -62452,6 +65497,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -62537,7 +65588,7 @@
 					"type": "URL"
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/struct.html#UseElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/struct.html#UseElement"
 		},
 		{
 			"name": "svg:view",
@@ -62556,7 +65607,6 @@
 			"globalAttrs": {
 				"#ARIAAttrs": true,
 				"#GlobalEventAttrs": true,
-				"#HTMLGlobalAttrs": true,
 				"#SVGCoreAttrs": [
 					"id",
 					"tabindex",
@@ -62565,6 +65615,12 @@
 					"xml:space",
 					"class",
 					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"slot",
+					"nonce",
+					"elementtiming",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -62592,7 +65648,60 @@
 					"obsolete": true
 				}
 			},
-			"cite": "https://svgwg.org/svg2-draft/linking.html#ViewElement"
+			"cite": "https://w3c.github.io/svgwg/svg2-draft/linking.html#ViewElement"
+		},
+		{
+			"name": "svg:vkern",
+			"namespace": "http://www.w3.org/2000/svg",
+			"contentModel": {
+				"contents": true
+			},
+			"aria": {
+				"permittedRoles": true,
+				"implicitRole": false
+			},
+			"obsolete": true,
+			"globalAttrs": {
+				"#ARIAAttrs": true,
+				"#GlobalEventAttrs": true,
+				"#SVGCoreAttrs": [
+					"id",
+					"tabindex",
+					"autofocus",
+					"lang",
+					"xml:space",
+					"class",
+					"style",
+					"part",
+					"exportparts",
+					"xml:lang",
+					"xml:base",
+					"slot",
+					"nonce",
+					"elementtiming",
+					"focusgroup",
+					"focusgroupstart",
+					"font-width"
+				]
+			},
+			"attributes": {
+				"g1": {
+					"type": "Any"
+				},
+				"g2": {
+					"type": "Any"
+				},
+				"k": {
+					"type": "Any"
+				},
+				"u1": {
+					"type": "Any"
+				},
+				"u2": {
+					"type": "Any"
+				}
+			},
+			"cite": "https://www.w3.org/TR/SVG11/fonts.html#KernElements"
 		}
 	]
 }

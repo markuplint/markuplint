@@ -49,6 +49,13 @@ class MDXParser extends MarkdownAwareParser {
 			tagNameCaseSensitive: true,
 			attrNameCaseSensitive: true,
 			attrNameRoute: 'dom-api',
+			// The attributes are the props object of the element, where a later key replaces an earlier one
+			duplicateAttrPrecedence: 'last',
+			// A string attribute is decoded with the HTML set of names and a semicolon
+			// @see https://github.com/syntax-tree/mdast-util-mdx-jsx/blob/main/lib/index.js#exitMdxJsxTagAttributeValueLiteral
+			attrValueDecoding: 'mdx',
+			// The JSX of MDX is rendered by React or another JSX runtime, which follows `foreignObject` only
+			integrationPoints: 'foreign-object',
 			// remark strips a leading BOM itself and counts from the next character
 			leadingBom: 'strip',
 		});
@@ -140,11 +147,13 @@ class MDXParser extends MarkdownAwareParser {
 
 		switch (originNode.type) {
 			case 'text': {
+				// The text as Markdown reads it: character references decoded, backslash escapes removed. `visitText`
+				// without searching for tags makes one text node of the token, so the value is the data of that node.
 				return this.visitText({
 					...token,
 					depth,
 					parentNode,
-				});
+				}).map(node => (node.type === 'text' ? Object.assign(node, { data: originNode.value }) : node));
 			}
 			case 'html': {
 				return this.parseCodeFragment({

@@ -356,6 +356,8 @@ const ProfileCard = ({ children }) => {
 </x-ul>
 ```
 
+`as`は要素を決めるものであり、その要素の属性ではありません。`as`が指す要素に`as`属性はなく、カスタム要素や、属性をそのまま渡すVueの組み込み（`<Transition as="div">`）では、`[as]`や`hasAttribute('as')`に見えません。
+
 これは、コンポーネントから継承された属性に対しても同様に評価されます。
 
 <!-- prettier-ignore -->
@@ -363,6 +365,15 @@ const ProfileCard = ({ children }) => {
 <!-- <img src="image.png" alt="image"> として評価される -->
 <x-img src="image.png" alt="image">
 ```
+
+これはカスタム要素の場合で、カスタム要素は書かれたとおりの要素です。カスタム要素ではないコンポーネント（JSXの`<Text as="p">`やVueの`<Box as="a">`）も`as`が指す要素として評価されますが、分かるのはそれだけです。要素は評価しますが、コンポーネントがpropsをどう扱うかは評価しません。コンポーネントはpropsを渡さずに自分で消費することがあり（Chakra UIは`align`などのスタイル用propsを消費し、styled-componentsは一時的（transient）なpropsと`shouldForwardProp`で除かれるprops以外を渡します）、独自の属性を設定することもあります。そのため、属性の名前や値を要素に照らして判定するルール（`no-obsolete-attr`、`no-unknown-attr`、`no-invalid-attr-value`など）はpropsを判定せず、属性がないことを報告するルール（`require-attr`、`require-accessible-name`）は報告しません。`as`の値が描画されるときまで分からない場合（`as={tag}`）は要素を指さないので、コンポーネントはどのpretenderにも記述されていないものとして評価されます。
+
+<!-- prettier-ignore -->
+```jsx
+<Text align="center" as="p">Text</Text>{/* <p>として評価します。`align`は判定しません。 */}
+```
+
+propsを判定させるには、コンポーネントが何を渡すかを[`pretenders`](/docs/configuration/properties#pretenders)に書きます。`inheritAttrs`は渡すこと、`omitInheritedAttrs`はコンポーネントが自分で消費するprops、`elementFromAttr`は要素を決めるpropを表します。プロジェクトのコンポーネントについては、[`pretenders.auto`](/docs/configuration/properties#pretenders/auto)とスキャナーが書き出します。
 
 ## 次のステップ
 

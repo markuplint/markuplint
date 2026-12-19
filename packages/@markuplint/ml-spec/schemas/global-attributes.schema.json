@@ -34,6 +34,7 @@
 				"autofocus",
 				"contenteditable",
 				"contextmenu",
+				"customelementregistry",
 				"dir",
 				"draggable",
 				"dropzone",
@@ -69,7 +70,12 @@
 				"part",
 				"exportparts",
 				"virtualkeyboardpolicy",
-				"elementtiming"
+				"elementtiming",
+				"drawable",
+				"msg",
+				"msg-*",
+				"overscrollarea",
+				"overscrollcontainer"
 			]
 		},
 		"GlobalEventAttrs": {
@@ -109,6 +115,7 @@
 				"onemptied",
 				"onended",
 				"onerror",
+				"onfencedtreeclick",
 				"onfocus",
 				"onfocusin",
 				"onfocusout",
@@ -257,7 +264,10 @@
 				"xml:lang",
 				"xml:base",
 				"part",
-				"exportparts"
+				"exportparts",
+				"slot",
+				"nonce",
+				"elementtiming"
 			]
 		},
 		"SVGFilterPrimitiveAttrs": { "type": "string", "enum": ["x", "y", "width", "height", "result", "in"] },
@@ -368,7 +378,9 @@
 				"style",
 				"tabindex",
 				"part",
-				"exportparts"
+				"exportparts",
+				"slot",
+				"elementtiming"
 			]
 		},
 		"XLinkAttrs": {
@@ -420,6 +432,7 @@
 				"autofocus",
 				"contenteditable",
 				"contextmenu",
+				"customelementregistry",
 				"dir",
 				"draggable",
 				"dropzone",
@@ -455,13 +468,18 @@
 				"part",
 				"exportparts",
 				"virtualkeyboardpolicy",
-				"elementtiming"
+				"elementtiming",
+				"drawable",
+				"msg",
+				"msg-*",
+				"overscrollarea",
+				"overscrollcontainer"
 			],
 			"propertyNames": { "$ref": "#/definitions/HTMLGlobalAttrs" },
 			"patternProperties": { ".+": { "$ref": "./attributes.schema.json#/definitions/AttributeJSON" } }
 		},
 		"#GlobalEventAttrs": {
-			"description": "[GlobalEventHandlers]( https://html.spec.whatwg.org/multipage/webappapis.html#globaleventhandlers ), [UIEvent]( https://w3c.github.io/uievents/#event-types-list ), [CSS Animation Events]( https://drafts.csswg.org/css-animations/#event-handlers-on-elements-document-objects-and-window-objects ), and [CSS Transition Events] ( https://drafts.csswg.org/css-transitions/#event-handlers-on-elements-document-objects-and-window-objects )",
+			"description": "[GlobalEventHandlers]( https://html.spec.whatwg.org/multipage/webappapis.html#globaleventhandlers ), [UIEvent]( https://w3c.github.io/uievents/#event-types-list ), [CSS Animation Events]( https://drafts.csswg.org/css-animations/#event-handlers-on-elements-document-objects-and-window-objects ), [CSS Transition Events]( https://drafts.csswg.org/css-transitions/#event-handlers-on-elements-document-objects-and-window-objects ), and [Fenced Frame]( https://wicg.github.io/fenced-frame/#onfencedtreeclick-header )",
 			"type": "object",
 			"required": [
 				"onabort",
@@ -498,6 +516,7 @@
 				"onemptied",
 				"onended",
 				"onerror",
+				"onfencedtreeclick",
 				"onfocus",
 				"onfocusin",
 				"onfocusout",
@@ -639,7 +658,7 @@
 			"patternProperties": { ".+": { "$ref": "./attributes.schema.json#/definitions/AttributeJSON" } }
 		},
 		"#SVGAnimationAdditionAttrs": {
-			"description": "[Attributes that control whether animations are additive]( https://svgwg.org/specs/animations/#AdditionAttributes )",
+			"description": "[Attributes that control whether animations are additive]( https://w3c.github.io/svgwg/specs/animations/#AdditionAttributes )",
 			"type": "object",
 			"required": ["additive", "accumulate"],
 			"propertyNames": { "$ref": "#/definitions/SVGAnimationAdditionAttrs" },
@@ -653,28 +672,28 @@
 			"patternProperties": { ".+": { "$ref": "./attributes.schema.json#/definitions/AttributeJSON" } }
 		},
 		"#SVGAnimationEventAttrs": {
-			"description": "[animation event attribute]( https://svgwg.org/specs/animations/#TermAnimationEventAttribute )",
+			"description": "[animation event attribute]( https://w3c.github.io/svgwg/specs/animations/#TermAnimationEventAttribute )",
 			"type": "object",
 			"required": ["onbegin", "onend", "onrepeat"],
 			"propertyNames": { "$ref": "#/definitions/SVGAnimationEventAttrs" },
 			"patternProperties": { ".+": { "$ref": "./attributes.schema.json#/definitions/AttributeJSON" } }
 		},
 		"#SVGAnimationTargetElementAttrs": {
-			"description": "[Attributes to identify the target element for an animation]( https://svgwg.org/specs/animations/#TargetElement )",
+			"description": "[Attributes to identify the target element for an animation]( https://w3c.github.io/svgwg/specs/animations/#TargetElement )",
 			"type": "object",
 			"required": ["href", "xlink:href"],
 			"propertyNames": { "$ref": "#/definitions/SVGAnimationTargetElementAttrs" },
 			"patternProperties": { ".+": { "$ref": "./attributes.schema.json#/definitions/AttributeJSON" } }
 		},
 		"#SVGAnimationTimingAttrs": {
-			"description": "[Attributes to control the timing of the animation]( https://svgwg.org/specs/animations/#TimingAttributes )",
+			"description": "[Attributes to control the timing of the animation]( https://w3c.github.io/svgwg/specs/animations/#TimingAttributes )",
 			"type": "object",
 			"required": ["begin", "dur", "end", "min", "max", "restart", "repeatCount", "repeatDur", "fill"],
 			"propertyNames": { "$ref": "#/definitions/SVGAnimationTimingAttrs" },
 			"patternProperties": { ".+": { "$ref": "./attributes.schema.json#/definitions/AttributeJSON" } }
 		},
 		"#SVGAnimationValueAttrs": {
-			"description": "- [Attributes that define animation values over time]( https://svgwg.org/specs/animations/#ValueAttributes )\nAND\n- [SMIL 3.0 Time Manipulations]( https://www.w3.org/TR/REC-smil/smil-timemanip.html )",
+			"description": "- [Attributes that define animation values over time]( https://w3c.github.io/svgwg/specs/animations/#ValueAttributes )\nAND\n- [SMIL 3.0 Time Manipulations]( https://www.w3.org/TR/REC-smil/smil-timemanip.html )",
 			"type": "object",
 			"required": [
 				"calcMode",
@@ -693,14 +712,14 @@
 			"patternProperties": { ".+": { "$ref": "./attributes.schema.json#/definitions/AttributeJSON" } }
 		},
 		"#SVGConditionalProcessingAttrs": {
-			"description": "[conditional processing attribute]( https://svgwg.org/svg2-draft/struct.html#TermConditionalProcessingAttribute )",
+			"description": "[conditional processing attribute]( https://w3c.github.io/svgwg/svg2-draft/struct.html#TermConditionalProcessingAttribute )",
 			"type": "object",
 			"required": ["requiredExtensions", "systemLanguage", "requiredFeatures"],
 			"propertyNames": { "$ref": "#/definitions/SVGConditionalProcessingAttrs" },
 			"patternProperties": { ".+": { "$ref": "./attributes.schema.json#/definitions/AttributeJSON" } }
 		},
 		"#SVGCoreAttrs": {
-			"description": "[core attributes]( https://svgwg.org/svg2-draft/struct.html#TermCoreAttribute )",
+			"description": "[core attributes]( https://w3c.github.io/svgwg/svg2-draft/struct.html#TermCoreAttribute )",
 			"type": "object",
 			"required": [
 				"id",
@@ -714,7 +733,10 @@
 				"xml:lang",
 				"xml:base",
 				"part",
-				"exportparts"
+				"exportparts",
+				"slot",
+				"nonce",
+				"elementtiming"
 			],
 			"propertyNames": { "$ref": "#/definitions/SVGCoreAttrs" },
 			"patternProperties": { ".+": { "$ref": "./attributes.schema.json#/definitions/AttributeJSON" } }
@@ -727,7 +749,7 @@
 			"patternProperties": { ".+": { "$ref": "./attributes.schema.json#/definitions/AttributeJSON" } }
 		},
 		"#SVGPresentationAttrs": {
-			"description": "[Presentation attributes]( https://svgwg.org/svg2-draft/styling.html#PresentationAttributes )",
+			"description": "[Presentation attributes]( https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes )",
 			"type": "object",
 			"required": [
 				"cx",
@@ -840,13 +862,15 @@
 				"style",
 				"tabindex",
 				"part",
-				"exportparts"
+				"exportparts",
+				"slot",
+				"elementtiming"
 			],
 			"propertyNames": { "$ref": "#/definitions/MathMLGlobalAttrs" },
 			"patternProperties": { ".+": { "$ref": "./attributes.schema.json#/definitions/AttributeJSON" } }
 		},
 		"#XLinkAttrs": {
-			"description": "[Deprecated XLink URL reference attributes]( https://svgwg.org/svg2-draft/linking.html#XLinkRefAttrs )",
+			"description": "[Deprecated XLink URL reference attributes]( https://w3c.github.io/svgwg/svg2-draft/linking.html#XLinkRefAttrs )",
 			"type": "object",
 			"required": [
 				"xlink:href",

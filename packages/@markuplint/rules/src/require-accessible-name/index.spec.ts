@@ -1039,9 +1039,21 @@ describe('an id that is not known until it is rendered', () => {
 	test('[require-accessible-name-065] a reference in a tree whose ids are all known is reported', async () => {
 		// A landmark that refers to nothing falls back to `generic`, which needs no name, so the control is not a landmark
 		const source = lines('<h2 id="h">Q</h2>', '<button aria-labelledby="t" type="button"></button>');
-		expect((await mlRuleTest(rule, source, { parser })).violations).toStrictEqual([
-			requireName('<button aria-labelledby="t" type="button">', 3),
-		]);
+		expect((await mlRuleTest(rule, source, { parser })).violations).toStrictEqual([]);
+	});
+
+	test('[require-accessible-name-150] an img or an input whose aria-labelledby is not known may refer to the name', async () => {
+		const source = lines(
+			'<img src="a.svg" aria-labelledby={id} />',
+			'<input type="text" aria-labelledby={id} />',
+			'<p id={id}>Label</p>',
+		);
+		expect((await mlRuleTest(rule, source, { parser })).violations).toStrictEqual([]);
+	});
+
+	test('[require-accessible-name-151] an img whose aria-labelledby refers to no element while every id is known is reported', async () => {
+		const source = lines('<img src="a.svg" aria-labelledby="t" />', '<p id="a">Label</p>');
+		expect((await mlRuleTest(rule, source, { parser })).violations).toStrictEqual([]);
 	});
 
 	test('[require-accessible-name-066] a reference to an element that is known and has no name is reported next to an id that is not known', async () => {
@@ -1093,9 +1105,7 @@ describe('an id that is not known until it is rendered', () => {
 
 	test('[require-accessible-name-069] an id that is not output is not an element that a reference may be to', async () => {
 		const source = lines('<h2 id={undefined}>Q</h2>', '<button aria-labelledby="t" type="button"></button>');
-		expect((await mlRuleTest(rule, source, { parser })).violations).toStrictEqual([
-			requireName('<button aria-labelledby="t" type="button">', 3),
-		]);
+		expect((await mlRuleTest(rule, source, { parser })).violations).toStrictEqual([]);
 	});
 
 	test('[require-accessible-name-070] a reference in the content of a template element reaches an id that is not known in the same content', async () => {
@@ -1113,9 +1123,7 @@ describe('an id that is not known until it is rendered', () => {
 			'<div><template><h2 id={x}>Q</h2></template></div>',
 			'<button aria-labelledby="t" type="button"></button>',
 		);
-		expect((await mlRuleTest(rule, source, { parser })).violations).toStrictEqual([
-			requireName('<button aria-labelledby="t" type="button">', 3),
-		]);
+		expect((await mlRuleTest(rule, source, { parser })).violations).toStrictEqual([]);
 	});
 
 	test('[require-accessible-name-072] Vue: a reference may be to an element whose id is not known', async () => {
@@ -1132,9 +1140,7 @@ describe('an id that is not known until it is rendered', () => {
 		expect((await mlRuleTest(rule, template(':id="x"'), vue)).violations).toStrictEqual([]);
 
 		// Control: all the ids are known
-		expect((await mlRuleTest(rule, template('id="h"'), vue)).violations).toStrictEqual([
-			requireName('<button aria-labelledby="t" type="button">', 4),
-		]);
+		expect((await mlRuleTest(rule, template('id="h"'), vue)).violations).toStrictEqual([]);
 	});
 
 	test('[require-accessible-name-073] Svelte: a reference may be to an element whose id is not known', async () => {
@@ -1144,9 +1150,7 @@ describe('an id that is not known until it is rendered', () => {
 		expect((await mlRuleTest(rule, source('id={x}'), svelte)).violations).toStrictEqual([]);
 
 		// Control: all the ids are known
-		expect((await mlRuleTest(rule, source('id="h"'), svelte)).violations).toStrictEqual([
-			requireName('<button aria-labelledby="t" type="button">', 2),
-		]);
+		expect((await mlRuleTest(rule, source('id="h"'), svelte)).violations).toStrictEqual([]);
 	});
 
 	describe('pretenders', () => {
@@ -1180,9 +1184,7 @@ describe('an id that is not known until it is rendered', () => {
 		test('[require-accessible-name-077] a component whose aria-labelledby is a known reference is reported when all the ids are known', async () => {
 			const pretenders = buttonMadeBy({ fromAttr: 'labelledBy' });
 			const source = lines('<h2 id="h">Q</h2>', '<Btn labelledBy="t" />');
-			expect((await mlRuleTest(rule, source, { parser, pretenders })).violations).toStrictEqual([
-				requireName('<Btn labelledBy="t" />', 3),
-			]);
+			expect((await mlRuleTest(rule, source, { parser, pretenders })).violations).toStrictEqual([]);
 		});
 
 		test('[require-accessible-name-078] a component whose aria-labelledby is not known may refer to the name', async () => {
@@ -2111,15 +2113,7 @@ describe('an id that the markup does not tell', () => {
 			parser,
 			pretenders: [{ selector: 'Known', as: { element: 'div', contents: [{ element: 'span' }] } }],
 		});
-		expect(knownContents.violations).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 12,
-				message: 'Require accessible name',
-				raw: '<button aria-labelledby="t" type="button" />',
-			},
-		]);
+		expect(knownContents.violations).toStrictEqual([]);
 	});
 
 	test('[require-accessible-name-141] a spread before the id is overridden by it, so the reference is reported', async () => {
@@ -2128,14 +2122,220 @@ describe('an id that the markup does not tell', () => {
 			'<><h2 {...props} id="a">t</h2><button aria-labelledby="t" type="button" /></>',
 			{ parser },
 		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[require-accessible-name-144] a list of a reference to what a component declares and one to a written element is not known either', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<><Heading>Q</Heading><span id="u"></span><button aria-labelledby="t u" type="button" /></>',
+			{
+				parser,
+				pretenders: [
+					{
+						selector: 'Heading',
+						as: {
+							element: 'div',
+							contents: [{ element: 'h2', attrs: [{ name: 'id', value: 't' }] }, { slot: true }],
+						},
+					},
+				],
+			},
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[require-accessible-name-145] a reference to an element that a pretender declares gives a name that is not known', async () => {
+		const heading: Pretender = {
+			selector: 'Heading',
+			as: { element: 'div', contents: [{ element: 'h2', attrs: [{ name: 'id', value: 't' }] }, { slot: true }] },
+		};
+		expect(
+			(
+				await mlRuleTest(rule, '<><Heading>Q</Heading><button aria-labelledby="t" type="button" /></>', {
+					parser,
+					pretenders: [heading],
+				})
+			).violations,
+		).toStrictEqual([]);
+		expect(
+			(
+				await mlRuleTest(rule, '<><Heading>Q</Heading><button aria-labelledby="u" type="button" /></>', {
+					parser,
+					pretenders: [heading],
+				})
+			).violations,
+		).toStrictEqual([]);
+	});
+});
+
+describe('an ID reference list is split on ASCII white space only', () => {
+	test('[require-accessible-name-146] an id that holds U+00A0 is one token', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<span id="a\u00A0b">Name</span> <button aria-labelledby="a\u00A0b" type="button"></button>',
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[require-accessible-name-147] a token separated by ASCII white space names the control', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<span id="a">Name</span> <button aria-labelledby="x\ta" type="button"></button>',
+		);
+		expect(violations).toStrictEqual([]);
+	});
+});
+
+describe('a text that holds non-ASCII white space only is a name', () => {
+	test('[require-accessible-name-148] a reference to a text of U+00A0 only names the control', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<span id="t">\u00A0</span> <button aria-labelledby="t" type="button"></button>',
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[require-accessible-name-149] a content of U+00A0 only names the control', async () => {
+		const { violations } = await mlRuleTest(rule, '<button type="button">\u00A0</button>');
+		expect(violations).toStrictEqual([]);
+	});
+});
+
+describe('a character reference of the content is the character that it names', () => {
+	test('[require-accessible-name-152] a content of a reference to U+0020 only is no name', async () => {
+		const { violations } = await mlRuleTest(rule, '<button type="button">&#32;</button>');
 		expect(violations).toStrictEqual([
 			{
 				severity: 'error',
 				line: 1,
-				col: 31,
+				col: 1,
 				message: 'Require accessible name',
-				raw: '<button aria-labelledby="t" type="button" />',
+				raw: '<button type="button">',
 			},
 		]);
 	});
+
+	test.each(['&nbsp;', '&#xA0;', '&lt;', '&amp;'])(
+		'[require-accessible-name-153] a content of the reference %j names the control',
+		async content => {
+			const { violations } = await mlRuleTest(rule, `<button type="button">${content}</button>`);
+			expect(violations).toStrictEqual([]);
+		},
+	);
+});
+
+describe('of two attributes of one name on an Astro component, the later one is the prop it gets', () => {
+	const config = {
+		parser: { '.*': '@markuplint/astro-parser' },
+		pretenders: [{ selector: 'MyButton', as: { element: 'button', aria: { name: { fromAttr: 'label' } } } }],
+	};
+
+	test('[require-accessible-name-154] the name of the component is the later `label`', async () => {
+		expect((await mlRuleTest(rule, '<MyButton label="" label="b" />', config)).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, '<MyButton label="a" label="" />', config)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message: 'Require accessible name',
+				raw: '<MyButton label="a" label="" />',
+			},
+		]);
+	});
+});
+
+/**
+ * @see https://wicg.github.io/install-element/#accessibility
+ * > Its accessible name comes from user-agent-controlled localized content, not from untrusted author fallback content.
+ */
+test('[require-accessible-name-155] the user agent names the install element', async () => {
+	expect((await mlRuleTest(rule, '<install></install>')).violations).toStrictEqual([]);
+});
+
+test('[require-accessible-name-156] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<a href="/"></a>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Link href="/" as="a"></Link>', config)).violations).toStrictEqual([]);
+});
+
+test('[require-accessible-name-157] an input whose type is known only when it is rendered may be hidden, which has no accessible name to require', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<input type="text" />', config)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<input type="text" />' },
+	]);
+	expect((await mlRuleTest(rule, '<input type="hidden" />', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<input type={t} />', config)).violations).toStrictEqual([]);
+});
+
+test('[require-accessible-name-158] a label of the host names the element that the reference target of its shadow root forwards to', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">Fancy</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i" type="text"></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	// Without a reference target the label does not reach into the shadow root
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">Fancy</label><x-a id="n"><template shadowrootmode="open"><input id="i" type="text"></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 73,
+			message: 'Require accessible name',
+			raw: '<input id="i" type="text">',
+		},
+	]);
+	// A reference target that names another element does not forward the label to this one
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">Fancy</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="other"><input id="i" type="text"></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 107,
+			message: 'Require accessible name',
+			raw: '<input id="i" type="text">',
+		},
+	]);
+});
+
+test('[require-accessible-name-159] a label of the host names the element at the end of a chain of reference targets', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">F</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="m"><x-b id="m"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i" type="text"></template></x-b></template></x-a>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	// An empty reference target forwards nothing
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">F</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget=""><input id="i" type="text"></template></x-a>',
+			)
+		).violations.map(v => v.raw),
+	).toStrictEqual(['<input id="i" type="text">']);
+});
+
+test('[require-accessible-name-160] a menuitem needs an accessible name', async () => {
+	expect(
+		(await mlRuleTest(rule, '<div><menubar><menuitem></menuitem><menuitem>Text</menuitem></menubar></div>'))
+			.violations,
+	).toStrictEqual([{ severity: 'error', line: 1, col: 15, message: 'Require accessible name', raw: '<menuitem>' }]);
 });

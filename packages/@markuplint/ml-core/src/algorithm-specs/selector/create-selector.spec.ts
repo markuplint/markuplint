@@ -31,6 +31,32 @@ describe('Extended Selector', () => {
 		expect(createSelector(':aria(has no name)', specs).match(mayNot)).toBeTruthy();
 	});
 
+	describe(':aria with an aria-labelledby of a DOM element', () => {
+		const html = '<!doctype html><div><h2 id="h"></h2><img aria-labelledby="t"></div>';
+
+		async function jsx(code: string, selector?: string) {
+			return elementOf(code, selector, { parser: (await import('@markuplint/jsx-parser')).parser });
+		}
+
+		test('a token that refers to no element, in a tree whose ids are all known, gives no name', () => {
+			const img = elementOf(html, 'img');
+			expect(createSelector(':aria(has name)', specs).match(img)).toBeFalsy();
+			expect(createSelector(':aria(has no name)', specs).match(img)).toBeTruthy();
+		});
+
+		test('a token that refers to no element, in a tree that has an element of unknown id, may give a name', async () => {
+			const img = await jsx('<div><h2 id={h}></h2><img aria-labelledby="t" /></div>', 'img');
+			expect(createSelector(':aria(has name)', specs).match(img)).toBeTruthy();
+			expect(createSelector(':aria(has no name)', specs).match(img)).toBeFalsy();
+		});
+
+		test('a value that is not known until it is rendered may give a name', async () => {
+			const img = await jsx('<div><h2 id="h"></h2><img aria-labelledby={t} /></div>', 'img');
+			expect(createSelector(':aria(has name)', specs).match(img)).toBeTruthy();
+			expect(createSelector(':aria(has no name)', specs).match(img)).toBeFalsy();
+		});
+	});
+
 	test(':role', () => {
 		expect(c(':role(button)', '<button>foo</button>')).toBeTruthy();
 		expect(c(':role(button|1.1)', '<button>foo</button>')).toBeTruthy();
@@ -213,6 +239,58 @@ describe('the argument of :aria() and :role()', () => {
 		[':model(flow)'],
 	])('%s is created without specs', selector => {
 		expect(() => createSelector(selector)).not.toThrow();
+	});
+
+	test.each([[':aria(has, name)'], [':aria(has no, name)']])(
+		'%s is an invalid selector: a comma is not part of the syntax',
+		selector => {
+			expect(() => createSelector(selector)).toThrow(InvalidSelectorError);
+			expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+		},
+	);
+
+	test.each([[':role(buton)'], [':role(button, link)'], [':role()'], [':role(image|1.2)'], [':not(:role(buton))']])(
+		'%s is an invalid selector when it is created with specs: the ARIA version does not define the role',
+		selector => {
+			expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+		},
+	);
+
+	test.each([[':role(widget)'], [':role(roletype)'], [':role(landmark|1.1)']])(
+		'%s is an invalid selector when it is created with specs: no element has an abstract role',
+		selector => {
+			expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+		},
+	);
+
+	test('the error of an unknown role names the argument as written', () => {
+		expect(() => createSelector(':role(button, link)', specs)).toThrow(
+			expect.objectContaining({ selector: ':role(button, link)' }),
+		);
+	});
+
+	test.each([
+		[':role(button)'],
+		[':role(BUTTON)'],
+		[':role(none)'],
+		[':role(graphics-document)'],
+		[':role(doc-abstract)'],
+		[':role(image|1.3)'],
+		[':role(img|1.1)'],
+	])('%s is created with specs', selector => {
+		expect(() => createSelector(selector, specs)).not.toThrow();
+	});
+
+	test.each([[':role(buton)'], [':role(widget)']])('%s is created without specs, which list the roles', selector => {
+		expect(() => createSelector(selector)).not.toThrow();
+	});
+});
+
+describe('the argument of an extended pseudo-class keeps its commas', () => {
+	test('the message of :model() names the categories as written', () => {
+		expect(() => createSelector(':model(flow, phrasing)', specs)).toThrow(
+			expect.objectContaining({ selector: ':model(flow, phrasing)' }),
+		);
 	});
 });
 

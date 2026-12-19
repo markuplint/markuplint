@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 
-import { isInternal, readWorkspaceManifests } from './workspace-manifests.js';
+import { installedWith, readWorkspaceManifests } from './workspace-manifests.js';
 
 /**
  * Guards what installing `markuplint` brings: the packages that it loads only when a configuration needs
@@ -11,28 +11,7 @@ import { isInternal, readWorkspaceManifests } from './workspace-manifests.js';
 
 const manifests = new Map(readWorkspaceManifests().map(manifest => [manifest.name, manifest]));
 
-/**
- * Every package of this repository that installing `markuplint` reaches, and the third-party packages they
- * list directly. The dependencies of a third-party package are not followed: they are not this repository's
- * to declare.
- */
-function installedWith(name: string) {
-	const installed = new Set<string>();
-	const queue = [name];
-	for (let current = queue.shift(); current !== undefined; current = queue.shift()) {
-		if (installed.has(current)) {
-			continue;
-		}
-		installed.add(current);
-		const manifest = manifests.get(current);
-		if (isInternal(current) && manifest) {
-			queue.push(...Object.keys({ ...manifest.dependencies, ...manifest.optionalDependencies }));
-		}
-	}
-	return installed;
-}
-
-const closure = installedWith('markuplint');
+const closure = installedWith('markuplint', manifests);
 
 const OPTIONAL = [
 	'@markuplint/pretenders',

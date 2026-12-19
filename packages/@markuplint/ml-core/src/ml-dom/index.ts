@@ -9,9 +9,20 @@ export type { MLChildNode as ChildNode } from './node/child-node.js';
 
 export type { MLShadowRoot as ShadowRoot } from './node/shadow-root.js';
 export type { DeclarativeShadowRootAttachment } from './helper/tree-scope.js';
-export { getDOMValue } from './helper/tree-scope.js';
+export { getDOMValue, getReferenceForwardingHosts } from './helper/tree-scope.js';
 export { getRenderedChildNodes } from './helper/accname.js';
-export { expandConditionalBlocks, isConditionalBlock, mayBeLeftOut } from './helper/conditional-block.js';
+export { hasUnknownContent } from './helper/unknown-content.js';
+export {
+	getPretenderDeclaredElements,
+	isPretenderDeclaredElement,
+	withPretenderDeclaredElements,
+} from './helper/declared-elements.js';
+export {
+	expandConditionalBlocks,
+	isConditionalBlock,
+	mayBeAbsentWith,
+	mayBeLeftOut,
+} from './helper/conditional-block.js';
 
 export { MLDocument as Document } from './node/document.js';
 export { resolveAttrNames } from './helper/resolve-attr-names.js';

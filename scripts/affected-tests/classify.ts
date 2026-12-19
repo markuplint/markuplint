@@ -78,7 +78,7 @@ const FULL_TRIGGERS: readonly RegExp[] = [
 	// rules registry's own objects, and the switch that routes a lint to the Rust engine.
 	/^scripts\/rust-rule-parity\/(?:registry-alias|rust-engine)\.ts$/,
 	/^\.github\/workflows\/test\.yml$/,
-	// The selection itself, and the specs that guard repository policy by reading every manifest.
+	// The selection itself, and the specs that guard repository policy by reading every manifest or workflow.
 	/^scripts\/affected-tests\//,
 	/^packages\/@markuplint\/test-tools\//,
 	/^packages\/@markuplint-dev\//,
@@ -94,8 +94,9 @@ const FULL_TRIGGERS: readonly RegExp[] = [
 
 /**
  * Outside `packages/`, files that no spec reads, checked after `FULL_TRIGGERS` (which holds
- * `test.yml`). `nightly.yml` is here with the other workflows: it runs on a schedule, and no pull
- * request run of the selection depends on it. So a pull request that edits it, or
+ * `test.yml`). The workflows are in `ROOT_INPUTS`, which is checked first: the specs that read their
+ * text are selected, but `nightly.yml` runs on a schedule and none of its jobs run in a pull
+ * request. So a pull request that edits it, or
  * `vitest.cross-os.config.ts` (which `nightly.yml` runs, and which the full trigger for
  * `vitest*.config.ts` answers with the default suite, a run that does not use it), exercises none
  * of that before the merge; the workflow can be started on the branch (`workflow_dispatch`).
@@ -125,15 +126,27 @@ const DECLARATION_FILE = /\.d\.ts$/;
 /**
  * The spec that a package keeps beside its source to check every message of it against its Japanese
  * locale. It parses the source files of the package, so a change to one of them is a change to its
- * input that no import shows.
+ * input that no import shows. A file name, matched as `<package>/src/<name>`: `completeness.spec.ts`
+ * checks that each package that keeps one has it among the specs that run, since a selection by name
+ * that finds none is empty without a signal. A package that gains a spec of this name is added there.
  */
-const LOCALE_GUARD = 'ja-locale-coverage.spec.ts';
+export const LOCALE_GUARD = 'ja-locale-coverage.spec.ts';
 
 /**
  * The spec of the rules that reads every spec of the package with `fs` to check the convention of the test
  * IDs. A change to a spec or to the registry is a change to its input that no import shows.
+ *
+ * A file name, matched and checked as {@link LOCALE_GUARD} is.
  */
-const TEST_IDS_GUARD = 'test-ids.spec.ts';
+export const TEST_IDS_GUARD = 'test-ids.spec.ts';
+
+/**
+ * The one spec that reads the README of `markuplint` (it keeps the copy of `--help` equal to `help`
+ * in `bootstrap.ts`). A repository-relative path, not a file name. It is not a row of
+ * `ROOT_INPUTS` because the README lies under `packages/`, which `plan()` places by package.
+ * `completeness.spec.ts` checks that it is among the specs that run.
+ */
+export const README_HELP_SPEC = 'packages/markuplint/src/cli/readme-help.spec.ts';
 
 /**
  * A spec that starts a process. The process loads built output, which no import links to the spec,
@@ -238,16 +251,25 @@ export const CONFIGURATION_CONSUMERS = ['packages/markuplint/', 'packages/@marku
  * pattern names the file, the specs read it. `completeness.spec.ts` fails when a spec names a file
  * outside its own package by a relative path literal (`'../../x'`) and no row here accounts for it;
  * a path that is built in pieces (`path.join(dir, '..', 'x')`) or from the root is not found there.
+ *
+ * `completeness.spec.ts` also checks the other direction: every spec a row names is a spec that
+ * runs, and every row's pattern still matches a file. `vitest related --passWithNoTests` (see
+ * `index.ts`) exits 0 for a path that selects nothing, so a row that points at a renamed or deleted
+ * spec would turn its guarantee off and the pull request would stay green; the same holds for
+ * the specs that `plan()` selects by a file name or by a directory.
  */
-const ROOT_INPUTS: readonly {
+export const ROOT_INPUTS: readonly {
 	readonly pattern: RegExp;
 	readonly specs: (probe: Probe) => readonly string[];
 }[] = [
 	{
-		// `packages/markuplint/src/**` read `test/fixture/**`; the isolated-environment manifests spec reads `test/isolated-env/**`.
+		// `packages/markuplint/src/**` read `test/fixture/**`; the isolated-environment manifests spec and the specs of
+		// `scripts/isolated-env/` read `test/isolated-env/**`.
 		pattern: /^test\//,
 		specs: probe => [
-			...probe.specs.filter(spec => spec.startsWith('packages/markuplint/')),
+			...probe.specs.filter(
+				spec => spec.startsWith('packages/markuplint/') || spec.startsWith('scripts/isolated-env/'),
+			),
 			'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts',
 		],
 	},
@@ -257,6 +279,26 @@ const ROOT_INPUTS: readonly {
 		pattern:
 			/^(?:\.github\/(?:renovate\.json|labeler\.yml|workflows\/[^/]+\.ya?ml)|\.husky\/pre-commit|CLAUDE\.md|SECURITY\.md|website\/community\/support-policy\.mdx|website\/i18n\/ja\/docusaurus-plugin-content-docs-community\/current\/support-policy\.mdx)$/,
 		specs: probe => ['scripts/release-lines/consistency.spec.ts', ...specsUnder(probe, 'scripts/ci-gate')],
+	},
+	{
+		// Every workflow, read so that none starts Vitest through `npx`, each gets Yarn through the setup-yarn action, and one that caches Nx tells Nx where the cache is (`test.yml` is a full trigger, so the row matters for the others).
+		pattern: /^\.github\/workflows\/[^/]+\.ya?ml$/,
+		specs: () => [
+			'packages/@markuplint/test-tools/src/workflow-nx-cache.spec.ts',
+			'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts',
+			'packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts',
+		],
+	},
+	{
+		// The action every workflow gets Yarn from, and the Renovate configuration that reads its Corepack pin (the Dockerfile, the other file
+		// with that pin, matches no rule and runs everything).
+		pattern: /^\.github\/(?:actions\/setup-yarn\/action\.ya?ml|renovate\.json)$/,
+		specs: () => ['packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts'],
+	},
+	{
+		// The workflow whose `isolated-env` job writes the pnpm overrides of the sandboxes, which the manifest check holds to that step.
+		pattern: /^\.github\/workflows\/nightly\.yml$/,
+		specs: () => ['packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts'],
 	},
 	{
 		// The workflow whose pull request job greps the report for the heading of a table that cannot be read.
@@ -377,10 +419,10 @@ export function plan(changes: readonly Change[], probe: Probe): Plan {
 		// The README of `markuplint` carries a copy of `--help`, which `readme-help.spec.ts` keeps equal to
 		// `help` in `bootstrap.ts` (#4560 found it drifted). It is the one spec that reads it: running the
 		// specs of the whole package for it would be the other reading of "a package-level document".
+		// The probe is checked for the spec because `classify.spec.ts` plans over small probes.
 		if (path === 'packages/markuplint/README.md') {
-			const readmeSpec = 'packages/markuplint/src/cli/readme-help.spec.ts';
-			if (probe.specs.includes(readmeSpec)) {
-				targets.add(readmeSpec);
+			if (probe.specs.includes(README_HELP_SPEC)) {
+				targets.add(README_HELP_SPEC);
 			}
 			continue;
 		}

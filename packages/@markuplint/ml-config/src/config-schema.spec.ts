@@ -49,6 +49,23 @@ describe('config.schema.json', () => {
 		expect(variants.some(variant => variant.required?.includes('dynamic'))).toBe(true);
 	});
 
+	test('the object form of `as` accepts what tells the element and what the component takes for itself', () => {
+		const pretender = schema.definitions.pretender as SchemaObject & {
+			readonly properties: { readonly as: { readonly oneOf: readonly SchemaObject[] } };
+		};
+		const object = pretender.properties.as.oneOf.find(variant => variant.properties);
+
+		expect(object?.properties?.elementFromAttr).toStrictEqual({ type: 'string' });
+		expect(object?.properties?.omitInheritedAttrs).toStrictEqual({ type: 'array', items: { type: 'string' } });
+	});
+
+	test('a slot of `as` does not take what is only for the element of the component', () => {
+		const slot = (schema.definitions as unknown as Record<string, SchemaObject>).pretenderSlot;
+
+		expect(slot?.properties).not.toHaveProperty('elementFromAttr');
+		expect(slot?.properties).not.toHaveProperty('omitInheritedAttrs');
+	});
+
 	test('pretender accepts every property of `Pretender`, the ones the scanner writes included (issue #4289)', () => {
 		const pretender = schema.definitions.pretender;
 

@@ -5,18 +5,22 @@
  * being linted refers to: it resolves selector collisions — the same thing
  * {@link ./dependency-mapper.js} does while a scanner builds its output, but
  * applied here at lint time — and rules out the candidates of a name that the
- * file imports from a package. This is what closes the other half of issue
- * #3951: even once the generated pretenders JSON carries independent entries
- * for two same-named components declared in different files,
- * `MLElement.pretending()` still matches by CSS selector alone — it has no
- * file context, so it can't tell them apart on its own.
+ * file imports from a package. `MLElement.pretending()` matches by CSS selector
+ * alone and has no file context, so this pass requires the lint target's
+ * bindings (and language rules for self-reference) to agree with a candidate's
+ * `filePath` / `localName` before that candidate is left for `pretending()`.
  *
- * This module inspects the lint target's own declarations and imports to
- * pick, among several same-named candidates, the one the file actually
- * refers to. It leaves the list untouched whenever that can't be confirmed,
- * with one exception: a name confirmed to come from a package (installed or
- * not, directly or through a re-export) is none of the project's components,
- * so every candidate of that name is dropped, even a lone one. Left in,
+ * Among several same-named candidates it keeps the one the file's import of
+ * that name resolves to; when there is no such import, a candidate of the lint
+ * target's own file wins only in languages where that name can refer to the
+ * file itself without an import (Vue's filename self-reference; a JSX/TSX
+ * declaration in the same module). In Svelte and Astro a tag is never the
+ * file's own filename-derived name without an import (`<svelte:self>` /
+ * `<Astro.self>` are the self forms), so that own-file candidate is dropped.
+ * It leaves the list untouched whenever that can't be confirmed, with one
+ * exception: a name confirmed to come from a package (installed or not,
+ * directly or through a re-export) is none of the project's components, so
+ * every candidate of that name is dropped, even a lone one. Left in,
  * `MLElement.pretending()` would take the first for the package's component.
  *
  * Only a selector the source text names is looked at, so a file that renders
@@ -26,6 +30,8 @@
 import type { Declaration } from './dependency-mapper.js';
 import type { ImportBinding } from './import-resolver/types.js';
 import type { Pretender } from '@markuplint/ml-config';
+
+import path from 'node:path';
 
 import { parsePretenderFilePath } from '@markuplint/ml-config';
 import { capitalize, pascalize } from '@markuplint/shared';
@@ -67,10 +73,11 @@ export interface DisambiguateOptions {
 	/** Full source text of the file being linted. */
 	readonly sourceCode: string;
 	/**
-	 * A sink for the `tsconfig.json` (with what it `extends`) the target's
-	 * imports were resolved with, and for the files read to follow a barrel's
-	 * re-exports (see `PretenderScanOptions#dependencies`).
-	 * The target file itself is not recorded: the caller already holds it.
+	 * A sink for the governing project config (and what it `extends` / referenced
+	 * configs consulted) the target's imports were resolved with, and for the
+	 * files read to follow a barrel's re-exports (see
+	 * `PretenderScanOptions#dependencies`). The target file itself is not
+	 * recorded: the caller already holds it.
 	 */
 	readonly dependencies?: Set<string>;
 	/**
@@ -210,28 +217,28 @@ function groupCandidates(
 }
 
 /**
- * Picks the one candidate `filePath` actually refers to: first a same-file
- * local declaration, then an import binding resolved via TypeScript module
- * resolution — and, when the imported module is a barrel that declares none
- * of the candidates, through its re-exports to the declaring file. Returns
- * `FROM_PACKAGE` when the name is confirmed to come from a package, directly or
- * through a re-export: the caller drops the whole group, since none of the
- * candidates is what the file renders, and `{ exclude }` of the whole group when it
- * leads to a declaration that has no candidate (see {@link pickDeclared}) — or `{ exclude }`
- * when it confirms only that some of them are not it: a default export named after
- * its file is the component of no import but one that leads to it. Returns `null`
- * when nothing confirms a candidate, so the caller leaves the whole group untouched.
+ * Picks the one candidate `filePath` actually refers to: first an import
+ * binding resolved via TypeScript module resolution — and, when the imported
+ * module is a barrel that declares none of the candidates, through its
+ * re-exports to the declaring file — then, only when the language allows it,
+ * a same-file candidate (Vue filename self-reference; a JSX declaration in
+ * the lint target). Import wins over same-file where both could apply (Vue).
+ * Returns `FROM_PACKAGE` when the name is confirmed to come from a package,
+ * directly or through a re-export: the caller drops the whole group, since
+ * none of the candidates is what the file renders, and `{ exclude }` of the
+ * whole group when it leads to a declaration that has no candidate (see
+ * {@link pickDeclared}) — or `{ exclude }` when it confirms only that some of
+ * them are not it: a default export named after its file is the component of
+ * no import but one that leads to it, and a Svelte/Astro lint target's own
+ * filename-derived candidate when the file has no binding of that name.
+ * Returns `null` when nothing confirms a candidate, so the caller leaves the
+ * whole group untouched.
  */
 function resolveWinner(
 	candidates: readonly Pretender[],
 	{ filePath, sourceCode, dependencies, cwd }: DisambiguateOptions,
 	bindings: readonly ImportBinding[],
 ): Pretender | typeof FROM_PACKAGE | { readonly exclude: readonly Pretender[] } | null {
-	const local = candidates.find(c => matchesFile(c.filePath!, filePath));
-	if (local) {
-		return local;
-	}
-
 	// A binding that a tag cannot refer to in the language of the file is not looked at (`isComponentBinding`).
 	const binding = resolveSelectorImport(
 		candidates[0]!.selector,
@@ -243,6 +250,13 @@ function resolveWinner(
 	// resolves like the static import of the export it names; one without a name is `'*'` and
 	// found by none.
 	if (!binding || binding.type === 'namespace') {
+		const local = candidates.find(c => matchesFile(c.filePath!, filePath));
+		if (local && ownFileMayBindSelector(filePath)) {
+			return local;
+		}
+		if (local) {
+			return { exclude: [local] };
+		}
 		return null;
 	}
 
@@ -364,6 +378,35 @@ function fromPackage(candidates: readonly Pretender[], cwd: string | undefined):
 		isPackageFile(parsePretenderFilePath(c.filePath!)?.path ?? c.filePath!, cwd),
 	);
 	return declaredInPackage ? null : FROM_PACKAGE;
+}
+
+/**
+ * Whether a pretender whose `filePath` is the lint target itself may be what a
+ * tag of that name refers to when the file has no import binding for it.
+ * Allowed only where the language has that meaning: Vue filename self-reference
+ * (https://vuejs.org/api/sfc-script-setup.html#recursive-components) and a
+ * JSX/TSX/JS/MDX declaration in the same module. Svelte and Astro use
+ * `<svelte:self>` / self-import or `<Astro.self>` instead
+ * (https://svelte.dev/docs/svelte/legacy-svelte-self,
+ * https://docs.astro.build/en/reference/astro-syntax/#astroself).
+ *
+ * @param filePath - Absolute path of the file being linted
+ * @returns Whether the own-file candidate may bind the selector
+ */
+function ownFileMayBindSelector(filePath: string): boolean {
+	const ext = path.extname(filePath).toLowerCase();
+	return (
+		ext === '.vue' ||
+		ext === '.jsx' ||
+		ext === '.tsx' ||
+		ext === '.js' ||
+		ext === '.ts' ||
+		ext === '.mjs' ||
+		ext === '.cjs' ||
+		ext === '.mts' ||
+		ext === '.cts' ||
+		ext === '.mdx'
+	);
 }
 
 function matchesFile(pretenderFilePath: string, targetAbsPath: string): boolean {

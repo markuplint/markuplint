@@ -66,7 +66,12 @@ export function resolveAttrNames(
 			candidate: ast.candidate,
 			isDynamicValue: ast.isDynamicValue,
 			isDirective: ast.isDirective,
+			isInnerHTML: ast.isInnerHTML,
 			isDuplicatable: ast.isDuplicatable,
+			// Its value is not the value of the attribute (a condition of `class:list`, a variable of a shorthand), so
+			// it is not read as a literal, unless the parser says that it is (a name that the language writes in
+			// another way, `'data-value'="x"` of Pug)
+			expressionLanguage: ast.isValueOfPotentialName ? 'inherit' : undefined,
 		};
 	}
 
@@ -101,7 +106,7 @@ export function resolveAttrNames(
 		isDirective,
 		isSpread: resolution?.isSpread,
 		spreadOverridesWritten: resolution?.spreadOverridesWritten,
-		isInnerHTML: resolution?.isInnerHTML,
+		isInnerHTML: resolution ? resolution.isInnerHTML : ast.isInnerHTML,
 		isDuplicatable: (resolution ? resolution.isDuplicatable : undefined) ?? ast.isDuplicatable,
 		valueType: resolution?.valueType,
 		expressionLanguage: resolution ? resolution.expressionLanguage : 'inherit',

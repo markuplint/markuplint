@@ -124,8 +124,8 @@ test('[no-obsolete-element-008] Vue web-component pretendered to obsolete HTML r
 	]);
 });
 
-// The bundled spec data has no element or attribute with the flag that the tests below need,
-// so they pass a spec of their own.
+// The bundled spec data has no obsolete MathML element, which the test below needs, so it passes
+// a spec of its own.
 const specs = { '.*': fileURLToPath(new URL('obsolete-fixture.mjs', import.meta.url)) };
 
 test('[no-obsolete-element-009] a MathML and an SVG element that the spec flags obsolete are reported', async () => {
@@ -148,4 +148,95 @@ test('[no-obsolete-element-009] a MathML and an SVG element that the spec flags 
 			raw: '<circle>',
 		},
 	]);
+});
+
+// > Removed the ‘tref’ element.
+//
+// > Removed the ‘altGlyph’, ‘altGlyphDef’, ‘altGlyphItem’ and ‘glyphRef’ elements.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#text
+// > Removed the cursor element and the SVG specific definition of the cursor
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#interact
+// > Removed this chapter, replaced with normative reference to CSS Color.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#color
+// (the chapter that defined `color-profile`; `font-face` is in the list of `#fonts`)
+// > Removed the animateColor element.
+// @see https://w3c.github.io/svgwg/specs/animations/#ChangesSinceSVG11
+test('[no-obsolete-element-010] the elements of SVG 1.1 that SVG 2 removed are reported', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<svg><text><tref xlink:href="#a"/><altGlyph glyphRef="g">x</altGlyph></text><animateColor attributeName="fill" to="red"/><defs><font-face font-family="x"/><color-profile name="p"/><cursor x="1"/></defs></svg>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 12,
+			message: 'The "tref" element is obsolete',
+			raw: '<tref xlink:href="#a"/>',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 35,
+			message: 'The "altGlyph" element is obsolete',
+			raw: '<altGlyph glyphRef="g">',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 77,
+			message: 'The "animateColor" element is obsolete',
+			raw: '<animateColor attributeName="fill" to="red"/>',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 128,
+			message: 'The "font-face" element is obsolete',
+			raw: '<font-face font-family="x"/>',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 156,
+			message: 'The "color-profile" element is obsolete',
+			raw: '<color-profile name="p"/>',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 181,
+			message: 'The "cursor" element is obsolete',
+			raw: '<cursor x="1"/>',
+		},
+	]);
+});
+
+// > Moved the ‘discard’ element to the split-out SVG Animations module.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+// (SVG Animations does not define it; SVG Tiny 1.2 is its only definition)
+test('[no-obsolete-element-011] the discard element, which SVG 2 moved to a module that does not define it, is reported', async () => {
+	const { violations } = await mlRuleTest(rule, '<svg><discard begin="1s" xlink:href="#a"/></svg>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "discard" element is obsolete',
+			raw: '<discard begin="1s" xlink:href="#a"/>',
+		},
+	]);
+});
+
+test('[no-obsolete-element-012] a component that its `as` attribute makes stand for an element is judged by the element', async () => {
+	const { violations } = await mlRuleTest(rule, '<Text as="marquee">x</Text>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations.length).toBe(1);
+});
+
+test('[no-obsolete-element-013] the menuitem element of the menu elements is not obsolete, the legacy one is no longer reported as such', async () => {
+	expect(
+		(await mlRuleTest(rule, '<menu type="context"><menuitem label="x">x</menuitem></menu>')).violations,
+	).toStrictEqual([]);
 });

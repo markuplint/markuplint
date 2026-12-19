@@ -1,10 +1,11 @@
 import type { MLAttr } from '../node/attr.js';
 import type { MLElement } from '../node/element.js';
 import type { MLNode } from '../node/node.js';
+import type { MLShadowRoot } from '../node/shadow-root.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
+import { isShadowRoot } from '@markuplint/ml-spec';
 import { isPotentialCustomElementName } from '@markuplint/parser-utils';
-import { decodeEntities } from '@markuplint/shared';
 
 /**
  * @module
@@ -390,15 +391,49 @@ export function getShadowRootTemplate<T extends RuleConfigValue, O extends Plain
 }
 
 /**
- * The string that the DOM has for an attribute: the value with the character references in the markup
- * resolved, so that `a&#x62;` is `ab`. A value that is written as code is a string already, with no
- * character reference in it.
+ * The hosts whose references are forwarded to the element: when the element is the one that the reference target of its
+ * shadow root names, a reference to the host (`<label for>` of the host) is a reference to the element, and so on up
+ * when the host is itself the target of the shadow root it is in. The nearest host is first.
+ *
+ * An empty `shadowrootreferencetarget` finds no element and a dynamic one is not known, so neither forwards.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - The element that may be the reference target
+ * @returns The hosts, nearest first; empty when none forwards to the element
+ * @see https://github.com/whatwg/html/pull/10995
+ */
+export function getReferenceForwardingHosts<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+): readonly MLElement<T, O>[] {
+	const hosts: MLElement<T, O>[] = [];
+	let current = el;
+	for (;;) {
+		const root = current.getRootNode();
+		if (!isShadowRoot<MLElement<T, O>>(root)) {
+			return hosts;
+		}
+		const shadowRoot = root as unknown as MLShadowRoot<T, O>;
+		const target = shadowRoot.referenceTarget;
+		// The element that the shadow root finds by the ID, not another element that has the same ID
+		if (!target || shadowRoot.findElementById(target) !== current) {
+			return hosts;
+		}
+		// The host is in a tree above the one of the shadow root, so the walk ends at a document
+		hosts.push(root.host);
+		current = root.host;
+	}
+}
+
+/**
+ * The string that the DOM has for an attribute: its value (`MLAttr#value`, with the character references of the
+ * markup decoded, so that `a&#x62;` is `ab`), or null when it is not known.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param attr - An attribute, or `null` for one that is missing
- * @param value - A part of the value of the attribute as it is written (one token of a list), which the
- *   attribute decides on whether it has a character reference; the whole value by default
+ * @param value - A part of the value of the attribute (one token of a list); the whole value by default
  * @returns The string, or `null` when the attribute is missing, a directive, or its value is not known
  *   until it is rendered (a dynamic value)
  * @see https://html.spec.whatwg.org/multipage/dom.html#the-id-attribute
@@ -411,6 +446,6 @@ export function getDOMValue<T extends RuleConfigValue, O extends PlainData>(
 	if (!attr || attr.isDynamicValue || attr.isDirective) {
 		return null;
 	}
-	const written = value ?? attr.value;
-	return attr.isExpressionValue ? written : decodeEntities(written);
+	// `MLAttr#value` is the value the DOM has (its character references decoded)
+	return value ?? attr.value;
 }

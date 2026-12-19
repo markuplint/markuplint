@@ -214,3 +214,27 @@ test('[itemprop-requires-itemscope-016] the message is in Japanese with locale j
 		},
 	]);
 });
+
+test('[itemprop-requires-itemscope-017] an id that holds U+00A0 is one token of itemref', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<div itemscope itemref="a\u00A0b"></div><span id="a\u00A0b" itemprop="name">y</span>',
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[itemprop-requires-itemscope-018] an itemscope that is known only when it is rendered may be there', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect(
+		(await mlRuleTest(rule, '<div {...props}><span itemprop="name">x</span></div>', jsx)).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div><span itemprop="name">x</span></div>', jsx)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The element must belong to an item via an ancestor `itemscope` or be referenced by an `itemref`',
+			raw: '<span itemprop="name">',
+		},
+	]);
+});

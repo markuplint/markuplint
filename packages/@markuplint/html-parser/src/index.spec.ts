@@ -534,12 +534,14 @@ describe('parser', () => {
 			'[33:3]>[33:24](536,557)img: <img␣src="path/to"␣/>',
 			'[33:24]>[36:3](557,580)#text: ⏎→→→→invalid-indent⏎⏎→→',
 			'[36:3]>[37:31](580,629)#comment(👿): <?template␣engine;⏎→→→$var␣=␣\'<html␣attr="value">',
-			"[37:31]>[45:3](629,734)#text: text</html>'⏎→→?>⏎⏎→→<%template␣engine;⏎→→→$var␣=␣'<html␣attr=\"value\">text</html>'⏎→→%>⏎⏎→→</expected>⏎→→",
+			'[37:31]>[37:35](629,633)#text: text',
+			'[37:35]>[37:42](633,640)html: </html>',
+			"[37:42]>[45:3](640,734)#text: '⏎→→?>⏎⏎→→<%template␣engine;⏎→→→$var␣=␣'<html␣attr=\"value\">text</html>'⏎→→%>⏎⏎→→</expected>⏎→→",
 			'[45:3]>[45:8](734,739)div: <div>',
 			'[45:8]>[47:2](739,752)#text: ⏎→text-node⏎→',
-			'[47:2]>[47:9](752,759)body: </body>',
+			'[47:2]>[47:9](752,759)#invalid(👿): </body>',
 			'[47:9]>[48:2](759,761)#text: ⏎→',
-			'[48:2]>[48:9](761,768)html: </html>',
+			'[48:2]>[48:9](761,768)#invalid(👿): </html>',
 			'[48:9]>[49:2](768,770)#text: ⏎→',
 		]);
 	});
@@ -860,7 +862,7 @@ describe('parser', () => {
 			expect(node.childNodes[1]?.uuid).toEqual(doc.nodeList[5]?.uuid);
 			expect(node.childNodes[3]?.uuid).toEqual(doc.nodeList[18]?.uuid);
 			expect(node.childNodes[4]?.uuid).toEqual(doc.nodeList[19]?.uuid);
-			expect(node.childNodes[6]?.uuid).toEqual(doc.nodeList[26]?.uuid);
+			expect(node.childNodes[6]?.uuid).toEqual(undefined);
 		}
 
 		// #text ⏎
@@ -958,13 +960,13 @@ describe('parser', () => {
 		expect(doc.nodeList[25]?.parentNodeUuid).toEqual(doc.nodeList[3]?.uuid);
 
 		// #text ⏎
-		expect(doc.nodeList[26]?.parentNodeUuid).toEqual(doc.nodeList[3]?.uuid);
+		expect(doc.nodeList[26]?.parentNodeUuid).toEqual(doc.nodeList[19]?.uuid);
 
 		// </html>
 		expect(doc.nodeList[27]?.parentNodeUuid).toEqual(null);
 
 		// #text ⏎
-		expect(doc.nodeList[28]?.parentNodeUuid).toEqual(null);
+		expect(doc.nodeList[28]?.parentNodeUuid).toEqual(doc.nodeList[19]?.uuid);
 	});
 
 	test('Offset', () => {

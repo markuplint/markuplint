@@ -2,10 +2,10 @@
  * @module @markuplint/html-spec/generator/summarize
  *
  * Produces a human-readable Markdown summary of what changed between the
- * previously committed spec and the freshly generated one. The auto-update
- * workflow puts this in the PR body so reviewers can see which elements, ARIA
- * roles/properties, and attributes changed without diffing the 10,000+ line
- * `index.json`.
+ * previously committed spec and the freshly generated one. The spec watch puts
+ * this in its Issue, and the pull request that commits a regeneration in its
+ * body, so that a reader sees which elements, ARIA roles/properties, and
+ * attributes changed without diffing the 10,000+ line `index.json`.
  *
  * @see https://github.com/markuplint/markuplint/issues/3894
  * @see https://github.com/markuplint/markuplint/issues/3897
@@ -124,8 +124,7 @@ export function summarizeChanges(previous: ExtendedSpec | null | undefined, next
 
 /**
  * Renders what the fetches of a run report, for the summary: the generator
- * prints it to the console too, but the auto-update workflow puts only the
- * summary in the PR body. Returns `null` when there is nothing to report.
+ * prints it to the console too, but the spec watch shows only the summary. Returns `null` when there is nothing to report.
  *
  * @param failed - URLs that failed to fetch (`getFailedUrls`)
  */

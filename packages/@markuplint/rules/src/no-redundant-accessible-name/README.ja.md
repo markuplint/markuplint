@@ -6,9 +6,11 @@
 
 例えば、`<label>` に「名前」と記載しつつ `aria-labelledby` で別の要素を参照した場合、目の見えるユーザーには「名前」と表示されますが、スクリーンリーダーには別の名前が伝わります。この不一致は [WCAG 2.5.3: Label in Name](https://waic.jp/translations/WCAG22/Understanding/label-in-name.html) 違反となり、支援技術のユーザーに混乱を引き起こします。
 
-要素が非表示かどうかはアクセシビリティツリーに沿って判断し、コントロールを囲む `label` はコントロールが属するツリーの中で探します。`template` 要素の内容は書かれた場所では描画されず、マークアップからはどこに挿入されるか分かりません。そのため、`template` 要素の外にある `aria-hidden` や `hidden` はその内容の要素を非表示にせず、外にある `label` はその内容のコントロールの名前のソースではありません。宣言的シャドウルート(`<template shadowrootmode>`)の内容はホストの中に描画されるため、ホストを非表示にするものは内容の要素も非表示にします。
+要素が非表示かどうかはアクセシビリティツリーに沿って判断し、コントロールを囲む `label` はコントロールが属するツリーの中で探します。`template` 要素の内容は書かれた場所では描画されず、マークアップからはどこに挿入されるか分かりません。そのため、`template` 要素の外にある `aria-hidden` や `hidden` はその内容の要素を非表示にせず、外にある `label` はその内容のコントロールの名前のソースではありません(宣言的シャドウルートの `shadowrootreferencetarget` がそのコントロールを指すとき、ホストの `label` はソースです。[whatwg/html#10995](https://github.com/whatwg/html/pull/10995)、提案)。宣言的シャドウルート(`<template shadowrootmode>`)の内容はホストの中に描画されるため、ホストを非表示にするものは内容の要素も非表示にします。
 
 条件ブロック(Svelteの`{#if}`、Alpine.jsの`<template x-if>`、Vueの`v-if`・`v-else-if`・`v-else`・`v-for`をもつ要素)のどの分岐が描画されるかはマークアップから分からないため、いずれかの分岐にあるテキスト、`legend`、`caption`は、高優先度のソースに上書きされるソースとして扱います。
+
+ユーザーエージェントが名前を与える要素(内容がフォールバックコンテンツである`install`)のテキストはソースではありません。
 
 > [!WARNING]
 > デフォルトの重大度は `warning` です。
@@ -32,7 +34,9 @@ AccName アルゴリズムは以下の優先順位でアクセシブル名を解
 
 \* 対応するオプションが有効な場合のみチェックされます。
 
-> **注意:** このテーブルは本ルールの検出優先度を示しています。同じ AccName ステップに属するソース（例: `label`、`alt`、`legend`、`caption` はすべて Step 2E）は、典型的な適用範囲に基づいて順序付けされており、アルゴリズムの厳密な優先順位とは異なります。
+> **注意:** このテーブルは本ルールの検出優先度を示しています。同じ AccName ステップに属するソース（例: `label`、`alt`、`legend`、`caption` はすべて Step 2E）は、典型的な適用範囲に基づいて順序付けされており、アルゴリズムの厳密な優先順位とは異なります。`aria-labelledby` は、参照先の要素のうち、分かっていて空でないテキストを与えるものがあるときだけ命名ソースとして数えます（[テキストを与えない `aria-labelledby`](#テキストを与えない-aria-labelledby)を参照）。
+
+`legend`のソースは、実験的な提案である`<toolbar>`にも当てはまります（[explainer](https://open-ui.org/components/toolbar.explainer/#naming)は最初の子`legend`を名前とします）: `<toolbar aria-label="Main"><legend>Main</legend>…</toolbar>`。
 
 ## ルール詳細
 
@@ -168,11 +172,26 @@ AccName アルゴリズムは以下の優先順位でアクセシブル名を解
 
 アクセシブルネームは「削除 Documentation.pdf」になる（仕様の[Example 5](https://w3c.github.io/accname/#comp_label)と同じ形）ため、報告されません。チェック対象から外れるのは `aria-labelledby` だけで、要素のほかのソースは通常どおり優先順位で評価します。上のボタンにテキストコンテンツがあれば、`aria-labelledby` のないボタンと同じく、`aria-label` がそのコンテンツを上書きすると報告されます。
 
+### テキストを与えない `aria-labelledby`
+
+[ステップ 2B](https://w3c.github.io/accname/#comp_labelledby)は、参照先の要素のテキストが空でないときだけそれを返します。空のときは次のステップに進むため、参照先がテキストを与えない `aria-labelledby` は命名ソースではなく、何も上書きしません:
+
+> Return the accumulated text if it is not the empty string ("").
+
+[Accessible Name and Description Computation – Computation steps](https://w3c.github.io/accname/#comp_labelledby)より引用
+
+```html
+<span id="t"></span> <button aria-label="保存" aria-labelledby="t" type="button"></button>
+```
+
+このボタンのアクセシブルネームは「保存」になるため、報告されません。
+
 ## 既知の制限事項
 
 - **CSS 生成コンテンツ**: `::before` / `::after` 疑似要素からのコンテンツは静的解析では検出できず、名前ソースのチェックに含まれません。
 - **SVG `<title>`**: SVG の `<title>` 子要素は SVG 要素のアクセシブル名を提供しますが、HTML の `title` 属性とは異なり、本ルールでは現在対象外です。
 - **自分自身を参照する埋め込みコントロール**: [ステップ 2C（Embedded Control）](https://w3c.github.io/accname/#comp_embedded_control)はモデル化していないため、`textbox`・`combobox`・`listbox`・range ウィジェットが自分自身を参照する `aria-labelledby` は、ほかの要素と同じ扱いになります。
+- **テキストが分からない要素**: プリテンダーが `contents` で宣言した要素とスロットのラッパー要素は、中身が宣言されていないため、それを参照する `aria-labelledby` が名前を与えるかどうかは分かりません。テキストが描画時に決まる要素（たとえば JSX の `<span id="t">{x}</span>`）も同じです。そのような参照は名前ソースとして数えません。
 - **`aria-describedby`**: 本ルールはアクセシブル「名前」ソースのみをチェックします。アクセシブル「説明」（`aria-describedby`）は別の概念であり、対象外です。
 
 ## 関連

@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { mlRuleTest } from 'markuplint';
 import { describe, test, expect } from 'vitest';
 
@@ -245,4 +247,22 @@ describe('foreign elements', () => {
 			(await mlRuleTest(rule, '<template><svg ROLE="img"></svg></template>', options)).violations,
 		).toStrictEqual([]);
 	});
+});
+
+test('[case-sensitive-attr-name-022] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/svelte-parser' } };
+	expect((await mlRuleTest(rule, '<div data-UPPERCASE="value"></div>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Box data-UPPERCASE="value" as="div"></Box>', config)).violations).toStrictEqual(
+		[],
+	);
+});
+
+const patternSpecs = { '.*': fileURLToPath(new URL('../name-pattern-fixture.mjs', import.meta.url)) };
+
+test('[case-sensitive-attr-name-023] a member of a family of names on a foreign element is not compared with the key', async () => {
+	// The bundled spec has `data-*` in `#MathMLGlobalAttrs`; the fixture adds `foo-*` for every element.
+	const { violations } = await mlRuleTest(rule, '<math><mi data-foo foo-bar>x</mi></math><svg foo-bar></svg>', {
+		specs: patternSpecs,
+	});
+	expect(violations).toStrictEqual([]);
 });

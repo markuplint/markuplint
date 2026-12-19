@@ -140,6 +140,8 @@ describe('run with the index of the HTML Standard', () => {
 			deps: {
 				collect: () => ({ citations, orphanQuotes: [], inlineQuotes: [] }),
 				fetchPages: urls => Promise.resolve(new Map([...urls].map(url => [url, OK]))),
+				upstream: [],
+				fetchUpstream: () => Promise.resolve(new Map()),
 				readText: path => files[path] ?? null,
 				writeText: (path, text) => void written.set(path, text),
 				write: () => {},

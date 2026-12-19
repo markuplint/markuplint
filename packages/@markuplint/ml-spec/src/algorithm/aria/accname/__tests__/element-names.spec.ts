@@ -4,7 +4,7 @@ import { computeAccessibleName } from '../compute.js';
 
 import { createTestResolver, element, textNode } from './test-helpers.js';
 
-describe('HTML-AAM §4.1 element-specific name computation', () => {
+describe('element-specific name computation (HTML-AAM §4.1, and the specifications of elements it does not map)', () => {
 	describe('input[text-like]', () => {
 		test('label association', () => {
 			const input = element('input', {
@@ -223,6 +223,47 @@ describe('HTML-AAM §4.1 element-specific name computation', () => {
 		});
 	});
 
+	/**
+	 * @see https://wicg.github.io/install-element/#accessibility
+	 * > Its accessible name comes from user-agent-controlled localized content, not from untrusted author fallback content.
+	 */
+	describe('install', () => {
+		test('the user agent gives the name', () => {
+			const result = computeAccessibleName(element('install'), createTestResolver());
+			expect(result.name).toBe('Install');
+			expect(result.source).toBe('default');
+		});
+
+		test('the fallback content is not the name', () => {
+			const el = element('install', { children: [textNode('Get the app')] });
+			const result = computeAccessibleName(el, createTestResolver());
+			expect(result.name).toBe('Install');
+			expect(result.source).toBe('default');
+		});
+
+		test('aria-label comes before the name of the user agent', () => {
+			const el = element('install', { attrs: { 'aria-label': 'Install app' } });
+			const result = computeAccessibleName(el, createTestResolver());
+			expect(result.name).toBe('Install app');
+			expect(result.source).toBe('aria-label');
+		});
+
+		test('aria-labelledby comes before the name of the user agent', () => {
+			const label = element('span', { attrs: { id: 'l' }, children: [textNode('Add to home screen')] });
+			const el = element('install', { attrs: { 'aria-labelledby': 'l' } });
+			const result = computeAccessibleName(el, createTestResolver({ elements: new Map([['l', label]]) }));
+			expect(result.name).toBe('Add to home screen');
+			expect(result.source).toBe('aria-labelledby');
+		});
+
+		test('title is not the name', () => {
+			const el = element('install', { attrs: { title: 'Install title' } });
+			const result = computeAccessibleName(el, createTestResolver());
+			expect(result.name).toBe('Install');
+			expect(result.source).toBe('default');
+		});
+	});
+
 	describe('fieldset', () => {
 		test('legend child', () => {
 			const legend = element('legend', {
@@ -247,6 +288,54 @@ describe('HTML-AAM §4.1 element-specific name computation', () => {
 			const result = computeAccessibleName(el, resolver);
 			expect(result.name).toBe('Group title');
 			expect(result.source).toBe('title');
+		});
+	});
+
+	/**
+	 * The `toolbar` element of the proposal that whatwg/html#12255 tracks takes its name from the first child `legend`, as
+	 * `fieldset` does.
+	 *
+	 * @see https://open-ui.org/components/toolbar.explainer/#naming
+	 * > The first child legend, if present, will be used for calculating the accessible name of the toolbar.
+	 */
+	describe('toolbar', () => {
+		test('legend child', () => {
+			const legend = element('legend', { children: [textNode('Formatting')] });
+			const el = element('toolbar', { children: [legend, element('button')] });
+			const resolver = createTestResolver({ nameFromContent: new Set(['legend']) });
+			const result = computeAccessibleName(el, resolver);
+			expect(result.name).toBe('Formatting');
+			expect(result.source).toBe('legend');
+		});
+
+		test('aria-label comes before the legend', () => {
+			const legend = element('legend', { children: [textNode('Formatting')] });
+			const el = element('toolbar', { attrs: { 'aria-label': 'Main' }, children: [legend] });
+			const resolver = createTestResolver({ nameFromContent: new Set(['legend']) });
+			const result = computeAccessibleName(el, resolver);
+			expect(result.name).toBe('Main');
+			expect(result.source).toBe('aria-label');
+		});
+
+		test('title is the fallback, as for fieldset', () => {
+			const el = element('toolbar', { attrs: { title: 'Tools' }, children: [element('button')] });
+			const result = computeAccessibleName(el, createTestResolver({ nameFromContent: new Set(['legend']) }));
+			expect(result.name).toBe('Tools');
+			expect(result.source).toBe('title');
+		});
+
+		test('a second legend does not name it when the first has no text', () => {
+			const first = element('legend');
+			const second = element('legend', { children: [textNode('Second')] });
+			const el = element('toolbar', { children: [first, second] });
+			const resolver = createTestResolver({ nameFromContent: new Set(['legend']) });
+			expect(computeAccessibleName(el, resolver).name).toBe('');
+		});
+
+		test('no name without a legend', () => {
+			const el = element('toolbar', { children: [element('button', { children: [textNode('Undo')] })] });
+			const result = computeAccessibleName(el, createTestResolver({ nameFromContent: new Set(['legend']) }));
+			expect(result.name).toBe('');
 		});
 	});
 

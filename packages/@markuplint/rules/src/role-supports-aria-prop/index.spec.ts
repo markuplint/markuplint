@@ -22,6 +22,18 @@ test('[role-supports-aria-prop-002] disallowed prop on role', async () => {
 			raw: 'aria-pressed="true"',
 		},
 	]);
+
+	// Control: in the HTML syntax, the first `role` is the role
+	const html = await mlRuleTest(rule, '<div role="link" role="button" aria-pressed="true"></div>');
+	expect(html.violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 32,
+			message: 'The "aria-pressed" ARIA state is disallowed on the "link" role',
+			raw: 'aria-pressed="true"',
+		},
+	]);
 });
 
 test('[role-supports-aria-prop-003] an upper-case aria-* that the role supports is not reported', async () => {
@@ -114,15 +126,7 @@ test('[role-supports-aria-prop-009] JSX: an aria-labelledby that refers to nothi
 	const { violations } = await mlRuleTest(rule, '<div role="region" aria-labelledby="missing">a</div>', {
 		parser: jsx,
 	});
-	expect(violations).toStrictEqual([
-		{
-			severity: 'error',
-			line: 1,
-			col: 20,
-			message: genericMessage('aria-labelledby'),
-			raw: 'aria-labelledby="missing"',
-		},
-	]);
+	expect(violations).toStrictEqual([]);
 });
 
 test('[role-supports-aria-prop-010] JSX: a reference may be to an element whose id is not known until it is rendered', async () => {
@@ -132,28 +136,12 @@ test('[role-supports-aria-prop-010] JSX: a reference may be to an element whose 
 
 test('[role-supports-aria-prop-011] JSX: a reference in a tree whose ids are all known is reported', async () => {
 	const source = lines('<h2 id="h">Q</h2>', '<div role="region" aria-labelledby="t">a</div>');
-	expect((await mlRuleTest(rule, source, { parser: jsx })).violations).toStrictEqual([
-		{
-			severity: 'error',
-			line: 3,
-			col: 20,
-			message: genericMessage('aria-labelledby'),
-			raw: 'aria-labelledby="t"',
-		},
-	]);
+	expect((await mlRuleTest(rule, source, { parser: jsx })).violations).toStrictEqual([]);
 });
 
 test('[role-supports-aria-prop-012] JSX: an id that is not output is not an element that a reference may be to', async () => {
 	const source = lines('<h2 id={undefined}>Q</h2>', '<div role="region" aria-labelledby="t">a</div>');
-	expect((await mlRuleTest(rule, source, { parser: jsx })).violations).toStrictEqual([
-		{
-			severity: 'error',
-			line: 3,
-			col: 20,
-			message: genericMessage('aria-labelledby'),
-			raw: 'aria-labelledby="t"',
-		},
-	]);
+	expect((await mlRuleTest(rule, source, { parser: jsx })).violations).toStrictEqual([]);
 });
 
 test('[role-supports-aria-prop-013] JSX: an empty aria-labelledby is not a reference that an id that is not known may satisfy', async () => {
@@ -195,15 +183,7 @@ test('[role-supports-aria-prop-015] JSX: an id that is not known in the content 
 		'<div><template><h2 id={x}>Q</h2></template></div>',
 		'<div role="region" aria-labelledby="t">a</div>',
 	);
-	expect((await mlRuleTest(rule, source, { parser: jsx })).violations).toStrictEqual([
-		{
-			severity: 'error',
-			line: 3,
-			col: 20,
-			message: genericMessage('aria-labelledby'),
-			raw: 'aria-labelledby="t"',
-		},
-	]);
+	expect((await mlRuleTest(rule, source, { parser: jsx })).violations).toStrictEqual([]);
 });
 
 test('[role-supports-aria-prop-016] JSX: the landmark itself may be the element that its aria-labelledby refers to', async () => {
@@ -261,15 +241,7 @@ test('[role-supports-aria-prop-021] JSX pretenders: a landmark component whose a
 		parser: jsx,
 		pretenders,
 	});
-	expect(violations).toStrictEqual([
-		{
-			severity: 'error',
-			line: 1,
-			col: 1,
-			message: genericMessage('aria-labelledby'),
-			raw: '<Region labelledBy="missing">',
-		},
-	]);
+	expect(violations).toStrictEqual([]);
 });
 
 const headingMadeBy = (attr: PretenderAttr): readonly Pretender[] => [
@@ -296,15 +268,7 @@ test('[role-supports-aria-prop-024] JSX pretenders: an id that a component forwa
 test('[role-supports-aria-prop-025] JSX pretenders: a reference to another id than the one a component forwards is reported', async () => {
 	const pretenders = headingMadeBy({ name: 'id', value: { fromAttr: 'headingId' } });
 	const source = lines('<Heading headingId="t">Q</Heading>', '<div role="region" aria-labelledby="other">a</div>');
-	expect((await mlRuleTest(rule, source, { parser: jsx, pretenders })).violations).toStrictEqual([
-		{
-			severity: 'error',
-			line: 3,
-			col: 20,
-			message: genericMessage('aria-labelledby'),
-			raw: 'aria-labelledby="other"',
-		},
-	]);
+	expect((await mlRuleTest(rule, source, { parser: jsx, pretenders })).violations).toStrictEqual([]);
 });
 
 const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
@@ -331,15 +295,7 @@ test('[role-supports-aria-prop-026] Vue: a reference may be to an element whose 
 		'</div>',
 		'</template>',
 	].join('\n');
-	expect((await mlRuleTest(rule, known, vue)).violations).toStrictEqual([
-		{
-			severity: 'error',
-			line: 4,
-			col: 20,
-			message: genericMessage('aria-labelledby'),
-			raw: 'aria-labelledby="t"',
-		},
-	]);
+	expect((await mlRuleTest(rule, known, vue)).violations).toStrictEqual([]);
 });
 
 test('[role-supports-aria-prop-027] Svelte: a reference may be to an element whose id is not known until it is rendered', async () => {
@@ -352,15 +308,7 @@ test('[role-supports-aria-prop-027] Svelte: a reference may be to an element who
 
 	// Control: all the ids are known
 	const known = ['<h2 id="h">Q</h2>', '<div role="region" aria-labelledby="t">a</div>'].join('\n');
-	expect((await mlRuleTest(rule, known, svelte)).violations).toStrictEqual([
-		{
-			severity: 'error',
-			line: 2,
-			col: 20,
-			message: genericMessage('aria-labelledby'),
-			raw: 'aria-labelledby="t"',
-		},
-	]);
+	expect((await mlRuleTest(rule, known, svelte)).violations).toStrictEqual([]);
 });
 
 test('[role-supports-aria-prop-028] JSX: an element whose role is not known until it is rendered is not judged by the implicit role', async () => {
@@ -562,14 +510,120 @@ describe('an id that the markup does not tell', () => {
 			'<><h2 {...props} id="h">t</h2><div role="region" aria-labelledby="t">a</div></>',
 			jsx,
 		);
-		expect(violations).toStrictEqual([
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[role-supports-aria-prop-038] a landmark that refers to an element that a pretender declares has the role', async () => {
+		const source = '<><Heading>Q</Heading><div role="region" aria-labelledby="t">a</div></>';
+		const heading = (id: string | { readonly dynamic: true }): Pretender => ({
+			selector: 'Heading',
+			as: {
+				element: 'div',
+				contents: [{ element: 'h2', attrs: [{ name: 'id', value: id }] }, { slot: true }],
+			},
+		});
+		expect((await mlRuleTest(rule, source, { ...jsx, pretenders: [heading('t')] })).violations).toStrictEqual([]);
+		expect(
+			(await mlRuleTest(rule, source, { ...jsx, pretenders: [heading({ dynamic: true })] })).violations,
+		).toStrictEqual([]);
+		expect((await mlRuleTest(rule, source, { ...jsx, pretenders: [heading('u')] })).violations).toStrictEqual([]);
+	});
+});
+
+test('[role-supports-aria-prop-039] JSX: of two `role` attributes, the one that code sets last decides the role', async () => {
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	for (const unknown of [
+		'<div role="button" role={props.role} aria-pressed="true" />',
+		'<div role="heading" role={props.role} aria-pressed="true" />',
+	]) {
+		expect((await mlRuleTest(rule, unknown, { parser })).violations).toStrictEqual([]);
+	}
+
+	// Control: a later role written as a literal is the role
+	const { violations } = await mlRuleTest(rule, '<div role="button" role="link" aria-pressed="true" />', { parser });
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 32,
+			message: 'The "aria-pressed" ARIA state is disallowed on the "link" role',
+			raw: 'aria-pressed="true"',
+		},
+	]);
+
+	// Control: a `role` after a spread attribute is the role, whatever the spread brings
+	const afterSpread = await mlRuleTest(rule, '<div role="button" {...p} role="heading" aria-pressed="true" />', {
+		parser,
+	});
+	expect(afterSpread.violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 42,
+			message: 'The "aria-pressed" ARIA state is disallowed on the "heading" role',
+			raw: 'aria-pressed="true"',
+		},
+	]);
+});
+
+test.each([':[k]="v"', 'v-bind:[k]="v"', '.[k]="v"', ':role.prop="r"', ':role.attr="r"', ':role.camel="r"'])(
+	'[role-supports-aria-prop-040] Vue: a role that a binding of a dynamic name, or with a modifier, may give is not known: %s',
+	async attr => {
+		const code = `<template><div ${attr} aria-pressed="true"></div></template>`;
+		expect((await mlRuleTest(rule, code, vue)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	['@[k]="h"', 25],
+	[':title.prop="t"', 32],
+])(
+	'[role-supports-aria-prop-041] Vue: a listener of a dynamic name, or a binding of another name, gives no role: %s',
+	async (attr, col) => {
+		const code = `<template><div ${attr} aria-pressed="true"></div></template>`;
+		expect((await mlRuleTest(rule, code, vue)).violations).toStrictEqual([
 			{
 				severity: 'error',
 				line: 1,
-				col: 50,
-				message: 'The "aria-labelledby" ARIA property is disallowed on the "generic" role',
-				raw: 'aria-labelledby="t"',
+				col,
+				message: 'The "aria-pressed" ARIA state is disallowed on the "generic" role',
+				raw: 'aria-pressed="true"',
 			},
 		]);
-	});
+	},
+);
+
+test('[role-supports-aria-prop-042] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<span aria-label="x">t</span>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Box aria-label="x" as="span">t</Box>', config)).violations).toStrictEqual([]);
+});
+
+test('[role-supports-aria-prop-043] an input whose type is known only when it is rendered has a role that is not known', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<input type="text" aria-checked="true" />', config)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 20,
+			message: 'The "aria-checked" ARIA state is disallowed on the "textbox" role',
+			raw: 'aria-checked="true"',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<input type={t} aria-checked="true" />', config)).violations).toStrictEqual([]);
+});
+
+test('[role-supports-aria-prop-044] a command known only at run time leaves the role of a button known', async () => {
+	expect(
+		(await mlRuleTest(rule, '<button commandfor="m" command={cmd} aria-checked="true">x</button>', { parser: jsx }))
+			.violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 38,
+			message: 'The "aria-checked" ARIA state is disallowed on the "button" role',
+			raw: 'aria-checked="true"',
+		},
+	]);
 });

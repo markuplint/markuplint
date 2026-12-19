@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { mlRuleTest } from 'markuplint';
 import { test, expect } from 'vitest';
 
@@ -224,4 +226,130 @@ test('[no-deprecated-attr-019] deprecatedWhen does not judge an attribute whose 
 	const options = { parser: { '.*': '@markuplint/jsx-parser' } };
 	expect((await mlRuleTest(rule, '<input type={t} maxlength="3" />', options)).violations).toStrictEqual([]);
 	expect((await mlRuleTest(rule, '<script type={t} />', options)).violations).toStrictEqual([]);
+});
+
+test('[no-deprecated-attr-020] href of the MathML a element is not deprecated, and that of another MathML element is', async () => {
+	// > The href, target, download, ping, rel, hreflang, type and referrerpolicy attributes have the same syntax and semantics as defined for the HTML <a> element.
+	// @see https://w3c.github.io/mathml-core/#the-a-element
+	expect((await mlRuleTest(rule, '<math><a href="/x"><mi>x</mi></a></math>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<math><mi href="/x">x</mi></math>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 11,
+			message: 'The "href" attribute is deprecated',
+			raw: 'href',
+		},
+	]);
+});
+
+test('[no-deprecated-attr-021] type of svg|style is obsolete and should not be used', async () => {
+	// @see https://w3c.github.io/svgwg/svg2-draft/styling.html#StyleElement
+	expect((await mlRuleTest(rule, '<svg><style type="text/css"></style></svg>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 13,
+			message: 'The "type" attribute is deprecated',
+			raw: 'type',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<svg><style media="screen"></style></svg>')).violations).toStrictEqual([]);
+});
+
+test('[no-deprecated-attr-022] actiontype and selection of the MathML maction element are deprecated', async () => {
+	// > This specification does not define any observable behavior that is specific to the actiontype and selection attributes.
+	// @see https://www.w3.org/TR/mathml-core/#enlivening-expressions
+	//
+	// > <maction> is implemented for compatibility with full MathML.
+	// @see https://www.w3.org/TR/mathml-core/#enlivening-expressions
+	// The flag is BCD's, which MathML Core does not contradict: see `spec.mml_maction.jsonc` of `@markuplint/html-spec`.
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<math><maction actiontype="toggle" selection="1"><mi>x</mi><mi>y</mi></maction></math>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 16,
+			message: 'The "actiontype" attribute is deprecated',
+			raw: 'actiontype',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 36,
+			message: 'The "selection" attribute is deprecated',
+			raw: 'selection',
+		},
+	]);
+});
+
+test('[no-deprecated-attr-023] allow, width and height of fencedframe are deprecated, sandbox is not (BCD-derived: bumping BCD can change this)', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<fencedframe allow="fullscreen" width="300" height="150" sandbox="allow-scripts"></fencedframe>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 14,
+			message: 'The "allow" attribute is deprecated',
+			raw: 'allow',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 33,
+			message: 'The "width" attribute is deprecated',
+			raw: 'width',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 45,
+			message: 'The "height" attribute is deprecated',
+			raw: 'height',
+		},
+	]);
+});
+
+// > Moved the ‘discard’ element to the split-out SVG Animations module.
+// @see https://w3c.github.io/svgwg/svg2-draft/changes.html#structure
+// The attributes that SVG Tiny 1.2 gives `discard` keep the flags the data gives them on every SVG element.
+test('[no-deprecated-attr-024] the deprecated attributes on the discard element are reported, as on the other obsolete SVG elements', async () => {
+	expect(
+		(await mlRuleTest(rule, '<svg><discard xlink:href="#a" xml:lang="en"></discard></svg>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 15,
+			message: 'The "xlink:href" attribute is deprecated',
+			raw: 'xlink:href',
+		},
+		{ severity: 'warning', line: 1, col: 31, message: 'The "xml:lang" attribute is deprecated', raw: 'xml:lang' },
+	]);
+});
+
+test('[no-deprecated-attr-025] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<a name="top">Top</a>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Link name="top" as="a">Top</Link>', config)).violations).toStrictEqual([]);
+});
+
+test('[no-deprecated-attr-026] a member of a deprecated family of names is reported by its written name', async () => {
+	const specs = { '.*': fileURLToPath(new URL('../name-pattern-fixture.mjs', import.meta.url)) };
+	const { violations } = await mlRuleTest(rule, '<div dep-name></div>', { specs });
+	expect(violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 6, raw: 'dep-name', message: 'The "dep-name" attribute is deprecated' },
+	]);
 });

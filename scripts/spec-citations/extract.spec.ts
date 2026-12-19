@@ -192,7 +192,7 @@ describe('extractSection on a page whose headings are wrapped with their anchor 
 	});
 });
 
-/** The shape of svgwg.org/svg2-draft: the id of an element is on the paragraph that introduces it, and its definition follows in `div.element-summary`. */
+/** The shape of the svgwg.org copies of SVG 2 (no longer cited): the id of an element is on the paragraph that introduces it, and its definition follows in `div.element-summary`. */
 const SVG_ELEMENT = `<!doctype html><body>
 <h3 id="Gradients">14.2.2. Linear gradients</h3>
 <p id="LinearGradientElement">Linear gradients are defined by a linearGradient element.</p>
@@ -303,5 +303,132 @@ describe('extractSection of a term in a definition list', () => {
 		expect(a.status === 'found' && a.unit).toContain('Container element');
 		expect(text.status === 'found' && text.unit).toContain('Text content element');
 		expect(text.status === 'found' && text.unit).not.toContain('Text content child element');
+	});
+});
+
+/**
+ * The shape of the SVG 2 Editor's Draft at w3c.github.io/svgwg, built by Bikeshed: a heading carries its id and a
+ * `span.secno`; an element is introduced by its heading or by a paragraph, and is defined in the
+ * `div.def.element-summary` that follows; old ids are kept as empty `span.bs-old-id` aliases.
+ */
+const SVG_BIKESHED = `<!doctype html><body>
+<h3 class="heading settled" data-level="5.2.2" id="GElement"><span class="secno">5.2.2. </span><span class="bs-old-id" id="struct-GElement"></span><span class="content">The g element</span><a class="self-link" href="#GElement"></a></h3>
+<div class="def element-summary"><div class="element-summary-name"><span class="element-name"><dfn class="dfn-paneled" id="elementdef-g"><code>g</code></dfn></span></div><dl><dt>Categories:<dd>Container element<dt>Content model:<dd>Any number of shape elements.</dl></div>
+<h3 class="heading settled" data-level="14.2.2" id="LinearGradients"><span class="secno">14.2.2. </span><span class="content">Linear gradients</span></h3>
+<p id="LinearGradientElement"><span class="bs-old-id" id="pservers-LinearGradientElement"></span>Linear gradients are defined by a linearGradient element.</p>
+<div class="def element-summary"><div class="element-summary-name"><span class="element-name"><dfn class="dfn-paneled" id="elementdef-linearGradient"><code>linearGradient</code></dfn></span></div><dl><dt>Categories:<dd>Gradient element<dt>Content model:<dd>Any number of descriptive elements.</dl></div>
+<h3 class="heading settled" data-level="14.2.3" id="RadialGradients"><span class="secno">14.2.3. </span><span class="content">Radial gradients</span></h3>
+</body>`;
+
+describe('extractSection on the Bikeshed build of SVG 2', () => {
+	test('[extract-027] takes the definition box of an element that its heading introduces, and reads the number of the heading', () => {
+		const section = extractSection(parsePage(SVG_BIKESHED), 'GElement');
+		expect(section).toMatchObject({
+			status: 'found',
+			secno: '5.2.2',
+			unit: expect.stringContaining('Content model: Any number of shape elements.'),
+		});
+	});
+
+	test('[extract-028] takes the definition box of an element that a paragraph introduces', () => {
+		expect(extractSection(parsePage(SVG_BIKESHED), 'LinearGradientElement')).toMatchObject({
+			status: 'found',
+			unit: 'Linear gradients are defined by a linearGradient element. linearGradient Categories: Gradient element Content model: Any number of descriptive elements.',
+		});
+	});
+
+	test('[extract-029] reads an old id in a heading as the section of that heading', () => {
+		expect(extractSection(parsePage(SVG_BIKESHED), 'struct-GElement')).toStrictEqual(
+			extractSection(parsePage(SVG_BIKESHED), 'GElement'),
+		);
+	});
+
+	test('[extract-030] reads an old id in the paragraph that introduces an element as that element, with its definition box', () => {
+		expect(extractSection(parsePage(SVG_BIKESHED), 'pservers-LinearGradientElement')).toStrictEqual(
+			extractSection(parsePage(SVG_BIKESHED), 'LinearGradientElement'),
+		);
+	});
+
+	test('[extract-031] takes the definition box for an empty id in a paragraph that names the element itself, when the paragraph has an id of another name', () => {
+		const page = parsePage(`<!doctype html><body>
+<h3 id="RadialGradients"><span class="secno">14.2.3. </span>Radial gradients</h3>
+<p id="RadialGradientIntro"><span id="RadialGradientElement"></span>Radial gradients are defined by a radialGradient element.</p>
+<div class="def element-summary"><dfn id="elementdef-radialGradient"><code>radialGradient</code></dfn><dl><dt>Categories:<dd>Gradient element</dl></div>
+</body>`);
+		expect(extractSection(page, 'RadialGradientElement')).toMatchObject({
+			status: 'found',
+			unit: 'Radial gradients are defined by a radialGradient element. radialGradient Categories: Gradient element',
+		});
+	});
+
+	test('[extract-032] reads an old id that holds only whitespace as an alias of the paragraph that holds it', () => {
+		const page = parsePage(
+			SVG_BIKESHED.replace(
+				'id="pservers-LinearGradientElement"></span>',
+				'id="pservers-LinearGradientElement"> </span>',
+			),
+		);
+		expect(extractSection(page, 'pservers-LinearGradientElement')).toStrictEqual(
+			extractSection(page, 'LinearGradientElement'),
+		);
+	});
+});
+
+/** The shape of a property definition in a Bikeshed build (SVG 2, CSS specifications): the id is on the `dfn` of the `Name:` row of a `table.propdef`. */
+const PROPDEF = `<!doctype html><body>
+<h3 id="ColorInterpolation"><span class="secno">13.1. </span>Color interpolation</h3>
+<table class="def propdef" data-link-for-hint="color-interpolation"><tbody>
+<tr><th>Name:<td><dfn class="dfn-paneled css" data-dfn-type="property" data-export id="ColorInterpolationProperty">color-interpolation</dfn>
+<tr><th>Value:<td class="prod">auto | sRGB | linearRGB | &lt;color-interpolation-method&gt;
+<tr><th>Initial:<td>sRGB
+</table>
+<p id="Next">A paragraph after the table.</p>
+</body>`;
+
+describe('extractSection on a property definition', () => {
+	test('[extract-033] takes every row of the definition table that holds the id, not the Name row alone, so that a change of the value or the initial value is seen', () => {
+		const section = extractSection(parsePage(PROPDEF), 'ColorInterpolationProperty');
+		expect(section).toMatchObject({
+			status: 'found',
+			unit: 'Name: color-interpolation Value: auto | sRGB | linearRGB | <color-interpolation-method> Initial: sRGB',
+		});
+	});
+
+	test('[extract-034] reads the paragraph after the table as a section of its own', () => {
+		expect(extractSection(parsePage(PROPDEF), 'Next')).toMatchObject({
+			status: 'found',
+			unit: 'A paragraph after the table.',
+		});
+	});
+
+	test('[extract-035] takes the whole table of SVG 2, whose class is svg-propdef', () => {
+		const page = parsePage(PROPDEF.replace('class="def propdef"', 'class="def svg-propdef"'));
+		expect(extractSection(page, 'ColorInterpolationProperty')).toMatchObject({
+			status: 'found',
+			unit: 'Name: color-interpolation Value: auto | sRGB | linearRGB | <color-interpolation-method> Initial: sRGB',
+		});
+	});
+
+	test('[extract-036] takes the row of an attribute from a table that lists attributes under a header row, as the table of a property is not read for it', () => {
+		const page = parsePage(`<!doctype html><body>
+<h3 id="Additive"><span class="secno">3.1. </span>Additive</h3>
+<table class="def propdef"><tbody>
+<tr><th>Name<th>Value<th>Initial value<th>Animatable
+<tr><td><dfn id="AdditiveAttribute">additive</dfn><td>replace | sum<td>replace<td>no
+<tr><td><dfn id="AccumulateAttribute">accumulate</dfn><td>none | sum<td>none<td>no
+</table>
+</body>`);
+		expect(extractSection(page, 'AdditiveAttribute')).toMatchObject({
+			status: 'found',
+			unit: 'additive replace | sum replace no',
+		});
+	});
+
+	test('[extract-037] reads only the row of an id that is not in the Name row of a property definition', () => {
+		const page = parsePage(PROPDEF.replace('<td class="prod">auto', '<td class="prod" id="ValueRow">auto'));
+		expect(extractSection(page, 'ValueRow')).toMatchObject({
+			status: 'found',
+			unit: 'Value: auto | sRGB | linearRGB | <color-interpolation-method>',
+		});
 	});
 });

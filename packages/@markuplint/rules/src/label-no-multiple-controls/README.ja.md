@@ -12,6 +12,8 @@ description: HTML LS §4.10.4 が定める `label` 要素の子孫コントロ�
 
 本ルールはこの両方の分岐を強制します。`for` が labelable でない要素を参照しているケースは [`label-for-references-labelable`](../label-for-references-labelable/) が、ID そのものが存在しないケースは [`no-refer-to-non-existent-id`](../no-refer-to-non-existent-id/) が担当します。a11y 寄りの相棒ルール [`label-has-control`](../label-has-control/) と組み合わせて運用してください。
 
+`for` が、`shadowrootreferencetarget` を持つ宣言的シャドウルート([whatwg/html#10995](https://github.com/whatwg/html/pull/10995)、提案)のホストを参照しているときは、参照が解決される先の要素が labeled control です。マークアップから分からないときは報告しません。
+
 ❌ このルールに適合しない**誤った**コードの例
 
 ```html

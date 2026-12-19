@@ -1,4 +1,4 @@
-// https://svgwg.org/svg2-draft/linking.html#ViewElement
+// https://w3c.github.io/svgwg/svg2-draft/linking.html#ViewElement
 // https://www.w3.org/TR/svg-aam/#role-map-view
 {
 	"contentModel": {
@@ -9,21 +9,34 @@
 		]
 	},
 	"globalAttrs": {
-		"#HTMLGlobalAttrs": true,
 		"#GlobalEventAttrs": true,
 		"#ARIAAttrs": true,
-		"#SVGCoreAttrs": ["id", "tabindex", "autofocus", "lang", "xml:space", "class", "style"]
+		"#SVGCoreAttrs": [
+			"id",
+			"tabindex",
+			"autofocus",
+			"lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"xml:lang",
+			"slot",
+			"nonce",
+			"elementtiming"
+		]
 	},
 	"attributes": {
-		// https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute
 		"viewBox": {
 			"type": "<view-box>"
 		},
-		// https://svgwg.org/svg2-draft/coords.html#PreserveAspectRatioAttribute
+		// https://w3c.github.io/svgwg/svg2-draft/coords.html#PreserveAspectRatioAttribute
 		"preserveAspectRatio": {
 			"type": "<preserve-aspect-ratio>"
 		},
-		// https://svgwg.org/svg2-draft/changes.html#interact
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#interact
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"zoomAndPan": {
 			"type": {
@@ -32,7 +45,7 @@
 			"defaultValue": "magnify",
 			"obsolete": true
 		},
-		// https://svgwg.org/svg2-draft/changes.html#linking
+		// https://w3c.github.io/svgwg/svg2-draft/changes.html#linking
 		// SVG 2 removed the attribute (Changes from SVG 1.1).
 		"viewTarget": {
 			"type": "Any",

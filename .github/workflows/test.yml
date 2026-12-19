@@ -4,6 +4,8 @@ name: Test
 # can affect (`scripts/affected-tests`). The merge queue (`merge_group`) runs the whole suite there,
 # in three shards. A push to `dev` only builds, to fill the caches that the pull requests restore.
 #
+# A change that touches what the Docker image is made from also builds the image (`docker`).
+#
 # Everything else (macOS, Windows, Node.js 24, isolated-env, Bun, Deno) is in `nightly.yml`, which
 # runs once a day on `dev` and opens an Issue when it fails. The ruleset "Merge queue" of the
 # repository (Settings, Rules) sends every merge into `dev` through the queue and requires `ci-ok`,
@@ -54,7 +56,24 @@ concurrency:
 
 env:
     NODE_BUILD_VERSION: 26
-    NX_DISABLE_DB: true
+    # Where Nx keeps the cache that the `Cache * Nx` steps save and restore. Nx records each entry
+    # in a database and uses only the entries recorded there, so the database is saved with the
+    # cache. Without these, Nx 24 puts the cache in a directory of the user's home, and the steps
+    # saved and restored nothing.
+    # - NX_CACHE_DIRECTORY: in the workspace, where the steps look.
+    # - NX_DB_NAME: the file of the database (`.nx/workspace-data/ci-<schema>.db`), which is
+    #   otherwise named after the machine, so that the name the steps save does not depend on the
+    #   runner.
+    # - NX_MAX_CACHE_SIZE: Nx removes the least recently used entries past it. Each run saves what
+    #   it restored and what it built; the default limit of Nx is a share of the disk, far above
+    #   what a run should save and restore. 200 MB holds about twenty full builds, and keeps the
+    #   entry of each pull request small against the 10 GB that the repository's Actions caches
+    #   share with the dependency caches.
+    # The database is one file, as Nx runs here without its daemon (CI), which writes it back when
+    # the process ends.
+    NX_CACHE_DIRECTORY: .nx/cache
+    NX_DB_NAME: ci
+    NX_MAX_CACHE_SIZE: 200MB
 
 jobs:
     lint:
@@ -67,10 +86,8 @@ jobs:
               with:
                   node-version: ${{ env.NODE_BUILD_VERSION }}
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Get yarn cache directory path
               id: yarn-cache-dir-path
@@ -158,8 +175,8 @@ jobs:
     # A pull request and the merge queue. One job does it all (restore the caches, build, check the
     # types, run the specs), so that nothing waits for a job of its own.
     #
-    # The caches: the dependencies are saved on a miss, and are the entry that `website.yml` and
-    # `update-html-spec.yml` restore. Nx restores the output of every package whose inputs
+    # The caches: the dependencies are saved on a miss, and are the entry that `website.yml`
+    # restores. Nx restores the output of every package whose inputs
     # (`nx.json`) did not change, so a commit rebuilds only the packages it touched and their
     # dependents; the key carries the commit, so each run saves its own entry, and `restore-keys`
     # picks the newest one of the same lockfile, from this ref first and then from `dev`. The three
@@ -186,10 +203,8 @@ jobs:
               with:
                   node-version: ${{ env.NODE_BUILD_VERSION }}
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Get yarn cache directory path
               id: yarn-cache-dir-path
@@ -226,23 +241,12 @@ jobs:
             - name: Cache Restore Nx
               uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
-                  path: .nx/cache
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/ci-*.db
                   key: nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
                   restore-keys: |
                       nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-
-
-            # Each saved entry holds what the restored one held and nothing prunes it (Nx 23 has no
-            # size limit), so it grows with every commit until `yarn.lock` changes and the key
-            # starts over. Past 1 GB, this run builds from scratch and saves a small entry.
-            - name: Reset the Nx cache when it has grown
-              run: |
-                  if [ -d .nx/cache ]; then
-                      size=$(du -sm .nx/cache | cut -f1)
-                      echo "Nx cache: ${size} MB"
-                      if [ "$size" -gt 1000 ]; then
-                          rm -rf .nx/cache
-                      fi
-                  fi
 
             - name: Setup Rust toolchain
               # See rust.yml for why this is pinned by commit SHA with an explicit `toolchain` input
@@ -283,7 +287,9 @@ jobs:
               if: github.event_name != 'merge_group'
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
-                  path: .nx/cache
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/ci-*.db
                   key: nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
 
             # It needs the built `lib/*.d.ts` the specs import. `startsWith(…, '1/')` picks the first
@@ -305,6 +311,7 @@ jobs:
                   shell: bash
                   command: node --experimental-strip-types scripts/affected-tests/index.ts --base "origin/$BASE_REF"
 
+            # `yarn`, not `npx`: see `workflow-vitest-invocation.spec.ts`.
             - name: Test (shard ${{ matrix.shard }})
               if: github.event_name == 'merge_group' || github.base_ref == 'v6'
               uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4
@@ -312,7 +319,7 @@ jobs:
                   timeout_minutes: 20
                   max_attempts: 3
                   shell: bash
-                  command: npx vitest run --shard=${{ matrix.shard }}
+                  command: yarn vitest run --shard=${{ matrix.shard }}
 
             # Every time, whatever the change: it drives `lint()` through the addon against the TS
             # build, which no selection of `vitest related` reaches. Only on Linux: whether macOS,
@@ -320,7 +327,7 @@ jobs:
             # `e2e.spec.ts`).
             - name: Test (napi end-to-end)
               if: startsWith(matrix.shard, '1/')
-              run: npx vitest run --config vitest.e2e.config.ts
+              run: yarn vitest run --config vitest.e2e.config.ts
 
             # Every pull request into `v6`, whatever the change: the rule specs of `@markuplint/rules`
             # through the testing API on the Rust engine (`scripts/rust-rule-parity/setup.ts`). A
@@ -335,6 +342,61 @@ jobs:
                   max_attempts: 3
                   shell: bash
                   command: yarn test:rust-rules
+
+    # The image of the `Dockerfile` is built from the checkout and not from the caches above, and
+    # the build takes a few minutes, so a pull request or a queue entry builds it only when the
+    # change touches what the image is made from: the `Dockerfile`, its `.dockerignore`, the root
+    # `package.json` (the Yarn that Corepack installs comes from its `packageManager`), `yarn.lock`,
+    # `.yarnrc.yml`, `.gitattributes` (the line breaks of the `ENTRYPOINT`), the `ENTRYPOINT`
+    # itself, this workflow, and the script that checks the image. A Renovate update of the
+    # Corepack that the `Dockerfile` installs is such a change. `nightly.yml` builds it every night. The job is
+    # skipped on a push, and a skipped job passes `ci-ok`, like the others.
+    docker:
+        if: ${{ github.event_name != 'push' }}
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                # The image is built for the architecture of the host, and a Mac with Apple Silicon,
+                # where the build was first reported broken, runs `linux/arm64`.
+                os: [ubuntu-latest, ubuntu-24.04-arm]
+        runs-on: ${{ matrix.os }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: '0'
+
+            # `grep -q` runs on a here-string, not a pipe: with `pipefail` a pipe that `grep -q`
+            # closes early fails the test and skips the build that the change asked for.
+            - name: Decide whether the change reaches the image
+              id: reaches
+              shell: bash
+              env:
+                  BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || format('origin/{0}', github.base_ref) }}
+              run: |
+                  files=$(git diff --name-only "$BASE...HEAD")
+                  if grep -qE '^(Dockerfile|\.dockerignore|package\.json|yarn\.lock|\.yarnrc\.yml|\.gitattributes|packages/markuplint/bin/markuplint\.mjs|\.github/workflows/test\.yml|scripts/docker-smoke\.sh)$' <<< "$files"; then
+                      echo 'build=true' >> "$GITHUB_OUTPUT"
+                  else
+                      echo 'build=false' >> "$GITHUB_OUTPUT"
+                      echo 'The change does not touch what the Docker image is made from, so it is not built here.' >> "$GITHUB_STEP_SUMMARY"
+                  fi
+
+            # The script reads the version of the checkout with `node`.
+            - name: Use Node.js ${{ env.NODE_BUILD_VERSION }}
+              if: steps.reaches.outputs.build == 'true'
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: ${{ env.NODE_BUILD_VERSION }}
+
+            - name: Build the image
+              if: steps.reaches.outputs.build == 'true'
+              run: docker build -t markuplint .
+
+            # What it checks, and why, is in the script, which `nightly.yml` runs too.
+            - name: Run the image
+              if: steps.reaches.outputs.build == 'true'
+              run: bash scripts/docker-smoke.sh markuplint
 
     # A push to `dev` or `v6`: build, and save the caches. Nothing is tested here; the pull request and the
     # merge queue did it, and `nightly.yml` runs the rest. The caches are what is worth a run: a
@@ -354,10 +416,8 @@ jobs:
               with:
                   node-version: ${{ env.NODE_BUILD_VERSION }}
 
-            - name: Enable Corepack and setup Yarn v4
-              run: |
-                  corepack enable
-                  yarn --version
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
 
             - name: Get yarn cache directory path
               id: yarn-cache-dir-path
@@ -387,21 +447,12 @@ jobs:
             - name: Cache Restore Nx
               uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
-                  path: .nx/cache
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/ci-*.db
                   key: nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
                   restore-keys: |
                       nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-
-
-            # See the same step of `test`.
-            - name: Reset the Nx cache when it has grown
-              run: |
-                  if [ -d .nx/cache ]; then
-                      size=$(du -sm .nx/cache | cut -f1)
-                      echo "Nx cache: ${size} MB"
-                      if [ "$size" -gt 1000 ]; then
-                          rm -rf .nx/cache
-                      fi
-                  fi
 
             - name: Setup Rust toolchain
               # See rust.yml for why this is pinned by commit SHA with an explicit `toolchain` input
@@ -441,13 +492,15 @@ jobs:
             - name: Cache Save Nx
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
-                  path: .nx/cache
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/ci-*.db
                   key: nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
 
     # The check that the ruleset requires on `dev` (a pull request and the queue) and the branch
     # protection on `v6` (a pull request). It fails when a job above failed or was cancelled and
-    # passes when one was skipped on purpose (`test` on a push, `build` elsewhere, `rust` and
-    # `cargo-deny` when the change does not touch them). `always()` makes it run after a failure,
+    # passes when one was skipped on purpose (`test` and `docker` on a push, `build` elsewhere, `rust`
+    # and `cargo-deny` when the change does not touch them). `always()` makes it run after a failure,
     # which would otherwise skip it and leave the required check pending. A job that is not in
     # `needs` can be red while this is green: `ci-gate/ci-ok.spec.ts` fails when one is left out.
     ci-ok:
@@ -459,6 +512,7 @@ jobs:
             - cargo-deny
             - test
             - build
+            - docker
         runs-on: ubuntu-latest
         steps:
             - name: Check the results of the jobs
@@ -473,7 +527,7 @@ jobs:
                   if [ "$EVENT_NAME" = pull_request ] && [ "$BASE_REF" = v6 ]; then
                       echo 'Other OSes, Node.js 24, isolated-env, Bun and Deno do not run for v6: the nightly tests run on dev only.' >> "$GITHUB_STEP_SUMMARY"
                   elif [ "$EVENT_NAME" = pull_request ]; then
-                      echo 'The specs this change cannot reach, other OSes, Node.js 24, isolated-env, Bun and Deno run in the nightly tests on dev, not on a pull request.' >> "$GITHUB_STEP_SUMMARY"
+                      echo 'The specs this change cannot reach, other OSes, Node.js 24, isolated-env, Bun and Deno run in the nightly tests on dev, not on a pull request. The Docker image is built here only when the change touches what it is made from, and every night.' >> "$GITHUB_STEP_SUMMARY"
                   elif [ "$EVENT_NAME" = push ]; then
                       echo 'A push to dev only builds, to fill the caches. The specs ran on the pull request, and the nightly tests run the rest.' >> "$GITHUB_STEP_SUMMARY"
                   fi

@@ -14,6 +14,7 @@ export const globalAttrs: Record<
 			'autofocus',
 			'contenteditable',
 			'contextmenu',
+			'customelementregistry',
 			'dir',
 			'draggable',
 			'dropzone',
@@ -55,11 +56,16 @@ export const globalAttrs: Record<
 			 * Experimental
 			 */
 			'elementtiming', // @see https://w3c.github.io/element-timing/#sec-elements-exposed https://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/elementtiming
+			'drawable', // HTML-in-Canvas, a proposal (#5173) @see https://github.com/WICG/html-in-canvas#2-the-drawable-attribute
+			'msg', // DOM Localization, a proposal (#5161) @see https://github.com/whatwg/proposal-dom-localization#outline-of-a-proposed-solution
+			'msg-*', // the arguments of a message of DOM Localization @see https://github.com/whatwg/proposal-dom-localization#examples-and-sample-code
+			'overscrollarea', // Declarative Overscroll Actions, a proposal (#5162) @see https://open-ui.org/components/overscroll-actions.explainer/
+			'overscrollcontainer', // Declarative Overscroll Actions, a proposal (#5162) @see https://open-ui.org/components/overscroll-actions.explainer/
 		],
 	},
 	'#GlobalEventAttrs': {
 		description:
-			'[GlobalEventHandlers]( https://html.spec.whatwg.org/multipage/webappapis.html#globaleventhandlers ), [UIEvent]( https://w3c.github.io/uievents/#event-types-list ), [CSS Animation Events]( https://drafts.csswg.org/css-animations/#event-handlers-on-elements-document-objects-and-window-objects ), and [CSS Transition Events] ( https://drafts.csswg.org/css-transitions/#event-handlers-on-elements-document-objects-and-window-objects )',
+			'[GlobalEventHandlers]( https://html.spec.whatwg.org/multipage/webappapis.html#globaleventhandlers ), [UIEvent]( https://w3c.github.io/uievents/#event-types-list ), [CSS Animation Events]( https://drafts.csswg.org/css-animations/#event-handlers-on-elements-document-objects-and-window-objects ), [CSS Transition Events]( https://drafts.csswg.org/css-transitions/#event-handlers-on-elements-document-objects-and-window-objects ), and [Fenced Frame]( https://wicg.github.io/fenced-frame/#onfencedtreeclick-header )',
 		attrs: [
 			'onabort',
 			'onauxclick',
@@ -95,6 +101,7 @@ export const globalAttrs: Record<
 			'onemptied',
 			'onended',
 			'onerror',
+			'onfencedtreeclick', // Fenced Frame
 			'onfocus',
 			'onfocusin', // UI Events
 			'onfocusout', // UI Events
@@ -213,7 +220,7 @@ export const globalAttrs: Record<
 	},
 	'#SVGAnimationAdditionAttrs': {
 		description:
-			'[Attributes that control whether animations are additive]( https://svgwg.org/specs/animations/#AdditionAttributes )',
+			'[Attributes that control whether animations are additive]( https://w3c.github.io/svgwg/specs/animations/#AdditionAttributes )',
 		attrs: ['additive', 'accumulate'],
 	},
 	'#SVGAnimationAttributeTargetAttrs': {
@@ -225,12 +232,13 @@ export const globalAttrs: Record<
 		],
 	},
 	'#SVGAnimationEventAttrs': {
-		description: '[animation event attribute]( https://svgwg.org/specs/animations/#TermAnimationEventAttribute )',
+		description:
+			'[animation event attribute]( https://w3c.github.io/svgwg/specs/animations/#TermAnimationEventAttribute )',
 		attrs: ['onbegin', 'onend', 'onrepeat'],
 	},
 	'#SVGAnimationTargetElementAttrs': {
 		description:
-			'[Attributes to identify the target element for an animation]( https://svgwg.org/specs/animations/#TargetElement )',
+			'[Attributes to identify the target element for an animation]( https://w3c.github.io/svgwg/specs/animations/#TargetElement )',
 		attrs: [
 			'href',
 			'xlink:href', // Deprecated
@@ -238,12 +246,12 @@ export const globalAttrs: Record<
 	},
 	'#SVGAnimationTimingAttrs': {
 		description:
-			'[Attributes to control the timing of the animation]( https://svgwg.org/specs/animations/#TimingAttributes )',
+			'[Attributes to control the timing of the animation]( https://w3c.github.io/svgwg/specs/animations/#TimingAttributes )',
 		attrs: ['begin', 'dur', 'end', 'min', 'max', 'restart', 'repeatCount', 'repeatDur', 'fill'],
 	},
 	'#SVGAnimationValueAttrs': {
 		description:
-			'- [Attributes that define animation values over time]( https://svgwg.org/specs/animations/#ValueAttributes )\nAND\n- [SMIL 3.0 Time Manipulations]( https://www.w3.org/TR/REC-smil/smil-timemanip.html )',
+			'- [Attributes that define animation values over time]( https://w3c.github.io/svgwg/specs/animations/#ValueAttributes )\nAND\n- [SMIL 3.0 Time Manipulations]( https://www.w3.org/TR/REC-smil/smil-timemanip.html )',
 		attrs: [
 			// SVG2
 			'calcMode',
@@ -262,7 +270,7 @@ export const globalAttrs: Record<
 	},
 	'#SVGConditionalProcessingAttrs': {
 		description:
-			'[conditional processing attribute]( https://svgwg.org/svg2-draft/struct.html#TermConditionalProcessingAttribute )',
+			'[conditional processing attribute]( https://w3c.github.io/svgwg/svg2-draft/struct.html#TermConditionalProcessingAttribute )',
 		attrs: [
 			'requiredExtensions',
 			'systemLanguage',
@@ -270,7 +278,7 @@ export const globalAttrs: Record<
 		],
 	},
 	'#SVGCoreAttrs': {
-		description: '[core attributes]( https://svgwg.org/svg2-draft/struct.html#TermCoreAttribute )',
+		description: '[core attributes]( https://w3c.github.io/svgwg/svg2-draft/struct.html#TermCoreAttribute )',
 		attrs: [
 			'id',
 			'tabindex',
@@ -286,6 +294,10 @@ export const globalAttrs: Record<
 			// CSS Shadow Module: any element in a shadow tree
 			'part',
 			'exportparts',
+			// Attributes of any element that the HTML Standard and the Element Timing API define
+			'slot',
+			'nonce',
+			'elementtiming',
 		],
 	},
 	'#SVGFilterPrimitiveAttrs': {
@@ -294,7 +306,8 @@ export const globalAttrs: Record<
 		attrs: ['x', 'y', 'width', 'height', 'result', 'in'],
 	},
 	'#SVGPresentationAttrs': {
-		description: '[Presentation attributes]( https://svgwg.org/svg2-draft/styling.html#PresentationAttributes )',
+		description:
+			'[Presentation attributes]( https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes )',
 		attrs: [
 			// 	‘circle’ and ‘ellipse’
 			'cx',
@@ -414,11 +427,14 @@ export const globalAttrs: Record<
 			// CSS Shadow Module: any element in a shadow tree
 			'part',
 			'exportparts',
+			// Attributes of any element that the HTML Standard and the Element Timing API define
+			'slot',
+			'elementtiming',
 		],
 	},
 	'#XLinkAttrs': {
 		description:
-			'[Deprecated XLink URL reference attributes]( https://svgwg.org/svg2-draft/linking.html#XLinkRefAttrs )',
+			'[Deprecated XLink URL reference attributes]( https://w3c.github.io/svgwg/svg2-draft/linking.html#XLinkRefAttrs )',
 		attrs: [
 			// Deprecated
 			'xlink:href',

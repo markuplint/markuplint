@@ -1,4 +1,5 @@
 import type {
+	SelectorElement,
 	SelectorNode,
 	Specificity,
 	RegexSelector,
@@ -27,6 +28,13 @@ type SelectorMatched = {
 
 type SelectorUnmatched = {
 	readonly matched: false;
+	/**
+	 * The markup does not decide whether the selector holds (`SelectorUnmatchedResult#unknown`). A reader that tests
+	 * only `matched` reads it as not matched.
+	 */
+	readonly unknown?: true;
+	/** The specificity that the selector would have if it matched, given when it is {@link SelectorUnmatched#unknown} */
+	readonly specificity?: Specificity;
 };
 
 /**
@@ -39,7 +47,8 @@ type SelectorUnmatched = {
  * @param selector - A CSS selector string, a regex selector object, or `undefined`
  * @param scope - The scope element for `:scope` pseudo-class resolution
  * @param specs - The HTML/ARIA specification data for extended pseudo-classes
- * @returns A match result with specificity and captured data, or `{ matched: false }`
+ * @returns A match result with specificity and captured data, `{ matched: false }`, or `{ matched: false, unknown: true }`
+ * (with the specificity it would have) when the markup does not decide the selector
  */
 export function matchSelector(
 	el: SelectorNode,
@@ -55,7 +64,14 @@ export function matchSelector(
 
 	if (typeof selector === 'string') {
 		const sel = createSelector(selector, specs);
-		const specificity = sel.match(el, scope);
+		const specificity = sel.matchWithUnknown(el, scope);
+		if (specificity !== false && 'unknown' in specificity) {
+			return {
+				matched: false,
+				unknown: true,
+				specificity: specificity.specificity,
+			};
+		}
 		if (specificity !== false) {
 			return {
 				matched: true,
@@ -102,7 +118,7 @@ class SelectorTarget {
 
 	match(el: SelectorNode): SelectorMatches {
 		const unitCheck = this.#matchWithoutCombineChecking(el);
-		if (!unitCheck.matched) {
+		if (!unitCheck.matched && !unitCheck.unknown) {
 			return unitCheck;
 		}
 		if (!this.#combinedFrom) {
@@ -111,82 +127,65 @@ class SelectorTarget {
 		if (!isNonDocumentTypeChildNode(el)) {
 			return unitCheck;
 		}
-		const { target, combinator } = this.#combinedFrom;
+		// An element that is not known to match the part before the combinator is not known to match at best: only
+		// whether the combinator holds is asked, so the unit stands for an empty match
+		const unit: SelectorMatched = unitCheck.matched
+			? unitCheck
+			: { matched: true, selector: '', specificity: [0, 0, 0] };
+		const combined = this.#matchCombinator(el, unit, this.#combinedFrom);
+		if (unitCheck.matched || (!combined.matched && !combined.unknown)) {
+			return combined;
+		}
+		return { matched: false, unknown: true };
+	}
+
+	#matchCombinator(
+		el: SelectorElement,
+		unitCheck: SelectorMatched,
+		{ target, combinator }: { target: Readonly<SelectorTarget>; combinator: RegexSelectorCombinator },
+	): SelectorMatches {
+		// Along the elements that a combinator reaches, the first that matches decides; one that is not known to
+		// match makes the result unknown when none does
+		const search = (candidates: Iterable<SelectorElement>, sep: string, close = false): SelectorMatches => {
+			let unknown = false;
+			for (const candidate of candidates) {
+				const matches = target.match(candidate);
+				if (matches.matched) {
+					return mergeMatches(matches, unitCheck, sep, close);
+				}
+				if (matches.unknown) {
+					unknown = true;
+				}
+			}
+			return unknown ? { matched: false, unknown: true } : { matched: false };
+		};
 		switch (combinator) {
 			// Descendant combinator
 			case ' ': {
-				let ancestor = el.parentElement;
-				while (ancestor) {
-					const matches = target.match(ancestor);
-					if (matches.matched) {
-						return mergeMatches(matches, unitCheck, ' ');
-					}
-					ancestor = ancestor.parentElement;
-				}
-				return {
-					matched: false,
-				};
+				return search(siblingsOrAncestors(el, 'parentElement'), ' ');
 			}
 			// Child combinator
 			case '>': {
-				const parentNode = el.parentElement;
-				if (!parentNode) {
-					return { matched: false };
-				}
-				const matches = target.match(parentNode);
-				if (matches.matched) {
-					return mergeMatches(matches, unitCheck, ' > ');
-				}
-				return { matched: false };
+				return search(el.parentElement ? [el.parentElement] : [], ' > ');
 			}
 			// Next-sibling combinator
 			case '+': {
-				if (!el.prevElementSibling) {
-					return { matched: false };
-				}
-				const matches = target.match(el.prevElementSibling);
-				if (matches.matched) {
-					return mergeMatches(matches, unitCheck, ' + ');
-				}
-				return { matched: false };
+				return search(el.prevElementSibling ? [el.prevElementSibling] : [], ' + ');
 			}
 			// Subsequent-sibling combinator
 			case '~': {
-				let prev = el.prevElementSibling;
-				while (prev) {
-					const matches = target.match(prev);
-					if (matches.matched) {
-						return mergeMatches(matches, unitCheck, ' ~ ');
-					}
-					prev = prev.prevElementSibling;
-				}
-				return { matched: false };
+				return search(siblingsOrAncestors(el, 'prevElementSibling'), ' ~ ');
 			}
 			// Prev-sibling combinator
 			case ':has(+)': {
-				if (!el.nextElementSibling) {
-					return { matched: false };
-				}
-				const matches = target.match(el.nextElementSibling);
-				if (matches.matched) {
-					return mergeMatches(matches, unitCheck, ':has(+ ', true);
-				}
-				return { matched: false };
+				return search(el.nextElementSibling ? [el.nextElementSibling] : [], ':has(+ ', true);
 			}
 			// Subsequent-sibling (in front) combinator
 			case ':has(~)': {
-				let next = el.nextElementSibling;
-				while (next) {
-					const matches = target.match(next);
-					if (matches.matched) {
-						return mergeMatches(matches, unitCheck, ':has(~ ', true);
-					}
-					next = next.nextElementSibling;
-				}
-				return { matched: false };
+				return search(siblingsOrAncestors(el, 'nextElementSibling'), ':has(~ ', true);
 			}
 			default: {
-				throw new Error(`Unsupported ${this.#combinedFrom.combinator} combinator in selector`);
+				throw new Error(`Unsupported ${combinator as string} combinator in selector`);
 			}
 		}
 	}
@@ -236,6 +235,12 @@ function uncombinedRegexSelect(el: SelectorNode, selector: RegexSelectorWithoutC
 	type MatchedAttr = Record<string, string>;
 	const isPure = isPureHTMLElement(el);
 
+	// The part of the selector that is not a condition on an attribute holds
+	const holdsBesidesAttr = matched;
+	// An attribute whose name the selector names has a value that is known only when it is rendered, which the
+	// regular expression of the value would read as the code (`SelectorAttr#dynamicValue`)
+	let dynamicValueNamed = false;
+
 	if (selector.attrName || selector.attrValue) {
 		const matchedAttrList: MatchedAttr[] = [...el.attributes]
 			.map<MatchedAttr | null>(attr => {
@@ -249,6 +254,11 @@ function uncombinedRegexSelect(el: SelectorNode, selector: RegexSelectorWithoutC
 					regexSelectorMatches(selector.attrName, attr.domName ?? attr.name, ignoreCase) ??
 					(attr.nameIsCamelized ? regexSelectorMatches(selector.attrName, attr.name, ignoreCase) : null);
 				if (selector.attrName && !matchedAttrName) {
+					return null;
+				}
+
+				if (selector.attrValue && attr.dynamicValue) {
+					dynamicValueNamed = true;
 					return null;
 				}
 
@@ -302,7 +312,22 @@ function uncombinedRegexSelect(el: SelectorNode, selector: RegexSelectorWithoutC
 		};
 	}
 
+	if (holdsBesidesAttr && dynamicValueNamed) {
+		return { matched: false, unknown: true };
+	}
+
 	return { matched: false };
+}
+
+function* siblingsOrAncestors(
+	el: SelectorElement,
+	direction: 'parentElement' | 'prevElementSibling' | 'nextElementSibling',
+): Generator<SelectorElement> {
+	let node = el[direction];
+	while (node) {
+		yield node;
+		node = node[direction];
+	}
 }
 
 function mergeMatches(a: SelectorMatched, b: SelectorMatched, sep: string, close = false): SelectorMatched {

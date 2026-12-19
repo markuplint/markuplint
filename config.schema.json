@@ -344,6 +344,15 @@
 								"inheritAttrs": {
 									"type": "boolean"
 								},
+								"elementFromAttr": {
+									"type": "string"
+								},
+								"omitInheritedAttrs": {
+									"type": "array",
+									"items": {
+										"type": "string"
+									}
+								},
 								"slots": {
 									"oneOf": [
 										{

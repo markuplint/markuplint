@@ -683,3 +683,216 @@ describe('the content in a branch of a conditional block', () => {
 		]);
 	});
 });
+
+describe('an element that a pretender declares', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const heading = {
+		selector: 'Heading',
+		as: { element: 'div', contents: [{ element: 'h2', attrs: [{ name: 'id', value: 't' }] }] },
+	};
+
+	test('[no-redundant-accessible-name-069] whether a reference to what a component renders gives a name is not known, so it is not a source', async () => {
+		const declared = await mlRuleTest(
+			rule,
+			'<><Heading /><button aria-label="Save" aria-labelledby="t" type="button" /></>',
+			{
+				...jsx,
+				pretenders: [heading],
+			},
+		);
+		expect(declared.violations).toStrictEqual([]);
+		const written = await mlRuleTest(
+			rule,
+			'<><h2 id="t">Save</h2><button aria-label="Save" aria-labelledby="t" type="button" /></>',
+			jsx,
+		);
+		expect(written.violations.map(v => v.message)).toStrictEqual([
+			'The accessible name from "aria-labelledby" overrides "aria-label"',
+		]);
+	});
+});
+
+describe('an aria-labelledby that gives no text', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+
+	test('[no-redundant-accessible-name-070] a reference to an element with no text is not a source', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<span id="t"></span><button aria-label="Save" aria-labelledby="t" type="button"></button>',
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-redundant-accessible-name-071] one reference that gives text among the ones that give none is a source', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<span id="t"></span><span id="u">Name</span><button aria-label="Save" aria-labelledby="t u" type="button"></button>',
+		);
+		expect(violations.map(v => v.message)).toStrictEqual([
+			'The accessible name from "aria-labelledby" overrides "aria-label"',
+		]);
+	});
+
+	test('[no-redundant-accessible-name-072] a reference to an element whose text is not known is not a source', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<><span id="t">{x}</span><button aria-label="Save" aria-labelledby="t" type="button" /></>',
+			jsx,
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-redundant-accessible-name-073] an id that holds U+00A0 is one token', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<span id="a\u00A0b">Name</span><button aria-label="Save" aria-labelledby="a\u00A0b" type="button"></button>',
+		);
+		expect(violations.map(v => v.message)).toStrictEqual([
+			'The accessible name from "aria-labelledby" overrides "aria-label"',
+		]);
+	});
+});
+
+describe('an aria-labelledby with references that give a text by other means', () => {
+	test('[no-redundant-accessible-name-074] a reference to an element named by its aria-label is a source', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<span id="t" aria-label="Name" role="img"></span><button aria-label="Save" aria-labelledby="t" type="button"></button>',
+		);
+		expect(violations.map(v => v.message)).toStrictEqual([
+			'The accessible name from "aria-labelledby" overrides "aria-label"',
+		]);
+	});
+
+	test('[no-redundant-accessible-name-075] a reference to a hidden element that has text is a source', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<span id="t" hidden>Name</span><button aria-label="Save" aria-labelledby="t" type="button"></button>',
+		);
+		expect(violations.map(v => v.message)).toStrictEqual([
+			'The accessible name from "aria-labelledby" overrides "aria-label"',
+		]);
+	});
+
+	test('[no-redundant-accessible-name-076] a value of U+00A0 only is one id that refers to no element', async () => {
+		const nbsp = String.fromCodePoint(160);
+		const { violations } = await mlRuleTest(
+			rule,
+			`<button aria-label="Save" aria-labelledby="${nbsp}" type="button"></button>`,
+		);
+		expect(violations).toStrictEqual([]);
+	});
+});
+
+describe('a text that holds non-ASCII white space only is a text', () => {
+	test('[no-redundant-accessible-name-077] an aria-labelledby that refers to a text of U+00A0 only overrides aria-label', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<span id="t">\u00A0</span> <button aria-label="Save" aria-labelledby="t" type="button"></button>',
+		);
+		expect(violations.map(v => v.message)).toStrictEqual([
+			'The accessible name from "aria-labelledby" overrides "aria-label"',
+		]);
+	});
+
+	test('[no-redundant-accessible-name-078] an aria-label of U+00A0 only is a source beside the content', async () => {
+		const { violations } = await mlRuleTest(rule, '<button aria-label="\u00A0" type="button">Save</button>');
+		expect(violations.map(v => v.message)).toStrictEqual([
+			'The accessible name from "aria-label" overrides "content"',
+		]);
+	});
+});
+
+describe('every source of U+00A0 only is a source', () => {
+	test.each([
+		['content', '<button aria-label="Save" type="button">\u00A0</button>'],
+		['alt', '<img aria-label="Save" alt="\u00A0">'],
+		['value', '<input aria-label="Save" type="button" value="\u00A0">'],
+		['title', '<button aria-label="Save" type="button" title="\u00A0"></button>'],
+		['placeholder', '<input aria-label="Save" type="text" placeholder="\u00A0">'],
+		['legend', '<fieldset aria-label="Save"><legend>\u00A0</legend></fieldset>'],
+		['caption', '<table aria-label="Save"><caption>\u00A0</caption></table>'],
+	])('[no-redundant-accessible-name-079] %s', async (source, code) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			rule: { options: { checkTitleFallback: true, checkPlaceholderFallback: true } },
+		});
+		expect(violations.map(v => v.message)).toStrictEqual([
+			`The accessible name from "aria-label" overrides "${source}"`,
+		]);
+	});
+});
+
+/**
+ * @see https://wicg.github.io/install-element/#accessibility
+ * > Its accessible name comes from user-agent-controlled localized content, not from untrusted author fallback content.
+ */
+test('[no-redundant-accessible-name-080] the fallback content of install is not a name that aria-label overrides', async () => {
+	expect(
+		(await mlRuleTest(rule, '<install aria-label="Install app">Get the app</install>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<install role="link" aria-label="Install app">Get the app</install>')).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-redundant-accessible-name-081] a label of the host names the element that the reference target of its shadow root forwards to', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<label for="n">Name</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i" aria-label="Name"></template></x-a>',
+			)
+		).violations.map(v => v.message),
+	).toStrictEqual(['The accessible name from "aria-label" overrides "label"']);
+});
+
+test('[no-redundant-accessible-name-082] aria-label + legend (toolbar, whose first child legend names it)', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<toolbar aria-label="Main"><legend>Formatting</legend><button>Bold</button></toolbar>',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The accessible name from "aria-label" overrides "legend"',
+			raw: '<toolbar aria-label="Main">',
+		},
+	]);
+	expect(
+		(await mlRuleTest(rule, '<toolbar aria-label="Main"><button>Bold</button></toolbar>')).violations,
+	).toStrictEqual([]);
+});
+
+// HTML-AAM names a fieldset from its first legend child, and the explainer a toolbar from its first child legend: a later
+// legend does not take over an empty first one, unless a conditional block may leave the first one out
+test.each([
+	'<fieldset aria-label="X"><legend></legend><legend>Name</legend></fieldset>',
+	'<toolbar aria-label="X"><legend></legend><legend>Name</legend></toolbar>',
+])('[no-redundant-accessible-name-083] an empty first legend is the legend that names the element: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test('[no-redundant-accessible-name-084] a legend in the other branch of a conditional block still takes over from an empty one', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<fieldset aria-label="X">{#if a}<legend></legend>{:else}<legend>Name</legend>{/if}</fieldset>',
+				{ parser: { '.*': '@markuplint/svelte-parser' } },
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			raw: '<fieldset aria-label="X">',
+			message: 'The accessible name from "aria-label" overrides "legend"',
+		},
+	]);
+});

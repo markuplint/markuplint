@@ -2,8 +2,11 @@
 
 import type { AccnameComputeFn, AccnameElement, AccnameResolver, AccnameResult } from './types.js';
 
+import { hasText } from '@markuplint/shared';
+
 import {
 	DEFAULT_IMAGE_LABEL,
+	DEFAULT_INSTALL_LABEL,
 	DEFAULT_RESET_LABEL,
 	DEFAULT_SUBMIT_LABEL,
 	TEXT_INPUT_TYPES,
@@ -21,7 +24,8 @@ import { makeResult } from './result.js';
 /**
  * Implements AccName 1.2 §4.3.2 Step 2E: for elements that have a native
  * host language text alternative, use that alternative. The specific rules
- * for each HTML element are defined in HTML-AAM §4.1.
+ * for each HTML element are defined in HTML-AAM §4.1, and, for an element that
+ * HTML-AAM does not map, in the specification that defines it (`install`).
  *
  * Returns null if no element-specific rule applies, letting the caller
  * fall through to name-from-content (Step 2F) or title fallback (Step 2I).
@@ -56,7 +60,8 @@ export function getElementSpecificName(
 		case 'button': {
 			return handleButton(el, resolver, visited, computeFn, inLabelledbyTraversal);
 		}
-		case 'fieldset': {
+		case 'fieldset':
+		case 'toolbar': {
 			return handleFieldset(el, resolver, visited, computeFn, inLabelledbyTraversal);
 		}
 		case 'table': {
@@ -70,6 +75,13 @@ export function getElementSpecificName(
 		}
 		case 'figure': {
 			return handleFigure(el);
+		}
+		case 'install': {
+			// Its fallback content is not its name: the user agent names the control it draws. The steps before 2E
+			// (`aria-labelledby`, `aria-label`) still come first, as the element sends implementers to HTML-AAM.
+			// @see https://wicg.github.io/install-element/#install-element
+			// > Accessibility considerations: For authors: none. For implementers: see [HTML-AAM] and Accessibility considerations.
+			return makeResult(DEFAULT_INSTALL_LABEL, 'default');
 		}
 		case 'summary': {
 			return handleSummary(el, resolver, visited, computeFn, inLabelledbyTraversal);
@@ -109,12 +121,12 @@ function handleLabelableWithTitle(
 	}
 
 	const title = el.getAttrValue('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
 	const placeholder = el.getAttrValue('placeholder');
-	if (placeholder?.trim()) {
+	if (placeholder != null && hasText(placeholder)) {
 		return makeResult(placeholder, 'placeholder');
 	}
 
@@ -178,12 +190,12 @@ function handleInputButton(
 	}
 
 	const value = el.getAttrValue('value');
-	if (value?.trim()) {
+	if (value != null && hasText(value)) {
 		return makeResult(value, 'value');
 	}
 
 	const title = el.getAttrValue('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -216,12 +228,12 @@ function handleInputImage(
 	}
 
 	const alt = el.getAttrValue('alt');
-	if (alt?.trim()) {
+	if (alt != null && hasText(alt)) {
 		return makeResult(alt, 'alt');
 	}
 
 	const title = el.getAttrValue('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -246,12 +258,12 @@ function handleButton(
 	}
 
 	const content = resolveNameFromContent(el, resolver, visited, computeFn, inLabelledbyTraversal);
-	if (content.trim()) {
+	if (hasText(content)) {
 		return makeResult(content, 'content');
 	}
 
 	const title = el.getAttrValue('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -259,9 +271,13 @@ function handleButton(
 }
 
 /**
- * HTML-AAM §3.5.40 (fieldset).
+ * HTML-AAM §3.5.40 (fieldset), and the `toolbar` element of the proposal that whatwg/html#12255 tracks, which is named
+ * as the `fieldset` is: the scan of the `legend` children is the one of `fieldset`, and a legend that is not the first
+ * child is reported by `permitted-contents` already.
  * Name sources: legend (content) → title.
  * @see https://www.w3.org/TR/html-aam/#el-fieldset
+ * @see https://open-ui.org/components/toolbar.explainer/#naming
+ * > The first child legend, if present, will be used for calculating the accessible name of the toolbar.
  */
 function handleFieldset(
 	el: AccnameElement,
@@ -272,13 +288,13 @@ function handleFieldset(
 ): AccnameResult | null {
 	for (const legend of findChildrenByLocalName(el, 'legend', resolver)) {
 		const content = resolveNameFromContent(legend, resolver, visited, computeFn, inLabelledbyTraversal);
-		if (content.trim()) {
+		if (hasText(content)) {
 			return makeResult(content, 'legend');
 		}
 	}
 
 	const title = el.getAttrValue('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -299,13 +315,13 @@ function handleTable(
 ): AccnameResult | null {
 	for (const caption of findChildrenByLocalName(el, 'caption', resolver)) {
 		const content = resolveNameFromContent(caption, resolver, visited, computeFn, inLabelledbyTraversal);
-		if (content.trim()) {
+		if (hasText(content)) {
 			return makeResult(content, 'caption');
 		}
 	}
 
 	const title = el.getAttrValue('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -321,11 +337,11 @@ function handleTable(
 function handleImg(el: AccnameElement): AccnameResult | null {
 	if (el.hasAttr('alt')) {
 		const alt = el.getAttrValue('alt') ?? '';
-		return makeResult(alt, alt.trim() ? 'alt' : null);
+		return makeResult(alt, hasText(alt) ? 'alt' : null);
 	}
 
 	const title = el.getAttrValue('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -339,12 +355,12 @@ function handleImg(el: AccnameElement): AccnameResult | null {
  */
 function handleArea(el: AccnameElement): AccnameResult | null {
 	const alt = el.getAttrValue('alt');
-	if (alt?.trim()) {
+	if (alt != null && hasText(alt)) {
 		return makeResult(alt, 'alt');
 	}
 
 	const title = el.getAttrValue('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -359,7 +375,7 @@ function handleArea(el: AccnameElement): AccnameResult | null {
  */
 function handleFigure(el: AccnameElement): AccnameResult | null {
 	const title = el.getAttrValue('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -379,12 +395,12 @@ function handleSummary(
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
 	const content = resolveNameFromContent(el, resolver, visited, computeFn, inLabelledbyTraversal);
-	if (content.trim()) {
+	if (hasText(content)) {
 		return makeResult(content, 'content');
 	}
 
 	const title = el.getAttrValue('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -404,12 +420,12 @@ function handleAnchor(
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
 	const content = resolveNameFromContent(el, resolver, visited, computeFn, inLabelledbyTraversal);
-	if (content.trim()) {
+	if (hasText(content)) {
 		return makeResult(content, 'content');
 	}
 
 	const title = el.getAttrValue('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -422,7 +438,7 @@ function handleAnchor(
  */
 function handleTitleOnly(el: AccnameElement): AccnameResult | null {
 	const title = el.getAttrValue('title');
-	if (title?.trim()) {
+	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
 	}
 
@@ -436,7 +452,7 @@ function handleTitleOnly(el: AccnameElement): AccnameResult | null {
 function handleSvgElement(el: AccnameElement, resolver: AccnameResolver): AccnameResult | null {
 	for (const titleEl of findChildrenByLocalName(el, 'title', resolver)) {
 		const title = getTextContent(titleEl, resolver);
-		if (title.trim()) {
+		if (title != null && hasText(title)) {
 			return makeResult(title, 'svg-title');
 		}
 	}

@@ -2,6 +2,8 @@ import type { MLDocument } from '../node/document.js';
 import type { MLNode } from '../node/node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
+import { getPretenderDeclaredElements } from './declared-elements.js';
+
 /**
  * @module
  *
@@ -12,7 +14,8 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
  *
  * - an element whose `id` is a value that code gives (`<h2 id={x}>`);
  * - an element that has a spread attribute that may carry or override the `id`: one after the `id`
- *   attribute, or one without an `id` attribute (`<h2 {...props}>`). One before it is overridden by it
+ *   attribute, or one without an `id` attribute (`<h2 {...props}>`; a block of a template language in the
+ *   place of an attribute, `<h2 <?= $attrs ?>>`, is one too). One before it is overridden by it
  *   (`<h2 {...props} id="a">` has the id `a`), as the later attribute wins for every language that has a
  *   spread attribute (`MLAttr#isSpread`). A spread of a language where the object overrides the
  *   attributes wherever they are written (`MLAttr#spreadOverridesWritten`, Alpine.js) is counted wherever it is;
@@ -21,8 +24,15 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
  * - a component that no pretender resolved (`MLElement#isUnresolvedComponent`), which renders what is not
  *   known. A component that the language says renders what it is given (`MLParser#isPassThroughComponent`,
  *   Vue's built-in components) holds the elements that the markup shows, so it is not counted;
+ * - a custom element name (`<my-comp>`) in a language that resolves it to a component unless the project says
+ *   it is a custom element (`MLElement#tagNameKind` is `component`: Vue, whose `compilerOptions.isCustomElement`
+ *   markuplint does not know). A component or a custom element, what it renders is not known from the markup;
  * - a pretender whose content is not known (`PretenderSlotContent#mutable`), which has no declarative shadow
- *   root in its place: the content that a pretender declares is known, so what it declares stays decidable;
+ *   root in its place: the entries of `contents` that are elements are known, so what they declare stays
+ *   decidable (see the next item for an entry that is not);
+ * - an element that a pretender declares (`getPretenderDeclaredElements`: a slot wrapper, an entry of
+ *   `contents`) that is one of the above: an `id` that is `{ dynamic: true }`, an attribute taken over from the
+ *   usage site (`inheritAttrs`) that is a spread, a component name;
  * - a block of a template language or an expression (`{children}`, `{cond && <i />}`) that has no
  *   `blockBehavior`, which can output any element. What a block that has one holds is a node of the tree
  *   itself, so it is read as any other;
@@ -34,8 +44,11 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
  * give an id.
  *
  * That is a decision of markuplint, as it does not decide what it cannot know, and not text of a
- * specification. The criterion is read through `hasElementOfUnknownId` of `@markuplint/ml-spec`, which
- * lists the code that follows it: a change to it belongs to all of them.
+ * specification. The items about a spread attribute, a component that no pretender resolved and a custom element
+ * name that a language resolves to a component are `MLElement#mayHaveUnknownAttribute('id')`, which the heading
+ * rules ask of `headingoffset` and `headingreset`: a change to them belongs to both. The criterion is read through
+ * `hasElementOfUnknownId` of `@markuplint/ml-spec`, which lists the code that follows it: a change to it belongs to
+ * all of them.
  *
  * @see https://html.spec.whatwg.org/multipage/dom.html#the-id-attribute
  */
@@ -96,25 +109,17 @@ function mayBringUnknownId<T extends RuleConfigValue, O extends PlainData>(
 		return true;
 	}
 
-	// `attributes` follows a pretender, so the spread is the one of the element that the id would be on.
 	// An element can write `id` twice (`id="a" :id="x"`): the later one wins in the languages that have
-	// a spread attribute, so a dynamic one among them is not known, and a spread is overridden only by
-	// the last one
+	// a spread attribute, so a dynamic one among them is not known.
+	// `attributes` follows a pretender, so it is the element that the id would be on
 	const attrs = node.attributes;
-	let lastIdIndex = -1;
-	for (const [index, attr] of attrs.entries()) {
-		if (attr.nameKey === 'id' && !attr.isAbsent) {
-			if (attr.isDynamicValue) {
-				return true;
-			}
-			lastIdIndex = index;
-		}
+	if (attrs.some(attr => attr.nameKey === 'id' && !attr.isAbsent && attr.isDynamicValue)) {
+		return true;
 	}
-	if (
-		attrs.some(
-			(attr, index) => attr.isSpread === true && (index > lastIdIndex || attr.spreadOverridesWritten === true),
-		)
-	) {
+
+	// A spread after the `id` (or with none), a component whose output is not known, and a custom element name that
+	// a language resolves to a component: what the markup tells of the `id` is not what the element has
+	if (node.mayHaveUnknownAttribute('id')) {
 		return true;
 	}
 
@@ -122,16 +127,14 @@ function mayBringUnknownId<T extends RuleConfigValue, O extends PlainData>(
 		return true;
 	}
 
-	// The name of an element that a pretender stands for is the pretender's, so only the name written is asked
-	if (
-		node.isUnresolvedComponent() &&
-		(node.pretenderContext?.type === 'pretender' || !node.ownerMLDocument.isPassThroughComponent(node.nodeName))
-	) {
+	const context = node.pretenderContext;
+	if (context?.type === 'pretender' && context.slotContent?.mutable && !node.declarativeShadowRoot) {
 		return true;
 	}
 
-	const context = node.pretenderContext;
-	if (context?.type === 'pretender' && context.slotContent?.mutable && !node.declarativeShadowRoot) {
+	// What a pretender declares is in the tree as well, and what it brings is read as any other element
+	const declared = getPretenderDeclaredElements(node);
+	if (declared && [...declared.before, ...declared.after].some(el => mayBringUnknownId(el))) {
 		return true;
 	}
 

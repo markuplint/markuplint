@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/prefer-readonly-parameter-types -- these interfaces describe mutable DOM objects */
 
 import type { AccnameElement } from '../algorithm/aria/accname/types.js';
+import type { MatchState } from '../utils/match-state.js';
 
 /**
  * An attribute as the algorithms of this package read it.
@@ -26,7 +27,17 @@ export interface SpecAttr {
 export interface SpecRoot {
 	readonly nodeType: number;
 	readonly childElements: Iterable<SpecElement>;
+	/**
+	 * `true` for the document of a file that is a part of a page (`MLDocument#isFragment`), which another file
+	 * completes (see `hasElementOfUnknownId`).
+	 */
+	readonly isFragment?: boolean;
 	findElementById?(id: string): SpecElement | null;
+	/**
+	 * The descendant elements in tree order, with the elements that a pretender declares put in where the
+	 * component renders them (`MLParentNode#elementsInTreeOrder`).
+	 */
+	elementsInTreeOrder(): Iterable<SpecElement>;
 	/** The elements of this tree that the selector matches, not those in the content of a `template` element. */
 	querySelectorAll(selectors: string): Iterable<SpecElement>;
 }
@@ -42,6 +53,14 @@ export interface SpecElement extends AccnameElement {
 	readonly parentElement: SpecElement | null;
 	readonly childElements: Iterable<SpecElement>;
 	matches(selectors: string): boolean;
+	/**
+	 * Whether the element matches the selector, does not, or the markup does not decide it (`MLElement#matchState`).
+	 */
+	matchState(selectors: string): MatchState;
+	/**
+	 * Whether code may set or override the attribute (`MLElement#mayHaveUnknownAttribute`).
+	 */
+	mayHaveUnknownAttribute(name: string): boolean;
 	getRootNode(): SpecRoot;
 	/**
 	 * The slot that places the element in the flat tree: `null` for an element of a shadow host that no
@@ -53,4 +72,9 @@ export interface SpecElement extends AccnameElement {
 	 * `hasElementOfUnknownId`).
 	 */
 	treeMayHoldUnknownId(): boolean;
+	/**
+	 * Whether the text that the element gives as the target of a reference (`aria-labelledby`) is not known
+	 * from the markup (see `labelledbyMayReferToUnknownId`).
+	 */
+	referencedTextMayBeUnknown(): boolean;
 }

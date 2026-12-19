@@ -1,14 +1,18 @@
 import type { SpecElement } from '../../types/spec-element.js';
 import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
 
+import { asciiLowerCase, splitOnAsciiWhitespace } from '@markuplint/shared';
+
 import { ariaSpecs } from './aria-specs.js';
 import { hasDisplayNoneOrVisibilityHiddenStyle } from '../dom/inline-style.js';
 import { getComposedParentElement, isNotRendered } from '../dom/tree-boundary.js';
 import { getSpecByTagName } from '../../utils/get-spec-by-tag-name.js';
+import { getMatchState } from '../../utils/match-state.js';
 import { isPresentational } from './is-presentational.js';
 import { resolveNamespace } from '../../utils/resolve-namespace.js';
 
 import { getComputedRole } from './get-computed-role.js';
+import { isAriaTrue } from './is-aria-true.js';
 
 /**
  * Detects whether an element is included in (exposed to) the Accessibility Tree.
@@ -108,7 +112,7 @@ function isExcluding(
 	 *   These exceptions and conditions are documented in the presentation (role)
 	 *   section.
 	 */
-	if (isPresentational((el.getAttrValue('role') ?? '').split(/\s+/)[0])) {
+	if (isPresentational(splitOnAsciiWhitespace(asciiLowerCase(el.getAttrValue('role') ?? ''))[0])) {
 		return true;
 	}
 
@@ -123,7 +127,7 @@ function isExcluding(
 	{
 		let currentEl: SpecElement | null = el;
 		while (currentEl) {
-			if (currentEl.getAttrValue('aria-hidden') === 'true') {
+			if (isAriaTrue(currentEl.getAttrValue('aria-hidden'))) {
 				return true;
 			}
 			currentEl = getComposedParentElement(currentEl);
@@ -198,7 +202,7 @@ function isIncluding(
 	 * (See Excluding Elements in the Accessibility Tree for
 	 * additional guidance on aria-hidden.)
 	 */
-	if (el.getAttrValue('aria-hidden') !== 'true') {
+	if (!isAriaTrue(el.getAttrValue('aria-hidden'))) {
 		const globalAria = ariaSpecs(specs, version).props.filter(prop => prop.isGlobal);
 		const { role } = getComputedRole(specs, el, version);
 		// Has an explicit role
@@ -254,9 +258,11 @@ function isNotMetaOrHiddenHTMLElement(
 ) {
 	const metadataConditions = specs.def['#contentModels']['#metadata']?.join(',');
 
-	if (metadataConditions && el.matches(metadataConditions)) {
+	// What the markup does not decide (`type={t}`) is not taken as exposed: the rules that read it report an element
+	// that is exposed
+	if (metadataConditions && getMatchState(el, metadataConditions) !== 'unmatched') {
 		return false;
 	}
 
-	return !el.matches('input[type=hidden i]');
+	return getMatchState(el, 'input[type=hidden i]') === 'unmatched';
 }

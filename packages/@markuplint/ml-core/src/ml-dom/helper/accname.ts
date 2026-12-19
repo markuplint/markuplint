@@ -18,15 +18,15 @@ import {
 	computeReferencedTextAlternative,
 	getComputedRole,
 	EMBEDDED_CONTROL_ROLES,
+	isAriaTrue,
 	isExposedAsPresentational,
 	isNativeEmbeddedControl,
 } from '@markuplint/ml-spec';
-import { decodeEntities } from '@markuplint/shared';
 
 import { log } from '../../debug.js';
 
 import { expandConditionalBlocks, mayBeAbsentWith } from './conditional-block.js';
-import { getDOMValue } from './tree-scope.js';
+import { getDOMValue, getReferenceForwardingHosts } from './tree-scope.js';
 
 const accnameLog = log.extend('accname');
 
@@ -279,8 +279,8 @@ function createMLCoreResolver(
 	const node = el.getRootNode();
 	const root: MLDocument<any, any> | MLDocumentFragment<any, any> | null =
 		node.is(node.DOCUMENT_NODE) || node.is(node.DOCUMENT_FRAGMENT_NODE) ? node : null;
-	// The ids the algorithm hands over are the ones written in the markup (`MLElement#id` and a token of
-	// `aria-labelledby`), so the character references are resolved on both sides, as the DOM has them
+	// The ids the algorithm hands over are the values the DOM has (`MLElement#id` and a token of `aria-labelledby`,
+	// read through `MLAttr#value`, which decodes the character references)
 	return {
 		...(everyBranch
 			? {
@@ -290,15 +290,28 @@ function createMLCoreResolver(
 				}
 			: {}),
 		getElementById(id: string): AccnameElement | null {
-			return root?.findElementById(decodeEntities(id)) ?? null;
+			return root?.findElementById(id) ?? null;
 		},
 		getLabelsForId(id: string): readonly AccnameElement[] {
-			const domId = decodeEntities(id);
-			return root
-				? [...root.querySelectorAll('label[for]')].filter(
-						label => getDOMValue(label.getAttrNode('for')) === domId,
-					)
-				: [];
+			if (!root) {
+				return [];
+			}
+			const labelsIn = (tree: MLDocument<any, any> | MLDocumentFragment<any, any>, forId: string) =>
+				[...tree.querySelectorAll('label[for]')].filter(
+					label => getDOMValue(label.getAttrNode('for')) === forId,
+				);
+			const labels = labelsIn(root, id);
+			// A reference to a host resolves to the element that the reference target of its shadow root names, so a label
+			// of the host labels that element (a proposal, whatwg/html#10995)
+			const element = root.findElementById(id);
+			for (const host of element ? getReferenceForwardingHosts(element) : []) {
+				const hostRoot = host.getRootNode();
+				const hostId = getDOMValue(host.getAttrNode('id'));
+				if (hostId && (hostRoot.is(hostRoot.DOCUMENT_NODE) || hostRoot.is(hostRoot.DOCUMENT_FRAGMENT_NODE))) {
+					labels.push(...labelsIn(hostRoot, hostId));
+				}
+			}
+			return labels;
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		allowsNameFromContent(target: AccnameElement): boolean {
@@ -310,7 +323,7 @@ function createMLCoreResolver(
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isHidden(target: AccnameElement): boolean {
-			return target.getAttrValue('aria-hidden') === 'true' || target.hasAttr('hidden');
+			return isAriaTrue(target.getAttrValue('aria-hidden')) || target.hasAttr('hidden');
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isEmbeddedControl(target: AccnameElement): boolean {

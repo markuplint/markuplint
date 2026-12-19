@@ -37,6 +37,13 @@ class JSXParser extends Parser<JSXNode, State> {
 				tagNameCaseSensitive: true,
 				attrNameCaseSensitive: true,
 				attrNameRoute: 'dom-api',
+				// The attributes are the props object of the element, where a later key replaces an earlier one
+				duplicateAttrPrecedence: 'last',
+				// A string attribute is decoded by the rules of JSX
+				attrValueDecoding: 'jsx',
+				// React makes an element in the namespace of its parent, and one in `foreignObject` in the HTML namespace
+				// @see https://github.com/facebook/react/blob/main/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js#getChildHostContextProd
+				integrationPoints: 'foreign-object',
 			},
 			{
 				comments: [],
@@ -154,6 +161,12 @@ class JSXParser extends Parser<JSXNode, State> {
 
 				for (const node of nodes) {
 					this.#parentIdMap.set(node, originNode.__parentId ?? null);
+					// JSX decodes the character references of its text by its own rules (the XHTML set, with a
+					// semicolon), which `value` of typescript-estree has. `visitText` without searching for tags
+					// makes one text node of the token, so the value is the data of that node.
+					if (node.type === 'text') {
+						Object.assign(node, { data: originNode.value });
+					}
 				}
 
 				return nodes;
@@ -318,8 +331,9 @@ class JSXParser extends Parser<JSXNode, State> {
 		return attr;
 	}
 
-	parseCodeFragment(token: ChildToken) {
+	parseCodeFragment(token: ChildToken, options?: Parameters<Parser<JSXNode, State>['parseCodeFragment']>[1]) {
 		return super.parseCodeFragment(token, {
+			...options,
 			namelessFragment: true,
 		});
 	}

@@ -48,6 +48,9 @@
 				"head-element-order": {
 					"$ref": "https://raw.githubusercontent.com/markuplint/markuplint/main/packages/%40markuplint/rules/src/head-element-order/schema.json"
 				},
+				"heading-levels-match-aria": {
+					"$ref": "https://raw.githubusercontent.com/markuplint/markuplint/main/packages/%40markuplint/rules/src/heading-levels-match-aria/schema.json"
+				},
 				"heading-levels": {
 					"$ref": "https://raw.githubusercontent.com/markuplint/markuplint/main/packages/%40markuplint/rules/src/no-skipped-heading-level/schema.json"
 				},

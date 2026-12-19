@@ -5,12 +5,23 @@
  * file path, using the TypeScript compiler's own module resolution so that
  * relative specifiers, extension inference, `baseUrl`/`paths` aliases, and
  * `node_modules` all behave exactly as they do for the TypeScript compiler
- * itself. `tsconfig.json` discovery and parsing is cached per config file
+ * itself. Project config discovery and parsing is cached per config file
  * path, and module resolution results are cached per compiler options set.
  *
- * TypeScript has no knowledge of `.vue`/`.svelte`/`.astro` files, so relative
- * specifiers that TypeScript fails to resolve fall back to a plain
- * filesystem-based extension search.
+ * TypeScript has no knowledge of `.vue`/`.svelte`/`.astro` files, so when
+ * `ts.resolveModuleName` fails, relative specifiers and `paths`/`baseUrl`
+ * targets fall back to a plain filesystem-based extension search — otherwise
+ * an aliased template import would never resolve even though the project's
+ * `paths` name it. A solution-style config that only `references` other
+ * projects is not the options that apply to the importer: the referenced
+ * project whose file set contains the importer is used instead (most specific
+ * wins; equal scores keep the first). `jsconfig.json` is considered in the
+ * same directory walk as `tsconfig.json`, preferring `tsconfig.json` when
+ * both sit in one directory.
+ *
+ * Known limitation: path mappings are trusted like `tsc` — a mapping that
+ * resolves outside the project is followed. Bundler-only aliases (e.g. Vite
+ * `resolve.alias` without `paths`) are not read.
  */
 
 import fs from 'node:fs';
@@ -22,6 +33,17 @@ import ts from 'typescript';
 const TEMPLATE_EXTENSIONS = ['.vue', '.svelte', '.astro'];
 const FALLBACK_EXTENSIONS = ['', '.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs', ...TEMPLATE_EXTENSIONS];
 const FALLBACK_INDEX_NAMES = ['index.tsx', 'index.ts', 'index.jsx', 'index.js', 'index.mjs', 'index.cjs'];
+
+/**
+ * So `parseJsonConfigFileContent`'s `fileNames` lists `.vue`/`.svelte`/`.astro`
+ * under `include` — without these, only TS/JS extensions are expanded and a
+ * template importer can never be attributed to a referenced project.
+ */
+const TEMPLATE_EXTRA_FILE_EXTENSIONS: readonly ts.FileExtensionInfo[] = [
+	{ extension: '.vue', isMixedContent: true, scriptKind: ts.ScriptKind.Deferred },
+	{ extension: '.svelte', isMixedContent: true, scriptKind: ts.ScriptKind.Deferred },
+	{ extension: '.astro', isMixedContent: true, scriptKind: ts.ScriptKind.Deferred },
+];
 
 const DEFAULT_COMPILER_OPTIONS: ts.CompilerOptions = {
 	allowJs: true,
@@ -76,6 +98,17 @@ export function normalizePath(filePath: string): string {
 }
 
 /**
+ * Path equality for config membership: case-folds when the host FS does.
+ *
+ * @param filePath - A filesystem path
+ * @returns Normalized path suitable for equality checks
+ */
+function pathKey(filePath: string): string {
+	const normalized = normalizePath(path.resolve(filePath));
+	return ts.sys.useCaseSensitiveFileNames ? normalized : normalized.toLowerCase();
+}
+
+/**
  * Adds `filePath` to `dependencies` (see `PretenderScanOptions#dependencies`),
  * unless it is under `node_modules`. A no-op without a sink.
  *
@@ -115,7 +148,7 @@ function getParsedConfig(configPath: string): ParsedConfig {
 			undefined,
 			configPath,
 			undefined,
-			undefined,
+			TEMPLATE_EXTRA_FILE_EXTENSIONS,
 			extendedConfigCache,
 		);
 		entry = {
@@ -137,27 +170,126 @@ function getModuleResolutionCache(configPath: string, compilerOptions: ts.Compil
 }
 
 /**
- * Finds the `tsconfig.json` that governs `importerDir` and reports it, with what it `extends`,
- * to `dependencies` (a cache hit too).
+ * Walks from `importerDir` toward the root: in each directory prefers
+ * `tsconfig.json`, else `jsconfig.json`, so a nearer jsconfig is not skipped
+ * for a distant tsconfig.
  */
-function loadCompilerOptions(
-	importerDir: string,
-	dependencies: Set<string> | undefined,
-): {
+function findProjectConfigFile(importerDir: string): string | undefined {
+	let dir = path.resolve(importerDir);
+	for (;;) {
+		const tsconfig = path.join(dir, 'tsconfig.json');
+		if (ts.sys.fileExists(tsconfig)) {
+			return tsconfig;
+		}
+		const jsconfig = path.join(dir, 'jsconfig.json');
+		if (ts.sys.fileExists(jsconfig)) {
+			return jsconfig;
+		}
+		const parent = path.dirname(dir);
+		if (parent === dir) {
+			return undefined;
+		}
+		dir = parent;
+	}
+}
+
+type LoadedCompilerOptions = {
 	readonly configPath: string | undefined;
 	readonly compilerOptions: ts.CompilerOptions;
-	readonly projectReferences: readonly unknown[] | undefined;
-} {
-	const configPath = ts.findConfigFile(importerDir, ts.sys.fileExists);
-	const config = configPath ? getParsedConfig(configPath) : null;
-	for (const file of config?.files ?? []) {
+	/**
+	 * True when the loaded options come from a solution-style parent because no
+	 * referenced project included the importer — aliases on those references are
+	 * then still unknown unless each reference is checked separately (see
+	 * {@link isPackageSpecifier}).
+	 */
+	readonly unresolvedProjectReferences: boolean;
+	readonly projectReferences: readonly ts.ProjectReference[] | undefined;
+};
+
+/**
+ * Finds the config that governs `importerAbsPath` and reports it, with what it
+ * `extends` and any referenced configs consulted, to `dependencies` (a cache
+ * hit too).
+ */
+function loadCompilerOptions(importerAbsPath: string, dependencies: Set<string> | undefined): LoadedCompilerOptions {
+	const importerDir = path.dirname(importerAbsPath);
+	const configPath = findProjectConfigFile(importerDir);
+	if (!configPath) {
+		return {
+			configPath: undefined,
+			compilerOptions: DEFAULT_COMPILER_OPTIONS,
+			unresolvedProjectReferences: false,
+			projectReferences: undefined,
+		};
+	}
+
+	const config = getParsedConfig(configPath);
+	for (const file of config.files) {
 		recordDependency(dependencies, file);
 	}
+
+	const references = config.parsed?.projectReferences;
+	if (references && references.length > 0) {
+		let best: { readonly configPath: string; readonly options: ts.CompilerOptions; readonly score: number } | null =
+			null;
+		for (const reference of references) {
+			const absoluteRef = ts.resolveProjectReferencePath(reference);
+			const refEntry = getParsedConfig(absoluteRef);
+			for (const file of refEntry.files) {
+				recordDependency(dependencies, file);
+			}
+			if (!refEntry.parsed || !projectContainsImporter(refEntry.parsed, importerAbsPath)) {
+				continue;
+			}
+			const score = specificityScore(absoluteRef, importerAbsPath);
+			if (!best || score > best.score) {
+				best = { configPath: absoluteRef, options: refEntry.parsed.options, score };
+			}
+		}
+		if (best) {
+			return {
+				configPath: best.configPath,
+				compilerOptions: best.options,
+				unresolvedProjectReferences: false,
+				projectReferences: references,
+			};
+		}
+		return {
+			configPath,
+			compilerOptions: config.parsed?.options ?? DEFAULT_COMPILER_OPTIONS,
+			unresolvedProjectReferences: true,
+			projectReferences: references,
+		};
+	}
+
 	return {
 		configPath,
-		compilerOptions: config?.parsed?.options ?? DEFAULT_COMPILER_OPTIONS,
-		projectReferences: config?.parsed?.projectReferences,
+		compilerOptions: config.parsed?.options ?? DEFAULT_COMPILER_OPTIONS,
+		unresolvedProjectReferences: false,
+		projectReferences: undefined,
 	};
+}
+
+/**
+ * Whether `importerAbsPath` is among the project's expanded `fileNames`
+ * (template extensions included via {@link TEMPLATE_EXTRA_FILE_EXTENSIONS}).
+ */
+function projectContainsImporter(parsed: ts.ParsedCommandLine, importerAbsPath: string): boolean {
+	const importer = pathKey(importerAbsPath);
+	return parsed.fileNames.some(fileName => pathKey(fileName) === importer);
+}
+
+/**
+ * Longer config-directory prefix shared with the importer wins among projects
+ * that both include it; when scores tie, the first referenced project wins.
+ */
+function specificityScore(configPath: string, importerAbsPath: string): number {
+	const configDir = pathKey(path.dirname(configPath));
+	const importer = pathKey(importerAbsPath);
+	if (importer === configDir || importer.startsWith(`${configDir}/`)) {
+		return configDir.length;
+	}
+	return 0;
 }
 
 /**
@@ -166,9 +298,10 @@ function loadCompilerOptions(
  *
  * @param importerAbsPath - Absolute path of the file containing the import
  * @param specifier - The module specifier text (e.g. `./Button`, `@/components/Button`)
- * @param dependencies - A sink for the `tsconfig.json` the import was resolved
- *                       with and the configs it `extends`, recorded on a cache
- *                       hit too (see `PretenderScanOptions#dependencies`)
+ * @param dependencies - A sink for the governing project config (tsconfig or
+ *                       jsconfig), what it `extends`, and referenced configs
+ *                       consulted for solution-style projects — recorded on a
+ *                       cache hit too (see `PretenderScanOptions#dependencies`)
  * @returns The normalized (`/`-delimited) absolute path of the resolved file,
  *          or `null` when resolution fails (e.g. a bare npm specifier with no
  *          matching package, or a relative specifier with no matching file).
@@ -179,7 +312,7 @@ export function resolveModuleFile(
 	dependencies?: Set<string>,
 ): string | null {
 	const importerDir = path.dirname(importerAbsPath);
-	const { configPath, compilerOptions } = loadCompilerOptions(importerDir, dependencies);
+	const { configPath, compilerOptions } = loadCompilerOptions(importerAbsPath, dependencies);
 	const cache = getModuleResolutionCache(configPath ?? '__default__', compilerOptions);
 
 	const result = ts.resolveModuleName(specifier, importerAbsPath, compilerOptions, ts.sys, cache);
@@ -188,10 +321,67 @@ export function resolveModuleFile(
 	}
 
 	if (specifier.startsWith('.')) {
-		return resolveRelativeFallback(importerDir, specifier);
+		return resolveFilesystemFallback(path.resolve(importerDir, specifier));
+	}
+
+	return resolveAliasFilesystemFallback(specifier, compilerOptions, configPath);
+}
+
+/**
+ * When `ts.resolveModuleName` fails, map `paths` / `baseUrl` and run the
+ * template-aware filesystem search. Matching patterns are ordered like `tsc`:
+ * exact keys first, then longer prefix before `*`. Each matching pattern's
+ * mappings are tried in order until a file exists — needed because TypeScript
+ * stopped at an unknown template extension.
+ *
+ * @see https://www.typescriptlang.org/tsconfig/#paths
+ */
+function resolveAliasFilesystemFallback(
+	specifier: string,
+	compilerOptions: ts.CompilerOptions,
+	configPath: string | undefined,
+): string | null {
+	const paths = compilerOptions.paths;
+	const baseUrl = compilerOptions.baseUrl ?? (configPath === undefined ? undefined : path.dirname(configPath));
+
+	if (paths && baseUrl !== undefined) {
+		const matched = Object.keys(paths)
+			.filter(pattern => matchesPathsPattern(pattern, specifier))
+			.toSorted((a, b) => pathPatternRank(b) - pathPatternRank(a));
+		for (const pattern of matched) {
+			const mappings = paths[pattern];
+			if (!mappings) {
+				continue;
+			}
+			const star = pattern.indexOf('*');
+			const captured =
+				star === -1
+					? ''
+					: specifier.slice(pattern.slice(0, star).length, specifier.length - pattern.slice(star + 1).length);
+			for (const mapping of mappings) {
+				const substituted = star === -1 ? mapping : mapping.replaceAll('*', captured);
+				const found = resolveFilesystemFallback(path.resolve(baseUrl, substituted));
+				if (found) {
+					return found;
+				}
+			}
+		}
+	}
+
+	if (compilerOptions.baseUrl !== undefined) {
+		return resolveFilesystemFallback(path.resolve(compilerOptions.baseUrl, specifier));
 	}
 
 	return null;
+}
+
+/** Exact patterns outrank wildcard ones; among wildcards, longer prefix before `*` wins. */
+function pathPatternRank(pattern: string): number {
+	const star = pattern.indexOf('*');
+	if (star === -1) {
+		return 1_000_000 + pattern.length;
+	}
+	return star;
 }
 
 const RE_PACKAGE_SPECIFIER = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*(?:\/.*)?$/;
@@ -200,19 +390,18 @@ const RE_PACKAGE_SPECIFIER = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]
  * Whether `specifier`, which {@link resolveModuleFile} could not resolve, can only be a package
  * that is not installed. A specifier is taken for one when nothing could stand for it but a
  * package: it has the form of a package name (so not `@/x`, `~/x`, `#x` or `node:x`), no `paths`
- * pattern of the `tsconfig.json` matches it, and the `tsconfig.json` has no `baseUrl` (which makes
- * any bare specifier a path below it). The part of an alias that module resolution cannot follow
- * (a `.vue` file) is what stays unresolved, so these are left to the caller's fallback, as is
- * every specifier when the `tsconfig.json` only delegates (`references`) or a `jsconfig.json` is
- * near: the aliases there are not read. The name must be lower case, as npm requires of a new
- * package: a capitalized bare specifier is more likely a bundler alias than a legacy package.
+ * pattern of the governing project matches it, and that project has no `baseUrl` (which makes
+ * any bare specifier a path below it). When no referenced project included the importer, each
+ * referenced project's `paths` / `baseUrl` is still checked — only then is a clear package name
+ * taken for a package. The name must be lower case, as npm requires of a new package: a
+ * capitalized bare specifier is more likely a bundler alias than a legacy package.
  *
  * A bare alias that only a bundler knows (Vite's `resolve.alias`) is not told from a package: it
  * is taken for one, as `tsc` reports such an import as unresolved too.
  *
  * @param importerAbsPath - Absolute path of the file containing the import
  * @param specifier - The module specifier text
- * @param dependencies - A sink for the `tsconfig.json` the decision was made with (see {@link resolveModuleFile})
+ * @param dependencies - A sink for the config files the decision was made with (see {@link resolveModuleFile})
  * @returns `true` when the specifier can only be a package
  */
 export function isPackageSpecifier(importerAbsPath: string, specifier: string, dependencies?: Set<string>): boolean {
@@ -222,18 +411,33 @@ export function isPackageSpecifier(importerAbsPath: string, specifier: string, d
 	) {
 		return false;
 	}
-	const importerDir = path.dirname(importerAbsPath);
-	const { compilerOptions, projectReferences } = loadCompilerOptions(importerDir, dependencies);
-	// What a solution-style `tsconfig.json` (`references`) delegates to, and a `jsconfig.json`, are
-	// not read by `resolveModuleFile`, so the aliases they hold cannot be ruled out.
-	if (
-		compilerOptions.baseUrl !== undefined ||
-		(projectReferences?.length ?? 0) > 0 ||
-		ts.findConfigFile(importerDir, ts.sys.fileExists, 'jsconfig.json') !== undefined
-	) {
+	const { compilerOptions, unresolvedProjectReferences, projectReferences } = loadCompilerOptions(
+		importerAbsPath,
+		dependencies,
+	);
+	if (compilerOptionsCouldAlias(compilerOptions, specifier)) {
 		return false;
 	}
-	return !Object.keys(compilerOptions.paths ?? {}).some(pattern => matchesPathsPattern(pattern, specifier));
+	if (unresolvedProjectReferences && projectReferences) {
+		for (const reference of projectReferences) {
+			const refPath = ts.resolveProjectReferencePath(reference);
+			const refEntry = getParsedConfig(refPath);
+			for (const file of refEntry.files) {
+				recordDependency(dependencies, file);
+			}
+			if (refEntry.parsed && compilerOptionsCouldAlias(refEntry.parsed.options, specifier)) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+function compilerOptionsCouldAlias(compilerOptions: ts.CompilerOptions, specifier: string): boolean {
+	if (compilerOptions.baseUrl !== undefined) {
+		return true;
+	}
+	return Object.keys(compilerOptions.paths ?? {}).some(pattern => matchesPathsPattern(pattern, specifier));
 }
 
 /**
@@ -252,25 +456,27 @@ function matchesPathsPattern(pattern: string, specifier: string): boolean {
 	);
 }
 
-function resolveRelativeFallback(importerDir: string, specifier: string): string | null {
-	const base = path.resolve(importerDir, specifier);
-
+/**
+ * Extension and `index` search used when TypeScript resolution cannot see
+ * template files. Leading `''` keeps an already-suffixed path intact.
+ */
+function resolveFilesystemFallback(absoluteBase: string): string | null {
 	for (const ext of FALLBACK_EXTENSIONS) {
-		const candidate = base + ext;
+		const candidate = absoluteBase + ext;
 		if (isFile(candidate)) {
 			return normalizePath(candidate);
 		}
 	}
 
 	for (const indexName of FALLBACK_INDEX_NAMES) {
-		const candidate = path.join(base, indexName);
+		const candidate = path.join(absoluteBase, indexName);
 		if (isFile(candidate)) {
 			return normalizePath(candidate);
 		}
 	}
 
 	for (const ext of TEMPLATE_EXTENSIONS) {
-		const candidate = path.join(base, `index${ext}`);
+		const candidate = path.join(absoluteBase, `index${ext}`);
 		if (isFile(candidate)) {
 			return normalizePath(candidate);
 		}

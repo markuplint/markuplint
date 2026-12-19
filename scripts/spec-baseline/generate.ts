@@ -20,6 +20,7 @@
  *
  * @module
  */
+import { VOID_ELEMENTS } from './coverage.ts';
 import { mulberry32 } from './stats.ts';
 
 /** What the generator reads of the data. */
@@ -49,7 +50,8 @@ export interface GenerateOptions {
  * The others have a restriction on what is inside them that the generator does not follow, which would make a
  * document that `permitted-contents` rejects: interactive content in `a`, `button` and `label`, a `form` in a
  * `form`, the `summary` and the `rt` that an element needs as a child, the `source` or `track` that comes before the
- * fallback of `audio` and `video`.
+ * fallback of `audio` and `video`, and the flow content of `geolocation`, phrasing content whose model is flow content:
+ * under a `p`, a `div` that it holds closes the `p` in the parser.
  */
 const NOT_GENERATED = new Set([
 	'html',
@@ -74,6 +76,7 @@ const NOT_GENERATED = new Set([
 	'select',
 	'optgroup',
 	'option',
+	'selectedcontent',
 	'datalist',
 	'dialog',
 	'details',
@@ -93,6 +96,7 @@ const NOT_GENERATED = new Set([
 	'map',
 	'area',
 	'canvas',
+	'geolocation',
 	'math',
 	'svg',
 ]);
@@ -108,7 +112,8 @@ class Generator {
 	/** The contents that an element has under a parent, from the conditions of the form `parent > element`. */
 	readonly #underParent = new Map<string, unknown>();
 	readonly #ancestors: string[] = [];
-	readonly #void = new Set<string>();
+	/** Elements whose content model is nothing; whether one has an end tag is `VOID_ELEMENTS`. */
+	readonly #nothing = new Set<string>();
 	/** Elements whose content takes flow content, which is where a document gets its structure. */
 	readonly #containers = new Set<string>();
 	readonly #maxDepth: number;
@@ -137,7 +142,7 @@ class Generator {
 				}
 			}
 			if (element.contentModel?.contents === false) {
-				this.#void.add(element.name);
+				this.#nothing.add(element.name);
 			}
 			if (/"(?:#flow|:model\(flow\))"/.test(JSON.stringify(element.contentModel?.contents ?? null))) {
 				this.#containers.add(element.name);
@@ -171,8 +176,10 @@ class Generator {
 
 	element(name: string, depth: number): string {
 		this.#count++;
-		if (this.#void.has(name)) {
-			return `<${name}>`;
+		if (this.#nothing.has(name)) {
+			// Nothing in it, but only the parser's void elements go without an end tag: another element whose content
+			// model is nothing (`fencedframe`) would take the elements written after it as its children.
+			return VOID_ELEMENTS.has(name) ? `<${name}>` : `<${name}></${name}>`;
 		}
 		const parent = this.#ancestors.at(-1);
 		const contents = this.#underParent.get(`${parent} > ${name}`) ?? this.#models.get(name);
@@ -276,7 +283,7 @@ class Generator {
 		if (model.startsWith('#')) {
 			const members = this.#categories.get(model) ?? [];
 			// Near the limit of the depth, a member that has no children keeps the nesting from going on.
-			const pool = depth >= this.#maxDepth ? members.filter(member => this.#void.has(member)) : members;
+			const pool = depth >= this.#maxDepth ? members.filter(member => this.#nothing.has(member)) : members;
 			const candidates = pool.length > 0 ? pool : members;
 			return candidates.length > 0 ? this.#place(this.#choose(candidates), depth) : '';
 		}

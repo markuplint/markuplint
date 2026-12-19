@@ -2,9 +2,14 @@
 // https://www.w3.org/TR/html-aria/#el-optgroup
 {
 	"contentModel": {
+		// @see https://html.spec.whatwg.org/multipage/form-elements.html#the-optgroup-element
+		// > Zero or one legend element followed by zero or more option elements, script-supporting elements, noscript elements, or div elements.
 		"contents": [
 			{
-				"zeroOrMore": "option"
+				"optional": "legend"
+			},
+			{
+				"zeroOrMore": ["option", "noscript", "div", "#script-supporting"]
 			}
 		]
 	},
@@ -15,13 +20,11 @@
 		"#HTMLFormControlElementAttrs": ["disabled"]
 	},
 	"attributes": {
-		// https://html.spec.whatwg.org/multipage/form-elements.html#attr-optgroup-label
-		// https://html.spec.whatwg.org/multipage/form-elements.html#attr-optgroup-label
-		// "This attribute is mandatory."
-		// The label must not be empty — it provides the group name for the UI.
+		// @see https://html.spec.whatwg.org/multipage/form-elements.html#attr-optgroup-label
+		// > The label attribute must be specified if the optgroup has no child legend element.
 		"label": {
 			"type": "NoEmptyAny",
-			"required": true
+			"required": ":not(:has(> legend))"
 		}
 	},
 	"aria": {

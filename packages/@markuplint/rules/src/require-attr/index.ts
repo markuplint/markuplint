@@ -2,7 +2,7 @@ import type { Attribute } from '@markuplint/html-spec';
 
 import { createRule, getAttrSpecs } from '@markuplint/ml-core';
 
-import { attrMatches, match } from '../helpers.js';
+import { attrMatchState, attrMatches, match } from '../helpers.js';
 import { noTranslate } from '../no-translate.js';
 
 import meta from './meta.js';
@@ -47,6 +47,18 @@ export default createRule<RequiredAttributes, Options>({
 			const attrSpec = getAttrSpecs(el, document.specs);
 			const ignoreAttrs = el.rule.options.ignoreAttrs ?? [];
 			const isIgnored = (name: string) => ignoreAttrs.some(ignored => el.isSameAttrName(ignored, name));
+			/**
+			 * Whether an alternative of `requiredEither` counts here: only where its own `condition` holds, as an
+			 * attribute that does not apply to the element can neither satisfy the requirement nor be asked for
+			 * (`imagesrcset` is one only on an image preload). A condition that the markup does not decide counts.
+			 * The attribute that carries `requiredEither` is not passed through it: its own `condition` is the
+			 * element's, which decides whether the requirement is asked at all, and leaving it out would leave no
+			 * candidate to name.
+			 */
+			const appliesHere = (name: string) => {
+				const alternative = attrSpec?.find(spec => el.isSameAttrName(spec.name, name));
+				return attrMatchState(el, alternative?.condition) !== 'unmatched';
+			};
 
 			const attributeSpecs: Record<
 				string,
@@ -99,7 +111,7 @@ export default createRule<RequiredAttributes, Options>({
 			for (const spec of Object.values(attributeSpecs)) {
 				if (isIgnored(spec.name)) {
 					if (spec.requiredEither) {
-						const activeCandidates = spec.requiredEither.filter(n => !isIgnored(n));
+						const activeCandidates = spec.requiredEither.filter(n => !isIgnored(n) && appliesHere(n));
 						if (activeCandidates.length > 0) {
 							const invalid = !activeCandidates.some(attrName => el.hasAttr(attrName));
 							if (invalid) {
@@ -134,7 +146,7 @@ export default createRule<RequiredAttributes, Options>({
 				let invalid = false;
 
 				if (spec.requiredEither) {
-					candidate.push(...spec.requiredEither);
+					candidate.push(...spec.requiredEither.filter(appliesHere));
 
 					const activeCandidates = candidate.filter(n => !isIgnored(n));
 					invalid = !activeCandidates.some(attrName => el.hasAttr(attrName));

@@ -1,0 +1,34 @@
+// https://whatpr.org/html/12011/interactive-elements.html#the-menulist-element
+{
+	// @see https://github.com/whatwg/html/issues/11729
+	// @see https://github.com/whatwg/html/pull/12011
+	// Experimental for the reason given in `spec.menubar.jsonc`: the pull request is the only definition of the menu elements.
+	"experimental": true,
+	"contentModel": {
+		"contents": [
+			{
+				// @see https://whatpr.org/html/12011/interactive-elements.html#the-menulist-element
+				// > Zero or more div elements, fieldset elements, hr elements, menuitem elements, menuitemcheckbox elements, menuitemradio elements, or submenu elements.
+				// The draft gives no allowance for script-supporting elements here (only `submenu` has it).
+				"zeroOrMore": ["div", "fieldset", "hr", "menuitem", "menuitemcheckbox", "menuitemradio", "submenu"]
+			}
+		]
+	},
+	"globalAttrs": {
+		"#HTMLGlobalAttrs": true,
+		"#GlobalEventAttrs": true,
+		"#ARIAAttrs": true
+	},
+	"attributes": {},
+	// @see https://whatpr.org/html/12011/interactive-elements.html#the-menulist-element
+	// The Open UI explainer says the element provides the implicit role; html-aria#el-menulist and html-aam#el-menulist that the draft
+	// points at are placeholders (w3c/aria#2782 is open), so no other role is refused (report less).
+	"aria": {
+		"implicitRole": "menu",
+		"permittedRoles": true,
+		"properties": {
+			"global": true,
+			"role": "menu"
+		}
+	}
+}

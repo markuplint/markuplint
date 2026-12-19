@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { mlRuleTest } from 'markuplint';
 import { describe, expect, test } from 'vitest';
 
@@ -1263,4 +1265,389 @@ describe('an attribute that the framework outputs or does not output', () => {
 		);
 		expect(violations).toStrictEqual([]);
 	});
+});
+
+/**
+ * @see https://wicg.github.io/install-element/#attributes
+ * > Supplying manifestid without manifest is invalid install data.
+ */
+test('[no-disallowed-attr-096] manifestid of install needs manifest, whatever its case', async () => {
+	expect((await mlRuleTest(rule, '<install manifestid="/a"></install>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 10,
+			message: 'The "manifestid" attribute is disallowed',
+			raw: 'manifestid',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<install manifestId="/a"></install>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 10,
+			message: 'The "manifestId" attribute is disallowed',
+			raw: 'manifestId',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<install manifest="/m.json" manifestid="/a"></install>')).violations).toStrictEqual(
+		[],
+	);
+});
+
+/**
+ * @see https://immersive-web.github.io/model-element/#source-parent-model
+ * > Its src attribute MUST be present and contain a valid non-empty URL potentially surrounded by spaces identifying a model resource.
+ *
+ * > The optional type attribute MUST contain a valid MIME type string and indicates the model format, allowing unsupported formats to be skipped before fetching. The optional media attribute MUST contain a valid media query list and is evaluated using HTML’s matches the environment definition, with the media type fixed to screen and media features taken from the parent model’s node document.
+ *
+ * > The srcset, sizes, width, and height attributes MUST NOT be specified when the parent is model.
+ */
+test('[no-disallowed-attr-097] a source of model takes src, type and media, not srcset, sizes, width or height', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<model><source src="a.glb" type="model/gltf-binary" media="(min-width: 1px)"></model>',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<model><source src="a.glb" srcset="a" sizes="1px" width="1" height="1"></model>'))
+			.violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 28,
+			message: 'The "srcset" attribute is disallowed',
+			raw: 'srcset',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 39,
+			message: 'The "sizes" attribute is disallowed',
+			raw: 'sizes',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 51,
+			message: 'The "width" attribute is disallowed',
+			raw: 'width',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 61,
+			message: 'The "height" attribute is disallowed',
+			raw: 'height',
+		},
+	]);
+});
+
+test('[no-disallowed-attr-098] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<dialog tabindex="-1"></dialog>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Dialog tabindex="-1" as="dialog"></Dialog>', config)).violations).toStrictEqual(
+		[],
+	);
+});
+
+test('[no-disallowed-attr-099] an attribute is judged by the type that is written, and not by the code that gives or may give it', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<input type="text" checked />', config)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 20, message: 'The "checked" attribute is disallowed', raw: 'checked' },
+	]);
+	expect((await mlRuleTest(rule, '<input type={t} checked />', config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<input {...props} checked />', config)).violations).toStrictEqual([]);
+});
+
+const patternSpecs = { '.*': fileURLToPath(new URL('../name-pattern-fixture.mjs', import.meta.url)) };
+
+test('[no-disallowed-attr-100] the condition of a family of names applies to each member', async () => {
+	const { violations } = await mlRuleTest(rule, '<div cond-x></div><div hidden cond-y></div>', {
+		specs: patternSpecs,
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			raw: 'cond-x',
+			message: 'The "cond-x" attribute is disallowed',
+		},
+	]);
+});
+
+test('[no-disallowed-attr-101] the link attributes of DOM Localization apply to a messages link, hreftemplate only without href', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<link rel="messages" hreftemplate="/l/:lang.msg" langavailable="ar" langfallback="ar">',
+			)
+		).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<link rel="messages" href="m.msg" hreftemplate="/l/:lang.msg"><link rel="stylesheet" href="a.css" langavailable="ar" langfallback="ar">',
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 35,
+			message: 'The "hreftemplate" attribute is disallowed',
+			raw: 'hreftemplate',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 99,
+			message: 'The "langavailable" attribute is disallowed',
+			raw: 'langavailable',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 118,
+			message: 'The "langfallback" attribute is disallowed',
+			raw: 'langfallback',
+		},
+	]);
+});
+
+test('[no-disallowed-attr-102] imagesrcset of an image preload does not need imagesizes', async () => {
+	expect(
+		(await mlRuleTest(rule, '<link rel="preload" as="image" imagesrcset="a.png 1x, b.png 2x">')).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-disallowed-attr-103] target of base does not need href', async () => {
+	expect((await mlRuleTest(rule, '<base target="_blank">')).violations).toStrictEqual([]);
+});
+
+test('[no-disallowed-attr-104] a messages script of DOM Localization is a data block', async () => {
+	expect((await mlRuleTest(rule, '<script type="messages" src="m.msg"></script>')).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 25, message: 'The "src" attribute is disallowed', raw: 'src' },
+	]);
+});
+
+test('[no-disallowed-attr-105] hreftemplate applies to a messages link only', async () => {
+	expect((await mlRuleTest(rule, '<link rel="stylesheet" hreftemplate="/l/:lang.css">')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 24,
+			message: 'The "hreftemplate" attribute is disallowed',
+			raw: 'hreftemplate',
+		},
+	]);
+});
+
+test.each([
+	'<input type="checkbox" defaultindeterminate>',
+	'<input type="CHECKBOX" defaultindeterminate>',
+	'<input type="checkbox" switch defaultindeterminate>',
+])('[no-disallowed-attr-106] defaultindeterminate, a proposal, is allowed on a checkbox: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<input type="radio" defaultindeterminate>', 21],
+	['<input defaultindeterminate>', 8],
+	['<input type="text" defaultindeterminate>', 20],
+])(
+	'[no-disallowed-attr-107] defaultindeterminate is disallowed on an input that is no checkbox: %s',
+	async (html, col) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message: 'The "defaultindeterminate" attribute is disallowed',
+				raw: 'defaultindeterminate',
+			},
+		]);
+	},
+);
+
+test.each([
+	'<template for="a" src="/a.fragment"></template>',
+	'<template for="a" src="/a.fragment" crossorigin referrerpolicy="no-referrer" integrity="sha256-abc" fetchpriority="low" sanitizer="unsafe"></template>',
+	'<template shadowrootmode="x" for="a" src="/a.fragment"></template>',
+	'<template shadowrootmode="open"><?marker name="w"><template for="w" src="w.fragment"></template></template>',
+])('[no-disallowed-attr-108] template[src], a proposal, is allowed: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['crossorigin', 'crossorigin'],
+	['referrerpolicy="no-referrer"', 'referrerpolicy'],
+	['integrity="sha256-abc"', 'integrity'],
+	['fetchpriority="low"', 'fetchpriority'],
+	['sanitizer="unsafe"', 'sanitizer'],
+])('[no-disallowed-attr-109] %s is disallowed on a template without src', async (attr, name) => {
+	expect((await mlRuleTest(rule, `<template for="a" ${attr}></template>`)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 19, message: `The "${name}" attribute is disallowed`, raw: name },
+	]);
+});
+
+test.each([
+	['open', '<template shadowrootmode="open" src="/a.fragment"></template>', 33],
+	['CLOSED', '<template shadowrootmode="CLOSED" src="/a.fragment"></template>', 35],
+	['open (for first)', '<template shadowrootmode="open" for="a" src="/a.fragment"></template>', 41],
+])('[no-disallowed-attr-110] src is disallowed beside shadowrootmode=%s', async (_, html, col) => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col,
+			message: 'The "src" attribute is disallowed',
+			raw: 'src',
+		},
+	]);
+});
+
+test('[no-disallowed-attr-111] the fetch attributes stay allowed when src itself is disallowed', async () => {
+	expect(
+		(await mlRuleTest(rule, '<template shadowrootmode="open" src="/a" crossorigin></template>')).violations.map(
+			v => v.raw,
+		),
+	).toStrictEqual(['src']);
+});
+
+test.each([
+	'<a href="/a" windowfeatures="popup">a</a>',
+	'<a href="" windowfeatures="popup">a</a>',
+	'<area href="/a" windowfeatures="popup" alt="x">',
+	'<form windowfeatures="popup"></form>',
+	'<form action="/r" windowfeatures="popup"></form>',
+])('[no-disallowed-attr-112] windowfeatures, a proposal, is allowed: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<a windowfeatures="popup">a</a>', 4],
+	['<area windowfeatures="popup">', 7],
+])('[no-disallowed-attr-113] windowfeatures is disallowed on a and area without href: %s', async (html, col) => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col,
+			message: 'The "windowfeatures" attribute is disallowed',
+			raw: 'windowfeatures',
+		},
+	]);
+});
+
+test.each([
+	'<link import="foo" rel="stylesheet">',
+	'<link import="foo" rel="STYLESHEET">',
+	'<link import="foo" rel="alternate stylesheet" title="x">',
+	'<link import="foo" rel="stylesheet preload" as="style">',
+	'<link href="/a.css" import="foo" rel="stylesheet">',
+	'<link import="foo" referrerpolicy="no-referrer" rel="stylesheet">',
+	'<link import="foo" integrity="sha384-abc" crossorigin="anonymous" media="print" rel="stylesheet">',
+])(
+	'[no-disallowed-attr-114] import, a proposal, and what its fetch reads are allowed on a stylesheet link: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	'<link import="foo" rel="preload" as="style">',
+	'<link import="foo" rel="modulepreload">',
+	'<link import="foo" rel="icon">',
+	'<link import="foo">',
+])('[no-disallowed-attr-115] import is disallowed without the stylesheet keyword: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 7,
+			message: 'The "import" attribute is disallowed',
+			raw: 'import',
+		},
+	]);
+});
+
+test('[no-disallowed-attr-116] referrerpolicy is disallowed on a link with neither href nor import', async () => {
+	expect((await mlRuleTest(rule, '<link referrerpolicy="no-referrer" rel="stylesheet">')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 7,
+			message: 'The "referrerpolicy" attribute is disallowed',
+			raw: 'referrerpolicy',
+		},
+	]);
+});
+
+test('[no-disallowed-attr-117] referrerpolicy is not allowed by an import that is itself disallowed', async () => {
+	expect(
+		(await mlRuleTest(rule, '<link import="foo" referrerpolicy="no-referrer" rel="icon">')).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 7,
+			message: 'The "import" attribute is disallowed',
+			raw: 'import',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 20,
+			message: 'The "referrerpolicy" attribute is disallowed',
+			raw: 'referrerpolicy',
+		},
+	]);
+});
+
+test.each([
+	['<link import="foo" rel="stylesheet" type="text/css">', 37, 'type'],
+	['<link hreflang="en" import="foo" rel="stylesheet">', 7, 'hreflang'],
+])(
+	'[no-disallowed-attr-118] type and hreflang stay href-only: the module fetch does not read them: %s',
+	async (html, col, raw) => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message: `The "${raw}" attribute is disallowed`, raw },
+		]);
+	},
+);
+
+test('[no-disallowed-attr-119] command and commandfor are disallowed on a menuitem that is a child of a submenu', async () => {
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				'<div><menubar><submenu><menuitem command="show-popover" commandfor="m">F</menuitem><menulist id="m"><menuitem command="show-popover" commandfor="m">x</menuitem></menulist></submenu></menubar></div>',
+			)
+		).violations,
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 34, message: 'The "command" attribute is disallowed', raw: 'command' },
+		{ severity: 'error', line: 1, col: 57, message: 'The "commandfor" attribute is disallowed', raw: 'commandfor' },
+	]);
+});
+
+// `imagesizes` is allowed only beside `imagesrcset` on an image preload (its `condition`), so `require-attr` has no
+// need to ask for `imagesrcset` beside it
+test('[no-disallowed-attr-120] imagesizes without imagesrcset is disallowed, beside it on an image preload it is allowed', async () => {
+	expect(
+		(await mlRuleTest(rule, '<link rel="preload" as="image" imagesrcset="a.png 100w" imagesizes="100vw">'))
+			.violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<link rel="preload" as="image" href="a.png" imagesizes="100vw">')).violations,
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 45, message: 'The "imagesizes" attribute is disallowed', raw: 'imagesizes' },
+	]);
 });

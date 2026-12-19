@@ -2,9 +2,32 @@
 // https://www.w3.org/TR/html-aria/#el-button
 {
 	"contentModel": {
+		// @see https://html.spec.whatwg.org/multipage/form-elements.html#the-button-element
+		// > Phrasing content, but there must be no interactive content descendant and no descendant with the tabindex attribute specified.
+		// selectedcontent is Phrasing but only valid as a descendant of this first-child case; exclude it from the default.
 		"contents": [
 			{
-				"oneOrMore": ":model(phrasing):not(:model(interactive), :has(:model(interactive)))"
+				"oneOrMore": ":model(phrasing):not(selectedcontent, :model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+			}
+		],
+		"conditional": [
+			{
+				// @see https://html.spec.whatwg.org/multipage/form-elements.html#the-button-element
+				// > If the element is the first child of a select element, then it may also have one descendant selectedcontent element.
+				// Empty is allowed here (zeroOrMore); the default above stays oneOrMore.
+				// Sibling slots cap selectedcontent at one; a nested descendant beyond that is not expressible in a sequential content model.
+				"condition": "select > :scope:first-child",
+				"contents": [
+					{
+						"zeroOrMore": ":model(phrasing):not(selectedcontent, :model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+					},
+					{
+						"optional": "selectedcontent"
+					},
+					{
+						"zeroOrMore": ":model(phrasing):not(selectedcontent, :model(interactive), [tabindex], :has(:model(interactive), [tabindex]))"
+					}
+				]
 			}
 		]
 	},
@@ -25,10 +48,24 @@
 	},
 	"attributes": {
 		// https://developer.mozilla.org/ja/docs/Web/HTML/Element/button#command
+		// `toggle-overscroll`, `show-overscroll` and `hide-overscroll` are the commands of Declarative Overscroll Actions,
+		// a proposal that #5162 follows (`UPSTREAM_TRACKING`): experimental while BCD lacks them.
+		// https://open-ui.org/components/overscroll-actions.explainer/
 		"command": {
+			"experimentalValues": ["toggle-overscroll", "show-overscroll", "hide-overscroll"],
 			"type": [
 				{
-					"enum": ["toggle-popover", "show-popover", "hide-popover", "close", "request-close", "show-modal"],
+					"enum": [
+						"toggle-popover",
+						"show-popover",
+						"hide-popover",
+						"close",
+						"request-close",
+						"show-modal",
+						"toggle-overscroll",
+						"show-overscroll",
+						"hide-overscroll"
+					],
 					"invalidValueDefault": "unknown",
 					"missingValueDefault": "unknown"
 				},
@@ -43,6 +80,18 @@
 		"interestfor": {
 			"type": "DOMID"
 		},
+		// `hint` of the button proposal (the strawman's second attribute): `hint="destructive"` marks a destructive action.
+		// The proposal is an open strawman (stage 0 in 2026-12) and its names and values may change or go: the issue asks
+		// whether a boolean `destructive` fits better and what other hints there may be. #5158 follows it
+		// (`UPSTREAM_TRACKING` of `scripts/spec-citations/upstream.ts`). Experimental while BCD lacks it. The strawman
+		// gives `hint` no default.
+		// https://github.com/whatwg/html/issues/12615
+		"hint": {
+			"type": {
+				"enum": ["destructive"]
+			},
+			"experimental": true
+		},
 		// https://html.spec.whatwg.org/multipage/popover.html#attr-popovertarget
 		"popovertarget": {
 			"type": "DOMID"
@@ -56,12 +105,29 @@
 				"missingValueDefault": "toggle"
 			}
 		},
+		// How likely the button is to be activated, so how much visual weight it gets. The strawman makes the middle value
+		// the default ("secondary being the default"), so `missingValueDefault` is `normal`. It says nothing of what an invalid
+		// value means, so there is no `invalidValueDefault`, and `defaultValue` is left out while the values are open.
+		// `provisionalDefaults` keeps `no-default-value` from reporting `priority="normal"` (no-default-value-028 and 040).
+		// The proposal is the same as for `hint` above.
+		// https://github.com/whatwg/html/issues/12615
+		"priority": {
+			"type": {
+				"enum": ["higher", "normal", "lower"],
+				"missingValueDefault": "normal",
+				"provisionalDefaults": true
+			},
+			"experimental": true
+		},
 		// https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-type
+		// > The attribute's missing value default and invalid value default are both the Auto state.
+		// The Auto state has no keyword: the button is a submit button only where `command` and `commandfor` are both
+		// absent and the parent is not a `select`, so `type="submit"` is not what leaving the attribute out is.
 		"type": {
 			"type": {
 				"enum": ["submit", "reset", "button"],
-				"invalidValueDefault": "submit",
-				"missingValueDefault": "submit"
+				"invalidValueDefault": "auto",
+				"missingValueDefault": "auto"
 			}
 		},
 		// https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-value
@@ -100,6 +166,13 @@
 			"treeitem"
 		],
 		"conditions": {
+			// @see https://www.w3.org/TR/html-aria/#el-button
+			// > If the button is the first child of a select element: No role or aria-* attributes
+			"select > button:first-child": {
+				"implicitRole": false,
+				"permittedRoles": false,
+				"properties": false
+			},
 			// HTML LS Popover API: a button that triggers a popover via the
 			// popovertarget attribute manages the expanded/collapsed state
 			// automatically, so authors must not also set aria-expanded.
@@ -120,12 +193,16 @@
 					]
 				}
 			},
-			// HTML LS Invoker Commands API: a button that invokes a popover or
-			// dialog via commandfor manages the expanded state automatically
-			// (same reasoning as popovertarget), so a manual aria-expanded would
-			// drift from the actual UI state.
-			// @see https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-commandfor
-			"[commandfor]": {
+			// A button whose command shows or hides a popover through commandfor exposes the expanded state of the popover,
+			// as popovertarget does, so a manual aria-expanded would drift from it. HTML-AAM maps aria-expanded for these
+			// three states only: close and show-modal provide no mapping (quoted below), and request-close, a custom
+			// command, a proposed one and a missing or invalid value are in neither section, so they have none either.
+			// @see https://www.w3.org/TR/html-aam/#att-command-popovers
+			// > If the associated element is displayed as a popover: aria-expanded=true
+			// @see https://www.w3.org/TR/html-aam/#att-command-dialogs
+			// > A command attribute in the close and show-modal states provide no additional accessibility mappings to the
+			// > button element.
+			"[commandfor]:is([command='toggle-popover' i], [command='show-popover' i], [command='hide-popover' i])": {
 				"properties": {
 					"global": true,
 					"role": true,

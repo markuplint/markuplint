@@ -11,8 +11,9 @@ const { fetchProblems } = await main({
 	summaryFilePath: path.resolve(import.meta.dirname, 'generator-summary.md'),
 });
 
-// The output is written all the same, so that the scheduled workflow can still
-// open its PR; the exit code is what makes the run fail where it is noticed.
+// The output and its summary are written all the same, so that a run can show
+// what it did and which URLs failed; the exit code is what makes the run fail
+// where it is noticed.
 if (fetchProblems) {
 	process.exitCode = 1;
 }

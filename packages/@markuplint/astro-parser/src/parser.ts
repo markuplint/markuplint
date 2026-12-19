@@ -33,6 +33,14 @@ class AstroParser extends Parser<Node> {
 			// A value in `{…}` is JavaScript
 			attrExpressionLanguage: 'javascript',
 			literalValues: ASTRO_LITERAL_VALUES,
+			// The compiler of Astro 7 (`@astrojs/compiler-rs`) writes an HTML element into an HTML string (the first of
+			// two attributes of one name), and passes the attributes of a component and of a custom element as a props
+			// object to `$$renderComponent`, where a later key replaces an earlier one
+			// @see https://github.com/withastro/compiler-rs/blob/main/crates/astro_codegen/src/printer/components.rs
+			componentDuplicateAttrPrecedence: 'last',
+			// and the string values of those props as written, with no character reference decoded (the Go compiler of
+			// Astro 5 and earlier decoded them)
+			componentAttrValueDecoding: 'none',
 			// `<slot />` is replaced with the children that the page or the layout passes to the component,
 			// not the HTML `slot` element of a shadow tree
 			// @see https://docs.astro.build/en/basics/astro-components/#slots
@@ -345,12 +353,26 @@ class AstroParser extends Parser<Node> {
 		 *
 		 * @see https://docs.astro.build/en/reference/directives-reference/
 		 */
-		const [, directive] = attr.name.raw.match(/^([^:]+):([^:]+)$/) ?? [];
+		// The compiler merges `class:list` with a `class` of the element into one attribute, whichever comes first
+		let isDuplicatable = attr.isDuplicatable;
+		let isInnerHTML: true | undefined;
+		const [, directive, directiveName] = attr.name.raw.match(/^([^:]+):([^:]+)$/) ?? [];
 		if (directive) {
 			const lowerCaseDirectiveName = directive.toLowerCase();
+			/**
+			 * `set:html` injects a string of HTML as the children of the element, which the template does not show.
+			 *
+			 * > Injects an HTML string into an element, similar to setting el.innerHTML.
+			 *
+			 * @see https://docs.astro.build/en/reference/directives-reference/#sethtml
+			 */
+			if (lowerCaseDirectiveName === 'set' && directiveName?.toLowerCase() === 'html') {
+				isInnerHTML = true;
+			}
 			switch (lowerCaseDirectiveName) {
 				case 'class': {
 					potentialName = lowerCaseDirectiveName;
+					isDuplicatable = true;
 					break;
 				}
 				default: {
@@ -363,7 +385,9 @@ class AstroParser extends Parser<Node> {
 			...attr,
 			isDynamicValue,
 			isDirective,
+			isDuplicatable,
 			potentialName,
+			...(isInnerHTML ? { isInnerHTML } : {}),
 		};
 	}
 

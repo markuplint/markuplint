@@ -63,7 +63,7 @@ function isMovedToHead<T extends RuleConfigValue, O extends PlainData>(
 	if (!selectors || !child.is(child.ELEMENT_NODE) || parent.localName === 'head') {
 		return false;
 	}
-	return selectors.some(selector => child.matches(selector));
+	return selectors.some(selector => child.mayMatch(selector));
 }
 
 /**

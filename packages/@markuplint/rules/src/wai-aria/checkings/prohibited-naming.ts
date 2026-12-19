@@ -3,6 +3,7 @@ import type { AttrChecker } from '@markuplint/ml-core';
 import type { ARIAProperty, ARIARole } from '@markuplint/ml-spec';
 
 import { ARIA_RECOMMENDED_VERSION, getARIA } from '@markuplint/ml-spec';
+import { hasText } from '@markuplint/shared';
 
 /**
  * ARIA naming attributes subject to the "naming prohibition" constraint
@@ -73,8 +74,7 @@ export const checkingProhibitedNaming: AttrChecker<
 
 		const isAutonomousCustomElement =
 			attr.ownerElement.elementType === 'web-component' && !attr.ownerElement.hasAttr('is');
-		const hasExplicitRoleAttr =
-			isAutonomousCustomElement && (attr.ownerElement.getAttrValue('role')?.trim() ?? '') !== '';
+		const hasExplicitRoleAttr = isAutonomousCustomElement && hasText(attr.ownerElement.getAttrValue('role'));
 
 		if (hasExplicitRoleAttr) {
 			return;

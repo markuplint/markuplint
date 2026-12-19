@@ -43,7 +43,7 @@ import {
 import { schemaToSpec } from '@markuplint/ml-spec';
 import { ParserError, isComponentName as isComponentNameByDefault } from '@markuplint/parser-utils';
 import { resolveBrowserSupportForRust, ruleAliasTable } from '@markuplint/rules';
-import { ConfigLoadError, ConfigParserError, isFatalError } from '@markuplint/shared';
+import { ConfigLoadError, ConfigParserError, InvalidRegexLiteralError, isFatalError } from '@markuplint/shared';
 import { Emitter } from 'strict-event-emitter';
 
 import { log as coreLog, verbosely } from '../debug.js';
@@ -1091,7 +1091,13 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 			return null;
 		}
 
-		const { parser, parserOptions, matched, parserModName } = await this.#resolveParser(configSet);
+		const resolvedParser = await this.#resolveParser(configSet).catch((error: unknown) =>
+			this.#failOnInvalidRegexLiteral(error),
+		);
+		if (!resolvedParser) {
+			return null;
+		}
+		const { parser, parserOptions, matched, parserModName } = resolvedParser;
 		this.#parserModName = parserModName;
 		const checkingExt = !this.#options?.ignoreExt;
 
@@ -1127,7 +1133,12 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 		const ruleset = this.#resolveRuleset(configSet);
 		fileLog('Resolved ruleset: %O', ruleset);
 
-		const schemas = await this.#resolveSchemas(configSet);
+		const schemas = await this.#resolveSchemas(configSet).catch((error: unknown) =>
+			this.#failOnInvalidRegexLiteral(error),
+		);
+		if (!schemas) {
+			return null;
+		}
 		if (fileLog.enabled) {
 			// The first is always `@markuplint/html-spec`, whatever the config says (`resolveSpecs` imports it and
 			// returns it first): its data is too large to log
@@ -1471,7 +1482,27 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 			this.emit('config-errors', this.#file.path, fabric.configErrors);
 		}
 
-		return this.#createCore(fabric);
+		try {
+			return await this.#createCore(fabric);
+		} catch (error: unknown) {
+			// The core reads the `regexSelector` of `nodeRules` and the patterns of the parser as it is made
+			return this.#failOnInvalidRegexLiteral(error);
+		}
+	}
+
+	/**
+	 * A regular expression literal of the configuration that `RegExp` rejects (a `parser` or `specs` key,
+	 * a `regexSelector`) is the fault of the configuration, as a config that cannot be loaded is: it
+	 * fails this file as `config-error`, not the run. Any other error is re-thrown.
+	 *
+	 * `authoredElementName` is read while the parser parses, where `Parser#parseError` makes every
+	 * error the file's `parse-error` violation; it does not reach here.
+	 */
+	async #failOnInvalidRegexLiteral(error: unknown): Promise<null> {
+		if (error instanceof InvalidRegexLiteralError) {
+			return await this.#failConfig(error);
+		}
+		throw error;
 	}
 }
 

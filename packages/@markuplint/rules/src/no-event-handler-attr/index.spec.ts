@@ -269,3 +269,27 @@ test('[no-event-handler-attr-023] does not report Alpine.js x-on:click directive
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([['/^click$/gi'], ['/^click$/ig'], ['/^CLICK$/i']])(
+	'[no-event-handler-attr-024] value: ["%s"] reads every flag of the regex pattern',
+	async pattern => {
+		const { violations } = await mlRuleTest(rule, '<div onclick="fn()" onmousedown="fn()"></div>', {
+			rule: { value: [pattern] },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 6,
+				raw: 'onclick="fn()"',
+				message: 'The "onclick" attribute is disallowed',
+			},
+		]);
+	},
+);
+
+test('[no-event-handler-attr-025] a prop of a component that its `as` attribute makes stand for an element is not judged against the element', async () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' } };
+	expect((await mlRuleTest(rule, '<p onclick="x()">t</p>', config)).violations.length).toBe(1);
+	expect((await mlRuleTest(rule, '<Box onclick="x()" as="p">t</Box>', config)).violations).toStrictEqual([]);
+});

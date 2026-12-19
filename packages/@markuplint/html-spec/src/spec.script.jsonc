@@ -52,6 +52,9 @@
 		//
 		// The empty string is a classic script, so it is listed beside the keywords; the MIME type
 		// grammar does not accept it.
+		// `messages` holds a localization resource inline, the type of DOM Localization, a proposal that #5161 follows:
+		// experimental while BCD lacks it. It is a data block for the rest of the data (`#ClassicScript` does not match).
+		// https://github.com/whatwg/proposal-dom-localization#examples-and-sample-code
 		// https://html.spec.whatwg.org/multipage/obsolete.html#obsolete-but-conforming-features
 		// Obsolete but conforming, which conformance checkers warn about: the value is the empty string or a
 		// JavaScript MIME type essence match, which is what omitting the attribute says.
@@ -59,11 +62,12 @@
 			"type": [
 				"MIMEType",
 				{
-					"enum": ["", "module", "importmap", "speculationrules"],
+					"enum": ["", "module", "importmap", "speculationrules", "messages"],
 					"caseInsensitive": true
 				}
 			],
-			"deprecatedWhen": ":is([type=''], #JSMIMETypes)"
+			"deprecatedWhen": ":is([type=''], #JSMIMETypes)",
+			"experimentalValues": ["messages"]
 		},
 		// https://html.spec.whatwg.org/multipage/scripting.html#attr-script-nomodule
 		// §4.12.1 table: "Yes" only for external and inline classic scripts.

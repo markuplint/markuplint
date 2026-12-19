@@ -9,7 +9,19 @@
 		]
 	},
 	"globalAttrs": {
-		"#SVGCoreAttrs": ["id", "xml:base", "xml:lang", "xml:space", "class", "style", "part", "exportparts"],
+		"#SVGCoreAttrs": [
+			"id",
+			"xml:base",
+			"xml:lang",
+			"xml:space",
+			"class",
+			"style",
+			"part",
+			"exportparts",
+			"slot",
+			"nonce",
+			"elementtiming"
+		],
 		"#SVGPresentationAttrs": [
 			"alignment-baseline",
 			"baseline-shift",
@@ -106,6 +118,13 @@
 			"type": "<blend-mode>",
 			"defaultValue": "normal",
 			"animatable": true
+		},
+		"no-composite": {
+			// https://drafts.csswg.org/filter-effects-1/#element-attrdef-feblend-no-composite
+			// > no-composite = "no-composite"
+			"type": {
+				"enum": ["no-composite"]
+			}
 		}
 	},
 	"aria": {

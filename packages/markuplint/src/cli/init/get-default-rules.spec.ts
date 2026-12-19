@@ -73,6 +73,10 @@ test('default-rules', () => {
 			category: 'structure',
 			defaultValue: false,
 		},
+		'heading-levels-match-aria': {
+			category: 'a11y',
+			defaultValue: false,
+		},
 		'no-skipped-heading-level': {
 			category: 'a11y',
 			defaultValue: true,
