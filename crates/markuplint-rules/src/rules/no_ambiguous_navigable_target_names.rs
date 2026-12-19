@@ -4,8 +4,8 @@
 //!
 //! An attribute is checked when its spec, global ones merged (TS `getAttrSpecs`) and looked up by
 //! the name the DOM gives it (TS `findAttrSpec`), has the type `NavigableTargetNameOrKeyword` or
-//! `NavigableTargetName`. The keywords are ASCII case-insensitive; the message shows the value as
-//! written.
+//! `NavigableTargetName`. The keywords are ASCII case-insensitive and matched as written, white
+//! space included; the message shows the value as written.
 //!
 //! <https://html.spec.whatwg.org/multipage/document-sequences.html#valid-navigable-target-name-or-keyword>
 
@@ -63,7 +63,8 @@ impl Rule for NoAmbiguousNavigableTargetNames {
                     _ => continue,
                 };
 
-                let value = markuplint_dom::helpers::attr_value(html_attr).trim();
+                // A keyword is matched as written: no white space is trimmed (` blank` is a name)
+                let value = markuplint_dom::helpers::attr_value(html_attr);
                 if value.starts_with('_') {
                     continue;
                 }
@@ -197,5 +198,23 @@ mod tests {
             violations[0].message,
             "Don't use an ambiguous navigable target name. Did you mean \"_top\"?"
         );
+    }
+
+    /// TS: `[no-ambiguous-navigable-target-names-013]` a name with white space is read as written, not as a keyword
+    #[test]
+    fn no_ambiguous_navigable_target_names_013() {
+        const _ID: &str = "no-ambiguous-navigable-target-names-013";
+        for value in [" blank", "\u{a0}blank", " _blank"] {
+            let html = format!(r#"<a href="x" target="{value}">a</a>"#);
+            assert_eq!(
+                crate::test_util::lint_brief(
+                    "no-ambiguous-navigable-target-names",
+                    &html,
+                    serde_json::json!({ "rules": { "no-ambiguous-navigable-target-names": true } }),
+                ),
+                [],
+                "{value:?}"
+            );
+        }
     }
 }
