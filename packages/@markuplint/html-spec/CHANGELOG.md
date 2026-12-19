@@ -3,6 +3,38 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
+
+### Bug Fixes
+
+* correct the missing value default of button[type] and track[kind], and of link ([03f99db](https://github.com/markuplint/markuplint/commit/03f99db614bf177cd0e9d33970b2e2ecfa0463eb))
+* **html-spec:** allow `base[target]` without `href`, and `imagesrcset` without `imagesizes` ([4c65181](https://github.com/markuplint/markuplint/commit/4c651817508f70ab425cc462baf2ea858a5a201f)), closes [#5280](https://github.com/markuplint/markuplint/issues/5280)
+* **html-spec:** decide the experimental keywords per element, and guard families of attribute names ([414ebf8](https://github.com/markuplint/markuplint/commit/414ebf811fdbe9362975fd301ecf7038276a8be4)), closes [#5161](https://github.com/markuplint/markuplint/issues/5161)
+* **html-spec:** forbid aria-expanded beside commandfor only for a popover command ([d58e509](https://github.com/markuplint/markuplint/commit/d58e509fde460b966a4f523a67a005cbddcd12ef))
+* **html-spec:** leave the keywords of an attribute with `deprecatedWhen` to BCD ([b43d25f](https://github.com/markuplint/markuplint/commit/b43d25f7b8632d73962fce0352c2e241f03c8a80))
+* **html-spec:** read the flags of a specification apart from those of BCD when deciding keywords ([7f54b02](https://github.com/markuplint/markuplint/commit/7f54b02238e86e1341e9d4160c2cfec2289ad9a5))
+
+### Features
+
+* **html-spec:** add import of the module stylesheet link proposal as experimental ([4b56380](https://github.com/markuplint/markuplint/commit/4b5638040bf0a59dd8f5580a3ef33cc44d8dfbbe)), closes [whatwg/html#12860](https://github.com/whatwg/html/issues/12860)
+* **html-spec:** add input[defaultindeterminate] as an experimental attribute ([cdf9235](https://github.com/markuplint/markuplint/commit/cdf92355ab99459c8961721059f09f1fd51fe9c0)), closes [#5008](https://github.com/markuplint/markuplint/issues/5008) [whatwg/html#13224](https://github.com/whatwg/html/issues/13224)
+* **html-spec:** add priority and hint of the button proposal as experimental ([9b4eeaa](https://github.com/markuplint/markuplint/commit/9b4eeaa7fa3e3f3258c35a457bd3e101b6021339)), closes [whatwg/html#12615](https://github.com/whatwg/html/issues/12615)
+* **html-spec:** add surfacecolor of the model element as experimental ([77ec487](https://github.com/markuplint/markuplint/commit/77ec4875cfc226669d4dc40b50cb4701bc0aea1e)), closes [#5201](https://github.com/markuplint/markuplint/issues/5201)
+* **html-spec:** add the external fragment include attributes of template as experimental ([a011ed2](https://github.com/markuplint/markuplint/commit/a011ed203984220a6a49b6129f5935c887ac6fd8)), closes [#5010](https://github.com/markuplint/markuplint/issues/5010) [whatwg/html#13195](https://github.com/whatwg/html/issues/13195)
+* **html-spec:** add the formatting attributes of the localized time proposal ([6f98116](https://github.com/markuplint/markuplint/commit/6f9811681d7613c7e81ef42fcf1f5a4d08f04194)), closes [whatwg/html#12591](https://github.com/whatwg/html/issues/12591)
+* **html-spec:** add the markup of Declarative Overscroll Actions as experimental ([4c1e858](https://github.com/markuplint/markuplint/commit/4c1e858c65e8c8beb12f6823af7469bd8878d0e9)), closes [#5162](https://github.com/markuplint/markuplint/issues/5162)
+* **html-spec:** add the markup of DOM Localization as experimental ([b749162](https://github.com/markuplint/markuplint/commit/b7491626e4f55e687b77ba27370216bd463ce00d)), closes [#5161](https://github.com/markuplint/markuplint/issues/5161) [#5161](https://github.com/markuplint/markuplint/issues/5161)
+* **html-spec:** add the markup of HTML-in-Canvas ([659f7bd](https://github.com/markuplint/markuplint/commit/659f7bd93efe0912db5b42a3b5d71a4cc09d804b))
+* **html-spec:** add the menu elements of the HTML Standard proposal ([78c6895](https://github.com/markuplint/markuplint/commit/78c6895e13a2feed8310a0cc4185e95d43d6d920)), closes [whatwg/html#12011](https://github.com/whatwg/html/issues/12011) [#5171](https://github.com/markuplint/markuplint/issues/5171)
+* **html-spec:** add the poster element of the HTML Standard proposal ([9eb23ca](https://github.com/markuplint/markuplint/commit/9eb23cabd57d886ae338ed213f7a392207c2b89e)), closes [whatwg/html#10378](https://github.com/whatwg/html/issues/10378) [whatwg/html#12585](https://github.com/whatwg/html/issues/12585) [#5168](https://github.com/markuplint/markuplint/issues/5168)
+* **html-spec:** add the toolbar element of the Open UI explainer ([53356af](https://github.com/markuplint/markuplint/commit/53356afca7b28eafe63dac88116406e4ad6543e1)), closes [whatwg/html#12255](https://github.com/whatwg/html/issues/12255) [#5163](https://github.com/markuplint/markuplint/issues/5163)
+* **html-spec:** add the windowfeatures attribute of a, area and form ([9734f35](https://github.com/markuplint/markuplint/commit/9734f35c731858be765b8215d9d62693b9395ba5)), closes [whatwg/html#13245](https://github.com/whatwg/html/issues/13245) [#5011](https://github.com/markuplint/markuplint/issues/5011)
+* **html-spec:** cite the pull request of the reference target of a shadow root ([7b3547b](https://github.com/markuplint/markuplint/commit/7b3547b6fa60210edb0ba3bfc26a923bae32ce50)), closes [whatwg/html#10995](https://github.com/whatwg/html/issues/10995) [#10707](https://github.com/markuplint/markuplint/issues/10707) [#5172](https://github.com/markuplint/markuplint/issues/5172)
+* **html-spec:** decide the experimental keywords of an attribute by BCD ([55c4a52](https://github.com/markuplint/markuplint/commit/55c4a527601995035ebc8ae611341210c0d0ee71))
+* **html-spec:** mark the proposals whose defaults are open with provisionalDefaults ([73b0f00](https://github.com/markuplint/markuplint/commit/73b0f00536fb65e3dc6af3b96dfb44e0dc1b063e))
+* **html-spec:** report a hand-written experimental that BCD has ([c35c71f](https://github.com/markuplint/markuplint/commit/c35c71fc629cfe63bb13d5faef6d3fe859afd565))
+
+
 # [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
 
 ### Bug Fixes

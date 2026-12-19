@@ -77,6 +77,8 @@ const FULL_TRIGGERS: readonly RegExp[] = [
 	// What the configs of the Rust-engine runs import: the alias that points every spec at the
 	// rules registry's own objects, and the switch that routes a lint to the Rust engine.
 	/^scripts\/rust-rule-parity\/(?:registry-alias|rust-engine)\.ts$/,
+	// The `setupFiles` of the default config, which run before every spec (and no spec imports them).
+	/^scripts\/vitest-[^/]*(?<!\.spec)\.ts$/,
 	/^\.github\/workflows\/test\.yml$/,
 	// The selection itself, and the specs that guard repository policy by reading every manifest or workflow.
 	/^scripts\/affected-tests\//,

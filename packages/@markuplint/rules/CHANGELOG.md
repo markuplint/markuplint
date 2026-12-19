@@ -3,6 +3,27 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
+
+### Bug Fixes
+
+* **rules:** accept `*` in the attribute name of an `ignoreFeatures` key again ([aa55370](https://github.com/markuplint/markuplint/commit/aa55370e8d3f0050559b9fb5aa64eea686fbd5db))
+* **rules:** ask for imagesizes beside a width-descriptor imagesrcset only ([0a1f756](https://github.com/markuplint/markuplint/commit/0a1f756652fae0c83351d6ecacead74d2f8b8cd9)), closes [#5280](https://github.com/markuplint/markuplint/issues/5280)
+* **rules:** count the legend of a toolbar as an accessible name source ([c145107](https://github.com/markuplint/markuplint/commit/c145107a6412288aaa4b0e33e5d82a128397164b)), closes [#5163](https://github.com/markuplint/markuplint/issues/5163)
+* **rules:** judge a reference to a host by the element its reference target names ([26dc9a6](https://github.com/markuplint/markuplint/commit/26dc9a61f07abb4c33e4a57eb29741d5531c7590)), closes [whatwg/html#10995](https://github.com/whatwg/html/issues/10995) [#5172](https://github.com/markuplint/markuplint/issues/5172)
+* **rules:** keep the checks that hold where the labeled control is not known ([3d8fa94](https://github.com/markuplint/markuplint/commit/3d8fa947463bb65a32fb3314afd991708cff9867)), closes [#5172](https://github.com/markuplint/markuplint/issues/5172)
+* **rules:** read only the first legend in no-redundant-accessible-name ([4a1cc13](https://github.com/markuplint/markuplint/commit/4a1cc1312dbd73ffc8f1b5f489a6083a45893573)), closes [#5168](https://github.com/markuplint/markuplint/issues/5168)
+* **rules:** read the condition and the openness of the values in no-default-value ([3361fe5](https://github.com/markuplint/markuplint/commit/3361fe59c782f866ede283d2687a11d7882ec420)), closes [#5309](https://github.com/markuplint/markuplint/issues/5309) [#5308](https://github.com/markuplint/markuplint/issues/5308)
+* **rules:** test aria-expanded beside a command with no popover mapping ([37e6c1e](https://github.com/markuplint/markuplint/commit/37e6c1e1bb9015d54f40b5ed437cd0d4ced38552))
+
+### Features
+
+* **rules:** match families of attribute names (`msg-*`) in the attribute lookup and ignoreFeatures ([172f3fa](https://github.com/markuplint/markuplint/commit/172f3fab5acf177ddb90de9b4846f2aed309e242)), closes [#5161](https://github.com/markuplint/markuplint/issues/5161)
+* **rules:** read DOM Localization, and only the requiredEither alternatives that apply ([bef44ee](https://github.com/markuplint/markuplint/commit/bef44ee5e8ed50976e49c4a78e69a00c24b0053e))
+* **rules:** report experimental keywords in no-experimental-features ([3899c0a](https://github.com/markuplint/markuplint/commit/3899c0a2d4e5e08e29e106d0ba5fbb396480841c)), closes [#5161](https://github.com/markuplint/markuplint/issues/5161) [#5162](https://github.com/markuplint/markuplint/issues/5162)
+* **rules:** report the keyword of an enumerated attribute's missing value default ([1c5476e](https://github.com/markuplint/markuplint/commit/1c5476e0552c71ef8b494b2a2bef71165cddd8f5)), closes [#5285](https://github.com/markuplint/markuplint/issues/5285)
+
+
 # [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
 
 ### Bug Fixes

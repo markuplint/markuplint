@@ -18,6 +18,9 @@ export default defineConfig({
 		],
 		exclude: ['./packages/@markuplint/core/e2e.spec.ts'],
 		testTimeout: 10000,
+		// Under Bun, jsdom calls `undici.interceptors.decompress`, which Bun's built-in `undici` lacks;
+		// the file swaps in the real one. A no-op on Node.js.
+		setupFiles: ['./scripts/vitest-bun-undici.ts'],
 		// `--expose-gc` lets a few GC-sensitive regression tests (e.g. the
 		// per-document NodeStore scoping in `@markuplint/ml-core`) force a
 		// synchronous collection and assert via `WeakRef` that nothing still

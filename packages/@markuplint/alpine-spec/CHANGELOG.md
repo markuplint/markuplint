@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
+
+### Features
+
+* render a defaultchecked literal as each framework does ([4fd12e2](https://github.com/markuplint/markuplint/commit/4fd12e2d4f5845caa75fab67a92e887cf7a32ce9)), closes [#5171](https://github.com/markuplint/markuplint/issues/5171)
+* render a defaultindeterminate literal as each framework does ([b8fce9c](https://github.com/markuplint/markuplint/commit/b8fce9c879352ca2241a7717a4b0a9681fcff489))
+* render a drawable literal as each framework does ([4dff3d7](https://github.com/markuplint/markuplint/commit/4dff3d7f5d8e55cecfa94602a9714f3b3f8c81d5))
+
+
 # [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
 
 ### Bug Fixes

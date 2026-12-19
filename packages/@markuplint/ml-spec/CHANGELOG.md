@@ -3,6 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
+
+### Bug Fixes
+
+* correct the missing value default of button[type] and track[kind], and of link ([03f99db](https://github.com/markuplint/markuplint/commit/03f99db614bf177cd0e9d33970b2e2ecfa0463eb))
+* **ml-spec:** expose the HTML attribute over its aria-* attribute where HTML-AAM says so ([874af8b](https://github.com/markuplint/markuplint/commit/874af8bb46158cd3b84de2542464192bd0939a6f))
+* **ml-spec:** read an ARIA condition the markup leaves undecided only where it can apply ([a0acada](https://github.com/markuplint/markuplint/commit/a0acadaacae297e905e706f77e8994781eefefc4))
+* **ml-spec:** read each undecided ARIA condition on its own for required states ([8c42bbd](https://github.com/markuplint/markuplint/commit/8c42bbd09f6deedb2829abbf7c46defa3940385e))
+* **ml-spec:** require the role name where the required state reads a native state ([70c02e0](https://github.com/markuplint/markuplint/commit/70c02e02b81dc2e12cc3b3f73f4b17aefaadc983))
+
+### Features
+
+* **html-spec:** mark the proposals whose defaults are open with provisionalDefaults ([73b0f00](https://github.com/markuplint/markuplint/commit/73b0f00536fb65e3dc6af3b96dfb44e0dc1b063e))
+* **ml-spec:** accept a family of attribute names and an empty keyword list in the attribute schema ([2f9f97e](https://github.com/markuplint/markuplint/commit/2f9f97e534418fc18be0c4f4de4802332ef82f34)), closes [#5161](https://github.com/markuplint/markuplint/issues/5161)
+* **ml-spec:** add `msg` and `msg-*` of DOM Localization to the HTML global attributes ([b786462](https://github.com/markuplint/markuplint/commit/b786462f4be3ae5ece502bbf07a46f242da1b68b))
+* **ml-spec:** add drawable to the global attributes ([e27bbb6](https://github.com/markuplint/markuplint/commit/e27bbb6ee89ebba6801b0815f2d6e2122aaff1a9)), closes [#5173](https://github.com/markuplint/markuplint/issues/5173)
+* **ml-spec:** add experimentalValues and experimentalTokens to the attribute spec ([42129ac](https://github.com/markuplint/markuplint/commit/42129ac2dabbc50d18a1f60d4171f68fb89077c5)), closes [#5161](https://github.com/markuplint/markuplint/issues/5161) [#5162](https://github.com/markuplint/markuplint/issues/5162)
+* **ml-spec:** add overscrollcontainer and overscrollarea to the global attributes ([bd58c70](https://github.com/markuplint/markuplint/commit/bd58c70005f897ef29e89714393a4bc89cf889c5)), closes [#5162](https://github.com/markuplint/markuplint/issues/5162)
+* **ml-spec:** give a checkbox with defaultindeterminate aria-checked="mixed" ([4be2b91](https://github.com/markuplint/markuplint/commit/4be2b9162750902b81c48de5740cff022b423e4b)), closes [#5008](https://github.com/markuplint/markuplint/issues/5008) [whatwg/html#13224](https://github.com/whatwg/html/issues/13224)
+* **ml-spec:** name a toolbar from its first child legend ([d0694cd](https://github.com/markuplint/markuplint/commit/d0694cd29deb7b8aebdf08e369ce6501c4f252f0)), closes [#5163](https://github.com/markuplint/markuplint/issues/5163)
+
+
 # [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
 
 ### Bug Fixes
