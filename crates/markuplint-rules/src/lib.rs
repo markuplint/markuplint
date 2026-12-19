@@ -29,6 +29,7 @@ pub mod diagnostic;
 pub(crate) mod feature_check;
 pub mod fix;
 pub(crate) mod h1_check;
+pub mod heading_level;
 pub mod helpers;
 pub(crate) mod inline_script;
 pub mod inspect;

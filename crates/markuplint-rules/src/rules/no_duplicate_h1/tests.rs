@@ -7,6 +7,10 @@
 //!   no-duplicate-h1-007    → no_duplicate_h1_007
 //!   no-duplicate-h1-008  → no_duplicate_h1_008
 //!   no-duplicate-h1-009    → no_duplicate_h1_009
+//!   no-duplicate-h1-010  → no_duplicate_h1_010
+//!   no-duplicate-h1-011  → no_duplicate_h1_011
+//!   no-duplicate-h1-012  → no_duplicate_h1_012
+//!   no-duplicate-h1-013..016  — SKIP: JSX parser not available in Rust
 //!   v6_no_duplicate_h1_001  — Rust-only: only the second `<h1>` is reported, however many follow
 //!   v6_no_duplicate_h1_002  — Rust-only: tag case is ignored; a missing `<h1>` is not this rule's concern
 
@@ -45,7 +49,7 @@ fn assert_duplicated(violations: &[Violation], line: u32, col: u32) {
     assert_eq!(violations.len(), 1, "{violations:?}");
     assert_eq!(violations[0].rule_id, "no-duplicate-h1");
     assert_eq!(violations[0].severity, Severity::Warning);
-    assert_eq!(violations[0].message, "The \"h1\" element is duplicated");
+    assert_eq!(violations[0].message, "A heading of level 1 is duplicated");
     assert_eq!(violations[0].line, line);
     assert_eq!(violations[0].col, col);
     assert_eq!(violations[0].raw, "<h1>");
@@ -145,4 +149,48 @@ fn v6_no_duplicate_h1_003() {
         serde_json::json!(true),
     );
     assert!(violations.is_empty(), "{violations:?}");
+}
+
+fn run_brief(html: &str) -> Vec<crate::test_util::Brief> {
+    crate::test_util::lint_brief(
+        "no-duplicate-h1",
+        html,
+        serde_json::json!({ "rules": { "no-duplicate-h1": true } }),
+    )
+}
+
+fn duplicated(col: u32, raw: &str) -> crate::test_util::Brief {
+    crate::test_util::brief(Severity::Warning, 1, col, "A heading of level 1 is duplicated", raw)
+}
+
+/// TS: `[no-duplicate-h1-010]` two role=heading aria-level=1 are duplicated
+#[test]
+fn no_duplicate_h1_010() {
+    const _ID: &str = "no-duplicate-h1-010";
+    assert_eq!(
+        run_brief(
+            r#"<html><body><div role="heading" aria-level="1">a</div><div role="heading" aria-level="1">b</div></body></html>"#
+        ),
+        [duplicated(55, r#"<div role="heading" aria-level="1">"#)]
+    );
+}
+
+/// TS: `[no-duplicate-h1-011]` h1 and role=heading aria-level=1 are duplicated
+#[test]
+fn no_duplicate_h1_011() {
+    const _ID: &str = "no-duplicate-h1-011";
+    assert_eq!(
+        run_brief(r#"<html><body><h1>a</h1><div role="heading" aria-level="1">b</div></body></html>"#),
+        [duplicated(23, r#"<div role="heading" aria-level="1">"#)]
+    );
+}
+
+/// TS: `[no-duplicate-h1-012]` h1 and h1 with aria-level=2 are still duplicated via HTML level 1
+#[test]
+fn no_duplicate_h1_012() {
+    const _ID: &str = "no-duplicate-h1-012";
+    assert_eq!(
+        run_brief(r#"<html><body><h1>a</h1><h1 aria-level="2">b</h1></body></html>"#),
+        [duplicated(23, r#"<h1 aria-level="2">"#)]
+    );
 }
