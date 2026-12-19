@@ -5,6 +5,7 @@
 //! - Tree Construction (`tree_construction`): §13.2.6
 
 pub mod input;
+pub mod processing_instruction;
 pub mod tables;
 pub mod tokenizer;
 pub mod tree;

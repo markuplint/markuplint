@@ -170,8 +170,7 @@ impl TreeBuilder<'_> {
         let Some(current) = self.current_node() else {
             return false;
         };
-        let node = self.arena.get(current);
-        let ns = node.namespace();
+        let ns = self.parser_namespace(current);
         ns == Some(Namespace::Svg) || ns == Some(Namespace::MathML)
     }
 
@@ -181,7 +180,8 @@ impl TreeBuilder<'_> {
             return false;
         };
         let node = self.arena.get(current);
-        let ns = node.namespace();
+        // A `template` that patches into SVG or MathML stands for the element that its content goes into
+        let ns = self.parser_namespace(current);
 
         // If not in a foreign namespace, never process as foreign.
         if ns != Some(Namespace::Svg) && ns != Some(Namespace::MathML) {
@@ -268,6 +268,11 @@ impl TreeBuilder<'_> {
                 let tag = tag_name.as_str();
 
                 if BREAKOUT_ELEMENTS.contains(&tag) || (tag == "font" && has_font_attrs(attributes)) {
+                    // > If target is a template element whose template content namespace is not the HTML
+                    // > namespace, then ignore the token and return.
+                    if self.exits_into_foreign_content_template() {
+                        return;
+                    }
                     // Pop until MathML text integration point, HTML integration
                     // point, or HTML namespace element per WHATWG §13.2.6.5.
                     let mut hit_fragment_root = false;
@@ -298,7 +303,7 @@ impl TreeBuilder<'_> {
 
                 let current_ns = self
                     .current_node()
-                    .and_then(|id| self.arena.get(id).namespace())
+                    .and_then(|id| self.parser_namespace(id))
                     .unwrap_or(Namespace::Html);
 
                 let adjusted_name = if current_ns == Namespace::Svg {
@@ -341,6 +346,13 @@ impl TreeBuilder<'_> {
                 // Spec: https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
                 // html5lib-tests: tree-construction/tests26.dat, pending-spec-changes.dat
                 if BREAKOUT_ELEMENTS.contains(&tag_name.as_str()) {
+                    // The end tags that break out into a `template` that patches into SVG or MathML are ignored:
+                    // `</p>` and `</br>` by the Standard (the same "ignore the token" as a start tag), and the
+                    // others, which the Standard reads by the stack walk below, reach the `template` and are
+                    // ignored by "in body", as the `template` is special
+                    if self.exits_into_foreign_content_template() {
+                        return;
+                    }
                     // Pop until integration point or HTML namespace.
                     let mut hit_fragment_root = false;
                     while let Some(id) = self.current_node() {
@@ -396,7 +408,18 @@ impl TreeBuilder<'_> {
                     // If we hit an HTML-namespace element, stop searching
                     // and reprocess the end tag in InBody.
                     if node.namespace() == Some(Namespace::Html) {
-                        self.process_token(token);
+                        // > If node is not an element in the HTML namespace, return to the step labeled loop.
+                        // > Otherwise, process the token according to the rules given in the section
+                        // > corresponding to the current insertion mode in HTML content.
+                        //
+                        // A `template` that patches into SVG or MathML is the current node or above it while its
+                        // content is read as foreign content: through the dispatcher its `</template>` would come
+                        // back here
+                        if self.is_foreign_content_template(node_id) {
+                            self.process_in_current_mode(token);
+                        } else {
+                            self.process_token(token);
+                        }
                         return;
                     }
                 }

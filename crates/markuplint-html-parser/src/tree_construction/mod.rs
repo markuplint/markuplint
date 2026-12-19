@@ -2,6 +2,7 @@
 
 pub mod active_formatting;
 pub mod adoption_agency;
+mod content_patching;
 pub mod foreign_content;
 pub mod insertion_mode;
 pub mod open_elements;
@@ -64,6 +65,16 @@ pub struct TreeBuilder<'a> {
     /// The `body` and `html` elements whose end the tree construction has already met: see
     /// [`Self::end_body_or_html`].
     ended: Vec<NodeId>,
+    /// The source, which the processing instructions that a `template` patches are read from.
+    source: &'a str,
+    /// The content namespace of a `template` that patches into SVG or `MathML` ([`content_patching`]).
+    content_namespaces: std::collections::HashMap<NodeId, Namespace>,
+    /// The `template` elements that patch: their content namespace is set, and it may be HTML.
+    patching: std::collections::HashSet<NodeId>,
+    /// The markers (and what is between them) that a `template` took.
+    taken: std::collections::HashSet<NodeId>,
+    /// The `template` that patches at a start marker.
+    patched_at: std::collections::HashMap<NodeId, NodeId>,
 }
 
 impl<'a> TreeBuilder<'a> {
@@ -97,6 +108,11 @@ impl<'a> TreeBuilder<'a> {
             fragment_context: None,
             selectedcontent_element: None,
             ended: Vec::new(),
+            source,
+            content_namespaces: std::collections::HashMap::new(),
+            patching: std::collections::HashSet::new(),
+            taken: std::collections::HashSet::new(),
+            patched_at: std::collections::HashMap::new(),
         };
         if is_fragment {
             let ctx = context.unwrap_or("body");
@@ -1019,11 +1035,7 @@ impl<'a> TreeBuilder<'a> {
                 span,
                 ..
             } if tag_name == "template" => {
-                self.insert_html_element(tag_name, attributes, *span);
-                self.active_formatting.push_marker();
-                self.frameset_ok = false;
-                self.mode = InsertionMode::InTemplate;
-                self.template_insertion_modes.push(InsertionMode::InTemplate);
+                self.insert_template_element(tag_name, attributes, *span);
             }
             Token::EndTag { tag_name, .. } if tag_name == "template" => {
                 // WHATWG §13.2.6.4.4: An end tag whose tag name is "template".
