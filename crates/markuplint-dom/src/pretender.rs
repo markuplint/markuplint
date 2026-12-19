@@ -96,6 +96,12 @@ pub struct SlotContent {
     pub mutable: bool,
     /// The `contents` entries, virtual elements already created.
     pub entries: Vec<SlotEntry>,
+    /// TS `PretenderSlotContent#declared`: the elements that the component renders (the slot wrappers and the
+    /// element entries of `contents`), split at the place of the children given at the usage site: `before` them
+    /// (the single slot wrapper first) and `after` them. Where the children go among several slots is not known,
+    /// so every element that they declare is `before`.
+    pub declared_before: Vec<NodeId>,
+    pub declared_after: Vec<NodeId>,
 }
 
 /// One entry of `contents`.
@@ -328,6 +334,8 @@ mod tests {
             wrapper: Some(1),
             mutable: false,
             entries,
+            declared_before: Vec::new(),
+            declared_after: Vec::new(),
         }
     }
 

@@ -2,9 +2,11 @@
 //!
 //! An id is resolved in the tree of the reference ([`Trees`]): the document, the content of a
 //! `template` element and a declarative shadow root are trees of their own. The reference and the
-//! id are compared with the character references in the markup resolved. An id that is not known
-//! until it is rendered (a dynamic value) suppresses the report in its tree only, and a `template`
-//! that is in no tree refers to nothing. Whether the tree has such an id is [`has_element_of_unknown_id`],
+//! id are compared with the character references in the markup resolved. What a pretender declares (the
+//! slot wrappers and the static entries of `contents`) is rendered by the component, so its ids are the
+//! ids of the tree the component is in. An id that is not known until it is rendered (a dynamic value)
+//! suppresses the report in its tree only, and so does the document of a file that is a part of a page,
+//! and a `template` that is in no tree refers to nothing. Whether the tree has such an id is [`has_element_of_unknown_id`],
 //! which the landmark and the accessible name helpers read as well: a change to it belongs to all of them.
 //!
 //! @see <https://html.spec.whatwg.org/multipage/dom.html#the-id-attribute>
@@ -18,6 +20,7 @@ use markuplint_types::spec::aria::{self, ARIAVersion};
 use markuplint_types::spec::types::{ARIAAttributeValue, MLMLSpec};
 
 use crate::attr_name_key::{attr_specs_of, find_attr_spec};
+use crate::declared_elements::with_pretender_declared_elements;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::tree_scope::{TreeRoot, Trees, dom_value, dom_value_of, has_element_of_unknown_id};
 use crate::violation::Violation;
@@ -55,7 +58,7 @@ impl Rule for NoReferToNonExistentId {
 
         let tr = config.translator();
         let trees = Trees::new(arena, spec);
-        let ids_of_tree = collect_ids(arena, &trees);
+        let ids_of_tree = collect_ids(arena, spec, &trees);
         let no_ids = HashSet::new();
 
         for (node_id, el) in arena.elements() {
@@ -169,10 +172,14 @@ fn classify_domid_type(type_val: &serde_json::Value) -> DomIdType {
 }
 
 /// The ids of each tree. As TS does, every element of the tree is read, whatever the node rules say about it.
-fn collect_ids(arena: &DomArena, trees: &Trees<'_>) -> HashMap<TreeRoot, HashSet<String>> {
+fn collect_ids(arena: &DomArena, spec: &MLMLSpec, trees: &Trees<'_>) -> HashMap<TreeRoot, HashSet<String>> {
     let mut ids_of_tree: HashMap<TreeRoot, HashSet<String>> = HashMap::new();
 
-    for (node_id, el) in arena.elements() {
+    // What a pretender declares is rendered in the tree of the pretended element, and is in no child list
+    for node_id in with_pretender_declared_elements(arena, spec, arena.elements().map(|(id, _)| id)) {
+        let Some(el) = arena.get(node_id).and_then(markuplint_dom::node::DomNode::as_element) else {
+            continue;
+        };
         // TS `getAttrNode('id')`: an attribute that the framework does not output is not one
         let Some(html_attr) = markuplint_dom::helpers::get_attr_node_from_el(el, "id") else {
             continue;
@@ -237,6 +244,99 @@ mod tests {
             serde_json::json!({ "rules": { "no-refer-to-non-existent-id": true } }),
         );
         assert_eq!(violations, []);
+    }
+
+    fn run_auto(html: &str) -> Vec<crate::test_util::Brief> {
+        crate::test_util::lint_brief(
+            "no-refer-to-non-existent-id",
+            html,
+            serde_json::json!({ "rules": { "no-refer-to-non-existent-id": true } }),
+        )
+    }
+
+    /// Lints `html` as the whole document (TS `parserOptions.documentMode: 'document'`).
+    fn run_document(html: &str) -> Vec<crate::test_util::Brief> {
+        crate::test_util::lint_arena_brief(
+            "no-refer-to-non-existent-id",
+            &crate::test_util::document_arena(html),
+            serde_json::json!({ "rules": { "no-refer-to-non-existent-id": true } }),
+        )
+    }
+
+    fn missing(line: u32, col: u32, id: &str, raw: &str) -> crate::test_util::Brief {
+        crate::test_util::brief(
+            crate::violation::Severity::Error,
+            line,
+            col,
+            &format!("Missing \"{id}\" ID"),
+            raw,
+        )
+    }
+
+    /// TS: `[no-refer-to-non-existent-id-047]` an id that holds U+00A0 is one token of an ARIA ID reference list
+    #[test]
+    fn no_refer_to_non_existent_id_047() {
+        const _ID: &str = "no-refer-to-non-existent-id-047";
+        let html = "<span id=\"a\u{a0}b\"></span><div aria-describedby=\"a\u{a0}b\"></div>";
+        assert_eq!(run_auto(html), []);
+        // The same as the whole document
+        assert_eq!(run_document(html), []);
+    }
+
+    /// TS: `[no-refer-to-non-existent-id-048]` an id that holds U+00A0 is one token of an ID reference list of HTML
+    #[test]
+    fn no_refer_to_non_existent_id_048() {
+        const _ID: &str = "no-refer-to-non-existent-id-048";
+        let html = "<table><tr><th id=\"a\u{a0}b\"></th><td headers=\"a\u{a0}b\"></td></tr></table>";
+        assert_eq!(run_auto(html), []);
+        assert_eq!(run_document(html), []);
+    }
+
+    /// TS: `[no-refer-to-non-existent-id-049]` a token that holds U+00A0 is reported as one id (in a whole document;
+    /// a part of a page is not decided by its markup)
+    #[test]
+    fn no_refer_to_non_existent_id_049() {
+        const _ID: &str = "no-refer-to-non-existent-id-049";
+        let html = "<span id=\"a\"></span><div aria-describedby=\"a\u{a0}b\"></div>";
+        assert_eq!(run_auto(html), []);
+        assert_eq!(run_document(html), [missing(1, 44, "a\u{a0}b", "a\u{a0}b")]);
+    }
+
+    /// TS: `[no-refer-to-non-existent-id-050]` a character reference of white space separates two ids
+    #[test]
+    fn no_refer_to_non_existent_id_050() {
+        const _ID: &str = "no-refer-to-non-existent-id-050";
+        let html = r#"<span id="a"></span><span id="b"></span><div aria-labelledby="a&#32;b"></div>"#;
+        assert_eq!(run_auto(html), []);
+        assert_eq!(run_document(html), []);
+    }
+
+    /// TS: `[no-refer-to-non-existent-id-055]` a file that is a part of a page may be completed by a file that has
+    /// the id
+    #[test]
+    fn no_refer_to_non_existent_id_055() {
+        const _ID: &str = "no-refer-to-non-existent-id-055";
+        assert_eq!(
+            run_auto(
+                r#"<!doctype html><html><head><title>t</title></head><body><label for="a"></label></body></html>"#
+            ),
+            [missing(1, 69, "a", "a")]
+        );
+        assert_eq!(run_auto(r#"<label for="a"></label>"#), []);
+        assert_eq!(run_document(r#"<label for="a"></label>"#), [missing(1, 13, "a", "a")]);
+    }
+
+    /// TS: `[no-refer-to-non-existent-id-057]` the reference target of a template that attaches no shadow root is an
+    /// ID of the document
+    #[test]
+    fn no_refer_to_non_existent_id_057() {
+        const _ID: &str = "no-refer-to-non-existent-id-057";
+        assert_eq!(
+            run_document(
+                r#"<div><template shadowrootreferencetarget="real-input"><input id="real-input"></template></div>"#
+            ),
+            [missing(1, 43, "real-input", "real-input")]
+        );
     }
 
     /// TS reads the `id` of every element of the tree, whatever the node rules say about the element: an `id` that

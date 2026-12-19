@@ -660,7 +660,9 @@ fn create_slot_content(
         if slots.len() > 1 {
             // The wrapper of each child is unknown, so the children are not
             // validated, but a slot may still render unknown content (which may
-            // be a name).
+            // be a name). Where the given children go among them is not known: every element the slots declare
+            // is taken to come before them.
+            let declared_before = declare_slots(arena, (origin, origin_id), slots, &as_element, env);
             return (
                 Some(SlotContent {
                     wrapper: None,
@@ -668,6 +670,8 @@ fn create_slot_content(
                         .iter()
                         .any(|s| s.contents.as_ref().is_some_and(|c| c.iter().any(has_dynamic_key))),
                     entries: Vec::new(),
+                    declared_before,
+                    declared_after: Vec::new(),
                 }),
                 shared_wrapper(slots, &as_element),
             );
@@ -746,14 +750,94 @@ fn create_slot_content(
         })
         .collect();
 
+    let (declared_before, declared_after) = split_declared(&entries, (wrapper != origin_id).then_some(wrapper));
+
     (
         Some(SlotContent {
             wrapper: Some(wrapper),
             mutable,
             entries,
+            declared_before,
+            declared_after,
         }),
         Some(wrapper_element),
     )
+}
+
+/// The elements the component renders (TS `PretenderSlotContent#declared`), split at the position of the children
+/// given at the usage site: `fill` puts them at the first `slot` entry, and after every entry when there is none. A
+/// single slot wrapper comes first.
+fn split_declared(entries: &[SlotEntry], wrapper: Option<NodeId>) -> (Vec<NodeId>, Vec<NodeId>) {
+    let slot_index = entries.iter().position(|entry| *entry == SlotEntry::Slot);
+    let element_of = |entry: &SlotEntry| match entry {
+        SlotEntry::Element(id) => Some(*id),
+        SlotEntry::Slot | SlotEntry::Dynamic => None,
+    };
+    let declared: Vec<NodeId> = entries.iter().filter_map(element_of).collect();
+    let before: Vec<NodeId> = entries[..slot_index.unwrap_or(entries.len())]
+        .iter()
+        .filter_map(element_of)
+        .collect();
+    let after = declared[before.len()..].to_vec();
+    (wrapper.into_iter().chain(before).collect(), after)
+}
+
+/// The virtual elements of several slots (TS `#createSlotContent`): the wrapper of each slot, then the element
+/// entries of its `contents`, all taken to come before the children given at the usage site.
+fn declare_slots(
+    arena: &mut DomArena,
+    (origin, origin_id): (&ElementData, NodeId),
+    slots: &[markuplint_core::pretender::Slot],
+    as_element: &(NamespaceURI, String),
+    env: &AttrEnv<'_>,
+) -> Vec<NodeId> {
+    let mut declared = Vec::new();
+    for (i, slot) in slots.iter().enumerate() {
+        let slot_spec = VirtualSpec {
+            element: &slot.element,
+            is_component: slot.is_component,
+            namespace: slot.namespace,
+            attrs: slot.attrs.as_deref(),
+            inherit_attrs: slot.inherit_attrs == Some(true),
+        };
+        let slot_element = (virtual_namespace(&slot_spec, as_element), slot.element.clone());
+        let slot_wrapper = push_virtual_element(
+            arena,
+            (origin, origin_id),
+            &slot_spec,
+            format!("{}_pretender_slot_{i}", origin.base.uuid),
+            origin_id,
+            as_element,
+            env,
+        );
+        declared.push(slot_wrapper);
+        for (j, entry) in slot.contents.iter().flatten().enumerate() {
+            if let PretenderContent::Element {
+                element,
+                is_component,
+                attrs,
+                ..
+            } = entry
+            {
+                declared.push(push_virtual_element(
+                    arena,
+                    (origin, origin_id),
+                    &VirtualSpec {
+                        element,
+                        is_component: *is_component,
+                        namespace: None,
+                        attrs: attrs.as_deref(),
+                        inherit_attrs: false,
+                    },
+                    format!("{}_pretender_slot_{i}_content_{j}", origin.base.uuid),
+                    slot_wrapper,
+                    &slot_element,
+                    env,
+                ));
+            }
+        }
+    }
+    declared
 }
 
 /// TS `#findSharedWrapper`: for a component with more than one slot, whose wrapper of each
