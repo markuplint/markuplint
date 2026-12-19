@@ -531,6 +531,73 @@ pub(crate) fn get_clean_value(html_attr: &MLASTHTMLAttr) -> &str {
     raw.trim_end_matches('>').trim_end()
 }
 
+/// TS `MLAttr#value` of a value written in the markup: the value as the language makes it of the
+/// source, its character references decoded as the tokenizer of HTML decodes an attribute value,
+/// with where each character of it is written (TS `#decode`). `None` for a value that is not
+/// decoded: one that the parser or the framework gives (`potentialValue`, a value that the
+/// framework has rendered, [`MLASTHTMLAttr::value_decoded`]), code, a directive, a name the parser
+/// sets, or the value of an attribute that a pretender makes, which is a string already.
+///
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#attribute-value-(double-quoted)-state>
+pub(crate) fn decoded_written_value(html_attr: &MLASTHTMLAttr) -> Option<crate::decode::DecodedAttrValue> {
+    let decodable = html_attr.potential_value.is_none()
+        && html_attr.potential_name.is_none()
+        && html_attr.is_expression_value != Some(true)
+        && html_attr.value_decoded != Some(true)
+        && html_attr.is_directive != Some(true)
+        && !crate::pretending::is_pretended_html_attr(html_attr);
+    decodable.then(|| crate::decode::decode_attr_value(get_clean_value(html_attr)))
+}
+
+/// TS `MLAttr#value`: [`get_clean_value`] with its character references decoded where the markup
+/// writes it ([`decoded_written_value`]).
+pub(crate) fn attr_dom_value(html_attr: &MLASTHTMLAttr) -> std::borrow::Cow<'_, str> {
+    match decoded_written_value(html_attr) {
+        Some(decoded) => std::borrow::Cow::Owned(decoded.value),
+        None => std::borrow::Cow::Borrowed(get_clean_value(html_attr)),
+    }
+}
+
+/// TS `MLAttr#locateInValue(start, end)`: where the part of the decoded value between the byte
+/// offsets `start` and `end` is written, as `(line, col, raw)`. `None` when the value is not
+/// decoded from the markup ([`decoded_written_value`]) or has no such part.
+pub(crate) fn locate_in_decoded_value(
+    html_attr: &MLASTHTMLAttr,
+    decoded: &crate::decode::DecodedAttrValue,
+    start: usize,
+    end: usize,
+) -> Option<(u32, u32, String)> {
+    let char_index = |offset: usize| Some(decoded.value.get(..offset)?.chars().count());
+    let raw_start = *decoded.offsets.get(char_index(start)?)?;
+    let raw_end = *decoded.offsets.get(char_index(end)?)?;
+    let token = &html_attr.value;
+    let raw = token.raw.get(raw_start..raw_end)?;
+    let (line, column) = markuplint_types::token::get_position(&token.raw, raw_start);
+    let line = u32::try_from(line).unwrap_or(1);
+    let column = u32::try_from(column).unwrap_or(1);
+    // The value starts after the quote on its first line only
+    let col = if line > 1 { column } else { token.col + column - 1 };
+    Some((token.line + line - 1, col, raw.to_owned()))
+}
+
+/// TS `offsetInValue` (of `no-invalid-attr-value`): the byte offset in `value` of the place `line`
+/// and `col` (from 0; `col` counts UTF-16 code units, as JS does) give, or `None` when the value
+/// has no such place.
+pub(crate) fn offset_in_value(value: &str, line: usize, col: usize) -> Option<usize> {
+    let mut offset = 0;
+    for _ in 0..line {
+        offset += value.get(offset..)?.find('\n')? + 1;
+    }
+    let mut units = 0;
+    for (index, ch) in value.get(offset..)?.char_indices() {
+        if units >= col {
+            return (units == col).then_some(offset + index);
+        }
+        units += ch.len_utf16();
+    }
+    (units == col).then_some(value.len())
+}
+
 /// Where an unmatched value is in the value (TS `Loc`): the line and column are 0-based offsets
 /// from the start of the value.
 pub(crate) struct ValueLoc {

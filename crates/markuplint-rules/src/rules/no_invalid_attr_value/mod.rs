@@ -126,7 +126,11 @@ fn check(options: &serde_json::Value, html_attr: &MLASTHTMLAttr, ctx: &AttrCheck
         return vec![];
     }
     let name = helpers::attr_name(html_attr);
-    let value = get_clean_value(html_attr);
+    // TS `attr.value`: the character references of a value written in the markup are decoded
+    let decoded = crate::attr_check::decoded_written_value(html_attr);
+    let value = decoded
+        .as_ref()
+        .map_or_else(|| get_clean_value(html_attr), |d| d.value.as_str());
 
     // Whether an entry of `allowAttrs` is the attribute is up to the attribute: the DOM decides
     // whether two spellings are one name (`MLAttr#isNamedBy`).
@@ -180,7 +184,7 @@ fn check(options: &serde_json::Value, html_attr: &MLASTHTMLAttr, ctx: &AttrCheck
     if let Some(other_name) = same_value_as.as_deref()
         && let Some(other) = helpers::get_attr_node_from_el(ctx.el, other_name)
         && other.is_dynamic_value != Some(true)
-        && !helpers::attr_value(other).eq_ignore_ascii_case(value)
+        && !crate::attr_check::attr_dom_value(other).eq_ignore_ascii_case(value)
     {
         violations.push(value_violation(
             ctx,
@@ -189,7 +193,7 @@ fn check(options: &serde_json::Value, html_attr: &MLASTHTMLAttr, ctx: &AttrCheck
                 "{0} expects {1}",
                 &[
                     Kw::S(&ctx.tr.t("the \"{0*}\" {1}", &[Kw::S(name), Kw::S("attribute")])),
-                    Kw::S(&format!("\"{}\"", helpers::attr_value(other))),
+                    Kw::S(&format!("\"{}\"", crate::attr_check::attr_dom_value(other))),
                 ],
             )),
         ));
@@ -219,33 +223,56 @@ fn check(options: &serde_json::Value, html_attr: &MLASTHTMLAttr, ctx: &AttrCheck
         ));
     }
 
-    violations.extend(invalid.unwrap_or_default().into_iter().map(|one| {
-        // The value of an expression is what the code results in, so a position in it is not a
-        // position in the source (an escape, a quote): the whole value that is written is reported
-        let (line, col, raw) = if html_attr.is_expression_value == Some(true) {
-            (value_node.line, value_node.col, value_node.raw.clone())
-        } else {
-            let loc_line = u32::try_from(one.loc.line).unwrap_or(u32::MAX);
-            let loc_col = u32::try_from(one.loc.col).unwrap_or(u32::MAX);
-            let col = if one.loc.line > 0 {
-                loc_col + 1
-            } else {
-                value_node.col + loc_col
-            };
-            (value_node.line + loc_line, col, one.loc.raw)
-        };
-        Violation {
-            spec_conformance: None,
-            rule_id: ctx.rule_id.to_string(),
-            name: None,
-            severity: *ctx.severity,
-            message: ctx.tr.finish(&one.message),
-            line,
-            col,
-            raw,
-            reason: None,
-            fix: None,
-        }
-    }));
+    violations.extend(
+        invalid
+            .unwrap_or_default()
+            .into_iter()
+            .map(|one| invalid_value_violation(ctx, html_attr, decoded.as_ref(), one)),
+    );
     violations
+}
+
+/// The report of one `invalid-value` result: at the part of the value as it is written, or at the
+/// whole value of an expression.
+fn invalid_value_violation(
+    ctx: &AttrCheckContext<'_>,
+    html_attr: &MLASTHTMLAttr,
+    decoded: Option<&crate::decode::DecodedAttrValue>,
+    one: crate::attr_check::InvalidValue,
+) -> Violation {
+    let value_node = &html_attr.value;
+    // The value is the source with its character references decoded: the part is reported where
+    // it is written
+    let located = decoded.and_then(|decoded| {
+        let offset = crate::attr_check::offset_in_value(&decoded.value, one.loc.line, one.loc.col)?;
+        crate::attr_check::locate_in_decoded_value(html_attr, decoded, offset, offset + one.loc.raw.len())
+    });
+    // The value of an expression is what the code results in, so a position in it is not a
+    // position in the source (an escape, a quote): the whole value that is written is reported
+    let (line, col, raw) = if html_attr.is_expression_value == Some(true) {
+        (value_node.line, value_node.col, value_node.raw.clone())
+    } else if let Some(located) = located {
+        located
+    } else {
+        let loc_line = u32::try_from(one.loc.line).unwrap_or(u32::MAX);
+        let loc_col = u32::try_from(one.loc.col).unwrap_or(u32::MAX);
+        let col = if one.loc.line > 0 {
+            loc_col + 1
+        } else {
+            value_node.col + loc_col
+        };
+        (value_node.line + loc_line, col, one.loc.raw)
+    };
+    Violation {
+        spec_conformance: None,
+        rule_id: ctx.rule_id.to_string(),
+        name: None,
+        severity: *ctx.severity,
+        message: ctx.tr.finish(&one.message),
+        line,
+        col,
+        raw,
+        reason: None,
+        fix: None,
+    }
 }

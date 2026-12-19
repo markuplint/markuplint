@@ -267,7 +267,7 @@ pub(crate) fn check_features(
                 continue;
             }
             for (keyword, line, col, raw) in experimental_value_places(html_attr, attr_spec) {
-                violations.push(violation(rule_config, message(keyword, "value"), line, col, raw));
+                violations.push(violation(rule_config, message(&keyword, "value"), line, col, raw));
             }
         }
     }
@@ -293,14 +293,17 @@ fn names_of(el: &ElementData, tag_name_case_sensitive: bool) -> (String, String)
 
 /// The experimental keywords of the value of `attr` ([`experimental_parts`]) and where each is
 /// ([`locate_in_value`]). One place is one report, as the engine keeps one of two equal reports.
-fn experimental_value_places<'a>(attr: &'a MLASTHTMLAttr, spec: &Attribute) -> Vec<(&'a str, u32, u32, String)> {
-    let mut places: Vec<(&str, u32, u32, String)> = Vec::new();
-    for part in experimental_parts(attr_value(attr), spec) {
-        let (line, col, raw) = locate_in_value(attr, part.start, part.end);
-        if places.iter().any(|&(_, l, c, _)| (l, c) == (line, col)) {
+fn experimental_value_places(attr: &MLASTHTMLAttr, spec: &Attribute) -> Vec<(String, u32, u32, String)> {
+    // TS `attr.value`: the character references of a value written in the markup are decoded
+    let decoded = crate::attr_check::decoded_written_value(attr);
+    let value = decoded.as_ref().map_or_else(|| attr_value(attr), |d| d.value.as_str());
+    let mut places: Vec<(String, u32, u32, String)> = Vec::new();
+    for part in experimental_parts(value, spec) {
+        let (line, col, raw) = locate_in_value(attr, decoded.as_ref(), part.start, part.end);
+        if places.iter().any(|(_, l, c, _)| (*l, *c) == (line, col)) {
             continue;
         }
-        places.push((part.keyword, line, col, raw));
+        places.push((part.keyword.to_owned(), line, col, raw));
     }
     places
 }
@@ -360,22 +363,13 @@ fn experimental_parts<'v>(value: &'v str, spec: &Attribute) -> Vec<ExperimentalP
 /// TS `MLAttr#locateInValue`, or the value that is written (`valueNode`) when the value is not a
 /// text of the markup (a literal of an expression, a value that the framework renders): where a
 /// part of the value is in the source.
-///
-/// The value is read as written: dev's `MLAttr#value` decodes the character references, which the
-/// Rust engine does not yet, so a value with one is not where TS has it.
-fn locate_in_value(attr: &MLASTHTMLAttr, start: usize, end: usize) -> (u32, u32, String) {
-    let token = &attr.value;
-    let written = attr.potential_value.is_none()
-        && attr.potential_name.is_none()
-        && attr.is_expression_value != Some(true)
-        && attr.is_directive != Some(true);
-    let (Some(raw), true) = (token.raw.get(start..end), written) else {
-        return (token.line, token.col, token.raw.clone());
-    };
-    let (line, column) = markuplint_types::token::get_position(&token.raw, start);
-    let line = u32::try_from(line).unwrap_or(1);
-    let column = u32::try_from(column).unwrap_or(1);
-    // The value starts after the quote on its first line only
-    let col = if line > 1 { column } else { token.col + column - 1 };
-    (token.line + line - 1, col, raw.to_owned())
+fn locate_in_value(
+    attr: &MLASTHTMLAttr,
+    decoded: Option<&crate::decode::DecodedAttrValue>,
+    start: usize,
+    end: usize,
+) -> (u32, u32, String) {
+    decoded
+        .and_then(|decoded| crate::attr_check::locate_in_decoded_value(attr, decoded, start, end))
+        .unwrap_or_else(|| (attr.value.line, attr.value.col, attr.value.raw.clone()))
 }

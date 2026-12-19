@@ -1523,3 +1523,75 @@ fn no_invalid_attr_value_330() {
         Vec::<String>::new()
     );
 }
+
+fn decoded_brief(html: &str) -> Vec<crate::test_util::Brief> {
+    crate::test_util::lint_brief(
+        "no-invalid-attr-value",
+        html,
+        serde_json::json!({ "rules": { "no-invalid-attr-value": true } }),
+    )
+}
+
+/// TS: `[no-invalid-attr-value-310]` a value is read with its character references decoded
+#[test]
+fn no_invalid_attr_value_310() {
+    const _ID: &str = "no-invalid-attr-value-310";
+    for html in [
+        r#"<input type="&#99;heckbox">"#,
+        r#"<button type="&#115;ubmit">a</button>"#,
+        r#"<div dir="&#108;tr"></div>"#,
+        r#"<a href="x" rel="&#110;oopener">a</a>"#,
+    ] {
+        assert_eq!(decoded_brief(html), [], "{html}");
+    }
+}
+
+/// TS: `[no-invalid-attr-value-311]` a part of a value after a character reference is reported
+/// where it is written
+#[test]
+fn no_invalid_attr_value_311() {
+    const _ID: &str = "no-invalid-attr-value-311";
+    assert_eq!(
+        decoded_brief(r#"<script src="a.js" blocking="&#114;ender bogus"></script>"#),
+        [crate::test_util::brief(
+            crate::violation::Severity::Error,
+            1,
+            42,
+            r#"The "blocking" attribute expects space-separated list. The content of the list expects "render""#,
+            "bogus"
+        )]
+    );
+}
+
+/// TS: `[no-invalid-attr-value-312]` a value with a character reference is reported as it is written
+#[test]
+fn no_invalid_attr_value_312() {
+    const _ID: &str = "no-invalid-attr-value-312";
+    assert_eq!(
+        decoded_brief(r#"<div translate="&#121;es x"></div>"#),
+        [crate::test_util::brief(
+            crate::violation::Severity::Error,
+            1,
+            17,
+            r#"The "translate" attribute expects either "", "yes", "no""#,
+            "&#121;es x"
+        )]
+    );
+}
+
+/// TS: `[no-invalid-attr-value-315]` the scheme of a base URL is read without the tabs and newlines
+/// in it
+#[test]
+fn no_invalid_attr_value_315() {
+    const _ID: &str = "no-invalid-attr-value-315";
+    assert_eq!(
+        decoded_brief(r#"<base href="java&#9;script:alert(1)">"#),
+        [crate::test_util::brief(
+            crate::violation::Severity::Error,
+            1,
+            13,
+            "It includes unexpected characters (https://html.spec.whatwg.org/multipage/semantics.html#set-the-frozen-base-url)",
+            "java&#9;script:alert(1)"
+        )]
+    );
+}

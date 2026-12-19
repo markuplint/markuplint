@@ -123,7 +123,11 @@ fn has_unresolved_component_descendant(arena: &DomArena, node_id: NodeId) -> boo
     })
 }
 
-/// TS `time.textContent.trim()`: the text of every descendant text node.
+/// TS `trimAsciiWhitespace(time.textContent)`: the data of every descendant text node, its character
+/// references decoded ([`crate::decode::text_data`]), without the ASCII white space around it
+/// (U+00A0 is a character).
+///
+/// @see <https://dom.spec.whatwg.org/#dom-node-textcontent>
 fn get_text_content(arena: &DomArena, node_id: NodeId) -> String {
     fn collect(arena: &DomArena, node_id: NodeId, text: &mut String) {
         let Some(children) = arena.children_of(node_id) else {
@@ -131,7 +135,7 @@ fn get_text_content(arena: &DomArena, node_id: NodeId) -> String {
         };
         for &child_id in children {
             match arena.get(child_id) {
-                Some(DomNode::Text(t)) => text.push_str(&t.base.raw),
+                Some(DomNode::Text(_)) => text.push_str(&crate::decode::text_data(arena, child_id)),
                 Some(DomNode::Element(_)) => collect(arena, child_id, text),
                 _ => {}
             }
@@ -139,7 +143,7 @@ fn get_text_content(arena: &DomArena, node_id: NodeId) -> String {
     }
     let mut text = String::new();
     collect(arena, node_id, &mut text);
-    text.trim().to_string()
+    text.trim_matches(['\t', '\n', '\x0C', '\r', ' ']).to_string()
 }
 
 /// Falls back to `DEFAULT_LANGS` when `langs` is unset or empty.
@@ -410,5 +414,19 @@ mod tests {
             assert_eq!(is_slash_date(date), re.is_match(date), "{date:?}");
         }
         assert!(is_slash_date("2024/01/02"));
+    }
+
+    /// TS: `[require-datetime-015]` the content is read with its character references decoded
+    #[test]
+    fn require_datetime_015() {
+        const _ID: &str = "require-datetime-015";
+        assert_eq!(
+            crate::test_util::lint_brief(
+                "require-datetime",
+                "<time>2024&#x2D;01&#x2D;01</time>",
+                serde_json::json!({ "rules": { "require-datetime": true } })
+            ),
+            []
+        );
     }
 }

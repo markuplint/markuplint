@@ -485,3 +485,14 @@ fn no_experimental_features_048() {
         ]
     );
 }
+
+/// TS: `[no-experimental-features-035]` a value written with a character reference is reported
+/// where it is written
+#[test]
+fn no_experimental_features_035() {
+    const _ID: &str = "no-experimental-features-035";
+    assert_eq!(
+        run_value_flagged(r#"<math><mi mode="&#98;">x</mi></math>"#),
+        [value_at(1, 17, "&#98;", "b")]
+    );
+}
