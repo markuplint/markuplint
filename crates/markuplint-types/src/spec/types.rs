@@ -260,6 +260,27 @@ pub struct Attribute {
     pub animation_type: Option<String>,
     #[serde(default, rename = "noUse")]
     pub no_use: Option<bool>,
+    /// TS `clockValueNotGreaterThan`: the name of another attribute of the same element whose SMIL
+    /// clock value this attribute's must not be greater than (`min` of an animation and `max`).
+    #[serde(default, rename = "clockValueNotGreaterThan")]
+    pub clock_value_not_greater_than: Option<String>,
+    /// TS `experimentalValues`: the values of the attribute that are experimental features.
+    #[serde(default, rename = "experimentalValues")]
+    pub experimental_values: Option<Vec<String>>,
+    /// TS `experimentalTokens`: the tokens of a list value that are experimental features.
+    #[serde(default, rename = "experimentalTokens")]
+    pub experimental_tokens: Option<Vec<String>>,
+    /// TS `inherited`: the attribute is a presentation attribute of an inherited property, so an
+    /// element that leaves it out takes its parent's value, not the default value.
+    #[serde(default)]
+    pub inherited: Option<bool>,
+    /// TS `presentationAttribute`: the attribute is a presentation attribute of SVG, which takes the
+    /// CSS-wide keywords as its property does.
+    #[serde(default, rename = "presentationAttribute")]
+    pub presentation_attribute: Option<bool>,
+    /// TS `animatable`.
+    #[serde(default)]
+    pub animatable: Option<bool>,
 }
 
 impl Attribute {
@@ -291,7 +312,13 @@ impl Attribute {
             same_states,
             ineffective,
             animation_type,
-            no_use
+            no_use,
+            clock_value_not_greater_than,
+            experimental_values,
+            experimental_tokens,
+            inherited,
+            presentation_attribute,
+            animatable
         );
     }
 }

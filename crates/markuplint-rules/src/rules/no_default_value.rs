@@ -4,18 +4,79 @@
 //! The attribute is looked up in the specs of the element, global ones merged (TS
 //! `getAttrSpecs`), by the name the DOM gives it (TS `findAttrSpec`), and the value and the
 //! default value are compared as the spec normalizes them (TS `toNormalizedValue`).
+//!
+//! The default is `defaultValue` where the spec data writes one, and otherwise the keyword that an
+//! enumerated attribute's missing value default names ([`default_values`]).
 
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_core::mlast::MLASTAttr;
 use markuplint_dom::arena::DomArena;
-use markuplint_types::spec::types::MLMLSpec;
+use markuplint_types::spec::types::{Attribute, AttributeCondition, MLMLSpec};
 
+use crate::attr_check::{MatchState, attr_match_state, selector_match_state};
 use crate::attr_name_key::{attr_specs_of, find_attr_spec, to_normalized_value};
 use crate::fix::Fix;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::{Severity, Violation};
 
 pub struct NoDefaultValue;
+
+/// TS `getDefaultValues`: `defaultValue` where the spec data writes one. Otherwise the keyword that
+/// an enumerated attribute's missing value default names, with the keywords that are the same state
+/// (`autocorrect=""` is the On state, as `on` is): a state with no keyword (`No CORS` of
+/// `crossorigin`) is not one, and neither is the empty string as the missing value default.
+///
+/// The missing value default of an enumerated attribute that the data marks `provisionalDefaults`
+/// is not read: the values of a proposal are open, so a keyword that it calls the default may stop
+/// being one. `experimental` is BCD's implementation status, not a statement about the
+/// specification, so it is not what is read.
+///
+/// > These special states are the invalid value default, the missing value default, and the empty
+/// > value default.
+///
+/// @see <https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#enumerated-attribute>
+fn default_values(spec: &Attribute) -> Vec<String> {
+    if let Some(default_value) = spec.default_value.as_deref().filter(|v| !v.is_empty()) {
+        return vec![default_value.to_owned()];
+    }
+    // TS `isPlainEnum`: an enum with at least one keyword
+    let Some(enum_type) = spec.attr_type.as_object() else {
+        return Vec::new();
+    };
+    let Some(keywords) = enum_type
+        .get("enum")
+        .and_then(serde_json::Value::as_array)
+        .filter(|keywords| !keywords.is_empty())
+    else {
+        return Vec::new();
+    };
+    if enum_type
+        .get("provisionalDefaults")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false)
+    {
+        return Vec::new();
+    }
+    let Some(state) = enum_type
+        .get("missingValueDefault")
+        .and_then(serde_json::Value::as_str)
+        .filter(|state| !state.is_empty())
+    else {
+        return Vec::new();
+    };
+    if !keywords.iter().any(|keyword| keyword.as_str() == Some(state)) {
+        return Vec::new();
+    }
+    let mut values = vec![state.to_owned()];
+    if let Some(aliases) = enum_type
+        .get("sameStates")
+        .and_then(|same| same.get(state))
+        .and_then(serde_json::Value::as_array)
+    {
+        values.extend(aliases.iter().filter_map(serde_json::Value::as_str).map(str::to_owned));
+    }
+    values
+}
 
 impl Rule for NoDefaultValue {
     fn id(&self) -> &'static str {
@@ -40,6 +101,12 @@ impl Rule for NoDefaultValue {
                 continue;
             };
 
+            // A prop that the component may take for itself is not an attribute that the markup
+            // tells (TS `MLAttr#mayBeConsumed`)
+            if el.attrs_may_be_consumed() {
+                continue;
+            }
+
             for attr in &el.attributes {
                 let MLASTAttr::HTMLAttr(html_attr) = attr else {
                     continue;
@@ -49,15 +116,55 @@ impl Rule for NoDefaultValue {
                 if html_attr.is_dynamic_value == Some(true) || markuplint_dom::helpers::is_absent(html_attr) {
                     continue;
                 }
+                // Of two attributes of one name, the element has the other one (`no-duplicate-attr`
+                // reports this one)
+                if markuplint_dom::helpers::is_overridden(el, html_attr) {
+                    continue;
+                }
                 let Some(attr_spec) = find_attr_spec(&attr_specs, el, html_attr) else {
                     continue;
                 };
-                let Some(default_value) = attr_spec.default_value.as_deref().filter(|v| !v.is_empty()) else {
+
+                // Where the condition of the attribute does not hold it has no meaning, so there is
+                // no default to be the same as (`no-disallowed-attr` reports it). A condition that
+                // the markup does not decide counts as holding.
+                if attr_match_state(arena, node_id, spec, el, attr_spec.condition.as_ref()) == MatchState::Unmatched {
                     continue;
+                }
+
+                // An attribute that the data says has no effect on the element (`ineffective`) is one
+                // that `no-ineffective-attr` reports; the specification does not say that leaving it
+                // out is the same as its default value. A selector that the markup does not decide
+                // does not say it has no effect.
+                let ineffective = match &attr_spec.ineffective {
+                    None => Vec::new(),
+                    Some(AttributeCondition::Single(s)) => vec![s.clone()],
+                    Some(AttributeCondition::Multiple(v)) => v.clone(),
                 };
+                if ineffective
+                    .iter()
+                    .any(|selector| selector_match_state(arena, node_id, spec, el, selector) == MatchState::Matched)
+                {
+                    continue;
+                }
+
+                // An element that leaves out an inherited property takes its parent's value, not the
+                // default value, so a value equal to the default value is not redundant:
+                // `<g color="red"><path color="CanvasText" /></g>`
+                if attr_spec.inherited == Some(true) {
+                    continue;
+                }
+
+                let defaults = default_values(attr_spec);
+                if defaults.is_empty() {
+                    continue;
+                }
 
                 let value = to_normalized_value(markuplint_dom::helpers::attr_value(html_attr), attr_spec);
-                if value != to_normalized_value(default_value, attr_spec) {
+                if !defaults
+                    .iter()
+                    .any(|default_value| to_normalized_value(default_value, attr_spec) == value)
+                {
                     continue;
                 }
                 violations.push(Violation {

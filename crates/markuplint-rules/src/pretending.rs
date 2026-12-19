@@ -242,6 +242,7 @@ fn pretend(
     });
 
     let from_as_attr;
+    let mut from_as_attribute = false;
     // `pretenderConfig?.as ?? <the as attribute>`: the first pretender that matches decides, and
     // when it has no `as`, the later ones are not tried.
     let (as_, as_is_component) = if let Some((as_, as_is_component)) =
@@ -269,6 +270,11 @@ fn pretend(
             inherit_attrs: Some(true),
             aria: None,
         });
+        // TS `#computeRendersWhatIsNotKnown`: a component (not one that passes its attributes
+        // through, `<Transition as="div">`) is a guess from one attribute, and nothing of what it
+        // renders with its props is known. A custom element is the element it is written as, with
+        // the attributes it is written with.
+        from_as_attribute = el.element_type == ElementType::Authored && !el.is_pass_through_component;
         (&from_as_attr, false)
     };
 
@@ -335,6 +341,7 @@ fn pretend(
         slot_content,
         renders_children,
         children_in,
+        from_as_attribute,
     })));
 }
 

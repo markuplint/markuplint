@@ -10,6 +10,10 @@ use markuplint_types::check::types::{
     Expect, ExpectType, NumberType, NumericKind, Reason, Separator, Type, UnmatchedResult,
 };
 
+/// The part name that `markuplint-types` gives a token of a list (TS `LIST_CONTENT`). It is already a
+/// noun phrase, so it is used as it is, not wrapped in `the {0} part`.
+const LIST_CONTENT: &str = "the content of the list";
+
 /// TS `items.map(noTranslate)`: the items of a list that are data (a role name, an attribute value, a
 /// token the author wrote), shown as written.
 pub(crate) fn no_translate_all<S: AsRef<str>>(items: &[S]) -> Vec<String> {
@@ -37,7 +41,7 @@ pub(crate) fn create_message_value_expected(
                 }),
             ],
         ));
-        "the content of the list".clone_into(&mut target);
+        LIST_CONTENT.clone_into(&mut target);
         list.token.as_ref()
     } else {
         type_def
@@ -45,15 +49,53 @@ pub(crate) fn create_message_value_expected(
 
     let expected = create_expected_object(tr, token_type, matches);
 
-    [
-        list_description_part,
-        Some(create_message_value_expected_inner(tr, &target, expected, matches)),
-    ]
-    .into_iter()
-    .flatten()
-    .filter(|s| !s.is_empty())
-    .collect::<Vec<_>>()
-    .join(&tr.t(". ", &[]))
+    join_sentences(
+        tr,
+        [
+            list_description_part,
+            Some(create_message_value_expected_inner(tr, &target, expected, matches)),
+        ],
+    )
+}
+
+/// TS `joinSentences`: the sentences of a message joined, each sentence after the first starting with
+/// a capital letter. A template such as `{0} expects {1:c}` starts with the lowercase noun phrase the
+/// caller passes (`the "content" attribute`), which no dictionary override can capitalize, so the first
+/// ASCII lowercase letter of each following sentence is capitalized here, by the same test as the
+/// context uses for the first letter of a reported message. A sentence that starts with a letter of a
+/// script that has no case is left as it is. The first sentence is left to the caller, which may put
+/// the message after other words (`attr_check` puts each further type's message after `Or, `).
+fn join_sentences<I: IntoIterator<Item = Option<String>>>(tr: Translator<'_>, sentences: I) -> String {
+    sentences
+        .into_iter()
+        .flatten()
+        .filter(|s| !s.is_empty())
+        .enumerate()
+        .map(|(i, sentence)| {
+            if i == 0 {
+                return sentence;
+            }
+            let mut chars = sentence.chars();
+            match chars.next() {
+                Some(first) if first.is_ascii_lowercase() => {
+                    let mut capitalized = first.to_ascii_uppercase().to_string();
+                    capitalized.push_str(chars.as_str());
+                    capitalized
+                }
+                _ => sentence,
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(&tr.t(". ", &[]))
+}
+
+/// TS `partNoun`: the noun phrase of a part of a value, `the C part`, or the content of a list as it is.
+fn part_noun(tr: Translator<'_>, part_name: &str) -> String {
+    if part_name == LIST_CONTENT {
+        LIST_CONTENT.to_owned()
+    } else {
+        tr.t("the {0} part", &[Kw::S(part_name)])
+    }
 }
 
 #[allow(clippy::too_many_lines)]
@@ -69,8 +111,8 @@ fn create_message_value_expected_inner(
     let mut expects_need = true;
 
     if let Some(part_name) = &matches.part_name {
-        if part_name == "the content of the list" {
-            "the content of the list".clone_into(&mut target);
+        if part_name == LIST_CONTENT {
+            LIST_CONTENT.clone_into(&mut target);
         } else {
             target = tr.t(
                 "{0} part of {1}",
@@ -89,7 +131,11 @@ fn create_message_value_expected_inner(
             "it".clone_into(&mut target);
         }
         Reason::ExtraToken => {
-            let token = matches.part_name.as_deref().unwrap_or("token");
+            let token = matches
+                .part_name
+                .as_deref()
+                .filter(|part| *part != LIST_CONTENT)
+                .unwrap_or("token");
             reason_part = Some(format!(
                 "{} {}",
                 tr.t("Found {0}", &[Kw::S(&tr.t("extra {0}", &[Kw::S(token)]))]),
@@ -109,7 +155,7 @@ fn create_message_value_expected_inner(
                     "Missing {0} in {1}",
                     &[
                         Kw::S(&tr.t("a {0}", &[Kw::S("comma")])),
-                        Kw::S(&tr.t("the {0} part", &[Kw::S(part_name)])),
+                        Kw::S(&part_noun(tr, part_name)),
                     ],
                 ));
                 "it".clone_into(&mut target);
@@ -118,7 +164,9 @@ fn create_message_value_expected_inner(
             }
         }
         Reason::MissingToken => {
-            if let Some(part_name) = &matches.part_name {
+            // A token missing from a list is a token: "Missing the content of the list" would name the
+            // whole list, and with no expected value it would be what the list needs, the list itself
+            if let Some(part_name) = matches.part_name.as_deref().filter(|part| *part != LIST_CONTENT) {
                 let part = tr.t("the {0} part", &[Kw::S(part_name)]);
                 reason_part = Some(tr.t("Missing {0}", &[Kw::S(&part)]));
                 if expected.is_none() {
@@ -142,7 +190,7 @@ fn create_message_value_expected_inner(
         Reason::UnexpectedToken => {
             let chars = tr.t("unexpected {0}", &[Kw::S("characters")]);
             if let Some(part_name) = &matches.part_name {
-                let part = tr.t("the {0} part", &[Kw::S(part_name)]);
+                let part = part_noun(tr, part_name);
                 reason_part = Some(tr.t("{0} includes {1}", &[Kw::S(&part), Kw::S(&chars)]));
                 "it".clone_into(&mut target);
             } else {
@@ -209,18 +257,16 @@ fn create_message_value_expected_inner(
         .filter(|f| !f.is_empty())
         .map(|f| tr.t("The user agent will automatically use \"{0*}\" instead", &[Kw::S(f)]));
 
-    let mut message = [
-        reason_part,
-        unnecessary_part,
-        expect_part,
-        candidate_part,
-        fallback_part,
-    ]
-    .into_iter()
-    .flatten()
-    .filter(|s| !s.is_empty())
-    .collect::<Vec<_>>()
-    .join(&tr.t(". ", &[]));
+    let mut message = join_sentences(
+        tr,
+        [
+            reason_part,
+            unnecessary_part,
+            expect_part,
+            candidate_part,
+            fallback_part,
+        ],
+    );
 
     if let Some(ref_) = matches.ref_.as_ref().filter(|r| !r.is_empty()) {
         message = format!("{message} ({ref_})");
@@ -229,15 +275,23 @@ fn create_message_value_expected_inner(
     message
 }
 
+/// TS `createExpectedObject`: what the value is expected to be, as the object of `{0} expects {1}`:
+/// one expectation as it is, or several as `either …`. A keyword (an item of an enumerated type, a
+/// `const` expect) is quoted, also alone (`expects "media"`); a description (`integer`, `the CSS Syntax
+/// "…"`) is not.
 fn create_expected_object(tr: Translator<'_>, type_def: &Type, matches: &UnmatchedResult) -> Option<String> {
     let mut expected_object: Vec<String> = Vec::new();
+    let mut keyword_only = false;
 
     if matches.expects.is_empty() {
         match type_def {
             Type::Keyword(k) if k.starts_with('<') => {
                 expected_object.push(tr.t("the CSS Syntax \"{0*}\"", &[Kw::S(k)]));
             }
-            Type::Enum(e) => expected_object.extend(no_translate_all(&e.enum_values)),
+            Type::Enum(e) => {
+                keyword_only = true;
+                expected_object.extend(no_translate_all(&e.enum_values));
+            }
             Type::Number(n) => expected_object.push(create_expected_number(tr, n)),
             Type::Directive(_) => expected_object.push(tr.t("a {0}", &[Kw::S("directive")])),
             Type::Pattern(p) => {
@@ -246,11 +300,13 @@ fn create_expected_object(tr: Translator<'_>, type_def: &Type, matches: &Unmatch
             _ => {}
         }
     } else {
+        keyword_only = matches.expects.iter().all(|e| matches!(e.type_, ExpectType::Const));
         expected_object.extend(matches.expects.iter().map(|e| expect_value_to_word(tr, e, type_def)));
     }
 
     match expected_object.len() {
         0 => None,
+        1 if keyword_only => Some(tr.t_list(&expected_object, false)),
         1 => expected_object.pop(),
         _ => Some(tr.t("either {0}", &[Kw::S(&tr.t_list(&expected_object, false))])),
     }

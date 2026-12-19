@@ -67,6 +67,20 @@ pub fn get_attr_node_from_el<'a>(el: &'a ElementData, attr_name: &str) -> Option
     get_html_attr_from_el(el, attr_name)
 }
 
+/// TS `MLAttr#overridden`: another attribute of the same name is the one that the element has
+/// ([`get_attr_node_from_el`]), so a rule that judges the value of an attribute skips this one
+/// (`no-duplicate-attr` reports it). A directive, and an attribute that the framework merges with
+/// another of its name (`:class`, `class:list`), is not overridden and overrides nothing.
+#[must_use]
+pub fn is_overridden(el: &ElementData, attr: &MLASTHTMLAttr) -> bool {
+    if attr.is_directive == Some(true) || attr.is_duplicatable {
+        return false;
+    }
+    get_attr_node_from_el(el, attr_name(attr)).is_some_and(|deciding| {
+        !std::ptr::eq(deciding, attr) && !deciding.is_duplicatable && deciding.is_directive != Some(true)
+    })
+}
+
 /// `attr_name` names the attribute as the DOM names it ([`is_named_by`]).
 #[must_use]
 pub fn has_attr(arena: &DomArena, node_id: NodeId, attr_name: &str) -> bool {

@@ -68,6 +68,16 @@ fn build(spec: &MLMLSpec, spec_name: &str) -> Option<Vec<Attribute>> {
         }
     }
 
+    // `def['#globalAttrs']['#extends']`, the global attributes a framework spec adds, applies after
+    // the categories the element selects and before its own attributes, in every namespace: SVG
+    // and MathML elements do not select `#HTMLGlobalAttrs`, and applying it last among the globals
+    // lets it override a global of the same name
+    if let Some(extended) = spec.def.global_attrs.get("#extends") {
+        for (name, def) in extended {
+            attrs.insert(name.clone(), def.clone());
+        }
+    }
+
     let mut list: Vec<Attribute> = attrs
         .into_iter()
         .filter_map(|(name, def)| {

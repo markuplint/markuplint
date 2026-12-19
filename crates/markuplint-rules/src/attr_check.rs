@@ -339,6 +339,113 @@ fn attr_matches(condition: &AttributeCondition, ctx: &AttrCheckContext<'_>) -> b
     node_matches(&selector, ctx)
 }
 
+/// TS `MLElement#matchState`: the three outcomes of a selector on an element. `Unknown` when the
+/// markup does not decide it: an attribute that the selector names has a value that is known only
+/// when it is rendered, or a spread attribute after it (or with none written) may set it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MatchState {
+    Matched,
+    Unmatched,
+    Unknown,
+}
+
+/// TS `el.matchState(selector)` (see [`MatchState`]). An unparsable selector does not match.
+pub(crate) fn selector_match_state(
+    arena: &DomArena,
+    node_id: NodeId,
+    spec: &MLMLSpec,
+    el: &ElementData,
+    selector: &str,
+) -> MatchState {
+    if selectors_depend_on_unknown_attr(el, &[selector]) {
+        return MatchState::Unknown;
+    }
+    let matched = crate::diagnostic::parse_selector("spec attribute condition", selector).is_some_and(|sel| {
+        markuplint_selector::matcher::matches(&sel, arena, node_id, Some(node_id), Some(spec), None)
+    });
+    if matched {
+        MatchState::Matched
+    } else {
+        MatchState::Unmatched
+    }
+}
+
+/// TS `attrMatchState`: whether the `condition` of an attribute holds on the element, as
+/// [`selector_match_state`] asks of the selectors joined as a selector list. No condition holds.
+pub(crate) fn attr_match_state(
+    arena: &DomArena,
+    node_id: NodeId,
+    spec: &MLMLSpec,
+    el: &ElementData,
+    condition: Option<&AttributeCondition>,
+) -> MatchState {
+    let Some(condition) = condition else {
+        return MatchState::Matched;
+    };
+    let selector = match condition {
+        AttributeCondition::Single(s) => s.clone(),
+        AttributeCondition::Multiple(v) => v.join(","),
+    };
+    selector_match_state(arena, node_id, spec, el, &selector)
+}
+
+/// The attribute names that the attribute selectors of `selectors` read (JS
+/// `/\[\s*([^\s\]=~|^$*]+)/g`).
+fn selector_attr_names(selectors: &[&str]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for selector in selectors {
+        let mut rest = *selector;
+        while let Some(start) = rest.find('[') {
+            let after = rest[start + 1..].trim_start();
+            let name: String = after
+                .chars()
+                .take_while(|c| !c.is_whitespace() && !"]=~|^$*".contains(*c))
+                .collect();
+            if !name.is_empty() && !names.contains(&name) {
+                names.push(name);
+            }
+            rest = &rest[start + 1..];
+        }
+    }
+    names
+}
+
+/// Whether an attribute that one of `selectors` names is not decided by the markup: its value is
+/// known only when it is rendered, or a spread attribute that comes after the last one of its name
+/// (or with none of the name written) may set it.
+fn selectors_depend_on_unknown_attr(el: &ElementData, selectors: &[&str]) -> bool {
+    let names = selector_attr_names(selectors);
+    if names.is_empty() {
+        return false;
+    }
+    // A spread that overrides the attributes wherever they are written (`v-bind="obj"` of Vue) may set
+    // any of them
+    if el.attributes.iter().any(MLASTAttr::spread_overrides_written) {
+        return true;
+    }
+    names.iter().any(|name| {
+        let mut unknown = false;
+        for attr in &el.attributes {
+            if attr.is_spread() {
+                unknown = true;
+                continue;
+            }
+            let MLASTAttr::HTMLAttr(attr) = attr else {
+                continue;
+            };
+            if attr.is_directive == Some(true) || !helpers::is_named_by(el, attr, name) {
+                continue;
+            }
+            if helpers::is_absent(attr) {
+                // The framework does not output it: what a spread before it sets stays unknown
+                continue;
+            }
+            unknown = attr.is_dynamic_value == Some(true);
+        }
+        unknown
+    })
+}
+
 /// TS `conditionDependsOnDynamicAttr`: a condition reads literal attribute values, so when an
 /// attribute it names has a dynamic value, the condition is indeterminate. An attribute that the
 /// framework does not output is known not to be there.

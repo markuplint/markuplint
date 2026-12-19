@@ -89,12 +89,20 @@ pub(crate) fn find_attr_spec<'s>(
         })
 }
 
-/// JS `/\s+/g` replaced with `with`.
+/// ASCII whitespace (TAB, LF, FF, CR, SPACE) as the HTML Standard defines it: U+00A0 and the other
+/// white space of Unicode is not.
+///
+/// <https://infra.spec.whatwg.org/#ascii-whitespace>
+fn is_ascii_ws(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\x0C' | '\r' | ' ')
+}
+
+/// JS `/[\t\n\f\r ]+/g` replaced with `with`.
 fn collapse_whitespace(value: &str, with: &str) -> String {
     let mut out = String::with_capacity(value.len());
     let mut in_space = false;
     for c in value.chars() {
-        if c.is_whitespace() {
+        if is_ascii_ws(c) {
             if !in_space {
                 out.push_str(with);
             }
@@ -107,35 +115,61 @@ fn collapse_whitespace(value: &str, with: &str) -> String {
     out
 }
 
-/// TS `toNormalizedValue`: `value` as the spec of the attribute compares it. The case folds unless
-/// the spec is `caseSensitive`; a CSS-like type (`<...>`) is trimmed and its spaces collapsed; a
-/// list type follows its own `caseInsensitive`, `disallowToSurroundBySpaces` and `separator`.
+/// TS `matchesExactly`: whether the keywords of a type are matched in their letter case: an enum
+/// with `caseInsensitive: false`, or a list whose tokens are such an enum (a list's own
+/// `caseInsensitive` decides only its duplicates and conflicts).
+fn matches_exactly(attr_type: &serde_json::Value) -> bool {
+    let Some(object) = attr_type.as_object() else {
+        return false;
+    };
+    let case_insensitive_false = |o: &serde_json::Map<String, serde_json::Value>| {
+        o.get("caseInsensitive").and_then(serde_json::Value::as_bool) == Some(false)
+    };
+    if object.contains_key("enum") {
+        return case_insensitive_false(object);
+    }
+    object
+        .get("token")
+        .and_then(serde_json::Value::as_object)
+        .is_some_and(|token| token.contains_key("enum") && case_insensitive_false(token))
+}
+
+/// TS `toNormalizedValue`: `value` as the spec of the attribute compares it. The ASCII letters
+/// fold unless the spec is `caseSensitive` or its keywords are matched exactly; a CSS-like type
+/// (`<...>`) is trimmed and its ASCII whitespace collapsed; a list type follows its own
+/// `caseInsensitive`, `disallowToSurroundBySpaces` and `separator`.
 pub(crate) fn to_normalized_value(value: &str, spec: &Attribute) -> String {
+    let trim = |v: &str| v.trim_matches(is_ascii_ws).to_owned();
     let mut normalized = value.to_owned();
-    if spec.case_sensitive != Some(true) {
-        normalized = normalized.to_lowercase();
+    let exactly = matches_exactly(&spec.attr_type);
+    if spec.case_sensitive != Some(true) && !exactly {
+        normalized = normalized.to_ascii_lowercase();
     }
     match &spec.attr_type {
         serde_json::Value::String(type_name) => {
             if type_name.starts_with('<') {
-                normalized = collapse_whitespace(normalized.to_lowercase().trim(), " ");
+                normalized = collapse_whitespace(&trim(&normalized.to_ascii_lowercase()), " ");
             }
         }
         serde_json::Value::Object(list) if list.contains_key("separator") => {
-            if list.get("caseInsensitive").and_then(serde_json::Value::as_bool) == Some(true) {
-                normalized = normalized.to_lowercase();
+            if list.get("caseInsensitive").and_then(serde_json::Value::as_bool) == Some(true) && !exactly {
+                normalized = normalized.to_ascii_lowercase();
             }
             if list
                 .get("disallowToSurroundBySpaces")
                 .and_then(serde_json::Value::as_bool)
                 != Some(true)
             {
-                normalized = normalized.trim().to_owned();
+                normalized = trim(&normalized);
             }
             match list.get("separator").and_then(serde_json::Value::as_str) {
                 Some("space") => normalized = collapse_whitespace(&normalized, " "),
                 Some("comma") => {
-                    normalized = normalized.split(',').map(str::trim).collect::<Vec<_>>().join(",");
+                    normalized = normalized
+                        .split(',')
+                        .map(|part| part.trim_matches(is_ascii_ws))
+                        .collect::<Vec<_>>()
+                        .join(",");
                 }
                 _ => {}
             }

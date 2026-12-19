@@ -63,6 +63,10 @@ pub struct Pretended {
     /// slots, a wrapper that gives every child the namespace the others do. `None` when the
     /// slots give the children different namespaces.
     pub children_in: Option<(NamespaceURI, String)>,
+    /// TS `PretenderContextOrigin#fromAsAttribute`: the `as` attribute of the element, not a
+    /// pretender of the configuration, says what it is. The component may take the props written on
+    /// it for itself ([`ElementData::attrs_may_be_consumed`]).
+    pub from_as_attribute: bool,
 }
 
 /// The identity a pretended element had in the source.
@@ -142,6 +146,16 @@ impl ElementData {
             Some(PretenderContext::Pretender(p)) => Some(p),
             _ => None,
         }
+    }
+
+    /// TS `MLAttr#mayBeConsumed` of the attributes written on the element: its `as` attribute makes
+    /// it stand for an element, and the component may take a prop for itself instead of passing it to
+    /// that element, so a rule that judges the name or the value of an attribute against the element
+    /// does not judge them. A pretender of the configuration says what the component passes on
+    /// (`inheritAttrs`), so its attributes are not asked here.
+    #[must_use]
+    pub fn attrs_may_be_consumed(&self) -> bool {
+        self.pretended().is_some_and(|p| p.from_as_attribute)
     }
 
     /// `true` for a slot wrapper or `contents` element created from a pretender.
@@ -270,6 +284,7 @@ mod tests {
             slot_content: None,
             renders_children: true,
             children_in: Some((NamespaceURI::XHTML, "button".to_owned())),
+            from_as_attribute: false,
         })));
     }
 
