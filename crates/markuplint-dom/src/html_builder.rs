@@ -339,6 +339,7 @@ fn convert_parser_node(
                 Namespace::Svg => NamespaceURI::SVG,
                 Namespace::MathML => NamespaceURI::MathML,
             };
+            let in_html_namespace = matches!(ns_uri, NamespaceURI::XHTML);
             // TS `detectElementType`, on the name as written: the tree builder lower-cases
             // `tag_name`, and `<XXX-hoge>` is not a custom element name. An implied element
             // has no raw tag.
@@ -466,14 +467,17 @@ fn convert_parser_node(
 
             // Recursively convert children. The body of a raw-text element (`rawTextElements` of TS: `style`,
             // `script`, `xmp`) is CSS or JavaScript, not markup, so TS gives it no node: the text between the
-            // start tag and the end tag is read from the source (`element_inner_source`). TS tells such an element
-            // by its name alone (`visitChildren` of `parser-utils`), whatever its namespace, and so does this: in the
-            // HTML namespace the tokenizer makes one text of the body, and in an SVG `script` or `style` the tree
-            // builder makes elements of what looks like markup (`<svg><script><circle></circle></script></svg>`),
-            // which a rule would read as such. The body has no node either way.
+            // start tag and the end tag is read from the source (`element_inner_source`). Only in the HTML namespace
+            // (TS `Parser#isRawTextElement`): the tree construction reads the content of `style` and `script` as raw
+            // text there, and in SVG and MathML (foreign content) they are ordinary elements whose content is markup
+            // and text (`<svg><script><circle></circle></script></svg>` holds a `circle`).
+            //
+            // > Any other start tag: ... Insert a foreign element for the token, with adjusted current node's
+            // > namespace
+            // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
             let mut child_ids: Vec<NodeId> = Vec::new();
             let mut child_lifted = Vec::new();
-            let drops_children = crate::helpers::is_raw_text_element_name(tag_name);
+            let drops_children = in_html_namespace && crate::helpers::is_raw_text_element_name(tag_name);
             for &child_id in node.children.iter().filter(|_| !drops_children) {
                 convert_into(
                     source,
@@ -914,15 +918,15 @@ mod tests {
     }
 
     /// TS `[permitted-contents-300]` (`svg-script.spec.ts`): the tree builder of the HTML standard makes
-    /// an element of what looks like one in an SVG `script`, and TS leaves the body of a raw-text element out
-    /// (`rawTextElements`: `style`, `script`, `xmp`), so the DOM of such an element has no child node, in the
-    /// HTML namespace as in the SVG one. The body is read from the source (`element_inner_source`).
+    /// an element of what looks like one in an SVG `script`, and TS keeps it (`Parser#isRawTextElement` drops the
+    /// body of `style`, `script` and `xmp` in the HTML namespace only). In the HTML namespace the body has no node; it
+    /// is read from the source (`element_inner_source`).
     #[test]
     fn the_body_of_a_raw_text_element_has_no_node() {
         let dom = build("<svg><script><circle r=\"1\"></circle></script><style>a { }</style></svg>");
         let names: Vec<String> = dom.elements().map(|(_, el)| el.base.node_name.clone()).collect();
-        assert_eq!(names, ["svg", "script", "style"]);
-        assert!(texts(&dom).is_empty());
+        assert_eq!(names, ["svg", "script", "circle", "style"]);
+        assert_eq!(texts(&dom), [("a { }", false)]);
 
         for html in [
             "<script>var a = 1;</script>",
@@ -942,19 +946,17 @@ mod tests {
         assert_eq!(texts(&dom), [("a &amp; b", false), ("c", false)]);
     }
 
-    /// TS tells a raw-text element by its name alone (`visitChildren` of `parser-utils`), so the case of the name, the
-    /// end of the file closing the element, and the namespace of the element do not give its body a node: in foreign
-    /// content the tree builder makes elements of what the tokenizer would have read as text, and they are dropped too.
+    /// TS tells a raw-text element of the HTML namespace by its name in any case, so the case of the name and the end
+    /// of the file closing the element do not give its body a node. In foreign content the elements and the text that
+    /// the tree builder makes are kept.
     #[test]
-    fn the_body_of_a_raw_text_element_has_no_node_whatever_its_case_end_or_namespace() {
-        let cases: [(&str, &[&str]); 6] = [
+    fn the_body_of_a_raw_text_element_has_no_node_whatever_its_case_or_end() {
+        let cases: [(&str, &[&str]); 4] = [
             // the tokenizer lower-cases the name of an HTML element
             ("<SCRIPT>x</SCRIPT>", &["script"]),
             ("<Style>a { }</Style>", &["style"]),
             ("<script>a<b>", &["script"]),
             ("<script>a<b></script>", &["script"]),
-            ("<math><script>x</script></math>", &["math", "script"]),
-            ("<svg><xmp>x</xmp></svg>", &["svg", "xmp"]),
         ];
         for (html, expected) in cases {
             let dom = build(html);
@@ -962,6 +964,15 @@ mod tests {
             assert_eq!(names, expected, "{html}");
             let kept: Vec<_> = texts(&dom).into_iter().filter(|(_, is_bogus)| !is_bogus).collect();
             assert!(kept.is_empty(), "{html}: {kept:?}");
+        }
+        for (html, expected, text) in [
+            ("<math><script>x</script></math>", &["math", "script"][..], "x"),
+            ("<svg><xmp>x</xmp></svg>", &["svg", "xmp"][..], "x"),
+        ] {
+            let dom = build(html);
+            let names: Vec<&str> = dom.elements().map(|(_, el)| el.base.node_name.as_str()).collect();
+            assert_eq!(names, expected, "{html}");
+            assert_eq!(texts(&dom), [(text, false)], "{html}");
         }
     }
 
