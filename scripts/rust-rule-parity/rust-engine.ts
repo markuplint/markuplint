@@ -91,18 +91,19 @@ export async function lintWithRust(original: MarkuplintModule, args: RuleTestArg
  * the variable were not the one `markuplint` reads, every run would be on the TypeScript engine, with
  * no warning to watch for, and would pass.
  *
- * The probe is an input the two engines read differently, which `KNOWN_DIVERGENCES` of `setup.ts`
- * explains: a `<div>` inside a `<select>`. The TypeScript engine's parse5 drops it into the text of
- * the `select`, so `permitted-contents` reports nothing; the Rust HTML parser keeps it an element,
- * and the rule reports it. When the TypeScript engine reads it as the Rust one does, this probe has
- * to be replaced by another input that the two read differently.
+ * The probe is an input the two engines read differently, of the kind that `KNOWN_DIVERGENCES` of
+ * `setup.ts` explains: a `<p>` inside a `<select>`. The TypeScript engine's parse5 drops it into
+ * the text of the `select`, so `permitted-contents` reports nothing; the Rust HTML parser keeps it
+ * an element, and the rule reports it. (A `<div>` was the probe until the content model of `select`
+ * took `div` in.) When the TypeScript engine reads it as the Rust one does, this probe has to be
+ * replaced by another input that the two read differently.
  *
  * @throws When the lint with the variable on does not report it, or the one with it off does.
  */
 export async function assertRustCoreSwitch(original: MarkuplintModule) {
 	const { default: presetRules } = await import('@markuplint/rules');
 	const rule = presetRules['permitted-contents']!;
-	const html = '<select><div></div></select>';
+	const html = '<select><p></p></select>';
 	const onRust = await withRustCore(true, () => original.mlRuleTest(rule, html));
 	const onTypeScript = await withRustCore(false, () => original.mlRuleTest(rule, html));
 	if (onRust.violations.length === 0) {
@@ -110,7 +111,7 @@ export async function assertRustCoreSwitch(original: MarkuplintModule) {
 	}
 	if (onTypeScript.violations.length > 0) {
 		throw new Error(
-			'The TypeScript engine reads a <div> in a <select> as the Rust engine does: the probe of assertRustCoreSwitch() no longer tells them apart',
+			'The TypeScript engine reads a <p> in a <select> as the Rust engine does: the probe of assertRustCoreSwitch() no longer tells them apart',
 		);
 	}
 }
