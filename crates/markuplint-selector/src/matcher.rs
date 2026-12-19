@@ -57,17 +57,13 @@ impl MatchResult {
 /// The markup does not decide a condition on the value of an attribute that is known only when it is rendered
 /// (`type={t}`, `is_dynamic_value`), nor one on an attribute that code may set or override
 /// ([`markuplint_dom::helpers::attribute_may_be_set_by_code`]: a spread attribute, a component that its `as`
-/// attribute makes stand for an element). The same holds for `.class`, `#id`, `:display-size()` and `:model()`. The
+/// attribute makes stand for an element). The same holds for `.class`, `#id`, `:display-size()`, `:model()` and `:role()`. The
 /// parts combine as three-valued logic does: a compound selector fails when any part fails, `:not()` of what is not
 /// decided is not decided, and a list, `:is()`, `:where()`, `:has()` and `:model()` hold when any item holds.
 ///
 /// [`matches`] and [`match_specificity`] read [`MatchState::Unknown`] as not matched, as TS `Selector#match` does; a
 /// reader whose match means that nothing is to be reported asks [`may_match`].
 ///
-/// Known differences: `:role()` is decided (TS makes a role that the markup does not decide unknown), and a `:has()`
-/// whose relative selector has a combinator is unknown only when one of its subjects matches; a descendant or
-/// subsequent-sibling combinator that finds no element matching the compound before it, but one that the markup does
-/// not decide, goes on from the nearest such element.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MatchState {
     /// The selector holds, with the highest specificity of the selectors of the list that hold.
@@ -264,121 +260,81 @@ fn list_state(selector: &SelectorList, node_id: NodeId, ctx: &Ctx<'_>) -> Tri {
 /// markup does not decide makes the selector not decided, unless another part fails (TS `SelectorTarget#match`, which
 /// keeps `unknown` through a combinator only when the combinator does not fail).
 fn match_complex(selector: &ComplexSelector, node_id: NodeId, ctx: &Ctx<'_>) -> MatchResult {
-    let arena = ctx.arena;
     let result = match_compound(&selector.subject, node_id, ctx);
     if !result.matched && !result.unknown {
         return result;
     }
+    combine(&result, &match_chain(&selector.chain, node_id, ctx))
+}
 
-    let mut unknown = result.unknown;
-    let mut specificity = result.specificity;
-    let mut current_id = node_id;
-
-    for (combinator, compound) in &selector.chain {
-        match combinator {
-            Combinator::Descendant => {
-                let walk = walk_until_match(compound, current_id, ctx, |id| tree_parent(ctx, id));
-                if let Some((aid, s)) = walk.matched {
-                    add_specificity(&mut specificity, &s);
-                    current_id = aid;
-                } else if let Some(r) = scope_as_parent(compound, walk.last, ctx) {
-                    add_specificity(&mut specificity, &r.specificity);
-                    current_id = ctx.scope;
-                } else if let Some((aid, s)) = walk.undecided {
-                    add_specificity(&mut specificity, &s);
-                    current_id = aid;
-                    unknown = true;
-                } else {
-                    return MatchResult::unmatched();
-                }
-            }
-            Combinator::Child => {
-                let Some(parent_id) = tree_parent(ctx, current_id) else {
-                    let Some(r) = scope_as_parent(compound, current_id, ctx) else {
-                        return MatchResult::unmatched();
-                    };
-                    add_specificity(&mut specificity, &r.specificity);
-                    current_id = ctx.scope;
-                    continue;
-                };
-                let r = match_compound(compound, parent_id, ctx);
-                if !r.matched && !r.unknown {
-                    return MatchResult::unmatched();
-                }
-                unknown |= r.unknown;
-                add_specificity(&mut specificity, &r.specificity);
-                current_id = parent_id;
-            }
-            Combinator::NextSibling => {
-                let Some(prev_id) = prev_element_sibling(arena, current_id) else {
-                    return MatchResult::unmatched();
-                };
-                let r = match_compound(compound, prev_id, ctx);
-                if !r.matched && !r.unknown {
-                    return MatchResult::unmatched();
-                }
-                unknown |= r.unknown;
-                add_specificity(&mut specificity, &r.specificity);
-                current_id = prev_id;
-            }
-            Combinator::SubsequentSibling => {
-                let walk = walk_until_match(compound, current_id, ctx, |id| prev_element_sibling(arena, id));
-                if let Some((pid, s)) = walk.matched {
-                    add_specificity(&mut specificity, &s);
-                    current_id = pid;
-                } else if let Some((pid, s)) = walk.undecided {
-                    add_specificity(&mut specificity, &s);
-                    current_id = pid;
-                    unknown = true;
-                } else {
-                    return MatchResult::unmatched();
-                }
-            }
-        }
+/// The result of a compound joined to what the compounds to the left of it give: it fails when either fails, is
+/// not decided when either is not, and its specificity is the sum.
+fn combine(compound: &MatchResult, rest: &MatchResult) -> MatchResult {
+    if !rest.matched && !rest.unknown {
+        return MatchResult::unmatched();
     }
-
-    if unknown {
+    let mut specificity = compound.specificity;
+    add_specificity(&mut specificity, &rest.specificity);
+    if compound.unknown || rest.unknown {
         MatchResult::unknown(specificity)
     } else {
         MatchResult::matched(specificity)
     }
 }
 
-/// What a descendant or subsequent-sibling combinator finds walking from an element.
-struct Walk {
-    /// The first element that matches the compound, with its specificity.
-    matched: Option<(NodeId, Specificity)>,
-    /// The first element that the markup does not decide, for when none matches.
-    undecided: Option<(NodeId, Specificity)>,
-    /// The last element walked through (the element the walk starts from when it meets none).
-    last: NodeId,
-}
-
-fn walk_until_match(
-    compound: &CompoundSelector,
-    from: NodeId,
-    ctx: &Ctx<'_>,
-    step: impl Fn(NodeId) -> Option<NodeId>,
-) -> Walk {
-    let mut walk = Walk {
-        matched: None,
-        undecided: None,
-        last: from,
+/// TS `#matchCombinator`: whether the compounds of `chain` (the nearest first) match leftward from `current`, an
+/// element that the compound to the right of them matches or may match. A descendant or subsequent-sibling
+/// combinator tries every element that it relates, each with the compounds to the left of it, as TS does
+/// (`target.match` of each ancestor or sibling): the first that matches decides, and when none does, one that the
+/// markup does not decide makes the result not decided.
+fn match_chain(chain: &[(Combinator, CompoundSelector)], current: NodeId, ctx: &Ctx<'_>) -> MatchResult {
+    let Some(((combinator, compound), rest)) = chain.split_first() else {
+        return MatchResult::matched([0, 0, 0]);
     };
-    let mut next = step(from);
-    while let Some(id) = next {
+    // One candidate: the compound at it, joined to the rest of the chain from it
+    let try_at = |id: NodeId| {
         let r = match_compound(compound, id, ctx);
-        if r.matched {
-            walk.matched = Some((id, r.specificity));
-            break;
+        if !r.matched && !r.unknown {
+            return r;
         }
-        if r.unknown && walk.undecided.is_none() {
-            walk.undecided = Some((id, r.specificity));
+        combine(&r, &match_chain(rest, id, ctx))
+    };
+    // The scope at the top of a tree, as a parent ([`scope_as_parent`]), with the rest of the chain from it
+    let try_scope =
+        |top: NodeId| scope_as_parent(compound, top, ctx).map(|r| combine(&r, &match_chain(rest, ctx.scope, ctx)));
+    match combinator {
+        Combinator::Descendant | Combinator::SubsequentSibling => {
+            let step = |id: NodeId| match combinator {
+                Combinator::Descendant => tree_parent(ctx, id),
+                _ => prev_element_sibling(ctx.arena, id),
+            };
+            let mut undecided: Option<MatchResult> = None;
+            let mut last = current;
+            let mut next = step(current);
+            while let Some(id) = next {
+                let r = try_at(id);
+                if r.matched {
+                    return r;
+                }
+                if r.unknown && undecided.is_none() {
+                    undecided = Some(r);
+                }
+                last = id;
+                next = step(id);
+            }
+            if *combinator == Combinator::Descendant
+                && let Some(r) = try_scope(last).filter(|r| r.matched)
+            {
+                return r;
+            }
+            undecided.unwrap_or_else(MatchResult::unmatched)
         }
-        walk.last = id;
-        next = step(id);
+        Combinator::Child => match tree_parent(ctx, current) {
+            Some(parent_id) => try_at(parent_id),
+            None => try_scope(current).unwrap_or_else(MatchResult::unmatched),
+        },
+        Combinator::NextSibling => prev_element_sibling(ctx.arena, current).map_or_else(MatchResult::unmatched, try_at),
     }
-    walk
 }
 
 fn match_compound(compound: &CompoundSelector, node_id: NodeId, ctx: &Ctx<'_>) -> MatchResult {
@@ -664,15 +620,19 @@ fn match_pseudo_class(pseudo: &PseudoClassSelector, node_id: NodeId, ctx: &Ctx<'
             tri_result(list_state(inner, node_id, ctx), max_specificity_of_list(inner))
         }
         PseudoClassSelector::Has(inner) => {
-            let found = inner.selectors.iter().any(|sel| matches_relative(sel, node_id, ctx));
-            // :has() specificity = most specific selector in the argument list
-            if found {
-                MatchResult::matched(max_specificity_of_list(inner))
-            } else if inner.selectors.iter().any(|sel| relative_may_match(sel, node_id, ctx)) {
-                MatchResult::unknown(max_specificity_of_list(inner))
-            } else {
-                MatchResult::unmatched()
+            let mut state = Tri::No;
+            for sel in &inner.selectors {
+                match relative_state(sel, node_id, ctx) {
+                    Tri::Yes => {
+                        state = Tri::Yes;
+                        break;
+                    }
+                    Tri::Unknown => state = Tri::Unknown,
+                    Tri::No => {}
+                }
             }
+            // :has() specificity = most specific selector in the argument list
+            tri_result(state, max_specificity_of_list(inner))
         }
         PseudoClassSelector::Where(inner) => {
             // :where() = same as :is() but zero specificity
@@ -744,7 +704,7 @@ fn match_pseudo_class(pseudo: &PseudoClassSelector, node_id: NodeId, ctx: &Ctx<'
             }
             tri_result(state, [0, 1, 0])
         }
-        PseudoClassSelector::Role(content) => match_role(content, arena, node_id, ctx.aria),
+        PseudoClassSelector::Role(content) => match_role(content, node_id, ctx),
         PseudoClassSelector::Aria(content) => match_aria(content, arena, node_id, ctx.aria),
     }
 }
@@ -753,17 +713,51 @@ fn match_pseudo_class(pseudo: &PseudoClassSelector, node_id: NodeId, ctx: &Ctx<'
 // :role() / :aria() matching helpers
 // ============================================================
 
-fn match_role(content: &str, arena: &DomArena, node_id: NodeId, aria: Option<&dyn AriaResolver>) -> MatchResult {
-    let Some(aria) = aria else {
+fn match_role(content: &str, node_id: NodeId, ctx: &Ctx<'_>) -> MatchResult {
+    let Some(aria) = ctx.aria else {
         return MatchResult::unmatched();
     };
+    if role_undecided(node_id, ctx, aria) {
+        return MatchResult::unknown([0, 1, 0]);
+    }
     let parsed = parse_role_content(content);
-    let role_name = aria.get_computed_role_name(arena, node_id, parsed.version);
+    let role_name = aria.get_computed_role_name(ctx.arena, node_id, parsed.version);
     if role_name.as_deref() == Some(&parsed.role) {
         MatchResult::matched([0, 1, 0])
     } else {
         MatchResult::unmatched()
     }
+}
+
+/// TS `ariaRolePseudoClass`: the role that is computed is the one of the markup as written. The markup does not
+/// decide it when the `role` attribute is known only when it is rendered or may be set by code, or, when no `role`
+/// is written, when an attribute that decides the implicit role is (`input[type={t}]`): the role that is computed is
+/// then one of the roles that the element may have, and neither a match nor a mismatch is known.
+fn role_undecided(node_id: NodeId, ctx: &Ctx<'_>, aria: &dyn AriaResolver) -> bool {
+    let Some(el) = ctx.arena.get(node_id).and_then(|node| node.as_element()) else {
+        return false;
+    };
+    let identity = ctx.identity(el, node_id);
+    let from_as_attribute = el.pretended().is_some_and(|pretended| pretended.from_as_attribute);
+    let role_attrs: Vec<&MLASTHTMLAttr> = identity
+        .attributes
+        .iter()
+        .filter_map(|attr| match attr {
+            MLASTAttr::HTMLAttr(html_attr)
+                if !markuplint_dom::helpers::is_absent(html_attr)
+                    && !markuplint_dom::helpers::is_not_deciding(html_attr)
+                    && html_attr.node_name.eq_ignore_ascii_case("role") =>
+            {
+                Some(&**html_attr)
+            }
+            _ => None,
+        })
+        .collect();
+    if role_attrs.iter().any(|attr| attr.is_dynamic_value == Some(true)) {
+        return true;
+    }
+    markuplint_dom::helpers::attribute_may_be_set_by_code(el, identity.attributes, from_as_attribute, "role")
+        || (role_attrs.is_empty() && aria.has_unknown_aria_condition(ctx.arena, node_id))
 }
 
 fn match_aria(content: &str, arena: &DomArena, node_id: NodeId, aria: Option<&dyn AriaResolver>) -> MatchResult {
@@ -834,29 +828,12 @@ fn split_version(content: &str) -> (&str, ARIAVersion) {
     }
 }
 
-// ============================================================
-// Attribute matching
-// ============================================================
-
 fn tri_result(state: Tri, specificity: Specificity) -> MatchResult {
     match state {
         Tri::Yes => MatchResult::matched(specificity),
         Tri::Unknown => MatchResult::unknown(specificity),
         Tri::No => MatchResult::unmatched(),
     }
-}
-
-/// Whether one relative selector of `:has()` is not decided by the markup: one of its subjects is not decided. Only a
-/// relative selector without a combinator after its subject is read so (see the known differences of
-/// [`MatchState`]).
-fn relative_may_match(selector: &ComplexSelector, anchor: NodeId, ctx: &Ctx<'_>) -> bool {
-    if !selector.chain.is_empty() {
-        return false;
-    }
-    let head = selector.head_combinator.unwrap_or(Combinator::Descendant);
-    relative_subjects(ctx, anchor, head, true)
-        .into_iter()
-        .any(|subject| match_compound(&selector.subject, subject, ctx).unknown)
 }
 
 // ============================================================
@@ -1133,7 +1110,7 @@ fn compound_has(compound: &CompoundSelector, node_id: NodeId, ctx: &Ctx<'_>) -> 
                     for sel in &inner.selectors {
                         let head = sel.head_combinator.unwrap_or(Combinator::Descendant);
                         if relative_subjects(ctx, node_id, head, sel.chain.is_empty()).contains(&subject)
-                            && relative_subject_matches(sel, node_id, subject, ctx)
+                            && relative_subject_state(sel, node_id, subject, ctx) == Tri::Yes
                         {
                             has.push(Matched {
                                 nodes: vec![subject],
@@ -1311,59 +1288,84 @@ fn is_custom_element(node_id: NodeId, ctx: &Ctx<'_>) -> bool {
 /// The leftmost compound of the selector must stand in the relation the head combinator names
 /// (a descendant when none is given) to the anchor. The chain is walked with backtracking, so a
 /// nearer element that fits a compound but not the relation does not hide a farther one that does.
-fn matches_relative(selector: &ComplexSelector, anchor: NodeId, ctx: &Ctx<'_>) -> bool {
+/// TS `:has()`: whether a relative selector matches with any of the [`relative_subjects`] of `anchor` as its subject,
+/// or, when none does, whether the markup does not decide one.
+fn relative_state(selector: &ComplexSelector, anchor: NodeId, ctx: &Ctx<'_>) -> Tri {
     let head = selector.head_combinator.unwrap_or(Combinator::Descendant);
-    let subjects = relative_subjects(ctx, anchor, head, selector.chain.is_empty());
-    if selector.chain.is_empty() {
-        // The subject is the leftmost compound, and `relative_subjects` returned only what the
-        // head combinator relates to the anchor.
-        return subjects
-            .into_iter()
-            .any(|subject| match_compound(&selector.subject, subject, ctx).matched);
+    let mut state = Tri::No;
+    for subject in relative_subjects(ctx, anchor, head, selector.chain.is_empty()) {
+        match relative_subject_state(selector, anchor, subject, ctx) {
+            Tri::Yes => return Tri::Yes,
+            Tri::Unknown => state = Tri::Unknown,
+            Tri::No => {}
+        }
     }
-    // No compound of the chain can lie on or above the anchor (or, for a sibling head, its parent),
-    // so the leftward walks end there.
-    subjects
-        .into_iter()
-        .any(|subject| relative_subject_matches(selector, anchor, subject, ctx))
+    state
 }
 
 /// Whether a relative selector of `:has()` of `anchor` matches with `subject`, one of its
 /// [`relative_subjects`], as its subject.
-fn relative_subject_matches(selector: &ComplexSelector, anchor: NodeId, subject: NodeId, ctx: &Ctx<'_>) -> bool {
+fn relative_subject_state(selector: &ComplexSelector, anchor: NodeId, subject: NodeId, ctx: &Ctx<'_>) -> Tri {
     let head = selector.head_combinator.unwrap_or(Combinator::Descendant);
-    if selector.chain.is_empty() {
-        return match_compound(&selector.subject, subject, ctx).matched;
+    let subject_state = tri_of(&match_compound(&selector.subject, subject, ctx));
+    if selector.chain.is_empty() || subject_state == Tri::No {
+        return subject_state;
     }
     // No compound of the chain can lie on or above the anchor (or, for a sibling head, its parent),
     // so the leftward walks end there.
     let anchor_parent = tree_parent(ctx, anchor);
     let stop = |id: NodeId| id == anchor || Some(id) == anchor_parent;
-    match_compound(&selector.subject, subject, ctx).matched
-        && chain_reaches(&selector.chain, subject, ctx, &stop, &|leftmost| {
-            is_related(ctx, anchor, leftmost, head)
-        })
+    let chain_state = chain_reaches(&selector.chain, subject, ctx, &stop, &|leftmost| {
+        is_related(ctx, anchor, leftmost, head)
+    });
+    tri_and(subject_state, chain_state)
+}
+
+fn tri_of(result: &MatchResult) -> Tri {
+    if result.matched {
+        Tri::Yes
+    } else if result.unknown {
+        Tri::Unknown
+    } else {
+        Tri::No
+    }
+}
+
+/// Three-valued conjunction: `No` when either is, else `Unknown` when either is.
+fn tri_and(a: Tri, b: Tri) -> Tri {
+    match (a, b) {
+        (Tri::No, _) | (_, Tri::No) => Tri::No,
+        (Tri::Yes, Tri::Yes) => Tri::Yes,
+        _ => Tri::Unknown,
+    }
 }
 
 /// Whether the chain, walked from `current` leftward without passing a `stop` element, can end at
-/// an element `accept` takes. A match is backtracked over every candidate; this is the same walk as
-/// in [`match_complex`] (keep the two in step), except that `match_complex` takes the nearest
-/// candidate and does not retry.
+/// an element `accept` takes. A match is backtracked over every candidate, as in [`match_chain`]; when none
+/// matches, a candidate that the markup does not decide makes the result not decided.
 fn chain_reaches(
     chain: &[(Combinator, CompoundSelector)],
     current: NodeId,
     ctx: &Ctx<'_>,
     stop: &dyn Fn(NodeId) -> bool,
     accept: &dyn Fn(NodeId) -> bool,
-) -> bool {
+) -> Tri {
     let Some(((combinator, compound), rest)) = chain.split_first() else {
-        return accept(current);
+        return if accept(current) { Tri::Yes } else { Tri::No };
     };
-    leftward_candidates(ctx, current, *combinator, stop)
-        .into_iter()
-        .any(|candidate| {
-            match_compound(compound, candidate, ctx).matched && chain_reaches(rest, candidate, ctx, stop, accept)
-        })
+    let mut state = Tri::No;
+    for candidate in leftward_candidates(ctx, current, *combinator, stop) {
+        let compound_state = tri_of(&match_compound(compound, candidate, ctx));
+        if compound_state == Tri::No {
+            continue;
+        }
+        match tri_and(compound_state, chain_reaches(rest, candidate, ctx, stop, accept)) {
+            Tri::Yes => return Tri::Yes,
+            Tri::Unknown => state = Tri::Unknown,
+            Tri::No => {}
+        }
+    }
+    state
 }
 
 /// The elements a compound to the left of `from` can be, by the combinator between them, nearest
@@ -2020,6 +2022,77 @@ mod tests {
 
     fn state_of(selector: &str, arena: &DomArena, id: NodeId) -> MatchState {
         match_state(&parser::parse(selector).unwrap(), arena, id, None, None, None)
+    }
+
+    /// A fragment parsed by the HTML parser, with every `data-k` made a value known only when it is rendered.
+    fn html_with_dynamic_k(html: &str) -> DomArena {
+        let parser_arena = markuplint_html_parser::parse_fragment(html);
+        let mut arena = markuplint_dom::html_builder::build_from_html_arena(html, &parser_arena, true);
+        let ids: Vec<NodeId> = arena.elements().map(|(id, _)| id).collect();
+        for id in ids {
+            for attr in &mut arena.element_mut(id).unwrap().attributes {
+                if let MLASTAttr::HTMLAttr(attr) = attr
+                    && attr.node_name == "data-k"
+                {
+                    attr.is_dynamic_value = Some(true);
+                }
+            }
+        }
+        arena
+    }
+
+    fn element_named(arena: &DomArena, name: &str) -> NodeId {
+        arena
+            .elements()
+            .find(|(_, el)| el.base.node_name.eq_ignore_ascii_case(name))
+            .map(|(id, _)| id)
+            .unwrap()
+    }
+
+    /// TS `#matchCombinator`: a descendant combinator tries every ancestor with the compounds to the left of it, so
+    /// the nearest ancestor that matches its compound does not decide alone.
+    #[test]
+    fn v6_combinator_backtracks_over_every_ancestor() {
+        let arena = html_with_dynamic_k("<a><b><i><b><code></code></b></i></b></a>");
+        let code = element_named(&arena, "code");
+        assert_eq!(state_of("a > b code", &arena, code), MatchState::Matched([0, 0, 3]));
+        assert_eq!(state_of("i ~ b code", &arena, code), MatchState::Unmatched);
+        let arena = html_with_dynamic_k("<p></p><i></i><b></b><s></s><code></code>");
+        let code = element_named(&arena, "code");
+        assert_eq!(state_of("p + i ~ code", &arena, code), MatchState::Matched([0, 0, 3]));
+    }
+
+    /// TS `#matchCombinator`: when no ancestor matches, one that the markup does not decide and whose own left side
+    /// may match makes the selector not decided, even when a nearer undecided ancestor fails on its left side.
+    #[test]
+    fn v6_combinator_undecided_over_every_ancestor() {
+        let arena = html_with_dynamic_k(r#"<section><div data-k="a"><p data-k="b"><span></span></p></div></section>"#);
+        let span = element_named(&arena, "span");
+        assert_eq!(
+            state_of(r#"section > [data-k="v"] span"#, &arena, span),
+            MatchState::Unknown([0, 1, 2])
+        );
+        assert_eq!(
+            state_of(r#"article > [data-k="v"] span"#, &arena, span),
+            MatchState::Unmatched
+        );
+    }
+
+    /// TS `:has()`: a relative selector with a combinator after its subject is not decided when the markup does not
+    /// decide a compound of it.
+    #[test]
+    fn v6_has_with_combinator_undecided() {
+        let arena = html_with_dynamic_k(r#"<div><p data-k="a"><span></span></p></div>"#);
+        let div = element_named(&arena, "div");
+        assert_eq!(
+            state_of(r#"div:has([data-k="v"] > span)"#, &arena, div),
+            MatchState::Unknown([0, 1, 2])
+        );
+        assert_eq!(
+            state_of(r#"div:has([data-k] > span)"#, &arena, div),
+            MatchState::Matched([0, 1, 2])
+        );
+        assert_eq!(state_of(r#"div:has(i > span)"#, &arena, div), MatchState::Unmatched);
     }
 
     /// TS: a condition on the value of an attribute that is known only when it is rendered is not decided, a

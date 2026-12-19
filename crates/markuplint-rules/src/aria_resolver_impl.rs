@@ -26,6 +26,10 @@ impl AriaResolver for SpecAriaResolver<'_> {
     fn may_have_accessible_name(&self, arena: &DomArena, node_id: NodeId, version: ARIAVersion) -> bool {
         accname::may_have_accessible_name(self.spec, arena, node_id, version)
     }
+
+    fn has_unknown_aria_condition(&self, arena: &DomArena, node_id: NodeId) -> bool {
+        crate::aria::conditions::has_unknown_aria_condition(self.spec, arena, node_id)
+    }
 }
 
 #[cfg(test)]

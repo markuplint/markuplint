@@ -717,6 +717,48 @@ mod unknown_tests {
         serde_json::json!({ "isDynamicValue": true, "isAbsent": true })
     }
 
+    /// The state of `:role(button)` on the first element of the arena.
+    fn role_state(arena: &DomArena) -> markuplint_selector::matcher::MatchState {
+        let spec = crate::test_util::spec();
+        let resolver = crate::aria_resolver_impl::SpecAriaResolver { spec: &spec };
+        let (id, _) = arena.elements().next().unwrap();
+        let selector = markuplint_selector::parser::parse(":role(button)").unwrap();
+        markuplint_selector::matcher::match_state(&selector, arena, id, None, Some(&spec), Some(&resolver))
+    }
+
+    /// TS `ariaRolePseudoClass`: `:role()` is not decided for a role that code gives or may set, nor for an implicit
+    /// role that depends on an attribute that the markup does not decide; it is for a role that the markup tells.
+    #[test]
+    fn v6_role_pseudo_class_unknown() {
+        use markuplint_selector::matcher::MatchState;
+        let code = serde_json::json!({ "isDynamicValue": true });
+        assert_eq!(
+            role_state(&div_of(&[Attr::Html("role", "props.role", code.clone())])),
+            MatchState::Unknown([0, 1, 0])
+        );
+        assert_eq!(role_state(&div_of(&[Attr::Spread])), MatchState::Unknown([0, 1, 0]));
+        assert_eq!(
+            role_state(&div_of(&[Attr::Html("role", "button", none()), Attr::Spread])),
+            MatchState::Unknown([0, 1, 0])
+        );
+        assert_eq!(
+            role_state(&div_of(&[Attr::Spread, Attr::Html("role", "button", none())])),
+            MatchState::Matched([0, 1, 0])
+        );
+        assert_eq!(role_state(&div_of(&[])), MatchState::Unmatched);
+        let input = |value: &str, resolved: serde_json::Value| {
+            markuplint_dom::builder::build_from_json(&crate::test_util::mlast_element(
+                "input",
+                &[("type", value, resolved)],
+                &serde_json::json!({}),
+            ))
+            .unwrap()
+        };
+        assert_eq!(role_state(&input("t", code)), MatchState::Unknown([0, 1, 0]));
+        assert_eq!(role_state(&input("button", none())), MatchState::Matched([0, 1, 0]));
+        assert_eq!(role_state(&input("text", none())), MatchState::Unmatched);
+    }
+
     /// TS `isRoleUnknown` is true for a role that code gives, and for a spread attribute without a role.
     #[test]
     fn is_role_unknown_for_code_and_for_a_spread_without_a_role() {

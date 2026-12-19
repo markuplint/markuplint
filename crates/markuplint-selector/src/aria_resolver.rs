@@ -22,4 +22,10 @@ pub trait AriaResolver {
     fn may_have_accessible_name(&self, _arena: &DomArena, _node_id: NodeId, _version: ARIAVersion) -> bool {
         false
     }
+
+    /// TS `hasUnknownARIACondition`, asked by `:role()` for an element that has no `role` attribute: the implicit role
+    /// depends on a condition on an attribute that the markup does not decide (`input[type={t}]`). `false` by default.
+    fn has_unknown_aria_condition(&self, _arena: &DomArena, _node_id: NodeId) -> bool {
+        false
+    }
 }
