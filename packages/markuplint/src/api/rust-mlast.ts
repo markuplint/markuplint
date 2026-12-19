@@ -156,6 +156,8 @@ export function mlastForRust(ast: MLASTDocument, { spec, parser, renderings }: M
 			isExpressionValue: rendering ? rendering.isExpressionValue || undefined : isDynamicValue,
 			isAbsent: rendering?.isAbsent || undefined,
 			...(rendering?.notDeciding && { notDeciding: true }),
+			// The rendered value is `MLAttr#value`, whose character references the language decoded already
+			...(rendering && !rendering.isDynamicValue && { valueDecoded: true }),
 			literalExpression: rendering?.literalExpression,
 			...(rendering &&
 				rendering.value !== written &&
