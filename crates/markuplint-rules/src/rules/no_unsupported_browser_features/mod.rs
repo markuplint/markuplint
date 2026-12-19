@@ -22,11 +22,12 @@ use std::collections::HashMap;
 
 use markuplint_core::mlast::{ElementType, MLASTAttr, NamespaceURI};
 use markuplint_dom::arena::DomArena;
-use markuplint_dom::helpers::{attr_name, is_named_by, key_of, name_key};
+use markuplint_dom::helpers::{attr_name, key_of, name_key};
 use markuplint_types::spec::types::MLMLSpec;
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::feature_check::IgnoreFeatures;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::{Severity, Violation};
 
@@ -246,39 +247,6 @@ fn format_message(
     ))
 }
 
-/// The parts of the keys of `ignoreFeatures` (TS `parseIgnoreFeatures`): the element keys, and the
-/// element part and the attribute part of the attribute keys.
-struct IgnoreFeatures<'a> {
-    elements: Vec<&'a str>,
-    attrs: Vec<(&'a str, &'a str)>,
-}
-
-impl<'a> IgnoreFeatures<'a> {
-    fn parse(option: &'a Value) -> Self {
-        let mut elements = Vec::new();
-        let mut attrs = Vec::new();
-        for feature in option.as_array().into_iter().flatten().filter_map(Value::as_str) {
-            match feature.find('[') {
-                Some(open) if feature.ends_with(']') => {
-                    attrs.push((&feature[..open], &feature[open + 1..feature.len() - 1]));
-                }
-                _ => elements.push(feature),
-            }
-        }
-        Self { elements, attrs }
-    }
-}
-
-/// The element part of a key names `el_name`, compared as the document compares tag names
-/// (TS `createIgnoreFeaturesLookup`).
-fn element_part_matches(part: &str, el_name: &str, tag_name_case_sensitive: bool) -> bool {
-    if tag_name_case_sensitive {
-        part == el_name
-    } else {
-        part.eq_ignore_ascii_case(el_name)
-    }
-}
-
 pub struct NoUnsupportedBrowserFeatures;
 
 impl Rule for NoUnsupportedBrowserFeatures {
@@ -299,6 +267,9 @@ impl Rule for NoUnsupportedBrowserFeatures {
         if support.targets.is_empty() {
             return Vec::new();
         }
+        // TS `createIgnoreFeaturesLookup` reads the keys of the rule before the walk: one that names
+        // no feature fails the file even where no element is checked
+        let _ = IgnoreFeatures::parse(config.global().options.get("ignoreFeatures").unwrap_or(&Value::Null));
         let tag_name_case_sensitive = arena.settings().tag_name_case_sensitive;
         let mut violations = Vec::new();
         for (node_id, el) in arena.elements() {
@@ -323,10 +294,7 @@ impl Rule for NoUnsupportedBrowserFeatures {
             let ignore = IgnoreFeatures::parse(rule_config.options.get("ignoreFeatures").unwrap_or(&empty));
             let element = support.elements.get(&el_name);
 
-            let element_ignored = ignore
-                .elements
-                .iter()
-                .any(|part| element_part_matches(part, &el_name, tag_name_case_sensitive));
+            let element_ignored = ignore.element_ignored(&el_name, tag_name_case_sensitive);
             if !element_ignored {
                 let unsupported = check_all(element.and_then(|e| e.compat.as_ref()), &support.targets);
                 if !unsupported.is_empty() {
@@ -360,10 +328,7 @@ impl Rule for NoUnsupportedBrowserFeatures {
                 if html_attr.is_directive == Some(true) {
                     continue;
                 }
-                let attr_ignored = ignore.attrs.iter().any(|(part, name)| {
-                    element_part_matches(part, &el_name, tag_name_case_sensitive) && is_named_by(el, html_attr, name)
-                });
-                if attr_ignored {
+                if ignore.attr_ignored(el, html_attr, &el_name, tag_name_case_sensitive) {
                     continue;
                 }
                 let unsupported = check_all(find_attr_support(element, el, html_attr), &support.targets);

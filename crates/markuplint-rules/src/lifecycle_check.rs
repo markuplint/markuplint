@@ -46,7 +46,8 @@ impl Lifecycle {
 /// value of the attribute or on another attribute.
 ///
 /// The message names the attribute as written for `deprecated` (TS `attr.name`) and as the spec
-/// spells it for `obsolete` (TS `attrSpec.name`).
+/// spells it for `obsolete` (TS `attrSpec.name`), unless the spec is a family of names (`old-*`), whose
+/// key is no name: then as written (TS `nameOf` of `no-obsolete-attr`).
 pub(crate) fn verify_attr_lifecycle(
     rule_id: &str,
     lifecycle: Lifecycle,
@@ -92,8 +93,10 @@ pub(crate) fn verify_attr_lifecycle(
                 continue;
             }
             let name = match lifecycle {
-                Lifecycle::Obsolete => attr_spec.name.as_deref().unwrap_or_default(),
-                Lifecycle::Deprecated => attr_name(html_attr),
+                Lifecycle::Obsolete if crate::attr_name_key::name_pattern_of(attr_spec).is_none() => {
+                    attr_spec.name.as_deref().unwrap_or_default()
+                }
+                Lifecycle::Obsolete | Lifecycle::Deprecated => attr_name(html_attr),
             };
             violations.push(Violation {
                 spec_conformance: None,

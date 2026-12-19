@@ -489,3 +489,24 @@ fn v6_no_unsupported_browser_features_007() {
     let found = check_support(Some(&removed), &chrome).expect("removed");
     assert_eq!((found.added_version, found.removed_version), (None, Some("40")));
 }
+
+/// TS: `[no-unsupported-browser-features-022]` an ignoreFeatures key that is not a feature name is
+/// an error, not a key that matches nothing
+#[test]
+fn no_unsupported_browser_features_022() {
+    const _ID: &str = "no-unsupported-browser-features-022";
+    for key in ["dialog[open=x]", ".dialog"] {
+        let config: LintConfig = serde_json::from_value(config(
+            &[ie11()],
+            options(serde_json::json!({ "ignoreFeatures": [key] })),
+        ))
+        .unwrap();
+        let error = lint(&html_arena("<dialog></dialog>"), &spec(), &config).fatal_error();
+        assert!(
+            error
+                .as_deref()
+                .is_some_and(|e| e.contains(&format!(r#""{key}" of "ignoreFeatures" is not a feature"#))),
+            "{key}: {error:?}"
+        );
+    }
+}

@@ -259,3 +259,98 @@ fn v6_no_experimental_features_007() {
         []
     );
 }
+
+/// The error of the file that a rule fails it with, if any.
+fn fatal_error(html: &str, rule: serde_json::Value) -> Option<String> {
+    let config: LintConfig =
+        serde_json::from_value(serde_json::json!({ "rules": { "no-experimental-features": rule } })).unwrap();
+    lint(&html_arena(html), &spec(), &config).fatal_error()
+}
+
+/// TS: `[no-experimental-features-022]` an ignoreFeatures key that is not a feature name is an
+/// error, not a key that matches nothing
+#[test]
+fn no_experimental_features_022() {
+    const _ID: &str = "no-experimental-features-022";
+    for key in ["div[virtualkeyboardpolicy=manual]", "div span"] {
+        let error = fatal_error(
+            r#"<div virtualkeyboardpolicy="manual"></div>"#,
+            serde_json::json!({ "options": { "ignoreFeatures": [key] } }),
+        );
+        assert!(
+            error
+                .as_deref()
+                .is_some_and(|e| e.contains(&format!(r#""{key}" of "ignoreFeatures" is not a feature"#))),
+            "{key}: {error:?}"
+        );
+    }
+}
+
+/// The keys that [`crate::feature_check`] takes, after TS `IGNORE_FEATURE_PATTERN`. Expected values
+/// from the TS pattern on the same keys.
+#[test]
+fn v6_no_experimental_features_ignore_key_001() {
+    for key in [
+        "dialog",
+        "input[list]",
+        "svg[xml:lang]",
+        "p[msg-*]",
+        "a[interestfor]",
+        "A-1[x]",
+        "p[msg-*x]",
+        "p[a\u{85}]",
+    ] {
+        assert_eq!(
+            fatal_error(
+                "<div></div>",
+                serde_json::json!({ "options": { "ignoreFeatures": [key] } })
+            ),
+            None,
+            "{key}"
+        );
+    }
+    for key in [
+        "",
+        "1a",
+        "p[Msg-*]",
+        "p[-*]",
+        "p[a-*-*]",
+        "p[a b]",
+        "p[]",
+        "p[x]]",
+        "p[x",
+        "p[a=b]",
+        "p[\u{A0}]",
+        "p[\u{FEFF}]",
+    ] {
+        assert!(
+            fatal_error(
+                "<div></div>",
+                serde_json::json!({ "options": { "ignoreFeatures": [key] } })
+            )
+            .is_some(),
+            "{key:?}"
+        );
+    }
+}
+
+/// TS: `[no-experimental-features-044]` a key of ignoreFeatures with a family of names ignores
+/// every member
+#[test]
+fn no_experimental_features_044() {
+    const _ID: &str = "no-experimental-features-044";
+    let mut spec = spec();
+    let family: markuplint_types::spec::types::Attribute =
+        serde_json::from_value(serde_json::json!({ "name": "foo-*", "type": "Any", "experimental": true })).unwrap();
+    let div = spec.specs.iter_mut().find(|s| s.name == "div").unwrap();
+    div.attributes.insert("foo-*".to_owned(), family);
+    let run = |ignore: serde_json::Value| {
+        let config: LintConfig = serde_json::from_value(serde_json::json!({
+            "rules": { "no-experimental-features": { "options": { "ignoreFeatures": ignore } } }
+        }))
+        .unwrap();
+        lint(&html_arena("<div foo-name foo-x></div>"), &spec, &config).violations
+    };
+    assert_experimental(&run(serde_json::json!([])), &[(1, 6, "foo-name"), (1, 15, "foo-x")]);
+    assert!(run(serde_json::json!(["div[foo-*]"])).is_empty());
+}

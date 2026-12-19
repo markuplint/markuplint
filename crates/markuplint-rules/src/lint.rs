@@ -171,10 +171,10 @@ impl LintResult {
     /// file on it, so the caller does too.
     #[must_use]
     pub fn fatal_error(&self) -> Option<String> {
-        self.diagnostics
-            .iter()
-            .find(|d| d.fatal)
-            .map(|d| format!("InvalidSelectorError: {} ({})", d.reason, d.selector))
+        self.diagnostics.iter().find(|d| d.fatal).map(|d| match &d.message {
+            Some(message) => message.clone(),
+            None => format!("InvalidSelectorError: {} ({})", d.reason, d.selector),
+        })
     }
 }
 
@@ -969,6 +969,7 @@ mod tests {
                 selector: "x-foo:not-a-supported-pseudo".to_string(),
                 reason: result.diagnostics[0].reason.clone(),
                 fatal: false,
+                message: None,
             }]
         );
         assert!(!result.diagnostics[0].reason.is_empty());

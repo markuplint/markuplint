@@ -136,7 +136,8 @@ fn unescape_source_size_auto(value: &str) -> String {
             continue;
         }
         result.push_str(&value[last..t.start]);
-        result.push_str(&format!("{:<width$}", "auto", width = raw.len()));
+        result.push_str("auto");
+        result.extend(std::iter::repeat_n(' ', raw.len().saturating_sub("auto".len())));
         last = t.end;
     }
     result.push_str(&value[last..]);

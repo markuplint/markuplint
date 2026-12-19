@@ -36,6 +36,11 @@ pub struct Diagnostic {
     /// fails as well ([`crate::lint::LintResult::fatal_error`]).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub fatal: bool,
+    /// The message of an error that a rule throws for an option that is not a selector (TS throws
+    /// a plain `Error`, which `MLEngine` reports as the error of the file): what
+    /// [`crate::lint::LintResult::fatal_error`] says in place of an `InvalidSelectorError`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
 }
 
 thread_local! {
@@ -94,10 +99,17 @@ pub(crate) fn in_rule<T>(rule_id: &str, f: impl FnOnce() -> T) -> T {
 /// Reports a selector the parser rejected. The same selector from the same origin in
 /// the same rule is reported once, however many elements it was tried against.
 pub(crate) fn report_unreadable_selector(origin: &str, selector: &str, reason: &str) {
-    report(origin, selector, reason, false);
+    report(origin, selector, reason, false, None);
 }
 
-fn report(origin: &str, selector: &str, reason: &str, fatal: bool) {
+/// Reports an option of a rule that the TS rule throws on (a plain `Error`): it fails the whole
+/// file with `message`, as [`Diagnostic::fatal`]. `origin` and `value` say which option it is, so
+/// the same one is reported once.
+pub(crate) fn report_option_error(origin: &str, value: &str, message: &str) {
+    report(origin, value, message, true, Some(message.to_owned()));
+}
+
+fn report(origin: &str, selector: &str, reason: &str, fatal: bool, message: Option<String>) {
     SINK.with(|s| {
         let mut sink = s.borrow_mut();
         let Some(items) = sink.as_mut() else {
@@ -115,6 +127,7 @@ fn report(origin: &str, selector: &str, reason: &str, fatal: bool) {
                     selector: selector.to_string(),
                     reason: reason.to_string(),
                     fatal,
+                    message,
                 });
             }
         });
@@ -170,7 +183,7 @@ pub(crate) fn parse_option_selector(
     match checked {
         Ok(list) => Some(list),
         Err(reason) => {
-            report(origin, selector, &reason, true);
+            report(origin, selector, &reason, true, None);
             None
         }
     }

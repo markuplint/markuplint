@@ -145,3 +145,52 @@ fn v6_no_nonstandard_features_004() {
     );
     assert!(run_rule("<canvas moz-opaque></canvas>", serde_json::json!(false)).is_empty());
 }
+
+/// TS: `[no-nonstandard-features-028]` an ignoreFeatures key that is not a feature name is an
+/// error, not a key that matches nothing
+#[test]
+fn no_nonstandard_features_028() {
+    const _ID: &str = "no-nonstandard-features-028";
+    for key in ["canvas[moz-opaque=x]", ".canvas"] {
+        let config: LintConfig = serde_json::from_value(serde_json::json!({
+            "rules": { "no-nonstandard-features": { "options": { "ignoreFeatures": [key] } } }
+        }))
+        .unwrap();
+        let error = lint(&html_arena("<canvas moz-opaque></canvas>"), &spec(), &config).fatal_error();
+        assert!(
+            error
+                .as_deref()
+                .is_some_and(|e| e.contains(&format!(r#""{key}" of "ignoreFeatures" is not a feature"#))),
+            "{key}: {error:?}"
+        );
+    }
+}
+
+/// TS: `[no-nonstandard-features-037]` a member of a non-standard family of names is reported by its
+/// written name, and a key of ignoreFeatures with the family ignores every member (the `ns-*` of the
+/// `name-pattern-fixture.mjs` of the TS rules)
+#[test]
+fn no_nonstandard_features_037() {
+    const _ID: &str = "no-nonstandard-features-037";
+    let mut spec = spec();
+    let family: markuplint_types::spec::types::Attribute =
+        serde_json::from_value(serde_json::json!({ "name": "ns-*", "type": "Any", "nonStandard": true })).unwrap();
+    let div = spec.specs.iter_mut().find(|s| s.name == "div").unwrap();
+    div.attributes.insert("ns-*".to_owned(), family);
+    let run = |html: &str, rule: serde_json::Value| {
+        let config: LintConfig =
+            serde_json::from_value(serde_json::json!({ "rules": { "no-nonstandard-features": rule } })).unwrap();
+        lint(&html_arena(html), &spec, &config).violations
+    };
+    assert_nonstandard(
+        &run("<div ns-name></div>", serde_json::json!(true)),
+        &[(1, 6, "ns-name")],
+    );
+    assert!(
+        run(
+            "<div ns-name ns-x></div>",
+            serde_json::json!({ "options": { "ignoreFeatures": ["div[ns-*]"] } })
+        )
+        .is_empty()
+    );
+}

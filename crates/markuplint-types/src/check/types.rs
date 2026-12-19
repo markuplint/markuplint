@@ -308,7 +308,7 @@ fn parse_object_type(obj: &serde_json::Map<String, serde_json::Value>) -> Option
             conflicts: obj
                 .get("conflicts")
                 .and_then(serde_json::Value::as_array)
-                .map(|entries| {
+                .map_or_else(Vec::new, |entries| {
                     entries
                         .iter()
                         .filter_map(|entry| {
@@ -323,8 +323,7 @@ fn parse_object_type(obj: &serde_json::Map<String, serde_json::Value>) -> Option
                             })
                         })
                         .collect()
-                })
-                .unwrap_or_default(),
+                }),
             case_insensitive: flag("caseInsensitive").unwrap_or(true),
             number,
         }));

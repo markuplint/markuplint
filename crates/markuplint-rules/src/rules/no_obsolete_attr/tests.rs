@@ -97,3 +97,26 @@ fn v6_no_obsolete_attr_001() {
     assert_eq!(violations[0].raw, "CHARSET");
     assert_eq!(violations[0].message, "The \"charset\" attribute is obsolete");
 }
+
+/// TS: `[no-obsolete-attr-026]` a member of an obsolete family of names is reported by its written
+/// name (the `old-*` of the `name-pattern-fixture.mjs` of the TS rules)
+#[test]
+fn no_obsolete_attr_026() {
+    const _ID: &str = "no-obsolete-attr-026";
+    let mut spec = spec();
+    let family: markuplint_types::spec::types::Attribute =
+        serde_json::from_value(serde_json::json!({ "name": "old-*", "type": "Any", "obsolete": true })).unwrap();
+    let div = spec.specs.iter_mut().find(|s| s.name == "div").unwrap();
+    div.attributes.insert("old-*".to_owned(), family);
+    let config: LintConfig =
+        serde_json::from_value(serde_json::json!({ "rules": { "no-obsolete-attr": true } })).unwrap();
+    let violations = lint(&html_arena("<div old-x></div>"), &spec, &config).violations;
+    let brief: Vec<_> = violations
+        .iter()
+        .map(|v| (v.severity, v.line, v.col, v.raw.as_str(), v.message.as_str()))
+        .collect();
+    assert_eq!(
+        brief,
+        [(Severity::Error, 1, 6, "old-x", "The \"old-x\" attribute is obsolete")]
+    );
+}

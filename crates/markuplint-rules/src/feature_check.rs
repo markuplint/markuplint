@@ -8,19 +8,20 @@
 //! `getAttrSpecs`), looked up by the name the DOM gives the attribute (TS `findAttrSpec`),
 //! carries it.
 //!
-//! `ignoreFeatures` holds element names and `element[attribute]` keys (TS
-//! `createIgnoreFeaturesLookup`). The element part is compared as the document compares tag names
-//! (`tagNameCaseSensitive`), and the attribute part by the attribute that is checked
-//! (`MLAttr#isNamedBy`). The option of an element replaces that of the rule for it.
+//! `ignoreFeatures` holds element names, `element[attribute]` keys and `element[prefix-*]` keys of a
+//! family of names (TS `createIgnoreFeaturesLookup`). The element part is compared as the document
+//! compares tag names (`tagNameCaseSensitive`), and the attribute part by the attribute that is
+//! checked (`MLAttr#isNamedBy`). The option of an element replaces that of the rule for it.
 
 use markuplint_core::i18n::Primitive as Kw;
-use markuplint_core::mlast::{ElementType, MLASTAttr, NamespaceURI};
+use markuplint_core::mlast::{ElementType, MLASTAttr, MLASTHTMLAttr, NamespaceURI};
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::helpers::{attr_name, is_named_by};
+use markuplint_dom::node::ElementData;
 use markuplint_types::spec::types::{ElementSpec, MLMLSpec};
 use serde_json::Value;
 
-use crate::attr_name_key::{attr_specs_of, find_attr_spec};
+use crate::attr_name_key::{attr_specs_of, find_attr_spec, matches_name_pattern};
 use crate::rule::RuleConfigSet;
 use crate::violation::Violation;
 
@@ -48,17 +49,32 @@ impl Flag {
 }
 
 /// The parts of the keys of `ignoreFeatures` (TS `parseIgnoreFeatures`): the element keys, and the
-/// element part and the attribute part of the attribute keys.
-struct IgnoreFeatures<'a> {
+/// element part and the attribute part of the attribute keys. Shared by the three rules that take
+/// the option (`no-unsupported-browser-features` too).
+pub(crate) struct IgnoreFeatures<'a> {
     elements: Vec<&'a str>,
     attrs: Vec<(&'a str, &'a str)>,
 }
 
 impl<'a> IgnoreFeatures<'a> {
-    fn parse(option: &'a Value) -> Self {
+    /// A key that names no feature ([`is_ignore_feature_key`]) is an error of the file, as TS
+    /// throws on it: it is reported ([`crate::diagnostic::report_option_error`]) and left out.
+    pub(crate) fn parse(option: &'a Value) -> Self {
         let mut elements = Vec::new();
         let mut attrs = Vec::new();
         for feature in option.as_array().into_iter().flatten().filter_map(Value::as_str) {
+            if !is_ignore_feature_key(feature) {
+                crate::diagnostic::report_option_error(
+                    "ignoreFeatures",
+                    feature,
+                    &format!(
+                        "\"{feature}\" of \"ignoreFeatures\" is not a feature: write the name of an element (\"dialog\"), \
+                         an attribute of an element (\"input[list]\") or a family of attribute names of an element \
+                         (\"p[msg-*]\"). It is not a selector"
+                    ),
+                );
+                continue;
+            }
             match feature.find('[') {
                 Some(open) if feature.ends_with(']') => {
                     attrs.push((&feature[..open], &feature[open + 1..feature.len() - 1]));
@@ -68,6 +84,70 @@ impl<'a> IgnoreFeatures<'a> {
         }
         Self { elements, attrs }
     }
+
+    /// Whether a key names the element `el_name` (TS `isElementIgnored`). An element key does not
+    /// ignore the attributes of the element.
+    pub(crate) fn element_ignored(&self, el_name: &str, tag_name_case_sensitive: bool) -> bool {
+        self.elements
+            .iter()
+            .any(|part| element_part_matches(part, el_name, tag_name_case_sensitive))
+    }
+
+    /// Whether a key names `attr` of `el` (TS `isAttrIgnored`): the attribute part is compared by the
+    /// attribute (`MLAttr#isNamedBy`), and a family of names (`p[msg-*]`) by its members.
+    pub(crate) fn attr_ignored(
+        &self,
+        el: &ElementData,
+        attr: &MLASTHTMLAttr,
+        el_name: &str,
+        tag_name_case_sensitive: bool,
+    ) -> bool {
+        self.attrs.iter().any(|(element, name)| {
+            element_part_matches(element, el_name, tag_name_case_sensitive)
+                && match name.strip_suffix('*').filter(|prefix| prefix.ends_with('-')) {
+                    Some(prefix) => matches_name_pattern(el, attr, prefix),
+                    None => is_named_by(el, attr, name),
+                }
+        })
+    }
+}
+
+/// TS `IGNORE_FEATURE_PATTERN`: the local name of an element (`dialog`), an attribute of an element
+/// (`input[list]`, `svg[xml:lang]`), or a family of attribute names of an element (`p[msg-*]`). A key
+/// names a feature, not a node, so one that looks like a selector (`input[type=text]`, `.foo`,
+/// `a b`) names no feature.
+///
+/// ```text
+/// ^[A-Za-z][A-Za-z0-9-]*(?:\[(?:[a-z][a-z0-9-]*-\*|(?![^\]]*-\*\])[^\s"'>/=[\]]+)\])?$
+/// ```
+///
+/// @see <https://github.com/markuplint/markuplint/issues/4706>
+fn is_ignore_feature_key(key: &str) -> bool {
+    let (element, attr) = match key.find('[') {
+        Some(open) => (&key[..open], Some(&key[open + 1..])),
+        None => (key, None),
+    };
+    let mut chars = element.chars();
+    if !chars.next().is_some_and(|c| c.is_ascii_alphabetic()) || !chars.all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return false;
+    }
+    let Some(attr) = attr else {
+        return true;
+    };
+    let Some(inner) = attr.strip_suffix(']') else {
+        return false;
+    };
+    if let Some(prefix) = inner.strip_suffix("-*") {
+        // A family: a lowercase prefix that ends with `-`
+        let mut chars = prefix.chars();
+        return chars.next().is_some_and(|c| c.is_ascii_lowercase())
+            && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    }
+    // A name: no white space of JavaScript's `\s`, quote, `>`, `/`, `=` or bracket
+    !inner.is_empty()
+        && !inner
+            .chars()
+            .any(|c| matches!(c, '"' | '\'' | '>' | '/' | '=' | '[' | ']') || crate::js::is_js_whitespace(c))
 }
 
 /// The element part of a key names `el_name`, compared as the document compares tag names.
@@ -98,6 +178,9 @@ pub(crate) fn check_features(
             ],
         ))
     };
+    // TS `createIgnoreFeaturesLookup` reads the keys of the rule before the walk: one that names no
+    // feature fails the file even where no element is checked
+    let _ = IgnoreFeatures::parse(config.global().options.get("ignoreFeatures").unwrap_or(&Value::Null));
     let mut violations = Vec::new();
     for (node_id, el) in arena.elements() {
         let rule_config = config.get(node_id);
@@ -126,10 +209,7 @@ pub(crate) fn check_features(
         };
         let el_spec = spec.specs.iter().find(|s| s.name == spec_name);
 
-        let element_ignored = ignore
-            .elements
-            .iter()
-            .any(|part| element_part_matches(part, &el_name, tag_name_case_sensitive));
+        let element_ignored = ignore.element_ignored(&el_name, tag_name_case_sensitive);
         if !element_ignored
             && let Some(el_spec) = el_spec
             && flag.of_element(el_spec)
@@ -163,10 +243,7 @@ pub(crate) fn check_features(
             if html_attr.is_directive == Some(true) {
                 continue;
             }
-            let attr_ignored = ignore.attrs.iter().any(|(element, name)| {
-                element_part_matches(element, &el_name, tag_name_case_sensitive) && is_named_by(el, html_attr, name)
-            });
-            if attr_ignored {
+            if ignore.attr_ignored(el, html_attr, &el_name, tag_name_case_sensitive) {
                 continue;
             }
             let Some(attr_spec) = find_attr_spec(&attr_specs, el, html_attr) else {

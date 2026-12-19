@@ -458,10 +458,10 @@ impl Parser<'_> {
 ///
 /// # Errors
 ///
-/// The unmatched result of the first failure.
+/// The unmatched result of the first failure (boxed, as it is large beside the list).
 ///
 /// @see <https://www.rfc-editor.org/rfc/rfc9651#name-parsing-structured-fields>
-pub fn parse_structured_field_list(value: &str) -> Result<Vec<ListMember>, CheckResult> {
+pub fn parse_structured_field_list(value: &str) -> Result<Vec<ListMember>, Box<CheckResult>> {
     let mut p = Parser {
         value,
         bytes: value.as_bytes(),
@@ -469,7 +469,7 @@ pub fn parse_structured_field_list(value: &str) -> Result<Vec<ListMember>, Check
         pos: 0,
         failure: None,
     };
-    let failed = |p: Parser<'_>| Err(p.failure.unwrap_or_else(crate::check::types::matched));
+    let failed = |p: Parser<'_>| Err(Box::new(p.failure.unwrap_or_else(crate::check::types::matched)));
 
     if let Some(index) = value.find(|c: char| !c.is_ascii()) {
         p.pos = index;

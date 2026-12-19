@@ -1,27 +1,29 @@
-//! JavaScript built-ins whose exact behavior TS rules depend on: `String.prototype.trim`,
+//! JavaScript built-ins whose exact behavior TS rules depend on: the white space of
+//! `String.prototype.trim` and `\s`,
 //! `JSON.parse` (with the property order of the objects it creates), and
 //! `Number.prototype.toLocaleString('en')` of an index.
 
-/// `String.prototype.trim`: strips the ECMAScript `WhiteSpace` and `LineTerminator`
-/// code points. Unlike [`str::trim`], that includes U+FEFF and excludes U+0085.
+/// The ECMAScript `WhiteSpace` and `LineTerminator` code points: what `String.prototype.trim` strips
+/// and what `\s` of a regular expression matches. Unlike [`char::is_whitespace`], that includes
+/// U+FEFF and excludes U+0085.
+///
+/// @see <https://tc39.es/ecma262/#sec-white-space>
 #[must_use]
-pub fn trim(s: &str) -> &str {
-    s.trim_matches(|c: char| {
-        matches!(
-            c,
-            '\u{9}'..='\u{D}'
-                | ' '
-                | '\u{A0}'
-                | '\u{1680}'
-                | '\u{2000}'..='\u{200A}'
-                | '\u{2028}'
-                | '\u{2029}'
-                | '\u{202F}'
-                | '\u{205F}'
-                | '\u{3000}'
-                | '\u{FEFF}'
-        )
-    })
+pub fn is_js_whitespace(c: char) -> bool {
+    matches!(
+        c,
+        '\u{9}'..='\u{D}'
+            | ' '
+            | '\u{A0}'
+            | '\u{1680}'
+            | '\u{2000}'..='\u{200A}'
+            | '\u{2028}'
+            | '\u{2029}'
+            | '\u{202F}'
+            | '\u{205F}'
+            | '\u{3000}'
+            | '\u{FEFF}'
+    )
 }
 
 /// `Number.prototype.toLocaleString('en')` of a non-negative integer: groups of three
@@ -380,9 +382,10 @@ mod tests {
         assert!(json_parse(&ok).is_some());
     }
 
-    /// Expected values from `String.prototype.trim` in Node.js.
+    /// Expected values from `String.prototype.trim` in Node.js, which strips [`is_js_whitespace`].
     #[test]
     fn v6_js_trim_001() {
+        let trim = |s: &'static str| s.trim_matches(is_js_whitespace);
         assert_eq!(
             trim("\u{FEFF}\u{A0}\t\n\u{B}\u{C}\r \u{3000}a b\u{2028}\u{2029}"),
             "a b"

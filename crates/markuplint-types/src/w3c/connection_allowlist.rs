@@ -17,18 +17,18 @@ const CONNECTION_ALLOWLIST_MAX_LENGTH: usize = 4096;
 /// The Parameters that a browser reads, each only when its value is a Token.
 const TOKEN_PARAMETERS: &[&str] = &["report-to", "redirects", "webrtc"];
 
-fn expects(value: &str) -> Option<Vec<Expect>> {
-    Some(vec![Expect {
+fn expects(value: &str) -> Vec<Expect> {
+    vec![Expect {
         type_: ExpectType::Common,
         value: value.to_owned(),
-    }])
+    }]
 }
 
 fn unexpected(token: &Token, expected: &str) -> CheckResult {
     token.unmatched_result(
         Some(Reason::UnexpectedToken),
         UnmatchedOpts {
-            expects: expects(expected),
+            expects: Some(expects(expected)),
             ..Default::default()
         },
     )
@@ -77,7 +77,9 @@ pub fn check_connection_allowlist(value: &str) -> CheckResult {
         return whole().unmatched_result(
             Some(Reason::OutOfRange),
             UnmatchedOpts {
-                expects: expects(&format!("{CONNECTION_ALLOWLIST_MAX_LENGTH} or fewer characters")),
+                expects: Some(expects(&format!(
+                    "{CONNECTION_ALLOWLIST_MAX_LENGTH} or fewer characters"
+                ))),
                 ..Default::default()
             },
         );
@@ -85,14 +87,14 @@ pub fn check_connection_allowlist(value: &str) -> CheckResult {
 
     let members = match parse_structured_field_list(value) {
         Ok(members) => members,
-        Err(unmatched) => return unmatched,
+        Err(unmatched) => return *unmatched,
     };
 
     if members.is_empty() {
         return Token::new("", 0, Rc::clone(&original), &[]).unmatched_result(
             Some(Reason::MissingToken),
             UnmatchedOpts {
-                expects: expects("an inner list"),
+                expects: Some(expects("an inner list")),
                 ..Default::default()
             },
         );
