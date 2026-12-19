@@ -135,6 +135,14 @@ export type PretenderContextPretender<
 	readonly fromAsAttribute?: true;
 
 	/**
+	 * The name of the attribute written at the usage site whose value named the element: the `as` attribute of a
+	 * component that no pretender is given for, or the `elementFromAttr` of the pretender. Absent when the element
+	 * is the one that the pretender names, the attribute being not written. The attribute is what makes the
+	 * element, never an attribute of it, so `hasAttr` does not find it.
+	 */
+	readonly elementFromAttr?: string;
+
+	/**
 	 * Present only when the pretender describes what the component renders around
 	 * its children (`contents`, or exactly-one/multiple `slots` wrappers).
 	 * Absent means the children given at the usage site are the whole content of

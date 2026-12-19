@@ -1730,6 +1730,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		}
 
 		let nodeName: string;
+		let elementFromAttr: string | undefined;
 		const attributes: MLASTAttr[] = [];
 		let aria: PretenderARIA | undefined;
 		if (typeof pretenderElement === 'string') {
@@ -1744,6 +1745,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				}
 				if (written !== undefined) {
 					nodeName = written;
+					elementFromAttr = pretenderElement.elementFromAttr;
 				}
 			}
 			if (pretenderElement.inheritAttrs) {
@@ -1810,6 +1812,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			aria,
 			...(slotContent ? { slotContent } : {}),
 			...(fromAsAttribute ? { fromAsAttribute: true as const } : {}),
+			...(elementFromAttr === undefined ? {} : { elementFromAttr }),
 		};
 	}
 
