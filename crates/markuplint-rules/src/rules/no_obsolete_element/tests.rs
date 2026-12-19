@@ -111,12 +111,12 @@ fn v6_no_obsolete_element_002() {
     assert_eq!(violations[0].raw, "<FONT>");
 }
 
-/// Rust-only: `font` inside `svg` is an SVG element, which the spec does not mark
-/// obsolete. Expected values from the TS rule.
+/// Rust-only: `font` inside `svg` is the SVG `font` element, which SVG 2 removed, so the spec
+/// marks it obsolete. Expected values from the TS rule.
 #[test]
 fn v6_no_obsolete_element_003() {
     let violations = run("<svg><font></font></svg>");
-    assert_eq!(violations.len(), 0);
+    assert_eq!(violations.len(), 1);
 }
 
 /// Rust-only: a custom element is not an HTML element and, without a pretender, is not

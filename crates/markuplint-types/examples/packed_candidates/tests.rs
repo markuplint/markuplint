@@ -708,11 +708,14 @@ fn a_composition_means_what_a_hand_written_expectation_says() {
         // the `globalAttrs` and the `attributes` that the merge sets are on the elements that were merged
         assert_eq!(specs[1]["globalAttrs"], json!({}));
 
-        // `#globalAttrs`: the extension is merged into `#HTMLGlobalAttrs`, and what it has overrides the whole attribute
-        let global = &composed["def"]["#globalAttrs"]["#HTMLGlobalAttrs"];
+        // `#globalAttrs`: the extension is a category of its own (`#extends`), and `#HTMLGlobalAttrs` stays as it was
+        let global = &composed["def"]["#globalAttrs"]["#extends"];
         assert_eq!(global["id"], json!({ "type": "Any" }));
-        assert_eq!(global["lang"], json!({ "type": "Any" }));
         assert_eq!(global["x-new"], json!({ "type": "Any" }));
+        let html = &composed["def"]["#globalAttrs"]["#HTMLGlobalAttrs"];
+        assert_eq!(html["id"], json!({ "type": "DOMID" }));
+        assert_eq!(html["lang"], json!({ "type": "Any" }));
+        assert_eq!(html.get("x-new"), None);
 
         // `#aria`: a role is merged by name without regard to case, the merged one goes to the end, and a new one is added
         let roles = composed["def"]["#aria"]["1.2"]["roles"].as_array().unwrap();

@@ -945,7 +945,8 @@ fn v6_permitted_contents_027() {
     );
 }
 
-/// TS `[permitted-contents-068]`: an empty `option` without `label` is rejected.
+/// TS `[permitted-contents-068]`: an empty `option` without `label` is valid (the HTML Standard allows zero
+/// phrasing content or `div` elements).
 #[test]
 fn v6_permitted_contents_028() {
     assert_eq!(
@@ -954,7 +955,7 @@ fn v6_permitted_contents_028() {
             serde_json::json!(true),
             serde_json::json!([])
         ),
-        [v(1, 9, "<option>", r##"Require an element. (Need "#nonEmptyText")"##)]
+        []
     );
 }
 

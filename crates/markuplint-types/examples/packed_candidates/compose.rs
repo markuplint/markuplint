@@ -422,10 +422,12 @@ impl Reader<'_> {
                     .get("#globalAttrs")
                     .and_then(|global| truthy_field(global, "#extends"))
                 {
+                    // The extension stays a category of its own, which `getAttrSpecs` merges after the global
+                    // groups that an element selects, so it applies in every namespace
                     let mut global = self.entries(find(&def, "#globalAttrs"));
-                    let mut html = self.entries(find(&global, "#HTMLGlobalAttrs"));
-                    self.spread(&mut html, Some(&Tree::Json(extends.clone())));
-                    set(&mut global, "#HTMLGlobalAttrs", Tree::Object(html));
+                    let mut own = self.entries(find(&global, "#extends"));
+                    self.spread(&mut own, Some(&Tree::Json(extends.clone())));
+                    set(&mut global, "#extends", Tree::Object(own));
                     set(&mut def, "#globalAttrs", Tree::Object(global));
                 }
                 if let Some(aria) = truthy_field(extension_def, "#aria") {
