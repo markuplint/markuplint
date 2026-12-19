@@ -594,17 +594,46 @@ fn v6_no_mismatched_aspect_ratio_006() {
 
 #[test]
 fn v6_no_mismatched_aspect_ratio_007() {
-    // `parseInt("+200px")` is 200: the ratio matches, so nothing is reported.
+    // dev's `parseDimensionValue` reads a number only where an ASCII digit starts the value (after
+    // ASCII white space): a sign is none, so neither value has a number and nothing is reported.
     assert_violations(&run("<img src=\"/100x50.png\" width=\"+200px\" height=\"100\">"), &[]);
     let violations = run("<img src=\"/100x50.png\" width=\"+100px\" height=\"100\">");
+    assert_violations(&violations, &[]);
+}
+
+/// TS: `[no-mismatched-aspect-ratio-035]` the first URL of srcset is split on ASCII white space only
+#[test]
+fn no_mismatched_aspect_ratio_035() {
+    const _ID: &str = "no-mismatched-aspect-ratio-035";
     assert_violations(
-        &violations,
-        &[(
-            Severity::Error,
-            1,
-            1,
-            "The aspect ratio of the image (100:50) does not match the width/height attributes (+100px:100)",
-            "<img src=\"/100x50.png\" width=\"+100px\" height=\"100\">",
-        )],
+        &run("<picture><source srcset=\"/100x50.png\u{A0}2x\" width=\"100\" height=\"100\"></picture>"),
+        &[],
     );
+}
+
+/// TS: `[no-mismatched-aspect-ratio-036]` a width is read as the browser reads a dimension value
+#[test]
+fn no_mismatched_aspect_ratio_036() {
+    const _ID: &str = "no-mismatched-aspect-ratio-036";
+    for width in [" 100", "100px"] {
+        let html = format!("<img src=\"/50x50.png\" width=\"{width}\" height=\"50\">");
+        let message =
+            format!("The aspect ratio of the image (50:50) does not match the width/height attributes ({width}:50)");
+        assert_violations(&run(&html), &[(Severity::Error, 1, 1, &message, &html)]);
+    }
+}
+
+/// TS: `[no-mismatched-aspect-ratio-037]` U+00A0 before a width is not ASCII white space, so it has
+/// no number
+#[test]
+fn no_mismatched_aspect_ratio_037() {
+    const _ID: &str = "no-mismatched-aspect-ratio-037";
+    assert_violations(&run("<img src=\"/50x50.png\" width=\"\u{A0}100\" height=\"50\">"), &[]);
+}
+
+/// TS: `[no-mismatched-aspect-ratio-038]` a percentage is not a length, which maps to no aspect ratio
+#[test]
+fn no_mismatched_aspect_ratio_038() {
+    const _ID: &str = "no-mismatched-aspect-ratio-038";
+    assert_violations(&run("<img src=\"/50x50.png\" width=\"100%\" height=\"50\">"), &[]);
 }

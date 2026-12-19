@@ -88,10 +88,16 @@ impl Rule for NoMismatchedAspectRatio {
 
                 let width_str = attr_value(width_attr);
                 let height_str = attr_value(height_attr);
-                let (Some(attr_width), Some(attr_height)) = (parse_int(width_str), parse_int(height_str)) else {
+                // The lengths the browser maps to the aspect ratio of the image; a percentage maps to
+                // none, and that a value is not valid is `no-invalid-attr-value`'s to say
+                //
+                // @see https://html.spec.whatwg.org/multipage/rendering.html#attributes-for-embedded-content-and-images
+                let (Some((attr_width, false)), Some((attr_height, false))) =
+                    (parse_dimension_value(width_str), parse_dimension_value(height_str))
+                else {
                     return;
                 };
-                if attr_width <= 0.0 || attr_height <= 0.0 {
+                if !attr_width.is_finite() || !attr_height.is_finite() || attr_width <= 0.0 || attr_height <= 0.0 {
                     return;
                 }
 
@@ -121,24 +127,42 @@ impl Rule for NoMismatchedAspectRatio {
     }
 }
 
-/// TS `extractFirstSrcsetUrl`: the URL of the first candidate.
+/// TS `extractFirstSrcsetUrl`: the URL of the first candidate, split on ASCII white space (not
+/// U+00A0).
 fn first_srcset_url(srcset: &str) -> Option<&str> {
-    let first = srcset.trim().split(',').next()?.trim();
-    first.split_whitespace().next()
+    let first = trim_ascii_ws(trim_ascii_ws(srcset).split(',').next()?);
+    first.split(is_ascii_ws).find(|part| !part.is_empty())
 }
 
-/// JS `Number.parseInt(value, 10)`: leading whitespace, an optional sign, then digits; `None` where
-/// JS gives `NaN`.
-fn parse_int(value: &str) -> Option<f64> {
-    let value = value.trim_start();
-    let (negative, digits) = match value.as_bytes().first()? {
-        b'-' => (true, value.get(1..)?),
-        b'+' => (false, value.get(1..)?),
-        _ => (false, value),
-    };
-    let end = digits.bytes().take_while(u8::is_ascii_digit).count();
-    let number: f64 = digits.get(..end).filter(|d| !d.is_empty())?.parse().ok()?;
-    Some(if negative { -number } else { number })
+/// ASCII white space: TAB, LF, FF, CR and SPACE.
+///
+/// @see <https://infra.spec.whatwg.org/#ascii-whitespace>
+fn is_ascii_ws(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\x0C' | '\r' | ' ')
+}
+
+fn trim_ascii_ws(value: &str) -> &str {
+    value.trim_matches(is_ascii_ws)
+}
+
+/// TS `parseDimensionValue` (`/^[\t\n\f\r ]*(\d+(?:\.\d+)?)(%)?/`): the number at the start of a
+/// value after ASCII white space, and whether a `%` follows it. `None` where no ASCII digit starts
+/// it (U+00A0 is not white space, and a sign is no digit).
+fn parse_dimension_value(value: &str) -> Option<(f64, bool)> {
+    let rest = value.trim_start_matches(is_ascii_ws);
+    let int_len = rest.bytes().take_while(u8::is_ascii_digit).count();
+    if int_len == 0 {
+        return None;
+    }
+    let mut len = int_len;
+    if rest.as_bytes().get(len) == Some(&b'.') {
+        let frac_len = rest[len + 1..].bytes().take_while(u8::is_ascii_digit).count();
+        if frac_len > 0 {
+            len += 1 + frac_len;
+        }
+    }
+    let number: f64 = rest[..len].parse().ok()?;
+    Some((number, rest.as_bytes().get(len) == Some(&b'%')))
 }
 
 /// TS `resolveImagePath`: the file `src` names, or `None` for a remote URL or a data URI.
