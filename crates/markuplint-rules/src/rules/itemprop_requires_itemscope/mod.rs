@@ -28,7 +28,7 @@ use markuplint_types::spec::types::MLMLSpec;
 
 use crate::create_message::Kw;
 use crate::rule::{Rule, RuleConfigSet};
-use crate::tree_scope::{TreeRoot, Trees, attribute_may_be_set_by_code, dom_value, dom_value_of};
+use crate::tree_scope::{TreeRoot, Trees, dom_value, dom_value_of};
 use crate::violation::Violation;
 
 #[cfg(test)]
@@ -89,15 +89,9 @@ impl Rule for ItempropRequiresItemscope {
                 continue;
             }
             // TS `closestMayMatch(el, '[itemscope]')`: the element itself, then its ancestors in its
-            // tree, that has `itemscope` or that code may give it (a spread attribute), as the markup
-            // does not tell that there is no item.
-            let may_have_scope = |id: NodeId| {
-                matches_sel(&itemscope, id)
-                    || arena
-                        .get(id)
-                        .and_then(markuplint_dom::node::DomNode::as_element)
-                        .is_some_and(|el| attribute_may_be_set_by_code(el, "itemscope"))
-            };
+            // tree, that has `itemscope` or that the markup does not decide has it (code may give it,
+            // a spread attribute), as the markup does not tell that there is no item.
+            let may_have_scope = |id: NodeId| matcher::may_match(&itemscope, arena, id, None, Some(spec), None);
             let has_scope = may_have_scope(node_id) || trees.tree_ancestor_elements(node_id).any(may_have_scope);
             if has_scope {
                 continue;

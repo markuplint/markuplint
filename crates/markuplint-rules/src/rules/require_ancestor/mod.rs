@@ -86,7 +86,9 @@ impl Rule for RequireAncestor {
             let mut found = false;
             let mut unknown = false;
             for ancestor in trees.tree_ancestor_elements(node_id) {
-                if matcher::matches(&selector, arena, ancestor, None, Some(spec), None) {
+                // TS `ancestor.mayMatch(descendantOf)`: an ancestor that the markup does not decide matches
+                // (an attribute that code may set) may be the one
+                if matcher::may_match(&selector, arena, ancestor, None, Some(spec), None) {
                     found = true;
                     break;
                 }
