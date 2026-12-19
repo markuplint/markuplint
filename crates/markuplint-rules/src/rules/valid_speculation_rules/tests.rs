@@ -863,3 +863,16 @@ fn v6_valid_speculation_rules_010() {
         [err1(r#"The "and" predicate must not be empty"#)]
     );
 }
+
+/// TS: `[valid-speculation-rules-059]` the white space of JSON is ASCII white space without form feed
+#[test]
+fn valid_speculation_rules_059() {
+    const _ID: &str = "valid-speculation-rules-059";
+    for (content, message) in [
+        (" \n\t\r ", "Speculation rules must contain a JSON object"),
+        ("\u{C}", "Speculation rules must be valid JSON"),
+        ("\u{A0}", "Speculation rules must be valid JSON"),
+    ] {
+        assert_eq!(run_body(content), [err1(message)], "{content:?}");
+    }
+}

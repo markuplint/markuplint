@@ -450,7 +450,8 @@ fn v6_valid_importmap_003() {
     );
 }
 
-/// U+FEFF is trimmed, U+0085 is not. Expected values from the TS rule on the same input.
+/// Neither U+FEFF nor U+0085 is the white space of JSON (dev f819d15c6 no longer trims the body).
+/// Expected values from the TS rule on the same input.
 #[test]
 fn v6_valid_importmap_004() {
     assert_eq!(
@@ -458,7 +459,10 @@ fn v6_valid_importmap_004() {
             "<script type=\"importmap\">\u{FEFF}{}\u{FEFF}</script><script type=\"importmap\">\u{85}{}</script>",
             rule_only()
         ),
-        [err_at(1, 39, "Import map must be valid JSON")]
+        [
+            err_at(1, 1, "Import map must be valid JSON"),
+            err_at(1, 39, "Import map must be valid JSON")
+        ]
     );
 }
 
@@ -552,4 +556,21 @@ fn v6_valid_importmap_009() {
         ),
         [err_at(1, 82, "Import map must be valid JSON")]
     );
+}
+
+/// TS: `[valid-importmap-034]` the white space of JSON is ASCII white space without form feed
+#[test]
+fn valid_importmap_034() {
+    const _ID: &str = "valid-importmap-034";
+    for (content, message) in [
+        (" \n\t\r ", "Import map must contain a JSON object"),
+        ("\u{C}", "Import map must be valid JSON"),
+        ("\u{A0}", "Import map must be valid JSON"),
+    ] {
+        assert_eq!(
+            lint(&format!(r#"<script type="importmap">{content}</script>"#), rule_only()),
+            [err_at(1, 1, message)],
+            "{content:?}"
+        );
+    }
 }

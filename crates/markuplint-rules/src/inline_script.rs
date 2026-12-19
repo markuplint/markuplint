@@ -10,7 +10,7 @@ use crate::js::{self, JsonObject, JsonValue};
 
 /// What the body of a matching `<script>` holds.
 pub enum ScriptJson {
-    /// Nothing but whitespace.
+    /// Nothing but the white space of JSON.
     Empty,
     /// Not JSON.
     Invalid,
@@ -26,7 +26,12 @@ pub enum ScriptJson {
 /// is skipped unless an `as` attribute says what it is; the body is the source between
 /// the start tag and the close tag (TS `document.raw.slice(el.endOffset,
 /// el.closeTag.startOffset)` — markuplint's AST keeps no text child for a script), so an
-/// element without a close tag is skipped; and it is `trim()`med before `JSON.parse`.
+/// element without a close tag is skipped; and it is read as `JSON.parse` reads it, whose white space
+/// is tab, line feed, carriage return and space: a body of nothing else is empty, and a form feed or
+/// U+00A0 makes it no JSON.
+///
+/// @see <https://tc39.es/ecma262/#sec-json.parse>
+/// @see <https://www.rfc-editor.org/rfc/rfc8259#section-2>
 pub fn script_json(arena: &DomArena, node_id: NodeId, el: &ElementData, script_type: &str) -> Option<ScriptJson> {
     if element_local_name(el) != "script" {
         return None;
@@ -37,8 +42,8 @@ pub fn script_json(arena: &DomArena, node_id: NodeId, el: &ElementData, script_t
     if el.pretended().is_some() && get_attr_value_from_el(el, "as").is_none() {
         return None;
     }
-    let body = js::trim(arena.element_inner_source(node_id)?);
-    if body.is_empty() {
+    let body = arena.element_inner_source(node_id)?;
+    if body.bytes().all(|b| matches!(b, b'\t' | b'\n' | b'\r' | b' ')) {
         return Some(ScriptJson::Empty);
     }
     Some(match js::json_parse(body) {
