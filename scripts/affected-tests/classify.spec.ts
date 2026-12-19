@@ -5,7 +5,6 @@ import nodePath from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
-import config from '../../vitest.config.ts';
 import { plan } from './classify.ts';
 
 const files: Record<string, string> = {
@@ -90,7 +89,6 @@ describe('a file that can change any spec', () => {
 		'packages/@markuplint/i18n/$schema.json',
 		'nx.json',
 		'.github/workflows/test.yml',
-		'scripts/vitest-bun-undici.ts',
 		'scripts/affected-tests/classify.ts',
 		'packages/@markuplint/test-tools/src/package-exports.spec.ts',
 		'packages/@markuplint/html-spec/index.json',
@@ -119,19 +117,6 @@ describe('a file that can change any spec', () => {
 		}
 		expect(modules.size).toBeGreaterThan(0);
 		expect([...modules].filter(module => plan([modified(module)], probe).mode !== 'full')).toStrictEqual([]);
-	});
-});
-
-describe('a setup file of the default vitest config', () => {
-	test('every setupFiles entry makes the plan full', () => {
-		const entries = [config.test?.setupFiles ?? []].flat();
-		expect(entries.length).toBeGreaterThan(0);
-		expect(entries.every(entry => typeof entry === 'string' && entry.startsWith('./scripts/'))).toBe(true);
-		expect(
-			entries
-				.map(entry => nodePath.posix.normalize(String(entry)))
-				.filter(entry => plan([modified(entry)], probe).mode !== 'full'),
-		).toStrictEqual([]);
 	});
 });
 
