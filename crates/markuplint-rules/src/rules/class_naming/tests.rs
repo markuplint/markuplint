@@ -16,7 +16,7 @@
 //!   class-naming-014 → class_naming_014
 //!   class-naming-016 → class_naming_016
 //!   class-naming-015 → class_naming_015
-//!   class-naming-018  → class_naming_018
+//!   class-naming-018 → class_naming_018
 //!   class-naming-008    — SKIP: dynamic value (JSX parser)
 //!   class-naming-011   — SKIP: Pug parser
 //!   v6_class_naming_001       — Rust-only: an empty-string pattern is a no-op

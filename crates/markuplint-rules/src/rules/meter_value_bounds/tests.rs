@@ -15,7 +15,7 @@
 //!   meter-value-bounds-012     → meter_value_bounds_012
 //!   meter-value-bounds-013     → meter_value_bounds_013
 //!   meter-value-bounds-014     → meter_value_bounds_014
-//!   meter-value-bounds-018  → meter_value_bounds_018
+//!   meter-value-bounds-018     → meter_value_bounds_018
 //!   v6_meter_value_bounds_001  — Rust-only: values are read with JS `Number()` semantics
 //!   v6_meter_value_bounds_002  — Rust-only: every inequality reported, at the lower attribute
 //!   v6_meter_value_bounds_003  — Rust-only: an implied value is reported at the element

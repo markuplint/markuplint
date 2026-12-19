@@ -551,6 +551,29 @@ pub fn ancestor_elements(arena: &DomArena, node_id: NodeId) -> impl Iterator<Ite
     .take_while(move |&id| arena.get(id).and_then(DomNode::as_element).is_some())
 }
 
+/// TS `parseNonNegativeInteger`: the rules for parsing non-negative integers, leading ASCII
+/// whitespace skipped, a sign allowed, and what follows the digits ignored. `-0` is 0.
+///
+/// <https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-non-negative-integers>
+pub(crate) fn parse_non_negative_integer(text: Option<&str>) -> Option<u64> {
+    let rest = text?.trim_start_matches(['\t', '\n', '\x0C', '\r', ' ']);
+    let (negative, rest) = match rest.as_bytes().first() {
+        Some(b'-') => (true, &rest[1..]),
+        Some(b'+') => (false, &rest[1..]),
+        _ => (false, rest),
+    };
+    let digits: &str = &rest[..rest.bytes().take_while(u8::is_ascii_digit).count()];
+    if digits.is_empty() {
+        return None;
+    }
+    // JS `Number()` of a long run of digits is a large float, never 1
+    let value = digits.parse::<u64>().unwrap_or(u64::MAX);
+    if negative && value != 0 {
+        return None;
+    }
+    Some(value)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

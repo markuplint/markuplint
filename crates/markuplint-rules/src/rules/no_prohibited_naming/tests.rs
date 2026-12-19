@@ -17,7 +17,7 @@
 //!   no-prohibited-naming-014     → no_prohibited_naming_014
 //!   no-prohibited-naming-015     → no_prohibited_naming_015
 //!   no-prohibited-naming-016     → no_prohibited_naming_016
-//!   no-prohibited-naming-023  → no_prohibited_naming_023
+//!   no-prohibited-naming-023     → no_prohibited_naming_023
 //!   v6_no_prohibited_naming_001  — Rust-only: every naming attribute on one element is reported
 //!   v6_no_prohibited_naming_002  — Rust-only: the element name is reported in lower case
 //!   v6_no_prohibited_naming_003  — Rust-only: a naming attribute written in upper case is checked

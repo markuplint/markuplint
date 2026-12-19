@@ -88,30 +88,7 @@ fn display_size(select: &ElementData) -> Option<u64> {
 ///
 /// <https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-size>
 fn get_select_display_size(size: Option<&str>, has_multiple: bool) -> u64 {
-    parse_non_negative_integer(size).unwrap_or(if has_multiple { 4 } else { 1 })
-}
-
-/// TS `parseNonNegativeInteger`: the rules for parsing non-negative integers, leading ASCII
-/// whitespace skipped, a sign allowed, and what follows the digits ignored. `-0` is 0.
-///
-/// <https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-non-negative-integers>
-fn parse_non_negative_integer(text: Option<&str>) -> Option<u64> {
-    let rest = text?.trim_start_matches(['\t', '\n', '\x0C', '\r', ' ']);
-    let (negative, rest) = match rest.as_bytes().first() {
-        Some(b'-') => (true, &rest[1..]),
-        Some(b'+') => (false, &rest[1..]),
-        _ => (false, rest),
-    };
-    let digits: &str = &rest[..rest.bytes().take_while(u8::is_ascii_digit).count()];
-    if digits.is_empty() {
-        return None;
-    }
-    // JS `Number()` of a long run of digits is a large float, never 1
-    let value = digits.parse::<u64>().unwrap_or(u64::MAX);
-    if negative && value != 0 {
-        return None;
-    }
-    Some(value)
+    crate::helpers::parse_non_negative_integer(size).unwrap_or(if has_multiple { 4 } else { 1 })
 }
 
 fn has_placeholder_label_option(arena: &DomArena, select_id: NodeId) -> bool {
