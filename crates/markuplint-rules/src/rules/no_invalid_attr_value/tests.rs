@@ -1504,3 +1504,22 @@ fn no_invalid_attr_value_058() {
     );
     assert!(!result.violations.is_empty(), "md5 integrity should be invalid");
 }
+
+/// TS: `[no-invalid-attr-value-330]` the content of a template that patches into SVG is SVG; the
+/// content of one that patches nothing is HTML, where `circle` is no element of the spec
+#[test]
+fn no_invalid_attr_value_330() {
+    const _ID: &str = "no-invalid-attr-value-330";
+    let config = serde_json::json!({ "rules": { "no-invalid-attr-value": true } });
+    let raws = |html: &str| -> Vec<String> {
+        crate::test_util::lint_brief("no-invalid-attr-value", html, config.clone())
+            .into_iter()
+            .map(|v| v.4)
+            .collect()
+    };
+    assert_eq!(raws(r#"<svg><circle r="-1"></circle></svg>"#), ["-1"]);
+    assert_eq!(
+        raws(r#"<template><circle r="-1"></circle></template>"#),
+        Vec::<String>::new()
+    );
+}

@@ -66,6 +66,14 @@ pub(crate) fn attr_specs_of(spec: &MLMLSpec, el: &ElementData) -> Option<Arc<Vec
     {
         return None;
     }
+    // An element of HTML has the name without a prefix, so it is not the element of SVG or MathML
+    // of its local name that `get_spec` falls back to (`<circle>` in the content of a `<template>`
+    // that patches no SVG is an unknown element of HTML)
+    if !matches!(el.namespace, NamespaceURI::SVG | NamespaceURI::MathML)
+        && !spec.specs.iter().any(|s| s.name.eq_ignore_ascii_case(&spec_name))
+    {
+        return None;
+    }
     get_attr_specs_list(spec, &spec_name)
 }
 

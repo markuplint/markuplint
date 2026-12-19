@@ -266,3 +266,16 @@ fn v6_case_sensitive_attr_name_003() {
         )]
     );
 }
+
+/// TS: `[case-sensitive-attr-name-023]` a member of a family of names on a foreign element is not
+/// compared with the key (the `data-*` of `#MathMLGlobalAttrs` of the bundled spec; the `foo-*` of
+/// the fixture runs in the parity specs)
+#[test]
+fn case_sensitive_attr_name_023() {
+    const _ID: &str = "case-sensitive-attr-name-023";
+    let config = serde_json::json!({ "rules": { "case-sensitive-attr-name": true } });
+    assert_eq!(
+        crate::test_util::lint_brief("case-sensitive-attr-name", "<math><mi data-foo>x</mi></math>", config),
+        []
+    );
+}

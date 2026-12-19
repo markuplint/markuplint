@@ -81,7 +81,11 @@ impl Rule for CaseSensitiveAttrName {
                 // The names of SVG and MathML are case-sensitive in the DOM: the spelling of the
                 // spec is the one, whatever the option says
                 if el.namespace != NamespaceURI::XHTML {
-                    if let Some(spec_name) = attr_spec.and_then(|s| s.name.as_deref())
+                    // The key of a family of names (`data-*`) has no spelling to compare with: its
+                    // members are told by `find_attr_spec`
+                    if let Some(spec_name) = attr_spec
+                        .filter(|s| crate::attr_name_key::name_pattern_of(s).is_none())
+                        .and_then(|s| s.name.as_deref())
                         && spec_name != name
                     {
                         violations.push(Violation {
