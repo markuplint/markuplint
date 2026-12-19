@@ -43,10 +43,9 @@ pub fn pattern_match(needle: &str, pattern: &str) -> bool {
 /// descendants are those of the component's usage, not of what it renders.
 ///
 /// The `as` attribute is read from the attributes written on the element (its original
-/// identity), as it is not one of the attributes of the element it makes (TS a1cf2f06a). TS still
-/// reads it through the pretender (`el.hasAttr('as')`), where it is no longer found since that
-/// change, so TS skips an element that its `as` attribute pins as well; this keeps the intent of the
-/// check, which is to tell a pretender of a configuration from the `as` attribute.
+/// identity): when it names the element, it is not one of the attributes of the element it makes
+/// (TS a1cf2f06a), so TS reads `PretenderContextPretender#elementFromAttr` besides `hasAttr('as')`
+/// (`isPretenderNotNamedByAttr`).
 #[must_use]
 pub fn is_pretender_without_as_attr(el: &ElementData) -> bool {
     el.pretended().is_some_and(|pretended| {

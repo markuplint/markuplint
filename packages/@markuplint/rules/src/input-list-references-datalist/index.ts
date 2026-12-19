@@ -1,6 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { getElementByIdInTree, resolveForwardedReference } from '../helpers.js';
+import { getElementByIdInTree, isPretenderNotNamedByAttr, resolveForwardedReference } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -24,7 +24,7 @@ export default createRule<boolean, null>({
 	async verify({ document, report, t }) {
 		await document.walkOn('Element', el => {
 			if (el.localName !== 'input') return;
-			if (el.pretenderContext?.type === 'pretender' && !el.hasAttr('as')) return;
+			if (isPretenderNotNamedByAttr(el)) return;
 
 			const listAttr = el.getAttrNode('list');
 			if (!listAttr) return;

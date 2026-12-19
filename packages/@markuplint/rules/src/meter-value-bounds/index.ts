@@ -2,6 +2,7 @@ import { createRule } from '@markuplint/ml-core';
 
 import meta from './meta.js';
 import { parseFloatingPointNumberValue } from '@markuplint/shared';
+import { isPretenderNotNamedByAttr } from '../helpers.js';
 
 const DEFAULT_MIN = 0;
 const DEFAULT_MAX = 1;
@@ -27,7 +28,7 @@ export default createRule<boolean, null>({
 		await document.walkOn('Element', el => {
 			if (el.localName !== 'meter') return;
 			// Pretender meters with no `as` pin: descendants/attributes are unknown until typed.
-			if (el.pretenderContext?.type === 'pretender' && !el.hasAttr('as')) return;
+			if (isPretenderNotNamedByAttr(el)) return;
 
 			const valueAttr = el.getAttrNode('value');
 			const minAttr = el.getAttrNode('min');

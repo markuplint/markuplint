@@ -1,6 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { getElementByIdInTree, resolveForwardedReference } from '../helpers.js';
+import { getElementByIdInTree, isPretenderNotNamedByAttr, resolveForwardedReference } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -68,7 +68,7 @@ export default createRule<boolean, null>({
 			if (el.localName !== 'label') return;
 
 			// Pretender labels have unknown descendants until the `as` attribute pins the type.
-			if (el.pretenderContext?.type === 'pretender' && !el.hasAttr('as')) return;
+			if (isPretenderNotNamedByAttr(el)) return;
 
 			const controls = [...el.querySelectorAll(FORM_CONTROL_SELECTOR)];
 			if (controls.length === 0) return;

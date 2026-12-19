@@ -399,3 +399,16 @@ test('[label-for-references-labelable-031] a reference to a host whose reference
 		).violations.length,
 	).toBe(1);
 });
+
+test('[label-for-references-labelable-032] a component that its `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(rule, '<div id="d"></div><x-label as="label" for="d">a</x-label>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 44,
+			message: 'The "for" attribute of the "label" element must reference a labelable element',
+			raw: 'd',
+		},
+	]);
+});

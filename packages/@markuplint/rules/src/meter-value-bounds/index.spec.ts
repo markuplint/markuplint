@@ -195,3 +195,17 @@ test('[meter-value-bounds-018] U+00A0 before the number is not ASCII white space
 	const { violations } = await mlRuleTest(rule, '<meter value="\u00A02" max="1"></meter>');
 	expect(violations).toStrictEqual([]);
 });
+
+test('[meter-value-bounds-019] a component that its `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-meter as="meter" value="2" max="1"></x-meter>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 28,
+			message:
+				'The value of the "value" attribute must be less than or equal to the value of the "max" attribute',
+			raw: '2',
+		},
+	]);
+});

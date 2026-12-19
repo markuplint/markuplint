@@ -116,6 +116,30 @@ export function isUnknownOutput<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
+ * Whether the element stands for an element that a pretender of the configuration names, without an `as` attribute
+ * written at the usage site. What such a component renders around its usage is not known from the markup: its
+ * attributes and its descendants are those of the usage, so a rule that reads them as those of the element it
+ * stands for does not judge it. A component that its `as` attribute pins is written as that element, and is judged
+ * as one. When the `as` attribute itself names the element (`PretenderContextPretender#elementFromAttr`), it makes
+ * the element and is not one of its attributes, so `hasAttr('as')` does not find it there.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - The element
+ * @returns `true` if a pretender names the element that it stands for
+ */
+export function isPretenderNotNamedByAttr<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+): boolean {
+	return (
+		el.pretenderContext?.type === 'pretender' &&
+		el.pretenderContext.elementFromAttr === undefined &&
+		!el.hasAttr('as')
+	);
+}
+
+/**
  * Whether an element in the subtree of a node (not the node itself) may match the selector: one matches, or the
  * markup does not decide it (`MLElement#mayMatch`). A rule that reports an element for which nothing matches asks
  * this, so that what the markup does not tell (an attribute that code may set, a value known only when it is

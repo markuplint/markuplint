@@ -219,3 +219,17 @@ test('[label-no-multiple-controls-019] a label of a host whose shadow root forwa
 		},
 	]);
 });
+
+test('[label-no-multiple-controls-020] a component that its `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-label as="label"><input><input></x-label>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 28,
+			message:
+				'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)',
+			raw: '<input>',
+		},
+	]);
+});

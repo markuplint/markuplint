@@ -899,3 +899,16 @@ test.each([
 		]);
 	},
 );
+
+test('[valid-speculation-rules-060] a component that its `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-script as="script" type="speculationrules">{</x-script>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Speculation rules must be valid JSON',
+			raw: '<x-script as="script" type="speculationrules">',
+		},
+	]);
+});

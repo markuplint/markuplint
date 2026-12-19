@@ -1,6 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { getDOMValue, querySelectorAllInTree } from '../helpers.js';
+import { getDOMValue, isPretenderNotNamedByAttr, querySelectorAllInTree } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -27,7 +27,7 @@ export default createRule<boolean, null>({
 	async verify({ document, report, t }) {
 		await document.walkOn('Element', el => {
 			if (el.localName !== 'img') return;
-			if (el.pretenderContext?.type === 'pretender' && !el.hasAttr('as')) return;
+			if (isPretenderNotNamedByAttr(el)) return;
 
 			const usemapAttr = el.getAttrNode('usemap');
 			if (!usemapAttr) return;

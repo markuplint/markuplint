@@ -106,3 +106,20 @@ test('[usemap-references-map-012] a file that is a part of a page may be complet
 	]);
 	expect((await mlRuleTest(rule, '<img src="a.png" alt="" usemap="#m">')).violations).toStrictEqual([]);
 });
+
+test('[usemap-references-map-013] a component that its `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<!doctype html><html lang="en"><head><title>t</title></head><body><x-img as="img" usemap="#m" alt=""></x-img></body></html>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 91,
+			message:
+				'The "usemap" attribute of the "img" element must be a valid hash-name reference to a "map" element',
+			raw: '#m',
+		},
+	]);
+});

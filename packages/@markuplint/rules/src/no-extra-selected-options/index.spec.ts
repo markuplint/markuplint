@@ -85,3 +85,20 @@ test('[no-extra-selected-options-008] the message is in Japanese with locale ja'
 		},
 	]);
 });
+
+test('[no-extra-selected-options-009] a component that its `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<x-select as="select"><option selected>a</option><option selected>b</option></x-select>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 50,
+			message:
+				'The "select" element cannot have more than one selected "option" descendant unless the "multiple" attribute is specified',
+			raw: '<option selected>',
+		},
+	]);
+});

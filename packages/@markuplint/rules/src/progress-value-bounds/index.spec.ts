@@ -170,3 +170,17 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test('[progress-value-bounds-017] a component that its `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-progress as="progress" value="2" max="1"></x-progress>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 34,
+			message:
+				'The value of the "value" attribute must be less than or equal to the value of the "max" attribute',
+			raw: '2',
+		},
+	]);
+});

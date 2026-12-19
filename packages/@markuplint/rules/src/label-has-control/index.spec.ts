@@ -118,3 +118,16 @@ describe('a control that a template block or a component renders', () => {
 		expect(violations).toStrictEqual([]);
 	});
 });
+
+test('[label-has-control-016] a component that its `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-label as="label">a</x-label>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'The "label" element should associate with a control',
+			raw: '<x-label as="label">',
+		},
+	]);
+});

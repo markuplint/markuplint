@@ -1,6 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
 import meta from './meta.js';
+import { isPretenderNotNamedByAttr } from '../helpers.js';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -57,7 +58,7 @@ export default createRule<boolean, null>({
 		await document.walkOn('Element', el => {
 			if (el.localName !== 'script') return;
 			if (el.getAttrValue('type')?.toLowerCase() !== 'speculationrules') return;
-			if (el.pretenderContext?.type === 'pretender' && !el.hasAttr('as')) return;
+			if (isPretenderNotNamedByAttr(el)) return;
 			if (!el.closeTag) return;
 
 			const rawContent = sourceCode.slice(el.endOffset, el.closeTag.startOffset);

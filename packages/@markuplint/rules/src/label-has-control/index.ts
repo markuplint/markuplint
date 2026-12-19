@@ -1,6 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
 import meta from './meta.js';
+import { isPretenderNotNamedByAttr } from '../helpers.js';
 
 /**
  * Detects a `<label>` that is not associated with any control: it has no
@@ -38,7 +39,7 @@ export default createRule({
 			// If the label is a pretender, the descendants are unknown, so end the verification.
 			// However, if the `as` attribute is explicitly specified, the descendant relationship is clear,
 			// so verify it as a normal element.
-			if (el.pretenderContext?.type === 'pretender' && !el.hasAttr('as')) {
+			if (isPretenderNotNamedByAttr(el)) {
 				return;
 			}
 

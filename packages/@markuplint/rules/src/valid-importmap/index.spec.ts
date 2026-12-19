@@ -489,3 +489,16 @@ test.each([
 		]);
 	},
 );
+
+test('[valid-importmap-035] a component that its `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-script as="script" type="importmap">{</x-script>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Import map must be valid JSON',
+			raw: '<x-script as="script" type="importmap">',
+		},
+	]);
+});

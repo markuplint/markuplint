@@ -1,6 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
 import meta from './meta.js';
+import { isPretenderNotNamedByAttr } from '../helpers.js';
 
 /**
  * Require that a `<map>` element's `id` attribute, when present, has
@@ -18,7 +19,7 @@ export default createRule<boolean, null>({
 		await document.walkOn('Element', el => {
 			if (el.localName !== 'map') return;
 			// Pretender maps with no `as` pin: attributes are unknown until typed.
-			if (el.pretenderContext?.type === 'pretender' && !el.hasAttr('as')) return;
+			if (isPretenderNotNamedByAttr(el)) return;
 
 			const idAttr = el.getAttrNode('id');
 			const nameAttr = el.getAttrNode('name');

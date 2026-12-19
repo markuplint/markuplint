@@ -53,3 +53,16 @@ test('[map-id-name-match-006] the names of the attributes are shown as written (
 		},
 	]);
 });
+
+test('[map-id-name-match-007] a component that its `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-map as="map" id="a" name="b"></x-map>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 21,
+			message: 'The "id" attribute on a "map" element must have the same value as the "name" attribute',
+			raw: 'a',
+		},
+	]);
+});

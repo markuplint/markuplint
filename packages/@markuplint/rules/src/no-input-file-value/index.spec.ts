@@ -50,3 +50,16 @@ test('[no-input-file-value-006] the names of the attributes are shown as written
 		},
 	]);
 });
+
+test('[no-input-file-value-007] a component that its `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-input as="input" type="file" value="a"></x-input>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 40,
+			message: 'The "value" attribute on a "input" element with "type=file" must be the empty string',
+			raw: 'a',
+		},
+	]);
+});

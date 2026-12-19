@@ -1,6 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
 import meta from './meta.js';
+import { isPretenderNotNamedByAttr } from '../helpers.js';
 
 /**
  * Forbid more than one `selected` option in a `<select>` that does not
@@ -18,7 +19,7 @@ export default createRule<boolean, null>({
 		await document.walkOn('Element', el => {
 			if (el.localName !== 'select') return;
 			// Pretender selects with no `as` pin: descendants are unknown until typed.
-			if (el.pretenderContext?.type === 'pretender' && !el.hasAttr('as')) return;
+			if (isPretenderNotNamedByAttr(el)) return;
 			if (el.hasAttr('multiple')) return;
 
 			const selected = [

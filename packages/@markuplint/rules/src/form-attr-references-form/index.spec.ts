@@ -119,3 +119,19 @@ test('[form-attr-references-form-011] a reference to a host whose shadow root ha
 		},
 	]);
 });
+
+test('[form-attr-references-form-012] a component that its `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<!doctype html><html lang="en"><head><title>t</title></head><body><div id="d"></div><x-input as="input" form="d"></x-input></body></html>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 111,
+			message: 'The "form" attribute on a form-associated element must reference a "form" element',
+			raw: 'd',
+		},
+	]);
+});
