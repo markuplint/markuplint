@@ -7,7 +7,7 @@
 //!   no-aria-hidden-on-hidden-until-found-004  → no_aria_hidden_on_hidden_until_found_004
 //!   no-aria-hidden-on-hidden-until-found-006  → no_aria_hidden_on_hidden_until_found_006
 //!   no-aria-hidden-on-hidden-until-found-007   — SKIP: Vue parser (dynamic `:aria-hidden`) not available in Rust
-//!   v6_no_aria_hidden_on_hidden_until_found_001  — Rust-only: the report is on the attribute, across lines, with tab/newline padding
+//!   v6_no_aria_hidden_on_hidden_until_found_001  — Rust-only: tab/newline padding across lines is not trimmed
 //!   v6_no_aria_hidden_on_hidden_until_found_002  — Rust-only: `aria-hidden` and `hidden` are looked up as the DOM names them
 //!   v6_no_aria_hidden_on_hidden_until_found_003  — Rust-only: the first of duplicate `aria-hidden` attributes counts
 
@@ -55,22 +55,23 @@ fn no_aria_hidden_on_hidden_until_found_004() {
     );
 }
 
-/// TS: `[no-aria-hidden-on-hidden-until-found-006]` case-insensitive and whitespace-padded values still match
+/// TS: `[no-aria-hidden-on-hidden-until-found-006]` a whitespace-padded hidden value is not the until-found keyword
 #[test]
 fn no_aria_hidden_on_hidden_until_found_006() {
     const _ID: &str = "no-aria-hidden-on-hidden-until-found-006";
     assert_eq!(
         run(r#"<div hidden=" UNTIL-FOUND " aria-hidden=" TRUE ">Hidden content</div>"#),
-        [brief(Severity::Error, 1, 29, MESSAGE, r#"aria-hidden=" TRUE ""#)]
+        []
     );
 }
 
-/// Expected values from the TS rule (`mlRuleTest`) on the same input.
+/// Expected values from the TS rule (`mlRuleTest`) on the same input: white space around `true` is not
+/// trimmed (`isAriaTrue`).
 #[test]
 fn v6_no_aria_hidden_on_hidden_until_found_001() {
     assert_eq!(
         run("<div\n  aria-hidden=\"\ttrue\n\"\n  hidden=until-found>x</div>"),
-        [brief(Severity::Error, 2, 3, MESSAGE, "aria-hidden=\"\ttrue\n\"")]
+        []
     );
 }
 

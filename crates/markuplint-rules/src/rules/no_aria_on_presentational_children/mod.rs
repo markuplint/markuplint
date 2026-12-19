@@ -38,8 +38,9 @@ use crate::aria::accname::{
     AccnameVisit, get_accname_visits, get_host_language_label_source, get_referenced_text_alternative,
 };
 use crate::aria::computed_role::{ComputedRole, get_computed_role, get_implicit_role};
+use crate::aria::value::has_text;
 use crate::aria_check::{
-    ElementContext, ElementGate, element_local_name, html_attrs, is_aria_prop_attr, is_js_whitespace, name_key,
+    ElementContext, ElementGate, element_local_name, html_attrs, is_aria_prop_attr, is_ascii_whitespace, name_key,
     walk_elements,
 };
 use crate::attr_name_key::namespace_key_of;
@@ -126,6 +127,10 @@ fn check(env: &Env<'_>, ctx: &ElementContext<'_>) -> Vec<Violation> {
         if !is_aria_prop_attr(ctx.el, attr) && name_key(ctx.el, attr) != "role" {
             continue;
         }
+        // A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
+        if crate::helpers::attr_may_be_consumed(ctx.el, attr) {
+            continue;
+        }
         let Some(context) = context.get_or_insert_with(|| get_context(env, ctx)) else {
             return violations;
         };
@@ -168,11 +173,7 @@ fn get_context(env: &Env<'_>, ctx: &ElementContext<'_>) -> Option<Context> {
 fn get_closest_presentational_children_role(env: &Env<'_>, ctx: &ElementContext<'_>) -> Option<String> {
     let mut current = composed_parent_element(env.arena, env.spec, ctx.node_id);
     while let Some(id) = current {
-        let unknown = env
-            .arena
-            .get(id)
-            .and_then(|node| node.as_element())
-            .is_some_and(is_role_unknown);
+        let unknown = is_role_unknown(env.spec, env.arena, id);
         if !unknown
             && let Some(role) = get_computed_role(env.spec, env.arena, id, ctx.version, false)
                 .role
@@ -280,11 +281,6 @@ fn referenced_ids(arena: &DomArena, spec: &MLMLSpec) -> HashMap<TreeRoot, HashSe
     ids_of_tree
 }
 
-/// JS `String#trim`.
-fn js_trim(value: &str) -> &str {
-    value.trim_matches(is_js_whitespace)
-}
-
 /// TS `takesEffect`: whether the attribute changes what its element contributes to a text alternative
 /// that reads it, given how the computations reach the element.
 ///
@@ -321,7 +317,7 @@ fn takes_effect(env: &Env<'_>, ctx: &ElementContext<'_>, attr: &MLASTHTMLAttr, c
     let key = namespace_key_of(el, attr);
     match key.as_str() {
         "aria-hidden" => {
-            attr_value(attr) == "true"
+            crate::aria::value::is_aria_true(Some(attr_value(attr)))
                 && visits.iter().any(|visit| visit.hidden)
                 && get_attr_value_from_el(el, "hidden").is_none()
         }
@@ -332,9 +328,9 @@ fn takes_effect(env: &Env<'_>, ctx: &ElementContext<'_>, attr: &MLASTHTMLAttr, c
             let own_id = get_attr_value_from_el(el, "id").unwrap_or_default();
             let refers_to_itself = !own_id.is_empty()
                 && get_attr_value_from_el(el, "aria-labelledby")
-                    .is_some_and(|value| value.split_whitespace().any(|id| id == own_id));
+                    .is_some_and(|value| value.split(is_ascii_whitespace).any(|id| id == own_id));
             let overridden = labelledby_gives_text(env, ctx) && !refers_to_itself;
-            !js_trim(attr_value(attr)).is_empty()
+            has_text(Some(attr_value(attr)))
                 && shown
                     .iter()
                     .any(|visit| !visit.embedded_control && (visit.in_labelledby_traversal || !overridden))
@@ -342,17 +338,22 @@ fn takes_effect(env: &Env<'_>, ctx: &ElementContext<'_>, attr: &MLASTHTMLAttr, c
         "aria-valuetext" | "aria-valuenow" => {
             // The value of a range embedded control: `aria-valuetext`, else `aria-valuenow`
             let role = get_attr_value_from_el(el, "role")
-                .map(js_trim)
-                .and_then(|value| value.split_whitespace().next());
-            let is_range = matches!(role, Some("slider" | "spinbutton"))
+                .map(str::to_ascii_lowercase)
+                .and_then(|value| {
+                    value
+                        .split(is_ascii_whitespace)
+                        .find(|token| !token.is_empty())
+                        .map(str::to_owned)
+                });
+            let is_range = matches!(role.as_deref(), Some("slider" | "spinbutton"))
                 || (element_local_name(el) == "input"
-                    && get_attr_value_from_el(el, "type").is_some_and(|t| js_trim(t).eq_ignore_ascii_case("range")));
-            let valuetext = get_attr_value_from_el(el, "aria-valuetext").map_or("", js_trim);
-            let shadowed = key == "aria-valuenow" && !valuetext.is_empty();
+                    && get_attr_value_from_el(el, "type").is_some_and(|t| t.eq_ignore_ascii_case("range")));
+            let valuetext = has_text(get_attr_value_from_el(el, "aria-valuetext"));
+            let shadowed = key == "aria-valuenow" && valuetext;
             // Step 2B comes first outside an ongoing aria-labelledby traversal
             let labelledby = labelledby_gives_text(env, ctx);
             is_range
-                && !js_trim(attr_value(attr)).is_empty()
+                && has_text(Some(attr_value(attr)))
                 && !shadowed
                 && shown
                     .iter()

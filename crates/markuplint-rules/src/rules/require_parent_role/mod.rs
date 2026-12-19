@@ -50,7 +50,7 @@ impl Rule for RequireParentRole {
 fn check(ctx: &ElementContext<'_>) -> Option<Violation> {
     let role_attr = role_attr(ctx.el)?;
     // A role that a spread attribute after it may override is not the role that the element has
-    if is_role_unknown(ctx.el) {
+    if is_role_unknown(ctx.spec, ctx.arena, ctx.node_id) {
         return None;
     }
 
@@ -66,7 +66,7 @@ fn check(ctx: &ElementContext<'_>) -> Option<Violation> {
 
     let roles = &aria::get_aria_spec(ctx.spec, ctx.version).roles;
     for token in role_tokens(role_attr) {
-        let Some(role_spec) = roles.iter().find(|role| role.name == token.value) else {
+        let Some(role_spec) = roles.iter().find(|role| role.name == token.value.to_ascii_lowercase()) else {
             continue;
         };
         let parent_roles = &role_spec.required_accessibility_parent_role;

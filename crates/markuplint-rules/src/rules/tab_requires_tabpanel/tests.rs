@@ -9,7 +9,7 @@
 //!   tab-requires-tabpanel-006  → tab_requires_tabpanel_006
 //!   tab-requires-tabpanel-007  → tab_requires_tabpanel_007
 //!   tab-requires-tabpanel-012  → tab_requires_tabpanel_012
-//!   v6_tab_requires_tabpanel_001  — Rust-only: `aria-selected` must be exactly `true`
+//!   v6_tab_requires_tabpanel_001  — Rust-only: `aria-selected` is `true` ASCII case-insensitively
 //!   v6_tab_requires_tabpanel_002  — Rust-only: `aria-controls` is an ID list, resolved to the first element of each ID
 //!   v6_tab_requires_tabpanel_003  — Rust-only: an `aria-labelledby` back-reference counts only from a tabpanel
 //!   v6_tab_requires_tabpanel_004  — Rust-only: the computed role decides (a tab outside a tablist has none)
@@ -168,12 +168,14 @@ fn tab_requires_tabpanel_012() {
 
 #[test]
 fn v6_tab_requires_tabpanel_001() {
-    assert_violations(
-        &run_rule(
+    // `true` ASCII case-insensitively (TS `[tab-requires-tabpanel-014]`)
+    assert_eq!(
+        run_rule(
             r#"<div role="tablist"><button role="tab" aria-selected="TRUE">Tab</button></div>"#,
             serde_json::json!(true),
-        ),
-        &[],
+        )
+        .len(),
+        1
     );
 }
 

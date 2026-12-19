@@ -75,17 +75,21 @@ pub(crate) enum ElementGate {
     /// elements have no spec entry yet still accept `aria-*`, and are checked for naming
     /// prohibition. An element that has a spec whose flag is falsy is still skipped.
     SupportedOrWebComponent,
+    /// As [`Self::Supported`], but every element without a spec is let through, as every HTML element has the
+    /// ARIA attributes (TS `if (elSpec && !elSpec.globalAttrs['#ARIAAttrs']) return`).
+    SupportedOrUnspecified,
 }
 
 impl ElementGate {
     fn admits(self, el_spec: Option<&ElementSpec>, el: &ElementData) -> bool {
         let Some(el_spec) = el_spec else {
-            return self == Self::SupportedOrWebComponent && el.element_type == ElementType::WebComponent;
+            return self == Self::SupportedOrUnspecified
+                || (self == Self::SupportedOrWebComponent && el.element_type == ElementType::WebComponent);
         };
         let supports_aria = is_truthy(el_spec.global_attrs.get("#ARIAAttrs"));
         match self {
             Self::Unsupported => !supports_aria,
-            Self::Supported | Self::SupportedOrWebComponent => supports_aria,
+            Self::Supported | Self::SupportedOrWebComponent | Self::SupportedOrUnspecified => supports_aria,
         }
     }
 }
@@ -157,7 +161,7 @@ impl ElementContext<'_> {
 
     /// TS `scope: token`: one whitespace-separated token of an attribute value, see [`role_tokens`].
     pub(crate) fn token_violation(&self, token: &RoleToken, message: impl Into<String>) -> Violation {
-        self.violation(token.line, token.col, token.value.clone(), message.into())
+        self.violation(token.line, token.col, token.raw.clone(), message.into())
     }
 
     fn violation(&self, line: u32, col: u32, raw: String, message: String) -> Violation {
@@ -224,7 +228,7 @@ pub(crate) fn walk_elements<O>(
     violations
 }
 
-fn namespace_uri(namespace: &NamespaceURI) -> &'static str {
+pub(crate) fn namespace_uri(namespace: &NamespaceURI) -> &'static str {
     match namespace {
         NamespaceURI::XHTML => "http://www.w3.org/1999/xhtml",
         NamespaceURI::SVG => "http://www.w3.org/2000/svg",
@@ -275,9 +279,13 @@ pub(crate) fn role_attr(el: &ElementData) -> Option<&MLASTHTMLAttr> {
     find_attr(el, "role")
 }
 
-/// TS `el.attributes.filter(isAriaAttr)`.
+/// TS `getAriaAttrs` (`packages/@markuplint/rules/src/helpers.ts`): the `aria-*` attributes that the element has.
+/// An attribute that the framework does not output ([`html_attrs`]) is not one of them, nor a prop that the
+/// component may take for itself ([`crate::helpers::attr_may_be_consumed`]).
 pub(crate) fn aria_prop_attrs(el: &ElementData) -> Vec<&MLASTHTMLAttr> {
-    html_attrs(el).filter(|attr| is_aria_prop_attr(el, attr)).collect()
+    html_attrs(el)
+        .filter(|attr| is_aria_prop_attr(el, attr) && !crate::helpers::attr_may_be_consumed(el, attr))
+        .collect()
 }
 
 /// `"property"` or `"state"`, the word the messages put after `ARIA`.
@@ -292,58 +300,57 @@ pub(crate) fn prop_type_label(prop_type: &ARIAPropertyType) -> &'static str {
 // Role tokens
 // ============================================================
 
-/// One whitespace-separated token of the `role` attribute value, with where it starts.
+/// One token of an attribute value that ASCII white space separates, with where it is written.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct RoleToken {
+    /// The token as the DOM has it, its character references decoded.
     pub(crate) value: String,
+    /// The token as it is written in the source (TS `MLToken#raw`).
+    pub(crate) raw: String,
     /// 1-based line of the token's first character.
     pub(crate) line: u32,
     /// 1-based column of the token's first character.
     pub(crate) col: u32,
 }
 
-/// The tokens of the `role` attribute value with their positions.
+/// TS `MLAttr#value` as the DOM has it, with where each character of it is written: a value that the
+/// framework renders (`potentialValue`, which the TS side of the MLAST path also sends for a string
+/// whose character references the language decodes) is that value; code is not decoded; a value
+/// written in the markup is decoded as the tokenizer of HTML decodes an attribute value
+/// (`MLAttr#locateInValue`, `decodeAttrValue` of `@markuplint/shared`).
 ///
-/// Port of `attr.tokenList.allTokens()` (`ml-core/src/ml-dom/node/dom-token-list.ts`): the value
-/// is split on whitespace (JS `\s+`) and an attribute with a dynamic value has no token list at
-/// all, hence no tokens.
-///
-/// Deliberately not a transcription of how TS finds the positions. TS searches the value for each
-/// token with `indexOf` starting at the *previous token's start*, so a repeated token
-/// (`role="a a"`) or a token that is a substring of an earlier one (`role="button b"`) is placed
-/// at the earlier occurrence, and on a later line of a multi-line value it adds the value's start
-/// column to the column. Here every token is placed where it is written; the two agree whenever
-/// the tokens are distinct, non-nested and on the value's first line.
-///
-/// Columns count characters (code points), as every other column of the DOM does: the parser
-/// advances one column per character. TS counts UTF-16 code units, so after a character outside
-/// the BMP a column differs by one, for these tokens as for any other position.
-pub(crate) fn role_tokens(attr: &MLASTHTMLAttr) -> Vec<RoleToken> {
-    if attr.is_dynamic_value == Some(true) {
-        return vec![];
+/// A rendered value that is not the written one has no character of it in the source, so each of its
+/// characters is placed where the value starts unless the two are as long as each other.
+pub(crate) fn decoded_attr_value(attr: &MLASTHTMLAttr) -> crate::decode::DecodedAttrValue {
+    let raw = &attr.value.raw;
+    if let Some(rendered) = attr.potential_value.as_deref() {
+        if rendered == raw || rendered.len() == raw.len() {
+            return crate::decode::DecodedAttrValue::as_written(rendered);
+        }
+        let mut decoded = crate::decode::DecodedAttrValue::as_written(rendered);
+        decoded.offsets.iter_mut().for_each(|offset| *offset = 0);
+        return decoded;
     }
+    if attr.is_expression_value == Some(true) {
+        return crate::decode::DecodedAttrValue::as_written(raw);
+    }
+    crate::decode::decode_attr_value(raw)
+}
 
-    let mut tokens = Vec::new();
-    let mut current: Option<RoleToken> = None;
+/// [`decoded_attr_value`] without where each character is written.
+pub(crate) fn decoded_value(attr: &MLASTHTMLAttr) -> String {
+    decoded_attr_value(attr).value
+}
+
+/// The line and column of the byte `offset` of the written value of `attr`.
+///
+/// The HTML parser counts "\r\n", "\r" and "\n" each as one line break.
+fn locate_in_value(attr: &MLASTHTMLAttr, offset: usize) -> (u32, u32) {
+    let raw = &attr.value.raw;
     let mut line = attr.value.line;
     let mut col = attr.value.col;
-
-    let mut chars = markuplint_dom::helpers::attr_value(attr).chars().peekable();
+    let mut chars = raw[..offset.min(raw.len())].chars().peekable();
     while let Some(ch) = chars.next() {
-        if is_js_whitespace(ch) {
-            tokens.extend(current.take());
-        } else {
-            current
-                .get_or_insert_with(|| RoleToken {
-                    value: String::new(),
-                    line,
-                    col,
-                })
-                .value
-                .push(ch);
-        }
-
-        // The HTML parser counts "\r\n", "\r" and "\n" each as one line break.
         match ch {
             '\r' => {
                 if chars.peek() == Some(&'\n') {
@@ -359,9 +366,64 @@ pub(crate) fn role_tokens(attr: &MLASTHTMLAttr) -> Vec<RoleToken> {
             _ => col += 1,
         }
     }
-    tokens.extend(current);
+    (line, col)
+}
 
+/// The tokens of a token list attribute (`role`, an ID reference list) with their positions.
+///
+/// Port of `attr.tokenList.allTokens()` (`ml-core/src/ml-dom/node/dom-token-list.ts`): the value the
+/// DOM has ([`decoded_attr_value`]) is split on ASCII white space, as the DOM splits a token list,
+/// and each token is located where it is written (`MLAttr#locateInValue`). An attribute with a
+/// dynamic value has no token list at all, hence no tokens.
+///
+/// > To split a string on ASCII whitespace, ...
+///
+/// @see <https://infra.spec.whatwg.org/#split-on-ascii-whitespace>
+///
+/// Columns count characters (code points), as every other column of the DOM does: the parser
+/// advances one column per character. TS counts UTF-16 code units, so after a character outside
+/// the BMP a column differs by one, for these tokens as for any other position.
+pub(crate) fn role_tokens(attr: &MLASTHTMLAttr) -> Vec<RoleToken> {
+    if attr.is_dynamic_value == Some(true) {
+        return vec![];
+    }
+    let decoded = decoded_attr_value(attr);
+    let raw = &attr.value.raw;
+    let chars: Vec<char> = decoded.value.chars().collect();
+    let mut tokens = Vec::new();
+    let mut index = 0;
+    while index < chars.len() {
+        if is_ascii_whitespace(chars[index]) {
+            index += 1;
+            continue;
+        }
+        let start = index;
+        while index < chars.len() && !is_ascii_whitespace(chars[index]) {
+            index += 1;
+        }
+        let value: String = chars[start..index].iter().collect();
+        let raw_start = decoded.offsets[start].min(raw.len());
+        let raw_end = decoded.offsets[index].min(raw.len()).max(raw_start);
+        let token_raw = raw
+            .get(raw_start..raw_end)
+            .filter(|written| !written.is_empty())
+            .map_or_else(|| value.clone(), str::to_owned);
+        let (line, col) = locate_in_value(attr, raw_start);
+        tokens.push(RoleToken {
+            value,
+            raw: token_raw,
+            line,
+            col,
+        });
+    }
     tokens
+}
+
+/// ASCII white space: U+0009 TAB, U+000A LF, U+000C FF, U+000D CR, or U+0020 SPACE.
+///
+/// @see <https://infra.spec.whatwg.org/#ascii-whitespace>
+pub(crate) fn is_ascii_whitespace(ch: char) -> bool {
+    matches!(ch, '\t' | '\n' | '\u{0C}' | '\r' | ' ')
 }
 
 /// JS `\s`: Unicode `White_Space` except U+0085, plus U+FEFF.
@@ -530,16 +592,52 @@ pub(crate) fn get_element_aria_with(
 
     if let Some(conditions) = conditions {
         for (selector, override_value) in conditions {
-            let Some(selector) = crate::diagnostic::parse_selector("spec ARIA condition", selector) else {
-                continue;
+            // A condition that the markup does not decide is not met (TS `el.matches`, which is false for
+            // `unknown`), unless every value the attribute may have meets it
+            let matched = if let Some(state) =
+                crate::aria::conditions::undecided_condition_state(spec, arena, node_id, selector)
+            {
+                state == crate::aria::conditions::MatchState::Matched
+            } else {
+                let Some(parsed) = crate::diagnostic::parse_selector("spec ARIA condition", selector) else {
+                    continue;
+                };
+                markuplint_selector::matcher::matches(&parsed, arena, node_id, None, Some(spec), resolver)
             };
-            if !markuplint_selector::matcher::matches(&selector, arena, node_id, None, Some(spec), resolver) {
+            if !matched {
                 continue;
             }
             layer.overlay(Layer::from_value(override_value));
         }
     }
 
+    Some(layer.into_resolved(version))
+}
+
+/// [`get_element_aria`] with each condition met as `matches` says of its selector (TS `getARIA` with a
+/// `matches` of its own): what the element has when a condition that the markup does not decide holds.
+pub(crate) fn get_element_aria_matching(
+    spec: &MLMLSpec,
+    arena: &DomArena,
+    node_id: NodeId,
+    el_name: &str,
+    version: ARIAVersion,
+    matches: &mut dyn FnMut(&str) -> bool,
+) -> Option<ResolvedElementARIA> {
+    let el = arena.get(node_id)?.as_element()?;
+    let el_spec = get_spec_by_tag_name(spec, el_name, Some(namespace_uri(&el.namespace)))?;
+    let aria = &el_spec.aria;
+    if aria.implicit_role.is_none() && aria.permitted_roles.is_none() {
+        return None;
+    }
+    let (mut layer, conditions) = resolve_version(aria, version);
+    if let Some(conditions) = conditions {
+        for (selector, override_value) in conditions {
+            if matches(selector) {
+                layer.overlay(Layer::from_value(override_value));
+            }
+        }
+    }
     Some(layer.into_resolved(version))
 }
 
@@ -849,7 +947,9 @@ impl<'a> ElementContext<'a> {
 /// TS `el.getAttrNode(name)` for an HTML attribute: the first attribute that `name` names as
 /// the DOM names it (`MLAttr#isNamedBy`).
 pub(crate) fn find_attr<'e>(el: &'e ElementData, name: &str) -> Option<&'e MLASTHTMLAttr> {
-    html_attrs(el).find(|attr| markuplint_dom::helpers::is_named_by(el, attr, name))
+    html_attrs(el).find(|attr| {
+        !markuplint_dom::helpers::is_not_deciding(attr) && markuplint_dom::helpers::is_named_by(el, attr, name)
+    })
 }
 
 #[cfg(test)]

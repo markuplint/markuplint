@@ -177,17 +177,10 @@ fn v6_no_contradictory_aria_prop_002() {
 
 #[test]
 fn v6_no_contradictory_aria_prop_003() {
+    // ARIA in HTML lets `aria-required` stand in place of `required`: only `checked` has an implicit value that
+    // `true` contradicts (TS `[no-contradictory-aria-prop-008]`)
     let violations = run_rule(r#"<input aria-required="true">"#, serde_json::json!(true));
-    assert_violations(
-        &violations,
-        &[(
-            Severity::Error,
-            1,
-            8,
-            "The \"aria-required\" ARIA property contradicts the implicit \"required\" attribute",
-            "aria-required=\"true\"",
-        )],
-    );
+    assert_violations(&violations, &[]);
 
     let violations = run_rule(
         r#"<input type="checkbox" aria-checked="true">"#,
@@ -274,21 +267,12 @@ fn v6_no_contradictory_aria_prop_006() {
     );
     assert_violations(
         &violations,
-        &[
-            (
-                Severity::Error,
-                1,
-                17,
-                "The \"aria-readonly\" ARIA property contradicts the current \"readonly\" attribute",
-                "aria-readonly=\"false\"",
-            ),
-            (
-                Severity::Error,
-                1,
-                39,
-                "The \"aria-required\" ARIA property contradicts the implicit \"required\" attribute",
-                "aria-required=\"true\"",
-            ),
-        ],
+        &[(
+            Severity::Error,
+            1,
+            17,
+            "The \"aria-readonly\" ARIA property contradicts the current \"readonly\" attribute",
+            "aria-readonly=\"false\"",
+        )],
     );
 }

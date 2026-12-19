@@ -38,13 +38,22 @@ pub fn is_absent(attr: &MLASTHTMLAttr) -> bool {
     attr.is_absent == Some(true)
 }
 
+/// Whether the element does not have this attribute, as another of its name is the one it has
+/// (TS `findDecidingAttr`, which `MLElement#getAttrNode` reads: [`MLASTHTMLAttr::not_deciding`]).
+#[must_use]
+pub fn is_not_deciding(attr: &MLASTHTMLAttr) -> bool {
+    attr.not_deciding == Some(true)
+}
+
 /// The attribute that [`get_attr_value_from_el`] reads the value of (TS `getAttrNode()`, as
 /// `getAttrValue()` names the attribute: [`is_named_by`]): for a rule that asks more of it than its
 /// value.
 #[must_use]
 pub fn get_html_attr_from_el<'a>(el: &'a ElementData, attr_name: &str) -> Option<&'a MLASTHTMLAttr> {
     el.attributes.iter().find_map(|attr| match attr {
-        MLASTAttr::HTMLAttr(html_attr) if !is_absent(html_attr) && is_named_by(el, html_attr, attr_name) => {
+        MLASTAttr::HTMLAttr(html_attr)
+            if !is_absent(html_attr) && !is_not_deciding(html_attr) && is_named_by(el, html_attr, attr_name) =>
+        {
             Some(&**html_attr)
         }
         _ => None,

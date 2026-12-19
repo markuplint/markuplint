@@ -8,10 +8,13 @@ use markuplint_types::spec::aria::ARIAVersion;
 use markuplint_types::spec::types::MLMLSpec;
 use serde_json::Value;
 
+use crate::aria::accname::{AccnameSource, get_host_language_label_source, get_referenced_text_alternative};
 use crate::aria::computed_role::get_computed_role;
 use crate::aria::is_exposed::is_exposed;
-use crate::conditional_block::{expand_conditional_blocks, text_content_of_every_branch};
-use crate::helpers::{accname_may_be_mutable, get_owned_label};
+use crate::aria::value::has_text;
+use crate::aria_check::is_ascii_whitespace;
+use crate::conditional_block::{expand_conditional_blocks, may_be_absent_with, text_content_of_every_branch};
+use crate::helpers::{accname_may_be_mutable, get_owned_label, referenced_text_may_be_unknown};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::tree_scope::{decode_or_keep, element_by_id_of, is_expression, root_of};
 use crate::violation::Violation;
@@ -121,6 +124,8 @@ fn collect_naming_sources(
     check_title: bool,
     check_placeholder: bool,
 ) -> Vec<&'static str> {
+    // TS `ARIA_RECOMMENDED_VERSION`, which the rule reads the references and the host language label in
+    let version = ARIAVersion::V1_2;
     let mut sources = Vec::new();
     let Some(el) = arena.get(node_id).and_then(|n| n.as_element()) else {
         return sources;
@@ -128,17 +133,21 @@ fn collect_naming_sources(
 
     // 1. aria-labelledby
     if let Some(attr) = helpers::get_attr_node_from_el(el, "aria-labelledby") {
-        let trimmed = helpers::attr_value(attr).trim();
-        if !trimmed.is_empty() {
+        // An ID reference list is split on ASCII white space; U+00A0 is a character of an id
+        let ids: Vec<&str> = helpers::attr_value(attr)
+            .split(is_ascii_whitespace)
+            .filter(|id| !id.is_empty())
+            .collect();
+        if !ids.is_empty() {
             // The ids are resolved in the tree of the element. An IDREF resolves to the first element
             // with that id, so with duplicate ids a reference only counts as self-referencing when
             // this element is that first match.
             let root = root_of(arena, spec, node_id);
-            let targets: Vec<Option<NodeId>> = trimmed
-                .split_whitespace()
+            let targets: Vec<Option<NodeId>> = ids
+                .iter()
                 .map(|id| {
                     let id = if is_expression(attr) {
-                        id.to_owned()
+                        (*id).to_owned()
                     } else {
                         decode_or_keep(id)
                     };
@@ -146,8 +155,14 @@ fn collect_naming_sources(
                 })
                 .collect();
             let is_self_referencing = targets.contains(&Some(node_id));
-            let has_resolvable = targets.iter().any(Option::is_some);
-            if has_resolvable && !is_self_referencing {
+            // Step 2B goes on to the next step when the text of the references is empty, so a reference that gives
+            // no text is not a source; what a pretender declares, or any other element whose text is not known,
+            // is not counted either
+            let gives_text = targets
+                .iter()
+                .flatten()
+                .any(|&target| labelledby_target_gives_known_text(arena, spec, target, version));
+            if gives_text && !is_self_referencing {
                 sources.push("aria-labelledby");
             }
         }
@@ -155,7 +170,7 @@ fn collect_naming_sources(
 
     // 2. aria-label
     if let Some(val) = helpers::get_attr_value_from_el(el, "aria-label")
-        && !val.trim().is_empty()
+        && has_text(Some(val))
     {
         sources.push("aria-label");
     }
@@ -168,13 +183,17 @@ fn collect_naming_sources(
     // 4. alt — img, area, input[type=image]
     if (matches!(tag, "img" | "area") || is_input_type(el, "image"))
         && let Some(alt) = helpers::get_attr_value_from_el(el, "alt")
-        && !alt.trim().is_empty()
+        && has_text(Some(alt))
     {
         sources.push("alt");
     }
 
     // 5. content — role allows nameFromContent
-    if let Some(role) = &computed.role {
+    // An element whose name the user agent gives (the `default` source of step 2E: `install`, whose content is
+    // fallback content) has no name from its content.
+    if let Some(role) = &computed.role
+        && get_host_language_label_source(spec, arena, node_id, version) != Some(AccnameSource::Default)
+    {
         let aria_spec = &spec.def.aria.v1_2;
         let role_spec = aria_spec
             .roles
@@ -185,7 +204,7 @@ fn collect_naming_sources(
         if role_spec.is_some_and(|rs| rs.accessible_name_from_content == Some(true)) {
             // A branch of a conditional block is content when it is rendered, so the text of any of them counts
             let text = text_content_of_every_branch(arena, node_id);
-            if !text.trim().is_empty() {
+            if has_text(Some(&text)) {
                 sources.push("content");
             }
         }
@@ -194,13 +213,15 @@ fn collect_naming_sources(
     // 6. value — input[type=button/submit/reset]
     if (is_input_type(el, "button") || is_input_type(el, "submit") || is_input_type(el, "reset"))
         && let Some(val) = helpers::get_attr_value_from_el(el, "value")
-        && !val.trim().is_empty()
+        && has_text(Some(val))
     {
         sources.push("value");
     }
 
-    // 7. legend — fieldset direct child only, in any branch of a conditional block
-    if tag == "fieldset" && has_child_with_text(arena, node_id, "legend") {
+    // 7. legend — fieldset, and toolbar (the first child legend names it:
+    // https://open-ui.org/components/toolbar.explainer/#naming), direct child only, in any branch of a
+    // conditional block
+    if matches!(tag, "fieldset" | "toolbar") && has_first_legend_with_text(arena, node_id) {
         sources.push("legend");
     }
 
@@ -212,7 +233,7 @@ fn collect_naming_sources(
     // 9. title (optional)
     if check_title
         && let Some(val) = helpers::get_attr_value_from_el(el, "title")
-        && !val.trim().is_empty()
+        && has_text(Some(val))
     {
         sources.push("title");
     }
@@ -220,7 +241,7 @@ fn collect_naming_sources(
     // 10. placeholder (optional)
     if check_placeholder
         && let Some(val) = helpers::get_attr_value_from_el(el, "placeholder")
-        && !val.trim().is_empty()
+        && has_text(Some(val))
     {
         sources.push("placeholder");
     }
@@ -250,8 +271,48 @@ fn has_child_with_text(arena: &DomArena, node_id: NodeId, local_name: &str) -> b
                 .get(child)
                 .and_then(markuplint_dom::node::DomNode::as_element)
                 .is_some_and(|el| el.base.node_name.eq_ignore_ascii_case(local_name))
-                && !text_content_of_every_branch(arena, child).trim().is_empty()
+                && has_text(Some(&text_content_of_every_branch(arena, child)))
         })
+}
+
+/// TS `hasFirstLegendWithText`: whether the `legend` that names the element has text. It is the first child
+/// `legend`, or a later one that every earlier one may be absent with (a branch of a conditional block): an
+/// empty first `legend` is still the one that names the element, so a later one with text does not count.
+fn has_first_legend_with_text(arena: &DomArena, node_id: NodeId) -> bool {
+    let mut earlier: Vec<NodeId> = Vec::new();
+    for child in expand_conditional_blocks(arena, &arena.child_nodes(node_id)) {
+        let is_legend = arena
+            .get(child)
+            .and_then(markuplint_dom::node::DomNode::as_element)
+            .is_some_and(|el| el.base.node_name.eq_ignore_ascii_case("legend"));
+        if !is_legend {
+            continue;
+        }
+        if earlier.iter().all(|&other| may_be_absent_with(arena, other, child))
+            && has_text(Some(&text_content_of_every_branch(arena, child)))
+        {
+            return true;
+        }
+        earlier.push(child);
+    }
+    false
+}
+
+/// TS `labelledbyTargetGivesKnownText`: whether the text that an element referred to by `aria-labelledby` gives
+/// is known and not empty.
+///
+/// > Return the accumulated text if it is not the empty string ("").
+///
+/// It is `false` for an element whose text is not known until it is rendered (a mutable attribute or child,
+/// unknown content of a component): markuplint does not decide what it cannot know, so the caller counts neither
+/// a name nor an empty one.
+///
+/// @see <https://w3c.github.io/accname/#comp_labelledby>
+fn labelledby_target_gives_known_text(arena: &DomArena, spec: &MLMLSpec, target: NodeId, version: ARIAVersion) -> bool {
+    if referenced_text_may_be_unknown(arena, spec, target) || accname_may_be_mutable(arena, spec, target) {
+        return false;
+    }
+    !get_referenced_text_alternative(spec, arena, target, version).is_empty()
 }
 
 #[cfg(test)]
@@ -535,6 +596,126 @@ pub mod tests {
 
     /// Rust-only: an element with a dynamic attribute (Vue `:class`) is skipped, as TS skips
     /// what `accnameMayBeMutable`, because the name it ends up with is not known statically.
+    fn messages(html: &str) -> Vec<String> {
+        run(html).into_iter().map(|v| v.message).collect()
+    }
+
+    /// TS: `[no-redundant-accessible-name-073]` an id that holds U+00A0 is one token
+    #[test]
+    fn no_redundant_accessible_name_073() {
+        const _ID: &str = "no-redundant-accessible-name-073";
+        assert_eq!(
+            messages(
+                "<span id=\"a\u{00A0}b\">Name</span><button aria-label=\"Save\" aria-labelledby=\"a\u{00A0}b\" type=\"button\"></button>"
+            ),
+            ["The accessible name from \"aria-labelledby\" overrides \"aria-label\""]
+        );
+    }
+
+    /// TS: `[no-redundant-accessible-name-078]` an aria-label of U+00A0 only is a source beside the content
+    #[test]
+    fn no_redundant_accessible_name_078() {
+        const _ID: &str = "no-redundant-accessible-name-078";
+        assert_eq!(
+            messages("<button aria-label=\"\u{00A0}\" type=\"button\">Save</button>"),
+            ["The accessible name from \"aria-label\" overrides \"content\""]
+        );
+    }
+
+    /// TS: `[no-redundant-accessible-name-079]` every source of U+00A0 only is a source
+    #[test]
+    fn no_redundant_accessible_name_079() {
+        const _ID: &str = "no-redundant-accessible-name-079";
+        let cases = [
+            (
+                "content",
+                "<button aria-label=\"Save\" type=\"button\">\u{00A0}</button>",
+            ),
+            ("alt", "<img aria-label=\"Save\" alt=\"\u{00A0}\">"),
+            (
+                "value",
+                "<input aria-label=\"Save\" type=\"button\" value=\"\u{00A0}\">",
+            ),
+            (
+                "legend",
+                "<fieldset aria-label=\"Save\"><legend>\u{00A0}</legend></fieldset>",
+            ),
+            (
+                "caption",
+                "<table aria-label=\"Save\"><caption>\u{00A0}</caption></table>",
+            ),
+        ];
+        for (source, html) in cases {
+            assert_eq!(
+                messages(html),
+                [format!(
+                    "The accessible name from \"aria-label\" overrides \"{source}\""
+                )],
+                "{html}"
+            );
+        }
+        let with_options = |html: &str| {
+            run_with_options(
+                html,
+                serde_json::json!({ "checkTitleFallback": true, "checkPlaceholderFallback": true }),
+            )
+            .len()
+        };
+        assert_eq!(
+            with_options("<button aria-label=\"Save\" type=\"button\" title=\"\u{00A0}\"></button>"),
+            1
+        );
+        assert_eq!(
+            with_options("<input aria-label=\"Save\" type=\"text\" placeholder=\"\u{00A0}\">"),
+            1
+        );
+    }
+
+    /// TS: `[no-redundant-accessible-name-080]` the fallback content of install is not a name that aria-label
+    /// overrides
+    #[test]
+    fn no_redundant_accessible_name_080() {
+        const _ID: &str = "no-redundant-accessible-name-080";
+        assert!(run(r#"<install aria-label="Install app">Get the app</install>"#).is_empty());
+        assert!(run(r#"<install role="link" aria-label="Install app">Get the app</install>"#).is_empty());
+    }
+
+    /// TS: `[no-redundant-accessible-name-081]` a label of the host names the element that the reference target of
+    /// its shadow root forwards to
+    #[test]
+    fn no_redundant_accessible_name_081() {
+        const _ID: &str = "no-redundant-accessible-name-081";
+        assert_eq!(
+            messages(
+                r#"<label for="n">Name</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i" aria-label="Name"></template></x-a>"#
+            ),
+            ["The accessible name from \"aria-label\" overrides \"label\""]
+        );
+    }
+
+    /// TS: `[no-redundant-accessible-name-082]` aria-label + legend (toolbar, whose first child legend names it)
+    #[test]
+    fn no_redundant_accessible_name_082() {
+        const _ID: &str = "no-redundant-accessible-name-082";
+        let v = run(r#"<toolbar aria-label="Main"><legend>Formatting</legend><button>Bold</button></toolbar>"#);
+        assert_eq!(v.len(), 1);
+        assert_eq!((v[0].line, v[0].col), (1, 1));
+        assert_eq!(
+            v[0].message,
+            "The accessible name from \"aria-label\" overrides \"legend\""
+        );
+        assert_eq!(v[0].raw, r#"<toolbar aria-label="Main">"#);
+        assert!(run(r#"<toolbar aria-label="Main"><button>Bold</button></toolbar>"#).is_empty());
+    }
+
+    /// TS: `[no-redundant-accessible-name-083]` an empty first legend is the legend that names the element
+    #[test]
+    fn no_redundant_accessible_name_083() {
+        const _ID: &str = "no-redundant-accessible-name-083";
+        assert!(run(r#"<fieldset aria-label="X"><legend></legend><legend>Name</legend></fieldset>"#).is_empty());
+        assert!(run(r#"<toolbar aria-label="X"><legend></legend><legend>Name</legend></toolbar>"#).is_empty());
+    }
+
     #[test]
     fn v6_skips_an_element_with_a_dynamic_attribute() {
         let run_mlast = |attrs: &[(&str, &str, Value)]| {

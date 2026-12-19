@@ -289,7 +289,8 @@ pub fn may_have_accessible_name(spec: &MLMLSpec, arena: &DomArena, node_id: Node
     if let Some(cached) = cached {
         return cached;
     }
-    let as_written = || !get_accname(spec, arena, node_id, version).name.trim().is_empty();
+    // The name is flattened on ASCII white space: a name of U+00A0 only is text (TS `hasText`)
+    let as_written = || !get_accname(spec, arena, node_id, version).name.is_empty();
     // The role of an element depends on its name (`:aria(has name)` of the spec), and its name on its role,
     // so a call that the computation itself makes sees only the name as written
     let working = state
@@ -314,7 +315,6 @@ pub fn may_have_accessible_name(spec: &MLMLSpec, arena: &DomArena, node_id: Node
         || (conditional
             && !get_accname_of_every_branch(spec, arena, node_id, version)
                 .name
-                .trim()
                 .is_empty());
     if found || (conditional && fallbacks_before == state.fallbacks.load(Ordering::SeqCst)) {
         state

@@ -31,7 +31,7 @@
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_core::mlast::SlotTarget;
 use markuplint_dom::arena::{DomArena, NodeId};
-use markuplint_dom::helpers::{get_attr_node_from_el, get_attr_value};
+use markuplint_dom::helpers::get_attr_node_from_el;
 use markuplint_dom::node::DomNode;
 use markuplint_dom::pretender::PretenderContext;
 use markuplint_dom::tree::is_rendered_away;
@@ -67,7 +67,7 @@ impl Rule for RequireOwnedElements {
             |_| (),
             |(), ctx, violations| {
                 // What the element owns is judged by its role, which is not known until it is rendered
-                if !is_role_unknown(ctx.el) {
+                if !is_role_unknown(ctx.spec, ctx.arena, ctx.node_id) {
                     let role = get_computed_role(ctx.spec, ctx.arena, ctx.node_id, ctx.version, false).role;
                     violations.extend(check(ctx, ctx.node_id, role.as_ref()));
                 }
@@ -109,7 +109,7 @@ fn check(ctx: &ElementContext<'_>, node_id: NodeId, role: Option<&ResolvedRole>)
     if child_roles.is_empty() {
         return None;
     }
-    if is_busy(ctx.arena, node_id) {
+    if is_busy(ctx.spec, ctx.arena, node_id) {
         return None;
     }
 
@@ -165,9 +165,10 @@ fn check(ctx: &ElementContext<'_>, node_id: NodeId, role: Option<&ResolvedRole>)
     Some(ctx.element_violation(tr.finish(&message)))
 }
 
-/// TS `el.matches('[aria-busy="true" i]')`.
-fn is_busy(arena: &DomArena, node_id: NodeId) -> bool {
-    get_attr_value(arena, node_id, "aria-busy").is_some_and(|value| value.eq_ignore_ascii_case("true"))
+/// TS `el.mayMatch('[aria-busy="true" i]')`: `aria-busy="true"`, or an `aria-busy` that the markup does not decide
+/// (a value that code gives, one that a spread attribute may set), which may be.
+fn is_busy(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId) -> bool {
+    crate::aria::conditions::may_match(spec, arena, node_id, r#"[aria-busy="true" i]"#)
 }
 
 /// TS `classifyChildren()`: how each of `children`, the nodes `node_id` owns (`None` when they are not
@@ -191,7 +192,7 @@ fn classify_children(
                     result.extend(classify_rendered_away(spec, arena, child_id, role, version));
                     continue;
                 }
-                if is_busy(arena, child_id) {
+                if is_busy(spec, arena, child_id) {
                     result.push(Owned::Busy);
                     continue;
                 }

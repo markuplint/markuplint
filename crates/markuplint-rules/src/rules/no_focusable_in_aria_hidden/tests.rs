@@ -6,7 +6,7 @@
 //!   no-focusable-in-aria-hidden-008  → no_focusable_in_aria_hidden_008
 //!   v6_no_focusable_in_aria_hidden_001  — Rust-only: the two messages, position and scope
 //!   v6_no_focusable_in_aria_hidden_002  — Rust-only: what counts as focusable
-//!   v6_no_focusable_in_aria_hidden_003  — Rust-only: the `aria-hidden` name and value are matched exactly
+//!   v6_no_focusable_in_aria_hidden_003  — Rust-only: the `aria-hidden` value is matched ASCII case-insensitively and not trimmed
 //!   v6_no_focusable_in_aria_hidden_004  — Rust-only: an inner `aria-hidden="false"` does not stop the walk
 //!   v6_no_focusable_in_aria_hidden_005  — Rust-only: severity, multi-line position and `rules: false`
 
@@ -173,11 +173,19 @@ fn v6_no_focusable_in_aria_hidden_002() {
 fn v6_no_focusable_in_aria_hidden_003() {
     for html in [
         r#"<div aria-hidden="false"><button></button></div>"#,
-        r#"<div aria-hidden="TRUE"><button></button></div>"#,
         r#"<div aria-hidden=" true"><button></button></div>"#,
     ] {
         assert_violations(&run_rule(html, serde_json::json!(true)), &[]);
     }
+    // `true` ASCII case-insensitively, as browsers read it (TS `[no-focusable-in-aria-hidden-011]`)
+    assert_eq!(
+        run_rule(
+            r#"<div aria-hidden="TRUE"><button></button></div>"#,
+            serde_json::json!(true)
+        )
+        .len(),
+        1
+    );
     // `ARIA-HIDDEN` is `aria-hidden` as the DOM names it (#4309).
     assert_eq!(
         run_rule(

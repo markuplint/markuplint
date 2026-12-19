@@ -4,7 +4,7 @@
 //!   no-default-aria-value-001  → no_default_aria_value_001
 //!   no-default-aria-value-002  → no_default_aria_value_002
 //!   v6_no_default_aria_value_001  — Rust-only: a default value; default severity is warning
-//!   v6_no_default_aria_value_002  — Rust-only: the value is trimmed and lower-cased; positions over lines
+//!   v6_no_default_aria_value_002  — Rust-only: the value is compared ASCII case-insensitively and not trimmed; positions over lines
 //!   v6_no_default_aria_value_003  — Rust-only: property names are matched case-sensitively
 //!   v6_no_default_aria_value_004  — Rust-only: a dynamic value is skipped (the HTML parser has none, so the check function is called directly)
 //!   v6_no_default_aria_value_005  — Rust-only: `version` option, `severity` override, `rules: false`
@@ -14,7 +14,6 @@ use super::*;
 use crate::aria_check::html_attrs;
 use crate::lint::{LintConfig, lint};
 use markuplint_dom::html_builder;
-use markuplint_types::spec::aria::ARIAVersion;
 use markuplint_types::spec::load_spec;
 
 fn spec() -> MLMLSpec {
@@ -85,10 +84,8 @@ fn v6_no_default_aria_value_002() {
             "<div aria-live=\"polite\" aria-modal=\"false\"></div>\n<p aria-busy=\" FALSE \"></p>",
             serde_json::json!(true)
         ),
-        vec![
-            violation(Severity::Warning, 1, 25, "aria-modal=\"false\""),
-            violation(Severity::Warning, 2, 4, "aria-busy=\" FALSE \""),
-        ]
+        // A keyword is not trimmed (TS `[no-default-aria-value-007]`)
+        vec![violation(Severity::Warning, 1, 25, "aria-modal=\"false\"")]
     );
 }
 
@@ -104,14 +101,13 @@ fn v6_no_default_aria_value_003() {
 #[test]
 fn v6_no_default_aria_value_004() {
     let arena = html_arena(r#"<div aria-live="off"></div>"#);
-    let spec = spec();
-    let props = &markuplint_types::spec::aria::get_aria_spec(&spec, ARIAVersion::V1_3).props;
     let (_, el) = arena.elements().next().unwrap();
     let mut attr = html_attrs(el).next().unwrap().clone();
 
-    assert!(is_default_value(el, &attr, props));
+    assert!(is_judged(&attr));
+    assert!(is_same_value(&decoded_value(&attr), "off"));
     attr.is_dynamic_value = Some(true);
-    assert!(!is_default_value(el, &attr, props));
+    assert!(!is_judged(&attr));
 }
 
 #[test]

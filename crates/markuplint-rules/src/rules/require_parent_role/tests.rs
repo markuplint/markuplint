@@ -7,7 +7,7 @@
 //!   v6_require_parent_role_002  — Rust-only: the first token naming a role with parent roles is reported
 //!   v6_require_parent_role_003  — Rust-only: transparent ancestors, by ARIA version
 //!   v6_require_parent_role_004  — Rust-only: a fragment root and implicit roles are not reported
-//!   v6_require_parent_role_005  — Rust-only: tokens are matched case-sensitively against the core roles only
+//!   v6_require_parent_role_005  — Rust-only: tokens are matched ASCII case-insensitively against the core roles only
 //!   v6_require_parent_role_006  — Rust-only: severity, multi-line position and `rules: false`
 //!   v6_require_parent_role_007  — Rust-only: `listitem` outside a list, explicit on `div` and on `li`; not at a fragment root
 //!   v6_require_parent_role_008  — Rust-only: an element whose role may be overridden is skipped, and an ancestor whose role is not known may be the required parent
@@ -175,9 +175,16 @@ fn v6_require_parent_role_004() {
 
 #[test]
 fn v6_require_parent_role_005() {
+    // A role is compared ASCII case-insensitively, as the computed role reads it
     assert_violations(
         &run_rule(r#"<div><div role="OPTION"></div></div>"#, serde_json::json!(true)),
-        &[],
+        &[(
+            Severity::Error,
+            1,
+            17,
+            "The \"option\" role requires an accessibility parent with one of the roles: \"listbox\", \"listbox > group\"",
+            "OPTION",
+        )],
     );
     assert_violations(
         &run_rule(

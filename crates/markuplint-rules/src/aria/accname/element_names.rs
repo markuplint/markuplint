@@ -32,6 +32,10 @@ const TEXT_INPUT_TYPES: &[&str] = &[
     "file",
 ];
 
+/// TS `DEFAULT_INSTALL_LABEL`: the name that the user agent gives the control of the `install` element, which
+/// controls its text (`@see https://wicg.github.io/install-element/#lifecycle-and-rendering`).
+const DEFAULT_INSTALL_LABEL: &str = "Install";
+
 /// Step 2E: Get element-specific accessible name.
 pub fn get_element_specific_name(
     arena: &DomArena,
@@ -54,9 +58,24 @@ pub fn get_element_specific_name(
             handle_labelable_with_title(arena, node_id, resolver, visited, in_labelledby_traversal, computing)
         }
         "button" => handle_button(arena, node_id, resolver, visited, in_labelledby_traversal, computing),
-        "fieldset" => handle_fieldset(arena, node_id, resolver, visited, in_labelledby_traversal, computing),
+        // The `toolbar` element of the proposal that whatwg/html#12255 tracks is named as the `fieldset` is:
+        //
+        // > The first child legend, if present, will be used for calculating the accessible name of the toolbar.
+        //
+        // @see https://open-ui.org/components/toolbar.explainer/#naming
+        "fieldset" | "toolbar" => {
+            handle_fieldset(arena, node_id, resolver, visited, in_labelledby_traversal, computing)
+        }
         "table" => handle_table(arena, node_id, resolver, visited, in_labelledby_traversal, computing),
         "img" => handle_img(arena, node_id),
+        // Its fallback content is not its name: the user agent names the control it draws. The steps before 2E
+        // (`aria-labelledby`, `aria-label`) still come first, as the element sends implementers to HTML-AAM.
+        //
+        // > Its accessible name comes from user-agent-controlled localized content, not from untrusted author
+        // > fallback content.
+        //
+        // @see https://wicg.github.io/install-element/#accessibility
+        "install" => Some(AccnameResult::new(DEFAULT_INSTALL_LABEL, AccnameSource::Default)),
         "area" => handle_area(arena, node_id),
         "figure" | "iframe" => handle_title_only(arena, node_id),
         "summary" => handle_summary(arena, node_id, resolver, visited, in_labelledby_traversal, computing),
@@ -116,7 +135,7 @@ fn handle_input_button(
         return Some(r);
     }
     if let Some(v) = dom::get_attr_value(arena, node_id, "value")
-        && !v.is_empty()
+        && crate::aria::value::has_text(Some(v))
     {
         return Some(AccnameResult::new(v, AccnameSource::Value));
     }
@@ -148,7 +167,7 @@ fn handle_input_image(
         return Some(r);
     }
     if let Some(alt) = dom::get_attr_value(arena, node_id, "alt")
-        && !alt.is_empty()
+        && crate::aria::value::has_text(Some(alt))
     {
         return Some(AccnameResult::new(alt, AccnameSource::Alt));
     }
@@ -240,7 +259,7 @@ fn handle_img(arena: &DomArena, node_id: NodeId) -> Option<AccnameResult> {
 
 fn handle_area(arena: &DomArena, node_id: NodeId) -> Option<AccnameResult> {
     if let Some(alt) = dom::get_attr_value(arena, node_id, "alt")
-        && !alt.is_empty()
+        && crate::aria::value::has_text(Some(alt))
     {
         return Some(AccnameResult::new(alt, AccnameSource::Alt));
     }
@@ -293,7 +312,7 @@ fn handle_title_only(arena: &DomArena, node_id: NodeId) -> Option<AccnameResult>
 
 fn title_attr(arena: &DomArena, node_id: NodeId) -> Option<AccnameResult> {
     let title = dom::get_attr_value(arena, node_id, "title")?;
-    if title.trim().is_empty() {
+    if !crate::aria::value::has_text(Some(title)) {
         return None;
     }
     Some(AccnameResult::new(title, AccnameSource::Title))
@@ -301,7 +320,7 @@ fn title_attr(arena: &DomArena, node_id: NodeId) -> Option<AccnameResult> {
 
 fn placeholder_attr(arena: &DomArena, node_id: NodeId) -> Option<AccnameResult> {
     let placeholder = dom::get_attr_value(arena, node_id, "placeholder")?;
-    if placeholder.trim().is_empty() {
+    if !crate::aria::value::has_text(Some(placeholder)) {
         return None;
     }
     Some(AccnameResult::new(placeholder, AccnameSource::Placeholder))

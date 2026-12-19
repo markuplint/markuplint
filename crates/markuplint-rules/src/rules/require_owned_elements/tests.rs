@@ -598,12 +598,14 @@ fn plain() -> serde_json::Value {
 }
 
 /// Rust-only: what the element owns is judged by its role, which is not known where code gives it or a spread attribute
-/// after it may override it, so the element does not need what its role needs.
+/// after it may override it, so the element does not need what its role needs. A spread before the role does not
+/// change the role, but it may give `aria-busy="true"` (TS `el.mayMatch('[aria-busy="true" i]')`,
+/// `attributeMayBeSetByCode`), with which the owned elements are not required either.
 #[test]
 fn v6_require_owned_elements_024() {
     let list = || ("role", "list", plain());
     assert_eq!(lint_div(&[list()]).len(), 1);
     assert_eq!(lint_div(&[("role", "props.role", code())]), []);
     assert_eq!(lint_div(&[list(), ("v-bind", "props", spread())]), []);
-    assert_eq!(lint_div(&[("v-bind", "props", spread()), list()]).len(), 1);
+    assert_eq!(lint_div(&[("v-bind", "props", spread()), list()]), []);
 }

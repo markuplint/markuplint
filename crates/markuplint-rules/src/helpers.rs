@@ -131,7 +131,8 @@ pub fn attribute_may_be_set_by_code(el: &ElementData, name: &str) -> bool {
 /// TS `isRoleUnknown` (`packages/@markuplint/rules/src/helpers.ts`): the role of the element is not known until it is rendered. Its `role` attribute has a
 /// value that code gives (`role={props.role}`), a spread attribute (`{...props}`, `v-bind="obj"`, [`MLASTAttr::is_spread`])
 /// comes after its `role` attribute, or it has no `role` attribute but a spread attribute: the spread may carry or
-/// override one.
+/// override one. With no `role` attribute, the implicit role may depend on a condition of the ARIA spec that the
+/// markup does not decide (`input` with `type={t}`: [`crate::aria::conditions::has_unknown_aria_condition`]).
 ///
 /// The computed role takes the code of such a value for a role that does not exist and falls back to the implicit
 /// role, so a rule that judges what the role supports, deprecates or allows would judge the element by a role that it
@@ -145,29 +146,34 @@ pub fn attribute_may_be_set_by_code(el: &ElementData, name: &str) -> bool {
 /// `<div role="button" {...props}>` may have another role, while in `<div {...props} role="button">` the written
 /// role is what the element has. A `role` that the framework does not output (`role={undefined}`,
 /// `MLAttr#isAbsent`) is not found by [`get_attr_node_from_el`], so the element has no role attribute and is
-/// judged by its implicit role. The first `role` attribute is the one that is read, so a second one is not looked
-/// at.
+/// judged by its implicit role. Of two `role` attributes, the one that decides the role is read: the first in the
+/// HTML syntax and in Vue, the last in JSX and MDX ([`markuplint_core::mlast::MLASTHTMLAttr::not_deciding`]).
 ///
 /// The spread is read from the effective attributes of the element, as the role is, so that both follow a
 /// pretender (`has_spread_attr` of [`ElementData`] reads the attributes that are written on the element itself
 /// and does not, which is why it is not used here).
 #[must_use]
-pub fn is_role_unknown(el: &ElementData) -> bool {
-    let role_index = el.attributes.iter().position(|attr| match attr {
-        MLASTAttr::HTMLAttr(html_attr) => {
-            !markuplint_dom::helpers::is_absent(html_attr)
-                && markuplint_dom::helpers::is_named_by(el, html_attr, "role")
-        }
-        MLASTAttr::Spread(_) => false,
-    });
-    if let Some(MLASTAttr::HTMLAttr(role_attr)) = role_index.map(|index| &el.attributes[index])
-        && role_attr.is_dynamic_value == Some(true)
-    {
+pub fn is_role_unknown(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId) -> bool {
+    let Some(el) = arena.get(node_id).and_then(|node| node.as_element()) else {
+        return false;
+    };
+    // The one that decides the role, of two `role` attributes (`not_deciding` of `MLASTHTMLAttr`)
+    let role = markuplint_dom::helpers::get_html_attr_from_el(el, "role");
+    if role.is_some_and(|role_attr| role_attr.is_dynamic_value == Some(true)) {
         return true;
     }
-    el.attributes.iter().enumerate().any(|(index, attr)| {
+    let role_index = role.and_then(|role_attr| {
+        el.attributes
+            .iter()
+            .position(|attr| matches!(attr, MLASTAttr::HTMLAttr(html_attr) if std::ptr::eq(std::ptr::from_ref(&**html_attr), role_attr)))
+    });
+    if el.attributes.iter().enumerate().any(|(index, attr)| {
         attr.is_spread() && (role_index.is_none_or(|role| index > role) || attr.spread_overrides_written())
-    })
+    }) {
+        return true;
+    }
+    // The implicit role of an element is decided by conditions on its attributes (`input[type=checkbox]`)
+    role.is_none() && crate::aria::conditions::has_unknown_aria_condition(spec, arena, node_id)
 }
 
 /// TS `mayMatchContextRole` (`packages/@markuplint/rules/src/helpers.ts`): whether the ancestors of the element may satisfy a "Required Accessibility Parent
@@ -228,7 +234,7 @@ fn walk_context_chain(
             return false;
         };
         let above = get_owning_parent_element(arena, spec, id, version);
-        if arena.get(id).and_then(DomNode::as_element).is_some_and(is_role_unknown) {
+        if is_role_unknown(spec, arena, id) {
             if let Some(&known) = branched.get(&(id, index)) {
                 return known;
             }
@@ -398,6 +404,17 @@ pub fn accname_may_come_from_unknown_content(arena: &DomArena, spec: &MLMLSpec, 
     get_owned_label(arena, spec, node_id).is_some_and(|label| has_unknown_content(arena, spec, label))
 }
 
+/// TS `referencedTextMayBeUnknown`: whether the text that an element gives as the target of a reference
+/// (`aria-labelledby`) is not known from the markup, as it has content that the markup does not tell.
+///
+/// TS also counts an element that a pretender declares (`isPretenderDeclaredElement`); the Rust DOM has no such
+/// element to refer to, so an id that only a declaration holds refers to no element here.
+///
+/// @see <https://w3c.github.io/accname/#comp_labelledby>
+pub fn referenced_text_may_be_unknown(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> bool {
+    has_unknown_content(arena, spec, node_id)
+}
+
 /// TS `hasUnknownContent()`: walks the same children the accname resolver does
 /// ([`rendered_child_nodes`]) — for a pretended element, the children the component renders, so
 /// that a nested component contributes its own `contents`; the child nodes of a declarative shadow
@@ -431,7 +448,7 @@ fn has_unknown_content(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> bo
     let children = expand_conditional_blocks(arena, &nodes);
     children.into_iter().any(|child| {
         arena.get(child).and_then(DomNode::as_element).is_some()
-            && get_attr_value(arena, child, "aria-hidden") != Some("true")
+            && !crate::aria::value::is_aria_true(get_attr_value(arena, child, "aria-hidden"))
             && !has_attr(arena, child, "hidden")
             && has_unknown_content(arena, spec, child)
     })
@@ -469,17 +486,43 @@ pub fn get_owned_label(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> Op
             }
         }
     }
-    let id = get_attr_node_from_el(el, "id").and_then(dom_value)?;
-    arena
-        .elements()
-        .find(|&(label_id, label)| {
-            label.base.node_name.eq_ignore_ascii_case("label")
-                && get_attr_node_from_el(label, "for")
-                    .and_then(dom_value)
-                    .is_some_and(|value| value == id)
-                && root_of(arena, spec, label_id) == root
-        })
-        .map(|(label_id, _)| label_id)
+    let label_for = |id: &str, root: TreeRoot| {
+        arena
+            .elements()
+            .find(|&(label_id, label)| {
+                label.base.node_name.eq_ignore_ascii_case("label")
+                    && get_attr_node_from_el(label, "for")
+                        .and_then(dom_value)
+                        .is_some_and(|value| value == id)
+                    && root_of(arena, spec, label_id) == root
+            })
+            .map(|(label_id, _)| label_id)
+    };
+    if let Some(id) = get_attr_node_from_el(el, "id").and_then(dom_value)
+        && !id.is_empty()
+        && let Some(label) = label_for(&id, root)
+    {
+        return Some(label);
+    }
+    // A label of a host whose shadow root forwards its references to the element labels it too (whatwg/html#10995)
+    for host in crate::aria::reference_forwarding::reference_forwarding_hosts(arena, spec, node_id) {
+        let host_root = root_of(arena, spec, host);
+        let Some(host_id) = arena
+            .get(host)
+            .and_then(DomNode::as_element)
+            .and_then(|host_el| get_attr_node_from_el(host_el, "id"))
+            .and_then(dom_value)
+            .filter(|id| !id.is_empty())
+        else {
+            continue;
+        };
+        if let Some(label) = label_for(&host_id, host_root)
+            && element_by_id_of(arena, spec, host_root, &host_id) == Some(host)
+        {
+            return Some(label);
+        }
+    }
+    None
 }
 
 /// The `parseFloatAttr()` of the TS `meter-value-bounds` / `progress-value-bounds` rules: the
@@ -684,8 +727,8 @@ mod unknown_tests {
 
     fn role_unknown(attrs: &[Attr]) -> bool {
         let arena = div_of(attrs);
-        let (_, el) = arena.elements().next().unwrap();
-        is_role_unknown(el)
+        let (id, _) = arena.elements().next().unwrap();
+        is_role_unknown(&crate::test_util::spec(), &arena, id)
     }
 
     fn none() -> serde_json::Value {

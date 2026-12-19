@@ -430,18 +430,28 @@ pub(crate) fn get_explicit_role(
     el: &ElementData,
     version: ARIAVersion,
 ) -> ComputedRole {
-    let Some(role_value) = helpers::get_attr_value(arena, node_id, "role") else {
+    let Some(role_attr) = helpers::get_html_attr_from_el(el, "role") else {
         return ComputedRole {
             role: None,
             error_type: Some(RoleComputationError::NoExplicit),
         };
     };
-    let role_value = role_value.to_lowercase();
+    // A role is a keyword, ASCII case-insensitive, in a value that ASCII white space separates
+    let role_value = crate::aria_check::decoded_value(role_attr).to_ascii_lowercase();
     let permitted = permitted_role_names(spec, arena, node_id, el, version);
     let is_svg = el.namespace == NamespaceURI::SVG;
-    let mut error = RoleComputationError::NoExplicit;
+    let role_names: Vec<&str> = role_value
+        .split(crate::aria_check::is_ascii_whitespace)
+        .filter(|token| !token.is_empty())
+        .collect();
+    // A `role` attribute with no token (`role=""`) is still a `role` that names no role that exists
+    let mut error = if role_names.is_empty() {
+        RoleComputationError::RoleNoExists
+    } else {
+        RoleComputationError::NoExplicit
+    };
 
-    for role_name in role_value.split_whitespace() {
+    for role_name in role_names {
         let Some(role_spec) = aria::get_role_spec_for_element(spec, role_name, version, is_svg) else {
             error = RoleComputationError::RoleNoExists;
             continue;
