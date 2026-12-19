@@ -5,7 +5,7 @@
 //!   no-redundant-aria-prop-002  → no_redundant_aria_prop_002
 //!   v6_no_redundant_aria_prop_001  — Rust-only: default severity is a warning, config can raise or disable it
 //!   v6_no_redundant_aria_prop_002  — Rust-only: each equivalent attribute (`required`, `colspan`, `hidden`, ...)
-//!   v6_no_redundant_aria_prop_003  — Rust-only: values are compared trimmed and lower-cased on the ARIA side
+//!   v6_no_redundant_aria_prop_003  — Rust-only: values are compared ASCII case-insensitively and not trimmed on the ARIA side
 //!   v6_no_redundant_aria_prop_004  — Rust-only: different values and a missing native attribute are not redundant
 //!   v6_no_redundant_aria_prop_005  — Rust-only: a native attribute that does not apply to the element is skipped
 //!   v6_no_redundant_aria_prop_006  — Rust-only: several redundant attributes on one element
@@ -187,11 +187,9 @@ fn v6_no_redundant_aria_prop_003() {
         &[(Severity::Warning, 1, 17, message, "aria-disabled=\"TRUE\"")],
     );
 
+    // A keyword is not trimmed (TS `[no-redundant-aria-prop-007]`)
     let violations = run_rule(r#"<input disabled aria-disabled=" true ">"#, serde_json::json!(true));
-    assert_violations(
-        &violations,
-        &[(Severity::Warning, 1, 17, message, "aria-disabled=\" true \"")],
-    );
+    assert_violations(&violations, &[]);
 }
 
 #[test]

@@ -395,7 +395,7 @@ fn has_unknown_content(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> bo
     let children = expand_conditional_blocks(arena, &nodes);
     children.into_iter().any(|child| {
         arena.get(child).and_then(DomNode::as_element).is_some()
-            && get_attr_value(arena, child, "aria-hidden") != Some("true")
+            && !crate::aria::value::is_aria_true(get_attr_value(arena, child, "aria-hidden"))
             && !has_attr(arena, child, "hidden")
             && has_unknown_content(arena, spec, child)
     })

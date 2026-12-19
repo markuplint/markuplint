@@ -321,7 +321,7 @@ fn takes_effect(env: &Env<'_>, ctx: &ElementContext<'_>, attr: &MLASTHTMLAttr, c
     let key = namespace_key_of(el, attr);
     match key.as_str() {
         "aria-hidden" => {
-            attr_value(attr) == "true"
+            crate::aria::value::is_aria_true(Some(attr_value(attr)))
                 && visits.iter().any(|visit| visit.hidden)
                 && get_attr_value_from_el(el, "hidden").is_none()
         }

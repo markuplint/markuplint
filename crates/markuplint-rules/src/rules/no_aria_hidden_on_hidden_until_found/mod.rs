@@ -17,7 +17,7 @@ use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
 use markuplint_types::spec::types::MLMLSpec;
 
-use crate::aria_check::{find_attr, is_js_whitespace};
+use crate::aria_check::find_attr;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::{Severity, Violation};
 
@@ -26,9 +26,10 @@ mod tests;
 
 pub struct NoAriaHiddenOnHiddenUntilFound;
 
-/// TS `value.trim().toLowerCase() === expected`.
+/// TS `asciiLowerCase(value) === expected`.
+/// An enumerated attribute: the keyword ASCII case-insensitively, with no white space trimmed.
 fn is_value(value: &str, expected: &str) -> bool {
-    value.trim_matches(is_js_whitespace).to_lowercase() == expected
+    value.eq_ignore_ascii_case(expected)
 }
 
 impl Rule for NoAriaHiddenOnHiddenUntilFound {
@@ -49,7 +50,7 @@ impl Rule for NoAriaHiddenOnHiddenUntilFound {
                 continue;
             };
             if aria_hidden.is_dynamic_value == Some(true)
-                || !is_value(markuplint_dom::helpers::attr_value(aria_hidden), "true")
+                || !crate::aria::value::is_aria_true(Some(markuplint_dom::helpers::attr_value(aria_hidden)))
             {
                 continue;
             }

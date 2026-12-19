@@ -210,6 +210,20 @@ pub fn parse_floating_point_number_value(value: &str) -> Option<f64> {
     rest[..end].parse::<f64>().ok().filter(|n| n.is_finite())
 }
 
+/// TS `isAriaTrue` (`is-aria-true.ts`): whether a state or property of the true/false type (`aria-hidden`,
+/// `aria-busy`, `aria-selected`, …) is `true`, as a browser reads it to decide what the element is: the keyword is
+/// compared ASCII case-insensitively, and the value is not trimmed (`" true "` is not `true`). WAI-ARIA defines the
+/// keyword only; the engines compare the whole value, `WebKit` ASCII case-insensitively and Gecko case-sensitively, so
+/// `TRUE` is taken for `true` with the majority.
+///
+/// - <https://w3c.github.io/aria/#valuetype_true-false>
+/// - <https://github.com/WebKit/WebKit/blob/main/Source/WebCore/accessibility/AccessibilityObject.cpp>
+/// - <https://github.com/mozilla-firefox/firefox/blob/main/accessible/base/nsAccUtils.cpp>
+#[must_use]
+pub fn is_aria_true(value: Option<&str>) -> bool {
+    value.is_some_and(|value| value.eq_ignore_ascii_case("true"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

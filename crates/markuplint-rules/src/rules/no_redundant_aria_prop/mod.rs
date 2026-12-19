@@ -9,15 +9,20 @@
 //!
 //! The equivalence comes from the spec (`equivalentHtmlAttrs` of each ARIA property). The native
 //! attribute is skipped when it does not apply to the element (unknown name, case mismatch, unmet
-//! condition); `noUse` still counts, since a forbidden native attribute can be implicit.
+//! or undecided condition); `noUse` still counts, since a forbidden native attribute can be implicit.
+//! The values are compared as the value type of the native attribute reads them
+//! ([`is_same_as_native`]).
 
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
 use markuplint_types::spec::aria;
 use markuplint_types::spec::types::MLMLSpec;
 
-use crate::aria_check::{ElementContext, ElementGate, aria_prop_attrs, attr_name, find_attr, name_key, walk_elements};
-use crate::attr_check::{AttrEligibility, get_clean_value, resolve_attr_eligibility, with_element_attr_context};
+use crate::aria::equivalent_value::{is_same_as_native, native_attr_type};
+use crate::aria_check::{
+    ElementContext, ElementGate, aria_prop_attrs, attr_name, decoded_value, find_attr, name_key, walk_elements,
+};
+use crate::attr_check::with_element_attr_context;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::{Severity, Violation};
 
@@ -70,23 +75,34 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
                 continue;
             };
 
+            // The zero-length string is the absent attribute, which restates nothing
+            let value = decoded_value(attr);
+            if value.is_empty() {
+                continue;
+            }
+
             for equivalent in equivalents {
-                let eligibility = resolve_attr_eligibility(&equivalent.html_attr_name, attr_ctx);
-                if matches!(
-                    eligibility,
-                    AttrEligibility::Unknown { .. } | AttrEligibility::ConditionNotMet
-                ) {
+                // The `contenteditable` row stands for the editable state, which the attribute does not tell, and ARIA
+                // in HTML has no SHOULD NOT for restating it (`aria-readonly="false"`), only the MUST NOT of
+                // `no-contradictory-aria-prop`
+                if equivalent.condition.is_some() {
                     continue;
                 }
+                // Skip only when the native attribute does not apply to this element at all
+                let Some(native_type) = native_attr_type(&equivalent.html_attr_name, attr_ctx) else {
+                    continue;
+                };
                 let Some(native) = find_attr(ctx.el, &equivalent.html_attr_name) else {
                     continue;
                 };
 
-                let value = get_clean_value(attr).trim().to_lowercase();
-                let is_same = match &equivalent.value {
-                    None => get_clean_value(native) == value,
-                    Some(expected) => *expected == value,
-                };
+                let is_same = is_same_as_native(
+                    &value,
+                    Some(&decoded_value(native)),
+                    native_type.0.as_ref(),
+                    &equivalent.html_attr_name,
+                    equivalent.value.as_deref(),
+                );
                 if is_same {
                     let tr = ctx.tr;
                     let native_name = equivalent.html_attr_name.as_str();

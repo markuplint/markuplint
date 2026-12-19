@@ -443,8 +443,7 @@ fn is_excluded_owner(arena: &DomArena, spec: &MLMLSpec, el: NodeId, version: ARI
         if is_not_rendered(arena, spec, id)
             || helpers::has_attr(arena, id, "hidden")
             || has_display_none_or_visibility_hidden(arena, id)
-            || helpers::get_attr_value(arena, id, "aria-hidden")
-                .is_some_and(|value| value.trim().eq_ignore_ascii_case("true"))
+            || super::value::is_aria_true(helpers::get_attr_value(arena, id, "aria-hidden"))
         {
             return true;
         }

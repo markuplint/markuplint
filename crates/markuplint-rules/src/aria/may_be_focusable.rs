@@ -4,100 +4,114 @@
 //! `disabled`, `inert`, or CSS `display:none`. Those are checked separately by
 //! the caller (e.g., `getComputedRole`).
 
+use markuplint_core::mlast::{MLASTAttr, NamespaceURI};
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers;
 use markuplint_types::spec::lookup;
 use markuplint_types::spec::types::MLMLSpec;
 
+use super::conditions::MatchState;
+
+/// TS `mayBeFocusable`: the element is interactive content (a selector of `#interactive` that it matches, as
+/// `el.matches` reads one: a selector that the markup does not decide is not matched), has `tabindex`, or is an
+/// editing host:
+///
+/// > The contenteditable content attribute is an enumerated attribute whose keywords are the empty string, true,
+/// > false, and plaintext-only.
+///
+/// The True and the Plaintext-Only state make an editing host (the empty value is the True state); an invalid
+/// value is the Inherit state, which makes none. A `contenteditable` whose value code gives may be one.
+///
+/// @see <https://html.spec.whatwg.org/multipage/interaction.html#attr-contenteditable>
+#[must_use]
 pub fn may_be_focusable(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId) -> bool {
-    let Some(node) = arena.get(node_id) else {
+    if arena.get(node_id).and_then(|node| node.as_element()).is_none() {
         return false;
-    };
-    let Some(el) = node.as_element() else {
-        return false;
-    };
+    }
 
-    let tag_name = &el.base.node_name;
-
-    if let Some(interactive_tags) = lookup::get_content_model_tags(spec, "#interactive") {
-        for selector in interactive_tags {
-            if matches_simple_selector(tag_name, selector, arena, node_id) {
-                return true;
-            }
-        }
+    if let Some(interactive) = lookup::get_content_model_tags(spec, "#interactive")
+        && interactive
+            .iter()
+            .any(|selector| super::conditions::condition_state(spec, arena, node_id, selector) == MatchState::Matched)
+    {
+        return true;
     }
 
     if helpers::has_attr(arena, node_id, "tabindex") {
         return true;
     }
 
-    if let Some(val) = helpers::get_attr_value(arena, node_id, "contenteditable")
-        && !val.eq_ignore_ascii_case("false")
-    {
+    let Some(contenteditable) = arena
+        .get(node_id)
+        .and_then(|node| node.as_element())
+        .and_then(|el| helpers::get_attr_node_from_el(el, "contenteditable"))
+    else {
+        return false;
+    };
+    if contenteditable.is_dynamic_value == Some(true) {
         return true;
     }
-
-    false
+    let keyword = helpers::attr_value(contenteditable).to_ascii_lowercase();
+    matches!(keyword.as_str(), "" | "true" | "plaintext-only")
 }
 
-/// For complex selectors, falls back to tag-name-only matching (conservative: may
-/// over-report focusability, which is safe for a heuristic check).
-fn matches_simple_selector(tag_name: &str, selector: &str, arena: &DomArena, node_id: NodeId) -> bool {
-    let sel_tag = selector.find(['[', ':']).map_or(selector, |pos| &selector[..pos]);
-
-    if !sel_tag.eq_ignore_ascii_case(tag_name) {
+/// TS `MLElement#isContentEditable` (`isEditable`): the element's own `contenteditable`, or that of the closest
+/// ancestor in its tree that says so, makes it editable. An element that is not in the HTML namespace has no
+/// `isContentEditable`, which `HTMLElement` defines. What the markup does not tell makes it not known to be
+/// editable: a component that no pretender resolved (its props are not attributes of the DOM), a spread that may
+/// set `contenteditable` (after it, or where the element has none), a value that code gives.
+///
+/// @see <https://html.spec.whatwg.org/multipage/interaction.html#dom-iscontenteditable>
+#[must_use]
+pub fn is_content_editable(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId) -> bool {
+    let Some(el) = arena.get(node_id).and_then(|node| node.as_element()) else {
+        return false;
+    };
+    if el.namespace != NamespaceURI::XHTML {
         return false;
     }
-
-    if let Some(bracket_pos) = selector.find('[') {
-        let rest = &selector[bracket_pos..];
-        if selector[..bracket_pos].contains(":not(") {
-            if let Some(inner) = extract_not_attr_condition(rest) {
-                return !matches_attr_condition(arena, node_id, &inner);
+    let mut current = Some(node_id);
+    while let Some(id) = current {
+        let Some(el) = arena.get(id).and_then(|node| node.as_element()) else {
+            return false;
+        };
+        if crate::helpers::is_unresolved_component(el) {
+            return false;
+        }
+        let attr = if el.namespace == NamespaceURI::XHTML {
+            helpers::get_attr_node_from_el(el, "contenteditable")
+        } else {
+            None
+        };
+        let index = attr.and_then(|attr| {
+            el.attributes
+                .iter()
+                .position(|a| matches!(a, MLASTAttr::HTMLAttr(html) if std::ptr::eq(std::ptr::from_ref(&**html), attr)))
+        });
+        if el
+            .attributes
+            .iter()
+            .enumerate()
+            .any(|(i, a)| a.is_spread() && (index.is_none_or(|index| i > index) || a.spread_overrides_written()))
+        {
+            return false;
+        }
+        if let Some(attr) = attr {
+            if attr.is_dynamic_value == Some(true) {
+                return false;
             }
-            // Complex :not() — conservatively return true (tag matches)
-            return true;
+            // An enumerated attribute: the keyword ASCII case-insensitively
+            let keyword = helpers::attr_value(attr).to_ascii_lowercase();
+            match keyword.as_str() {
+                "" | "true" | "plaintext-only" => return true,
+                "false" => return false,
+                _ => {}
+            }
         }
-        if let Some(attr_name) = rest.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
-            return helpers::has_attr(arena, node_id, attr_name);
-        }
-        // Complex attribute selector — tag matches, conservatively return true
-        return true;
+        // The content of a `template` is a tree of its own, which no editing host outside it reaches
+        current = markuplint_dom::tree::tree_parent_element(arena, Some(spec), id);
     }
-
-    true
-}
-
-/// Accepts the `[attr='value' i])` / `[attr])` tail of a `:not(...)` selector.
-fn extract_not_attr_condition(s: &str) -> Option<AttrCondition> {
-    let inner = s.strip_prefix("[")?.strip_suffix("])")?;
-    if let Some(eq_pos) = inner.find('=') {
-        let attr_name = &inner[..eq_pos];
-        let rest = &inner[eq_pos + 1..];
-        let value = rest.trim_matches(|c: char| c == '\'' || c == '"' || c == ' ' || c == 'i');
-        Some(AttrCondition {
-            name: attr_name.to_string(),
-            value: Some(value.to_string()),
-        })
-    } else {
-        Some(AttrCondition {
-            name: inner.to_string(),
-            value: None,
-        })
-    }
-}
-
-struct AttrCondition {
-    name: String,
-    value: Option<String>,
-}
-
-fn matches_attr_condition(arena: &DomArena, node_id: NodeId, cond: &AttrCondition) -> bool {
-    if let Some(expected) = &cond.value {
-        helpers::get_attr_value(arena, node_id, &cond.name).is_some_and(|v| v.eq_ignore_ascii_case(expected))
-    } else {
-        helpers::has_attr(arena, node_id, &cond.name)
-    }
+    false
 }
 
 #[cfg(test)]

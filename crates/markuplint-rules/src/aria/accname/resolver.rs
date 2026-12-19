@@ -138,7 +138,7 @@ impl AccnameResolver for SpecAccnameResolver<'_> {
     }
 
     fn is_hidden(&self, node_id: NodeId) -> bool {
-        dom::get_attr_value(self.arena, node_id, "aria-hidden") == Some("true")
+        crate::aria::value::is_aria_true(dom::get_attr_value(self.arena, node_id, "aria-hidden"))
             || dom::has_attr(self.arena, node_id, "hidden")
     }
 
