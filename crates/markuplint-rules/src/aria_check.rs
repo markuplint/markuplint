@@ -275,9 +275,13 @@ pub(crate) fn role_attr(el: &ElementData) -> Option<&MLASTHTMLAttr> {
     find_attr(el, "role")
 }
 
-/// TS `el.attributes.filter(isAriaAttr)`.
+/// TS `getAriaAttrs` (`packages/@markuplint/rules/src/helpers.ts`): the `aria-*` attributes that the element has.
+/// An attribute that the framework does not output ([`html_attrs`]) is not one of them, nor a prop that the
+/// component may take for itself ([`crate::helpers::may_be_consumed`]).
 pub(crate) fn aria_prop_attrs(el: &ElementData) -> Vec<&MLASTHTMLAttr> {
-    html_attrs(el).filter(|attr| is_aria_prop_attr(el, attr)).collect()
+    html_attrs(el)
+        .filter(|attr| is_aria_prop_attr(el, attr) && !crate::helpers::may_be_consumed(el, attr))
+        .collect()
 }
 
 /// `"property"` or `"state"`, the word the messages put after `ARIA`.

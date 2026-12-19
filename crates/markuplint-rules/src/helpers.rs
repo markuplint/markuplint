@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use markuplint_core::mlast::{MLASTAttr, SlotTarget};
+use markuplint_core::mlast::{MLASTAttr, MLASTHTMLAttr, SlotTarget};
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers::{get_attr_node_from_el, get_attr_value, get_attr_value_from_el, has_attr};
 use markuplint_dom::node::{DomNode, ElementData};
@@ -52,11 +52,38 @@ pub fn is_pretender_without_as_attr(el: &ElementData) -> bool {
 /// TS `el.hasMutableAttributes()`: an attribute is a spread or has a value that is not known, so
 /// what the element renders may differ from what is written. An attribute that is known not to be
 /// output (`is_absent`) does not change.
+///
+/// A component that its `as` attribute makes stand for an element may set attributes of its own
+/// (`PretenderContextPretender#fromAsAttribute`), so it is mutable whatever is written.
 pub fn has_mutable_attributes(el: &ElementData) -> bool {
-    el.attributes.iter().any(|attr| match attr {
-        MLASTAttr::Spread(_) => true,
-        MLASTAttr::HTMLAttr(attr) => attr.is_dynamic_value == Some(true) && attr.is_absent != Some(true),
-    })
+    is_made_of_as_attribute(el)
+        || el.attributes.iter().any(|attr| match attr {
+            MLASTAttr::Spread(_) => true,
+            MLASTAttr::HTMLAttr(attr) => attr.is_dynamic_value == Some(true) && attr.is_absent != Some(true),
+        })
+}
+
+/// TS `MLElement#isMadeOfAsAttribute`: the element is a component that its `as` attribute makes stand for an
+/// element, which no pretender of the configuration describes (`PretenderContextPretender#fromAsAttribute`).
+#[must_use]
+pub fn is_made_of_as_attribute(el: &ElementData) -> bool {
+    el.pretended().is_some_and(|pretended| pretended.from_as_attribute)
+}
+
+/// TS `MLAttr#mayBeConsumed`: the component that the attribute is a prop of may take it for itself and not pass
+/// it on to the element that its `as` attribute makes it stand for. What the component renders of its props is
+/// not known (Chakra UI consumes its style props, styled-components passes on a prop that is not transient), so
+/// a rule that judges the name or the value of an attribute against the element does not judge it.
+///
+/// > By default, the chakra factory only filters chakra related style props from getting to the DOM.
+///
+/// @see <https://chakra-ui.com/docs/styling/chakra-factory>
+///
+/// An attribute that a pretender of a configuration makes is not asked: the pretender says what the component
+/// passes on.
+#[must_use]
+pub fn may_be_consumed(el: &ElementData, attr: &MLASTHTMLAttr) -> bool {
+    is_made_of_as_attribute(el) && !crate::pretending::is_pretended_html_attr(attr)
 }
 
 /// TS `isRoleUnknown` (`packages/@markuplint/rules/src/helpers.ts`): the role of the element is not known until it is rendered. Its `role` attribute has a

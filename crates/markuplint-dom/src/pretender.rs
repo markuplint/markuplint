@@ -63,6 +63,10 @@ pub struct Pretended {
     /// slots, a wrapper that gives every child the namespace the others do. `None` when the
     /// slots give the children different namespaces.
     pub children_in: Option<(NamespaceURI, String)>,
+    /// TS `PretenderContextPretender#fromAsAttribute`: no pretender of the configuration describes the
+    /// component, and its `as` attribute makes it stand for the element. The component may take a prop for
+    /// itself and set attributes of its own, which the markup does not tell.
+    pub from_as_attribute: bool,
 }
 
 /// The identity a pretended element had in the source.
@@ -270,6 +274,7 @@ mod tests {
             slot_content: None,
             renders_children: true,
             children_in: Some((NamespaceURI::XHTML, "button".to_owned())),
+            from_as_attribute: false,
         })));
     }
 

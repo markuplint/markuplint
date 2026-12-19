@@ -242,6 +242,7 @@ fn pretend(
     });
 
     let from_as_attr;
+    let mut from_as_attribute = false;
     // `pretenderConfig?.as ?? <the as attribute>`: the first pretender that matches decides, and
     // when it has no `as`, the later ones are not tried.
     let (as_, as_is_component) = if let Some((as_, as_is_component)) =
@@ -269,6 +270,11 @@ fn pretend(
             inherit_attrs: Some(true),
             aria: None,
         });
+        // That is a guess from one attribute: what a component renders is the element, and nothing of its
+        // attributes is known (TS `#computeRendersWhatIsNotKnown`). A custom element is the element that it is
+        // written as, with the attributes it is written with. (TS also counts a custom element name that the
+        // language resolves to a component, `tagNameKind === 'component'`, which the MLAST does not carry.)
+        from_as_attribute = el.element_type == ElementType::Authored && !el.is_pass_through_component;
         (&from_as_attr, false)
     };
 
@@ -335,6 +341,7 @@ fn pretend(
         slot_content,
         renders_children,
         children_in,
+        from_as_attribute,
     })));
 }
 
@@ -475,7 +482,12 @@ const PRETENDED_ATTR_UUID_INFIX: &str = "_attr_";
 /// TS `MLAttr#isPretended`: whether the attribute was made by a pretender and is not in the source.
 /// An attribute that a pretender takes over from the origin (`inheritAttrs`) is the origin's own.
 pub(crate) fn is_pretended_attr(attr: &MLASTAttr) -> bool {
-    matches!(attr, MLASTAttr::HTMLAttr(a) if a.uuid.contains(PRETENDED_ATTR_UUID_INFIX))
+    matches!(attr, MLASTAttr::HTMLAttr(a) if is_pretended_html_attr(a))
+}
+
+/// [`is_pretended_attr`] of an HTML attribute.
+pub(crate) fn is_pretended_html_attr(attr: &markuplint_core::mlast::MLASTHTMLAttr) -> bool {
+    attr.uuid.contains(PRETENDED_ATTR_UUID_INFIX)
 }
 
 /// TS `#createPretenderAttrs`. The attributes sit at the position of the origin's

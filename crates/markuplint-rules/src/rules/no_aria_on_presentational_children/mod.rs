@@ -126,6 +126,10 @@ fn check(env: &Env<'_>, ctx: &ElementContext<'_>) -> Vec<Violation> {
         if !is_aria_prop_attr(ctx.el, attr) && name_key(ctx.el, attr) != "role" {
             continue;
         }
+        // A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
+        if crate::helpers::may_be_consumed(ctx.el, attr) {
+            continue;
+        }
         let Some(context) = context.get_or_insert_with(|| get_context(env, ctx)) else {
             return violations;
         };
