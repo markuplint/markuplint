@@ -46,6 +46,17 @@ pub fn check_keyword_type(value: &str, keyword: &str) -> CheckResult {
     }
 
     if let Some(css_def) = super::css_defs::css_def(keyword) {
+        if let Some(is) = css_def.is {
+            return match is(value) {
+                CheckResult::Matched => CheckResult::Matched,
+                CheckResult::Unmatched(mut info) => {
+                    if info.ref_.is_none() {
+                        info.ref_ = Some(css_def.ref_.to_owned());
+                    }
+                    CheckResult::Unmatched(info)
+                }
+            };
+        }
         let Some((apply, def)) = css_def.syntax else {
             // an entry whose `is` always matches
             return matched();

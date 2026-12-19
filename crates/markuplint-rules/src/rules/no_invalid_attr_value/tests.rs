@@ -320,7 +320,7 @@ fn no_invalid_attr_value_008() {
     assert_eq!(result.violations[0].col, 41);
     assert_eq!(
         result.violations[0].message,
-        "It includes unexpected characters. the \"x-attr\" attribute expects integer"
+        "It includes unexpected characters. The \"x-attr\" attribute expects integer"
     );
     assert_eq!(result.violations[0].raw, "abc");
 }
@@ -771,7 +771,7 @@ fn no_invalid_attr_value_037() {
     assert_eq!(result.violations[0].raw, "abc");
     assert_eq!(
         result.violations[0].message,
-        "It includes unexpected characters. the \"headingoffset\" attribute expects integer greater than or equal to 0 less than or equal to 8"
+        "It includes unexpected characters. The \"headingoffset\" attribute expects integer greater than or equal to 0 less than or equal to 8"
     );
 }
 
@@ -1341,7 +1341,7 @@ fn no_invalid_attr_value_014() {
     assert_eq!(result1.violations[0].col, 56);
     assert_eq!(
         result1.violations[0].message,
-        "The \"datetime\" attribute expects overwrite-type"
+        "The \"datetime\" attribute expects \"overwrite-type\""
     );
     assert_eq!(result1.violations[0].raw, "2000-01-01");
     // Without overwrite: "overwrite-type" is not a valid date or time string, from its year part
@@ -1387,7 +1387,7 @@ fn no_invalid_attr_value_015() {
     assert_eq!(result1.violations[0].col, 56);
     assert_eq!(
         result1.violations[0].message,
-        "The \"datetime\" attribute expects overwrite-type"
+        "The \"datetime\" attribute expects \"overwrite-type\""
     );
     assert_eq!(result1.violations[0].raw, "2000-01-01");
     let config2: LintConfig = serde_json::from_value(serde_json::json!({

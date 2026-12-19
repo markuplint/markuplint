@@ -69,23 +69,58 @@ pub(crate) fn attr_specs_of(spec: &MLMLSpec, el: &ElementData) -> Option<Arc<Vec
     get_attr_specs_list(spec, &spec_name)
 }
 
-/// TS `findAttrSpec`: the spec named as the attribute is written, and otherwise the first one the
-/// attribute says it is (`MLAttr#isNamedBy`), so the case of a name is decided by the attribute.
+/// TS `namePatternOf`: the prefix of a spec whose name is a family of names, a key ending with
+/// `-*` (`msg-*` of DOM Localization), as the HTML Standard writes `data-*`. The key itself is no
+/// attribute.
+///
+/// @see <https://html.spec.whatwg.org/multipage/dom.html#embedding-custom-non-visible-data-with-the-data-*-attributes>
+pub(crate) fn name_pattern_of(spec: &Attribute) -> Option<&str> {
+    spec.name
+        .as_deref()?
+        .strip_suffix('*')
+        .filter(|prefix| prefix.ends_with('-'))
+}
+
+/// TS `matchesNamePattern`: the attribute is a member of the family of `prefix`: the name that a
+/// namespace of names is told by ([`namespace_key_of`]) starts with the prefix, and the rest is one
+/// character or more, with no ASCII upper alpha (as the name of a `data-*` attribute) and no `*`.
+pub(crate) fn matches_name_pattern(el: &ElementData, attr: &MLASTHTMLAttr, prefix: &str) -> bool {
+    let key = namespace_key_of(el, attr);
+    key.strip_prefix(prefix)
+        .is_some_and(|rest| !rest.is_empty() && !rest.chars().any(|c| c.is_ascii_uppercase() || c == '*'))
+}
+
+/// TS `findAttrSpec`: the spec named as the attribute is written, otherwise the first one the
+/// attribute says it is (`MLAttr#isNamedBy`), and otherwise the family of names (`msg-*`,
+/// [`name_pattern_of`]) with the longest prefix that the attribute is a member of: a name is more
+/// specific than a family. The case of a name is decided by the attribute.
 pub(crate) fn find_attr_spec<'s>(
     specs: &'s [Attribute],
     el: &ElementData,
     attr: &MLASTHTMLAttr,
 ) -> Option<&'s Attribute> {
     let name = helpers::attr_name(attr);
-    specs
-        .iter()
+    let named = || specs.iter().filter(|spec| name_pattern_of(spec).is_none());
+    named()
         .find(|spec| spec.name.as_deref() == Some(name))
         .or_else(|| {
-            specs.iter().find(|spec| {
+            named().find(|spec| {
                 spec.name
                     .as_deref()
                     .is_some_and(|spec_name| helpers::is_named_by(el, attr, spec_name))
             })
+        })
+        .or_else(|| {
+            specs
+                .iter()
+                .filter_map(|spec| Some((name_pattern_of(spec)?, spec)))
+                .filter(|(prefix, _)| matches_name_pattern(el, attr, prefix))
+                // The longest prefix is the most specific family; of two of one length, the first
+                .fold(None::<(&str, &Attribute)>, |best, (prefix, spec)| match best {
+                    Some((best_prefix, _)) if best_prefix.len() >= prefix.len() => best,
+                    _ => Some((prefix, spec)),
+                })
+                .map(|(_, spec)| spec)
         })
 }
 

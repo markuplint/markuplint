@@ -222,7 +222,12 @@ fn resolve(
     };
 
     let Some(found) = found else {
-        let names: Vec<&str> = specs.iter().filter_map(|s| s.name.as_deref()).collect();
+        // The key of a family of names (`msg-*`) is no name to suggest
+        let names: Vec<&str> = specs
+            .iter()
+            .filter(|s| crate::attr_name_key::name_pattern_of(s).is_none())
+            .filter_map(|s| s.name.as_deref())
+            .collect();
         return AttrEligibility::Unknown {
             candidate: get_candidate(name, &names),
         };
@@ -250,11 +255,9 @@ fn resolve(
         spec.attr_type = combine_matched_conditional_types(&matched);
     }
 
-    if let Some(condition) = &spec.condition
-        && !ctx.el.has_spread_attr
-        && !condition_depends_on_dynamic_attr(ctx.el, condition)
-        && !attr_matches(condition, ctx)
-    {
+    // A condition that the markup does not decide (TS `condition-unknown`) is not known to be unmet:
+    // the value is checked against the type the spec gives it, as for an attribute that applies
+    if attr_match_state(ctx.arena, ctx.node_id, ctx.spec, ctx.el, spec.condition.as_ref()) == MatchState::Unmatched {
         return AttrEligibility::ConditionNotMet;
     }
 
@@ -328,15 +331,6 @@ fn node_matches(selector: &str, ctx: &AttrCheckContext<'_>) -> bool {
     crate::diagnostic::parse_selector("spec attribute condition", selector).is_some_and(|sel| {
         markuplint_selector::matcher::matches(&sel, ctx.arena, ctx.node_id, Some(ctx.node_id), Some(ctx.spec), None)
     })
-}
-
-/// TS `attrMatches`: the selectors of a condition are OR-ed.
-fn attr_matches(condition: &AttributeCondition, ctx: &AttrCheckContext<'_>) -> bool {
-    let selector = match condition {
-        AttributeCondition::Single(s) => s.clone(),
-        AttributeCondition::Multiple(v) => v.join(","),
-    };
-    node_matches(&selector, ctx)
 }
 
 /// TS `MLElement#matchState`: the three outcomes of a selector on an element. `Unknown` when the
@@ -443,40 +437,6 @@ fn selectors_depend_on_unknown_attr(el: &ElementData, selectors: &[&str]) -> boo
             unknown = attr.is_dynamic_value == Some(true);
         }
         unknown
-    })
-}
-
-/// TS `conditionDependsOnDynamicAttr`: a condition reads literal attribute values, so when an
-/// attribute it names has a dynamic value, the condition is indeterminate. An attribute that the
-/// framework does not output is known not to be there.
-pub(crate) fn condition_depends_on_dynamic_attr(el: &ElementData, condition: &AttributeCondition) -> bool {
-    let selectors: Vec<&str> = match condition {
-        AttributeCondition::Single(s) => vec![s.as_str()],
-        AttributeCondition::Multiple(v) => v.iter().map(String::as_str).collect(),
-    };
-    let mut names: Vec<String> = Vec::new();
-    for selector in selectors {
-        // JS `/\[\s*([^\s\]=~|^$*]+)/g`
-        let mut rest = selector;
-        while let Some(start) = rest.find('[') {
-            let after = rest[start + 1..].trim_start();
-            let name: String = after
-                .chars()
-                .take_while(|c| !c.is_whitespace() && !"]=~|^$*".contains(*c))
-                .collect();
-            if !name.is_empty() && !names.contains(&name) {
-                names.push(name);
-            }
-            rest = &rest[start + 1..];
-        }
-    }
-    el.attributes.iter().any(|attr| {
-        let MLASTAttr::HTMLAttr(attr) = attr else {
-            return false;
-        };
-        attr.is_dynamic_value == Some(true)
-            && !helpers::is_absent(attr)
-            && names.iter().any(|name| helpers::is_named_by(el, attr, name))
     })
 }
 
@@ -627,6 +587,7 @@ pub(crate) fn attr_check_value(
     value: &str,
     is_custom_rule: bool,
     attr_type: &serde_json::Value,
+    presentation_attribute: bool,
 ) -> Option<Vec<InvalidValue>> {
     if !is_custom_rule && (is_namespaced(name, "data-") || is_namespaced(name, "aria-") || name == "role") {
         return None;
@@ -635,6 +596,24 @@ pub(crate) fn attr_check_value(
         return None;
     }
     if is_conditional_attribute_type_array(attr_type) {
+        return None;
+    }
+
+    // A presentation attribute is parsed as a value of its CSS property, and every CSS property
+    // accepts the CSS-wide keywords; the types of the attribute do not list them, so they are
+    // accepted here (`d` and the two transform attributes included: the table of the section maps
+    // them to the properties `d` and `transform`).
+    //
+    // > These are attributes whose name matches (or is similar to) a given CSS property and whose
+    // > value is parsed as a value of that property.
+    //
+    // @see https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes
+    //
+    // > As specified in CSS Values and Units [css-values-3], all CSS properties can accept these
+    // > values.
+    //
+    // @see https://drafts.csswg.org/css-cascade-5/#defaulting-keywords
+    if presentation_attribute && is_css_wide_keyword_value(value) {
         return None;
     }
 
@@ -657,6 +636,45 @@ pub(crate) fn attr_check_value(
         }
     }
     Some(invalid.into_iter().map(|(_, v)| v).collect())
+}
+
+/// TS `CSS_WIDE_KEYWORD_VALUE`: a value that is nothing but a CSS-wide keyword. CSS ignores the
+/// white space of ASCII (not U+00A0 or U+3000) and the comments around a keyword, and matches a
+/// keyword ASCII case-insensitively.
+///
+/// @see <https://drafts.csswg.org/css-values-4/#common-keywords>
+/// @see <https://drafts.csswg.org/css-syntax-3/#whitespace>
+fn is_css_wide_keyword_value(value: &str) -> bool {
+    /// Skips the white space and the comments at the start (or, with `rev`, at the end).
+    fn skip_ignorable(mut s: &str, rev: bool) -> Option<&str> {
+        loop {
+            let trimmed = if rev {
+                s.trim_end_matches(['\t', '\n', '\x0C', '\r', ' '])
+            } else {
+                s.trim_start_matches(['\t', '\n', '\x0C', '\r', ' '])
+            };
+            s = trimmed;
+            if !rev && s.starts_with("/*") {
+                s = &s[2 + s[2..].find("*/")? + 2..];
+            } else if rev && s.ends_with("*/") && s.len() >= 4 {
+                // The comment that ends the value: the last `/*` before it that is not inside it
+                let body = &s[..s.len() - 2];
+                let start = body.rfind("/*")?;
+                s = &s[..start];
+            } else {
+                return Some(s);
+            }
+        }
+    }
+    let Some(start) = skip_ignorable(value, false) else {
+        return false;
+    };
+    let Some(keyword) = skip_ignorable(start, true) else {
+        return false;
+    };
+    ["inherit", "initial", "unset", "revert", "revert-layer"]
+        .iter()
+        .any(|k| keyword.eq_ignore_ascii_case(k))
 }
 
 /// JS `/^<prefix>.+$/`: the prefix and at least one more character.
