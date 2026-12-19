@@ -3,9 +3,9 @@
 use markuplint_core::mlast::MLASTAttr;
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::helpers::attr_name;
-use markuplint_selector::matcher;
 use markuplint_types::spec::types::{AttributeCondition, MLMLSpec};
 
+use crate::attr_check::{MatchState, selector_match_state};
 use crate::attr_name_key::{attr_specs_of, find_attr_spec};
 use crate::create_message::Kw;
 use crate::diagnostic;
@@ -70,11 +70,14 @@ impl Rule for NoIneffectiveAttr {
                     AttributeCondition::Multiple(v) => v.iter().map(String::as_str).collect(),
                 };
 
-                let is_ineffective = selectors.iter().any(|sel_str| {
-                    let Some(sel) = diagnostic::parse_selector("spec attribute ineffective condition", sel_str) else {
-                        return false;
-                    };
-                    matcher::matches(&sel, arena, node_id, Some(node_id), Some(spec), None)
+                // A condition on a value that is known only when it is rendered (`dur={media}`,
+                // `type={t}`) or on an attribute that a spread attribute may set is not known to hold,
+                // and TS `matches()` reads it as not matched
+                let is_ineffective = selectors.iter().any(|selector| {
+                    // Read here first, so that a selector that cannot be read is reported as the
+                    // ineffective condition it is
+                    diagnostic::parse_selector("spec attribute ineffective condition", selector).is_some()
+                        && selector_match_state(arena, node_id, spec, el, selector) == MatchState::Matched
                 });
 
                 if is_ineffective {

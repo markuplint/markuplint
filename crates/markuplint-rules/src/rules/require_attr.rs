@@ -14,6 +14,7 @@ use markuplint_selector::matcher;
 use markuplint_types::spec::types::{AttributeCondition, AttributeRequired, MLMLSpec};
 
 use crate::aria_check::element_local_name;
+use crate::attr_check::{MatchState, attr_match_state};
 use crate::attr_name_key::attr_specs_of;
 use crate::create_message::Kw;
 use crate::diagnostic;
@@ -159,12 +160,28 @@ impl Rule for RequireAttr {
             let has_attribute = |name: &str| get_attr_value_from_el(el, name).is_some();
 
             let mut requirements: Vec<Requirement> = Vec::new();
+            let attr_specs = attr_specs_of(spec, el);
+            // Whether an alternative of `requiredEither` counts here: only where its own `condition`
+            // holds, as an attribute that does not apply to the element can neither satisfy the
+            // requirement nor be asked for (`imagesrcset` is one only on an image preload). A
+            // condition that the markup does not decide counts. The attribute that carries
+            // `requiredEither` is not passed through it: its own `condition` is the element's, which
+            // decides whether the requirement is asked at all.
+            let applies_here = |name: &str| {
+                let alternative = attr_specs.as_ref().and_then(|specs| {
+                    specs
+                        .iter()
+                        .find(|s| is_same_attr_name(arena, el, s.name.as_deref().unwrap_or_default(), name))
+                });
+                attr_match_state(arena, node_id, spec, el, alternative.and_then(|a| a.condition.as_ref()))
+                    != MatchState::Unmatched
+            };
 
             // The spec's requirements: only for an element written as an HTML element (TS
             // `el.elementType === 'html'`, which a pretender does not change).
             let original = el.identity(true);
             if *original.element_type == ElementType::Html
-                && let Some(attr_specs) = attr_specs_of(spec, el)
+                && let Some(attr_specs) = &attr_specs
             {
                 for attr_spec in attr_specs.iter() {
                     if attr_spec.required.is_some()
@@ -198,8 +215,11 @@ impl Rule for RequireAttr {
             for requirement in &requirements {
                 if is_ignored(&requirement.name) {
                     if let Some(either) = &requirement.required_either {
-                        let mut active: Vec<&str> =
-                            either.iter().map(String::as_str).filter(|n| !is_ignored(n)).collect();
+                        let mut active: Vec<&str> = either
+                            .iter()
+                            .map(String::as_str)
+                            .filter(|n| !is_ignored(n) && applies_here(n))
+                            .collect();
                         if !active.is_empty() && !active.iter().any(|n| has_attribute(n)) {
                             active.sort_unstable();
                             let message = expects_message(tr, &el_name, &active, active[0]);
@@ -213,7 +233,7 @@ impl Rule for RequireAttr {
                 let mut candidate: Vec<&str> = vec![requirement.name.as_str()];
 
                 let invalid = if let Some(either) = &requirement.required_either {
-                    candidate.extend(either.iter().map(String::as_str));
+                    candidate.extend(either.iter().map(String::as_str).filter(|n| applies_here(n)));
                     !candidate.iter().filter(|n| !is_ignored(n)).any(|n| has_attribute(n))
                 } else {
                     match &requirement.required {
@@ -489,5 +509,109 @@ mod tests {
         assert_eq!(run_mlast(&[alt()], false).len(), 1);
         let bound = serde_json::json!({ "potentialName": "src", "isDynamicValue": true });
         assert_eq!(run_mlast(&[(":src", "src", bound), alt()], false), []);
+    }
+
+    fn run_html(html: &str, rule: serde_json::Value) -> Vec<crate::test_util::Brief> {
+        crate::test_util::lint_brief(
+            "require-attr",
+            html,
+            serde_json::json!({ "rules": { "require-attr": rule } }),
+        )
+    }
+
+    fn expects(raw: &str, message: &str) -> crate::test_util::Brief {
+        crate::test_util::brief(crate::violation::Severity::Error, 1, 1, message, raw)
+    }
+
+    /// TS: `[require-attr-067]` an alternative of requiredEither counts only where its own condition
+    /// holds
+    #[test]
+    fn require_attr_067() {
+        const _ID: &str = "require-attr-067";
+        assert_eq!(
+            run_html(r#"<link rel="preload" as="image">"#, serde_json::json!(true)),
+            [expects(
+                r#"<link rel="preload" as="image">"#,
+                r#"The "link" element expects the "href" or the "imagesrcset" attribute"#
+            )]
+        );
+        assert_eq!(
+            run_html(r#"<link rel="messages">"#, serde_json::json!(true)),
+            [expects(
+                r#"<link rel="messages">"#,
+                r#"The "link" element expects the "href" or the "hreftemplate" attribute"#
+            )]
+        );
+        assert_eq!(
+            run_html(
+                r#"<link rel="messages" hreftemplate="/locale/:lang.msg">"#,
+                serde_json::json!(true)
+            ),
+            []
+        );
+    }
+
+    /// TS: `[require-attr-070]` an alternative out of its condition does not satisfy the requirement
+    /// (the markup of HTML; the JSX one is the next test)
+    #[test]
+    fn require_attr_070() {
+        const _ID: &str = "require-attr-070";
+        assert_eq!(
+            run_html(
+                r#"<link rel="stylesheet" imagesrcset="a.png">"#,
+                serde_json::json!(true)
+            ),
+            [expects(
+                r#"<link rel="stylesheet" imagesrcset="a.png">"#,
+                r#"The "link" element expects the "href" or the "import" attribute"#
+            )]
+        );
+        assert_eq!(
+            run_html(r#"<link rel="messages preload" as="image">"#, serde_json::json!(true)),
+            [expects(
+                r#"<link rel="messages preload" as="image">"#,
+                r#"The "link" element expects the "href" or the "hreftemplate" or the "imagesrcset" attribute"#
+            )]
+        );
+    }
+
+    /// `<link rel={r} />` of TS `[require-attr-070]`: an alternative whose condition the markup does
+    /// not decide counts (`hreftemplate`, on the unknown `rel`), and one whose condition fails on what
+    /// the markup tells does not (`imagesrcset` asks for an `as` that is not there).
+    #[test]
+    fn v6_require_attr_070_unknown_rel() {
+        let mut arena = crate::test_util::html_arena(r#"<link rel="r">"#);
+        let id = arena.elements().next().unwrap().0;
+        for attr in &mut arena.element_mut(id).unwrap().attributes {
+            if let markuplint_core::mlast::MLASTAttr::HTMLAttr(attr) = attr {
+                attr.is_dynamic_value = Some(true);
+                attr.is_expression_value = Some(true);
+            }
+        }
+        assert_eq!(
+            crate::test_util::lint_arena_brief(
+                "require-attr",
+                &arena,
+                serde_json::json!({ "rules": { "require-attr": { "options": { "ignoreAttrs": ["href"] } } } })
+            ),
+            [expects(
+                r#"<link rel="r">"#,
+                r#"The "link" element expects the "hreftemplate" or the "import" attribute"#
+            )]
+        );
+    }
+
+    /// TS: `[require-attr-071]` requiredEither: ignoring one candidate leaves no other that applies
+    /// to an icon link
+    #[test]
+    fn require_attr_071() {
+        const _ID: &str = "require-attr-071";
+        assert_eq!(
+            run_html(
+                r#"<link rel="icon">"#,
+                serde_json::json!({ "options": { "ignoreAttrs": ["href"] } })
+            ),
+            []
+        );
     }
 }

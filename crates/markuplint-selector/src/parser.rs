@@ -185,6 +185,55 @@ impl<'a> Parser<'a> {
         Ok(CompoundSelector { parts })
     }
 
+    /// The rest of an identifier from a `\\`: the code points of the name, with each escape read as
+    /// CSS reads it (`le\\vel` is `level`, `\\31 a` is `1a`).
+    ///
+    /// @see <https://drafts.csswg.org/css-syntax-3/#consume-escaped-code-point>
+    fn parse_escaped_ident(&mut self) -> Result<String, String> {
+        let mut name = String::new();
+        loop {
+            match self.peek() {
+                Some('\\') => {
+                    self.advance();
+                    let hex: String = self
+                        .remaining()
+                        .chars()
+                        .take_while(char::is_ascii_hexdigit)
+                        .take(6)
+                        .collect();
+                    if hex.is_empty() {
+                        match self.advance() {
+                            Some('\n' | '\r' | '\u{C}') | None => {
+                                return Err(format!("Invalid escape at position {}", self.pos));
+                            }
+                            Some(c) => name.push(c),
+                        }
+                    } else {
+                        self.pos += hex.len();
+                        let code = u32::from_str_radix(&hex, 16).unwrap_or(0xFFFD);
+                        let c = match code {
+                            0 | 0xD800..=0xDFFF => '\u{FFFD}',
+                            _ => char::from_u32(code).unwrap_or('\u{FFFD}'),
+                        };
+                        name.push(c);
+                        // One white space after a hex escape belongs to it
+                        if self.remaining().starts_with("\r\n") {
+                            self.pos += 2;
+                        } else if matches!(self.peek(), Some(' ' | '\t' | '\n' | '\r' | '\u{C}')) {
+                            self.advance();
+                        }
+                    }
+                }
+                Some(c) if c.is_ascii_alphanumeric() || c == '_' || c == '-' || !c.is_ascii() => {
+                    name.push(c);
+                    self.advance();
+                }
+                _ => break,
+            }
+        }
+        Ok(name)
+    }
+
     fn parse_ident(&mut self) -> Result<String, String> {
         let mut name = String::new();
         // Allow leading hyphen(s) for custom elements / dashed-ident
@@ -220,7 +269,24 @@ impl<'a> Parser<'a> {
         self.advance(); // skip '['
         self.skip_whitespace();
 
-        let name = self.parse_ident()?;
+        // A namespace of any (`*|`) or of none (`|`): the attributes of the markup are named by
+        // their names alone, so either names the attribute as the name does. A named namespace
+        // (`xlink|`) is not read.
+        if self.remaining().starts_with("*|") && !self.remaining().starts_with("*|=") {
+            self.advance();
+            self.advance();
+        } else if self.remaining().starts_with('|') && !self.remaining().starts_with("|=") {
+            self.advance();
+        }
+        let name = if self.peek() == Some('\\') {
+            self.parse_escaped_ident()?
+        } else {
+            let mut name = self.parse_ident()?;
+            if self.peek() == Some('\\') {
+                name.push_str(&self.parse_escaped_ident()?);
+            }
+            name
+        };
         self.skip_whitespace();
 
         if self.peek() == Some(']') {
@@ -574,6 +640,26 @@ mod tests {
         } else {
             panic!("Expected attribute selector");
         }
+    }
+
+    /// A namespace of any or of none, and an escaped name, as postcss-selector-parser reads them for
+    /// TS (`[*|le\\vel="low"]` is `level`).
+    #[test]
+    fn v6_parse_attribute_namespace_and_escape() {
+        let name_of = |selector: &str| {
+            let list = parse(selector).unwrap();
+            match &list.selectors[0].subject.parts[0] {
+                SimpleSelector::Attribute(attr) => attr.name.clone(),
+                _ => panic!("Expected attribute selector"),
+            }
+        };
+        assert_eq!(name_of(r#"[*|le\vel="low"]"#), "level");
+        assert_eq!(name_of("[|href]"), "href");
+        assert_eq!(name_of(r"[\31 a]"), "1a");
+        assert_eq!(name_of(r"[data-\61 b]"), "data-ab");
+        assert!(parse("[xlink|href]").is_err());
+        let list = parse("[a|=b]").unwrap();
+        assert!(matches!(&list.selectors[0].subject.parts[0], SimpleSelector::Attribute(a) if a.name == "a"));
     }
 
     #[test]
