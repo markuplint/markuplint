@@ -62,7 +62,10 @@ impl Rule for NoDuplicateDt {
                 let Some(DomNode::Element(dt)) = arena.get(dt_id) else {
                     continue;
                 };
-                let name = collect_text_content(arena, dt_id).trim().to_string();
+                // The characters of the text, with the character references decoded, trimmed of ASCII
+                // white space only (TS `trimAsciiWhitespace(dt.textContent)`): a no-break space is a
+                // character of the name
+                let name = collect_text_content(arena, dt_id).trim_ascii().to_string();
                 if name.is_empty() {
                     continue;
                 }
@@ -94,8 +97,8 @@ fn collect_text_content(arena: &DomArena, node_id: usize) -> String {
     if let Some(children) = arena.children_of(node_id) {
         for &child_id in children {
             match arena.get(child_id) {
-                Some(DomNode::Text(t)) => {
-                    result.push_str(&t.base.raw);
+                Some(DomNode::Text(_)) => {
+                    result.push_str(&crate::decode::text_data(arena, child_id));
                 }
                 Some(DomNode::Element(_)) => {
                     result.push_str(&collect_text_content(arena, child_id));
@@ -393,5 +396,36 @@ mod tests {
         let rule = NoDuplicateDt;
         let violations = rule.verify(&arena, &s, &RuleConfigSet::global_only(RuleConfig::default()));
         assert!(violations.is_empty());
+    }
+
+    fn lint_dt(html: &str) -> Vec<crate::test_util::Brief> {
+        crate::test_util::lint_brief(
+            "no-duplicate-dt",
+            html,
+            serde_json::json!({ "rules": { "no-duplicate-dt": true } }),
+        )
+    }
+
+    /// TS: `[no-duplicate-dt-006]` a name is compared as its characters, with the character references decoded
+    #[test]
+    fn no_duplicate_dt_006() {
+        const _ID: &str = "no-duplicate-dt-006";
+        assert_eq!(
+            lint_dt("<dl><dt>a&amp;b</dt><dd>x</dd><dt>a&b</dt><dd>y</dd></dl>"),
+            [crate::test_util::brief(
+                crate::violation::Severity::Warning,
+                1,
+                31,
+                "The name duplicated",
+                "<dt>"
+            )]
+        );
+    }
+
+    /// TS: `[no-duplicate-dt-007]` a no-break space is a character of the name, not white space around it
+    #[test]
+    fn no_duplicate_dt_007() {
+        const _ID: &str = "no-duplicate-dt-007";
+        assert_eq!(lint_dt("<dl><dt>&nbsp;a</dt><dd>x</dd><dt>a</dt><dd>y</dd></dl>"), []);
     }
 }

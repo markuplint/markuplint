@@ -17,6 +17,7 @@
 //!   no-prohibited-naming-014     → no_prohibited_naming_014
 //!   no-prohibited-naming-015     → no_prohibited_naming_015
 //!   no-prohibited-naming-016     → no_prohibited_naming_016
+//!   no-prohibited-naming-023  → no_prohibited_naming_023
 //!   v6_no_prohibited_naming_001  — Rust-only: every naming attribute on one element is reported
 //!   v6_no_prohibited_naming_002  — Rust-only: the element name is reported in lower case
 //!   v6_no_prohibited_naming_003  — Rust-only: a naming attribute written in upper case is checked
@@ -497,5 +498,34 @@ fn v6_no_prohibited_naming_007() {
     assert_eq!(
         lint_cite(&[("role", "foo", plain()), ("v-bind", "props", spread()), label()]),
         []
+    );
+}
+
+/// TS: `[no-prohibited-naming-023]` the role of an autonomous custom element is a set of tokens split on ASCII white
+/// space: U+00A0 is a character of one
+#[test]
+fn no_prohibited_naming_023() {
+    const _ID: &str = "no-prohibited-naming-023";
+    // A value of U+00A0 is a token, as `foo` is, so an explicit role is set
+    assert_violations(
+        &run_rule(
+            "<my-widget role=\"\u{a0}\" aria-label=\"x\">y</my-widget>",
+            serde_json::json!(true),
+        ),
+        &[],
+    );
+    // Control: a value of ASCII white space has no token, so the element has no role
+    assert_violations(
+        &run_rule(
+            "<my-widget role=\" \t\" aria-label=\"x\">y</my-widget>",
+            serde_json::json!(true),
+        ),
+        &[(
+            Severity::Error,
+            1,
+            22,
+            "The \"aria-label\" ARIA property is prohibited on the \"my-widget\" element",
+            "aria-label=\"x\"",
+        )],
     );
 }

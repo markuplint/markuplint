@@ -126,7 +126,7 @@ fn has_placeholder_label_option(arena: &DomArena, select_id: NodeId) -> bool {
 
 /// TS `firstOption`: the first `option` of the list of options, looking through the elements
 /// that wrap it and into one level of `optgroup`, past what the list skips (`select`, `hr`,
-/// `datalist`), with whether it is in an `optgroup`.
+/// `datalist`, `selectedcontent`), with whether it is in an `optgroup`.
 ///
 /// <https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-option-list>
 fn first_option(arena: &DomArena, parent: NodeId, inside_optgroup: bool) -> Option<(NodeId, bool)> {
@@ -136,7 +136,9 @@ fn first_option(arena: &DomArena, parent: NodeId, inside_optgroup: bool) -> Opti
         };
         match local_name(child).as_str() {
             "option" => return Some((child_id, inside_optgroup)),
-            "select" | "hr" | "datalist" => {}
+            // > node is a selectedcontent element
+            // https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-option-list
+            "select" | "hr" | "datalist" | "selectedcontent" => {}
             "optgroup" => {
                 if inside_optgroup {
                     continue;
@@ -173,8 +175,9 @@ fn html_aware_text_content(arena: &DomArena, id: NodeId) -> Option<String> {
     let mut text = String::new();
     for child_id in arena.child_nodes(id) {
         match arena.get(child_id) {
-            Some(DomNode::Text(t)) => {
-                text.push_str(&crate::decode::decode_entities(&t.base.raw).unwrap_or_else(|| t.base.raw.clone()));
+            Some(DomNode::Text(_)) => {
+                // The data of the node, with the character references (`&#32;`) decoded
+                text.push_str(&crate::decode::text_data(arena, child_id));
             }
             Some(DomNode::Element(_)) => text.push_str(&html_aware_text_content(arena, child_id)?),
             Some(DomNode::PSBlock(_)) => return None,
