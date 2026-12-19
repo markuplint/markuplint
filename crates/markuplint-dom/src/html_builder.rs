@@ -20,17 +20,14 @@ pub fn build_from_html_arena(source: &str, parser_arena: &ParserArena, is_fragme
     let mut dom = DomArena::new();
     dom.source = Some(source.to_owned());
 
-    // Document root is always id=0.
-    // If the parser encountered tree construction parse errors (e.g., unclosed
-    // formatting elements causing "Broke mapping nodes" in TS), propagate the
-    // first one as unknown_parse_error so the lint pipeline can replicate TS
-    // behavior of returning only parse-error for such documents.
-    let unknown_parse_error = parser_arena.parse_errors.first().map(|(_, msg, _)| msg.clone());
+    // Document root is always id=0. The HTML parser builds a tree of every document, so it has no
+    // unknown parse error (the TS parser no longer fails on misnested formatting elements either: it
+    // takes the tree of parse5)
     let doc_id = dom.push(DomNode::Document(DocumentData {
         id: 0,
         raw: source.to_owned(),
         is_fragment,
-        unknown_parse_error,
+        unknown_parse_error: None,
         children: Vec::new(),
     }));
     debug_assert_eq!(doc_id, 0);
@@ -217,20 +214,22 @@ fn convert_into(
     let node = parser_arena.get(parser_id);
     if matches!(node.kind, NodeKind::Text { .. }) {
         for (start, end, closed) in text_tags.segments(node.span.start.offset, node.span.end.offset) {
-            let dom_id = dom.len();
-            let uuid = dom_id.to_string();
-            let mut base = make_base(dom_id, &uuid, source, node, depth);
-            let start_pos = position_at(source, node.span.start, start);
-            base.offset = start;
-            base.line = start_pos.0;
-            base.col = start_pos.1;
-            base.raw = text_tags.text_raw(&source[start..end], start);
-            let text_id = dom.push(DomNode::Text(TextData { base, is_bogus: false }));
-            // The part after the end tag of an ancestor is not in it (TS makes a node of the end tag, and the text
-            // after it is a node of the level of the element that it closes)
-            match closed.filter(|&element| is_ancestor(parser_arena, element, parser_id)) {
-                Some(element) => lifted.push((element, text_id)),
-                None => out.push(text_id),
+            for (start, end) in text_tags.pieces(source, start, end) {
+                let dom_id = dom.len();
+                let uuid = dom_id.to_string();
+                let mut base = make_base(dom_id, &uuid, source, node, depth);
+                let start_pos = position_at(source, node.span.start, start);
+                base.offset = start;
+                base.line = start_pos.0;
+                base.col = start_pos.1;
+                source[start..end].clone_into(&mut base.raw);
+                let text_id = dom.push(DomNode::Text(TextData { base, is_bogus: false }));
+                // The part after the end tag of an ancestor is not in it (TS makes a node of the end tag, and the
+                // text after it is a node of the level of the element that it closes)
+                match closed.filter(|&element| is_ancestor(parser_arena, element, parser_id)) {
+                    Some(element) => lifted.push((element, text_id)),
+                    None => out.push(text_id),
+                }
             }
         }
         return;
@@ -614,9 +613,10 @@ fn restore_foreign_attr_colon(name: &str) -> String {
 /// second `<body>` — to the same text node, so the text node's span covers that tag.
 /// TS (`@markuplint/parser-utils` `visitText` with `researchTags` and
 /// `invalidTagAsText`) re-tokenizes such a span: when it contains a start tag the text
-/// node is kept whole, tags included; otherwise the end tags are split out of it. The
-/// raw of a text node here follows that: kept whole when it contains a start tag, and
-/// otherwise without the end tags the parser consumed.
+/// node is kept whole, tags included; otherwise the end tags are split out of it, each a
+/// node of its own between the texts. The texts here follow that: one kept whole when it
+/// contains a start tag, and otherwise one per part between the end tags the parser
+/// consumed.
 struct TextTags {
     /// `(start, end)` byte offsets of every end tag the parser consumed (the end tag
     /// of an element or an orphaned one), sorted.
@@ -676,22 +676,23 @@ impl TextTags {
         segments
     }
 
-    /// The raw of the text node whose source span is `raw`, starting at `start`.
-    fn text_raw(&mut self, raw: &str, start: usize) -> String {
-        let end = start + raw.len();
+    /// The texts that TS makes of the part `start..end` of a text node of the tree builder: the whole part when it
+    /// contains a start tag (TS keeps such a text whole, tags included), and otherwise the parts between the end tags
+    /// that the parser consumed in it (each of which TS makes a node of its own: an orphaned one is an `#invalid`
+    /// node, which splits the text), the empty ones left out.
+    fn pieces(&mut self, source: &str, start: usize, end: usize) -> Vec<(usize, usize)> {
         // The tokenizer reads `<` followed by an ASCII letter as a tag open, so in the
         // span of a text node it is a start tag the tree builder consumed — or the
-        // content of a raw text or RCDATA element, which has no end tag to remove.
-        let has_start_tag = raw
-            .as_bytes()
+        // content of a raw text or RCDATA element, which has no end tag to split at.
+        let has_start_tag = source.as_bytes()[start..end]
             .windows(2)
             .any(|w| w[0] == b'<' && w[1].is_ascii_alphabetic());
         if has_start_tag {
             self.kept_whole.push((start, end));
-            return raw.to_owned();
+            return vec![(start, end)];
         }
         let first = self.end_tags.partition_point(|&(s, _)| s < start);
-        let mut result = String::with_capacity(raw.len());
+        let mut pieces = Vec::new();
         let mut pos = start;
         for &(s, e) in &self.end_tags[first..] {
             if e > end {
@@ -700,11 +701,15 @@ impl TextTags {
             if s < pos {
                 continue;
             }
-            result.push_str(&raw[pos - start..s - start]);
+            if s > pos {
+                pieces.push((pos, s));
+            }
             pos = e;
         }
-        result.push_str(&raw[pos - start..]);
-        result
+        if end > pos {
+            pieces.push((pos, end));
+        }
+        pieces
     }
 
     /// Whether the tag at `start..end` lies in a text node kept whole.
@@ -852,7 +857,7 @@ mod tests {
     /// builder makes one text node in `<body>` of the whitespace around it, which is two texts on
     /// either side of the end tag.
     #[test]
-    fn text_raw_leaves_out_a_consumed_end_tag() {
+    fn text_is_split_at_a_consumed_end_tag() {
         let dom = build_document("<!doctype html><body><p>x</p></body>\n</html>\n");
         assert_eq!(texts(&dom), [("x", false), ("\n", false), ("\n", false)]);
     }
@@ -862,7 +867,7 @@ mod tests {
     /// contains a start tag, so it is kept whole and the orphaned end tag is not a bogus node of
     /// its own.
     #[test]
-    fn text_raw_is_kept_whole_when_it_contains_a_start_tag() {
+    fn text_is_kept_whole_when_it_contains_a_start_tag() {
         let dom = build_document("<!doctype html><head><math></math>\n</head>\n<body></body>\n");
         assert_eq!(texts(&dom), [("\n</head>\n<body>", false), ("\n", false)]);
     }
@@ -884,12 +889,12 @@ mod tests {
         assert_eq!(close("tbody").as_deref(), Some("</tbody>"));
     }
 
-    /// An orphaned end tag in a text without a start tag is left out of the text and becomes
-    /// a bogus node.
+    /// An orphaned end tag in a text without a start tag splits the text, as TS makes an `#invalid`
+    /// node of it, and becomes a bogus node.
     #[test]
-    fn text_raw_leaves_out_an_orphaned_end_tag() {
+    fn text_is_split_at_an_orphaned_end_tag() {
         let dom = build("<p>a</span>b</p>");
-        assert_eq!(texts(&dom), [("ab", false), ("</span>", true)]);
+        assert_eq!(texts(&dom), [("a", false), ("b", false), ("</span>", true)]);
     }
 
     #[test]

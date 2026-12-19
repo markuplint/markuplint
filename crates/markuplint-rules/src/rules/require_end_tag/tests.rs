@@ -5,6 +5,7 @@
 //!   require-end-tag-002  → require_end_tag_002
 //!   require-end-tag-003    → require_end_tag_003
 //!   require-end-tag-004  → require_end_tag_004
+//!   require-end-tag-011  → require_end_tag_011
 //!   require-end-tag-005   → v6_require_end_tag_002 (Pug: `endTag` of the document is `never`)
 //!   require-end-tag-007..009 → v6_require_end_tag_003 (Vue/Svelte/Astro: `endTag` is `xml`)
 //!   require-end-tag-006   — SKIP: the JSX parser itself rejects the input (the `parse-error` is TS's)
@@ -204,4 +205,24 @@ fn v6_require_end_tag_003() {
     assert_eq!(violations.len(), 1);
     assert_eq!(violations[0].message, "Missing the end tag");
     assert_eq!(violations[0].raw, "<span />");
+}
+
+/// TS: `[require-end-tag-011]` — `body` that `</html>` closed before its end tag has no end tag of its own
+#[test]
+fn require_end_tag_011() {
+    const _ID: &str = "require-end-tag-011";
+    assert_eq!(
+        crate::test_util::lint_brief(
+            "require-end-tag",
+            "<!doctype html><html><head></head><body><p>x</p></html></body>",
+            serde_json::json!({ "rules": { "require-end-tag": true } }),
+        ),
+        [crate::test_util::brief(
+            Severity::Warning,
+            1,
+            35,
+            "Missing the end tag",
+            "<body>"
+        )]
+    );
 }
