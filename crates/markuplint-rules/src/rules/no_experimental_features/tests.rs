@@ -354,3 +354,134 @@ fn no_experimental_features_044() {
     assert_experimental(&run(serde_json::json!([])), &[(1, 6, "foo-name"), (1, 15, "foo-x")]);
     assert!(run(serde_json::json!(["div[foo-*]"])).is_empty());
 }
+
+/// The spec with the keywords of the `value-flagged-fixture.mjs` of the TS rule: `mml:mi` takes
+/// `mode` (`experimentalValues: ["b"]`), `tokens` (`experimentalTokens: ["new"]`) and `both` (both).
+fn value_flagged_spec() -> MLMLSpec {
+    let mut spec = spec();
+    let mi = spec.specs.iter_mut().find(|s| s.name == "mml:mi").unwrap();
+    for (name, attr) in [
+        (
+            "mode",
+            serde_json::json!({ "name": "mode", "type": { "enum": ["a", "b"] }, "experimentalValues": ["b"] }),
+        ),
+        (
+            "tokens",
+            serde_json::json!({ "name": "tokens", "type": "Any", "experimentalTokens": ["new"] }),
+        ),
+        (
+            "both",
+            serde_json::json!({ "name": "both", "type": "Any", "experimentalValues": ["b"], "experimentalTokens": ["b"] }),
+        ),
+    ] {
+        mi.attributes
+            .insert(name.to_owned(), serde_json::from_value(attr).unwrap());
+    }
+    spec
+}
+
+fn run_value_flagged(html: &str) -> Vec<(u32, u32, String, String)> {
+    let config: LintConfig =
+        serde_json::from_value(serde_json::json!({ "rules": { "no-experimental-features": true } })).unwrap();
+    lint(&html_arena(html), &value_flagged_spec(), &config)
+        .violations
+        .into_iter()
+        .map(|v| (v.line, v.col, v.raw, v.message))
+        .collect()
+}
+
+fn value_at(line: u32, col: u32, raw: &str, keyword: &str) -> (u32, u32, String, String) {
+    (
+        line,
+        col,
+        raw.to_owned(),
+        format!("The \"{keyword}\" value is experimental"),
+    )
+}
+
+/// TS: `[no-experimental-features-029]` a value that experimentalValues lists is reported at the value
+#[test]
+fn no_experimental_features_029() {
+    const _ID: &str = "no-experimental-features-029";
+    assert_eq!(
+        run_value_flagged(r#"<math><mi mode="b">x</mi></math>"#),
+        [value_at(1, 17, "b", "b")]
+    );
+}
+
+/// TS: `[no-experimental-features-034]` a token that experimentalTokens lists is reported at the
+/// token, ASCII case-insensitively
+#[test]
+fn no_experimental_features_034() {
+    const _ID: &str = "no-experimental-features-034";
+    assert_eq!(
+        run_value_flagged("<math><mi tokens=\"old NEW\r\n  new\">x</mi></math>"),
+        [value_at(1, 23, "NEW", "NEW"), value_at(2, 3, "new", "new")]
+    );
+}
+
+/// TS: `[no-experimental-features-037]` experimentalValues compares the whole value stripped of
+/// leading and trailing ASCII whitespace
+#[test]
+fn no_experimental_features_037() {
+    const _ID: &str = "no-experimental-features-037";
+    assert_eq!(run_value_flagged(r#"<math><mi mode="b c">x</mi></math>"#), []);
+    assert_eq!(
+        run_value_flagged(r#"<math><mi mode=" b">x</mi></math>"#),
+        [value_at(1, 18, "b", "b")]
+    );
+    assert_eq!(
+        run_value_flagged(r#"<math><mi mode="B ">x</mi></math>"#),
+        [value_at(1, 17, "B", "B")]
+    );
+}
+
+/// TS: `[no-experimental-features-038]` experimentalValues compares the whole value ASCII
+/// case-insensitively
+#[test]
+fn no_experimental_features_038() {
+    const _ID: &str = "no-experimental-features-038";
+    assert_eq!(
+        run_value_flagged(r#"<math><mi mode="B">x</mi></math>"#),
+        [value_at(1, 17, "B", "B")]
+    );
+}
+
+/// TS: `[no-experimental-features-042]` a value of one token that both lists have is reported once
+#[test]
+fn no_experimental_features_042() {
+    const _ID: &str = "no-experimental-features-042";
+    assert_eq!(
+        run_value_flagged(r#"<math><mi both="b">x</mi></math>"#),
+        [value_at(1, 17, "b", "b")]
+    );
+}
+
+/// TS: `[no-experimental-features-047]` the commands of Declarative Overscroll Actions are
+/// experimental
+#[test]
+fn no_experimental_features_047() {
+    const _ID: &str = "no-experimental-features-047";
+    for value in ["toggle-overscroll", "show-overscroll", "hide-overscroll"] {
+        assert_eq!(
+            run_value_flagged(&format!(r#"<button commandfor="m" command="{value}">x</button>"#)),
+            [value_at(1, 33, value, value)]
+        );
+    }
+}
+
+/// TS: `[no-experimental-features-048]` an overscroll command is matched ASCII case-insensitively and
+/// without ASCII whitespace around it
+#[test]
+fn no_experimental_features_048() {
+    const _ID: &str = "no-experimental-features-048";
+    assert_eq!(
+        run_value_flagged(
+            r#"<button commandfor="m" command="TOGGLE-OVERSCROLL">x</button><button commandfor="m" command=" show-overscroll ">x</button>"#
+        ),
+        [
+            value_at(1, 33, "TOGGLE-OVERSCROLL", "TOGGLE-OVERSCROLL"),
+            value_at(1, 95, "show-overscroll", "show-overscroll")
+        ]
+    );
+}
