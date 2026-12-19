@@ -269,6 +269,7 @@ mod tests {
             candidate: None,
             is_duplicatable: false,
             name_fold: None,
+            duplicate_policy: markuplint_core::mlast::DuplicatePolicy::default(),
             directive_key: None,
         }))
     }

@@ -241,6 +241,7 @@ pub(crate) fn make_element_with_attrs(tag: &str, attrs: &[(&str, &str)]) -> DomA
                 candidate: None,
                 is_duplicatable: false,
                 name_fold: None,
+                duplicate_policy: markuplint_core::mlast::DuplicatePolicy::default(),
                 directive_key: None,
             }))
         })

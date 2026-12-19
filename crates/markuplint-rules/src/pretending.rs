@@ -595,6 +595,7 @@ fn create_pretender_attrs(
                 candidate: None,
                 is_duplicatable: true,
                 name_fold: None,
+                duplicate_policy: markuplint_core::mlast::DuplicatePolicy::default(),
                 directive_key: None,
             })))
         })

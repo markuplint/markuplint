@@ -1,4 +1,4 @@
-use markuplint_core::mlast::{AttrNameFold, AttrNameRoute, MLASTAttr, MLASTHTMLAttr};
+use markuplint_core::mlast::{AttrNameFold, AttrNameRoute, ElementType, MLASTAttr, MLASTHTMLAttr};
 
 use crate::arena::{DomArena, NodeId};
 use crate::node::ElementData;
@@ -43,12 +43,76 @@ pub fn is_absent(attr: &MLASTHTMLAttr) -> bool {
 /// value.
 #[must_use]
 pub fn get_html_attr_from_el<'a>(el: &'a ElementData, attr_name: &str) -> Option<&'a MLASTHTMLAttr> {
-    el.attributes.iter().find_map(|attr| match attr {
-        MLASTAttr::HTMLAttr(html_attr) if !is_absent(html_attr) && is_named_by(el, html_attr, attr_name) => {
-            Some(&**html_attr)
+    find_deciding_attr(el, attr_name)
+}
+
+/// TS `findDecidingAttr` (`named-node-map.ts` of `@markuplint/ml-core`): of the attributes of
+/// `el` that `name` names, the one that the element has.
+///
+/// An HTML string is read by the HTML parser, which keeps the first of two attributes of one
+/// name. A language whose attributes reach the DOM through code (`MLAttr#isSetThroughDOMAPI`) sets
+/// them one key after another, so the key set last decides; two attributes written under the same
+/// key are one key, whose value is the first or the last as the language says
+/// (`duplicateAttrPrecedence`: the last for JSX), and the key keeps the place where it is first
+/// written. A component or a custom element gets the first or the last as
+/// `componentDuplicateAttrPrecedence` says. A key whose value the framework does not output sets
+/// nothing, so the key set before it decides; when no key sets anything, the element has what is
+/// written without code. A directive and an attribute that the framework merges with another of
+/// its name are not keys.
+///
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#attribute-name-state>
+#[must_use]
+pub fn find_deciding_attr<'a>(el: &'a ElementData, name: &str) -> Option<&'a MLASTHTMLAttr> {
+    let is_component = matches!(el.element_type, ElementType::Authored | ElementType::WebComponent);
+    let mut first: Option<&MLASTHTMLAttr> = None;
+    let mut last: Option<&MLASTHTMLAttr> = None;
+    // The keys set by code, in the order that they are first written, each with the attribute it keeps
+    let mut by_key: Vec<(&str, &MLASTHTMLAttr)> = Vec::new();
+    let mut keeps_last: Option<bool> = None;
+    for attr in &el.attributes {
+        let MLASTAttr::HTMLAttr(attr) = attr else {
+            continue;
+        };
+        let attr: &MLASTHTMLAttr = attr;
+        if !is_named_by(el, attr, name) {
+            continue;
         }
-        _ => None,
-    })
+        let policy = attr.duplicate_policy;
+        let keeps_last = *keeps_last.get_or_insert(if is_component {
+            policy.component_keeps_last
+        } else {
+            policy.keeps_last
+        });
+        if policy.set_through_dom_api && attr.is_directive != Some(true) && !attr.is_duplicatable {
+            let key = attr_name(attr);
+            match by_key.iter_mut().find(|(k, _)| *k == key) {
+                Some(entry) if keeps_last => entry.1 = attr,
+                Some(_) => {}
+                None => by_key.push((key, attr)),
+            }
+            continue;
+        }
+        if is_absent(attr) {
+            continue;
+        }
+        first.get_or_insert(attr);
+        last = Some(attr);
+    }
+    if by_key.is_empty() {
+        // An HTML string keeps the first; the props object of a component of a language that says
+        // so, the last
+        return if keeps_last == Some(true) && is_component {
+            last
+        } else {
+            first
+        };
+    }
+    by_key
+        .iter()
+        .rev()
+        .map(|(_, attr)| *attr)
+        .find(|attr| !is_absent(attr))
+        .or(first)
 }
 
 /// TS `getAttrValue()`: `attr_name` names the attribute as the DOM names it ([`is_named_by`]: the

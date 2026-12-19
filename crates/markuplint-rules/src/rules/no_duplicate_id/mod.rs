@@ -11,8 +11,8 @@
 use std::collections::HashMap;
 
 use markuplint_core::i18n::Primitive as Kw;
-use markuplint_core::mlast::MLASTAttr;
 use markuplint_dom::arena::DomArena;
+use markuplint_dom::helpers::get_attr_node_from_el;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::rule::{Rule, RuleConfigSet};
@@ -56,29 +56,26 @@ impl Rule for NoDuplicateId {
             if rule_config.disabled {
                 continue;
             }
-            for attr in &el.attributes {
-                let MLASTAttr::HTMLAttr(html_attr) = attr else {
-                    continue;
-                };
-
-                if html_attr.is_dynamic_value == Some(true) || html_attr.is_directive == Some(true) {
-                    continue;
-                }
-
-                if html_attr.node_name.eq_ignore_ascii_case("id") {
-                    let Some(value) = dom_value(html_attr) else {
-                        continue;
-                    };
-                    if value.is_empty() {
-                        continue;
-                    }
-                    seen.entry((trees.root_of(node_id), value)).or_default().push((
-                        html_attr.name.line,
-                        html_attr.name.col,
-                        html_attr.raw.clone(),
-                    ));
-                }
+            // The id that the element has (TS `getAttrNode('id')`): of two `id` attributes, the one
+            // that the language keeps (the first in the HTML syntax, the last in JSX); the other is
+            // no id of any element
+            let Some(html_attr) = get_attr_node_from_el(el, "id") else {
+                continue;
+            };
+            if html_attr.is_dynamic_value == Some(true) || html_attr.is_directive == Some(true) {
+                continue;
             }
+            let Some(value) = dom_value(html_attr) else {
+                continue;
+            };
+            if value.is_empty() {
+                continue;
+            }
+            seen.entry((trees.root_of(node_id), value)).or_default().push((
+                html_attr.name.line,
+                html_attr.name.col,
+                html_attr.raw.clone(),
+            ));
         }
 
         for locations in seen.values() {

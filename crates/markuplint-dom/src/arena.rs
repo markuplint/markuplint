@@ -4,7 +4,9 @@ use std::any::Any;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use markuplint_core::mlast::{AttrNameFold, DocumentSettings, MLASTAttr, MLASTParseError};
+use markuplint_core::mlast::{
+    AttrNameFold, AttrNameRoute, DocumentSettings, DuplicateAttrPrecedence, DuplicatePolicy, MLASTAttr, MLASTParseError,
+};
 
 use crate::node::{DomNode, ElementData};
 
@@ -109,6 +111,18 @@ impl DomArena {
                         &el.namespace,
                         attr.is_expression_value == Some(true),
                     ));
+                    attr.duplicate_policy = DuplicatePolicy {
+                        set_through_dom_api: match settings.attr_name_route {
+                            AttrNameRoute::HtmlParser => false,
+                            AttrNameRoute::DomApi => true,
+                            AttrNameRoute::DomApiWhenDynamic => attr.is_expression_value == Some(true),
+                        },
+                        keeps_last: settings.duplicate_attr_precedence == DuplicateAttrPrecedence::Last,
+                        component_keeps_last: settings
+                            .component_duplicate_attr_precedence
+                            .unwrap_or(settings.duplicate_attr_precedence)
+                            == DuplicateAttrPrecedence::Last,
+                    };
                 }
             }
         }

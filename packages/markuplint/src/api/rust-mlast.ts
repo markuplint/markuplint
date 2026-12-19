@@ -1,5 +1,11 @@
 import type { Document } from '@markuplint/ml-core';
-import type { AttrNameRoute, MLASTDocument, MLASTElement, MLASTHTMLAttr } from '@markuplint/ml-ast';
+import type {
+	AttrNameRoute,
+	DuplicateAttrPrecedence,
+	MLASTDocument,
+	MLASTElement,
+	MLASTHTMLAttr,
+} from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 import type { ExtendedSpec, MLMLSpec } from '@markuplint/ml-spec';
 
@@ -19,6 +25,8 @@ type MLASTForRustOptions = {
 		readonly tagNameCaseSensitive?: boolean;
 		readonly attrNameCaseSensitive?: boolean;
 		readonly attrNameRoute?: AttrNameRoute;
+		readonly duplicateAttrPrecedence?: DuplicateAttrPrecedence;
+		readonly componentDuplicateAttrPrecedence?: DuplicateAttrPrecedence;
 		readonly componentNameVariants?: boolean;
 		readonly slotElement?: 'html' | 'framework';
 		readonly templateContent?: 'separate-tree' | 'in-place';
@@ -100,8 +108,9 @@ export function renderAttrs<T extends RuleConfigValue, O extends PlainData>(
  * - `isPassThroughComponent` of the parser is a function, so it is asked here of every component and the
  *   answer is sent on the element (`isPassThroughComponent`), as `MLDocument#isPassThroughComponent` asks it
  *   of the name as written.
- * - `endTag`, `booleanish`, `tagNameCaseSensitive`, `attrNameCaseSensitive`, `attrNameRoute` and
- *   `componentNameVariants` and `slotElement` of the parser are sent next to the nodes (`DocumentSettings` on the
+ * - `endTag`, `booleanish`, `tagNameCaseSensitive`, `attrNameCaseSensitive`, `attrNameRoute`,
+ *   `duplicateAttrPrecedence`, `componentDuplicateAttrPrecedence`, `componentNameVariants` and `slotElement` of
+ *   the parser are sent next to the nodes (`DocumentSettings` on the
  *   Rust side), as `MLCore` hands them to `Document`.
  *
  * @param ast - What the parser returned; it is not modified.
@@ -190,6 +199,8 @@ export function mlastForRust(ast: MLASTDocument, { spec, parser, renderings }: M
 			tagNameCaseSensitive: parser.tagNameCaseSensitive,
 			attrNameCaseSensitive: parser.attrNameCaseSensitive,
 			attrNameRoute: parser.attrNameRoute,
+			duplicateAttrPrecedence: parser.duplicateAttrPrecedence,
+			componentDuplicateAttrPrecedence: parser.componentDuplicateAttrPrecedence,
 			componentNameVariants: parser.componentNameVariants,
 			slotElement: parser.slotElement,
 			templateContent: parser.templateContent,
