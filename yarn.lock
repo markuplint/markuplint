@@ -4414,12 +4414,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@simple-git/argv-parser@npm:3.0.0":
-  version: 3.0.0
-  resolution: "@simple-git/argv-parser@npm:3.0.0"
+"@simple-git/argv-parser@npm:3.1.0":
+  version: 3.1.0
+  resolution: "@simple-git/argv-parser@npm:3.1.0"
   dependencies:
     "@simple-git/args-pathspec": "npm:^1.0.4"
-  checksum: 10c0/eeb3896be64506a3fb5bbcddfc46a97bfdce12c96b4daf47bc8bc0e6c150c23512050a75a6732eeb2f7f4c4261e5e0fbb289ecdfadaa3daa5b8ea84de2fe116e
+  checksum: 10c0/ca152a4d0f04ef8056b04e44d58aef5ae8b2c59690aa5a6d3a8a6919a15b338c614537d5fa1776fe8c54e49b8c4b3d1c918542cbb14ab0bb7a6453ae0438d057
   languageName: node
   linkType: hard
 
@@ -7182,12 +7182,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cronstrue@npm:3.63.0":
-  version: 3.63.0
-  resolution: "cronstrue@npm:3.63.0"
+"cronstrue@npm:3.64.0":
+  version: 3.64.0
+  resolution: "cronstrue@npm:3.64.0"
   bin:
     cronstrue: bin/cli.js
-  checksum: 10c0/6085fc8ace476f41cef65305f086a075dd2b85eb9f5206952c1de3153a5261b9dbb6eb85e94c21677a721a5c12e6c3adc06e1dd8f67f033c4efd54df8ffb9138
+  checksum: 10c0/2015d479a1567e62f8707e537456285d43b3d39e326d52b702d853840338d874287197ab79786771d9f1db8a41624c6194c0dedf02892fafb4d9094768568d91
   languageName: node
   linkType: hard
 
@@ -11232,7 +11232,7 @@ __metadata:
     npm-run-all2: "npm:9.1.0"
     oxfmt: "npm:0.82.0"
     oxlint: "npm:1.97.0"
-    renovate: "npm:45.30.7"
+    renovate: "npm:45.30.9"
     textlint: "npm:16.1.4"
     textlint-filter-rule-comments: "npm:1.3.0"
     textlint-rule-preset-ja-spacing: "npm:3.1.0"
@@ -14437,9 +14437,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"renovate@npm:45.30.7":
-  version: 45.30.7
-  resolution: "renovate@npm:45.30.7"
+"renovate@npm:45.30.9":
+  version: 45.30.9
+  resolution: "renovate@npm:45.30.9"
   dependencies:
     "@aws-sdk/client-codecommit": "npm:3.1176.0"
     "@aws-sdk/client-ec2": "npm:3.1176.0"
@@ -14495,7 +14495,7 @@ __metadata:
     commander: "npm:15.1.0"
     common-tags: "npm:1.8.2"
     croner: "npm:11.0.1"
-    cronstrue: "npm:3.63.0"
+    cronstrue: "npm:3.64.0"
     deepmerge: "npm:4.3.1"
     dequal: "npm:2.0.3"
     detect-indent: "npm:7.0.2"
@@ -14552,7 +14552,7 @@ __metadata:
     semver-stable: "npm:3.0.0"
     semver-utils: "npm:1.1.4"
     shlex: "npm:3.0.1"
-    simple-git: "npm:4.1.0"
+    simple-git: "npm:4.2.0"
     slugify: "npm:1.6.9"
     source-map-support: "npm:0.5.21"
     strip-json-comments: "npm:5.1.0"
@@ -14573,7 +14573,7 @@ __metadata:
   bin:
     renovate: dist/renovate.js
     renovate-config-validator: dist/config-validator.js
-  checksum: 10c0/68010b67f5b3afdbd3664748d4b1224c6ec7f6734c44118a9eca84579eeb17b25c885fe6df2ff50e6e162d98d2c5cf2b06d97bf5f94dab38703ddcdddba9056b
+  checksum: 10c0/34acd622f4a4c11070c653a37d3653257a61584c3fde5408179f8928e301301c0ea5bf3f375830f08d1cde5527083cea185e244e080d68b408a87e38afcdacb3
   languageName: node
   linkType: hard
 
@@ -15208,16 +15208,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"simple-git@npm:4.1.0":
-  version: 4.1.0
-  resolution: "simple-git@npm:4.1.0"
+"simple-git@npm:4.2.0":
+  version: 4.2.0
+  resolution: "simple-git@npm:4.2.0"
   dependencies:
     "@kwsites/file-exists": "npm:^1.1.1"
     "@kwsites/promise-deferred": "npm:^1.1.1"
     "@simple-git/args-pathspec": "npm:1.0.4"
-    "@simple-git/argv-parser": "npm:3.0.0"
+    "@simple-git/argv-parser": "npm:3.1.0"
     debug: "npm:^4.4.0"
-  checksum: 10c0/7ec3938e8f668f0098a5a1a07dc6856e97564d4c570202a999b3de0d62a3619743b64c047bfadeb0440507ead7490d41f140938f72805bb4781ca4fdfd0f0719
+  checksum: 10c0/1fb24375b075f64904d427073c21dbe4283281abc100744c096a3992b252bd00abef578ea51fcfa5a4dee0e3ce3745f6fc1ede518c8fa45530efce3d79098cae
   languageName: node
   linkType: hard
 
