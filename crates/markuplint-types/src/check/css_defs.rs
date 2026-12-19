@@ -191,7 +191,7 @@ pub const CSS_DEFS: &[(&str, CssDef)] = &[
     (
         "<color-matrix>",
         syntax(
-            "https://drafts.fxtf.org/filter-effects/#element-attrdef-fecolormatrix-values",
+            "https://drafts.csswg.org/filter-effects-1/#element-attrdef-fecolormatrix-values",
             "<color-matrix>",
             &[("color-matrix", "[ <number-zero-one> [,]? ]{19} <number-zero-one>")],
         ),

@@ -347,6 +347,16 @@ pub fn get_def(keyword: &str) -> Option<Def> {
             )],
             crate::w3c::content_security_policy::check_content_security_policy,
         ),
+        "RequiredCSP" => def(
+            "https://w3c.github.io/webappsec-cspee/#iframe-csp-valid-attribute-value",
+            &[(Format, "serialized Content Security Policy")],
+            crate::w3c::content_security_policy::check_required_csp,
+        ),
+        "ConnectionAllowlist" => def(
+            "https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value",
+            &[(Format, "structured header list of inner lists")],
+            crate::w3c::connection_allowlist::check_connection_allowlist,
+        ),
         "ItemProp" => def(
             "https://html.spec.whatwg.org/multipage/microdata.html#names:-the-itemprop-attribute",
             &[(Common, "absolute URL"), (Format, "property name")],

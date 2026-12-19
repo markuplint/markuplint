@@ -652,7 +652,7 @@ const SOURCE_SIZE_LIST: &[(&str, &str, &str)] = &[
     (
         "SourceSizeList",
         "auto, auto",
-        "{\"matched\":true}",
+        "{\"matched\":false,\"ref\":\"https://html.spec.whatwg.org/multipage/images.html#sizes-attributes\",\"raw\":\"auto\",\"offset\":6,\"length\":4,\"line\":1,\"column\":7,\"expects\":[{\"type\":\"syntax\",\"value\":\"<source-size-list>\"}],\"partName\":\"value\",\"reason\":\"syntax-error\"}",
     ),
     (
         "SourceSizeList",
@@ -1790,17 +1790,17 @@ const CSS_SYNTAX: &[(&str, &str, &str)] = &[
     (
         "<view-box>",
         "0 0 100",
-        "{\"matched\":false,\"ref\":\"https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute\",\"raw\":\"\",\"offset\":0,\"length\":0,\"line\":1,\"column\":8,\"expects\":[{\"type\":\"syntax\",\"value\":\"<view-box>\"}],\"reason\":\"syntax-error\"}",
+        "{\"matched\":false,\"ref\":\"https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute\",\"raw\":\"\",\"offset\":0,\"length\":0,\"line\":1,\"column\":8,\"expects\":[{\"type\":\"syntax\",\"value\":\"<view-box>\"}],\"reason\":\"syntax-error\"}",
     ),
     (
         "<view-box>",
         "0 0 100 100 1",
-        "{\"matched\":false,\"ref\":\"https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute\",\"raw\":\"1\",\"offset\":12,\"length\":1,\"line\":1,\"column\":13,\"expects\":[{\"type\":\"syntax\",\"value\":\"<view-box>\"}],\"partName\":\"value\",\"reason\":\"syntax-error\"}",
+        "{\"matched\":false,\"ref\":\"https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute\",\"raw\":\"1\",\"offset\":12,\"length\":1,\"line\":1,\"column\":13,\"expects\":[{\"type\":\"syntax\",\"value\":\"<view-box>\"}],\"partName\":\"value\",\"reason\":\"syntax-error\"}",
     ),
     (
         "<view-box>",
         "a b c d",
-        "{\"matched\":false,\"ref\":\"https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute\",\"raw\":\"a\",\"offset\":0,\"length\":1,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<view-box>\"}],\"reason\":\"syntax-error\"}",
+        "{\"matched\":false,\"ref\":\"https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute\",\"raw\":\"a\",\"offset\":0,\"length\":1,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<view-box>\"}],\"reason\":\"syntax-error\"}",
     ),
     (
         "<view-box>",
@@ -1835,7 +1835,7 @@ const CSS_SYNTAX: &[(&str, &str, &str)] = &[
     (
         "<preserve-aspect-ratio>",
         "meet",
-        "{\"matched\":false,\"ref\":\"https://svgwg.org/svg2-draft/coords.html#PreserveAspectRatioAttribute\",\"raw\":\"meet\",\"offset\":0,\"length\":4,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<preserve-aspect-ratio>\"}],\"reason\":\"syntax-error\"}",
+        "{\"matched\":false,\"ref\":\"https://w3c.github.io/svgwg/svg2-draft/coords.html#PreserveAspectRatioAttribute\",\"raw\":\"meet\",\"offset\":0,\"length\":4,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<preserve-aspect-ratio>\"}],\"reason\":\"syntax-error\"}",
     ),
     (
         "<points>",
@@ -1855,7 +1855,7 @@ const CSS_SYNTAX: &[(&str, &str, &str)] = &[
     (
         "<points>",
         "a",
-        "{\"matched\":false,\"ref\":\"https://svgwg.org/svg2-draft/shapes.html#DataTypePoints\",\"raw\":\"a\",\"offset\":0,\"length\":1,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<points>\"}],\"reason\":\"syntax-error\"}",
+        "{\"matched\":false,\"ref\":\"https://w3c.github.io/svgwg/svg2-draft/shapes.html#DataTypePoints\",\"raw\":\"a\",\"offset\":0,\"length\":1,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<points>\"}],\"reason\":\"syntax-error\"}",
     ),
     (
         "<key-splines>",
@@ -1870,7 +1870,7 @@ const CSS_SYNTAX: &[(&str, &str, &str)] = &[
     (
         "<key-splines>",
         "0 0 1",
-        "{\"matched\":false,\"ref\":\"https://svgwg.org/specs/animations/#KeyTimesAttribute\",\"raw\":\"\",\"offset\":0,\"length\":0,\"line\":1,\"column\":6,\"expects\":[{\"type\":\"syntax\",\"value\":\"<key-splines>\"}],\"reason\":\"syntax-error\"}",
+        "{\"matched\":false,\"ref\":\"https://w3c.github.io/svgwg/specs/animations/#KeySplinesAttribute\",\"raw\":\"\",\"offset\":0,\"length\":0,\"line\":1,\"column\":6,\"expects\":[{\"type\":\"syntax\",\"value\":\"<key-splines>\"}],\"reason\":\"syntax-error\"}",
     ),
     (
         "<key-splines>",
@@ -1890,7 +1890,7 @@ const CSS_SYNTAX: &[(&str, &str, &str)] = &[
     (
         "<key-times>",
         "a",
-        "{\"matched\":false,\"ref\":\"https://svgwg.org/specs/animations/#KeyTimesAttribute\",\"raw\":\"a\",\"offset\":0,\"length\":1,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<key-times>\"}],\"reason\":\"syntax-error\"}",
+        "{\"matched\":false,\"ref\":\"https://w3c.github.io/svgwg/specs/animations/#KeyTimesAttribute\",\"raw\":\"a\",\"offset\":0,\"length\":1,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<key-times>\"}],\"reason\":\"syntax-error\"}",
     ),
     (
         "<key-points>",
@@ -1900,7 +1900,7 @@ const CSS_SYNTAX: &[(&str, &str, &str)] = &[
     (
         "<key-points>",
         "x",
-        "{\"matched\":false,\"ref\":\"https://svgwg.org/specs/animations/#KeyPointsAttribute\",\"raw\":\"x\",\"offset\":0,\"length\":1,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<key-points>\"}],\"reason\":\"syntax-error\"}",
+        "{\"matched\":false,\"ref\":\"https://w3c.github.io/svgwg/specs/animations/#KeyPointsAttribute\",\"raw\":\"x\",\"offset\":0,\"length\":1,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<key-points>\"}],\"reason\":\"syntax-error\"}",
     ),
     (
         "<system-language>",
@@ -1920,12 +1920,12 @@ const CSS_SYNTAX: &[(&str, &str, &str)] = &[
     (
         "<system-language>",
         "123",
-        "{\"matched\":false,\"ref\":\"https://svgwg.org/svg2-draft/struct.html#SystemLanguageAttribute\",\"raw\":\"123\",\"offset\":0,\"length\":3,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<system-language>\"}],\"reason\":\"syntax-error\"}",
+        "{\"matched\":false,\"ref\":\"https://w3c.github.io/svgwg/svg2-draft/struct.html#SystemLanguageAttribute\",\"raw\":\"123\",\"offset\":0,\"length\":3,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<system-language>\"}],\"reason\":\"syntax-error\"}",
     ),
     (
         "<system-language>",
         "en,,ja",
-        "{\"matched\":false,\"ref\":\"https://svgwg.org/svg2-draft/struct.html#SystemLanguageAttribute\",\"raw\":\",\",\"offset\":3,\"length\":1,\"line\":1,\"column\":4,\"expects\":[{\"type\":\"syntax\",\"value\":\"<system-language>\"}],\"partName\":\"value\",\"reason\":\"syntax-error\"}",
+        "{\"matched\":false,\"ref\":\"https://w3c.github.io/svgwg/svg2-draft/struct.html#SystemLanguageAttribute\",\"raw\":\",\",\"offset\":3,\"length\":1,\"line\":1,\"column\":4,\"expects\":[{\"type\":\"syntax\",\"value\":\"<system-language>\"}],\"partName\":\"value\",\"reason\":\"syntax-error\"}",
     ),
     (
         "<color-matrix>",
@@ -1935,7 +1935,7 @@ const CSS_SYNTAX: &[(&str, &str, &str)] = &[
     (
         "<color-matrix>",
         "1 0 0",
-        "{\"matched\":false,\"ref\":\"https://drafts.fxtf.org/filter-effects/#element-attrdef-fecolormatrix-values\",\"raw\":\"\",\"offset\":0,\"length\":0,\"line\":1,\"column\":6,\"expects\":[{\"type\":\"syntax\",\"value\":\"<color-matrix>\"}],\"reason\":\"syntax-error\"}",
+        "{\"matched\":false,\"ref\":\"https://drafts.csswg.org/filter-effects-1/#element-attrdef-fecolormatrix-values\",\"raw\":\"\",\"offset\":0,\"length\":0,\"line\":1,\"column\":6,\"expects\":[{\"type\":\"syntax\",\"value\":\"<color-matrix>\"}],\"reason\":\"syntax-error\"}",
     ),
     (
         "<color-matrix>",
@@ -2055,7 +2055,7 @@ const CSS_SYNTAX: &[(&str, &str, &str)] = &[
     (
         "<rotate>",
         "45deg",
-        "{\"matched\":false,\"ref\":\"https://svgwg.org/specs/animations/#RotateAttribute\",\"raw\":\"45deg\",\"offset\":0,\"length\":5,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<rotate>\"}],\"reason\":\"syntax-error\"}",
+        "{\"matched\":false,\"ref\":\"https://w3c.github.io/svgwg/specs/animations/#RotateAttribute\",\"raw\":\"45deg\",\"offset\":0,\"length\":5,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<rotate>\"}],\"reason\":\"syntax-error\"}",
     ),
     (
         "<origin>",
@@ -2085,7 +2085,7 @@ const CSS_SYNTAX: &[(&str, &str, &str)] = &[
     (
         "<dasharray>",
         "x",
-        "{\"matched\":false,\"ref\":\"https://svgwg.org/svg2-draft/painting.html#StrokeDasharrayProperty\",\"raw\":\"x\",\"offset\":0,\"length\":1,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<dasharray>\"}],\"reason\":\"syntax-error\"}",
+        "{\"matched\":false,\"ref\":\"https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDasharrayProperty\",\"raw\":\"x\",\"offset\":0,\"length\":1,\"line\":1,\"column\":1,\"expects\":[{\"type\":\"syntax\",\"value\":\"<dasharray>\"}],\"reason\":\"syntax-error\"}",
     ),
     (
         "<text-coordinate>",
@@ -2105,7 +2105,7 @@ const CSS_SYNTAX: &[(&str, &str, &str)] = &[
     (
         "<clock-value>",
         "anything goes",
-        "{\"matched\":true}",
+        "{\"reason\":\"unexpected-token\",\"expects\":[{\"type\":\"common\",\"value\":\"a clock value\"}],\"matched\":false,\"ref\":\"https://w3c.github.io/svgwg/specs/animations/#ClockValueSyntax\",\"raw\":\"anything goes\",\"offset\":0,\"length\":13,\"line\":1,\"column\":1}",
     ),
     (
         "<svg-path>",

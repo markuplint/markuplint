@@ -365,11 +365,16 @@ fn url_type() {
 
 #[test]
 fn non_empty_url_type() {
-    assert_unmatched(&kw("", "NonEmptyURL"), "", REF_NON_EMPTY_URL, &[]);
-    assert_unmatched(&kw("   ", "NonEmptyURL"), "   ", REF_NON_EMPTY_URL, &[]);
-    assert_unmatched(&kw("\t\n", "NonEmptyURL"), "\t\n", REF_NON_EMPTY_URL, &[]);
-    // [no-invalid-attr-value-181]
-    assert_unmatched(&kw("\t \n", "NonEmptyURL"), "\t \n", REF_NON_EMPTY_URL, &[]);
+    // TS reports an empty value (white space only) as an empty token
+    for value in ["", "   ", "\t\n", /* [no-invalid-attr-value-181] */ "\t \n"] {
+        let CheckResult::Unmatched(u) = kw(value, "NonEmptyURL") else {
+            panic!("expected unmatched {value:?}");
+        };
+        assert_eq!((u.raw.as_str(), u.reason), (value, Reason::EmptyToken));
+        assert_eq!((u.offset, u.line, u.column), (0, 1, 1));
+        assert_eq!(u.ref_.as_deref(), Some(REF_NON_EMPTY_URL));
+        assert!(u.expects.is_empty());
+    }
     assert!(kw("https://example.com", "NonEmptyURL").is_matched());
     assert!(kw("/relative/path", "NonEmptyURL").is_matched());
     assert!(!kw("http://user:pass@host", "NonEmptyURL").is_matched());
@@ -388,8 +393,10 @@ fn base_url_type() {
     assert!(!kw("http:foo", "BaseURL").is_matched());
     assert!(kw("https://example.com/", "BaseURL").is_matched());
     assert!(kw("/relative/path", "BaseURL").is_matched());
-    // JS `trim()` strips U+FEFF.
-    assert_unmatched(&kw("\u{FEFF}data:,x", "BaseURL"), "\u{FEFF}data:,x", REF_BASE_URL, &[]);
+    // The URL parser strips C0 controls and spaces (not U+FEFF) and removes tabs and newlines
+    assert!(kw("\u{FEFF}data:,x", "BaseURL").is_matched());
+    assert_unmatched(&kw(" \u{1}data:,x", "BaseURL"), " \u{1}data:,x", REF_BASE_URL, &[]);
+    assert_unmatched(&kw("da\nta:,x", "BaseURL"), "da\nta:,x", REF_BASE_URL, &[]);
 }
 
 #[test]

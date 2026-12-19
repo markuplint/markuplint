@@ -13,8 +13,6 @@ fn valid() {
         "default-src 'none'; script-src 'self' 'unsafe-inline'",
         "default-src https: data: 'unsafe-inline' 'unsafe-eval'",
         "img-src *; media-src media1.com media2.com; script-src userscripts.example.com",
-        "sandbox",
-        "sandbox allow-forms allow-popups allow-scripts",
         "require-trusted-types-for 'script'",
         "trusted-types myPolicy",
         "trusted-types myPolicy 'allow-duplicates'",
@@ -25,23 +23,19 @@ fn valid() {
         "default-src",
         "trusted-types *",
         "trusted-types",
-        "report-uri /csp-report-endpoint",
         "report-to csp-endpoint-name",
         "webrtc 'allow'",
-        "default-src 'self', script-src 'unsafe-inline'",
-        "default-src 'none', default-src 'self', script-src 'unsafe-inline'",
         "  ;  ; ",
         "DEFAULT-SRC   https://a.example:*/path  ",
         "default-src\t*.a.example",
         "default-src 'NONE'",
         "default-src 'Self' 'unsafe-INLINE'",
         "trusted-types 'none' x",
-        "sandbox ALLOW-FORMS",
         "img-src http://*",
-        ",",
         ";",
         "font-src 'nonce-a=='",
         "upgrade-insecure-requests\t",
+        "img-src a\nb",
     ] {
         assert_keyword("ContentSecurityPolicy", value, r#"{"matched":true}"#);
     }
@@ -50,6 +44,34 @@ fn valid() {
 #[test]
 fn invalid() {
     for (value, expected) in [
+        (
+            "sandbox",
+            r#"{"matched":false,"ref":"https://www.w3.org/TR/CSP3/#framework-policy","raw":"sandbox","offset":0,"line":1,"column":1,"reason":"doesnt-exist-in-enum","partName":"directive-name","expects":[{"type":"common","value":"a directive other than report-uri, frame-ancestors and sandbox"}],"extra":null,"candidate":null}"#,
+        ),
+        (
+            "sandbox allow-forms allow-popups allow-scripts",
+            r#"{"matched":false,"ref":"https://www.w3.org/TR/CSP3/#framework-policy","raw":"sandbox","offset":0,"line":1,"column":1,"reason":"doesnt-exist-in-enum","partName":"directive-name","expects":[{"type":"common","value":"a directive other than report-uri, frame-ancestors and sandbox"}],"extra":null,"candidate":null}"#,
+        ),
+        (
+            "report-uri /csp-report-endpoint",
+            r#"{"matched":false,"ref":"https://www.w3.org/TR/CSP3/#framework-policy","raw":"report-uri","offset":0,"line":1,"column":1,"reason":"doesnt-exist-in-enum","partName":"directive-name","expects":[{"type":"common","value":"a directive other than report-uri, frame-ancestors and sandbox"}],"extra":null,"candidate":null}"#,
+        ),
+        (
+            "default-src 'self', script-src 'unsafe-inline'",
+            r#"{"matched":false,"ref":"https://www.w3.org/TR/CSP3/#framework-policy","raw":",","offset":18,"line":1,"column":19,"reason":"unexpected-comma","partName":null,"expects":[{"type":"format","value":"Content Security Policy (a semicolon-separated list of directives)"}],"extra":null,"candidate":null}"#,
+        ),
+        (
+            "default-src 'none', default-src 'self', script-src 'unsafe-inline'",
+            r#"{"matched":false,"ref":"https://www.w3.org/TR/CSP3/#framework-policy","raw":",","offset":18,"line":1,"column":19,"reason":"unexpected-comma","partName":null,"expects":[{"type":"format","value":"Content Security Policy (a semicolon-separated list of directives)"}],"extra":null,"candidate":null}"#,
+        ),
+        (
+            "sandbox ALLOW-FORMS",
+            r#"{"matched":false,"ref":"https://www.w3.org/TR/CSP3/#framework-policy","raw":"sandbox","offset":0,"line":1,"column":1,"reason":"doesnt-exist-in-enum","partName":"directive-name","expects":[{"type":"common","value":"a directive other than report-uri, frame-ancestors and sandbox"}],"extra":null,"candidate":null}"#,
+        ),
+        (
+            ",",
+            r#"{"matched":false,"ref":"https://www.w3.org/TR/CSP3/#framework-policy","raw":",","offset":0,"line":1,"column":1,"reason":"unexpected-comma","partName":null,"expects":[{"type":"format","value":"Content Security Policy (a semicolon-separated list of directives)"}],"extra":null,"candidate":null}"#,
+        ),
         (
             "default-src 'self'; invalid-directive 'none'",
             r#"{"matched":false,"ref":"https://www.w3.org/TR/CSP3/#framework-policy","raw":"invalid-directive","offset":20,"line":1,"column":21,"reason":"doesnt-exist-in-enum","partName":"directive-name","expects":[{"type":"common","value":"registered CSP directive name"}],"extra":null,"candidate":null}"#,
@@ -76,7 +98,7 @@ fn invalid() {
         ),
         (
             "sandbox allow-nothing-such",
-            r#"{"matched":false,"ref":"https://www.w3.org/TR/CSP3/#framework-policy","raw":"allow-nothing-such","offset":8,"line":1,"column":9,"reason":"doesnt-exist-in-enum","partName":"sandbox","expects":[{"type":"common","value":"sandboxing-token"}],"extra":null,"candidate":null}"#,
+            r#"{"matched":false,"ref":"https://www.w3.org/TR/CSP3/#framework-policy","raw":"sandbox","offset":0,"line":1,"column":1,"reason":"doesnt-exist-in-enum","partName":"directive-name","expects":[{"type":"common","value":"a directive other than report-uri, frame-ancestors and sandbox"}],"extra":null,"candidate":null}"#,
         ),
         (
             "require-trusted-types-for 'style'",
@@ -105,10 +127,6 @@ fn invalid() {
         (
             "default-src https://a.example:x",
             r#"{"matched":false,"ref":"https://www.w3.org/TR/CSP3/#framework-policy","raw":"https://a.example:x","offset":12,"line":1,"column":13,"reason":"unexpected-token","partName":"source-expression","expects":[{"type":"format","value":"source-expression"}],"extra":null,"candidate":null}"#,
-        ),
-        (
-            "img-src a\nb",
-            r#"{"matched":false,"ref":"https://www.w3.org/TR/CSP3/#framework-policy","raw":"\n","offset":9,"line":1,"column":10,"reason":"syntax-error","partName":null,"expects":[{"type":"format","value":"ASCII-only Content Security Policy"}],"extra":null,"candidate":null}"#,
         ),
         (
             "default-src\u{0}",
