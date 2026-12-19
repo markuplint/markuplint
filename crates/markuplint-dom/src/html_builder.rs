@@ -36,17 +36,14 @@ fn build(source: &str, parser_arena: &ParserArena, is_fragment: bool, as_fragmen
     let mut dom = DomArena::new();
     dom.source = Some(source.to_owned());
 
-    // Document root is always id=0.
-    // If the parser encountered tree construction parse errors (e.g., unclosed
-    // formatting elements causing "Broke mapping nodes" in TS), propagate the
-    // first one as unknown_parse_error so the lint pipeline can replicate TS
-    // behavior of returning only parse-error for such documents.
-    let unknown_parse_error = parser_arena.parse_errors.first().map(|(_, msg, _)| msg.clone());
+    // Document root is always id=0. The HTML parser builds a tree of every document, so it has no
+    // unknown parse error (the TS parser no longer fails on misnested formatting elements either: it
+    // takes the tree of parse5)
     let doc_id = dom.push(DomNode::Document(DocumentData {
         id: 0,
         raw: source.to_owned(),
         is_fragment,
-        unknown_parse_error,
+        unknown_parse_error: None,
         children: Vec::new(),
     }));
     debug_assert_eq!(doc_id, 0);
@@ -233,20 +230,22 @@ fn convert_into(
     let node = parser_arena.get(parser_id);
     if matches!(node.kind, NodeKind::Text { .. }) {
         for (start, end, closed) in text_tags.segments(node.span.start.offset, node.span.end.offset) {
-            let dom_id = dom.len();
-            let uuid = dom_id.to_string();
-            let mut base = make_base(dom_id, &uuid, source, node, depth);
-            let start_pos = position_at(source, node.span.start, start);
-            base.offset = start;
-            base.line = start_pos.0;
-            base.col = start_pos.1;
-            base.raw = text_tags.text_raw(&source[start..end], start);
-            let text_id = dom.push(DomNode::Text(TextData { base, is_bogus: false }));
-            // The part after the end tag of an ancestor is not in it (TS makes a node of the end tag, and the text
-            // after it is a node of the level of the element that it closes)
-            match closed.filter(|&element| is_ancestor(parser_arena, element, parser_id)) {
-                Some(element) => lifted.push((element, text_id)),
-                None => out.push(text_id),
+            for (start, end) in text_tags.pieces(source, start, end) {
+                let dom_id = dom.len();
+                let uuid = dom_id.to_string();
+                let mut base = make_base(dom_id, &uuid, source, node, depth);
+                let start_pos = position_at(source, node.span.start, start);
+                base.offset = start;
+                base.line = start_pos.0;
+                base.col = start_pos.1;
+                source[start..end].clone_into(&mut base.raw);
+                let text_id = dom.push(DomNode::Text(TextData { base, is_bogus: false }));
+                // The part after the end tag of an ancestor is not in it (TS makes a node of the end tag, and the
+                // text after it is a node of the level of the element that it closes)
+                match closed.filter(|&element| is_ancestor(parser_arena, element, parser_id)) {
+                    Some(element) => lifted.push((element, text_id)),
+                    None => out.push(text_id),
+                }
             }
         }
         return;
@@ -356,6 +355,7 @@ fn convert_parser_node(
                 Namespace::Svg => NamespaceURI::SVG,
                 Namespace::MathML => NamespaceURI::MathML,
             };
+            let in_html_namespace = matches!(ns_uri, NamespaceURI::XHTML);
             // TS `detectElementType`, on the name as written: the tree builder lower-cases
             // `tag_name`, and `<XXX-hoge>` is not a custom element name. An implied element
             // has no raw tag.
@@ -483,14 +483,17 @@ fn convert_parser_node(
 
             // Recursively convert children. The body of a raw-text element (`rawTextElements` of TS: `style`,
             // `script`, `xmp`) is CSS or JavaScript, not markup, so TS gives it no node: the text between the
-            // start tag and the end tag is read from the source (`element_inner_source`). TS tells such an element
-            // by its name alone (`visitChildren` of `parser-utils`), whatever its namespace, and so does this: in the
-            // HTML namespace the tokenizer makes one text of the body, and in an SVG `script` or `style` the tree
-            // builder makes elements of what looks like markup (`<svg><script><circle></circle></script></svg>`),
-            // which a rule would read as such. The body has no node either way.
+            // start tag and the end tag is read from the source (`element_inner_source`). Only in the HTML namespace
+            // (TS `Parser#isRawTextElement`): the tree construction reads the content of `style` and `script` as raw
+            // text there, and in SVG and MathML (foreign content) they are ordinary elements whose content is markup
+            // and text (`<svg><script><circle></circle></script></svg>` holds a `circle`).
+            //
+            // > Any other start tag: ... Insert a foreign element for the token, with adjusted current node's
+            // > namespace
+            // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
             let mut child_ids: Vec<NodeId> = Vec::new();
             let mut child_lifted = Vec::new();
-            let drops_children = crate::helpers::is_raw_text_element_name(tag_name);
+            let drops_children = in_html_namespace && crate::helpers::is_raw_text_element_name(tag_name);
             for &child_id in node.children.iter().filter(|_| !drops_children) {
                 convert_into(
                     source,
@@ -630,9 +633,10 @@ fn restore_foreign_attr_colon(name: &str) -> String {
 /// second `<body>` — to the same text node, so the text node's span covers that tag.
 /// TS (`@markuplint/parser-utils` `visitText` with `researchTags` and
 /// `invalidTagAsText`) re-tokenizes such a span: when it contains a start tag the text
-/// node is kept whole, tags included; otherwise the end tags are split out of it. The
-/// raw of a text node here follows that: kept whole when it contains a start tag, and
-/// otherwise without the end tags the parser consumed.
+/// node is kept whole, tags included; otherwise the end tags are split out of it, each a
+/// node of its own between the texts. The texts here follow that: one kept whole when it
+/// contains a start tag, and otherwise one per part between the end tags the parser
+/// consumed.
 struct TextTags {
     /// `(start, end)` byte offsets of every end tag the parser consumed (the end tag
     /// of an element or an orphaned one), sorted.
@@ -692,22 +696,23 @@ impl TextTags {
         segments
     }
 
-    /// The raw of the text node whose source span is `raw`, starting at `start`.
-    fn text_raw(&mut self, raw: &str, start: usize) -> String {
-        let end = start + raw.len();
+    /// The texts that TS makes of the part `start..end` of a text node of the tree builder: the whole part when it
+    /// contains a start tag (TS keeps such a text whole, tags included), and otherwise the parts between the end tags
+    /// that the parser consumed in it (each of which TS makes a node of its own: an orphaned one is an `#invalid`
+    /// node, which splits the text), the empty ones left out.
+    fn pieces(&mut self, source: &str, start: usize, end: usize) -> Vec<(usize, usize)> {
         // The tokenizer reads `<` followed by an ASCII letter as a tag open, so in the
         // span of a text node it is a start tag the tree builder consumed — or the
-        // content of a raw text or RCDATA element, which has no end tag to remove.
-        let has_start_tag = raw
-            .as_bytes()
+        // content of a raw text or RCDATA element, which has no end tag to split at.
+        let has_start_tag = source.as_bytes()[start..end]
             .windows(2)
             .any(|w| w[0] == b'<' && w[1].is_ascii_alphabetic());
         if has_start_tag {
             self.kept_whole.push((start, end));
-            return raw.to_owned();
+            return vec![(start, end)];
         }
         let first = self.end_tags.partition_point(|&(s, _)| s < start);
-        let mut result = String::with_capacity(raw.len());
+        let mut pieces = Vec::new();
         let mut pos = start;
         for &(s, e) in &self.end_tags[first..] {
             if e > end {
@@ -716,11 +721,15 @@ impl TextTags {
             if s < pos {
                 continue;
             }
-            result.push_str(&raw[pos - start..s - start]);
+            if s > pos {
+                pieces.push((pos, s));
+            }
             pos = e;
         }
-        result.push_str(&raw[pos - start..]);
-        result
+        if end > pos {
+            pieces.push((pos, end));
+        }
+        pieces
     }
 
     /// Whether the tag at `start..end` lies in a text node kept whole.
@@ -868,7 +877,7 @@ mod tests {
     /// builder makes one text node in `<body>` of the whitespace around it, which is two texts on
     /// either side of the end tag.
     #[test]
-    fn text_raw_leaves_out_a_consumed_end_tag() {
+    fn text_is_split_at_a_consumed_end_tag() {
         let dom = build_document("<!doctype html><body><p>x</p></body>\n</html>\n");
         assert_eq!(texts(&dom), [("x", false), ("\n", false), ("\n", false)]);
     }
@@ -878,7 +887,7 @@ mod tests {
     /// contains a start tag, so it is kept whole and the orphaned end tag is not a bogus node of
     /// its own.
     #[test]
-    fn text_raw_is_kept_whole_when_it_contains_a_start_tag() {
+    fn text_is_kept_whole_when_it_contains_a_start_tag() {
         let dom = build_document("<!doctype html><head><math></math>\n</head>\n<body></body>\n");
         assert_eq!(texts(&dom), [("\n</head>\n<body>", false), ("\n", false)]);
     }
@@ -900,12 +909,12 @@ mod tests {
         assert_eq!(close("tbody").as_deref(), Some("</tbody>"));
     }
 
-    /// An orphaned end tag in a text without a start tag is left out of the text and becomes
-    /// a bogus node.
+    /// An orphaned end tag in a text without a start tag splits the text, as TS makes an `#invalid`
+    /// node of it, and becomes a bogus node.
     #[test]
-    fn text_raw_leaves_out_an_orphaned_end_tag() {
+    fn text_is_split_at_an_orphaned_end_tag() {
         let dom = build("<p>a</span>b</p>");
-        assert_eq!(texts(&dom), [("ab", false), ("</span>", true)]);
+        assert_eq!(texts(&dom), [("a", false), ("b", false), ("</span>", true)]);
     }
 
     #[test]
@@ -925,15 +934,15 @@ mod tests {
     }
 
     /// TS `[permitted-contents-300]` (`svg-script.spec.ts`): the tree builder of the HTML standard makes
-    /// an element of what looks like one in an SVG `script`, and TS leaves the body of a raw-text element out
-    /// (`rawTextElements`: `style`, `script`, `xmp`), so the DOM of such an element has no child node, in the
-    /// HTML namespace as in the SVG one. The body is read from the source (`element_inner_source`).
+    /// an element of what looks like one in an SVG `script`, and TS keeps it (`Parser#isRawTextElement` drops the
+    /// body of `style`, `script` and `xmp` in the HTML namespace only). In the HTML namespace the body has no node; it
+    /// is read from the source (`element_inner_source`).
     #[test]
     fn the_body_of_a_raw_text_element_has_no_node() {
         let dom = build("<svg><script><circle r=\"1\"></circle></script><style>a { }</style></svg>");
         let names: Vec<String> = dom.elements().map(|(_, el)| el.base.node_name.clone()).collect();
-        assert_eq!(names, ["svg", "script", "style"]);
-        assert!(texts(&dom).is_empty());
+        assert_eq!(names, ["svg", "script", "circle", "style"]);
+        assert_eq!(texts(&dom), [("a { }", false)]);
 
         for html in [
             "<script>var a = 1;</script>",
@@ -953,19 +962,17 @@ mod tests {
         assert_eq!(texts(&dom), [("a &amp; b", false), ("c", false)]);
     }
 
-    /// TS tells a raw-text element by its name alone (`visitChildren` of `parser-utils`), so the case of the name, the
-    /// end of the file closing the element, and the namespace of the element do not give its body a node: in foreign
-    /// content the tree builder makes elements of what the tokenizer would have read as text, and they are dropped too.
+    /// TS tells a raw-text element of the HTML namespace by its name in any case, so the case of the name and the end
+    /// of the file closing the element do not give its body a node. In foreign content the elements and the text that
+    /// the tree builder makes are kept.
     #[test]
-    fn the_body_of_a_raw_text_element_has_no_node_whatever_its_case_end_or_namespace() {
-        let cases: [(&str, &[&str]); 6] = [
+    fn the_body_of_a_raw_text_element_has_no_node_whatever_its_case_or_end() {
+        let cases: [(&str, &[&str]); 4] = [
             // the tokenizer lower-cases the name of an HTML element
             ("<SCRIPT>x</SCRIPT>", &["script"]),
             ("<Style>a { }</Style>", &["style"]),
             ("<script>a<b>", &["script"]),
             ("<script>a<b></script>", &["script"]),
-            ("<math><script>x</script></math>", &["math", "script"]),
-            ("<svg><xmp>x</xmp></svg>", &["svg", "xmp"]),
         ];
         for (html, expected) in cases {
             let dom = build(html);
@@ -973,6 +980,15 @@ mod tests {
             assert_eq!(names, expected, "{html}");
             let kept: Vec<_> = texts(&dom).into_iter().filter(|(_, is_bogus)| !is_bogus).collect();
             assert!(kept.is_empty(), "{html}: {kept:?}");
+        }
+        for (html, expected, text) in [
+            ("<math><script>x</script></math>", &["math", "script"][..], "x"),
+            ("<svg><xmp>x</xmp></svg>", &["svg", "xmp"][..], "x"),
+        ] {
+            let dom = build(html);
+            let names: Vec<&str> = dom.elements().map(|(_, el)| el.base.node_name.as_str()).collect();
+            assert_eq!(names, expected, "{html}");
+            assert_eq!(texts(&dom), [(text, false)], "{html}");
         }
     }
 

@@ -9,7 +9,6 @@
 
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
-use markuplint_dom::helpers::get_attr_value_from_el;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria_check::element_local_name;
@@ -40,7 +39,7 @@ impl Rule for ProgressValueBounds {
                 continue;
             }
             // A progress a pretender makes has unknown attributes until `as` pins what it is.
-            if el.pretended().is_some() && get_attr_value_from_el(el, "as").is_none() {
+            if crate::helpers::is_pretender_without_as_attr(el) {
                 continue;
             }
 

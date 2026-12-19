@@ -26,6 +26,10 @@ pub struct DomArena {
     /// path (Path A) can carry anything but the HTML defaults, as only there is the parser not
     /// the Rust HTML one.
     pub(crate) settings: DocumentSettings,
+    /// The characters of a text that its language read otherwise than the HTML tokenizer (TS
+    /// `MLASTText#data`: JSX, Markdown, Vue, Svelte), by the text's id. Only the MLAST path (Path A)
+    /// fills it; a text without an entry has the characters that the HTML tokenizer reads from its `raw`.
+    pub(crate) text_data: HashMap<NodeId, String>,
     memo: Memo,
 }
 
@@ -59,6 +63,7 @@ impl DomArena {
             source: None,
             parse_errors: Vec::new(),
             settings: DocumentSettings::default(),
+            text_data: HashMap::new(),
             memo: Memo::default(),
         }
     }
@@ -117,6 +122,13 @@ impl DomArena {
     #[must_use]
     pub fn source(&self) -> Option<&str> {
         self.source.as_deref()
+    }
+
+    /// The characters of the text `id` as its language read them (TS `MLASTText#data`), when the
+    /// language is not HTML and said so; `None` otherwise.
+    #[must_use]
+    pub fn language_text_data(&self, id: NodeId) -> Option<&str> {
+        self.text_data.get(&id).map(String::as_str)
     }
 
     #[must_use]

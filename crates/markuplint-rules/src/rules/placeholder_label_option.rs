@@ -88,30 +88,7 @@ fn display_size(select: &ElementData) -> Option<u64> {
 ///
 /// <https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-size>
 fn get_select_display_size(size: Option<&str>, has_multiple: bool) -> u64 {
-    parse_non_negative_integer(size).unwrap_or(if has_multiple { 4 } else { 1 })
-}
-
-/// TS `parseNonNegativeInteger`: the rules for parsing non-negative integers, leading ASCII
-/// whitespace skipped, a sign allowed, and what follows the digits ignored. `-0` is 0.
-///
-/// <https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-non-negative-integers>
-fn parse_non_negative_integer(text: Option<&str>) -> Option<u64> {
-    let rest = text?.trim_start_matches(['\t', '\n', '\x0C', '\r', ' ']);
-    let (negative, rest) = match rest.as_bytes().first() {
-        Some(b'-') => (true, &rest[1..]),
-        Some(b'+') => (false, &rest[1..]),
-        _ => (false, rest),
-    };
-    let digits: &str = &rest[..rest.bytes().take_while(u8::is_ascii_digit).count()];
-    if digits.is_empty() {
-        return None;
-    }
-    // JS `Number()` of a long run of digits is a large float, never 1
-    let value = digits.parse::<u64>().unwrap_or(u64::MAX);
-    if negative && value != 0 {
-        return None;
-    }
-    Some(value)
+    crate::helpers::parse_non_negative_integer(size).unwrap_or(if has_multiple { 4 } else { 1 })
 }
 
 fn has_placeholder_label_option(arena: &DomArena, select_id: NodeId) -> bool {
@@ -126,7 +103,7 @@ fn has_placeholder_label_option(arena: &DomArena, select_id: NodeId) -> bool {
 
 /// TS `firstOption`: the first `option` of the list of options, looking through the elements
 /// that wrap it and into one level of `optgroup`, past what the list skips (`select`, `hr`,
-/// `datalist`), with whether it is in an `optgroup`.
+/// `datalist`, `selectedcontent`), with whether it is in an `optgroup`.
 ///
 /// <https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-option-list>
 fn first_option(arena: &DomArena, parent: NodeId, inside_optgroup: bool) -> Option<(NodeId, bool)> {
@@ -136,7 +113,9 @@ fn first_option(arena: &DomArena, parent: NodeId, inside_optgroup: bool) -> Opti
         };
         match local_name(child).as_str() {
             "option" => return Some((child_id, inside_optgroup)),
-            "select" | "hr" | "datalist" => {}
+            // > node is a selectedcontent element
+            // https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-option-list
+            "select" | "hr" | "datalist" | "selectedcontent" => {}
             "optgroup" => {
                 if inside_optgroup {
                     continue;
@@ -173,8 +152,9 @@ fn html_aware_text_content(arena: &DomArena, id: NodeId) -> Option<String> {
     let mut text = String::new();
     for child_id in arena.child_nodes(id) {
         match arena.get(child_id) {
-            Some(DomNode::Text(t)) => {
-                text.push_str(&crate::decode::decode_entities(&t.base.raw).unwrap_or_else(|| t.base.raw.clone()));
+            Some(DomNode::Text(_)) => {
+                // The data of the node, with the character references (`&#32;`) decoded
+                text.push_str(&crate::decode::text_data(arena, child_id));
             }
             Some(DomNode::Element(_)) => text.push_str(&html_aware_text_content(arena, child_id)?),
             Some(DomNode::PSBlock(_)) => return None,

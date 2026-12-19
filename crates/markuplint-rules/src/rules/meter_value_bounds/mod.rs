@@ -12,7 +12,6 @@
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_core::mlast::MLASTHTMLAttr;
 use markuplint_dom::arena::DomArena;
-use markuplint_dom::helpers::get_attr_value_from_el;
 use markuplint_dom::node::ElementData;
 use markuplint_types::spec::types::MLMLSpec;
 
@@ -44,7 +43,7 @@ impl Rule for MeterValueBounds {
                 continue;
             }
             // A meter a pretender makes has unknown attributes until `as` pins what it is.
-            if el.pretended().is_some() && get_attr_value_from_el(el, "as").is_none() {
+            if crate::helpers::is_pretender_without_as_attr(el) {
                 continue;
             }
             let report = Reporter {

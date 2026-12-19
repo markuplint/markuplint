@@ -94,6 +94,16 @@ pub struct OriginalNode {
     #[serde(default, deserialize_with = "deserialize_truthy")]
     pub inherit_attrs: Option<bool>,
 
+    /// TS `OriginalNode#elementFromAttr`: the attribute of the matched element whose value names the
+    /// element, in place of `element`. A value that is not known until it is rendered names no element.
+    #[serde(default)]
+    pub element_from_attr: Option<String>,
+
+    /// TS `OriginalNode#omitInheritedAttrs`: the attributes that `inherit_attrs` does not take over,
+    /// compared without regard to case.
+    #[serde(default)]
+    pub omit_inherited_attrs: Option<Vec<String>>,
+
     #[serde(default)]
     pub aria: Option<PretenderAria>,
 }

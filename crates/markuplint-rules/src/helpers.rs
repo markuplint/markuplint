@@ -42,21 +42,90 @@ pub fn pattern_match(needle: &str, pattern: &str) -> bool {
 /// usage site. The reference rules skip such an element, whose attributes and
 /// descendants are those of the component's usage, not of what it renders.
 ///
-/// TS reads `as` through the pretender, which inherits it, so the effective attributes
-/// are read here too.
+/// The `as` attribute is read from the attributes written on the element (its original
+/// identity), as it is not one of the attributes of the element it makes (TS a1cf2f06a). TS still
+/// reads it through the pretender (`el.hasAttr('as')`), where it is no longer found since that
+/// change, so TS skips an element that its `as` attribute pins as well; this keeps the intent of the
+/// check, which is to tell a pretender of a configuration from the `as` attribute.
 #[must_use]
 pub fn is_pretender_without_as_attr(el: &ElementData) -> bool {
-    el.pretended().is_some() && get_attr_value_from_el(el, "as").is_none()
+    el.pretended().is_some_and(|pretended| {
+        !pretended.original.attributes.iter().any(|attr| {
+            matches!(attr, MLASTAttr::HTMLAttr(a) if !markuplint_dom::helpers::is_absent(a)
+                && a.node_name.eq_ignore_ascii_case("as"))
+        })
+    })
 }
 
 /// TS `el.hasMutableAttributes()`: an attribute is a spread or has a value that is not known, so
 /// what the element renders may differ from what is written. An attribute that is known not to be
-/// output (`is_absent`) does not change.
+/// output (`is_absent`) does not change. It is true as well for a component that its `as` attribute
+/// makes stand for an element, which may set attributes of its own
+/// ([`Pretended::from_as_attribute`](markuplint_dom::pretender::Pretended::from_as_attribute)).
 pub fn has_mutable_attributes(el: &ElementData) -> bool {
-    el.attributes.iter().any(|attr| match attr {
-        MLASTAttr::Spread(_) => true,
-        MLASTAttr::HTMLAttr(attr) => attr.is_dynamic_value == Some(true) && attr.is_absent != Some(true),
-    })
+    is_made_of_as_attribute(el)
+        || el.attributes.iter().any(|attr| match attr {
+            MLASTAttr::Spread(_) => true,
+            MLASTAttr::HTMLAttr(attr) => attr.is_dynamic_value == Some(true) && attr.is_absent != Some(true),
+        })
+}
+
+/// TS `#isMadeOfAsAttribute` of `MLElement`: the element is a component that its `as` attribute
+/// makes stand for an element.
+#[must_use]
+pub fn is_made_of_as_attribute(el: &ElementData) -> bool {
+    el.pretended().is_some_and(|pretended| pretended.from_as_attribute)
+}
+
+/// TS `MLAttr#mayBeConsumed`: the component that this attribute is a prop of may take it for
+/// itself and not pass it on to the element: it is an attribute of the element that a component
+/// stands for by its `as` attribute, where it is taken from the props that are written on the
+/// component. What the component renders of them is not known (Chakra UI consumes its style props,
+/// such as `align`, and styled-components passes on a prop that is not transient or filtered by
+/// `shouldForwardProp`), so a rule that judges the name or the value of an attribute against the
+/// element does not judge it.
+///
+/// > By default, the chakra factory only filters chakra related style props from getting to the DOM.
+///
+/// @see <https://chakra-ui.com/docs/styling/chakra-factory>
+///
+/// It is not whether the attribute is output, and the element's role, its content model and a
+/// selector read the attribute as it is written. An attribute that a pretender of a configuration
+/// makes is not asked.
+#[must_use]
+pub fn attr_may_be_consumed(el: &ElementData, attr: &markuplint_core::mlast::MLASTHTMLAttr) -> bool {
+    is_made_of_as_attribute(el) && !crate::pretending::is_pretended_html_attr(attr)
+}
+
+/// TS `MLElement#attributeMayBeSetByCode`: code may set or override the attribute `name`, so that
+/// what the markup tells of it is not what the element has: a spread attribute (`{...props}`,
+/// `v-bind="obj"`) after the attribute, or when the element has none of that name (a spread that
+/// overrides the attributes wherever they are written counts wherever it is); and, for an
+/// attribute that is not written, the element that a component stands for by its `as` attribute,
+/// which sets what the markup does not show.
+///
+/// The attributes are the effective ones, which follow a pretender, so the spread is the one of the
+/// element that the attribute would be on.
+#[must_use]
+pub fn attribute_may_be_set_by_code(el: &ElementData, name: &str) -> bool {
+    let from_as = is_made_of_as_attribute(el);
+    if !from_as && !el.attributes.iter().any(MLASTAttr::is_spread) {
+        return false;
+    }
+    let last_index = el.attributes.iter().rposition(|attr| match attr {
+        MLASTAttr::HTMLAttr(html_attr) => {
+            html_attr.is_spread != Some(true)
+                && !markuplint_dom::helpers::is_absent(html_attr)
+                && markuplint_dom::helpers::is_named_by(el, html_attr, name)
+        }
+        MLASTAttr::Spread(_) => false,
+    });
+    if el.attributes.iter().enumerate().any(|(index, attr)| {
+        attr.is_spread() && (last_index.is_none_or(|last| index > last) || attr.spread_overrides_written())
+    }) {
+        return true;
+    }
+    last_index.is_none() && from_as
 }
 
 /// TS `isRoleUnknown` (`packages/@markuplint/rules/src/helpers.ts`): the role of the element is not known until it is rendered. Its `role` attribute has a
@@ -413,72 +482,40 @@ pub fn get_owned_label(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> Op
         .map(|(label_id, _)| label_id)
 }
 
-/// JS `Number(value)` for a string (ECMAScript `StringToNumber`): the whole string, trimmed of
-/// JS whitespace, must be a decimal literal, `Infinity`, or an unsigned `0x`/`0o`/`0b` integer;
-/// anything else is `NaN`. An empty (or all-whitespace) string is `0`.
-///
-/// Unlike `Number.parseFloat`, no trailing garbage is allowed (`"1px"` is `NaN`) and the
-/// non-decimal prefixes are accepted (`"0x10"` is `16`, but `"-0x10"` is `NaN`).
-pub fn js_string_to_number(value: &str) -> f64 {
-    let s = value.trim_matches(crate::aria_check::is_js_whitespace);
-    if s.is_empty() {
-        return 0.0;
-    }
-
-    let bytes = s.as_bytes();
-    if bytes.len() > 2 && bytes[0] == b'0' {
-        let radix = match bytes[1] {
-            b'x' | b'X' => Some(16),
-            b'o' | b'O' => Some(8),
-            b'b' | b'B' => Some(2),
-            _ => None,
-        };
-        if let Some(radix) = radix {
-            let digits = &s[2..];
-            if !digits.chars().all(|c| c.is_digit(radix)) {
-                return f64::NAN;
-            }
-            return u128::from_str_radix(digits, radix).map_or_else(
-                // Too many digits for u128: accumulate in f64 instead.
-                |_| {
-                    digits
-                        .chars()
-                        .filter_map(|c| c.to_digit(radix))
-                        .fold(0.0, |acc, d| acc * f64::from(radix) + f64::from(d))
-                },
-                // `as` rounds to the nearest f64, as JS does.
-                #[allow(clippy::cast_precision_loss)]
-                |n| n as f64,
-            );
-        }
-    }
-
-    match s {
-        "Infinity" | "+Infinity" => return f64::INFINITY,
-        "-Infinity" => return f64::NEG_INFINITY,
-        _ => {}
-    }
-
-    // Rust's float grammar is the JS decimal literal grammar plus `inf`/`infinity`/`nan`, which
-    // the character check rules out.
-    if !bytes
-        .iter()
-        .all(|b| b.is_ascii_digit() || matches!(b, b'+' | b'-' | b'.' | b'e' | b'E'))
-    {
-        return f64::NAN;
-    }
-    s.parse::<f64>().unwrap_or(f64::NAN)
-}
-
 /// The `parseFloatAttr()` of the TS `meter-value-bounds` / `progress-value-bounds` rules: the
-/// attribute value as a finite JS `Number`, or `None` when it is absent, blank, or not a finite
-/// number.
+/// number that a browser reads from the attribute value by the rules for parsing floating-point
+/// number values (TS `parseFloatingPointNumberValue`), or `None` when it is absent or has none.
+/// ASCII white space before it is skipped, and what follows the number is ignored (`" 2 "` and
+/// `"2px"` are 2). U+00A0 is not ASCII white space, so `"\u{a0}2"` has no number.
+///
+/// @see <https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-floating-point-number-values>
 pub fn finite_number_attr(raw: Option<&str>) -> Option<f64> {
-    let trimmed = raw?.trim_matches(crate::aria_check::is_js_whitespace);
-    if trimmed.is_empty() {
+    let s = raw?.trim_start_matches(['\t', '\n', '\x0c', '\r', ' ']);
+    let b = s.as_bytes();
+    let digits_from = |mut i: usize| {
+        while i < b.len() && b[i].is_ascii_digit() {
+            i += 1;
+        }
+        i
+    };
+    // `[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:E[+-]?\d+)?`, case-insensitively
+    let mut end = usize::from(matches!(b.first(), Some(b'+' | b'-')));
+    let int_end = digits_from(end);
+    let has_int = int_end > end;
+    end = int_end;
+    if b.get(end) == Some(&b'.') && b.get(end + 1).is_some_and(u8::is_ascii_digit) {
+        end = digits_from(end + 1);
+    } else if !has_int {
         return None;
     }
-    Some(js_string_to_number(trimmed)).filter(|n| n.is_finite())
+    if matches!(b.get(end), Some(b'e' | b'E')) {
+        let sign = end + 1 + usize::from(matches!(b.get(end + 1), Some(b'+' | b'-')));
+        let exp_end = digits_from(sign);
+        if exp_end > sign {
+            end = exp_end;
+        }
+    }
+    s[..end].parse::<f64>().ok().filter(|n| n.is_finite())
 }
 
 /// TS `document.specs.specs.find(s => s.name === el.localName)?.contentModel?.[key]`: a field of
@@ -514,42 +551,32 @@ pub fn ancestor_elements(arena: &DomArena, node_id: NodeId) -> impl Iterator<Ite
     .take_while(move |&id| arena.get(id).and_then(DomNode::as_element).is_some())
 }
 
+/// TS `parseNonNegativeInteger`: the rules for parsing non-negative integers, leading ASCII
+/// whitespace skipped, a sign allowed, and what follows the digits ignored. `-0` is 0.
+///
+/// <https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-non-negative-integers>
+pub(crate) fn parse_non_negative_integer(text: Option<&str>) -> Option<u64> {
+    let rest = text?.trim_start_matches(['\t', '\n', '\x0C', '\r', ' ']);
+    let (negative, rest) = match rest.as_bytes().first() {
+        Some(b'-') => (true, &rest[1..]),
+        Some(b'+') => (false, &rest[1..]),
+        _ => (false, rest),
+    };
+    let digits: &str = &rest[..rest.bytes().take_while(u8::is_ascii_digit).count()];
+    if digits.is_empty() {
+        return None;
+    }
+    // JS `Number()` of a long run of digits is a large float, never 1
+    let value = digits.parse::<u64>().unwrap_or(u64::MAX);
+    if negative && value != 0 {
+        return None;
+    }
+    Some(value)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn js_string_to_number_decimal() {
-        assert!((js_string_to_number("1.5") - 1.5).abs() < f64::EPSILON);
-        assert!((js_string_to_number(" +3 ") - 3.0).abs() < f64::EPSILON);
-        assert!((js_string_to_number("-.5") + 0.5).abs() < f64::EPSILON);
-        assert!((js_string_to_number("5.") - 5.0).abs() < f64::EPSILON);
-        assert!((js_string_to_number("1.e1") - 10.0).abs() < f64::EPSILON);
-        assert!((js_string_to_number("1E+2") - 100.0).abs() < f64::EPSILON);
-        assert!(js_string_to_number("").abs() < f64::EPSILON);
-        assert!(js_string_to_number("\u{a0}\u{feff}").abs() < f64::EPSILON);
-    }
-
-    #[test]
-    fn js_string_to_number_non_decimal() {
-        assert!((js_string_to_number("0x1F") - 31.0).abs() < f64::EPSILON);
-        assert!((js_string_to_number("0o17") - 15.0).abs() < f64::EPSILON);
-        assert!((js_string_to_number("0B11") - 3.0).abs() < f64::EPSILON);
-        assert!(js_string_to_number("-0x10").is_nan());
-        assert!(js_string_to_number("0x").is_nan());
-        assert!(js_string_to_number("0b12").is_nan());
-    }
-
-    #[test]
-    fn js_string_to_number_rejects_what_js_rejects() {
-        for s in [
-            "1px", "abc", ".", "e5", "1e", "inf", "infinity", "NaN", "1_000", "--1", "\u{85}1",
-        ] {
-            assert!(js_string_to_number(s).is_nan(), "{s}");
-        }
-        assert!(js_string_to_number("Infinity").is_infinite());
-        assert!(js_string_to_number("-Infinity").is_infinite());
-    }
 
     #[test]
     fn finite_number_attr_matches_parse_float_attr() {
@@ -558,6 +585,13 @@ mod tests {
         assert_eq!(finite_number_attr(Some("Infinity")), None);
         assert_eq!(finite_number_attr(Some("abc")), None);
         assert_eq!(finite_number_attr(Some(" 2 ")), Some(2.0));
+        assert_eq!(finite_number_attr(Some("\t2px")), Some(2.0));
+        assert_eq!(finite_number_attr(Some("-.5e1x")), Some(-5.0));
+        assert_eq!(finite_number_attr(Some("5.")), Some(5.0));
+        assert_eq!(finite_number_attr(Some("1e")), Some(1.0));
+        assert_eq!(finite_number_attr(Some("\u{a0}2")), None);
+        assert_eq!(finite_number_attr(Some(".")), None);
+        assert_eq!(finite_number_attr(Some("1e999")), None);
     }
 
     #[test]

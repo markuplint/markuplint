@@ -12,6 +12,9 @@
 //!   permitted-contents-251                  — v6_permitted_contents_031 (the Vue parser's MLAST by hand)
 //!   permitted-contents-026            — permitted_contents_026 (the DOM keeps `<image>` as written)
 //!   permitted-contents-129       — permitted_contents_129
+//!   permitted-contents-298       — permitted_contents_298
+//!   permitted-contents-299       — permitted_contents_299
+//!   permitted-contents-300       — permitted_contents_300
 
 use super::*;
 use crate::rule::{RuleConfig, RuleConfigSet};
@@ -1778,4 +1781,47 @@ fn v6_permitted_contents_031() {
     let both = lint_mlast_brief("permitted-contents", &table(None, None), config);
     assert_eq!(both.len(), 1, "{both:?}");
     assert_eq!(both[0].4, "<caption>");
+}
+
+fn svg_script_document(svg: &str) -> String {
+    format!("<!doctype html><html lang=\"en\"><head><title>t</title></head><body>{svg}</body></html>")
+}
+
+/// TS: `[permitted-contents-298]` the script element of SVG holds character data
+#[test]
+fn permitted_contents_298() {
+    const _ID: &str = "permitted-contents-298";
+    assert_eq!(
+        permitted_contents_brief(&svg_script_document("<svg><script>var a = 1;</script></svg>")),
+        []
+    );
+}
+
+/// TS: `[permitted-contents-299]` the script element of SVG is empty
+#[test]
+fn permitted_contents_299() {
+    const _ID: &str = "permitted-contents-299";
+    assert_eq!(
+        permitted_contents_brief(&svg_script_document("<svg><script href=\"a.js\"></script></svg>")),
+        []
+    );
+}
+
+/// TS: `[permitted-contents-300]` the script element of SVG holds what looks like an element as the element
+/// that it is
+#[test]
+fn permitted_contents_300() {
+    const _ID: &str = "permitted-contents-300";
+    assert_eq!(
+        permitted_contents_brief(&svg_script_document(
+            "<svg><script><circle r=\"1\"></circle></script></svg>"
+        )),
+        [crate::test_util::brief(
+            crate::violation::Severity::Error,
+            1,
+            80,
+            "The \"circle\" element is not allowed in the \"script\" element in this context",
+            "<circle r=\"1\">"
+        )]
+    );
 }

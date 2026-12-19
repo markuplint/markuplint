@@ -26,6 +26,7 @@
 //!   consistent-table-row-length-023    → consistent_table_row_length_023
 //!   consistent-table-row-length-026    → consistent_table_row_length_026
 //!   consistent-table-row-length-027    → consistent_table_row_length_027
+//!   consistent-table-row-length-028    → consistent_table_row_length_028
 //!   v6_consistent_table_row_length_001  — Rust-only: 3+ rows take the width closest to the average (was `three_rows_averaging_logic`)
 //!   v6_consistent_table_row_length_002  — Rust-only: `<tfoot>` decides the base width over `<tbody>`
 //!   v6_consistent_table_row_length_003  — Rust-only: an unparsable `colspan` counts as 1
@@ -754,4 +755,11 @@ fn v6_consistent_table_row_length_005() {
         &[(Severity::Error, 3, 14, ONE_EXTRA, "<td>")],
     );
     assert_violations(&run_rule(html, serde_json::json!(false)), &[]);
+}
+
+/// TS: `[consistent-table-row-length-028]` a colspan with a plus sign spans as many columns
+#[test]
+fn consistent_table_row_length_028() {
+    const _ID: &str = "consistent-table-row-length-028";
+    assert!(run("<table><tr><td>1</td><td>2</td></tr><tr><td colspan=\"+2\">a</td></tr></table>").is_empty());
 }

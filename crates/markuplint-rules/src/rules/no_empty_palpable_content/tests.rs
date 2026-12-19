@@ -9,11 +9,18 @@
 //!   no-empty-palpable-content-006     → no_empty_palpable_content_006
 //!   no-empty-palpable-content-007     → no_empty_palpable_content_007
 //!   no-empty-palpable-content-008     → no_empty_palpable_content_008
+//!   no-empty-palpable-content-009     → no_empty_palpable_content_009
+//!   no-empty-palpable-content-010     → no_empty_palpable_content_010
+//!   no-empty-palpable-content-011     → no_empty_palpable_content_011
+//!   no-empty-palpable-content-012     → no_empty_palpable_content_012
+//!   no-empty-palpable-content-013     → no_empty_palpable_content_013
+//!   no-empty-palpable-content-014     → no_empty_palpable_content_014
+//!   no-empty-palpable-content-015     → no_empty_palpable_content_015
 //!   v6_no_empty_palpable_content_001  — Rust-only: `img` and the other self-palpable elements are exempt
 //!   v6_no_empty_palpable_content_002  — Rust-only: elements of the "nothing" content model are exempt
 //!   v6_no_empty_palpable_content_003  — Rust-only: a comment is content; only direct children decide
 //!   v6_no_empty_palpable_content_004  — Rust-only: the exemptions ignore the case of the tag name
-//!   v6_no_empty_palpable_content_005  — Rust-only: whitespace is what a JS `\s` matches
+//!   v6_no_empty_palpable_content_005  — Rust-only: white space is ASCII white space only
 //!   v6_no_empty_palpable_content_006  — Rust-only: `sup ` (trailing space) in `#palpable` still matches
 //!   v6_no_empty_palpable_content_007  — Rust-only: the exposable elements TS has and Rust lacked
 //!   v6_no_empty_palpable_content_008  — Rust-only: `caption` is not exposable
@@ -510,11 +517,11 @@ fn v6_no_empty_palpable_content_004() {
     assert_eq!(run("<IMG>"), []);
 }
 
-/// Whitespace is what a JS `\s` matches: U+FEFF counts, U+0085 does not. Expected values are the
-/// TS output on the same input.
+/// White space is ASCII white space only: U+FEFF and U+0085 are characters of the text. Expected
+/// values are the TS output on the same input.
 #[test]
 fn v6_no_empty_palpable_content_005() {
-    assert_eq!(run("<div>\u{feff}</div>"), [warning("<div>")]);
+    assert_eq!(run("<div>\u{feff}</div>"), []);
     assert_eq!(run("<div>\u{85}</div>"), []);
 }
 
@@ -756,4 +763,65 @@ fn v6_no_empty_palpable_content_017() {
     let each = Some(MLASTBlockBehaviorType::Each);
     assert!(verify_li(&li_with_block(false, each.clone(), Some("x"))).is_empty());
     assert_eq!(verify_li(&li_with_block(false, each, Some(" "))), ["<li>"]);
+}
+
+/// TS: `[no-empty-palpable-content-009]` only ASCII white space is empty: a text of U+00A0 is content
+#[test]
+fn no_empty_palpable_content_009() {
+    const _ID: &str = "no-empty-palpable-content-009";
+    assert_eq!(run("<p> \t\n\x0c\r </p>"), [warning("<p>")]);
+    assert_eq!(run("<p>\u{a0}</p>"), []);
+    assert_eq!(run("<p>\u{2003}</p>"), []);
+    assert_eq!(run("<p>&nbsp;</p>"), []);
+}
+
+/// TS: `[no-empty-palpable-content-010]` a reference to U+0020 only is white space, which is empty
+#[test]
+fn no_empty_palpable_content_010() {
+    const _ID: &str = "no-empty-palpable-content-010";
+    assert_eq!(run("<p>&#32;</p>"), [warning("<p>")]);
+}
+
+/// TS: `[no-empty-palpable-content-011]` aria-busy is true ASCII case-insensitively, and not with white space around it
+#[test]
+fn no_empty_palpable_content_011() {
+    const _ID: &str = "no-empty-palpable-content-011";
+    assert_eq!(run(r#"<p aria-busy="TRUE"></p>"#), []);
+    assert_eq!(
+        run(r#"<p aria-busy=" true "></p>"#),
+        [warning(r#"<p aria-busy=" true ">"#)]
+    );
+}
+
+/// TS: `[no-empty-palpable-content-012]` the capability elements draw their own control
+#[test]
+fn no_empty_palpable_content_012() {
+    const _ID: &str = "no-empty-palpable-content-012";
+    assert_eq!(
+        run("<div><geolocation></geolocation><camera></camera><microphone></microphone><usermedia></usermedia></div>"),
+        []
+    );
+}
+
+/// TS: `[no-empty-palpable-content-013]` the install element is drawn by the user agent, so it is not empty
+#[test]
+fn no_empty_palpable_content_013() {
+    const _ID: &str = "no-empty-palpable-content-013";
+    assert_eq!(run("<div><install></install></div>"), []);
+}
+
+/// TS: `[no-empty-palpable-content-014]` the model element represents its model, its poster or transparent black, so it is not empty
+#[test]
+fn no_empty_palpable_content_014() {
+    const _ID: &str = "no-empty-palpable-content-014";
+    assert_eq!(run(r#"<div><model src="a.glb"></model></div>"#), []);
+    assert_eq!(run("<div><model></model></div>"), []);
+}
+
+/// TS: `[no-empty-palpable-content-015]` the fencedframe element holds nothing, so it is not empty
+#[test]
+fn no_empty_palpable_content_015() {
+    const _ID: &str = "no-empty-palpable-content-015";
+    assert_eq!(run("<div><fencedframe></fencedframe></div>"), []);
+    assert_eq!(run("<div><fencedframe> </fencedframe></div>"), []);
 }

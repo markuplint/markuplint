@@ -100,10 +100,13 @@ impl Rule for NoPseudoList {
                 continue;
             };
 
-            // TS `decodeEntities(textNode.raw.trim())`: a bullet written as a character reference
-            // (`&bullet;`) is the bullet
-            let decoded = crate::decode::decode_entities(text.base.raw.trim());
-            let trimmed = decoded.as_deref().unwrap_or_else(|| text.base.raw.trim());
+            // The decoded characters of the text (TS `textNode.data.trim()`): a bullet written as a
+            // character reference (`&bullet;`) is the bullet, and a bullet that a Markdown backslash
+            // escapes is a character of the paragraph. Any white space, a no-break space (`&nbsp;`) and
+            // an ideographic space included, is trimmed: a bullet indented with one still looks like a
+            // list item, which is what the rule is about
+            let data = crate::decode::text_data(arena, text.base.id);
+            let trimmed = data.trim_matches(crate::aria_check::is_js_whitespace);
             if trimmed.is_empty() {
                 continue;
             }
@@ -745,5 +748,48 @@ mod tests {
             1,
             "prevCodeBlock=true should report violation after PSBlock"
         );
+    }
+
+    fn lint_pseudo(html: &str) -> Vec<crate::test_util::Brief> {
+        crate::test_util::lint_brief(
+            "no-pseudo-list",
+            html,
+            serde_json::json!({ "rules": { "no-pseudo-list": true } }),
+        )
+    }
+
+    /// TS: `[no-pseudo-list-010]` a leading reference to U+0020 is white space before the bullet
+    #[test]
+    fn no_pseudo_list_010() {
+        const _ID: &str = "no-pseudo-list-010";
+        assert_eq!(
+            lint_pseudo("<p>&#32;・ item</p>"),
+            [crate::test_util::brief(
+                crate::violation::Severity::Warning,
+                1,
+                4,
+                "Use the \"li\" element",
+                "&#32;・ item"
+            )]
+        );
+    }
+
+    /// TS: `[no-pseudo-list-012]` a bullet indented with a space that is not ASCII is still a bullet
+    #[test]
+    fn no_pseudo_list_012() {
+        const _ID: &str = "no-pseudo-list-012";
+        for content in ["\u{3000}・項目", "&nbsp;- item"] {
+            assert_eq!(
+                lint_pseudo(&format!("<p>{content}</p>")),
+                [crate::test_util::brief(
+                    crate::violation::Severity::Warning,
+                    1,
+                    4,
+                    "Use the \"li\" element",
+                    content
+                )],
+                "{content}"
+            );
+        }
     }
 }

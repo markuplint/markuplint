@@ -89,8 +89,9 @@ fn v6_pretending_001() {
     let (arena, id) = pretended(r#"<x-div as="span"></x-div>"#, json!([]));
     assert!(matches(&arena, id, "span"));
     assert!(matches(&arena, id, "x-div"));
-    // The `as` attribute pretender inherits the attributes.
-    assert_eq!(attr(el(&arena, id), "as").unwrap().value.raw, "span");
+    // The `as` attribute pretender inherits the attributes, but `as` itself, which makes the
+    // element, is not one of them.
+    assert!(attr(el(&arena, id), "as").is_none());
 }
 
 /// TS `index.spec.ts` "pretenders": a pretended element matches both its
@@ -1074,8 +1075,8 @@ fn v6_pretending_without_as_001() {
     ] {
         let (arena, id) = pretended(r#"<x-btn as="button"></x-btn>"#, pretenders);
         assert_eq!(el(&arena, id).base.node_name, "button");
-        // The attributes are inherited, as an `as` attribute pretender does
-        assert!(attr(el(&arena, id), "as").is_some());
+        // The attributes are inherited, as an `as` attribute pretender does, but not `as` itself
+        assert!(attr(el(&arena, id), "as").is_none());
     }
     let (arena, id) = pretended(
         "<x-btn></x-btn>",

@@ -398,23 +398,15 @@ fn base_col_length_of(rows: &[Row]) -> usize {
     closest
 }
 
-/// Parses a `colspan` / `rowspan` / `span` value the way HTML LS does: a value that is missing or
-/// fails to parse falls back to the default, and a parsed value is clamped to the range the spec
-/// allows. Leading ASCII whitespace is skipped and anything after the digits is ignored.
+/// Parses a `colspan` / `rowspan` / `span` value the way HTML LS does (TS `parseSpan`): a value
+/// that is missing or fails the rules for parsing non-negative integers falls back to the default,
+/// and a parsed value is clamped to the range the spec allows. Leading ASCII whitespace and a sign
+/// are read (`+2` is 2), and anything after the digits is ignored.
+///
+/// <https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-non-negative-integers>
 fn parse_span(value: Option<&str>, fallback: usize, min: usize, max: usize) -> usize {
-    let Some(value) = value else {
-        return fallback;
-    };
-    let digits = value
-        .trim_start_matches(['\t', '\n', '\x0C', '\r', ' '])
-        .bytes()
-        .take_while(u8::is_ascii_digit);
-    let mut parsed: Option<usize> = None;
-    for digit in digits {
-        let n = parsed.unwrap_or(0);
-        parsed = Some(n.saturating_mul(10).saturating_add(usize::from(digit - b'0')));
-    }
-    parsed.map_or(fallback, |n| n.clamp(min, max))
+    crate::helpers::parse_non_negative_integer(value)
+        .map_or(fallback, |n| usize::try_from(n).unwrap_or(usize::MAX).clamp(min, max))
 }
 
 /// What the slot `(x, y)`, covered only by `anchor`, holds.

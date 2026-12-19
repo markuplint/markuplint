@@ -15,6 +15,7 @@
 //!   meter-value-bounds-012     → meter_value_bounds_012
 //!   meter-value-bounds-013     → meter_value_bounds_013
 //!   meter-value-bounds-014     → meter_value_bounds_014
+//!   meter-value-bounds-018     → meter_value_bounds_018
 //!   v6_meter_value_bounds_001  — Rust-only: values are read with JS `Number()` semantics
 //!   v6_meter_value_bounds_002  — Rust-only: every inequality reported, at the lower attribute
 //!   v6_meter_value_bounds_003  — Rust-only: an implied value is reported at the element
@@ -210,15 +211,13 @@ fn meter_value_bounds_014() {
     assert_eq!(run(r#"<meter value="abc" max="10">abc</meter>"#), []);
 }
 
-/// Values are read as JS `Number()` reads them: hex/binary prefixes, exponents, a sign, a
-/// trailing dot and surrounding whitespace (NBSP included) are accepted; `Infinity`, a signed
-/// hex literal and character references are not numbers.
+/// Values are read by the rules for parsing floating-point number values: ASCII white space before
+/// the number is skipped and what follows it is ignored (`0x2` is 0, `0b11` is 0, `-0x2` is -0), an
+/// exponent, a sign and a trailing dot are read, and `Infinity` and U+00A0 are not numbers.
+/// Expected values are the TS output on the same input.
 #[test]
 fn v6_meter_value_bounds_001() {
-    assert_eq!(
-        run(r#"<meter value="0x2">2</meter>"#),
-        [brief(Severity::Error, 1, 15, VALUE_LE_ONE, "0x2")]
-    );
+    assert_eq!(run(r#"<meter value="0x2">2</meter>"#), []);
     assert_eq!(run(r#"<meter value=" 0.5 ">x</meter>"#), []);
     assert_eq!(
         run(r#"<meter value="1e1" max="5">x</meter>"#),
@@ -232,14 +231,10 @@ fn v6_meter_value_bounds_001() {
         run(r#"<meter value="+3">x</meter>"#),
         [brief(Severity::Error, 1, 15, VALUE_LE_ONE, "+3")]
     );
-    assert_eq!(
-        run(r#"<meter value="0b11" max="2">x</meter>"#),
-        [brief(Severity::Error, 1, 15, VALUE_LE_MAX, "0b11")]
-    );
+    assert_eq!(run(r#"<meter value="0b11" max="2">x</meter>"#), []);
     assert_eq!(run(r#"<meter value="Infinity">x</meter>"#), []);
     assert_eq!(run(r#"<meter value="">x</meter>"#), []);
     assert_eq!(run(r#"<meter value="-0x2">x</meter>"#), []);
-    assert_eq!(run(r#"<meter value="&#50;">x</meter>"#), []);
     assert_eq!(run("<meter value=\"1\u{a0}\">x</meter>"), []);
 }
 
@@ -343,4 +338,11 @@ fn v6_meter_value_bounds_005() {
         run(r#"<x-meter as="meter" value="10" max="5">x</x-meter>"#),
         [brief(Severity::Error, 1, 28, VALUE_LE_MAX, "10")]
     );
+}
+
+/// TS: `[meter-value-bounds-018]` U+00A0 before the number is not ASCII white space, so the value has no number
+#[test]
+fn meter_value_bounds_018() {
+    const _ID: &str = "meter-value-bounds-018";
+    assert_eq!(run("<meter value=\"\u{a0}2\" max=\"1\"></meter>"), []);
 }
