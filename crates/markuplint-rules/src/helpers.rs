@@ -362,6 +362,17 @@ pub fn accname_may_come_from_unknown_content(arena: &DomArena, spec: &MLMLSpec, 
     get_owned_label(arena, spec, node_id).is_some_and(|label| has_unknown_content(arena, spec, label))
 }
 
+/// TS `referencedTextMayBeUnknown`: whether the text that an element gives as the target of a reference
+/// (`aria-labelledby`) is not known from the markup, as it has content that the markup does not tell.
+///
+/// TS also counts an element that a pretender declares (`isPretenderDeclaredElement`); the Rust DOM has no such
+/// element to refer to, so an id that only a declaration holds refers to no element here.
+///
+/// @see <https://w3c.github.io/accname/#comp_labelledby>
+pub fn referenced_text_may_be_unknown(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> bool {
+    has_unknown_content(arena, spec, node_id)
+}
+
 /// TS `hasUnknownContent()`: walks the same children the accname resolver does
 /// ([`rendered_child_nodes`]) — for a pretended element, the children the component renders, so
 /// that a nested component contributes its own `contents`; the child nodes of a declarative shadow
@@ -433,17 +444,43 @@ pub fn get_owned_label(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> Op
             }
         }
     }
-    let id = get_attr_node_from_el(el, "id").and_then(dom_value)?;
-    arena
-        .elements()
-        .find(|&(label_id, label)| {
-            label.base.node_name.eq_ignore_ascii_case("label")
-                && get_attr_node_from_el(label, "for")
-                    .and_then(dom_value)
-                    .is_some_and(|value| value == id)
-                && root_of(arena, spec, label_id) == root
-        })
-        .map(|(label_id, _)| label_id)
+    let label_for = |id: &str, root: TreeRoot| {
+        arena
+            .elements()
+            .find(|&(label_id, label)| {
+                label.base.node_name.eq_ignore_ascii_case("label")
+                    && get_attr_node_from_el(label, "for")
+                        .and_then(dom_value)
+                        .is_some_and(|value| value == id)
+                    && root_of(arena, spec, label_id) == root
+            })
+            .map(|(label_id, _)| label_id)
+    };
+    if let Some(id) = get_attr_node_from_el(el, "id").and_then(dom_value)
+        && !id.is_empty()
+        && let Some(label) = label_for(&id, root)
+    {
+        return Some(label);
+    }
+    // A label of a host whose shadow root forwards its references to the element labels it too (whatwg/html#10995)
+    for host in crate::aria::reference_forwarding::reference_forwarding_hosts(arena, spec, node_id) {
+        let host_root = root_of(arena, spec, host);
+        let Some(host_id) = arena
+            .get(host)
+            .and_then(DomNode::as_element)
+            .and_then(|host_el| get_attr_node_from_el(host_el, "id"))
+            .and_then(dom_value)
+            .filter(|id| !id.is_empty())
+        else {
+            continue;
+        };
+        if let Some(label) = label_for(&host_id, host_root)
+            && element_by_id_of(arena, spec, host_root, &host_id) == Some(host)
+        {
+            return Some(label);
+        }
+    }
+    None
 }
 
 /// JS `Number(value)` for a string (ECMAScript `StringToNumber`): the whole string, trimmed of

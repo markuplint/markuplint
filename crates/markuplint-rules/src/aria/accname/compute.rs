@@ -105,11 +105,10 @@ fn compute_steps(
     }
 
     // Step 2I: Title attribute fallback
-    if let Some(title) = dom::get_attr_value(arena, node_id, "title") {
-        let trimmed = title.trim();
-        if !trimmed.is_empty() {
-            return AccnameResult::new(trimmed, AccnameSource::Title);
-        }
+    if let Some(title) = dom::get_attr_value(arena, node_id, "title")
+        && crate::aria::value::has_text(Some(title))
+    {
+        return AccnameResult::new(title, AccnameSource::Title);
     }
 
     AccnameResult::empty()

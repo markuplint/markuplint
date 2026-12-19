@@ -210,6 +210,15 @@ pub fn parse_floating_point_number_value(value: &str) -> Option<f64> {
     rest[..end].parse::<f64>().ok().filter(|n| n.is_finite())
 }
 
+/// TS `hasText` (`@markuplint/shared`): whether a value holds a character other than ASCII white space. U+00A0,
+/// U+FEFF, U+2028 and the other non-ASCII white space are characters, so a value made of them only has text.
+///
+/// @see <https://infra.spec.whatwg.org/#ascii-whitespace>
+#[must_use]
+pub fn has_text(value: Option<&str>) -> bool {
+    value.is_some_and(|value| !trim_ascii_whitespace(value).is_empty())
+}
+
 /// TS `isAriaTrue` (`is-aria-true.ts`): whether a state or property of the true/false type (`aria-hidden`,
 /// `aria-busy`, `aria-selected`, …) is `true`, as a browser reads it to decide what the element is: the keyword is
 /// compared ASCII case-insensitively, and the value is not trimmed (`" true "` is not `true`). WAI-ARIA defines the

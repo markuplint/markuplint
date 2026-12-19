@@ -10,6 +10,7 @@ use markuplint_types::spec::types::MLMLSpec;
 
 use super::helpers::{EMBEDDED_CONTROL_ROLES, is_native_embedded_control};
 use super::{AccnameResolver, AccnameVisit};
+use crate::aria::reference_forwarding::reference_forwarding_hosts;
 use crate::conditional_block::{expand_conditional_blocks, may_be_absent_with};
 use crate::helpers::is_html_template_element;
 use crate::slot_assignment::{get_assigned_nodes, shadow_root_template, tree_parent_element};
@@ -119,13 +120,34 @@ impl AccnameResolver for SpecAccnameResolver<'_> {
             return Vec::new();
         }
         let dom_id = decode_or_keep(id);
-        labels_by_for(self.arena).get(&dom_id).map_or_else(Vec::new, |labels| {
-            labels
-                .iter()
-                .copied()
-                .filter(|&node_id| root_of(self.arena, self.spec, node_id) == self.root)
-                .collect()
-        })
+        let labels_in = |root: TreeRoot, for_id: &str| -> Vec<NodeId> {
+            labels_by_for(self.arena).get(for_id).map_or_else(Vec::new, |labels| {
+                labels
+                    .iter()
+                    .copied()
+                    .filter(|&node_id| root_of(self.arena, self.spec, node_id) == root)
+                    .collect()
+            })
+        };
+        let mut labels = labels_in(self.root, &dom_id);
+        // A reference to a host resolves to the element that the reference target of its shadow root names, so a
+        // label of the host labels that element (a proposal, whatwg/html#10995)
+        let element = element_by_id_of(self.arena, self.spec, self.root, &dom_id);
+        for host in element.map_or_else(Vec::new, |el| reference_forwarding_hosts(self.arena, self.spec, el)) {
+            let host_root = root_of(self.arena, self.spec, host);
+            let host_id = self
+                .arena
+                .get(host)
+                .and_then(|node| node.as_element())
+                .and_then(|host_el| dom::get_attr_node_from_el(host_el, "id"))
+                .and_then(dom_value);
+            if let Some(host_id) = host_id.filter(|id| !id.is_empty())
+                && !matches!(host_root, TreeRoot::NoTree(_))
+            {
+                labels.extend(labels_in(host_root, &host_id));
+            }
+        }
+        labels
     }
 
     fn allows_name_from_content(&self, node_id: NodeId) -> bool {
@@ -166,7 +188,10 @@ impl AccnameResolver for SpecAccnameResolver<'_> {
             PretenderAriaName::FromAttr { from_attr } => {
                 let value = pretended.original.attributes.iter().find_map(|attr| match attr {
                     markuplint_core::mlast::MLASTAttr::HTMLAttr(a)
-                        if !markuplint_dom::helpers::is_absent(a) && a.node_name.eq_ignore_ascii_case(from_attr) =>
+                        // Of two attributes of one name, the one that `getAttrValue` reads (TS `findDecidingAttr`)
+                        if !markuplint_dom::helpers::is_absent(a)
+                            && !markuplint_dom::helpers::is_not_deciding(a)
+                            && a.node_name.eq_ignore_ascii_case(from_attr) =>
                     {
                         Some(markuplint_dom::helpers::attr_value(a))
                     }

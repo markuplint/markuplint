@@ -17,7 +17,11 @@ pub fn resolve_aria_labelledby(
     computing: &mut HashSet<NodeId>,
 ) -> Option<AccnameResult> {
     let attr = dom::get_attr_value(arena, node_id, "aria-labelledby")?;
-    let idrefs: Vec<&str> = attr.split_whitespace().collect();
+    // An ID reference list is split on ASCII white space; U+00A0 is a character of an id
+    let idrefs: Vec<&str> = attr
+        .split(crate::aria_check::is_ascii_whitespace)
+        .filter(|idref| !idref.is_empty())
+        .collect();
     if idrefs.is_empty() {
         return None;
     }
@@ -146,9 +150,9 @@ pub fn resolve_aria_label(arena: &DomArena, node_id: NodeId) -> Option<AccnameRe
         return None;
     }
     let attr = dom::get_attr_value(arena, node_id, "aria-label")?;
-    let trimmed = attr.trim();
-    if trimmed.is_empty() {
+    // Non-ASCII white space (U+00A0) is text (TS `hasText`)
+    if !crate::aria::value::has_text(Some(attr)) {
         return None;
     }
-    Some(AccnameResult::new(trimmed, AccnameSource::AriaLabel))
+    Some(AccnameResult::new(attr, AccnameSource::AriaLabel))
 }
