@@ -283,7 +283,8 @@ impl<'a> HeadingLevels<'a> {
 /// `aria-level` has none in ARIA 1.2/1.3.
 ///
 /// <https://w3c.github.io/html-aam/#el-h1-h6>
-fn accessibility_heading_level(spec: &MLMLSpec, arena: &DomArena, el: NodeId, version: ARIAVersion) -> Option<u32> {
+#[must_use]
+pub fn accessibility_heading_level(spec: &MLMLSpec, arena: &DomArena, el: NodeId, version: ARIAVersion) -> Option<u32> {
     let role = get_computed_role(spec, arena, el, version, false).role?;
     if role.name != "heading" {
         return None;

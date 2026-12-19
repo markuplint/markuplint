@@ -25,6 +25,7 @@ use crate::rules::consistent_table_row_length::ConsistentTableRowLength;
 use crate::rules::element_supports_aria_prop::ElementSupportsAriaProp;
 use crate::rules::form_attr_references_form::FormAttrReferencesForm;
 use crate::rules::head_element_order::HeadElementOrder;
+use crate::rules::heading_levels_match_aria::HeadingLevelsMatchAria;
 use crate::rules::input_list_references_datalist::InputListReferencesDatalist;
 use crate::rules::itemprop_requires_itemscope::ItempropRequiresItemscope;
 use crate::rules::label_for_references_labelable::LabelForReferencesLabelable;
@@ -889,6 +890,7 @@ fn get_all_rules() -> Vec<Box<dyn Rule>> {
         Box::new(ValidImportmap),
         Box::new(ValidSpeculationRules),
         Box::new(HeadElementOrder),
+        Box::new(HeadingLevelsMatchAria),
         Box::new(MetaCharsetPosition),
         Box::new(NoContentAfterBody),
         Box::new(NoStrayHeadOrBodyTag),
