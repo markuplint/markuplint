@@ -43,7 +43,7 @@ fn check(options: &serde_json::Value, html_attr: &MLASTHTMLAttr, ctx: &AttrCheck
     }
     // A prop that the component may take for itself is not an attribute that the markup tells
     // (TS `MLAttr#mayBeConsumed`)
-    if ctx.el.attrs_may_be_consumed() {
+    if crate::helpers::attr_may_be_consumed(ctx.el, html_attr) {
         return None;
     }
 

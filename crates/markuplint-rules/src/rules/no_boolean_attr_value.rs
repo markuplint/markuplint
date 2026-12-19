@@ -45,6 +45,12 @@ impl Rule for NoBooleanAttrValue {
                     continue;
                 };
 
+                // A prop that the component may take for itself is not an attribute that the markup tells
+                // (TS `MLAttr#mayBeConsumed`)
+                if crate::helpers::attr_may_be_consumed(el, html_attr) {
+                    continue;
+                }
+
                 // The value of an expression is not written as the value of an HTML attribute
                 if html_attr.is_expression_value == Some(true) {
                     continue;

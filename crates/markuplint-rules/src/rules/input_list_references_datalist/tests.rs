@@ -11,6 +11,8 @@
 //!   input-list-references-datalist-007  → input_list_references_datalist_007
 //!   input-list-references-datalist-008  → input_list_references_datalist_008
 //!   input-list-references-datalist-009  → input_list_references_datalist_009
+//!   input-list-references-datalist-015  → input_list_references_datalist_015
+//!   input-list-references-datalist-016  → input_list_references_datalist_016
 //!   input-list-references-datalist-011   — SKIPPED: needs the Vue parser (`:list` binding)
 //!   v6_input_list_references_datalist_001  — Rust-only: a duplicated ID resolves to the first element in tree order
 //!   v6_input_list_references_datalist_002  — Rust-only: the attribute node is looked up by its source name (`LIST` is not `list`)
@@ -173,9 +175,10 @@ fn v6_input_list_references_datalist_004() {
         ),
         []
     );
-    // dev (a4ce69199): `as` is not an attribute of the element it tells, so the rule, which
-    // skips a pretended element without `as` (TS `!el.hasAttr('as')`), skips this one too
-    assert_eq!(run(r#"<div id="d"></div><x-input as="input" list="d"></x-input>"#), []);
+    assert_eq!(
+        run(r#"<div id="d"></div><x-input as="input" list="d"></x-input>"#),
+        [brief(Severity::Error, 1, 45, MESSAGE, "d")]
+    );
 }
 
 /// The target is classified by what it pretends to be.
@@ -187,5 +190,31 @@ fn v6_input_list_references_datalist_005() {
             serde_json::json!([{ "selector": "x-dl", "as": { "element": "datalist", "inheritAttrs": true } }]),
         ),
         []
+    );
+}
+
+/// TS: `[input-list-references-datalist-015]` a reference to a host whose shadow root has a reference target is
+/// forwarded: not reported
+#[test]
+fn input_list_references_datalist_015() {
+    const _ID: &str = "input-list-references-datalist-015";
+    assert_eq!(
+        run(
+            r#"<input list="n"><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="d"><datalist id="d"></datalist></template></x-a>"#
+        ),
+        []
+    );
+}
+
+/// TS: `[input-list-references-datalist-016]` a reference to a host whose shadow root has no reference target is
+/// still checked
+#[test]
+fn input_list_references_datalist_016() {
+    const _ID: &str = "input-list-references-datalist-016";
+    assert_eq!(
+        run(
+            r#"<input list="n"><x-a id="n"><template shadowrootmode="open"><datalist id="d"></datalist></template></x-a>"#
+        ),
+        [brief(Severity::Error, 1, 14, MESSAGE, "n")]
     );
 }

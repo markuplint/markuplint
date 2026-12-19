@@ -4,7 +4,7 @@
 //!   no-unknown-role-001     → no_unknown_role_001
 //!   no-unknown-role-002     → no_unknown_role_002
 //!   no-unknown-role-003     → no_unknown_role_003
-//!   v6_no_unknown_role_001  — Rust-only: the lookup is case-sensitive
+//!   v6_no_unknown_role_001  — Rust-only: the lookup is ASCII case-insensitive
 //!   v6_no_unknown_role_002  — Rust-only: graphics roles exist on SVG elements only
 //!   v6_no_unknown_role_003  — Rust-only: DPub roles exist on every element
 //!   v6_no_unknown_role_004  — Rust-only: only the first unknown token is reported, at its own position
@@ -77,17 +77,12 @@ fn no_unknown_role_003() {
 
 #[test]
 fn v6_no_unknown_role_001() {
+    // A role is a keyword, compared ASCII case-insensitively as the computed role reads it (TS
+    // `[no-unknown-role-008]`)
     let arena = html_arena(r#"<div role="BUTTON"></div>"#);
     let result = lint(&arena, &spec(), &config(serde_json::json!(true)));
 
-    assert_eq!(result.violations.len(), 1);
-    assert_eq!(result.violations[0].line, 1);
-    assert_eq!(result.violations[0].col, 12);
-    assert_eq!(
-        result.violations[0].message,
-        "The \"BUTTON\" role does not exist according to the WAI-ARIA specification."
-    );
-    assert_eq!(result.violations[0].raw, "BUTTON");
+    assert!(result.violations.is_empty());
 }
 
 #[test]

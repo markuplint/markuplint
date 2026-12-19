@@ -42,27 +42,74 @@ pub fn pattern_match(needle: &str, pattern: &str) -> bool {
 /// usage site. The reference rules skip such an element, whose attributes and
 /// descendants are those of the component's usage, not of what it renders.
 ///
-/// TS reads `as` through the pretender, which inherits it, so the effective attributes
-/// are read here too.
+/// The `as` attribute is read from the attributes written on the element (its original
+/// identity), as it is not one of the attributes of the element it makes (TS a1cf2f06a). TS still
+/// reads it through the pretender (`el.hasAttr('as')`), where it is no longer found since that
+/// change, so TS skips an element that its `as` attribute pins as well; this keeps the intent of the
+/// check, which is to tell a pretender of a configuration from the `as` attribute.
 #[must_use]
 pub fn is_pretender_without_as_attr(el: &ElementData) -> bool {
-    el.pretended().is_some() && get_attr_value_from_el(el, "as").is_none()
+    el.pretended().is_some_and(|pretended| {
+        !pretended.original.attributes.iter().any(|attr| {
+            matches!(attr, MLASTAttr::HTMLAttr(a) if !markuplint_dom::helpers::is_absent(a)
+                && a.node_name.eq_ignore_ascii_case("as"))
+        })
+    })
 }
 
 /// TS `el.hasMutableAttributes()`: an attribute is a spread or has a value that is not known, so
 /// what the element renders may differ from what is written. An attribute that is known not to be
-/// output (`is_absent`) does not change.
+/// output (`is_absent`) does not change. It is true as well for a component that its `as` attribute
+/// makes stand for an element, which may set attributes of its own
+/// ([`Pretended::from_as_attribute`](markuplint_dom::pretender::Pretended::from_as_attribute)).
 pub fn has_mutable_attributes(el: &ElementData) -> bool {
-    el.attributes.iter().any(|attr| match attr {
-        MLASTAttr::Spread(_) => true,
-        MLASTAttr::HTMLAttr(attr) => attr.is_dynamic_value == Some(true) && attr.is_absent != Some(true),
-    })
+    is_made_of_as_attribute(el)
+        || el.attributes.iter().any(|attr| match attr {
+            MLASTAttr::Spread(_) => true,
+            MLASTAttr::HTMLAttr(attr) => attr.is_dynamic_value == Some(true) && attr.is_absent != Some(true),
+        })
+}
+
+/// TS `#isMadeOfAsAttribute` of `MLElement`: the element is a component that its `as` attribute
+/// makes stand for an element.
+#[must_use]
+pub fn is_made_of_as_attribute(el: &ElementData) -> bool {
+    el.pretended().is_some_and(|pretended| pretended.from_as_attribute)
+}
+
+/// TS `MLAttr#mayBeConsumed`: the component that this attribute is a prop of may take it for
+/// itself and not pass it on to the element: it is an attribute of the element that a component
+/// stands for by its `as` attribute, where it is taken from the props that are written on the
+/// component. What the component renders of them is not known (Chakra UI consumes its style props,
+/// such as `align`, and styled-components passes on a prop that is not transient or filtered by
+/// `shouldForwardProp`), so a rule that judges the name or the value of an attribute against the
+/// element does not judge it.
+///
+/// > By default, the chakra factory only filters chakra related style props from getting to the DOM.
+///
+/// @see <https://chakra-ui.com/docs/styling/chakra-factory>
+///
+/// It is not whether the attribute is output, and the element's role, its content model and a
+/// selector read the attribute as it is written. An attribute that a pretender of a configuration
+/// makes is not asked.
+#[must_use]
+pub fn attr_may_be_consumed(el: &ElementData, attr: &markuplint_core::mlast::MLASTHTMLAttr) -> bool {
+    is_made_of_as_attribute(el) && !crate::pretending::is_pretended_html_attr(attr)
+}
+
+/// TS `MLElement#attributeMayBeSetByCode`: code may set or override the attribute `name`
+/// ([`markuplint_dom::helpers::attribute_may_be_set_by_code`], which the selector engine reads too), for the
+/// effective attributes of the element and whether its `as` attribute makes it stand for an element.
+#[must_use]
+pub fn attribute_may_be_set_by_code(el: &ElementData, name: &str) -> bool {
+    markuplint_dom::helpers::attribute_may_be_set_by_code(el, &el.attributes, is_made_of_as_attribute(el), name)
 }
 
 /// TS `isRoleUnknown` (`packages/@markuplint/rules/src/helpers.ts`): the role of the element is not known until it is rendered. Its `role` attribute has a
 /// value that code gives (`role={props.role}`), a spread attribute (`{...props}`, `v-bind="obj"`, [`MLASTAttr::is_spread`])
 /// comes after its `role` attribute, or it has no `role` attribute but a spread attribute: the spread may carry or
-/// override one.
+/// override one. With no `role` attribute, the implicit role may depend on a condition of the ARIA spec that the
+/// markup does not decide (`input` with `type={t}`: [`crate::aria::conditions::has_unknown_aria_condition`]).
 ///
 /// The computed role takes the code of such a value for a role that does not exist and falls back to the implicit
 /// role, so a rule that judges what the role supports, deprecates or allows would judge the element by a role that it
@@ -76,29 +123,34 @@ pub fn has_mutable_attributes(el: &ElementData) -> bool {
 /// `<div role="button" {...props}>` may have another role, while in `<div {...props} role="button">` the written
 /// role is what the element has. A `role` that the framework does not output (`role={undefined}`,
 /// `MLAttr#isAbsent`) is not found by [`get_attr_node_from_el`], so the element has no role attribute and is
-/// judged by its implicit role. The first `role` attribute is the one that is read, so a second one is not looked
-/// at.
+/// judged by its implicit role. Of two `role` attributes, the one that decides the role is read: the first in the
+/// HTML syntax and in Vue, the last in JSX and MDX ([`markuplint_core::mlast::MLASTHTMLAttr::not_deciding`]).
 ///
 /// The spread is read from the effective attributes of the element, as the role is, so that both follow a
 /// pretender (`has_spread_attr` of [`ElementData`] reads the attributes that are written on the element itself
 /// and does not, which is why it is not used here).
 #[must_use]
-pub fn is_role_unknown(el: &ElementData) -> bool {
-    let role_index = el.attributes.iter().position(|attr| match attr {
-        MLASTAttr::HTMLAttr(html_attr) => {
-            !markuplint_dom::helpers::is_absent(html_attr)
-                && markuplint_dom::helpers::is_named_by(el, html_attr, "role")
-        }
-        MLASTAttr::Spread(_) => false,
-    });
-    if let Some(MLASTAttr::HTMLAttr(role_attr)) = role_index.map(|index| &el.attributes[index])
-        && role_attr.is_dynamic_value == Some(true)
-    {
+pub fn is_role_unknown(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId) -> bool {
+    let Some(el) = arena.get(node_id).and_then(|node| node.as_element()) else {
+        return false;
+    };
+    // The one that decides the role, of two `role` attributes (`not_deciding` of `MLASTHTMLAttr`)
+    let role = markuplint_dom::helpers::get_html_attr_from_el(el, "role");
+    if role.is_some_and(|role_attr| role_attr.is_dynamic_value == Some(true)) {
         return true;
     }
-    el.attributes.iter().enumerate().any(|(index, attr)| {
+    let role_index = role.and_then(|role_attr| {
+        el.attributes
+            .iter()
+            .position(|attr| matches!(attr, MLASTAttr::HTMLAttr(html_attr) if std::ptr::eq(std::ptr::from_ref(&**html_attr), role_attr)))
+    });
+    if el.attributes.iter().enumerate().any(|(index, attr)| {
         attr.is_spread() && (role_index.is_none_or(|role| index > role) || attr.spread_overrides_written())
-    })
+    }) {
+        return true;
+    }
+    // The implicit role of an element is decided by conditions on its attributes (`input[type=checkbox]`)
+    role.is_none() && crate::aria::conditions::has_unknown_aria_condition(spec, arena, node_id)
 }
 
 /// TS `mayMatchContextRole` (`packages/@markuplint/rules/src/helpers.ts`): whether the ancestors of the element may satisfy a "Required Accessibility Parent
@@ -159,7 +211,7 @@ fn walk_context_chain(
             return false;
         };
         let above = get_owning_parent_element(arena, spec, id, version);
-        if arena.get(id).and_then(DomNode::as_element).is_some_and(is_role_unknown) {
+        if is_role_unknown(spec, arena, id) {
             if let Some(&known) = branched.get(&(id, index)) {
                 return known;
             }
@@ -329,6 +381,18 @@ pub fn accname_may_come_from_unknown_content(arena: &DomArena, spec: &MLMLSpec, 
     get_owned_label(arena, spec, node_id).is_some_and(|label| has_unknown_content(arena, spec, label))
 }
 
+/// TS `referencedTextMayBeUnknown`: whether the text that an element gives as the target of a reference
+/// (`aria-labelledby`) is not known from the markup: it is one that a pretender declares, or it has content that the
+/// markup does not tell.
+///
+/// An element that a pretender declares (`isPretenderDeclaredElement`, [`crate::declared_elements::declared_origin`]) counts too: it declares
+/// no content (a heading declared as `h2` renders its text).
+///
+/// @see <https://w3c.github.io/accname/#comp_labelledby>
+pub fn referenced_text_may_be_unknown(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> bool {
+    crate::declared_elements::declared_origin(arena, node_id).is_some() || has_unknown_content(arena, spec, node_id)
+}
+
 /// TS `hasUnknownContent()`: walks the same children the accname resolver does
 /// ([`rendered_child_nodes`]) — for a pretended element, the children the component renders, so
 /// that a nested component contributes its own `contents`; the child nodes of a declarative shadow
@@ -362,7 +426,7 @@ fn has_unknown_content(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> bo
     let children = expand_conditional_blocks(arena, &nodes);
     children.into_iter().any(|child| {
         arena.get(child).and_then(DomNode::as_element).is_some()
-            && get_attr_value(arena, child, "aria-hidden") != Some("true")
+            && !crate::aria::value::is_aria_true(get_attr_value(arena, child, "aria-hidden"))
             && !has_attr(arena, child, "hidden")
             && has_unknown_content(arena, spec, child)
     })
@@ -400,85 +464,79 @@ pub fn get_owned_label(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> Op
             }
         }
     }
-    let id = get_attr_node_from_el(el, "id").and_then(dom_value)?;
-    arena
-        .elements()
-        .find(|&(label_id, label)| {
-            label.base.node_name.eq_ignore_ascii_case("label")
-                && get_attr_node_from_el(label, "for")
-                    .and_then(dom_value)
-                    .is_some_and(|value| value == id)
-                && root_of(arena, spec, label_id) == root
-        })
-        .map(|(label_id, _)| label_id)
-}
-
-/// JS `Number(value)` for a string (ECMAScript `StringToNumber`): the whole string, trimmed of
-/// JS whitespace, must be a decimal literal, `Infinity`, or an unsigned `0x`/`0o`/`0b` integer;
-/// anything else is `NaN`. An empty (or all-whitespace) string is `0`.
-///
-/// Unlike `Number.parseFloat`, no trailing garbage is allowed (`"1px"` is `NaN`) and the
-/// non-decimal prefixes are accepted (`"0x10"` is `16`, but `"-0x10"` is `NaN`).
-pub fn js_string_to_number(value: &str) -> f64 {
-    let s = value.trim_matches(crate::aria_check::is_js_whitespace);
-    if s.is_empty() {
-        return 0.0;
+    let label_for = |id: &str, root: TreeRoot| {
+        arena
+            .elements()
+            .find(|&(label_id, label)| {
+                label.base.node_name.eq_ignore_ascii_case("label")
+                    && get_attr_node_from_el(label, "for")
+                        .and_then(dom_value)
+                        .is_some_and(|value| value == id)
+                    && root_of(arena, spec, label_id) == root
+            })
+            .map(|(label_id, _)| label_id)
+    };
+    if let Some(id) = get_attr_node_from_el(el, "id").and_then(dom_value)
+        && !id.is_empty()
+        && let Some(label) = label_for(&id, root)
+    {
+        return Some(label);
     }
-
-    let bytes = s.as_bytes();
-    if bytes.len() > 2 && bytes[0] == b'0' {
-        let radix = match bytes[1] {
-            b'x' | b'X' => Some(16),
-            b'o' | b'O' => Some(8),
-            b'b' | b'B' => Some(2),
-            _ => None,
+    // A label of a host whose shadow root forwards its references to the element labels it too (whatwg/html#10995)
+    for host in crate::aria::reference_forwarding::reference_forwarding_hosts(arena, spec, node_id) {
+        let host_root = root_of(arena, spec, host);
+        let Some(host_id) = arena
+            .get(host)
+            .and_then(DomNode::as_element)
+            .and_then(|host_el| get_attr_node_from_el(host_el, "id"))
+            .and_then(dom_value)
+            .filter(|id| !id.is_empty())
+        else {
+            continue;
         };
-        if let Some(radix) = radix {
-            let digits = &s[2..];
-            if !digits.chars().all(|c| c.is_digit(radix)) {
-                return f64::NAN;
-            }
-            return u128::from_str_radix(digits, radix).map_or_else(
-                // Too many digits for u128: accumulate in f64 instead.
-                |_| {
-                    digits
-                        .chars()
-                        .filter_map(|c| c.to_digit(radix))
-                        .fold(0.0, |acc, d| acc * f64::from(radix) + f64::from(d))
-                },
-                // `as` rounds to the nearest f64, as JS does.
-                #[allow(clippy::cast_precision_loss)]
-                |n| n as f64,
-            );
+        if let Some(label) = label_for(&host_id, host_root)
+            && element_by_id_of(arena, spec, host_root, &host_id) == Some(host)
+        {
+            return Some(label);
         }
     }
-
-    match s {
-        "Infinity" | "+Infinity" => return f64::INFINITY,
-        "-Infinity" => return f64::NEG_INFINITY,
-        _ => {}
-    }
-
-    // Rust's float grammar is the JS decimal literal grammar plus `inf`/`infinity`/`nan`, which
-    // the character check rules out.
-    if !bytes
-        .iter()
-        .all(|b| b.is_ascii_digit() || matches!(b, b'+' | b'-' | b'.' | b'e' | b'E'))
-    {
-        return f64::NAN;
-    }
-    s.parse::<f64>().unwrap_or(f64::NAN)
+    None
 }
 
 /// The `parseFloatAttr()` of the TS `meter-value-bounds` / `progress-value-bounds` rules: the
-/// attribute value as a finite JS `Number`, or `None` when it is absent, blank, or not a finite
-/// number.
+/// number that a browser reads from the attribute value by the rules for parsing floating-point
+/// number values (TS `parseFloatingPointNumberValue`), or `None` when it is absent or has none.
+/// ASCII white space before it is skipped, and what follows the number is ignored (`" 2 "` and
+/// `"2px"` are 2). U+00A0 is not ASCII white space, so `"\u{a0}2"` has no number.
+///
+/// @see <https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-floating-point-number-values>
 pub fn finite_number_attr(raw: Option<&str>) -> Option<f64> {
-    let trimmed = raw?.trim_matches(crate::aria_check::is_js_whitespace);
-    if trimmed.is_empty() {
+    let s = raw?.trim_start_matches(['\t', '\n', '\x0c', '\r', ' ']);
+    let b = s.as_bytes();
+    let digits_from = |mut i: usize| {
+        while i < b.len() && b[i].is_ascii_digit() {
+            i += 1;
+        }
+        i
+    };
+    // `[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:E[+-]?\d+)?`, case-insensitively
+    let mut end = usize::from(matches!(b.first(), Some(b'+' | b'-')));
+    let int_end = digits_from(end);
+    let has_int = int_end > end;
+    end = int_end;
+    if b.get(end) == Some(&b'.') && b.get(end + 1).is_some_and(u8::is_ascii_digit) {
+        end = digits_from(end + 1);
+    } else if !has_int {
         return None;
     }
-    Some(js_string_to_number(trimmed)).filter(|n| n.is_finite())
+    if matches!(b.get(end), Some(b'e' | b'E')) {
+        let sign = end + 1 + usize::from(matches!(b.get(end + 1), Some(b'+' | b'-')));
+        let exp_end = digits_from(sign);
+        if exp_end > sign {
+            end = exp_end;
+        }
+    }
+    s[..end].parse::<f64>().ok().filter(|n| n.is_finite())
 }
 
 /// TS `document.specs.specs.find(s => s.name === el.localName)?.contentModel?.[key]`: a field of
@@ -514,42 +572,32 @@ pub fn ancestor_elements(arena: &DomArena, node_id: NodeId) -> impl Iterator<Ite
     .take_while(move |&id| arena.get(id).and_then(DomNode::as_element).is_some())
 }
 
+/// TS `parseNonNegativeInteger`: the rules for parsing non-negative integers, leading ASCII
+/// whitespace skipped, a sign allowed, and what follows the digits ignored. `-0` is 0.
+///
+/// <https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-non-negative-integers>
+pub(crate) fn parse_non_negative_integer(text: Option<&str>) -> Option<u64> {
+    let rest = text?.trim_start_matches(['\t', '\n', '\x0C', '\r', ' ']);
+    let (negative, rest) = match rest.as_bytes().first() {
+        Some(b'-') => (true, &rest[1..]),
+        Some(b'+') => (false, &rest[1..]),
+        _ => (false, rest),
+    };
+    let digits: &str = &rest[..rest.bytes().take_while(u8::is_ascii_digit).count()];
+    if digits.is_empty() {
+        return None;
+    }
+    // JS `Number()` of a long run of digits is a large float, never 1
+    let value = digits.parse::<u64>().unwrap_or(u64::MAX);
+    if negative && value != 0 {
+        return None;
+    }
+    Some(value)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn js_string_to_number_decimal() {
-        assert!((js_string_to_number("1.5") - 1.5).abs() < f64::EPSILON);
-        assert!((js_string_to_number(" +3 ") - 3.0).abs() < f64::EPSILON);
-        assert!((js_string_to_number("-.5") + 0.5).abs() < f64::EPSILON);
-        assert!((js_string_to_number("5.") - 5.0).abs() < f64::EPSILON);
-        assert!((js_string_to_number("1.e1") - 10.0).abs() < f64::EPSILON);
-        assert!((js_string_to_number("1E+2") - 100.0).abs() < f64::EPSILON);
-        assert!(js_string_to_number("").abs() < f64::EPSILON);
-        assert!(js_string_to_number("\u{a0}\u{feff}").abs() < f64::EPSILON);
-    }
-
-    #[test]
-    fn js_string_to_number_non_decimal() {
-        assert!((js_string_to_number("0x1F") - 31.0).abs() < f64::EPSILON);
-        assert!((js_string_to_number("0o17") - 15.0).abs() < f64::EPSILON);
-        assert!((js_string_to_number("0B11") - 3.0).abs() < f64::EPSILON);
-        assert!(js_string_to_number("-0x10").is_nan());
-        assert!(js_string_to_number("0x").is_nan());
-        assert!(js_string_to_number("0b12").is_nan());
-    }
-
-    #[test]
-    fn js_string_to_number_rejects_what_js_rejects() {
-        for s in [
-            "1px", "abc", ".", "e5", "1e", "inf", "infinity", "NaN", "1_000", "--1", "\u{85}1",
-        ] {
-            assert!(js_string_to_number(s).is_nan(), "{s}");
-        }
-        assert!(js_string_to_number("Infinity").is_infinite());
-        assert!(js_string_to_number("-Infinity").is_infinite());
-    }
 
     #[test]
     fn finite_number_attr_matches_parse_float_attr() {
@@ -558,6 +606,13 @@ mod tests {
         assert_eq!(finite_number_attr(Some("Infinity")), None);
         assert_eq!(finite_number_attr(Some("abc")), None);
         assert_eq!(finite_number_attr(Some(" 2 ")), Some(2.0));
+        assert_eq!(finite_number_attr(Some("\t2px")), Some(2.0));
+        assert_eq!(finite_number_attr(Some("-.5e1x")), Some(-5.0));
+        assert_eq!(finite_number_attr(Some("5.")), Some(5.0));
+        assert_eq!(finite_number_attr(Some("1e")), Some(1.0));
+        assert_eq!(finite_number_attr(Some("\u{a0}2")), None);
+        assert_eq!(finite_number_attr(Some(".")), None);
+        assert_eq!(finite_number_attr(Some("1e999")), None);
     }
 
     #[test]
@@ -650,8 +705,8 @@ mod unknown_tests {
 
     fn role_unknown(attrs: &[Attr]) -> bool {
         let arena = div_of(attrs);
-        let (_, el) = arena.elements().next().unwrap();
-        is_role_unknown(el)
+        let (id, _) = arena.elements().next().unwrap();
+        is_role_unknown(&crate::test_util::spec(), &arena, id)
     }
 
     fn none() -> serde_json::Value {

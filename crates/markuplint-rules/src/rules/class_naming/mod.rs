@@ -3,7 +3,6 @@
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_core::mlast::MLASTAttr;
 use markuplint_dom::arena::DomArena;
-use markuplint_types::js_string::is_white_space;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria_check::attr_name;
@@ -68,7 +67,13 @@ impl Rule for ClassNaming {
 
                 let value = markuplint_dom::helpers::attr_value(html_attr);
 
-                for class_name in value.split(is_white_space).filter(|class_name| !class_name.is_empty()) {
+                // The class attribute is a set of space-separated tokens, split on ASCII white space
+                // (TS `splitOnAsciiWhitespace`): U+00A0 is a character of a class name
+                // https://infra.spec.whatwg.org/#split-on-ascii-whitespace
+                for class_name in value
+                    .split(|c: char| c.is_ascii_whitespace())
+                    .filter(|class_name| !class_name.is_empty())
+                {
                     let matches_any = pattern_strs.iter().any(|pattern| pattern_match(class_name, pattern));
                     if !matches_any {
                         // As TS: every class of the attribute is reported at the start of the

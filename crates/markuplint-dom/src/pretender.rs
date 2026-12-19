@@ -63,9 +63,10 @@ pub struct Pretended {
     /// slots, a wrapper that gives every child the namespace the others do. `None` when the
     /// slots give the children different namespaces.
     pub children_in: Option<(NamespaceURI, String)>,
-    /// TS `PretenderContextOrigin#fromAsAttribute`: the `as` attribute of the element, not a
-    /// pretender of the configuration, says what it is. The component may take the props written on
-    /// it for itself ([`ElementData::attrs_may_be_consumed`]).
+    /// TS `PretenderContextPretender#fromAsAttribute`: no pretender is given for the component, and
+    /// the `as` attribute written at the usage site makes it stand for an element (`<Text as="p">`).
+    /// The name of the element is what the component renders, and nothing else of it is known: its
+    /// props may be consumed instead of passed on, and it may set attributes of its own.
     pub from_as_attribute: bool,
 }
 
@@ -100,6 +101,12 @@ pub struct SlotContent {
     pub mutable: bool,
     /// The `contents` entries, virtual elements already created.
     pub entries: Vec<SlotEntry>,
+    /// TS `PretenderSlotContent#declared`: the elements that the component renders (the slot wrappers and the
+    /// element entries of `contents`), split at the place of the children given at the usage site: `before` them
+    /// (the single slot wrapper first) and `after` them. Where the children go among several slots is not known,
+    /// so every element that they declare is `before`.
+    pub declared_before: Vec<NodeId>,
+    pub declared_after: Vec<NodeId>,
 }
 
 /// One entry of `contents`.
@@ -146,16 +153,6 @@ impl ElementData {
             Some(PretenderContext::Pretender(p)) => Some(p),
             _ => None,
         }
-    }
-
-    /// TS `MLAttr#mayBeConsumed` of the attributes written on the element: its `as` attribute makes
-    /// it stand for an element, and the component may take a prop for itself instead of passing it to
-    /// that element, so a rule that judges the name or the value of an attribute against the element
-    /// does not judge them. A pretender of the configuration says what the component passes on
-    /// (`inheritAttrs`), so its attributes are not asked here.
-    #[must_use]
-    pub fn attrs_may_be_consumed(&self) -> bool {
-        self.pretended().is_some_and(|p| p.from_as_attribute)
     }
 
     /// `true` for a slot wrapper or `contents` element created from a pretender.
@@ -343,6 +340,8 @@ mod tests {
             wrapper: Some(1),
             mutable: false,
             entries,
+            declared_before: Vec::new(),
+            declared_after: Vec::new(),
         }
     }
 

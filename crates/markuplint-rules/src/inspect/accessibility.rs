@@ -79,6 +79,12 @@ pub struct InspectedProp {
     pub value: Option<String>,
     /// Whether the role requires it.
     pub required: bool,
+    /// Only together with `required`: the element itself satisfies the requirement (an implicit role, a
+    /// native attribute or a native state that gives it), so the author need not write it.
+    #[serde(rename = "satisfiedByElement", skip_serializing_if = "std::ops::Not::not")]
+    pub satisfied_by_element: bool,
+    /// Where the value comes from: `"aria-attr"`, `"html-attr"` or `"default"` (TS `ARIAPropReferenceType`).
+    pub from: &'static str,
 }
 
 /// TS `Document#searchNodeByLocation` and `Document#getAccessibilityProp`: the element at `line` and
@@ -212,6 +218,12 @@ fn accessibility_of(arena: &DomArena, spec: &MLMLSpec, id: NodeId, version: ARIA
             name: prop.name.replacen("aria-", "", 1),
             value: prop.value,
             required: prop.required,
+            satisfied_by_element: prop.satisfied_by_element,
+            from: match prop.from {
+                crate::aria::computed_props::AriaPropSource::AriaAttr => "aria-attr",
+                crate::aria::computed_props::AriaPropSource::HtmlAttr => "html-attr",
+                crate::aria::computed_props::AriaPropSource::Default => "default",
+            },
         })
         .collect::<Vec<_>>();
 

@@ -2,6 +2,7 @@
 //!
 //! Test ID mapping (TS → Rust), for the tests ported so far:
 //!   require-accessible-name-046  → require_accessible_name_046
+//!   require-accessible-name-148, 149, 155, 158, 159 → require_accessible_name_148, 149, 155, 158, 159
 //!
 //! The pretender tests use the JSX parser; each is ported with custom elements in HTML:
 //!   require-accessible-name-045        — v6_require_accessible_name_001
@@ -108,6 +109,81 @@ fn run(html: &str, pretenders: serde_json::Value) -> Vec<Brief> {
 
 fn at(col: u32, raw: &str) -> Vec<Brief> {
     vec![brief(Severity::Error, 1, col, REQUIRE, raw)]
+}
+
+/// TS: `[require-accessible-name-148]` a reference to a text of U+00A0 only names the control
+#[test]
+fn require_accessible_name_148() {
+    const _ID: &str = "require-accessible-name-148";
+    assert_eq!(
+        run(
+            "<span id=\"t\">\u{00A0}</span> <button aria-labelledby=\"t\" type=\"button\"></button>",
+            serde_json::json!([])
+        ),
+        []
+    );
+}
+
+/// TS: `[require-accessible-name-149]` a content of U+00A0 only names the control
+#[test]
+fn require_accessible_name_149() {
+    const _ID: &str = "require-accessible-name-149";
+    assert_eq!(
+        run("<button type=\"button\">\u{00A0}</button>", serde_json::json!([])),
+        []
+    );
+}
+
+/// TS: `[require-accessible-name-155]` the user agent names the install element
+#[test]
+fn require_accessible_name_155() {
+    const _ID: &str = "require-accessible-name-155";
+    assert_eq!(run("<install></install>", serde_json::json!([])), []);
+}
+
+/// TS: `[require-accessible-name-158]` a label of the host names the element that the reference target of its shadow
+/// root forwards to
+#[test]
+fn require_accessible_name_158() {
+    const _ID: &str = "require-accessible-name-158";
+    let none = || serde_json::json!([]);
+    assert_eq!(
+        run(
+            r#"<label for="n">Fancy</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i" type="text"></template></x-a>"#,
+            none()
+        ),
+        []
+    );
+    // Without a reference target the label does not reach into the shadow root
+    assert_eq!(
+        run(
+            r#"<label for="n">Fancy</label><x-a id="n"><template shadowrootmode="open"><input id="i" type="text"></template></x-a>"#,
+            none()
+        ),
+        at(73, r#"<input id="i" type="text">"#)
+    );
+}
+
+/// TS: `[require-accessible-name-159]` a label of the host names the element at the end of a chain of reference
+/// targets
+#[test]
+fn require_accessible_name_159() {
+    const _ID: &str = "require-accessible-name-159";
+    let none = || serde_json::json!([]);
+    assert_eq!(
+        run(
+            r#"<label for="n">F</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="m"><x-b id="m"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i" type="text"></template></x-b></template></x-a>"#,
+            none()
+        ),
+        []
+    );
+    // An empty reference target forwards nothing
+    let empty = run(
+        r#"<label for="n">F</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget=""><input id="i" type="text"></template></x-a>"#,
+        none(),
+    );
+    assert_eq!(empty.len(), 1);
+    assert_eq!(empty[0].4, r#"<input id="i" type="text">"#);
 }
 
 /// TS `[require-accessible-name-046]`: the `as` attribute.
@@ -459,7 +535,7 @@ fn v6_require_accessible_name_018() {
 #[test]
 fn v6_require_accessible_name_019() {
     let lint = |html: &str, dynamic: Option<&str>| {
-        let mut arena = crate::test_util::html_arena(html);
+        let mut arena = crate::test_util::document_arena(html);
         if let Some(id) = dynamic {
             crate::test_util::make_id_dynamic(&mut arena, id);
         }

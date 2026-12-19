@@ -19,6 +19,7 @@ use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::builder;
 use markuplint_dom::html_builder;
 use markuplint_dom::node::{DomNode, ElementData};
+use markuplint_rules::lint::DocumentMode;
 use markuplint_types::css::value_match;
 use markuplint_types::primitive;
 use napi::bindgen_prelude::*;
@@ -473,14 +474,25 @@ pub fn lint(mlast_json: String, config_json: String, spec_json: String) -> napi:
 #[napi]
 #[allow(clippy::needless_pass_by_value)]
 pub fn lint_html(html: String, config_json: String, spec_json: String) -> napi::Result<Vec<NapiViolation>> {
-    let arena = arena_from_html(&html);
     let (spec, config) = parse_config(&config_json, &spec_json)?;
+    let arena = arena_from_html(&html, config.document_mode);
     let result = markuplint_rules::lint::lint(&arena, &spec, &config);
     to_napi_violations(result)
 }
 
-/// The arena `lint_html` lints, and the ones below describe.
-fn arena_from_html(html: &str) -> DomArena {
+/// The arena `lint_html` lints, and the ones below describe. `mode` is `parserOptions.documentMode` of the HTML
+/// parser (TS `HtmlParser#tokenize`): `document` and `fragment` decide what `auto` decides from what the source
+/// opens with.
+fn arena_from_html(html: &str, mode: DocumentMode) -> DomArena {
+    match mode {
+        DocumentMode::Document => {
+            return html_builder::build_document_from_html_arena(html, &markuplint_html_parser::parse_document(html));
+        }
+        DocumentMode::Fragment => {
+            return html_builder::build_from_html_arena(html, &markuplint_html_parser::parse_fragment(html), true);
+        }
+        DocumentMode::Auto => {}
+    }
     // Use the lint-aware heuristic: <body>/<head> are also treated as documents
     // to preserve parent context for rules like permitted-contents.
     let as_document = markuplint_html_parser::should_parse_as_document(html);
@@ -503,8 +515,8 @@ fn arena_from_html(html: &str) -> DomArena {
 #[napi]
 #[allow(clippy::needless_pass_by_value)]
 pub fn node_list_html(html: String, config_json: String, spec_json: String) -> napi::Result<Option<String>> {
-    let arena = arena_from_html(&html);
     let (spec, config) = parse_config(&config_json, &spec_json)?;
+    let arena = arena_from_html(&html, config.document_mode);
     markuplint_rules::inspect::node_list(&arena, &spec, &config)
         .map(|nodes| serde_json::to_string(&nodes).map_err(|e| napi::Error::from_reason(e.to_string())))
         .transpose()
@@ -518,8 +530,8 @@ pub fn node_list_html(html: String, config_json: String, spec_json: String) -> n
 #[napi]
 #[allow(clippy::needless_pass_by_value)]
 pub fn debug_map_html(html: String, config_json: String, spec_json: String) -> napi::Result<Option<Vec<String>>> {
-    let arena = arena_from_html(&html);
     let (spec, config) = parse_config(&config_json, &spec_json)?;
+    let arena = arena_from_html(&html, config.document_mode);
     Ok(markuplint_rules::inspect::debug_map(&arena, &spec, &config))
 }
 
@@ -545,8 +557,8 @@ pub fn search_html(
     config_json: String,
     spec_json: String,
 ) -> napi::Result<Vec<NapiPosition>> {
-    let arena = arena_from_html(&html);
     let (spec, config) = parse_config(&config_json, &spec_json)?;
+    let arena = arena_from_html(&html, config.document_mode);
     markuplint_rules::inspect::search(&arena, &spec, &config, &selector)
         .map(|hits| {
             hits.into_iter()
@@ -581,8 +593,8 @@ pub fn accessibility_html(
 ) -> napi::Result<Option<String>> {
     let version = markuplint_types::spec::aria::ARIAVersion::parse(&aria_version)
         .ok_or_else(|| napi::Error::from_reason(format!("Unknown ARIA version: {aria_version}")))?;
-    let arena = arena_from_html(&html);
     let (spec, config) = parse_config(&config_json, &spec_json)?;
+    let arena = arena_from_html(&html, config.document_mode);
     markuplint_rules::inspect::accessibility_at(&arena, &spec, &config, line, col, version)
         .map(|found| serde_json::to_string(&found).map_err(|e| napi::Error::from_reason(e.to_string())))
         .transpose()

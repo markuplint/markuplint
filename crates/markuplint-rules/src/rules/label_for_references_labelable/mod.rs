@@ -6,6 +6,9 @@
 //! is `no-refer-to-non-existent-id`'s concern; this rule only checks the element type once
 //! the ID resolves, to the first element with that ID in tree order.
 //!
+//! A reference to a host whose shadow root has a reference target is judged by the element it is forwarded to
+//! ([`resolve_forwarded_reference`]).
+//!
 //! <https://html.spec.whatwg.org/multipage/forms.html#attr-label-for>
 
 use markuplint_core::i18n::Primitive as Kw;
@@ -15,6 +18,7 @@ use markuplint_selector::{matcher, parser};
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::helpers::is_pretender_without_as_attr;
+use crate::reference_target::resolve_forwarded_reference;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::tree_scope::{Trees, is_expression};
 use crate::violation::Violation;
@@ -73,7 +77,14 @@ impl Rule for LabelForReferencesLabelable {
             ) else {
                 continue;
             };
-            if matcher::matches(&labelable, arena, target, None, Some(spec), None) {
+            // A shadow root with a reference target forwards the reference to an element in it: that element is the
+            // one whose kind matters, and where the markup does not tell it there is nothing to report
+            let Some(target) = resolve_forwarded_reference(arena, spec, target) else {
+                continue;
+            };
+            // An element that may be labelable (an `input` whose `type` is known only when it is rendered) is taken as
+            // labelable, as TS asks `mayMatch` (dev 37db28322)
+            if matcher::may_match(&labelable, arena, target, None, Some(spec), None) {
                 continue;
             }
 

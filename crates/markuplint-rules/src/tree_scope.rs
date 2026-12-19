@@ -27,6 +27,7 @@ use markuplint_dom::pretender::PretenderContext;
 use markuplint_dom::tree::element_local_name;
 use markuplint_types::spec::types::MLMLSpec;
 
+use crate::declared_elements::{pretender_declared_elements, with_pretender_declared_elements};
 use crate::decode::decode_entities;
 use crate::helpers::{is_html_template_element, is_unresolved_component};
 use crate::slot_assignment::shadow_root_template;
@@ -82,6 +83,7 @@ impl<'a> Trees<'a> {
                 continue;
             };
             let mut children_root = root;
+            let mut declared_after: &[NodeId] = &[];
             if let DomNode::Element(el) = node {
                 let own_root = if is_in_no_tree(self.arena, self.spec, child) {
                     TreeRoot::NoTree(child)
@@ -91,10 +93,15 @@ impl<'a> Trees<'a> {
                 self.roots.insert(child, own_root);
                 if !matches!(own_root, TreeRoot::NoTree(_)) {
                     self.elements.entry(own_root).or_default().push(child);
-                    if let Some(id) = get_attr_node_from_el(el, "id").and_then(dom_value)
-                        && !id.is_empty()
-                    {
-                        self.ids.entry(own_root).or_default().entry(id).or_insert(child);
+                    self.add_id(child, own_root);
+                    // What a pretender declares is rendered by the component in its tree, in the order it renders
+                    // it (TS `MLParentNode#elementsInTreeOrder`): the ids of the tree have it, the elements that a
+                    // query of the tree finds do not
+                    if let Some((before, after)) = pretender_declared_elements(self.arena, self.spec, child) {
+                        for &declared in before {
+                            self.add_declared(declared, own_root);
+                        }
+                        declared_after = after;
                     }
                 }
                 if is_html_template_element(el, self.spec) {
@@ -105,6 +112,29 @@ impl<'a> Trees<'a> {
             }
             let grand_children = node.children().to_vec();
             self.walk(&grand_children, children_root);
+            for &declared in declared_after {
+                self.add_declared(declared, root);
+            }
+        }
+    }
+
+    /// An element that a pretender declares: it is in the tree `root` of the pretended element.
+    fn add_declared(&mut self, declared: NodeId, root: TreeRoot) {
+        self.roots.insert(declared, root);
+        self.add_id(declared, root);
+    }
+
+    /// The id of the element, the first of the tree to have it.
+    fn add_id(&mut self, element: NodeId, root: TreeRoot) {
+        if let Some(id) = self
+            .arena
+            .get(element)
+            .and_then(DomNode::as_element)
+            .and_then(|el| get_attr_node_from_el(el, "id"))
+            .and_then(dom_value)
+            && !id.is_empty()
+        {
+            self.ids.entry(root).or_default().entry(id).or_insert(element);
         }
     }
 
@@ -256,7 +286,7 @@ pub fn element_by_id_of(arena: &DomArena, spec: &MLMLSpec, root: TreeRoot, id: &
     if matches!(root, TreeRoot::NoTree(_)) {
         return None;
     }
-    ids_of(arena)
+    ids_of(arena, spec)
         .get(id)?
         .iter()
         .copied()
@@ -267,12 +297,18 @@ pub fn element_by_id_of(arena: &DomArena, spec: &MLMLSpec, root: TreeRoot, id: &
 const WHOLE_ARENA: NodeId = 0;
 
 /// The elements of the arena for each id, as the DOM has it, in the order of
-/// [`DomArena::elements`], whatever tree they are in. Computed once per arena.
-fn ids_of(arena: &DomArena) -> std::sync::Arc<HashMap<String, Vec<NodeId>>> {
+/// [`DomArena::elements`] with the elements that a pretender declares put in where the component renders them
+/// ([`with_pretender_declared_elements`]), whatever tree they are in. Computed once per arena.
+fn ids_of(arena: &DomArena, spec: &MLMLSpec) -> std::sync::Arc<HashMap<String, Vec<NodeId>>> {
     arena.memoize("element-ids", WHOLE_ARENA, || {
         let mut ids: HashMap<String, Vec<NodeId>> = HashMap::new();
-        for (node_id, el) in arena.elements() {
-            if let Some(id) = get_attr_node_from_el(el, "id").and_then(dom_value) {
+        for node_id in with_pretender_declared_elements(arena, spec, arena.elements().map(|(id, _)| id)) {
+            if let Some(id) = arena
+                .get(node_id)
+                .and_then(DomNode::as_element)
+                .and_then(|el| get_attr_node_from_el(el, "id"))
+                .and_then(dom_value)
+            {
                 ids.entry(id).or_default().push(node_id);
             }
         }
@@ -299,7 +335,12 @@ pub fn is_unknown_value_attr(attr: Option<&MLASTHTMLAttr>) -> bool {
 /// the criterion belongs to all of them. What counts is [`may_bring_unknown_id`].
 ///
 /// That is a decision of markuplint, as it does not decide what it cannot know, and not text of a specification:
-/// the specifications define an id and an id reference, and not an id that is not known yet.
+/// the specifications define an id and an id reference, and not an id that is not known yet. Nor do they say
+/// anything of a source file: a file that is a part of a page (a component of a framework, a partial: TS
+/// `MLDocument#isFragment`, the arena's [`DomArena::is_fragment`], which a parser gives, an HTML file without a
+/// document type and an `html` element, or any file in `parserOptions.documentMode: 'fragment'`) is completed by
+/// another file, which may hold the id, so its document is a tree that may hold it. A file that is the whole
+/// document (`<!doctype html><html>`, or `documentMode: 'document'`) is decided by its markup.
 ///
 /// `false` for an element that is in no tree ([`TreeRoot::NoTree`]). The answer is the same for every element of
 /// the tree, so the trees that have such an element are found once per arena.
@@ -310,6 +351,10 @@ pub fn has_element_of_unknown_id(arena: &DomArena, spec: &MLMLSpec, node_id: Nod
     let root = root_of(arena, spec, node_id);
     if matches!(root, TreeRoot::NoTree(_)) {
         return false;
+    }
+    // The document of a file that is a part of a page (TS `MLDocument#isFragment`)
+    if root == TreeRoot::Document && arena.is_fragment() {
+        return true;
     }
     roots_of_unknown_id(arena, spec).contains(&root)
 }
@@ -337,13 +382,22 @@ fn roots_of_unknown_id(arena: &DomArena, spec: &MLMLSpec) -> std::sync::Arc<std:
 /// - a component that no pretender resolved, unless the language says that it renders what it is given (Vue's
 ///   built-in components) and no pretender stands for it;
 /// - a pretender whose content is not known, which has no declarative shadow root in its place;
-/// - the `slot` of a framework.
+/// - the `slot` of a framework;
+/// - an element that a pretender declares that is one of the above (an `id` that is `{ dynamic: true }`, an
+///   attribute taken over from the usage site that is a spread, a component name).
 fn may_bring_unknown_id(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> bool {
     let el = match arena.get(node_id) {
         Some(DomNode::PSBlock(block)) => return block.block_behavior.is_none(),
         Some(DomNode::Element(el)) => el,
         _ => return false,
     };
+    // What a pretender declares is in the tree as well, and what it brings is read as any other element, unless a
+    // declarative shadow root is rendered in its place
+    if let Some(origin) = crate::declared_elements::declared_origin(arena, node_id)
+        && pretender_declared_elements(arena, spec, origin).is_none()
+    {
+        return false;
+    }
 
     // The attributes follow a pretender, so the spread is the one of the element that the id would be on. An
     // element can write `id` twice (`id="a" :id="x"`): the later one wins in the languages that have a spread
@@ -393,11 +447,39 @@ fn may_bring_unknown_id(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> b
     element_local_name(el) == "slot" && arena.settings().slot_element == SlotElement::Framework
 }
 
+/// TS `MLElement#attributeMayBeSetByCode` (the spread part): code may set or override the attribute `name`, so that
+/// what the markup tells of it is not what the element has: a spread attribute after the last attribute of that name,
+/// or one on an element without it (a spread that overrides the attributes wherever they are written,
+/// `spreadOverridesWritten` of Alpine.js, counts wherever it is). The attributes follow a pretender, so the spread is
+/// the one of the element that the attribute would be on.
+///
+/// Known limitation: TS also counts a component that its `as` attribute makes stand for an element
+/// (`PretenderContextPretender#fromAsAttribute`), which the Rust pretender context does not record.
+#[must_use]
+pub fn attribute_may_be_set_by_code(el: &markuplint_dom::node::ElementData, name: &str) -> bool {
+    if !el.attributes.iter().any(MLASTAttr::is_spread) {
+        return false;
+    }
+    let mut last_index = None;
+    for (index, attr) in el.attributes.iter().enumerate() {
+        if let MLASTAttr::HTMLAttr(html_attr) = attr
+            && !is_absent(html_attr)
+            && is_named_by(el, html_attr, name)
+        {
+            last_index = Some(index);
+        }
+    }
+    el.attributes.iter().enumerate().any(|(index, attr)| {
+        attr.is_spread() && (last_index.is_none_or(|last| index > last) || attr.spread_overrides_written())
+    })
+}
+
 /// TS `MLAttr#isExpressionValue`: the value is written as code, a string with no character reference
-/// in it.
+/// in it. A value that the framework has rendered ([`MLASTHTMLAttr::value_decoded`]) is the string that the DOM has
+/// as well, whose character references are decoded already, so it is not decoded again either.
 #[must_use]
 pub fn is_expression(attr: &MLASTHTMLAttr) -> bool {
-    attr.is_expression_value == Some(true)
+    attr.is_expression_value == Some(true) || attr.value_decoded == Some(true)
 }
 
 /// TS `getDOMValue` (`tree-scope.ts` of `ml-core`): the string that the DOM has for an attribute,
@@ -415,7 +497,7 @@ pub fn dom_value_of(attr: &MLASTHTMLAttr, written: &str) -> Option<String> {
     if attr.is_dynamic_value == Some(true) || attr.is_directive == Some(true) {
         return None;
     }
-    if attr.is_expression_value == Some(true) {
+    if is_expression(attr) {
         return Some(written.to_owned());
     }
     Some(decode_or_keep(written))

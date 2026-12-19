@@ -38,13 +38,22 @@ pub fn is_absent(attr: &MLASTHTMLAttr) -> bool {
     attr.is_absent == Some(true)
 }
 
+/// Whether the element does not have this attribute, as another of its name is the one it has
+/// (TS `findDecidingAttr`, which `MLElement#getAttrNode` reads: [`MLASTHTMLAttr::not_deciding`]).
+#[must_use]
+pub fn is_not_deciding(attr: &MLASTHTMLAttr) -> bool {
+    attr.not_deciding == Some(true)
+}
+
 /// The attribute that [`get_attr_value_from_el`] reads the value of (TS `getAttrNode()`, as
 /// `getAttrValue()` names the attribute: [`is_named_by`]): for a rule that asks more of it than its
 /// value.
 #[must_use]
 pub fn get_html_attr_from_el<'a>(el: &'a ElementData, attr_name: &str) -> Option<&'a MLASTHTMLAttr> {
     el.attributes.iter().find_map(|attr| match attr {
-        MLASTAttr::HTMLAttr(html_attr) if !is_absent(html_attr) && is_named_by(el, html_attr, attr_name) => {
+        MLASTAttr::HTMLAttr(html_attr)
+            if !is_absent(html_attr) && !is_not_deciding(html_attr) && is_named_by(el, html_attr, attr_name) =>
+        {
             Some(&**html_attr)
         }
         _ => None,
@@ -354,4 +363,39 @@ pub fn camelize(name: &str) -> String {
         }
     }
     result
+}
+
+/// TS `MLElement#attributeMayBeSetByCode`: code may set or override the attribute `name`, so that
+/// what the markup tells of it is not what the element has: a spread attribute (`{...props}`,
+/// `v-bind="obj"`) after the attribute, or when the element has none of that name (a spread that
+/// overrides the attributes wherever they are written counts wherever it is); and, for an
+/// attribute that is not written, the element that a component stands for by its `as` attribute
+/// (`from_as_attribute`), which sets what the markup does not show.
+///
+/// `attributes` are the attributes the element is read with (the effective ones, which follow a
+/// pretender), so the spread is the one of the element that the attribute would be on. The selector
+/// engine reads it for a selector that the markup does not decide (TS
+/// `SelectorElement#attributeMayBeSetByCode`).
+#[must_use]
+pub fn attribute_may_be_set_by_code(
+    el: &ElementData,
+    attributes: &[MLASTAttr],
+    from_as_attribute: bool,
+    name: &str,
+) -> bool {
+    if !from_as_attribute && !attributes.iter().any(MLASTAttr::is_spread) {
+        return false;
+    }
+    let last_index = attributes.iter().rposition(|attr| match attr {
+        MLASTAttr::HTMLAttr(html_attr) => {
+            html_attr.is_spread != Some(true) && !is_absent(html_attr) && is_named_by(el, html_attr, name)
+        }
+        MLASTAttr::Spread(_) => false,
+    });
+    if attributes.iter().enumerate().any(|(index, attr)| {
+        attr.is_spread() && (last_index.is_none_or(|last| index > last) || attr.spread_overrides_written())
+    }) {
+        return true;
+    }
+    last_index.is_none() && from_as_attribute
 }

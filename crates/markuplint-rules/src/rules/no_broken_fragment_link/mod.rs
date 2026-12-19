@@ -4,6 +4,8 @@
 //! Split out of the former `no-refer-to-non-existent-id`. HTML LS does not make a broken
 //! fragment a conformance error — scrolling to a missing fragment does nothing
 //! (§ Scrolling to a fragment) — hence the `warning` default.
+//!
+//! @see <https://html.spec.whatwg.org/multipage/browsing-the-web.html#scrolling-to-a-fragment>
 
 use markuplint_core::i18n::Primitive as Kw;
 use std::collections::HashSet;
@@ -17,7 +19,7 @@ use serde_json::Value;
 use crate::aria_check::{attr_name, element_local_name, html_attrs};
 use crate::decode::{decode_entities, decode_href};
 use crate::rule::{Rule, RuleConfigSet};
-use crate::tree_scope::{TreeRoot, Trees};
+use crate::tree_scope::{TreeRoot, Trees, dom_value};
 use crate::violation::{Severity, Violation};
 
 #[cfg(test)]
@@ -39,9 +41,11 @@ impl Rule for NoBrokenFragmentLink {
         let mut violations = Vec::new();
         let tr = config.translator();
 
-        // A preprocessor block may generate any ID, so the document cannot be judged.
+        // A preprocessor block may generate any ID, so the document cannot be judged, and neither can a file that
+        // is a part of a page (a component, a partial: TS `MLDocument#isFragment`), which the file that completes
+        // it may hold the target of (as `has_element_of_unknown_id` takes it).
         let is_mutable = (0..arena.len()).any(|id| matches!(arena.get(id), Some(DomNode::PSBlock(_))));
-        if is_mutable {
+        if is_mutable || arena.is_fragment() {
             return violations;
         }
 
@@ -79,7 +83,9 @@ impl Rule for NoBrokenFragmentLink {
                 continue;
             };
 
-            let Some(raw_fragment) = fragment_of(attr_value(href)) else {
+            // TS `MLAttr#value` is the value the DOM has: its character references are decoded
+            let href_value = dom_value(href).unwrap_or_else(|| attr_value(href).to_owned());
+            let Some(raw_fragment) = fragment_of(&href_value) else {
                 continue;
             };
             let decoded = decode_href(raw_fragment);

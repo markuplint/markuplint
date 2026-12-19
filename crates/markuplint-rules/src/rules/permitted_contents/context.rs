@@ -328,6 +328,13 @@ impl<'a> Ctx<'a> {
             .is_some_and(|list| matcher::matches(&list, self.arena, id, None, Some(self.spec), None))
     }
 
+    /// TS `MLElement#mayMatch`: the element matches the selector, or the markup does not decide it
+    /// ([`matcher::may_match`]).
+    pub fn element_may_match(&self, id: NodeId, selector: &str) -> bool {
+        self.selector(selector)
+            .is_some_and(|list| matcher::may_match(&list, self.arena, id, None, Some(self.spec), None))
+    }
+
     // ---------------------------------------------------------------------------------------
     // The element as `@markuplint/ml-core` sees it
     // ---------------------------------------------------------------------------------------
@@ -406,7 +413,8 @@ impl<'a> Ctx<'a> {
         if !self.is_element(child) || self.element(parent).is_some_and(|el| self.local_name(el) == "head") {
             return false;
         }
-        selectors.iter().any(|selector| self.element_matches(child, selector))
+        // An element that the framework may move (an attribute known only when it is rendered) is taken as moved
+        selectors.iter().any(|selector| self.element_may_match(child, selector))
     }
 
     /// TS `expandChildren`.

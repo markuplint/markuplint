@@ -15,4 +15,11 @@ pub trait AriaResolver {
 
     /// Empty string when the element has no accessible name.
     fn get_accessible_name(&self, arena: &DomArena, node_id: NodeId, version: ARIAVersion) -> String;
+
+    /// TS `SelectorElement#mayHaveAccessibleName`, asked when the name as written is empty: the name is not empty in
+    /// some branch of a conditional block, or the `aria-labelledby` may refer to an element that the markup does not
+    /// tell. `false` by default.
+    fn may_have_accessible_name(&self, _arena: &DomArena, _node_id: NodeId, _version: ARIAVersion) -> bool {
+        false
+    }
 }

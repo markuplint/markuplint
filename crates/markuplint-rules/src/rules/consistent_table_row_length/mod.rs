@@ -96,7 +96,7 @@ impl ConsistentTableRowLength {
             // The overshoot starts inside a spanned cell, so the `colspan` is the culprit.
             let (span_start, colspan) = cells.iter().rev().find_map(|&cell| {
                 let colspan = table_grid::attr_node(table_grid::element(arena, cell)?, "colspan")?;
-                js_parse_int(markuplint_dom::helpers::attr_value(colspan))
+                crate::helpers::parse_non_negative_integer(Some(markuplint_dom::helpers::attr_value(colspan)))
                     .is_some_and(|n| n > 1)
                     .then_some((cell, colspan))
             })?;
@@ -129,25 +129,4 @@ impl ConsistentTableRowLength {
 
 fn columns(count: usize) -> &'static str {
     if count == 1 { "column" } else { "columns" }
-}
-
-/// JS `Number.parseInt(value)` for the sign and leading digits it reads, `None` for `NaN`.
-///
-/// TS decides which cell's `colspan` overshot with `parseInt`, which, unlike the table model's
-/// span parsing, also skips non-ASCII leading whitespace and accepts a sign.
-fn js_parse_int(value: &str) -> Option<i64> {
-    let trimmed = value.trim_start();
-    let (negative, digits) = match trimmed.as_bytes().first() {
-        Some(b'-') => (true, &trimmed[1..]),
-        Some(b'+') => (false, &trimmed[1..]),
-        _ => (false, trimmed),
-    };
-    let end = digits.bytes().take_while(u8::is_ascii_digit).count();
-    if end == 0 {
-        return None;
-    }
-    let magnitude = digits[..end].bytes().fold(0_i64, |n, digit| {
-        n.saturating_mul(10).saturating_add(i64::from(digit - b'0'))
-    });
-    Some(if negative { -magnitude } else { magnitude })
 }

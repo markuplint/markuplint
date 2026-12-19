@@ -10,6 +10,7 @@
 //!   no-circular-aria-owns-007  → no_circular_aria_owns_007
 //!   no-circular-aria-owns-008  → no_circular_aria_owns_008
 //!   no-circular-aria-owns-009  → no_circular_aria_owns_009
+//!   no-circular-aria-owns-010  → no_circular_aria_owns_010 (the JSX component as a custom element in HTML)
 
 use crate::test_util::{brief, lint_brief};
 use crate::violation::Severity;
@@ -123,4 +124,30 @@ fn no_circular_aria_owns_009() {
             brief(Severity::Error, 1, 63, &cycle("o"), "o"),
         ]
     );
+}
+
+/// TS: `[no-circular-aria-owns-010]` a cycle may go through an element that a component renders. The TS spec uses
+/// the JSX parser (`<><div …></div><Item /></>`); this is the same with a custom element in HTML, so the column is two
+/// less.
+#[test]
+fn no_circular_aria_owns_010() {
+    const _ID: &str = "no-circular-aria-owns-010";
+    let violations = lint_brief(
+        RULE,
+        r#"<div id="a" aria-owns="b"></div><x-item></x-item>"#,
+        serde_json::json!({
+            "rules": { RULE: true },
+            "pretenders": [{
+                "selector": "x-item",
+                "as": {
+                    "element": "div",
+                    "contents": [{
+                        "element": "div",
+                        "attrs": [{ "name": "id", "value": "b" }, { "name": "aria-owns", "value": "a" }],
+                    }],
+                },
+            }],
+        }),
+    );
+    assert_eq!(violations, [brief(Severity::Error, 1, 24, &cycle("b"), "b")]);
 }

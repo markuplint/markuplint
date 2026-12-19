@@ -64,7 +64,7 @@ fn check(options: &serde_json::Value, html_attr: &MLASTHTMLAttr, ctx: &AttrCheck
         .unwrap_or(true);
     // A prop that the component may take for itself is not an attribute that the markup tells
     // (TS `MLAttr#mayBeConsumed`), unless the option asks to judge what a pretender is given
-    if allow_pretender_properties && ctx.el.attrs_may_be_consumed() {
+    if allow_pretender_properties && crate::helpers::attr_may_be_consumed(ctx.el, html_attr) {
         return None;
     }
     let name = helpers::attr_name(html_attr);

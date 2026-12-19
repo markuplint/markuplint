@@ -35,6 +35,7 @@
 //!   v6_no_disallowed_ancestor_001  — Rust-only: each element names its nearest forbidden ancestor
 //!   v6_no_disallowed_ancestor_002  — Rust-only: HTML inside `foreignObject` is checked too
 //!   v6_no_disallowed_ancestor_003  — Rust-only: a pretender is checked as the element it pretends to be
+//!   v6_no_disallowed_ancestor_004  — Rust-only: `swap_name_query` swaps `:aria(has name)` and `:aria(has no name)` as TS `swapNameQuery`
 
 use crate::test_util::{Brief, brief, lint_brief};
 use crate::violation::Severity;
@@ -462,4 +463,21 @@ fn no_disallowed_ancestor_030() {
         run("<address><template><address>text</address></template></address>"),
         []
     );
+}
+
+/// TS `swapNameQuery` (`no-disallowed-ancestor/index.ts`): `[no-disallowed-ancestor-038]` and
+/// `[no-disallowed-ancestor-039]` are JSX, which the parity spec covers; this checks the swap.
+#[test]
+fn v6_no_disallowed_ancestor_004() {
+    assert_eq!(super::swap_name_query("form:aria(has no name)"), "form:aria(has name)");
+    assert_eq!(
+        super::swap_name_query("form:aria(has name|1.2)"),
+        "form:aria(has no name|1.2)"
+    );
+    assert_eq!(
+        super::swap_name_query("form:ARIA( Has  No\tName)"),
+        "form:aria(has name)"
+    );
+    assert_eq!(super::swap_name_query("form:aria(has noname)"), "form:aria(has noname)");
+    assert_eq!(super::swap_name_query("div:not(.a)"), "div:not(.a)");
 }

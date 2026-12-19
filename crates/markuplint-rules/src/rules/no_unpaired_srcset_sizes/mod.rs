@@ -73,7 +73,7 @@ fn check_link(ctx: &CandidateContext<'_>, spec: &MLMLSpec) -> Option<Violation> 
     let condition = imagesrcset_spec
         .as_ref()
         .and_then(|attr_spec| attr_spec.condition.as_ref());
-    if attr_match_state(ctx.arena, ctx.node_id, spec, ctx.el, condition) == MatchState::Unmatched {
+    if attr_match_state(ctx.arena, ctx.node_id, spec, condition) == MatchState::Unmatched {
         return None;
     }
     let imagesrcset = attr_node(ctx.el, "imagesrcset")?;

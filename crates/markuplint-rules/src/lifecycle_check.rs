@@ -73,7 +73,7 @@ pub(crate) fn verify_attr_lifecycle(
             };
             // A prop that the component may take for itself is not an attribute that the markup
             // tells (TS `MLAttr#mayBeConsumed`)
-            if el.attrs_may_be_consumed() {
+            if crate::helpers::attr_may_be_consumed(el, html_attr) {
                 continue;
             }
             let Some(attr_spec) = find_attr_spec(&attr_specs, el, html_attr) else {

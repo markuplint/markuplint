@@ -58,14 +58,16 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
         .filter(|attr| NAMING_ATTRS.contains(&name_key(ctx.el, attr).as_str()))
         .collect();
     // Whether the element has no role to name is not known where the role is not known until it is rendered
-    if naming_attrs.is_empty() || is_role_unknown(ctx.el) || ctx.computed_role().is_some() {
+    if naming_attrs.is_empty() || is_role_unknown(ctx.spec, ctx.arena, ctx.node_id) || ctx.computed_role().is_some() {
         return;
     }
 
     let is_autonomous_custom_element =
         ctx.el.element_type == ElementType::WebComponent && find_attr(ctx.el, "is").is_none();
-    let has_explicit_role_attr =
-        is_autonomous_custom_element && role_attr(ctx.el).is_some_and(|attr| !get_clean_value(attr).trim().is_empty());
+    // The role attribute is a set of tokens split on ASCII white space (TS `hasText`): a value of U+00A0
+    // is a token, so an explicit role is set
+    let has_explicit_role_attr = is_autonomous_custom_element
+        && role_attr(ctx.el).is_some_and(|attr| !get_clean_value(attr).trim_ascii().is_empty());
     if has_explicit_role_attr {
         return;
     }

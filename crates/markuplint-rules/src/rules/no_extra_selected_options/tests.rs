@@ -152,10 +152,8 @@ fn v6_no_extra_selected_options_003() {
         }),
     );
     assert_eq!(pretended, []);
-    // dev (a4ce69199): `as` is not an attribute of the element it tells, so the rule, which
-    // skips a pretended element without `as` (TS `!el.hasAttr('as')`), skips this one too
     assert_eq!(
         run(r#"<x-select as="select"><option selected>a</option><option selected>b</option></x-select>"#),
-        []
+        [brief(Severity::Error, 1, 50, MESSAGE, "<option selected>")]
     );
 }

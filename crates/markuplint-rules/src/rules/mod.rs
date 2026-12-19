@@ -10,6 +10,7 @@ pub mod consistent_table_row_length;
 pub mod element_supports_aria_prop;
 pub mod form_attr_references_form;
 pub mod head_element_order;
+pub mod heading_levels_match_aria;
 pub mod input_list_references_datalist;
 pub mod itemprop_requires_itemscope;
 pub mod label_for_references_labelable;

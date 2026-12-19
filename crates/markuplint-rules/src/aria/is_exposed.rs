@@ -68,7 +68,7 @@ fn is_excluding(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId, version: ARI
 
     // 3. Elements with aria-hidden="true" (including ancestors)
     if composed_ancestors_inclusive(arena, spec, node_id)
-        .any(|cid| helpers::get_attr_value(arena, cid, "aria-hidden") == Some("true"))
+        .any(|cid| super::value::is_aria_true(helpers::get_attr_value(arena, cid, "aria-hidden")))
     {
         return true;
     }
@@ -98,7 +98,7 @@ fn is_excluding(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId, version: ARI
 
 /// WAI-ARIA inclusion rules (§6.4.2).
 fn is_including(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId, version: ARIAVersion) -> bool {
-    if helpers::get_attr_value(arena, node_id, "aria-hidden") == Some("true") {
+    if super::value::is_aria_true(helpers::get_attr_value(arena, node_id, "aria-hidden")) {
         return false;
     }
 
@@ -255,6 +255,8 @@ pub(crate) mod tests {
                         is_dynamic_value: None,
                         is_expression_value: None,
                         is_absent: None,
+                        not_deciding: None,
+                        value_decoded: None,
                         is_spread: None,
                         spread_overrides_written: None,
                         is_inner_html: None,

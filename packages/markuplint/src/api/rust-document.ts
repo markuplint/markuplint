@@ -74,6 +74,8 @@ type InspectedAccessibility = {
 			readonly name: string;
 			readonly value: string | null;
 			readonly required: boolean;
+			readonly satisfiedByElement?: true;
+			readonly from: 'default' | 'html-attr' | 'aria-attr';
 		}[];
 	};
 };
@@ -183,7 +185,15 @@ function toAccessibilityAt({ nodeName, aria }: InspectedAccessibility): Accessib
 			...(props
 				? {
 						props: Object.fromEntries(
-							props.map(prop => [prop.name, { value: prop.value, required: prop.required }]),
+							props.map(prop => [
+								prop.name,
+								{
+									value: prop.value,
+									required: prop.required,
+									...(prop.satisfiedByElement && { satisfiedByElement: prop.satisfiedByElement }),
+									from: prop.from,
+								},
+							]),
 						),
 					}
 				: {}),

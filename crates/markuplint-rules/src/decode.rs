@@ -5,7 +5,109 @@
 //! unpaired surrogate has no Rust `String`, which is why [`decode_entities`]
 //! returns an `Option`.
 
-use markuplint_html_parser::tokenizer::char_ref::lookup_named;
+use std::borrow::Cow;
+
+use markuplint_core::mlast::NamespaceURI;
+use markuplint_dom::arena::{DomArena, NodeId};
+use markuplint_dom::node::DomNode;
+use markuplint_html_parser::tokenizer::char_ref::{find_longest_match, lookup_named};
+
+/// The elements of the HTML namespace whose content the tokenizer reads without a character
+/// reference: the RAWTEXT state (`style`, `xmp`, `iframe`, `noembed`, `noframes`), the script data
+/// state (`script`) and the PLAINTEXT state (`plaintext`). `noscript` is RAWTEXT only where scripting
+/// is enabled, which markuplint does not assume, so its content is markup. The content of `title` and
+/// `textarea` is RCDATA, which decodes them. Port of `NO_CHARACTER_REFERENCE_ELEMENTS` of TS `MLText`.
+///
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#generic-raw-text-element-parsing-algorithm>
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#rawtext-state>
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#script-data-state>
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#plaintext-state>
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#rcdata-state>
+const NO_CHARACTER_REFERENCE_ELEMENTS: &[&str] =
+    &["script", "style", "xmp", "iframe", "noembed", "noframes", "plaintext"];
+
+const CDATA_OPEN: &str = "<![CDATA[";
+const CDATA_CLOSE: &str = "]]>";
+
+/// The characters of a text node, as the DOM has them (TS `MLText#data`): the character references
+/// of the source (`&#32;`, `&nbsp;`, `&lt;`) are decoded, as the tokenizer decodes them in the data
+/// and RCDATA states, except in the content of an element whose content the tokenizer reads without
+/// one (`script`, `style`, …). A language that reads its text otherwise (JSX, Markdown, Vue, Svelte)
+/// hands the characters over itself (`MLASTText#data`), and they are the data. `raw` stays the
+/// source text, which a rule that points at a position reads.
+///
+/// @see <https://dom.spec.whatwg.org/#dom-characterdata-data>
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#data-state>
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#character-reference-state>
+#[must_use]
+pub fn text_data(arena: &DomArena, id: NodeId) -> Cow<'_, str> {
+    if let Some(data) = arena.language_text_data(id) {
+        return Cow::Borrowed(data);
+    }
+    let Some(node) = arena.get(id) else {
+        return Cow::Borrowed("");
+    };
+    let raw = node.base().map_or("", |base| base.raw.as_str());
+    let parent = node
+        .parent_id()
+        .and_then(|parent| arena.get(parent))
+        .and_then(DomNode::as_element);
+    if let Some(parent) = parent {
+        if matches!(parent.namespace, NamespaceURI::XHTML) {
+            if NO_CHARACTER_REFERENCE_ELEMENTS
+                .iter()
+                .any(|name| parent.base.node_name.eq_ignore_ascii_case(name))
+            {
+                return Cow::Borrowed(raw);
+            }
+        } else if raw.contains(CDATA_OPEN) {
+            return Cow::Owned(read_foreign_text(raw));
+        }
+    }
+    decode_text(raw)
+}
+
+/// [`text_data`] with only ASCII white space in it (or nothing): inter-element whitespace when it is
+/// not empty. U+00A0 and the other non-ASCII white space are characters (TS `hasText`).
+///
+/// @see <https://infra.spec.whatwg.org/#ascii-whitespace>
+#[must_use]
+pub fn text_has_no_text(arena: &DomArena, id: NodeId) -> bool {
+    text_data(arena, id).trim_ascii().is_empty()
+}
+
+fn decode_text(raw: &str) -> Cow<'_, str> {
+    if raw.contains('&') {
+        decode_entities(raw).map_or(Cow::Borrowed(raw), Cow::Owned)
+    } else {
+        Cow::Borrowed(raw)
+    }
+}
+
+/// The characters of a text of foreign content that has CDATA sections: a section is its characters
+/// as written, without its delimiters, up to the end of the source when it is not closed; the text
+/// around the sections is decoded.
+///
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#cdata-section-state>
+fn read_foreign_text(raw: &str) -> String {
+    let mut data = String::new();
+    let mut rest = raw;
+    loop {
+        let Some(open) = rest.find(CDATA_OPEN) else {
+            data.push_str(&decode_text(rest));
+            break;
+        };
+        data.push_str(&decode_text(&rest[..open]));
+        let section = &rest[open + CDATA_OPEN.len()..];
+        let Some(close) = section.find(CDATA_CLOSE) else {
+            data.push_str(section);
+            break;
+        };
+        data.push_str(&section[..close]);
+        rest = &section[close + CDATA_CLOSE.len()..];
+    }
+    data
+}
 
 /// Named references with a semicolon that the `html5` body pattern of `html-entities`
 /// tries before anything else, in its order: each starts with the name of a legacy
@@ -257,6 +359,141 @@ pub fn decode_href(href: &str) -> String {
     String::from_utf8(decoded).unwrap_or_else(|_| href.to_owned())
 }
 
+/// An attribute value with its character references decoded, and where each character of it is
+/// written (TS `DecodedAttrValue` of `@markuplint/shared`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecodedAttrValue {
+    pub value: String,
+    /// The byte offset in the written value of each character of [`Self::value`] (that of the `&` for a
+    /// character of a reference), and the length of the written value after them.
+    pub offsets: Vec<usize>,
+}
+
+impl DecodedAttrValue {
+    /// The value as written, each character where it is.
+    #[must_use]
+    pub fn as_written(raw: &str) -> Self {
+        let mut offsets: Vec<usize> = raw.char_indices().map(|(i, _)| i).collect();
+        offsets.push(raw.len());
+        Self {
+            value: raw.to_owned(),
+            offsets,
+        }
+    }
+}
+
+/// TS `decodeAttrValue(raw, 'html')` of `@markuplint/shared`: the value as the tokenizer of HTML
+/// decodes an attribute value.
+///
+/// > If the character reference was consumed as part of an attribute (return state is either attribute
+/// > value (double-quoted) state, attribute value (single-quoted) state or attribute value (unquoted)
+/// > state), and the last character matched is not a U+003B SEMICOLON character (;), and the next input
+/// > character is either a U+003D EQUALS SIGN character (=) or an ASCII alphanumeric, then, for historical
+/// > reasons, flush code points consumed as a character reference and switch to the return state.
+///
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#named-character-reference-state>
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-end-state>
+#[must_use]
+pub fn decode_attr_value(raw: &str) -> DecodedAttrValue {
+    if !raw.contains('&') {
+        return DecodedAttrValue::as_written(raw);
+    }
+    let mut value = String::with_capacity(raw.len());
+    let mut offsets = Vec::with_capacity(raw.len() + 1);
+    let mut index = 0;
+    while index < raw.len() {
+        let rest = &raw[index..];
+        if rest.starts_with('&')
+            && let Some((chars, len)) = read_attr_reference(rest)
+        {
+            for ch in chars {
+                value.push(ch);
+                offsets.push(index);
+            }
+            index += len;
+            continue;
+        }
+        let ch = rest.chars().next().unwrap_or('\0');
+        value.push(ch);
+        offsets.push(index);
+        index += ch.len_utf8();
+    }
+    offsets.push(raw.len());
+    DecodedAttrValue { value, offsets }
+}
+
+/// The characters of the reference at the start of `rest` (which starts with `&`) and its length, as
+/// the tokenizer reads it in an attribute value, or `None` when it is kept as written.
+fn read_attr_reference(rest: &str) -> Option<(Vec<char>, usize)> {
+    if let Some(numeric) = rest.strip_prefix("&#") {
+        let (digits_start, radix) = match numeric.as_bytes().first() {
+            Some(b'x' | b'X') => (1, 16),
+            _ => (0, 10),
+        };
+        let digits = &numeric[digits_start..];
+        let digit_len = digits.bytes().take_while(|b| (*b as char).is_digit(radix)).count();
+        if digit_len == 0 {
+            return None;
+        }
+        let code = digits[..digit_len]
+            .chars()
+            .try_fold(0u32, |acc, ch| {
+                acc.checked_mul(radix)
+                    .map(|n| n.saturating_add(ch.to_digit(radix).unwrap_or(0)))
+            })
+            .unwrap_or(u32::MAX);
+        let mut len = 2 + digits_start + digit_len;
+        if rest[len..].starts_with(';') {
+            len += 1;
+        }
+        return Some((vec![numeric_reference_char(code)], len));
+    }
+    let (chars, len) = find_longest_match(rest)?;
+    if !rest[..len].ends_with(';') {
+        let next = rest[len..].chars().next();
+        if next.is_some_and(|ch| ch == '=' || ch.is_ascii_alphanumeric()) {
+            return None;
+        }
+    }
+    Some((chars.to_vec(), len))
+}
+
+/// The character of a numeric character reference (the numeric character reference end state).
+fn numeric_reference_char(code: u32) -> char {
+    match code {
+        0x00 => '\u{FFFD}',
+        c if c > 0x10_FFFF || (0xD800..=0xDFFF).contains(&c) => '\u{FFFD}',
+        0x80 => '\u{20AC}',
+        0x82 => '\u{201A}',
+        0x83 => '\u{0192}',
+        0x84 => '\u{201E}',
+        0x85 => '\u{2026}',
+        0x86 => '\u{2020}',
+        0x87 => '\u{2021}',
+        0x88 => '\u{02C6}',
+        0x89 => '\u{2030}',
+        0x8A => '\u{0160}',
+        0x8B => '\u{2039}',
+        0x8C => '\u{0152}',
+        0x8E => '\u{017D}',
+        0x91 => '\u{2018}',
+        0x92 => '\u{2019}',
+        0x93 => '\u{201C}',
+        0x94 => '\u{201D}',
+        0x95 => '\u{2022}',
+        0x96 => '\u{2013}',
+        0x97 => '\u{2014}',
+        0x98 => '\u{02DC}',
+        0x99 => '\u{2122}',
+        0x9A => '\u{0161}',
+        0x9B => '\u{203A}',
+        0x9C => '\u{0153}',
+        0x9E => '\u{017E}',
+        0x9F => '\u{0178}',
+        c => char::from_u32(c).unwrap_or('\u{FFFD}'),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -310,6 +547,29 @@ mod tests {
         for (input, expected) in cases {
             assert_eq!(decode_entities(input).as_deref(), *expected, "{input}");
         }
+    }
+
+    /// Expected values from `decodeAttrValue(raw, 'html')` of `@markuplint/shared`.
+    #[test]
+    fn v6_decode_attr_value_001() {
+        let cases: &[(&str, &str)] = &[
+            ("&#116;rue", "true"),
+            ("&#x74;rue", "true"),
+            ("&amp;", "&"),
+            ("&amp", "&"),
+            ("&ampx", "&ampx"),
+            ("&amp=", "&amp="),
+            ("&#;", "&#;"),
+            ("&#0;", "\u{FFFD}"),
+            ("&#128;", "\u{20AC}"),
+            ("a&nbsp;b", "a\u{A0}b"),
+            ("&notit;", "&notit;"),
+            ("&not x", "\u{AC} x"),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(decode_attr_value(input).value, *expected, "{input}");
+        }
+        assert_eq!(decode_attr_value("a&#98;c").offsets, vec![0, 1, 6, 7]);
     }
 
     /// Expected values from `decodeHref` of `@markuplint/shared`.

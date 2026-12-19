@@ -483,11 +483,15 @@ fn v6_valid_importmap_005() {
         pretended(serde_json::json!({ "element": "script", "inheritAttrs": true })),
         []
     );
-    // dev (a4ce69199): `as` is not an attribute of the element it tells, so the rule, which
-    // skips a pretended element without `as` (TS `!el.hasAttr('as')`), skips this one too
     assert_eq!(
         lint(r#"<x-script as="script" type="importmap"></x-script>"#, rule_only()),
-        []
+        [brief(
+            Severity::Error,
+            1,
+            1,
+            "Import map must contain a JSON object",
+            r#"<x-script as="script" type="importmap">"#
+        )]
     );
 }
 

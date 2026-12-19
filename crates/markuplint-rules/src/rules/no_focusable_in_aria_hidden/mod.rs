@@ -78,7 +78,7 @@ fn closest_aria_hidden(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> Op
     })
 }
 
-/// TS `el.getAttrNode('aria-hidden')?.value === 'true'`.
+/// TS `isAriaTrue(el.getAttrNode('aria-hidden')?.value)`.
 fn is_aria_hidden(el: &ElementData) -> bool {
-    find_attr(el, "aria-hidden").is_some_and(|attr| markuplint_dom::helpers::attr_value(attr) == "true")
+    crate::aria::value::is_aria_true(find_attr(el, "aria-hidden").map(markuplint_dom::helpers::attr_value))
 }

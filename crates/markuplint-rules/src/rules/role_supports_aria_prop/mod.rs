@@ -48,7 +48,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
         return;
     }
     // What the role supports is not known where the role is not known until it is rendered
-    if is_role_unknown(ctx.el) {
+    if is_role_unknown(ctx.spec, ctx.arena, ctx.node_id) {
         return;
     }
     let Some(role) = ctx.computed_role() else {

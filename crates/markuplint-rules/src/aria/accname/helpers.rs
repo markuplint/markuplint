@@ -31,8 +31,13 @@ pub fn is_native_embedded_control(el: &markuplint_dom::node::ElementData) -> boo
     }
 }
 
+/// TS `flattenText`: runs of ASCII white space become one space, and the ends are trimmed of it. Non-ASCII white
+/// space (U+00A0) is text and stays.
 pub fn flatten_text(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
+    text.split(crate::aria_check::is_ascii_whitespace)
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Collect name from content (Steps 2F/2C).
@@ -52,10 +57,11 @@ pub fn resolve_name_from_content(
         };
 
         match child {
-            DomNode::Text(text_data) => {
-                let text = &text_data.base.raw;
+            DomNode::Text(_) => {
+                // The characters as the DOM has them (`MLText#data`): `&#32;` is a space
+                let text = crate::decode::text_data(arena, child_id);
                 if !text.is_empty() {
-                    parts.push(text.clone());
+                    parts.push(text.into_owned());
                 }
             }
             DomNode::Element(_) => {
@@ -126,7 +132,7 @@ fn collect_transparent_text(
     let mut parts = Vec::new();
     for child_id in child_nodes(arena, node_id, resolver) {
         match arena.get(child_id) {
-            Some(DomNode::Text(t)) => parts.push(t.base.raw.clone()),
+            Some(DomNode::Text(_)) => parts.push(crate::decode::text_data(arena, child_id).into_owned()),
             Some(DomNode::Element(_)) => {
                 if is_svg_descriptive_element(arena, child_id) {
                     continue;
@@ -226,8 +232,12 @@ fn get_embedded_control_value(arena: &DomArena, node_id: NodeId, resolver: &dyn 
     };
     let tag = &el.base.node_name;
 
-    let role_attr =
-        dom::get_attr_value(arena, node_id, "role").and_then(|r| r.split_whitespace().next().map(String::from));
+    let role_attr = dom::get_attr_value(arena, node_id, "role").and_then(|r| {
+        r.to_ascii_lowercase()
+            .split(crate::aria_check::is_ascii_whitespace)
+            .find(|token| !token.is_empty())
+            .map(String::from)
+    });
 
     let effective_role = role_attr.as_deref().unwrap_or_else(|| match tag.as_str() {
         "input" => {
@@ -245,11 +255,13 @@ fn get_embedded_control_value(arena: &DomArena, node_id: NodeId, resolver: &dyn 
     match effective_role {
         "slider" | "spinbutton" => {
             if let Some(vt) = dom::get_attr_value(arena, node_id, "aria-valuetext")
-                && !vt.trim().is_empty()
+                && crate::aria::value::has_text(Some(vt))
             {
                 return vt.to_string();
             }
-            if let Some(vn) = dom::get_attr_value(arena, node_id, "aria-valuenow") {
+            if let Some(vn) = dom::get_attr_value(arena, node_id, "aria-valuenow")
+                && crate::aria::value::has_text(Some(vn))
+            {
                 return vn.to_string();
             }
             dom::get_attr_value(arena, node_id, "value").map_or_default(String::from)
@@ -299,7 +311,7 @@ fn text_content_of(arena: &DomArena, node_id: NodeId, children: &dyn Fn(NodeId) 
             continue;
         };
         match child {
-            DomNode::Text(t) => parts.push(t.base.raw.clone()),
+            DomNode::Text(_) => parts.push(crate::decode::text_data(arena, child_id).into_owned()),
             DomNode::Element(_) => {
                 let text = text_content_of(arena, child_id, children);
                 if !text.is_empty() {
@@ -322,7 +334,7 @@ fn get_selected_option_text(arena: &DomArena, node_id: NodeId, resolver: &dyn Ac
     if !selected.is_empty() {
         return selected
             .iter()
-            .map(|&&id| text_content(arena, id, resolver).trim().to_string())
+            .map(|&&id| crate::aria::value::trim_ascii_whitespace(&text_content(arena, id, resolver)).to_string())
             .collect::<Vec<_>>()
             .join(" ");
     }

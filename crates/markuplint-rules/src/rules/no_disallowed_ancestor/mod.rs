@@ -27,6 +27,10 @@ use markuplint_selector::ast::SelectorList;
 use markuplint_selector::matcher;
 use markuplint_types::spec::types::MLMLSpec;
 
+use markuplint_dom::helpers::get_html_attr_from_el;
+use markuplint_types::spec::aria::ARIAVersion;
+
+use crate::aria::accname;
 use crate::aria_resolver_impl::SpecAriaResolver;
 use crate::diagnostic;
 use crate::helpers::{ancestor_elements, content_model_field, is_html_template_element, is_rendered_away};
@@ -43,7 +47,107 @@ pub struct NoDisallowedAncestor;
 /// `forbiddenAncestors` every entry is a selector, so `#custom` there would be an id selector.
 enum PermittedAncestor {
     Custom,
-    Selector(Arc<SelectorList>),
+    Selector(Entry),
+}
+
+/// An entry that is a selector, with the selector read with `:aria(has name)` and
+/// `:aria(has no name)` swapped (see [`swap_name_query`]) when it asks for the name.
+struct Entry {
+    selector: Arc<SelectorList>,
+    swapped: Option<Arc<SelectorList>>,
+}
+
+impl Entry {
+    fn parse(origin: &str, source: &str) -> Option<Self> {
+        let selector = diagnostic::parse_selector(origin, source)?;
+        let swapped_source = swap_name_query(source);
+        let swapped = if swapped_source == source {
+            None
+        } else {
+            diagnostic::parse_selector(origin, &swapped_source)
+        };
+        Some(Self { selector, swapped })
+    }
+
+    /// The readings of the entry for an ancestor: as it is, and, when the name of the ancestor is
+    /// not known until it is rendered, swapped. An entry that does not ask for the name reads the
+    /// same in both.
+    fn readings(&self, name_unknown: bool) -> impl Iterator<Item = &SelectorList> {
+        std::iter::once(&*self.selector).chain(self.swapped.as_deref().filter(|_| name_unknown))
+    }
+}
+
+/// TS `swapNameQuery`: swaps `:aria(has name)` and `:aria(has no name)` of a selector, with or
+/// without a version (`:aria(has name|1.2)`). It swaps every such query of the selector at once,
+/// so it reads an entry that asks for the name once: that is what the entries of the content models
+/// are (`form:aria(has no name)`), and an entry that combines two queries is read as its opposite,
+/// not as each of the outcomes.
+fn swap_name_query(selector: &str) -> String {
+    use crate::aria_check::is_js_whitespace;
+    /// `rest` without a leading `word` in any ASCII case.
+    fn strip_word<'a>(rest: &'a str, word: &str) -> Option<&'a str> {
+        let head = rest.get(..word.len())?;
+        head.eq_ignore_ascii_case(word).then(|| &rest[word.len()..])
+    }
+    /// `rest` without one or more leading white space characters (JS `\s+`).
+    fn strip_space(rest: &str) -> Option<&str> {
+        let trimmed = rest.trim_start_matches(is_js_whitespace);
+        (trimmed.len() < rest.len()).then_some(trimmed)
+    }
+    /// The length of `:aria(\s*has\s+(no\s+)?name` at the start of `rest`, and whether it has `no`.
+    fn query(rest: &str) -> Option<(usize, bool)> {
+        let after = strip_word(rest, ":aria(")?.trim_start_matches(is_js_whitespace);
+        let after = strip_space(strip_word(after, "has")?)?;
+        let (after, no) = match strip_word(after, "no").and_then(strip_space) {
+            Some(after) => (after, true),
+            None => (after, false),
+        };
+        let after = strip_word(after, "name")?;
+        Some((rest.len() - after.len(), no))
+    }
+    let mut out = String::with_capacity(selector.len());
+    let mut rest = selector;
+    while let Some(index) = rest.find(':') {
+        out.push_str(&rest[..index]);
+        rest = &rest[index..];
+        if let Some((len, no)) = query(rest) {
+            out.push_str(if no { ":aria(has name" } else { ":aria(has no name" });
+            rest = &rest[len..];
+        } else {
+            out.push(':');
+            rest = &rest[1..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// TS `isNameUnknown`: whether the name of `ancestor` is not known until it is rendered. It is when
+///
+/// - the name is empty as written and may be in a branch of a conditional block or in an element
+///   that `aria-labelledby` refers to ([`accname::may_have_accessible_name`]), or
+/// - `aria-label` is dynamic and `aria-labelledby` is not there to name the element first, or
+///   `title` is dynamic and neither of them is: the computation reads the value that is there as a
+///   name, and it may be empty at runtime.
+fn is_name_unknown(spec: &MLMLSpec, arena: &DomArena, ancestor: NodeId) -> bool {
+    let Some(el) = arena.get(ancestor).and_then(DomNode::as_element) else {
+        return false;
+    };
+    let is_dynamic = |attr: &markuplint_core::mlast::MLASTHTMLAttr| attr.is_dynamic_value == Some(true);
+    let labelledby = get_html_attr_from_el(el, "aria-labelledby");
+    let label = get_html_attr_from_el(el, "aria-label");
+    if labelledby.is_none() && label.is_some_and(is_dynamic) {
+        return true;
+    }
+    if labelledby.is_none() && label.is_none() && get_html_attr_from_el(el, "title").is_some_and(is_dynamic) {
+        return true;
+    }
+    let version = ARIAVersion::RECOMMENDED;
+    accname::get_accname(spec, arena, ancestor, version)
+        .name
+        .trim_ascii()
+        .is_empty()
+        && accname::may_have_accessible_name(spec, arena, ancestor, version)
 }
 
 fn selectors(spec: &MLMLSpec, local_name: &str, key: &str) -> Option<Vec<serde_json::Value>> {
@@ -67,11 +171,11 @@ impl Rule for NoDisallowedAncestor {
                 continue;
             }
             let name = el.base.node_name.as_str();
-            let forbidden: Vec<Arc<SelectorList>> = selectors(spec, name, "forbiddenAncestors")
+            let forbidden: Vec<Entry> = selectors(spec, name, "forbiddenAncestors")
                 .unwrap_or_default()
                 .iter()
                 .filter_map(serde_json::Value::as_str)
-                .filter_map(|s| diagnostic::parse_selector("spec content model forbiddenAncestors", s))
+                .filter_map(|s| Entry::parse("spec content model forbiddenAncestors", s))
                 .collect();
             let permitted: Option<Vec<PermittedAncestor>> =
                 selectors(spec, name, "permittedAncestors").map(|entries| {
@@ -82,7 +186,7 @@ impl Rule for NoDisallowedAncestor {
                             if s == "#custom" {
                                 Some(PermittedAncestor::Custom)
                             } else {
-                                diagnostic::parse_selector("spec content model permittedAncestors", s)
+                                Entry::parse("spec content model permittedAncestors", s)
                                     .map(PermittedAncestor::Selector)
                             }
                         })
@@ -94,12 +198,26 @@ impl Rule for NoDisallowedAncestor {
             let matches = |sel: &SelectorList, ancestor: NodeId| {
                 matcher::matches(sel, arena, ancestor, None, Some(spec), Some(&resolver))
             };
+            // The name of an ancestor is computed only for an element whose entries ask for it
+            let asks_name = forbidden.iter().any(|entry| entry.swapped.is_some())
+                || permitted.as_ref().is_some_and(|entries| {
+                    entries
+                        .iter()
+                        .any(|entry| matches!(entry, PermittedAncestor::Selector(e) if e.swapped.is_some()))
+                });
+            // A forbidden ancestor is one under every reading of the name; a permitted one, under any
             let violates = |ancestor: NodeId| {
-                forbidden.iter().any(|sel| matches(sel, ancestor))
+                let name_unknown = asks_name && is_name_unknown(spec, arena, ancestor);
+                forbidden
+                    .iter()
+                    .any(|entry| entry.readings(name_unknown).all(|sel| matches(sel, ancestor)))
                     || permitted.as_ref().is_some_and(|entries| {
                         !entries.iter().any(|entry| match entry {
                             PermittedAncestor::Custom => matcher::is_custom_element_node(arena, ancestor),
-                            PermittedAncestor::Selector(sel) => matches(sel, ancestor),
+                            // An entry that the markup does not decide may permit the ancestor (TS `mayMatch`)
+                            PermittedAncestor::Selector(entry) => entry
+                                .readings(name_unknown)
+                                .any(|sel| matcher::may_match(sel, arena, ancestor, None, Some(spec), Some(&resolver))),
                         })
                     })
             };

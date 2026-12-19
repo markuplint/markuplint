@@ -322,7 +322,7 @@ impl Rule for NoUnsupportedBrowserFeatures {
                 };
                 // A prop that the component may take for itself is not an attribute that the markup
                 // tells (TS `MLAttr#mayBeConsumed`)
-                if el.attrs_may_be_consumed() {
+                if crate::helpers::attr_may_be_consumed(el, html_attr) {
                     continue;
                 }
                 if html_attr.is_directive == Some(true) {

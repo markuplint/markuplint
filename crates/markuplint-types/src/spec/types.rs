@@ -518,6 +518,10 @@ pub struct EquivalentHtmlAttr {
     pub html_attr_name: String,
     #[serde(default, rename = "isNotStrictEquivalent")]
     pub is_not_strict_equivalent: Option<bool>,
+    /// The state of the element that the attribute gives the property in (`"editable"`: the editable state of
+    /// `contenteditable`, which needs the ancestors of the element). `None`: the attribute gives it wherever it is.
+    #[serde(default)]
+    pub condition: Option<String>,
     /// `None` matches any value.
     pub value: Option<String>,
 }

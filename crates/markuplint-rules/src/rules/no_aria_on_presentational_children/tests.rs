@@ -7,6 +7,7 @@
 //!   no-aria-on-presentational-children-014..024  → no_aria_on_presentational_children_014..024
 //!   no-aria-on-presentational-children-026..032  → no_aria_on_presentational_children_026..032
 //!   no-aria-on-presentational-children-034..053  → no_aria_on_presentational_children_034..053
+//!   no-aria-on-presentational-children-057..059, 061 → no_aria_on_presentational_children_057..059, 061
 //!   no-aria-on-presentational-children-007, 008, 010, 011, 013, 025, 033, 054..056  — SKIP: they take the JSX parser or a pretender;
 //!     the parity run of the TS specs (`yarn test:rust-rules`) runs them against the Rust engine, as the Rust
 //!     tests parse HTML
@@ -697,6 +698,60 @@ fn no_aria_on_presentational_children_053() {
             serde_json::json!(true),
         ),
         &[],
+    );
+}
+
+/// TS: `[no-aria-on-presentational-children-057]` aria-label of U+00A0 only on a child of a button, which reads it, is not reported
+#[test]
+fn no_aria_on_presentational_children_057() {
+    const _ID: &str = "no-aria-on-presentational-children-057";
+    assert_attr_violations(
+        &run_rule(
+            "<button type=\"button\"><span aria-label=\"\u{00A0}\">x</span></button>",
+            serde_json::json!(true),
+        ),
+        &[],
+    );
+}
+
+/// TS: `[no-aria-on-presentational-children-058]` aria-valuenow beside an aria-valuetext of U+00A0 only on a range
+/// control in a button is reported as shadowed
+#[test]
+fn no_aria_on_presentational_children_058() {
+    const _ID: &str = "no-aria-on-presentational-children-058";
+    assert_attr_violations(
+        &run_rule(
+            "<button><span role=\"slider\" aria-valuetext=\"\u{00A0}\" aria-valuenow=\"5\">volume</span></button>",
+            serde_json::json!(true),
+        ),
+        &[(48, r#"aria-valuenow="5""#, "button")],
+    );
+}
+
+/// TS: `[no-aria-on-presentational-children-059]` aria-valuenow of U+00A0 only on a range control in a button, which
+/// reads it, is not reported
+#[test]
+fn no_aria_on_presentational_children_059() {
+    const _ID: &str = "no-aria-on-presentational-children-059";
+    assert_attr_violations(
+        &run_rule(
+            "<button><span role=\"slider\" aria-valuenow=\"\u{00A0}\">volume</span></button>",
+            serde_json::json!(true),
+        ),
+        &[],
+    );
+}
+
+/// TS: `[no-aria-on-presentational-children-061]` the fallback content of install is not exposed
+#[test]
+fn no_aria_on_presentational_children_061() {
+    const _ID: &str = "no-aria-on-presentational-children-061";
+    assert_attr_violations(
+        &run_rule(
+            r#"<install><span aria-label="x">Get</span></install>"#,
+            serde_json::json!(true),
+        ),
+        &[(16, r#"aria-label="x""#, "button")],
     );
 }
 

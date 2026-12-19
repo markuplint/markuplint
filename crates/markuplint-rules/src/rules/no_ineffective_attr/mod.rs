@@ -47,7 +47,7 @@ impl Rule for NoIneffectiveAttr {
                 };
                 // A prop that the component may take for itself is not an attribute that the markup
                 // tells (TS `MLAttr#mayBeConsumed`)
-                if el.attrs_may_be_consumed() {
+                if crate::helpers::attr_may_be_consumed(el, html_attr) {
                     continue;
                 }
                 // TS `attr.isAbsent`: an attribute that the framework does not output (`defer={false}`)
@@ -77,7 +77,7 @@ impl Rule for NoIneffectiveAttr {
                     // Read here first, so that a selector that cannot be read is reported as the
                     // ineffective condition it is
                     diagnostic::parse_selector("spec attribute ineffective condition", selector).is_some()
-                        && selector_match_state(arena, node_id, spec, el, selector) == MatchState::Matched
+                        && selector_match_state(arena, node_id, spec, selector) == MatchState::Matched
                 });
 
                 if is_ineffective {

@@ -8,7 +8,8 @@
 //! The ids are collected by tree ([`Trees`]): the content of a `template` element and a
 //! declarative shadow root are trees of their own, which an `itemref` does not reach out of, and
 //! the elements of every tree are checked. An `itemref` that is not known until it is rendered may
-//! reach any element of its tree, so that tree is not checked.
+//! reach any element of its tree, so that tree is not checked, and an ancestor that code may give
+//! `itemscope` (a spread attribute) may be the item.
 //!
 //! Unlike the reference rules, TS has no pretender guard here: the selectors match a
 //! pretended element with either identity (as TS `matches()` does), while the attribute
@@ -25,10 +26,9 @@ use markuplint_selector::ast::SelectorList;
 use markuplint_selector::{matcher, parser};
 use markuplint_types::spec::types::MLMLSpec;
 
-use crate::aria_check::is_js_whitespace;
 use crate::create_message::Kw;
 use crate::rule::{Rule, RuleConfigSet};
-use crate::tree_scope::{TreeRoot, Trees, dom_value, dom_value_of};
+use crate::tree_scope::{TreeRoot, Trees, attribute_may_be_set_by_code, dom_value, dom_value_of};
 use crate::violation::Violation;
 
 #[cfg(test)]
@@ -52,8 +52,10 @@ impl Rule for ItempropRequiresItemscope {
 
         let trees = Trees::new(arena, spec);
 
-        // The ids claimed by some `itemref`, by tree. TS splits on `/\s+/`, so a whitespace-only
-        // value yields no tokens.
+        // The ids claimed by some `itemref`, by tree. "The itemref attribute, if specified, must have a
+        // value that is an unordered set of unique space-separated tokens" (split on ASCII whitespace,
+        // TS `splitOnAsciiWhitespace`): an id that holds U+00A0 is one token, and a whitespace-only
+        // value yields none.
         let mut itemref_ids_of_tree: HashMap<TreeRoot, HashSet<String>> = HashMap::new();
         let mut trees_with_dynamic_itemref: HashSet<TreeRoot> = HashSet::new();
         for (host_id, host) in arena.elements() {
@@ -71,7 +73,7 @@ impl Rule for ItempropRequiresItemscope {
             let value = markuplint_dom::helpers::attr_value(itemref);
             itemref_ids.extend(
                 value
-                    .split(is_js_whitespace)
+                    .split(|c: char| c.is_ascii_whitespace())
                     .filter(|token| !token.is_empty())
                     .filter_map(|token| dom_value_of(itemref, token)),
             );
@@ -86,11 +88,17 @@ impl Rule for ItempropRequiresItemscope {
             if rule_config.disabled {
                 continue;
             }
-            // TS `el.closest('[itemscope]')`: the element itself, then its ancestors in its tree.
-            let has_scope = matches_sel(&itemscope, node_id)
-                || trees
-                    .tree_ancestor_elements(node_id)
-                    .any(|ancestor| matches_sel(&itemscope, ancestor));
+            // TS `closestMayMatch(el, '[itemscope]')`: the element itself, then its ancestors in its
+            // tree, that has `itemscope` or that code may give it (a spread attribute), as the markup
+            // does not tell that there is no item.
+            let may_have_scope = |id: NodeId| {
+                matches_sel(&itemscope, id)
+                    || arena
+                        .get(id)
+                        .and_then(markuplint_dom::node::DomNode::as_element)
+                        .is_some_and(|el| attribute_may_be_set_by_code(el, "itemscope"))
+            };
+            let has_scope = may_have_scope(node_id) || trees.tree_ancestor_elements(node_id).any(may_have_scope);
             if has_scope {
                 continue;
             }

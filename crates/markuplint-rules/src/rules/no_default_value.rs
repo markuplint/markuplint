@@ -101,16 +101,15 @@ impl Rule for NoDefaultValue {
                 continue;
             };
 
-            // A prop that the component may take for itself is not an attribute that the markup
-            // tells (TS `MLAttr#mayBeConsumed`)
-            if el.attrs_may_be_consumed() {
-                continue;
-            }
-
             for attr in &el.attributes {
                 let MLASTAttr::HTMLAttr(html_attr) = attr else {
                     continue;
                 };
+                // A prop that the component may take for itself is not an attribute that the markup
+                // tells (TS `MLAttr#mayBeConsumed`)
+                if crate::helpers::attr_may_be_consumed(el, html_attr) {
+                    continue;
+                }
                 // The value of an attribute that is not known, or that is not output, is not the
                 // default value
                 if html_attr.is_dynamic_value == Some(true) || markuplint_dom::helpers::is_absent(html_attr) {
@@ -128,7 +127,7 @@ impl Rule for NoDefaultValue {
                 // Where the condition of the attribute does not hold it has no meaning, so there is
                 // no default to be the same as (`no-disallowed-attr` reports it). A condition that
                 // the markup does not decide counts as holding.
-                if attr_match_state(arena, node_id, spec, el, attr_spec.condition.as_ref()) == MatchState::Unmatched {
+                if attr_match_state(arena, node_id, spec, attr_spec.condition.as_ref()) == MatchState::Unmatched {
                     continue;
                 }
 
@@ -143,7 +142,7 @@ impl Rule for NoDefaultValue {
                 };
                 if ineffective
                     .iter()
-                    .any(|selector| selector_match_state(arena, node_id, spec, el, selector) == MatchState::Matched)
+                    .any(|selector| selector_match_state(arena, node_id, spec, selector) == MatchState::Matched)
                 {
                     continue;
                 }

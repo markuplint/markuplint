@@ -13,7 +13,7 @@ use crate::tokenizer::Tokenizer;
 use crate::tokenizer::state::State as TokenizerState;
 use crate::tokenizer::token::{RawAttribute, Token};
 use crate::tree::Arena;
-use crate::tree::node::{Attribute, Namespace, NodeId, NodeKind};
+use crate::tree::node::{Attribute, Namespace, NodeId};
 use active_formatting::{ActiveFormattingElements, FormatEntry};
 use insertion_mode::InsertionMode;
 
@@ -61,6 +61,9 @@ pub struct TreeBuilder<'a> {
     fragment_context: Option<String>,
     /// Tracked `<selectedcontent>` element for customizable `<select>`.
     selectedcontent_element: Option<NodeId>,
+    /// The `body` and `html` elements whose end the tree construction has already met: see
+    /// [`Self::end_body_or_html`].
+    ended: Vec<NodeId>,
 }
 
 impl<'a> TreeBuilder<'a> {
@@ -93,6 +96,7 @@ impl<'a> TreeBuilder<'a> {
             quirks_mode: false,
             fragment_context: None,
             selectedcontent_element: None,
+            ended: Vec::new(),
         };
         if is_fragment {
             let ctx = context.unwrap_or("body");
@@ -646,26 +650,6 @@ impl<'a> TreeBuilder<'a> {
 
     pub(super) fn close_p_element(&mut self) {
         self.generate_implied_end_tags(Some("p"));
-        // WHATWG: If the current node is not a p element, this is a parse error.
-        // TS parser fails with "Broke mapping nodes" in this case, so we track it
-        // to match TS behavior of returning only parse-error for such documents.
-        if let Some(current_id) = self.current_node() {
-            if !self.arena.get(current_id).is_html_element("p") {
-                let node = self.arena.get(current_id);
-                let tag_name = match &node.kind {
-                    NodeKind::Element { tag_name, .. } => tag_name.clone(),
-                    _ => String::new(),
-                };
-                self.arena.parse_errors.push((
-                    tag_name.clone(),
-                    format!(
-                        "The {} is invalid element ({}:{}): Broke mapping nodes.",
-                        tag_name, node.span.start.line, node.span.start.col
-                    ),
-                    node.span,
-                ));
-            }
-        }
         self.pop_until("p");
     }
 
@@ -741,6 +725,48 @@ impl<'a> TreeBuilder<'a> {
             }
         }
         false
+    }
+
+    /// Records the end of the `body` or `html` element (`tag_name`) of the stack at the end tag `span`,
+    /// once: the first end is final, and a later end tag for it is orphaned. These two are never popped,
+    /// so the tree construction meets their end at every `</body>` it processes while `body` is in scope
+    /// and at every `</html>` in the after body insertion mode. The first `</body>` (or a `</html>` before
+    /// it, which ends `body` without an end tag of its own: `with_tag` is `false`) is what closes `body`:
+    ///
+    /// > Switch the insertion mode to "after body".
+    ///
+    /// A later end tag that comes right after it reaches the after body (or after after body) insertion
+    /// mode, where it is a parse error and is processed again in the in body insertion mode:
+    ///
+    /// > Parse error. Switch the insertion mode to "in body" and reprocess the token.
+    ///
+    /// It then closes nothing, and is an orphaned end tag. When content comes between the two end tags
+    /// (`</body>y</body>`), the parse error is the content, which takes the parser back to the in body
+    /// insertion mode, and the later `</body>` closes `body` again without a parse error of its own. An
+    /// element is paired with one end tag, so the first is kept: the content is after the end tag, and
+    /// the later end tag is orphaned (TS `ImplicitEndTagParser` of `@markuplint/html-parser`).
+    ///
+    /// @see <https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody>
+    /// @see <https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-afterbody>
+    /// @see <https://html.spec.whatwg.org/multipage/parsing.html#the-after-after-body-insertion-mode>
+    fn end_body_or_html(&mut self, tag_name: &str, span: Span, with_tag: bool) {
+        let Some(&id) = self
+            .open_elements
+            .iter_top_to_bottom()
+            .find(|id| self.arena.get(**id).is_html_element(tag_name))
+        else {
+            return;
+        };
+        if self.ended.contains(&id) {
+            if with_tag {
+                self.arena.orphaned_end_tags.push((tag_name.to_owned(), span));
+            }
+            return;
+        }
+        self.ended.push(id);
+        if with_tag {
+            self.arena.get_mut(id).end_tag_span = Some(span);
+        }
     }
 
     pub(super) fn set_end_tag_span(&mut self, tag_name: &str, span: Span) {
@@ -1655,14 +1681,15 @@ impl<'a> TreeBuilder<'a> {
                 if !self.has_element_in_scope("body") {
                     return;
                 }
-                self.set_end_tag_span("body", span);
+                self.end_body_or_html("body", span, true);
                 self.mode = InsertionMode::AfterBody;
             }
             "html" => {
                 if !self.has_element_in_scope("body") {
                     return;
                 }
-                self.set_end_tag_span("html", span);
+                // `</html>` ends `body` when `body` has not ended, without being its end tag
+                self.end_body_or_html("body", span, false);
                 self.mode = InsertionMode::AfterBody;
                 self.process_token(Token::EndTag {
                     tag_name: "html".to_owned(),
@@ -2249,7 +2276,7 @@ impl<'a> TreeBuilder<'a> {
                 self.process_in_body(token);
             }
             Token::EndTag { tag_name, span, .. } if tag_name == "html" => {
-                self.set_end_tag_span("html", *span);
+                self.end_body_or_html("html", *span, true);
                 self.mode = InsertionMode::AfterAfterBody;
             }
             _ => {

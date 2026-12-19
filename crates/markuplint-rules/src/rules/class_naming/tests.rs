@@ -16,6 +16,7 @@
 //!   class-naming-014 → class_naming_014
 //!   class-naming-016 → class_naming_016
 //!   class-naming-015 → class_naming_015
+//!   class-naming-018 → class_naming_018
 //!   class-naming-008    — SKIP: dynamic value (JSX parser)
 //!   class-naming-011   — SKIP: Pug parser
 //!   v6_class_naming_001       — Rust-only: an empty-string pattern is a no-op
@@ -652,7 +653,21 @@ fn v6_class_naming_005() {
     assert_eq!(count("yes", "/^(?!no)/"), 0);
     assert_eq!(count("no", "/^(?!no)/"), 1);
     assert_eq!(count("aa", r"/^(a)\1$/"), 0);
-    // U+FEFF is JS white space, U+0085 is not
-    assert_eq!(count("a\u{FEFF}b", "/^[ab]$/"), 0);
+    // A class name is split on ASCII white space only: U+FEFF and U+0085 are characters of it
+    assert_eq!(count("a\u{FEFF}b", "/^[ab]$/"), 1);
     assert_eq!(count("a\u{85}b", "/^[ab]$/"), 1);
+}
+
+/// TS: `[class-naming-018]` a class name that holds U+00A0 is one class name
+#[test]
+fn class_naming_018() {
+    const _ID: &str = "class-naming-018";
+    assert_eq!(
+        crate::test_util::lint_brief(
+            "class-naming",
+            "<div class=\"a\u{a0}b\"></div>",
+            serde_json::json!({ "rules": { "class-naming": { "value": "a\u{a0}b" } } }),
+        ),
+        []
+    );
 }

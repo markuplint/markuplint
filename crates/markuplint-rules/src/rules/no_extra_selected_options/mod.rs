@@ -37,7 +37,7 @@ impl Rule for NoExtraSelectedOptions {
                 continue;
             }
             // A select a pretender makes has unknown descendants until `as` pins what it is.
-            if el.pretended().is_some() && get_attr_value_from_el(el, "as").is_none() {
+            if crate::helpers::is_pretender_without_as_attr(el) {
                 continue;
             }
             if get_attr_value_from_el(el, "multiple").is_some() {

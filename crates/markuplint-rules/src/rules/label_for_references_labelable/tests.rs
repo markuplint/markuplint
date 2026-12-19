@@ -22,6 +22,10 @@
 //!   label-for-references-labelable-019  — SKIPPED: needs the Vue parser (`:for` binding)
 //!   label-for-references-labelable-020  — SKIPPED: needs the JSX parser (unresolved `<Label>` pretender);
 //!                                                 the HTML equivalent is v6_label_for_references_labelable_001
+//!   label-for-references-labelable-027  → label_for_references_labelable_027
+//!   label-for-references-labelable-028  → label_for_references_labelable_028
+//!   label-for-references-labelable-029  → label_for_references_labelable_029
+//!   label-for-references-labelable-030  → label_for_references_labelable_030
 //!   v6_label_for_references_labelable_001  — Rust-only: a label pretended by a pretender is skipped, one with the `as` attribute is checked
 //!   v6_label_for_references_labelable_002  — Rust-only: the target is classified by what it pretends to be
 //!   v6_label_for_references_labelable_003  — Rust-only: the attribute node is looked up by its source name (`FOR` is not `for`)
@@ -212,9 +216,10 @@ fn v6_label_for_references_labelable_001() {
         ),
         []
     );
-    // dev (a4ce69199): `as` is not an attribute of the element it tells, so the rule, which
-    // skips a pretended element without `as` (TS `!el.hasAttr('as')`), skips this one too
-    assert_eq!(run(r#"<x-label as="label" for="t"></x-label><div id="t"></div>"#), []);
+    assert_eq!(
+        run(r#"<x-label as="label" for="t"></x-label><div id="t"></div>"#),
+        [brief(Severity::Error, 1, 26, MESSAGE, "t")]
+    );
 }
 
 /// The target is classified by what it pretends to be, its attributes included.
@@ -263,4 +268,64 @@ fn v6_label_for_references_labelable_004() {
 #[test]
 fn v6_label_for_references_labelable_005() {
     assert_eq!(run(r#"<label for=""></label><div id=""></div>"#), []);
+}
+
+/// TS: `[label-for-references-labelable-027]` a reference to a host whose open or closed shadow root has a reference
+/// target is forwarded: not reported
+#[test]
+fn label_for_references_labelable_027() {
+    const _ID: &str = "label-for-references-labelable-027";
+    for mode in ["open", "closed"] {
+        assert_eq!(
+            run(&format!(
+                r#"<label for="n">a</label><x-a id="n"><template shadowrootmode="{mode}" shadowrootreferencetarget="i"><input id="i"></template></x-a>"#
+            )),
+            []
+        );
+    }
+}
+
+/// TS: `[label-for-references-labelable-028]` a reference to a host whose shadow root has no reference target is
+/// still checked
+#[test]
+fn label_for_references_labelable_028() {
+    const _ID: &str = "label-for-references-labelable-028";
+    assert_eq!(
+        run(r#"<label for="n">a</label><x-a id="n"><template shadowrootmode="open"><input id="i"></template></x-a>"#),
+        [brief(Severity::Error, 1, 13, MESSAGE, "n")]
+    );
+}
+
+/// TS: `[label-for-references-labelable-029]` a reference to a host is not forwarded when its reference target is
+/// empty or its template attaches no shadow root
+#[test]
+fn label_for_references_labelable_029() {
+    const _ID: &str = "label-for-references-labelable-029";
+    for html in [
+        r#"<label for="n">a</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget=""><input id="i"></template></x-a>"#,
+        r#"<label for="n">a</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget><input id="i"></template></x-a>"#,
+        r#"<label for="n">a</label><x-a id="n"><template shadowrootreferencetarget="i"><input id="i"></template></x-a>"#,
+    ] {
+        assert_eq!(run(html), [brief(Severity::Error, 1, 13, MESSAGE, "n")], "{html}");
+    }
+}
+
+/// TS: `[label-for-references-labelable-030]` a reference to a host is judged by the element that the reference
+/// target names
+#[test]
+fn label_for_references_labelable_030() {
+    const _ID: &str = "label-for-references-labelable-030";
+    assert_eq!(
+        run(
+            r#"<label for="n">a</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="d"><div id="d"></div></template></x-a>"#
+        ),
+        [brief(Severity::Error, 1, 13, MESSAGE, "n")]
+    );
+    // A chain of reference targets ends at the labelable element
+    assert_eq!(
+        run(
+            r#"<label for="n">a</label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="m"><x-b id="m"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i"></template></x-b></template></x-a>"#
+        ),
+        []
+    );
 }

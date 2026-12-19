@@ -11,12 +11,7 @@ pub struct Arena {
     nodes: Vec<TreeNode>,
     /// End tags with no matching start tag in the open elements stack.
     pub orphaned_end_tags: Vec<(String, Span)>,
-    /// WHATWG tree construction parse errors (tag name, message, span).
-    /// These correspond to cases where the TS parser fails with "Broke mapping nodes"
-    /// (e.g., unclosed formatting elements causing tree rearrangement).
-    pub parse_errors: Vec<(String, String, Span)>,
-    /// Non-fatal parse errors the tokenizer recorded, in source order. Unlike
-    /// `parse_errors` these do not abort linting; rules read them.
+    /// Non-fatal parse errors the tokenizer recorded, in source order; rules read them.
     pub tokenizer_errors: Vec<TokenizerError>,
 }
 
@@ -39,7 +34,6 @@ impl Arena {
         Self {
             nodes: vec![doc],
             orphaned_end_tags: Vec::new(),
-            parse_errors: Vec::new(),
             tokenizer_errors: Vec::new(),
         }
     }

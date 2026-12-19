@@ -239,7 +239,11 @@ fn convert_text_node(t: &mlast::MLASTText, arena: &mut DomArena) -> NodeId {
         base: make_base(id, &t.uuid, &t.raw, t.offset, t.line, t.col, &t.node_name, t.depth),
         is_bogus: false,
     });
-    arena.push(node)
+    let id = arena.push(node);
+    if let Some(data) = &t.data {
+        arena.text_data.insert(id, data.clone());
+    }
+    id
 }
 
 fn convert_comment_node(c: &mlast::MLASTComment, arena: &mut DomArena) -> NodeId {

@@ -89,8 +89,8 @@ fn v6_pretending_001() {
     let (arena, id) = pretended(r#"<x-div as="span"></x-div>"#, json!([]));
     assert!(matches(&arena, id, "span"));
     assert!(matches(&arena, id, "x-div"));
-    // The `as` attribute pretender inherits the attributes, but not `as`, which makes the element
-    // and is never an attribute of it (dev a4ce69199)
+    // The `as` attribute pretender inherits the attributes, but `as` itself, which makes the
+    // element, is not one of them.
     assert!(attr(el(&arena, id), "as").is_none());
 }
 
@@ -1075,8 +1075,7 @@ fn v6_pretending_without_as_001() {
     ] {
         let (arena, id) = pretended(r#"<x-btn as="button"></x-btn>"#, pretenders);
         assert_eq!(el(&arena, id).base.node_name, "button");
-        // The attributes are inherited, as an `as` attribute pretender does, but not `as`, which
-        // makes the element and is never an attribute of it (dev a4ce69199)
+        // The attributes are inherited, as an `as` attribute pretender does, but not `as` itself
         assert!(attr(el(&arena, id), "as").is_none());
     }
     let (arena, id) = pretended(

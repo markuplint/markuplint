@@ -3,19 +3,25 @@
 //! Test ID mapping (TS → Rust):
 //!   no-invalid-aria-prop-value-001    → no_invalid_aria_prop_value_001
 //!   no-invalid-aria-prop-value-002  → no_invalid_aria_prop_value_002
+//!   no-invalid-aria-prop-value-022  → no_invalid_aria_prop_value_022
+//!   no-invalid-aria-prop-value-024  → no_invalid_aria_prop_value_024
+//!   no-invalid-aria-prop-value-026  → no_invalid_aria_prop_value_026
+//!   no-invalid-aria-prop-value-027  → no_invalid_aria_prop_value_027
+//!   no-invalid-aria-prop-value-028  → no_invalid_aria_prop_value_028
+//!   no-invalid-aria-prop-value-029  → no_invalid_aria_prop_value_029
 //!   v6_no_invalid_aria_prop_value_001  — Rust-only: token with the allowed values in the message
 //!   v6_no_invalid_aria_prop_value_002  — Rust-only: token list
-//!   v6_no_invalid_aria_prop_value_003  — Rust-only: empty values
+//!   v6_no_invalid_aria_prop_value_003  — Rust-only: an empty value of a property that is not required
 //!   v6_no_invalid_aria_prop_value_004  — Rust-only: `conditionalValue` by the computed role
 //!   v6_no_invalid_aria_prop_value_005  — Rust-only: a property name in upper case is the property; unknown properties; positions over lines
 //!   v6_no_invalid_aria_prop_value_006  — Rust-only: dynamic value is skipped (the HTML parser has none, so the check function is called directly)
 //!   v6_no_invalid_aria_prop_value_007  — Rust-only: `version` option, `rules: false`
 //!   v6_no_invalid_aria_prop_value_008  — Rust-only: integer and number values through the pipeline
-//!   v6_no_invalid_aria_prop_value_009  — Rust-only: character references are not decoded before the check
+//!   v6_no_invalid_aria_prop_value_009  — Rust-only: character references are decoded before the check
 //!   v6_no_invalid_aria_prop_value_010  — Rust-only: valid token, true/false and integer values
 //!   v6_check_aria_value_*  — Rust-only: unit tests of `check_aria_value`; expectations are the results of the TS
 //!                            `checkAriaValue` for the same inputs
-//!   v6_no_invalid_aria_prop_value_011  — Rust-only: an empty value is invalid with the `booleanish` setting of the document (JSX parser) too
+//!   v6_no_invalid_aria_prop_value_011  — Rust-only: an empty value is the absent attribute with the `booleanish` setting of the document (JSX parser) too
 //!   v6_no_invalid_aria_prop_value_012  — Rust-only: where the role is not known, a value is valid if the base type or any role-specific type allows it
 
 use super::*;
@@ -139,24 +145,12 @@ fn v6_no_invalid_aria_prop_value_002() {
     );
 }
 
+/// An empty value is the absent attribute (TS `isValidAriaValue`), which these properties may be.
 #[test]
 fn v6_no_invalid_aria_prop_value_003() {
     assert_eq!(
         run(r#"<div aria-live="" aria-relevant=""></div>"#, serde_json::json!(true)),
-        vec![
-            violation(
-                1,
-                6,
-                "The \"\" is disallowed on the \"aria-live\" ARIA property. Allowed values are: \"assertive\", \"off\", \"polite\"",
-                "aria-live=\"\""
-            ),
-            violation(
-                1,
-                19,
-                "The \"\" is disallowed on the \"aria-relevant\" ARIA property. Allowed values are: \"additions\", \"additions text\", \"all\", \"removals\", \"text\"",
-                "aria-relevant=\"\""
-            ),
-        ]
+        vec![]
     );
 }
 
@@ -270,12 +264,6 @@ fn v6_no_invalid_aria_prop_value_008() {
             ),
             violation(
                 1,
-                44,
-                "The \"0.0000001\" is disallowed on the \"aria-valuemin\" ARIA property",
-                "aria-valuemin=\"0.0000001\""
-            ),
-            violation(
-                1,
                 70,
                 "The \"+Infinity\" is disallowed on the \"aria-valuemax\" ARIA property",
                 "aria-valuemax=\"+Infinity\""
@@ -284,8 +272,8 @@ fn v6_no_invalid_aria_prop_value_008() {
     );
 }
 
-/// TS checks the value as written: a character reference is not decoded first, so `&#49;` is
-/// not the integer 1 and `&#111;ff` is not the token `off`.
+/// The value is the one the DOM has: a character reference is the character it names, so `&#49;` is the
+/// integer 1 and `&#111;ff` the token `off` (TS `[no-invalid-aria-prop-value-026]`).
 #[test]
 fn v6_no_invalid_aria_prop_value_009() {
     assert_eq!(
@@ -293,20 +281,19 @@ fn v6_no_invalid_aria_prop_value_009() {
             r#"<div role="heading" aria-level="&#49;"></div>"#,
             serde_json::json!(true)
         ),
-        vec![violation(
-            1,
-            21,
-            "The \"&#49;\" is disallowed on the \"aria-level\" ARIA property",
-            "aria-level=\"&#49;\""
-        )]
+        vec![]
     );
     assert_eq!(
         run(r#"<div aria-live="&#111;ff"></div>"#, serde_json::json!(true)),
+        vec![]
+    );
+    assert_eq!(
+        run(r#"<div aria-live="&#111;f"></div>"#, serde_json::json!(true)),
         vec![violation(
             1,
             6,
-            "The \"&#111;ff\" is disallowed on the \"aria-live\" ARIA property. Allowed values are: \"assertive\", \"off\", \"polite\"",
-            "aria-live=\"&#111;ff\""
+            "The \"of\" is disallowed on the \"aria-live\" ARIA property. Allowed values are: \"assertive\", \"off\", \"polite\"",
+            "aria-live=\"&#111;f\""
         )]
     );
 }
@@ -329,7 +316,7 @@ fn v6_check_aria_value_token() {
             &enums,
             &["list", "invalid", "", " list", "List"]
         ),
-        vec!["list"]
+        vec!["list", "List"]
     );
     assert_eq!(
         valid_values(&ARIAAttributeValue::Token, &["", "a"], &["", "a", " a"]),
@@ -358,16 +345,17 @@ fn v6_check_aria_value_token_list() {
         ),
         vec![
             "ascending descending",
+            " ascending",
+            "ascending ",
             "ascending  descending",
             "ascending\tdescending",
-            "ascending\u{a0}descending",
             "other",
         ]
     );
-    // A leading or trailing run of whitespace yields an empty token, valid only when the enum has one.
+    // A list is split on ASCII white space, and has at least one token.
     assert_eq!(
         valid_values(&ARIAAttributeValue::TokenList, &["", "a"], &["", "a", "a "]),
-        vec!["", "a", "a "]
+        vec!["a", "a "]
     );
 }
 
@@ -376,15 +364,15 @@ fn v6_check_aria_value_booleans() {
     let candidates = ["true", "false", "mixed", "undefined", "", "TRUE", " true", "yes"];
     assert_eq!(
         valid_values(&ARIAAttributeValue::TrueFalse, &[], &candidates),
-        vec!["true", "false"]
+        vec!["true", "false", "TRUE"]
     );
     assert_eq!(
         valid_values(&ARIAAttributeValue::Tristate, &[], &candidates),
-        vec!["true", "false", "mixed", "undefined"]
+        vec!["true", "false", "mixed", "undefined", "TRUE"]
     );
     assert_eq!(
         valid_values(&ARIAAttributeValue::TrueFalseUndefined, &[], &candidates),
-        vec!["true", "false", "undefined"]
+        vec!["true", "false", "undefined", "TRUE"]
     );
 }
 
@@ -419,11 +407,17 @@ fn v6_check_aria_value_integer() {
         vec![
             "42",
             "-1",
+            " 1",
+            "1 ",
+            "-0",
             "0",
-            "NaN",
             "9007199254740992",
+            "9007199254740993",
             "100000000000000000000",
-            "123456789012345680000"
+            "123456789012345680000",
+            "1234567890123456789012",
+            "00",
+            "\n1",
         ]
     );
 }
@@ -476,20 +470,31 @@ fn v6_check_aria_value_number() {
             "42",
             "-1",
             "3.5",
+            " 1",
+            "1 ",
+            "-0",
             "0",
+            "1e3",
             "1e-7",
+            "1e21",
             "1e+21",
+            "1.0",
+            ".5",
             "0.5",
             "-0.5",
-            "NaN",
-            "Infinity",
-            "-Infinity",
             "9007199254740992",
+            "9007199254740993",
             "100000000000000000000",
             "123456789012345680000",
+            "1234567890123456789012",
             "0.000001",
+            "0.0000001",
+            "00",
             "0.1",
             "0.30000000000000004",
+            "1e100",
+            "12e-1",
+            "\n1",
         ]
     );
 }
@@ -497,7 +502,9 @@ fn v6_check_aria_value_number() {
 #[test]
 fn v6_check_aria_value_free_form_types() {
     assert!(check_aria_value(&ARIAAttributeValue::StringValue, "anything", &[]));
-    assert!(check_aria_value(&ARIAAttributeValue::IdReference, "", &[]));
+    assert!(check_aria_value(&ARIAAttributeValue::IdReference, "a", &[]));
+    assert!(!check_aria_value(&ARIAAttributeValue::IdReference, "", &[]));
+    assert!(!check_aria_value(&ARIAAttributeValue::IdReference, "a b", &[]));
     assert!(check_aria_value(&ARIAAttributeValue::IdReferenceList, "a b", &[]));
     assert!(check_aria_value(&ARIAAttributeValue::Uri, "x", &[]));
 }
@@ -513,9 +520,10 @@ fn v6_no_invalid_aria_prop_value_010() {
     }
 }
 
-/// An empty value is invalid with `booleanish` too (the JSX parser): the shorthand
-/// `<Component aria-hidden />` is `true`, which the TS side renders into `potentialValue`, and a
-/// value written empty is the empty string. Expected values from the TS `checkAriaValue`.
+/// An empty value is the absent attribute whatever the `booleanish` setting of the document (the JSX parser):
+/// the shorthand `<Component aria-hidden />` is `true`, which the TS side renders into `potentialValue`, and a
+/// value written empty is the empty string, which is an author error only for a property that the role
+/// requires (TS `[no-invalid-aria-prop-value-016]`, `[no-invalid-aria-prop-value-024]`).
 #[test]
 fn v6_no_invalid_aria_prop_value_011() {
     let run_with = |html: &str, booleanish| {
@@ -526,21 +534,18 @@ fn v6_no_invalid_aria_prop_value_011() {
         });
         lint(&arena, &spec(), &config(serde_json::json!(true))).violations.len()
     };
-    // `aria-hidden`: true/false/undefined, `aria-checked`: tristate, `aria-atomic`: true/false.
     for html in [
         r#"<div aria-hidden=""></div>"#,
-        r#"<div role="checkbox" aria-checked=""></div>"#,
         r#"<div aria-atomic=""></div>"#,
-    ] {
-        assert_eq!(run_with(html, true), 1, "{html}");
-        assert_eq!(run_with(html, false), 1, "{html}");
-    }
-    // `aria-level`: integer, `aria-live`: token — an empty value is invalid whatever the parser.
-    for html in [
-        r#"<div role="heading" aria-level=""></div>"#,
         r#"<div aria-live=""></div>"#,
     ] {
+        assert_eq!(run_with(html, true), 0, "{html}");
+        assert_eq!(run_with(html, false), 0, "{html}");
+    }
+    // `checkbox` requires `aria-checked` of its author
+    for html in [r#"<div role="checkbox" aria-checked=""></div>"#] {
         assert_eq!(run_with(html, true), 1, "{html}");
+        assert_eq!(run_with(html, false), 1, "{html}");
     }
 }
 
@@ -586,4 +591,168 @@ fn v6_no_invalid_aria_prop_value_012() {
     // The role that the markup tells decides the type
     assert_eq!(lint_div(&[("role", "radio", plain()), checked("mixed")]).len(), 1);
     assert_eq!(lint_div(&[("role", "checkbox", plain()), checked("mixed")]), []);
+}
+
+const _ID_022: &str = "no-invalid-aria-prop-value-022";
+/// TS: a number or an integer that is not valid as a whole is reported
+#[test]
+fn no_invalid_aria_prop_value_022() {
+    for (html, col, name, value) in [
+        (
+            r#"<div role="slider" aria-valuenow="5."></div>"#,
+            20,
+            "aria-valuenow",
+            "5.",
+        ),
+        (
+            r#"<div role="slider" aria-valuenow="+5"></div>"#,
+            20,
+            "aria-valuenow",
+            "+5",
+        ),
+        (
+            r#"<div role="slider" aria-valuenow="5abc"></div>"#,
+            20,
+            "aria-valuenow",
+            "5abc",
+        ),
+        (
+            "<div role=\"slider\" aria-valuenow=\"\u{a0}5\"></div>",
+            20,
+            "aria-valuenow",
+            "\u{a0}5",
+        ),
+        (
+            "<div role=\"slider\" aria-valuenow=\"5\u{a0}\"></div>",
+            20,
+            "aria-valuenow",
+            "5\u{a0}",
+        ),
+        (r#"<h2 aria-level="2.5">a</h2>"#, 5, "aria-level", "2.5"),
+    ] {
+        assert_eq!(
+            run(html, serde_json::json!(true)),
+            vec![violation(
+                1,
+                col,
+                &format!("The \"{value}\" is disallowed on the \"{name}\" ARIA property"),
+                &format!("{name}=\"{value}\"")
+            )],
+            "{html}"
+        );
+    }
+}
+
+const _ID_024: &str = "no-invalid-aria-prop-value-024";
+/// TS: an empty value is the absent attribute, and an author error for a required one
+#[test]
+fn no_invalid_aria_prop_value_024() {
+    for html in [
+        r#"<div role="button" aria-pressed="">x</div>"#,
+        r#"<div role="textbox" aria-describedby=""></div>"#,
+        r#"<input type="checkbox" aria-checked="">"#,
+        r#"<h2 aria-level="">x</h2>"#,
+        r#"<input type="checkbox" role="switch" checked aria-checked="">"#,
+        r#"<div role="separator" aria-valuenow=""></div>"#,
+    ] {
+        assert_eq!(run(html, serde_json::json!(true)), vec![], "{html}");
+    }
+    assert_eq!(
+        run(
+            r#"<div role="separator" tabindex="0" aria-valuenow=""></div>"#,
+            serde_json::json!(true)
+        ),
+        vec![violation(
+            1,
+            36,
+            "The \"\" is disallowed on the \"aria-valuenow\" ARIA property",
+            "aria-valuenow=\"\""
+        )]
+    );
+    for value in ["", " "] {
+        assert_eq!(
+            run(
+                &format!(r#"<div role="checkbox" aria-label="x" aria-checked="{value}"></div>"#),
+                serde_json::json!(true)
+            ),
+            vec![violation(
+                1,
+                37,
+                &format!("The \"{value}\" is disallowed on the \"aria-checked\" ARIA state"),
+                &format!("aria-checked=\"{value}\"")
+            )]
+        );
+    }
+}
+
+const _ID_026: &str = "no-invalid-aria-prop-value-026";
+/// TS: a value is read with its character references decoded
+#[test]
+fn no_invalid_aria_prop_value_026() {
+    assert_eq!(
+        run(r#"<div aria-hidden="&#116;rue"></div>"#, serde_json::json!(true)),
+        vec![]
+    );
+    assert_eq!(
+        run(
+            r#"<div role="button" aria-pressed="&#x20;"></div>"#,
+            serde_json::json!(true)
+        ),
+        vec![violation(
+            1,
+            20,
+            "The \" \" is disallowed on the \"aria-pressed\" ARIA state",
+            "aria-pressed=\"&#x20;\""
+        )]
+    );
+}
+
+const _ID_027: &str = "no-invalid-aria-prop-value-027";
+/// TS: an empty value of a property that a subclass role inherits as required
+#[test]
+fn no_invalid_aria_prop_value_027() {
+    assert_eq!(
+        run(
+            r#"<div role="menuitemradio" aria-checked="" tabindex="0">a</div>"#,
+            serde_json::json!({ "options": { "version": "1.2" } })
+        ),
+        vec![violation(
+            1,
+            27,
+            "The \"\" is disallowed on the \"aria-checked\" ARIA state",
+            "aria-checked=\"\""
+        )]
+    );
+}
+
+const _ID_028: &str = "no-invalid-aria-prop-value-028";
+/// TS: in ARIA 1.1, an empty value of a focusable separator is an author error only for aria-valuenow
+#[test]
+fn no_invalid_aria_prop_value_028() {
+    let v11 = || serde_json::json!({ "options": { "version": "1.1" } });
+    for html in [
+        r#"<div role="separator" tabindex="0" aria-valuenow="5" aria-valuemin=""></div>"#,
+        r#"<div role="separator" tabindex="0" aria-valuenow="5" aria-valuemax=""></div>"#,
+    ] {
+        assert_eq!(run(html, v11()), vec![], "{html}");
+    }
+    assert_eq!(
+        run(r#"<div role="separator" tabindex="0" aria-valuenow=""></div>"#, v11()),
+        vec![violation(
+            1,
+            36,
+            "The \"\" is disallowed on the \"aria-valuenow\" ARIA property",
+            "aria-valuenow=\"\""
+        )]
+    );
+}
+
+const _ID_029: &str = "no-invalid-aria-prop-value-029";
+/// TS: an empty value of a property that the implicit role satisfies is the absent attribute
+#[test]
+fn no_invalid_aria_prop_value_029() {
+    assert_eq!(
+        run(r#"<hr tabindex="0" aria-valuenow="">"#, serde_json::json!(true)),
+        vec![]
+    );
 }

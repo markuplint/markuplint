@@ -41,7 +41,7 @@ impl Rule for LinkTypes {
             }
             // A prop that the component may take for itself is not an attribute that the markup
             // tells (TS `MLAttr#mayBeConsumed`)
-            if el.attrs_may_be_consumed() {
+            if crate::helpers::attr_may_be_consumed(el, rel_attr) {
                 continue;
             }
             let rel_value = helpers::attr_value(rel_attr);

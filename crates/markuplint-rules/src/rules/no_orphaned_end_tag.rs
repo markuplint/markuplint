@@ -71,6 +71,14 @@ mod tests {
     //!   no-orphaned-end-tag-004  → no_orphaned_end_tag_004
     //!   no-orphaned-end-tag-005  → no_orphaned_end_tag_005
     //!   no-orphaned-end-tag-006  → no_orphaned_end_tag_006
+    //!   no-orphaned-end-tag-013  → no_orphaned_end_tag_013
+    //!   no-orphaned-end-tag-014  → no_orphaned_end_tag_014
+    //!   no-orphaned-end-tag-015  → no_orphaned_end_tag_015
+    //!   no-orphaned-end-tag-016  → no_orphaned_end_tag_016
+    //!   no-orphaned-end-tag-017  → no_orphaned_end_tag_017
+    //!   no-orphaned-end-tag-018  → no_orphaned_end_tag_018
+    //!   no-orphaned-end-tag-019  → no_orphaned_end_tag_019
+    //!   no-orphaned-end-tag-020  → no_orphaned_end_tag_020
     //!   v6_no_orphaned_end_tag_001  — Rust-only: a text node that holds a start tag is kept whole
     //!   v6_no_orphaned_end_tag_002  — Rust-only: non-ASCII text before the removed end tag
     //!   v6_no_orphaned_end_tag_003  — Rust-only: only the first `</html>` after the outermost frameset closes html
@@ -234,6 +242,103 @@ mod tests {
     fn no_orphaned_end_tag_006() {
         const _ID: &str = "no-orphaned-end-tag-006";
         assert_eq!(fixed("<div></p></br><p></span></p></div>"), "<div><p></p></div>");
+    }
+
+    fn orphan(line: u32, col: u32, raw: &str) -> crate::test_util::Brief {
+        crate::test_util::brief(
+            crate::violation::Severity::Error,
+            line,
+            col,
+            "Orphaned end tag detected",
+            raw,
+        )
+    }
+
+    /// TS: `[no-orphaned-end-tag-013]` — of two end tags of `body`, the second one is orphaned
+    #[test]
+    fn no_orphaned_end_tag_013() {
+        const _ID: &str = "no-orphaned-end-tag-013";
+        assert_eq!(
+            lint_orphans("<!doctype html><html><head></head><body><p>x</p></body></body></html>"),
+            [orphan(1, 56, "</body>")]
+        );
+    }
+
+    /// TS: `[no-orphaned-end-tag-014]` — of two end tags of `html`, the second one is orphaned
+    #[test]
+    fn no_orphaned_end_tag_014() {
+        const _ID: &str = "no-orphaned-end-tag-014";
+        assert_eq!(
+            lint_orphans("<!doctype html><html><head></head><body></body></html></html>"),
+            [orphan(1, 55, "</html>")]
+        );
+    }
+
+    /// TS: `[no-orphaned-end-tag-015]` — the fix removes the second end tag of `body` and keeps the first
+    #[test]
+    fn no_orphaned_end_tag_015() {
+        const _ID: &str = "no-orphaned-end-tag-015";
+        assert_eq!(
+            fixed("<!doctype html><html><head></head><body><p>x</p></body>y</body></html>"),
+            "<!doctype html><html><head></head><body><p>x</p></body>y</html>"
+        );
+    }
+
+    /// TS: `[no-orphaned-end-tag-016]` — the fix removes the second end tag of `html` and keeps the first
+    #[test]
+    fn no_orphaned_end_tag_016() {
+        const _ID: &str = "no-orphaned-end-tag-016";
+        assert_eq!(
+            fixed("<!doctype html><html><head></head><body></body></html></html>"),
+            "<!doctype html><html><head></head><body></body></html>"
+        );
+    }
+
+    /// TS: `[no-orphaned-end-tag-017]` — the second end tag of `html` after text
+    #[test]
+    fn no_orphaned_end_tag_017() {
+        const _ID: &str = "no-orphaned-end-tag-017";
+        assert_eq!(
+            lint_orphans("<!doctype html><html><body></body></html>\n</html>"),
+            [orphan(2, 1, "</html>")]
+        );
+        assert_eq!(
+            lint_orphans("<!doctype html><html><body></body></html>x</html>"),
+            [orphan(1, 43, "</html>")]
+        );
+    }
+
+    /// TS: `[no-orphaned-end-tag-018]` — the end tag of an element that the parser makes again for a misnested
+    /// formatting element
+    #[test]
+    fn no_orphaned_end_tag_018() {
+        const _ID: &str = "no-orphaned-end-tag-018";
+        assert_eq!(
+            lint_orphans("<!doctype html><html><body><b><i>x</b> y</i></body></html>"),
+            []
+        );
+    }
+
+    /// TS: `[no-orphaned-end-tag-019]` — an end tag after the one that closes the element made again is orphaned
+    #[test]
+    fn no_orphaned_end_tag_019() {
+        const _ID: &str = "no-orphaned-end-tag-019";
+        assert_eq!(
+            lint_orphans("<!doctype html><html><body><b><i>x</b> y</i> z</i></body></html>"),
+            [orphan(1, 47, "</i>")]
+        );
+    }
+
+    /// TS: `[no-orphaned-end-tag-020]` — the end tag that makes an element is not the end tag of that element
+    #[test]
+    fn no_orphaned_end_tag_020() {
+        const _ID: &str = "no-orphaned-end-tag-020";
+        for (code, raw) in [
+            ("<!doctype html><html><body><div></p></div></body></html>", "</p>"),
+            ("<!doctype html><html><body><div></br></div></body></html>", "</br>"),
+        ] {
+            assert_eq!(lint_orphans(code), [orphan(1, 33, raw)], "{code}");
+        }
     }
 
     #[test]

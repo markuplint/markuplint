@@ -94,19 +94,18 @@ pub struct OriginalNode {
     #[serde(default, deserialize_with = "deserialize_truthy")]
     pub inherit_attrs: Option<bool>,
 
-    #[serde(default)]
-    pub aria: Option<PretenderAria>,
-
-    /// TS `elementFromAttr` (experimental): the attribute written at the usage site that tells
-    /// which element the component renders (`as` of a polymorphic component); `element` is its
-    /// default.
+    /// TS `OriginalNode#elementFromAttr`: the attribute of the matched element whose value names the
+    /// element, in place of `element`. A value that is not known until it is rendered names no element.
     #[serde(default)]
     pub element_from_attr: Option<String>,
 
-    /// TS `omitInheritedAttrs` (experimental): the props that the component takes for itself, so
-    /// `inheritAttrs` does not give them to the element. Compared without regard to case.
+    /// TS `OriginalNode#omitInheritedAttrs`: the attributes that `inherit_attrs` does not take over,
+    /// compared without regard to case.
     #[serde(default)]
     pub omit_inherited_attrs: Option<Vec<String>>,
+
+    #[serde(default)]
+    pub aria: Option<PretenderAria>,
 }
 
 /// TS `Slot` (`Omit<OriginalNode, 'slots'>`).

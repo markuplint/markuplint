@@ -129,7 +129,8 @@ pub fn text_content_of_every_branch(arena: &DomArena, id: NodeId) -> String {
     for child in expand_conditional_blocks(arena, &arena.child_nodes(id)) {
         match arena.get(child) {
             Some(DomNode::Element(_)) => text.push_str(&text_content_of_every_branch(arena, child)),
-            Some(DomNode::Text(t)) => text.push_str(&t.base.raw),
+            // `textContent` is the characters as the DOM has them (`MLText#data`)
+            Some(DomNode::Text(_)) => text.push_str(&crate::decode::text_data(arena, child)),
             // A block that stays (it has no behavior) has the text of its own child nodes, as `MLNode#textContent`
             Some(DomNode::PSBlock(_)) => text.push_str(&text_content_of_node(arena, child)),
             _ => {}
@@ -144,7 +145,7 @@ fn text_content_of_node(arena: &DomArena, id: NodeId) -> String {
     let mut text = String::new();
     for child in arena.child_nodes(id) {
         match arena.get(child) {
-            Some(DomNode::Text(t)) => text.push_str(&t.base.raw),
+            Some(DomNode::Text(_)) => text.push_str(&crate::decode::text_data(arena, child)),
             Some(DomNode::Element(_) | DomNode::PSBlock(_)) => text.push_str(&text_content_of_node(arena, child)),
             _ => {}
         }

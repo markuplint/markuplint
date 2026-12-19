@@ -4,7 +4,8 @@
 //! A valid hash-name reference is "#" followed by a string that matches the `name`
 //! attribute of an element of the referenced type in the same tree. Matching is by
 //! `name`, not `id`, so `no-refer-to-non-existent-id` never covers this attribute. A value
-//! that is not of the `#name` form is not checked.
+//! that is not of the `#name` form is not checked. The document of a file that is a part of a page is not checked
+//! either, as another file completes it.
 //!
 //! <https://html.spec.whatwg.org/multipage/image-maps.html#attr-hyperlink-usemap>
 //! <https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#valid-hash-name-reference>
@@ -18,7 +19,7 @@ use markuplint_types::spec::types::MLMLSpec;
 
 use crate::helpers::is_pretender_without_as_attr;
 use crate::rule::{Rule, RuleConfigSet};
-use crate::tree_scope::{Trees, dom_value};
+use crate::tree_scope::{TreeRoot, Trees, dom_value};
 use crate::violation::Violation;
 
 #[cfg(test)]
@@ -53,6 +54,11 @@ impl Rule for UsemapReferencesMap {
                 continue;
             };
             if usemap_attr.is_dynamic_value == Some(true) {
+                continue;
+            }
+            // The document of a file that is a part of a page (a component, a partial: TS `MLDocument#isFragment`)
+            // is completed by another file, which may hold the `map` (as `has_element_of_unknown_id` takes it)
+            if arena.is_fragment() && trees.root_of(node_id) == TreeRoot::Document {
                 continue;
             }
             // The character references are resolved on both sides, as the DOM has the strings

@@ -39,7 +39,7 @@ pub fn script_json(arena: &DomArena, node_id: NodeId, el: &ElementData, script_t
     if get_attr_value_from_el(el, "type")?.to_lowercase() != script_type {
         return None;
     }
-    if el.pretended().is_some() && get_attr_value_from_el(el, "as").is_none() {
+    if crate::helpers::is_pretender_without_as_attr(el) {
         return None;
     }
     let body = arena.element_inner_source(node_id)?;

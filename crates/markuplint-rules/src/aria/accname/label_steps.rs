@@ -63,7 +63,7 @@ fn collect_label_text(
             continue;
         };
         match child {
-            DomNode::Text(t) => parts.push(t.base.raw.clone()),
+            DomNode::Text(_) => parts.push(crate::decode::text_data(arena, child_id).into_owned()),
             DomNode::Element(_) => {
                 if child_id == exclude_id || is_svg_descriptive_element(arena, child_id) {
                     continue;

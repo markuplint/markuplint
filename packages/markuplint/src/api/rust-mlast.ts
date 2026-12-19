@@ -46,6 +46,14 @@ export type AttrRendering = {
 	/** `MLAttr#isAbsent`: the framework does not output the attribute. */
 	readonly isAbsent: boolean;
 	/**
+	 * Whether the element does not have this attribute, as another of its name is the one it has
+	 * (`MLElement#getAttrNode`, `findDecidingAttr`: the first in the HTML syntax, the one that code sets last
+	 * in JSX), or as the one that code sets last is not output (`role="x" role={undefined}`), so that a
+	 * lookup by name on the Rust side does not find it either. A directive, a spread and an attribute that
+	 * the framework merges with another of its name are never this.
+	 */
+	readonly notDeciding: boolean;
+	/**
 	 * The code of the value when it is nothing but a literal (`literalToExpression` of `MLAttr#literal`).
 	 * What a component's attribute renders as is the string of the literal, which `"false"` and `false`
 	 * share, so a pretender that forwards the attribute (`{ fromAttr }`) needs the code.
@@ -72,6 +80,12 @@ export function renderAttrs<T extends RuleConfigValue, O extends PlainData>(
 					isDynamicValue: attr.isDynamicValue === true,
 					isExpressionValue: attr.isExpressionValue === true,
 					isAbsent: attr.isAbsent === true,
+					notDeciding:
+						!attr.isDirective &&
+						!attr.isSpread &&
+						!attr.isDuplicatable &&
+						attr.isAbsent !== true &&
+						node.getAttrNode(attr.name) !== attr,
 					...(attr.literal && {
 						literalExpression: literalToExpression(attr.literal),
 					}),
@@ -141,6 +155,9 @@ export function mlastForRust(ast: MLASTDocument, { spec, parser, renderings }: M
 			isDynamicValue: rendering ? rendering.isDynamicValue || undefined : isDynamicValue,
 			isExpressionValue: rendering ? rendering.isExpressionValue || undefined : isDynamicValue,
 			isAbsent: rendering?.isAbsent || undefined,
+			...(rendering?.notDeciding && { notDeciding: true }),
+			// The rendered value is `MLAttr#value`, whose character references the language decoded already
+			...(rendering && !rendering.isDynamicValue && { valueDecoded: true }),
 			literalExpression: rendering?.literalExpression,
 			...(rendering &&
 				rendering.value !== written &&

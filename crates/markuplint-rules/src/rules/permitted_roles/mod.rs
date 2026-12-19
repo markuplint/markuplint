@@ -26,9 +26,11 @@ use markuplint_dom::arena::DomArena;
 use markuplint_types::spec::aria::{ARIAVersion, get_aria_spec};
 use markuplint_types::spec::types::MLMLSpec;
 
+use crate::aria::conditions::{MatchState, condition_state, unknown_role_conditions};
 use crate::aria_check::{
     ElementContext, ElementGate, PermittedRoles as ElementPermittedRoles, role_attr, role_tokens, walk_elements,
 };
+use crate::aria_check::{ResolvedElementARIA, get_element_aria_matching};
 use crate::helpers::is_role_unknown;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::Violation;
@@ -81,7 +83,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
     };
     // The tokens of a value that code gives, or of one that a spread attribute after it may override, are not
     // the roles that the element has when it is rendered
-    if is_role_unknown(ctx.el) {
+    if is_role_unknown(ctx.spec, ctx.arena, ctx.node_id) {
         return;
     }
     let permitted = permitted_role_names(ctx);
@@ -115,7 +117,10 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
         return;
     }
 
-    if let Some(token) = tokens.iter().find(|token| !permitted.contains(&token.value)) {
+    if let Some(token) = tokens
+        .iter()
+        .find(|token| !permitted.contains(&token.value.to_ascii_lowercase()))
+    {
         violations.push(ctx.token_violation(
             token,
             according_to_spec(ctx.tr, &cannot_overwrite_role(ctx.tr, &token.value, el_name)),
@@ -123,9 +128,37 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
     }
 }
 
-/// TS `getPermittedRoles()`: the names of the roles `role` may take on the element.
+/// TS `getPermittedRolesUnderAnyCondition`: the names of the roles that `role` may take on the element, for the
+/// conditions of its ARIA spec that the markup does not decide too (`getUnknownARIAConditions`): the roles that
+/// [`permitted_role_names_of`] gives, and those that each such condition gives when it is met on its own.
+/// `<input type={t}>` may be a `checkbox`, a `button` or a `textbox`, so a role of any of them is not one that the
+/// element is known to lack.
 fn permitted_role_names(ctx: &ElementContext<'_>) -> Vec<String> {
-    let Some(aria) = ctx.aria() else {
+    let mut names = permitted_role_names_of(ctx, ctx.aria());
+    for alone in unknown_role_conditions(ctx.spec, ctx.arena, ctx.node_id) {
+        let aria = get_element_aria_matching(
+            ctx.spec,
+            ctx.arena,
+            ctx.node_id,
+            ctx.el_name,
+            ctx.version,
+            &mut |selector| {
+                selector == alone || condition_state(ctx.spec, ctx.arena, ctx.node_id, selector) == MatchState::Matched
+            },
+        );
+        for name in permitted_role_names_of(ctx, aria.as_ref()) {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+    }
+    names
+}
+
+/// TS `getPermittedRoles()`: the names of the roles `role` may take on the element whose ARIA spec resolves to
+/// `aria`.
+fn permitted_role_names_of(ctx: &ElementContext<'_>, aria: Option<&ResolvedElementARIA>) -> Vec<String> {
+    let Some(aria) = aria else {
         return vec![];
     };
     let aria_spec = get_aria_spec(ctx.spec, ctx.version);
@@ -158,7 +191,7 @@ fn permitted_role_names(ctx: &ElementContext<'_>) -> Vec<String> {
         ElementPermittedRoles::Nothing => return vec![],
     };
 
-    if let Some(implicit_role) = ctx.implicit_role_name() {
+    if let Some(implicit_role) = aria.implicit_role.as_deref() {
         names.extend(implicit_role_names(implicit_role, ctx.version));
     }
     names

@@ -43,6 +43,7 @@ fn role_attr_of(html: &str) -> MLASTHTMLAttr {
 fn token(value: &str, line: u32, col: u32) -> RoleToken {
     RoleToken {
         value: value.to_string(),
+        raw: value.to_string(),
         line,
         col,
     }

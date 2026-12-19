@@ -66,6 +66,11 @@ impl Rule for RequireAdjacentPopover {
             let Some(target) = trees.element_by_id_in_tree(node_id, target_id, is_expression(target_attr)) else {
                 continue;
             };
+            // What a pretender declares is in no list of subsequent nodes, and where the component renders it among
+            // them is not known, so adjacency is not decided against it (TS `isPretenderDeclaredElement`)
+            if crate::declared_elements::declared_origin(arena, target).is_some() {
+                continue;
+            }
             if !helpers::has_attr(arena, target, "popover") {
                 continue;
             }
@@ -198,6 +203,8 @@ mod tests {
             is_dynamic_value: None,
             is_expression_value: None,
             is_absent: None,
+            not_deciding: None,
+            value_decoded: None,
             is_spread: None,
             spread_overrides_written: None,
             is_inner_html: None,
@@ -472,5 +479,30 @@ mod tests {
         let rule = RequireAdjacentPopover;
         let violations = rule.verify(&arena, &s, &RuleConfigSet::global_only(RuleConfig::default()));
         assert!(violations.is_empty());
+    }
+
+    /// TS: `[require-adjacent-popover-022]` adjacency is not decided against a popover that a component renders. The TS
+    /// spec uses the JSX parser (`<Pop>`); this is the same with a custom element in HTML.
+    #[test]
+    fn require_adjacent_popover_022() {
+        const _ID: &str = "require-adjacent-popover-022";
+        let violations = crate::test_util::lint_brief(
+            "require-adjacent-popover",
+            r#"<button popovertarget="foo">Trigger</button><x-pop>Text</x-pop>"#,
+            serde_json::json!({
+                "rules": { "require-adjacent-popover": true },
+                "pretenders": [{
+                    "selector": "x-pop",
+                    "as": {
+                        "element": "div",
+                        "contents": [
+                            { "element": "div", "attrs": [{ "name": "id", "value": "foo" }, { "name": "popover" }] },
+                            { "slot": true },
+                        ],
+                    },
+                }],
+            }),
+        );
+        assert_eq!(violations, []);
     }
 }

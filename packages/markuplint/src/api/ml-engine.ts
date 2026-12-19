@@ -562,6 +562,7 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 				isComponentName: fabric.parser.isComponentName?.bind(fabric.parser) ?? isComponentNameByDefault,
 				spec,
 				literalValues: fabric.parser.literalValues,
+				documentMode: fabric.parserOptions.documentMode,
 			},
 		);
 		const specJson = JSON.stringify(spec);
@@ -1648,8 +1649,12 @@ function lintWithTsParser(
 		}
 		throw error;
 	}
-	// The values that the framework renders are read from the TS `Document`.
-	const document = createRenderingDocument(ast, tsParser);
+	// The values that the framework renders are read from the TS `Document`. It is built without the pretenders: the
+	// attributes of an element that a pretender makes stand for a component are those of the pretender there
+	// (`MLElement#attributes`), which are not in the AST, while the Rust engine is sent the attributes written on the
+	// component and applies the pretenders itself; what an attribute renders as and which of two of one name the
+	// element has (`findDecidingAttr`, read by `getAttributePretended` for a `fromAttr` name) do not depend on them.
+	const document = createRenderingDocument(ast, { ...tsParser, pretenders: [] });
 	return napi.lint(mlastForRust(ast, { spec, parser, renderings: renderAttrs(document) }), configJson, specJson);
 }
 
@@ -1686,6 +1691,15 @@ function createRenderingDocument(
 		attrNameCaseSensitive: parser.attrNameCaseSensitive,
 		attrNameRoute: parser.attrNameRoute,
 		templateContent: parser.templateContent,
+		slotElement: parser.slotElement,
+		isPassThroughComponent: parser.isPassThroughComponent?.bind(parser),
+		// As `MLCore` builds its `Document`: which of two attributes of one name the element has, and how a
+		// value is decoded, decide what an attribute renders as
+		duplicateAttrPrecedence: parser.duplicateAttrPrecedence,
+		componentDuplicateAttrPrecedence: parser.componentDuplicateAttrPrecedence,
+		attrValueDecoding: parser.attrValueDecoding,
+		componentAttrValueDecoding: parser.componentAttrValueDecoding,
+		integrationPoints: parser.integrationPoints,
 		pretenders,
 	});
 }
@@ -1892,6 +1906,7 @@ function buildRustConfigJson(
 		isComponentName,
 		spec,
 		literalValues,
+		documentMode,
 	}: {
 		/** The rule of the parser of the document (`MLParser#isComponentName`). */
 		readonly isComponentName: (name: string) => boolean;
@@ -1899,9 +1914,15 @@ function buildRustConfigJson(
 		readonly spec: Parameters<typeof getBooleanAttrNames>[0];
 		/** `MLParser#literalValues`. */
 		readonly literalValues: MLFabric['parser']['literalValues'];
+		/** `parserOptions.documentMode`. */
+		readonly documentMode: MLFabric['parserOptions']['documentMode'];
 	},
 ): string {
 	return JSON.stringify({
+		// The Rust HTML parser parses the source by it as `HtmlParser#tokenize` does (whether the document is a part of
+		// a page decides what an id reference can tell: `hasElementOfUnknownId` of `@markuplint/ml-spec`). A parser
+		// that runs in TS has read it already, and its MLAST says what it decided (`isFragment`).
+		...(documentMode && { document_mode: documentMode }),
 		rules: ruleset.rules ?? {},
 		node_rules: ruleset.nodeRules ?? [],
 		child_node_rules: ruleset.childNodeRules ?? [],

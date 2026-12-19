@@ -7,6 +7,8 @@
 //!   form-attr-references-form-004    → form_attr_references_form_004
 //!   form-attr-references-form-005  → form_attr_references_form_005
 //!   form-attr-references-form-006  → form_attr_references_form_006
+//!   form-attr-references-form-010  → form_attr_references_form_010
+//!   form-attr-references-form-011  → form_attr_references_form_011
 //!   v6_form_attr_references_form_001  — Rust-only: `label` and `object` are form-associated too
 //!   v6_form_attr_references_form_002  — Rust-only: a duplicated ID resolves to the first element in tree order
 //!   v6_form_attr_references_form_003  — Rust-only: an empty `form` matches an empty `id`
@@ -142,9 +144,10 @@ fn v6_form_attr_references_form_005() {
         ),
         []
     );
-    // dev (a4ce69199): `as` is not an attribute of the element it tells, so the rule, which
-    // skips a pretended element without `as` (TS `!el.hasAttr('as')`), skips this one too
-    assert_eq!(run(r#"<div id="d"></div><x-input as="input" form="d"></x-input>"#), []);
+    assert_eq!(
+        run(r#"<div id="d"></div><x-input as="input" form="d"></x-input>"#),
+        [brief(Severity::Error, 1, 45, MESSAGE, "d")]
+    );
 }
 
 /// The target is classified by what it pretends to be. A bare-name pretender has no
@@ -171,5 +174,29 @@ fn v6_form_attr_references_form_006() {
             serde_json::json!([{ "selector": "x-div", "as": { "element": "div", "inheritAttrs": true } }]),
         ),
         [brief(Severity::Error, 1, 36, MESSAGE, "f")]
+    );
+}
+
+/// TS: `[form-attr-references-form-010]` a reference to a host whose shadow root has a reference target is forwarded:
+/// not reported
+#[test]
+fn form_attr_references_form_010() {
+    const _ID: &str = "form-attr-references-form-010";
+    assert_eq!(
+        run(
+            r#"<input form="n"><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="f"><form id="f"></form></template></x-a>"#
+        ),
+        []
+    );
+}
+
+/// TS: `[form-attr-references-form-011]` a reference to a host whose shadow root has no reference target is still
+/// checked
+#[test]
+fn form_attr_references_form_011() {
+    const _ID: &str = "form-attr-references-form-011";
+    assert_eq!(
+        run(r#"<input form="n"><x-a id="n"><template shadowrootmode="open"><form id="f"></form></template></x-a>"#),
+        [brief(Severity::Error, 1, 14, MESSAGE, "n")]
     );
 }

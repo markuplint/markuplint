@@ -7,6 +7,9 @@
 //!   require-h1-006  → require_h1_006
 //!   require-h1-007  → require_h1_007
 //!   require-h1-008    → require_h1_008
+//!   require-h1-009  → require_h1_009
+//!   require-h1-010  → require_h1_010
+//!   require-h1-011..014  — SKIP: JSX parser not available in Rust
 //!   v6_require_h1_001  — Rust-only: `raw` is the first character of the first node, whatever it is
 //!   v6_require_h1_002  — Rust-only: an `<H1>` and an `<h1>` inside `<svg>` both count
 //!   v6_require_h1_003  — Rust-only: a leading comment makes the input a fragment, so nothing is reported
@@ -46,7 +49,7 @@ fn assert_missing(violations: &[Violation], raw: &str) {
     assert_eq!(violations.len(), 1, "{violations:?}");
     assert_eq!(violations[0].rule_id, "require-h1");
     assert_eq!(violations[0].severity, Severity::Warning);
-    assert_eq!(violations[0].message, "Require the \"h1\" element");
+    assert_eq!(violations[0].message, "Require a heading of level 1");
     assert_eq!(violations[0].line, 1);
     assert_eq!(violations[0].col, 1);
     assert_eq!(violations[0].raw, raw);
@@ -171,8 +174,36 @@ fn require_h1_007() {
             crate::violation::Severity::Warning,
             1,
             1,
-            "Require the \"h1\" element",
+            "Require a heading of level 1",
             "<"
         )]
+    );
+}
+
+fn run_brief(html: &str) -> Vec<crate::test_util::Brief> {
+    crate::test_util::lint_brief(
+        "require-h1",
+        html,
+        serde_json::json!({ "rules": { "require-h1": true } }),
+    )
+}
+
+/// TS: `[require-h1-009]` role=heading with aria-level=1 satisfies the document
+#[test]
+fn require_h1_009() {
+    const _ID: &str = "require-h1-009";
+    assert_eq!(
+        run_brief(r#"<html><body><div role="heading" aria-level="1">x</div></body></html>"#),
+        []
+    );
+}
+
+/// TS: `[require-h1-010]` an offset h1 still satisfies via accessibility level 1
+#[test]
+fn require_h1_010() {
+    const _ID: &str = "require-h1-010";
+    assert_eq!(
+        run_brief(r#"<html><body><section headingoffset="1"><h1>x</h1></section></body></html>"#),
+        []
     );
 }

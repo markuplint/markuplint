@@ -19,7 +19,7 @@ use markuplint_types::spec::aria::ARIAVersion;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria::computed_role::get_computed_role;
-use crate::aria_check::{ElementContext, ElementGate, find_attr, is_js_whitespace, walk_elements};
+use crate::aria_check::{ElementContext, ElementGate, find_attr, walk_elements};
 use crate::create_message::Kw;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::tree_scope::{decode_or_keep, dom_value, dom_value_of, element_by_id_of, is_expression, root_of};
@@ -54,7 +54,7 @@ fn check(ctx: &ElementContext<'_>) -> Option<Violation> {
     }
 
     let selected = static_value(find_attr(ctx.el, "aria-selected"))?;
-    if selected != "true" {
+    if !crate::aria::value::is_aria_true(Some(selected)) {
         return None;
     }
 
@@ -64,7 +64,7 @@ fn check(ctx: &ElementContext<'_>) -> Option<Violation> {
 
     if let Some(controls_attr) = find_attr(ctx.el, "aria-controls")
         && let Some(controls) = static_value(Some(controls_attr))
-        && split_js_whitespace(controls).filter(|id| !id.is_empty()).any(|id| {
+        && split_on_ascii_whitespace(controls).any(|id| {
             let id = if is_expression(controls_attr) {
                 id.to_owned()
             } else {
@@ -81,7 +81,8 @@ fn check(ctx: &ElementContext<'_>) -> Option<Violation> {
         let labelled = ctx.arena.elements().any(|(node_id, el)| {
             find_attr(el, "aria-labelledby").is_some_and(|labelledby| {
                 static_value(Some(labelledby)).is_some_and(|value| {
-                    split_js_whitespace(value).any(|id| dom_value_of(labelledby, id).is_some_and(|id| id == tab_id))
+                    split_on_ascii_whitespace(value)
+                        .any(|id| dom_value_of(labelledby, id).is_some_and(|id| id == tab_id))
                 })
             }) && root_of(ctx.arena, ctx.spec, node_id) == root
                 && is_tabpanel(node_id)
@@ -114,23 +115,14 @@ fn static_value(attr: Option<&MLASTHTMLAttr>) -> Option<&str> {
         .map(markuplint_dom::helpers::attr_value)
 }
 
-/// JS `value.split(/\s+/)`: like it, a leading or trailing run of whitespace yields an empty
-/// string at that end.
-fn split_js_whitespace(value: &str) -> impl Iterator<Item = &str> {
-    let mut pieces = Vec::new();
-    let mut start = 0;
-    let mut in_space = false;
-    for (index, ch) in value.char_indices() {
-        if is_js_whitespace(ch) {
-            if !in_space {
-                pieces.push(&value[start..index]);
-                in_space = true;
-            }
-        } else if in_space {
-            start = index;
-            in_space = false;
-        }
-    }
-    pieces.push(if in_space { "" } else { &value[start..] });
-    pieces.into_iter()
+/// TS `splitOnAsciiWhitespace`: the tokens of an ID reference list, split on ASCII white space.
+///
+/// > A set of space-separated tokens is a string containing zero or more words (known as tokens) separated by one or
+/// > more ASCII whitespace
+///
+/// @see <https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#set-of-space-separated-tokens>
+fn split_on_ascii_whitespace(value: &str) -> impl Iterator<Item = &str> {
+    value
+        .split(crate::aria_check::is_ascii_whitespace)
+        .filter(|token| !token.is_empty())
 }

@@ -217,4 +217,34 @@ describe('mlastForRust', () => {
 		expect(attrs['aria-busy']).toMatchObject({ isDynamicValue: true, isExpressionValue: true });
 		expect(attrs['aria-busy']).not.toHaveProperty('isAbsent', true);
 	});
+
+	test('[rust-mlast-render-003] marks an attribute that another of its name decides over', () => {
+		const notDeciding = (code: string) => {
+			const ast = jsxParser.parse(code);
+			const document = new Document(
+				ast,
+				convertRuleset(),
+				[htmlSpec],
+				{},
+				{
+					booleanish: jsxParser.booleanish,
+					attrExpressionLanguage: jsxParser.attrExpressionLanguage,
+					literalValues: jsxParser.literalValues,
+					attrNameRoute: jsxParser.attrNameRoute,
+					duplicateAttrPrecedence: jsxParser.duplicateAttrPrecedence,
+				},
+			);
+			const json = mlastForRust(ast, { spec: {}, parser: jsxParser, renderings: renderAttrs(document) });
+			const { nodeList } = JSON.parse(json) as { nodeList: MLASTElement[] };
+			const el = nodeList.find(node => node.type === 'starttag')!;
+			return (el.attributes as (MLASTHTMLAttr & { notDeciding?: true })[]).map(attr => attr.notDeciding);
+		};
+
+		// The one that code sets last is the role in JSX
+		expect(notDeciding('<div role="buton" role={x} />')).toStrictEqual([true, undefined]);
+		expect(notDeciding('<div role={x} role="listitem" />')).toStrictEqual([true, undefined]);
+		// The one that code sets last is not output, so the element has no role
+		expect(notDeciding('<div role="button" role={undefined} />')).toStrictEqual([true, undefined]);
+		expect(notDeciding('<div role="button" />')).toStrictEqual([undefined]);
+	});
 });

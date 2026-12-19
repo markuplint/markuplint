@@ -173,7 +173,7 @@ impl Rule for RequireAttr {
                         .iter()
                         .find(|s| is_same_attr_name(arena, el, s.name.as_deref().unwrap_or_default(), name))
                 });
-                attr_match_state(arena, node_id, spec, el, alternative.and_then(|a| a.condition.as_ref()))
+                attr_match_state(arena, node_id, spec, alternative.and_then(|a| a.condition.as_ref()))
                     != MatchState::Unmatched
             };
 

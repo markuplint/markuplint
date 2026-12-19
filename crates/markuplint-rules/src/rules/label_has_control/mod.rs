@@ -46,7 +46,7 @@ impl Rule for LabelHasControl {
             // A pretended label's descendants are unknown, unless the `as` attribute says
             // what it is: then the descendants are the ones written (TS reads the attribute
             // through the pretender, which inherits it).
-            if el.pretended().is_some() && get_attr_value_from_el(el, "as").is_none() {
+            if crate::helpers::is_pretender_without_as_attr(el) {
                 continue;
             }
             // TS `el.hasAttr('for')`

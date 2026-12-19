@@ -12,6 +12,7 @@
 //!   progress-value-bounds-009  → progress_value_bounds_009
 //!   progress-value-bounds-010  → progress_value_bounds_010
 //!   progress-value-bounds-011  → progress_value_bounds_011
+//!   progress-value-bounds-016  → progress_value_bounds_016
 //!   progress-value-bounds-012  — SKIPPED: needs `@markuplint/jsx-parser` (`<MyProgress>`);
 //!                                        the same pretender case runs on HTML in v6_..._003
 //!   progress-value-bounds-013   — SKIPPED: needs `@markuplint/jsx-parser` (`<MyProgress as>`);
@@ -122,14 +123,13 @@ fn progress_value_bounds_011() {
     assert_eq!(run(r#"<progress max="50">unknown</progress>"#), []);
 }
 
-/// Values are read as JS `Number()` reads them. A blank `max` is not a number, so the element is
-/// skipped rather than compared against the default; a non-positive `max` is still compared.
+/// Values are read by the rules for parsing floating-point number values (`0x10` and `0xF` are 0).
+/// A blank `max` is not a number, so the element is skipped rather than compared against the
+/// default; a non-positive `max` is still compared. Expected values are the TS output on the same
+/// input.
 #[test]
 fn v6_progress_value_bounds_001() {
-    assert_eq!(
-        run(r#"<progress value="0x10" max="0xF">x</progress>"#),
-        [brief(Severity::Error, 1, 18, VALUE_LE_MAX, "0x10")]
-    );
+    assert_eq!(run(r#"<progress value="0x10" max="0xF">x</progress>"#), []);
     assert_eq!(run(r#"<progress value="2" max="">x</progress>"#), []);
     assert_eq!(run(r#"<progress value="2" max=" ">x</progress>"#), []);
     assert_eq!(run(r#"<progress value="1e0">x</progress>"#), []);
@@ -164,10 +164,19 @@ fn v6_progress_value_bounds_003() {
         }),
     );
     assert_eq!(pretended, []);
-    // dev (a4ce69199): `as` is not an attribute of the element it tells, so the rule, which
-    // skips a pretended element without `as` (TS `!el.hasAttr('as')`), skips this one too
     assert_eq!(
         run(r#"<x-progress as="progress" value="10" max="5">x</x-progress>"#),
-        []
+        [brief(Severity::Error, 1, 34, VALUE_LE_MAX, "10")]
     );
+}
+
+/// TS: `[progress-value-bounds-016]` the number is read as the browser reads it, skipping ASCII white space only
+#[test]
+fn progress_value_bounds_016() {
+    const _ID: &str = "progress-value-bounds-016";
+    assert_eq!(
+        run("<progress value=\" 2 \"></progress>"),
+        [brief(Severity::Error, 1, 18, VALUE_LE_ONE, " 2 ")]
+    );
+    assert_eq!(run("<progress value=\"\u{a0}2\"></progress>"), []);
 }

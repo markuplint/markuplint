@@ -257,7 +257,7 @@ fn resolve(
 
     // A condition that the markup does not decide (TS `condition-unknown`) is not known to be unmet:
     // the value is checked against the type the spec gives it, as for an attribute that applies
-    if attr_match_state(ctx.arena, ctx.node_id, ctx.spec, ctx.el, spec.condition.as_ref()) == MatchState::Unmatched {
+    if attr_match_state(ctx.arena, ctx.node_id, ctx.spec, spec.condition.as_ref()) == MatchState::Unmatched {
         return AttrEligibility::ConditionNotMet;
     }
 
@@ -331,12 +331,11 @@ pub(crate) fn attr_value_violation(
 /// `datetime` of a `<time>` that a spread attribute may give a `format` matches neither of its
 /// conditional types, and is read as `Any`. An unparsable selector does not match.
 fn node_matches(selector: &str, ctx: &AttrCheckContext<'_>) -> bool {
-    selector_match_state(ctx.arena, ctx.node_id, ctx.spec, ctx.el, selector) == MatchState::Matched
+    selector_match_state(ctx.arena, ctx.node_id, ctx.spec, selector) == MatchState::Matched
 }
 
-/// TS `MLElement#matchState`: the three outcomes of a selector on an element. `Unknown` when the
-/// markup does not decide it: an attribute that the selector names has a value that is known only
-/// when it is rendered, or a spread attribute after it (or with none written) may set it.
+/// TS `MLElement#matchState`: the three outcomes of a selector on an element
+/// ([`markuplint_selector::matcher::MatchState`] without its specificity).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MatchState {
     Matched,
@@ -345,23 +344,14 @@ pub(crate) enum MatchState {
 }
 
 /// TS `el.matchState(selector)` (see [`MatchState`]). An unparsable selector does not match.
-pub(crate) fn selector_match_state(
-    arena: &DomArena,
-    node_id: NodeId,
-    spec: &MLMLSpec,
-    el: &ElementData,
-    selector: &str,
-) -> MatchState {
-    if selectors_depend_on_unknown_attr(el, &[selector]) {
-        return attribute_compounds_match_state(arena, node_id, spec, el, selector).unwrap_or(MatchState::Unknown);
-    }
-    let matched = crate::diagnostic::parse_selector("spec attribute condition", selector).is_some_and(|sel| {
-        markuplint_selector::matcher::matches(&sel, arena, node_id, Some(node_id), Some(spec), None)
-    });
-    if matched {
-        MatchState::Matched
-    } else {
-        MatchState::Unmatched
+pub(crate) fn selector_match_state(arena: &DomArena, node_id: NodeId, spec: &MLMLSpec, selector: &str) -> MatchState {
+    let Some(sel) = crate::diagnostic::parse_selector("spec attribute condition", selector) else {
+        return MatchState::Unmatched;
+    };
+    match markuplint_selector::matcher::match_state(&sel, arena, node_id, Some(node_id), Some(spec), None) {
+        markuplint_selector::matcher::MatchState::Matched(_) => MatchState::Matched,
+        markuplint_selector::matcher::MatchState::Unknown(_) => MatchState::Unknown,
+        markuplint_selector::matcher::MatchState::Unmatched => MatchState::Unmatched,
     }
 }
 
@@ -371,7 +361,6 @@ pub(crate) fn attr_match_state(
     arena: &DomArena,
     node_id: NodeId,
     spec: &MLMLSpec,
-    el: &ElementData,
     condition: Option<&AttributeCondition>,
 ) -> MatchState {
     let Some(condition) = condition else {
@@ -381,163 +370,41 @@ pub(crate) fn attr_match_state(
         AttributeCondition::Single(s) => s.clone(),
         AttributeCondition::Multiple(v) => v.join(","),
     };
-    selector_match_state(arena, node_id, spec, el, &selector)
+    selector_match_state(arena, node_id, spec, &selector)
 }
 
-/// The attribute names that the attribute selectors of `selectors` read: after a namespace of any
-/// (`*|`) or of none (`|`), with the escapes of CSS read (`[*|le\\vel]` reads `level`).
-fn selector_attr_names(selectors: &[&str]) -> Vec<String> {
+/// TS `conditionDependsOnDynamicAttr`: a condition reads literal attribute values, so when an
+/// attribute it names has a dynamic value, the condition is indeterminate. An attribute that the
+/// framework does not output is known not to be there.
+pub(crate) fn condition_depends_on_dynamic_attr(el: &ElementData, condition: &AttributeCondition) -> bool {
+    let selectors: Vec<&str> = match condition {
+        AttributeCondition::Single(s) => vec![s.as_str()],
+        AttributeCondition::Multiple(v) => v.iter().map(String::as_str).collect(),
+    };
     let mut names: Vec<String> = Vec::new();
     for selector in selectors {
-        let mut rest = *selector;
+        // JS `/\[\s*([^\s\]=~|^$*]+)/g`
+        let mut rest = selector;
         while let Some(start) = rest.find('[') {
-            let mut after = rest[start + 1..].trim_start();
-            if let Some(name) = after.strip_prefix("*|").or_else(|| after.strip_prefix('|'))
-                && !name.starts_with('=')
-            {
-                after = name;
-            }
-            let name = read_selector_attr_name(after);
+            let after = rest[start + 1..].trim_start();
+            let name: String = after
+                .chars()
+                .take_while(|c| !c.is_whitespace() && !"]=~|^$*".contains(*c))
+                .collect();
             if !name.is_empty() && !names.contains(&name) {
                 names.push(name);
             }
             rest = &rest[start + 1..];
         }
     }
-    names
-}
-
-/// The name at the start of `text`, up to white space or what ends a name in an attribute selector
-/// (`]=~|^$*`), with each escape of CSS read as its code point.
-///
-/// @see <https://drafts.csswg.org/css-syntax-3/#consume-escaped-code-point>
-fn read_selector_attr_name(text: &str) -> String {
-    let mut name = String::new();
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '\\' {
-            let mut hex = String::new();
-            while hex.len() < 6 && chars.peek().is_some_and(char::is_ascii_hexdigit) {
-                hex.extend(chars.next());
-            }
-            if hex.is_empty() {
-                name.extend(chars.next());
-            } else {
-                let code = u32::from_str_radix(&hex, 16).unwrap_or(0xFFFD);
-                name.push(char::from_u32(code).filter(|c| *c != '\0').unwrap_or('\u{FFFD}'));
-                if chars.peek().is_some_and(char::is_ascii_whitespace) {
-                    chars.next();
-                }
-            }
-            continue;
-        }
-        if c.is_whitespace() || "]=~|^$*".contains(c) {
-            break;
-        }
-        name.push(c);
-    }
-    name
-}
-
-/// Whether an attribute that one of `selectors` names is not decided by the markup: its value is
-/// known only when it is rendered, or a spread attribute that comes after the last one of its name
-/// (or with none of the name written) may set it.
-fn selectors_depend_on_unknown_attr(el: &ElementData, selectors: &[&str]) -> bool {
-    selector_attr_names(selectors)
-        .iter()
-        .any(|name| attr_is_unknown(el, name, true))
-}
-
-/// Whether the markup does not decide an attribute selector on `name`: a spread attribute that
-/// comes after the last attribute of the name (or with none of the name written) may set it, and,
-/// for a selector on the value (`needs_value`), its value is known only when it is rendered. The
-/// presence of an attribute whose value is not known is known (TS `attrMatch`).
-fn attr_is_unknown(el: &ElementData, name: &str, needs_value: bool) -> bool {
-    // A spread that overrides the attributes wherever they are written (`v-bind="obj"` of Vue) may set
-    // any of them
-    if el.attributes.iter().any(MLASTAttr::spread_overrides_written) {
-        return true;
-    }
-    let mut unknown = false;
-    for attr in &el.attributes {
-        if attr.is_spread() {
-            unknown = true;
-            continue;
-        }
+    el.attributes.iter().any(|attr| {
         let MLASTAttr::HTMLAttr(attr) = attr else {
-            continue;
+            return false;
         };
-        if attr.is_directive == Some(true) || !helpers::is_named_by(el, attr, name) {
-            continue;
-        }
-        if helpers::is_absent(attr) {
-            // The framework does not output it: what a spread before it sets stays unknown
-            continue;
-        }
-        unknown = needs_value && attr.is_dynamic_value == Some(true);
-    }
-    unknown
-}
-
-/// TS `MLElement#matchState` of a selector that names an attribute the markup does not decide,
-/// for a selector list of compounds of attribute selectors only (the form of the conditions of the
-/// spec, `[rel~='preload' i][as='image' i]`): each attribute selector holds, fails or is unknown
-/// ([`attr_is_unknown`]), a compound holds when every one holds and fails when one fails, and the
-/// list holds when one compound holds. `None` for a selector of another form, which is unknown as a
-/// whole.
-fn attribute_compounds_match_state(
-    arena: &DomArena,
-    node_id: NodeId,
-    spec: &MLMLSpec,
-    el: &ElementData,
-    selector: &str,
-) -> Option<MatchState> {
-    use markuplint_selector::ast::{ComplexSelector, CompoundSelector, SelectorList, SimpleSelector};
-    let list = crate::diagnostic::parse_selector("spec attribute condition", selector)?;
-    let mut list_state = MatchState::Unmatched;
-    for complex in &list.selectors {
-        if !complex.chain.is_empty() || complex.head_combinator.is_some() {
-            return None;
-        }
-        let mut compound_state = MatchState::Matched;
-        for part in &complex.subject.parts {
-            let SimpleSelector::Attribute(attr) = part else {
-                return None;
-            };
-            let state = if attr_is_unknown(el, &attr.name, attr.operator.is_some()) {
-                MatchState::Unknown
-            } else {
-                let one = SelectorList {
-                    selectors: vec![ComplexSelector {
-                        subject: CompoundSelector {
-                            parts: vec![part.clone()],
-                        },
-                        chain: Vec::new(),
-                        head_combinator: None,
-                    }],
-                };
-                if markuplint_selector::matcher::matches(&one, arena, node_id, Some(node_id), Some(spec), None) {
-                    MatchState::Matched
-                } else {
-                    MatchState::Unmatched
-                }
-            };
-            match state {
-                MatchState::Unmatched => {
-                    compound_state = MatchState::Unmatched;
-                    break;
-                }
-                MatchState::Unknown => compound_state = MatchState::Unknown,
-                MatchState::Matched => {}
-            }
-        }
-        match compound_state {
-            MatchState::Matched => return Some(MatchState::Matched),
-            MatchState::Unknown => list_state = MatchState::Unknown,
-            MatchState::Unmatched => {}
-        }
-    }
-    Some(list_state)
+        attr.is_dynamic_value == Some(true)
+            && !helpers::is_absent(attr)
+            && names.iter().any(|name| helpers::is_named_by(el, attr, name))
+    })
 }
 
 /// A `ConditionalAttributeType[]`, discriminated as TS's `isConditionalAttributeType()`
