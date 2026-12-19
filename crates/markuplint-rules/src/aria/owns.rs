@@ -266,14 +266,17 @@ fn root_key(root: TreeRoot) -> NodeId {
     }
 }
 
-/// The elements of every tree in tree order (TS `getTreeElements`): those whose own root is the
-/// tree. An element in no tree is in none.
+/// The elements of every tree in tree order (TS `getTreeElements`, which reads `elementsInTreeOrder`): those whose
+/// own root is the tree, with the elements that a pretender declares put in where the component renders them, in the
+/// tree of the pretended element. An element in no tree is in none.
 fn tree_elements(arena: &DomArena, spec: &MLMLSpec) -> Arc<HashMap<TreeRoot, Vec<NodeId>>> {
     arena.memoize("aria-owns-tree-elements", WHOLE_ARENA, || {
         let trees = Trees::new(arena, spec);
         let mut elements: HashMap<TreeRoot, Vec<NodeId>> = HashMap::new();
-        for (id, _) in arena.elements() {
-            let root = trees.root_of(id);
+        let in_tree_order =
+            crate::declared_elements::with_pretender_declared_elements(arena, spec, arena.elements().map(|(id, _)| id));
+        for id in in_tree_order {
+            let root = trees.root_of(crate::declared_elements::declared_origin(arena, id).unwrap_or(id));
             if !matches!(root, TreeRoot::NoTree(_)) {
                 elements.entry(root).or_default().push(id);
             }

@@ -397,6 +397,7 @@ fn world_attr(template: Option<MLASTHTMLAttr>, name: &str, value: &str) -> MLAST
         is_expression_value: None,
         is_absent: None,
         not_deciding: None,
+        value_decoded: None,
         is_spread: None,
         spread_overrides_written: None,
         is_inner_html: None,

@@ -300,7 +300,8 @@ pub fn may_have_accessible_name(spec: &MLMLSpec, arena: &DomArena, node_id: Node
         .contains(&key);
     if working {
         state.fallbacks.fetch_add(1, Ordering::SeqCst);
-        return as_written();
+        // The reference does not depend on the computation that is running, so it is answered here too
+        return as_written() || crate::aria::unknown_id::labelledby_may_refer_to_unknown_id(arena, spec, node_id);
     }
     state
         .computing
@@ -312,6 +313,8 @@ pub fn may_have_accessible_name(spec: &MLMLSpec, arena: &DomArena, node_id: Node
     // Only a name found is final: that no branch has one is not known when the computation used the name as
     // written of an element that is being computed
     let found = as_written()
+        // What the `aria-labelledby` refers to is not known (`aria-labelledby={id}`, `<p id={id}>`)
+        || crate::aria::unknown_id::labelledby_may_refer_to_unknown_id(arena, spec, node_id)
         || (conditional
             && !get_accname_of_every_branch(spec, arena, node_id, version)
                 .name

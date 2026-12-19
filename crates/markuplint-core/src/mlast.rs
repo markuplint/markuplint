@@ -433,6 +433,12 @@ pub struct MLASTHTMLAttr {
     /// which a lookup that takes the first finds, so it never sets it.
     #[serde(default)]
     pub not_deciding: Option<bool>,
+    /// Whether the value (`potentialValue`, else the written one) is the string that the DOM has (TS `MLAttr#value`):
+    /// the TS side of the MLAST path read it from what the framework renders, which decodes the character
+    /// references as the language does (`attrValueDecoding`), so it is not decoded again. The HTML parser never sets
+    /// it: a value written in HTML is decoded by the tokenizer's rules.
+    #[serde(default)]
+    pub value_decoded: Option<bool>,
     /// TS `MLAttr#isSpread` (`packages/@markuplint/ml-core/src/ml-dom/node/attr.ts`) of an attribute that is not a spread of the syntax tree: the spec says that
     /// the directive is one (`DirectivePattern#isSpread`, `v-bind="obj"` of Vue), as it gives the
     /// element the attributes of an object that the template does not show. The name of the attribute stays as

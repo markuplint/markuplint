@@ -405,14 +405,15 @@ pub fn accname_may_come_from_unknown_content(arena: &DomArena, spec: &MLMLSpec, 
 }
 
 /// TS `referencedTextMayBeUnknown`: whether the text that an element gives as the target of a reference
-/// (`aria-labelledby`) is not known from the markup, as it has content that the markup does not tell.
+/// (`aria-labelledby`) is not known from the markup: it is one that a pretender declares, or it has content that the
+/// markup does not tell.
 ///
-/// TS also counts an element that a pretender declares (`isPretenderDeclaredElement`); the Rust DOM has no such
-/// element to refer to, so an id that only a declaration holds refers to no element here.
+/// An element that a pretender declares (`isPretenderDeclaredElement`, [`crate::declared_elements::declared_origin`]) counts too: it declares
+/// no content (a heading declared as `h2` renders its text).
 ///
 /// @see <https://w3c.github.io/accname/#comp_labelledby>
 pub fn referenced_text_may_be_unknown(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> bool {
-    has_unknown_content(arena, spec, node_id)
+    crate::declared_elements::declared_origin(arena, node_id).is_some() || has_unknown_content(arena, spec, node_id)
 }
 
 /// TS `hasUnknownContent()`: walks the same children the accname resolver does

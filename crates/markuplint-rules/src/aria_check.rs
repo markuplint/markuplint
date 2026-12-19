@@ -331,7 +331,7 @@ pub(crate) fn decoded_attr_value(attr: &MLASTHTMLAttr) -> crate::decode::Decoded
         decoded.offsets.iter_mut().for_each(|offset| *offset = 0);
         return decoded;
     }
-    if attr.is_expression_value == Some(true) {
+    if attr.is_expression_value == Some(true) || attr.value_decoded == Some(true) {
         return crate::decode::DecodedAttrValue::as_written(raw);
     }
     crate::decode::decode_attr_value(raw)

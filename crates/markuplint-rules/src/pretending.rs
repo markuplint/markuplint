@@ -631,6 +631,7 @@ fn create_pretender_attrs(
                 is_expression_value: (is_dynamic || is_expression).then_some(true),
                 is_absent: is_absent.then_some(true),
                 not_deciding: None,
+                value_decoded: None,
                 is_spread: None,
                 spread_overrides_written: None,
                 is_inner_html: None,

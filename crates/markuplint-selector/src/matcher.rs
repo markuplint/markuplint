@@ -583,7 +583,9 @@ fn match_aria(content: &str, arena: &DomArena, node_id: NodeId, aria: Option<&dy
     };
     let parsed = parse_aria_content(content);
     let name = aria.get_accessible_name(arena, node_id, parsed.version);
-    let has_name = !name.is_empty();
+    // TS `!!name || el.mayHaveAccessibleName(version)`: a name that some branch has, or that a reference to what the
+    // markup does not tell may give, is a name
+    let has_name = !name.is_empty() || aria.may_have_accessible_name(arena, node_id, parsed.version);
     match parsed.query {
         AriaQuery::HasName if has_name => MatchResult::matched([0, 1, 0]),
         AriaQuery::HasNoName if !has_name => MatchResult::matched([0, 1, 0]),
@@ -1515,6 +1517,7 @@ mod tests {
                     is_expression_value: None,
                     is_absent: None,
                     not_deciding: None,
+                    value_decoded: None,
                     is_spread: None,
                     spread_overrides_written: None,
                     is_inner_html: None,

@@ -23,6 +23,9 @@ impl AriaResolver for SpecAriaResolver<'_> {
         let result = accname::get_accname(self.spec, arena, node_id, version);
         result.name
     }
+    fn may_have_accessible_name(&self, arena: &DomArena, node_id: NodeId, version: ARIAVersion) -> bool {
+        accname::may_have_accessible_name(self.spec, arena, node_id, version)
+    }
 }
 
 #[cfg(test)]

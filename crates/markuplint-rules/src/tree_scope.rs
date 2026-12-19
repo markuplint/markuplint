@@ -475,10 +475,11 @@ pub fn attribute_may_be_set_by_code(el: &markuplint_dom::node::ElementData, name
 }
 
 /// TS `MLAttr#isExpressionValue`: the value is written as code, a string with no character reference
-/// in it.
+/// in it. A value that the framework has rendered ([`MLASTHTMLAttr::value_decoded`]) is the string that the DOM has
+/// as well, whose character references are decoded already, so it is not decoded again either.
 #[must_use]
 pub fn is_expression(attr: &MLASTHTMLAttr) -> bool {
-    attr.is_expression_value == Some(true)
+    attr.is_expression_value == Some(true) || attr.value_decoded == Some(true)
 }
 
 /// TS `getDOMValue` (`tree-scope.ts` of `ml-core`): the string that the DOM has for an attribute,
@@ -496,7 +497,7 @@ pub fn dom_value_of(attr: &MLASTHTMLAttr, written: &str) -> Option<String> {
     if attr.is_dynamic_value == Some(true) || attr.is_directive == Some(true) {
         return None;
     }
-    if attr.is_expression_value == Some(true) {
+    if is_expression(attr) {
         return Some(written.to_owned());
     }
     Some(decode_or_keep(written))

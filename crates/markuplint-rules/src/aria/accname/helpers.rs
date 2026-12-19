@@ -57,10 +57,11 @@ pub fn resolve_name_from_content(
         };
 
         match child {
-            DomNode::Text(text_data) => {
-                let text = &text_data.base.raw;
+            DomNode::Text(_) => {
+                // The characters as the DOM has them (`MLText#data`): `&#32;` is a space
+                let text = crate::decode::text_data(arena, child_id);
                 if !text.is_empty() {
-                    parts.push(text.clone());
+                    parts.push(text.into_owned());
                 }
             }
             DomNode::Element(_) => {
@@ -131,7 +132,7 @@ fn collect_transparent_text(
     let mut parts = Vec::new();
     for child_id in child_nodes(arena, node_id, resolver) {
         match arena.get(child_id) {
-            Some(DomNode::Text(t)) => parts.push(t.base.raw.clone()),
+            Some(DomNode::Text(_)) => parts.push(crate::decode::text_data(arena, child_id).into_owned()),
             Some(DomNode::Element(_)) => {
                 if is_svg_descriptive_element(arena, child_id) {
                     continue;
@@ -310,7 +311,7 @@ fn text_content_of(arena: &DomArena, node_id: NodeId, children: &dyn Fn(NodeId) 
             continue;
         };
         match child {
-            DomNode::Text(t) => parts.push(t.base.raw.clone()),
+            DomNode::Text(_) => parts.push(crate::decode::text_data(arena, child_id).into_owned()),
             DomNode::Element(_) => {
                 let text = text_content_of(arena, child_id, children);
                 if !text.is_empty() {
