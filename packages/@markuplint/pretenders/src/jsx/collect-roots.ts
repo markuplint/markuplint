@@ -6,13 +6,13 @@ import type {
 	Node,
 	SignatureDeclaration,
 	SourceFile,
-} from 'typescript';
+} from 'typescript/ast';
 
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+
+import { forEachChild } from '../ts-ast.js';
 
 const {
-	forEachChild,
-	getModifiers,
 	isArrowFunction,
 	isAsExpression,
 	isBinaryExpression,
@@ -20,7 +20,7 @@ const {
 	isCallExpression,
 	isClassDeclaration,
 	isClassExpression,
-	isClassLike,
+	isClassLikeDeclaration: isClassLike,
 	isConditionalExpression,
 	isFunctionDeclaration,
 	isFunctionExpression,
@@ -86,7 +86,8 @@ export function findClassRender(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: ts.ClassLikeDeclaration,
 ): SignatureDeclaration | undefined {
-	const base = node.heritageClauses?.find(clause => clause.token === SyntaxKind.ExtendsKeyword)?.types[0]?.expression;
+	const heritage = node.heritageClauses?.find(clause => clause.token === SyntaxKind.ExtendsKeyword)?.types[0];
+	const base = heritage && ts.isExpressionWithTypeArguments(heritage) ? heritage.expression : undefined;
 	const isReactComponent =
 		!!base &&
 		(isIdentifier(base)
@@ -100,11 +101,13 @@ export function findClassRender(
 	}
 
 	for (const member of node.members) {
+		if (!isMethodDeclaration(member) && !isPropertyDeclaration(member)) {
+			continue;
+		}
 		const isRender =
-			member.name &&
 			(isIdentifier(member.name) || isStringLiteral(member.name)) &&
 			member.name.text === 'render' &&
-			!getModifiers(member as ts.HasModifiers)?.some(modifier => modifier.kind === SyntaxKind.StaticKeyword);
+			!member.getModifiers()?.some(modifier => modifier.kind === SyntaxKind.StaticKeyword);
 		if (!isRender) {
 			continue;
 		}

@@ -1,18 +1,19 @@
-import type { Expression, Node, ObjectBindingPattern, SignatureDeclaration } from 'typescript';
+import type { Expression, Node, ObjectBindingPattern, SignatureDeclaration } from 'typescript/ast';
 
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+
+import { forEachChild } from '../ts-ast.js';
 
 import { skipWrappers } from './collect-roots.js';
 
 const {
-	forEachChild,
 	isArrowFunction,
 	isBindingElement,
 	isBlock,
 	isCaseBlock,
 	isClassDeclaration,
 	isClassExpression,
-	isClassLike,
+	isClassLikeDeclaration: isClassLike,
 	isFunctionDeclaration,
 	isFunctionExpression,
 	isForInStatement,
@@ -23,7 +24,7 @@ const {
 	isMethodDeclaration,
 	isNoSubstitutionTemplateLiteral,
 	isObjectBindingPattern,
-	isParameter,
+	isParameterDeclaration,
 	isParenthesizedExpression,
 	isPropertyAccessExpression,
 	isPropertyDeclaration,
@@ -90,7 +91,7 @@ export function createPropResolver(
 		propsName = props.name.text;
 	} else if (isObjectBindingPattern(props.name)) {
 		for (const element of props.name.elements) {
-			if (element.dotDotDotToken || element.initializer || !isIdentifier(element.name)) {
+			if (element.dotDotDotToken || element.initializer || !element.name || !isIdentifier(element.name)) {
 				continue;
 			}
 			const { propertyName } = element;
@@ -199,7 +200,7 @@ function createClassPropResolver(
 			isThisProps(node.initializer, fn)
 		) {
 			for (const element of node.name.elements) {
-				if (element.dotDotDotToken || element.initializer || !isIdentifier(element.name)) {
+				if (element.dotDotDotToken || element.initializer || !element.name || !isIdentifier(element.name)) {
 					continue;
 				}
 				const { propertyName } = element;
@@ -304,7 +305,7 @@ function collectDeclaredNames(
 	) => {
 		if (
 			(isVariableDeclaration(child) ||
-				isParameter(child) ||
+				isParameterDeclaration(child) ||
 				isBindingElement(child) ||
 				isFunctionDeclaration(child) ||
 				isFunctionExpression(child) ||
@@ -369,7 +370,11 @@ export function findPropsBindings(
 		const consumed: string[] = [];
 		for (const element of pattern.elements) {
 			if (element.dotDotDotToken) {
-				if (isIdentifier(element.name) && (declared.get(element.name.text) ?? 0) === declaredTimes) {
+				if (
+					element.name &&
+					isIdentifier(element.name) &&
+					(declared.get(element.name.text) ?? 0) === declaredTimes
+				) {
 					rest.set(element.name.text, consumed);
 				}
 				continue;
@@ -378,7 +383,11 @@ export function findPropsBindings(
 			if (propertyName && !isIdentifier(propertyName) && !isStringLiteral(propertyName)) {
 				continue;
 			}
-			const prop = propertyName ? propertyName.text : isIdentifier(element.name) ? element.name.text : undefined;
+			const prop = propertyName
+				? propertyName.text
+				: element.name && isIdentifier(element.name)
+					? element.name.text
+					: undefined;
 			if (prop === undefined) {
 				continue;
 			}
@@ -388,6 +397,7 @@ export function findPropsBindings(
 			}
 			const { initializer } = element;
 			if (
+				element.name &&
 				isIdentifier(element.name) &&
 				(declared.get(element.name.text) ?? 0) === declaredTimes &&
 				(!initializer || isStringLiteral(initializer) || isNoSubstitutionTemplateLiteral(initializer))

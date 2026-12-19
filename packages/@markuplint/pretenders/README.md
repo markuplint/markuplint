@@ -29,6 +29,8 @@ Scanning a Vue, Svelte or Astro file needs the parser package of that language n
 | Svelte   | `@markuplint/svelte-parser` |
 | Astro    | `@markuplint/astro-parser`  |
 
+Reading JSX and TypeScript, the script of a Vue, Svelte or Astro file, and `tsconfig.json` goes through the compiler API of the `typescript` package (7.1), which this package depends on. It runs the compiler as a child process, so the platform package that `typescript` installs for your machine (`@typescript/typescript-<platform>`, an optional dependency of `typescript`, about 30 MB) must be installed: where it is not, scanning fails with an error that says so, and installing without optional dependencies leaves it out. A runtime or sandbox that cannot spawn the process fails the same way. The process starts with the first scan and stays until `clearPretenderCaches()`; it does not keep Node.js from exiting.
+
 The JSX scanner needs no parser. The parser of a language also decides what a component name is in it (and, for Vue, which tags are native), so `@markuplint/jsx-parser` and `@markuplint/mdx-parser` matter when you resolve components of JSX and MDX through `pretenders.auto`; without the parser of a language, the rule that most languages share is used.
 
 markuplint needs this package for the `pretenders.scan` and `pretenders.auto` options, and for a pretender that has a `filePath`: one written by hand, by a scan, or in the data of `pretenders.files` and `pretenders.imports` (the CLI below writes it). It fails with how to install this package when it is missing.
@@ -435,13 +437,13 @@ Results are cached per entry path, keyed on `sourceCode` and `options.depth` equ
 
 ### Dependencies
 
-`scan`, `autoScan` and `disambiguatePretenders` take an optional `dependencies` set and add to it the normalized (`/`-delimited) absolute paths of the files their result depends on: the files given to the scan, the source files the TypeScript program reaches from them through relative imports, the files read to resolve an imported component (barrels and what they re-export from), and the `tsconfig.json` the imports were resolved with, together with the configs it `extends`. A watch-mode host watches them to learn when to resolve again.
+`scan`, `autoScan` and `disambiguatePretenders` take an optional `dependencies` set and add to it the normalized (`/`-delimited) absolute paths of the files their result depends on: the files given to the scan, the source files the TypeScript program reaches from them through relative imports, the files read to resolve an imported component (barrels and what they re-export from), and the project config the imports were resolved with (`tsconfig.json` or `jsconfig.json`), together with the configs it `extends` and the referenced projects (`references`) it was compared with. A watch-mode host watches them to learn when to resolve again.
 
 Not recorded: declaration files and anything under `node_modules`; files that do not exist yet (a candidate of an import, a nearer `tsconfig.json`, a new match of a glob); files that a plain `scan()` could reach only through a `paths` alias, because the JSX scanner's TypeScript program reads no `tsconfig.json` and follows relative imports only (`autoScan` resolves aliases itself).
 
 ### `clearPretenderCaches()`
 
-Clears the module-level caches that back import/export resolution (module resolution, export tables, parsed JSX source files, `autoScan` results). None of these caches expire on their own, so a long-running host (watch mode, an editor extension) that keeps resolving pretenders across file edits must call this after each edit to a file in the `dependencies` — otherwise a renamed export or a newly valid tsconfig `paths` alias keeps resolving as it did before the change for the rest of the process's lifetime.
+Clears the module-level caches that back import/export resolution (module resolution, export tables, `autoScan` results), and stops the TypeScript compiler process (see [Installation](#installation)); the next scan starts it again, which is the cost of the first scan after each call. None of these caches expire on their own, so a long-running host (watch mode, an editor extension) that keeps resolving pretenders across file edits must call this after each edit to a file in the `dependencies` — otherwise a renamed export or a newly valid tsconfig `paths` alias keeps resolving as it did before the change for the rest of the process's lifetime.
 
 ```ts
 import { clearPretenderCaches } from '@markuplint/pretenders';
