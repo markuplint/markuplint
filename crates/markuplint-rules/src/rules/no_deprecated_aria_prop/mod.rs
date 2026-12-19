@@ -58,7 +58,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
     // version, so "deprecated on every role that could apply" never holds and skipping the element loses no
     // report (`no-deprecated-aria-prop/spec-data.spec.ts` of `@markuplint/rules` asserts the data, and fails when
     // that changes; the Rust engine reads the same data, so it is the guard of this early return too).
-    if is_role_unknown(ctx.el) {
+    if is_role_unknown(ctx.spec, ctx.arena, ctx.node_id) {
         return;
     }
     let computed = get_computed_role(ctx.spec, ctx.arena, ctx.node_id, ctx.version, false);

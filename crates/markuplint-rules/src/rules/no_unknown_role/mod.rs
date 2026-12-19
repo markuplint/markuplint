@@ -1,7 +1,7 @@
 //! `no-unknown-role` rule: report a `role` token that names no WAI-ARIA role.
 //!
 //! Ports `packages/@markuplint/rules/src/no-unknown-role/` and
-//! `.../wai-aria/checkings/non-existent-role.ts`. The lookup is case-sensitive, and which role
+//! `.../wai-aria/checkings/non-existent-role.ts`. The lookup is ASCII case-insensitive, and which role
 //! lists are searched depends on the element: the core roles and the `DPub` roles for every element,
 //! the Graphics Module roles for SVG-namespace elements only
 //! ([`markuplint_types::spec::aria::get_role_spec_for_element`]). Only the first unknown token of
@@ -47,7 +47,10 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
     let is_svg = ctx.el.namespace == NamespaceURI::SVG;
     let unknown = role_tokens(attr)
         .into_iter()
-        .find(|token| get_role_spec_for_element(ctx.spec, &token.value, ctx.version, is_svg).is_none());
+        // A role is a keyword: ASCII case-insensitively, as `get_explicit_role` reads it
+        .find(|token| {
+            get_role_spec_for_element(ctx.spec, &token.value.to_ascii_lowercase(), ctx.version, is_svg).is_none()
+        });
     if let Some(token) = unknown {
         let tr = ctx.tr;
         let message = tr.t(

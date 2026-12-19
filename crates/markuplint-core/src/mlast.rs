@@ -420,6 +420,14 @@ pub struct MLASTHTMLAttr {
     /// rule that judges the name sees it, but a lookup by name does not find it, as the DOM does not.
     #[serde(default)]
     pub is_absent: Option<bool>,
+    /// The element does not have this attribute: another of its name is the one it has (TS
+    /// `MLElement#getAttrNode`, `findDecidingAttr`: the first in the HTML syntax, the one that code
+    /// sets last in JSX), or the one that code sets last is not output. A lookup by name does not
+    /// find it, as the DOM does not; a rule that judges what is written still sees it. The TS side
+    /// of the MLAST path decides it; the HTML parser keeps the first of two attributes of one name,
+    /// which a lookup that takes the first finds, so it never sets it.
+    #[serde(default)]
+    pub not_deciding: Option<bool>,
     /// TS `MLAttr#isSpread` (`packages/@markuplint/ml-core/src/ml-dom/node/attr.ts`) of an attribute that is not a spread of the syntax tree: the spec says that
     /// the directive is one (`DirectivePattern#isSpread`, `v-bind="obj"` of Vue), as it gives the
     /// element the attributes of an object that the template does not show. The name of the attribute stays as

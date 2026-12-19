@@ -62,7 +62,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
     }
 
     // The computed role of an element whose role is not known is the fallback one, which is not the role it has
-    let role_unknown = is_role_unknown(ctx.el);
+    let role_unknown = is_role_unknown(ctx.spec, ctx.arena, ctx.node_id);
     let role_name = if role_unknown {
         None
     } else {

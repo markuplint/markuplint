@@ -81,7 +81,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
     };
     // The tokens of a value that code gives, or of one that a spread attribute after it may override, are not
     // the roles that the element has when it is rendered
-    if is_role_unknown(ctx.el) {
+    if is_role_unknown(ctx.spec, ctx.arena, ctx.node_id) {
         return;
     }
     let permitted = permitted_role_names(ctx);
@@ -115,7 +115,10 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
         return;
     }
 
-    if let Some(token) = tokens.iter().find(|token| !permitted.contains(&token.value)) {
+    if let Some(token) = tokens
+        .iter()
+        .find(|token| !permitted.contains(&token.value.to_ascii_lowercase()))
+    {
         violations.push(ctx.token_violation(
             token,
             according_to_spec(ctx.tr, &cannot_overwrite_role(ctx.tr, &token.value, el_name)),

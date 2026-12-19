@@ -18,7 +18,7 @@
 //!   v6_permitted_roles_001     — Rust-only: `<h1 role="button">`, the input of `[permitted-roles-014]` without pretenders
 //!   v6_permitted_roles_002     — Rust-only: only the first non-permitted token is reported, at its own position
 //!   v6_permitted_roles_003     — Rust-only: an empty list reports the first token; no token reports the attribute
-//!   v6_permitted_roles_004     — Rust-only: the lookup is case-sensitive; the implicit role is permitted
+//!   v6_permitted_roles_004     — Rust-only: the lookup is ASCII case-insensitive; the implicit role is permitted
 //!   v6_permitted_roles_005     — Rust-only: `permittedRoles: true` is every non-abstract role plus DPub roles, not graphics roles
 //!   v6_permitted_roles_006     — Rust-only: `{ "graphics-aam": true }` permits the graphics roles on SVG elements
 //!   v6_permitted_roles_007     — Rust-only: `<meta>` permits no role
@@ -266,13 +266,8 @@ fn v6_permitted_roles_003() {
 #[test]
 fn v6_permitted_roles_004() {
     assert!(violations(r#"<h1 role="heading">x</h1>"#).is_empty());
-    assert_single(
-        &violations(r#"<h1 role="HEADING">x</h1>"#),
-        1,
-        11,
-        "Cannot overwrite the \"HEADING\" role to the \"h1\" element according to ARIA in HTML specification",
-        "HEADING",
-    );
+    // A role is compared ASCII case-insensitively, as the computed role reads it
+    assert!(violations(r#"<h1 role="HEADING">x</h1>"#).is_empty());
 }
 
 #[test]

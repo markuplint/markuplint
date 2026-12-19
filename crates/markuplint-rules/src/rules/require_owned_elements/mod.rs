@@ -67,7 +67,7 @@ impl Rule for RequireOwnedElements {
             |_| (),
             |(), ctx, violations| {
                 // What the element owns is judged by its role, which is not known until it is rendered
-                if !is_role_unknown(ctx.el) {
+                if !is_role_unknown(ctx.spec, ctx.arena, ctx.node_id) {
                     let role = get_computed_role(ctx.spec, ctx.arena, ctx.node_id, ctx.version, false).role;
                     violations.extend(check(ctx, ctx.node_id, role.as_ref()));
                 }

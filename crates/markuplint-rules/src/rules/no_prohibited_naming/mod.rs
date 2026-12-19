@@ -58,7 +58,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
         .filter(|attr| NAMING_ATTRS.contains(&name_key(ctx.el, attr).as_str()))
         .collect();
     // Whether the element has no role to name is not known where the role is not known until it is rendered
-    if naming_attrs.is_empty() || is_role_unknown(ctx.el) || ctx.computed_role().is_some() {
+    if naming_attrs.is_empty() || is_role_unknown(ctx.spec, ctx.arena, ctx.node_id) || ctx.computed_role().is_some() {
         return;
     }
 

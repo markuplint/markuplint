@@ -168,11 +168,7 @@ fn get_context(env: &Env<'_>, ctx: &ElementContext<'_>) -> Option<Context> {
 fn get_closest_presentational_children_role(env: &Env<'_>, ctx: &ElementContext<'_>) -> Option<String> {
     let mut current = composed_parent_element(env.arena, env.spec, ctx.node_id);
     while let Some(id) = current {
-        let unknown = env
-            .arena
-            .get(id)
-            .and_then(|node| node.as_element())
-            .is_some_and(is_role_unknown);
+        let unknown = is_role_unknown(env.spec, env.arena, id);
         if !unknown
             && let Some(role) = get_computed_role(env.spec, env.arena, id, ctx.version, false)
                 .role
