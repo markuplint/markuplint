@@ -21,8 +21,8 @@ use markuplint_types::spec::aria;
 use markuplint_types::spec::types::ARIAAttributeValue;
 use markuplint_types::spec::types::{ARIAProperty, MLMLSpec};
 
-use crate::aria::computed_role::{ResolvedRole, get_computed_role};
-use crate::aria::required_state::get_aria_required_states;
+use crate::aria::computed_role::get_computed_role;
+use crate::aria::required_state::required_props_of;
 use crate::aria::value::is_valid_aria_value;
 use crate::aria_check::{
     ElementContext, ElementGate, aria_prop_attrs, attr_name, decoded_value, name_key, prop_type_label, walk_elements,
@@ -67,7 +67,16 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
     let required_props = if role_unknown {
         Vec::new()
     } else {
-        required_props_of(ctx, role.as_ref())
+        role.as_ref().map_or_else(Vec::new, |role| {
+            required_props_of(
+                ctx.spec,
+                ctx.arena,
+                ctx.node_id,
+                &role.name,
+                role.is_implicit,
+                ctx.version,
+            )
+        })
     };
     let role_name = if role_unknown { None } else { role.map(|role| role.name) };
     let props = &aria::get_aria_spec(ctx.spec, ctx.version).props;
@@ -86,27 +95,6 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
             violations.push(ctx.attr_violation(attr, message));
         }
     }
-}
-
-/// TS `requiredPropsOf` (`wai-aria/checkings/required-prop.ts`): the states and properties that the role of
-/// the element requires of its author, the ones [`get_aria_required_states`] resolves as `required` and not
-/// `satisfied_by_element`. An empty value of one is reported, as an empty value is the absent attribute.
-pub(crate) fn required_props_of(ctx: &ElementContext<'_>, role: Option<&ResolvedRole>) -> Vec<String> {
-    let Some(role) = role else {
-        return Vec::new();
-    };
-    get_aria_required_states(
-        ctx.spec,
-        ctx.arena,
-        ctx.node_id,
-        &role.name,
-        role.is_implicit,
-        ctx.version,
-    )
-    .into_iter()
-    .filter(|(_, state)| state.required && !state.satisfied_by_element)
-    .map(|(name, _)| name)
-    .collect()
 }
 
 /// [`invalid_value_message_in`] in English.

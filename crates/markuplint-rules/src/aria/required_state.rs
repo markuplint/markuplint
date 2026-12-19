@@ -207,3 +207,22 @@ fn given_by_attr(aria: Option<&ResolvedElementARIA>, name: &str, arena: &DomAren
     };
     alt.method == AltMethod::SetAttr && markuplint_dom::helpers::has_attr(arena, node_id, &alt.target)
 }
+
+/// TS `requiredPropsOf` (`wai-aria/checkings/required-prop.ts`): the states and properties that the role of the
+/// element requires of its author, the ones [`get_aria_required_states`] resolves as `required` and not
+/// `satisfied_by_element`.
+#[must_use]
+pub fn required_props_of(
+    spec: &MLMLSpec,
+    arena: &DomArena,
+    node_id: NodeId,
+    role: &str,
+    is_implicit: bool,
+    version: ARIAVersion,
+) -> Vec<String> {
+    get_aria_required_states(spec, arena, node_id, role, is_implicit, version)
+        .into_iter()
+        .filter(|(_, state)| state.required && !state.satisfied_by_element)
+        .map(|(name, _)| name)
+        .collect()
+}

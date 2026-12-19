@@ -184,6 +184,30 @@ fn compute_condition_states(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId) 
     states
 }
 
+/// TS `MLElement#matchState` of any selector on the element: matched, unmatched, or unknown when an attribute it
+/// compares is not decided by the markup (a value that code gives, an attribute that a spread may set) and the
+/// values it may have do not agree. Not memoized; a caller that asks for many selectors on many elements wants the
+/// ARIA conditions' [`condition_state`] instead.
+pub(crate) fn match_state(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId, selector: &str) -> MatchState {
+    let Some(el) = arena.get(node_id).and_then(|node| node.as_element()) else {
+        return MatchState::Unmatched;
+    };
+    let undecided: Vec<Undecided> = compared_attributes(selector)
+        .iter()
+        .filter_map(|(name, values)| undecided_attribute(el, name, values))
+        .collect();
+    if undecided.is_empty() {
+        return match_plain(spec, arena, node_id, selector);
+    }
+    let mut world_arena = arena.clone();
+    match_in_worlds(spec, &mut world_arena, node_id, selector, &undecided)
+}
+
+/// TS `MLElement#mayMatch`: [`match_state`] is matched or unknown.
+pub(crate) fn may_match(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId, selector: &str) -> bool {
+    match_state(spec, arena, node_id, selector) != MatchState::Unmatched
+}
+
 /// An attribute of the element that the markup does not decide, with what it is tried as.
 struct Undecided {
     name: String,

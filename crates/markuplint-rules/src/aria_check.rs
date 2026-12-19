@@ -75,17 +75,21 @@ pub(crate) enum ElementGate {
     /// elements have no spec entry yet still accept `aria-*`, and are checked for naming
     /// prohibition. An element that has a spec whose flag is falsy is still skipped.
     SupportedOrWebComponent,
+    /// As [`Self::Supported`], but every element without a spec is let through, as every HTML element has the
+    /// ARIA attributes (TS `if (elSpec && !elSpec.globalAttrs['#ARIAAttrs']) return`).
+    SupportedOrUnspecified,
 }
 
 impl ElementGate {
     fn admits(self, el_spec: Option<&ElementSpec>, el: &ElementData) -> bool {
         let Some(el_spec) = el_spec else {
-            return self == Self::SupportedOrWebComponent && el.element_type == ElementType::WebComponent;
+            return self == Self::SupportedOrUnspecified
+                || (self == Self::SupportedOrWebComponent && el.element_type == ElementType::WebComponent);
         };
         let supports_aria = is_truthy(el_spec.global_attrs.get("#ARIAAttrs"));
         match self {
             Self::Unsupported => !supports_aria,
-            Self::Supported | Self::SupportedOrWebComponent => supports_aria,
+            Self::Supported | Self::SupportedOrWebComponent | Self::SupportedOrUnspecified => supports_aria,
         }
     }
 }

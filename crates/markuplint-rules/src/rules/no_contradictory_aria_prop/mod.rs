@@ -52,7 +52,8 @@ impl Rule for NoContradictoryAriaProp {
             arena,
             spec,
             config,
-            ElementGate::Supported,
+            // An element without a spec (a custom element) has the ARIA attributes, as every HTML element has
+            ElementGate::SupportedOrUnspecified,
             |_| (),
             |(), ctx, violations| check(ctx, violations),
         )
