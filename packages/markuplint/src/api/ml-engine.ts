@@ -1686,6 +1686,15 @@ function createRenderingDocument(
 		attrNameCaseSensitive: parser.attrNameCaseSensitive,
 		attrNameRoute: parser.attrNameRoute,
 		templateContent: parser.templateContent,
+		slotElement: parser.slotElement,
+		isPassThroughComponent: parser.isPassThroughComponent?.bind(parser),
+		// As `MLCore` builds its `Document`: which of two attributes of one name the element has, and how a
+		// value is decoded, decide what an attribute renders as
+		duplicateAttrPrecedence: parser.duplicateAttrPrecedence,
+		componentDuplicateAttrPrecedence: parser.componentDuplicateAttrPrecedence,
+		attrValueDecoding: parser.attrValueDecoding,
+		componentAttrValueDecoding: parser.componentAttrValueDecoding,
+		integrationPoints: parser.integrationPoints,
 		pretenders,
 	});
 }
