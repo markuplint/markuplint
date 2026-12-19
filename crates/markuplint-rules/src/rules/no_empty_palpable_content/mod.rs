@@ -6,7 +6,6 @@
 //! `extendsExposableElements` is on. `#SVGRenderable` is left out, as the TS rule passes
 //! `extendsSvg: false`.
 
-use markuplint_core::mlast::MLASTAttr;
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::node::DomNode;
 use markuplint_selector::ast::SelectorList;
@@ -23,7 +22,43 @@ pub struct NoEmptyPalpableContent;
 
 /// Elements allowed to be empty: `textarea` and `output` are filled by user interaction, and
 /// the rest are palpable by themselves, so their content is not what makes them so.
-const ALLOWED_ELEMENTS: &[&str] = &["textarea", "output", "audio", "canvas", "video", "img"];
+///
+/// What `model` renders is its model, its poster or a transparent black box, never its children,
+/// and it does so without a model source as well.
+///
+/// <https://immersive-web.github.io/model-element/#model-poster-display>
+/// > Otherwise, if its poster frame is not null, the element represents that poster frame. Otherwise,
+/// > the element represents transparent black with no natural dimensions. The absence of a model
+/// > source alone MUST NOT be treated as a load failure for these display rules.
+///
+/// The user agent draws the control of the capability elements and of `install` itself; what they
+/// hold is rendered by a user agent that does not support them.
+///
+/// <https://wicg.github.io/PEPC/geolocation-element.html#geolocation-rendering>
+/// > The geolocation element is a non-devolvable widget and is chiefly rendered like a button.
+///
+/// <https://w3c.github.io/mediacapture-extensions/#the-camera-html-element> (and the `microphone`
+/// and `usermedia` elements of the same document)
+/// > It's expected that the presentation is chiefly that of a button, with text and/or an icon to
+/// > indicate this is managing camera access.
+///
+/// <https://wicg.github.io/install-element/#install-element>
+/// > The child nodes of an <install> element are fallback content. While the native control is
+/// > rendered, those nodes are not rendered, focusable, or exposed in the accessibility tree.
+const ALLOWED_ELEMENTS: &[&str] = &[
+    "textarea",
+    "output",
+    "audio",
+    "canvas",
+    "video",
+    "img",
+    "model",
+    "geolocation",
+    "camera",
+    "microphone",
+    "usermedia",
+    "install",
+];
 
 /// Elements that are not palpable content but are exposed to the accessibility tree.
 ///
@@ -51,13 +86,14 @@ const EXPOSABLE_ELEMENTS: &[&str] = &[
     "tr",
 ];
 
-/// TS `Text.isWhitespace()` (`/^\s+$/`). Not `str::trim`: a JS `\s` matches U+FEFF and not
-/// U+0085, and Rust's `White_Space` is the other way round.
-fn is_whitespace(text: &str) -> bool {
-    !text.is_empty()
-        && text
-            .chars()
-            .all(|c| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}')
+/// TS `Text.isWhitespace()`: the decoded characters of the text are ASCII white space only, and
+/// there is at least one. U+00A0 and the other non-ASCII white space are characters of the text: a
+/// text of ASCII white space only is inter-element whitespace.
+///
+/// <https://html.spec.whatwg.org/multipage/dom.html#inter-element-whitespace>
+fn is_whitespace(arena: &DomArena, text: markuplint_dom::arena::NodeId) -> bool {
+    let data = crate::decode::text_data(arena, text);
+    !data.is_empty() && data.trim_ascii().is_empty()
 }
 
 impl Rule for NoEmptyPalpableContent {
@@ -120,16 +156,17 @@ impl Rule for NoEmptyPalpableContent {
             }
 
             if ignore_if_aria_busy {
-                let has_aria_busy = el.attributes.iter().any(|attr| {
-                    if let MLASTAttr::HTMLAttr(html_attr) = attr {
-                        html_attr.node_name.eq_ignore_ascii_case("aria-busy")
-                            && !markuplint_dom::helpers::is_absent(html_attr)
-                            && markuplint_dom::helpers::attr_value(html_attr) == "true"
-                    } else {
-                        false
-                    }
-                });
-                if has_aria_busy {
+                // The value that code gives (`aria-busy={loading}`) is not the code, and a spread
+                // attribute may set it: the element may be busy when it is rendered
+                let aria_busy = markuplint_dom::helpers::get_attr_node_from_el(el, "aria-busy");
+                if aria_busy.is_some_and(|attr| attr.is_dynamic_value == Some(true))
+                    || crate::helpers::attribute_may_be_set_by_code(el, "aria-busy")
+                {
+                    continue;
+                }
+                // ASCII case-insensitive, with no white space around it (TS `isAriaTrue`)
+                if aria_busy.is_some_and(|attr| markuplint_dom::helpers::attr_value(attr).eq_ignore_ascii_case("true"))
+                {
                     continue;
                 }
             }
@@ -139,7 +176,7 @@ impl Rule for NoEmptyPalpableContent {
             let is_empty = arena
                 .child_nodes(node_id)
                 .iter()
-                .all(|&child| matches!(arena.get(child), Some(DomNode::Text(t)) if is_whitespace(&t.base.raw)));
+                .all(|&child| matches!(arena.get(child), Some(DomNode::Text(_)) if is_whitespace(arena, child)));
 
             if is_empty {
                 violations.push(Violation {

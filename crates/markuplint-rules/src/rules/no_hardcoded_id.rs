@@ -43,6 +43,12 @@ impl Rule for NoHardcodedId {
                     continue;
                 };
 
+                // A prop that the component may take for itself is not an attribute that the markup tells
+                // (TS `MLAttr#mayBeConsumed`)
+                if crate::helpers::attr_may_be_consumed(el, html_attr) {
+                    continue;
+                }
+
                 // TS `!attr.isDynamicValue && attr.valueType !== 'code'`
                 if html_attr.is_dynamic_value == Some(true)
                     || (html_attr.value_type.as_deref() == Some("code") && html_attr.potential_value.is_none())

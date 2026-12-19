@@ -42,21 +42,90 @@ pub fn pattern_match(needle: &str, pattern: &str) -> bool {
 /// usage site. The reference rules skip such an element, whose attributes and
 /// descendants are those of the component's usage, not of what it renders.
 ///
-/// TS reads `as` through the pretender, which inherits it, so the effective attributes
-/// are read here too.
+/// The `as` attribute is read from the attributes written on the element (its original
+/// identity), as it is not one of the attributes of the element it makes (TS a1cf2f06a). TS still
+/// reads it through the pretender (`el.hasAttr('as')`), where it is no longer found since that
+/// change, so TS skips an element that its `as` attribute pins as well; this keeps the intent of the
+/// check, which is to tell a pretender of a configuration from the `as` attribute.
 #[must_use]
 pub fn is_pretender_without_as_attr(el: &ElementData) -> bool {
-    el.pretended().is_some() && get_attr_value_from_el(el, "as").is_none()
+    el.pretended().is_some_and(|pretended| {
+        !pretended.original.attributes.iter().any(|attr| {
+            matches!(attr, MLASTAttr::HTMLAttr(a) if !markuplint_dom::helpers::is_absent(a)
+                && a.node_name.eq_ignore_ascii_case("as"))
+        })
+    })
 }
 
 /// TS `el.hasMutableAttributes()`: an attribute is a spread or has a value that is not known, so
 /// what the element renders may differ from what is written. An attribute that is known not to be
-/// output (`is_absent`) does not change.
+/// output (`is_absent`) does not change. It is true as well for a component that its `as` attribute
+/// makes stand for an element, which may set attributes of its own
+/// ([`Pretended::from_as_attribute`](markuplint_dom::pretender::Pretended::from_as_attribute)).
 pub fn has_mutable_attributes(el: &ElementData) -> bool {
-    el.attributes.iter().any(|attr| match attr {
-        MLASTAttr::Spread(_) => true,
-        MLASTAttr::HTMLAttr(attr) => attr.is_dynamic_value == Some(true) && attr.is_absent != Some(true),
-    })
+    is_made_of_as_attribute(el)
+        || el.attributes.iter().any(|attr| match attr {
+            MLASTAttr::Spread(_) => true,
+            MLASTAttr::HTMLAttr(attr) => attr.is_dynamic_value == Some(true) && attr.is_absent != Some(true),
+        })
+}
+
+/// TS `#isMadeOfAsAttribute` of `MLElement`: the element is a component that its `as` attribute
+/// makes stand for an element.
+#[must_use]
+pub fn is_made_of_as_attribute(el: &ElementData) -> bool {
+    el.pretended().is_some_and(|pretended| pretended.from_as_attribute)
+}
+
+/// TS `MLAttr#mayBeConsumed`: the component that this attribute is a prop of may take it for
+/// itself and not pass it on to the element: it is an attribute of the element that a component
+/// stands for by its `as` attribute, where it is taken from the props that are written on the
+/// component. What the component renders of them is not known (Chakra UI consumes its style props,
+/// such as `align`, and styled-components passes on a prop that is not transient or filtered by
+/// `shouldForwardProp`), so a rule that judges the name or the value of an attribute against the
+/// element does not judge it.
+///
+/// > By default, the chakra factory only filters chakra related style props from getting to the DOM.
+///
+/// @see <https://chakra-ui.com/docs/styling/chakra-factory>
+///
+/// It is not whether the attribute is output, and the element's role, its content model and a
+/// selector read the attribute as it is written. An attribute that a pretender of a configuration
+/// makes is not asked.
+#[must_use]
+pub fn attr_may_be_consumed(el: &ElementData, attr: &markuplint_core::mlast::MLASTHTMLAttr) -> bool {
+    is_made_of_as_attribute(el) && !crate::pretending::is_pretended_html_attr(attr)
+}
+
+/// TS `MLElement#attributeMayBeSetByCode`: code may set or override the attribute `name`, so that
+/// what the markup tells of it is not what the element has: a spread attribute (`{...props}`,
+/// `v-bind="obj"`) after the attribute, or when the element has none of that name (a spread that
+/// overrides the attributes wherever they are written counts wherever it is); and, for an
+/// attribute that is not written, the element that a component stands for by its `as` attribute,
+/// which sets what the markup does not show.
+///
+/// The attributes are the effective ones, which follow a pretender, so the spread is the one of the
+/// element that the attribute would be on.
+#[must_use]
+pub fn attribute_may_be_set_by_code(el: &ElementData, name: &str) -> bool {
+    let from_as = is_made_of_as_attribute(el);
+    if !from_as && !el.attributes.iter().any(MLASTAttr::is_spread) {
+        return false;
+    }
+    let last_index = el.attributes.iter().rposition(|attr| match attr {
+        MLASTAttr::HTMLAttr(html_attr) => {
+            html_attr.is_spread != Some(true)
+                && !markuplint_dom::helpers::is_absent(html_attr)
+                && markuplint_dom::helpers::is_named_by(el, html_attr, name)
+        }
+        MLASTAttr::Spread(_) => false,
+    });
+    if el.attributes.iter().enumerate().any(|(index, attr)| {
+        attr.is_spread() && (last_index.is_none_or(|last| index > last) || attr.spread_overrides_written())
+    }) {
+        return true;
+    }
+    last_index.is_none() && from_as
 }
 
 /// TS `isRoleUnknown` (`packages/@markuplint/rules/src/helpers.ts`): the role of the element is not known until it is rendered. Its `role` attribute has a

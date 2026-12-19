@@ -241,7 +241,8 @@ fn pretend(
         matcher::matches(selector, arena, id, None, Some(spec), Some(&resolver)).then_some(pretender)
     });
 
-    let from_as_attr;
+    let as_from_attr;
+    let mut from_as_attribute = false;
     // `pretenderConfig?.as ?? <the as attribute>`: the first pretender that matches decides, and
     // when it has no `as`, the later ones are not tried.
     let (as_, as_is_component) = if let Some((as_, as_is_component)) =
@@ -249,27 +250,17 @@ fn pretend(
     {
         (as_, as_is_component)
     } else {
-        // Without a pretender that says what the element is, the `as` attribute of a non-HTML
-        // element names what it pretends to be.
-        if el.element_type == ElementType::Html {
-            return;
-        }
-        let Some(value) = get_attr(&el.attributes, "as").filter(|v| !v.is_empty()) else {
+        // Without a pretender given for it, a component that has the `as` attribute stands for the
+        // element that it names. That is a guess from one attribute: what is rendered is the element,
+        // and nothing of its attributes is known (`from_as_attribute`). Not so for a custom element,
+        // which is the element that it is written as, with the attributes it is written with: its `as`
+        // is still what tells the element, so it is not one of those attributes either.
+        let Some(node) = as_attribute_pretender(el) else {
             return;
         };
-        from_as_attr = PretenderAs::Node(OriginalNode {
-            element: value.to_owned(),
-            // The `as` attribute is read from the document, which the TS side has no name of
-            // to decide for before parsing: it is not known to be a component's
-            is_component: false,
-            slots: Slots::Omitted,
-            contents: None,
-            namespace: None,
-            attrs: None,
-            inherit_attrs: Some(true),
-            aria: None,
-        });
-        (&from_as_attr, false)
+        from_as_attribute = el.element_type == ElementType::Authored && !el.is_pass_through_component;
+        as_from_attr = PretenderAs::Node(node);
+        (&as_from_attr, false)
     };
 
     let origin = el.clone();
@@ -284,7 +275,17 @@ fn pretend(
             stated_namespace = node.namespace.map(PretenderNamespace::uri);
             inherit_attrs = node.inherit_attrs == Some(true);
             is_component = node.is_component;
-            node.element.clone()
+            match node
+                .element_from_attr
+                .as_deref()
+                .map(|name| read_known_attr_value(&el.attributes, name))
+            {
+                // A value that is not known until it is rendered (`as={tag}`) names no element: the
+                // component is not resolved
+                Some(KnownValue::Unknown | KnownValue::Value("")) => return,
+                Some(KnownValue::Value(written)) => written.to_owned(),
+                Some(KnownValue::NotWritten) | None => node.element.clone(),
+            }
         }
     };
     // A component is given no name for the namespace (`Svg` would enter SVG), and is `authored`
@@ -302,7 +303,7 @@ fn pretend(
     let mut aria = None;
     if let PretenderAs::Node(node) = as_ {
         if inherit_attrs {
-            attributes.extend(origin.attributes.iter().cloned());
+            attributes.extend(inherited_attrs(&origin, node));
         }
         if let Some(attrs) = &node.attrs {
             let target = AttrTarget::new(&element_type, &namespace, &node_name);
@@ -335,7 +336,12 @@ fn pretend(
         slot_content,
         renders_children,
         children_in,
+        from_as_attribute,
     })));
+    if from_as_attribute {
+        // TS `hasSpreadAttr`: the component may set attributes of its own
+        el.has_spread_attr = true;
+    }
 }
 
 /// Whether `el` is an element the spec knows, looked up as TS `getSpecByTagName`
@@ -357,6 +363,92 @@ fn local_name(name: String, element_type: &ElementType, namespace: &NamespaceURI
     } else {
         name
     }
+}
+
+/// The pretender that the `as` attribute of `el` makes, when no pretender is given for it (TS
+/// `{ element: asName, inheritAttrs: true, elementFromAttr: 'as' }`): `None` for an element of
+/// HTML, and when the attribute is not written or its value is not known (`as={tag}`) or empty.
+fn as_attribute_pretender(el: &markuplint_dom::node::ElementData) -> Option<OriginalNode> {
+    if el.element_type == ElementType::Html {
+        return None;
+    }
+    let KnownValue::Value(value) = read_known_attr_value(&el.attributes, "as") else {
+        return None;
+    };
+    (!value.is_empty()).then(|| OriginalNode {
+        element: value.to_owned(),
+        // The `as` attribute is read from the document, which the TS side has no name of
+        // to decide for before parsing: it is not known to be a component's
+        is_component: false,
+        slots: Slots::Omitted,
+        contents: None,
+        namespace: None,
+        attrs: None,
+        inherit_attrs: Some(true),
+        // `as` is what makes the element, never an attribute of it
+        element_from_attr: Some("as".to_owned()),
+        omit_inherited_attrs: None,
+        aria: None,
+    })
+}
+
+/// The attributes of `origin` that `inheritAttrs` takes over: all but the ones that `node` omits
+/// (`omitInheritedAttrs`, and the attribute that names the element, `elementFromAttr`), a name
+/// compared without regard to case, as `@markuplint/pretenders` composes them. A spread is taken.
+fn inherited_attrs<'a>(
+    origin: &'a markuplint_dom::node::ElementData,
+    node: &'a OriginalNode,
+) -> impl Iterator<Item = MLASTAttr> + 'a {
+    let omitted: Vec<&str> = node
+        .omit_inherited_attrs
+        .iter()
+        .flatten()
+        .map(String::as_str)
+        .chain(node.element_from_attr.as_deref())
+        .collect();
+    origin
+        .attributes
+        .iter()
+        .filter(move |attr| match attr {
+            MLASTAttr::Spread(_) => true,
+            MLASTAttr::HTMLAttr(a) => {
+                a.is_spread == Some(true)
+                    || !omitted.iter().any(|name| {
+                        a.potential_name
+                            .as_deref()
+                            .unwrap_or(&a.node_name)
+                            .eq_ignore_ascii_case(name)
+                    })
+            }
+        })
+        .cloned()
+}
+
+/// What the markup tells of the value of an attribute (TS `#readKnownAttrValue`).
+enum KnownValue<'a> {
+    /// The attribute is not written.
+    NotWritten,
+    /// Its value is known only when it is rendered (`as={tag}`, `as={undefined}`:
+    /// `MLAttr#isDynamicValue`).
+    Unknown,
+    /// Its value. A literal written as code (`as={"p"}`) is a value.
+    Value(&'a str),
+}
+
+fn read_known_attr_value<'a>(attributes: &'a [MLASTAttr], name: &str) -> KnownValue<'a> {
+    attributes
+        .iter()
+        .find_map(|attr| match attr {
+            MLASTAttr::HTMLAttr(a) if a.node_name.eq_ignore_ascii_case(name) => {
+                Some(if a.is_dynamic_value == Some(true) || is_absent(a) {
+                    KnownValue::Unknown
+                } else {
+                    KnownValue::Value(attr_value(a))
+                })
+            }
+            _ => None,
+        })
+        .unwrap_or(KnownValue::NotWritten)
 }
 
 fn get_attr<'a>(attributes: &'a [MLASTAttr], name: &str) -> Option<&'a str> {
@@ -475,7 +567,12 @@ const PRETENDED_ATTR_UUID_INFIX: &str = "_attr_";
 /// TS `MLAttr#isPretended`: whether the attribute was made by a pretender and is not in the source.
 /// An attribute that a pretender takes over from the origin (`inheritAttrs`) is the origin's own.
 pub(crate) fn is_pretended_attr(attr: &MLASTAttr) -> bool {
-    matches!(attr, MLASTAttr::HTMLAttr(a) if a.uuid.contains(PRETENDED_ATTR_UUID_INFIX))
+    matches!(attr, MLASTAttr::HTMLAttr(a) if is_pretended_html_attr(a))
+}
+
+/// [`is_pretended_attr`] of an attribute that is not a spread.
+pub(crate) fn is_pretended_html_attr(attr: &markuplint_core::mlast::MLASTHTMLAttr) -> bool {
+    attr.uuid.contains(PRETENDED_ATTR_UUID_INFIX)
 }
 
 /// TS `#createPretenderAttrs`. The attributes sit at the position of the origin's

@@ -59,6 +59,11 @@ fn check(
     html_attr: &markuplint_core::mlast::MLASTHTMLAttr,
     ctx: &AttrCheckContext<'_>,
 ) -> Option<Violation> {
+    // A prop that the component may take for itself is not an attribute that the markup tells
+    // (TS `MLAttr#mayBeConsumed`)
+    if crate::helpers::attr_may_be_consumed(ctx.el, html_attr) {
+        return None;
+    }
     let name = markuplint_dom::helpers::attr_name(html_attr);
 
     // TS `createNameOptionLookup`: the exact spelling first (the later of two entries of one
