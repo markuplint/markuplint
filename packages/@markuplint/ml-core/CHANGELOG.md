@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
+
+### Bug Fixes
+
+* **ml-core:** forward a reference only to the element the shadow root finds ([07b2c11](https://github.com/markuplint/markuplint/commit/07b2c11b3d16e7cf12b99963bdc15dcd1f61ddb0)), closes [#5172](https://github.com/markuplint/markuplint/issues/5172)
+
+### Features
+
+* **ml-core:** add the reference target of a declarative shadow root ([bfb39c2](https://github.com/markuplint/markuplint/commit/bfb39c2a732cdc0bc3c14a9452f2120118ebb80f)), closes [whatwg/html#10995](https://github.com/whatwg/html/issues/10995) [#5172](https://github.com/markuplint/markuplint/issues/5172)
+* **ml-core:** export mayBeAbsentWith ([5a26ccd](https://github.com/markuplint/markuplint/commit/5a26ccd5031e4b36c84ed5ad29ef41cd28c4915b)), closes [#5168](https://github.com/markuplint/markuplint/issues/5168)
+* render a defaultchecked literal as each framework does ([4fd12e2](https://github.com/markuplint/markuplint/commit/4fd12e2d4f5845caa75fab67a92e887cf7a32ce9)), closes [#5171](https://github.com/markuplint/markuplint/issues/5171)
+
+
 # [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
 
 ### Bug Fixes

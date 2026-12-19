@@ -3,6 +3,69 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
+
+### Bug Fixes
+
+* **astro-parser:** render autolocate and watch literals as Astro does ([8d45241](https://github.com/markuplint/markuplint/commit/8d45241604e7fc5c0aebd7633f7d2cd5b17b839a))
+* correct the missing value default of button[type] and track[kind], and of link ([03f99db](https://github.com/markuplint/markuplint/commit/03f99db614bf177cd0e9d33970b2e2ecfa0463eb))
+* **html-spec:** allow `base[target]` without `href`, and `imagesrcset` without `imagesizes` ([4c65181](https://github.com/markuplint/markuplint/commit/4c651817508f70ab425cc462baf2ea858a5a201f)), closes [#5280](https://github.com/markuplint/markuplint/issues/5280)
+* **html-spec:** decide the experimental keywords per element, and guard families of attribute names ([414ebf8](https://github.com/markuplint/markuplint/commit/414ebf811fdbe9362975fd301ecf7038276a8be4)), closes [#5161](https://github.com/markuplint/markuplint/issues/5161)
+* **html-spec:** forbid aria-expanded beside commandfor only for a popover command ([d58e509](https://github.com/markuplint/markuplint/commit/d58e509fde460b966a4f523a67a005cbddcd12ef))
+* **html-spec:** leave the keywords of an attribute with `deprecatedWhen` to BCD ([b43d25f](https://github.com/markuplint/markuplint/commit/b43d25f7b8632d73962fce0352c2e241f03c8a80))
+* **html-spec:** read the flags of a specification apart from those of BCD when deciding keywords ([7f54b02](https://github.com/markuplint/markuplint/commit/7f54b02238e86e1341e9d4160c2cfec2289ad9a5))
+* **ml-core:** forward a reference only to the element the shadow root finds ([07b2c11](https://github.com/markuplint/markuplint/commit/07b2c11b3d16e7cf12b99963bdc15dcd1f61ddb0)), closes [#5172](https://github.com/markuplint/markuplint/issues/5172)
+* **ml-spec:** expose the HTML attribute over its aria-* attribute where HTML-AAM says so ([874af8b](https://github.com/markuplint/markuplint/commit/874af8bb46158cd3b84de2542464192bd0939a6f))
+* **ml-spec:** read an ARIA condition the markup leaves undecided only where it can apply ([a0acada](https://github.com/markuplint/markuplint/commit/a0acadaacae297e905e706f77e8994781eefefc4))
+* **ml-spec:** read each undecided ARIA condition on its own for required states ([8c42bbd](https://github.com/markuplint/markuplint/commit/8c42bbd09f6deedb2829abbf7c46defa3940385e))
+* **ml-spec:** require the role name where the required state reads a native state ([70c02e0](https://github.com/markuplint/markuplint/commit/70c02e02b81dc2e12cc3b3f73f4b17aefaadc983))
+* **rules:** accept `*` in the attribute name of an `ignoreFeatures` key again ([aa55370](https://github.com/markuplint/markuplint/commit/aa55370e8d3f0050559b9fb5aa64eea686fbd5db))
+* **rules:** ask for imagesizes beside a width-descriptor imagesrcset only ([0a1f756](https://github.com/markuplint/markuplint/commit/0a1f756652fae0c83351d6ecacead74d2f8b8cd9)), closes [#5280](https://github.com/markuplint/markuplint/issues/5280)
+* **rules:** count the legend of a toolbar as an accessible name source ([c145107](https://github.com/markuplint/markuplint/commit/c145107a6412288aaa4b0e33e5d82a128397164b)), closes [#5163](https://github.com/markuplint/markuplint/issues/5163)
+* **rules:** judge a reference to a host by the element its reference target names ([26dc9a6](https://github.com/markuplint/markuplint/commit/26dc9a61f07abb4c33e4a57eb29741d5531c7590)), closes [whatwg/html#10995](https://github.com/whatwg/html/issues/10995) [#5172](https://github.com/markuplint/markuplint/issues/5172)
+* **rules:** keep the checks that hold where the labeled control is not known ([3d8fa94](https://github.com/markuplint/markuplint/commit/3d8fa947463bb65a32fb3314afd991708cff9867)), closes [#5172](https://github.com/markuplint/markuplint/issues/5172)
+* **rules:** read only the first legend in no-redundant-accessible-name ([4a1cc13](https://github.com/markuplint/markuplint/commit/4a1cc1312dbd73ffc8f1b5f489a6083a45893573)), closes [#5168](https://github.com/markuplint/markuplint/issues/5168)
+* **rules:** read the condition and the openness of the values in no-default-value ([3361fe5](https://github.com/markuplint/markuplint/commit/3361fe59c782f866ede283d2687a11d7882ec420)), closes [#5309](https://github.com/markuplint/markuplint/issues/5309) [#5308](https://github.com/markuplint/markuplint/issues/5308)
+* **rules:** test aria-expanded beside a command with no popover mapping ([37e6c1e](https://github.com/markuplint/markuplint/commit/37e6c1e1bb9015d54f40b5ed437cd0d4ced38552))
+
+### Features
+
+* **html-spec:** add import of the module stylesheet link proposal as experimental ([4b56380](https://github.com/markuplint/markuplint/commit/4b5638040bf0a59dd8f5580a3ef33cc44d8dfbbe)), closes [whatwg/html#12860](https://github.com/whatwg/html/issues/12860)
+* **html-spec:** add input[defaultindeterminate] as an experimental attribute ([cdf9235](https://github.com/markuplint/markuplint/commit/cdf92355ab99459c8961721059f09f1fd51fe9c0)), closes [#5008](https://github.com/markuplint/markuplint/issues/5008) [whatwg/html#13224](https://github.com/whatwg/html/issues/13224)
+* **html-spec:** add priority and hint of the button proposal as experimental ([9b4eeaa](https://github.com/markuplint/markuplint/commit/9b4eeaa7fa3e3f3258c35a457bd3e101b6021339)), closes [whatwg/html#12615](https://github.com/whatwg/html/issues/12615)
+* **html-spec:** add surfacecolor of the model element as experimental ([77ec487](https://github.com/markuplint/markuplint/commit/77ec4875cfc226669d4dc40b50cb4701bc0aea1e)), closes [#5201](https://github.com/markuplint/markuplint/issues/5201)
+* **html-spec:** add the external fragment include attributes of template as experimental ([a011ed2](https://github.com/markuplint/markuplint/commit/a011ed203984220a6a49b6129f5935c887ac6fd8)), closes [#5010](https://github.com/markuplint/markuplint/issues/5010) [whatwg/html#13195](https://github.com/whatwg/html/issues/13195)
+* **html-spec:** add the formatting attributes of the localized time proposal ([6f98116](https://github.com/markuplint/markuplint/commit/6f9811681d7613c7e81ef42fcf1f5a4d08f04194)), closes [whatwg/html#12591](https://github.com/whatwg/html/issues/12591)
+* **html-spec:** add the markup of Declarative Overscroll Actions as experimental ([4c1e858](https://github.com/markuplint/markuplint/commit/4c1e858c65e8c8beb12f6823af7469bd8878d0e9)), closes [#5162](https://github.com/markuplint/markuplint/issues/5162)
+* **html-spec:** add the markup of DOM Localization as experimental ([b749162](https://github.com/markuplint/markuplint/commit/b7491626e4f55e687b77ba27370216bd463ce00d)), closes [#5161](https://github.com/markuplint/markuplint/issues/5161) [#5161](https://github.com/markuplint/markuplint/issues/5161)
+* **html-spec:** add the markup of HTML-in-Canvas ([659f7bd](https://github.com/markuplint/markuplint/commit/659f7bd93efe0912db5b42a3b5d71a4cc09d804b))
+* **html-spec:** add the menu elements of the HTML Standard proposal ([78c6895](https://github.com/markuplint/markuplint/commit/78c6895e13a2feed8310a0cc4185e95d43d6d920)), closes [whatwg/html#12011](https://github.com/whatwg/html/issues/12011) [#5171](https://github.com/markuplint/markuplint/issues/5171)
+* **html-spec:** add the poster element of the HTML Standard proposal ([9eb23ca](https://github.com/markuplint/markuplint/commit/9eb23cabd57d886ae338ed213f7a392207c2b89e)), closes [whatwg/html#10378](https://github.com/whatwg/html/issues/10378) [whatwg/html#12585](https://github.com/whatwg/html/issues/12585) [#5168](https://github.com/markuplint/markuplint/issues/5168)
+* **html-spec:** add the toolbar element of the Open UI explainer ([53356af](https://github.com/markuplint/markuplint/commit/53356afca7b28eafe63dac88116406e4ad6543e1)), closes [whatwg/html#12255](https://github.com/whatwg/html/issues/12255) [#5163](https://github.com/markuplint/markuplint/issues/5163)
+* **html-spec:** add the windowfeatures attribute of a, area and form ([9734f35](https://github.com/markuplint/markuplint/commit/9734f35c731858be765b8215d9d62693b9395ba5)), closes [whatwg/html#13245](https://github.com/whatwg/html/issues/13245) [#5011](https://github.com/markuplint/markuplint/issues/5011)
+* **html-spec:** cite the pull request of the reference target of a shadow root ([7b3547b](https://github.com/markuplint/markuplint/commit/7b3547b6fa60210edb0ba3bfc26a923bae32ce50)), closes [whatwg/html#10995](https://github.com/whatwg/html/issues/10995) [#10707](https://github.com/markuplint/markuplint/issues/10707) [#5172](https://github.com/markuplint/markuplint/issues/5172)
+* **html-spec:** decide the experimental keywords of an attribute by BCD ([55c4a52](https://github.com/markuplint/markuplint/commit/55c4a527601995035ebc8ae611341210c0d0ee71))
+* **html-spec:** mark the proposals whose defaults are open with provisionalDefaults ([73b0f00](https://github.com/markuplint/markuplint/commit/73b0f00536fb65e3dc6af3b96dfb44e0dc1b063e))
+* **html-spec:** report a hand-written experimental that BCD has ([c35c71f](https://github.com/markuplint/markuplint/commit/c35c71fc629cfe63bb13d5faef6d3fe859afd565))
+* **ml-core:** add the reference target of a declarative shadow root ([bfb39c2](https://github.com/markuplint/markuplint/commit/bfb39c2a732cdc0bc3c14a9452f2120118ebb80f)), closes [whatwg/html#10995](https://github.com/whatwg/html/issues/10995) [#5172](https://github.com/markuplint/markuplint/issues/5172)
+* **ml-core:** export mayBeAbsentWith ([5a26ccd](https://github.com/markuplint/markuplint/commit/5a26ccd5031e4b36c84ed5ad29ef41cd28c4915b)), closes [#5168](https://github.com/markuplint/markuplint/issues/5168)
+* **ml-spec:** accept a family of attribute names and an empty keyword list in the attribute schema ([2f9f97e](https://github.com/markuplint/markuplint/commit/2f9f97e534418fc18be0c4f4de4802332ef82f34)), closes [#5161](https://github.com/markuplint/markuplint/issues/5161)
+* **ml-spec:** add `msg` and `msg-*` of DOM Localization to the HTML global attributes ([b786462](https://github.com/markuplint/markuplint/commit/b786462f4be3ae5ece502bbf07a46f242da1b68b))
+* **ml-spec:** add drawable to the global attributes ([e27bbb6](https://github.com/markuplint/markuplint/commit/e27bbb6ee89ebba6801b0815f2d6e2122aaff1a9)), closes [#5173](https://github.com/markuplint/markuplint/issues/5173)
+* **ml-spec:** add experimentalValues and experimentalTokens to the attribute spec ([42129ac](https://github.com/markuplint/markuplint/commit/42129ac2dabbc50d18a1f60d4171f68fb89077c5)), closes [#5161](https://github.com/markuplint/markuplint/issues/5161) [#5162](https://github.com/markuplint/markuplint/issues/5162)
+* **ml-spec:** add overscrollcontainer and overscrollarea to the global attributes ([bd58c70](https://github.com/markuplint/markuplint/commit/bd58c70005f897ef29e89714393a4bc89cf889c5)), closes [#5162](https://github.com/markuplint/markuplint/issues/5162)
+* **ml-spec:** give a checkbox with defaultindeterminate aria-checked="mixed" ([4be2b91](https://github.com/markuplint/markuplint/commit/4be2b9162750902b81c48de5740cff022b423e4b)), closes [#5008](https://github.com/markuplint/markuplint/issues/5008) [whatwg/html#13224](https://github.com/whatwg/html/issues/13224)
+* **ml-spec:** name a toolbar from its first child legend ([d0694cd](https://github.com/markuplint/markuplint/commit/d0694cd29deb7b8aebdf08e369ce6501c4f252f0)), closes [#5163](https://github.com/markuplint/markuplint/issues/5163)
+* render a defaultchecked literal as each framework does ([4fd12e2](https://github.com/markuplint/markuplint/commit/4fd12e2d4f5845caa75fab67a92e887cf7a32ce9)), closes [#5171](https://github.com/markuplint/markuplint/issues/5171)
+* render a defaultindeterminate literal as each framework does ([b8fce9c](https://github.com/markuplint/markuplint/commit/b8fce9c879352ca2241a7717a4b0a9681fcff489))
+* render a drawable literal as each framework does ([4dff3d7](https://github.com/markuplint/markuplint/commit/4dff3d7f5d8e55cecfa94602a9714f3b3f8c81d5))
+* **rules:** match families of attribute names (`msg-*`) in the attribute lookup and ignoreFeatures ([172f3fa](https://github.com/markuplint/markuplint/commit/172f3fab5acf177ddb90de9b4846f2aed309e242)), closes [#5161](https://github.com/markuplint/markuplint/issues/5161)
+* **rules:** read DOM Localization, and only the requiredEither alternatives that apply ([bef44ee](https://github.com/markuplint/markuplint/commit/bef44ee5e8ed50976e49c4a78e69a00c24b0053e))
+* **rules:** report experimental keywords in no-experimental-features ([3899c0a](https://github.com/markuplint/markuplint/commit/3899c0a2d4e5e08e29e106d0ba5fbb396480841c)), closes [#5161](https://github.com/markuplint/markuplint/issues/5161) [#5162](https://github.com/markuplint/markuplint/issues/5162)
+* **rules:** report the keyword of an enumerated attribute's missing value default ([1c5476e](https://github.com/markuplint/markuplint/commit/1c5476e0552c71ef8b494b2a2bef71165cddd8f5)), closes [#5285](https://github.com/markuplint/markuplint/issues/5285)
+* **types:** accept the link type `messages` of DOM Localization on `link` ([d8d1a31](https://github.com/markuplint/markuplint/commit/d8d1a31e9d14333ae3edaa461c1eb543b9828753)), closes [#5161](https://github.com/markuplint/markuplint/issues/5161)
+
+
 # [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
 
 ### Bug Fixes
