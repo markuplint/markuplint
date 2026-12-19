@@ -82,7 +82,9 @@ impl Rule for LabelForReferencesLabelable {
             let Some(target) = resolve_forwarded_reference(arena, spec, target) else {
                 continue;
             };
-            if matcher::matches(&labelable, arena, target, None, Some(spec), None) {
+            // An element that may be labelable (an `input` whose `type` is known only when it is rendered) is taken as
+            // labelable, as TS asks `mayMatch` (dev 37db28322)
+            if matcher::may_match(&labelable, arena, target, None, Some(spec), None) {
                 continue;
             }
 

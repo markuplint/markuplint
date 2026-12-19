@@ -214,9 +214,10 @@ impl Rule for NoDisallowedAncestor {
                     || permitted.as_ref().is_some_and(|entries| {
                         !entries.iter().any(|entry| match entry {
                             PermittedAncestor::Custom => matcher::is_custom_element_node(arena, ancestor),
-                            PermittedAncestor::Selector(entry) => {
-                                entry.readings(name_unknown).any(|sel| matches(sel, ancestor))
-                            }
+                            // An entry that the markup does not decide may permit the ancestor (TS `mayMatch`)
+                            PermittedAncestor::Selector(entry) => entry
+                                .readings(name_unknown)
+                                .any(|sel| matcher::may_match(sel, arena, ancestor, None, Some(spec), Some(&resolver))),
                         })
                     })
             };

@@ -13,6 +13,7 @@
 //!   label-no-multiple-controls-006  → label_no_multiple_controls_006
 //!   label-no-multiple-controls-008  → label_no_multiple_controls_008
 //!   label-no-multiple-controls-009  → label_no_multiple_controls_009
+//!   label-no-multiple-controls-019  → label_no_multiple_controls_019
 //!   label-no-multiple-controls-013  — SKIPPED: needs the Vue parser (`:for` binding)
 //!   label-no-multiple-controls-014  — SKIPPED: needs the JSX parser (unresolved `<Label>` pretender);
 //!                                             the HTML equivalent is v6_label_no_multiple_controls_001
@@ -224,5 +225,26 @@ fn v6_label_no_multiple_controls_006() {
     assert_eq!(
         run(r#"<input id="x"><label FOR="x"><input></label>"#),
         [brief(Severity::Error, 1, 30, EXTERNAL, "<input>")]
+    );
+}
+
+/// TS: `[label-no-multiple-controls-019]` a label of a host whose shadow root forwards the reference is for the element
+/// that the reference target names
+#[test]
+fn label_no_multiple_controls_019() {
+    const _ID: &str = "label-no-multiple-controls-019";
+    assert_eq!(
+        run(
+            r#"<label for="n">F<input></label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="i"><input id="i"></template></x-a>"#
+        ),
+        [brief(Severity::Error, 1, 17, EXTERNAL, "<input>")]
+    );
+    // The element that it names is not in the shadow root: whether the label has an external control is not known,
+    // and the second control is one too many either way
+    assert_eq!(
+        run(
+            r#"<label for="n"><input><input></label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="nothere"><input id="i"></template></x-a>"#
+        ),
+        [brief(Severity::Error, 1, 23, AT_MOST_ONE, "<input>")]
     );
 }

@@ -97,35 +97,12 @@ pub fn attr_may_be_consumed(el: &ElementData, attr: &markuplint_core::mlast::MLA
     is_made_of_as_attribute(el) && !crate::pretending::is_pretended_html_attr(attr)
 }
 
-/// TS `MLElement#attributeMayBeSetByCode`: code may set or override the attribute `name`, so that
-/// what the markup tells of it is not what the element has: a spread attribute (`{...props}`,
-/// `v-bind="obj"`) after the attribute, or when the element has none of that name (a spread that
-/// overrides the attributes wherever they are written counts wherever it is); and, for an
-/// attribute that is not written, the element that a component stands for by its `as` attribute,
-/// which sets what the markup does not show.
-///
-/// The attributes are the effective ones, which follow a pretender, so the spread is the one of the
-/// element that the attribute would be on.
+/// TS `MLElement#attributeMayBeSetByCode`: code may set or override the attribute `name`
+/// ([`markuplint_dom::helpers::attribute_may_be_set_by_code`], which the selector engine reads too), for the
+/// effective attributes of the element and whether its `as` attribute makes it stand for an element.
 #[must_use]
 pub fn attribute_may_be_set_by_code(el: &ElementData, name: &str) -> bool {
-    let from_as = is_made_of_as_attribute(el);
-    if !from_as && !el.attributes.iter().any(MLASTAttr::is_spread) {
-        return false;
-    }
-    let last_index = el.attributes.iter().rposition(|attr| match attr {
-        MLASTAttr::HTMLAttr(html_attr) => {
-            html_attr.is_spread != Some(true)
-                && !markuplint_dom::helpers::is_absent(html_attr)
-                && markuplint_dom::helpers::is_named_by(el, html_attr, name)
-        }
-        MLASTAttr::Spread(_) => false,
-    });
-    if el.attributes.iter().enumerate().any(|(index, attr)| {
-        attr.is_spread() && (last_index.is_none_or(|last| index > last) || attr.spread_overrides_written())
-    }) {
-        return true;
-    }
-    last_index.is_none() && from_as
+    markuplint_dom::helpers::attribute_may_be_set_by_code(el, &el.attributes, is_made_of_as_attribute(el), name)
 }
 
 /// TS `isRoleUnknown` (`packages/@markuplint/rules/src/helpers.ts`): the role of the element is not known until it is rendered. Its `role` attribute has a
