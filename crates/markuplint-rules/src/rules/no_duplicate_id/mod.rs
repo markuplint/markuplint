@@ -5,16 +5,23 @@
 //! ids are grouped by [`Trees::root_of`], and compared after the character references are resolved
 //! (`a&#x62;` is `ab`), as the DOM has them.
 //!
+//! What a pretender declares (the slot wrappers and the static entries of `contents`) is rendered by the
+//! component, so its ids count in the tree of the pretended element, in the order the component renders them
+//! ([`with_pretender_declared_elements`]). They are not in the source, so a repeated one is reported on the
+//! element that the component is written as.
+//!
 //! @see <https://html.spec.whatwg.org/multipage/dom.html#the-id-attribute>
 //! @see <https://dom.spec.whatwg.org/#concept-tree>
 
-use std::collections::HashMap;
+use std::collections::HashSet;
 
 use markuplint_core::i18n::Primitive as Kw;
-use markuplint_core::mlast::MLASTAttr;
 use markuplint_dom::arena::DomArena;
+use markuplint_dom::helpers::get_attr_node_from_el;
+use markuplint_dom::node::DomNode;
 use markuplint_types::spec::types::MLMLSpec;
 
+use crate::declared_elements::{declared_origin, with_pretender_declared_elements};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::tree_scope::{TreeRoot, Trees, dom_value};
 use crate::violation::Violation;
@@ -23,9 +30,6 @@ use crate::violation::Violation;
 mod tests;
 
 pub struct NoDuplicateId;
-
-/// The line, the column and the raw of an `id` attribute.
-type Location = (u32, u32, String);
 
 impl Rule for NoDuplicateId {
     fn id(&self) -> &'static str {
@@ -49,55 +53,51 @@ impl Rule for NoDuplicateId {
             ],
         ));
         let trees = Trees::new(arena, spec);
-        let mut seen: HashMap<(TreeRoot, String), Vec<Location>> = HashMap::new();
+        let mut ids_of_tree: HashSet<(TreeRoot, String)> = HashSet::new();
 
-        for (node_id, el) in arena.elements() {
-            let rule_config = config.get(node_id);
-            if rule_config.disabled {
+        // TS `walkOn('Element')`, with what the pretenders among the elements declare put in where the component
+        // renders it
+        let walked = arena
+            .elements()
+            .map(|(id, _)| id)
+            .filter(|&id| !config.get(id).disabled);
+        for node_id in with_pretender_declared_elements(arena, spec, walked) {
+            let Some(el) = arena.get(node_id).and_then(DomNode::as_element) else {
+                continue;
+            };
+            // A declared element is not in the source: it is reported where the component is written
+            let origin = declared_origin(arena, node_id);
+            // The id that the element has: of two `id` attributes, the one that the language keeps; the other is
+            // no id of any element
+            let Some(id_attr) = get_attr_node_from_el(el, "id") else {
+                continue;
+            };
+            if id_attr.is_dynamic_value == Some(true) || id_attr.is_directive == Some(true) {
                 continue;
             }
-            for attr in &el.attributes {
-                let MLASTAttr::HTMLAttr(html_attr) = attr else {
-                    continue;
+            let Some(value) = dom_value(id_attr) else {
+                continue;
+            };
+            if !ids_of_tree.insert((trees.root_of(node_id), value)) {
+                let scope = origin.unwrap_or(node_id);
+                let rule_config = config.get(scope);
+                let (line, col, raw) = match origin.and_then(|origin| arena.get(origin)?.as_element()) {
+                    Some(origin) => (origin.base.line, origin.base.col, origin.base.raw.clone()),
+                    None => (id_attr.name.line, id_attr.name.col, id_attr.raw.clone()),
                 };
-
-                if html_attr.is_dynamic_value == Some(true) || html_attr.is_directive == Some(true) {
-                    continue;
-                }
-
-                if html_attr.node_name.eq_ignore_ascii_case("id") {
-                    let Some(value) = dom_value(html_attr) else {
-                        continue;
-                    };
-                    if value.is_empty() {
-                        continue;
-                    }
-                    seen.entry((trees.root_of(node_id), value)).or_default().push((
-                        html_attr.name.line,
-                        html_attr.name.col,
-                        html_attr.raw.clone(),
-                    ));
-                }
-            }
-        }
-
-        for locations in seen.values() {
-            if locations.len() > 1 {
-                for &(line, col, ref raw) in &locations[1..] {
-                    violations.push(Violation {
-                        spec_conformance: None,
-                        rule_id: self.id().to_string(),
-                        name: None,
-                        severity: config.global().severity,
-                        // TS message: The value of the "id" attribute is duplicated
-                        message: message.clone(),
-                        line,
-                        col,
-                        raw: raw.clone(),
-                        reason: config.global().reason.clone(),
-                        fix: None,
-                    });
-                }
+                violations.push(Violation {
+                    spec_conformance: None,
+                    rule_id: self.id().to_string(),
+                    name: None,
+                    severity: rule_config.severity,
+                    // TS message: The value of the "id" attribute is duplicated
+                    message: message.clone(),
+                    line,
+                    col,
+                    raw,
+                    reason: rule_config.reason.clone(),
+                    fix: None,
+                });
             }
         }
 

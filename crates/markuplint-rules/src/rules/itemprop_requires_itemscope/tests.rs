@@ -9,7 +9,9 @@
 //!   itemprop-requires-itemscope-006  → itemprop_requires_itemscope_006
 //!   itemprop-requires-itemscope-007  → itemprop_requires_itemscope_007
 //!   itemprop-requires-itemscope-008  → itemprop_requires_itemscope_008
-//!   v6_itemprop_requires_itemscope_001  — Rust-only: `itemref` tokens are split on JS `\s` (tab, newline, NBSP; not U+0085)
+//!   itemprop-requires-itemscope-017  → itemprop_requires_itemscope_017
+//!   itemprop-requires-itemscope-018  — SKIP: JSX parser not available in Rust; the spread is covered by v6_itemprop_requires_itemscope_006
+//!   v6_itemprop_requires_itemscope_001  — Rust-only: `itemref` tokens are split on ASCII whitespace (tab, newline; not NBSP, not U+0085)
 //!   v6_itemprop_requires_itemscope_002  — Rust-only: `itemref` counts only on an `itemscope` element; any ancestor depth counts
 //!   v6_itemprop_requires_itemscope_003  — Rust-only: attribute names match case-insensitively, an empty `itemprop` counts
 //!   v6_itemprop_requires_itemscope_004  — Rust-only: pretended elements match `[itemprop]`/`[itemscope]` with either identity
@@ -124,7 +126,7 @@ fn itemprop_requires_itemscope_008() {
     );
 }
 
-/// TS splits `itemref` on `/\s+/`: tab, newline and NBSP separate tokens, U+0085 does not.
+/// `itemref` is split on ASCII whitespace: tab and newline separate tokens, NBSP and U+0085 do not.
 #[test]
 fn v6_itemprop_requires_itemscope_001() {
     assert_eq!(
@@ -133,9 +135,10 @@ fn v6_itemprop_requires_itemscope_001() {
         ),
         []
     );
+    // Flipped from `[]` with dev 0d6d8b5a7 (TS `splitOnAsciiWhitespace`)
     assert_eq!(
         run("<div itemscope itemref=\"a\u{a0}r\"></div><span id=\"r\" itemprop=\"a\"></span>"),
-        []
+        [brief(Severity::Error, 1, 36, MESSAGE, r#"<span id="r" itemprop="a">"#)]
     );
     assert_eq!(
         run("<div itemscope itemref=\"a\u{85}r\"></div><span id=\"r\" itemprop=\"a\"></span>"),
@@ -217,5 +220,35 @@ fn v6_itemprop_requires_itemscope_005() {
             }]),
         ),
         []
+    );
+}
+
+/// TS: `[itemprop-requires-itemscope-017]` an id that holds U+00A0 is one token of itemref
+#[test]
+fn itemprop_requires_itemscope_017() {
+    const _ID: &str = "itemprop-requires-itemscope-017";
+    assert_eq!(
+        run("<div itemscope itemref=\"a\u{a0}b\"></div><span id=\"a\u{a0}b\" itemprop=\"name\">y</span>"),
+        []
+    );
+}
+
+/// An ancestor that a spread attribute may give `itemscope` may be the item (the input of TS
+/// `[itemprop-requires-itemscope-018]`, with the spread put on the HTML syntax tree).
+#[test]
+fn v6_itemprop_requires_itemscope_006() {
+    let html = r#"<div class="a"><span itemprop="name">x</span></div>"#;
+    let config = serde_json::json!({ "rules": { "itemprop-requires-itemscope": true } });
+    let mut arena = crate::test_util::html_arena(html);
+    let div = crate::test_util::element_with_attr(&arena, "class", "a");
+    crate::test_util::insert_spread_attr(&mut arena, div, 1);
+    assert_eq!(
+        crate::test_util::lint_arena_brief("itemprop-requires-itemscope", &arena, config.clone()),
+        []
+    );
+    // Control: without the spread
+    assert_eq!(
+        run(html),
+        [brief(Severity::Error, 1, 16, MESSAGE, r#"<span itemprop="name">"#)]
     );
 }

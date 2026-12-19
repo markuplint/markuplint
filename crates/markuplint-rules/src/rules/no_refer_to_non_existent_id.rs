@@ -2,9 +2,11 @@
 //!
 //! An id is resolved in the tree of the reference ([`Trees`]): the document, the content of a
 //! `template` element and a declarative shadow root are trees of their own. The reference and the
-//! id are compared with the character references in the markup resolved. An id that is not known
-//! until it is rendered (a dynamic value) suppresses the report in its tree only, and a `template`
-//! that is in no tree refers to nothing. Whether the tree has such an id is [`has_element_of_unknown_id`],
+//! id are compared with the character references in the markup resolved. What a pretender declares (the
+//! slot wrappers and the static entries of `contents`) is rendered by the component, so its ids are the
+//! ids of the tree the component is in. An id that is not known until it is rendered (a dynamic value)
+//! suppresses the report in its tree only, and so does the document of a file that is a part of a page,
+//! and a `template` that is in no tree refers to nothing. Whether the tree has such an id is [`has_element_of_unknown_id`],
 //! which the landmark and the accessible name helpers read as well: a change to it belongs to all of them.
 //!
 //! @see <https://html.spec.whatwg.org/multipage/dom.html#the-id-attribute>
@@ -18,7 +20,8 @@ use markuplint_types::spec::aria::{self, ARIAVersion};
 use markuplint_types::spec::types::{ARIAAttributeValue, MLMLSpec};
 
 use crate::attr_name_key::{attr_specs_of, find_attr_spec};
-use crate::rule::{Rule, RuleConfig, RuleConfigSet};
+use crate::declared_elements::with_pretender_declared_elements;
+use crate::rule::{Rule, RuleConfigSet};
 use crate::tree_scope::{TreeRoot, Trees, dom_value, dom_value_of, has_element_of_unknown_id};
 use crate::violation::Violation;
 
@@ -42,21 +45,20 @@ impl Rule for NoReferToNonExistentId {
 
         // Built from the spec rather than hardcoded so new ARIA versions are picked up.
         let aria_spec = aria::get_aria_spec(spec, version);
-        let aria_id_attrs: HashSet<String> = aria_spec
+        // The ARIA properties of the ID reference type, and whether each is a list (TS `aria.value`)
+        let aria_id_attrs: HashMap<String, DomIdType> = aria_spec
             .props
             .iter()
-            .filter(|p| {
-                matches!(
-                    p.value,
-                    ARIAAttributeValue::IdReference | ARIAAttributeValue::IdReferenceList
-                )
+            .filter_map(|p| match p.value {
+                ARIAAttributeValue::IdReference => Some((p.name.clone(), DomIdType::Single)),
+                ARIAAttributeValue::IdReferenceList => Some((p.name.clone(), DomIdType::List(Separator::Space))),
+                _ => None,
             })
-            .map(|p| p.name.clone())
             .collect();
 
         let tr = config.translator();
         let trees = Trees::new(arena, spec);
-        let ids_of_tree = collect_ids(arena, &trees);
+        let ids_of_tree = collect_ids(arena, spec, &trees);
         let no_ids = HashSet::new();
 
         for (node_id, el) in arena.elements() {
@@ -95,50 +97,37 @@ impl Rule for NoReferToNonExistentId {
                 }
                 let id_set = ids_of_tree.get(&root).unwrap_or(&no_ids);
 
-                if aria_id_attrs.contains(&attr_name_lower) {
-                    check_space_separated_ids(value, id_set, html_attr, self.id(), rule_config, tr, &mut violations);
-                    continue;
-                }
-
                 // Spec attribute types that denote an ID reference:
                 // - `type === "DOMID"` → single ID reference
                 // - `type.token === "DOMID"` with a separator → ID reference list
-                let id_ref_type = match find_attr_spec(&attr_specs, el, html_attr) {
-                    // TS: DOMID and DOMID list do not become the array type
-                    Some(attr_spec) if attr_spec.attr_type.is_array() => continue,
-                    Some(attr_spec) => classify_domid_type(&attr_spec.attr_type),
-                    None => DomIdType::None,
+                let id_ref_type = if let Some(&kind) = aria_id_attrs.get(&attr_name_lower) {
+                    kind
+                } else {
+                    match find_attr_spec(&attr_specs, el, html_attr) {
+                        // TS: DOMID and DOMID list do not become the array type
+                        Some(attr_spec) if attr_spec.attr_type.is_array() => continue,
+                        Some(attr_spec) => classify_domid_type(&attr_spec.attr_type),
+                        None => DomIdType::None,
+                    }
                 };
-                match id_ref_type {
-                    DomIdType::Single => {
-                        let value = dom_value_of(html_attr, value).unwrap_or_else(|| value.to_owned());
-                        if !id_set.contains(&value) {
-                            violations.push(Violation {
-                                spec_conformance: None,
-                                rule_id: self.id().to_string(),
-                                name: None,
-                                severity: rule_config.severity,
-                                message: missing_id(tr, &value),
-                                line: html_attr.value.line,
-                                col: html_attr.value.col,
-                                raw: html_attr.value.raw.clone(),
-                                reason: rule_config.reason.clone(),
-                                fix: None,
-                            });
-                        }
+                // TS `MLAttr#value` is the value the DOM has: its character references are decoded, so `&#32;`
+                // separates two ids as a space does
+                let value = dom_value_of(html_attr, value).unwrap_or_else(|| value.to_owned());
+                for id_ref in id_refs(&value, id_ref_type) {
+                    if !id_set.contains(id_ref) {
+                        violations.push(Violation {
+                            spec_conformance: None,
+                            rule_id: self.id().to_string(),
+                            name: None,
+                            severity: rule_config.severity,
+                            message: missing_id(tr, id_ref),
+                            line: html_attr.value.line,
+                            col: html_attr.value.col,
+                            raw: html_attr.value.raw.clone(),
+                            reason: rule_config.reason.clone(),
+                            fix: None,
+                        });
                     }
-                    DomIdType::SpaceList => {
-                        check_space_separated_ids(
-                            value,
-                            id_set,
-                            html_attr,
-                            self.id(),
-                            rule_config,
-                            tr,
-                            &mut violations,
-                        );
-                    }
-                    DomIdType::None => {}
                 }
             }
         }
@@ -147,12 +136,13 @@ impl Rule for NoReferToNonExistentId {
     }
 }
 
+#[derive(Clone, Copy)]
 enum DomIdType {
     None,
     /// Single DOMID, e.g. `for`, `popovertarget`.
     Single,
-    /// Space-separated DOMID list, e.g. `headers`.
-    SpaceList,
+    /// DOMID list, e.g. `headers` (space-separated).
+    List(Separator),
 }
 
 fn classify_domid_type(type_val: &serde_json::Value) -> DomIdType {
@@ -171,20 +161,25 @@ fn classify_domid_type(type_val: &serde_json::Value) -> DomIdType {
     if let serde_json::Value::Object(obj) = type_val
         && obj.get("token").and_then(serde_json::Value::as_str) == Some("DOMID")
     {
-        return if obj.get("separator").and_then(serde_json::Value::as_str) == Some("space") {
-            DomIdType::SpaceList
-        } else {
-            DomIdType::Single
+        // TS reads a list only where the type has a separator, which is a space or a comma
+        return match obj.get("separator").and_then(serde_json::Value::as_str) {
+            Some("space") => DomIdType::List(Separator::Space),
+            Some(_) => DomIdType::List(Separator::Comma),
+            None => DomIdType::None,
         };
     }
     DomIdType::None
 }
 
 /// The ids of each tree. As TS does, every element of the tree is read, whatever the node rules say about it.
-fn collect_ids(arena: &DomArena, trees: &Trees<'_>) -> HashMap<TreeRoot, HashSet<String>> {
+fn collect_ids(arena: &DomArena, spec: &MLMLSpec, trees: &Trees<'_>) -> HashMap<TreeRoot, HashSet<String>> {
     let mut ids_of_tree: HashMap<TreeRoot, HashSet<String>> = HashMap::new();
 
-    for (node_id, el) in arena.elements() {
+    // What a pretender declares is rendered in the tree of the pretended element, and is in no child list
+    for node_id in with_pretender_declared_elements(arena, spec, arena.elements().map(|(id, _)| id)) {
+        let Some(el) = arena.get(node_id).and_then(markuplint_dom::node::DomNode::as_element) else {
+            continue;
+        };
         // TS `getAttrNode('id')`: an attribute that the framework does not output is not one
         let Some(html_attr) = markuplint_dom::helpers::get_attr_node_from_el(el, "id") else {
             continue;
@@ -211,36 +206,25 @@ fn missing_id(tr: Translator<'static>, id: &str) -> String {
     tr.finish(&tr.t("Missing {0}", &[Kw::S(&tr.t("\"{0*}\" ID", &[Kw::S(id)]))]))
 }
 
-fn check_space_separated_ids(
-    value: &str,
-    id_set: &HashSet<String>,
-    html_attr: &markuplint_core::mlast::MLASTHTMLAttr,
-    rule_id: &str,
-    config: &RuleConfig,
-    tr: Translator<'static>,
-    violations: &mut Vec<Violation>,
-) {
-    // The value is split before the character references are resolved: `&#32;` is not a separator
-    let refs: Vec<String> = value
-        .split_whitespace()
-        .filter(|s| !s.is_empty())
-        .map(|id| dom_value_of(html_attr, id).unwrap_or_else(|| id.to_owned()))
-        .collect();
-    for id_ref in refs {
-        if !id_set.contains(&id_ref) {
-            violations.push(Violation {
-                spec_conformance: None,
-                rule_id: rule_id.to_string(),
-                name: None,
-                severity: config.severity,
-                message: missing_id(tr, &id_ref),
-                line: html_attr.value.line,
-                col: html_attr.value.col,
-                raw: html_attr.value.raw.clone(),
-                reason: config.reason.clone(),
-                fix: None,
-            });
-        }
+/// How the tokens of an ID reference list are separated (TS `spec.type.separator`).
+#[derive(Clone, Copy)]
+enum Separator {
+    Space,
+    Comma,
+}
+
+/// The ids that the value refers to. A list is split on ASCII white space only (TS `splitOnAsciiWhitespace`):
+/// U+00A0 is a character of an id.
+fn id_refs(value: &str, kind: DomIdType) -> Vec<&str> {
+    match kind {
+        DomIdType::None => Vec::new(),
+        DomIdType::Single => vec![value],
+        DomIdType::List(Separator::Space) => value.split_ascii_whitespace().collect(),
+        DomIdType::List(Separator::Comma) => value
+            .split(',')
+            .map(|id| id.trim_matches(|c: char| c.is_ascii_whitespace()))
+            .filter(|id| !id.is_empty())
+            .collect(),
     }
 }
 
@@ -249,7 +233,8 @@ mod tests {
     use super::*;
 
     /// TS: `[no-refer-to-non-existent-id-002]` td[headers]. TS runs it with the JSX parser;
-    /// the markup is the same for the HTML parser, as it is no component.
+    /// the markup is the same for the HTML parser, as it is no component. A JSX file, as an HTML file without a
+    /// document type and an `html` element, is a part of a page, which another file may complete with the id.
     #[test]
     fn no_refer_to_non_existent_id_002() {
         const _ID: &str = "no-refer-to-non-existent-id-002";
@@ -258,15 +243,99 @@ mod tests {
             "<table>\n  <tr>\n    <th id=\"a\"></th>\n    <th id=\"b\"></th>\n    <td headers=\"a c\"></td>\n  </tr>\n</table>",
             serde_json::json!({ "rules": { "no-refer-to-non-existent-id": true } }),
         );
+        assert_eq!(violations, []);
+    }
+
+    fn run_auto(html: &str) -> Vec<crate::test_util::Brief> {
+        crate::test_util::lint_brief(
+            "no-refer-to-non-existent-id",
+            html,
+            serde_json::json!({ "rules": { "no-refer-to-non-existent-id": true } }),
+        )
+    }
+
+    /// Lints `html` as the whole document (TS `parserOptions.documentMode: 'document'`).
+    fn run_document(html: &str) -> Vec<crate::test_util::Brief> {
+        crate::test_util::lint_arena_brief(
+            "no-refer-to-non-existent-id",
+            &crate::test_util::document_arena(html),
+            serde_json::json!({ "rules": { "no-refer-to-non-existent-id": true } }),
+        )
+    }
+
+    fn missing(line: u32, col: u32, id: &str, raw: &str) -> crate::test_util::Brief {
+        crate::test_util::brief(
+            crate::violation::Severity::Error,
+            line,
+            col,
+            &format!("Missing \"{id}\" ID"),
+            raw,
+        )
+    }
+
+    /// TS: `[no-refer-to-non-existent-id-047]` an id that holds U+00A0 is one token of an ARIA ID reference list
+    #[test]
+    fn no_refer_to_non_existent_id_047() {
+        const _ID: &str = "no-refer-to-non-existent-id-047";
+        let html = "<span id=\"a\u{a0}b\"></span><div aria-describedby=\"a\u{a0}b\"></div>";
+        assert_eq!(run_auto(html), []);
+        // The same as the whole document
+        assert_eq!(run_document(html), []);
+    }
+
+    /// TS: `[no-refer-to-non-existent-id-048]` an id that holds U+00A0 is one token of an ID reference list of HTML
+    #[test]
+    fn no_refer_to_non_existent_id_048() {
+        const _ID: &str = "no-refer-to-non-existent-id-048";
+        let html = "<table><tr><th id=\"a\u{a0}b\"></th><td headers=\"a\u{a0}b\"></td></tr></table>";
+        assert_eq!(run_auto(html), []);
+        assert_eq!(run_document(html), []);
+    }
+
+    /// TS: `[no-refer-to-non-existent-id-049]` a token that holds U+00A0 is reported as one id (in a whole document;
+    /// a part of a page is not decided by its markup)
+    #[test]
+    fn no_refer_to_non_existent_id_049() {
+        const _ID: &str = "no-refer-to-non-existent-id-049";
+        let html = "<span id=\"a\"></span><div aria-describedby=\"a\u{a0}b\"></div>";
+        assert_eq!(run_auto(html), []);
+        assert_eq!(run_document(html), [missing(1, 44, "a\u{a0}b", "a\u{a0}b")]);
+    }
+
+    /// TS: `[no-refer-to-non-existent-id-050]` a character reference of white space separates two ids
+    #[test]
+    fn no_refer_to_non_existent_id_050() {
+        const _ID: &str = "no-refer-to-non-existent-id-050";
+        let html = r#"<span id="a"></span><span id="b"></span><div aria-labelledby="a&#32;b"></div>"#;
+        assert_eq!(run_auto(html), []);
+        assert_eq!(run_document(html), []);
+    }
+
+    /// TS: `[no-refer-to-non-existent-id-055]` a file that is a part of a page may be completed by a file that has
+    /// the id
+    #[test]
+    fn no_refer_to_non_existent_id_055() {
+        const _ID: &str = "no-refer-to-non-existent-id-055";
         assert_eq!(
-            violations,
-            [crate::test_util::brief(
-                crate::violation::Severity::Error,
-                5,
-                18,
-                "Missing \"c\" ID",
-                "a c"
-            )]
+            run_auto(
+                r#"<!doctype html><html><head><title>t</title></head><body><label for="a"></label></body></html>"#
+            ),
+            [missing(1, 69, "a", "a")]
+        );
+        assert_eq!(run_auto(r#"<label for="a"></label>"#), []);
+        assert_eq!(run_document(r#"<label for="a"></label>"#), [missing(1, 13, "a", "a")]);
+    }
+
+    /// TS: `[no-refer-to-non-existent-id-057]` the reference target of a template that attaches no shadow root is an
+    /// ID of the document
+    #[test]
+    fn no_refer_to_non_existent_id_057() {
+        const _ID: &str = "no-refer-to-non-existent-id-057";
+        assert_eq!(
+            run_document(
+                r#"<div><template shadowrootreferencetarget="real-input"><input id="real-input"></template></div>"#
+            ),
+            [missing(1, 43, "real-input", "real-input")]
         );
     }
 
@@ -280,14 +349,14 @@ mod tests {
             "nodeRules": [{ "selector": "h2", "rules": { "no-refer-to-non-existent-id": false } }]
         });
 
-        // The reference is to nothing in a tree whose ids are all known
-        let arena = crate::test_util::html_arena(html);
+        // The reference is to nothing in a tree whose ids are all known: a whole document
+        let arena = crate::test_util::document_arena(html);
         assert_eq!(
             crate::test_util::lint_arena_brief("no-refer-to-non-existent-id", &arena, config.clone()).len(),
             1
         );
 
-        let mut arena = crate::test_util::html_arena(html);
+        let mut arena = crate::test_util::document_arena(html);
         crate::test_util::make_id_dynamic(&mut arena, "h");
         assert_eq!(
             crate::test_util::lint_arena_brief("no-refer-to-non-existent-id", &arena, config),
@@ -321,7 +390,8 @@ mod tests {
         let doc_id = builder.push(DomNode::Document(DocumentData {
             id: 0,
             raw: String::new(),
-            is_fragment: true,
+            // A whole document, whose ids the markup decides
+            is_fragment: false,
             unknown_parse_error: None,
             children: vec![],
         }));
@@ -479,7 +549,8 @@ mod tests {
         let doc_id = builder.push(DomNode::Document(DocumentData {
             id: 0,
             raw: String::new(),
-            is_fragment: true,
+            // A whole document, whose ids the markup decides
+            is_fragment: false,
             unknown_parse_error: None,
             children: vec![],
         }));

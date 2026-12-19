@@ -153,6 +153,24 @@ pub struct LintConfig {
     /// How a framework renders a literal that a pretender writes as code (`{ expression }`).
     #[serde(default)]
     pub literal_rendering: LiteralRendering,
+
+    /// `parserOptions.documentMode` of the HTML parser: whether the source is the whole document, a part of
+    /// a page, or decided by what it opens with. Read where the source is parsed (`lint_html` of
+    /// `markuplint-builder`); a document that another parser built says it itself (`MLASTDocument#isFragment`).
+    #[serde(default, alias = "document_mode")]
+    pub document_mode: DocumentMode,
+}
+
+/// TS `ParserOptions['documentMode']` of `@markuplint/ml-ast`, which `@markuplint/html-parser` reads: `auto`
+/// decides by what the source opens with (`isDocumentFragment`), `document` parses it as the whole document and
+/// `fragment` as a part of a page.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DocumentMode {
+    #[default]
+    Auto,
+    Document,
+    Fragment,
 }
 
 #[derive(Debug, Serialize)]
@@ -1017,6 +1035,7 @@ mod tests {
             rule_common_settings: None,
             pretenders: vec![],
             literal_rendering: LiteralRendering::default(),
+            document_mode: DocumentMode::default(),
         };
 
         let result = lint(&arena, &spec, &config);
@@ -1041,6 +1060,7 @@ mod tests {
             rule_common_settings: None,
             pretenders: vec![],
             literal_rendering: LiteralRendering::default(),
+            document_mode: DocumentMode::default(),
         };
 
         let result = lint(&arena, &spec, &config);
@@ -1062,6 +1082,7 @@ mod tests {
             rule_common_settings: None,
             pretenders: vec![],
             literal_rendering: LiteralRendering::default(),
+            document_mode: DocumentMode::default(),
         };
 
         let result = lint(&arena, &spec, &config);
@@ -2134,6 +2155,7 @@ mod tests {
             rule_common_settings: None,
             pretenders: vec![],
             literal_rendering: LiteralRendering::default(),
+            document_mode: DocumentMode::default(),
         };
 
         let result = lint(&arena, &spec, &config);
@@ -2163,6 +2185,7 @@ mod tests {
             rule_common_settings: None,
             pretenders: vec![],
             literal_rendering: LiteralRendering::default(),
+            document_mode: DocumentMode::default(),
         };
 
         let result = lint(&arena, &spec, &config);
@@ -2451,6 +2474,7 @@ mod tests {
             rule_common_settings: None,
             pretenders: vec![],
             literal_rendering: LiteralRendering::default(),
+            document_mode: DocumentMode::default(),
         };
 
         let result = lint(&arena, &spec, &config);

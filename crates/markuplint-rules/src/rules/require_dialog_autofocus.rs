@@ -3,7 +3,10 @@
 //!
 //! The dialog is looked for in the tree of the trigger ([`Trees`]), so the triggers of every tree
 //! are checked, and a descendant in the content of a `template` element in the dialog is not one of
-//! its descendants.
+//! its descendants. A `dialog` that a pretender declares is not judged: its content is not declared, so an
+//! element with `autofocus` may be in it; nor is one with a descendant that code may give `autofocus` (a spread).
+//!
+//! @see <https://html.spec.whatwg.org/multipage/interactive-elements.html#dialog-focusing-steps>
 
 use std::collections::HashSet;
 
@@ -12,8 +15,9 @@ use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers;
 use markuplint_types::spec::types::MLMLSpec;
 
+use crate::declared_elements::declared_origin;
 use crate::rule::{Rule, RuleConfigSet};
-use crate::tree_scope::{Trees, is_expression};
+use crate::tree_scope::{Trees, attribute_may_be_set_by_code, is_expression};
 use crate::violation::Violation;
 
 pub struct RequireDialogAutofocus;
@@ -67,6 +71,10 @@ impl Rule for RequireDialogAutofocus {
             else {
                 continue;
             };
+            // What a pretender declares has no content declared, so an element with `autofocus` may be in it
+            if declared_origin(arena, target_node_id).is_some() {
+                continue;
+            }
 
             if reported_dialogs.contains(&target_node_id) {
                 continue;
@@ -84,11 +92,14 @@ impl Rule for RequireDialogAutofocus {
                 continue;
             }
 
-            if trees
-                .descendant_elements_in_tree(target_node_id)
-                .into_iter()
-                .any(|id| helpers::has_attr(arena, id, "autofocus"))
-            {
+            if trees.descendant_elements_in_tree(target_node_id).into_iter().any(|id| {
+                // TS `someDescendantMayMatch(target, '[autofocus]')`: one has it, or code may set it
+                helpers::has_attr(arena, id, "autofocus")
+                    || arena
+                        .get(id)
+                        .and_then(markuplint_dom::node::DomNode::as_element)
+                        .is_some_and(|el| attribute_may_be_set_by_code(el, "autofocus"))
+            }) {
                 continue;
             }
 

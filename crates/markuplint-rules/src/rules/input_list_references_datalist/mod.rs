@@ -6,6 +6,9 @@
 //! rule only checks the element type once the ID resolves. The value constraint holds
 //! whatever the `type` (the attribute merely has no effect on some types).
 //!
+//! A reference to a host whose shadow root has a reference target is judged by the element it is forwarded to
+//! ([`resolve_forwarded_reference`]).
+//!
 //! <https://html.spec.whatwg.org/multipage/input.html#the-list-attribute>
 
 use markuplint_core::i18n::Primitive as Kw;
@@ -14,6 +17,7 @@ use markuplint_dom::helpers::get_attr_node_from_el;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::helpers::is_pretender_without_as_attr;
+use crate::reference_target::resolve_forwarded_reference;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::tree_scope::{Trees, is_expression};
 use crate::violation::Violation;
@@ -58,6 +62,9 @@ impl Rule for InputListReferencesDatalist {
                     markuplint_dom::helpers::attr_value(list_attr),
                     is_expression(list_attr),
                 )
+                // A shadow root with a reference target forwards the reference to an element in it: that element is
+                // the one whose kind matters, and where the markup does not tell it there is nothing to report
+                .and_then(|id| resolve_forwarded_reference(arena, spec, id))
                 .and_then(|id| arena.get(id))
                 .and_then(|n| n.as_element())
             else {

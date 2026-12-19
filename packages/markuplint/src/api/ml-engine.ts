@@ -562,6 +562,7 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 				isComponentName: fabric.parser.isComponentName?.bind(fabric.parser) ?? isComponentNameByDefault,
 				spec,
 				literalValues: fabric.parser.literalValues,
+				documentMode: fabric.parserOptions.documentMode,
 			},
 		);
 		const specJson = JSON.stringify(spec);
@@ -1892,6 +1893,7 @@ function buildRustConfigJson(
 		isComponentName,
 		spec,
 		literalValues,
+		documentMode,
 	}: {
 		/** The rule of the parser of the document (`MLParser#isComponentName`). */
 		readonly isComponentName: (name: string) => boolean;
@@ -1899,9 +1901,15 @@ function buildRustConfigJson(
 		readonly spec: Parameters<typeof getBooleanAttrNames>[0];
 		/** `MLParser#literalValues`. */
 		readonly literalValues: MLFabric['parser']['literalValues'];
+		/** `parserOptions.documentMode`. */
+		readonly documentMode: MLFabric['parserOptions']['documentMode'];
 	},
 ): string {
 	return JSON.stringify({
+		// The Rust HTML parser parses the source by it as `HtmlParser#tokenize` does (whether the document is a part of
+		// a page decides what an id reference can tell: `hasElementOfUnknownId` of `@markuplint/ml-spec`). A parser
+		// that runs in TS has read it already, and its MLAST says what it decided (`isFragment`).
+		...(documentMode && { document_mode: documentMode }),
 		rules: ruleset.rules ?? {},
 		node_rules: ruleset.nodeRules ?? [],
 		child_node_rules: ruleset.childNodeRules ?? [],
