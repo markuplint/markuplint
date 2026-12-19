@@ -74,6 +74,8 @@ const FULL_TRIGGERS: readonly RegExp[] = [
 	/^vitest[^/]*\.config\.ts$/,
 	// A plugin of those configs, which changes how every spec resolves an `import()`.
 	/^scripts\/vitest-node-resolution\.ts$/,
+	// The `setupFiles` of the default config, which run before every spec (and no spec imports them).
+	/^scripts\/vitest-[^/]*(?<!\.spec)\.ts$/,
 	/^\.github\/workflows\/test\.yml$/,
 	// The selection itself, and the specs that guard repository policy by reading every manifest or workflow.
 	/^scripts\/affected-tests\//,
