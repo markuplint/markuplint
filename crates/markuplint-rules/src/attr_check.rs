@@ -326,11 +326,12 @@ pub(crate) fn attr_value_violation(
     }
 }
 
-/// TS `node.matches(selector)`. An unparsable selector does not match.
+/// TS `node.matches(selector)`, which reads a selector that the markup does not decide (a spread
+/// attribute may set an attribute it names, [`MatchState::Unknown`]) as not matched. So the
+/// `datetime` of a `<time>` that a spread attribute may give a `format` matches neither of its
+/// conditional types, and is read as `Any`. An unparsable selector does not match.
 fn node_matches(selector: &str, ctx: &AttrCheckContext<'_>) -> bool {
-    crate::diagnostic::parse_selector("spec attribute condition", selector).is_some_and(|sel| {
-        markuplint_selector::matcher::matches(&sel, ctx.arena, ctx.node_id, Some(ctx.node_id), Some(ctx.spec), None)
-    })
+    selector_match_state(ctx.arena, ctx.node_id, ctx.spec, ctx.el, selector) == MatchState::Matched
 }
 
 /// TS `MLElement#matchState`: the three outcomes of a selector on an element. `Unknown` when the

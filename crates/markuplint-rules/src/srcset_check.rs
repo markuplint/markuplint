@@ -193,6 +193,8 @@ pub(crate) enum CandidateGate {
     ImgOrPictureSource,
     /// Only `<source>` whose parent is a `<picture>`.
     PictureSource,
+    /// What [`CandidateGate::ImgOrPictureSource`] admits, and `<link>` (`imagesrcset`).
+    ImgPictureSourceOrLink,
 }
 
 /// Runs `check` on every element `gate` admits.
@@ -216,7 +218,8 @@ pub(crate) fn walk_image_candidates(
         }
 
         let local_name = match el.base.node_name.as_str() {
-            "img" if gate == CandidateGate::ImgOrPictureSource => "img",
+            "img" if gate != CandidateGate::PictureSource => "img",
+            "link" if gate == CandidateGate::ImgPictureSourceOrLink => "link",
             "source" if parent_is_picture(arena, el) => "source",
             _ => continue,
         };

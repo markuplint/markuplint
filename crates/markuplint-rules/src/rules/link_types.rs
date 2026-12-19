@@ -39,6 +39,11 @@ impl Rule for LinkTypes {
             if rel_attr.is_dynamic_value == Some(true) {
                 continue;
             }
+            // A prop that the component may take for itself is not an attribute that the markup
+            // tells (TS `MLAttr#mayBeConsumed`)
+            if el.attrs_may_be_consumed() {
+                continue;
+            }
             let rel_value = helpers::attr_value(rel_attr);
 
             let trimmed = rel_value.trim();
@@ -308,6 +313,11 @@ static WHATWG_KEYWORDS: &[WhatwgKeyword] = &[
     WhatwgKeyword { keyword: "stylesheet",       link_not_allowed: false, a_not_allowed: true,  form_not_allowed: true,  body_ok: true  },
     WhatwgKeyword { keyword: "tag",              link_not_allowed: true,  a_not_allowed: false, form_not_allowed: true,  body_ok: false },
     WhatwgKeyword { keyword: "terms-of-service", link_not_allowed: false, a_not_allowed: false, form_not_allowed: true,  body_ok: false },
+    // TS `DEF_LINK_TYPE_PROPOSALS`, read as the table of the HTML Standard is. `messages` (DOM
+    // Localization): a localization resource "declared in the `<head>` of the document", so it is
+    // not body-ok.
+    // https://github.com/whatwg/proposal-dom-localization#outline-of-a-proposed-solution
+    WhatwgKeyword { keyword: "messages",         link_not_allowed: false, a_not_allowed: true,  form_not_allowed: true,  body_ok: false },
 ];
 
 // Combined microformat keywords (formats + proposals + html5 extensions + brainstorming + posh + dublin core)
