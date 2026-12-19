@@ -265,6 +265,11 @@ pub struct MLASTText {
     pub node_name: String,
     pub depth: u32,
     pub parent_node_uuid: Option<String>,
+    /// The characters of the text as its language reads them, when that is not how the HTML
+    /// tokenizer reads `raw` (JSX decodes its own set of character references, Markdown keeps a
+    /// code span as written). `None` for HTML.
+    #[serde(default)]
+    pub data: Option<String>,
 }
 
 /// Corresponds to `MLASTDoctype` in TS.

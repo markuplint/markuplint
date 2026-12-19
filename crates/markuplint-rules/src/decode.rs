@@ -5,7 +5,109 @@
 //! unpaired surrogate has no Rust `String`, which is why [`decode_entities`]
 //! returns an `Option`.
 
+use std::borrow::Cow;
+
+use markuplint_core::mlast::NamespaceURI;
+use markuplint_dom::arena::{DomArena, NodeId};
+use markuplint_dom::node::DomNode;
 use markuplint_html_parser::tokenizer::char_ref::lookup_named;
+
+/// The elements of the HTML namespace whose content the tokenizer reads without a character
+/// reference: the RAWTEXT state (`style`, `xmp`, `iframe`, `noembed`, `noframes`), the script data
+/// state (`script`) and the PLAINTEXT state (`plaintext`). `noscript` is RAWTEXT only where scripting
+/// is enabled, which markuplint does not assume, so its content is markup. The content of `title` and
+/// `textarea` is RCDATA, which decodes them. Port of `NO_CHARACTER_REFERENCE_ELEMENTS` of TS `MLText`.
+///
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#generic-raw-text-element-parsing-algorithm>
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#rawtext-state>
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#script-data-state>
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#plaintext-state>
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#rcdata-state>
+const NO_CHARACTER_REFERENCE_ELEMENTS: &[&str] =
+    &["script", "style", "xmp", "iframe", "noembed", "noframes", "plaintext"];
+
+const CDATA_OPEN: &str = "<![CDATA[";
+const CDATA_CLOSE: &str = "]]>";
+
+/// The characters of a text node, as the DOM has them (TS `MLText#data`): the character references
+/// of the source (`&#32;`, `&nbsp;`, `&lt;`) are decoded, as the tokenizer decodes them in the data
+/// and RCDATA states, except in the content of an element whose content the tokenizer reads without
+/// one (`script`, `style`, …). A language that reads its text otherwise (JSX, Markdown, Vue, Svelte)
+/// hands the characters over itself (`MLASTText#data`), and they are the data. `raw` stays the
+/// source text, which a rule that points at a position reads.
+///
+/// @see <https://dom.spec.whatwg.org/#dom-characterdata-data>
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#data-state>
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#character-reference-state>
+#[must_use]
+pub fn text_data(arena: &DomArena, id: NodeId) -> Cow<'_, str> {
+    if let Some(data) = arena.language_text_data(id) {
+        return Cow::Borrowed(data);
+    }
+    let Some(node) = arena.get(id) else {
+        return Cow::Borrowed("");
+    };
+    let raw = node.base().map_or("", |base| base.raw.as_str());
+    let parent = node
+        .parent_id()
+        .and_then(|parent| arena.get(parent))
+        .and_then(DomNode::as_element);
+    if let Some(parent) = parent {
+        if matches!(parent.namespace, NamespaceURI::XHTML) {
+            if NO_CHARACTER_REFERENCE_ELEMENTS
+                .iter()
+                .any(|name| parent.base.node_name.eq_ignore_ascii_case(name))
+            {
+                return Cow::Borrowed(raw);
+            }
+        } else if raw.contains(CDATA_OPEN) {
+            return Cow::Owned(read_foreign_text(raw));
+        }
+    }
+    decode_text(raw)
+}
+
+/// [`text_data`] with only ASCII white space in it (or nothing): inter-element whitespace when it is
+/// not empty. U+00A0 and the other non-ASCII white space are characters (TS `hasText`).
+///
+/// @see <https://infra.spec.whatwg.org/#ascii-whitespace>
+#[must_use]
+pub fn text_has_no_text(arena: &DomArena, id: NodeId) -> bool {
+    text_data(arena, id).trim_ascii().is_empty()
+}
+
+fn decode_text(raw: &str) -> Cow<'_, str> {
+    if raw.contains('&') {
+        decode_entities(raw).map_or(Cow::Borrowed(raw), Cow::Owned)
+    } else {
+        Cow::Borrowed(raw)
+    }
+}
+
+/// The characters of a text of foreign content that has CDATA sections: a section is its characters
+/// as written, without its delimiters, up to the end of the source when it is not closed; the text
+/// around the sections is decoded.
+///
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#cdata-section-state>
+fn read_foreign_text(raw: &str) -> String {
+    let mut data = String::new();
+    let mut rest = raw;
+    loop {
+        let Some(open) = rest.find(CDATA_OPEN) else {
+            data.push_str(&decode_text(rest));
+            break;
+        };
+        data.push_str(&decode_text(&rest[..open]));
+        let section = &rest[open + CDATA_OPEN.len()..];
+        let Some(close) = section.find(CDATA_CLOSE) else {
+            data.push_str(section);
+            break;
+        };
+        data.push_str(&section[..close]);
+        rest = &section[close + CDATA_CLOSE.len()..];
+    }
+    data
+}
 
 /// Named references with a semicolon that the `html5` body pattern of `html-entities`
 /// tries before anything else, in its order: each starts with the name of a legacy

@@ -33,11 +33,17 @@ impl Rule for NoConsecutiveBr {
                 continue;
             }
 
-            // Whitespace-only text between the two `<br>` does not break consecutiveness.
+            // Any white space between the two `<br>`, of the decoded characters of the text (`&#32;`), a no-break
+            // space (`&nbsp;`) and an ideographic space included, does not break consecutiveness: what the rule
+            // looks for is a blank line made of `br`, which such a space does not fill (TS `nodeValue.trim()`).
             let mut next_id = el.base.next_sibling;
             while let Some(sid) = next_id {
                 match arena.get(sid) {
-                    Some(DomNode::Text(t)) if t.base.raw.trim().is_empty() => {
+                    Some(DomNode::Text(t))
+                        if crate::decode::text_data(arena, sid)
+                            .trim_matches(crate::aria_check::is_js_whitespace)
+                            .is_empty() =>
+                    {
                         next_id = t.base.next_sibling;
                     }
                     _ => break,
@@ -92,6 +98,46 @@ mod tests {
 
     fn fixed(html: &str) -> String {
         crate::test_util::fixed_code(html, &serde_json::json!({ "rules": { "no-consecutive-br": true } }))
+    }
+
+    fn lint_br(html: &str) -> Vec<crate::test_util::Brief> {
+        crate::test_util::lint_brief(
+            "no-consecutive-br",
+            html,
+            serde_json::json!({ "rules": { "no-consecutive-br": true } }),
+        )
+    }
+
+    fn consecutive(col: u32) -> crate::test_util::Brief {
+        crate::test_util::brief(
+            Severity::Warning,
+            1,
+            col,
+            "Consecutive \"br\" elements detected",
+            "<br>",
+        )
+    }
+
+    /// TS: `[no-consecutive-br-009]` — a reference to U+0020 between two br is white space between them
+    #[test]
+    fn no_consecutive_br_009() {
+        const _ID: &str = "no-consecutive-br-009";
+        assert_eq!(lint_br("<div><br>&#32;<br></div>"), [consecutive(15)]);
+    }
+
+    /// TS: `[no-consecutive-br-010]` — a no-break space between two br does not fill the blank line
+    #[test]
+    fn no_consecutive_br_010() {
+        const _ID: &str = "no-consecutive-br-010";
+        assert_eq!(lint_br("<div><br>&nbsp;<br></div>"), [consecutive(16)]);
+        assert_eq!(lint_br("<div><br>\u{a0}<br></div>"), [consecutive(11)]);
+    }
+
+    /// TS: `[no-consecutive-br-011]` — an ideographic space between two br does not fill the blank line
+    #[test]
+    fn no_consecutive_br_011() {
+        const _ID: &str = "no-consecutive-br-011";
+        assert_eq!(lint_br("<div><br>\u{3000}<br></div>"), [consecutive(11)]);
     }
 
     /// TS: `[no-consecutive-br-004]` — remove second consecutive br
