@@ -40,7 +40,9 @@ impl Rule for RequireElement {
                     let exists = document_elements.iter().any(|&id| {
                         arena.get(id).and_then(DomNode::as_element).is_some_and(|el| {
                             !(option(global, "ignoreOmittedElements") && el.is_ghost)
-                                && matcher::matches(&sel, arena, id, Some(id), Some(spec), None)
+                                // What the markup does not decide (an attribute that code may set) may be the
+                                // element that is required (TS `someDescendantMayMatch`)
+                                && matcher::may_match(&sel, arena, id, Some(id), Some(spec), None)
                         })
                     });
                     if exists {
@@ -92,7 +94,7 @@ impl Rule for RequireElement {
                     let exists = arena.child_nodes(node_id).into_iter().any(|child_id| {
                         arena.get(child_id).and_then(DomNode::as_element).is_some_and(|child| {
                             !(option(node_config, "ignoreOmittedElements") && child.is_ghost)
-                                && matcher::matches(&sel, arena, child_id, Some(child_id), Some(spec), None)
+                                && matcher::may_match(&sel, arena, child_id, Some(child_id), Some(spec), None)
                         })
                     });
                     if exists {

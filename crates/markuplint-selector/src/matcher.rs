@@ -2,7 +2,7 @@
 //!
 //! Corresponds to the matching logic in `@markuplint/selector/src/selector.ts`.
 
-use markuplint_core::mlast::{ElementType, MLASTAttr, NamespaceURI};
+use markuplint_core::mlast::{ElementType, MLASTAttr, MLASTHTMLAttr, NamespaceURI};
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::node::{DomNode, ElementData};
 use markuplint_dom::pretender::ElementIdentity;
@@ -20,6 +20,9 @@ use crate::extended::{self, ModelEntry};
 pub struct MatchResult {
     pub matched: bool,
     pub specificity: Specificity,
+    /// The selector does not match, and the markup does not decide whether it would (TS
+    /// `SelectorUnmatchedResult#unknown`): see [`MatchState::Unknown`]. Never set with `matched`.
+    pub unknown: bool,
 }
 
 impl MatchResult {
@@ -27,6 +30,7 @@ impl MatchResult {
         Self {
             matched: true,
             specificity,
+            unknown: false,
         }
     }
 
@@ -34,8 +38,52 @@ impl MatchResult {
         Self {
             matched: false,
             specificity: [0, 0, 0],
+            unknown: false,
         }
     }
+
+    fn unknown(specificity: Specificity) -> Self {
+        Self {
+            matched: false,
+            specificity,
+            unknown: true,
+        }
+    }
+}
+
+/// The three outcomes of a selector (TS `Selector#matchWithUnknown`, `MLElement#matchState`): it holds, it does
+/// not, or the markup does not decide it.
+///
+/// The markup does not decide a condition on the value of an attribute that is known only when it is rendered
+/// (`type={t}`, `is_dynamic_value`), nor one on an attribute that code may set or override
+/// ([`markuplint_dom::helpers::attribute_may_be_set_by_code`]: a spread attribute, a component that its `as`
+/// attribute makes stand for an element). The same holds for `.class`, `#id`, `:display-size()` and `:model()`. The
+/// parts combine as three-valued logic does: a compound selector fails when any part fails, `:not()` of what is not
+/// decided is not decided, and a list, `:is()`, `:where()`, `:has()` and `:model()` hold when any item holds.
+///
+/// [`matches`] and [`match_specificity`] read [`MatchState::Unknown`] as not matched, as TS `Selector#match` does; a
+/// reader whose match means that nothing is to be reported asks [`may_match`].
+///
+/// Known differences: `:role()` is decided (TS makes a role that the markup does not decide unknown), and a `:has()`
+/// whose relative selector has a combinator is unknown only when one of its subjects matches; a descendant or
+/// subsequent-sibling combinator that finds no element matching the compound before it, but one that the markup does
+/// not decide, goes on from the nearest such element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MatchState {
+    /// The selector holds, with the highest specificity of the selectors of the list that hold.
+    Matched(Specificity),
+    /// The markup does not decide the selector, with the highest specificity of the ones that are not decided.
+    Unknown(Specificity),
+    /// The selector does not hold.
+    Unmatched,
+}
+
+/// The outcome of one part of a selector.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tri {
+    Yes,
+    No,
+    Unknown,
 }
 
 /// What one selector evaluation reads besides the element under test.
@@ -98,6 +146,25 @@ pub fn match_specificity(
     spec: Option<&MLMLSpec>,
     aria: Option<&dyn AriaResolver>,
 ) -> Option<Specificity> {
+    match match_state(selector, arena, node_id, scope, spec, aria) {
+        MatchState::Matched(specificity) => Some(specificity),
+        MatchState::Unknown(_) | MatchState::Unmatched => None,
+    }
+}
+
+/// The outcome of the selector for the element, telling a selector that the markup does not decide from one that
+/// does not hold (see [`MatchState`]). A pretended element is matched with either identity as
+/// [`match_specificity`] does; it is not decided when it does not match with either and is not decided with one.
+///
+/// See [`matches`] for parameter semantics.
+pub fn match_state(
+    selector: &SelectorList,
+    arena: &DomArena,
+    node_id: NodeId,
+    scope: Option<NodeId>,
+    spec: Option<&MLMLSpec>,
+    aria: Option<&dyn AriaResolver>,
+) -> MatchState {
     let mut ctx = Ctx {
         arena,
         scope: scope.unwrap_or(node_id),
@@ -109,13 +176,54 @@ pub fn match_specificity(
         .get(node_id)
         .and_then(DomNode::as_element)
         .is_some_and(|el| el.pretended().is_some());
-    if pretends {
-        if let Some(s) = best_specificity(selector, node_id, &ctx) {
-            return Some(s);
-        }
-        ctx.original_of = Some(node_id);
+    let first = best_state(selector, node_id, &ctx);
+    if !pretends || matches!(first, MatchState::Matched(_)) {
+        return first;
     }
-    best_specificity(selector, node_id, &ctx)
+    ctx.original_of = Some(node_id);
+    match (first, best_state(selector, node_id, &ctx)) {
+        (_, second @ MatchState::Matched(_)) => second,
+        (MatchState::Unknown(a), MatchState::Unknown(b)) => MatchState::Unknown(a.max(b)),
+        (unknown @ MatchState::Unknown(_), _) | (_, unknown @ MatchState::Unknown(_)) => unknown,
+        _ => MatchState::Unmatched,
+    }
+}
+
+/// TS `MLElement#mayMatch`: whether the element matches the selector, or the markup does not decide it
+/// ([`MatchState::Unknown`]). A reader whose match means that nothing is to be reported (an element that is
+/// required, a permitted ancestor) asks this, so that what the markup does not tell is not reported.
+///
+/// See [`matches`] for parameter semantics.
+pub fn may_match(
+    selector: &SelectorList,
+    arena: &DomArena,
+    node_id: NodeId,
+    scope: Option<NodeId>,
+    spec: Option<&MLMLSpec>,
+    aria: Option<&dyn AriaResolver>,
+) -> bool {
+    !matches!(
+        match_state(selector, arena, node_id, scope, spec, aria),
+        MatchState::Unmatched
+    )
+}
+
+fn best_state(selector: &SelectorList, node_id: NodeId, ctx: &Ctx<'_>) -> MatchState {
+    let mut matched: Option<Specificity> = None;
+    let mut unknown: Option<Specificity> = None;
+    for sel in &selector.selectors {
+        let result = match_complex(sel, node_id, ctx);
+        if result.matched {
+            matched = Some(matched.map_or(result.specificity, |best| best.max(result.specificity)));
+        } else if result.unknown {
+            unknown = Some(unknown.map_or(result.specificity, |best| best.max(result.specificity)));
+        }
+    }
+    match (matched, unknown) {
+        (Some(specificity), _) => MatchState::Matched(specificity),
+        (None, Some(specificity)) => MatchState::Unknown(specificity),
+        (None, None) => MatchState::Unmatched,
+    }
 }
 
 fn best_specificity(selector: &SelectorList, node_id: NodeId, ctx: &Ctx<'_>) -> Option<Specificity> {
@@ -136,47 +244,52 @@ fn best_specificity(selector: &SelectorList, node_id: NodeId, ctx: &Ctx<'_>) -> 
     best
 }
 
-/// Matching inside a pseudo-class argument: same phase (identity) as the outer match.
-fn matches_inner(selector: &SelectorList, node_id: NodeId, ctx: &Ctx<'_>) -> bool {
-    selector
-        .selectors
-        .iter()
-        .any(|sel| match_complex(sel, node_id, ctx).matched)
+/// The outcome of a list inside a pseudo-class argument, in the same phase (identity) as the outer match: it holds when any item holds, and is not decided when none
+/// holds and one is not decided.
+fn list_state(selector: &SelectorList, node_id: NodeId, ctx: &Ctx<'_>) -> Tri {
+    let mut state = Tri::No;
+    for sel in &selector.selectors {
+        let result = match_complex(sel, node_id, ctx);
+        if result.matched {
+            return Tri::Yes;
+        }
+        if result.unknown {
+            state = Tri::Unknown;
+        }
+    }
+    state
 }
 
+/// A complex selector: the subject, then each compound to its left through its combinator. A compound that the
+/// markup does not decide makes the selector not decided, unless another part fails (TS `SelectorTarget#match`, which
+/// keeps `unknown` through a combinator only when the combinator does not fail).
 fn match_complex(selector: &ComplexSelector, node_id: NodeId, ctx: &Ctx<'_>) -> MatchResult {
     let arena = ctx.arena;
     let result = match_compound(&selector.subject, node_id, ctx);
-    if !result.matched {
+    if !result.matched && !result.unknown {
         return result;
     }
 
+    let mut unknown = result.unknown;
     let mut specificity = result.specificity;
     let mut current_id = node_id;
 
     for (combinator, compound) in &selector.chain {
         match combinator {
             Combinator::Descendant => {
-                let mut found = false;
-                let mut top = current_id;
-                let mut ancestor_id = tree_parent(ctx, current_id);
-                while let Some(aid) = ancestor_id {
-                    let r = match_compound(compound, aid, ctx);
-                    if r.matched {
-                        add_specificity(&mut specificity, &r.specificity);
-                        current_id = aid;
-                        found = true;
-                        break;
-                    }
-                    top = aid;
-                    ancestor_id = tree_parent(ctx, aid);
-                }
-                if !found {
-                    let Some(r) = scope_as_parent(compound, top, ctx) else {
-                        return MatchResult::unmatched();
-                    };
+                let walk = walk_until_match(compound, current_id, ctx, |id| tree_parent(ctx, id));
+                if let Some((aid, s)) = walk.matched {
+                    add_specificity(&mut specificity, &s);
+                    current_id = aid;
+                } else if let Some(r) = scope_as_parent(compound, walk.last, ctx) {
                     add_specificity(&mut specificity, &r.specificity);
                     current_id = ctx.scope;
+                } else if let Some((aid, s)) = walk.undecided {
+                    add_specificity(&mut specificity, &s);
+                    current_id = aid;
+                    unknown = true;
+                } else {
+                    return MatchResult::unmatched();
                 }
             }
             Combinator::Child => {
@@ -189,9 +302,10 @@ fn match_complex(selector: &ComplexSelector, node_id: NodeId, ctx: &Ctx<'_>) -> 
                     continue;
                 };
                 let r = match_compound(compound, parent_id, ctx);
-                if !r.matched {
+                if !r.matched && !r.unknown {
                     return MatchResult::unmatched();
                 }
+                unknown |= r.unknown;
                 add_specificity(&mut specificity, &r.specificity);
                 current_id = parent_id;
             }
@@ -200,33 +314,71 @@ fn match_complex(selector: &ComplexSelector, node_id: NodeId, ctx: &Ctx<'_>) -> 
                     return MatchResult::unmatched();
                 };
                 let r = match_compound(compound, prev_id, ctx);
-                if !r.matched {
+                if !r.matched && !r.unknown {
                     return MatchResult::unmatched();
                 }
+                unknown |= r.unknown;
                 add_specificity(&mut specificity, &r.specificity);
                 current_id = prev_id;
             }
             Combinator::SubsequentSibling => {
-                let mut found = false;
-                let mut prev_id = prev_element_sibling(arena, current_id);
-                while let Some(pid) = prev_id {
-                    let r = match_compound(compound, pid, ctx);
-                    if r.matched {
-                        add_specificity(&mut specificity, &r.specificity);
-                        current_id = pid;
-                        found = true;
-                        break;
-                    }
-                    prev_id = prev_element_sibling(arena, pid);
-                }
-                if !found {
+                let walk = walk_until_match(compound, current_id, ctx, |id| prev_element_sibling(arena, id));
+                if let Some((pid, s)) = walk.matched {
+                    add_specificity(&mut specificity, &s);
+                    current_id = pid;
+                } else if let Some((pid, s)) = walk.undecided {
+                    add_specificity(&mut specificity, &s);
+                    current_id = pid;
+                    unknown = true;
+                } else {
                     return MatchResult::unmatched();
                 }
             }
         }
     }
 
-    MatchResult::matched(specificity)
+    if unknown {
+        MatchResult::unknown(specificity)
+    } else {
+        MatchResult::matched(specificity)
+    }
+}
+
+/// What a descendant or subsequent-sibling combinator finds walking from an element.
+struct Walk {
+    /// The first element that matches the compound, with its specificity.
+    matched: Option<(NodeId, Specificity)>,
+    /// The first element that the markup does not decide, for when none matches.
+    undecided: Option<(NodeId, Specificity)>,
+    /// The last element walked through (the element the walk starts from when it meets none).
+    last: NodeId,
+}
+
+fn walk_until_match(
+    compound: &CompoundSelector,
+    from: NodeId,
+    ctx: &Ctx<'_>,
+    step: impl Fn(NodeId) -> Option<NodeId>,
+) -> Walk {
+    let mut walk = Walk {
+        matched: None,
+        undecided: None,
+        last: from,
+    };
+    let mut next = step(from);
+    while let Some(id) = next {
+        let r = match_compound(compound, id, ctx);
+        if r.matched {
+            walk.matched = Some((id, r.specificity));
+            break;
+        }
+        if r.unknown && walk.undecided.is_none() {
+            walk.undecided = Some((id, r.specificity));
+        }
+        walk.last = id;
+        next = step(id);
+    }
+    walk
 }
 
 fn match_compound(compound: &CompoundSelector, node_id: NodeId, ctx: &Ctx<'_>) -> MatchResult {
@@ -237,44 +389,50 @@ fn match_compound(compound: &CompoundSelector, node_id: NodeId, ctx: &Ctx<'_>) -
         return MatchResult::unmatched();
     };
     let identity = ctx.identity(el, node_id);
+    let from_as_attribute = el.pretended().is_some_and(|pretended| pretended.from_as_attribute);
+    let may_be_set = |name: &str| {
+        markuplint_dom::helpers::attribute_may_be_set_by_code(el, identity.attributes, from_as_attribute, name)
+    };
 
     let mut specificity: Specificity = [0, 0, 0];
+    // Whether a part tested so far is not decided by the markup. A part that fails makes the compound selector fail,
+    // whatever the others are.
+    let mut unknown = false;
 
     for part in &compound.parts {
-        match part {
-            SimpleSelector::Universal => {
-                // Universal matches everything — no specificity contribution
-            }
+        let state = match part {
+            // Universal matches everything — no specificity contribution
+            SimpleSelector::Universal => Tri::Yes,
             SimpleSelector::Type(name) => {
-                if !type_name_matches(name, &identity, ctx) {
-                    return MatchResult::unmatched();
-                }
                 specificity[2] += 1;
+                if type_name_matches(name, &identity, ctx) {
+                    Tri::Yes
+                } else {
+                    Tri::No
+                }
             }
             SimpleSelector::Id(id) => {
-                if !has_attr_value(identity.attributes, "id", id) {
-                    return MatchResult::unmatched();
-                }
                 specificity[0] += 1;
+                id_state(identity.attributes, id, &may_be_set)
             }
             SimpleSelector::Class(class) => {
-                if !has_class(identity.attributes, class) {
-                    return MatchResult::unmatched();
-                }
                 specificity[1] += 1;
+                class_state(identity.attributes, class, &may_be_set)
             }
             SimpleSelector::Attribute(attr_sel) => {
-                if !match_attribute(identity.attributes, attr_sel) {
-                    return MatchResult::unmatched();
-                }
                 specificity[1] += 1;
+                attr_state(identity.attributes, attr_sel, &may_be_set)
             }
             SimpleSelector::PseudoClass(pseudo) => {
                 let r = match_pseudo_class(pseudo, node_id, ctx);
-                if !r.matched {
-                    return MatchResult::unmatched();
-                }
                 add_specificity(&mut specificity, &r.specificity);
+                if r.matched {
+                    Tri::Yes
+                } else if r.unknown {
+                    Tri::Unknown
+                } else {
+                    Tri::No
+                }
             }
             SimpleSelector::Namespace(ns) => {
                 let expected = match ns.to_ascii_lowercase().as_str() {
@@ -283,15 +441,26 @@ fn match_compound(compound: &CompoundSelector, node_id: NodeId, ctx: &Ctx<'_>) -
                     "*" => continue,
                     _ => return MatchResult::unmatched(),
                 };
-                if *identity.namespace != expected {
-                    return MatchResult::unmatched();
-                }
                 // Namespace doesn't contribute to specificity
+                if *identity.namespace == expected {
+                    Tri::Yes
+                } else {
+                    Tri::No
+                }
             }
+        };
+        match state {
+            Tri::Yes => {}
+            Tri::No => return MatchResult::unmatched(),
+            Tri::Unknown => unknown = true,
         }
     }
 
-    MatchResult::matched(specificity)
+    if unknown {
+        MatchResult::unknown(specificity)
+    } else {
+        MatchResult::matched(specificity)
+    }
 }
 
 /// Whether the type name of a selector stands for the element. Port of TS `typeNameMatches`.
@@ -308,19 +477,21 @@ fn match_compound(compound: &CompoundSelector, node_id: NodeId, ctx: &Ctx<'_>) -
 /// `:display-size()`: whether the element is a `<select>` of HTML (not a component named so) whose
 /// display size compares to `value` as `operator` says. The attributes are read as written; one the
 /// framework does not output is not there.
-fn display_size_matches(node_id: NodeId, ctx: &Ctx<'_>, operator: DisplaySizeOperator, value: f64) -> bool {
+fn display_size_state(node_id: NodeId, ctx: &Ctx<'_>, operator: DisplaySizeOperator, value: f64) -> Tri {
     let Some(el) = ctx.arena.get(node_id).and_then(DomNode::as_element) else {
-        return false;
+        return Tri::No;
     };
     let identity = ctx.identity(el, node_id);
     let component = ctx.arena.settings().component_name_variants
         && matches!(identity.namespace, NamespaceURI::XHTML)
         && !matches!(identity.element_type, ElementType::Html);
     if component || !matches!(identity.namespace, NamespaceURI::XHTML) || !type_name_matches("select", &identity, ctx) {
-        return false;
+        return Tri::No;
     }
     let mut size: Option<&str> = None;
     let mut has_multiple = false;
+    // TS `readDisplaySize`: the `size` that is read is the first one, and its code is not the value
+    let mut unknown = false;
     for attr in identity.attributes {
         let MLASTAttr::HTMLAttr(attr) = attr else {
             continue;
@@ -329,19 +500,30 @@ fn display_size_matches(node_id: NodeId, ctx: &Ctx<'_>, operator: DisplaySizeOpe
             continue;
         }
         if markuplint_dom::helpers::is_named_by(el, attr, "size") {
+            if size.is_none() && attr.is_dynamic_value == Some(true) {
+                unknown = true;
+            }
             size = size.or(Some(markuplint_dom::helpers::attr_value(attr)));
         } else if markuplint_dom::helpers::is_named_by(el, attr, "multiple") {
             has_multiple = true;
         }
     }
+    let from_as_attribute = el.pretended().is_some_and(|pretended| pretended.from_as_attribute);
+    let may_be_set = |name: &str| {
+        markuplint_dom::helpers::attribute_may_be_set_by_code(el, identity.attributes, from_as_attribute, name)
+    };
+    if unknown || may_be_set("size") || may_be_set("multiple") {
+        return Tri::Unknown;
+    }
     let display_size = select_display_size(size, has_multiple);
-    match operator {
+    let holds = match operator {
         DisplaySizeOperator::Equal => (display_size - value).abs() < f64::EPSILON,
         DisplaySizeOperator::Greater => display_size > value,
         DisplaySizeOperator::GreaterOrEqual => display_size >= value,
         DisplaySizeOperator::Less => display_size < value,
         DisplaySizeOperator::LessOrEqual => display_size <= value,
-    }
+    };
+    if holds { Tri::Yes } else { Tri::No }
 }
 
 /// TS `getSelectDisplaySize` of `@markuplint/ml-spec`: the `size` of a `<select>` parsed by the
@@ -468,39 +650,33 @@ fn match_pseudo_class(pseudo: &PseudoClassSelector, node_id: NodeId, ctx: &Ctx<'
     let arena = ctx.arena;
     match pseudo {
         PseudoClassSelector::Not(inner) => {
-            if matches_inner(inner, node_id, ctx) {
-                MatchResult::unmatched()
-            } else {
-                // :not() specificity = most specific selector in the argument list
-                // (regardless of which arguments matched)
-                MatchResult::matched(max_specificity_of_list(inner))
+            // :not() specificity = most specific selector in the argument list
+            // (regardless of which arguments matched); :not() of what is not decided is not decided
+            match list_state(inner, node_id, ctx) {
+                Tri::Yes => MatchResult::unmatched(),
+                Tri::Unknown => MatchResult::unknown(max_specificity_of_list(inner)),
+                Tri::No => MatchResult::matched(max_specificity_of_list(inner)),
             }
         }
         PseudoClassSelector::Is(inner) => {
-            if matches_inner(inner, node_id, ctx) {
-                // :is() specificity = most specific selector in the argument list
-                // (regardless of which arguments matched)
-                MatchResult::matched(max_specificity_of_list(inner))
-            } else {
-                MatchResult::unmatched()
-            }
+            // :is() specificity = most specific selector in the argument list
+            // (regardless of which arguments matched)
+            tri_result(list_state(inner, node_id, ctx), max_specificity_of_list(inner))
         }
         PseudoClassSelector::Has(inner) => {
             let found = inner.selectors.iter().any(|sel| matches_relative(sel, node_id, ctx));
+            // :has() specificity = most specific selector in the argument list
             if found {
-                // :has() specificity = most specific selector in the argument list
                 MatchResult::matched(max_specificity_of_list(inner))
+            } else if inner.selectors.iter().any(|sel| relative_may_match(sel, node_id, ctx)) {
+                MatchResult::unknown(max_specificity_of_list(inner))
             } else {
                 MatchResult::unmatched()
             }
         }
         PseudoClassSelector::Where(inner) => {
             // :where() = same as :is() but zero specificity
-            if matches_inner(inner, node_id, ctx) {
-                MatchResult::matched([0, 0, 0])
-            } else {
-                MatchResult::unmatched()
-            }
+            tri_result(list_state(inner, node_id, ctx), [0, 0, 0])
         }
         PseudoClassSelector::Scope => {
             // :scope matches the scope element, or root if no scope is set
@@ -531,29 +707,42 @@ fn match_pseudo_class(pseudo: &PseudoClassSelector, node_id: NodeId, ctx: &Ctx<'
             }
         }
         PseudoClassSelector::DisplaySize(operator, value) => {
-            if display_size_matches(node_id, ctx, *operator, *value) {
-                MatchResult::matched([0, 1, 0])
-            } else {
-                MatchResult::unmatched()
-            }
+            tri_result(display_size_state(node_id, ctx, *operator, *value), [0, 1, 0])
         }
         PseudoClassSelector::Model(category) => {
             let Some(entries) = ctx.spec.and_then(|spec| extended::model_entries(spec, category)) else {
                 return MatchResult::unmatched();
             };
-            let matched = entries.iter().any(|entry| match entry {
-                ModelEntry::Custom => is_custom_element(node_id, ctx),
-                ModelEntry::Text => false,
-                ModelEntry::FirstChild(base) => {
-                    matches_inner(base, node_id, ctx) && is_content_model_first_child(arena, node_id)
+            let mut state = Tri::No;
+            for entry in entries.iter() {
+                let entry_state = match entry {
+                    ModelEntry::Custom => {
+                        if is_custom_element(node_id, ctx) {
+                            Tri::Yes
+                        } else {
+                            Tri::No
+                        }
+                    }
+                    ModelEntry::Text => Tri::No,
+                    ModelEntry::FirstChild(base) => {
+                        if is_content_model_first_child(arena, node_id) {
+                            list_state(base, node_id, ctx)
+                        } else {
+                            Tri::No
+                        }
+                    }
+                    ModelEntry::Selector(list) => list_state(list, node_id, ctx),
+                };
+                match entry_state {
+                    Tri::Yes => {
+                        state = Tri::Yes;
+                        break;
+                    }
+                    Tri::Unknown => state = Tri::Unknown,
+                    Tri::No => {}
                 }
-                ModelEntry::Selector(list) => matches_inner(list, node_id, ctx),
-            });
-            if matched {
-                MatchResult::matched([0, 1, 0])
-            } else {
-                MatchResult::unmatched()
             }
+            tri_result(state, [0, 1, 0])
         }
         PseudoClassSelector::Role(content) => match_role(content, arena, node_id, ctx.aria),
         PseudoClassSelector::Aria(content) => match_aria(content, arena, node_id, ctx.aria),
@@ -647,20 +836,65 @@ fn split_version(content: &str) -> (&str, ARIAVersion) {
 // Attribute matching
 // ============================================================
 
-fn match_attribute(attributes: &[MLASTAttr], sel: &AttributeSelector) -> bool {
-    let Some(value) = get_attr(attributes, &sel.name) else {
-        // Attribute doesn't exist — never matches (even [attr] requires existence)
+fn tri_result(state: Tri, specificity: Specificity) -> MatchResult {
+    match state {
+        Tri::Yes => MatchResult::matched(specificity),
+        Tri::Unknown => MatchResult::unknown(specificity),
+        Tri::No => MatchResult::unmatched(),
+    }
+}
+
+/// Whether one relative selector of `:has()` is not decided by the markup: one of its subjects is not decided. Only a
+/// relative selector without a combinator after its subject is read so (see the known differences of
+/// [`MatchState`]).
+fn relative_may_match(selector: &ComplexSelector, anchor: NodeId, ctx: &Ctx<'_>) -> bool {
+    if !selector.chain.is_empty() {
         return false;
+    }
+    let head = selector.head_combinator.unwrap_or(Combinator::Descendant);
+    relative_subjects(ctx, anchor, head, true)
+        .into_iter()
+        .any(|subject| match_compound(&selector.subject, subject, ctx).unknown)
+}
+
+// ============================================================
+// Attribute matching
+// ============================================================
+
+/// Whether the attribute selector holds for the attributes, as [`attr_state`] reads it when no code may set an
+/// attribute.
+#[cfg(test)]
+fn match_attribute(attributes: &[MLASTAttr], sel: &AttributeSelector) -> bool {
+    attr_state(attributes, sel, &|_| false) == Tri::Yes
+}
+
+/// TS `attrMatch`: whether the element has the attribute that a selector names, with the value that it gives.
+///
+/// - An attribute that the markup tells decides: its value is compared as it is rendered, and a condition on its
+///   presence holds for a value that is known only when it is rendered (`type={t}`), as the attribute is there.
+/// - The value of such an attribute is not what the selector would compare (`is_dynamic_value`): a condition on the
+///   value is not decided, and so is one that holds or fails for the attribute that the markup tells when code may
+///   set or override the attribute (`may_be_set`, TS `SelectorElement#attributeMayBeSetByCode`).
+fn attr_state(attributes: &[MLASTAttr], sel: &AttributeSelector, may_be_set: &dyn Fn(&str) -> bool) -> Tri {
+    let undecided = || if may_be_set(&sel.name) { Tri::Unknown } else { Tri::No };
+    let Some(attr) = deciding_attr(attributes, &sel.name) else {
+        // Attribute doesn't exist — never matches (even [attr] requires existence), unless code may set it
+        return undecided();
     };
 
     let Some(op) = &sel.operator else {
-        // [attr] — just check existence
-        return true;
+        // [attr] — the attribute is there, whatever its value is
+        return Tri::Yes;
     };
 
+    if attr.is_dynamic_value == Some(true) {
+        return Tri::Unknown;
+    }
+
     let Some(expected) = &sel.value else {
-        return false;
+        return undecided();
     };
+    let value = markuplint_dom::helpers::attr_value(attr);
 
     let (actual, expected) = if sel.case_insensitive {
         (value.to_ascii_lowercase(), expected.to_ascii_lowercase())
@@ -668,37 +902,84 @@ fn match_attribute(attributes: &[MLASTAttr], sel: &AttributeSelector) -> bool {
         (value.to_string(), expected.clone())
     };
 
-    match op {
+    let holds = match op {
         AttrOperator::Equals => actual == expected,
         AttrOperator::Includes => actual.split_ascii_whitespace().any(|w| w == expected),
         AttrOperator::DashMatch => actual == expected || actual.starts_with(&format!("{expected}-")),
         AttrOperator::PrefixMatch => actual.starts_with(&expected),
         AttrOperator::SuffixMatch => actual.ends_with(&expected),
         AttrOperator::SubstringMatch => actual.contains(&expected),
+    };
+    if holds && !may_be_set(&sel.name) {
+        Tri::Yes
+    } else {
+        undecided()
     }
 }
 
-/// The value an attribute selector compares: the rendered value (`attr_value`), and no value for an
-/// attribute that the framework does not output, which a selector does not match (TS
-/// `MLElement#getAttrValue`).
-fn get_attr<'a>(attributes: &'a [MLASTAttr], name: &str) -> Option<&'a str> {
-    for attr in attributes {
-        if let MLASTAttr::HTMLAttr(html_attr) = attr
-            && !markuplint_dom::helpers::is_absent(html_attr)
-            && html_attr.node_name.eq_ignore_ascii_case(name)
+/// The attribute of the name that a selector compares: the first that the framework outputs and that no other of its
+/// name decides over (TS `SelectorAttr#absent` and `#overridden`: `MLASTHTMLAttr::not_deciding`, the last of two in
+/// JSX).
+fn deciding_attr<'a>(attributes: &'a [MLASTAttr], name: &str) -> Option<&'a MLASTHTMLAttr> {
+    attributes.iter().find_map(|attr| match attr {
+        MLASTAttr::HTMLAttr(html_attr)
+            if !markuplint_dom::helpers::is_absent(html_attr)
+                && !markuplint_dom::helpers::is_not_deciding(html_attr)
+                && html_attr.node_name.eq_ignore_ascii_case(name) =>
         {
-            return Some(markuplint_dom::helpers::attr_value(html_attr));
+            Some(&**html_attr)
+        }
+        _ => None,
+    })
+}
+
+/// TS `idState`: whether the element has the id that a selector names. A value that is known only when it is
+/// rendered (`id={i}`), or code that may set the attribute, makes it not decided.
+fn id_state(attributes: &[MLASTAttr], value: &str, may_be_set: &dyn Fn(&str) -> bool) -> Tri {
+    let attr = deciding_attr(attributes, "id");
+    if attr.is_some_and(|attr| attr.is_dynamic_value == Some(true)) || may_be_set("id") {
+        return Tri::Unknown;
+    }
+    if attr.is_some_and(|attr| markuplint_dom::helpers::attr_value(attr) == value) {
+        Tri::Yes
+    } else {
+        Tri::No
+    }
+}
+
+/// TS `classState`: whether the element has the class that a selector names, as [`id_state`] does for an id. A class
+/// is a token of the value, so one that is written in an attribute whose value is known holds whatever another
+/// attribute of the name (`:class`) is.
+fn class_state(attributes: &[MLASTAttr], class_name: &str, may_be_set: &dyn Fn(&str) -> bool) -> Tri {
+    let mut dynamic = false;
+    let mut written = false;
+    for attr in attributes {
+        let MLASTAttr::HTMLAttr(attr) = attr else {
+            continue;
+        };
+        if markuplint_dom::helpers::is_absent(attr)
+            || markuplint_dom::helpers::is_not_deciding(attr)
+            || !attr.node_name.eq_ignore_ascii_case("class")
+        {
+            continue;
+        }
+        if attr.is_dynamic_value == Some(true) {
+            dynamic = true;
+        } else if markuplint_dom::helpers::attr_value(attr)
+            .split_ascii_whitespace()
+            .any(|c| c == class_name)
+        {
+            written = true;
         }
     }
-    None
-}
-
-fn has_attr_value(attributes: &[MLASTAttr], name: &str, value: &str) -> bool {
-    get_attr(attributes, name).is_some_and(|v| v == value)
-}
-
-fn has_class(attributes: &[MLASTAttr], class_name: &str) -> bool {
-    get_attr(attributes, "class").is_some_and(|classes| classes.split_ascii_whitespace().any(|c| c == class_name))
+    if written {
+        return if may_be_set("class") { Tri::Unknown } else { Tri::Yes };
+    }
+    if dynamic || may_be_set("class") {
+        Tri::Unknown
+    } else {
+        Tri::No
+    }
 }
 
 // ============================================================
@@ -1383,17 +1664,17 @@ mod tests {
     #[test]
     fn class_matching() {
         let el = make_element("div", &[("class", "foo bar baz")]);
-        assert!(has_class(&el.attributes, "foo"));
-        assert!(has_class(&el.attributes, "bar"));
-        assert!(has_class(&el.attributes, "baz"));
-        assert!(!has_class(&el.attributes, "qux"));
+        assert_eq!(class_state(&el.attributes, "foo", &|_| false), Tri::Yes);
+        assert_eq!(class_state(&el.attributes, "bar", &|_| false), Tri::Yes);
+        assert_eq!(class_state(&el.attributes, "baz", &|_| false), Tri::Yes);
+        assert_eq!(class_state(&el.attributes, "qux", &|_| false), Tri::No);
     }
 
     #[test]
     fn id_matching() {
         let el = make_element("div", &[("id", "main")]);
-        assert!(has_attr_value(&el.attributes, "id", "main"));
-        assert!(!has_attr_value(&el.attributes, "id", "other"));
+        assert_eq!(id_state(&el.attributes, "main", &|_| false), Tri::Yes);
+        assert_eq!(id_state(&el.attributes, "other", &|_| false), Tri::No);
     }
 
     // ============================================================
@@ -1688,6 +1969,114 @@ mod tests {
         assert!((select_display_size(Some("-0"), true) - 0.0).abs() < f64::EPSILON);
         assert!((select_display_size(Some("-2"), true) - 4.0).abs() < f64::EPSILON);
         assert!((select_display_size(Some("abc"), false) - 1.0).abs() < f64::EPSILON);
+    }
+
+    // ============================================================
+    // Three outcomes: what the markup does not decide (TS `unknown-match.spec.ts`)
+    // ============================================================
+
+    /// An element in an arena, with `edit` applied to it first (to mark a value dynamic, add a spread).
+    fn make_arena_edited(
+        tag_name: &str,
+        attrs: &[(&str, &str)],
+        edit: impl FnOnce(&mut ElementData),
+    ) -> (DomArena, NodeId) {
+        use markuplint_dom::arena::DomArenaBuilder;
+        use markuplint_dom::node::DocumentData;
+
+        let mut builder = DomArenaBuilder::new();
+        let doc_id = builder.push(DomNode::Document(DocumentData {
+            id: 0,
+            raw: String::new(),
+            is_fragment: true,
+            unknown_parse_error: None,
+            children: vec![],
+        }));
+        let mut el = make_element(tag_name, attrs);
+        edit(&mut el);
+        let el_id = builder.push(DomNode::Element(el));
+        if let Some(DomNode::Element(e)) = builder.get_mut(el_id) {
+            e.base.id = el_id;
+            e.base.parent = Some(doc_id);
+        }
+        if let Some(DomNode::Document(d)) = builder.get_mut(doc_id) {
+            d.children = vec![el_id];
+        }
+        (builder.finish(), el_id)
+    }
+
+    fn mark(el: &mut ElementData, name: &str, edit: impl Fn(&mut MLASTHTMLAttr)) {
+        for attr in &mut el.attributes {
+            if let MLASTAttr::HTMLAttr(attr) = attr
+                && attr.node_name == name
+            {
+                edit(attr);
+            }
+        }
+    }
+
+    fn state_of(selector: &str, arena: &DomArena, id: NodeId) -> MatchState {
+        match_state(&parser::parse(selector).unwrap(), arena, id, None, None, None)
+    }
+
+    /// TS: a condition on the value of an attribute that is known only when it is rendered is not decided, a
+    /// condition on its presence holds, and `matches` reads what is not decided as not matched.
+    #[test]
+    fn v6_match_state_dynamic_value() {
+        let (arena, id) = make_arena_edited("meta", &[("charset", "c")], |el| {
+            mark(el, "charset", |attr| attr.is_dynamic_value = Some(true));
+        });
+        assert_eq!(
+            state_of(r#"meta[charset="UTF-8"]"#, &arena, id),
+            MatchState::Unknown([0, 1, 1])
+        );
+        assert_eq!(state_of("meta[charset]", &arena, id), MatchState::Matched([0, 1, 1]));
+        assert_eq!(
+            state_of(r#"meta:not([charset="UTF-8"])"#, &arena, id),
+            MatchState::Unknown([0, 1, 1])
+        );
+        assert_eq!(state_of(r#"link[charset="UTF-8"]"#, &arena, id), MatchState::Unmatched);
+        assert_eq!(
+            state_of(r#"meta[charset="UTF-8"], meta"#, &arena, id),
+            MatchState::Matched([0, 0, 1])
+        );
+        let sel = parser::parse(r#"meta[charset="UTF-8"]"#).unwrap();
+        assert!(!matches(&sel, &arena, id, None, None, None));
+        assert!(may_match(&sel, &arena, id, None, None, None));
+
+        let (arena, id) = make_arena_edited("div", &[("id", "i"), ("class", "c")], |el| {
+            mark(el, "id", |attr| attr.is_dynamic_value = Some(true));
+            mark(el, "class", |attr| attr.is_dynamic_value = Some(true));
+        });
+        assert_eq!(state_of("#a", &arena, id), MatchState::Unknown([1, 0, 0]));
+        assert_eq!(state_of(".a", &arena, id), MatchState::Unknown([0, 1, 0]));
+    }
+
+    /// TS: what a spread attribute after an attribute, or on an element without it, may set is not decided.
+    #[test]
+    fn v6_match_state_spread() {
+        let (arena, id) = make_arena_edited("meta", &[("charset", "UTF-16"), ("props", "")], |el| {
+            mark(el, "props", |attr| attr.is_spread = Some(true));
+        });
+        assert_eq!(
+            state_of(r#"meta[charset="UTF-8"]"#, &arena, id),
+            MatchState::Unknown([0, 1, 1])
+        );
+        assert_eq!(
+            state_of(r#"meta[charset="UTF-16"]"#, &arena, id),
+            MatchState::Unknown([0, 1, 1])
+        );
+        assert_eq!(state_of("meta[name]", &arena, id), MatchState::Unknown([0, 1, 1]));
+
+        // A spread before the attribute does not override it
+        let (arena, id) = make_arena_edited("meta", &[("props", ""), ("charset", "UTF-16")], |el| {
+            mark(el, "props", |attr| attr.is_spread = Some(true));
+        });
+        assert_eq!(state_of(r#"meta[charset="UTF-8"]"#, &arena, id), MatchState::Unmatched);
+        assert_eq!(
+            state_of(r#"meta[charset="UTF-16"]"#, &arena, id),
+            MatchState::Matched([0, 1, 1])
+        );
     }
 }
 
