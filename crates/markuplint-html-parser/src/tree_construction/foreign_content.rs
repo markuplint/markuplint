@@ -510,7 +510,12 @@ fn adjust_foreign_attributes(attrs: &[RawAttribute]) -> Vec<RawAttribute> {
         .collect()
 }
 
-fn adjust_svg_tag_name(name: &str) -> String {
+/// The name that the tree builder gives an SVG element: the case of a name that is not all lower case is restored
+/// (`textpath` is `textPath`), as the table of the rule for a start tag in foreign content says.
+///
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign>
+#[must_use]
+pub fn adjust_svg_tag_name(name: &str) -> String {
     for &(from, to) in SVG_TAG_ADJUSTMENTS {
         if name == from {
             return to.to_owned();

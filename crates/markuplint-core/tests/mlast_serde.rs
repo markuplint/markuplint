@@ -388,3 +388,39 @@ fn multiple_elements() {
         .count();
     assert!(element_count >= 3, "Expected at least 3 elements, got {element_count}");
 }
+
+/// `renderedRawText` of a parser that renders the text of a raw-text element itself (JSX): absent when the parser does
+/// not say, and `null` is a content whose text is not known, which is not the same as absent.
+#[test]
+fn rendered_raw_text() {
+    let element = |extra: &str| {
+        let json = format!(
+            r#"{{"raw": "<script>", "isFragment": true, "nodeList": [{{
+                "uuid": "1", "raw": "<script>", "offset": 0, "line": 1, "col": 1, "depth": 0,
+                "nodeName": "script", "parentNodeUuid": null, "type": "starttag", "elementType": "html",
+                "namespace": "http://www.w3.org/1999/xhtml", "attributes": [], "childNodes": [],
+                "pairNodeUuid": null, "tagOpenChar": "<", "tagCloseChar": ">", "blockBehavior": null,
+                "isGhost": false, "isFragment": false{extra}
+            }}]}}"#
+        );
+        let doc = mlast::parse_mlast(&json).expect("Failed to parse the element");
+        let MLASTNode::Element(el) = doc.node_list.into_iter().next().unwrap() else {
+            panic!("Expected Element");
+        };
+        el
+    };
+
+    assert_eq!(element("").rendered_raw_text, None);
+    assert_eq!(
+        element(r#", "renderedRawText": "{}""#).rendered_raw_text,
+        Some(mlast::RenderedRawText::Text("{}".to_owned()))
+    );
+    assert_eq!(
+        element(r#", "renderedRawText": "" "#).rendered_raw_text,
+        Some(mlast::RenderedRawText::Text(String::new()))
+    );
+    assert_eq!(
+        element(r#", "renderedRawText": null"#).rendered_raw_text,
+        Some(mlast::RenderedRawText::Unknown)
+    );
+}

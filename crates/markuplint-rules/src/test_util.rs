@@ -331,3 +331,45 @@ pub(crate) fn mlast_vue(nodes: Vec<serde_json::Value>) -> String {
     })
     .to_string()
 }
+
+/// The MLAST JSON of `<tag type="script_type">` with `child_nodes`, as a parser that renders raw text itself sends it
+/// (`renderedRawText`: `Some(Some(text))` is the text, `Some(None)` is `null`, a content whose text is not known, and
+/// `None` is a parser that does not say). `element_type` is the type the parser gave the element (`html`, `authored`).
+pub(crate) fn mlast_script(
+    tag: &str,
+    element_type: &str,
+    script_type: &str,
+    rendered_raw_text: Option<Option<&str>>,
+    child_nodes: Vec<serde_json::Value>,
+) -> String {
+    let json = mlast_element_of_type(
+        tag,
+        element_type,
+        &[("type", script_type, serde_json::json!({}))],
+        &serde_json::json!({}),
+    );
+    let mut mlast: serde_json::Value = serde_json::from_str(&json).unwrap();
+    let node = mlast["nodeList"][0].as_object_mut().unwrap();
+    if let Some(text) = rendered_raw_text {
+        node.insert("renderedRawText".to_owned(), serde_json::json!(text));
+    }
+    node.insert("childNodes".to_owned(), serde_json::Value::Array(child_nodes));
+    mlast.to_string()
+}
+
+/// A text node of an MLAST document, for [`mlast_script`].
+pub(crate) fn mlast_text(text: &str) -> serde_json::Value {
+    serde_json::json!({
+        "uuid": format!("text-{text}"), "raw": text, "offset": 0, "line": 1, "col": 1, "depth": 1,
+        "nodeName": "#text", "parentNodeUuid": null, "type": "text"
+    })
+}
+
+/// A block of a preprocessor that is no text (a Vue mustache), for [`mlast_script`].
+pub(crate) fn mlast_expression_block() -> serde_json::Value {
+    serde_json::json!({
+        "uuid": "block", "raw": "{{ map }}", "offset": 0, "line": 1, "col": 1, "depth": 1,
+        "nodeName": "#ps:vue-expression-container", "parentNodeUuid": null, "type": "psblock",
+        "isFragment": false, "childNodes": [], "blockBehavior": null, "isBogus": false
+    })
+}

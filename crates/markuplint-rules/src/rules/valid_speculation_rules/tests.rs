@@ -63,8 +63,15 @@
 //!   v6_valid_speculation_rules_006  — Rust-only: unknown and multiple predicate keys, each predicate still validated
 //!   v6_valid_speculation_rules_007  — Rust-only: keys are visited in JavaScript property order (array indices first)
 //!   v6_valid_speculation_rules_008  — Rust-only: `tag` alone is no rule set; a repeated key keeps the last value
-//!   v6_valid_speculation_rules_009  — Rust-only: a pretender is skipped unless an `as` attribute names what it is
+//!   valid-speculation-rules-062          → valid_speculation_rules_062
+//!   v6_valid_speculation_rules_009  — Rust-only: a pretender judges the attributes of the usage only with `inheritAttrs`, or an `as` attribute
 //!   v6_valid_speculation_rules_010  — Rust-only: an empty predicate list nested in `and`
+//!   v6_valid_speculation_rules_011  — Rust-only: TS `[valid-speculation-rules-063]`, `[valid-speculation-rules-064]`,
+//!                                     `[valid-speculation-rules-065]`, `[valid-speculation-rules-066]`: the text that JSX renders
+//!   v6_valid_speculation_rules_012  — Rust-only: TS `[valid-speculation-rules-068]`, `[valid-speculation-rules-069]`: the
+//!                                     content of a component that a pretender makes a script, in JSX
+//!   v6_valid_speculation_rules_013  — Rust-only: TS `[valid-speculation-rules-070]`, `[valid-speculation-rules-071]`: the
+//!                                     text of a Vue component that a pretender makes a script
 
 use crate::test_util::{Brief, brief, lint_brief};
 use crate::violation::Severity;
@@ -855,7 +862,13 @@ fn v6_valid_speculation_rules_009() {
                 "pretenders": [{ "selector": "x-s", "as": { "element": "script", "inheritAttrs": true } }],
             })
         ),
-        []
+        [brief(
+            Severity::Error,
+            1,
+            1,
+            r#"Speculation rules must be an object with a "prefetch" or "prerender" property"#,
+            r#"<x-s type="speculationrules">"#
+        )]
     );
 }
 
@@ -879,4 +892,120 @@ fn valid_speculation_rules_059() {
     ] {
         assert_eq!(run_body(content), [err1(message)], "{content:?}");
     }
+}
+
+/// TS: `[valid-speculation-rules-062]` a component that a pretender with `inheritAttrs` makes the element is judged, with no `as` written
+#[test]
+fn valid_speculation_rules_062() {
+    const _ID: &str = "valid-speculation-rules-062";
+    assert_eq!(
+        lint(
+            r#"<x-script type="speculationrules">{</x-script>"#,
+            serde_json::json!({
+                "rules": { "valid-speculation-rules": true },
+                "pretenders": [{ "selector": "x-script", "as": { "element": "script", "inheritAttrs": true } }],
+            })
+        ),
+        [brief(
+            Severity::Error,
+            1,
+            1,
+            "Speculation rules must be valid JSON",
+            r#"<x-script type="speculationrules">"#
+        )]
+    );
+}
+
+fn lint_jsx(rendered: Option<&str>) -> Vec<Brief> {
+    let json = crate::test_util::mlast_script("script", "html", "speculationrules", Some(rendered), vec![]);
+    crate::test_util::lint_mlast_brief("valid-speculation-rules", &json, rule_only())
+}
+
+/// A TS test of a parser that renders the text of a raw-text element itself (`renderedRawText`): the AST is the one the
+/// JSX parser sends.
+#[test]
+fn v6_valid_speculation_rules_011() {
+    let invalid = || {
+        vec![brief(
+            Severity::Error,
+            1,
+            1,
+            "Speculation rules must be valid JSON",
+            r#"<script type="speculationrules">"#,
+        )]
+    };
+    // [valid-speculation-rules-063] an expression is not known, and is not judged
+    assert_eq!(lint_jsx(None), []);
+    // [valid-speculation-rules-064] `not json` written as JSX text is judged
+    assert_eq!(lint_jsx(Some("not json")), invalid());
+    // [valid-speculation-rules-065] the value of a string literal is the text that is judged
+    assert_eq!(lint_jsx(Some(r#"{"a":"#)), invalid());
+    // [valid-speculation-rules-066] a valid one is not reported
+    assert_eq!(lint_jsx(Some(r#"{"prefetch":[]}"#)), []);
+}
+
+fn lint_pretended_script(json: &str) -> Vec<Brief> {
+    crate::test_util::lint_mlast_brief(
+        "valid-speculation-rules",
+        json,
+        serde_json::json!({
+            "rules": { "valid-speculation-rules": true },
+            "pretenders": [{ "selector": "MyScript", "as": { "element": "script", "inheritAttrs": true } }],
+        }),
+    )
+}
+
+fn invalid_pretended() -> Vec<Brief> {
+    vec![brief(
+        Severity::Error,
+        1,
+        1,
+        "Speculation rules must be valid JSON",
+        r#"<MyScript type="speculationrules">"#,
+    )]
+}
+
+/// A TS test of a component that a pretender makes a script, in JSX.
+#[test]
+fn v6_valid_speculation_rules_012() {
+    let jsx = |rendered: &str| {
+        crate::test_util::mlast_script("MyScript", "authored", "speculationrules", Some(Some(rendered)), vec![])
+    };
+    // [valid-speculation-rules-068]
+    assert_eq!(lint_pretended_script(&jsx(r#"{"prefetch":[]}"#)), []);
+    // [valid-speculation-rules-069]
+    assert_eq!(lint_pretended_script(&jsx("not json")), invalid_pretended());
+}
+
+/// A TS test of a component that a pretender makes a script, in Vue: the parser says nothing of the rendered text, so
+/// the text children are it, and a mustache is code whose text is not known.
+#[test]
+fn v6_valid_speculation_rules_013() {
+    use crate::test_util::{mlast_expression_block, mlast_script, mlast_text};
+    // [valid-speculation-rules-070]
+    let known = mlast_script(
+        "MyScript",
+        "authored",
+        "speculationrules",
+        None,
+        vec![mlast_text(r#"{"prefetch":[]}"#)],
+    );
+    assert_eq!(lint_pretended_script(&known), []);
+    let unknown = mlast_script(
+        "MyScript",
+        "authored",
+        "speculationrules",
+        None,
+        vec![mlast_expression_block()],
+    );
+    assert_eq!(lint_pretended_script(&unknown), []);
+    // [valid-speculation-rules-071]
+    let invalid = mlast_script(
+        "MyScript",
+        "authored",
+        "speculationrules",
+        None,
+        vec![mlast_text("not json")],
+    );
+    assert_eq!(lint_pretended_script(&invalid), invalid_pretended());
 }
