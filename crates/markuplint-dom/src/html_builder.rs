@@ -468,6 +468,7 @@ fn convert_parser_node(
                 has_spread_attr: false,
                 block_behavior: None,
                 rendered_away: None,
+                rendered_raw_text: None,
                 slot_target: None,
                 is_pass_through_component: false,
                 pair_node_id: None,

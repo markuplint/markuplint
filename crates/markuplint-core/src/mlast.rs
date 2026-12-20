@@ -150,6 +150,11 @@ pub struct MLASTElement {
     /// not say: the directive attributes tell.
     #[serde(default)]
     pub rendered_away: Option<bool>,
+    /// TS `MLASTElement#renderedRawText`: the text that the element renders when it is a raw-text element
+    /// (`script`, `style`, or a component that a pretender makes one) and its language writes it otherwise than as
+    /// the source between the tags (JSX renders its children). Absent for a parser that does not say.
+    #[serde(default, deserialize_with = "deserialize_rendered_raw_text")]
+    pub rendered_raw_text: Option<RenderedRawText>,
     /// TS `MLASTElement#slotTarget`: the slot of the parent component that the children of a `v-slot`
     /// template are passed to. Absent for an element that is not a `v-slot` template.
     #[serde(default, deserialize_with = "deserialize_slot_target")]
@@ -175,6 +180,26 @@ pub enum SlotTarget {
     Named(String),
     /// A dynamic name (`#[name]`), which is `null` in TS: not known from the markup.
     Dynamic,
+}
+
+/// What a parser says of the text that a raw-text element renders (TS `MLASTElement#renderedRawText`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RenderedRawText {
+    /// The text that the children render.
+    Text(String),
+    /// The content is code whose value the markup does not tell (`{JSON.stringify(map)}`), or holds an element
+    /// (TS `null`).
+    Unknown,
+}
+
+/// `null` is a content that is not known and a string is its text, as TS has them; an absent key is `None` through
+/// `default`.
+fn deserialize_rendered_raw_text<'de, D>(deserializer: D) -> Result<Option<RenderedRawText>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let text: Option<String> = Option::deserialize(deserializer)?;
+    Ok(Some(text.map_or(RenderedRawText::Unknown, RenderedRawText::Text)))
 }
 
 /// `null` is a dynamic name and a string is a name, as TS has them; an absent key is `None` through `default`.

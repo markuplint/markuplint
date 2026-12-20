@@ -139,6 +139,9 @@ pub struct ElementData {
     /// TS `MLElement#renderedAway`: what the parser says of whether the framework renders the element away
     /// (see [`crate::tree::is_rendered_away`], which is what a caller reads).
     pub rendered_away: Option<bool>,
+    /// TS `MLElement#renderedRawText`: the text that the element renders as a raw-text element, when its language
+    /// writes it otherwise than as the source between the tags (see `MLASTElement::rendered_raw_text`).
+    pub rendered_raw_text: Option<markuplint_core::mlast::RenderedRawText>,
     /// TS `MLElement#slotTarget`: the slot of the parent component that the children of a `v-slot` template
     /// are passed to.
     pub slot_target: Option<SlotTarget>,
