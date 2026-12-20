@@ -10,7 +10,9 @@
 //!   its ARIA spec that the markup does not decide) is not, and a subclass role requires what its superclass
 //!   requires. A property marked `requiredCondition: "focusable"` (`separator`'s `aria-valuenow`) is required
 //!   only when the element may be focusable.
-//! - The first missing property decides the outcome, so an element is reported at most once.
+//! - The first missing property decides the outcome, so an element is reported at most once. A missing property that code
+//!   may set (a spread attribute, the component that an `as` attribute makes stand for the element) is not read as absent:
+//!   the element is not judged.
 
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
@@ -19,6 +21,7 @@ use markuplint_types::spec::types::MLMLSpec;
 use crate::aria::computed_role::get_computed_role;
 use crate::aria::required_state::required_props_of;
 use crate::aria_check::{ElementContext, ElementGate, html_attrs, name_key, role_attr, walk_elements};
+use crate::helpers::attribute_may_be_set_by_code;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::Violation;
 
@@ -50,16 +53,27 @@ fn check(ctx: &ElementContext<'_>) -> Option<Violation> {
 
     let role = get_computed_role(ctx.spec, ctx.arena, ctx.node_id, ctx.version, false).role?;
 
-    for required in required_props_of(
+    let requireds = required_props_of(
         ctx.spec,
         ctx.arena,
         ctx.node_id,
         &role.name,
         role.is_implicit,
         ctx.version,
-    ) {
-        // TS `attr.nameKey === requiredProp`; an attribute that the framework does not output is not there
-        if html_attrs(ctx.el).any(|attr| name_key(ctx.el, attr) == required) {
+    );
+    // TS `attr.nameKey === requiredProp`; an attribute that the framework does not output is not there
+    let is_written = |required: &str| html_attrs(ctx.el).any(|attr| name_key(ctx.el, attr) == required);
+    // A required state or property that code may set (a spread, the component that an `as` attribute makes stand for the
+    // element) is not read as absent
+    if requireds
+        .iter()
+        .any(|required| !is_written(required) && attribute_may_be_set_by_code(ctx.el, required))
+    {
+        return None;
+    }
+
+    for required in requireds {
+        if is_written(&required) {
             continue;
         }
 

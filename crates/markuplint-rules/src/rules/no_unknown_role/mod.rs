@@ -44,6 +44,11 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
     let Some(attr) = role_attr(ctx.el) else {
         return;
     };
+    // A prop that the component may take for itself, or a role that a spread after it may override, is not a role that
+    // the element has (TS `isAttrUnknown`)
+    if crate::helpers::is_attr_unknown(ctx.el, attr) {
+        return;
+    }
     let is_svg = ctx.el.namespace == NamespaceURI::SVG;
     let unknown = role_tokens(attr)
         .into_iter()

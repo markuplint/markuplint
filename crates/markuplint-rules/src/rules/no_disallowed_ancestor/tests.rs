@@ -36,6 +36,7 @@
 //!   v6_no_disallowed_ancestor_002  — Rust-only: HTML inside `foreignObject` is checked too
 //!   v6_no_disallowed_ancestor_003  — Rust-only: a pretender is checked as the element it pretends to be
 //!   v6_no_disallowed_ancestor_004  — Rust-only: `swap_name_query` swaps `:aria(has name)` and `:aria(has no name)` as TS `swapNameQuery`
+//!   v6_no_disallowed_ancestor_005  — Rust-only: an aria-label that a spread after it may override does not decide the name
 
 use crate::test_util::{Brief, brief, lint_brief};
 use crate::violation::Severity;
@@ -480,4 +481,23 @@ fn v6_no_disallowed_ancestor_004() {
     );
     assert_eq!(super::swap_name_query("form:aria(has noname)"), "form:aria(has noname)");
     assert_eq!(super::swap_name_query("div:not(.a)"), "div:not(.a)");
+}
+
+/// TS `[no-disallowed-ancestor-063]`: an aria-label that a spread may override does not decide the name, with a spread attribute of the syntax tree in place of the JSX that the TS test is written in
+#[test]
+fn v6_no_disallowed_ancestor_005() {
+    let rule_id = "no-disallowed-ancestor";
+    let config = serde_json::json!({ "rules": { rule_id: true } });
+    let html = r#"<form aria-label="x"><main></main></form>"#;
+    // The markup tells it: the element is judged
+    let arena = crate::test_util::html_arena(html);
+    assert_eq!(
+        crate::test_util::lint_arena_brief(rule_id, &arena, config.clone()).len(),
+        1
+    );
+    // A spread attribute that may set or override it: the element is not judged
+    let mut arena = crate::test_util::html_arena(html);
+    let el = crate::test_util::element_with_attr(&arena, "aria-label", "x");
+    crate::test_util::insert_spread_attr(&mut arena, el, 1);
+    assert_eq!(crate::test_util::lint_arena_brief(rule_id, &arena, config), []);
 }

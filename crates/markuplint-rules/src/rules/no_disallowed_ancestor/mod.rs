@@ -33,7 +33,10 @@ use markuplint_types::spec::aria::ARIAVersion;
 use crate::aria::accname;
 use crate::aria_resolver_impl::SpecAriaResolver;
 use crate::diagnostic;
-use crate::helpers::{ancestor_elements, content_model_field, is_html_template_element, is_rendered_away};
+use crate::helpers::{
+    ancestor_elements, attribute_may_be_set_by_code, content_model_field, is_attr_unknown, is_html_template_element,
+    is_rendered_away,
+};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::Violation;
 
@@ -124,22 +127,33 @@ fn swap_name_query(selector: &str) -> String {
 
 /// TS `isNameUnknown`: whether the name of `ancestor` is not known until it is rendered. It is when
 ///
-/// - the name is empty as written and may be in a branch of a conditional block or in an element
-///   that `aria-labelledby` refers to ([`accname::may_have_accessible_name`]), or
-/// - `aria-label` is dynamic and `aria-labelledby` is not there to name the element first, or
-///   `title` is dynamic and neither of them is: the computation reads the value that is there as a
-///   name, and it may be empty at runtime.
+/// - `aria-labelledby` is not known ([`is_attr_unknown`]: a value known only when it is rendered, a prop that a component
+///   may take for itself, a value that a spread may override), or it is not written but code may set it
+///   ([`attribute_may_be_set_by_code`]) and name the element first, or
+/// - `aria-label` is not known and `aria-labelledby` is not there to name the element first, or `title` is not known and
+///   neither of them is: the computation reads the value that is there as a name, and it may be empty at runtime or not
+///   be there, or
+/// - the name is empty as written and may be in a branch of a conditional block or in an element that `aria-labelledby`
+///   refers to ([`accname::may_have_accessible_name`]).
 fn is_name_unknown(spec: &MLMLSpec, arena: &DomArena, ancestor: NodeId) -> bool {
     let Some(el) = arena.get(ancestor).and_then(DomNode::as_element) else {
         return false;
     };
-    let is_dynamic = |attr: &markuplint_core::mlast::MLASTHTMLAttr| attr.is_dynamic_value == Some(true);
     let labelledby = get_html_attr_from_el(el, "aria-labelledby");
     let label = get_html_attr_from_el(el, "aria-label");
-    if labelledby.is_none() && label.is_some_and(is_dynamic) {
+    if labelledby.map_or_else(
+        || attribute_may_be_set_by_code(el, "aria-labelledby"),
+        |attr| is_attr_unknown(el, attr),
+    ) {
         return true;
     }
-    if labelledby.is_none() && label.is_none() && get_html_attr_from_el(el, "title").is_some_and(is_dynamic) {
+    if labelledby.is_none() && label.is_some_and(|attr| is_attr_unknown(el, attr)) {
+        return true;
+    }
+    if labelledby.is_none()
+        && label.is_none()
+        && get_html_attr_from_el(el, "title").is_some_and(|attr| is_attr_unknown(el, attr))
+    {
         return true;
     }
     let version = ARIAVersion::RECOMMENDED;

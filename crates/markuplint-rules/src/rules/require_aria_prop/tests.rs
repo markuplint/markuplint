@@ -19,6 +19,7 @@
 //!   v6_require_aria_prop_004  — Rust-only: an element without a spec, and an implicit role, are not checked
 //!   v6_require_aria_prop_005  — Rust-only: an explicit role on a native control requires its props
 //!   v6_require_aria_prop_006  — Rust-only: severity and `rules: false`
+//!   v6_require_aria_prop_007  — Rust-only: a required state that a spread may set is not read as absent
 
 use crate::lint::{LintConfig, lint};
 use crate::violation::{Severity, Violation};
@@ -317,4 +318,23 @@ fn v6_require_aria_prop_006() {
         )],
     );
     assert_violations(&run_rule(r#"<div role="slider"></div>"#, serde_json::json!(false)), &[]);
+}
+
+/// TS `[require-aria-prop-037]`: a required state that a spread may set is not read as absent, with a spread attribute of the syntax tree in place of the JSX that the TS test is written in
+#[test]
+fn v6_require_aria_prop_007() {
+    let rule_id = "require-aria-prop";
+    let config = serde_json::json!({ "rules": { rule_id: true } });
+    let html = r#"<div role="slider"></div>"#;
+    // The markup tells it: the element is judged
+    let arena = crate::test_util::html_arena(html);
+    assert_eq!(
+        crate::test_util::lint_arena_brief(rule_id, &arena, config.clone()).len(),
+        1
+    );
+    // A spread attribute that may set or override it: the element is not judged
+    let mut arena = crate::test_util::html_arena(html);
+    let el = crate::test_util::element_with_attr(&arena, "role", "slider");
+    crate::test_util::insert_spread_attr(&mut arena, el, 1);
+    assert_eq!(crate::test_util::lint_arena_brief(rule_id, &arena, config), []);
 }

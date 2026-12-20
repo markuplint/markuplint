@@ -155,25 +155,22 @@ pub fn attribute_may_be_set_by_code(el: &ElementData, name: &str) -> bool {
 ///
 /// The spread is read from the effective attributes of the element, as the role is, so that both follow a
 /// pretender (`has_spread_attr` of [`ElementData`] reads the attributes that are written on the element itself
-/// and does not, which is why it is not used here).
+/// and does not, which is why it is not used here). The same function says that the element that a component's bare
+/// `as` attribute names may have a role that is not written, and a written role of it is a prop that the component may
+/// take for itself ([`attr_may_be_consumed`]): neither is known.
 #[must_use]
 pub fn is_role_unknown(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId) -> bool {
     let Some(el) = arena.get(node_id).and_then(|node| node.as_element()) else {
         return false;
     };
-    // The one that decides the role, of two `role` attributes (`not_deciding` of `MLASTHTMLAttr`)
+    // The one that decides the role, of two `role` attributes (`not_deciding` of `MLASTHTMLAttr`). The spread that may
+    // override a written role, or set one that is not written, is read by [`attribute_may_be_set_by_code`]; a role that
+    // the component may take for itself is not known either ([`is_attr_unknown`])
     let role = markuplint_dom::helpers::get_html_attr_from_el(el, "role");
-    if role.is_some_and(|role_attr| role_attr.is_dynamic_value == Some(true)) {
-        return true;
-    }
-    let role_index = role.and_then(|role_attr| {
-        el.attributes
-            .iter()
-            .position(|attr| matches!(attr, MLASTAttr::HTMLAttr(html_attr) if std::ptr::eq(std::ptr::from_ref(&**html_attr), role_attr)))
-    });
-    if el.attributes.iter().enumerate().any(|(index, attr)| {
-        attr.is_spread() && (role_index.is_none_or(|role| index > role) || attr.spread_overrides_written())
-    }) {
+    if role.map_or_else(
+        || attribute_may_be_set_by_code(el, "role"),
+        |attr| is_attr_unknown(el, attr),
+    ) {
         return true;
     }
     // The implicit role of an element is decided by conditions on its attributes (`input[type=checkbox]`)

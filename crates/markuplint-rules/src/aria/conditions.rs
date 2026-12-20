@@ -101,13 +101,28 @@ pub(crate) fn unknown_role_conditions(spec: &MLMLSpec, arena: &DomArena, node_id
     let mut unknown = Vec::new();
     for (selector, gives_role) in condition_selectors(spec, arena, node_id) {
         if gives_role
-            && undecided_condition_state(spec, arena, node_id, &selector) == Some(MatchState::Unknown)
+            && (undecided_condition_state(spec, arena, node_id, &selector) == Some(MatchState::Unknown)
+                || names_consumed_attr(arena, node_id, &selector))
             && !unknown.contains(&selector)
         {
             unknown.push(selector);
         }
     }
     unknown
+}
+
+/// TS `namesConsumedAttr` of `get-aria.ts`: the selector of a condition names an attribute that the element has as a
+/// prop that the component may take for itself ([`crate::helpers::attr_may_be_consumed`], `MLAttr#mayBeConsumed`). A
+/// selector reads such a prop as it is written, so that `Button[variant="primary"]` of a configuration is decided by the
+/// prop; the element that is rendered may not have it, so the role that a condition on it gives is not known.
+fn names_consumed_attr(arena: &DomArena, node_id: NodeId, selector: &str) -> bool {
+    let Some(el) = arena.get(node_id).and_then(|node| node.as_element()) else {
+        return false;
+    };
+    compared_attributes(selector).iter().any(|(name, _)| {
+        markuplint_dom::helpers::get_html_attr_from_el(el, name)
+            .is_some_and(|attr| crate::helpers::attr_may_be_consumed(el, attr))
+    })
 }
 
 /// TS `hasUnknownARIACondition`: whether the role of the element depends on a condition that the markup does

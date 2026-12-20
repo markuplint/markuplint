@@ -46,8 +46,18 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
     let Some(attr) = role_attr(ctx.el) else {
         return;
     };
+    // A prop that the component may take for itself, or a role that a spread after it may override, is not a role that
+    // the element has (TS `isAttrUnknown`)
+    if crate::helpers::is_attr_unknown(ctx.el, attr) {
+        return;
+    }
     let tokens = role_tokens(attr);
     if tokens.is_empty() {
+        return;
+    }
+    // The implicit role depends on a condition that the markup does not decide (`input[type=checkbox]`): the element may
+    // have the other role, and the role that is written may not repeat it (TS `hasUnknownARIACondition`)
+    if crate::aria::conditions::has_unknown_aria_condition(ctx.spec, ctx.arena, ctx.node_id) {
         return;
     }
     let Some(implicit_role) = ctx.implicit_role_name() else {
