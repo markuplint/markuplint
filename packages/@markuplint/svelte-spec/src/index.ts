@@ -66,6 +66,8 @@ const spec: ExtendedSpec = {
 			// Boolean attributes of the spec that Svelte does not render as boolean
 			alpha: { true: 'true', false: 'false', '0': '0', '""': '' },
 			autolocate: { true: 'true', false: 'false', '0': '0', '""': '' },
+			containertimingignore: { true: 'true', false: 'false', '0': '0', '""': '' },
+			credentialless: { true: 'true', false: 'false', '0': '0', '""': '' },
 			customelementregistry: { true: 'true', false: 'false', '0': '0', '""': '' },
 			defaultindeterminate: { true: 'true', false: 'false', '0': '0', '""': '' },
 			drawable: { true: 'true', false: 'false', '0': '0', '""': '' },
