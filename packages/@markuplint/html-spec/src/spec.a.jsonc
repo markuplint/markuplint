@@ -16,6 +16,54 @@
 		"#HTMLLinkAndFetchingAttrs": ["href", "target", "download", "ping", "rel", "hreflang", "type", "referrerpolicy"]
 	},
 	"attributes": {
+		// https://wicg.github.io/attribution-reporting-api/#monkeypatch-attributionsrc
+		//
+		// > attributionsrc: A string containing zero or more URLs to which a background attributionsrc request will be made
+		//
+		// The value is split on ASCII whitespace into the URLs (the algorithm "make background attributionsrc requests").
+		"attributionsrc": {
+			"type": {
+				"token": "URL",
+				"separator": "space"
+			},
+			// https://wicg.github.io/attribution-reporting-api/#status
+			//
+			// > It is not a W3C Standard nor is it on the W3C Standards Track.
+			//
+			// A Community Group report defines it, and BCD flags it off the standards track too: the flag is written here.
+			"nonStandard": true
+		},
+		// https://privacycg.github.io/private-click-measurement/#linkformat
+		//
+		// > The IDL attributes attributionSourceId and attributionDestination must reflect the attributionsourceid and attributiondestination content attributes, respectively.
+		//
+		// https://privacycg.github.io/private-click-measurement/#eight-bit-decimal-value
+		//
+		// > A eight-bit decimal value is an unsigned long between 0 and 255 inclusive.
+		//
+		// The attribution source id is an eight-bit decimal value; the pattern is that range, leading zeros allowed.
+		"attributionsourceid": {
+			"type": {
+				"pattern": "/^0*(?:\\d{1,2}|1\\d\\d|2[0-4]\\d|25[0-5])$/"
+			},
+			// https://privacycg.github.io/private-click-measurement/#status
+			//
+			// > It is neither a WHATWG Living Standard nor is it on the standards track at W3C.
+			//
+			// A Community Group report defines it, and BCD flags it experimental and on the standards track: the flag is written here.
+			"nonStandard": true
+		},
+		// https://privacycg.github.io/private-click-measurement/#linkformat
+		//
+		// > The IDL attributes attributionSourceId and attributionDestination must reflect the attributionsourceid and attributiondestination content attributes, respectively.
+		//
+		// The report gives the value no grammar: it is the attribution destination website, written as a URL in its example.
+		// BCD has no entry for it; the report's status is the same as that of `attributionsourceid`, so the flags are written here.
+		"attributiondestination": {
+			"type": "Any",
+			"nonStandard": true,
+			"experimental": true
+		},
 		// A hint about how the new top-level traversable that following the hyperlink opens is presented (a split view or a popup).
 		// The proposal is open and its names may change; #5011 follows it (`UPSTREAM_TRACKING` of
 		// `scripts/spec-citations/upstream.ts`). The value is a "valid window features list", whose grammar is not a type

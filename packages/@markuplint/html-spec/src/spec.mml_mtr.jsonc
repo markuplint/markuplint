@@ -12,7 +12,28 @@
 		"#ARIAAttrs": true,
 		"#MathMLGlobalAttrs": true
 	},
-	"attributes": {},
+	"attributes": {
+		// https://www.w3.org/TR/MathML3/chapter3.html#presm.mtr
+		//
+		// > overrides, for this row, the horizontal alignment of cells specified by the columnalign attribute on the mtable.
+		//
+		// MathML Core and the browsers leave it out; MathML 3, a Recommendation, defines it. BCD's flags stay, as for a
+		// definition in MathML 4 (`generator/bcd.ts`).
+		"columnalign": {
+			"type": {
+				"token": { "enum": ["left", "center", "right"] },
+				"separator": "space",
+				"number": "oneOrMore",
+				"allowEmpty": false
+			}
+		},
+		// https://www.w3.org/TR/MathML3/chapter3.html#presm.mtr
+		//
+		// > overrides, for this row, the vertical alignment of cells specified by the rowalign attribute on the mtable.
+		"rowalign": {
+			"type": { "enum": ["top", "bottom", "center", "baseline", "axis"] }
+		}
+	},
 	"aria": {
 		"implicitRole": false,
 		"permittedRoles": true

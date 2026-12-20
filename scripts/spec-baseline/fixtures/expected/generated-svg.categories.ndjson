@@ -199,6 +199,6 @@
 {"line":85,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
 {"line":85,"col":6,"raw":"<use href=\"\">","categories":["#SVGGraphics","#SVGGraphicsReferencing","#SVGRenderable","#SVGStructural"]}
 {"line":86,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
-{"line":86,"col":6,"raw":"<view preserveAspectRatio=\"\" svgView=\"\" viewBox=\"\" viewTarget=\"\" zoomAndPan=\"\">","categories":[]}
+{"line":86,"col":6,"raw":"<view preserveAspectRatio=\"\" viewBox=\"\" viewTarget=\"\" zoomAndPan=\"\">","categories":[]}
 {"line":87,"col":1,"raw":"<svg>","categories":["#SVGContainer","#SVGRenderable","#SVGStructural","#embedded","#flow","#palpable","#phrasing"]}
 {"line":87,"col":6,"raw":"<vkern g1=\"\" g2=\"\" k=\"\" u1=\"\" u2=\"\">","categories":["#SVGFont"]}

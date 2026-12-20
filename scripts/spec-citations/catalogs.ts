@@ -11,7 +11,8 @@ import type { PageResult, Problem } from './types.ts';
  *
  * - BCD, the pinned `@mdn/browser-compat-data`: the elements of `html`, `svg` and `mathml`. It lists what browsers
  *   implement, so it notices an element that shipped before any specification is read. Its attributes are not
- *   compared: the generator adds an attribute that BCD has and the sources lack with `nonStandard` (`generator/bcd.ts`).
+ *   compared here: a key that BCD has and the sources lack is added with `nonStandard` once someone has decided it is
+ *   an attribute (`generator/bcd-attribute-review.ts`), and `bcd-review.ts` reports the ones with no decision.
  * - webref (`w3c/webref`, the extracts of the specifications that browsers implement): the elements of every
  *   specification, and the attributes that their definitions (`element-attr`) give an element or a group of global
  *   attributes. It notices what a specification defines before a browser ships it, which BCD does not
@@ -52,7 +53,7 @@ export type CatalogItem = {
 	/**
 	 * A specification of the WHATWG or of a W3C Working Group defines it. The data then has to define it as well: an
 	 * attribute that the data has only as BCD gave it (`nonStandard`, which the generator gives an attribute of BCD
-	 * that the sources lack) is a gap.
+	 * that the sources lack and the decisions of `bcd-attribute-review.ts` call an attribute) is a gap.
 	 */
 	readonly standard?: boolean;
 };

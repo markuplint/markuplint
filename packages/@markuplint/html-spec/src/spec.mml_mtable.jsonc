@@ -12,7 +12,99 @@
 		"#ARIAAttrs": true,
 		"#MathMLGlobalAttrs": true
 	},
-	"attributes": {},
+	"attributes": {
+		// https://www.w3.org/TR/MathML3/chapter3.html#presm.mtable.attrs
+		//
+		// > specifies the vertical alignment of the table with respect to its environment.
+		//
+		// MathML Core and the browsers leave it out; MathML 3, a Recommendation, defines it. BCD's flags stay, as for a
+		// definition in MathML 4 (`generator/bcd.ts`). The value is a keyword optionally followed by a row number (`axis`, `top 2`); no type of the data checks that grammar.
+		"align": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/MathML3/chapter3.html#presm.mtable.attrs
+		//
+		// > specifies the horizontal alignment of the cells with respect to other cells within the same column:
+		"columnalign": {
+			"type": {
+				"token": { "enum": ["left", "center", "right"] },
+				"separator": "space",
+				"number": "oneOrMore",
+				"allowEmpty": false
+			}
+		},
+		// https://www.w3.org/TR/MathML3/chapter3.html#presm.mtable.attrs
+		//
+		// > specifies whether and what kind of lines should be added between each column:
+		"columnlines": {
+			"type": {
+				"token": { "enum": ["none", "solid", "dashed"] },
+				"separator": "space",
+				"number": "oneOrMore",
+				"allowEmpty": false
+			}
+		},
+		// https://www.w3.org/TR/MathML3/chapter3.html#presm.mtable.attrs
+		//
+		// > specifies how much space to add between columns.
+		//
+		// MathML 3 `length` takes named spaces (`thickmathspace`) and unitless numbers beside CSS lengths; no type of the data checks that grammar. A list of them.
+		"columnspacing": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/MathML3/chapter3.html#presm.mtable.attrs
+		//
+		// > specifies whether and what kind of lines should be drawn around the table.
+		"frame": {
+			"type": { "enum": ["none", "solid", "dashed"] }
+		},
+		// https://www.w3.org/TR/MathML3/chapter3.html#presm.mtable.attrs
+		//
+		// > specifies the additional spacing added between the table and frame, if frame is not "none".
+		//
+		// MathML 3 `length` takes named spaces (`thickmathspace`) and unitless numbers beside CSS lengths; no type of the data checks that grammar. Two of them.
+		"framespacing": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/MathML3/chapter3.html#presm.mtable.attrs
+		//
+		// > specifies the vertical alignment of the cells with respect to other cells within the same row:
+		"rowalign": {
+			"type": {
+				"token": { "enum": ["top", "bottom", "center", "baseline", "axis"] },
+				"separator": "space",
+				"number": "oneOrMore",
+				"allowEmpty": false
+			}
+		},
+		// https://www.w3.org/TR/MathML3/chapter3.html#presm.mtable.attrs
+		//
+		// > specifies whether and what kind of lines should be added between each row:
+		"rowlines": {
+			"type": {
+				"token": { "enum": ["none", "solid", "dashed"] },
+				"separator": "space",
+				"number": "oneOrMore",
+				"allowEmpty": false
+			}
+		},
+		// https://www.w3.org/TR/MathML3/chapter3.html#presm.mtable.attrs
+		//
+		// > specifies how much space to add between rows.
+		//
+		// MathML 3 `length` takes named spaces (`thickmathspace`) and unitless numbers beside CSS lengths; no type of the data checks that grammar. A list of them.
+		"rowspacing": {
+			"type": "Any"
+		},
+		// https://www.w3.org/TR/MathML3/chapter3.html#presm.mtable.attrs
+		//
+		// > specifies the desired width of the entire table and is intended for visual user agents.
+		//
+		// `auto` or a MathML 3 `length`. MathML 3 `length` takes named spaces (`thickmathspace`) and unitless numbers beside CSS lengths; no type of the data checks that grammar.
+		"width": {
+			"type": "Any"
+		}
+	},
 	"aria": {
 		"implicitRole": false,
 		"permittedRoles": true

@@ -19,6 +19,21 @@
 		"#MathMLGlobalAttrs": true
 	},
 	"attributes": {
+		// https://www.w3.org/TR/MathML3/chapter3.html#presm.mtdatts
+		//
+		// > specifies the horizontal alignment of this cell, overriding any value specified on the containing mrow and mtable.
+		//
+		// MathML Core and the browsers leave it out; MathML 3, a Recommendation, defines it. BCD's flags stay, as for a
+		// definition in MathML 4 (`generator/bcd.ts`).
+		"columnalign": {
+			"type": { "enum": ["left", "center", "right"] }
+		},
+		// https://www.w3.org/TR/MathML3/chapter3.html#presm.mtdatts
+		//
+		// > specifies the vertical alignment of this cell, overriding any value specified on the containing mrow and mtable.
+		"rowalign": {
+			"type": { "enum": ["top", "bottom", "center", "baseline", "axis"] }
+		},
 		// https://www.w3.org/TR/mathml-core/#entry-in-table-or-matrix-mtd
 		"columnspan": {
 			"type": {

@@ -22,7 +22,17 @@
 		"#ARIAAttrs": true,
 		"#MathMLGlobalAttrs": true
 	},
-	"attributes": {},
+	"attributes": {
+		// https://www.w3.org/TR/MathML3/chapter3.html#presm.msub
+		//
+		// > Specifies the minimum amount to shift the baseline of subscript down; the default is for the rendering agent to use its own positioning rules.
+		//
+		// MathML Core and the browsers leave it out; MathML 3, a Recommendation, defines it. BCD's flags stay, as for a
+		// definition in MathML 4 (`generator/bcd.ts`). MathML 3 `length` takes named spaces (`thickmathspace`) and unitless numbers beside CSS lengths; no type of the data checks that grammar.
+		"subscriptshift": {
+			"type": "Any"
+		}
+	},
 	"aria": {
 		"implicitRole": false,
 		"permittedRoles": true

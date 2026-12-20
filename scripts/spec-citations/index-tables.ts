@@ -115,6 +115,11 @@ export const INDEX_EXCEPTIONS: readonly IndexException[] = [
 	},
 
 	{ attribute: 'elementtiming', source: 'https://w3c.github.io/element-timing/#sec-elements-exposed' },
+	{ attribute: 'containertiming', source: 'https://w3c.github.io/container-timing/#dom-htmlelement-containertiming' },
+	{
+		attribute: 'containertimingignore',
+		source: 'https://w3c.github.io/container-timing/#dom-htmlelement-containertimingignore',
+	},
 	// DOM Localization (#5161)
 	{
 		attribute: 'msg',

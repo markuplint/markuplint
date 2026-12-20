@@ -9,7 +9,8 @@ import Ajv from 'ajv';
 import { parse } from 'jsonc-parser';
 import { describe, test, expect } from 'vitest';
 
-import { handWrittenExperimentalThatBCDHas, loadBCD } from '../generator/bcd.ts';
+import { applyBCD, handWrittenExperimentalThatBCDHas, loadBCD } from '../generator/bcd.ts';
+import { BCD_ATTRIBUTE_REVIEW } from '../generator/bcd-attribute-review.ts';
 import { getGlobalAttrs } from '../generator/global-attrs.ts';
 import { getElements } from '../generator/html-elements.ts';
 import { getDefinitionCite } from '../generator/read-json.ts';
@@ -724,12 +725,70 @@ describe('the categories that the data refers to', () => {
 });
 
 /**
+ * A key of BCD that the sources lack becomes an attribute only where `generator/bcd-attribute-review.ts` says it is
+ * one: BCD has no field that tells an attribute from a behavior or a URL syntax, so someone reads what the feature is
+ * and writes the decision with the passage (`html-spec/CLAUDE.md`, "Data precedence"; the `spec-check` skill). A BCD
+ * version that adds a key fails here until that is done, and an entry that no key matches is taken out.
+ */
+describe('the decisions of whether a key of BCD is an attribute', async () => {
+	const srcDir = path.resolve(__dirname, '..', 'src');
+	const [specs, categories, bcd] = await Promise.all([
+		getElements(path.join(srcDir, 'spec.*.jsonc')),
+		getGlobalAttrs(path.join(srcDir, 'spec-common.attributes.jsonc')),
+		loadBCD(),
+	]);
+	// With the decisions, as the generator reads them: a global attribute that is decided to be one is in its category,
+	// and the key beneath an element that selects the category is not a candidate again
+	const keys = applyBCD(specs, categories, bcd, BCD_ATTRIBUTE_REVIEW).candidates.map(candidate => candidate.key);
+	const HOW = 'Decide it in generator/bcd-attribute-review.ts, by reading the feature (the spec-check skill)';
+
+	test('read some keys', () => {
+		// A pattern that matches nothing checks nothing and passes: the source files are in `src/`.
+		expect(specs.length).toBeGreaterThan(0);
+		expect(keys.length).toBeGreaterThan(0);
+	});
+
+	test('every key of BCD that the sources lack has a decision', () => {
+		expect(
+			keys.filter(key => !Object.hasOwn(BCD_ATTRIBUTE_REVIEW, key)).toSorted(),
+			`BCD has these keys, and no decision says whether each is an attribute. ${HOW}`,
+		).toStrictEqual([]);
+	});
+
+	test('every decision has a key of BCD that the sources lack', () => {
+		expect(
+			Object.keys(BCD_ATTRIBUTE_REVIEW).filter(key => !keys.includes(key)),
+			'No key matches these decisions: BCD dropped the key, or the sources define the attribute now. Take the entry out of generator/bcd-attribute-review.ts',
+		).toStrictEqual([]);
+	});
+
+	test.each(Object.entries(BCD_ATTRIBUTE_REVIEW))(
+		'the decision of %s gives its reason and the passages that show it',
+		(key, entry) => {
+			expect(['attribute', 'not-attribute'], key).toContain(entry.verdict);
+			expect(entry.reason.split(' ').length, `${key}: the reason is a sentence`).toBeGreaterThan(5);
+			expect(entry.sources.length, `${key} has no passage that shows it`).toBeGreaterThan(0);
+			for (const source of entry.sources) {
+				expect(source, `${key}: a passage is a URL, or the key of BCD when BCD is the only evidence`).toMatch(
+					/^(?:https:\/\/\S+|BCD: \S+)$/,
+				);
+			}
+			if (entry.verdict === 'not-attribute') {
+				expect(
+					entry.sources.some(source => source.startsWith('https://')),
+					`${key}: what is not an attribute is shown by a page, not by BCD alone`,
+				).toBe(true);
+			}
+		},
+	);
+});
+
+/**
  * Where a specification does not define an attribute, `nonStandard` comes from BCD (`generator/bcd.ts`): an attribute
- * that BCD has for an element and the sources lack is added, and BCD's `standard_track` flags the others. BCD's
- * keys are read by their shape, so a key that is not an attribute would be added as one. The list is pinned, so that
- * a change of the BCD version that adds or drops one fails here and a person reads it: a real attribute that a
- * specification defines is written in the sources (`html-spec/CLAUDE.md`, "Data precedence"), any other is added to
- * this list, and a key that is not an attribute is a bug of the generator.
+ * that BCD has for an element, the sources lack and `bcd-attribute-review.ts` says is an attribute is added, and BCD's
+ * `standard_track` flags the others. The list is pinned, so that a change that adds or drops one fails here and a
+ * person reads it: a real attribute that a specification defines is written in the sources (`html-spec/CLAUDE.md`,
+ * "Data precedence"), any other is added to this list.
  */
 test('the non-standard attributes are the ones that were read', () => {
 	const found = [];
@@ -750,8 +809,6 @@ test('the non-standard attributes are the ones that were read', () => {
 	expect(found.toSorted()).toStrictEqual([
 		'#GlobalEventAttrs[onfencedtreeclick]',
 		'#HTMLGlobalAttrs[anchor]',
-		'#HTMLGlobalAttrs[containertiming]',
-		'#HTMLGlobalAttrs[containertimingignore]',
 		'#HTMLGlobalAttrs[drawable]',
 		'#HTMLGlobalAttrs[focusgroup]',
 		'#HTMLGlobalAttrs[focusgroupstart]',
@@ -759,6 +816,7 @@ test('the non-standard attributes are the ones that were read', () => {
 		'#SVGCoreAttrs[focusgroup]',
 		'#SVGCoreAttrs[focusgroupstart]',
 		'#SVGCoreAttrs[font-width]',
+		'a[attributiondestination]',
 		'a[attributionsourceid]',
 		'a[attributionsrc]',
 		'a[hreftranslate]',
@@ -778,7 +836,6 @@ test('the non-standard attributes are the ones that were read', () => {
 		'iframe[browsingtopics]',
 		'iframe[connectionallowlist]',
 		'iframe[credentialless]',
-		'iframe[cross-origin-top-navigation-by-user-activation]',
 		'img[attributionsrc]',
 		'input[incremental]',
 		'input[orient]',
@@ -820,7 +877,6 @@ test('the non-standard attributes are the ones that were read', () => {
 		'svg:script[async]',
 		'svg:script[defer]',
 		'svg:script[fetchpriority]',
-		'svg:view[svgView]',
 		'tbody[bgcolor]',
 		'template[shadowrootreferencetarget]',
 		'tfoot[bgcolor]',
