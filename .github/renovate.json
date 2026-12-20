@@ -80,6 +80,29 @@
 			"prConcurrentLimit": 10
 		},
 		{
+			"description": "v6 takes every dependency it shares with dev through the dev -> v6 merges, so Renovate raises no update for it on v6: a v6 PR of a shared dependency duplicates the dev PR, and once the merge brings that version, Renovate keeps the PR open for the next release instead of closing it (#5089, #5263, #5298 on 2026-12-20). The next rule enables what exists only on v6. Vulnerability fixes still come (vulnerabilityAlerts.enabled overrides this rule, as on v4). It stands before the rules that disable an update kind on every line (digest of an action, Cargo lock file maintenance), so that the next rule does not enable those again",
+			"matchBaseBranches": ["v6"],
+			"enabled": false
+		},
+		{
+			"description": "What only v6 has, which no dev -> v6 merge brings: the Cargo workspace, the napi package of @markuplint/core and its @napi-rs/cli, the workflows of the Rust gate and of lint.yml, and the Rust image and actions that files shared with dev name on v6 (the Dockerfile, test.yml). When v6 adds a dependency to a file that dev also has, add its name to matchDepNames",
+			"matchBaseBranches": ["v6"],
+			"matchFileNames": [
+				"crates/**",
+				"packages/@markuplint/core/**",
+				".github/workflows/rust.yml",
+				".github/workflows/cargo-deny.yml",
+				".github/workflows/lint.yml"
+			],
+			"enabled": true
+		},
+		{
+			"description": "See the rule above",
+			"matchBaseBranches": ["v6"],
+			"matchDepNames": ["rust", "dtolnay/rust-toolchain", "EmbarkStudios/cargo-deny-action"],
+			"enabled": true
+		},
+		{
 			"description": "helpers:pinGitHubActionDigestsToSemver already raises each new release of an action as a version update (`# v6` -> `# v6.1.1` with the new commit), which automerges after minimumReleaseAge. The digest update Renovate raises next to it for a floating major tag carries the same commit, but its renovate/stability-days check stays pending forever (#4233, #4389, #4400, #4583): the branch stage reads a releaseTimestamp that a digest update does not carry (https://github.com/renovatebot/renovate/issues/45236), and the open PR takes a prConcurrentLimit slot. Exempting digest updates from minimumReleaseAge instead would merge a moved tag without the cooldown",
 			"matchManagers": ["github-actions"],
 			"matchUpdateTypes": ["digest"],

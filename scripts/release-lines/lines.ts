@@ -14,7 +14,7 @@
  * | -------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
  * | `stable`       | Features, fixes, dependency updates                        | Development-only updates (GitHub Actions, `devDependencies`) and `dependencies` minor / patch automerge after the 7-day `minimumReleaseAge`; a `dependencies` major waits for the owner | Yes                                  |
  * | `lts`          | Vulnerability fixes only                                   | Vulnerability fixes and lock file maintenance only (a vulnerability fix that needs a major waits for the owner)               | Yes                                  |
- * | `experimental` | The next major: breaking changes are allowed               | The same as `stable`                                                                                                           | No, until it becomes `stable`        |
+ * | `experimental` | The next major: breaking changes are allowed               | What only this line has, by the rules of `stable`; a dependency it shares with `stable` comes through the merges from `stable` | No, until it becomes `stable`        |
  *
  * Why the roles differ:
  *
@@ -25,6 +25,9 @@
  *   held a change that reaches npm users for more than three days. An `experimental` line has no
  *   release cadence to keep, so it is left out until it is promoted.
  * - Vulnerability fixes skip `minimumReleaseAge` on every line; everything else waits seven days.
+ * - `experimental` is merged from `stable` (never the reverse), so a Renovate PR of a dependency
+ *   the two share would duplicate the `stable` one, and once the merge brought that version Renovate
+ *   would keep the PR open for the next release instead of closing it.
  *
  * The per-rule reasons of the Renovate configuration are in the `description` fields of
  * `.github/renovate.json`; the user-facing statement of this policy is

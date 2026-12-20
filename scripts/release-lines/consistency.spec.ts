@@ -75,14 +75,16 @@ describe('the configurations follow RELEASE_LINES', () => {
 		expect(sorted(config.baseBranchPatterns)).toStrictEqual(allBranches);
 	});
 
-	test('Renovate disables regular updates on the lts lines only', () => {
+	test('Renovate disables regular updates on the lts and experimental lines', () => {
 		const config = JSON.parse(read('.github/renovate.json')) as {
 			packageRules: { matchBaseBranches?: string[]; enabled?: boolean }[];
 		};
 		const disabled = config.packageRules
 			.filter(rule => rule.enabled === false && rule.matchBaseBranches)
 			.flatMap(rule => rule.matchBaseBranches ?? []);
-		expect(sorted(disabled)).toStrictEqual(sorted(linesWithRole('lts').map(line => line.branch)));
+		expect(sorted(disabled)).toStrictEqual(
+			sorted([...linesWithRole('lts'), ...linesWithRole('experimental')].map(line => line.branch)),
+		);
 	});
 
 	test('the PR labeler gives each line its major as a label', () => {
