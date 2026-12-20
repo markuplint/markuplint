@@ -11,6 +11,7 @@
 //!   no-duplicate-id-029  → no_duplicate_id_029
 //!   no-duplicate-id-016…021, 023…026, 028 — SKIP: JSX parser not available in Rust; the declared ids are
 //!                                           covered with the HTML parser by no_duplicate_id_022
+//!   v6_no_duplicate_id_002  — Rust-only: an id that a spread after it may override is not judged (TS `no-duplicate-id-031`, with a spread attribute put on the element)
 
 use crate::lint::{LintConfig, lint};
 use crate::violation::Severity;
@@ -234,4 +235,18 @@ fn v6_no_duplicate_id_001() {
         run_brief(r#"<x-h>Q</x-h>"#, heading(serde_json::json!([h2("t"), slot, h2("t")]))),
         [duplicated(1, "<x-h>")]
     );
+}
+
+/// TS `[no-duplicate-id-031]`: an id that a spread after it may override is not judged
+#[test]
+fn v6_no_duplicate_id_002() {
+    let html = r#"<div id="a"></div><div id="a"></div>"#;
+    let config = serde_json::json!({ "rules": { "no-duplicate-id": true } });
+    let written =
+        crate::test_util::lint_arena_brief("no-duplicate-id", &crate::test_util::html_arena(html), config.clone());
+    assert_eq!(written.len(), 1, "{written:?}");
+    let mut arena = crate::test_util::html_arena(html);
+    crate::test_util::push_spread_attr(&mut arena, "div", 1);
+    let spread = crate::test_util::lint_arena_brief("no-duplicate-id", &arena, config);
+    assert!(spread.is_empty(), "{spread:?}");
 }

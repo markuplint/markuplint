@@ -4,7 +4,8 @@
 //! [§4.9.12.1 *Forming a table*](https://html.spec.whatwg.org/multipage/tables.html#forming-a-table)
 //! Step 14 makes a slot covered twice a table model error. This is the one check the sibling
 //! splits of `table-row-column-alignment` (`no-table-span-overflow`, `no-empty-table-track`,
-//! `consistent-table-row-length`) all skip a table for; see [`crate::table_grid`].
+//! `consistent-table-row-length`) all skip a table for; see [`crate::table_grid`]. A table with a cell whose span
+//! the markup does not tell ([`crate::table_grid::has_unknown_span`]) is not judged.
 
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
@@ -34,6 +35,8 @@ impl Rule for NoTableCellOverlap {
             ],
         ));
         table_grid::tables(arena, config)
+            // The grid reads every span as it is written
+            .filter(|(_, grid)| !table_grid::has_unknown_span_anchor(arena, grid))
             .filter(|(_, grid)| grid.has_overlapped())
             .filter_map(|(table, _)| {
                 let el = table_grid::element(arena, table)?;

@@ -8,6 +8,7 @@
 //!   no-duplicate-visible-main-005  → no_duplicate_visible_main_005
 //!   v6_no_duplicate_visible_main_001  — Rust-only: every visible `main` after the first is reported, by local name
 //!   v6_no_duplicate_visible_main_002  — Rust-only: a pretender reads `hidden` from the `as` element, which lacks it
+//!   v6_no_duplicate_visible_main_003  — Rust-only: a main whose hidden attribute a spread may set is not read as having none (TS `no-duplicate-visible-main-008`, with a spread attribute put on the element)
 
 use crate::test_util::{Brief, brief, lint_brief, lint_html};
 use crate::violation::Severity;
@@ -103,4 +104,21 @@ fn v6_no_duplicate_visible_main_002() {
             brief(Severity::Error, 1, 50, MESSAGE, "<x-main>"),
         ]
     );
+}
+
+/// TS `[no-duplicate-visible-main-008]`: a main whose hidden attribute a spread may set is not read as having none
+#[test]
+fn v6_no_duplicate_visible_main_003() {
+    let html = r#"<main></main><main></main>"#;
+    let config = serde_json::json!({ "rules": { "no-duplicate-visible-main": true } });
+    let written = crate::test_util::lint_arena_brief(
+        "no-duplicate-visible-main",
+        &crate::test_util::html_arena(html),
+        config.clone(),
+    );
+    assert_eq!(written.len(), 1, "{written:?}");
+    let mut arena = crate::test_util::html_arena(html);
+    crate::test_util::push_spread_attr(&mut arena, "main", 1);
+    let spread = crate::test_util::lint_arena_brief("no-duplicate-visible-main", &arena, config);
+    assert!(spread.is_empty(), "{spread:?}");
 }

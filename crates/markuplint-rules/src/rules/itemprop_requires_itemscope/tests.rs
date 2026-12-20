@@ -10,6 +10,7 @@
 //!   itemprop-requires-itemscope-007  → itemprop_requires_itemscope_007
 //!   itemprop-requires-itemscope-008  → itemprop_requires_itemscope_008
 //!   itemprop-requires-itemscope-017  → itemprop_requires_itemscope_017
+//!   itemprop-requires-itemscope-026  → itemprop_requires_itemscope_026
 //!   itemprop-requires-itemscope-018  — SKIP: JSX parser not available in Rust; the spread is covered by v6_itemprop_requires_itemscope_006
 //!   v6_itemprop_requires_itemscope_001  — Rust-only: `itemref` tokens are split on ASCII whitespace (tab, newline; not NBSP, not U+0085)
 //!   v6_itemprop_requires_itemscope_002  — Rust-only: `itemref` counts only on an `itemscope` element; any ancestor depth counts
@@ -250,5 +251,22 @@ fn v6_itemprop_requires_itemscope_006() {
     assert_eq!(
         run(html),
         [brief(Severity::Error, 1, 16, MESSAGE, r#"<span itemprop="name">"#)]
+    );
+}
+
+/// TS: `[itemprop-requires-itemscope-026]` an element with itemscope and itemprop and no item above it is reported, as
+/// its own itemscope does not make it a property
+#[test]
+fn itemprop_requires_itemscope_026() {
+    const _ID: &str = "itemprop-requires-itemscope-026";
+    assert_eq!(
+        run(r#"<div itemscope itemprop="x">x</div>"#),
+        [brief(
+            Severity::Error,
+            1,
+            1,
+            "The element must belong to an item via an ancestor `itemscope` or be referenced by an `itemref`",
+            r#"<div itemscope itemprop="x">"#
+        )]
     );
 }

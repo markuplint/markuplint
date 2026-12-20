@@ -10,6 +10,7 @@
 //!   v6_no_duplicate_sibling_attr_004  — Rust-only: a sibling the rule is disabled on still counts
 //!
 //! Expected values of the `v6_*` tests come from running the TS rule.
+//!   v6_no_duplicate_sibling_attr_005  — Rust-only: an attribute that a spread after it may override is not judged (TS `no-duplicate-sibling-attr-006`, with a spread attribute put on the element)
 
 use crate::test_util::{Brief, brief, lint_brief};
 use crate::violation::Severity;
@@ -148,4 +149,21 @@ fn v6_no_duplicate_sibling_attr_004() {
             brief(Severity::Error, 1, 69, MESSAGE, r#"<track src="c.vtt" default>"#),
         ]
     );
+}
+
+/// TS `[no-duplicate-sibling-attr-006]`: an attribute that a spread after it may override is not judged
+#[test]
+fn v6_no_duplicate_sibling_attr_005() {
+    let html = r#"<video><track default><track default></video>"#;
+    let config = serde_json::json!({ "rules": { "no-duplicate-sibling-attr": true } });
+    let written = crate::test_util::lint_arena_brief(
+        "no-duplicate-sibling-attr",
+        &crate::test_util::html_arena(html),
+        config.clone(),
+    );
+    assert_eq!(written.len(), 1, "{written:?}");
+    let mut arena = crate::test_util::html_arena(html);
+    crate::test_util::push_spread_attr(&mut arena, "track", 1);
+    let spread = crate::test_util::lint_arena_brief("no-duplicate-sibling-attr", &arena, config);
+    assert!(spread.is_empty(), "{spread:?}");
 }

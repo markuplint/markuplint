@@ -34,8 +34,13 @@ impl Rule for NoTableSpanOverflow {
                 continue;
             }
             for overflow in grid.row_groups.iter().flat_map(|group| &group.overflows) {
-                let Some(rowspan) =
-                    table_grid::element(arena, overflow.cell).and_then(|cell| table_grid::attr_node(cell, "rowspan"))
+                let Some(cell) = table_grid::element(arena, overflow.cell) else {
+                    continue;
+                };
+                // A value that is not known (a prop that the component may take for itself, one that a spread
+                // after it may override) may not reach past the row group
+                let Some(rowspan) = table_grid::attr_node(cell, "rowspan")
+                    .filter(|rowspan| !crate::helpers::is_attr_unknown(cell, rowspan))
                 else {
                     continue;
                 };

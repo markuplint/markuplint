@@ -10,6 +10,7 @@
 //!   no-table-cell-overlap-008    → no_table_cell_overlap_008
 //!   v6_no_table_cell_overlap_001  — Rust-only: only the overlapping table of several is reported
 //!   v6_no_table_cell_overlap_002  — Rust-only: severity override and `rules: false`
+//!   v6_no_table_cell_overlap_003  — Rust-only: a cell whose span is not written but a spread may set is not judged (TS `no-table-cell-overlap-011`, with a spread attribute put on the element)
 
 use crate::lint::{LintConfig, lint};
 use crate::violation::{Severity, Violation};
@@ -235,4 +236,21 @@ fn v6_no_table_cell_overlap_002() {
         &[(Severity::Warning, 1, 1, MESSAGE, "<table>")],
     );
     assert_violations(&run_rule(html, serde_json::json!(false)), &[]);
+}
+
+/// TS `[no-table-cell-overlap-011]`: a cell whose span is not written but a spread may set is not judged
+#[test]
+fn v6_no_table_cell_overlap_003() {
+    let html = r#"<table><tr><td>a<td rowspan="2">b<tr><td colspan="3">c</table>"#;
+    let config = serde_json::json!({ "rules": { "no-table-cell-overlap": true } });
+    let written = crate::test_util::lint_arena_brief(
+        "no-table-cell-overlap",
+        &crate::test_util::html_arena(html),
+        config.clone(),
+    );
+    assert_eq!(written.len(), 1, "{written:?}");
+    let mut arena = crate::test_util::html_arena(html);
+    crate::test_util::push_spread_attr(&mut arena, "td", 0);
+    let spread = crate::test_util::lint_arena_brief("no-table-cell-overlap", &arena, config);
+    assert!(spread.is_empty(), "{spread:?}");
 }

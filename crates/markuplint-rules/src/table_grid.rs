@@ -542,3 +542,22 @@ fn process_row_group(arena: &DomArena, group: NodeId, initial_xwidth: usize) -> 
         xwidth,
     )
 }
+
+/// TS `hasUnknownSpan` (`table-row-column-alignment/unknown-span.ts`): the markup does not tell the `colspan` or the
+/// `rowspan` of a cell: a written one that is not known ([`crate::helpers::is_attr_unknown`]: a value known only when it
+/// is rendered, a prop that a component may take for itself, one that a spread may override), or one that is not
+/// written and that code may set ([`crate::helpers::attribute_may_be_set_by_code`]), as the default of `1` would be
+/// taken. The slot grid reads every span as it is written, so a rule that judges a table by it does not judge one with
+/// such a cell.
+pub(crate) fn has_unknown_span(el: &ElementData) -> bool {
+    ["colspan", "rowspan"].iter().any(|name| match attr_node(el, name) {
+        Some(attr) => crate::helpers::is_attr_unknown(el, attr),
+        None => crate::helpers::attribute_may_be_set_by_code(el, name),
+    })
+}
+
+/// Whether a cell anchored in the grid has a span that the markup does not tell ([`has_unknown_span`]).
+pub(crate) fn has_unknown_span_anchor(arena: &DomArena, grid: &Grid) -> bool {
+    grid.anchors()
+        .any(|anchor| element(arena, anchor.cell).is_some_and(has_unknown_span))
+}

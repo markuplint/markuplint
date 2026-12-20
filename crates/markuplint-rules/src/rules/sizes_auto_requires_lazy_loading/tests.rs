@@ -25,6 +25,7 @@
 //!   v6_sizes_auto_requires_lazy_loading_002  — Rust-only: without `srcset` there is nothing to check
 //!   v6_sizes_auto_requires_lazy_loading_003  — Rust-only: `autox` is not `auto`
 //!   v6_sizes_auto_requires_lazy_loading_004  — Rust-only: `loading` is compared case-insensitively; multi-line position
+//!   v6_sizes_auto_requires_lazy_loading_005  — Rust-only: the following `img` has a spread attribute (TS `sizes-auto-requires-lazy-loading-048`)
 
 use crate::lint::{LintConfig, lint};
 use crate::violation::{Severity, Violation};
@@ -308,4 +309,22 @@ fn v6_sizes_auto_requires_lazy_loading_004() {
         &run("<img\n  srcset=\"s.png 480w\"\n  sizes=\"auto\" loading=\"eager\" alt=\"p\">"),
         &[(Severity::Error, 3, 10, IMG_MESSAGE, "auto")],
     );
+}
+
+/// The input of TS `[sizes-auto-requires-lazy-loading-048]`, with the spread attribute put on the HTML syntax tree after
+/// the attributes of the following `img`: what the `img` has for `loading` is not known, so the `source` is not judged.
+#[test]
+fn v6_sizes_auto_requires_lazy_loading_005() {
+    let html = r#"<picture><source srcset="a.png 100w" sizes="auto"><img src="a.png" alt="" loading="eager" sizes="auto"></picture>"#;
+    let config = serde_json::json!({ "rules": { "sizes-auto-requires-lazy-loading": true } });
+    let written = crate::test_util::lint_arena_brief(
+        "sizes-auto-requires-lazy-loading",
+        &crate::test_util::html_arena(html),
+        config.clone(),
+    );
+    assert_eq!(written.len(), 1, "{written:?}");
+    let mut arena = crate::test_util::html_arena(html);
+    crate::test_util::push_spread_attr(&mut arena, "img", 0);
+    let spread = crate::test_util::lint_arena_brief("sizes-auto-requires-lazy-loading", &arena, config);
+    assert!(spread.is_empty(), "{spread:?}");
 }

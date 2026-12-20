@@ -84,10 +84,14 @@ pub(crate) fn attr_node<'a>(el: &'a ElementData, name: &str) -> Option<&'a MLAST
 }
 
 /// TS `isLazyLoading`: whether the `loading` of `img` is `lazy` (ASCII case-insensitively);
-/// `None` when it is not known (a dynamic value, or no `loading` beside spread props).
+/// `None` when it is not known (a written `loading` that is not known, [`crate::helpers::is_attr_unknown`], or one that
+/// is not written and that code may set, [`crate::helpers::attribute_may_be_set_by_code`]).
 pub(crate) fn is_lazy_loading(img: &ElementData) -> Option<bool> {
     let loading = attr_node(img, "loading");
-    if loading.is_some_and(is_dynamic) || (loading.is_none() && img.has_spread_attr) {
+    if loading.map_or_else(
+        || crate::helpers::attribute_may_be_set_by_code(img, "loading"),
+        |loading| crate::helpers::is_attr_unknown(img, loading),
+    ) {
         return None;
     }
     // The keyword is matched ASCII case-insensitively (HTML LS § lazy-loading attributes)
@@ -98,7 +102,10 @@ pub(crate) fn is_lazy_loading(img: &ElementData) -> Option<bool> {
 /// is not known.
 pub(crate) fn is_auto_sizes(img: &ElementData) -> Option<bool> {
     let sizes = attr_node(img, "sizes");
-    if sizes.is_some_and(is_dynamic) || (sizes.is_none() && img.has_spread_attr) {
+    if sizes.map_or_else(
+        || crate::helpers::attribute_may_be_set_by_code(img, "sizes"),
+        |sizes| crate::helpers::is_attr_unknown(img, sizes),
+    ) {
         return None;
     }
     Some(sizes.is_some_and(|sizes| has_sizes_auto(markuplint_dom::helpers::attr_value(sizes))))

@@ -6,7 +6,9 @@
 //! constitutes a table model error". That covers both a `<tr>` with no cell anchored in it and a
 //! column that no cell (nor a `<col>` / `<colgroup>` it belongs to) ever anchors a cell to. A
 //! table [`crate::table_grid::Grid::has_overlapped`] is skipped, as `no-table-cell-overlap`
-//! reports it and the anchors derived from its grid are no longer reliable.
+//! reports it and the anchors derived from its grid are no longer reliable. The columns are not judged either when
+//! the markup does not tell a span that places them ([`crate::table_grid::has_unknown_span`], a written `span` of the
+//! column markup).
 
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
@@ -35,7 +37,23 @@ impl Rule for NoEmptyTableTrack {
                 continue;
             }
 
-            for range in grid.columns_without_anchor() {
+            // Which columns the cells begin in is not known when the markup does not tell a `colspan` or a `rowspan`
+            // of a cell, or a written `span` of the column markup. A `span` that is not written is not asked: a wider
+            // column group adds columns that no cell begins in and takes none away.
+            let columns_are_known = !table_grid::has_unknown_span_anchor(arena, &grid)
+                && !grid.column_markup.iter().any(|range| {
+                    table_grid::element(arena, range.source).is_some_and(|source| {
+                        table_grid::attr_node(source, "span")
+                            .is_some_and(|span| crate::helpers::is_attr_unknown(source, span))
+                    })
+                });
+            let columns = if columns_are_known {
+                grid.columns_without_anchor()
+            } else {
+                Vec::new()
+            };
+
+            for range in columns {
                 let Some(source) = table_grid::element(arena, range.source) else {
                     continue;
                 };

@@ -14,6 +14,7 @@ use markuplint_dom::node::{DomNode, ElementData};
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::create_message::Kw;
+use crate::helpers::{attribute_may_be_set_by_code, is_attr_unknown};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::Violation;
 
@@ -67,16 +68,30 @@ fn local_name(el: &ElementData) -> String {
 }
 
 fn need_placeholder_label_option(select: &ElementData) -> bool {
-    if get_html_attr_from_el(select, "required").is_none() || get_html_attr_from_el(select, "multiple").is_some() {
+    // A `required` that the markup does not tell (`is_attr_unknown`) may not be there
+    let Some(required) = get_html_attr_from_el(select, "required") else {
+        return false;
+    };
+    if is_attr_unknown(select, required) || get_html_attr_from_el(select, "multiple").is_some() {
+        return false;
+    }
+    // A `multiple` that code may set (a spread, the component that an `as` attribute makes stand for the select) is
+    // not read as absent
+    if attribute_may_be_set_by_code(select, "multiple") {
         return false;
     }
     display_size(select) == Some(1)
 }
 
-/// TS `displaySize`: the display size of the `select`, `None` when its `size` is not known.
+/// TS `displaySize`: the display size of the `select`, `None` when the markup does not tell its `size`: it is given
+/// by an expression, a component may take it for itself or a spread may override it (`is_attr_unknown`), or it is not
+/// written but code may set it (`attribute_may_be_set_by_code`).
 fn display_size(select: &ElementData) -> Option<u64> {
     let size = get_html_attr_from_el(select, "size");
-    if size.is_some_and(|size| size.is_dynamic_value == Some(true)) {
+    if size.map_or_else(
+        || attribute_may_be_set_by_code(select, "size"),
+        |size| is_attr_unknown(select, size),
+    ) {
         return None;
     }
     let has_multiple = get_html_attr_from_el(select, "multiple").is_some();
@@ -141,7 +156,14 @@ fn first_option(arena: &DomArena, parent: NodeId, inside_optgroup: bool) -> Opti
 fn option_value(arena: &DomArena, option_id: NodeId) -> Option<String> {
     let option = arena.get(option_id)?.as_element()?;
     if let Some(value) = get_html_attr_from_el(option, "value") {
-        return (value.is_dynamic_value != Some(true)).then(|| attr_value(value).to_owned());
+        // A value given by an expression is not known until the template runs, and neither is a prop that the
+        // component may take for itself or a value that a spread after it may override.
+        return (!is_attr_unknown(option, value)).then(|| attr_value(value).to_owned());
+    }
+    // A value that code may set (a spread, the component that an `as` attribute makes stand for the option) is not
+    // read as absent
+    if attribute_may_be_set_by_code(option, "value") {
+        return None;
     }
     html_aware_text_content(arena, option_id).map(|text| strip_and_collapse_ascii_whitespace(&text))
 }
@@ -467,5 +489,25 @@ mod tests {
         let rule = PlaceholderLabelOption;
         let violations = rule.verify(&arena, &s, &RuleConfigSet::global_only(RuleConfig::default()));
         assert!(violations.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod unknown_attr_tests {
+    /// TS `[placeholder-label-option-020]`: a multiple attribute that a spread may set is not read as absent. Rust-only input: the spread attribute is put on the element of the HTML.
+    #[test]
+    fn v6_placeholder_label_option_001() {
+        let html = r#"<select required><option value="a">A</select>"#;
+        let config = serde_json::json!({ "rules": { "placeholder-label-option": true } });
+        let written = crate::test_util::lint_arena_brief(
+            "placeholder-label-option",
+            &crate::test_util::html_arena(html),
+            config.clone(),
+        );
+        assert_eq!(written.len(), 1, "{written:?}");
+        let mut arena = crate::test_util::html_arena(html);
+        crate::test_util::push_spread_attr(&mut arena, "select", 0);
+        let spread = crate::test_util::lint_arena_brief("placeholder-label-option", &arena, config);
+        assert!(spread.is_empty(), "{spread:?}");
     }
 }

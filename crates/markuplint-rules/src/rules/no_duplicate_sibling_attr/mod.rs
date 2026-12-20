@@ -54,13 +54,12 @@ impl Rule for NoDuplicateSiblingAttr {
                 .collect();
 
             for attr_name in unique_attrs {
-                if get_attr_value_from_el(el, attr_name).is_none() {
+                if !has_known_attribute(el, attr_name) {
                     continue;
                 }
                 let has_preceding_duplicate = preceding.iter().any(|&id| {
                     arena.get(id).and_then(DomNode::as_element).is_some_and(|sibling| {
-                        element_local_name(sibling) == local_name
-                            && get_attr_value_from_el(sibling, attr_name).is_some()
+                        element_local_name(sibling) == local_name && has_known_attribute(sibling, attr_name)
                     })
                 });
                 if has_preceding_duplicate {
@@ -96,4 +95,11 @@ fn unique_attrs<'a>(spec: &'a MLMLSpec, local_name: &str) -> Vec<&'a str> {
         .and_then(|s| s.content_model.get("uniqueAttrs"))
         .and_then(serde_json::Value::as_array)
         .map_or_default(|attrs| attrs.iter().filter_map(serde_json::Value::as_str).collect())
+}
+
+/// TS `hasKnownAttribute`: whether the element is known to have the attribute. One that the markup does not tell
+/// (`is_attr_unknown`) may not be there, so it neither is reported nor makes another element a duplicate.
+fn has_known_attribute(el: &markuplint_dom::node::ElementData, name: &str) -> bool {
+    markuplint_dom::helpers::get_attr_node_from_el(el, name)
+        .is_some_and(|attr| get_attr_value_from_el(el, name).is_some() && !crate::helpers::is_attr_unknown(el, attr))
 }

@@ -72,7 +72,8 @@ impl Rule for NoDuplicateId {
             let Some(id_attr) = get_attr_node_from_el(el, "id") else {
                 continue;
             };
-            if id_attr.is_dynamic_value == Some(true) || id_attr.is_directive == Some(true) {
+            // An id that the markup does not tell (`is_attr_unknown`) is neither judged nor compared with
+            if crate::helpers::is_attr_unknown(el, id_attr) || id_attr.is_directive == Some(true) {
                 continue;
             }
             let Some(value) = dom_value(id_attr) else {

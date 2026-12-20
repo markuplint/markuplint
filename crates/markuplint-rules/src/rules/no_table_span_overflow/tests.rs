@@ -11,6 +11,7 @@
 //!   v6_no_table_span_overflow_001  — Rust-only: `rowspan="0"` grows to the end of its group and never overflows
 //!   v6_no_table_span_overflow_002  — Rust-only: each of `<thead>` / `<tbody>` / `<tfoot>` is its own row group
 //!   v6_no_table_span_overflow_003  — Rust-only: an overflow in a table with an overlap is not reported
+//!   v6_no_table_span_overflow_004  — Rust-only: a rowspan that a spread after it may override is not judged (TS `no-table-span-overflow-010`, with a spread attribute put on the element)
 
 use crate::lint::{LintConfig, lint};
 use crate::violation::{Severity, Violation};
@@ -241,4 +242,21 @@ fn v6_no_table_span_overflow_003() {
         "<table><tr><td></td><td rowspan=\"2\"></td></tr><tr><td colspan=\"2\"></td></tr><tr><td rowspan=\"5\"></td></tr></table>",
     );
     assert_violations(&violations, &[]);
+}
+
+/// TS `[no-table-span-overflow-010]`: a rowspan that a spread after it may override is not judged
+#[test]
+fn v6_no_table_span_overflow_004() {
+    let html = r#"<table><thead><tr><th rowspan="3">a</thead><tbody><tr><td>b</tbody></table>"#;
+    let config = serde_json::json!({ "rules": { "no-table-span-overflow": true } });
+    let written = crate::test_util::lint_arena_brief(
+        "no-table-span-overflow",
+        &crate::test_util::html_arena(html),
+        config.clone(),
+    );
+    assert_eq!(written.len(), 1, "{written:?}");
+    let mut arena = crate::test_util::html_arena(html);
+    crate::test_util::push_spread_attr(&mut arena, "th", 0);
+    let spread = crate::test_util::lint_arena_brief("no-table-span-overflow", &arena, config);
+    assert!(spread.is_empty(), "{spread:?}");
 }
