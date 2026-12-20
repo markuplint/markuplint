@@ -322,13 +322,14 @@ jobs:
                   find ./packages/@markuplint/config-presets -maxdepth 1 2>/dev/null || true
               shell: bash
 
+            # `yarn`, not `npx`: see `workflow-vitest-invocation.spec.ts`.
             - name: Test
               uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4
               with:
                   timeout_minutes: 20
                   max_attempts: 3
                   shell: bash
-                  command: npx vitest run --shard=${{ matrix.shard }}
+                  command: yarn vitest run --shard=${{ matrix.shard }}
 
     isolated-env:
         needs: [os-setup, build]
@@ -367,16 +368,6 @@ jobs:
             - name: Get yarn cache directory path
               id: yarn-cache-dir-path
               run: echo "dir=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
-
-            # Add step to remove packageManager field using jq for pnpm tests
-            - name: Remove packageManager field from package.json
-              if: matrix.pm == 'pnpm'
-              run: |
-                  echo 'Removing packageManager field...'
-                  jq 'del(.packageManager)' package.json > package.json.tmp && mv package.json.tmp package.json
-                  echo 'package.json content after removal:'
-                  cat package.json
-              shell: bash
 
             - name: Cache Restore devDependencies
               uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -424,6 +415,10 @@ jobs:
                   echo "workspace: ${{ github.workspace }}"
                   echo "parent: ${{ github.workspace }}/.."
 
+            # After the workspace install, never before it: without `packageManager`
+            # Corepack falls back to Yarn 1, which cannot read this repository's
+            # Yarn 4 lockfile. The same goes for any `yarn` call at the repository
+            # root added after this step.
             - name: Delete package manager settings
               run: jq 'del(.packageManager, .volta)' package.json > tmp.json && mv tmp.json package.json
 
