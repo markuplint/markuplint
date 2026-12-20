@@ -1,5 +1,7 @@
 import type { FormattedPrimitiveTypeCreator } from '../types.js';
 
+import type { LanguageSchema } from 'bcp-47';
+
 import { parse } from 'bcp-47';
 import extlangIndex from 'language-subtag-registry/data/json/extlang.json' with { type: 'json' };
 import languageIndex from 'language-subtag-registry/data/json/language.json' with { type: 'json' };
@@ -59,56 +61,78 @@ const isRegisteredVariant = createSubtagLookup(variantIndex);
  * The `bcp-47` parser (with its default normalization) resolves the 26
  * grandfathered tags: those with a modern replacement (e.g. `i-klingon` →
  * `tlh`) come back as ordinary subtags that pass the registry test, and
- * those without one (e.g. `i-default`) come back flagged `irregular` /
- * `regular` and are accepted via the grandfathered branch of §2.2.9.
+ * those without one (e.g. `i-default`) come back as the `irregular` /
+ * `regular` kind and are accepted via the grandfathered branch of §2.2.9.
+ * The parser returns nothing for a tag that is not well-formed.
+ *
+ * The duplicate checks are ours: the parser reports a duplicate variant or
+ * singleton only as a non-fatal message and still returns the tag with the
+ * duplicate in it. The checks lowercase the subtags themselves rather than
+ * rely on the casing that the parser returns.
  *
  * Accepts privateuse-only tags (e.g. `x-default`, common in `hreflang`)
  * in addition to ordinary language tags, because BCP 47's `Language-Tag`
- * production is `langtag / privateuse / grandfathered` — a tag with no
- * `language` subtag is still valid when it is entirely private use.
+ * production is `langtag / privateuse / grandfathered` — the parser returns
+ * such a tag as the `privateuse` kind, which is valid as it stands.
  *
  * @see https://www.rfc-editor.org/rfc/rfc5646.html#section-2.2.9
  * @see https://www.rfc-editor.org/rfc/rfc5646.html#page-20
  */
 export const isBCP47: FormattedPrimitiveTypeCreator = () => {
 	return value => {
-		const {
-			language,
-			extendedLanguageSubtags,
-			script,
-			region,
-			variants,
-			extensions,
-			privateuse,
-			irregular,
-			regular,
-		} = parse(value);
-		if (irregular != null || regular != null) {
-			return true;
-		}
-		if (!language) {
-			return privateuse.length > 0;
-		}
-		if (!isRegisteredLanguage(language)) {
+		const tag = parse(value);
+		if (tag == null) {
 			return false;
 		}
-		if (!extendedLanguageSubtags.every(subtag => isRegisteredExtlang(subtag))) {
-			return false;
+		switch (tag.type) {
+			case 'irregular':
+			case 'regular':
+			case 'privateuse': {
+				return true;
+			}
+			case 'language': {
+				return isValidLangtag(tag);
+			}
+			default: {
+				// A new kind of tag in a later release fails the compile here.
+				tag satisfies never;
+				return false;
+			}
 		}
-		if (script != null && !isRegisteredScript(script)) {
-			return false;
-		}
-		if (region != null && !isRegisteredRegion(region)) {
-			return false;
-		}
-		if (!variants.every(subtag => isRegisteredVariant(subtag))) {
-			return false;
-		}
-		const loweredVariants = variants.map(subtag => subtag.toLowerCase());
-		if (new Set(loweredVariants).size !== loweredVariants.length) {
-			return false;
-		}
-		const singletons = extensions.map(extension => extension.singleton.toLowerCase());
-		return new Set(singletons).size === singletons.length;
 	};
 };
+
+/**
+ * The `langtag` branch of {@link isBCP47}: the registry and duplicate
+ * checks of RFC 5646 §2.2.9, described there.
+ */
+function isValidLangtag({
+	language,
+	extendedLanguageSubtags,
+	script,
+	region,
+	variants,
+	extensions,
+}: LanguageSchema): boolean {
+	if (!isRegisteredLanguage(language)) {
+		return false;
+	}
+	if (!extendedLanguageSubtags.every(subtag => isRegisteredExtlang(subtag))) {
+		return false;
+	}
+	if (script != null && !isRegisteredScript(script)) {
+		return false;
+	}
+	if (region != null && !isRegisteredRegion(region)) {
+		return false;
+	}
+	if (!variants.every(subtag => isRegisteredVariant(subtag))) {
+		return false;
+	}
+	const loweredVariants = variants.map(subtag => subtag.toLowerCase());
+	if (new Set(loweredVariants).size !== loweredVariants.length) {
+		return false;
+	}
+	const singletons = extensions.map(extension => extension.singleton.toLowerCase());
+	return new Set(singletons).size === singletons.length;
+}
