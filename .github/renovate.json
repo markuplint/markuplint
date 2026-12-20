@@ -80,7 +80,7 @@
 			"prConcurrentLimit": 10
 		},
 		{
-			"description": "v6 takes every dependency it shares with dev through the dev -> v6 merges, so Renovate raises no update for it on v6: a v6 PR of a shared dependency duplicates the dev PR, and once the merge brings that version, Renovate keeps the PR open for the next release instead of closing it (#5089, #5263, #5298 on 2026-12-20). The next rule enables what exists only on v6. Vulnerability fixes still come (vulnerabilityAlerts.enabled overrides this rule, as on v4). It stands before the rules that disable an update kind on every line (digest of an action, Cargo lock file maintenance), so that the next rule does not enable those again",
+			"description": "v6 takes every dependency it shares with dev through the dev -> v6 merges, so Renovate raises no update for it on v6: a v6 PR of a shared dependency duplicates the dev PR, and once the merge brings that version, Renovate keeps the PR open for the next release instead of closing it (#5089, #5263, #5298 on 2026-12-20). The next rules enable what exists only on v6, and lock file maintenance. Vulnerability fixes still come (vulnerabilityAlerts.enabled overrides this rule, as on v4). It stands before the rules that disable an update kind on every line (digest of an action, Cargo lock file maintenance), so that the next rule does not enable those again",
 			"matchBaseBranches": ["v6"],
 			"enabled": false
 		},
@@ -100,6 +100,12 @@
 			"description": "See the rule above",
 			"matchBaseBranches": ["v6"],
 			"matchDepNames": ["rust", "dtolnay/rust-toolchain", "EmbarkStudios/cargo-deny-action"],
+			"enabled": true
+		},
+		{
+			"description": "Lock file maintenance stays on v6: it is the only update that refreshes the transitive dependencies of yarn.lock, and the ones that only v6 has (those of @napi-rs/cli) come through no dev -> v6 merge. It regenerates the whole yarn.lock, so it also refreshes the transitive dependencies shared with dev on v6 apart from dev, and between two merges v6 can resolve one of them to a version dev does not have. It is one branch that closes when it merges, so it leaves no PR open as the shared updates did. Cargo lock file maintenance stays disabled by the rule further down",
+			"matchBaseBranches": ["v6"],
+			"matchUpdateTypes": ["lockFileMaintenance"],
 			"enabled": true
 		},
 		{
