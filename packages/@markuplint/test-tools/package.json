@@ -30,7 +30,7 @@
 		"browser-resolve": "2.0.0",
 		"execa": "10.2.1",
 		"glob": "15.0.3",
-		"jsdom": "31.2.0",
+		"jsdom": "31.3.0",
 		"textlint-rule-prh": "6.1.1",
 		"type-fest": "6.0.3",
 		"typescript": "6.0.3",
