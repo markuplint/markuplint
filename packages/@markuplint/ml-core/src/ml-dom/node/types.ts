@@ -135,6 +135,27 @@ export type PretenderContextPretender<
 	readonly fromAsAttribute?: true;
 
 	/**
+	 * The name of the attribute written at the usage site whose value named the element: the `as` attribute of a
+	 * component that no pretender is given for, or the `elementFromAttr` of the pretender. Absent when the element
+	 * is the one that the pretender names, the attribute being not written. The attribute is what makes the
+	 * element, never an attribute of it, so `hasAttribute` does not find it.
+	 *
+	 * It is `as` whenever {@link fromAsAttribute} is `true`, but not the other way round: a custom element that its
+	 * `as` attribute names has it, and the attributes that it is written with are what the markup tells of it. A
+	 * rule that asks whether the element was pinned by the usage site reads this; one that asks whether what is
+	 * written on it is all of its attributes reads {@link fromAsAttribute}.
+	 */
+	readonly elementFromAttr?: string;
+
+	/**
+	 * `true` when the attributes written at the usage site are passed on to the element: the `inheritAttrs` of the
+	 * pretender, or a component that its `as` attribute names with no pretender given for it. Without it, the
+	 * element has only what the pretender gives (`attrs`), and whether the component passes on the attributes that
+	 * the usage site writes is not told: the default of `inheritAttrs` is not a statement that it does not.
+	 */
+	readonly inheritAttrs?: true;
+
+	/**
 	 * Present only when the pretender describes what the component renders around
 	 * its children (`contents`, or exactly-one/multiple `slots` wrappers).
 	 * Absent means the children given at the usage site are the whole content of
