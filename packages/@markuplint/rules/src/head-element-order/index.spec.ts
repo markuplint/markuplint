@@ -453,3 +453,62 @@ describe('fix', () => {
 		expect(fixedCode).toBe('<!doctype html><meta charset="UTF-8"><title>Title</title></head><body></body>');
 	});
 });
+
+test('[head-element-order-034] a prop that a component whose `as` attribute names the element may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<html><head><title>t</title><M as="meta" name="viewport" /></head></html>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[head-element-order-035] an attribute that a spread may set is not read as absent', async () => {
+	const { violations } = await mlRuleTest(rule, '<html><head><meta {...props} /><title>t</title></head></html>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[head-element-order-036] an attribute that is known only when it is rendered does not decide the place of the element', async () => {
+	const { violations } = await mlRuleTest(rule, '<html><head><meta name={name} /><title>t</title></head></html>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[head-element-order-037] a prop that a component whose `as` attribute names the element may take for itself does not decide the entry that the element matches', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<html><head><title>t</title><M as="meta" charSet="utf-8" /></head></html>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[head-element-order-038] the children whose place is known are judged beside one whose place is not, with no fix', async () => {
+	const code = '<html><head><meta name={name} /><title>t</title><meta charSet="utf-8" /></head></html>';
+	const { violations, fixedCode } = await mlRuleTest(
+		rule,
+		code,
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+		true,
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 33,
+			message: 'The "meta" element should be before the "title" element',
+			raw: '<title>',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 49,
+			message: 'The "title" element should be before the "meta" element',
+			raw: '<meta charSet="utf-8" />',
+		},
+	]);
+	expect(fixedCode).toBe(code);
+});

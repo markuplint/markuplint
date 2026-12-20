@@ -2,7 +2,7 @@ import { createRule } from '@markuplint/ml-core';
 
 import meta from './meta.js';
 import { parseFloatingPointNumberValue } from '@markuplint/shared';
-import { isPretenderNotNamedByAttr } from '../helpers.js';
+import { isAttrUnknown, isPretenderAttrsUnknown } from '../helpers.js';
 
 const DEFAULT_MIN = 0;
 const DEFAULT_MAX = 1;
@@ -27,8 +27,7 @@ export default createRule<boolean, null>({
 	async verify({ document, report, t }) {
 		await document.walkOn('Element', el => {
 			if (el.localName !== 'meter') return;
-			// Pretender meters with no `as` pin: descendants/attributes are unknown until typed.
-			if (isPretenderNotNamedByAttr(el)) return;
+			if (isPretenderAttrsUnknown(el)) return;
 
 			const valueAttr = el.getAttrNode('value');
 			const minAttr = el.getAttrNode('min');
@@ -38,12 +37,9 @@ export default createRule<boolean, null>({
 			const optimumAttr = el.getAttrNode('optimum');
 
 			if (
-				valueAttr?.isDynamicValue ||
-				minAttr?.isDynamicValue ||
-				maxAttr?.isDynamicValue ||
-				lowAttr?.isDynamicValue ||
-				highAttr?.isDynamicValue ||
-				optimumAttr?.isDynamicValue
+				[valueAttr, minAttr, maxAttr, lowAttr, highAttr, optimumAttr].some(
+					attr => attr !== null && isAttrUnknown(attr),
+				)
 			) {
 				return;
 			}
@@ -67,6 +63,13 @@ export default createRule<boolean, null>({
 			) {
 				return;
 			}
+
+			// A default stands for an attribute that is not written only when code may not set it: a comparison with
+			// one that code may set is not made
+			const minUnknown = !minAttr && el.attributeMayBeSetByCode('min');
+			const maxUnknown = !maxAttr && el.attributeMayBeSetByCode('max');
+			// A value that is not written is the min (`valueValue`), so it is not known when the min is not
+			const valueUnknown = !valueAttr && (el.attributeMayBeSetByCode('value') || minUnknown);
 
 			const minValue = minNum ?? DEFAULT_MIN;
 			const maxValue = maxNum ?? DEFAULT_MAX;
@@ -106,39 +109,39 @@ export default createRule<boolean, null>({
 				}
 			};
 
-			if (minValue > maxValue) {
+			if (!minUnknown && !maxUnknown && minValue > maxValue) {
 				reportLE('min', minAttr, 'max', maxAttr, DEFAULT_MAX);
 			}
-			if (minValue > valueValue) {
+			if (!minUnknown && !valueUnknown && minValue > valueValue) {
 				reportLE('min', minAttr, 'value', valueAttr, DEFAULT_MIN);
 			}
-			if (valueValue > maxValue) {
+			if (!valueUnknown && !maxUnknown && valueValue > maxValue) {
 				reportLE('value', valueAttr, 'max', maxAttr, DEFAULT_MAX);
 			}
 
 			if (lowAttr && lowNum !== null) {
-				if (minValue > lowNum) {
+				if (!minUnknown && minValue > lowNum) {
 					reportLE('min', minAttr, 'low', lowAttr, DEFAULT_MIN);
 				}
-				if (lowNum > maxValue) {
+				if (!maxUnknown && lowNum > maxValue) {
 					reportLE('low', lowAttr, 'max', maxAttr, DEFAULT_MAX);
 				}
 			}
 
 			if (highAttr && highNum !== null) {
-				if (minValue > highNum) {
+				if (!minUnknown && minValue > highNum) {
 					reportLE('min', minAttr, 'high', highAttr, DEFAULT_MIN);
 				}
-				if (highNum > maxValue) {
+				if (!maxUnknown && highNum > maxValue) {
 					reportLE('high', highAttr, 'max', maxAttr, DEFAULT_MAX);
 				}
 			}
 
 			if (optimumAttr && optimumNum !== null) {
-				if (minValue > optimumNum) {
+				if (!minUnknown && minValue > optimumNum) {
 					reportLE('min', minAttr, 'optimum', optimumAttr, DEFAULT_MIN);
 				}
-				if (optimumNum > maxValue) {
+				if (!maxUnknown && optimumNum > maxValue) {
 					reportLE('optimum', optimumAttr, 'max', maxAttr, DEFAULT_MAX);
 				}
 			}

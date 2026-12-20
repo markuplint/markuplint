@@ -1,6 +1,6 @@
 import { createRule, isPretenderDeclaredElement } from '@markuplint/ml-core';
 
-import { getElementByIdInTree, someDescendantMayMatch } from '../helpers.js';
+import { getElementByIdInTree, isAttrUnknown, someDescendantMayMatch } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -26,6 +26,14 @@ export default createRule({
 		const reportedDialogs = new Set<object>();
 
 		for (const trigger of triggers) {
+			// A prop that the component may take for itself, or a value that a spread after it may override, does not
+			// tell what the trigger does or which element it controls (`isAttrUnknown`)
+			const commandAttr = trigger.getAttrNode('command');
+			const commandforAttr = trigger.getAttrNode('commandfor');
+			if ((commandAttr && isAttrUnknown(commandAttr)) || (commandforAttr && isAttrUnknown(commandforAttr))) {
+				continue;
+			}
+
 			const command = trigger.getAttrValue('command');
 			if (!command || command.toLowerCase() !== 'show-modal') {
 				continue;
@@ -51,6 +59,12 @@ export default createRule({
 			}
 
 			if (target.hasAttr('autofocus')) {
+				continue;
+			}
+
+			// An `autofocus` that code may set (a spread, the component that an `as` attribute makes stand for the
+			// dialog) is not read as absent
+			if (target.attributeMayBeSetByCode('autofocus')) {
 				continue;
 			}
 

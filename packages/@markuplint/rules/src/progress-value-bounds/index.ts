@@ -2,7 +2,7 @@ import { createRule } from '@markuplint/ml-core';
 
 import meta from './meta.js';
 import { parseFloatingPointNumberValue } from '@markuplint/shared';
-import { isPretenderNotNamedByAttr } from '../helpers.js';
+import { isAttrUnknown, isPretenderAttrsUnknown } from '../helpers.js';
 
 const DEFAULT_MAX = 1;
 
@@ -26,20 +26,22 @@ export default createRule<boolean, null>({
 	async verify({ document, report, t }) {
 		await document.walkOn('Element', el => {
 			if (el.localName !== 'progress') return;
-			// Pretender progresses with no `as` pin: attributes are unknown until typed.
-			if (isPretenderNotNamedByAttr(el)) return;
+			if (isPretenderAttrsUnknown(el)) return;
 
 			const valueAttr = el.getAttrNode('value');
 			const maxAttr = el.getAttrNode('max');
 
 			if (valueAttr === null) return;
-			if (valueAttr.isDynamicValue || maxAttr?.isDynamicValue) return;
+			if (isAttrUnknown(valueAttr) || (maxAttr && isAttrUnknown(maxAttr))) return;
 
 			const valueNum = parseFloatAttr(valueAttr.value);
 			const maxNum = parseFloatAttr(maxAttr?.value);
 
 			if (valueNum === null) return;
 			if (maxAttr && maxNum === null) return;
+
+			// A default stands for an attribute that is not written only when code may not set it
+			if (!maxAttr && el.attributeMayBeSetByCode('max')) return;
 
 			const maxValue = maxNum ?? DEFAULT_MAX;
 

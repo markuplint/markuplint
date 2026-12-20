@@ -863,6 +863,8 @@ Vue ドキュメントでは、何が標準かは Vue 自身のネイティブ�
 
 レンダリングされた要素が、コンポーネントで定義された属性を公開するかどうかを論理値を受け取ります。省略可能です。省略した場合のデフォルト値は`false`です。
 
+pretenderの要素を、その属性を読むルール（`meter-value-bounds`、`label-for-references-labelable`など）が判定するのは、これが`true`のときだけです。これがないと、コンポーネントを使う側が書いた属性が要素に届くことがmarkuplintには分からないためです。要素を`element`と[`as.elementFromAttr`](#pretenders/as-element-from-attr)のどちらが決める場合も同じです。
+
 ```jsx
 const MyComponent = props => {
   return <div {...props}>{props.children}</div>;
@@ -926,7 +928,7 @@ const Text = ({ align, ...rest }) => {
 
 名前は大文字小文字を区別せずに比較します。JSXのスキャナー（Vue・Svelte・Astroのテンプレートのスキャナーは書き出しません）は、コンポーネントが残りのpropsと並べて分割代入したpropsを書き出します（`({ align, ...rest }) => <p {...rest} />`）。
 
-#### `as.elementFromAttr`
+#### `as.elementFromAttr` {#pretenders/as-element-from-attr}
 
 属性名を受け取ります。省略可能です。
 
@@ -1187,7 +1189,7 @@ const Details = ({ children }) => <details>{children}</details>;
 
 `<Picture />`は、コンポーネント自身が`img`要素をレンダリングするため、`img`要素の欠如は報告されません。`<Details></Details>`は、`summary`要素を用意できるのは使用側だけなので、`summary`要素の欠如が報告されます。
 
-`permitted-contents`、`require-owned-elements`と、アクセシブルな名前の算出（`require-accessible-name`などが利用）は、`contents`を要素の子として利用します。`contents`で宣言した要素とスロットのラッパー要素のidは、コンポーネントが置かれたツリーのidとして扱われます。そのidへの参照は`no-refer-to-non-existent-id`が報告せず、それを参照するランドマークは名前を持つものとして扱われ、`no-duplicate-id`はそのidを重複の判定に数えます（重複はコンポーネントの位置に報告されます）。また、それを参照する`aria-owns`はその要素を所有し、それらの要素がもつ`aria-owns`も参照先を所有します（`require-owned-elements`・`require-parent-role`・`no-duplicate-aria-owns`・`no-circular-aria-owns`）。これらの要素の中身は宣言できないため、それらへの参照は参照元の要素に名前を与えうるものとして扱われ（`:aria(has name)`、つまり`element-supports-aria-prop`、ランドマーク、`require-accessible-name`）、`require-adjacent-popover`・`require-dialog-autofocus`・`no-redundant-accessible-name`はそれらを相手に判定しません。名前の算出では、`{ "dynamic": true }`は名前の出どころになりません（ただし、それ以外に名前の出どころがないコンポーネントは、その内容が名前かもしれないため`require-accessible-name`は報告しません）。属性が`{ "expression": "code" }`のとき、コードがフレームワークの描画するリテラル（`aria-label={'x'}`）ならその値が名前になり、それ以外のコードは動的な値です。また`slots`が`null`のコンポーネントに渡された子要素は使われません。要素の子を参照するほかのルールには、コンポーネントに渡された子要素だけが見えます。
+`permitted-contents`、`require-owned-elements`、`label-has-control`、`label-no-multiple-controls`、`no-extra-selected-options`と、アクセシブルな名前の算出（`require-accessible-name`などが利用）は、`contents`を要素の子として利用します。`contents`で宣言した要素とスロットのラッパー要素のidは、コンポーネントが置かれたツリーのidとして扱われます。そのidへの参照は`no-refer-to-non-existent-id`が報告せず、それを参照するランドマークは名前を持つものとして扱われ、`no-duplicate-id`はそのidを重複の判定に数えます（重複はコンポーネントの位置に報告されます）。また、それを参照する`aria-owns`はその要素を所有し、それらの要素がもつ`aria-owns`も参照先を所有します（`require-owned-elements`・`require-parent-role`・`no-duplicate-aria-owns`・`no-circular-aria-owns`）。これらの要素の中身は宣言できないため、それらへの参照は参照元の要素に名前を与えうるものとして扱われ（`:aria(has name)`、つまり`element-supports-aria-prop`、ランドマーク、`require-accessible-name`）、`require-adjacent-popover`・`require-dialog-autofocus`・`no-redundant-accessible-name`はそれらを相手に判定しません。名前の算出では、`{ "dynamic": true }`は名前の出どころになりません（ただし、それ以外に名前の出どころがないコンポーネントは、その内容が名前かもしれないため`require-accessible-name`は報告しません）。属性が`{ "expression": "code" }`のとき、コードがフレームワークの描画するリテラル（`aria-label={'x'}`）ならその値が名前になり、それ以外のコードは動的な値です。また`slots`が`null`のコンポーネントに渡された子要素は使われません。要素の子を参照するほかのルールには、コンポーネントに渡された子要素だけが見えます。
 
 コンポーネントがルートに複数の要素をレンダリングする場合は、`element`に`"#fragment"`を指定します。コンポーネント自身は要素ではなく、その`contents`が親の中でコンポーネントの位置に置かれます。
 

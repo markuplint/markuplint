@@ -58,3 +58,25 @@ test('[no-duplicate-sibling-attr-004] the message is in Japanese with locale ja'
 		},
 	]);
 });
+
+test.each([
+	'<video><track default /><T as="track" default /></video>',
+	'<video><T as="track" default /><track default /></video>',
+])(
+	'[no-duplicate-sibling-attr-005] an attribute that a component whose `as` attribute names the element may take for itself is not judged (%s)',
+	async source => {
+		const { violations } = await mlRuleTest(rule, source, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	'<video><track default /><track default {...p} /></video>',
+	'<video><track default {...p} /><track default /></video>',
+])(
+	'[no-duplicate-sibling-attr-006] an attribute that a spread after it may override is not judged (%s)',
+	async source => {
+		const { violations } = await mlRuleTest(rule, source, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations).toStrictEqual([]);
+	},
+);

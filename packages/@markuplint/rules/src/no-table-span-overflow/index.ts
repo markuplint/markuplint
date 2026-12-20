@@ -1,5 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
+import { isAttrUnknown } from '../helpers.js';
 import { Grid } from '../table-row-column-alignment/grid.js';
 
 import meta from './meta.js';
@@ -29,7 +30,9 @@ export default createRule<boolean>({
 			for (const rowGroup of grid.rowGroups) {
 				for (const overflow of rowGroup.overflows) {
 					const rowSpan = overflow.cell.getAttrNode('rowspan');
-					if (!rowSpan) {
+					// A value that is not known (a prop that the component may take for itself, one that a spread
+					// after it may override) may not reach past the row group
+					if (!rowSpan || isAttrUnknown(rowSpan)) {
 						continue;
 					}
 					report({

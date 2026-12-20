@@ -1,7 +1,7 @@
 import { ariaSpecs, createRule, getComputedRole, getSpec } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
 
-import { checkingRequiredProp } from '../wai-aria/checkings/required-prop.js';
+import { checkingRequiredProp, requiredPropsOf } from '../wai-aria/checkings/required-prop.js';
 import meta from './meta.js';
 
 export default createRule<boolean>({
@@ -15,6 +15,14 @@ export default createRule<boolean>({
 			if (!elSpec.globalAttrs['#ARIAAttrs']) return;
 			const ariaVersion = document.ruleCommonSettings?.ariaVersion ?? ARIA_RECOMMENDED_VERSION;
 			const computed = getComputedRole(document.specs, el, ariaVersion);
+			// A required state or property that code may set (a spread, the component that an `as` attribute makes
+			// stand for the element) is not read as absent
+			const mayBeSetByCode = requiredPropsOf(el, computed.role).some(
+				name =>
+					!el.attributes.some(attr => !attr.isAbsent && attr.nameKey === name) &&
+					el.attributeMayBeSetByCode(name),
+			);
+			if (mayBeSetByCode) return;
 			const { props: propSpecs } = ariaSpecs(document.specs, ariaVersion);
 			report(checkingRequiredProp({ el, role: computed.role, propSpecs }));
 		});

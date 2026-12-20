@@ -13,6 +13,10 @@ async function jsxParser(): Promise<MLParser> {
 	return (await import('@markuplint/jsx-parser')).parser;
 }
 
+async function vueParser(): Promise<MLParser> {
+	return (await import('@markuplint/vue-parser')).parser;
+}
+
 const specs = schemaToSpec([htmlSpec as unknown as MLMLSpec, { acceptedAttrNames: 'idl' } as ExtendedSpec]);
 
 async function elementOf(code: string, selector: string, pretenders?: readonly Pretender[]) {
@@ -144,6 +148,133 @@ describe('a pretender of `elementFromAttr`', () => {
 		const el = await elementOf('<Poly as="span" title="x" />', 'Poly', poly());
 		expect([...el.attributes].map(attr => attr.mayBeConsumed)).toStrictEqual([false]);
 		expect(el.hasSpreadAttr).toBe(false);
+	});
+});
+
+describe('the name of the element that an attribute written at the usage site names', () => {
+	const htmlElementOf = (code: string, selector: string) => {
+		const el = createTestDocument(code, { specs }).querySelector(selector);
+		if (!el) {
+			throw new TypeError(`No element ${selector}`);
+		}
+		return el as MLElement<any, any>;
+	};
+
+	test('is an HTML element name without regard to case in a document whose tag names are so', () => {
+		const el = htmlElementOf('<x-meter as="METER"></x-meter>', 'x-meter');
+		expect(el.localName).toBe('meter');
+		expect(el.matches('meter')).toBe(true);
+	});
+
+	test('keeps the case of the name of an element of SVG', () => {
+		const el = htmlElementOf('<svg><x-shape as="foreignObject"></x-shape></svg>', 'x-shape');
+		expect(el.localName).toBe('foreignObject');
+	});
+
+	test('keeps its case in a document whose tag names are case-sensitive', async () => {
+		const el = await elementOf('<Poly as="Link" />', 'Poly', [
+			{ selector: 'Poly', as: { element: 'p', elementFromAttr: 'as', inheritAttrs: true } },
+		]);
+		expect(el.localName).toBe('Link');
+	});
+
+	test('keeps the case of a component name in a language that does not fold it, though tag names are not case-sensitive', async () => {
+		const document = createTestDocument('<template><Poly as="RouterLink" /><Poly as="METER" /></template>', {
+			parser: await vueParser(),
+			specs,
+			pretenders: [{ selector: 'Poly', as: { element: 'p', elementFromAttr: 'as', inheritAttrs: true } }],
+		});
+		const elements = [...document.querySelectorAll('Poly')] as unknown as MLElement<any, any>[];
+		expect(elements.map(el => [el.localName, el.isUnresolvedComponent()])).toStrictEqual([
+			['RouterLink', true],
+			['METER', true],
+		]);
+	});
+
+	test('folds a name that is not a component name in a language that does not fold component names', async () => {
+		const document = createTestDocument('<template><Poly as="meter" /></template>', {
+			parser: await vueParser(),
+			specs,
+			pretenders: [{ selector: 'Poly', as: { element: 'p', elementFromAttr: 'as', inheritAttrs: true } }],
+		});
+		expect((document.querySelector('Poly') as MLElement<any, any> | null)?.localName).toBe('meter');
+	});
+
+	test('keeps a foreign name as a written tag of the language keeps it, as the DOM API does not restore its case', async () => {
+		const document = createTestDocument('<template><svg><Poly as="clippath" /><clippath /></svg></template>', {
+			parser: await vueParser(),
+			specs,
+			pretenders: [{ selector: 'Poly', as: { element: 'p', elementFromAttr: 'as', inheritAttrs: true } }],
+		});
+		const svg = document.querySelector('svg') as unknown as MLElement<any, any>;
+		expect([...svg.childElements].map(el => el.localName)).toStrictEqual(['clippath', 'clippath']);
+	});
+});
+
+describe('the attribute that named the element (`PretenderContextPretender#elementFromAttr`)', () => {
+	const elementFromAttrOf = (el: MLElement<any, any>) =>
+		el.pretenderContext?.type === 'pretender' ? el.pretenderContext.elementFromAttr : null;
+
+	test('is `as` for a custom element that its `as` attribute names', async () => {
+		const el = await elementOf('<x-meter as="meter" />', 'x-meter');
+		expect(elementFromAttrOf(el)).toBe('as');
+	});
+
+	test('is `as` for a component of a framework that no pretender resolves', async () => {
+		const el = await elementOf('<Meter as="meter" />', 'Meter');
+		expect(elementFromAttrOf(el)).toBe('as');
+	});
+
+	test('is the `elementFromAttr` of a pretender when the usage site writes it', async () => {
+		const el = await elementOf('<Poly kind="meter" />', 'Poly', [
+			{ selector: 'Poly', as: { element: 'p', elementFromAttr: 'kind', inheritAttrs: true } },
+		]);
+		expect(el.localName).toBe('meter');
+		expect(elementFromAttrOf(el)).toBe('kind');
+	});
+
+	test('is absent when the usage site does not write the `elementFromAttr` of a pretender', async () => {
+		const el = await elementOf('<Poly />', 'Poly', [
+			{ selector: 'Poly', as: { element: 'p', elementFromAttr: 'kind', inheritAttrs: true } },
+		]);
+		expect(el.localName).toBe('p');
+		expect(elementFromAttrOf(el)).toBeUndefined();
+	});
+
+	test('is absent for a pretender that names the element itself', async () => {
+		const el = await elementOf('<Poly />', 'Poly', [
+			{ selector: 'Poly', as: { element: 'p', inheritAttrs: true } },
+		]);
+		expect(elementFromAttrOf(el)).toBeUndefined();
+	});
+});
+
+describe('whether the attributes of the usage site are passed on (`PretenderContextPretender#inheritAttrs`)', () => {
+	const inheritAttrsOf = (el: MLElement<any, any>) =>
+		el.pretenderContext?.type === 'pretender' ? el.pretenderContext.inheritAttrs : null;
+
+	test('they are for a component that its `as` attribute names', async () => {
+		const el = await elementOf('<Meter as="meter" />', 'Meter');
+		expect(inheritAttrsOf(el)).toBe(true);
+	});
+
+	test('they are for a pretender of `inheritAttrs`', async () => {
+		const el = await elementOf('<Poly />', 'Poly', [
+			{ selector: 'Poly', as: { element: 'p', inheritAttrs: true } },
+		]);
+		expect(inheritAttrsOf(el)).toBe(true);
+	});
+
+	test('they are not told for a pretender without `inheritAttrs`', async () => {
+		const el = await elementOf('<Poly kind="meter" />', 'Poly', [
+			{ selector: 'Poly', as: { element: 'p', elementFromAttr: 'kind' } },
+		]);
+		expect(inheritAttrsOf(el)).toBeUndefined();
+	});
+
+	test('they are not told for a pretender given as a name', async () => {
+		const el = await elementOf('<Poly />', 'Poly', [{ selector: 'Poly', as: 'p' }]);
+		expect(inheritAttrsOf(el)).toBeUndefined();
 	});
 });
 

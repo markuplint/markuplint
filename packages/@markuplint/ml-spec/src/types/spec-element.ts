@@ -18,6 +18,11 @@ export interface SpecAttr {
 	 * does not say what it is at run time. Only MLDOM has it.
 	 */
 	readonly isDynamicValue?: true;
+	/**
+	 * `true` when the component that a bare `as` attribute makes stand for the element may take the attribute for
+	 * itself, so the element does not have it as written (`MLAttr#mayBeConsumed`). Only MLDOM has it.
+	 */
+	readonly mayBeConsumed?: boolean;
 }
 
 /**
@@ -61,6 +66,12 @@ export interface SpecElement extends AccnameElement {
 	 * Whether code may set or override the attribute (`MLElement#mayHaveUnknownAttribute`).
 	 */
 	mayHaveUnknownAttribute(name: string): boolean;
+	/**
+	 * Whether code may set or override the attribute, so that what the markup tells of it is not what the element has:
+	 * a spread attribute, or the element that a bare `as` attribute names (`MLElement#attributeMayBeSetByCode`).
+	 * It is {@link SpecElement.mayHaveUnknownAttribute} without what the element renders that the markup does not show.
+	 */
+	attributeMayBeSetByCode(name: string): boolean;
 	getRootNode(): SpecRoot;
 	/**
 	 * The slot that places the element in the flat tree: `null` for an element of a shadow host that no

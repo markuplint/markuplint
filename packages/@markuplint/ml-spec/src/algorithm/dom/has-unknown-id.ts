@@ -58,6 +58,36 @@ export function isUnknownValueAttr(attr: SpecAttr | null): boolean {
 }
 
 /**
+ * Whether the markup does not tell what the element has for an attribute that is written on it: its value is not
+ * known until it is rendered (`aria-owns={ids}`), the component that a bare `as` attribute makes stand for the element
+ * may take it for itself, or a spread attribute after it may override it. An attribute that is not written is
+ * `false` here: whether code may set it is {@link mayAttrBeSetByCode}.
+ *
+ * @param el - The element
+ * @param name - The name of the attribute
+ * @returns `true` if the attribute is written and what the element has for it is not known
+ */
+export function isWrittenAttrUnknown(el: SpecElement, name: string): boolean {
+	const attr = el.getAttrNode(name);
+	if (!attr) {
+		return false;
+	}
+	return !!attr.isDynamicValue || !!attr.mayBeConsumed || mayAttrBeSetByCode(el, name);
+}
+
+/**
+ * Whether code may set or override the attribute of the element (`MLElement#attributeMayBeSetByCode` of
+ * `@markuplint/ml-core`): a spread attribute, or the element that a bare `as` attribute names.
+ *
+ * @param el - The element
+ * @param name - The name of the attribute
+ * @returns `true` if code may set or override it
+ */
+export function mayAttrBeSetByCode(el: SpecElement, name: string): boolean {
+	return el.attributeMayBeSetByCode(name);
+}
+
+/**
  * Whether the `aria-labelledby` of the element may refer to an element that gives a name, as far as the
  * markup tells: its value is not known until it is rendered (`aria-labelledby={id}`), a token refers
  * to no element of the tree while the tree may have an element whose `id` is not known

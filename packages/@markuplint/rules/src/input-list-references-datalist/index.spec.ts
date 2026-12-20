@@ -198,7 +198,7 @@ test('[input-list-references-datalist-016] a reference to a host whose shadow ro
 	]);
 });
 
-test('[input-list-references-datalist-017] a component that its `as` attribute names the element is checked as that element', async () => {
+test('[input-list-references-datalist-017] a component whose `as` attribute names the element is checked as that element', async () => {
 	const { violations } = await mlRuleTest(
 		rule,
 		'<!doctype html><html lang="en"><head><title>t</title></head><body><div id="d"></div><x-input as="input" list="d"></x-input></body></html>',
@@ -212,4 +212,33 @@ test('[input-list-references-datalist-017] a component that its `as` attribute n
 			raw: 'd',
 		},
 	]);
+});
+
+test('[input-list-references-datalist-018] a component of a framework whose `as` attribute names the element is not judged by the props it may take for itself', async () => {
+	const { violations } = await mlRuleTest(rule, '<><div id="d" /><Input as="input" list="d" /></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[input-list-references-datalist-019] a component that a pretender with `inheritAttrs` makes the element is judged, with no `as` written', async () => {
+	const { violations } = await mlRuleTest(rule, '<div id="d"></div><x-input list="d"></x-input>', {
+		pretenders: [{ selector: 'x-input', as: { element: 'input', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 34,
+			message: 'The "list" attribute of the "input" element must reference a "datalist" element',
+			raw: 'd',
+		},
+	]);
+});
+
+test('[input-list-references-datalist-020] an attribute that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<><div id="d" /><input list="d" {...props} /></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
 });

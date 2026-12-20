@@ -381,3 +381,17 @@ test('[require-aria-prop-036] an explicit menuitemcheckbox role asks for aria-ch
 		},
 	]);
 });
+
+test('[require-aria-prop-037] a required state that a spread may set is not read as absent', async () => {
+	const { violations } = await mlRuleTest(rule, '<div {...props} role="checkbox" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-aria-prop-038] a required state that a component whose `as` attribute names the element may set is not read as absent', async () => {
+	const { violations } = await mlRuleTest(rule, '<A as="div" role="checkbox" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

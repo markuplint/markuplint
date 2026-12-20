@@ -34,6 +34,7 @@ const LINE_ANCHOR = /^L\d+(?:C\d+)?(?:-L\d+(?:C\d+)?)?$/;
  */
 const SOURCE_REPOS: ReadonlySet<string> = new Set([
 	'alpinejs/alpine',
+	'babel/babel',
 	'bigskysoftware/htmx',
 	'facebook/react',
 	'pugjs/pug',

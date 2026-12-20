@@ -1,7 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
 import meta from './meta.js';
-import { isPretenderNotNamedByAttr } from '../helpers.js';
+import { isAttrUnknown, isPretenderAttrsUnknown } from '../helpers.js';
 
 /**
  * Reports a non-empty `value` attribute on `<input type="file">`.
@@ -24,14 +24,13 @@ export default createRule<boolean, null>({
 	async verify({ document, report, t }) {
 		await document.walkOn('Element', el => {
 			if (el.localName !== 'input') return;
-			// Pretender inputs with no `as` pin: attributes are unknown until typed.
-			if (isPretenderNotNamedByAttr(el)) return;
+			if (isPretenderAttrsUnknown(el)) return;
 
 			const typeAttr = el.getAttrNode('type');
 			const valueAttr = el.getAttrNode('value');
 
 			if (!typeAttr || !valueAttr) return;
-			if (typeAttr.isDynamicValue || valueAttr.isDynamicValue) return;
+			if (isAttrUnknown(typeAttr) || isAttrUnknown(valueAttr)) return;
 			if (typeAttr.value.toLowerCase() !== 'file') return;
 			if (valueAttr.value === '') return;
 

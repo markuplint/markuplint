@@ -60,3 +60,19 @@ test('[no-duplicate-visible-main-006] the message is in Japanese with locale ja'
 		},
 	]);
 });
+
+test.each(['<><main /><A as="main" /></>', '<><A as="main" /><main /></>'])(
+	'[no-duplicate-visible-main-007] a main that a component whose `as` attribute names the element stands for is not read as having no hidden attribute (%s)',
+	async source => {
+		const { violations } = await mlRuleTest(rule, source, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test.each(['<><main /><main {...p} /></>', '<><main {...p} /><main /></>'])(
+	'[no-duplicate-visible-main-008] a main whose hidden attribute a spread may set is not read as having none (%s)',
+	async source => {
+		const { violations } = await mlRuleTest(rule, source, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations).toStrictEqual([]);
+	},
+);

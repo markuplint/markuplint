@@ -2,6 +2,7 @@ import { createRule } from '@markuplint/ml-core';
 
 import { findChildren } from '../table-row-column-alignment/find-children.js';
 import { Grid, getIndexes } from '../table-row-column-alignment/grid.js';
+import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
 
 import meta from './meta.js';
 import { parseNonNegativeInteger } from '@markuplint/ml-spec';
@@ -17,6 +18,10 @@ import { parseNonNegativeInteger } from '@markuplint/ml-spec';
  *
  * Skips a table that `no-table-cell-overlap` already reports on — once two cells claim the same
  * slot, row widths derived from the grid model are no longer reliable.
+ *
+ * Skips a table whose width the markup does not tell, too: a cell whose `colspan` or `rowspan` is known only
+ * when it is rendered, is a prop that a component may take for itself, or may be set or overridden by a spread
+ * (`hasUnknownSpan`) makes the width of every row it reaches unknown.
  */
 export default createRule<boolean>({
 	meta,
@@ -28,6 +33,10 @@ export default createRule<boolean>({
 			const grid = new Grid(table);
 
 			if (grid.hasOverlapped()) {
+				continue;
+			}
+
+			if (grid.getAnchors().some(anchor => hasUnknownSpan(anchor.cell))) {
 				continue;
 			}
 

@@ -2,6 +2,8 @@ import type { Element } from '@markuplint/ml-core';
 
 import { createRule } from '@markuplint/ml-core';
 
+import { isAttrUnknown } from '../helpers.js';
+
 import meta from './meta.js';
 
 /**
@@ -12,10 +14,31 @@ import meta from './meta.js';
  * the same scoping root; two `dialog`/`popover` elements can each carry their
  * own `autofocus` target without conflict.
  *
+ * A `popover` attribute that the markup does not tell (a spread may set it, a component whose `as` attribute names
+ * the element may set it or take it for itself) leaves the scoping root not known: `'unknown'`.
+ *
  * @see https://html.spec.whatwg.org/multipage/interaction.html#the-autofocus-attribute
  */
-function getAutofocusScopingRoot(el: Element<boolean, null>): Element<boolean, null> | null {
-	return el.closest('dialog, [popover]');
+function getAutofocusScopingRoot(el: Element<boolean, null>): Element<boolean, null> | null | 'unknown' {
+	// The walk of `closest`: the element itself, then its ancestors in its tree
+	let current: Element<boolean, null> | null = el;
+	while (current?.is(current.ELEMENT_NODE)) {
+		const state = current.matchState('dialog, [popover]');
+		if (state === 'unknown') {
+			return 'unknown';
+		}
+		if (state === 'matched') {
+			const popover = current.getAttrNode('popover');
+			// A popover that the markup does not tell (`isAttrUnknown`: a value known only when it is rendered, a prop
+			// that the component may take for itself, one that a spread may override) may make it a popover
+			if (current.localName !== 'dialog' && popover && isAttrUnknown(popover)) {
+				return 'unknown';
+			}
+			return current;
+		}
+		current = current.treeParentElement;
+	}
+	return null;
 }
 
 export default createRule<boolean, null>({
@@ -27,7 +50,9 @@ export default createRule<boolean, null>({
 		const autofocusElements: Element<boolean, null>[] = [];
 
 		await document.walkOn('Element', el => {
-			if (el.hasAttr('autofocus')) {
+			const autofocus = el.getAttrNode('autofocus');
+			// An autofocus that the markup does not tell is not known to be there
+			if (autofocus && el.hasAttr('autofocus') && !isAttrUnknown(autofocus)) {
 				autofocusElements.push(el);
 			}
 		});
@@ -36,6 +61,10 @@ export default createRule<boolean, null>({
 
 		for (const el of autofocusElements) {
 			const scopingRoot = getAutofocusScopingRoot(el);
+			// Which autofocus it conflicts with is not known
+			if (scopingRoot === 'unknown') {
+				continue;
+			}
 
 			if (seenScopingRoots.has(scopingRoot)) {
 				report({

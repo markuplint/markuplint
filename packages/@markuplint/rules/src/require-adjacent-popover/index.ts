@@ -1,7 +1,7 @@
 import { createRule, isPretenderDeclaredElement } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION, mayBeFocusable } from '@markuplint/ml-spec';
 
-import { getElementByIdInTree } from '../helpers.js';
+import { getElementByIdInTree, isAttrUnknown } from '../helpers.js';
 
 import meta from './meta.js';
 import { hasText } from '@markuplint/shared';
@@ -28,10 +28,26 @@ export default createRule({
 		Triggers: for (const trigger of triggers) {
 			let targetId: string | null = null;
 
+			// A prop that the component may take for itself, or a value that a spread after it may override, does not
+			// tell which element is the target (`isAttrUnknown`)
+			const isUnknown = (name: string) => {
+				const attr = trigger.getAttrNode(name);
+				return attr != null && isAttrUnknown(attr);
+			};
+			if (isUnknown('popovertarget')) {
+				continue;
+			}
 			const popovertarget = trigger.getAttrValue('popovertarget');
 			if (popovertarget) {
 				targetId = popovertarget;
 			} else {
+				// A `popovertarget` that code may set would name the target in place of `commandfor`
+				if (popovertarget == null && trigger.attributeMayBeSetByCode('popovertarget')) {
+					continue;
+				}
+				if (isUnknown('command') || isUnknown('commandfor')) {
+					continue;
+				}
 				const command = trigger.getAttrValue('command');
 				if (command && POPOVER_COMMANDS.has(command.toLowerCase())) {
 					targetId = trigger.getAttrValue('commandfor');
@@ -48,6 +64,12 @@ export default createRule({
 				continue;
 			}
 			if (!target.hasAttr('popover')) {
+				continue;
+			}
+			// A target whose id or `popover` is not known may not be the popover that the trigger names
+			const targetIdAttr = target.getAttrNode('id');
+			const popoverAttr = target.getAttrNode('popover');
+			if ((targetIdAttr && isAttrUnknown(targetIdAttr)) || (popoverAttr && isAttrUnknown(popoverAttr))) {
 				continue;
 			}
 

@@ -900,7 +900,7 @@ test.each([
 	},
 );
 
-test('[valid-speculation-rules-060] a component that its `as` attribute names the element is checked as that element', async () => {
+test('[valid-speculation-rules-060] a component whose `as` attribute names the element is checked as that element', async () => {
 	const { violations } = await mlRuleTest(rule, '<x-script as="script" type="speculationrules">{</x-script>');
 	expect(violations).toStrictEqual([
 		{
@@ -909,6 +909,142 @@ test('[valid-speculation-rules-060] a component that its `as` attribute names th
 			col: 1,
 			message: 'Speculation rules must be valid JSON',
 			raw: '<x-script as="script" type="speculationrules">',
+		},
+	]);
+});
+
+test('[valid-speculation-rules-061] a component of a framework whose `as` attribute names the element is not judged by the props it may take for itself', async () => {
+	const { violations } = await mlRuleTest(rule, '<Script as="script" type="speculationrules">not json</Script>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[valid-speculation-rules-062] a component that a pretender with `inheritAttrs` makes the element is judged, with no `as` written', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-script type="speculationrules">{</x-script>', {
+		pretenders: [{ selector: 'x-script', as: { element: 'script', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Speculation rules must be valid JSON',
+			raw: '<x-script type="speculationrules">',
+		},
+	]);
+});
+
+test('[valid-speculation-rules-063] content that is an expression is not known, and is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<script type="speculationrules">{JSON.stringify(data)}</script>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[valid-speculation-rules-064] content that is written as JSX text is judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<script type="speculationrules">not json</script>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Speculation rules must be valid JSON',
+			raw: '<script type="speculationrules">',
+		},
+	]);
+});
+
+test('[valid-speculation-rules-065] the value of a string literal is the text that is judged', async () => {
+	const { violations } = await mlRuleTest(rule, `<script type="speculationrules">{'{"a":'}</script>`, {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Speculation rules must be valid JSON',
+			raw: '<script type="speculationrules">',
+		},
+	]);
+});
+
+test('[valid-speculation-rules-066] the value of a string literal that is valid is not reported', async () => {
+	const { violations } = await mlRuleTest(rule, `<script type="speculationrules">{'{"prefetch":[]}'}</script>`, {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[valid-speculation-rules-067] the content of a component whose pretender declares what it renders around the children is not known', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-script type="speculationrules"></x-script>', {
+		pretenders: [
+			{
+				selector: 'x-script',
+				as: { element: 'script', inheritAttrs: true, contents: [{ dynamic: true }, { slot: true }] },
+			},
+		],
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[valid-speculation-rules-068] the content of a component that a pretender makes a script is read as the JSX it is', async () => {
+	const { violations } = await mlRuleTest(rule, `<MyScript type="speculationrules">{'{"prefetch":[]}'}</MyScript>`, {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [{ selector: 'MyScript', as: { element: 'script', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[valid-speculation-rules-069] the content of a component that a pretender makes a script is judged', async () => {
+	const { violations } = await mlRuleTest(rule, `<MyScript type="speculationrules">{'not json'}</MyScript>`, {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [{ selector: 'MyScript', as: { element: 'script', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Speculation rules must be valid JSON',
+			raw: '<MyScript type="speculationrules">',
+		},
+	]);
+});
+
+test.each([
+	`<template><MyScript type="speculationrules">{"prefetch":[]}</MyScript></template>`,
+	'<template><MyScript type="speculationrules">{{ map }}</MyScript></template>',
+])(
+	'[valid-speculation-rules-070] the text of a Vue component that a pretender makes a script is read, and a mustache is not known (%s)',
+	async source => {
+		const { violations } = await mlRuleTest(rule, source, {
+			parser: { '.*': '@markuplint/vue-parser' },
+			pretenders: [{ selector: 'MyScript', as: { element: 'script', inheritAttrs: true } }],
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test('[valid-speculation-rules-071] the text of a Vue component that a pretender makes a script is judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<template><MyScript type="speculationrules">not json</MyScript></template>',
+		{
+			parser: { '.*': '@markuplint/vue-parser' },
+			pretenders: [{ selector: 'MyScript', as: { element: 'script', inheritAttrs: true } }],
+		},
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 11,
+			message: 'Speculation rules must be valid JSON',
+			raw: '<MyScript type="speculationrules">',
 		},
 	]);
 });

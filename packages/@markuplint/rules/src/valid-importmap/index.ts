@@ -1,7 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
 import meta from './meta.js';
-import { isPretenderNotNamedByAttr } from '../helpers.js';
+import { getRawTextContent, isAttrUnknown, isPretenderAttrsUnknown } from '../helpers.js';
 
 /**
  * Per HTML LS § Parse an import map string, only `imports`, `scopes`, and
@@ -55,10 +55,11 @@ export default createRule<boolean, null>({
 		await document.walkOn('Element', el => {
 			if (el.localName !== 'script') return;
 			if (el.getAttrValue('type')?.toLowerCase() !== 'importmap') return;
-			if (isPretenderNotNamedByAttr(el)) return;
-			if (!el.closeTag) return;
-
-			const rawContent = sourceCode.slice(el.endOffset, el.closeTag.startOffset);
+			if (isPretenderAttrsUnknown(el)) return;
+			const typeAttr = el.getAttrNode('type');
+			if (typeAttr && isAttrUnknown(typeAttr)) return;
+			const rawContent = getRawTextContent(el, sourceCode);
+			if (rawContent === null) return;
 			// The white space of JSON is tab, line feed, carriage return and space
 			const isEmpty = !/[^\t\n\r ]/.test(rawContent);
 

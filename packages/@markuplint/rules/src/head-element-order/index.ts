@@ -1,4 +1,9 @@
+import type { Element } from '@markuplint/ml-core';
+
 import { createRule } from '@markuplint/ml-core';
+import { selectorAttrNames } from '@markuplint/ml-spec';
+
+import { isAttrUnknown } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -63,6 +68,15 @@ export default createRule<Value>({
 		const value: Value = head.rule.value ?? DEFAULT_VALUE;
 		const entries = normalizeEntries(value);
 
+		// A child whose place is not known is not compared with the others, and the order of the others is judged.
+		// The fix rewrites the whole content, so it is not given when there is such a child: it would put that
+		// child somewhere that the markup does not tell.
+		const known = children.filter(el => !isPlaceUnknown(el, entries));
+		if (known.length <= 1) {
+			return;
+		}
+		const fixable = known.length === children.length;
+
 		// Use entries.length as the unmatched group index instead of Infinity
 		// to avoid potential Infinity arithmetic issues (e.g. Infinity - Infinity = NaN).
 		const unmatchedGroupIndex = entries.length;
@@ -71,7 +85,7 @@ export default createRule<Value>({
 		// raw text elements (script, style) have empty childNodes in the AST.
 		const docString = document.toString();
 
-		const blocks: ElementInfo[] = children.map((el, sourceIndex) => {
+		const blocks: ElementInfo[] = known.map((el, sourceIndex) => {
 			let groupIndex = unmatchedGroupIndex;
 			for (const [i, entry_] of entries.entries()) {
 				if (el.matches(entry_.selector)) {
@@ -121,7 +135,7 @@ export default createRule<Value>({
 		let firstViolation = true;
 		for (let i = 0; i < blocks.length; i++) {
 			if (blocks[i]!.sourceIndex !== sorted[i]!.sourceIndex) {
-				const currentEl = children[i]!;
+				const currentEl = known[i]!;
 				const expectedInfo = sorted[i]!;
 				const currentInfo = blocks[i]!;
 				report({
@@ -131,26 +145,63 @@ export default createRule<Value>({
 						t('the "{0*}" {1}', expectedInfo.localName, 'element'),
 						t('the "{0*}" {1}', currentInfo.localName, 'element'),
 					),
-					fix: firstViolation
-						? fixer => {
-								const headOpenEnd = head.startOffset + head.raw.length;
-								const lastChild = children.at(-1)!;
-								const headCloseStart = head.closeTag
-									? head.closeTag.startOffset
-									: getElementEndOffset(lastChild);
+					fix:
+						firstViolation && fixable
+							? fixer => {
+									const headOpenEnd = head.startOffset + head.raw.length;
+									const lastChild = children.at(-1)!;
+									const headCloseStart = head.closeTag
+										? head.closeTag.startOffset
+										: getElementEndOffset(lastChild);
 
-								const originalContent = docString.slice(headOpenEnd, headCloseStart);
-								const newContent = buildFixedContent(originalContent, headOpenEnd, blocks, sorted);
+									const originalContent = docString.slice(headOpenEnd, headCloseStart);
+									const newContent = buildFixedContent(originalContent, headOpenEnd, blocks, sorted);
 
-								return fixer.replaceRange([headOpenEnd, headCloseStart], newContent);
-							}
-						: undefined,
+									return fixer.replaceRange([headOpenEnd, headCloseStart], newContent);
+								}
+							: undefined,
 				});
 				firstViolation = false;
 			}
 		}
 	},
 });
+
+/**
+ * Whether the markup does not tell where a child of `head` goes: an entry before the one it matches may match it,
+ * as the selector reads an attribute that code may set (`MLElement#matchState`); the entry it matches reads an
+ * attribute that a component whose `as` attribute names the element may take for itself (`MLAttr#mayBeConsumed`);
+ * or the attribute that orders the entry alphabetically is not known (`isAttrUnknown`) or is not written but code
+ * may set it (`MLElement#attributeMayBeSetByCode`).
+ *
+ * @param el - A child of `head`
+ * @param entries - The entries of the configuration
+ * @returns `true` if the place of the child is not known
+ */
+function isPlaceUnknown(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<Value>,
+	entries: readonly NormalizedEntry[],
+): boolean {
+	for (const entry of entries) {
+		const state = el.matchState(entry.selector);
+		if (state === 'unknown') {
+			return true;
+		}
+		if (state === 'unmatched') {
+			continue;
+		}
+		if (selectorAttrNames(entry.selector).some(name => el.getAttrNode(name)?.mayBeConsumed)) {
+			return true;
+		}
+		if (entry.order === 'alphabetical' && entry.attr) {
+			const attr = el.getAttrNode(entry.attr);
+			return attr ? isAttrUnknown(attr) : el.attributeMayBeSetByCode(entry.attr);
+		}
+		return false;
+	}
+	return false;
+}
 
 function getElementEndOffset(el: {
 	readonly startOffset: number;

@@ -345,3 +345,39 @@ test('[require-dialog-autofocus-026] an autofocus that is known only when it is 
 		},
 	]);
 });
+
+test('[require-dialog-autofocus-027] command and commandfor props that a component whose `as` attribute names the trigger may take for itself are not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><B as="button" command="show-modal" commandFor="d" /><dialog id="d"><p>a</p></dialog></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-dialog-autofocus-028] command and commandfor that a spread after them may override are not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><button command="show-modal" commandFor="d" {...props} /><dialog id="d"><p>a</p></dialog></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-dialog-autofocus-029] an autofocus attribute that a spread may set is not read as absent', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><button command="show-modal" commandFor="d" /><dialog {...props} id="d"><p>a</p></dialog></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-dialog-autofocus-030] an autofocus attribute that a component whose `as` attribute names the dialog may set is not read as absent', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><button command="show-modal" commandFor="d" /><D as="dialog" id="d"><p>a</p></D></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});

@@ -220,7 +220,7 @@ test('[label-no-multiple-controls-019] a label of a host whose shadow root forwa
 	]);
 });
 
-test('[label-no-multiple-controls-020] a component that its `as` attribute names the element is checked as that element', async () => {
+test('[label-no-multiple-controls-020] a component whose `as` attribute names the element is checked as that element', async () => {
 	const { violations } = await mlRuleTest(rule, '<x-label as="label"><input><input></x-label>');
 	expect(violations).toStrictEqual([
 		{
@@ -230,6 +230,58 @@ test('[label-no-multiple-controls-020] a component that its `as` attribute names
 			message:
 				'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)',
 			raw: '<input>',
+		},
+	]);
+});
+
+test('[label-no-multiple-controls-021] a component of a framework whose `as` attribute names the element is not judged by the props it may take for itself', async () => {
+	const { violations } = await mlRuleTest(rule, '<><input id="x" /><Label as="label" for="x"><input /></Label></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[label-no-multiple-controls-022] a component that a pretender with `inheritAttrs` makes the element is judged, with no `as` written', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-label><input><input></x-label>', {
+		pretenders: [{ selector: 'x-label', as: { element: 'label', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 17,
+			message:
+				'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)',
+			raw: '<input>',
+		},
+	]);
+});
+
+test('[label-no-multiple-controls-023] an attribute that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<><input id="x" /><label for="x" {...props}><input /></label></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[label-no-multiple-controls-024] a control that the pretender declares in the contents of the label is one of its controls', async () => {
+	const { violations } = await mlRuleTest(rule, '<Field><select /></Field>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{
+				selector: 'Field',
+				as: { element: 'label', inheritAttrs: true, contents: [{ element: 'input' }, { slot: true }] },
+			},
+		],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 8,
+			message:
+				'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)',
+			raw: '<select />',
 		},
 	]);
 });

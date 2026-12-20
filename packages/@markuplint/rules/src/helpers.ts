@@ -116,27 +116,86 @@ export function isUnknownOutput<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
- * Whether the element stands for an element that a pretender of the configuration names, without an `as` attribute
- * written at the usage site. What such a component renders around its usage is not known from the markup: its
- * attributes and its descendants are those of the usage, so a rule that reads them as those of the element it
- * stands for does not judge it. A component that its `as` attribute pins is written as that element, and is judged
- * as one. When the `as` attribute itself names the element (`PretenderContextPretender#elementFromAttr`), it makes
- * the element and is not one of its attributes, so `hasAttr('as')` does not find it there.
+ * The text of a raw-text element (`script`, `style`) as it is rendered, or `null` when the markup does not tell it.
+ * The parser drops the content of a raw-text element: it is the source between the tags, or the text that the
+ * language renders when it writes it otherwise (`MLElement#renderedRawText`: JSX renders its children, and gives
+ * `null` for code whose value is not known). What a pretender declares that the component renders around the
+ * children it is given (`PretenderContextPretender#slotContent`) has no text that is known. An element without a close
+ * tag has no content in the source.
+ *
+ * A component that a pretender makes a raw-text element is not one to the parser: its children are the nodes of
+ * the language, not the source between the tags. Its text is theirs when every child is text; an element or an
+ * expression (a Vue mustache) is code whose text is not known.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - A raw-text element
+ * @param sourceCode - The source of the document
+ * @returns The text, or `null` when it is not known
+ */
+export function getRawTextContent<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+	sourceCode: string,
+): string | null {
+	if (el.pretenderContext?.type === 'pretender' && el.pretenderContext.slotContent) {
+		return null;
+	}
+	const renderedRawText = el.renderedRawText;
+	if (renderedRawText !== undefined) {
+		return renderedRawText;
+	}
+	if (el.pretenderContext?.type === 'pretender') {
+		return [...el.childNodes].every(node => node.is(node.TEXT_NODE)) ? el.textContent : null;
+	}
+	return el.closeTag ? sourceCode.slice(el.endOffset, el.closeTag.startOffset) : null;
+}
+
+/**
+ * Whether the element stands for an element that a pretender of the configuration gives, and the pretender does not
+ * say that the component passes on the attributes written at the usage site (`PretenderContextPretender#inheritAttrs`).
+ * Such an element has only what the pretender gives (`attrs`), and a configuration that leaves `inheritAttrs` out does
+ * not say that the component passes nothing on: a rule would read an attribute that the component may pass on as
+ * absent, so a rule that reads the attributes does not judge it. Whether the element is named by the pretender
+ * (`element`) or by an attribute written at the usage site (`elementFromAttr`, an `as` attribute) does not change
+ * what is known of its attributes.
+ *
+ * A component that its `as` attribute names with no pretender given for it is not one: its props are the attributes
+ * of the element, and what of them is not known is told by `MLAttr#mayBeConsumed` and
+ * `MLElement#attributeMayBeSetByCode`. The content of a pretended component is the children given at the usage site,
+ * or what the pretender declares around them (`PretenderContextPretender#slotContent`, `getDeclaredContent`).
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param el - The element
- * @returns `true` if a pretender names the element that it stands for
+ * @returns `true` if the element is a pretended component that is not said to pass on the attributes of the usage
  */
-export function isPretenderNotNamedByAttr<T extends RuleConfigValue, O extends PlainData>(
+export function isPretenderAttrsUnknown<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 ): boolean {
-	return (
-		el.pretenderContext?.type === 'pretender' &&
-		el.pretenderContext.elementFromAttr === undefined &&
-		!el.hasAttr('as')
-	);
+	return el.pretenderContext?.type === 'pretender' && el.pretenderContext.inheritAttrs !== true;
+}
+
+/**
+ * Whether the markup does not tell what the element has for an attribute that is written: its value is known only
+ * when it is rendered (`MLAttr#isDynamicValue`), the component that a bare `as` attribute makes stand for the element
+ * may take it for itself (`MLAttr#mayBeConsumed`), or a spread attribute after it may override it
+ * (`MLElement#attributeMayBeSetByCode`). A rule that judges the value or the presence of the attribute does not judge
+ * such an attribute, and does not report what would be wrong only if it were not there or had another value.
+ *
+ * An attribute that is not written is asked of its element: `attributeMayBeSetByCode` says whether code may set it.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param attr - An attribute that is written on the element
+ * @returns `true` if what the element has for the attribute is not known
+ */
+export function isAttrUnknown<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	attr: Attr<T, O>,
+): boolean {
+	return attr.isDynamicValue || attr.mayBeConsumed || attr.ownerElement.attributeMayBeSetByCode(attr.name);
 }
 
 /**
@@ -444,9 +503,11 @@ export function isAriaAttr<T extends RuleConfigValue, O extends PlainData>(
  * `getComputedRole`) reads: the first in the HTML syntax and in Vue, the last in JSX and MDX
  * (`MLDocument#duplicateAttrPrecedence` of `@markuplint/ml-core`).
  *
- * The spread is read from `el.attributes`, as the role is by `getAttrNode`, so that both follow a
- * pretender: `MLElement#hasSpreadAttr` reads the attributes that are written on the element itself and
- * does not, which is why it is not used here.
+ * The spread is read by `MLElement#attributeMayBeSetByCode`, which reads `el.attributes` as the role is read by
+ * `getAttrNode`, so that both follow a pretender: `MLElement#hasSpreadAttr` reads the attributes that are
+ * written on the element itself and does not, which is why it is not used here. The same method says that the
+ * element that a component's bare `as` attribute names may have a role that is not written, and a written role of
+ * it is a prop that the component may take for itself (`MLAttr#mayBeConsumed`): neither is known.
  *
  * @param el - The element
  * @returns `true` if the role of the element is not known
@@ -456,16 +517,9 @@ export function isRoleUnknown<T extends RuleConfigValue, O extends PlainData>(
 	el: Element<T, O>,
 ): boolean {
 	const roleAttr = el.getAttrNode('role');
-	if (roleAttr?.isDynamicValue === true) {
-		return true;
-	}
-	const attrs = el.attributes;
-	const roleIndex = roleAttr ? attrs.indexOf(roleAttr) : -1;
-	if (
-		attrs.some(
-			(attr, index) => attr.isSpread === true && (index > roleIndex || attr.spreadOverridesWritten === true),
-		)
-	) {
+	// The spread that may override a written role, or set one that is not written, is read by
+	// `MLElement#attributeMayBeSetByCode`; a role that the component may take for itself is not known either
+	if (roleAttr ? isAttrUnknown(roleAttr) : el.attributeMayBeSetByCode('role')) {
 		return true;
 	}
 	// The implicit role of an element is decided by conditions on its attributes (`input[type=checkbox]`)

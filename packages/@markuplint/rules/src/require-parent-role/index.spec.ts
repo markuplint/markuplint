@@ -588,3 +588,17 @@ test('[require-parent-role-042] an explicit menuitem role needs a menu or menuba
 		},
 	]);
 });
+
+test('[require-parent-role-043] a role prop that a component whose `as` attribute names the element may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<div><A as="div" role="listitem" /></div>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-parent-role-044] an ancestor whose role prop a component that its `as` attribute names may take for itself may be the required parent', async () => {
+	const { violations } = await mlRuleTest(rule, '<div><B as="div" role="none"><div role="tab" /></B></div>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

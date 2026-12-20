@@ -35,3 +35,17 @@ test('[no-abstract-role-003] of two `role` attributes, the one that the element 
 		},
 	]);
 });
+
+test('[no-abstract-role-004] a role that a component whose `as` attribute names the element may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<A as="div" role="widget" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-abstract-role-005] a role that a spread may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<div role="widget" {...props} />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

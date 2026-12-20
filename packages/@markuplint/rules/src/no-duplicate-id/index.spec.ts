@@ -353,3 +353,21 @@ describe('of two `id` attributes of one element, the one that the element has', 
 		]);
 	});
 });
+
+describe('an id that the markup does not tell', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+
+	test('[no-duplicate-id-030] an id that a component whose `as` attribute names the element may take for itself is not judged', async () => {
+		expect(
+			(await mlRuleTest(rule, '<><A as="div" id="x" /><B as="div" id="x" /></>', jsx)).violations,
+		).toStrictEqual([]);
+	});
+
+	test.each(['<><div id="x" /><div id="x" {...p} /></>', '<><div id="x" {...p} /><div id="x" /></>'])(
+		'[no-duplicate-id-031] an id that a spread after it may override is not judged (%s)',
+		async source => {
+			const { violations } = await mlRuleTest(rule, source, jsx);
+			expect(violations).toStrictEqual([]);
+		},
+	);
+});

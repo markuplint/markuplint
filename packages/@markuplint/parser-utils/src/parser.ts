@@ -1008,6 +1008,14 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		if (children.length === 0) {
 			return [];
 		}
+		// Every element is asked, not only a raw-text one: a component that a pretender makes a raw-text element
+		// (`<MyScript>` as a `script`) renders its children as the language renders them
+		if (parentNode?.type === 'starttag') {
+			const renderedRawText = this.renderRawText(children);
+			if (renderedRawText !== undefined) {
+				this.updateElement(parentNode, { renderedRawText });
+			}
+		}
 		if (parentNode && this.#isRawTextElement(parentNode)) {
 			return [];
 		}
@@ -1017,6 +1025,20 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		this.appendChild(parentNode, ...traversed.childNodes);
 
 		return traversed.siblings;
+	}
+
+	/**
+	 * The text that the children of an element render when it is a raw-text element (`MLASTElement#renderedRawText`).
+	 * It is asked of every element with children, as a component may stand for a raw-text element. The base parser
+	 * says nothing: the content is the source between the tags. A language that renders its children otherwise
+	 * (JSX) gives the text, or `null` for code whose value the markup does not tell.
+	 *
+	 * @param children - The language-specific child nodes of the element
+	 * @returns The text, `null` when it is not known, or `undefined` when it is the source between the tags
+	 */
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
+	renderRawText(children: readonly Node[]): string | null | undefined {
+		return undefined;
 	}
 
 	/**
@@ -1442,9 +1464,15 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * @param el - The element or close tag AST node to update
 	 * @param props - The properties to overwrite on the element
 	 */
-	updateElement(el: MLASTElement, props: Partial<Pick<MLASTElement, 'nodeName' | 'elementType'>>): void;
+	updateElement(
+		el: MLASTElement,
+		props: Partial<Pick<MLASTElement, 'nodeName' | 'elementType' | 'renderedRawText'>>,
+	): void;
 	updateElement(el: MLASTElementCloseTag, props: Partial<Pick<MLASTElementCloseTag, 'nodeName'>>): void;
-	updateElement(el: MLASTTag, props: Partial<Pick<MLASTElement, 'nodeName' | 'elementType'>>): void {
+	updateElement(
+		el: MLASTTag,
+		props: Partial<Pick<MLASTElement, 'nodeName' | 'elementType' | 'renderedRawText'>>,
+	): void {
 		Object.assign(el, props);
 	}
 

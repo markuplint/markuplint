@@ -10,6 +10,8 @@ import {
 	getAriaOwnedElements as _getAriaOwnedElements,
 	getAriaOwner as _getAriaOwner,
 	getAriaOwnsTarget,
+	getFirstAriaOwnsReferrer,
+	getFirstKnownAriaOwnsReferrer,
 	getOwnedChildElements as _getOwnedChildElements,
 	getOwningParentElement as _getOwningParentElement,
 	isCircularAriaOwnsReference,
@@ -281,5 +283,57 @@ describe('getOwningParentElement', () => {
 	test('the parent element of an element that is not owned', () => {
 		const el = _('<p><span id="y"></span></p>', '#y');
 		expect(getOwningParentElement(el)).toBe(el.parentElement);
+	});
+});
+
+// A value that only code knows is written in JSX: a spread attribute after `id` or `aria-owns` may override it
+async function jsx(html: string, selector: string) {
+	return elementOf(html, selector, { parser: (await import('@markuplint/jsx-parser')).parser });
+}
+
+describe('getFirstKnownAriaOwnsReferrer', () => {
+	test('the first aria-owns in tree order that lists the ID', () => {
+		const el = _('<div id="a" aria-owns="t"></div><div id="b" aria-owns="t"></div><div id="t"></div>', '#t');
+		expect(getFirstKnownAriaOwnsReferrer(el)).toBe(byId(el, 'a'));
+	});
+
+	test('an aria-owns that the markup does not tell is passed over', async () => {
+		const el = await jsx(
+			'<div><div id="a" aria-owns="t" {...p}></div><div id="b" aria-owns="t"></div><div id="t"></div></div>',
+			'#t',
+		);
+		expect([getFirstAriaOwnsReferrer(el), getFirstKnownAriaOwnsReferrer(el)]).toStrictEqual([
+			byId(el, 'a'),
+			byId(el, 'b'),
+		]);
+	});
+
+	test('an element whose id the markup does not tell has no known referrer', async () => {
+		// A selector does not decide `#t` of an element whose `id` a spread may override
+		const el = await jsx('<div><div id="a" aria-owns="t"></div><span id="t" {...p}></span></div>', 'span');
+		expect(getFirstKnownAriaOwnsReferrer(el)).toBeNull();
+	});
+});
+
+describe('isCircularAriaOwnsReference and the references that the markup does not tell', () => {
+	test('a reference to an element whose id is not known is not decided to be circular', async () => {
+		const el = await jsx('<div id="p" {...x}><div id="c" aria-owns="p"></div></div>', '#c');
+		expect(isCircularAriaOwnsReference(el, byId(el, 'p'))).toBe(false);
+	});
+
+	test('no cycle is decided through an element that an aria-owns that is not known may own', async () => {
+		const el = await jsx(
+			'<div><div id="b"><div id="a" aria-owns="b"></div></div><div id="x" aria-owns="z" {...p}></div></div>',
+			'#a',
+		);
+		expect(isCircularAriaOwnsReference(el, byId(el, 'b'))).toBe(false);
+	});
+
+	test('the same cycle is circular when every reference is known', async () => {
+		const el = await jsx(
+			'<div><div id="b"><div id="a" aria-owns="b"></div></div><div id="x" aria-owns="z"></div></div>',
+			'#a',
+		);
+		expect(isCircularAriaOwnsReference(el, byId(el, 'b'))).toBe(true);
 	});
 });

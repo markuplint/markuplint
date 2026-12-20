@@ -349,3 +349,61 @@ test('[placeholder-label-option-019] an empty option inside selectedcontent is n
 	);
 	expect(violations).toStrictEqual([needPlaceholder('<select required>')]);
 });
+
+test('[placeholder-label-option-020] a multiple attribute that a spread may set is not read as absent', async () => {
+	const { violations } = await mlRuleTest(rule, '<select {...props} required><option>a</option></select>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[placeholder-label-option-021] a select whose `as` component may set its multiple attribute is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<S as="select" required><option>a</option></S>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[placeholder-label-option-022] a value prop that a component whose `as` attribute names the option may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<select required><O as="option" value="a"></O></select>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[placeholder-label-option-023] an option value that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<select required><option value="a" {...props}></option></select>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[placeholder-label-option-024] an option value that a spread may set is not read as absent', async () => {
+	const { violations } = await mlRuleTest(rule, '<select required><option {...props}>a</option></select>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[placeholder-label-option-025] a required that a spread may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<select required {...p}><option value="a">A</option></select>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[placeholder-label-option-026] a size that a spread may set is not read as absent', async () => {
+	const { violations } = await mlRuleTest(rule, '<select {...p} required><option value="a">A</option></select>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[placeholder-label-option-027] a size that a spread may override is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<select required size="1" {...p}><option value="a">A</option></select>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});

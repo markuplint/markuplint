@@ -104,3 +104,24 @@ test('[no-aria-hidden-on-hidden-until-found-010] both keywords are compared ASCI
 		},
 	]);
 });
+
+test('[no-aria-hidden-on-hidden-until-found-011] a prop that a component whose `as` attribute names the element may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<A as="div" aria-hidden="true" hidden="until-found" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-aria-hidden-on-hidden-until-found-012] an aria-hidden that a spread may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<div aria-hidden="true" {...props} hidden="until-found" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-aria-hidden-on-hidden-until-found-013] a hidden that a spread may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<div hidden="until-found" {...props} aria-hidden="true" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

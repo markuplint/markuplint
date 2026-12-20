@@ -738,3 +738,48 @@ test('[consistent-table-row-length-028] a colspan with a plus sign spans as many
 			.violations,
 	).toStrictEqual([]);
 });
+
+test('[consistent-table-row-length-029] a colspan that a component whose `as` attribute names the element may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><tbody><tr><td /><td /></tr><tr><td /><C as="td" colSpan={3} /></tr></tbody></table>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[consistent-table-row-length-030] a colspan that a spread may override is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><tbody><tr><td /><td /></tr><tr><td /><td colSpan={3} {...props} /></tr></tbody></table>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[consistent-table-row-length-031] a colspan that is not written on the element a component stands for by its `as` attribute is not read as absent', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><tbody><tr><td /><td /><td /></tr><tr><td /><C as="td" /></tr></tbody></table>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[consistent-table-row-length-032] a colspan that a spread may set is not read as absent', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><tbody><tr><td /><td /><td /></tr><tr><td /><td {...props} /></tr></tbody></table>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[consistent-table-row-length-033] a colspan that is known only when it is rendered is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><tbody><tr><td /><td /></tr><tr><td colSpan={span} /></tr></tbody></table>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});

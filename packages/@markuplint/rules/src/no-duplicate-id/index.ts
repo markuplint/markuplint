@@ -2,7 +2,7 @@ import type { Element } from '@markuplint/ml-core';
 
 import { createRule, isPretenderDeclaredElement, withPretenderDeclaredElements } from '@markuplint/ml-core';
 
-import { getDOMValue } from '../helpers.js';
+import { getDOMValue, isAttrUnknown } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -38,9 +38,10 @@ export default createRule({
 			const context = node.pretenderContext;
 			const origin = isPretenderDeclaredElement(node) && context?.type === 'origin' ? context.origin : null;
 			// The id that the element has: of two `id` attributes, the one that the language keeps (the first in the
-			// HTML syntax, the last in JSX); the other is no id of any element
+			// HTML syntax, the last in JSX); the other is no id of any element. An id that the markup does not tell
+			// (`isAttrUnknown`) is neither judged nor compared with
 			const idAttr = node.getAttrNode('id');
-			if (!idAttr || idAttr.isDynamicValue || idAttr.isDirective) {
+			if (!idAttr || isAttrUnknown(idAttr) || idAttr.isDirective) {
 				continue;
 			}
 			const id = getDOMValue(idAttr);

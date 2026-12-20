@@ -366,3 +366,43 @@ describe('Valid', () => {
 		expect(violations).toStrictEqual([]);
 	});
 });
+
+describe('a span that the markup does not tell', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+
+	test('[no-empty-table-track-016] a colspan that a component whose `as` attribute names the element may take for itself is not judged', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<table><tbody><tr><C as="td" colSpan="2">a</C></tr></tbody></table>',
+			jsx,
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-empty-table-track-017] a colspan that a spread after it may override is not judged', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<table><tbody><tr><td colSpan="2" {...p}>a</td></tr></tbody></table>',
+			jsx,
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-empty-table-track-018] a colspan that a spread may set is not read as absent', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<table><tbody><tr><td>a</td><td colSpan="2">b</td></tr><tr><td {...p}>c</td><td>d</td></tr></tbody></table>',
+			jsx,
+		);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-empty-table-track-019] a span of a col that a component whose `as` attribute names the element may take for itself is not judged', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<table><colgroup><C as="col" span="2" /></colgroup><tbody><tr><td>a</td></tr></tbody></table>',
+			jsx,
+		);
+		expect(violations).toStrictEqual([]);
+	});
+});

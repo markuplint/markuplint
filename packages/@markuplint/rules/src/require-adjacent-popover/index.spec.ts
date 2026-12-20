@@ -420,3 +420,75 @@ describe('an element that a pretender declares', () => {
 		]);
 	});
 });
+
+test('[require-adjacent-popover-024] a popovertarget prop that a component whose `as` attribute names the trigger may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><B as="button" popoverTarget="x" /><button>z</button><div id="x" popover="" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-adjacent-popover-025] a popovertarget that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><button popoverTarget="x" {...props} /><button>z</button><div id="x" popover="" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-adjacent-popover-026] command and commandfor props that a component whose `as` attribute names the trigger may take for itself are not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><B as="button" command="show-popover" commandFor="x" /><button>z</button><div id="x" popover="" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-adjacent-popover-027] command and commandfor that a spread after them may override are not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><button command="show-popover" commandFor="x" {...props} /><button>z</button><div id="x" popover="" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-adjacent-popover-028] a popovertarget that a spread may set is not read as absent', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><button {...props} command="show-popover" commandFor="x" /><button>z</button><div id="x" popover="" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-adjacent-popover-029] a popover prop that a component whose `as` attribute names the target may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><button popoverTarget="x" /><button>z</button><D as="div" id="x" popover="" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-adjacent-popover-030] the id of a target that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><button popoverTarget="x" /><button>z</button><div id="x" {...props} popover="" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-adjacent-popover-031] a popover attribute that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><button popoverTarget="x" /><button>z</button><div popover="" {...props} id="x" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});

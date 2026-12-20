@@ -24,6 +24,8 @@ The rule reports the following issues for inline import maps:
 - An `integrity` key is not a URL-like specifier
 - An `integrity` value is not a string
 
+In JSX, the body is the text that the element renders: JSX text, with its white space collapsed as JSX collapses it, and a string literal (`{'{"imports":{}}'}`, or a template literal without substitutions) are checked as that text. A body that is code whose value is not known until it is rendered (`{JSON.stringify(map)}`) is not judged.
+
 ❌ Examples of **incorrect** code for this rule
 
 ```html

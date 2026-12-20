@@ -1,7 +1,8 @@
 import { createRule } from '@markuplint/ml-core';
 
 import meta from './meta.js';
-import { isPretenderNotNamedByAttr } from '../helpers.js';
+import { isPretenderAttrsUnknown } from '../helpers.js';
+import { getDeclaredContent, isContentMutable } from '../permitted-contents/slot-content.js';
 
 /**
  * Detects a `<label>` that is not associated with any control: it has no
@@ -36,19 +37,21 @@ export default createRule({
 				return;
 			}
 
-			// If the label is a pretender, the descendants are unknown, so end the verification.
-			// However, if the `as` attribute is explicitly specified, the descendant relationship is clear,
-			// so verify it as a normal element.
-			if (isPretenderNotNamedByAttr(el)) {
+			if (isPretenderAttrsUnknown(el)) {
 				return;
 			}
 
 			// `for` already associates the label, so the branch walk is wasted there.
 			// `childElements` already includes elements of an `each` block. A conditional
 			// block is not flattened, so look through its branches only when
-			// `childElements` is empty. One branch that contains an element is enough:
-			// the branches that never render together stay out of `childElements`.
-			if (el.hasAttr('for')) {
+			// `children` is empty. One branch that contains an element is enough:
+			// the branches that never render together stay out of `children`.
+			if (el.hasAttr('for') || el.attributeMayBeSetByCode('for')) {
+				return;
+			}
+			// What the pretender declares that the component renders around the children (`contents`)
+			const declared = getDeclaredContent(el);
+			if (declared && (isContentMutable(el, 'pretended') || declared.some(node => node.is(node.ELEMENT_NODE)))) {
 				return;
 			}
 			const hasElementInSomeBranch =

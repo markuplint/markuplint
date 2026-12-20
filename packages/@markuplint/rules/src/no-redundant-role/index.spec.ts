@@ -152,3 +152,45 @@ test('[no-redundant-role-008] the implicit roles of the menu elements are redund
 		},
 	]);
 });
+
+test('[no-redundant-role-009] a role that a component whose `as` attribute names the element may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<A as="nav" role="navigation" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-redundant-role-010] a role that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<nav role="navigation" {...p} />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-redundant-role-011] an attribute that decides the implicit role and that a component may take for itself leaves the implicit role not known', async () => {
+	const { violations } = await mlRuleTest(rule, '<A as="a" href="x" role="link" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-redundant-role-012] an attribute that decides the implicit role and that a component whose `as` attribute names the element may set is not read as absent', async () => {
+	const { violations } = await mlRuleTest(rule, '<A as="input" role="textbox" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-redundant-role-013] an implicit role that a type known only when it is rendered decides is not known', async () => {
+	const { violations } = await mlRuleTest(rule, '<input type={t} role="textbox" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-redundant-role-014] an implicit role that a type a spread may set decides is not known', async () => {
+	const { violations } = await mlRuleTest(rule, '<input {...p} role="textbox" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

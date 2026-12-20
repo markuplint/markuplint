@@ -1,7 +1,8 @@
 import { createRule } from '@markuplint/ml-core';
 
 import meta from './meta.js';
-import { isPretenderNotNamedByAttr } from '../helpers.js';
+import { isPretenderAttrsUnknown } from '../helpers.js';
+import { getDeclaredContent } from '../permitted-contents/slot-content.js';
 
 /**
  * Forbid more than one `selected` option in a `<select>` that does not
@@ -18,13 +19,24 @@ export default createRule<boolean, null>({
 	async verify({ document, report, t }) {
 		await document.walkOn('Element', el => {
 			if (el.localName !== 'select') return;
-			// Pretender selects with no `as` pin: descendants are unknown until typed.
-			if (isPretenderNotNamedByAttr(el)) return;
-			if (el.hasAttr('multiple')) return;
+			if (isPretenderAttrsUnknown(el)) return;
+			if (el.hasAttr('multiple') || el.attributeMayBeSetByCode('multiple')) return;
 
-			const selected = [
-				...el.querySelectorAll(':scope > option[selected], :scope > optgroup > option[selected]'),
-			];
+			// What the pretender declares that the component renders around the children (`contents`) is content too
+			const declared = getDeclaredContent(el);
+			const selected = declared
+				? declared.flatMap(node =>
+						node.is(node.ELEMENT_NODE)
+							? node.localName === 'option'
+								? node.hasAttr('selected')
+									? [node]
+									: []
+								: node.localName === 'optgroup'
+									? [...node.querySelectorAll(':scope > option[selected]')]
+									: []
+							: [],
+					)
+				: [...el.querySelectorAll(':scope > option[selected], :scope > optgroup > option[selected]')];
 			if (selected.length <= 1) return;
 
 			for (const opt of selected.slice(1)) {

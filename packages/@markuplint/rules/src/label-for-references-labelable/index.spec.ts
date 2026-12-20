@@ -400,7 +400,7 @@ test('[label-for-references-labelable-031] a reference to a host whose reference
 	).toBe(1);
 });
 
-test('[label-for-references-labelable-032] a component that its `as` attribute names the element is checked as that element', async () => {
+test('[label-for-references-labelable-032] a component whose `as` attribute names the element is checked as that element', async () => {
 	const { violations } = await mlRuleTest(rule, '<div id="d"></div><x-label as="label" for="d">a</x-label>');
 	expect(violations).toStrictEqual([
 		{
@@ -411,4 +411,33 @@ test('[label-for-references-labelable-032] a component that its `as` attribute n
 			raw: 'd',
 		},
 	]);
+});
+
+test('[label-for-references-labelable-033] a component of a framework whose `as` attribute names the element is not judged by the props it may take for itself', async () => {
+	const { violations } = await mlRuleTest(rule, '<><div id="d" /><Label as="label" for="d">a</Label></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[label-for-references-labelable-034] a component that a pretender with `inheritAttrs` makes the element is judged, with no `as` written', async () => {
+	const { violations } = await mlRuleTest(rule, '<div id="d"></div><x-label for="d">a</x-label>', {
+		pretenders: [{ selector: 'x-label', as: { element: 'label', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 33,
+			message: 'The "for" attribute of the "label" element must reference a labelable element',
+			raw: 'd',
+		},
+	]);
+});
+
+test('[label-for-references-labelable-035] an attribute that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<><div id="d" /><label for="d" {...props}>a</label></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
 });

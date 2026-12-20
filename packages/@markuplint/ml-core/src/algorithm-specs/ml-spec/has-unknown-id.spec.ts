@@ -2,7 +2,13 @@ import { describe, test, expect } from 'vitest';
 
 import { asWholeDocument, elementOf } from '../element-of.js';
 
-import { hasElementOfUnknownId, isUnknownValueAttr, labelledbyMayReferToUnknownId } from '@markuplint/ml-spec';
+import {
+	hasElementOfUnknownId,
+	isUnknownValueAttr,
+	isWrittenAttrUnknown,
+	labelledbyMayReferToUnknownId,
+	mayAttrBeSetByCode,
+} from '@markuplint/ml-spec';
 
 async function jsx(html: string, selector?: string) {
 	return asWholeDocument(elementOf(html, selector, { parser: (await import('@markuplint/jsx-parser')).parser }));
@@ -115,5 +121,35 @@ describe('labelledbyMayReferToUnknownId', () => {
 		const template = div.deepQuerySelectorAll('template')[0]!;
 		expect(template.getRootNode()).toBe(template);
 		expect(labelledbyMayReferToUnknownId(template)).toBe(false);
+	});
+});
+
+describe('isWrittenAttrUnknown and mayAttrBeSetByCode', () => {
+	test('[has-unknown-id-019] an element of HTML tells every attribute', async () => {
+		const el = await jsx('<div id="a"></div>');
+		expect([
+			isWrittenAttrUnknown(el, 'id'),
+			mayAttrBeSetByCode(el, 'id'),
+			isWrittenAttrUnknown(el, 'title'),
+		]).toStrictEqual([false, false, false]);
+	});
+
+	test('[has-unknown-id-020] a value known only when it is rendered is not known', async () => {
+		const el = await jsx('<div id={a}></div>');
+		expect(isWrittenAttrUnknown(el, 'id')).toBe(true);
+	});
+
+	test('[has-unknown-id-021] a prop that the component may take for itself is not known', async () => {
+		const el = await jsx('<Text id="a" as="div" />');
+		expect(isWrittenAttrUnknown(el, 'id')).toBe(true);
+	});
+
+	test('[has-unknown-id-022] an attribute that code may set is not known where it is written, and may be set where it is not', async () => {
+		const el = await jsx('<div id="a" {...props}></div>');
+		expect([
+			isWrittenAttrUnknown(el, 'id'),
+			isWrittenAttrUnknown(el, 'title'),
+			mayAttrBeSetByCode(el, 'title'),
+		]).toStrictEqual([true, false, true]);
 	});
 });

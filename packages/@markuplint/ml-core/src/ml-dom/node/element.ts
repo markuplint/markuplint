@@ -406,6 +406,16 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	readonly renderedAway: boolean | undefined;
 
 	/**
+	 * The text that this raw-text element renders when its language writes it otherwise than as the source between
+	 * the tags, `null` when the content is code whose value the markup does not tell
+	 * (`<script type="importmap">{JSON.stringify(map)}</script>` in JSX), and `undefined` when it is the source
+	 * between the tags. See {@link MLASTElement.renderedRawText}.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 */
+	readonly renderedRawText: string | null | undefined;
+
+	/**
 	 * The slot of the parent component that the children of a `v-slot` template are passed to. See
 	 * {@link MLASTElement.slotTarget}. It tells the default slot, whose children the rules read in place of the
 	 * template, from a named or dynamic one, whose placement is not known.
@@ -451,6 +461,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 
 		this.blockBehavior = astNode.blockBehavior;
 		this.renderedAway = astNode.renderedAway;
+		this.renderedRawText = astNode.renderedRawText;
 		this.slotTarget = astNode.slotTarget;
 	}
 
@@ -1769,6 +1780,24 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 
 		const slots = typeof pretenderElement === 'string' ? undefined : pretenderElement.slots;
 
+		// A name written at the usage site is folded as the document folds a tag name that is written
+		// (`MLElement#localName`). Where the HTML parser names every element, no name is a component's: it is
+		// lower-cased and then restored for SVG, so `as="METER"` is `meter` and `as="foreignobject"` in an `<svg>` is
+		// `foreignObject`. A language whose tag names are not case-sensitive but that has components (Vue) creates the
+		// element through the DOM API: it keeps a component name as it is (`as="RouterLink"`), lower-cases the name of
+		// an HTML element (`createElement` does), and keeps a foreign name as it is written (`createElementNS` does
+		// not restore its case, so `as="clippath"` in an `<svg>` is `clippath`, as a written `<clippath>` is).
+		const document = this.ownerMLDocument;
+		if (elementFromAttr !== undefined && !document.tagNameCaseSensitive) {
+			const lowerCaseName = asciiLowerCase(nodeName);
+			const namespace = this.#getNamespaceInPlace(lowerCaseName, renderedParent);
+			if (document.attrNameRoute === 'html-parser') {
+				nodeName = adjustForeignTagName(lowerCaseName, namespace);
+			} else if (!document.isComponentName(nodeName) && namespace === HTML_NAMESPACE) {
+				nodeName = lowerCaseName;
+			}
+		}
+
 		// A component is given no name for the namespace, as `#resolveNamespace` does:
 		// `getChildNamespace` compares names in lowercase, so `Svg` would enter SVG.
 		const isComponent = this.ownerMLDocument.isComponentName(nodeName);
@@ -1813,6 +1842,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			...(slotContent ? { slotContent } : {}),
 			...(fromAsAttribute ? { fromAsAttribute: true as const } : {}),
 			...(elementFromAttr === undefined ? {} : { elementFromAttr }),
+			...(typeof pretenderElement !== 'string' && pretenderElement.inheritAttrs
+				? { inheritAttrs: true as const }
+				: {}),
 		};
 	}
 

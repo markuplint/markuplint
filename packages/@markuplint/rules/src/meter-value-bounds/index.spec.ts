@@ -196,7 +196,7 @@ test('[meter-value-bounds-018] U+00A0 before the number is not ASCII white space
 	expect(violations).toStrictEqual([]);
 });
 
-test('[meter-value-bounds-019] a component that its `as` attribute names the element is checked as that element', async () => {
+test('[meter-value-bounds-019] a component whose `as` attribute names the element is checked as that element', async () => {
 	const { violations } = await mlRuleTest(rule, '<x-meter as="meter" value="2" max="1"></x-meter>');
 	expect(violations).toStrictEqual([
 		{
@@ -208,4 +208,131 @@ test('[meter-value-bounds-019] a component that its `as` attribute names the ele
 			raw: '2',
 		},
 	]);
+});
+
+test('[meter-value-bounds-020] a component of a framework whose `as` attribute names the element is not judged by the props it may take for itself', async () => {
+	const { violations } = await mlRuleTest(rule, '<Meter as="meter" value="2" max="1" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[meter-value-bounds-021] a component that a pretender with `inheritAttrs` makes the element is judged, with no `as` written', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-meter value="2" max="1"></x-meter>', {
+		pretenders: [{ selector: 'x-meter', as: { element: 'meter', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 17,
+			message:
+				'The value of the "value" attribute must be less than or equal to the value of the "max" attribute',
+			raw: '2',
+		},
+	]);
+});
+
+test('[meter-value-bounds-022] a component that the `elementFromAttr` of a pretender names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(rule, '<Poly kind="meter" value="2" max="1" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [{ selector: 'Poly', as: { element: 'meter', elementFromAttr: 'kind', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 27,
+			message:
+				'The value of the "value" attribute must be less than or equal to the value of the "max" attribute',
+			raw: '2',
+		},
+	]);
+});
+
+test('[meter-value-bounds-023] a component that a pretender with `inheritAttrs` makes the element, with its `elementFromAttr` not written, is judged as the element that the pretender gives', async () => {
+	const { violations } = await mlRuleTest(rule, '<Poly value="2" max="1" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [{ selector: 'Poly', as: { element: 'meter', elementFromAttr: 'kind', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 14,
+			message:
+				'The value of the "value" attribute must be less than or equal to the value of the "max" attribute',
+			raw: '2',
+		},
+	]);
+});
+
+test('[meter-value-bounds-024] a component that the `elementFromAttr` of a pretender names the element, with the attributes not passed on, is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<Poly kind="meter" value="2" max="1" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{
+				selector: 'Poly',
+				as: {
+					element: 'meter',
+					elementFromAttr: 'kind',
+					attrs: [
+						{ name: 'value', value: '2' },
+						{ name: 'max', value: '1' },
+					],
+				},
+			},
+		],
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[meter-value-bounds-025] the element that an `as` attribute names is found without regard to case', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-meter as="METER" value="2" max="1"></x-meter>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 28,
+			message:
+				'The value of the "value" attribute must be less than or equal to the value of the "max" attribute',
+			raw: '2',
+		},
+	]);
+});
+
+test('[meter-value-bounds-026] a `max` attribute that a spread may set is not read as absent', async () => {
+	const { violations } = await mlRuleTest(rule, '<meter {...props} value="2" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[meter-value-bounds-027] a comparison of attributes that are written is made beside a spread', async () => {
+	const { violations } = await mlRuleTest(rule, '<meter {...props} value="0.5" low="0.8" high="0.2" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 36,
+			message: 'The value of the "low" attribute must be less than or equal to the value of the "high" attribute',
+			raw: '0.8',
+		},
+	]);
+});
+
+test('[meter-value-bounds-028] an attribute that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<meter value="2" max="1" {...props} />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[meter-value-bounds-029] a min that a spread may set is not read as the default', async () => {
+	const { violations } = await mlRuleTest(rule, '<meter {...p} value="0.5" low="-1" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
 });

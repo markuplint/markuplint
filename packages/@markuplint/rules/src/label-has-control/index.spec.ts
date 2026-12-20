@@ -100,7 +100,7 @@ describe('a control that a template block or a component renders', () => {
 		]);
 	});
 
-	test('[label-has-control-015] a component pretended as a label is not reported, as its control may be inside it', async () => {
+	test('[label-has-control-015] a component pretended as a label with no content declared is reported, as the children given are its whole content', async () => {
 		const { violations } = await mlRuleTest(rule, '<Component></Component>', {
 			parser: {
 				'.*': '@markuplint/jsx-parser',
@@ -115,11 +115,19 @@ describe('a control that a template block or a component renders', () => {
 				},
 			],
 		});
-		expect(violations).toStrictEqual([]);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 1,
+				message: 'The "label" element should associate with a control',
+				raw: '<Component>',
+			},
+		]);
 	});
 });
 
-test('[label-has-control-016] a component that its `as` attribute names the element is checked as that element', async () => {
+test('[label-has-control-016] a component whose `as` attribute names the element is checked as that element', async () => {
 	const { violations } = await mlRuleTest(rule, '<x-label as="label">a</x-label>');
 	expect(violations).toStrictEqual([
 		{
@@ -130,4 +138,39 @@ test('[label-has-control-016] a component that its `as` attribute names the elem
 			raw: '<x-label as="label">',
 		},
 	]);
+});
+
+test('[label-has-control-017] a component of a framework whose `as` attribute names the element is not judged by the props it may take for itself', async () => {
+	const { violations } = await mlRuleTest(rule, '<Label as="label">a</Label>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[label-has-control-018] a component that the `elementFromAttr` of a pretender names the element, with the attributes not passed on, is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<Field tag="label">a</Field>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [{ selector: 'Field', as: { element: 'div', elementFromAttr: 'tag' } }],
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[label-has-control-019] a `for` attribute that a spread may set is not read as absent', async () => {
+	const { violations } = await mlRuleTest(rule, '<label {...props}>a</label>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[label-has-control-020] a control that the pretender declares in the contents of the label associates it', async () => {
+	const { violations } = await mlRuleTest(rule, '<Field>Name</Field>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{
+				selector: 'Field',
+				as: { element: 'label', inheritAttrs: true, contents: [{ element: 'input' }, { slot: true }] },
+			},
+		],
+	});
+	expect(violations).toStrictEqual([]);
 });

@@ -61,7 +61,9 @@ export { getNativeStateValue } from './algorithm/aria/native-state.js';
 export {
 	hasElementOfUnknownId,
 	isUnknownValueAttr,
+	isWrittenAttrUnknown,
 	labelledbyMayReferToUnknownId,
+	mayAttrBeSetByCode,
 } from './algorithm/dom/has-unknown-id.js';
 export * from './algorithm/dom/tree-boundary.js';
 
@@ -85,6 +87,7 @@ export type { PossibleHeadingLevelsOptions } from './algorithm/html/computed-hea
 // Shared utilities
 export * from './utils/get-attr-specs.js';
 export * from './utils/match-state.js';
+export * from './utils/selector-attr-names.js';
 export * from './utils/get-spec.js';
 export * from './utils/get-spec-by-tag-name.js';
 export * from './utils/schema-to-spec.js';

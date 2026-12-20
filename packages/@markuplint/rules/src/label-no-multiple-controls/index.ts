@@ -1,6 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { getElementByIdInTree, isPretenderNotNamedByAttr, resolveForwardedReference } from '../helpers.js';
+import { getElementByIdInTree, isAttrUnknown, isPretenderAttrsUnknown, resolveForwardedReference } from '../helpers.js';
+import { getDeclaredContent, querySelectorAllOf } from '../permitted-contents/slot-content.js';
 
 import meta from './meta.js';
 
@@ -67,15 +68,18 @@ export default createRule<boolean, null>({
 		await document.walkOn('Element', el => {
 			if (el.localName !== 'label') return;
 
-			// Pretender labels have unknown descendants until the `as` attribute pins the type.
-			if (isPretenderNotNamedByAttr(el)) return;
+			if (isPretenderAttrsUnknown(el)) return;
 
-			const controls = [...el.querySelectorAll(FORM_CONTROL_SELECTOR)];
+			// What the pretender declares that the component renders around the children (`contents`) is content too
+			const declared = getDeclaredContent(el);
+			const controls = declared
+				? querySelectorAllOf(declared, FORM_CONTROL_SELECTOR)
+				: [...el.querySelectorAll(FORM_CONTROL_SELECTOR)];
 			if (controls.length === 0) return;
 
 			const forAttr = el.getAttrNode('for');
 			const hasExternalLabeledControl = (() => {
-				if (!forAttr || forAttr.isDynamicValue) return false;
+				if (!forAttr || isAttrUnknown(forAttr)) return false;
 				const target = getElementByIdInTree(el, forAttr.value);
 				if (!target) return false;
 				// A descendant with a matching id is still the label's labeled control

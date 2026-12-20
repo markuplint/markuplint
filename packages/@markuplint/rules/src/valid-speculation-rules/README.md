@@ -26,6 +26,8 @@ The rule reports the following issues for inline speculation rules:
 - An `and` / `or` predicate is not a JSON array, or is empty
 - An `href_matches` / `selector_matches` pattern is not a string or an array of strings, is empty, or contains an empty-string item
 
+In JSX, the body is the text that the element renders: JSX text, with its white space collapsed as JSX collapses it, and a string literal (`{'{"prefetch":[]}'}`, or a template literal without substitutions) are checked as that text. A body that is code whose value is not known until it is rendered (`{JSON.stringify(rules)}`) is not judged.
+
 ❌ Examples of **incorrect** code for this rule
 
 ```html

@@ -95,4 +95,14 @@ describe('getUnknownARIAConditions', () => {
 		const el = await jsx('<input type={t} />');
 		expect(getUnknownARIAConditions(specs, el)).toContain("[type='checkbox' i]");
 	});
+
+	test('a condition that names a prop that the component may take for itself makes the role unknown', async () => {
+		const el = await jsx('<Text as="input" type="checkbox" />');
+		expect(getUnknownARIAConditions(specs, el)).toContain("[type='checkbox' i]");
+	});
+
+	test('a condition that names an attribute of an element is decided by the markup', async () => {
+		const el = await jsx('<input type="checkbox" />');
+		expect(getUnknownARIAConditions(specs, el)).toStrictEqual([]);
+	});
 });
