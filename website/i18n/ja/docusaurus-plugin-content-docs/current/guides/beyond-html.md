@@ -358,6 +358,8 @@ const ProfileCard = ({ children }) => {
 
 `as`は要素を決めるものであり、その要素の属性ではありません。`as`が指す要素に`as`属性はなく、カスタム要素や、属性をそのまま渡すVueの組み込み（`<Transition as="div">`）では、`[as]`や`hasAttribute('as')`に見えません。
 
+`as`が指す名前は、文書に書かれたタグ名と同じように読みます。HTMLでは小文字に揃え（`as="METER"`は`meter`）、SVG要素の名前は元の大文字小文字に戻します（`<svg>`の中の`as="foreignobject"`は`foreignObject`）。VueはDOM APIで要素を作るため、コンポーネントの名前は大文字小文字を保ち（`as="RouterLink"`）、HTML要素の名前は小文字に揃え、SVG要素の名前はテンプレートに書いたタグと同じく書いたとおりに読みます（`<svg>`の中の`as="clippath"`は`clippath`）。
+
 これは、コンポーネントから継承された属性に対しても同様に評価されます。
 
 <!-- prettier-ignore -->
