@@ -10,6 +10,7 @@
 //!   v6_no_aria_hidden_on_hidden_until_found_001  — Rust-only: tab/newline padding across lines is not trimmed
 //!   v6_no_aria_hidden_on_hidden_until_found_002  — Rust-only: `aria-hidden` and `hidden` are looked up as the DOM names them
 //!   v6_no_aria_hidden_on_hidden_until_found_003  — Rust-only: the first of duplicate `aria-hidden` attributes counts
+//!   v6_no_aria_hidden_on_hidden_until_found_004  — Rust-only: a hidden that a spread after it may override is not judged
 
 use crate::test_util::{Brief, brief, lint_brief};
 use crate::violation::Severity;
@@ -97,4 +98,23 @@ fn v6_no_aria_hidden_on_hidden_until_found_003() {
         run(r#"<p hidden="until-found" aria-hidden="true" aria-hidden="false">x</p>"#),
         [brief(Severity::Error, 1, 25, MESSAGE, r#"aria-hidden="true""#)]
     );
+}
+
+/// TS `[no-aria-hidden-on-hidden-until-found-013]`: a hidden that a spread may override is not judged, with a spread attribute of the syntax tree in place of the JSX that the TS test is written in
+#[test]
+fn v6_no_aria_hidden_on_hidden_until_found_004() {
+    let rule_id = "no-aria-hidden-on-hidden-until-found";
+    let config = serde_json::json!({ "rules": { rule_id: true } });
+    let html = r#"<div aria-hidden="true" hidden="until-found"></div>"#;
+    // The markup tells it: the element is judged
+    let arena = crate::test_util::html_arena(html);
+    assert_eq!(
+        crate::test_util::lint_arena_brief(rule_id, &arena, config.clone()).len(),
+        1
+    );
+    // A spread attribute that may set or override it: the element is not judged
+    let mut arena = crate::test_util::html_arena(html);
+    let el = crate::test_util::element_with_attr(&arena, "hidden", "until-found");
+    crate::test_util::insert_spread_attr(&mut arena, el, 2);
+    assert_eq!(crate::test_util::lint_arena_brief(rule_id, &arena, config), []);
 }

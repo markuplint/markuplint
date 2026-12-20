@@ -12,6 +12,7 @@
 //!   v6_no_unknown_role_006  — Rust-only: severity and `rules: false`
 //!   v6_no_unknown_role_007  — Rust-only: an unknown first token before known ones is reported once
 //!   v6_no_unknown_role_008  — Rust-only: `role="button"` is known in ARIA 1.1 and 1.2, by option and by `ruleCommonSettings`
+//!   v6_no_unknown_role_009  — Rust-only: a role that a spread after it may override is not judged
 
 use crate::lint::{LintConfig, lint};
 use crate::violation::Severity;
@@ -189,4 +190,23 @@ fn v6_no_unknown_role_008() {
         .unwrap();
         assert!(lint(&arena, &spec(), &common).violations.is_empty(), "{version}");
     }
+}
+
+/// TS `[no-unknown-role-010]`: a role that a spread after it may override is not judged, with a spread attribute of the syntax tree in place of the JSX that the TS test is written in
+#[test]
+fn v6_no_unknown_role_009() {
+    let rule_id = "no-unknown-role";
+    let config = serde_json::json!({ "rules": { rule_id: true } });
+    let html = r#"<div role="nonexistent"></div>"#;
+    // The markup tells it: the element is judged
+    let arena = crate::test_util::html_arena(html);
+    assert_eq!(
+        crate::test_util::lint_arena_brief(rule_id, &arena, config.clone()).len(),
+        1
+    );
+    // A spread attribute that may set or override it: the element is not judged
+    let mut arena = crate::test_util::html_arena(html);
+    let el = crate::test_util::element_with_attr(&arena, "role", "nonexistent");
+    crate::test_util::insert_spread_attr(&mut arena, el, 1);
+    assert_eq!(crate::test_util::lint_arena_brief(rule_id, &arena, config), []);
 }

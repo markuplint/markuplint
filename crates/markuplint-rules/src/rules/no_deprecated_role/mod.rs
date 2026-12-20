@@ -47,6 +47,11 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
     let Some(attr) = role_attr(ctx.el) else {
         return;
     };
+    // A prop that the component may take for itself, or a role that a spread after it may override, is not a role that
+    // the element has (TS `isAttrUnknown`)
+    if crate::helpers::is_attr_unknown(ctx.el, attr) {
+        return;
+    }
     let computed = get_computed_role(ctx.spec, ctx.arena, ctx.node_id, ctx.version, false);
     if computed.role.is_some_and(|role| role.deprecated) {
         let tr = ctx.tr;

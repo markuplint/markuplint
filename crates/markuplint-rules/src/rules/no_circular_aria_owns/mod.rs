@@ -13,7 +13,11 @@
 //!
 //! An ID is resolved as `aria-owns` resolves it ([`get_aria_owns_target`]), and an ID that no element
 //! has is left to `no-refer-to-non-existent-id`. A document with a template-language block, or an
-//! `aria-owns` whose value is not known until it is rendered, is not judged.
+//! `aria-owns` that the markup does not tell ([`is_attr_unknown`](crate::helpers::is_attr_unknown): a value known only
+//! when it is rendered, a prop that a component may take for itself, a value that a spread may override), is not judged.
+//! A reference to an element whose `id` the markup does not tell, and a cycle through an element that such a reference
+//! may own, are not decided to be circular either ([`is_circular_aria_owns_reference`]), as the reference may not be
+//! there.
 //!
 //! @see <https://w3c.github.io/aria/#aria-owns>
 
@@ -59,7 +63,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
     let Some(attr) = get_attr_node_from_el(ctx.el, "aria-owns") else {
         return;
     };
-    if attr.is_dynamic_value == Some(true) {
+    if crate::helpers::is_attr_unknown(ctx.el, attr) {
         return;
     }
     let mut reported = HashSet::new();

@@ -11,6 +11,7 @@
 //!   no-circular-aria-owns-008  → no_circular_aria_owns_008
 //!   no-circular-aria-owns-009  → no_circular_aria_owns_009
 //!   no-circular-aria-owns-010  → no_circular_aria_owns_010 (the JSX component as a custom element in HTML)
+//!   v6_no_circular_aria_owns_001  — Rust-only: an aria-owns that a spread after it may override is not judged
 
 use crate::test_util::{brief, lint_brief};
 use crate::violation::Severity;
@@ -150,4 +151,23 @@ fn no_circular_aria_owns_010() {
         }),
     );
     assert_eq!(violations, [brief(Severity::Error, 1, 24, &cycle("b"), "b")]);
+}
+
+/// TS `[no-circular-aria-owns-012]`: an aria-owns that a spread may override is not judged, with a spread attribute of the syntax tree in place of the JSX that the TS test is written in
+#[test]
+fn v6_no_circular_aria_owns_001() {
+    let rule_id = "no-circular-aria-owns";
+    let config = serde_json::json!({ "rules": { rule_id: true } });
+    let html = r#"<div id="a" aria-owns="a"></div>"#;
+    // The markup tells it: the element is judged
+    let arena = crate::test_util::html_arena(html);
+    assert_eq!(
+        crate::test_util::lint_arena_brief(rule_id, &arena, config.clone()).len(),
+        1
+    );
+    // A spread attribute that may set or override it: the element is not judged
+    let mut arena = crate::test_util::html_arena(html);
+    let el = crate::test_util::element_with_attr(&arena, "aria-owns", "a");
+    crate::test_util::insert_spread_attr(&mut arena, el, 2);
+    assert_eq!(crate::test_util::lint_arena_brief(rule_id, &arena, config), []);
 }

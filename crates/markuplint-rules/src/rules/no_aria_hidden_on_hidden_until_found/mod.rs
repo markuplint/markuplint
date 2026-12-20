@@ -5,7 +5,7 @@
 //! the `hidden` row of "Rules of ARIA attribute usage by HTML feature": "authors MUST NOT use
 //! `aria-hidden="true"` on any element which also has the `hidden` attribute specified in the
 //! Hidden Until Found state." Both values are compared trimmed and lower-cased; the report is
-//! on the `aria-hidden` attribute. A dynamic `aria-hidden` value is skipped.
+//! on the `aria-hidden` attribute. An `aria-hidden` or a `hidden` that the markup does not tell (`is_attr_unknown`) is skipped.
 //!
 //! As TS `getAttrNode('aria-hidden')` compares the lower-cased query with the attribute
 //! name as written, an `ARIA-HIDDEN` attribute is not found; `getAttrValue('hidden')`
@@ -49,14 +49,18 @@ impl Rule for NoAriaHiddenOnHiddenUntilFound {
             let Some(aria_hidden) = find_attr(el, "aria-hidden") else {
                 continue;
             };
-            if aria_hidden.is_dynamic_value == Some(true)
+            if crate::helpers::is_attr_unknown(el, aria_hidden)
                 || !crate::aria::value::is_aria_true(Some(markuplint_dom::helpers::attr_value(aria_hidden)))
             {
                 continue;
             }
-            // TS `el.getAttrValue('hidden')`.
-            let hidden = find_attr(el, "hidden");
-            if !hidden.is_some_and(|attr| is_value(markuplint_dom::helpers::attr_value(attr), "until-found")) {
+            // TS `el.getAttrNode('hidden')`: a `hidden` that the markup does not tell is not judged.
+            let Some(hidden) = find_attr(el, "hidden") else {
+                continue;
+            };
+            if crate::helpers::is_attr_unknown(el, hidden)
+                || !is_value(markuplint_dom::helpers::attr_value(hidden), "until-found")
+            {
                 continue;
             }
             let rule_config = config.get(node_id);
