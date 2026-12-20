@@ -67,9 +67,8 @@ const isRegisteredVariant = createSubtagLookup(variantIndex);
  *
  * The duplicate checks are ours: the parser reports a duplicate variant or
  * singleton only as a non-fatal message and still returns the tag with the
- * duplicate in it. It returns subtags in their canonical case (RFC 5646
- * §2.1.1), lowercase for variants and singletons, so the checks compare them
- * as they come; the registry lookups lowercase on their own.
+ * duplicate in it. The checks lowercase the subtags themselves rather than
+ * rely on the casing that the parser returns.
  *
  * Accepts privateuse-only tags (e.g. `x-default`, common in `hreflang`)
  * in addition to ordinary language tags, because BCP 47's `Language-Tag`
@@ -93,6 +92,11 @@ export const isBCP47: FormattedPrimitiveTypeCreator = () => {
 			}
 			case 'language': {
 				return isValidLangtag(tag);
+			}
+			default: {
+				// A new kind of tag in a later release fails the compile here.
+				tag satisfies never;
+				return false;
 			}
 		}
 	};
@@ -125,9 +129,10 @@ function isValidLangtag({
 	if (!variants.every(subtag => isRegisteredVariant(subtag))) {
 		return false;
 	}
-	if (new Set(variants).size !== variants.length) {
+	const loweredVariants = variants.map(subtag => subtag.toLowerCase());
+	if (new Set(loweredVariants).size !== loweredVariants.length) {
 		return false;
 	}
-	const singletons = extensions.map(extension => extension.singleton);
+	const singletons = extensions.map(extension => extension.singleton.toLowerCase());
 	return new Set(singletons).size === singletons.length;
 }
