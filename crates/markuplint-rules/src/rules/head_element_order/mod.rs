@@ -15,7 +15,7 @@ use markuplint_core::mlast::NamespaceURI;
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers::{get_attr_value, is_raw_text_element_name};
 use markuplint_dom::node::{DomNode, ElementData};
-use markuplint_selector::matcher;
+use markuplint_selector::matcher::{self, MatchState};
 use markuplint_types::spec::types::MLMLSpec;
 use serde_json::Value;
 
@@ -87,6 +87,75 @@ fn entries_from(value: &Value) -> Vec<Entry> {
             _ => None,
         })
         .collect()
+}
+
+/// The element children of `parent`.
+fn element_children(arena: &DomArena, parent: NodeId) -> Vec<NodeId> {
+    arena
+        .children_of(parent)
+        .unwrap_or_default()
+        .iter()
+        .copied()
+        .filter(|&id| arena.get(id).and_then(DomNode::as_element).is_some())
+        .collect()
+}
+
+/// The children whose place the markup tells ([`is_place_unknown`] is `false`).
+fn known_children(
+    arena: &DomArena,
+    spec: &MLMLSpec,
+    children: &[NodeId],
+    entries: &[Entry],
+    selectors: &[Option<markuplint_selector::ast::SelectorList>],
+) -> Vec<NodeId> {
+    children
+        .iter()
+        .copied()
+        .filter(|&node_id| !is_place_unknown(arena, spec, node_id, entries, selectors))
+        .collect()
+}
+
+/// TS `isPlaceUnknown`: the markup does not tell where a child of `head` goes: an entry before the one it matches may
+/// match it, as the selector reads an attribute that code may set ([`MatchState::Unknown`]); the entry it matches reads
+/// an attribute that a component whose `as` attribute names the element may take for itself
+/// ([`crate::helpers::attr_may_be_consumed`]); or the attribute that orders the entry alphabetically is not known
+/// ([`crate::helpers::is_attr_unknown`]) or is not written but code may set it
+/// ([`crate::helpers::attribute_may_be_set_by_code`]).
+fn is_place_unknown(
+    arena: &DomArena,
+    spec: &MLMLSpec,
+    node_id: NodeId,
+    entries: &[Entry],
+    selectors: &[Option<markuplint_selector::ast::SelectorList>],
+) -> bool {
+    let Some(el) = arena.get(node_id).and_then(DomNode::as_element) else {
+        return false;
+    };
+    for (entry, selector) in entries.iter().zip(selectors) {
+        let Some(selector) = selector else {
+            continue;
+        };
+        match matcher::match_state(selector, arena, node_id, None, Some(spec), None) {
+            MatchState::Unknown(_) => return true,
+            MatchState::Unmatched => {}
+            MatchState::Matched(_) => {
+                if crate::helpers::selector_attr_names(&entry.selector).iter().any(|name| {
+                    crate::helpers::selector_attr(el, name)
+                        .is_some_and(|attr| crate::helpers::attr_may_be_consumed(el, attr))
+                }) {
+                    return true;
+                }
+                if let Some(attr_name) = &entry.alphabetical_attr {
+                    return match markuplint_dom::helpers::get_html_attr_from_el(el, attr_name) {
+                        Some(attr) => crate::helpers::is_attr_unknown(el, attr),
+                        None => crate::helpers::attribute_may_be_set_by_code(el, attr_name),
+                    };
+                }
+                return false;
+            }
+        }
+    }
+    false
 }
 
 /// TS `ElementInfo`: the sort key of one child of `<head>`.
@@ -182,13 +251,7 @@ impl Rule for HeadElementOrder {
             return vec![];
         }
 
-        let children: Vec<NodeId> = arena
-            .children_of(head_id)
-            .unwrap_or_default()
-            .iter()
-            .copied()
-            .filter(|&id| arena.get(id).and_then(DomNode::as_element).is_some())
-            .collect();
+        let children = element_children(arena, head_id);
         if children.len() <= 1 {
             return vec![];
         }
@@ -199,7 +262,16 @@ impl Rule for HeadElementOrder {
             .map(|e| diagnostic::parse_option_selector("config head-element-order selector", &e.selector, spec))
             .collect();
 
-        let blocks: Vec<Block<'_>> = children
+        // A child whose place is not known is not compared with the others, and the order of the others is judged. The
+        // fix rewrites the whole content, so it is not given when there is such a child: it would put that child
+        // somewhere that the markup does not tell.
+        let known = known_children(arena, spec, &children, &entries, &selectors);
+        if known.len() <= 1 {
+            return vec![];
+        }
+        let fixable = known.len() == children.len();
+
+        let blocks: Vec<Block<'_>> = known
             .iter()
             .enumerate()
             .filter_map(|(source_index, &node_id)| {
@@ -251,6 +323,7 @@ impl Rule for HeadElementOrder {
         let mut fix = arena
             .source()
             .zip(arena.get(head_id).and_then(DomNode::as_element))
+            .filter(|_| fixable)
             .and_then(|(source, head)| reordered_head(source, head, &blocks, &sorted));
         blocks
             .iter()

@@ -30,6 +30,7 @@
 //!   v6_no_always_matching_source_003  — Rust-only: a `<source>` outside `<picture>` is not checked
 //!
 //! The former `srcset-sizes-constraint` had no counterpart of this check in Rust.
+//!   v6_no_always_matching_source_004  — Rust-only: a srcset that a spread may override is not judged (TS `no-always-matching-source-026`, with a spread attribute put on the element)
 
 use crate::lint::{LintConfig, lint};
 use crate::violation::{Severity, Violation};
@@ -344,4 +345,21 @@ fn v6_no_always_matching_source_003() {
         &run(r#"<div><source srcset="x"><img src="z" srcset="y" alt=""></div>"#),
         &[],
     );
+}
+
+/// TS `[no-always-matching-source-026]`: a srcset that a spread may override is not judged
+#[test]
+fn v6_no_always_matching_source_004() {
+    let html = r#"<picture><source srcset="a"><img srcset="b"></picture>"#;
+    let config = serde_json::json!({ "rules": { "no-always-matching-source": true } });
+    let written = crate::test_util::lint_arena_brief(
+        "no-always-matching-source",
+        &crate::test_util::html_arena(html),
+        config.clone(),
+    );
+    assert_eq!(written.len(), 1, "{written:?}");
+    let mut arena = crate::test_util::html_arena(html);
+    crate::test_util::push_spread_attr(&mut arena, "img", 0);
+    let spread = crate::test_util::lint_arena_brief("no-always-matching-source", &arena, config);
+    assert!(spread.is_empty(), "{spread:?}");
 }

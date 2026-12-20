@@ -17,6 +17,7 @@
 //!   v6_no_duplicate_autofocus_005  — Rust-only: an element the rule is disabled on is not counted
 //!
 //! Expected values of the `v6_*` tests come from running the TS rule.
+//!   v6_no_duplicate_autofocus_006  — Rust-only: an autofocus that a spread after it may override is not judged (TS `no-duplicate-autofocus-012`, with a spread attribute put on the element)
 
 use crate::test_util::{Brief, brief, lint_brief};
 use crate::violation::Severity;
@@ -199,4 +200,21 @@ fn v6_no_duplicate_autofocus_005() {
         ),
         [brief(Severity::Error, 1, 42, MESSAGE, "<input autofocus>")]
     );
+}
+
+/// TS `[no-duplicate-autofocus-012]`: an autofocus that a spread after it may override is not judged
+#[test]
+fn v6_no_duplicate_autofocus_006() {
+    let html = r#"<input autofocus><input autofocus>"#;
+    let config = serde_json::json!({ "rules": { "no-duplicate-autofocus": true } });
+    let written = crate::test_util::lint_arena_brief(
+        "no-duplicate-autofocus",
+        &crate::test_util::html_arena(html),
+        config.clone(),
+    );
+    assert_eq!(written.len(), 1, "{written:?}");
+    let mut arena = crate::test_util::html_arena(html);
+    crate::test_util::push_spread_attr(&mut arena, "input", 1);
+    let spread = crate::test_util::lint_arena_brief("no-duplicate-autofocus", &arena, config);
+    assert!(spread.is_empty(), "{spread:?}");
 }

@@ -57,7 +57,13 @@ fn is_always_matching_source(ctx: &CandidateContext<'_>) -> bool {
     !has_usable_type
         && !has_usable_media
         && following_element_siblings(ctx.arena, ctx.node_id).any(|sibling| {
-            matches!(sibling.base.node_name.as_str(), "source" | "img") && attr_node(sibling, "srcset").is_some()
+            // What counts is that the `srcset` is specified, whatever its value. One that a component may take for
+            // itself or that a spread may remove may not be there, so it does not count.
+            matches!(sibling.base.node_name.as_str(), "source" | "img")
+                && attr_node(sibling, "srcset").is_some_and(|srcset| {
+                    !(crate::helpers::attr_may_be_consumed(sibling, srcset)
+                        || crate::helpers::attribute_may_be_set_by_code(sibling, "srcset"))
+                })
         })
 }
 

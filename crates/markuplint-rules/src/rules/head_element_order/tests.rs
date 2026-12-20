@@ -41,6 +41,7 @@
 //!   v6_head_element_order_006  — Rust-only: a child with content and no end tag gets no fix
 //!   v6_head_element_order_007  — Rust-only: the same for an unclosed `style`, and a `script` with an end tag is fixed
 //!   v6_head_element_order_008  — Rust-only: only an HTML raw-text element has a body that runs to the end of the file
+//!   v6_head_element_order_009  — Rust-only: an attribute that a spread may set is not read as absent (TS `head-element-order-035`, with a spread attribute put on the element)
 
 use super::has_raw_text_body;
 use crate::test_util::{Brief, brief, fixed_code, html_arena, lint_brief, lint_html};
@@ -586,4 +587,21 @@ fn v6_head_element_order_003() {
             ),
         ]
     );
+}
+
+/// TS `[head-element-order-035]`: an attribute that a spread may set is not read as absent
+#[test]
+fn v6_head_element_order_009() {
+    let html = r#"<html><head><meta name="a"><title>t</title></head></html>"#;
+    let config = serde_json::json!({ "rules": { "head-element-order": true } });
+    let written = crate::test_util::lint_arena_brief(
+        "head-element-order",
+        &crate::test_util::html_arena(html),
+        config.clone(),
+    );
+    assert_eq!(written.len(), 2, "{written:?}");
+    let mut arena = crate::test_util::html_arena(html);
+    crate::test_util::push_spread_attr(&mut arena, "meta", 0);
+    let spread = crate::test_util::lint_arena_brief("head-element-order", &arena, config);
+    assert!(spread.is_empty(), "{spread:?}");
 }

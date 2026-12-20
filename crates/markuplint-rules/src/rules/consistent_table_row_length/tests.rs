@@ -35,6 +35,7 @@
 //!
 //! `table-row-column-alignment` is four rules now; its test `rowspan_overflow_in_thead_section`
 //! is `no-table-span-overflow-001`.
+//!   v6_consistent_table_row_length_006  — Rust-only: a colspan that a spread may set is not read as absent (TS `consistent-table-row-length-030`, with a spread attribute put on the element)
 
 use crate::lint::{LintConfig, lint};
 use crate::violation::{Severity, Violation};
@@ -762,4 +763,21 @@ fn v6_consistent_table_row_length_005() {
 fn consistent_table_row_length_028() {
     const _ID: &str = "consistent-table-row-length-028";
     assert!(run("<table><tr><td>1</td><td>2</td></tr><tr><td colspan=\"+2\">a</td></tr></table>").is_empty());
+}
+
+/// TS `[consistent-table-row-length-030]`: a colspan that a spread may set is not read as absent
+#[test]
+fn v6_consistent_table_row_length_006() {
+    let html = r#"<table><tr><td>a<td>b<tr><td>c</table>"#;
+    let config = serde_json::json!({ "rules": { "consistent-table-row-length": true } });
+    let written = crate::test_util::lint_arena_brief(
+        "consistent-table-row-length",
+        &crate::test_util::html_arena(html),
+        config.clone(),
+    );
+    assert_eq!(written.len(), 1, "{written:?}");
+    let mut arena = crate::test_util::html_arena(html);
+    crate::test_util::push_spread_attr(&mut arena, "td", 2);
+    let spread = crate::test_util::lint_arena_brief("consistent-table-row-length", &arena, config);
+    assert!(spread.is_empty(), "{spread:?}");
 }

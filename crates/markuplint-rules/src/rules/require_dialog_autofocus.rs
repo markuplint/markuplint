@@ -50,6 +50,14 @@ impl Rule for RequireDialogAutofocus {
                 continue;
             }
 
+            // A prop that the component may take for itself, or a value that a spread after it may override, does not
+            // tell what the trigger does or which element it controls (`is_attr_unknown`)
+            if ["command", "commandfor"].iter().any(|name| {
+                helpers::get_attr_node_from_el(el, name).is_some_and(|attr| crate::helpers::is_attr_unknown(el, attr))
+            }) {
+                continue;
+            }
+
             let Some(command) = helpers::get_attr_value_from_el(el, "command") else {
                 continue;
             };
@@ -89,6 +97,12 @@ impl Rule for RequireDialogAutofocus {
             }
 
             if helpers::get_attr_value_from_el(target_el, "autofocus").is_some() {
+                continue;
+            }
+
+            // An `autofocus` that code may set (a spread, the component that an `as` attribute makes stand for the
+            // dialog) is not read as absent
+            if attribute_may_be_set_by_code(target_el, "autofocus") {
                 continue;
             }
 
@@ -293,5 +307,25 @@ pub mod tests {
     fn commandfor_without_command() {
         let v = run(r#"<button commandfor="d">Open</button><dialog id="d"><p>Content</p></dialog>"#);
         assert!(v.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod unknown_attr_tests {
+    /// TS `[require-dialog-autofocus-029]`: an autofocus attribute that a spread may set is not read as absent. Rust-only input: the spread attribute is put on the element of the HTML.
+    #[test]
+    fn v6_require_dialog_autofocus_001() {
+        let html = r#"<button command="show-modal" commandfor="d"></button><dialog id="d"><p>a</p></dialog>"#;
+        let config = serde_json::json!({ "rules": { "require-dialog-autofocus": true } });
+        let written = crate::test_util::lint_arena_brief(
+            "require-dialog-autofocus",
+            &crate::test_util::html_arena(html),
+            config.clone(),
+        );
+        assert_eq!(written.len(), 1, "{written:?}");
+        let mut arena = crate::test_util::html_arena(html);
+        crate::test_util::push_spread_attr(&mut arena, "dialog", 0);
+        let spread = crate::test_util::lint_arena_brief("require-dialog-autofocus", &arena, config);
+        assert!(spread.is_empty(), "{spread:?}");
     }
 }

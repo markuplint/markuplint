@@ -331,3 +331,16 @@ pub(crate) fn mlast_vue(nodes: Vec<serde_json::Value>) -> String {
     })
     .to_string()
 }
+
+/// Puts a spread attribute (`{...props}`) at the end of the attributes of the `nth` (0-based) element of the arena named
+/// `tag`, as one that a framework's syntax tree has after what is written.
+pub(crate) fn push_spread_attr(arena: &mut DomArena, tag: &str, nth: usize) {
+    let el = arena
+        .elements()
+        .filter(|(_, el)| el.base.node_name == tag)
+        .nth(nth)
+        .map(|(id, _)| id)
+        .unwrap_or_else(|| panic!("no {nth}th element named {tag}"));
+    let index = arena.element_mut(el).unwrap().attributes.len();
+    insert_spread_attr(arena, el, index);
+}

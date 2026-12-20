@@ -39,6 +39,11 @@ impl Rule for ConsistentTableRowLength {
             if grid.has_overlapped() {
                 continue;
             }
+            // A cell whose `colspan` or `rowspan` the markup does not tell makes the width of every row it reaches
+            // unknown
+            if table_grid::has_unknown_span_anchor(arena, &grid) {
+                continue;
+            }
             let base_col_length = grid.base_col_length();
             for row in grid.rows() {
                 if row.anchor_count == 0 {

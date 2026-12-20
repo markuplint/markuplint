@@ -19,6 +19,7 @@
 //!   v6_no_empty_table_track_002  — Rust-only: each `<col>` is its own column source, `span` included
 //!   v6_no_empty_table_track_003  — Rust-only: every row without an anchored cell is reported
 //!   v6_no_empty_table_track_004  — Rust-only: an unparsable `colspan` falls back to 1, a trailing suffix is ignored
+//!   v6_no_empty_table_track_005  — Rust-only: a colspan that a spread may set is not read as absent (TS `no-empty-table-track-018`, with a spread attribute put on the element)
 
 use crate::lint::{LintConfig, lint};
 use crate::violation::{Severity, Violation};
@@ -387,4 +388,21 @@ fn v6_no_empty_table_track_003() {
 fn v6_no_empty_table_track_004() {
     let violations = run("<table>\n<tr><td colspan=\"abc\"></td><td colspan=\" 2x\"></td></tr>\n</table>");
     assert_violations(&violations, &[(Severity::Error, 2, 32, ONE_COLUMN, "colspan=\" 2x\"")]);
+}
+
+/// TS `[no-empty-table-track-018]`: a colspan that a spread may set is not read as absent
+#[test]
+fn v6_no_empty_table_track_005() {
+    let html = r#"<table><tr><td colspan="3">a</table>"#;
+    let config = serde_json::json!({ "rules": { "no-empty-table-track": true } });
+    let written = crate::test_util::lint_arena_brief(
+        "no-empty-table-track",
+        &crate::test_util::html_arena(html),
+        config.clone(),
+    );
+    assert_eq!(written.len(), 1, "{written:?}");
+    let mut arena = crate::test_util::html_arena(html);
+    crate::test_util::push_spread_attr(&mut arena, "td", 0);
+    let spread = crate::test_util::lint_arena_brief("no-empty-table-track", &arena, config);
+    assert!(spread.is_empty(), "{spread:?}");
 }

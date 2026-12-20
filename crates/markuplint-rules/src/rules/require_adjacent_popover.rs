@@ -46,17 +46,7 @@ impl Rule for RequireAdjacentPopover {
                 continue;
             }
 
-            let popovertarget = helpers::get_attr_node_from_el(el, "popovertarget")
-                .filter(|attr| !helpers::attr_value(attr).is_empty());
-            let target_attr = popovertarget.or_else(|| {
-                let command = helpers::get_attr_value_from_el(el, "command")?;
-                if POPOVER_COMMANDS.contains(&command.to_ascii_lowercase().as_str()) {
-                    helpers::get_attr_node_from_el(el, "commandfor")
-                } else {
-                    None
-                }
-            });
-            let Some(target_attr) = target_attr else {
+            let Some(target_attr) = trigger_target_attr(el) else {
                 continue;
             };
             let target_id = helpers::attr_value(target_attr);
@@ -72,6 +62,19 @@ impl Rule for RequireAdjacentPopover {
                 continue;
             }
             if !helpers::has_attr(arena, target, "popover") {
+                continue;
+            }
+            // A target whose id or `popover` is not known may not be the popover that the trigger names
+            if arena
+                .get(target)
+                .and_then(DomNode::as_element)
+                .is_some_and(|target_el| {
+                    ["id", "popover"].iter().any(|name| {
+                        helpers::get_attr_node_from_el(target_el, name)
+                            .is_some_and(|attr| crate::helpers::is_attr_unknown(target_el, attr))
+                    })
+                })
+            {
                 continue;
             }
 
@@ -121,6 +124,36 @@ impl Rule for RequireAdjacentPopover {
         }
 
         violations
+    }
+}
+
+/// The attribute of a trigger that names its target: a `popovertarget`, else the `commandfor` of a popover command.
+/// `None` when the trigger names none, or when the markup does not tell which element it is: a prop that the component
+/// may take for itself, or a value that a spread after it may override, does not tell it ([`crate::helpers::is_attr_unknown`]),
+/// and a `popovertarget` that code may set would name the target in place of `commandfor`.
+fn trigger_target_attr(el: &markuplint_dom::node::ElementData) -> Option<&markuplint_core::mlast::MLASTHTMLAttr> {
+    let is_unknown = |name: &str| {
+        helpers::get_attr_node_from_el(el, name).is_some_and(|attr| crate::helpers::is_attr_unknown(el, attr))
+    };
+    if is_unknown("popovertarget") {
+        return None;
+    }
+    let written_popovertarget = helpers::get_attr_node_from_el(el, "popovertarget");
+    let popovertarget = written_popovertarget.filter(|attr| !helpers::attr_value(attr).is_empty());
+    if popovertarget.is_some() {
+        return popovertarget;
+    }
+    if written_popovertarget.is_none() && crate::helpers::attribute_may_be_set_by_code(el, "popovertarget") {
+        return None;
+    }
+    if is_unknown("command") || is_unknown("commandfor") {
+        return None;
+    }
+    let command = helpers::get_attr_value_from_el(el, "command")?;
+    if POPOVER_COMMANDS.contains(&command.to_ascii_lowercase().as_str()) {
+        helpers::get_attr_node_from_el(el, "commandfor")
+    } else {
+        None
     }
 }
 
@@ -504,5 +537,25 @@ mod tests {
             }),
         );
         assert_eq!(violations, []);
+    }
+}
+
+#[cfg(test)]
+mod unknown_attr_tests {
+    /// TS `[require-adjacent-popover-025]`: a popovertarget that a spread after it may override is not judged. Rust-only input: the spread attribute is put on the element of the HTML.
+    #[test]
+    fn v6_require_adjacent_popover_001() {
+        let html = r#"<button popovertarget="p">t</button><p>x</p><div id="p" popover></div>"#;
+        let config = serde_json::json!({ "rules": { "require-adjacent-popover": true } });
+        let written = crate::test_util::lint_arena_brief(
+            "require-adjacent-popover",
+            &crate::test_util::html_arena(html),
+            config.clone(),
+        );
+        assert_eq!(written.len(), 1, "{written:?}");
+        let mut arena = crate::test_util::html_arena(html);
+        crate::test_util::push_spread_attr(&mut arena, "button", 0);
+        let spread = crate::test_util::lint_arena_brief("require-adjacent-popover", &arena, config);
+        assert!(spread.is_empty(), "{spread:?}");
     }
 }

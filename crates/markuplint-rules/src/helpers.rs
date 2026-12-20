@@ -948,3 +948,76 @@ mod unknown_tests {
         ));
     }
 }
+
+/// TS `selectorAttrNames` (`@markuplint/ml-spec`): the local names of the attributes that the attribute selectors of a
+/// selector read, in the order they are written: `input[type='checkbox' i]` reads `type`, `a:not([href])` reads `href`,
+/// and `[xlink|href]` and `[*|href]` read `href` (the namespace prefix is not a part of the name). TS reads them with
+/// `/\[\s*(?:[^\s|\]=]*\|)?([^\s~|^$*=\]]+)/g`; no crate here compiles a regular expression, so the same match is
+/// made by hand: after `[` and white space, a namespace prefix when `|` follows a run of characters that are not white
+/// space, `|`, `]` or `=` and a name follows it (`[a|=b]` is the operator `|=`, not a prefix), then the name, a run of
+/// characters that are not white space or one of `~|^$*=]`.
+///
+/// @see <https://drafts.csswg.org/selectors/#attribute-selectors>
+#[must_use]
+pub fn selector_attr_names(selector: &str) -> Vec<String> {
+    let name_char = |c: char| !c.is_whitespace() && !"~|^$*=]".contains(c);
+    let prefix_char = |c: char| !c.is_whitespace() && !"|]=".contains(c);
+    let mut names = Vec::new();
+    let mut rest = selector;
+    while let Some(open) = rest.find('[') {
+        let after = rest[open + 1..].trim_start();
+        let prefix_len: usize = after.chars().take_while(|&c| prefix_char(c)).map(char::len_utf8).sum();
+        let with_prefix = after[prefix_len..]
+            .strip_prefix('|')
+            .map(|tail| tail.chars().take_while(|&c| name_char(c)).collect::<String>())
+            .filter(|name| !name.is_empty());
+        let (name, consumed) = if let Some(name) = with_prefix {
+            let consumed = prefix_len + 1 + name.len();
+            (name, consumed)
+        } else {
+            let name: String = after.chars().take_while(|&c| name_char(c)).collect();
+            let consumed = name.len();
+            (name, consumed)
+        };
+        if name.is_empty() {
+            rest = &rest[open + 1..];
+            continue;
+        }
+        names.push(name);
+        rest = &after[consumed..];
+    }
+    names
+}
+
+/// The attribute that an attribute selector of the name compares (TS `getAttrNode` as `SelectorElement` reads it): the
+/// first that the framework outputs and that no other of its name decides over, the name compared as the selector
+/// compares it, with the ASCII letters folded. A selector that reads `[charset]` finds `charSet` of a JSX prop, so a
+/// reader of the attributes that a selector names asks the same way.
+#[must_use]
+pub fn selector_attr<'a>(el: &'a ElementData, name: &str) -> Option<&'a markuplint_core::mlast::MLASTHTMLAttr> {
+    el.attributes.iter().find_map(|attr| match attr {
+        MLASTAttr::HTMLAttr(html_attr)
+            if !markuplint_dom::helpers::is_absent(html_attr)
+                && !markuplint_dom::helpers::is_not_deciding(html_attr)
+                && html_attr.node_name.eq_ignore_ascii_case(name) =>
+        {
+            Some(&**html_attr)
+        }
+        _ => None,
+    })
+}
+
+#[cfg(test)]
+mod selector_attr_names_tests {
+    use super::selector_attr_names;
+
+    #[test]
+    fn v6_selector_attr_names() {
+        assert_eq!(selector_attr_names("input[type='checkbox' i]"), ["type"]);
+        assert_eq!(selector_attr_names("a:not([href])"), ["href"]);
+        assert_eq!(selector_attr_names("[xlink|href]"), ["href"]);
+        assert_eq!(selector_attr_names("[*|href]"), ["href"]);
+        assert_eq!(selector_attr_names("[lang|=en][ title ~= a ]"), ["lang", "title"]);
+        assert_eq!(selector_attr_names("div"), Vec::<String>::new());
+    }
+}

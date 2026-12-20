@@ -447,31 +447,12 @@ fn may_bring_unknown_id(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> b
     element_local_name(el) == "slot" && arena.settings().slot_element == SlotElement::Framework
 }
 
-/// TS `MLElement#attributeMayBeSetByCode` (the spread part): code may set or override the attribute `name`, so that
-/// what the markup tells of it is not what the element has: a spread attribute after the last attribute of that name,
-/// or one on an element without it (a spread that overrides the attributes wherever they are written,
-/// `spreadOverridesWritten` of Alpine.js, counts wherever it is). The attributes follow a pretender, so the spread is
-/// the one of the element that the attribute would be on.
-///
-/// Known limitation: TS also counts a component that its `as` attribute makes stand for an element
-/// (`PretenderContextPretender#fromAsAttribute`), which the Rust pretender context does not record.
+/// TS `MLElement#attributeMayBeSetByCode`: code may set or override the attribute `name`, so that what the markup tells
+/// of it is not what the element has ([`crate::helpers::attribute_may_be_set_by_code`], which reads the spread
+/// attributes and the component that its `as` attribute makes stand for an element).
 #[must_use]
 pub fn attribute_may_be_set_by_code(el: &markuplint_dom::node::ElementData, name: &str) -> bool {
-    if !el.attributes.iter().any(MLASTAttr::is_spread) {
-        return false;
-    }
-    let mut last_index = None;
-    for (index, attr) in el.attributes.iter().enumerate() {
-        if let MLASTAttr::HTMLAttr(html_attr) = attr
-            && !is_absent(html_attr)
-            && is_named_by(el, html_attr, name)
-        {
-            last_index = Some(index);
-        }
-    }
-    el.attributes.iter().enumerate().any(|(index, attr)| {
-        attr.is_spread() && (last_index.is_none_or(|last| index > last) || attr.spread_overrides_written())
-    })
+    crate::helpers::attribute_may_be_set_by_code(el, name)
 }
 
 /// TS `MLAttr#isExpressionValue`: the value is written as code, a string with no character reference
