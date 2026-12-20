@@ -70,12 +70,19 @@ struct WrittenReferences {
     element_by_id: HashMap<String, NodeId>,
     /// The elements with `aria-owns`, in tree order.
     referrers: Vec<NodeId>,
-    /// The first element in tree order whose `aria-owns` lists each element, hidden or not.
-    written_owner_of: HashMap<NodeId, NodeId>,
-    /// `written_owner_of` without the references that are part of a cycle.
+    /// The first element in tree order whose `aria-owns` the markup tells and lists each element whose `id` the markup
+    /// tells ([`is_written_attr_unknown`]): the references that are known to be there.
+    known_owner_of: HashMap<NodeId, NodeId>,
+    /// `known_owner_of` without the references that are part of a cycle.
     acyclic_written_owner_of: HashMap<NodeId, NodeId>,
-    /// The elements whose reference in `written_owner_of` is part of a cycle.
+    /// The elements whose reference in `known_owner_of` is part of a cycle.
     circular_targets: HashSet<NodeId>,
+    /// The targets of the references that the markup does not tell: an `aria-owns` or an `id` that is not known.
+    may_be_owned_by_unknown: HashSet<NodeId>,
+    /// Whether an `aria-owns` may list IDs that the markup does not tell: its value is not known until it is rendered,
+    /// a spread attribute may override it, the component may take it for itself, or code may set it where it is not
+    /// written. Then every element with an `id`, or whose `id` code may set, may be owned by it.
+    unknown_ids_may_be_owned: bool,
 }
 
 /// The ownership a user agent resolves in one tree (TS `Ownership`).
@@ -186,7 +193,11 @@ pub(crate) fn get_aria_owns_target(arena: &DomArena, spec: &MLMLSpec, referrer: 
 ///
 /// It reads the markup as the author wrote it: every `aria-owns` counts (the first element in tree order
 /// that lists an ID), including the ones on an excluded element, which [`get_aria_owner`] does not
-/// resolve. The references that are part of a cycle are removed until none is, as [`get_aria_owner`]
+/// resolve. A reference that the markup does not tell (an `aria-owns` or an `id` whose value is not known until it is
+/// rendered, a prop that a component may take for itself, or one that a spread attribute may override) is not known to
+/// be there, so a cycle is reported only through references that are, and an element that such a reference may own has
+/// a parent that is not known: no cycle is decided through it. The references that are part of a cycle are removed
+/// until none is, as [`get_aria_owner`]
 /// does, and every reference removed on the way is circular: one that closes a cycle only once another
 /// cycle is broken is reported as well. A later element that lists an ID that an earlier one lists is
 /// circular when `target` is its ancestor in the tree that is left.
@@ -197,11 +208,15 @@ pub(crate) fn is_circular_aria_owns_reference(
     referrer: NodeId,
     target: NodeId,
 ) -> bool {
+    // An element whose `id` the markup does not tell is not known to be the one that the ID refers to
+    if is_written_attr_unknown(arena, target, "id") {
+        return false;
+    }
     if referrer == target {
         return true;
     }
     let written = written_references(arena, spec, referrer);
-    if written.written_owner_of.get(&target) == Some(&referrer) {
+    if written.known_owner_of.get(&target) == Some(&referrer) {
         return written.circular_targets.contains(&target);
     }
     let mut visited = HashSet::new();
@@ -213,6 +228,15 @@ pub(crate) fn is_circular_aria_owns_reference(
         if current == target {
             return true;
         }
+        // An element that a reference the markup does not tell may own has a parent that is not known
+        if may_be_owned_by_unknown_reference(
+            arena,
+            &written.may_be_owned_by_unknown,
+            written.unknown_ids_may_be_owned,
+            current,
+        ) {
+            return false;
+        }
         ancestor = written
             .acyclic_written_owner_of
             .get(&current)
@@ -222,16 +246,44 @@ pub(crate) fn is_circular_aria_owns_reference(
     false
 }
 
-/// TS `getFirstAriaOwnsReferrer`: the first element in tree order whose `aria-owns` lists the ID of
-/// `target`, as the markup writes it: an element that is excluded from the accessibility tree counts.
-/// The ones after it specify the ID in more than one element's `aria-owns`. An element that lists its
-/// own ID does not count.
+/// TS `getFirstKnownAriaOwnsReferrer`: the first element in tree order whose `aria-owns`, as far as the markup tells it,
+/// lists the ID of `target` (an element that is excluded from the accessibility tree counts): an `aria-owns` or an `id` that the markup does not tell (its value is not known until it is
+/// rendered, a prop that a component may take for itself, or one that a spread attribute may override) is not known to
+/// make a reference, and is passed over (TS `getFirstAriaOwnsReferrer` counts it, and no Rust caller does).
 #[must_use]
-pub(crate) fn get_first_aria_owns_referrer(arena: &DomArena, spec: &MLMLSpec, target: NodeId) -> Option<NodeId> {
+pub(crate) fn get_first_known_aria_owns_referrer(arena: &DomArena, spec: &MLMLSpec, target: NodeId) -> Option<NodeId> {
     written_references(arena, spec, target)
-        .written_owner_of
+        .known_owner_of
         .get(&target)
         .copied()
+}
+
+/// TS `mayBeOwnedByUnknownReference`: whether a reference that the markup does not tell may own the element
+/// (`may_be_owned_by_unknown`, `unknown_ids_may_be_owned`): only an element with an `id` can be owned.
+fn may_be_owned_by_unknown_reference(
+    arena: &DomArena,
+    may_be_owned_by_unknown: &HashSet<NodeId>,
+    unknown_ids_may_be_owned: bool,
+    el: NodeId,
+) -> bool {
+    if may_be_owned_by_unknown.contains(&el) {
+        return true;
+    }
+    unknown_ids_may_be_owned
+        && (helpers::has_attr(arena, el, "id")
+            || arena
+                .get(el)
+                .and_then(DomNode::as_element)
+                .is_some_and(|element| crate::helpers::attribute_may_be_set_by_code(element, "id")))
+}
+
+/// TS `isWrittenAttrUnknown` of `has-unknown-id.ts`: the attribute is written on the element and what the element has
+/// for it is not known ([`crate::helpers::is_attr_unknown`]). An attribute that is not written is `false`.
+fn is_written_attr_unknown(arena: &DomArena, el: NodeId, name: &str) -> bool {
+    let Some(element) = arena.get(el).and_then(DomNode::as_element) else {
+        return false;
+    };
+    helpers::get_html_attr_from_el(element, name).is_some_and(|attr| crate::helpers::is_attr_unknown(element, attr))
 }
 
 /// Whether the document has a block of template syntax (`document.nodeList.some(node =>
@@ -322,26 +374,53 @@ fn compute_written_references(arena: &DomArena, spec: &MLMLSpec, root: TreeRoot)
         .filter(|&el| helpers::has_attr(arena, el, "aria-owns"))
         .collect();
 
-    let mut written_owner_of: HashMap<NodeId, NodeId> = HashMap::new();
+    let mut known_owner_of: HashMap<NodeId, NodeId> = HashMap::new();
+    let mut may_be_owned_by_unknown: HashSet<NodeId> = HashSet::new();
+    let mut unknown_ids_may_be_owned = false;
     for &referrer in &referrers {
+        // An `aria-owns` that the markup does not tell may list any ID: a value that code gives, one that a spread may
+        // override, or a prop that the component may take for itself and render as another
+        let owns_unknown = is_written_attr_unknown(arena, referrer, "aria-owns");
+        if owns_unknown {
+            unknown_ids_may_be_owned = true;
+        }
         for id in split_id_references(aria_owns_of(arena, referrer)) {
-            if let Some(&target) = element_by_id.get(id)
-                && target != referrer
-            {
-                written_owner_of.entry(target).or_insert(referrer);
+            let Some(&target) = element_by_id.get(id) else {
+                continue;
+            };
+            if target == referrer {
+                continue;
+            }
+            if owns_unknown || is_written_attr_unknown(arena, target, "id") {
+                may_be_owned_by_unknown.insert(target);
+            } else {
+                known_owner_of.entry(target).or_insert(referrer);
             }
         }
     }
+    if elements.iter().any(|&el| {
+        !helpers::has_attr(arena, el, "aria-owns")
+            && arena
+                .get(el)
+                .and_then(DomNode::as_element)
+                .is_some_and(|element| crate::helpers::attribute_may_be_set_by_code(element, "aria-owns"))
+    }) {
+        unknown_ids_may_be_owned = true;
+    }
 
-    let mut acyclic_written_owner_of = written_owner_of.clone();
-    let circular_targets = remove_cycles(arena, spec, &mut acyclic_written_owner_of);
+    let mut acyclic_written_owner_of = known_owner_of.clone();
+    let circular_targets = remove_cycles(arena, spec, &mut acyclic_written_owner_of, |el| {
+        may_be_owned_by_unknown_reference(arena, &may_be_owned_by_unknown, unknown_ids_may_be_owned, el)
+    });
 
     WrittenReferences {
         element_by_id,
         referrers,
-        written_owner_of,
+        known_owner_of,
         acyclic_written_owner_of,
         circular_targets,
+        may_be_owned_by_unknown,
+        unknown_ids_may_be_owned,
     }
 }
 
@@ -368,7 +447,7 @@ fn compute_ownership(
         }
     }
 
-    remove_cycles(arena, spec, &mut owner_of);
+    remove_cycles(arena, spec, &mut owner_of, |_| false);
 
     let mut owned_by: HashMap<NodeId, Vec<NodeId>> = HashMap::new();
     for &referrer in &written.referrers {
@@ -389,9 +468,15 @@ fn compute_ownership(
     Ownership { owner_of, owned_by }
 }
 
-/// Removes the references that are part of a cycle, until none is. Returns the owned elements whose
-/// references were removed.
-fn remove_cycles(arena: &DomArena, spec: &MLMLSpec, owner_of: &mut HashMap<NodeId, NodeId>) -> HashSet<NodeId> {
+/// Removes the references that are part of a cycle, until none is. `parent_is_unknown` says whether the parent of an
+/// element is not known (a reference that the markup does not tell may own it): no cycle is decided through it. Returns
+/// the owned elements whose references were removed.
+fn remove_cycles(
+    arena: &DomArena,
+    spec: &MLMLSpec,
+    owner_of: &mut HashMap<NodeId, NodeId>,
+    parent_is_unknown: impl Fn(NodeId) -> bool,
+) -> HashSet<NodeId> {
     let mut removed = HashSet::new();
     loop {
         let mut in_cycle: Vec<NodeId> = Vec::new();
@@ -404,6 +489,9 @@ fn remove_cycles(arena: &DomArena, spec: &MLMLSpec, owner_of: &mut HashMap<NodeI
                 }
                 if current == target {
                     in_cycle.push(target);
+                    break;
+                }
+                if parent_is_unknown(current) {
                     break;
                 }
                 ancestor = owner_of
