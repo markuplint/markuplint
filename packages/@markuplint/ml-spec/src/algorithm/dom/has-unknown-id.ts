@@ -47,18 +47,22 @@ import { splitOnAsciiWhitespace } from '@markuplint/shared';
 
 /**
  * The attribute as `@markuplint/ml-core` hands it over: `isDynamicValue` is true for a value that is not
- * known until it is rendered.
+ * known until it is rendered, and `mayBeConsumed` for a prop that the component that a bare `as` attribute makes
+ * stand for the element may take for itself (`MLAttr#mayBeConsumed`).
  */
-type MLAttrLike = Attr & { readonly isDynamicValue?: boolean };
+type MLAttrLike = Attr & { readonly isDynamicValue?: boolean; readonly mayBeConsumed?: boolean };
 
 /**
  * The element as `@markuplint/ml-core` hands it over: `treeMayHoldUnknownId` is the answer of its own
- * tree, and `referencedTextMayBeUnknown` whether the text it gives as the target of a reference is not known
- * (an element that a pretender declares, or one with content the markup does not tell). A DOM has neither.
+ * tree, `referencedTextMayBeUnknown` whether the text it gives as the target of a reference is not known
+ * (an element that a pretender declares, or one with content the markup does not tell), and
+ * `attributeMayBeSetByCode` whether code may set or override an attribute (a spread attribute, or the element that
+ * a bare `as` attribute names). A DOM has none of them.
  */
 type MLElementLike = Element & {
 	readonly treeMayHoldUnknownId?: () => boolean;
 	readonly referencedTextMayBeUnknown?: () => boolean;
+	readonly attributeMayBeSetByCode?: (name: string) => boolean;
 };
 
 /**
@@ -72,6 +76,44 @@ export function isUnknownValueAttr(
 	attr: Attr | null,
 ): boolean {
 	return !!(attr as MLAttrLike | null)?.isDynamicValue;
+}
+
+/**
+ * Whether the markup does not tell what the element has for an attribute that is written on it: its value is not
+ * known until it is rendered (`aria-owns={ids}`), the component that a bare `as` attribute makes stand for the element
+ * may take it for itself, or a spread attribute after it may override it. An attribute that is not written is
+ * `false` here: whether code may set it is {@link mayAttrBeSetByCode}.
+ *
+ * @param el - The element
+ * @param name - The name of the attribute
+ * @returns `true` if the attribute is written and what the element has for it is not known
+ */
+export function isWrittenAttrUnknown(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	name: string,
+): boolean {
+	const attr = el.getAttributeNode(name) as MLAttrLike | null;
+	if (!attr) {
+		return false;
+	}
+	return !!attr.isDynamicValue || !!attr.mayBeConsumed || mayAttrBeSetByCode(el, name);
+}
+
+/**
+ * Whether code may set or override the attribute of the element (`MLElement#attributeMayBeSetByCode` of
+ * `@markuplint/ml-core`): a spread attribute, or the element that a bare `as` attribute names. A DOM has no code.
+ *
+ * @param el - The element
+ * @param name - The name of the attribute
+ * @returns `true` if code may set or override it
+ */
+export function mayAttrBeSetByCode(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	name: string,
+): boolean {
+	return (el as MLElementLike).attributeMayBeSetByCode?.(name) === true;
 }
 
 /**

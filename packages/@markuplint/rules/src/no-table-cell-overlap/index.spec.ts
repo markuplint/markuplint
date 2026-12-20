@@ -218,3 +218,21 @@ test('[no-table-cell-overlap-009] the names of the attributes are shown as writt
 		},
 	]);
 });
+
+test('[no-table-cell-overlap-010] a table with a span that a spread may override is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><tbody><tr><td>a</td><td rowSpan="2" {...p}>b</td></tr><tr><td colSpan="2">c</td></tr></tbody></table>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-table-cell-overlap-011] a table with a cell whose span is not written but a spread may set is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><tbody><tr><td {...p}>a</td><td rowSpan="2">b</td></tr><tr><td colSpan="2">c</td></tr></tbody></table>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});

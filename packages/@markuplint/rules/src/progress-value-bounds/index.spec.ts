@@ -78,9 +78,8 @@ test('[progress-value-bounds-011] progress with only max attribute (no value)', 
 	expect(violations.length).toBe(0);
 });
 
-test('[progress-value-bounds-012] pretender without `as` attribute is skipped', async () => {
-	// pretenderContext.type === 'pretender' && !hasAttribute('as'): attributes are unknown
-	// until the component is `as`-pinned, so bounds cannot be enforced.
+test('[progress-value-bounds-012] a pretender that passes on the attributes of the usage is judged without an `as` attribute', async () => {
+	// The pretender passes on the attributes written at the usage site (`inheritAttrs`): they are the element's
 	const { violations } = await mlRuleTest(rule, '<MyProgress value="10" max="5">10 of 5</MyProgress>', {
 		parser: {
 			'.*': '@markuplint/jsx-parser',
@@ -95,7 +94,16 @@ test('[progress-value-bounds-012] pretender without `as` attribute is skipped', 
 			},
 		],
 	});
-	expect(violations).toStrictEqual([]);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 20,
+			message:
+				'The value of the "value" attribute must be less than or equal to the value of the "max" attribute',
+			raw: '10',
+		},
+	]);
 });
 
 test('[progress-value-bounds-013] pretender with `as` attribute is verified', async () => {
@@ -170,3 +178,38 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test('[progress-value-bounds-017] a component whose `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-progress as="progress" value="2" max="1"></x-progress>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 34,
+			message:
+				'The value of the "value" attribute must be less than or equal to the value of the "max" attribute',
+			raw: '2',
+		},
+	]);
+});
+
+test('[progress-value-bounds-018] a component of a framework whose `as` attribute names the element is not judged by the props it may take for itself', async () => {
+	const { violations } = await mlRuleTest(rule, '<Progress as="progress" value="2" max="1" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[progress-value-bounds-019] a `max` attribute that a spread may set is not read as absent', async () => {
+	const { violations } = await mlRuleTest(rule, '<progress {...props} value="2" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[progress-value-bounds-020] an attribute that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<progress value="2" max="1" {...props} />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

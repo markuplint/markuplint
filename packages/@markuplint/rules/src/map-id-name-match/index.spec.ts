@@ -53,3 +53,45 @@ test('[map-id-name-match-006] the names of the attributes are shown as written (
 		},
 	]);
 });
+
+test('[map-id-name-match-007] a component whose `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-map as="map" id="a" name="b"></x-map>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 21,
+			message: 'The "id" attribute on a "map" element must have the same value as the "name" attribute',
+			raw: 'a',
+		},
+	]);
+});
+
+test('[map-id-name-match-008] a component of a framework whose `as` attribute names the element is not judged by the props it may take for itself', async () => {
+	const { violations } = await mlRuleTest(rule, '<MapArea as="map" id="a" name="b" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[map-id-name-match-009] a component that a pretender with `inheritAttrs` makes the element is judged, with no `as` written', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-map id="a" name="b"></x-map>', {
+		pretenders: [{ selector: 'x-map', as: { element: 'map', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 12,
+			message: 'The "id" attribute on a "map" element must have the same value as the "name" attribute',
+			raw: 'a',
+		},
+	]);
+});
+
+test('[map-id-name-match-010] an attribute that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<map id="a" name="b" {...props} />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

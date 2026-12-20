@@ -2,10 +2,14 @@ import type { Element } from '@markuplint/ml-core';
 
 import { createRule } from '@markuplint/ml-core';
 
+import { isAttrUnknown } from '../helpers.js';
+
 import meta from './meta.js';
 
 /**
- * A `<main>` element with the `hidden` attribute is not considered visible.
+ * A `<main>` element with the `hidden` attribute is not considered visible. One whose `hidden` attribute the markup
+ * does not tell (a spread or a component whose `as` attribute names the element may set it, or a written one that the
+ * markup does not tell, `isAttrUnknown`) may or may not be visible, so it is neither reported nor counted.
  *
  * @see https://html.spec.whatwg.org/multipage/grouping-content.html#the-main-element
  */
@@ -18,7 +22,14 @@ export default createRule<boolean, null>({
 		const visibleMains: Element<boolean, null>[] = [];
 
 		await document.walkOn('Element', el => {
-			if (el.localName === 'main' && !el.hasAttribute('hidden')) {
+			if (el.localName !== 'main') {
+				return;
+			}
+			const hidden = el.getAttributeNode('hidden');
+			if (hidden && el.hasAttribute('hidden') ? isAttrUnknown(hidden) : el.attributeMayBeSetByCode('hidden')) {
+				return;
+			}
+			if (!el.hasAttribute('hidden')) {
 				visibleMains.push(el);
 			}
 		});

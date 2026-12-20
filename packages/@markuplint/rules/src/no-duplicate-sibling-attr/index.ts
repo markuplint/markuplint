@@ -1,6 +1,27 @@
+import type { Element } from '@markuplint/ml-core';
+
 import { createRule } from '@markuplint/ml-core';
 
+import { isAttrUnknown } from '../helpers.js';
+
 import meta from './meta.js';
+
+/**
+ * Whether the element is known to have the attribute: one that the markup does not tell (`isAttrUnknown`) may not be
+ * there, so it neither is reported nor makes another element a duplicate.
+ *
+ * @param el - The element
+ * @param name - The name of the attribute
+ * @returns `true` if the markup tells that the element has it
+ */
+function hasKnownAttribute(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<any, any>,
+	name: string,
+): boolean {
+	const attr = el.getAttributeNode(name);
+	return !!attr && el.hasAttribute(name) && !isAttrUnknown(attr);
+}
 
 export default createRule({
 	meta: meta,
@@ -12,7 +33,7 @@ export default createRule({
 				return;
 			}
 			for (const attrName of uniqueAttrs) {
-				if (!el.hasAttribute(attrName)) {
+				if (!hasKnownAttribute(el, attrName)) {
 					continue;
 				}
 				const parent = el.parentElement;
@@ -24,7 +45,7 @@ export default createRule({
 				const elIndex = precedingSiblings.indexOf(el);
 				const hasPrecedingDuplicate = precedingSiblings
 					.slice(0, elIndex)
-					.some(child => child.localName === el.localName && child.hasAttribute(attrName));
+					.some(child => child.localName === el.localName && hasKnownAttribute(child, attrName));
 				if (hasPrecedingDuplicate) {
 					report({
 						scope: el,

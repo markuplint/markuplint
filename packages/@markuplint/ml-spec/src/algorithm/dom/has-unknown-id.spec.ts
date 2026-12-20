@@ -1,7 +1,13 @@
 import { createJSDOMElement, markAttrAsDynamic } from '@markuplint/test-tools';
 import { describe, test, expect } from 'vitest';
 
-import { hasElementOfUnknownId, isUnknownValueAttr, labelledbyMayReferToUnknownId } from './has-unknown-id.js';
+import {
+	hasElementOfUnknownId,
+	isUnknownValueAttr,
+	isWrittenAttrUnknown,
+	labelledbyMayReferToUnknownId,
+	mayAttrBeSetByCode,
+} from './has-unknown-id.js';
 
 function must<T>(value: T | null | undefined): T {
 	if (value == null) {
@@ -151,5 +157,37 @@ describe('labelledbyMayReferToUnknownId', () => {
 		markAttrAsDynamic(must(div.querySelector('h2')), 'id');
 		const detached = must(div.querySelector('img')).cloneNode(false) as Element;
 		expect(labelledbyMayReferToUnknownId(detached)).toBe(false);
+	});
+});
+
+describe('isWrittenAttrUnknown and mayAttrBeSetByCode', () => {
+	test('a DOM tells every attribute', () => {
+		const el = createJSDOMElement('<div id="a"></div>');
+		expect([
+			isWrittenAttrUnknown(el, 'id'),
+			mayAttrBeSetByCode(el, 'id'),
+			isWrittenAttrUnknown(el, 'title'),
+		]).toStrictEqual([false, false, false]);
+	});
+
+	test('a value known only when it is rendered is not known', () => {
+		const el = createJSDOMElement('<div id="a"></div>');
+		markAttrAsDynamic(el, 'id');
+		expect(isWrittenAttrUnknown(el, 'id')).toBe(true);
+	});
+
+	test('a prop that the component may take for itself is not known', () => {
+		const el = createJSDOMElement('<div id="a"></div>');
+		Object.defineProperty(el.getAttributeNode('id'), 'mayBeConsumed', { value: true });
+		expect(isWrittenAttrUnknown(el, 'id')).toBe(true);
+	});
+
+	test('an attribute that code may set is not known where it is written, and may be set where it is not', () => {
+		const el = Object.assign(createJSDOMElement('<div id="a"></div>'), { attributeMayBeSetByCode: () => true });
+		expect([
+			isWrittenAttrUnknown(el, 'id'),
+			isWrittenAttrUnknown(el, 'title'),
+			mayAttrBeSetByCode(el, 'title'),
+		]).toStrictEqual([true, false, true]);
 	});
 });

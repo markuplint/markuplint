@@ -489,3 +489,152 @@ test.each([
 		]);
 	},
 );
+
+test('[valid-importmap-035] a component whose `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-script as="script" type="importmap">{</x-script>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Import map must be valid JSON',
+			raw: '<x-script as="script" type="importmap">',
+		},
+	]);
+});
+
+test('[valid-importmap-036] a component of a framework whose `as` attribute names the element is not judged by the props it may take for itself', async () => {
+	const { violations } = await mlRuleTest(rule, '<Script as="script" type="importmap">not json</Script>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[valid-importmap-037] a component that a pretender with `inheritAttrs` makes the element is judged, with no `as` written', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-script type="importmap">{</x-script>', {
+		pretenders: [{ selector: 'x-script', as: { element: 'script', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Import map must be valid JSON',
+			raw: '<x-script type="importmap">',
+		},
+	]);
+});
+
+test('[valid-importmap-038] content that is an expression is not known, and is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<script type="importmap">{JSON.stringify(data)}</script>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[valid-importmap-039] content that is written as JSX text is judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<script type="importmap">not json</script>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Import map must be valid JSON',
+			raw: '<script type="importmap">',
+		},
+	]);
+});
+
+test('[valid-importmap-040] the value of a string literal is the text that is judged', async () => {
+	const { violations } = await mlRuleTest(rule, `<script type="importmap">{'{"a":'}</script>`, {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Import map must be valid JSON',
+			raw: '<script type="importmap">',
+		},
+	]);
+});
+
+test('[valid-importmap-041] the value of a string literal that is valid is not reported', async () => {
+	const { violations } = await mlRuleTest(rule, `<script type="importmap">{'{"imports":{}}'}</script>`, {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[valid-importmap-042] the content of a component whose pretender declares what it renders around the children is not known', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-script type="importmap"></x-script>', {
+		pretenders: [
+			{
+				selector: 'x-script',
+				as: { element: 'script', inheritAttrs: true, contents: [{ dynamic: true }, { slot: true }] },
+			},
+		],
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[valid-importmap-043] the content of a component that a pretender makes a script is read as the JSX it is', async () => {
+	const { violations } = await mlRuleTest(rule, `<MyScript type="importmap">{'{"imports":{}}'}</MyScript>`, {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [{ selector: 'MyScript', as: { element: 'script', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[valid-importmap-044] the content of a component that a pretender makes a script is judged', async () => {
+	const { violations } = await mlRuleTest(rule, `<MyScript type="importmap">{'not json'}</MyScript>`, {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [{ selector: 'MyScript', as: { element: 'script', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Import map must be valid JSON',
+			raw: '<MyScript type="importmap">',
+		},
+	]);
+});
+
+test.each([
+	`<template><MyScript type="importmap">{"imports":{}}</MyScript></template>`,
+	'<template><MyScript type="importmap">{{ map }}</MyScript></template>',
+])(
+	'[valid-importmap-045] the text of a Vue component that a pretender makes a script is read, and a mustache is not known (%s)',
+	async source => {
+		const { violations } = await mlRuleTest(rule, source, {
+			parser: { '.*': '@markuplint/vue-parser' },
+			pretenders: [{ selector: 'MyScript', as: { element: 'script', inheritAttrs: true } }],
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test('[valid-importmap-046] the text of a Vue component that a pretender makes a script is judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<template><MyScript type="importmap">not json</MyScript></template>',
+		{
+			parser: { '.*': '@markuplint/vue-parser' },
+			pretenders: [{ selector: 'MyScript', as: { element: 'script', inheritAttrs: true } }],
+		},
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 11,
+			message: 'Import map must be valid JSON',
+			raw: '<MyScript type="importmap">',
+		},
+	]);
+});

@@ -50,3 +50,45 @@ test('[no-input-file-value-006] the names of the attributes are shown as written
 		},
 	]);
 });
+
+test('[no-input-file-value-007] a component whose `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-input as="input" type="file" value="a"></x-input>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 40,
+			message: 'The "value" attribute on a "input" element with "type=file" must be the empty string',
+			raw: 'a',
+		},
+	]);
+});
+
+test('[no-input-file-value-008] a component of a framework whose `as` attribute names the element is not judged by the props it may take for itself', async () => {
+	const { violations } = await mlRuleTest(rule, '<Input as="input" type="file" value="a" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-input-file-value-009] a component that a pretender with `inheritAttrs` makes the element is judged, with no `as` written', async () => {
+	const { violations } = await mlRuleTest(rule, '<x-input type="file" value="a"></x-input>', {
+		pretenders: [{ selector: 'x-input', as: { element: 'input', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 29,
+			message: 'The "value" attribute on a "input" element with "type=file" must be the empty string',
+			raw: 'a',
+		},
+	]);
+});
+
+test('[no-input-file-value-010] an attribute that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<input type="file" value="a" {...props} />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

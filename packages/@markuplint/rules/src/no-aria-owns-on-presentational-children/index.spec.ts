@@ -93,3 +93,31 @@ test('[no-aria-owns-on-presentational-children-006] an empty aria-owns is still 
 		},
 	]);
 });
+
+test('[no-aria-owns-on-presentational-children-007] a prop that a component whose `as` attribute names the element may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<><A as="button" aria-owns="x" /><div id="x" /></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-aria-owns-on-presentational-children-008] an aria-owns that a spread may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<><div aria-owns="x" {...props} role="button" /><div id="x" /></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-aria-owns-on-presentational-children-009] a role that a spread may override does not decide the role', async () => {
+	const { violations } = await mlRuleTest(rule, '<><div role="button" {...props} aria-owns="x" /><div id="x" /></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-aria-owns-on-presentational-children-010] a role that is not written but a spread may set does not leave the implicit role', async () => {
+	const { violations } = await mlRuleTest(rule, '<><button {...props} aria-owns="x" /><div id="x" /></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

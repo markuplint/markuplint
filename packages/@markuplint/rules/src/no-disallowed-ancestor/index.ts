@@ -4,6 +4,8 @@ import type { Element, RuleConfigValue } from '@markuplint/ml-core';
 import { createRule } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION, getSpecByTagName } from '@markuplint/ml-spec';
 
+import { isAttrUnknown } from '../helpers.js';
+
 import meta from './meta.js';
 
 import { hasText } from '@markuplint/shared';
@@ -19,10 +21,11 @@ import { hasText } from '@markuplint/shared';
  * {@link getAncestorKind}.
  *
  * An entry that uses `:aria(has no name)` or `:aria(has name)` is judged by the name of the ancestor.
- * Where the name is not known until it is rendered (a dynamic `aria-label` or `title`, an
- * `aria-labelledby` that may refer to an element the markup does not tell, a name in a branch of a
- * conditional block), the ancestor may have a name or not, and markuplint does not decide what it
- * cannot know: an entry of `permittedAncestors` matches it when it matches under either reading, and
+ * Where the name is not known until it is rendered (an `aria-label` or `title` that the markup does not
+ * tell: a value known only when it is rendered, a prop that a component may take for itself, one that a spread may
+ * override or set; an `aria-labelledby` that may refer to an element the markup does not tell, or that a spread may
+ * set; a name in a branch of a conditional block), the ancestor may have a name or not, and markuplint does not
+ * decide what it cannot know: an entry of `permittedAncestors` matches it when it matches under either reading, and
  * an entry of `forbiddenAncestors` when it matches under both. So `<form aria-label={x}><main>` and
  * `<form aria-labelledby={id}><main>` are not reported, as `x` or the element of `id` may be empty at
  * runtime and the form then has no name.
@@ -153,9 +156,12 @@ function readingsOfName<T extends RuleConfigValue, O extends PlainData>(
  * - the name is empty as written and may be in a branch of a conditional block or in an element that
  *   `aria-labelledby` refers to (`MLElement#mayHaveAccessibleName`, which a change to the sources of an
  *   unknown name goes to first), or
- * - `aria-label` is dynamic and `aria-labelledby` is not there to name the element first, or `title` is
- *   dynamic and neither of them is: the computation reads the value that is there as a name, and it may
- *   be empty at runtime.
+ * - `aria-labelledby` is not known (`isAttrUnknown`: a value known only when it is rendered, a prop that a
+ *   component may take for itself, a value that a spread may override), or it is not written but code may set it
+ *   (`MLElement#attributeMayBeSetByCode`) and name the element first, or
+ * - `aria-label` is not known and `aria-labelledby` is not there to name the element first, or `title` is
+ *   not known and neither of them is: the computation reads the value that is there as a name, and it may
+ *   be empty at runtime or not be there.
  *
  * @param ancestor - The element whose name an entry may ask for
  * @returns `true` if the element may have a name or not
@@ -166,10 +172,14 @@ function isNameUnknown<T extends RuleConfigValue, O extends PlainData>(
 ): boolean {
 	const labelledby = ancestor.getAttributeNode('aria-labelledby');
 	const label = ancestor.getAttributeNode('aria-label');
-	if (!labelledby && label?.isDynamicValue) {
+	if (labelledby ? isAttrUnknown(labelledby) : ancestor.attributeMayBeSetByCode('aria-labelledby')) {
 		return true;
 	}
-	if (!labelledby && !label && ancestor.getAttributeNode('title')?.isDynamicValue) {
+	if (!labelledby && label && isAttrUnknown(label)) {
+		return true;
+	}
+	const title = ancestor.getAttributeNode('title');
+	if (!labelledby && !label && title && isAttrUnknown(title)) {
 		return true;
 	}
 	return (

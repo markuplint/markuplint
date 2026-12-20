@@ -19,10 +19,10 @@ describe('verify', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[itemprop-requires-itemscope-003] element with both itemscope and itemprop is valid (self-as-scope)', async () => {
+	test('[itemprop-requires-itemscope-003] element with both itemscope and itemprop is a property of the item above it', async () => {
 		// HTML LS allows an element to be both an item host and contribute a
-		// property to an enclosing item. closest('[itemscope]') must include
-		// self so the inner element is not flagged as an orphan.
+		// property to an enclosing item: the ancestor itemscope makes the inner
+		// element a property, and its own itemscope makes it an item.
 		const { violations } = await mlRuleTest(rule, '<div itemscope><div itemscope itemprop="address">x</div></div>');
 		expect(violations).toStrictEqual([]);
 	});
@@ -237,4 +237,114 @@ test('[itemprop-requires-itemscope-018] an itemscope that is known only when it 
 			raw: '<span itemprop="name">',
 		},
 	]);
+});
+
+test('[itemprop-requires-itemscope-019] an itemref that a component whose `as` attribute names the element may take for itself may reach the element', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><S as="div" itemscope itemref="a" /><span id="b" itemprop="name" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[itemprop-requires-itemscope-020] an itemref that a spread may override may reach the element', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><div itemscope itemref="a" {...props} /><span id="b" itemprop="name" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[itemprop-requires-itemscope-021] an itemref that is not written but a spread may set may reach the element', async () => {
+	const { violations } = await mlRuleTest(rule, '<><div itemscope {...props} /><span id="b" itemprop="name" /></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[itemprop-requires-itemscope-022] an itemref that the element a component stands for by its `as` attribute may have may reach the element', async () => {
+	const { violations } = await mlRuleTest(rule, '<><S as="div" /><span id="b" itemprop="name" /></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[itemprop-requires-itemscope-023] an itemref that is not known does not reach an element that has no id', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<div itemscope itemref="{{x}}"></div><span itemprop="name">x</span>',
+		{ parser: { '.*': '@markuplint/mustache-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 38,
+			message: 'The element must belong to an item via an ancestor `itemscope` or be referenced by an `itemref`',
+			raw: '<span itemprop="name">',
+		},
+	]);
+});
+
+test('[itemprop-requires-itemscope-024] an itemprop element whose id is not known may be what a written itemref refers to', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><div itemScope itemRef="x" /><span itemProp="name" id={id} /></>',
+		{
+			parser: { '.*': '@markuplint/jsx-parser' },
+		},
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[itemprop-requires-itemscope-025] an itemprop element whose id is not known is reported when no itemref is in the tree', async () => {
+	const { violations } = await mlRuleTest(rule, '<><div itemScope /><span itemProp="name" id={id} /></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 20,
+			message: 'The element must belong to an item via an ancestor `itemscope` or be referenced by an `itemref`',
+			raw: '<span itemProp="name" id={id} />',
+		},
+	]);
+});
+
+test('[itemprop-requires-itemscope-026] an element with itemscope and itemprop and no item above it is reported, as its own itemscope does not make it a property', async () => {
+	const { violations } = await mlRuleTest(rule, '<div itemscope itemprop="x">x</div>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'The element must belong to an item via an ancestor `itemscope` or be referenced by an `itemref`',
+			raw: '<div itemscope itemprop="x">',
+		},
+	]);
+});
+
+test('[itemprop-requires-itemscope-027] an itemprop element whose own spread may make it an item is reported, as that does not make it a property', async () => {
+	const { violations } = await mlRuleTest(rule, '<><div itemScope /><span itemProp="name" {...p} /></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 20,
+			message: 'The element must belong to an item via an ancestor `itemscope` or be referenced by an `itemref`',
+			raw: '<span itemProp="name" {...p} />',
+		},
+	]);
+});
+
+test('[itemprop-requires-itemscope-028] an element with an itemref whose itemscope a spread may set may make the element it lists a property', async () => {
+	const { violations } = await mlRuleTest(rule, '<><div {...p} itemRef="a" /><p id="a" itemProp="name">x</p></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
 });

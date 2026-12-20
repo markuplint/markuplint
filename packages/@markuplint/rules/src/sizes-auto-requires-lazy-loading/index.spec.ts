@@ -521,3 +521,30 @@ describe('auto read by the <source-size-list> grammar; the img needs the literal
 		).toStrictEqual([]);
 	});
 });
+
+test('[sizes-auto-requires-lazy-loading-047] loading and sizes props that a component whose `as` attribute names the following img may take for itself are not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<picture><source srcSet="a.png 100w" sizes="auto" /><I as="img" src="a.png" alt="" loading="eager" sizes="auto" /></picture>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[sizes-auto-requires-lazy-loading-048] a loading attribute of the following img that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<picture><source srcSet="a.png 100w" sizes="auto" /><img src="a.png" alt="" loading="eager" {...props} sizes="auto" /></picture>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[sizes-auto-requires-lazy-loading-049] a sizes attribute of the following img that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<picture><source srcSet="a.png 100w" sizes="auto" /><img src="a.png" alt="" sizes="100px" {...props} loading="lazy" /></picture>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});

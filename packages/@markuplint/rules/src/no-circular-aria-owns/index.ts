@@ -1,6 +1,8 @@
 import { createRule, getSpec } from '@markuplint/ml-core';
 import { getAriaOwnsTarget, isCircularAriaOwnsReference } from '@markuplint/ml-spec';
 
+import { isAttrUnknown } from '../helpers.js';
+
 import meta from './meta.js';
 
 /**
@@ -16,7 +18,10 @@ import meta from './meta.js';
  *
  * An ID is resolved as `aria-owns` resolves it (`getAriaOwnsTarget` of `@markuplint/ml-spec`), and an
  * ID that no element has is left to `no-refer-to-non-existent-id`. A document with a template-language
- * block, or an `aria-owns` whose value is not known until it is rendered, is not judged.
+ * block, or an `aria-owns` that the markup does not tell (`isAttrUnknown`: a value known only when it is rendered,
+ * a prop that a component may take for itself, a value that a spread may override), is not judged. A reference to an
+ * element whose `id` the markup does not tell, and a cycle through an element that such a reference may own, are not
+ * decided to be circular either (`isCircularAriaOwnsReference`), as the reference may not be there.
  *
  * @see https://w3c.github.io/aria/#aria-owns
  */
@@ -30,7 +35,7 @@ export default createRule<boolean>({
 
 		await document.walkOn('Element', el => {
 			const attr = el.getAttributeNode('aria-owns');
-			if (!attr || attr.isAbsent || attr.isDynamicValue) {
+			if (!attr || attr.isAbsent || isAttrUnknown(attr)) {
 				return;
 			}
 			if (!getSpec(el, document.specs.specs)?.globalAttrs['#ARIAAttrs']) {

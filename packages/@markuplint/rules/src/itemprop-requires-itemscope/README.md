@@ -16,6 +16,8 @@ An element belongs to an item if **either** of the following holds:
 - it has an ancestor element with an `itemscope` attribute, or
 - its `id` is referenced by some `itemscope` element's `itemref` token list.
 
+An `itemref` that the markup does not tell (a value known only when it is rendered, a prop that a framework component written with a bare `as` attribute may take for itself, one that a spread attribute may override, or one that is not written but a spread attribute may set on an element that may be an item) may refer to any element of its tree that has an `id`, so such an element is not reported. An element whose `id` the markup does not tell is not reported when an `itemref` in its tree lists an ID, as it may be the element that the ID refers to.
+
 <!-- prettier-ignore-end -->
 
 ❌ Examples of **incorrect** code for this rule

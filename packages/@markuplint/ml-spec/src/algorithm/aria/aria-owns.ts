@@ -3,6 +3,7 @@ import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
 
 import { splitOnAsciiWhitespace } from '@markuplint/shared';
 
+import { isWrittenAttrUnknown, mayAttrBeSetByCode } from '../dom/has-unknown-id.js';
 import { hasDisplayNoneOrVisibilityHiddenStyle } from '../dom/inline-style.js';
 import { getAccessibilityParentElement, getComposedParentElement, isNotRendered } from '../dom/tree-boundary.js';
 import { getExplicitRole } from './get-explicit-role.js';
@@ -72,10 +73,24 @@ type WrittenReferences = {
 	readonly referrers: readonly Element[];
 	/** The first element in tree order whose `aria-owns` lists each element, hidden or not */
 	readonly writtenOwnerOf: ReadonlyMap<Element, Element>;
-	/** {@link WrittenReferences.writtenOwnerOf} without the references that are part of a cycle */
+	/**
+	 * The first element in tree order whose `aria-owns` the markup tells and lists each element whose `id` the markup
+	 * tells (`isWrittenAttrUnknown`): the references that are known to be there
+	 */
+	readonly knownOwnerOf: ReadonlyMap<Element, Element>;
+	/** {@link WrittenReferences.knownOwnerOf} without the references that are part of a cycle */
 	readonly acyclicWrittenOwnerOf: ReadonlyMap<Element, Element>;
-	/** The elements whose reference in {@link WrittenReferences.writtenOwnerOf} is part of a cycle */
+	/** The elements whose reference in {@link WrittenReferences.knownOwnerOf} is part of a cycle */
 	readonly circularTargets: ReadonlySet<Element>;
+	/** The targets of the references that the markup does not tell: an `aria-owns` or an `id` that is not known */
+	readonly mayBeOwnedByUnknown: ReadonlySet<Element>;
+	/**
+	 * Whether an `aria-owns` may list IDs that the markup does not tell: its value is not known until it is rendered,
+	 * a spread attribute may override it, the component may take it for itself, or code may set it where it is not
+	 * written. Then every element with an `id`, or whose `id` code may set, may be
+	 * owned by it.
+	 */
+	readonly unknownIdsMayBeOwned: boolean;
 };
 
 /**
@@ -219,12 +234,15 @@ export function getAriaOwnsTarget(
  *
  * > Authors MUST NOT create circular references with aria-owns.
  *
- * It reads the markup as the author wrote it: every `aria-owns` counts (the first element in tree order
- * that lists an ID), including the ones on an excluded element, which {@link getAriaOwner} does not
- * resolve. The references that are part of a cycle are removed until none is, as {@link getAriaOwner}
- * does, and every reference removed on the way is circular: one that closes a cycle only once another
- * cycle is broken is reported as well. A later element that lists an ID that an earlier one lists is
- * circular when `target` is its ancestor in the tree that is left.
+ * It reads the markup as the author wrote it: every `aria-owns` counts (the first element in tree order that lists an
+ * ID), including the ones on an excluded element, which {@link getAriaOwner} does not resolve. A reference that the
+ * markup does not tell (an `aria-owns` or an `id` whose value is not known until it is rendered, a prop that a
+ * component may take for itself, or one that a spread attribute may override) is not known to be there, so a cycle is
+ * reported only through references that are, and an element that such a reference may own has a parent that is not
+ * known: no cycle is decided through it. The references that are part of a cycle are removed until none is, as
+ * {@link getAriaOwner} does, and every reference removed on the way is circular: one that closes a cycle only once another
+ * cycle is broken is reported as well. A later element that lists an ID that an earlier one lists is circular when
+ * `target` is its ancestor in the tree that is left.
  *
  * @param referrer - The element that has the `aria-owns`
  * @param target - The element that its `aria-owns` refers to
@@ -237,11 +255,15 @@ export function isCircularAriaOwnsReference(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	target: Element,
 ): boolean {
+	// An element whose `id` the markup does not tell is not known to be the one that the ID refers to
+	if (isWrittenAttrUnknown(target, 'id')) {
+		return false;
+	}
 	if (referrer === target) {
 		return true;
 	}
 	const written = getWrittenReferences(referrer);
-	if (written?.writtenOwnerOf.get(target) === referrer) {
+	if (written?.knownOwnerOf.get(target) === referrer) {
 		return written.circularTargets.has(target);
 	}
 	const visited = new Set<Element>();
@@ -249,6 +271,10 @@ export function isCircularAriaOwnsReference(
 	while (ancestor && !visited.has(ancestor)) {
 		if (ancestor === target) {
 			return true;
+		}
+		// An element that a reference the markup does not tell may own has a parent that is not known
+		if (written && mayBeOwnedByUnknownReference(written, ancestor)) {
+			return false;
 		}
 		visited.add(ancestor);
 		ancestor = written?.acyclicWrittenOwnerOf.get(ancestor) ?? getAccessibilityParentElement(ancestor);
@@ -271,6 +297,42 @@ export function getFirstAriaOwnsReferrer(
 	target: Element,
 ): Element | null {
 	return getWrittenReferences(target)?.writtenOwnerOf.get(target) ?? null;
+}
+
+/**
+ * The first element in tree order whose `aria-owns`, as far as the markup tells it, lists the ID of `target`: an
+ * `aria-owns` or an `id` that the markup does not tell (its value is not known until it is rendered, a prop that a
+ * component may take for itself, or one that a spread attribute may override) is not known to make a reference, and
+ * is passed over. {@link getFirstAriaOwnsReferrer} counts it.
+ *
+ * @param target - The element that may be referred to
+ * @returns The element, or `null` when no `aria-owns` that the markup tells lists it
+ * @see https://w3c.github.io/aria/#aria-owns
+ */
+export function getFirstKnownAriaOwnsReferrer(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	target: Element,
+): Element | null {
+	return getWrittenReferences(target)?.knownOwnerOf.get(target) ?? null;
+}
+
+/**
+ * Whether a reference that the markup does not tell may own the element ({@link WrittenReferences.mayBeOwnedByUnknown},
+ * {@link WrittenReferences.unknownIdsMayBeOwned}): only an element with an `id` can be owned.
+ *
+ * @param written - The references of the tree
+ * @param el - An element of the tree
+ * @returns `true` if its owner is not known
+ */
+function mayBeOwnedByUnknownReference(
+	written: Pick<WrittenReferences, 'mayBeOwnedByUnknown' | 'unknownIdsMayBeOwned'>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): boolean {
+	if (written.mayBeOwnedByUnknown.has(el)) {
+		return true;
+	}
+	return written.unknownIdsMayBeOwned && (el.hasAttribute('id') || mayAttrBeSetByCode(el, 'id'));
 }
 
 function isElement(node: object): node is Element {
@@ -337,19 +399,50 @@ function computeWrittenReferences(root: QueryableRoot): WrittenReferences {
 	const referrers = elements.filter(el => el.hasAttribute('aria-owns'));
 
 	const writtenOwnerOf = new Map<Element, Element>();
+	const knownOwnerOf = new Map<Element, Element>();
+	const mayBeOwnedByUnknown = new Set<Element>();
+	let unknownIdsMayBeOwned = false;
 	for (const referrer of referrers) {
+		// An `aria-owns` that the markup does not tell may list any ID: a value that code gives, one that a spread
+		// may override, or a prop that the component may take for itself and render as another
+		const ownsUnknown = isWrittenAttrUnknown(referrer, 'aria-owns');
+		if (ownsUnknown) {
+			unknownIdsMayBeOwned = true;
+		}
 		for (const id of splitOnAsciiWhitespace(referrer.getAttribute('aria-owns') ?? '')) {
 			const target = elementById.get(id);
-			if (target && target !== referrer && !writtenOwnerOf.has(target)) {
+			if (!target || target === referrer) {
+				continue;
+			}
+			if (!writtenOwnerOf.has(target)) {
 				writtenOwnerOf.set(target, referrer);
+			}
+			if (ownsUnknown || isWrittenAttrUnknown(target, 'id')) {
+				mayBeOwnedByUnknown.add(target);
+			} else if (!knownOwnerOf.has(target)) {
+				knownOwnerOf.set(target, referrer);
 			}
 		}
 	}
+	if (elements.some(el => !el.hasAttribute('aria-owns') && mayAttrBeSetByCode(el, 'aria-owns'))) {
+		unknownIdsMayBeOwned = true;
+	}
 
-	const acyclicWrittenOwnerOf = new Map(writtenOwnerOf);
-	const circularTargets = removeCycles(acyclicWrittenOwnerOf);
+	const acyclicWrittenOwnerOf = new Map(knownOwnerOf);
+	const circularTargets = removeCycles(acyclicWrittenOwnerOf, el =>
+		mayBeOwnedByUnknownReference({ mayBeOwnedByUnknown, unknownIdsMayBeOwned }, el),
+	);
 
-	return { elementById, referrers, writtenOwnerOf, acyclicWrittenOwnerOf, circularTargets };
+	return {
+		elementById,
+		referrers,
+		writtenOwnerOf,
+		knownOwnerOf,
+		acyclicWrittenOwnerOf,
+		circularTargets,
+		mayBeOwnedByUnknown,
+		unknownIdsMayBeOwned,
+	};
 }
 
 function computeOwnership(written: WrittenReferences, specs: MLMLSpec, version: ARIAVersion): Ownership {
@@ -391,9 +484,16 @@ function computeOwnership(written: WrittenReferences, specs: MLMLSpec, version: 
 /**
  * Removes the references that are part of a cycle, until none is.
  *
+ * @param ownerOf - The owner of each owned element, which loses the references that are removed
+ * @param parentIsUnknown - Whether the parent of an element is not known (a reference that the markup does not tell
+ * may own it): no cycle is decided through it
  * @returns The owned elements whose references were removed
  */
-function removeCycles(ownerOf: Map<Element, Element>): Set<Element> {
+function removeCycles(
+	ownerOf: Map<Element, Element>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parentIsUnknown: (el: Element) => boolean = () => false,
+): Set<Element> {
 	const removed = new Set<Element>();
 	for (;;) {
 		const inCycle: Element[] = [];
@@ -403,6 +503,9 @@ function removeCycles(ownerOf: Map<Element, Element>): Set<Element> {
 			while (ancestor && !visited.has(ancestor)) {
 				if (ancestor === target) {
 					inCycle.push(target);
+					break;
+				}
+				if (parentIsUnknown(ancestor)) {
 					break;
 				}
 				visited.add(ancestor);

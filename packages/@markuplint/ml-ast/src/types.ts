@@ -180,6 +180,15 @@ export interface MLASTElement extends MLASTAbstractNode {
 	 */
 	readonly renderedAway?: boolean;
 	/**
+	 * The text that the element renders when it is a raw-text element (`script`, `style`, or a component that a
+	 * pretender makes one), when its language writes it otherwise than as the source between the tags: JSX renders
+	 * its children by the rules of JSX (`{'{"imports":{}}'}` is the string the literal gives). `null` when the
+	 * content is code whose value the markup does not tell (`{JSON.stringify(map)}`) or holds an element.
+	 * `undefined` for a parser that does not say: the content of a raw-text element is the source between the tags,
+	 * which a rule reads there, as the parser drops the children of a raw-text element.
+	 */
+	readonly renderedRawText?: string | null;
+	/**
 	 * The slot of the parent component that the children of a `v-slot` template are passed to:
 	 * `'default'`, the name of the slot, or `null` for a dynamic name (`#[name]`). `undefined` for an
 	 * element that is not a `v-slot` template.

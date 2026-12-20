@@ -1,6 +1,8 @@
 import { createRule } from '@markuplint/ml-core';
 
+import { isAttrUnknown } from '../helpers.js';
 import { Grid } from '../table-row-column-alignment/grid.js';
+import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
 
 import meta from './meta.js';
 
@@ -17,6 +19,11 @@ import meta from './meta.js';
  * Split from the original `table-row-column-alignment` rule. Skips a table that
  * `no-table-cell-overlap` already reports on — once two cells claim the same slot, anchors
  * derived from the grid model are no longer reliable.
+ *
+ * Which columns the cells begin in is not known when the markup does not tell a `colspan` or a `rowspan` of a cell
+ * (`hasUnknownSpan`), or a `span` of the column markup that is written: the columns of such a table are not judged.
+ * A `span` that is not written is not asked, as a wider column group adds columns that no cell begins in and takes
+ * none away. A row with no cell anchored in it stays one whatever the spans are, so the rows are judged.
  */
 export default createRule<boolean>({
 	meta,
@@ -30,7 +37,14 @@ export default createRule<boolean>({
 				continue;
 			}
 
-			for (const range of grid.getColumnsWithoutAnchor()) {
+			const columnsAreKnown =
+				!grid.getAnchors().some(anchor => hasUnknownSpan(anchor.cell)) &&
+				!grid.columnMarkup.some(range => {
+					const span = range.source.getAttributeNode('span');
+					return !!span && isAttrUnknown(span);
+				});
+
+			for (const range of columnsAreKnown ? grid.getColumnsWithoutAnchor() : []) {
 				const count = range.right - range.left;
 				report({
 					scope: range.source.getAttributeNode('colspan') ?? range.source,

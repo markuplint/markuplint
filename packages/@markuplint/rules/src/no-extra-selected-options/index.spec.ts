@@ -85,3 +85,82 @@ test('[no-extra-selected-options-008] the message is in Japanese with locale ja'
 		},
 	]);
 });
+
+test('[no-extra-selected-options-009] a component whose `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<x-select as="select"><option selected>a</option><option selected>b</option></x-select>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 50,
+			message:
+				'The "select" element cannot have more than one selected "option" descendant unless the "multiple" attribute is specified',
+			raw: '<option selected>',
+		},
+	]);
+});
+
+test('[no-extra-selected-options-010] a component of a framework whose `as` attribute names the element is not judged by the props it may take for itself', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<Select as="select"><option selected>a</option><option selected>b</option></Select>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-extra-selected-options-011] a component that a pretender with `inheritAttrs` makes the element is judged, with no `as` written', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<x-select><option selected>a</option><option selected>b</option></x-select>',
+		{ pretenders: [{ selector: 'x-select', as: { element: 'select', inheritAttrs: true } }] },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 38,
+			message:
+				'The "select" element cannot have more than one selected "option" descendant unless the "multiple" attribute is specified',
+			raw: '<option selected>',
+		},
+	]);
+});
+
+test('[no-extra-selected-options-012] a `multiple` attribute that a spread may set is not read as absent', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<select {...props}><option selected>a</option><option selected>b</option></select>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-extra-selected-options-013] an option that the pretender declares in the contents of the select is one of its options', async () => {
+	const { violations } = await mlRuleTest(rule, '<Sel><option selected>b</option></Sel>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{
+				selector: 'Sel',
+				as: {
+					element: 'select',
+					inheritAttrs: true,
+					contents: [{ element: 'option', attrs: [{ name: 'selected' }] }, { slot: true }],
+				},
+			},
+		],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message:
+				'The "select" element cannot have more than one selected "option" descendant unless the "multiple" attribute is specified',
+			raw: '<option selected>',
+		},
+	]);
+});
