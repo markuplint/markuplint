@@ -103,6 +103,8 @@ const spec: ExtendedSpec = {
 			// Boolean attributes of the spec that React does not render as boolean, so it drops a boolean
 			alpha: { true: null, false: null },
 			autolocate: { true: null, false: null },
+			containertimingignore: { true: null, false: null },
+			credentialless: { true: null, false: null },
 			customelementregistry: { true: null, false: null },
 			defaultindeterminate: { true: null, false: null },
 			drawable: { true: null, false: null },
