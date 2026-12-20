@@ -138,3 +138,74 @@ test('[no-duplicate-aria-owns-011] two aria-owns that refer to an element a comp
 		},
 	]);
 });
+
+test('[no-duplicate-aria-owns-012] an aria-owns that a component whose `as` attribute names the element may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><div aria-owns="x" /><A as="div" aria-owns="x" /><span id="x" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-duplicate-aria-owns-013] an aria-owns that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><div aria-owns="x" /><div aria-owns="x" {...p} /><span id="x" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-duplicate-aria-owns-014] an earlier aria-owns that a component may take for itself does not make a later one a second owner', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><A as="div" aria-owns="x" /><div aria-owns="x" /><span id="x" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-duplicate-aria-owns-015] an earlier aria-owns that a spread after it may override does not make a later one a second owner', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><div aria-owns="x" {...p} /><div aria-owns="x" /><span id="x" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-duplicate-aria-owns-016] after an aria-owns that the markup does not tell, the second known one that lists the ID is reported', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><A as="div" aria-owns="x" /><div aria-owns="x" /><div aria-owns="x" /><span id="x" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 68,
+			message: 'The "x" ID is already referred to by the "aria-owns" of another element',
+			raw: 'x',
+		},
+	]);
+});
+
+test('[no-duplicate-aria-owns-017] an element whose id a component may take for itself is not known to be the one that the aria-owns refer to', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><div aria-owns="x" /><div aria-owns="x" /><A as="span" id="x" /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-duplicate-aria-owns-018] an element whose id a spread after it may override is not known to be the one that the aria-owns refer to', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><div aria-owns="x" /><div aria-owns="x" /><span id="x" {...p} /></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});

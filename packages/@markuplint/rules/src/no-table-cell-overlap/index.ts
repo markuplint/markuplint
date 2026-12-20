@@ -1,6 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
 import { Grid } from '../table-row-column-alignment/grid.js';
+import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
 import { noTranslate } from '../no-translate.js';
 
 import meta from './meta.js';
@@ -13,7 +14,7 @@ import meta from './meta.js';
  * splits (`no-table-span-overflow`, `no-empty-table-track`, `consistent-table-row-length`) all
  * skip a table for: once two cells claim the same slot, every column and width derived from the
  * grid model is speculative, so reporting them would bury the one error the author has to fix
- * first.
+ * first. A table with a cell whose span the markup does not tell (`hasUnknownSpan`) is not judged.
  */
 export default createRule<boolean>({
 	meta,
@@ -22,6 +23,11 @@ export default createRule<boolean>({
 
 		for (const table of tables) {
 			const grid = new Grid(table);
+
+			// The grid reads every span as it is written
+			if (grid.getAnchors().some(anchor => hasUnknownSpan(anchor.cell))) {
+				continue;
+			}
 
 			if (grid.hasOverlapped()) {
 				report({

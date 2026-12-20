@@ -54,3 +54,17 @@ test('[no-deprecated-role-004] of two `role` attributes, the one that the elemen
 		},
 	]);
 });
+
+test('[no-deprecated-role-005] a role that a component whose `as` attribute names the element may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<A as="div" role="directory" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-deprecated-role-006] a role that a spread may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<div role="directory" {...props} />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

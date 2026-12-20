@@ -334,3 +334,17 @@ describe('Dynamic values', () => {
 		).toStrictEqual([]);
 	});
 });
+
+test('[no-always-matching-source-025] a srcset that a component whose `as` attribute names the element may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<picture><source /><I as="img" srcset="a.png" /></picture>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-always-matching-source-026] a srcset that a spread may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<picture><source /><img srcset="a.png" {...props} /></picture>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

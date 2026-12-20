@@ -79,3 +79,17 @@ test('[no-unknown-role-007] a role is read with its character references decoded
 test('[no-unknown-role-008] a role is compared ASCII case-insensitively, as the computed role reads it', async () => {
 	expect((await mlRuleTest(rule, '<div role="Button">a</div>')).violations).toStrictEqual([]);
 });
+
+test('[no-unknown-role-009] a role prop that a component whose `as` attribute names the element may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<A as="div" role="foo" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-unknown-role-010] a role that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<div role="foo" {...props} />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

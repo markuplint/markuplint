@@ -11,6 +11,8 @@ The order is defined by an array of CSS selectors. Elements are sorted by the po
 
 You can also specify alphabetical sorting within a group by using an object entry with `"order": "alphabetical"` and an `"attr"` key.
 
+A child of `head` whose place the markup does not tell is left out of the comparison: an attribute that a selector reads is not known (its value is known only when it is rendered, or a spread attribute may set it) or may be taken for itself by a framework component written with a bare `as` attribute, or the attribute that orders its group alphabetically is not known. The other children are still judged, but no automatic fix is given for such a `head`, as the fix would move the left-out child to a place the markup does not tell.
+
 ❌ Examples of **incorrect** code for this rule
 
 <!-- prettier-ignore-start -->

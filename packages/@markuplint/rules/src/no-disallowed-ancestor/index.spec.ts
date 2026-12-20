@@ -667,3 +667,33 @@ test('[no-disallowed-ancestor-061] the ancestors inside a declarative shadow roo
 		},
 	]);
 });
+
+test('[no-disallowed-ancestor-062] an aria-label that a component whose `as` attribute names the element may take for itself does not decide the name', async () => {
+	const { violations } = await mlRuleTest(rule, '<F as="form" aria-label="x"><main /></F>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-disallowed-ancestor-063] an aria-label that a spread may override does not decide the name', async () => {
+	const { violations } = await mlRuleTest(rule, '<form aria-label="x" {...props}><main /></form>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-disallowed-ancestor-064] an aria-labelledby that a spread may override does not decide the name', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<><span id="l">x</span><form aria-labelledby="l" {...props}><main /></form></>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-disallowed-ancestor-065] an aria-labelledby that is not written but a spread may set does not decide the name', async () => {
+	const { violations } = await mlRuleTest(rule, '<form {...props} aria-label="x"><main /></form>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

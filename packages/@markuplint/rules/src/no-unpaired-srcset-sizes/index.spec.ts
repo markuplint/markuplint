@@ -479,3 +479,30 @@ describe('link', () => {
 		]);
 	});
 });
+
+test('[no-unpaired-srcset-sizes-046] loading and sizes props that a component whose `as` attribute names the following img may take for itself are not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<picture><source srcSet="a.png 100w" /><I as="img" src="a.png" alt="" loading="eager" sizes="auto" /></picture>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-unpaired-srcset-sizes-047] a loading attribute of the following img that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<picture><source srcSet="a.png 100w" /><img src="a.png" alt="" loading="eager" {...props} sizes="auto" /></picture>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-unpaired-srcset-sizes-048] a sizes attribute of the following img that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<picture><source srcSet="a.png 100w" /><img src="a.png" alt="" sizes="100px" {...props} loading="lazy" /></picture>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});

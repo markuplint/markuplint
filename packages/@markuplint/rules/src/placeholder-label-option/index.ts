@@ -3,6 +3,8 @@ import type { Element } from '@markuplint/ml-core';
 import { createRule } from '@markuplint/ml-core';
 import { getSelectDisplaySize } from '@markuplint/ml-spec';
 
+import { isAttrUnknown } from '../helpers.js';
+
 import meta from './meta.js';
 
 /**
@@ -51,13 +53,19 @@ function needPlaceholderLabelOption(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	select: Element<boolean>,
 ) {
-	const hasRequired = select.hasAttribute('required');
-	if (!hasRequired) {
+	// A `required` that the markup does not tell (`isAttrUnknown`) may not be there
+	const required = select.getAttributeNode('required');
+	if (!required || isAttrUnknown(required)) {
 		return false;
 	}
 
 	const hasMultiple = select.hasAttribute('multiple');
 	if (hasMultiple) {
+		return false;
+	}
+	// A `multiple` that code may set (a spread, the component that an `as` attribute makes stand for the select) is
+	// not read as absent
+	if (select.attributeMayBeSetByCode('multiple')) {
 		return false;
 	}
 
@@ -105,15 +113,16 @@ function hasPlaceholderLabelOption(
 /**
  * The display size of a `<select>`, as {@link getSelectDisplaySize} defines it.
  *
- * `null` when the size is given by an expression (`:size="n"`, `size={n}`): it
- * is not known until the template runs, so the rule must not assume it is 1.
+ * `null` when the markup does not tell the size: it is given by an expression (`:size="n"`, `size={n}`), a component
+ * may take it for itself or a spread may override it (`isAttrUnknown`), or it is not written but code may set it
+ * (`MLElement#attributeMayBeSetByCode`). The rule must not assume it is 1 then.
  */
 function displaySize(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	select: Element<boolean>,
 ): number | null {
 	const size = select.getAttributeNode('size');
-	if (size?.isDynamicValue) {
+	if (size ? isAttrUnknown(size) : select.attributeMayBeSetByCode('size')) {
 		return null;
 	}
 	return getSelectDisplaySize(size?.value ?? null, select.hasAttribute('multiple'));
@@ -185,8 +194,14 @@ function optionValue(
 ): string | null {
 	const valueAttr = option.getAttributeNode('value');
 	if (valueAttr) {
-		// A value given by an expression (`:value="v"`, `value={v}`) is not known until the template runs.
-		return valueAttr.isDynamicValue ? null : valueAttr.value;
+		// A value given by an expression (`:value="v"`, `value={v}`) is not known until the template runs, and neither
+		// is a prop that the component may take for itself or a value that a spread after it may override.
+		return isAttrUnknown(valueAttr) ? null : valueAttr.value;
+	}
+	// A value that code may set (a spread, the component that an `as` attribute makes stand for the option) is not
+	// read as absent
+	if (option.attributeMayBeSetByCode('value')) {
+		return null;
 	}
 	const text = htmlAwareTextContent(option);
 	return text === null ? null : stripAndCollapseAsciiWhitespace(text);

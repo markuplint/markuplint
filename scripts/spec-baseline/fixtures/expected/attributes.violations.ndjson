@@ -46,6 +46,7 @@
 {"col":118,"line":22,"message":"Attribute names of HTML elements should be lowercase","raw":"ONCLICK","ruleId":"case-sensitive-attr-name","severity":"warning"}
 {"col":118,"line":22,"message":"The attribute name is duplicated","raw":"ONCLICK","ruleId":"no-duplicate-attr","severity":"error"}
 {"col":118,"line":22,"message":"The \"ONCLICK\" attribute is disallowed","raw":"ONCLICK=\"x()\"","ruleId":"no-event-handler-attr","severity":"warning"}
+{"col":3,"line":25,"message":"The element must belong to an item via an ancestor `itemscope` or be referenced by an `itemref`","raw":"<p align=\"center\" id=\"a b\" accesskey=\"ab\" contenteditable=\"maybe\" draggable=\"yes\" spellcheck=\"no\" translate=\"maybe\" autocapitalize=\"x\" inputmode=\"x\" enterkeyhint=\"x\" popover=\"x\" is=\"x-y\" nonce=\"n\" slot=\"s\" part=\"p\" exportparts=\"p\" itemscope itemtype=\"https://example.com/t\" itemprop=\"p\" itemid=\"i\" itemref=\"a\">","ruleId":"itemprop-requires-itemscope","severity":"error"}
 {"col":6,"line":25,"message":"The \"align\" attribute is obsolete","raw":"align","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":26,"line":25,"message":"Found unexpected whitespace. The \"id\" attribute expects the ID format (https://html.spec.whatwg.org/multipage/dom.html#global-attributes:concept-id)","raw":" ","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":30,"line":25,"message":"\"accesskey\" should be before \"align\"","raw":"accesskey","ruleId":"attr-order","severity":"warning"}

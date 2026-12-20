@@ -1,6 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { getElementByIdInTree, resolveForwardedReference } from '../helpers.js';
+import { getElementByIdInTree, isAttrUnknown, isPretenderAttrsUnknown, resolveForwardedReference } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -48,11 +48,11 @@ export default createRule<boolean, null>({
 	async verify({ document, report, t }) {
 		await document.walkOn('Element', el => {
 			if (el.localName !== 'label') return;
-			if (el.pretenderContext?.type === 'pretender' && !el.hasAttribute('as')) return;
+			if (isPretenderAttrsUnknown(el)) return;
 
 			const forAttr = el.getAttributeNode('for');
 			if (!forAttr) return;
-			if (forAttr.isDynamicValue) return;
+			if (isAttrUnknown(forAttr)) return;
 
 			const target = getElementByIdInTree(el, forAttr.value);
 

@@ -396,3 +396,10 @@ test('[permitted-roles-029] the roles of the menu elements are not restricted wh
 			.violations,
 	).toStrictEqual([]);
 });
+
+test('[permitted-roles-030] a role prop that a component whose `as` attribute names the element may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<A as="h1" role="button" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

@@ -1,6 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { getDOMValue, querySelectorAllInTree } from '../helpers.js';
+import { getDOMValue, isAttrUnknown, isPretenderAttrsUnknown, querySelectorAllInTree } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -27,11 +27,11 @@ export default createRule<boolean, null>({
 	async verify({ document, report, t }) {
 		await document.walkOn('Element', el => {
 			if (el.localName !== 'img') return;
-			if (el.pretenderContext?.type === 'pretender' && !el.hasAttribute('as')) return;
+			if (isPretenderAttrsUnknown(el)) return;
 
 			const usemapAttr = el.getAttributeNode('usemap');
 			if (!usemapAttr) return;
-			if (usemapAttr.isDynamicValue) return;
+			if (isAttrUnknown(usemapAttr)) return;
 			if (document.isFragment && el.getRootNode() === document) return;
 
 			// The character references are resolved on both sides, as the DOM has the strings
