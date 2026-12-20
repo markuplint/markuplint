@@ -9,7 +9,9 @@
 use std::sync::Arc;
 
 use markuplint_core::literal::{LiteralRendering, RenderedLiteral, parse_literal_expression};
-use markuplint_core::mlast::{ElementType, MLASTAttr, MLASTHTMLAttr, MLASTToken, NamespaceURI};
+use markuplint_core::mlast::{
+    AttrNameRoute, DocumentSettings, ElementType, MLASTAttr, MLASTHTMLAttr, MLASTToken, NamespaceURI,
+};
 use markuplint_core::pretender::{
     OriginalNode, Pretender, PretenderAs, PretenderAttr, PretenderAttrValue, PretenderContent, PretenderNamespace,
     Slots,
@@ -264,6 +266,7 @@ fn pretend(
     };
 
     let origin = el.clone();
+    let settings = arena.settings();
     let mut stated_namespace = None;
     let mut inherit_attrs = false;
     let mut is_component = as_is_component;
@@ -283,7 +286,7 @@ fn pretend(
                 // A value that is not known until it is rendered (`as={tag}`) names no element: the
                 // component is not resolved
                 Some(KnownValue::Unknown | KnownValue::Value("")) => return,
-                Some(KnownValue::Value(written)) => written.to_owned(),
+                Some(KnownValue::Value(written)) => fold_written_name(written, &origin, settings, rendered),
                 Some(KnownValue::NotWritten) | None => node.element.clone(),
             }
         }
@@ -355,6 +358,28 @@ fn has_spec(spec: &MLMLSpec, el: &ElementData) -> bool {
         NamespaceURI::XHTML | NamespaceURI::XLink => local,
     };
     spec.specs.iter().any(|s| s.name == name)
+}
+
+/// The name that a name written at the usage site (`as="METER"`, the `elementFromAttr` of a pretender) gives the
+/// element, as the document folds a tag name that is written (TS `MLElement#pretending`). Where the HTML parser names
+/// every element, no name is a component's: it is lower-cased and then restored for SVG, so `as="METER"` is `meter` and
+/// `as="foreignobject"` in an `<svg>` is `foreignObject`. Where the tag names are case-sensitive, or a language
+/// creates the element through the DOM API (Vue), the name is kept as written here, and
+/// [`local_name`] lower-cases an HTML element in the HTML namespace as `createElement` does; a foreign name is kept as
+/// it is written (`createElementNS` does not restore its case, so `as="clippath"` in an `<svg>` is `clippath`, as a
+/// written `<clippath>` is).
+///
+/// Left to the TS side: a component name that the language keeps as written in the HTML namespace (`as="RouterLink"`),
+/// which the parser's `isComponentName` (a function) tells and Rust has no answer for a name written in the document.
+fn fold_written_name(written: &str, origin: &ElementData, settings: DocumentSettings, rendered: &RenderedIn) -> String {
+    if settings.tag_name_case_sensitive || settings.attr_name_route != AttrNameRoute::HtmlParser {
+        return written.to_owned();
+    }
+    let lower = written.to_ascii_lowercase();
+    match namespace_in_place(origin, Some(&lower), rendered) {
+        NamespaceURI::SVG => markuplint_html_parser::tree_construction::foreign_content::adjust_svg_tag_name(&lower),
+        _ => lower,
+    }
 }
 
 /// TS `localName`: lower-cased for an HTML element in the HTML namespace.
@@ -709,6 +734,7 @@ fn push_virtual_element(
         has_spread_attr: origin.has_spread_attr,
         block_behavior: origin.block_behavior.clone(),
         rendered_away: None,
+        rendered_raw_text: None,
         slot_target: None,
         is_pass_through_component: false,
         pair_node_id: None,

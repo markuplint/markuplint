@@ -34,11 +34,18 @@
 //!   v6_valid_importmap_002  — Rust-only: a repeated key keeps the last value
 //!   v6_valid_importmap_003  — Rust-only: absolute URLs as the WHATWG URL parser accepts them
 //!   v6_valid_importmap_004  — Rust-only: the body is trimmed as `String.prototype.trim` does
-//!   v6_valid_importmap_005  — Rust-only: a pretender is skipped unless an `as` attribute names what it is
+//!   valid-importmap-037                  → valid_importmap_037
+//!   v6_valid_importmap_005  — Rust-only: a pretender judges the attributes of the usage only with `inheritAttrs`, or an `as` attribute
 //!   v6_valid_importmap_006  — Rust-only: a script without a close tag is skipped
 //!   v6_valid_importmap_007  — Rust-only: tag, attribute and type are case-insensitive; the body is not entity-decoded
 //!   v6_valid_importmap_008  — Rust-only: non-string, non-object values of each map
 //!   v6_valid_importmap_009  — Rust-only: the `type` value is compared as written; an SVG `script` is checked too
+//!   v6_valid_importmap_010  — Rust-only: TS `[valid-importmap-038]`, `[valid-importmap-039]`, `[valid-importmap-040]`,
+//!                             `[valid-importmap-041]`: the text that JSX renders is what is judged
+//!   v6_valid_importmap_011  — Rust-only: TS `[valid-importmap-043]`, `[valid-importmap-044]`: the content of a component that
+//!                             a pretender makes a script is read as the language renders it
+//!   v6_valid_importmap_012  — Rust-only: TS `[valid-importmap-045]`, `[valid-importmap-046]`: the text of a Vue component that
+//!                             a pretender makes a script
 //!
 //! Known difference: a JSON string holding an unpaired surrogate escape (`"\ud800"`) is
 //! quoted in the TS message as that lone surrogate; a Rust `String` cannot hold one, so
@@ -479,9 +486,16 @@ fn v6_valid_importmap_005() {
         )
     };
     assert_eq!(pretended(serde_json::json!("script")), []);
+    // `inheritAttrs` says that the component passes the attributes on: the empty body is judged
     assert_eq!(
         pretended(serde_json::json!({ "element": "script", "inheritAttrs": true })),
-        []
+        [brief(
+            Severity::Error,
+            1,
+            1,
+            "Import map must contain a JSON object",
+            r#"<x-script type="importmap">"#
+        )]
     );
     assert_eq!(
         lint(r#"<x-script as="script" type="importmap"></x-script>"#, rule_only()),
@@ -577,4 +591,122 @@ fn valid_importmap_034() {
             "{content:?}"
         );
     }
+}
+
+/// TS: `[valid-importmap-037]` a component that a pretender with `inheritAttrs` makes the element is judged, with no `as` written
+#[test]
+fn valid_importmap_037() {
+    const _ID: &str = "valid-importmap-037";
+    assert_eq!(
+        lint(
+            r#"<x-script type="importmap">{</x-script>"#,
+            serde_json::json!({
+                "rules": { "valid-importmap": true },
+                "pretenders": [{ "selector": "x-script", "as": { "element": "script", "inheritAttrs": true } }],
+            })
+        ),
+        [brief(
+            Severity::Error,
+            1,
+            1,
+            "Import map must be valid JSON",
+            r#"<x-script type="importmap">"#
+        )]
+    );
+}
+
+fn lint_jsx(rendered: Option<&str>) -> Vec<Brief> {
+    let json = crate::test_util::mlast_script("script", "html", "importmap", Some(rendered), vec![]);
+    crate::test_util::lint_mlast_brief("valid-importmap", &json, rule_only())
+}
+
+/// A TS test of a parser that renders the text of a raw-text element itself (`renderedRawText`): the AST is the one the
+/// JSX parser sends.
+#[test]
+fn v6_valid_importmap_010() {
+    let invalid = || {
+        vec![brief(
+            Severity::Error,
+            1,
+            1,
+            "Import map must be valid JSON",
+            r#"<script type="importmap">"#,
+        )]
+    };
+    // [valid-importmap-038] an expression is not known, and is not judged
+    assert_eq!(lint_jsx(None), []);
+    // [valid-importmap-039] `not json` written as JSX text is judged
+    assert_eq!(lint_jsx(Some("not json")), invalid());
+    // [valid-importmap-040] the value of a string literal is the text that is judged
+    assert_eq!(lint_jsx(Some(r#"{"a":"#)), invalid());
+    // [valid-importmap-041] a valid one is not reported
+    assert_eq!(lint_jsx(Some(r#"{"imports":{}}"#)), []);
+}
+
+fn lint_pretended_script(json: &str) -> Vec<Brief> {
+    crate::test_util::lint_mlast_brief(
+        "valid-importmap",
+        json,
+        serde_json::json!({
+            "rules": { "valid-importmap": true },
+            "pretenders": [{ "selector": "MyScript", "as": { "element": "script", "inheritAttrs": true } }],
+        }),
+    )
+}
+
+/// A TS test of a component that a pretender makes a script, in JSX.
+#[test]
+fn v6_valid_importmap_011() {
+    let jsx = |rendered: &str| {
+        crate::test_util::mlast_script("MyScript", "authored", "importmap", Some(Some(rendered)), vec![])
+    };
+    // [valid-importmap-043]
+    assert_eq!(lint_pretended_script(&jsx(r#"{"imports":{}}"#)), []);
+    // [valid-importmap-044]
+    assert_eq!(
+        lint_pretended_script(&jsx("not json")),
+        [brief(
+            Severity::Error,
+            1,
+            1,
+            "Import map must be valid JSON",
+            r#"<MyScript type="importmap">"#
+        )]
+    );
+}
+
+/// A TS test of a component that a pretender makes a script, in Vue: the parser says nothing of the rendered text, so
+/// the text children are it, and a mustache is code whose text is not known.
+#[test]
+fn v6_valid_importmap_012() {
+    use crate::test_util::{mlast_expression_block, mlast_script, mlast_text};
+    // [valid-importmap-045]
+    let known = mlast_script(
+        "MyScript",
+        "authored",
+        "importmap",
+        None,
+        vec![mlast_text(r#"{"imports":{}}"#)],
+    );
+    assert_eq!(lint_pretended_script(&known), []);
+    let unknown = mlast_script(
+        "MyScript",
+        "authored",
+        "importmap",
+        None,
+        vec![mlast_expression_block()],
+    );
+    assert_eq!(lint_pretended_script(&unknown), []);
+    // [valid-importmap-046]
+    let invalid = mlast_script("MyScript", "authored", "importmap", None, vec![mlast_text("not json")]);
+    assert_eq!(
+        lint_pretended_script(&invalid),
+        [brief(
+            Severity::Error,
+            1,
+            1,
+            "Import map must be valid JSON",
+            r#"<MyScript type="importmap">"#
+        )]
+    );
 }
