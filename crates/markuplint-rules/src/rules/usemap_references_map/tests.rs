@@ -14,7 +14,7 @@
 //!   usemap-references-map-011  → usemap_references_map_011
 //!   usemap-references-map-012  → usemap_references_map_012
 //!   v6_usemap_references_map_001  — Rust-only: a value that is not a hash-name reference is not checked
-//!   v6_usemap_references_map_002  — Rust-only: an img pretended by a pretender is skipped, one with the `as` attribute is checked
+//!   v6_usemap_references_map_002  — Rust-only: an img pretended by a pretender is judged when it passes the attributes on (`inheritAttrs`), and skipped when it does not
 //!   v6_usemap_references_map_003  — Rust-only: a pretended map is found by the `name` it carries
 //!   v6_usemap_references_map_004  — Rust-only: `usemap` and `name` are looked up as the DOM names them
 //!   v6_usemap_references_map_005  — Rust-only: the name comparison is case-sensitive, and any map with the name resolves
@@ -171,13 +171,21 @@ fn v6_usemap_references_map_001() {
     assert_eq!(run(r##"<img src="a.png" alt="" usemap="#">"##), []);
 }
 
-/// An img pretended by a pretender (no `as` attribute) is skipped; with it, it is checked.
+/// An img pretended by a pretender with `inheritAttrs` is judged with no `as` written, as TS `[usemap-references-map-014]`
+/// pins; one that does not pass the attributes on is skipped.
 #[test]
 fn v6_usemap_references_map_002() {
     assert_eq!(
         run_with(
             r##"<x-img usemap="#a"></x-img>"##,
             serde_json::json!([{ "selector": "x-img", "as": { "element": "img", "inheritAttrs": true } }]),
+        ),
+        [brief(Severity::Error, 1, 16, MESSAGE, "#a")]
+    );
+    assert_eq!(
+        run_with(
+            r##"<x-img usemap="#a"></x-img>"##,
+            serde_json::json!([{ "selector": "x-img", "as": "img" }]),
         ),
         []
     );

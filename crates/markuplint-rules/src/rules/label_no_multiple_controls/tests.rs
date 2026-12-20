@@ -17,12 +17,13 @@
 //!   label-no-multiple-controls-013  — SKIPPED: needs the Vue parser (`:for` binding)
 //!   label-no-multiple-controls-014  — SKIPPED: needs the JSX parser (unresolved `<Label>` pretender);
 //!                                             the HTML equivalent is v6_label_no_multiple_controls_001
-//!   v6_label_no_multiple_controls_001  — Rust-only: a label pretended by a pretender is skipped, one with the `as` attribute is checked
+//!   v6_label_no_multiple_controls_001  — Rust-only: a label pretended by a pretender is judged when it passes the attributes on, and skipped when it does not
 //!   v6_label_no_multiple_controls_002  — Rust-only: a pretended descendant counts as the control it pretends to be
 //!   v6_label_no_multiple_controls_003  — Rust-only: every descendant counts, not only children; every control type counts
 //!   v6_label_no_multiple_controls_004  — Rust-only: a `for` naming the label itself is not an external control
 //!   v6_label_no_multiple_controls_005  — Rust-only: an `<input type=hidden>` target is not labelable, but a hidden descendant still counts
 //!   v6_label_no_multiple_controls_006  — Rust-only: the attribute node is looked up by its source name (`FOR` is not `for`)
+//!   v6_label_no_multiple_controls_007  — Rust-only: TS `[label-no-multiple-controls-024]` with a custom element for the component
 
 use crate::test_util::{Brief, brief, lint_brief};
 use crate::violation::Severity;
@@ -151,15 +152,22 @@ fn label_no_multiple_controls_012() {
     assert_eq!(run(r#"<label for="x"><input id="x"></label>"#).len(), 0);
 }
 
-/// A label pretended by a pretender (no `as` attribute) has unknown descendants and is
-/// skipped, as TS `[label-no-multiple-controls-014]` pins for an unresolved JSX
-/// `<Label>`; with the `as` attribute the descendants are the ones written.
+/// A label pretended by a pretender that passes on the attributes (`inheritAttrs`) is judged with no `as` written, as
+/// TS `[label-no-multiple-controls-022]` pins; one that does not is skipped, as TS `[label-no-multiple-controls-014]`
+/// pins for an unresolved JSX `<Label>`.
 #[test]
 fn v6_label_no_multiple_controls_001() {
     assert_eq!(
         run_with(
             "<x-label><input><input></x-label>",
             serde_json::json!([{ "selector": "x-label", "as": { "element": "label", "inheritAttrs": true } }]),
+        ),
+        [brief(Severity::Error, 1, 17, AT_MOST_ONE, "<input>")]
+    );
+    assert_eq!(
+        run_with(
+            "<x-label><input><input></x-label>",
+            serde_json::json!([{ "selector": "x-label", "as": "label" }]),
         ),
         []
     );
@@ -246,5 +254,21 @@ fn label_no_multiple_controls_019() {
             r#"<label for="n"><input><input></label><x-a id="n"><template shadowrootmode="open" shadowrootreferencetarget="nothere"><input id="i"></template></x-a>"#
         ),
         [brief(Severity::Error, 1, 23, AT_MOST_ONE, "<input>")]
+    );
+}
+
+/// TS `[label-no-multiple-controls-024]` with a custom element standing in for the component: a control that the
+/// pretender declares in the contents of the label is one of its controls.
+#[test]
+fn v6_label_no_multiple_controls_007() {
+    assert_eq!(
+        run_with(
+            "<x-field><select></select></x-field>",
+            serde_json::json!([{
+                "selector": "x-field",
+                "as": { "element": "label", "inheritAttrs": true, "contents": [{ "element": "input" }, { "slot": true }] },
+            }]),
+        ),
+        [brief(Severity::Error, 1, 10, AT_MOST_ONE, "<select>")]
     );
 }

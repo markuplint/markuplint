@@ -8,7 +8,7 @@
 //!   no-input-file-value-005     → no_input_file_value_005
 //!   v6_no_input_file_value_001  — Rust-only: only an exact empty string passes; position follows the value
 //!   v6_no_input_file_value_002  — Rust-only: attribute names are matched as the DOM names them, the type value is not trimmed
-//!   v6_no_input_file_value_003  — Rust-only: a pretender input is skipped unless `as` pins it
+//!   v6_no_input_file_value_003  — Rust-only: a pretender input is judged when it passes the attributes on (`inheritAttrs`), and skipped when it does not
 //!
 //! Expected values of the `v6_*` tests come from running the TS rule.
 
@@ -98,7 +98,8 @@ fn v6_no_input_file_value_002() {
     assert_eq!(run(r#"<input type=" file" value="x">"#), []);
 }
 
-/// An input a pretender makes has unknown attributes, unless the `as` attribute pins it.
+/// An input that a pretender with `inheritAttrs` makes is judged with no `as` written, as TS `[no-input-file-value-009]`
+/// pins; one that does not pass the attributes on is not.
 #[test]
 fn v6_no_input_file_value_003() {
     let pretended = lint_brief(
@@ -109,7 +110,16 @@ fn v6_no_input_file_value_003() {
             "pretenders": [{ "selector": "x-input", "as": { "element": "input", "inheritAttrs": true } }],
         }),
     );
-    assert_eq!(pretended, []);
+    assert_eq!(pretended, [brief(Severity::Error, 1, 29, MESSAGE, "x")]);
+    let bare = lint_brief(
+        "no-input-file-value",
+        r#"<x-input type="file" value="x">"#,
+        serde_json::json!({
+            "rules": { "no-input-file-value": true },
+            "pretenders": [{ "selector": "x-input", "as": "input" }],
+        }),
+    );
+    assert_eq!(bare, []);
     assert_eq!(
         run(r#"<x-input as="input" type="file" value="x">"#),
         [brief(Severity::Error, 1, 40, MESSAGE, "x")]

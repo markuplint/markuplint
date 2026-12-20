@@ -15,6 +15,7 @@ use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria_check::element_local_name;
 use crate::rule::{Rule, RuleConfigSet};
+use crate::slot_content::declared_content;
 use crate::violation::Violation;
 
 #[cfg(test)]
@@ -27,7 +28,7 @@ impl Rule for NoExtraSelectedOptions {
         "no-extra-selected-options"
     }
 
-    fn verify(&self, arena: &DomArena, _spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
+    fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let mut violations = Vec::new();
         let tr = config.translator();
 
@@ -36,16 +37,25 @@ impl Rule for NoExtraSelectedOptions {
             if rule_config.disabled || element_local_name(el) != "select" {
                 continue;
             }
-            // A select a pretender makes has unknown descendants until `as` pins what it is.
-            if crate::helpers::is_pretender_without_as_attr(el) {
+            if crate::helpers::is_pretender_attrs_unknown(el) {
                 continue;
             }
-            if get_attr_value_from_el(el, "multiple").is_some() {
+            if get_attr_value_from_el(el, "multiple").is_some()
+                || crate::helpers::attribute_may_be_set_by_code(el, "multiple")
+            {
                 continue;
             }
 
+            // What the pretender declares that the component renders around the children (`contents`) is content too
+            let children: Vec<&ElementData> = match declared_content(arena, spec, node_id) {
+                Some(declared) => declared
+                    .into_iter()
+                    .filter_map(|id| arena.get(id)?.as_element())
+                    .collect(),
+                None => child_elements(arena, node_id).collect(),
+            };
             let mut selected = Vec::new();
-            for child in child_elements(arena, node_id) {
+            for child in children {
                 match element_local_name(child).as_str() {
                     "option" => selected.push(child),
                     "optgroup" => selected

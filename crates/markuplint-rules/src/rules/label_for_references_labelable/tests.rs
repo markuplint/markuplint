@@ -26,7 +26,7 @@
 //!   label-for-references-labelable-028  → label_for_references_labelable_028
 //!   label-for-references-labelable-029  → label_for_references_labelable_029
 //!   label-for-references-labelable-030  → label_for_references_labelable_030
-//!   v6_label_for_references_labelable_001  — Rust-only: a label pretended by a pretender is skipped, one with the `as` attribute is checked
+//!   v6_label_for_references_labelable_001  — Rust-only: a label pretended by a pretender is judged when it passes the attributes on (`inheritAttrs`), and skipped when it does not
 //!   v6_label_for_references_labelable_002  — Rust-only: the target is classified by what it pretends to be
 //!   v6_label_for_references_labelable_003  — Rust-only: the attribute node is looked up by its source name (`FOR` is not `for`)
 //!   v6_label_for_references_labelable_004  — Rust-only: form-associated but not labelable (`fieldset`, `object`), and a custom element
@@ -204,15 +204,22 @@ fn label_for_references_labelable_018() {
     );
 }
 
-/// A label pretended by a pretender (no `as` attribute) is skipped, as TS
-/// `[label-for-references-labelable-020]` pins for an unresolved JSX `<Label>`;
-/// with the `as` attribute it is checked.
+/// A label pretended by a pretender that passes on the attributes (`inheritAttrs`) is judged with no `as` written, as
+/// TS `[label-for-references-labelable-034]` pins; one that does not is skipped, as TS
+/// `[label-for-references-labelable-020]` pins for an unresolved JSX `<Label>`.
 #[test]
 fn v6_label_for_references_labelable_001() {
     assert_eq!(
         run_with(
             r#"<x-label for="t"></x-label><div id="t"></div>"#,
             serde_json::json!([{ "selector": "x-label", "as": { "element": "label", "inheritAttrs": true } }]),
+        ),
+        [brief(Severity::Error, 1, 15, MESSAGE, "t")]
+    );
+    assert_eq!(
+        run_with(
+            r#"<x-label for="t"></x-label><div id="t"></div>"#,
+            serde_json::json!([{ "selector": "x-label", "as": "label" }]),
         ),
         []
     );

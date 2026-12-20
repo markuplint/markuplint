@@ -99,12 +99,21 @@ fn label_has_control_005() {
     );
 }
 
-/// TS `[label-has-control-015]`: a label pretended by a pretender (no `as`
-/// attribute) has unknown descendants, so it is not checked.
+/// TS `[label-has-control-015]`: a label that a pretender with `inheritAttrs` makes is judged by the children given,
+/// with no `as` written, so an empty one is reported; one that does not pass the attributes on is not checked.
 #[test]
 fn v6_label_has_control_001() {
     let label = serde_json::json!([{ "selector": "x-c", "as": { "element": "label", "inheritAttrs": true } }]);
-    assert_eq!(run_pretended("<x-c></x-c>", label), []);
+    assert_eq!(
+        run_pretended("<x-c></x-c>", label),
+        [crate::test_util::brief(
+            Severity::Warning,
+            1,
+            1,
+            "The \"label\" element should associate with a control",
+            "<x-c>"
+        )]
+    );
     let bare = serde_json::json!([{ "selector": "x-label", "as": "label" }]);
     assert_eq!(run_pretended("<x-label></x-label>", bare.clone()), []);
     assert_eq!(run_pretended("<x-label><input></x-label>", bare), []);

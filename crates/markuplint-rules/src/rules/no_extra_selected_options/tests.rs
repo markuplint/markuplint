@@ -10,7 +10,8 @@
 //!   no-extra-selected-options-007     → no_extra_selected_options_007
 //!   v6_no_extra_selected_options_001  — Rust-only: attribute names are case-insensitive
 //!   v6_no_extra_selected_options_002  — Rust-only: what the parser leaves directly in the select
-//!   v6_no_extra_selected_options_003  — Rust-only: a pretender select is skipped unless `as` pins it
+//!   v6_no_extra_selected_options_003  — Rust-only: a pretender select is judged when it passes the attributes on
+//!   v6_no_extra_selected_options_004  — Rust-only: TS `[no-extra-selected-options-013]` with a custom element for the component
 //!
 //! Expected values of the `v6_*` tests come from running the TS rule.
 
@@ -140,7 +141,8 @@ fn v6_no_extra_selected_options_002() {
     );
 }
 
-/// A select a pretender makes has unknown descendants, unless the `as` attribute pins it.
+/// A select that a pretender with `inheritAttrs` makes is judged with no `as` written, as TS
+/// `[no-extra-selected-options-011]` pins; one that does not pass the attributes on is not.
 #[test]
 fn v6_no_extra_selected_options_003() {
     let pretended = lint_brief(
@@ -151,9 +153,40 @@ fn v6_no_extra_selected_options_003() {
             "pretenders": [{ "selector": "x-select", "as": { "element": "select", "inheritAttrs": true } }],
         }),
     );
-    assert_eq!(pretended, []);
+    assert_eq!(pretended, [brief(Severity::Error, 1, 38, MESSAGE, "<option selected>")]);
+    let bare = lint_brief(
+        "no-extra-selected-options",
+        "<x-select><option selected>a</option><option selected>b</option></x-select>",
+        serde_json::json!({
+            "rules": { "no-extra-selected-options": true },
+            "pretenders": [{ "selector": "x-select", "as": "select" }],
+        }),
+    );
+    assert_eq!(bare, []);
     assert_eq!(
         run(r#"<x-select as="select"><option selected>a</option><option selected>b</option></x-select>"#),
         [brief(Severity::Error, 1, 50, MESSAGE, "<option selected>")]
+    );
+}
+
+/// TS `[no-extra-selected-options-013]` with a custom element standing in for the component: an option that the
+/// pretender declares in the contents of the select is one of its options.
+#[test]
+fn v6_no_extra_selected_options_004() {
+    let pretenders = serde_json::json!([{
+        "selector": "x-sel",
+        "as": {
+            "element": "select",
+            "inheritAttrs": true,
+            "contents": [{ "element": "option", "attrs": [{ "name": "selected" }] }, { "slot": true }],
+        },
+    }]);
+    assert_eq!(
+        lint_brief(
+            "no-extra-selected-options",
+            "<x-sel><option selected>b</option></x-sel>",
+            serde_json::json!({ "rules": { "no-extra-selected-options": true }, "pretenders": pretenders }),
+        ),
+        [brief(Severity::Error, 1, 8, MESSAGE, "<option selected>")]
     );
 }

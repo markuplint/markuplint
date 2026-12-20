@@ -11,7 +11,7 @@ use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria_check::element_local_name;
 use crate::rule::{Rule, RuleConfigSet};
-use crate::srcset_check::{attr_node, is_dynamic};
+use crate::srcset_check::attr_node;
 use crate::violation::Violation;
 
 #[cfg(test)]
@@ -33,15 +33,14 @@ impl Rule for NoInputFileValue {
             if rule_config.disabled || element_local_name(el) != "input" {
                 continue;
             }
-            // An input a pretender makes has unknown attributes until `as` pins what it is.
-            if crate::helpers::is_pretender_without_as_attr(el) {
+            if crate::helpers::is_pretender_attrs_unknown(el) {
                 continue;
             }
 
             let (Some(type_attr), Some(value_attr)) = (attr_node(el, "type"), attr_node(el, "value")) else {
                 continue;
             };
-            if is_dynamic(type_attr) || is_dynamic(value_attr) {
+            if crate::helpers::is_attr_unknown(el, type_attr) || crate::helpers::is_attr_unknown(el, value_attr) {
                 continue;
             }
             if markuplint_dom::helpers::attr_value(type_attr).to_lowercase() != "file"

@@ -23,10 +23,11 @@ use markuplint_selector::ast::SelectorList;
 use markuplint_selector::{matcher, parser};
 use markuplint_types::spec::types::MLMLSpec;
 
-use crate::helpers::is_pretender_without_as_attr;
+use crate::helpers::{is_attr_unknown, is_pretender_attrs_unknown};
 use crate::reference_target::resolve_forwarded_reference;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::rules::label_for_references_labelable::LABELABLE_SELECTOR;
+use crate::slot_content::{declared_content, query_selector_all_of};
 use crate::tree_scope::{Trees, is_expression};
 use crate::violation::Violation;
 
@@ -58,18 +59,22 @@ impl Rule for LabelNoMultipleControls {
             if el.base.node_name != "label" {
                 continue;
             }
-            // A pretended label's descendants are unknown until the `as` attribute pins the type.
-            if is_pretender_without_as_attr(el) {
+            if is_pretender_attrs_unknown(el) {
                 continue;
             }
 
             // The controls under the label are the ones of its own tree: what is in the content of a
             // `template` element under the label is not a descendant of it
-            let controls: Vec<NodeId> = trees
-                .descendant_elements_in_tree(node_id)
-                .into_iter()
-                .filter(|&id| matcher::matches(&form_control, arena, id, None, Some(spec), None))
-                .collect();
+            // What the pretender declares that the component renders around the children (`contents`) is content too
+            let controls: Vec<NodeId> = if let Some(declared) = declared_content(arena, spec, node_id) {
+                query_selector_all_of(arena, spec, &declared, &form_control)
+            } else {
+                trees
+                    .descendant_elements_in_tree(node_id)
+                    .into_iter()
+                    .filter(|&id| matcher::matches(&form_control, arena, id, None, Some(spec), None))
+                    .collect()
+            };
             if controls.is_empty() {
                 continue;
             }
@@ -135,7 +140,7 @@ fn has_external_labeled_control(
     let Some(for_attr) = get_attr_node_from_el(label, "for") else {
         return false;
     };
-    if for_attr.is_dynamic_value == Some(true) {
+    if is_attr_unknown(label, for_attr) {
         return false;
     }
     // The target is resolved in the tree of the label
