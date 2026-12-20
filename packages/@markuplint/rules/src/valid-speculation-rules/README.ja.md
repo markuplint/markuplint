@@ -26,6 +26,8 @@ description: '`<script type="speculationrules">` 要素の本文を、Speculatio
 - `and` / `or` 述語が JSON 配列ではない、または空である
 - `href_matches` / `selector_matches` のパターンが文字列でも文字列配列でもない・空・空文字列の要素を含む
 
+JSXでは、要素が描画するテキストを本文とします。JSXのテキスト(空白はJSXと同じように詰めます)と文字列リテラル(`{'{"prefetch":[]}'}`や、置換を含まないテンプレートリテラル)は、そのテキストとして検証します。描画されるまで値が分からないコード(`{JSON.stringify(rules)}`)の本文は判定しません。
+
 ❌ このルールに適合しない**誤った**コードの例
 
 ```html

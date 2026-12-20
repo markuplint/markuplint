@@ -1,5 +1,9 @@
+import type { Element } from '@markuplint/ml-core';
+
 import { createRule, getSpec } from '@markuplint/ml-core';
-import { getAriaOwnsTarget, getFirstAriaOwnsReferrer } from '@markuplint/ml-spec';
+import { getAriaOwnsTarget, getFirstKnownAriaOwnsReferrer } from '@markuplint/ml-spec';
+
+import { isAttrUnknown } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -10,7 +14,7 @@ import meta from './meta.js';
  * > aria-owns attribute at any time. In other words, an element can have only one explicit owner.
  *
  * Every `aria-owns` after the first one in tree order that lists an ID is reported, at the ID. The
- * first one is the one `getFirstAriaOwnsReferrer` of `@markuplint/ml-spec` reads from the markup, so
+ * first one is the one `getFirstKnownAriaOwnsReferrer` of `@markuplint/ml-spec` reads from the markup, so
  * an element of any kind counts there, the ones this rule does not judge included. Which of them a user
  * agent takes as the owner also depends on the excluded ones it does not resolve, and does not change
  * that all but one are errors.
@@ -19,7 +23,11 @@ import meta from './meta.js';
  * element with the ID in the tree of the `aria-owns`), and an ID that no element has is left to
  * `no-refer-to-non-existent-id`. An element that lists its own ID is a circular reference
  * (`no-circular-aria-owns`), not an owner of another element. A document with a template-language
- * block, or an `aria-owns` whose value is not known until it is rendered, is not judged.
+ * block, or an `aria-owns` that the markup does not tell (`isAttrUnknown`: a value known only when it is rendered,
+ * a prop that a component may take for itself, or one that a spread may override), is not judged. Such an
+ * `aria-owns` is not known to make its element an owner either, so the first one that the markup tells, in tree
+ * order, is taken as the first referrer. An element whose `id` the markup does not tell is not known to be the one
+ * that the IDs refer to.
  *
  * @see https://w3c.github.io/aria/#aria-owns
  */
@@ -31,13 +39,19 @@ export default createRule<boolean>({
 			return;
 		}
 
+		// The elements in tree order, to find the first referrer that the markup tells
+		const elements: Element<boolean, any>[] = [];
 		await document.walkOn('Element', el => {
+			elements.push(el);
+		});
+
+		for (const el of elements) {
 			const attr = el.getAttributeNode('aria-owns');
-			if (!attr || attr.isAbsent || attr.isDynamicValue) {
-				return;
+			if (!attr || attr.isAbsent || isAttrUnknown(attr)) {
+				continue;
 			}
 			if (!getSpec(el, document.specs.specs)?.globalAttrs['#ARIAAttrs']) {
-				return;
+				continue;
 			}
 
 			const reported = new Set<string>();
@@ -46,11 +60,16 @@ export default createRule<boolean>({
 				if (reported.has(id)) {
 					continue;
 				}
-				const target = getAriaOwnsTarget(el, id);
+				// The elements of the tree are the ones of the document
+				const target = getAriaOwnsTarget(el, id) as Element<boolean, any> | null;
 				if (!target || target === el) {
 					continue;
 				}
-				const first = getFirstAriaOwnsReferrer(target);
+				const idAttr = target.getAttributeNode('id');
+				if (!idAttr || isAttrUnknown(idAttr)) {
+					continue;
+				}
+				const first = getFirstKnownAriaOwnsReferrer(target) as Element<boolean, any> | null;
 				if (!first || first === el) {
 					continue;
 				}
@@ -63,6 +82,6 @@ export default createRule<boolean>({
 					),
 				});
 			}
-		});
+		}
 	},
 });

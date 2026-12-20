@@ -1,6 +1,7 @@
 import type { Element } from '@markuplint/ml-core';
 
 import { hasSizesAuto } from './parse-srcset.js';
+import { isAttrUnknown } from '../helpers.js';
 
 /**
  * Iterate the element's following element siblings in document order.
@@ -47,15 +48,15 @@ export function findFollowingImg(
  * Whether an `<img>`'s `loading` attribute is in the Lazy state.
  *
  * @param img - The `<img>` element
- * @returns `true` / `false`, or `null` when it cannot be known statically (a
- *   dynamic `loading` value, or spread attributes that may supply it)
+ * @returns `true` / `false`, or `null` when it cannot be known statically (a written
+ *   `loading` that is not known, `isAttrUnknown`, or one that is not written and that code may set)
  */
 export function isLazyLoading(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	img: Element<boolean>,
 ): boolean | null {
 	const loading = img.getAttributeNode('loading');
-	if (loading?.isDynamicValue || (!loading && img.hasSpreadAttr)) {
+	if (loading ? isAttrUnknown(loading) : img.attributeMayBeSetByCode('loading')) {
 		return null;
 	}
 	// The keyword is matched ASCII case-insensitively (HTML LS § lazy-loading attributes).
@@ -92,15 +93,15 @@ export function allowsAutoSizes(
  * (the `sizes` half of "allows auto-sizes"; see `hasSizesAuto`).
  *
  * @param img - The `<img>` element
- * @returns `true` / `false`, or `null` when it cannot be known statically (a
- *   dynamic `sizes` value, or spread attributes that may supply it)
+ * @returns `true` / `false`, or `null` when it cannot be known statically (a written
+ *   `sizes` that is not known, `isAttrUnknown`, or one that is not written and that code may set)
  */
 export function isAutoSizes(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	img: Element<boolean>,
 ): boolean | null {
 	const sizes = img.getAttributeNode('sizes');
-	if (sizes?.isDynamicValue || (!sizes && img.hasSpreadAttr)) {
+	if (sizes ? isAttrUnknown(sizes) : img.attributeMayBeSetByCode('sizes')) {
 		return null;
 	}
 	return sizes != null && hasSizesAuto(sizes.value);

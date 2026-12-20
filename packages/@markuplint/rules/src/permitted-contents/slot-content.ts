@@ -118,6 +118,43 @@ function expandDefaultSlotTemplates<T extends RuleConfigValue, O extends PlainDa
 }
 
 /**
+ * The nodes that a pretended component renders as the children of the element it stands for, when the pretender
+ * declares what it renders around the children it is given (`contents`, `slots`): what `expandChildren` gives in
+ * the `'pretended'` mode. `null` when it declares nothing, and the children given at the usage site are the whole
+ * content (`PretenderContextPretender#slotContent` of `@markuplint/ml-core`).
+ *
+ * @param el - The element
+ * @returns The nodes, or `null` when they are the children of `el`
+ */
+export function getDeclaredContent<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+): readonly ChildNode<T, O>[] | null {
+	return getSlotContent(el, 'pretended') ? expandChildren(el, [...el.childNodes], 'pretended') : null;
+}
+
+/**
+ * The elements among `nodes` and their descendants that match `selector`, in tree order.
+ *
+ * @param nodes - The nodes
+ * @param selector - The selector
+ * @returns The elements
+ */
+export function querySelectorAllOf<T extends RuleConfigValue, O extends PlainData>(
+	nodes: readonly ChildNode<T, O>[],
+	selector: string,
+): Element<T, O>[] {
+	return nodes.flatMap(node =>
+		node.is(node.ELEMENT_NODE)
+			? [
+					...(node.matches(selector) ? [node] : []),
+					...(node.querySelectorAll(selector) as Iterable<Element<T, O>>),
+				]
+			: [],
+	);
+}
+
+/**
  * Whether a required child of `el` may be rendered by something the pretender
  * does not know: an unknown entry in its own `contents`, or in the `contents` of
  * a fragment pretender among its children (which stands in the parent).

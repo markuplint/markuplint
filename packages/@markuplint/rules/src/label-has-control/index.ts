@@ -1,6 +1,8 @@
 import { createRule } from '@markuplint/ml-core';
 
 import meta from './meta.js';
+import { isPretenderAttrsUnknown } from '../helpers.js';
+import { getDeclaredContent, isContentMutable } from '../permitted-contents/slot-content.js';
 
 /**
  * Detects a `<label>` that is not associated with any control: it has no
@@ -35,10 +37,7 @@ export default createRule({
 				return;
 			}
 
-			// If the label is a pretender, the descendants are unknown, so end the verification.
-			// However, if the `as` attribute is explicitly specified, the descendant relationship is clear,
-			// so verify it as a normal element.
-			if (el.pretenderContext?.type === 'pretender' && !el.hasAttribute('as')) {
+			if (isPretenderAttrsUnknown(el)) {
 				return;
 			}
 
@@ -47,7 +46,12 @@ export default createRule({
 			// block is not flattened, so look through its branches only when
 			// `children` is empty. One branch that contains an element is enough:
 			// the branches that never render together stay out of `children`.
-			if (el.hasAttribute('for')) {
+			if (el.hasAttribute('for') || el.attributeMayBeSetByCode('for')) {
+				return;
+			}
+			// What the pretender declares that the component renders around the children (`contents`)
+			const declared = getDeclaredContent(el);
+			if (declared && (isContentMutable(el, 'pretended') || declared.some(node => node.is(node.ELEMENT_NODE)))) {
 				return;
 			}
 			const hasElementInSomeBranch =

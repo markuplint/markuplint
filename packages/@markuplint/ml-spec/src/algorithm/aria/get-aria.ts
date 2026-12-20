@@ -6,6 +6,7 @@ import { isFatalError } from '@markuplint/shared';
 
 import { getSpecByTagName } from '../../utils/get-spec-by-tag-name.js';
 import { getMatchState } from '../../utils/match-state.js';
+import { selectorAttrNames } from '../../utils/selector-attr-names.js';
 import { resolveVersion } from '../../utils/resolve-version.js';
 
 /**
@@ -85,18 +86,39 @@ export function getARIA(
 	};
 }
 
+/**
+ * Whether the selector of a condition names an attribute that the element has as a prop that the component may take
+ * for itself (`MLAttr#mayBeConsumed` of `@markuplint/ml-core`; a DOM has none).
+ *
+ * @param el - The element
+ * @param selector - The selector of a condition of the ARIA spec
+ * @returns `true` if it names such an attribute
+ */
+function namesConsumedAttr(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	selector: string,
+): boolean {
+	return selectorAttrNames(selector).some(
+		name => (el.getAttributeNode(name) as (Attr & { readonly mayBeConsumed?: boolean }) | null)?.mayBeConsumed,
+	);
+}
+
 const unknownConditionCache = new WeakMap<Element, readonly string[]>();
 
 const ARIA_VERSIONS = ['1.1', '1.2', '1.3'] as const;
 
 /**
- * The conditions of the ARIA spec of the element (`input[type='checkbox' i]` for the role of an `input`) that the markup
- * does not decide: each names a value that is known only when it is rendered (`type={t}`), or an attribute that a
- * spread attribute may set. {@link getARIA} reads such a condition as not met, so the role it gives is the base one;
- * the element may have what another condition gives, and its role is not known. The conditions of every version of
- * ARIA are asked: which version a rule judges by does not change which attribute decides the role. Only a condition
- * that gives a role (`implicitRole` or `permittedRoles`) is asked: one that gives properties alone
- * (`button[commandfor]` with a popover command) leaves the role as it is.
+ * The conditions of the ARIA spec of the element (`input[type='checkbox' i]` for the role of an `input`) that the
+ * markup does not decide: each names a value that is known only when it is rendered (`type={t}`), an attribute that a
+ * spread attribute may set, or a prop that the component that a bare `as` attribute makes stand for the element may
+ * take for itself (`MLAttr#mayBeConsumed` of `@markuplint/ml-core`). The selector engine reads such a prop as it is
+ * written, as a selector of a configuration (`Button[variant="primary"]`) is decided by the prop; the element that is
+ * rendered may not have it, so the role that a condition on it gives is not known. {@link getARIA} reads such a
+ * condition as not met, so the role it gives is the base one; the element may have what another condition gives, and
+ * its role is not known. The conditions of every version of ARIA are asked: which version a rule judges by does not
+ * change which attribute decides the role. Only a condition that gives a role (`implicitRole` or `permittedRoles`) is
+ * asked: one that gives properties alone (`button[commandfor]` with a popover command) leaves the role as it is.
  *
  * The answer is kept per element: it holds as long as the element and its attributes are the ones it was asked of (a
  * verification parses its document anew, so a fix pass asks new elements).
@@ -128,7 +150,7 @@ export function getUnknownARIAConditions(
 		}
 		for (const selector of selectors) {
 			try {
-				if (getMatchState(el, selector) === 'unknown') {
+				if (getMatchState(el, selector) === 'unknown' || namesConsumedAttr(el, selector)) {
 					unknown.push(selector);
 				}
 			} catch (error: unknown) {

@@ -208,3 +208,21 @@ describe('Valid', () => {
 		expect(violations).toStrictEqual([]);
 	});
 });
+
+test('[no-table-span-overflow-009] a rowspan prop that a component whose `as` attribute names the cell may take for itself is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><tbody><tr><A as="td" rowSpan="3">a</A></tr></tbody></table>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-table-span-overflow-010] a rowspan that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><tbody><tr><td rowSpan="3" {...props}>a</td></tr></tbody></table>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});

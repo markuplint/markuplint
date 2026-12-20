@@ -109,3 +109,33 @@ test('[no-duplicate-autofocus-010] the message is in Japanese with locale ja', a
 		},
 	]);
 });
+
+test.each(['<><input autoFocus /><A as="input" autoFocus /></>', '<><A as="input" autoFocus /><input autoFocus /></>'])(
+	'[no-duplicate-autofocus-011] an autofocus that a component whose `as` attribute names the element may take for itself is not judged (%s)',
+	async source => {
+		const { violations } = await mlRuleTest(rule, source, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test.each(['<><input autoFocus /><input autoFocus {...p} /></>', '<><input autoFocus {...p} /><input autoFocus /></>'])(
+	'[no-duplicate-autofocus-012] an autofocus that a spread after it may override is not judged (%s)',
+	async source => {
+		const { violations } = await mlRuleTest(rule, source, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test('[no-duplicate-autofocus-013] an ancestor whose popover attribute a spread may set is not read as having none', async () => {
+	const { violations } = await mlRuleTest(rule, '<><input autoFocus /><div {...p}><input autoFocus /></div></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-duplicate-autofocus-014] an ancestor that a component whose `as` attribute names the element stands for is not read as having no popover attribute', async () => {
+	const { violations } = await mlRuleTest(rule, '<><input autoFocus /><A as="div"><input autoFocus /></A></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

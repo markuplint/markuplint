@@ -98,6 +98,10 @@ function isAlwaysMatchingSource(
  *
  * Per the spec the sibling does not have to be the immediately next sibling.
  *
+ * What counts is that the `srcset` is specified, whatever its value. One that a component may take for itself
+ * (`MLAttr#mayBeConsumed`) or that a spread may remove (`MLElement#attributeMayBeSetByCode`) may not be there,
+ * so it does not count.
+ *
  * @param el - The starting element to search from
  * @returns `true` if such a following sibling exists
  */
@@ -106,10 +110,11 @@ function hasFollowingSrcsetSibling(
 	el: Element<boolean>,
 ): boolean {
 	for (const sibling of followingElementSiblings(el)) {
-		if (
-			(sibling.localName === 'source' || sibling.localName === 'img') &&
-			sibling.getAttributeNode('srcset') != null
-		) {
+		if (sibling.localName !== 'source' && sibling.localName !== 'img') {
+			continue;
+		}
+		const srcset = sibling.getAttributeNode('srcset');
+		if (srcset != null && !(srcset.mayBeConsumed || sibling.attributeMayBeSetByCode('srcset'))) {
 			return true;
 		}
 	}

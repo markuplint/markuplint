@@ -119,3 +119,48 @@ test('[form-attr-references-form-011] a reference to a host whose shadow root ha
 		},
 	]);
 });
+
+test('[form-attr-references-form-012] a component whose `as` attribute names the element is checked as that element', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<!doctype html><html lang="en"><head><title>t</title></head><body><div id="d"></div><x-input as="input" form="d"></x-input></body></html>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 111,
+			message: 'The "form" attribute on a form-associated element must reference a "form" element',
+			raw: 'd',
+		},
+	]);
+});
+
+test('[form-attr-references-form-013] a component of a framework whose `as` attribute names the element is not judged by the props it may take for itself', async () => {
+	const { violations } = await mlRuleTest(rule, '<><div id="d" /><Input as="input" form="d" /></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[form-attr-references-form-014] a component that a pretender with `inheritAttrs` makes the element is judged, with no `as` written', async () => {
+	const { violations } = await mlRuleTest(rule, '<div id="d"></div><x-input form="d"></x-input>', {
+		pretenders: [{ selector: 'x-input', as: { element: 'input', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 34,
+			message: 'The "form" attribute on a form-associated element must reference a "form" element',
+			raw: 'd',
+		},
+	]);
+});
+
+test('[form-attr-references-form-015] an attribute that a spread after it may override is not judged', async () => {
+	const { violations } = await mlRuleTest(rule, '<><div id="d" /><input form="d" {...props} /></>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

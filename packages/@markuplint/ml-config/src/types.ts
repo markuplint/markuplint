@@ -436,7 +436,8 @@ export type OriginalNode = {
 	 *
 	 * When omitted, the given children are the whole content.
 	 *
-	 * Known limitation: `permitted-contents`, `require-owned-elements` and the accessible
+	 * Known limitation: `permitted-contents`, `require-owned-elements`, `label-has-control`,
+	 * `label-no-multiple-controls`, `no-extra-selected-options` and the accessible
 	 * name computation (name from content, `legend`, `caption`, and label text) read it. Other rules that
 	 * look at the children of the element, and the `title` of an SVG and the `option`s
 	 * of a `select` in the name computation, still see only the children given at the

@@ -357,6 +357,8 @@ If a component has the `as` attribute, it is evaluated as the element specified 
 
 `as` is what makes the element, never an attribute of it: the element that `as` names has no `as` attribute, so `[as]` and `hasAttribute('as')` do not see it on a custom element or on a Vue built-in that passes its attributes through (`<Transition as="div">`).
 
+The name that `as` gives is read as the document reads a tag name written in it. In HTML it is folded to lower case (`as="METER"` is `meter`), and the name of an SVG element is restored (`as="foreignobject"` in an `<svg>` is `foreignObject`). In Vue, which creates the element through the DOM API, the name of a component keeps its case (`as="RouterLink"`), the name of an HTML element is folded to lower case, and the name of an SVG element is kept as it is written, as a tag written in the template is (`as="clippath"` in an `<svg>` is `clippath`).
+
 This evaluation also applies to its attributes that are inherited from the component.
 
 <!-- prettier-ignore -->

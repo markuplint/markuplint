@@ -1,11 +1,13 @@
 import specs from '@markuplint/html-spec';
-import { createJSDOMElement } from '@markuplint/test-tools';
+import { createJSDOMElement, markAttrAsDynamic } from '@markuplint/test-tools';
 import { describe, test, expect } from 'vitest';
 
 import {
 	getAriaOwnedElements as _getAriaOwnedElements,
 	getAriaOwner as _getAriaOwner,
 	getAriaOwnsTarget,
+	getFirstAriaOwnsReferrer,
+	getFirstKnownAriaOwnsReferrer,
 	getOwnedChildElements as _getOwnedChildElements,
 	getOwningParentElement as _getOwningParentElement,
 	isCircularAriaOwnsReference,
@@ -275,5 +277,47 @@ describe('getOwningParentElement', () => {
 	test('the parent element of an element that is not owned', () => {
 		const el = _('<p><span id="y"></span></p>', '#y');
 		expect(getOwningParentElement(el)).toBe(el.parentElement);
+	});
+});
+
+describe('getFirstKnownAriaOwnsReferrer', () => {
+	test('the first aria-owns in tree order that lists the ID', () => {
+		const el = _('<div id="a" aria-owns="t"></div><div id="b" aria-owns="t"></div><div id="t"></div>', '#t');
+		expect(getFirstKnownAriaOwnsReferrer(el)).toBe(byId(el, 'a'));
+	});
+
+	test('an aria-owns that the markup does not tell is passed over', () => {
+		const el = _('<div id="a" aria-owns="t"></div><div id="b" aria-owns="t"></div><div id="t"></div>', '#t');
+		markAttrAsDynamic(byId(el, 'a'), 'aria-owns');
+		expect([getFirstAriaOwnsReferrer(el), getFirstKnownAriaOwnsReferrer(el)]).toStrictEqual([
+			byId(el, 'a'),
+			byId(el, 'b'),
+		]);
+	});
+
+	test('an element whose id the markup does not tell has no known referrer', () => {
+		const el = _('<div id="a" aria-owns="t"></div><div id="t"></div>', '#t');
+		markAttrAsDynamic(el, 'id');
+		expect(getFirstKnownAriaOwnsReferrer(el)).toBeNull();
+	});
+});
+
+describe('isCircularAriaOwnsReference and the references that the markup does not tell', () => {
+	test('a reference to an element whose id is not known is not decided to be circular', () => {
+		const el = _('<div id="p"><div id="c" aria-owns="p"></div></div>', '#c');
+		const parent = byId(el, 'p');
+		markAttrAsDynamic(parent, 'id');
+		expect(isCircularAriaOwnsReference(el, parent)).toBe(false);
+	});
+
+	test('no cycle is decided through an element that an aria-owns that is not known may own', () => {
+		const el = _('<div id="b"><div id="a" aria-owns="b"></div></div><div id="x" aria-owns="z"></div>', '#a');
+		markAttrAsDynamic(byId(el, 'x'), 'aria-owns');
+		expect(isCircularAriaOwnsReference(el, byId(el, 'b'))).toBe(false);
+	});
+
+	test('the same cycle is circular when every reference is known', () => {
+		const el = _('<div id="b"><div id="a" aria-owns="b"></div></div><div id="x" aria-owns="z"></div>', '#a');
+		expect(isCircularAriaOwnsReference(el, byId(el, 'b'))).toBe(true);
 	});
 });

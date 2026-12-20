@@ -51,6 +51,27 @@ class JSXParser extends Parser<JSXNode, State> {
 		);
 	}
 
+	/**
+	 * The text that the children of a raw-text element render: a `JSXText` with its white space collapsed as JSX
+	 * collapses it, and a literal (`{'{"imports":{}}'}`, a template literal without substitutions) as its value. Any
+	 * other expression, and an element, is code whose text the markup does not tell (`null`).
+	 *
+	 * @param children - The children of the raw-text element
+	 * @returns The text, or `null` when it is not known
+	 * @see https://react.github.io/jsx/#prod-JSXChild
+	 */
+	renderRawText(children: readonly JSXNode[]): string | null {
+		let text = '';
+		for (const child of children) {
+			const part = renderJSXChildText(child);
+			if (part === null) {
+				return null;
+			}
+			text += part;
+		}
+		return text;
+	}
+
 	tokenize() {
 		const ast = jsxParser(this.rawCode);
 		this.state.comments = ast.filter((node): node is JSXComment => node.type === 'Block' || node.type === 'Line');
@@ -386,3 +407,76 @@ class JSXParser extends Parser<JSXNode, State> {
 }
 
 export const parser = new JSXParser();
+
+/**
+ * The text that a child of JSX renders, or `null` when the markup does not tell it.
+ *
+ * @param child - A child of a JSX element
+ * @returns The text
+ */
+function renderJSXChildText(child: JSXNode): string | null {
+	switch (child.type) {
+		case 'JSXText': {
+			return collapseJSXText(child.value);
+		}
+		case 'JSXExpressionContainer': {
+			const expression = child.expression;
+			switch (expression.type) {
+				// `{/* comment */}` renders nothing
+				case 'JSXEmptyExpression': {
+					return '';
+				}
+				case 'Literal': {
+					const value: unknown = expression.value;
+					if (typeof value === 'string' || typeof value === 'number') {
+						return String(value);
+					}
+					// `true`, `false` and `null` render nothing; a regular expression or a bigint is code
+					return typeof value === 'boolean' || value === null ? '' : null;
+				}
+				case 'TemplateLiteral': {
+					return expression.expressions.length === 0 ? (expression.quasis[0]?.value.cooked ?? null) : null;
+				}
+				default: {
+					return null;
+				}
+			}
+		}
+		default: {
+			return null;
+		}
+	}
+}
+
+/**
+ * The white space of `JSXText` as JSX collapses it: the lines are trimmed of the spaces and tabs at their joins, the
+ * lines that are left empty are dropped, and the others are joined by a space. The value of the node has its
+ * character references decoded already.
+ *
+ * @param value - The value of the `JSXText`
+ * @returns The text that it renders
+ * @see https://github.com/babel/babel/blob/main/packages/babel-types/src/utils/react/cleanJSXElementLiteralChild.ts#cleanJSXElementLiteralChild
+ */
+function collapseJSXText(value: string): string {
+	const lines = value.split(/\r\n|\n|\r/);
+	let lastNonEmptyLine = 0;
+	for (const [i, line] of lines.entries()) {
+		if (/[^\t ]/.test(line)) {
+			lastNonEmptyLine = i;
+		}
+	}
+	let text = '';
+	for (const [i, line] of lines.entries()) {
+		let trimmed = line.replaceAll('\t', ' ');
+		if (i !== 0) {
+			trimmed = trimmed.replace(/^ +/, '');
+		}
+		if (i !== lines.length - 1) {
+			trimmed = trimmed.replace(/ +$/, '');
+		}
+		if (trimmed) {
+			text += i === lastNonEmptyLine ? trimmed : `${trimmed} `;
+		}
+	}
+	return text;
+}

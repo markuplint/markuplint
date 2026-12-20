@@ -10,6 +10,8 @@ Enforce the inequalities required by [HTML Living Standard §4.10.13 (the progre
 - `value ≤ max` when both attributes are present.
 - `value ≤ 1` when only `value` is specified (the implicit maximum).
 
+An element whose `value` or `max` the markup does not tell (a value known only when it is rendered, a prop that a framework component written with a bare `as` attribute may take for itself, or one that a spread attribute may override) is not judged, and neither is one with `max` omitted where code may set it (a spread attribute, or a framework component written with a bare `as` attribute), as the implicit maximum may not apply.
+
 Authored-but-unparsable attribute values, an out-of-range `max` (`≤ 0`), and a negative `value` are deferred to [`no-invalid-attr-value`](../no-invalid-attr-value/) and skipped here to avoid compounding diagnostics.
 
 ❌ Examples of **incorrect** code for this rule

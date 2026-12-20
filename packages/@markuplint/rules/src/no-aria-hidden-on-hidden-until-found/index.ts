@@ -2,6 +2,7 @@ import type { Options } from '../wai-aria/types.js';
 
 import { createRule } from '@markuplint/ml-core';
 
+import { isAttrUnknown } from '../helpers.js';
 import { defaultOptions } from '../wai-aria/default-options.js';
 import meta from './meta.js';
 import { asciiLowerCase } from '@markuplint/shared';
@@ -26,14 +27,18 @@ export default createRule<boolean, Options>({
 	async verify({ document, report, t }) {
 		await document.walkOn('Element', el => {
 			const ariaHidden = el.getAttributeNode('aria-hidden');
-			if (!ariaHidden || ariaHidden.isDynamicValue) {
+			if (!ariaHidden || isAttrUnknown(ariaHidden)) {
 				return;
 			}
 			if (!isAriaTrue(ariaHidden.value)) {
 				return;
 			}
+			const hidden = el.getAttributeNode('hidden');
+			if (!hidden || isAttrUnknown(hidden)) {
+				return;
+			}
 			// An enumerated attribute: the keyword ASCII case-insensitively, with no white space trimmed
-			if (asciiLowerCase(el.getAttribute('hidden') ?? '') !== 'until-found') {
+			if (asciiLowerCase(hidden.value) !== 'until-found') {
 				return;
 			}
 			report({

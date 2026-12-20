@@ -158,4 +158,14 @@ describe('getUnknownARIAConditions', () => {
 		});
 		expect(getUnknownARIAConditions(specs, el)).toContain("[type='checkbox' i]");
 	});
+
+	test('a condition that names a prop that the component may take for itself makes the role unknown', () => {
+		const el = createJSDOMElement('<input type="checkbox">');
+		Object.defineProperty(el.getAttributeNode('type'), 'mayBeConsumed', { value: true });
+		expect(getUnknownARIAConditions(specs, el)).toContain("[type='checkbox' i]");
+	});
+
+	test('a condition that names an attribute of a DOM element is decided by the markup', () => {
+		expect(getUnknownARIAConditions(specs, createJSDOMElement('<input type="checkbox">'))).toStrictEqual([]);
+	});
 });
