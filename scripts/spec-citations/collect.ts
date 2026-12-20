@@ -73,6 +73,7 @@ const SPEC_HOSTS: ReadonlySet<string> = new Set([
 	'drafts.csswg.org',
 	'immersive-web.github.io',
 	'microformats.org',
+	'privacycg.github.io',
 	'svgwg.org',
 	'tc39.es',
 	'wicg.github.io',

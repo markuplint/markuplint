@@ -16,6 +16,9 @@ name: Spec citation watch
 #   (`catalogs.ts`);
 # - the upstream proposals that tracking issues wait for, and the proposals of
 #   the HTML Standard that nothing tracks (`upstream.ts`, `proposals.ts`);
+# - the keys of BCD that the sources of `@markuplint/html-spec` lack, against the
+#   decisions of whether each is an attribute (`bcd-review.ts`): a key with no
+#   decision is left out of the data, so `index.json` would not show it;
 # - whether `yarn up:gen` changes `index.json` (the ARIA documents or the pinned
 #   BCD moved).
 #
@@ -28,11 +31,13 @@ name: Spec citation watch
 # (`scripts/spec-citations/issue.ts`).
 #
 # A pull request that touches the script, or what it reads from the generated
-# data (`index.json`, the ARIA documents of the generator, the pinned BCD), runs
+# data (`index.json`, the ARIA documents of the generator, the pinned BCD, and
+# what the review of its keys reads: the decisions of `bcd-attribute-review.ts`
+# and the readers of the sources), runs
 # the check read-only, which proves that the runner can install, run the script
 # and reach the hosts that it fetches (the specifications, the previews of the
 # HTML Standard's pull requests, the explainers of Open UI, the documentation,
-# the sources of the frameworks, webref and the API of GitHub), that the sections
+# the sources of the frameworks, webref, the pages of MDN and the API of GitHub), that the sections
 # that the data stands for exist, and that the script still reads the tables of
 # the index on the live page. Findings do not fail it, except a table of the
 # index that cannot be read: the specs move on their own. Its job summary shows
@@ -48,6 +53,10 @@ on:
         paths:
             - 'scripts/spec-citations/**'
             - 'packages/@markuplint/html-spec/generator/aria-documents.mts'
+            - 'packages/@markuplint/html-spec/generator/bcd.ts'
+            - 'packages/@markuplint/html-spec/generator/bcd-attribute-review.ts'
+            - 'packages/@markuplint/html-spec/generator/global-attrs.ts'
+            - 'packages/@markuplint/html-spec/generator/html-elements.ts'
             - 'packages/@markuplint/html-spec/index.json'
             - 'packages/@markuplint/html-spec/package.json'
             - '.github/workflows/spec-citation-watch.yml'
@@ -58,6 +67,10 @@ on:
             - dev
         paths:
             - 'scripts/spec-citations/**'
+            - 'packages/@markuplint/html-spec/generator/bcd.ts'
+            - 'packages/@markuplint/html-spec/generator/bcd-attribute-review.ts'
+            - 'packages/@markuplint/html-spec/generator/global-attrs.ts'
+            - 'packages/@markuplint/html-spec/generator/html-elements.ts'
             - 'packages/@markuplint/html-spec/src/**'
             - 'packages/@markuplint/html-spec/index.json'
             - 'packages/@markuplint/html-spec/package.json'

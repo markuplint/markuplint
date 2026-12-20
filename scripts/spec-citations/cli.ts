@@ -26,6 +26,8 @@
  *   and the cited sections;
  * - an element or an attribute of another specification: webref (`catalogs.ts`);
  * - an element that only browsers have: BCD (`catalogs.ts`);
+ * - an attribute that only BCD has: the data takes it once someone has decided it is an attribute, and the keys with no
+ *   decision, the decisions that no key matches and the ones that a signal contradicts are reported (`bcd-review.ts`);
  * - a value or a content model: the cited section, against the lock;
  * - a role or a property of ARIA: its section (`aria.ts`), and `yarn up:gen`, which the workflow runs to report a
  *   regeneration;
@@ -116,6 +118,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { GENERATED_DATA } from './aria.ts';
+import { runBCDReview } from './bcd-review.ts';
 import { bcdItems, CATALOG_EXCEPTIONS, CATALOG_TRACKED, checkCatalogs, loadWebref } from './catalogs.ts';
 import { check, checkMovedEntries, sortProblems } from './check.ts';
 import { loadPages, readCsstreeSyntax } from './csstree.ts';
@@ -158,6 +161,11 @@ export type CliDeps = {
 		readonly items: readonly CatalogItem[];
 		readonly failures: readonly Problem[];
 	}>;
+	/**
+	 * The decisions of whether a key of BCD is an attribute, against the keys that BCD has (`bcd-review.ts`). Left
+	 * out, they are not checked.
+	 */
+	readonly bcdReview?: () => Promise<readonly Problem[]>;
 	/** Left out, `CATALOG_EXCEPTIONS`. */
 	readonly catalogExceptions?: readonly CatalogException[];
 	/** Left out, `CATALOG_TRACKED`. */
@@ -290,6 +298,9 @@ export async function run(options: CliOptions, deps: CliDeps): Promise<number> {
 				complete: loaded.failures.length === 0,
 			}),
 		);
+	}
+	if (deps.bcdReview !== undefined) {
+		extra.push(...(await deps.bcdReview()));
 	}
 	if (deps.proposals !== undefined) {
 		extra.push(...checkProposals(upstreamResults, deps.upstream, deps.proposals));
@@ -429,6 +440,7 @@ export const realDeps: CliDeps = {
 		const webref = await loadWebref(urls => fetchPages(urls));
 		return { items: [...bcdItems(bcd), ...webref.items], failures: webref.failures };
 	},
+	bcdReview: () => runBCDReview(urls => fetchPages(urls)),
 	proposals: PROPOSALS_REVIEWED,
 	findCitations: keys => findCitations(fileURLToPath(new URL('../../', import.meta.url)), keys),
 	readText: path => (existsSync(path) ? readFileSync(path, 'utf8') : null),

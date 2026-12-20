@@ -70,12 +70,32 @@ section before it is committed.
 
      - [ ] The data has what the proposal adds, with the proposal's citation in `src/*.jsonc`: flagged `"experimental": true` by hand while BCD lacks it, and with BCD's flags once BCD has it. Adds: <`element`, `element[attribute]`, …>
      - [ ] The watch reported the proposal settled (`upstream-settled` on the spec watch Issue)
-     - [ ] Followed: adopted → the citations point to the specification that adopted it and the hand-written `experimental` is taken back (BCD's flag applies), with the rules it affects; dropped → its entries are removed from the sources (an attribute that BCD still has for the element comes back from BCD as `nonStandard`)
+     - [ ] Followed: adopted → the citations point to the specification that adopted it and the hand-written `experimental` is taken back (BCD's flag applies), with the rules it affects; dropped → its entries are removed from the sources (an attribute that BCD still has for the element then has no definition: it is reported as `bcd-key-undecided`, and `test/structure.spec.mjs` fails until `generator/bcd-attribute-review.ts` decides it, so decide it in the same pull request)
      - [ ] The entry of `UPSTREAM_TRACKING` (`scripts/spec-citations/upstream.ts`) removed
      ```
 
    - **Upstream settled** (`upstream-settled`): tick the second item of the issue it names, then read
      what was merged or why it was closed, and follow it as the third item says, with the `impl` skill.
+   - **Key of BCD with no decision** (`bcd-key-undecided`), **decision that no key matches**
+     (`bcd-decision-stale`), **decision that a signal contradicts** (`bcd-decision-contradicted`): the watch lists a
+     key beneath an element, or among the global attributes of a namespace, that BCD has and the sources lack, with
+     what BCD says of it and whether the Attributes section of MDN's page lists it. BCD has no field that tells an
+     attribute from a behavior or a URL syntax, so this is read, not computed, and the signals are evidence: a
+     `description` that names another thing is evidence of "not an attribute", and the absence of one proves
+     nothing. For each key read the feature of BCD, the page of MDN (the page of the element
+     `repos/mdn/content/contents/files/en-us/web/html/reference/elements/<lowercase name>/index.md` for HTML (`heading_elements` for
+     `h1`–`h6`), `web/svg/reference/element/<name>` and `web/mathml/reference/element/<name>` for the others, or for a global
+     attribute the page of the attribute: `web/html/reference/global_attributes/<name>`, `web/svg/reference/attribute/<name>`
+     (the colon of `xlink:href` is `_colon_`: `xlink_colon_href`), `web/mathml/reference/global_attributes/<name>`, read with
+     `gh api <path> -H "Accept: application/vnd.github.raw"`) and the specification that BCD or the page links, then write
+     the entry in `packages/@markuplint/html-spec/generator/bcd-attribute-review.ts` (`attribute` or
+     `not-attribute`, the reason, the passages). A feature that a specification of the WHATWG, a W3C Working Group
+     or the CSSWG defines, or a report of a Community Group (`nonStandard: true`, as `html-spec/CLAUDE.md` says), is a
+     **Data change** instead (written in the sources, with its citation and its type); so is one that W3C's MathML 3
+     defines (BCD's flags stay, as `html-spec/CLAUDE.md` says). One that you cannot decide is a
+     question to the user. Take out an entry that a stale finding names, and read a contradicted decision again:
+     it stays when it is right. A key with no decision is left out of `index.json`, so `yarn up:gen` shows nothing
+     of it; the watch is where it appears.
    - **Not a gap**: a definition of webref that names more elements than the specification gives the
      attribute. Add it to `CATALOG_EXCEPTIONS` with the reason and the passage that shows it, after
      reading that passage. (`INDEX_EXCEPTIONS` of `index-tables.ts` is another list: an attribute that the
@@ -93,7 +113,7 @@ section before it is committed.
 
 3. Open the pull requests:
    - **This skill's pull request**: the lock, the exceptions, the tracking entries, the reviewed
-     proposals, and the fixes of citations alone.
+     proposals, the decisions of `generator/bcd-attribute-review.ts`, and the fixes of citations alone.
    - **The regeneration**, when `yarn up:gen` changed `index.json` without a source change: a pull request
      of regenerated data alone (`chore`; it may hold the drift of several elements, as
      `packages/@markuplint/html-spec/CLAUDE.md` allows), regenerated from the `dev` of that moment.
@@ -112,5 +132,6 @@ section before it is committed.
 
 6. Report with the conclusion first: what changed upstream, what this run sorted where, and the pull
    requests and issues it opened. The merge of a pull request that touches `scripts/spec-citations/`, the
-   sources of `@markuplint/html-spec`, its `index.json` or its `package.json` runs the watch on `dev`, which rewrites the Issue and closes it when
+   sources of `@markuplint/html-spec`, its `index.json`, its `package.json`, its `generator/bcd.ts` or its
+   `generator/bcd-attribute-review.ts` (a decision changes no `index.json`) runs the watch on `dev`, which rewrites the Issue and closes it when
    nothing is left.

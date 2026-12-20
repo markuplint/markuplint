@@ -137,4 +137,17 @@ describe('renderReport', () => {
 		expect(summary).toContain('1 known gap tracked by issues.');
 		expect(summary).not.toContain('finding');
 	});
+
+	test('[report-013] gives the findings about the keys of BCD a heading each, in the order of deciding them', () => {
+		const kinds = ['bcd-decision-contradicted', 'bcd-key-undecided', 'bcd-decision-stale'] as const;
+		const { summary } = renderReport(
+			kinds.map(kind => ({ kind, citation: null, subject: `k-${kind}`, message: `about ${kind}` })),
+			[],
+			{ date: DATE },
+		);
+		expect(summary).toContain('3 findings.');
+		expect(summary).toContain('### Key of BCD that the sources lack and no decision covers (1)');
+		expect(summary).toContain('### Decision about a key of BCD that no key matches any more (1)');
+		expect(summary).toContain('### Decision about a key of BCD that a signal contradicts (1)');
+	});
 });
