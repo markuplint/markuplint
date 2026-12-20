@@ -17,7 +17,7 @@ use markuplint_dom::node::DomNode;
 use markuplint_selector::{matcher, parser};
 use markuplint_types::spec::types::MLMLSpec;
 
-use crate::helpers::is_pretender_without_as_attr;
+use crate::helpers::{is_attr_unknown, is_pretender_attrs_unknown};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::tree_scope::{TreeRoot, Trees, dom_value};
 use crate::violation::Violation;
@@ -47,13 +47,13 @@ impl Rule for UsemapReferencesMap {
             if el.base.node_name != "img" {
                 continue;
             }
-            if is_pretender_without_as_attr(el) {
+            if is_pretender_attrs_unknown(el) {
                 continue;
             }
             let Some(usemap_attr) = get_attr_node_from_el(el, "usemap") else {
                 continue;
             };
-            if usemap_attr.is_dynamic_value == Some(true) {
+            if is_attr_unknown(el, usemap_attr) {
                 continue;
             }
             // The document of a file that is a part of a page (a component, a partial: TS `MLDocument#isFragment`)

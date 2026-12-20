@@ -17,7 +17,7 @@ use markuplint_dom::helpers::get_attr_node_from_el;
 use markuplint_selector::{matcher, parser};
 use markuplint_types::spec::types::MLMLSpec;
 
-use crate::helpers::is_pretender_without_as_attr;
+use crate::helpers::{is_attr_unknown, is_pretender_attrs_unknown};
 use crate::reference_target::resolve_forwarded_reference;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::tree_scope::{Trees, is_expression};
@@ -59,13 +59,13 @@ impl Rule for LabelForReferencesLabelable {
             if el.base.node_name != "label" {
                 continue;
             }
-            if is_pretender_without_as_attr(el) {
+            if is_pretender_attrs_unknown(el) {
                 continue;
             }
             let Some(for_attr) = get_attr_node_from_el(el, "for") else {
                 continue;
             };
-            if for_attr.is_dynamic_value == Some(true) {
+            if is_attr_unknown(el, for_attr) {
                 continue;
             }
 

@@ -17,7 +17,7 @@
 //!   v6_input_list_references_datalist_001  — Rust-only: a duplicated ID resolves to the first element in tree order
 //!   v6_input_list_references_datalist_002  — Rust-only: the attribute node is looked up by its source name (`LIST` is not `list`)
 //!   v6_input_list_references_datalist_003  — Rust-only: only `input` is checked
-//!   v6_input_list_references_datalist_004  — Rust-only: an element pretended by a pretender is skipped, one with the `as` attribute is checked
+//!   v6_input_list_references_datalist_004  — Rust-only: an element pretended by a pretender is judged when it passes the attributes on (`inheritAttrs`), and skipped when it does not
 //!   v6_input_list_references_datalist_005  — Rust-only: the target's element type is the one it pretends to be
 
 use crate::test_util::{Brief, brief, lint_brief};
@@ -165,13 +165,21 @@ fn v6_input_list_references_datalist_003() {
     );
 }
 
-/// A pretended element without the `as` attribute is skipped; with it, it is checked.
+/// A pretender that passes on the attributes (`inheritAttrs`) makes the element judged, with no `as` written, as TS
+/// `[input-list-references-datalist-019]`; one that does not is not.
 #[test]
 fn v6_input_list_references_datalist_004() {
     assert_eq!(
         run_with(
             r#"<div id="d"></div><x-input list="d"></x-input>"#,
             serde_json::json!([{ "selector": "x-input", "as": { "element": "input", "inheritAttrs": true } }]),
+        ),
+        [brief(Severity::Error, 1, 34, MESSAGE, "d")]
+    );
+    assert_eq!(
+        run_with(
+            r#"<div id="d"></div><x-input list="d"></x-input>"#,
+            serde_json::json!([{ "selector": "x-input", "as": "input" }]),
         ),
         []
     );

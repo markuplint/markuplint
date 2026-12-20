@@ -11,7 +11,7 @@ use markuplint_dom::arena::DomArena;
 use markuplint_dom::helpers::get_attr_node_from_el;
 use markuplint_types::spec::types::MLMLSpec;
 
-use crate::helpers::is_pretender_without_as_attr;
+use crate::helpers::{is_attr_unknown, is_pretender_attrs_unknown};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::Violation;
 
@@ -37,14 +37,14 @@ impl Rule for MapIdNameMatch {
             if el.base.node_name != "map" {
                 continue;
             }
-            if is_pretender_without_as_attr(el) {
+            if is_pretender_attrs_unknown(el) {
                 continue;
             }
             let (Some(id_attr), Some(name_attr)) = (get_attr_node_from_el(el, "id"), get_attr_node_from_el(el, "name"))
             else {
                 continue;
             };
-            if id_attr.is_dynamic_value == Some(true) || name_attr.is_dynamic_value == Some(true) {
+            if is_attr_unknown(el, id_attr) || is_attr_unknown(el, name_attr) {
                 continue;
             }
             if markuplint_dom::helpers::attr_value(id_attr) == markuplint_dom::helpers::attr_value(name_attr) {

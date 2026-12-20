@@ -20,7 +20,7 @@
 //!   v6_meter_value_bounds_002  — Rust-only: every inequality reported, at the lower attribute
 //!   v6_meter_value_bounds_003  — Rust-only: an implied value is reported at the element
 //!   v6_meter_value_bounds_004  — Rust-only: attribute names are matched as the DOM names them
-//!   v6_meter_value_bounds_005  — Rust-only: a pretender meter is skipped unless `as` pins it
+//!   v6_meter_value_bounds_005  — Rust-only: a pretender meter is judged when it passes the attributes on (`inheritAttrs`), and skipped when it does not
 //!
 //! Expected values of the `v6_*` tests come from running the TS rule. TS lists violations in
 //! the order the rule reports them, and so does the Rust engine, so where a test has several,
@@ -322,7 +322,8 @@ fn v6_meter_value_bounds_004() {
     );
 }
 
-/// A meter a pretender makes has unknown attributes, unless the `as` attribute pins it.
+/// A meter that a pretender with `inheritAttrs` makes is judged with no `as` written, as TS `[meter-value-bounds-021]`
+/// pins; one that does not pass the attributes on is not.
 #[test]
 fn v6_meter_value_bounds_005() {
     let pretended = lint_brief(
@@ -333,7 +334,16 @@ fn v6_meter_value_bounds_005() {
             "pretenders": [{ "selector": "x-meter", "as": { "element": "meter", "inheritAttrs": true } }],
         }),
     );
-    assert_eq!(pretended, []);
+    assert_eq!(pretended, [brief(Severity::Error, 1, 17, VALUE_LE_MAX, "10")]);
+    let bare = lint_brief(
+        "meter-value-bounds",
+        r#"<x-meter value="10" max="5">x</x-meter>"#,
+        serde_json::json!({
+            "rules": { "meter-value-bounds": true },
+            "pretenders": [{ "selector": "x-meter", "as": "meter" }],
+        }),
+    );
+    assert_eq!(bare, []);
     assert_eq!(
         run(r#"<x-meter as="meter" value="10" max="5">x</x-meter>"#),
         [brief(Severity::Error, 1, 28, VALUE_LE_MAX, "10")]

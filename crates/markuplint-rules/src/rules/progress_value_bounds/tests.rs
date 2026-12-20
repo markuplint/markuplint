@@ -19,7 +19,7 @@
 //!                                        the same `as` case runs on HTML in v6_..._003
 //!   v6_progress_value_bounds_001       — Rust-only: values are read with JS `Number()` semantics
 //!   v6_progress_value_bounds_002       — Rust-only: attribute names are matched as the DOM names them
-//!   v6_progress_value_bounds_003       — Rust-only: a pretender progress is skipped unless `as` pins it
+//!   v6_progress_value_bounds_003       — Rust-only: a pretender progress is judged when it passes the attributes on (`inheritAttrs`), and skipped when it does not
 //!
 //! Expected values of the `v6_*` tests come from running the TS rule.
 
@@ -152,7 +152,8 @@ fn v6_progress_value_bounds_002() {
 }
 
 /// TS `[progress-value-bounds-012]` / `[progress-value-bounds-013]` on HTML: a
-/// progress a pretender makes has unknown attributes, unless the `as` attribute pins it.
+/// A progress that a pretender with `inheritAttrs` makes is judged with no `as` written, as TS
+/// `[progress-value-bounds-012]` pins; one that does not pass the attributes on is not.
 #[test]
 fn v6_progress_value_bounds_003() {
     let pretended = lint_brief(
@@ -163,7 +164,16 @@ fn v6_progress_value_bounds_003() {
             "pretenders": [{ "selector": "x-progress", "as": { "element": "progress", "inheritAttrs": true } }],
         }),
     );
-    assert_eq!(pretended, []);
+    assert_eq!(pretended, [brief(Severity::Error, 1, 20, VALUE_LE_MAX, "10")]);
+    let bare = lint_brief(
+        "progress-value-bounds",
+        r#"<x-progress value="10" max="5">x</x-progress>"#,
+        serde_json::json!({
+            "rules": { "progress-value-bounds": true },
+            "pretenders": [{ "selector": "x-progress", "as": "progress" }],
+        }),
+    );
+    assert_eq!(bare, []);
     assert_eq!(
         run(r#"<x-progress as="progress" value="10" max="5">x</x-progress>"#),
         [brief(Severity::Error, 1, 34, VALUE_LE_MAX, "10")]

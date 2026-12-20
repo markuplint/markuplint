@@ -12,7 +12,9 @@ use markuplint_dom::helpers::get_attr_value_from_el;
 use markuplint_dom::node::DomNode;
 use markuplint_types::spec::types::MLMLSpec;
 
+use crate::helpers::{attribute_may_be_set_by_code, is_pretender_attrs_unknown};
 use crate::rule::{Rule, RuleConfigSet};
+use crate::slot_content::{declared_content, is_content_mutable};
 use crate::violation::Violation;
 
 #[cfg(test)]
@@ -30,7 +32,7 @@ impl Rule for LabelHasControl {
         crate::violation::Severity::Warning
     }
 
-    fn verify(&self, arena: &DomArena, _spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
+    fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let tr = config.translator();
         let mut violations = Vec::new();
 
@@ -43,14 +45,20 @@ impl Rule for LabelHasControl {
             if !el.base.node_name.eq_ignore_ascii_case("label") {
                 continue;
             }
-            // A pretended label's descendants are unknown, unless the `as` attribute says
-            // what it is: then the descendants are the ones written (TS reads the attribute
-            // through the pretender, which inherits it).
-            if crate::helpers::is_pretender_without_as_attr(el) {
+            if is_pretender_attrs_unknown(el) {
                 continue;
             }
-            // TS `el.hasAttr('for')`
-            if get_attr_value_from_el(el, "for").is_some() {
+            // TS `el.hasAttr('for') || el.attributeMayBeSetByCode('for')`
+            if get_attr_value_from_el(el, "for").is_some() || attribute_may_be_set_by_code(el, "for") {
+                continue;
+            }
+            // What the pretender declares that the component renders around the children (`contents`)
+            if let Some(declared) = declared_content(arena, spec, node_id)
+                && (is_content_mutable(arena, node_id)
+                    || declared
+                        .iter()
+                        .any(|&node| matches!(arena.get(node), Some(DomNode::Element(_)))))
+            {
                 continue;
             }
             if has_element_in_some_branch(arena, node_id) {

@@ -16,9 +16,9 @@ use markuplint_dom::node::ElementData;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria_check::element_local_name;
-use crate::helpers::finite_number_attr;
+use crate::helpers::{attribute_may_be_set_by_code, finite_number_attr, is_attr_unknown};
 use crate::rule::{Rule, RuleConfig, RuleConfigSet};
-use crate::srcset_check::{attr_node, is_dynamic};
+use crate::srcset_check::attr_node;
 use crate::violation::Violation;
 
 #[cfg(test)]
@@ -42,8 +42,7 @@ impl Rule for MeterValueBounds {
             if rule_config.disabled || element_local_name(el) != "meter" {
                 continue;
             }
-            // A meter a pretender makes has unknown attributes until `as` pins what it is.
-            if crate::helpers::is_pretender_without_as_attr(el) {
+            if crate::helpers::is_pretender_attrs_unknown(el) {
                 continue;
             }
             let report = Reporter {
@@ -68,7 +67,7 @@ struct Bound<'a> {
 fn check(el: &ElementData, report: &Reporter<'_>, violations: &mut Vec<Violation>) {
     let names = ["value", "min", "max", "low", "high", "optimum"];
     let attrs = names.map(|name| attr_node(el, name));
-    if attrs.iter().flatten().any(|attr| is_dynamic(attr)) {
+    if attrs.iter().flatten().any(|attr| is_attr_unknown(el, attr)) {
         return;
     }
     let bounds = attrs.map(|attr| Bound {
@@ -80,6 +79,13 @@ fn check(el: &ElementData, report: &Reporter<'_>, violations: &mut Vec<Violation
     }
     let [value, min, max, low, high, optimum] = bounds;
 
+    // A default stands for an attribute that is not written only when code may not set it: a comparison with one
+    // that code may set is not made
+    let min_unknown = min.attr.is_none() && attribute_may_be_set_by_code(el, "min");
+    let max_unknown = max.attr.is_none() && attribute_may_be_set_by_code(el, "max");
+    // A value that is not written is the min (`value_value`), so it is not known when the min is not
+    let value_unknown = value.attr.is_none() && (attribute_may_be_set_by_code(el, "value") || min_unknown);
+
     let min_value = min.num.unwrap_or(DEFAULT_MIN);
     let max_value = max.num.unwrap_or(DEFAULT_MAX);
     let value_value = value.num.unwrap_or(min_value);
@@ -88,13 +94,13 @@ fn check(el: &ElementData, report: &Reporter<'_>, violations: &mut Vec<Violation
         violations.push(report.less_or_equal(lower_name, lower.attr, upper_name, upper.attr, upper_default));
     };
 
-    if min_value > max_value {
+    if !min_unknown && !max_unknown && min_value > max_value {
         le("min", &min, "max", &max, DEFAULT_MAX);
     }
-    if min_value > value_value {
+    if !min_unknown && !value_unknown && min_value > value_value {
         le("min", &min, "value", &value, DEFAULT_MIN);
     }
-    if value_value > max_value {
+    if !value_unknown && !max_unknown && value_value > max_value {
         le("value", &value, "max", &max, DEFAULT_MAX);
     }
 
@@ -102,10 +108,10 @@ fn check(el: &ElementData, report: &Reporter<'_>, violations: &mut Vec<Violation
         let Some(num) = bound.num else {
             continue;
         };
-        if min_value > num {
+        if !min_unknown && min_value > num {
             le("min", &min, name, bound, DEFAULT_MIN);
         }
-        if num > max_value {
+        if !max_unknown && num > max_value {
             le(name, bound, "max", &max, DEFAULT_MAX);
         }
     }

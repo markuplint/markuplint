@@ -6,7 +6,7 @@
 //!   map-id-name-match-003    → map_id_name_match_003
 //!   map-id-name-match-004  → map_id_name_match_004
 //!   map-id-name-match-005  → map_id_name_match_005
-//!   v6_map_id_name_match_001  — Rust-only: a map pretended by a pretender is skipped, one with the `as` attribute is checked
+//!   v6_map_id_name_match_001  — Rust-only: a map pretended by a pretender is judged when it passes the attributes on (`inheritAttrs`), and skipped when it does not
 //!   v6_map_id_name_match_002  — Rust-only: the attribute nodes are looked up by their source names (`ID`/`NAME` are not found)
 //!   v6_map_id_name_match_003  — Rust-only: an empty `id` is compared too; other elements are not checked
 
@@ -70,13 +70,21 @@ fn map_id_name_match_005() {
     assert_eq!(violations[0].4, "Foo");
 }
 
-/// A map pretended by a pretender (no `as` attribute) is skipped; with it, it is checked.
+/// A map pretended by a pretender that passes on the attributes (`inheritAttrs`) is judged with no `as` written, as TS
+/// `[map-id-name-match-009]` pins; one that does not is skipped.
 #[test]
 fn v6_map_id_name_match_001() {
     assert_eq!(
         run_with(
             r#"<x-map id="a" name="b"></x-map>"#,
             serde_json::json!([{ "selector": "x-map", "as": { "element": "map", "inheritAttrs": true } }]),
+        ),
+        [brief(Severity::Error, 1, 12, MESSAGE, "a")]
+    );
+    assert_eq!(
+        run_with(
+            r#"<x-map id="a" name="b"></x-map>"#,
+            serde_json::json!([{ "selector": "x-map", "as": "map" }]),
         ),
         []
     );

@@ -12,9 +12,9 @@ use markuplint_dom::arena::DomArena;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria_check::element_local_name;
-use crate::helpers::finite_number_attr;
+use crate::helpers::{attribute_may_be_set_by_code, finite_number_attr, is_attr_unknown};
 use crate::rule::{Rule, RuleConfigSet};
-use crate::srcset_check::{attr_node, is_dynamic};
+use crate::srcset_check::attr_node;
 use crate::violation::Violation;
 
 #[cfg(test)]
@@ -38,8 +38,7 @@ impl Rule for ProgressValueBounds {
             if rule_config.disabled || element_local_name(el) != "progress" {
                 continue;
             }
-            // A progress a pretender makes has unknown attributes until `as` pins what it is.
-            if crate::helpers::is_pretender_without_as_attr(el) {
+            if crate::helpers::is_pretender_attrs_unknown(el) {
                 continue;
             }
 
@@ -47,7 +46,7 @@ impl Rule for ProgressValueBounds {
                 continue;
             };
             let max_attr = attr_node(el, "max");
-            if is_dynamic(value_attr) || max_attr.is_some_and(is_dynamic) {
+            if is_attr_unknown(el, value_attr) || max_attr.is_some_and(|attr| is_attr_unknown(el, attr)) {
                 continue;
             }
 
@@ -56,6 +55,10 @@ impl Rule for ProgressValueBounds {
             };
             let max = finite_number_attr(max_attr.map(markuplint_dom::helpers::attr_value));
             if max_attr.is_some() && max.is_none() {
+                continue;
+            }
+            // A default stands for an attribute that is not written only when code may not set it
+            if max_attr.is_none() && attribute_may_be_set_by_code(el, "max") {
                 continue;
             }
             if value <= max.unwrap_or(DEFAULT_MAX) {
