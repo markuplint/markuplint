@@ -40,6 +40,8 @@ export const ASTRO_LITERAL_VALUES: LiteralValueDeclaration = {
 		// Boolean attributes of the spec that Astro does not render as boolean
 		alpha: AS_STRING,
 		autolocate: AS_STRING,
+		containertimingignore: AS_STRING,
+		credentialless: AS_STRING,
 		customelementregistry: AS_STRING,
 		defaultchecked: AS_STRING,
 		defaultindeterminate: AS_STRING,
