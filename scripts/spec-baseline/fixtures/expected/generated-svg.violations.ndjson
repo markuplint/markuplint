@@ -251,10 +251,9 @@
 {"col":74,"line":84,"message":"The \"x\" attribute expects the CSS Syntax \"<text-coordinate>\" (https://w3c.github.io/svgwg/svg2-draft/text.html#TSpanAttributes)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":79,"line":84,"message":"The \"y\" attribute expects the CSS Syntax \"<text-coordinate>\" (https://w3c.github.io/svgwg/svg2-draft/text.html#TSpanAttributes)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":33,"line":86,"message":"The \"preserveAspectRatio\" attribute expects the CSS Syntax \"<preserve-aspect-ratio>\" (https://w3c.github.io/svgwg/svg2-draft/coords.html#PreserveAspectRatioAttribute)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":35,"line":86,"message":"The \"svgView\" attribute is non-standard","raw":"svgView","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":55,"line":86,"message":"The \"viewBox\" attribute expects the CSS Syntax \"<view-box>\" (https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":57,"line":86,"message":"The \"viewTarget\" attribute is obsolete","raw":"viewTarget","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":71,"line":86,"message":"The \"zoomAndPan\" attribute is obsolete","raw":"zoomAndPan","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":83,"line":86,"message":"The \"zoomAndPan\" attribute expects either \"disable\", \"magnify\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":44,"line":86,"message":"The \"viewBox\" attribute expects the CSS Syntax \"<view-box>\" (https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":46,"line":86,"message":"The \"viewTarget\" attribute is obsolete","raw":"viewTarget","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":60,"line":86,"message":"The \"zoomAndPan\" attribute is obsolete","raw":"zoomAndPan","ruleId":"no-obsolete-attr","severity":"error"}
+{"col":72,"line":86,"message":"The \"zoomAndPan\" attribute expects either \"disable\", \"magnify\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":6,"line":87,"message":"The \"vkern\" element is obsolete","raw":"<vkern g1=\"\" g2=\"\" k=\"\" u1=\"\" u2=\"\">","ruleId":"no-obsolete-element","severity":"error"}
 {"col":6,"line":87,"message":"The \"vkern\" element is not allowed in the \"svg\" element in this context","raw":"<vkern g1=\"\" g2=\"\" k=\"\" u1=\"\" u2=\"\">","ruleId":"permitted-contents","severity":"error"}

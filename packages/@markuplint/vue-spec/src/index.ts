@@ -349,6 +349,8 @@ const spec: ExtendedSpec = {
 			// outputs the value, and `""` is present as it is for a boolean attribute
 			alpha: { true: 'true', false: 'false', '0': '0' },
 			autolocate: { true: 'true', false: 'false', '0': '0' },
+			containertimingignore: { true: 'true', false: 'false', '0': '0' },
+			credentialless: { true: 'true', false: 'false', '0': '0' },
 			customelementregistry: { true: 'true', false: 'false', '0': '0' },
 			defaultchecked: { true: 'true', false: 'false', '0': '0' },
 			defaultindeterminate: { true: 'true', false: 'false', '0': '0' },

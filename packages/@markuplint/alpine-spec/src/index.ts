@@ -64,6 +64,8 @@ const spec: ExtendedSpec = {
 			// Boolean attributes of the spec that Alpine does not know as boolean
 			alpha: { true: 'true', '0': '0', '""': '' },
 			autolocate: { true: 'true', '0': '0', '""': '' },
+			containertimingignore: { true: 'true', '0': '0', '""': '' },
+			credentialless: { true: 'true', '0': '0', '""': '' },
 			customelementregistry: { true: 'true', '0': '0', '""': '' },
 			defaultchecked: { true: 'true', '0': '0', '""': '' },
 			defaultindeterminate: { true: 'true', '0': '0', '""': '' },

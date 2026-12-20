@@ -5581,3 +5581,22 @@ test.each([
 		]);
 	},
 );
+
+test.each([
+	'<math><mtable columnalign=""><mtr><mtd></mtd></mtr></mtable></math>',
+	'<math><mtable rowlines=" "><mtr><mtd></mtd></mtr></mtable></math>',
+	'<math><mtable><mtr columnalign=""><mtd></mtd></mtr></mtable></math>',
+])(
+	'[no-invalid-attr-value-397] a list of MathML 3 that must have a keyword does not accept an empty value: %s',
+	async html => {
+		const { violations } = await mlRuleTest(rule, html);
+		expect(violations).toHaveLength(1);
+		expect(violations[0]?.severity).toBe('error');
+	},
+);
+
+test.each([
+	'<math><mtable columnalign="left center" rowlines="none solid"><mtr columnalign="right"><mtd></mtd></mtr></mtable></math>',
+])('[no-invalid-attr-value-398] a list of MathML 3 takes its keywords: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});

@@ -295,12 +295,12 @@
 					"experimental": true
 				},
 				"containertiming": {
-					"experimental": true,
-					"nonStandard": true
+					"type": "Any",
+					"experimental": true
 				},
 				"containertimingignore": {
-					"experimental": true,
-					"nonStandard": true
+					"type": "Boolean",
+					"experimental": true
 				}
 			},
 			"#GlobalEventAttrs": {
@@ -48087,11 +48087,23 @@
 				]
 			},
 			"attributes": {
+				"attributiondestination": {
+					"type": "Any",
+					"nonStandard": true,
+					"experimental": true
+				},
 				"attributionsourceid": {
-					"experimental": true,
-					"nonStandard": true
+					"type": {
+						"pattern": "/^0*(?:\\d{1,2}|1\\d\\d|2[0-4]\\d|25[0-5])$/"
+					},
+					"nonStandard": true,
+					"experimental": true
 				},
 				"attributionsrc": {
+					"type": {
+						"token": "URL",
+						"separator": "space"
+					},
 					"nonStandard": true,
 					"deprecated": true
 				},
@@ -48277,6 +48289,10 @@
 					"condition": "[href]"
 				},
 				"attributionsrc": {
+					"type": {
+						"token": "URL",
+						"separator": "space"
+					},
 					"nonStandard": true,
 					"deprecated": true
 				},
@@ -50596,11 +50612,9 @@
 					"nonStandard": true
 				},
 				"credentialless": {
-					"experimental": true,
-					"nonStandard": true
-				},
-				"cross-origin-top-navigation-by-user-activation": {
-					"nonStandard": true
+					"type": "Boolean",
+					"nonStandard": true,
+					"experimental": true
 				},
 				"csp": {
 					"type": "RequiredCSP",
@@ -50774,6 +50788,10 @@
 					"type": "Any"
 				},
 				"attributionsrc": {
+					"type": {
+						"token": "URL",
+						"separator": "space"
+					},
 					"nonStandard": true,
 					"deprecated": true
 				},
@@ -53990,6 +54008,10 @@
 					"ineffective": ":not([src]):not([type='module' i])"
 				},
 				"attributionsrc": {
+					"type": {
+						"token": "URL",
+						"separator": "space"
+					},
 					"nonStandard": true,
 					"deprecated": true
 				},
@@ -56085,6 +56107,9 @@
 			},
 			"attributes": {
 				"denomalign": {
+					"type": {
+						"enum": ["left", "center", "right"]
+					},
 					"nonStandard": true,
 					"deprecated": true
 				},
@@ -56092,6 +56117,9 @@
 					"type": "<length-percentage>"
 				},
 				"numalign": {
+					"type": {
+						"enum": ["left", "center", "right"]
+					},
 					"nonStandard": true,
 					"deprecated": true
 				}
@@ -56154,10 +56182,12 @@
 			},
 			"attributes": {
 				"subscriptshift": {
+					"type": "Any",
 					"nonStandard": true,
 					"deprecated": true
 				},
 				"superscriptshift": {
+					"type": "Any",
 					"nonStandard": true,
 					"deprecated": true
 				}
@@ -56615,6 +56645,7 @@
 			},
 			"attributes": {
 				"subscriptshift": {
+					"type": "Any",
 					"nonStandard": true,
 					"deprecated": true
 				}
@@ -56650,10 +56681,12 @@
 			},
 			"attributes": {
 				"subscriptshift": {
+					"type": "Any",
 					"nonStandard": true,
 					"deprecated": true
 				},
 				"superscriptshift": {
+					"type": "Any",
 					"nonStandard": true,
 					"deprecated": true
 				}
@@ -56689,6 +56722,7 @@
 			},
 			"attributes": {
 				"superscriptshift": {
+					"type": "Any",
 					"nonStandard": true,
 					"deprecated": true
 				}
@@ -56716,33 +56750,73 @@
 			},
 			"attributes": {
 				"align": {
+					"type": "Any",
 					"nonStandard": true
 				},
 				"columnalign": {
+					"type": {
+						"token": {
+							"enum": ["left", "center", "right"]
+						},
+						"separator": "space",
+						"number": "oneOrMore",
+						"allowEmpty": false
+					},
 					"nonStandard": true
 				},
 				"columnlines": {
+					"type": {
+						"token": {
+							"enum": ["none", "solid", "dashed"]
+						},
+						"separator": "space",
+						"number": "oneOrMore",
+						"allowEmpty": false
+					},
 					"nonStandard": true
 				},
 				"columnspacing": {
+					"type": "Any",
 					"nonStandard": true
 				},
 				"frame": {
+					"type": {
+						"enum": ["none", "solid", "dashed"]
+					},
 					"nonStandard": true
 				},
 				"framespacing": {
+					"type": "Any",
 					"nonStandard": true
 				},
 				"rowalign": {
+					"type": {
+						"token": {
+							"enum": ["top", "bottom", "center", "baseline", "axis"]
+						},
+						"separator": "space",
+						"number": "oneOrMore",
+						"allowEmpty": false
+					},
 					"nonStandard": true
 				},
 				"rowlines": {
+					"type": {
+						"token": {
+							"enum": ["none", "solid", "dashed"]
+						},
+						"separator": "space",
+						"number": "oneOrMore",
+						"allowEmpty": false
+					},
 					"nonStandard": true
 				},
 				"rowspacing": {
+					"type": "Any",
 					"nonStandard": true
 				},
 				"width": {
+					"type": "Any",
 					"nonStandard": true
 				}
 			},
@@ -56775,6 +56849,9 @@
 			},
 			"attributes": {
 				"columnalign": {
+					"type": {
+						"enum": ["left", "center", "right"]
+					},
 					"nonStandard": true
 				},
 				"columnspan": {
@@ -56784,6 +56861,9 @@
 					}
 				},
 				"rowalign": {
+					"type": {
+						"enum": ["top", "bottom", "center", "baseline", "axis"]
+					},
 					"nonStandard": true
 				},
 				"rowspan": {
@@ -56844,9 +56924,20 @@
 			},
 			"attributes": {
 				"columnalign": {
+					"type": {
+						"token": {
+							"enum": ["left", "center", "right"]
+						},
+						"separator": "space",
+						"number": "oneOrMore",
+						"allowEmpty": false
+					},
 					"nonStandard": true
 				},
 				"rowalign": {
+					"type": {
+						"enum": ["top", "bottom", "center", "baseline", "axis"]
+					},
 					"nonStandard": true
 				}
 			},
@@ -65629,9 +65720,6 @@
 			"attributes": {
 				"preserveAspectRatio": {
 					"type": "<preserve-aspect-ratio>"
-				},
-				"svgView": {
-					"nonStandard": true
 				},
 				"viewBox": {
 					"type": "<view-box>"

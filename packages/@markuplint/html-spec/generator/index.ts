@@ -26,6 +26,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 import { getAria } from './aria.ts';
 import { applyBCD, loadBCD } from './bcd.ts';
+import { BCD_ATTRIBUTE_REVIEW } from './bcd-attribute-review.ts';
 import { finishFetching, getFailedUrls, hasFetchProblems } from './fetch.ts';
 import { getGlobalAttrs } from './global-attrs.ts';
 import { getElements } from './html-elements.ts';
@@ -73,11 +74,13 @@ export async function main({
 		loadBCD(),
 	]);
 
-	// The sources say what the specifications say; BCD gives the status flags that no specification defines.
+	// The sources say what the specifications say; BCD gives the status flags that no specification defines, and the
+	// attributes that someone has decided are attributes (`bcd-attribute-review.ts`).
 	const { specs, globalAttrs } = applyBCD(
 		manualSpecs as Parameters<typeof applyBCD>[0],
 		manualGlobalAttrs as Parameters<typeof applyBCD>[1],
 		bcd,
+		BCD_ATTRIBUTE_REVIEW,
 	) as { specs: typeof manualSpecs; globalAttrs: typeof manualGlobalAttrs };
 
 	// Expand named selector aliases (e.g. #ClassicScript) in attribute

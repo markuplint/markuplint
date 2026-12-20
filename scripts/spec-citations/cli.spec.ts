@@ -526,6 +526,23 @@ describe('what the run compares besides the citations', () => {
 		expect(new Set([a?.key, b?.key, c?.key]).size).toBe(3);
 	});
 
+	test('[cli-036] reports what the review of the keys of BCD finds, and nothing when it is not given', async () => {
+		const h = harness({}, {});
+		const finding = {
+			kind: 'bcd-key-undecided' as const,
+			citation: null,
+			subject: 'html.elements.a.x',
+			message: 'No decision covers it',
+		};
+		await expect(
+			run(options({ report: 'r.md' }), { ...h.deps, bcdReview: () => Promise.resolve([finding]) }),
+		).resolves.toBe(1);
+		expect(h.written.get('r.md') ?? '').toContain('No decision covers it');
+		const quiet = harness({}, {});
+		await expect(run(options({ report: 'r.md' }), quiet.deps)).resolves.toBe(0);
+		expect(quiet.written.get('r.md') ?? '').not.toContain('No decision covers it');
+	});
+
 	test('[cli-035] asks for the next page of a stage whose page is full, a round at a time', async () => {
 		const h = harness({}, {});
 		const list = 'https://api.github.com/repos/whatwg/html/issues?state=open&per_page=100&labels=stage%3A%20';
