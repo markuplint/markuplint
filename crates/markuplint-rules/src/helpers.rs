@@ -56,6 +56,34 @@ pub fn is_pretender_without_as_attr(el: &ElementData) -> bool {
     })
 }
 
+/// TS `isPretenderAttrsUnknown` (`packages/@markuplint/rules/src/helpers.ts`): the element stands for an element that a
+/// pretender of the configuration gives, and the pretender does not say that the component passes on the attributes
+/// written at the usage site ([`Pretended::inherit_attrs`](markuplint_dom::pretender::Pretended::inherit_attrs)). Such an
+/// element has only what the pretender gives (`attrs`), and a configuration that leaves `inheritAttrs` out does not say
+/// that the component passes nothing on: a rule would read an attribute that the component may pass on as absent, so a
+/// rule that reads the attributes does not judge it. Whether the element is named by the pretender or by an attribute
+/// written at the usage site (an `as` attribute) does not change what is known of its attributes.
+///
+/// A component that its `as` attribute names with no pretender given for it is not one: its props are the attributes of
+/// the element, and what of them is not known is told by [`attr_may_be_consumed`] and
+/// [`attribute_may_be_set_by_code`].
+#[must_use]
+pub fn is_pretender_attrs_unknown(el: &ElementData) -> bool {
+    el.pretended().is_some_and(|pretended| !pretended.inherit_attrs)
+}
+
+/// TS `isAttrUnknown`: the markup does not tell what the element has for an attribute that is written: its value is
+/// known only when it is rendered (`is_dynamic_value`), the component that a bare `as` attribute makes stand for the
+/// element may take it for itself ([`attr_may_be_consumed`]), or a spread attribute after it may override it
+/// ([`attribute_may_be_set_by_code`]). A rule that judges the value or the presence of the attribute does not judge such
+/// an attribute. An attribute that is not written is asked of its element: [`attribute_may_be_set_by_code`].
+#[must_use]
+pub fn is_attr_unknown(el: &ElementData, attr: &markuplint_core::mlast::MLASTHTMLAttr) -> bool {
+    attr.is_dynamic_value == Some(true)
+        || attr_may_be_consumed(el, attr)
+        || attribute_may_be_set_by_code(el, markuplint_dom::helpers::attr_name(attr))
+}
+
 /// TS `el.hasMutableAttributes()`: an attribute is a spread or has a value that is not known, so
 /// what the element renders may differ from what is written. An attribute that is known not to be
 /// output (`is_absent`) does not change. It is true as well for a component that its `as` attribute

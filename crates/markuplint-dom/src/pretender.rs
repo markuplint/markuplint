@@ -68,6 +68,11 @@ pub struct Pretended {
     /// The name of the element is what the component renders, and nothing else of it is known: its
     /// props may be consumed instead of passed on, and it may set attributes of its own.
     pub from_as_attribute: bool,
+    /// TS `PretenderContextPretender#inheritAttrs`: the attributes written at the usage site are passed on to
+    /// the element (`inheritAttrs` of the pretender, or a component that its `as` attribute names with no
+    /// pretender given for it). Without it the element has only what the pretender gives (`attrs`), and the
+    /// default of `inheritAttrs` is not a statement that the component passes nothing on.
+    pub inherit_attrs: bool,
 }
 
 /// The identity a pretended element had in the source.
@@ -282,6 +287,7 @@ mod tests {
             renders_children: true,
             children_in: Some((NamespaceURI::XHTML, "button".to_owned())),
             from_as_attribute: false,
+            inherit_attrs: false,
         })));
     }
 

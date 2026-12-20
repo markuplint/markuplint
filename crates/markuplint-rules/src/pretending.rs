@@ -337,6 +337,7 @@ fn pretend(
         renders_children,
         children_in,
         from_as_attribute,
+        inherit_attrs,
     })));
     if from_as_attribute {
         // TS `hasSpreadAttr`: the component may set attributes of its own
