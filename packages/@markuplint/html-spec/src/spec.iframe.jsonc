@@ -12,6 +12,18 @@
 		"#HTMLLinkAndFetchingAttrs": ["referrerpolicy", "loading"]
 	},
 	"attributes": {
+		// https://wicg.github.io/anonymous-iframe/#attr-iframe-credentialless
+		//
+		// > The credentialless attribute, enables loading documents hosted by the iframe with a new and ephemeral storage partition. It is a boolean value. The default is false.
+		"credentialless": {
+			"type": "Boolean",
+			// https://wicg.github.io/anonymous-iframe/#status
+			//
+			// > It is not a W3C Standard nor is it on the W3C Standards Track.
+			//
+			// A Community Group report defines it: BCD's `experimental` stays, and the flag is written here.
+			"nonStandard": true
+		},
 		// https://html.spec.whatwg.org/multipage/iframe-embed-object.html#attr-iframe-src
 		"src": {
 			"required": "[itemprop]",

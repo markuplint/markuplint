@@ -307,6 +307,20 @@
 		"elementtiming": {
 			"type": "NoEmptyAny"
 		},
+		// https://w3c.github.io/container-timing/#dom-htmlelement-containertiming
+		//
+		// > The containerTiming attribute is a DOMString that identifies the element as a container root. The value becomes the identifier in the corresponding PerformanceContainerTiming entry.
+		//
+		// A draft of the Web Performance Working Group defines it, and BCD flags it experimental.
+		"containertiming": {
+			"type": "Any"
+		},
+		// https://w3c.github.io/container-timing/#dom-htmlelement-containertimingignore
+		//
+		// > The containerTimingIgnore attribute, when present, marks the element and its descendants as an ignored subtree that should not contribute to container timing measurements for ancestor container roots.
+		"containertimingignore": {
+			"type": "Boolean"
+		},
 		// HTML-in-Canvas, a proposal that #5173 follows (`UPSTREAM_TRACKING`): an element whose rendering a canvas draws.
 		// The explainer puts it on canvas descendant elements and writes it without a value; where it is placed is the
 		// structure of a strawman and is not checked. BCD flags it experimental

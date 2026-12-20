@@ -8,6 +8,7 @@ import {
 	handWrittenExperimentalThatBCDHas,
 	loadBCD,
 	lookupAttributeStatus,
+	readSignals,
 	readStatus,
 	resolveFlags,
 	toBCDKey,
@@ -141,14 +142,14 @@ describe('the case of the BCD key of an attribute', () => {
 
 	test('an attribute that the sources spell in lowercase takes the flags of its camelCase key, and is not added twice', () => {
 		const specs: ElementLike[] = [{ name: 'install', attributes: { manifest: {}, manifestid: {} } }];
-		expect(applyBCD(specs, {}, cased).specs[0]?.attributes).toStrictEqual({
+		expect(applyBCD(specs, {}, cased, {}).specs[0]?.attributes).toStrictEqual({
 			manifest: { experimental: true },
 			manifestid: { experimental: true },
 		});
 	});
 
 	test('an HTML global attribute that the categories spell in lowercase takes the flags of its camelCase key', () => {
-		const { globalAttrs } = applyBCD([], { '#HTMLGlobalAttrs': { foobar: {} } }, cased);
+		const { globalAttrs } = applyBCD([], { '#HTMLGlobalAttrs': { foobar: {} } }, cased, {});
 		expect(globalAttrs).toStrictEqual({ '#HTMLGlobalAttrs': { foobar: { experimental: true } } });
 	});
 
@@ -157,7 +158,7 @@ describe('the case of the BCD key of an attribute', () => {
 			html: { elements: { div: feature({}, { fooBar: feature({ experimental: true }) }) } },
 		};
 		const specs: ElementLike[] = [{ name: 'div', globalAttrs: { '#HTMLGlobalAttrs': true } }];
-		const result = applyBCD(specs, { '#HTMLGlobalAttrs': { foobar: {} } }, bcdOfDiv);
+		const result = applyBCD(specs, { '#HTMLGlobalAttrs': { foobar: {} } }, bcdOfDiv, {});
 		expect(result.specs[0]?.attributes).toStrictEqual({ foobar: { experimental: true } });
 		expect(result.globalAttrs).toStrictEqual({ '#HTMLGlobalAttrs': { foobar: {} } });
 	});
@@ -170,7 +171,7 @@ describe('the case of the BCD key of an attribute', () => {
 			},
 		};
 		const specs: ElementLike[] = [{ name: 'div', globalAttrs: { '#HTMLGlobalAttrs': true } }];
-		const result = applyBCD(specs, { '#HTMLGlobalAttrs': { foobar: {} } }, bcdOfDiv);
+		const result = applyBCD(specs, { '#HTMLGlobalAttrs': { foobar: {} } }, bcdOfDiv, {});
 		expect(result.specs[0]?.attributes).toStrictEqual({ foobar: { experimental: false } });
 		expect(result.globalAttrs).toStrictEqual({ '#HTMLGlobalAttrs': { foobar: { experimental: true } } });
 	});
@@ -182,9 +183,8 @@ describe('the case of the BCD key of an attribute', () => {
 
 	test('an SVG attribute that differs in case from its key is another attribute', () => {
 		const specs: ElementLike[] = [{ name: 'svg:svg', attributes: { viewbox: {} } }];
-		expect(applyBCD(specs, {}, cased).specs[0]?.attributes).toStrictEqual({
+		expect(applyBCD(specs, {}, cased, {}).specs[0]?.attributes).toStrictEqual({
 			viewbox: {},
-			viewBox: { experimental: true, nonStandard: true },
 		});
 	});
 });
@@ -276,7 +276,7 @@ describe('applyBCD', () => {
 			{ name: 'selectedcontent', attributes: {} },
 			{ name: 'img', attributes: { loading: {}, alt: {}, border: { deprecated: true } } },
 		];
-		const result = applyBCD(specs, globals(), bcd);
+		const result = applyBCD(specs, globals(), bcd, {});
 		expect(result.specs[0]?.experimental).toBe(true);
 		expect(result.specs[1]?.attributes).toStrictEqual({
 			loading: { experimental: true },
@@ -290,13 +290,13 @@ describe('applyBCD', () => {
 		entry => {
 			// BCD says `border` is deprecated, experimental and not on the standards track: none of it is added
 			const specs: ElementLike[] = [{ name: 'img', attributes: { border: entry } }];
-			expect(applyBCD(specs, globals(), bcd).specs[0]?.attributes?.border).toStrictEqual(entry);
+			expect(applyBCD(specs, globals(), bcd, {}).specs[0]?.attributes?.border).toStrictEqual(entry);
 		},
 	);
 
 	test('a hand-written non-standard flag stays on an attribute that BCD has on the standards track', () => {
 		const specs: ElementLike[] = [{ name: 'a', attributes: { ping: { nonStandard: true } } }];
-		expect(applyBCD(specs, globals(), bcd).specs[0]?.attributes?.ping).toStrictEqual({ nonStandard: true });
+		expect(applyBCD(specs, globals(), bcd, {}).specs[0]?.attributes?.ping).toStrictEqual({ nonStandard: true });
 	});
 
 	test('an element takes back the flags that BCD gave the global attribute, where BCD says otherwise of the element', () => {
@@ -304,39 +304,41 @@ describe('applyBCD', () => {
 			{ name: 'a', globalAttrs: { '#HTMLGlobalAttrs': ['focusgroup'] }, attributes: {} },
 			{ name: 'img', globalAttrs: { '#HTMLGlobalAttrs': ['focusgroup'] }, attributes: {} },
 		];
-		const { specs: result } = applyBCD(specs, globals(), bcd);
+		const { specs: result } = applyBCD(specs, globals(), bcd, {});
 		// BCD has `focusgroup` for `a`, with no flag
 		expect(result[0]?.attributes?.focusgroup).toStrictEqual({ nonStandard: false, experimental: false });
 		// BCD has none for `img`: the global attribute's flags stand, and nothing is written
 		expect(result[1]?.attributes?.focusgroup).toBeUndefined();
 	});
 
-	test('an element that selects a category by a list of names takes the attributes that BCD added to it', () => {
+	test('an element that selects a category by a list of names takes no attribute that BCD would add only with a decision', () => {
 		const specs: ElementLike[] = [
 			{ name: 'svg:a', globalAttrs: { '#SVGCoreAttrs': ['xml:lang'] }, attributes: {} },
 		];
-		const [a] = applyBCD(specs, globals(), bcd).specs;
-		expect(a?.globalAttrs?.['#SVGCoreAttrs']).toStrictEqual(['xml:lang', 'clip']);
+		const [a] = applyBCD(specs, globals(), bcd, {}).specs;
+		expect(a?.globalAttrs?.['#SVGCoreAttrs']).toStrictEqual(['xml:lang']);
 		// an element that selects the whole category has them without a list
 		const whole: ElementLike[] = [{ name: 'svg:a', globalAttrs: { '#SVGCoreAttrs': true }, attributes: {} }];
-		expect(applyBCD(whole, globals(), bcd).specs[0]?.globalAttrs?.['#SVGCoreAttrs']).toBe(true);
+		expect(applyBCD(whole, globals(), bcd, {}).specs[0]?.globalAttrs?.['#SVGCoreAttrs']).toBe(true);
 	});
 
 	test('a flag written as false in a source stays in the output', () => {
 		const specs: ElementLike[] = [{ name: 'img', attributes: { loading: { experimental: false } } }];
-		expect(applyBCD(specs, globals(), bcd).specs[0]?.attributes?.loading).toStrictEqual({ experimental: false });
+		expect(applyBCD(specs, globals(), bcd, {}).specs[0]?.attributes?.loading).toStrictEqual({
+			experimental: false,
+		});
 	});
 
 	test('an element does not take back a flag that is written in the sources', () => {
 		const g = { ...globals(), '#HTMLGlobalAttrs': { foo: { nonStandard: true as const } } };
 		const specs: ElementLike[] = [{ name: 'a', globalAttrs: { '#HTMLGlobalAttrs': ['foo'] }, attributes: {} }];
 		// BCD has `foo` for `a` as standard, and the category says non-standard by hand
-		expect(applyBCD(specs, g, bcd).specs[0]?.attributes?.foo).toBeUndefined();
+		expect(applyBCD(specs, g, bcd, {}).specs[0]?.attributes?.foo).toBeUndefined();
 	});
 
 	test('a category entry that carries a flag of the specification takes nothing from BCD', () => {
 		const g = { ...globals(), '#HTMLGlobalAttrs': { focusgroup: { obsolete: true as const } } };
-		expect(applyBCD([], g, bcd).globalAttrs['#HTMLGlobalAttrs']?.focusgroup).toStrictEqual({ obsolete: true });
+		expect(applyBCD([], g, bcd, {}).globalAttrs['#HTMLGlobalAttrs']?.focusgroup).toStrictEqual({ obsolete: true });
 	});
 
 	test('MathML elements are looked up in the mathml namespace', () => {
@@ -344,15 +346,15 @@ describe('applyBCD', () => {
 			{ name: 'mml:mfrac', attributes: {} },
 			{ name: 'mml:mi', attributes: { numalign: {} } },
 		];
-		const result = applyBCD(specs, globals(), bcd);
-		expect(result.specs[0]?.attributes).toStrictEqual({ numalign: { nonStandard: true, deprecated: true } });
+		const result = applyBCD(specs, globals(), bcd, {});
+		expect(result.specs[0]?.attributes).toStrictEqual({});
 		// `numalign` is not an attribute of `mi` in BCD: the entry is left as it is
 		expect(result.specs[1]?.attributes).toStrictEqual({ numalign: {} });
 	});
 
 	test('an obsolete element takes no flag of BCD, and nor do its attributes', () => {
 		const specs: ElementLike[] = [{ name: 'marquee', obsolete: true, attributes: { behavior: {} } }];
-		const [marquee] = applyBCD(specs, globals(), bcd).specs;
+		const [marquee] = applyBCD(specs, globals(), bcd, {}).specs;
 		expect(marquee?.deprecated).toBeUndefined();
 		expect(marquee?.attributes).toStrictEqual({ behavior: {} });
 	});
@@ -363,7 +365,7 @@ describe('applyBCD', () => {
 		const specs: ElementLike[] = [
 			{ name: 'a', globalAttrs: { '#HTMLLinkAndFetchingAttrs': true }, attributes: {} },
 		];
-		const attributes = applyBCD(specs, g, bcd).specs[0]?.attributes;
+		const attributes = applyBCD(specs, g, bcd, {}).specs[0]?.attributes;
 		expect(attributes?.attributionsrc).toStrictEqual({ nonStandard: true, experimental: true });
 		expect(attributes?.ping).toBeUndefined();
 	});
@@ -372,42 +374,40 @@ describe('applyBCD', () => {
 		// BCD says `xlink:href` of `a` is deprecated, and the category says so too
 		const g = { ...globals(), '#XLinkAttrs': { 'xlink:href': { deprecated: true as const } } };
 		const specs = [{ name: 'svg:a', globalAttrs: { '#XLinkAttrs': true as const }, attributes: {} }];
-		expect(applyBCD(specs, g, bcd).specs[0]?.attributes).toStrictEqual({});
+		expect(applyBCD(specs, g, bcd, {}).specs[0]?.attributes).toStrictEqual({});
 	});
 
-	test('an attribute that BCD has and that the sources lack is added as non-standard', () => {
+	test('an attribute that BCD has and that the sources lack is not added without a decision', () => {
 		const specs = [{ name: 'svg:image', attributes: {} }];
-		expect(applyBCD(specs, globals(), bcd).specs[0]?.attributes).toStrictEqual({ decoding: { nonStandard: true } });
+		expect(applyBCD(specs, globals(), bcd, {}).specs[0]?.attributes).toStrictEqual({});
 	});
 
-	test('an attribute that BCD has and the sources lack takes the vendor deprecation along with non-standard', () => {
+	test('an attribute that BCD has and the sources lack is not added with its vendor deprecation without a decision', () => {
 		const specs = [{ name: 'svg:a', attributes: {} }];
-		expect(applyBCD(specs, globals(), bcd).specs[0]?.attributes).toStrictEqual({
-			'xlink:href': { nonStandard: true, deprecated: true },
-		});
+		expect(applyBCD(specs, globals(), bcd, {}).specs[0]?.attributes).toStrictEqual({});
 	});
 
 	test('a feature that is not an attribute is never added', () => {
 		const specs = [{ name: 'a', attributes: {} }];
-		const names = Object.keys(applyBCD(specs, globals(), bcd).specs[0]?.attributes ?? {});
+		const names = Object.keys(applyBCD(specs, globals(), bcd, {}).specs[0]?.attributes ?? {});
 		expect(names).not.toContain('text_fragments');
 		expect(names).not.toContain('__compat');
 	});
 
 	test('flags the attributes of a category from the global attributes of its namespace', () => {
-		const { globalAttrs } = applyBCD([], globals(), bcd);
+		const { globalAttrs } = applyBCD([], globals(), bcd, {});
 		expect(globalAttrs['#HTMLGlobalAttrs']?.focusgroup).toStrictEqual({ nonStandard: true, experimental: true });
 		expect(globalAttrs['#HTMLGlobalAttrs']?.title).toStrictEqual({});
 		expect(globalAttrs['#SVGCoreAttrs']?.['xml:lang']).toStrictEqual({ deprecated: true });
 		expect(globalAttrs['#ARIAAttrs']?.['aria-label']).toStrictEqual({});
 	});
 
-	test('a global attribute that BCD has and the categories lack is added as non-standard to the category of its namespace', () => {
-		const { globalAttrs } = applyBCD([], globals(), bcd);
-		expect(globalAttrs['#HTMLGlobalAttrs']?.part).toStrictEqual({ nonStandard: true });
+	test('a global attribute that BCD has and the categories lack is not added to the category of its namespace without a decision', () => {
+		const { globalAttrs } = applyBCD([], globals(), bcd, {});
+		expect(globalAttrs['#HTMLGlobalAttrs']?.part).toBeUndefined();
 		expect(Object.keys(globalAttrs['#HTMLGlobalAttrs'] ?? {})).not.toContain('data_attributes');
-		expect(globalAttrs['#SVGCoreAttrs']?.clip).toStrictEqual({ nonStandard: true, deprecated: true });
-		expect(globalAttrs['#MathMLGlobalAttrs']?.href).toStrictEqual({ nonStandard: true, deprecated: true });
+		expect(globalAttrs['#SVGCoreAttrs']?.clip).toBeUndefined();
+		expect(globalAttrs['#MathMLGlobalAttrs']?.href).toBeUndefined();
 	});
 
 	test('does not change what it is given', () => {
@@ -417,7 +417,7 @@ describe('applyBCD', () => {
 		];
 		const given = globals();
 		const before = structuredClone({ specs, given });
-		applyBCD(specs, given, bcd);
+		applyBCD(specs, given, bcd, {});
 		expect({ specs, given }).toStrictEqual(before);
 	});
 
@@ -426,8 +426,127 @@ describe('applyBCD', () => {
 			{ name: 'img', attributes: { loading: {}, border: { deprecated: true } } },
 			{ name: 'svg:a', attributes: {} },
 		];
-		const once = applyBCD(specs, globals(), bcd);
-		expect(applyBCD(once.specs, once.globalAttrs, bcd)).toStrictEqual(once);
+		const once = applyBCD(specs, globals(), bcd, {});
+		const again = applyBCD(once.specs, once.globalAttrs, bcd, {});
+		expect({ specs: again.specs, globalAttrs: again.globalAttrs }).toStrictEqual({
+			specs: once.specs,
+			globalAttrs: once.globalAttrs,
+		});
+	});
+});
+
+describe('applyBCD: the decisions of whether a key of BCD is an attribute', () => {
+	const entry = (verdict: 'attribute' | 'not-attribute') => ({
+		verdict,
+		reason: 'because',
+		sources: ['https://example.com/'],
+	});
+	const globals = () => ({ '#HTMLGlobalAttrs': { title: {} }, '#SVGCoreAttrs': {}, '#MathMLGlobalAttrs': {} });
+
+	test('a key that is decided to be an attribute is added as non-standard, with the flags of BCD', () => {
+		const review = {
+			'svg.elements.image.decoding': entry('attribute'),
+			'svg.elements.a.xlink_href': entry('attribute'),
+			'mathml.elements.mfrac.numalign': entry('attribute'),
+		};
+		const specs: ElementLike[] = [
+			{ name: 'svg:image', attributes: {} },
+			{ name: 'svg:a', attributes: {} },
+			{ name: 'mml:mfrac', attributes: {} },
+		];
+		const result = applyBCD(specs, globals(), bcd, review);
+		expect(result.specs[0]?.attributes).toStrictEqual({ decoding: { nonStandard: true } });
+		expect(result.specs[1]?.attributes).toStrictEqual({ 'xlink:href': { nonStandard: true, deprecated: true } });
+		expect(result.specs[2]?.attributes).toStrictEqual({ numalign: { nonStandard: true, deprecated: true } });
+	});
+
+	test('a decided SVG attribute that differs in case from one that the sources have is added beside it', () => {
+		const specs: ElementLike[] = [{ name: 'svg:svg', attributes: { viewbox: {} } }];
+		const review = { 'svg.elements.svg.viewBox': entry('attribute') };
+		expect(applyBCD(specs, {}, cased, review).specs[0]?.attributes).toStrictEqual({
+			viewbox: {},
+			viewBox: { experimental: true, nonStandard: true },
+		});
+	});
+
+	test('a global key that is decided not to be an attribute is a candidate and is not added', () => {
+		const review = { 'html.global_attributes.fooBar': entry('not-attribute') };
+		const result = applyBCD([], { '#HTMLGlobalAttrs': {} }, cased, review);
+		expect(result.globalAttrs).toStrictEqual({ '#HTMLGlobalAttrs': {} });
+		expect(result.candidates.map(candidate => candidate.key)).toContain('html.global_attributes.fooBar');
+	});
+
+	test('a key that is decided not to be an attribute is not added', () => {
+		const specs: ElementLike[] = [{ name: 'svg:image', attributes: {} }];
+		const review = { 'svg.elements.image.decoding': entry('not-attribute') };
+		expect(applyBCD(specs, globals(), bcd, review).specs[0]?.attributes).toStrictEqual({});
+	});
+
+	test('a decision covers the key of one element only', () => {
+		const specs: ElementLike[] = [
+			{ name: 'a', attributes: {} },
+			{ name: 'svg:a', attributes: {} },
+		];
+		const review = { 'svg.elements.a.xlink_href': entry('attribute') };
+		const [html, svg] = applyBCD(specs, globals(), bcd, review).specs;
+		expect(Object.keys(html?.attributes ?? {})).not.toContain('xlink:href');
+		expect(Object.keys(svg?.attributes ?? {})).toContain('xlink:href');
+	});
+
+	test('a global attribute that is decided to be an attribute is added to the category of its namespace, and an element that selects the category by a list takes it', () => {
+		const review = {
+			'html.global_attributes.part': entry('attribute'),
+			'svg.global_attributes.clip': entry('attribute'),
+			'mathml.global_attributes.href': entry('attribute'),
+		};
+		const specs: ElementLike[] = [
+			{ name: 'svg:a', globalAttrs: { '#SVGCoreAttrs': ['xml:lang'] }, attributes: {} },
+		];
+		const { globalAttrs, specs: result } = applyBCD(specs, globals(), bcd, review);
+		expect(globalAttrs['#HTMLGlobalAttrs']?.part).toStrictEqual({ nonStandard: true });
+		expect(globalAttrs['#SVGCoreAttrs']?.clip).toStrictEqual({ nonStandard: true, deprecated: true });
+		expect(globalAttrs['#MathMLGlobalAttrs']?.href).toStrictEqual({ nonStandard: true, deprecated: true });
+		expect(result[0]?.globalAttrs?.['#SVGCoreAttrs']).toStrictEqual(['xml:lang', 'clip']);
+	});
+
+	test('reports every key that the sources lack as a candidate, the decided ones included', () => {
+		const specs: ElementLike[] = [{ name: 'svg:image', attributes: {} }];
+		const { candidates } = applyBCD(specs, globals(), bcd, { 'svg.elements.image.decoding': entry('attribute') });
+		expect(candidates).toContainEqual({
+			key: 'svg.elements.image.decoding',
+			name: 'decoding',
+			element: 'svg:image',
+			namespace: 'svg',
+		});
+		expect(candidates).toContainEqual({
+			key: 'html.global_attributes.part',
+			name: 'part',
+			element: null,
+			namespace: 'html',
+		});
+	});
+
+	test('is idempotent with the decisions: what it gives, given again, does not change', () => {
+		const review = {
+			'svg.elements.a.xlink_href': entry('attribute'),
+			'svg.global_attributes.clip': entry('attribute'),
+		};
+		const specs: ElementLike[] = [
+			{ name: 'svg:a', globalAttrs: { '#SVGCoreAttrs': ['xml:lang'] }, attributes: {} },
+		];
+		const once = applyBCD(specs, globals(), bcd, review);
+		expect(once.specs[0]?.attributes).toHaveProperty(['xlink:href']);
+		const again = applyBCD(once.specs, once.globalAttrs, bcd, review);
+		expect({ specs: again.specs, globalAttrs: again.globalAttrs }).toStrictEqual({
+			specs: once.specs,
+			globalAttrs: once.globalAttrs,
+		});
+	});
+
+	test('does not report a key that the sources have', () => {
+		const specs: ElementLike[] = [{ name: 'img', attributes: { loading: {} } }];
+		const keys = applyBCD(specs, globals(), bcd, {}).candidates.map(candidate => candidate.key);
+		expect(keys).not.toContain('html.elements.img.loading');
 	});
 });
 
@@ -657,7 +776,7 @@ describe('applyBCD: the experimental keywords of an attribute', () => {
 			{ experimentalTokens: ['preload'] },
 		],
 	])('%s', (_, el, attr, expected) => {
-		expect(applyBCD([el], {}, keywordBCD).specs[0]?.attributes?.[attr]).toStrictEqual(expected);
+		expect(applyBCD([el], {}, keywordBCD, {}).specs[0]?.attributes?.[attr]).toStrictEqual(expected);
 	});
 
 	test('reads the global attribute for an entry of a category', () => {
@@ -665,6 +784,7 @@ describe('applyBCD: the experimental keywords of an attribute', () => {
 			[],
 			{ '#HTMLGlobalAttrs': { dir: { experimentalValues: ['auto', 'new'] } } },
 			keywordBCD,
+			{},
 		);
 		expect(globalAttrs['#HTMLGlobalAttrs']?.dir).toStrictEqual({ experimentalValues: ['new'] });
 	});
@@ -715,6 +835,7 @@ describe('applyBCD: the experimental keywords of a category, for each element th
 			],
 			{ '#HTMLLinkAndFetchingAttrs': { rel: { experimentalTokens: ['foo', 'bar'] } } },
 			keywordBCD,
+			{},
 		);
 		expect(result.specs.map((el: ElementLike) => el.attributes)).toStrictEqual([
 			{ rel: { experimentalTokens: ['bar'] } },
@@ -733,6 +854,7 @@ describe('applyBCD: the experimental keywords of a category, for each element th
 			],
 			{ '#HTMLGlobalAttrs': { dir: { experimentalValues: ['new'] } } },
 			keywordBCD,
+			{},
 		);
 		expect(result.specs.map((el: ElementLike) => el.attributes)).toStrictEqual([
 			{ dir: { experimentalValues: [], experimental: true } },
@@ -777,6 +899,7 @@ describe('applyBCD: the keywords of an entry that a specification flags', () => 
 			[{ name: 'e', attributes: { x: { deprecated: true, experimentalValues: ['k'] } } }],
 			{ '#HTMLGlobalAttrs': { y: { obsolete: true, experimentalValues: ['k'] } } },
 			keywordBCD,
+			{},
 		);
 		expect(result.specs[0]?.attributes?.x).toStrictEqual({ deprecated: true, experimentalValues: ['k'] });
 		expect(result.globalAttrs['#HTMLGlobalAttrs']?.y).toStrictEqual({ obsolete: true, experimentalValues: ['k'] });
@@ -806,6 +929,7 @@ describe('applyBCD: the keywords of a category for an element with its own entry
 			],
 			{ '#HTMLLinkAndFetchingAttrs': { x: { experimentalValues: ['k', 'n'] } } },
 			keywordBCD,
+			{},
 		);
 		expect(result.specs.map((el: ElementLike) => el.attributes?.x)).toStrictEqual([
 			{ type: 'Any', experimentalValues: ['n'] },
@@ -818,6 +942,7 @@ describe('applyBCD: the keywords of a category for an element with its own entry
 			[{ name: 'e', attributes: { x: { type: 'Any' } }, globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['x'] } }],
 			{ '#HTMLLinkAndFetchingAttrs': { x: { experimentalValues: ['k'] } } },
 			keywordBCD,
+			{},
 		);
 		expect(result.specs[0]?.attributes?.x).toStrictEqual({ type: 'Any', experimentalValues: [] });
 	});
@@ -852,7 +977,7 @@ describe('applyBCD: a flag of a specification, read apart from the flags of BCD'
 
 	test('an own entry that only BCD deprecates still has its keywords decided by BCD', () => {
 		const specs: ElementLike[] = [{ name: 'e', attributes: { x: { experimentalValues: ['k', 'n'] } } }];
-		expect(applyBCD(specs, {}, keywordBCD).specs[0]?.attributes?.x).toStrictEqual({
+		expect(applyBCD(specs, {}, keywordBCD, {}).specs[0]?.attributes?.x).toStrictEqual({
 			deprecated: true,
 			experimentalValues: ['n'],
 		});
@@ -870,7 +995,7 @@ describe('applyBCD: a flag of a specification, read apart from the flags of BCD'
 		const categories = {
 			'#HTMLLinkAndFetchingAttrs': { x: { obsolete: true as const, experimentalValues: ['k'] } },
 		};
-		expect(applyBCD(specs, categories, keywordBCD).specs[0]?.attributes?.x).toStrictEqual({
+		expect(applyBCD(specs, categories, keywordBCD, {}).specs[0]?.attributes?.x).toStrictEqual({
 			experimentalTokens: ['n'],
 			experimentalValues: ['k'],
 		});
@@ -883,7 +1008,7 @@ describe('applyBCD: a flag of a specification, read apart from the flags of BCD'
 			{ name: 'f', globalAttrs: { '#HTMLLinkAndFetchingAttrs': ['x'] } },
 		];
 		const categories = { '#HTMLLinkAndFetchingAttrs': { x: { experimentalValues: ['k'] } } };
-		const result = applyBCD(specs, categories, keywordBCD);
+		const result = applyBCD(specs, categories, keywordBCD, {});
 		expect(result.specs[0]?.attributes?.x).toStrictEqual({ obsolete: true, experimentalValues: ['k'] });
 		expect(handWrittenExperimentalThatBCDHas(specs, categories, keywordBCD)).toStrictEqual([]);
 	});
@@ -896,9 +1021,89 @@ test('the keywords of an attribute that a specification deprecates some values o
 	const specs: ElementLike[] = [
 		{ name: 'e', attributes: { x: { deprecatedWhen: "[x='old']", experimentalValues: ['k', 'n'] } } },
 	];
-	expect(applyBCD(specs, {}, keywordBCD).specs[0]?.attributes?.x).toStrictEqual({
+	expect(applyBCD(specs, {}, keywordBCD, {}).specs[0]?.attributes?.x).toStrictEqual({
 		deprecatedWhen: "[x='old']",
 		experimentalValues: ['n'],
 	});
 	expect(handWrittenExperimentalThatBCDHas(specs, {}, keywordBCD)).toStrictEqual(['e[x=k]']);
+});
+
+describe('readSignals', () => {
+	const described = (description?: string): BCDNode => ({
+		html: {
+			elements: {
+				a: {
+					__compat: { status: standard },
+					attribute: {
+						__compat: {
+							...(description === undefined ? {} : { description }),
+							spec_url: 'https://example.com/spec',
+							mdn_url: 'https://example.com/mdn',
+							status: { deprecated: true, experimental: false, standard_track: false },
+						},
+					},
+				},
+			},
+		},
+	});
+
+	test.each([
+		[undefined, false],
+		['attribute', false],
+		['<code>attribute</code>', false],
+		['<code>attribute</code> attribute', false],
+		['Attribute attributes', false],
+		['cross-origin top-navigation requires user-activation', true],
+		['<code>svgView()</code> fragment identifier', true],
+	])('the description %j names another thing: %s', (description, expected) => {
+		const signals = readSignals(described(description), 'html.elements.a.attribute', 'attribute');
+		expect(signals?.describesAnotherThing).toBe(expected);
+	});
+
+	test('reads the description without its markup, the links and the status', () => {
+		expect(readSignals(described('<code>x</code> y'), 'html.elements.a.attribute', 'attribute')).toStrictEqual({
+			description: 'x y',
+			specUrls: ['https://example.com/spec'],
+			mdnUrl: 'https://example.com/mdn',
+			status: ['not on the standards track', 'deprecated'],
+			describesAnotherThing: true,
+		});
+	});
+
+	test.each([
+		[
+			['https://a.example/', 'https://b.example/'],
+			['https://a.example/', 'https://b.example/'],
+		],
+		[undefined, []],
+	])('reads the spec_url %j as the links %j', (specUrl, expected) => {
+		const node: BCDNode = {
+			html: { elements: { a: { __compat: { status: standard }, x: { __compat: { spec_url: specUrl } } } } },
+		};
+		const signals = readSignals(node, 'html.elements.a.x', 'x');
+		expect(signals?.specUrls).toStrictEqual(expected);
+		expect(signals).not.toHaveProperty('mdnUrl');
+	});
+
+	test('reads experimental as a status, and a name with a colon against its description', () => {
+		const node: BCDNode = {
+			svg: {
+				elements: {
+					a: {
+						__compat: { status: standard },
+						xlink_href: {
+							__compat: { description: '<code>xlink:href</code>', status: { experimental: true } },
+						},
+					},
+				},
+			},
+		};
+		const signals = readSignals(node, 'svg.elements.a.xlink_href', 'xlink:href');
+		expect(signals?.status).toStrictEqual(['experimental']);
+		expect(signals?.describesAnotherThing).toBe(false);
+	});
+
+	test('is undefined for a path that BCD lacks', () => {
+		expect(readSignals(described(), 'html.elements.a.nothing', 'nothing')).toBeUndefined();
+	});
 });

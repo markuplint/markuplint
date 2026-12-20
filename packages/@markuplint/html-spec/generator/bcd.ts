@@ -11,8 +11,8 @@
  * - What a specification does not define is what browsers implement, which BCD records. `nonStandard` is a feature
  *   that is not on the standards track (`standard_track === false`); `experimental` and `deprecated` are BCD's. This
  *   applies to an attribute that the sources define as well, when it carries no flag of a specification: a
- *   definition in MathML 4, which MathML Core and the browsers leave out, does not turn BCD's `nonStandard` off,
- *   and `nonStandard: true` written in a source stays. A flag written as `false` in a source is the maintainers'
+ *   definition in MathML 4 or in MathML 3 (`mtable[columnalign]`), which MathML Core and the browsers leave out, does
+ *   not turn BCD's `nonStandard` off, and `nonStandard: true` written in a source stays. A flag written as `false` in a source is the maintainers'
  *   decision against BCD (`experimental: false` of `loading` of `audio`: the HTML Standard defines it).
  * - An element or an attribute that only a Community Group report defines is written in the sources with
  *   `nonStandard: true`, which stays whatever BCD's `standard_track` says: a report is not a specification
@@ -24,10 +24,12 @@
  *   `test/structure.spec.mjs` holds the sources to).
  * - An obsolete element takes no flag from BCD for itself or its attributes: the specification calls the element
  *   obsolete, and the attributes it defines for it (HTML Standard 16.3) carry no flag of their own.
- * - An attribute that BCD has for an element and the sources lack is added with `nonStandard: true`: the sources
- *   hold what the specifications define, so what only browsers implement is not standard. Before a feature is left
- *   to this rule, it is read against the specifications, and one that a specification defines is written in the
- *   sources instead.
+ * - A key that BCD has for an element and the sources lack is an attribute only where someone has decided so
+ *   (`bcd-attribute-review.ts`, which says why that is a decision and not a rule); then it is added with
+ *   `nonStandard: true`: the sources hold what the specifications define, so what only browsers implement is not
+ *   standard. A key with no decision is left out and reported ({@link applyBCD} returns it as a candidate, and the
+ *   spec watch reports it: `scripts/spec-citations/bcd-review.ts`). Before a feature is decided, it is read against
+ *   the specifications, and one that a specification defines is written in the sources instead.
  *
  * BCD is looked up by the direct path only: `<namespace>.elements.<element>.<attribute>`, then
  * `<namespace>.global_attributes.<attribute>`. A fallback to the attribute of another element, or to an event
@@ -49,9 +51,14 @@ export type BCDStatus = {
 };
 
 /**
- * The `__compat` block of a BCD feature, of which only `status` is read.
+ * The `__compat` block of a BCD feature, of which `status` and the signals of `readSignals` are read.
  */
-export type BCDCompat = { readonly status?: BCDStatus };
+export type BCDCompat = {
+	readonly status?: BCDStatus;
+	readonly description?: string;
+	readonly spec_url?: string | readonly string[];
+	readonly mdn_url?: string;
+};
 
 /**
  * A node of the BCD tree: a feature has `__compat`, and its children are the features beneath it.
@@ -59,6 +66,38 @@ export type BCDCompat = { readonly status?: BCDStatus };
 export type BCDNode = {
 	readonly __compat?: BCDCompat;
 	readonly [key: string]: BCDNode | BCDCompat | undefined;
+};
+
+/**
+ * What was decided of a key of BCD that has no definition in the sources: whether it is an attribute.
+ * `packages/@markuplint/html-spec/generator/bcd-attribute-review.ts` holds the decisions.
+ */
+export type BCDReviewEntry = {
+	readonly verdict: 'attribute' | 'not-attribute';
+	/** Why: what the key is, in a sentence */
+	readonly reason: string;
+	/** The passages that show it: a specification, a page of MDN, the feature of BCD */
+	readonly sources: readonly string[];
+};
+
+/**
+ * The decisions, by the path of the key in BCD (`html.elements.iframe.credentialless`,
+ * `svg.global_attributes.clip`; {@link bcdReviewKey}).
+ */
+export type BCDReview = Readonly<Record<string, BCDReviewEntry>>;
+
+/**
+ * A key of BCD beneath an element, or among the global attributes of a namespace, that has the shape of an
+ * attribute name and that the sources lack. It is an attribute only when {@link BCDReview} says so.
+ */
+export type BCDCandidate = {
+	/** The path of the key ({@link bcdReviewKey}) */
+	readonly key: string;
+	/** The name of the attribute it would be (`xlink:href` for `xlink_href`) */
+	readonly name: string;
+	/** The element it is beneath, as the data names it (`svg:view`), or `null` for a global attribute of a namespace */
+	readonly element: string | null;
+	readonly namespace: BCDNamespace;
 };
 
 /**
@@ -151,6 +190,71 @@ export function loadBCD(): Promise<BCDNode> {
  */
 export function toBCDKey(name: string) {
 	return name.replace(/^(xlink|xml):/, '$1_');
+}
+
+/**
+ * @param namespace - The namespace of the BCD tree
+ * @param element - The local name of the element as BCD keys it, or `null` for a global attribute
+ * @param key - The key of BCD (`xlink_href`)
+ * @returns The path of the key (`svg.elements.a.xlink_href`, `html.global_attributes.part`): what
+ *   {@link BCDReview} is keyed by
+ */
+export function bcdReviewKey(namespace: BCDNamespace, element: string | null, key: string) {
+	return element === null ? `${namespace}.global_attributes.${key}` : `${namespace}.elements.${element}.${key}`;
+}
+
+/**
+ * What the feature of a key says of itself, for the person (or the run of the `spec-check` skill) that decides whether
+ * it is an attribute: the signals that a script can read of BCD. They are evidence and not the decision: no field of
+ * BCD says what a feature is, and the decisions of `bcd-attribute-review.ts` are made by reading it.
+ */
+export type BCDSignals = {
+	/** `description` of the feature, with its markup taken out; `undefined` when BCD gives none */
+	readonly description?: string;
+	/** `spec_url`, the definition that BCD links */
+	readonly specUrls: readonly string[];
+	/** `mdn_url` */
+	readonly mdnUrl?: string;
+	/** The status of BCD in words (`not on the standards track`, `deprecated`, `experimental`) */
+	readonly status: readonly string[];
+	/**
+	 * `description` names something else than the attribute (`cross-origin top-navigation requires user-activation`,
+	 * `svgView() fragment identifier`). A heuristic from the data as read: BCD gives the attributes it has no
+	 * description, or their name (`xlink:href`, `autoplay attribute`). A description that carries a note also differs
+	 * from the name, so it is evidence to read, never a verdict.
+	 */
+	readonly describesAnotherThing: boolean;
+};
+
+/**
+ * @param bcd - The root of the BCD tree
+ * @param key - The path of a key ({@link bcdReviewKey})
+ * @param name - The name of the attribute it would be
+ * @returns What BCD says of the feature, or `undefined` when BCD has no feature at the path
+ */
+export function readSignals(bcd: BCDNode, key: string, name: string): BCDSignals | undefined {
+	let node: BCDNode | undefined = bcd;
+	for (const part of key.split('.')) {
+		node = child(node, part);
+	}
+	const compat = node?.__compat;
+	if (!compat) {
+		return undefined;
+	}
+	const description = compat.description?.replaceAll(/<[^>]*>/g, '').trim();
+	const status = compat.status;
+	const own = description?.replace(/\s+attributes?$/i, '').toLowerCase();
+	return {
+		...(description === undefined ? {} : { description }),
+		specUrls: compat.spec_url === undefined ? [] : [compat.spec_url].flat(),
+		...(compat.mdn_url === undefined ? {} : { mdnUrl: compat.mdn_url }),
+		status: [
+			status?.standard_track === false ? 'not on the standards track' : null,
+			status?.deprecated ? 'deprecated' : null,
+			status?.experimental ? 'experimental' : null,
+		].filter(flag => flag !== null),
+		describesAnotherThing: own !== undefined && own !== name.toLowerCase(),
+	};
 }
 
 /**
@@ -406,21 +510,30 @@ function keywordsBCDShips(entry: AttributeEntry, nodes: KeywordNodes) {
  *   that BCD flags differently has to be able to take them back); `added`: the names that it added to a category, by
  *   category (an element that selects the category by a list of names has to take them).
  */
-function applyToCategories(categories: Categories, bcd: BCDNode) {
+function applyToCategories(
+	categories: Categories,
+	bcd: BCDNode,
+	review: BCDReview,
+	candidates: Map<string, BCDCandidate>,
+) {
 	const given = new Set<string>();
 	const added = new Map<string, string[]>();
 	const globals = new Map<BCDNamespace, Map<string, BCDNode>>();
+	const globalKeys = new Map<BCDNamespace, Map<string, string>>();
 	for (const ns of ['html', 'svg', 'mathml'] as const) {
 		const attrs = new Map<string, BCDNode>();
+		const keys = new Map<string, string>();
 		const node = child(child(bcd, ns), 'global_attributes');
 		for (const key of Object.keys(node ?? {})) {
 			const name = fromBCDKey(key);
 			const attr = child(node, key);
 			if (name !== null && attr?.__compat) {
 				attrs.set(name, attr);
+				keys.set(name, key);
 			}
 		}
 		globals.set(ns, attrs);
+		globalKeys.set(ns, keys);
 	}
 
 	const known: Record<BCDNamespace, Set<string>> = { html: new Set(), svg: new Set(), mathml: new Set() };
@@ -455,8 +568,13 @@ function applyToCategories(categories: Categories, bcd: BCDNode) {
 		}
 		for (const [name, attr] of globals.get(ns) ?? []) {
 			if (findName(ns, known[ns], name) === undefined) {
-				target[name] = { ...readStatus(attr), nonStandard: true };
-				added.set(ADDED_TO[ns], [...(added.get(ADDED_TO[ns]) ?? []), name]);
+				const path = bcdReviewKey(ns, null, globalKeys.get(ns)?.get(name) ?? toBCDKey(name));
+				candidates.set(path, { key: path, name, element: null, namespace: ns });
+				// A key is an attribute only where the decisions say so (module comment)
+				if (review[path]?.verdict === 'attribute') {
+					target[name] = { ...readStatus(attr), nonStandard: true };
+					added.set(ADDED_TO[ns], [...(added.get(ADDED_TO[ns]) ?? []), name]);
+				}
 			}
 		}
 	}
@@ -470,6 +588,8 @@ function applyToElement(
 	given: ReadonlySet<string>,
 	added: ReadonlyMap<string, readonly string[]>,
 	bcd: BCDNode,
+	review: BCDReview,
+	candidates: Map<string, BCDCandidate>,
 ) {
 	const { ns, localName } = getNamespace(el.name);
 	for (const [category, selection] of Object.entries(el.globalAttrs ?? {})) {
@@ -590,7 +710,12 @@ function applyToElement(
 				attributes[selectedName] = { ...attributes[selectedName], ...override };
 			}
 		} else {
-			attributes[name] = { ...status, nonStandard: true };
+			const path = bcdReviewKey(ns, localName, key);
+			candidates.set(path, { key: path, name, element: el.name, namespace: ns });
+			// A key is an attribute only where the decisions say so (module comment)
+			if (review[path]?.verdict === 'attribute') {
+				attributes[name] = { ...status, nonStandard: true };
+			}
 		}
 	}
 }
@@ -603,16 +728,26 @@ function applyToElement(
  * @param specs - The element specs, as the generator reads them from the sources
  * @param categories - The global attribute categories (`#globalAttrs`)
  * @param bcd - The root of the BCD tree
- * @returns Copies of both, flagged. What it is given is not changed.
+ * @param review - What was decided of the keys that the sources lack ({@link BCDReview}); a key it does not say is an
+ *   attribute is not added (the generator gives `BCD_ATTRIBUTE_REVIEW`; it has no default, so that a caller cannot
+ *   leave the decisions out)
+ * @returns Copies of both, flagged, and the keys of BCD that the sources lack (`candidates`, by path, the ones
+ *   decided included: what the decisions have to cover). What it is given is not changed.
  */
-export function applyBCD<T extends ElementLike>(specs: readonly T[], categories: Categories, bcd: BCDNode) {
+export function applyBCD<T extends ElementLike>(
+	specs: readonly T[],
+	categories: Categories,
+	bcd: BCDNode,
+	review: BCDReview,
+) {
+	const candidates = new Map<string, BCDCandidate>();
 	const copiedCategories = structuredClone(categories);
-	const { given, added } = applyToCategories(copiedCategories, bcd);
+	const { given, added } = applyToCategories(copiedCategories, bcd, review, candidates);
 	const copiedSpecs = structuredClone(specs) as T[];
 	for (const el of copiedSpecs) {
-		applyToElement(el, copiedCategories, categories, given, added, bcd);
+		applyToElement(el, copiedCategories, categories, given, added, bcd, review, candidates);
 	}
-	return { specs: copiedSpecs, globalAttrs: copiedCategories };
+	return { specs: copiedSpecs, globalAttrs: copiedCategories, candidates: [...candidates.values()] };
 }
 
 /**

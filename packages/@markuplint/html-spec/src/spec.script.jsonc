@@ -39,6 +39,23 @@
 	// JavaScript MIME type essence strings) because the "data block" kind (any
 	// other type value) is not expressible as a finite negative selector list.
 	"attributes": {
+		// https://wicg.github.io/attribution-reporting-api/#monkeypatch-attributionsrc
+		//
+		// > attributionsrc: A string containing zero or more URLs to which a background attributionsrc request will be made
+		//
+		// The value is split on ASCII whitespace into the URLs (the algorithm "make background attributionsrc requests").
+		"attributionsrc": {
+			"type": {
+				"token": "URL",
+				"separator": "space"
+			},
+			// https://wicg.github.io/attribution-reporting-api/#status
+			//
+			// > It is not a W3C Standard nor is it on the W3C Standards Track.
+			//
+			// A Community Group report defines it, and BCD flags it off the standards track too: the flag is written here.
+			"nonStandard": true
+		},
 		// @see https://html.spec.whatwg.org/multipage/scripting.html#attr-script-src
 		// > It must only be specified for classic scripts and JavaScript module scripts
 		// Not for import maps, speculation rules, or data blocks.
