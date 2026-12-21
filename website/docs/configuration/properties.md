@@ -1321,7 +1321,7 @@ This property is **experimental** and may change in future releases.
 
 When using the **object form** of `pretenders`, the `scan` field enables **dynamic component scanning**. Instead of manually listing every component, markuplint scans your component files and automatically discovers pretender mappings.
 
-It needs `@markuplint/pretenders`, which `markuplint` does not install: add it to your project. To scan Vue, Svelte or Astro files it also needs the parser package of the language (`@markuplint/vue-parser`, `@markuplint/svelte-parser`, `@markuplint/astro-parser`). Without `@markuplint/pretenders`, markuplint fails with a message that says how to install it.
+It needs `@markuplint/pretenders`, which `markuplint` does not install: add it to your project. To scan Vue, Svelte or Astro files it also needs the parser package of the language (`@markuplint/vue-parser`, `@markuplint/svelte-parser`, `@markuplint/astro-parser`). Without `@markuplint/pretenders`, markuplint fails with a message that says how to install it. `@markuplint/pretenders` reads scripts and `tsconfig.json` with the compiler of the `typescript` package, which runs as a child process: the platform package that `typescript` installs for your machine (`@typescript/typescript-<platform>`, an optional dependency of `typescript`) must be installed, so do not install without optional dependencies.
 
 ```shell npm2yarn
 npm install -D @markuplint/pretenders

@@ -20,11 +20,13 @@
  */
 
 import type { ImportBinding } from './types.js';
-import type { SourceFile } from 'typescript';
+import type { SourceFile } from 'typescript/ast';
 
 import path from 'node:path';
 
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+
+import { isTypeOnlyImportClause } from '../ts-ast.js';
 
 import { dynamicBindings, dynamicImportNames, forEachDynamicImportCall } from './dynamic-import-name.js';
 
@@ -93,7 +95,7 @@ function staticImportBindings(
 ): ImportBinding[] {
 	const bindings: ImportBinding[] = [];
 
-	if (node.importClause?.isTypeOnly || !ts.isStringLiteral(node.moduleSpecifier)) {
+	if (isTypeOnlyImportClause(node.importClause) || !ts.isStringLiteral(node.moduleSpecifier)) {
 		return bindings;
 	}
 	const importClause = node.importClause;

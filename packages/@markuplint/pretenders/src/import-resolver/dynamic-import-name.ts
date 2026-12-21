@@ -45,7 +45,9 @@
 
 import type { ImportBinding } from './types.js';
 
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+
+import { forEachChild, isTypeOnlyImportClause } from '../ts-ast.js';
 
 /**
  * The name a dynamic import is bound under: what {@link ./types.js} `ImportBinding` carries as
@@ -186,7 +188,7 @@ export function dynamicBindings(names: readonly DynamicImportName[], source: str
  * @param node - The node to search, in a source file parsed with its parent nodes set where the
  *   callback needs them
  * @param callback - Called with each call; a truthy result ends the search, as for
- *   `ts.forEachChild`
+ *   `forEachChild`
  * @returns The first truthy result of the callback, or `undefined` when there is none
  */
 export function forEachDynamicImportCall<T>(
@@ -203,7 +205,7 @@ export function forEachDynamicImportCall<T>(
 			return result;
 		}
 	}
-	return ts.forEachChild(node, child => forEachDynamicImportCall(child, callback));
+	return forEachChild(node, child => forEachDynamicImportCall(child, callback));
 }
 
 /**
@@ -400,7 +402,7 @@ function takenExport(
 		return null;
 	}
 	const [only] = pattern.elements;
-	if (pattern.elements.length !== 1 || !only || only.dotDotDotToken || !ts.isIdentifier(only.name)) {
+	if (pattern.elements.length !== 1 || !only || only.dotDotDotToken || !only.name || !ts.isIdentifier(only.name)) {
 		return null;
 	}
 	const importedName = only.propertyName ? propertyKey(only.propertyName) : only.name.text;
@@ -518,7 +520,7 @@ function wrapperCall(
 	if (
 		holder &&
 		((ts.isPropertyAssignment(holder) && propertyKey(holder.name) === 'loader') ||
-			(ts.isShorthandPropertyAssignment(holder) && holder.name.text === 'loader'))
+			(ts.isShorthandPropertyAssignment(holder) && ts.isIdentifier(holder.name) && holder.name.text === 'loader'))
 	) {
 		const options = holder.parent;
 		argument = options;
@@ -714,7 +716,7 @@ function referencesTo(held: Held): readonly ts.Identifier[] {
 		) {
 			found.push(node);
 		}
-		ts.forEachChild(node, visit);
+		forEachChild(node, visit);
 	};
 	visit(held.root);
 	referencesOfBinding.set(held.binding, found);
@@ -930,7 +932,10 @@ function bindingsOf(
 		}
 	} else if (ts.isFunctionLike(node)) {
 		for (const parameter of node.parameters) {
-			declareNames(parameter.name, bindings);
+			// the parameter tags of a JSDoc signature declare nothing in the code
+			if (ts.isParameterDeclaration(parameter)) {
+				declareNames(parameter.name, bindings);
+			}
 		}
 		if (ts.isFunctionExpression(node) && node.name) {
 			bindings.set(node.name.text, DECLARED);
@@ -1009,7 +1014,7 @@ function declareImports(
 		return;
 	}
 	const clause = statement.importClause;
-	const typeOnly = clause.isTypeOnly;
+	const typeOnly = isTypeOnlyImportClause(clause);
 	if (clause.name) {
 		const module = statement.moduleSpecifier;
 		bindings.set(
@@ -1056,9 +1061,9 @@ function declareHoistedVariables(
 				declareVariable(declaration, bindings);
 			}
 		}
-		ts.forEachChild(node, visit);
+		forEachChild(node, visit);
 	};
-	ts.forEachChild(root, visit);
+	forEachChild(root, visit);
 }
 
 /**
@@ -1081,7 +1086,7 @@ function declareVariable(
 	if (ts.isIdentifier(name)) {
 		const exported =
 			ts.isVariableStatement(head) &&
-			!!ts.getModifiers(head)?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword);
+			!!head.getModifiers()?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword);
 		bindings.set(name.text, { kind: 'variable', name: name.text, initializer, ...(exported && { exported }) });
 		return;
 	}
@@ -1091,6 +1096,9 @@ function declareVariable(
 	}
 	for (const element of name.elements) {
 		const key = element.propertyName ? propertyKey(element.propertyName) : null;
+		if (!element.name) {
+			continue;
+		}
 		if (ts.isIdentifier(element.name) && !element.dotDotDotToken && (element.propertyName ? key : true)) {
 			bindings.set(element.name.text, {
 				kind: 'variable',
@@ -1115,7 +1123,7 @@ function declareNames(
 		return;
 	}
 	for (const element of name.elements) {
-		if (!ts.isOmittedExpression(element)) {
+		if (!ts.isOmittedExpression(element) && element.name) {
 			declareNames(element.name, bindings);
 		}
 	}
@@ -1344,7 +1352,7 @@ function findLoadedModule(
 			? { source: specifier.text, importedName: loader.importedName }
 			: undefined;
 	};
-	const found = ts.forEachChild(loaderCall, child => forEachDynamicImportCall(child, visit));
+	const found = forEachChild(loaderCall, child => forEachDynamicImportCall(child, visit));
 	if (found) {
 		return found;
 	}
@@ -1380,7 +1388,11 @@ function loaderArgument(
 		if (ts.isPropertyAssignment(property) && propertyKey(property.name) === 'loader') {
 			return skipParentheses(property.initializer);
 		}
-		if (ts.isShorthandPropertyAssignment(property) && property.name.text === 'loader') {
+		if (
+			ts.isShorthandPropertyAssignment(property) &&
+			ts.isIdentifier(property.name) &&
+			property.name.text === 'loader'
+		) {
 			return property.name;
 		}
 	}
