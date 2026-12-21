@@ -32,7 +32,7 @@
 		"@markuplint/cli-utils": "5.3.0",
 		"@markuplint/ml-core": "5.11.0",
 		"glob": "^15.0.3",
-		"prettier": "^3.10.2",
+		"prettier": "^3.10.3",
 		"typescript": "~6.0.3"
 	},
 	"devDependencies": {
