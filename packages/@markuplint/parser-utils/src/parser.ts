@@ -1865,13 +1865,28 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		}
 
 		const newNodeList: MLASTNodeTreeItem[] = [];
+		// The raw of a block can have its children and what closes it (`<title>a</title>` in `<svelte:head>`), so what
+		// is after the last child is a remnant only from the end of the block on. The innermost block is the last one.
+		const blockEnds: number[] = [];
+		const skipBlockEnds = (start: number, end: number) => {
+			let remnantStart = start;
+			while (blockEnds.length > 0 && blockEnds.at(-1)! <= end) {
+				remnantStart = Math.max(remnantStart, blockEnds.pop()!);
+			}
+			return remnantStart;
+		};
 		for (const [i, node] of nodeList.entries()) {
 			const sequentailPrevNode = nodeList[i - 1] ?? null;
+			const prevEndOffset = skipBlockEnds(
+				sequentailPrevNode ? sequentailPrevNode.offset + sequentailPrevNode.raw.length : 0,
+				node.offset,
+			);
+			if (node.type === 'psblock' && node.childNodes.length > 0) {
+				blockEnds.push(node.offset + node.raw.length);
+			}
 
-			if (!this.#isRawTextElement(node)) {
-				const prevEndOffset = sequentailPrevNode
-					? sequentailPrevNode.offset + sequentailPrevNode.raw.length
-					: 0;
+			// What is before the end tag of a raw text element is its content, not a remnant
+			if (node.type !== 'endtag' || !this.#isRawTextElement(node)) {
 				const remnantNodes = this.#createRemnantNode(
 					prevEndOffset,
 					node.offset,
@@ -1895,7 +1910,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		}
 
 		const remnantNodes = this.#createRemnantNode(
-			lastNode.offset + lastNode.raw.length,
+			skipBlockEnds(lastNode.offset + lastNode.raw.length, Number.POSITIVE_INFINITY),
 			undefined,
 			lastNode.depth,
 			lastNode.parentNode ?? null,
@@ -2327,9 +2342,12 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		};
 	}
 
-	/** Takes the nodes out of the child nodes of their parent. */
+	/** Takes the nodes, and the copies of them that are invalid nodes, out of the child nodes of their parent. */
 	#removeChildren(parentNode: MLASTParentNode, nodes: ReadonlySet<MLASTNodeTreeItem>) {
-		const childNodes = parentNode.childNodes.filter(child => !nodes.has(child));
+		const uuids = new Set([...nodes].map(node => node.uuid));
+		const childNodes = parentNode.childNodes.filter(
+			child => !nodes.has(child) && !(child.type === 'invalid' && uuids.has(child.uuid)),
+		);
 		Object.assign(parentNode, { childNodes });
 	}
 
@@ -2404,7 +2422,18 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			return nodeList;
 		}
 
-		const firstNode = nodeList.at(0);
+		// Elements that the tree construction inserted before the first token have an empty raw; they are placed where
+		// the code starts
+		const index = nodeList.findIndex(node => node.raw !== '');
+		for (const node of index === -1 ? nodeList : nodeList.slice(0, index)) {
+			this.updateLocation(node, {
+				offset: offsetOffset,
+				line: offsetLine,
+				col: offsetColumn,
+			});
+		}
+
+		const firstNode = nodeList[index];
 
 		if (!firstNode || firstNode.type !== 'text') {
 			return nodeList;
@@ -2413,7 +2442,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		const raw = firstNode.raw.slice(offsetOffset);
 
 		if (!raw) {
-			return nodeList.toSpliced(0, 1);
+			if (firstNode.parentNode) {
+				this.#removeChildren(firstNode.parentNode, new Set([firstNode]));
+			}
+			return nodeList.toSpliced(index, 1);
 		}
 
 		// The data that the parser handed over (`MLASTText#data`) loses the same offset spaces, which are white space
@@ -2427,12 +2459,18 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			}
 		}
 
-		this.updateRaw(firstNode, raw);
-		this.updateLocation(firstNode, {
-			offset: offsetOffset,
-			line: offsetLine,
-			col: offsetColumn,
-		});
+		// The child nodes of the parent have a copy of a text that is invalid there
+		const copies = firstNode.parentNode?.childNodes.filter(
+			child => child !== firstNode && child.uuid === firstNode.uuid,
+		);
+		for (const node of [firstNode, ...(copies ?? [])]) {
+			this.updateRaw(node, raw);
+			this.updateLocation(node, {
+				offset: offsetOffset,
+				line: offsetLine,
+				col: offsetColumn,
+			});
+		}
 
 		return nodeList;
 	}
