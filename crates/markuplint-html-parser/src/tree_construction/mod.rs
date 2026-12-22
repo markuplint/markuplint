@@ -9,6 +9,8 @@ pub mod open_elements;
 pub mod table_modes;
 
 use crate::input::{Position, Span};
+use crate::parse_error::ParseError;
+use crate::processing_instruction::is_processing_instruction_at;
 use crate::tables;
 use crate::tokenizer::Tokenizer;
 use crate::tokenizer::state::State as TokenizerState;
@@ -33,6 +35,24 @@ fn is_scope_barrier(name: &str, ns: Option<Namespace>) -> bool {
 }
 use open_elements::OpenElementsStack;
 
+/// The kinds of characters that parse5 makes one token of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CharacterClass {
+    WhiteSpace,
+    Null,
+    Other,
+}
+
+impl CharacterClass {
+    fn of(ch: char) -> Self {
+        match ch {
+            '\0' => Self::Null,
+            ch if ch.is_ascii_whitespace() => Self::WhiteSpace,
+            _ => Self::Other,
+        }
+    }
+}
+
 #[allow(clippy::struct_excessive_bools)]
 pub struct TreeBuilder<'a> {
     tokenizer: Tokenizer<'a>,
@@ -49,8 +69,7 @@ pub struct TreeBuilder<'a> {
     is_fragment: bool,
     /// Whether scripting is enabled (affects noscript parsing).
     pub scripting_enabled: bool,
-    #[allow(dead_code)]
-    pending_table_chars: Vec<(char, Position)>,
+    pending_table_chars: Vec<(char, Span)>,
     template_insertion_modes: Vec<InsertionMode>,
     /// Guard against infinite reprocessing of the same token.
     reprocess_depth: u32,
@@ -65,6 +84,15 @@ pub struct TreeBuilder<'a> {
     /// The `body` and `html` elements whose end the tree construction has already met: see
     /// [`Self::end_body_or_html`].
     ended: Vec<NodeId>,
+    /// The formatting elements that the adoption agency algorithm made again: they take no end tag, as parse5 gives
+    /// them no location.
+    pub(super) adopted: std::collections::HashSet<NodeId>,
+    /// Whether an element took the end tag that is being processed.
+    end_tag_is_owned: bool,
+    /// The "acknowledge the token's self-closing flag" of the start tag that is being processed.
+    pub(super) self_closing_is_acknowledged: bool,
+    /// See [`Self::error`].
+    text_error: Option<(ParseError, CharacterClass)>,
     /// The source, which the processing instructions that a `template` patches are read from.
     source: &'a str,
     /// The content namespace of a `template` that patches into SVG or `MathML` ([`content_patching`]).
@@ -84,7 +112,7 @@ impl<'a> TreeBuilder<'a> {
     }
 
     /// Fragment parsing per WHATWG §13.2.6.5.
-    /// If `context` is `None` and `is_fragment` is true, defaults to "body" in HTML.
+    /// If `context` is `None` and `is_fragment` is true, defaults to `template` in HTML ([`crate::parse_fragment`]).
     #[must_use]
     pub fn with_context(source: &'a str, is_fragment: bool, context: Option<&str>, context_ns: Namespace) -> Self {
         let mut builder = Self {
@@ -108,6 +136,10 @@ impl<'a> TreeBuilder<'a> {
             fragment_context: None,
             selectedcontent_element: None,
             ended: Vec::new(),
+            adopted: std::collections::HashSet::new(),
+            end_tag_is_owned: false,
+            self_closing_is_acknowledged: false,
+            text_error: None,
             source,
             content_namespaces: std::collections::HashMap::new(),
             patching: std::collections::HashSet::new(),
@@ -115,7 +147,7 @@ impl<'a> TreeBuilder<'a> {
             patched_at: std::collections::HashMap::new(),
         };
         if is_fragment {
-            let ctx = context.unwrap_or("body");
+            let ctx = context.unwrap_or(crate::DEFAULT_FRAGMENT_CONTEXT);
             builder.fragment_context = Some(ctx.to_owned());
             builder.setup_fragment_parsing(ctx, context_ns);
         }
@@ -123,8 +155,7 @@ impl<'a> TreeBuilder<'a> {
     }
 
     pub fn run(&mut self) {
-        let mut token_count = 0;
-        let max_tokens = 1_000_000; // safety limit
+        self.tokenizer.skip_byte_order_mark();
         loop {
             self.tokenizer.adjusted_current_node_is_foreign = self.should_process_as_foreign();
             let token = self.tokenizer.next_token();
@@ -134,22 +165,124 @@ impl<'a> TreeBuilder<'a> {
             if self.skip_next_newline {
                 self.skip_next_newline = false;
                 if let Token::Character { ch: '\n', .. } = &token {
-                    token_count += 1;
-                    if is_eof || token_count >= max_tokens {
-                        break;
-                    }
                     continue;
                 }
             }
 
+            self.flush_text_error(&token);
             self.reprocess_depth = 0;
+            self.open_elements.take_removed();
+            self.end_tag_is_owned = false;
+            self.self_closing_is_acknowledged = false;
+            // The tag, for what is decided when the token has been processed
+            let tag = match &token {
+                Token::StartTag {
+                    self_closing: true,
+                    span,
+                    ..
+                } => Some((None, *span)),
+                Token::EndTag { tag_name, span, .. } => Some((Some(tag_name.clone()), *span)),
+                _ => None,
+            };
             self.process_token(token);
-            token_count += 1;
-            if is_eof || token_count >= max_tokens {
+            match tag {
+                Some((Some(tag_name), span)) => self.give_end_tag(tag_name, span),
+                // > When a start tag token is emitted with its self-closing flag set, if the flag is not acknowledged
+                // > when it is processed by the tree construction stage, that is a
+                // > non-void-html-element-start-tag-with-trailing-solidus parse error.
+                Some((None, span)) if !self.self_closing_is_acknowledged => {
+                    self.tokenizer.tree_error(ParseError {
+                        code: "non-void-html-element-start-tag-with-trailing-solidus",
+                        span,
+                    });
+                }
+                _ => {}
+            }
+            if is_eof {
                 break;
             }
         }
-        self.arena.tokenizer_errors = self.tokenizer.take_errors();
+        // A processing instruction is not a parse error in the Standard; the tokenizer reads it as a bogus comment
+        let source = self.source;
+        self.arena.parse_errors = self.tokenizer.take_errors();
+        self.arena.parse_errors.retain(|error| {
+            error.code != "unexpected-question-mark-instead-of-tag-name"
+                || !is_processing_instruction_at(source, error.span.start.offset)
+        });
+    }
+
+    /// Gives the end tag to each element that it closed, as parse5 does (`_setEndLocation`): an element that left the
+    /// stack of open elements while the end tag was processed, and has its name. An end tag that closed no such
+    /// element is orphaned.
+    fn give_end_tag(&mut self, tag_name: String, span: Span) {
+        for id in self.open_elements.take_removed() {
+            let node = self.arena.get_mut(id);
+            if !self.adopted.contains(&id)
+                && node.end_tag_span.is_none()
+                && node.tag_name().is_some_and(|name| {
+                    name == tag_name
+                        || (node.namespace() != Some(Namespace::Html) && name.eq_ignore_ascii_case(&tag_name))
+                })
+            {
+                node.end_tag_span = Some(span);
+                self.end_tag_is_owned = true;
+            }
+        }
+        if !self.end_tag_is_owned {
+            self.arena.orphaned_end_tags.push((tag_name, span));
+        }
+    }
+
+    /// Records a parse error of the tree construction at `token`. A "Parse error" of the Standard that does not call this
+    /// has no code: the Standard names none for the tree construction, and parse5 only some.
+    ///
+    /// A character token is one character here and a run of them in parse5 (white space, U+0000, or others), and parse5
+    /// processes the run when the token after it has been read. So its error waits for that token
+    /// ([`Self::flush_text_error`]), which gives it the same end and the same place among the errors.
+    pub(super) fn error(&mut self, code: &'static str, token: &Token) {
+        let span = match token {
+            Token::Doctype { span, .. }
+            | Token::StartTag { span, .. }
+            | Token::EndTag { span, .. }
+            | Token::Comment { span, .. } => *span,
+            Token::Eof => Span::empty(self.tokenizer.eof_position()),
+            Token::Character { ch, span } => {
+                self.text_error = Some((ParseError::at(code, span.start), CharacterClass::of(*ch)));
+                return;
+            }
+        };
+        // `missing-doctype` is a point at the start of the token (`beforeToken` of parse5)
+        let span = if code == "missing-doctype" {
+            Span::empty(span.start)
+        } else {
+            span
+        };
+        self.tokenizer.tree_error(ParseError { code, span });
+    }
+
+    /// Records the error that waits for the end of its run of characters, when `next` is not in the run.
+    fn flush_text_error(&mut self, next: &Token) {
+        let Some((_, class)) = &self.text_error else {
+            return;
+        };
+        let end = match next {
+            Token::Character { ch, .. } if CharacterClass::of(*ch) == *class => return,
+            Token::Eof => self.tokenizer.last_text_end(),
+            tag => Self::token_position(tag),
+        };
+        if let Some((mut error, _)) = self.text_error.take() {
+            if error.code != "missing-doctype" {
+                error.span.end = end;
+            }
+            self.tokenizer.tree_error(error);
+        }
+    }
+
+    /// Inserts an element that has no end tag, and acknowledges the self-closing flag of its token.
+    pub(super) fn insert_void_element(&mut self, tag_name: &str, attributes: &[RawAttribute], span: Span) {
+        self.insert_html_element(tag_name, attributes, span);
+        self.open_elements.pop();
+        self.self_closing_is_acknowledged = true;
     }
 
     /// WHATWG §13.2.6.4: Fragment parsing algorithm.
@@ -292,74 +425,49 @@ impl<'a> TreeBuilder<'a> {
         self.open_elements.current_node()
     }
 
-    /// Returns (`parent_id`, Option<`before_sibling_id`>).
-    /// WHATWG §13.2.6.1 "the appropriate place for inserting a node".
+    /// The appropriate place for inserting a node: the parent, and the sibling that it goes before.
+    ///
+    /// > If foster parenting is enabled and target is a table, tbody, tfoot, thead, or tr element
+    /// > […] If there is a last template and either there is no last table, or there is one, but last template is lower
+    /// > (more recently added) than last table in the stack of open elements, then: let adjusted insertion location be
+    /// > inside last template's template contents, after its last child (if any), and abort these steps.
+    /// > If there is no last table, then let adjusted insertion location be inside the first element in the stack of
+    /// > open elements (the html element), after its last child (if any), and abort these steps. (fragment case)
+    /// > If last table has a parent node, then let adjusted insertion location be inside last table's parent node,
+    /// > immediately before last table, and abort these steps.
+    /// > Let previous element be the element immediately above last table in the stack of open elements.
+    ///
+    /// @see <https://html.spec.whatwg.org/multipage/parsing.html#appropriate-place-for-inserting-a-node>
     fn appropriate_insert_position(&self) -> (NodeId, Option<NodeId>) {
-        if self.foster_parenting {
-            // Find last template and last table in the stack (top-to-bottom).
-            let mut last_template: Option<(usize, NodeId)> = None;
-            let mut last_table: Option<(usize, NodeId)> = None;
-            for (stack_idx, id) in self.open_elements.iter_top_to_bottom().enumerate() {
-                let node = self.arena.get(*id);
-                if last_template.is_none() && node.is_html_element("template") {
-                    last_template = Some((stack_idx, *id));
-                }
-                if last_table.is_none() && node.is_html_element("table") {
-                    last_table = Some((stack_idx, *id));
-                }
-                if last_template.is_some() && last_table.is_some() {
-                    break;
-                }
-            }
-
-            // WHATWG: If there is a last template and either there is no
-            // last table, or last template is higher in the stack (closer
-            // to top, i.e. smaller index in top-to-bottom iteration),
-            // insert inside the template element.
-            if let Some((tpl_idx, tpl_id)) = last_template
-                && (last_table.is_none() || tpl_idx < last_table.unwrap().0)
-            {
-                return (tpl_id, None);
-            }
-
-            if let Some((_, tid)) = last_table {
-                let current = self.current_node().unwrap_or(self.arena.document_id());
-                // If current node was already foster-parented (not inside the table),
-                // use normal insertion into current node.
-                if current != tid && !self.is_descendant_of(current, tid) {
-                    return (current, None);
-                }
-                if let Some(parent) = self.arena.get(tid).parent {
-                    return (parent, Some(tid));
-                }
-                // No parent → insert into element above table in the stack.
-                if let Some(pos) = self.open_elements.position(tid)
-                    && pos > 0
-                    && let Some(prev) = self.open_elements.get(pos - 1)
-                {
-                    return (prev, None);
-                }
-                // Fallback: first element in the stack (html).
-                if let Some(first) = self.open_elements.get(0) {
-                    return (first, None);
-                }
-            }
+        let target = self.current_node().unwrap_or(self.arena.document_id());
+        let node = self.arena.get(target);
+        if !self.foster_parenting
+            || !["table", "tbody", "tfoot", "thead", "tr"]
+                .iter()
+                .any(|name| node.is_html_element(name))
+        {
+            return (target, None);
         }
-        (self.current_node().unwrap_or(self.arena.document_id()), None)
-    }
-
-    fn is_descendant_of(&self, node_id: NodeId, ancestor_id: NodeId) -> bool {
-        let mut current = node_id;
-        for _ in 0..100 {
-            if current == ancestor_id {
-                return true;
-            }
-            match self.arena.get(current).parent {
-                Some(parent) => current = parent,
-                None => return false,
-            }
+        // Whichever is the lower of the two in the stack decides
+        let lowest = self.open_elements.iter_top_to_bottom().copied().find(|&id| {
+            let node = self.arena.get(id);
+            node.is_html_element("template") || node.is_html_element("table")
+        });
+        let Some(lowest) = lowest else {
+            return (self.open_elements.get(0).unwrap_or(target), None);
+        };
+        if self.arena.get(lowest).is_html_element("template") {
+            return (lowest, None);
         }
-        false
+        if let Some(parent) = self.arena.get(lowest).parent {
+            return (parent, Some(lowest));
+        }
+        let previous = self
+            .open_elements
+            .position(lowest)
+            .and_then(|position| position.checked_sub(1))
+            .and_then(|position| self.open_elements.get(position));
+        (previous.unwrap_or(target), None)
     }
 
     /// Handles foster parenting.
@@ -418,11 +526,7 @@ impl<'a> TreeBuilder<'a> {
         node_id
     }
 
-    pub(super) fn insert_character(&mut self, ch: char, pos: Position) {
-        self.insert_character_with_source(ch, pos, pos);
-    }
-
-    pub(super) fn insert_character_with_source(&mut self, ch: char, pos: Position, source_pos: Position) {
+    pub(super) fn insert_character(&mut self, ch: char, span: Span) {
         let (target, before) = self.appropriate_insert_position();
 
         // Merge with an existing adjacent text node where possible.
@@ -439,23 +543,14 @@ impl<'a> TreeBuilder<'a> {
             let node = self.arena.get_mut(text_id);
             if let crate::tree::node::NodeKind::Text { ref mut data } = node.kind {
                 data.push(ch);
-                node.span.end = Position {
-                    offset: pos.offset + ch.len_utf8(),
-                    line: pos.line,
-                    col: pos.col + 1,
-                };
+                // The characters of a table are inserted when the token after them is read, so one may be before the end
+                if span.end.offset > node.span.end.offset {
+                    node.span.end = span.end;
+                }
                 return;
             }
         }
 
-        let span = Span::new(
-            source_pos,
-            Position {
-                offset: pos.offset + ch.len_utf8(),
-                line: pos.line,
-                col: pos.col + 1,
-            },
-        );
         let text_id = self.arena.create_text(ch.to_string(), span);
         if let Some(sibling) = before {
             self.arena.insert_before(target, text_id, sibling);
@@ -584,6 +679,13 @@ impl<'a> TreeBuilder<'a> {
             ),
             _ => node_id,
         }
+    }
+
+    /// The context element of a fragment is not on the stack, though a `template` one has an insertion mode of its own.
+    fn has_template_on_stack(&self) -> bool {
+        self.open_elements
+            .iter_top_to_bottom()
+            .any(|id| self.arena.get(*id).is_html_element("template"))
     }
 
     pub(super) fn current_node_is(&self, name: &str) -> bool {
@@ -726,10 +828,7 @@ impl<'a> TreeBuilder<'a> {
         }
     }
 
-    /// Check if an element with the given tag name exists on the open
-    /// elements stack above the nearest `<select>` element. Used by
-    /// customizable `<select>` to scope formatting end tag delegation:
-    /// only tags INSIDE the select should be processed by `InBody`.
+    /// Whether an element of the name is open inside the nearest open `select`.
     fn is_element_above_select_on_stack(&self, tag_name: &str) -> bool {
         for id in self.open_elements.iter_top_to_bottom() {
             let node = self.arena.get(*id);
@@ -774,27 +873,12 @@ impl<'a> TreeBuilder<'a> {
             return;
         };
         if self.ended.contains(&id) {
-            if with_tag {
-                self.arena.orphaned_end_tags.push((tag_name.to_owned(), span));
-            }
             return;
         }
         self.ended.push(id);
         if with_tag {
             self.arena.get_mut(id).end_tag_span = Some(span);
-        }
-    }
-
-    pub(super) fn set_end_tag_span(&mut self, tag_name: &str, span: Span) {
-        // Matches both HTML and foreign (SVG/MathML) elements.
-        for id in self.open_elements.iter_top_to_bottom() {
-            let node = self.arena.get(*id);
-            let matches =
-                node.is_html_element(tag_name) || node.tag_name().is_some_and(|n| n.eq_ignore_ascii_case(tag_name));
-            if matches {
-                self.arena.get_mut(*id).end_tag_span = Some(span);
-                break;
-            }
+            self.end_tag_is_owned = true;
         }
     }
 
@@ -803,12 +887,8 @@ impl<'a> TreeBuilder<'a> {
             Token::StartTag { span, .. }
             | Token::EndTag { span, .. }
             | Token::Comment { span, .. }
-            | Token::Doctype { span, .. } => span.start,
-            Token::Character { offset, line, col, .. } => Position {
-                offset: *offset,
-                line: *line,
-                col: *col,
-            },
+            | Token::Doctype { span, .. }
+            | Token::Character { span, .. } => span.start,
             Token::Eof => Position {
                 offset: 0,
                 line: 1,
@@ -832,9 +912,17 @@ impl<'a> TreeBuilder<'a> {
                 name,
                 public_id,
                 system_id,
+                force_quirks,
                 span,
-                ..
             } => {
+                // > If the DOCTYPE token's name is not "html", or the token's public identifier is not missing, or the
+                // > token's system identifier is neither missing nor "about:legacy-compat", then there is a parse error.
+                if name.as_deref() != Some("html")
+                    || public_id.is_some()
+                    || !matches!(system_id.as_deref(), None | Some("about:legacy-compat"))
+                {
+                    self.error("non-conforming-doctype", &token);
+                }
                 let doctype_id = self.arena.create_doctype(
                     name.clone().unwrap_or_default(),
                     public_id.clone().unwrap_or_default(),
@@ -844,11 +932,13 @@ impl<'a> TreeBuilder<'a> {
                 let doc_id = self.arena.document_id();
                 self.arena.append_child(doc_id, doctype_id);
                 // Detect quirks mode per WHATWG §13.2.6.4.1.
-                self.quirks_mode = is_quirks_mode_doctype(name.as_deref(), public_id.as_deref(), system_id.as_deref());
+                self.quirks_mode = *force_quirks
+                    || is_quirks_mode_doctype(name.as_deref(), public_id.as_deref(), system_id.as_deref());
                 self.mode = InsertionMode::BeforeHtml;
             }
             _ => {
                 // Parse error. No DOCTYPE → quirks mode.
+                self.error("missing-doctype", &token);
                 self.quirks_mode = true;
                 self.mode = InsertionMode::BeforeHtml;
                 self.process_token(token);
@@ -881,9 +971,8 @@ impl<'a> TreeBuilder<'a> {
                 let _ = html_id;
                 self.mode = InsertionMode::BeforeHead;
             }
-            Token::EndTag { tag_name, span, .. } if !matches!(tag_name.as_str(), "head" | "body" | "html" | "br") => {
-                // Parse error. Ignore. Record as orphaned.
-                self.arena.orphaned_end_tags.push((tag_name.clone(), *span));
+            Token::EndTag { tag_name, .. } if !matches!(tag_name.as_str(), "head" | "body" | "html" | "br") => {
+                // Parse error. Ignore.
             }
             _ => {
                 let pos = Self::token_position(&token);
@@ -903,7 +992,7 @@ impl<'a> TreeBuilder<'a> {
             Token::Comment { data, span } => {
                 self.insert_comment(data, *span);
             }
-            Token::Doctype { .. } => {}
+            Token::Doctype { .. } => self.error("misplaced-doctype", &token),
             Token::StartTag {
                 tag_name,
                 attributes,
@@ -922,9 +1011,8 @@ impl<'a> TreeBuilder<'a> {
                 self.head_element = Some(head_id);
                 self.mode = InsertionMode::InHead;
             }
-            Token::EndTag { tag_name, span, .. } if !matches!(tag_name.as_str(), "head" | "body" | "html" | "br") => {
-                // Parse error. Ignore. Record as orphaned.
-                self.arena.orphaned_end_tags.push((tag_name.clone(), *span));
+            Token::EndTag { tag_name, .. } if !matches!(tag_name.as_str(), "head" | "body" | "html" | "br") => {
+                self.error("end-tag-without-matching-open-element", &token);
             }
             _ => {
                 let pos = Self::token_position(&token);
@@ -942,37 +1030,20 @@ impl<'a> TreeBuilder<'a> {
     #[allow(clippy::too_many_lines)]
     pub(super) fn process_in_head(&mut self, token: Token) {
         match &token {
-            Token::Character { ch, .. } if ch.is_ascii_whitespace() => {
-                self.insert_character(
-                    *ch,
-                    Position {
-                        offset: match &token {
-                            Token::Character { offset, .. } => *offset,
-                            _ => 0,
-                        },
-                        line: match &token {
-                            Token::Character { line, .. } => *line,
-                            _ => 1,
-                        },
-                        col: match &token {
-                            Token::Character { col, .. } => *col,
-                            _ => 1,
-                        },
-                    },
-                );
+            Token::Character { ch, span } if ch.is_ascii_whitespace() => {
+                self.insert_character(*ch, *span);
             }
             Token::Comment { data, span } => {
                 self.insert_comment(data, *span);
             }
-            Token::Doctype { .. } => {}
+            Token::Doctype { .. } => self.error("misplaced-doctype", &token),
             Token::StartTag {
                 tag_name,
                 attributes,
                 span,
                 ..
             } if matches!(tag_name.as_str(), "base" | "basefont" | "bgsound" | "link" | "meta") => {
-                self.insert_html_element(tag_name, attributes, *span);
-                self.open_elements.pop();
+                self.insert_void_element(tag_name, attributes, *span);
             }
             Token::StartTag {
                 tag_name,
@@ -1024,8 +1095,7 @@ impl<'a> TreeBuilder<'a> {
                 self.original_mode = Some(self.mode);
                 self.mode = InsertionMode::Text;
             }
-            Token::EndTag { tag_name, span, .. } if tag_name == "head" => {
-                self.set_end_tag_span("head", *span);
+            Token::EndTag { tag_name, .. } if tag_name == "head" => {
                 self.open_elements.pop();
                 self.mode = InsertionMode::AfterHead;
             }
@@ -1040,11 +1110,15 @@ impl<'a> TreeBuilder<'a> {
             Token::EndTag { tag_name, .. } if tag_name == "template" => {
                 // WHATWG §13.2.6.4.4: An end tag whose tag name is "template".
                 // Step 1: If there is no template element on the stack, ignore.
-                if self.template_insertion_modes.is_empty() {
+                if !self.has_template_on_stack() {
+                    self.error("end-tag-without-matching-open-element", &token);
                     return;
                 }
                 // Step 2: Generate all implied end tags thoroughly.
                 self.generate_implied_end_tags_thoroughly();
+                if !self.current_node_is("template") {
+                    self.error("closing-of-element-with-open-child-elements", &token);
+                }
                 // Step 3: Pop elements until a template element has been popped.
                 self.pop_until("template");
                 // Step 4: Clear the list of active formatting elements up to the last marker.
@@ -1054,12 +1128,11 @@ impl<'a> TreeBuilder<'a> {
                 // Step 6: Reset the insertion mode appropriately.
                 self.reset_insertion_mode();
             }
-            Token::EndTag { tag_name, span, .. } if !matches!(tag_name.as_str(), "body" | "html" | "br") => {
-                // Parse error. Ignore. Record as orphaned.
-                self.arena.orphaned_end_tags.push((tag_name.clone(), *span));
+            Token::EndTag { tag_name, .. } if !matches!(tag_name.as_str(), "body" | "html" | "br") => {
+                self.error("end-tag-without-matching-open-element", &token);
             }
             Token::StartTag { tag_name, .. } if tag_name == "head" => {
-                // Parse error. Ignore.
+                self.error("misplaced-start-tag-for-head-element", &token);
             }
             _ => {
                 // Act as if </head> was seen.
@@ -1075,7 +1148,7 @@ impl<'a> TreeBuilder<'a> {
     // ========================================================================
     pub(super) fn process_in_head_noscript(&mut self, token: Token) {
         match &token {
-            Token::Doctype { .. } => {}
+            Token::Doctype { .. } => self.error("misplaced-doctype", &token),
             Token::StartTag { tag_name, .. } if tag_name == "html" => {
                 self.process_in_body(token);
             }
@@ -1097,15 +1170,25 @@ impl<'a> TreeBuilder<'a> {
             {
                 self.process_in_head(token);
             }
-            Token::StartTag { tag_name, .. } if matches!(tag_name.as_str(), "head" | "noscript") => {
-                // Parse error. Ignore.
+            Token::StartTag { tag_name, .. } if tag_name == "head" => {
+                self.error("misplaced-start-tag-for-head-element", &token);
             }
-            Token::EndTag { tag_name, span, .. } if tag_name != "br" => {
-                // Parse error. Ignore. Record as orphaned.
-                self.arena.orphaned_end_tags.push((tag_name.clone(), *span));
+            Token::StartTag { tag_name, .. } if tag_name == "noscript" => {
+                self.error("nested-noscript-in-head", &token);
+            }
+            Token::EndTag { tag_name, .. } if tag_name != "br" => {
+                self.error("end-tag-without-matching-open-element", &token);
             }
             _ => {
                 // Parse error. Pop noscript, back to InHead, reprocess.
+                self.error(
+                    if token == Token::Eof {
+                        "open-elements-left-after-eof"
+                    } else {
+                        "disallowed-content-in-noscript-in-head"
+                    },
+                    &token,
+                );
                 self.open_elements.pop();
                 self.mode = InsertionMode::InHead;
                 self.process_token(token);
@@ -1118,29 +1201,13 @@ impl<'a> TreeBuilder<'a> {
     // ========================================================================
     fn process_after_head(&mut self, token: Token) {
         match &token {
-            Token::Character { ch, .. } if ch.is_ascii_whitespace() => {
-                self.insert_character(
-                    *ch,
-                    Position {
-                        offset: match &token {
-                            Token::Character { offset, .. } => *offset,
-                            _ => 0,
-                        },
-                        line: match &token {
-                            Token::Character { line, .. } => *line,
-                            _ => 1,
-                        },
-                        col: match &token {
-                            Token::Character { col, .. } => *col,
-                            _ => 1,
-                        },
-                    },
-                );
+            Token::Character { ch, span } if ch.is_ascii_whitespace() => {
+                self.insert_character(*ch, *span);
             }
             Token::Comment { data, span } => {
                 self.insert_comment(data, *span);
             }
-            Token::Doctype { .. } => {}
+            Token::Doctype { .. } => self.error("misplaced-doctype", &token),
             Token::StartTag {
                 tag_name,
                 attributes,
@@ -1183,6 +1250,7 @@ impl<'a> TreeBuilder<'a> {
                         | "title"
                 ) =>
             {
+                self.error("abandoned-head-element-child", &token);
                 // Per WHATWG: process these in InHead with head temporarily on the stack.
                 if let Some(head) = self.head_element {
                     self.open_elements.push(head);
@@ -1195,12 +1263,11 @@ impl<'a> TreeBuilder<'a> {
             Token::EndTag { tag_name, .. } if tag_name == "template" => {
                 self.process_in_head(token);
             }
-            Token::EndTag { tag_name, span, .. } if !matches!(tag_name.as_str(), "body" | "html" | "br") => {
-                // Parse error. Ignore. Record as orphaned.
-                self.arena.orphaned_end_tags.push((tag_name.clone(), *span));
+            Token::EndTag { tag_name, .. } if !matches!(tag_name.as_str(), "body" | "html" | "br") => {
+                self.error("end-tag-without-matching-open-element", &token);
             }
             Token::StartTag { tag_name, .. } if tag_name == "head" => {
-                // Parse error. Ignore.
+                self.error("misplaced-start-tag-for-head-element", &token);
             }
             Token::Eof if self.is_fragment && !matches!(self.fragment_context.as_deref(), Some("html") | None) => {
                 // Fragment mode (non-html context): don't create implicit body on EOF.
@@ -1221,15 +1288,7 @@ impl<'a> TreeBuilder<'a> {
     #[allow(clippy::too_many_lines, clippy::needless_pass_by_value)]
     pub(super) fn process_in_body(&mut self, token: Token) {
         match &token {
-            Token::Character {
-                ch,
-                offset,
-                line,
-                col,
-                source_offset,
-                source_line,
-                source_col,
-            } => {
+            Token::Character { ch, span } => {
                 if *ch == '\0' {
                     // Parse error. Ignore.
                 } else {
@@ -1237,19 +1296,7 @@ impl<'a> TreeBuilder<'a> {
                     if !ch.is_ascii_whitespace() {
                         self.frameset_ok = false;
                     }
-                    self.insert_character_with_source(
-                        *ch,
-                        Position {
-                            offset: *offset,
-                            line: *line,
-                            col: *col,
-                        },
-                        Position {
-                            offset: *source_offset,
-                            line: *source_line,
-                            col: *source_col,
-                        },
-                    );
+                    self.insert_character(*ch, *span);
                 }
             }
             Token::Comment { data, span } => {
@@ -1546,20 +1593,17 @@ impl<'a> TreeBuilder<'a> {
             // written (`image`), as the TS parser does, so that the DOM is the same on both paths.
             "image" => {
                 self.reconstruct_active_formatting_elements();
-                self.insert_html_element("img", attributes, span);
-                self.open_elements.pop();
+                self.insert_void_element("img", attributes, span);
                 self.frameset_ok = false;
             }
             "area" | "br" | "embed" | "img" | "keygen" | "wbr" => {
                 self.reconstruct_active_formatting_elements();
-                self.insert_html_element(tag_name, attributes, span);
-                self.open_elements.pop();
+                self.insert_void_element(tag_name, attributes, span);
                 self.frameset_ok = false;
             }
             "input" => {
                 self.reconstruct_active_formatting_elements();
-                self.insert_html_element(tag_name, attributes, span);
-                self.open_elements.pop();
+                self.insert_void_element(tag_name, attributes, span);
                 // frameset_ok = false unless type=hidden.
                 let is_hidden = attributes.iter().any(|a| {
                     a.raw_name.eq_ignore_ascii_case("type") && a.raw_value.trim().eq_ignore_ascii_case("hidden")
@@ -1569,15 +1613,13 @@ impl<'a> TreeBuilder<'a> {
                 }
             }
             "param" | "source" | "track" => {
-                self.insert_html_element(tag_name, attributes, span);
-                self.open_elements.pop();
+                self.insert_void_element(tag_name, attributes, span);
             }
             "hr" => {
                 if self.has_element_in_button_scope("p") {
                     self.close_p_element();
                 }
-                self.insert_html_element(tag_name, attributes, span);
-                self.open_elements.pop();
+                self.insert_void_element(tag_name, attributes, span);
                 self.frameset_ok = false;
             }
             "textarea" => {
@@ -1659,6 +1701,7 @@ impl<'a> TreeBuilder<'a> {
             "svg" => {
                 self.reconstruct_active_formatting_elements();
                 self.process_svg_start_tag(attributes, span);
+                self.self_closing_is_acknowledged = true;
                 if self_closing {
                     self.open_elements.pop();
                 }
@@ -1666,6 +1709,7 @@ impl<'a> TreeBuilder<'a> {
             "math" => {
                 self.reconstruct_active_formatting_elements();
                 self.process_math_start_tag(attributes, span);
+                self.self_closing_is_acknowledged = true;
                 if self_closing {
                     self.open_elements.pop();
                 }
@@ -1714,17 +1758,14 @@ impl<'a> TreeBuilder<'a> {
             | "div" | "dl" | "fieldset" | "figcaption" | "figure" | "footer" | "header" | "hgroup" | "listing"
             | "main" | "menu" | "nav" | "ol" | "pre" | "search" | "section" | "summary" | "ul" => {
                 if !self.has_element_in_scope(tag_name) {
-                    self.arena.orphaned_end_tags.push((tag_name.to_owned(), span));
                     return;
                 }
                 self.generate_implied_end_tags(None);
-                self.set_end_tag_span(tag_name, span);
                 self.pop_until(tag_name);
             }
             "form" => {
                 if self.has_element_in_scope("template") {
                     if !self.has_element_in_scope("form") {
-                        self.arena.orphaned_end_tags.push((tag_name.to_owned(), span));
                         return;
                     }
                     self.generate_implied_end_tags(None);
@@ -1732,7 +1773,6 @@ impl<'a> TreeBuilder<'a> {
                 } else {
                     let node = self.form_element.take();
                     if node.is_none() || !self.has_element_in_scope("form") {
-                        self.arena.orphaned_end_tags.push((tag_name.to_owned(), span));
                         return;
                     }
                     self.generate_implied_end_tags(None);
@@ -1744,32 +1784,23 @@ impl<'a> TreeBuilder<'a> {
             "p" => {
                 if !self.has_element_in_button_scope("p") {
                     // Parse error. Insert implicit <p>.
-                    // Also record as orphaned end tag — TS reports these as
-                    // orphaned even though the WHATWG parser creates an
-                    // implicit element.
                     let pos = span.start;
                     self.insert_implicit_element("p", pos);
-                    self.arena.orphaned_end_tags.push((tag_name.to_owned(), span));
                 }
-                self.set_end_tag_span("p", span);
                 self.close_p_element();
             }
             "li" => {
                 if !self.has_element_in_list_item_scope("li") {
-                    self.arena.orphaned_end_tags.push((tag_name.to_owned(), span));
                     return;
                 }
                 self.generate_implied_end_tags(Some("li"));
-                self.set_end_tag_span("li", span);
                 self.pop_until("li");
             }
             "dd" | "dt" => {
                 if !self.has_element_in_scope(tag_name) {
-                    self.arena.orphaned_end_tags.push((tag_name.to_owned(), span));
                     return;
                 }
                 self.generate_implied_end_tags(Some(tag_name));
-                self.set_end_tag_span(tag_name, span);
                 self.pop_until(tag_name);
             }
             "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
@@ -1783,7 +1814,6 @@ impl<'a> TreeBuilder<'a> {
                     return;
                 }
                 self.generate_implied_end_tags(None);
-                self.set_end_tag_span(tag_name, span);
                 // Pop until h1-h6.
                 while let Some(id) = self.open_elements.pop() {
                     if let Some(name) = self.arena.get(id).tag_name()
@@ -1795,45 +1825,39 @@ impl<'a> TreeBuilder<'a> {
             }
             "a" | "b" | "big" | "code" | "em" | "font" | "i" | "nobr" | "s" | "small" | "strike" | "strong" | "tt"
             | "u" => {
-                self.set_end_tag_span(tag_name, span);
                 if !self.run_adoption_agency(tag_name) {
-                    self.process_any_other_end_tag(tag_name, span);
+                    self.process_any_other_end_tag(tag_name);
                 }
             }
             "applet" | "marquee" | "object" => {
                 if !self.has_element_in_scope(tag_name) {
-                    // Parse error — orphaned end tag.
-                    self.arena.orphaned_end_tags.push((tag_name.to_owned(), span));
                     return;
                 }
                 self.generate_implied_end_tags(None);
-                self.set_end_tag_span(tag_name, span);
                 self.pop_until(tag_name);
                 self.active_formatting.clear_up_to_last_marker();
             }
             "br" => {
-                // Parse error. Treat as <br>. Record as orphaned end tag.
-                self.arena.orphaned_end_tags.push((tag_name.to_owned(), span));
+                // Parse error. Treat as <br>: the element has no start tag in the source.
                 self.reconstruct_active_formatting_elements();
-                self.insert_html_element("br", &[], span);
+                self.insert_implicit_element("br", span.start);
                 self.open_elements.pop();
                 self.frameset_ok = false;
             }
             _ => {
                 // Any other end tag.
-                self.process_any_other_end_tag(tag_name, span);
+                self.process_any_other_end_tag(tag_name);
             }
         }
     }
 
-    fn process_any_other_end_tag(&mut self, tag_name: &str, span: Span) {
+    fn process_any_other_end_tag(&mut self, tag_name: &str) {
         let mut i = self.open_elements.len();
         while i > 0 {
             i -= 1;
             if let Some(id) = self.open_elements.get(i) {
                 let node = self.arena.get(id);
                 if node.is_html_element(tag_name) {
-                    self.set_end_tag_span(tag_name, span);
                     self.generate_implied_end_tags(Some(tag_name));
                     // Pop up to and including this element.
                     while self.open_elements.len() > i {
@@ -1845,14 +1869,10 @@ impl<'a> TreeBuilder<'a> {
                     && node.namespace() == Some(Namespace::Html)
                     && tables::is_special_element_html(name)
                 {
-                    // No matching element found — this is an orphaned end tag
-                    self.arena.orphaned_end_tags.push((tag_name.to_owned(), span));
                     return;
                 }
             }
         }
-        // Reached bottom of stack without match — orphaned
-        self.arena.orphaned_end_tags.push((tag_name.to_owned(), span));
     }
 
     pub(super) fn process_in_body_start_tag_html(&mut self, new_attrs: &[RawAttribute], span: Span) {
@@ -1887,39 +1907,16 @@ impl<'a> TreeBuilder<'a> {
     // ========================================================================
     fn process_text(&mut self, token: Token) {
         match &token {
-            Token::Character {
-                ch,
-                offset,
-                line,
-                col,
-                source_offset,
-                source_line,
-                source_col,
-            } => {
-                self.insert_character_with_source(
-                    *ch,
-                    Position {
-                        offset: *offset,
-                        line: *line,
-                        col: *col,
-                    },
-                    Position {
-                        offset: *source_offset,
-                        line: *source_line,
-                        col: *source_col,
-                    },
-                );
+            Token::Character { ch, span } => {
+                self.insert_character(*ch, *span);
             }
             Token::Eof => {
+                self.error("eof-in-element-that-can-contain-only-text", &token);
                 self.open_elements.pop();
                 self.mode = self.original_mode.take().unwrap_or(InsertionMode::InBody);
                 self.process_token(token);
             }
-            Token::EndTag { span, .. } => {
-                // Set end tag span on current element.
-                if let Some(id) = self.current_node() {
-                    self.arena.get_mut(id).end_tag_span = Some(*span);
-                }
+            Token::EndTag { .. } => {
                 self.open_elements.pop();
                 self.mode = self.original_mode.take().unwrap_or(InsertionMode::InBody);
             }
@@ -1935,33 +1932,13 @@ impl<'a> TreeBuilder<'a> {
     #[allow(clippy::too_many_lines)]
     fn process_in_select(&mut self, token: Token) {
         match &token {
-            Token::Character {
-                ch,
-                offset,
-                line,
-                col,
-                source_offset,
-                source_line,
-                source_col,
-            } => {
+            Token::Character { ch, span } => {
                 if *ch != '\0' {
                     // Customizable <select>: reconstruct active formatting
                     // elements so that text inside formatted option content
                     // gets wrapped in the correct elements (e.g. <b>).
                     self.reconstruct_active_formatting_elements();
-                    self.insert_character_with_source(
-                        *ch,
-                        Position {
-                            offset: *offset,
-                            line: *line,
-                            col: *col,
-                        },
-                        Position {
-                            offset: *source_offset,
-                            line: *source_line,
-                            col: *source_col,
-                        },
-                    );
+                    self.insert_character(*ch, *span);
                 }
             }
             Token::Comment { data, span } => {
@@ -2004,8 +1981,7 @@ impl<'a> TreeBuilder<'a> {
                         if self.current_node_is("optgroup") {
                             self.open_elements.pop();
                         }
-                        self.insert_html_element(tag_name, attributes, *span);
-                        self.open_elements.pop();
+                        self.insert_void_element(tag_name, attributes, *span);
                     }
                     "select" => {
                         // Parse error. Close existing select and reset.
@@ -2076,6 +2052,7 @@ impl<'a> TreeBuilder<'a> {
                             "area" | "br" | "embed" | "img" | "keygen" | "wbr" | "input" | "param" | "source" | "track"
                         ) {
                             self.open_elements.pop();
+                            self.self_closing_is_acknowledged = true;
                         } else if crate::tables::is_formatting_element(tag_name) {
                             self.active_formatting
                                 .push_with_noahs_ark(FormatEntry::Element(el_id), &self.arena);
@@ -2124,13 +2101,9 @@ impl<'a> TreeBuilder<'a> {
                         }
                     }
                     _ => {
-                        // Customizable <select>: formatting end tags inside
-                        // <option> need InBody-style processing (adoption agency),
-                        // but only if the element is INSIDE the select (above it
-                        // on the stack). Elements below the select must be ignored.
-                        if crate::tables::is_formatting_element(tag_name)
-                            && self.is_element_above_select_on_stack(tag_name)
-                        {
+                        // A customizable `select` holds other elements, which their end tags close as in the body;
+                        // an end tag reaches no element that the `select` is in
+                        if self.is_element_above_select_on_stack(tag_name) {
                             self.process_in_body(token);
                         }
                         // Other end tags: parse error, ignore.
@@ -2256,7 +2229,7 @@ impl<'a> TreeBuilder<'a> {
             Token::Eof => {
                 // If there is no template element on the stack of open elements,
                 // stop parsing (fragment case).
-                if self.template_insertion_modes.is_empty() {
+                if !self.has_template_on_stack() {
                     return;
                 }
                 // Pop elements until a template element has been popped.
@@ -2303,8 +2276,8 @@ impl<'a> TreeBuilder<'a> {
     // ========================================================================
     fn process_in_frameset(&mut self, token: Token) {
         match &token {
-            Token::Character { ch, .. } if ch.is_ascii_whitespace() => {
-                self.insert_character(*ch, Self::token_position(&token));
+            Token::Character { ch, span } if ch.is_ascii_whitespace() => {
+                self.insert_character(*ch, *span);
             }
             Token::Comment { data, span } => {
                 self.insert_comment(data, *span);
@@ -2318,6 +2291,11 @@ impl<'a> TreeBuilder<'a> {
                 self.insert_html_element(tag_name, attributes, *span);
             }
             Token::EndTag { tag_name, .. } if tag_name == "frameset" => {
+                // > If the current node is the root html element, then this is a parse error; ignore the token.
+                // > (fragment case)
+                if !self.current_node_is("frameset") {
+                    return;
+                }
                 self.open_elements.pop();
                 if !self.is_fragment && !self.current_node_is("frameset") {
                     self.mode = InsertionMode::AfterFrameset;
@@ -2329,25 +2307,21 @@ impl<'a> TreeBuilder<'a> {
                 span,
                 ..
             } if tag_name == "frame" => {
-                self.insert_html_element(tag_name, attributes, *span);
-                self.open_elements.pop();
+                self.insert_void_element(tag_name, attributes, *span);
             }
             Token::StartTag { tag_name, .. } if tag_name == "noframes" => {
                 self.process_in_head(token);
             }
-            Token::EndTag { tag_name, span, .. } => {
-                // Parse error. Ignore. Record as orphaned: `</html>` is ignored until the outermost `frameset` is
-                // closed, and the one after it pairs with `html` in "after frameset"
-                self.arena.orphaned_end_tags.push((tag_name.clone(), *span));
-            }
+            // Parse error. Ignore: `</html>` is ignored until the outermost `frameset` is
+            // closed, and the one after it pairs with `html` in "after frameset"
             _ => {}
         }
     }
 
     fn process_after_frameset(&mut self, token: Token) {
         match &token {
-            Token::Character { ch, .. } if ch.is_ascii_whitespace() => {
-                self.insert_character(*ch, Self::token_position(&token));
+            Token::Character { ch, span } if ch.is_ascii_whitespace() => {
+                self.insert_character(*ch, *span);
             }
             Token::Comment { data, span } => {
                 self.insert_comment(data, *span);
@@ -2355,16 +2329,13 @@ impl<'a> TreeBuilder<'a> {
             // The end tag of the root `html`, as "after body" has it: the first `</html>` after the end tag of the
             // outermost `frameset` pairs with `html`, and a later one is ignored in "after after frameset"
             Token::EndTag { tag_name, span, .. } if tag_name == "html" => {
-                self.set_end_tag_span("html", *span);
+                self.end_body_or_html("html", *span, true);
                 self.mode = InsertionMode::AfterAfterFrameset;
             }
             Token::StartTag { tag_name, .. } if tag_name == "noframes" => {
                 self.process_in_head(token);
             }
-            Token::EndTag { tag_name, span, .. } => {
-                // Parse error. Ignore. Record as orphaned.
-                self.arena.orphaned_end_tags.push((tag_name.clone(), *span));
-            }
+            // Parse error. Ignore.
             _ => {}
         }
     }
@@ -2407,96 +2378,67 @@ impl<'a> TreeBuilder<'a> {
             Token::StartTag { tag_name, .. } if tag_name == "noframes" => {
                 self.process_in_head(token);
             }
-            Token::EndTag { tag_name, span, .. } => {
-                // Parse error. Ignore. Record as orphaned: the first `</html>` closed `html` in "after frameset"
-                self.arena.orphaned_end_tags.push((tag_name.clone(), *span));
-            }
+            // Parse error. Ignore: the first `</html>` closed `html` in "after frameset"
             _ => {}
         }
     }
 
+    /// @see <https://html.spec.whatwg.org/multipage/parsing.html#reset-the-insertion-mode-appropriately>
     pub(super) fn reset_insertion_mode(&mut self) {
-        for id in self.open_elements.iter_top_to_bottom() {
-            let node = self.arena.get(*id);
-            if let Some(name) = node.tag_name() {
-                match name {
-                    "select" => {
-                        // WHATWG: Walk ancestors of select to find table or template.
-                        // If table is found before template → InSelectInTable.
-                        let select_pos = self.open_elements.position(*id);
-                        let mut mode = InsertionMode::InSelect;
-                        if let Some(pos) = select_pos {
-                            for i in (0..pos).rev() {
-                                if let Some(ancestor_id) = self.open_elements.get(i) {
-                                    let ancestor = self.arena.get(ancestor_id);
-                                    if ancestor.is_html_element("template") {
-                                        break;
-                                    }
-                                    if ancestor.is_html_element("table") {
-                                        mode = InsertionMode::InSelectInTable;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                        self.mode = mode;
-                        return;
-                    }
-                    "td" | "th" => {
-                        self.mode = InsertionMode::InCell;
-                        return;
-                    }
-                    "tr" => {
-                        self.mode = InsertionMode::InRow;
-                        return;
-                    }
-                    "tbody" | "thead" | "tfoot" => {
-                        self.mode = InsertionMode::InTableBody;
-                        return;
-                    }
-                    "caption" => {
-                        self.mode = InsertionMode::InCaption;
-                        return;
-                    }
-                    "table" => {
-                        self.mode = InsertionMode::InTable;
-                        return;
-                    }
-                    "template" => {
-                        // WHATWG: use the current template insertion mode.
-                        // Fallback to InBody if the stack is unexpectedly empty.
-                        self.mode = self
-                            .template_insertion_modes
-                            .last()
-                            .copied()
-                            .unwrap_or(InsertionMode::InBody);
-                        return;
-                    }
-                    "head" => {
-                        self.mode = InsertionMode::InHead;
-                        return;
-                    }
-                    "body" => {
-                        self.mode = InsertionMode::InBody;
-                        return;
-                    }
-                    "frameset" => {
-                        self.mode = InsertionMode::InFrameset;
-                        return;
-                    }
-                    "html" => {
-                        if self.head_element.is_none() {
-                            self.mode = InsertionMode::BeforeHead;
-                        } else {
-                            self.mode = InsertionMode::AfterHead;
-                        }
-                        return;
-                    }
-                    _ => {}
-                }
+        let from_stack = self.open_elements.iter_top_to_bottom().find_map(|&id| {
+            let node = self.arena.get(id);
+            if node.namespace() != Some(Namespace::Html) {
+                return None;
             }
+            match node.tag_name()? {
+                "select" => Some(self.insertion_mode_in_select(id)),
+                // > If node is a td or th element and last is false
+                "td" | "th" => Some(InsertionMode::InCell),
+                // > If node is a head element and last is false
+                "head" => Some(InsertionMode::InHead),
+                name => self.insertion_mode_in(name),
+            }
+        });
+        self.mode = from_stack
+            // > If node is the first node in the stack of open elements, then set last to true, and, if the parser was
+            // > created as part of the HTML fragment parsing algorithm (fragment case), set node to the context element
+            .or_else(|| self.insertion_mode_in(self.fragment_context.as_deref()?))
+            .unwrap_or(InsertionMode::InBody);
+    }
+
+    /// The insertion mode for the content of an HTML element that has one, whether it is on the stack of open elements
+    /// or the context element of a fragment.
+    fn insertion_mode_in(&self, name: &str) -> Option<InsertionMode> {
+        Some(match name {
+            "tr" => InsertionMode::InRow,
+            "tbody" | "thead" | "tfoot" => InsertionMode::InTableBody,
+            "caption" => InsertionMode::InCaption,
+            "colgroup" => InsertionMode::InColumnGroup,
+            "table" => InsertionMode::InTable,
+            // > switch the insertion mode to the current template insertion mode
+            "template" => return self.template_insertion_modes.last().copied(),
+            "body" => InsertionMode::InBody,
+            "frameset" => InsertionMode::InFrameset,
+            "html" if self.head_element.is_none() => InsertionMode::BeforeHead,
+            "html" => InsertionMode::AfterHead,
+            _ => return None,
+        })
+    }
+
+    /// A `select` in a `table`, with no `template` between them, is read with the table in mind.
+    fn insertion_mode_in_select(&self, select: NodeId) -> InsertionMode {
+        let is_in_table = self
+            .open_elements
+            .iter_top_to_bottom()
+            .skip_while(|&&id| id != select)
+            .map(|&id| self.arena.get(id))
+            .find(|node| node.is_html_element("template") || node.is_html_element("table"))
+            .is_some_and(|node| node.is_html_element("table"));
+        if is_in_table {
+            InsertionMode::InSelectInTable
+        } else {
+            InsertionMode::InSelect
         }
-        self.mode = InsertionMode::InBody;
     }
 }
 
@@ -2573,7 +2515,6 @@ fn is_quirks_mode_doctype(name: Option<&str>, public_id: Option<&str>, system_id
     }
 
     let pub_id = public_id.unwrap_or("");
-    let sys_id = system_id.unwrap_or("");
     let pub_lower = pub_id.to_ascii_lowercase();
 
     for &qid in QUIRKS_PUBLIC_IDS {
@@ -2590,7 +2531,7 @@ fn is_quirks_mode_doctype(name: Option<&str>, public_id: Option<&str>, system_id
 
     // System identifier quirks: if system ID is missing and public ID
     // starts with specific prefixes.
-    if sys_id.is_empty()
+    if system_id.is_none()
         && (pub_lower.starts_with("-//w3c//dtd html 4.01 frameset//")
             || pub_lower.starts_with("-//w3c//dtd html 4.01 transitional//"))
     {
@@ -2598,7 +2539,8 @@ fn is_quirks_mode_doctype(name: Option<&str>, public_id: Option<&str>, system_id
     }
 
     // System identifier that triggers quirks.
-    if sys_id.eq_ignore_ascii_case("http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd") {
+    if system_id.is_some_and(|id| id.eq_ignore_ascii_case("http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd"))
+    {
         return true;
     }
 
@@ -2646,6 +2588,87 @@ mod tests {
             .iter()
             .filter_map(|&id| arena.get(id).tag_name().map(str::to_owned))
             .collect()
+    }
+
+    /// The names of the elements from `id` up to the root.
+    fn ancestors(arena: &Arena, id: NodeId) -> Vec<String> {
+        std::iter::successors(arena.get(id).parent, |&id| arena.get(id).parent)
+            .filter_map(|id| arena.get(id).tag_name().map(str::to_owned))
+            .collect()
+    }
+
+    fn find(arena: &Arena, name: &str) -> NodeId {
+        arena.iter().find(|(_, node)| node.tag_name() == Some(name)).unwrap().0
+    }
+
+    /// Foster parenting in a fragment without a `table` puts the content in the root of the fragment.
+    #[test]
+    fn what_may_not_be_in_a_row_of_a_fragment_goes_to_its_root() {
+        for html in ["<tr><ruby>", "<tbody><ruby>", "<tbody><tr><ruby>"] {
+            let arena = crate::parse_fragment(html);
+            assert_eq!(ancestors(&arena, find(&arena, "ruby")), Vec::<String>::new(), "{html}");
+        }
+    }
+
+    /// An end tag in SVG or `MathML` closes an HTML element by the rules of HTML content, which look at the scope.
+    #[test]
+    fn a_row_or_a_cell_after_a_template_is_in_a_fragment() {
+        let row = parse_tree("<template></template><tr><td>a");
+        assert_eq!(ancestors(&row, find(&row, "td")).last().map(String::as_str), Some("tr"));
+        let cell = parse_tree("<template><tr></tr></template><td>a");
+        assert_eq!(ancestors(&cell, find(&cell, "td")), [""; 0]);
+    }
+
+    /// The adoption agency makes the `b` again in the `p`, and the end tag is of the one that has a start tag.
+    #[test]
+    fn an_element_that_is_made_again_does_not_take_the_end_tag() {
+        let arena = parse_tree("<b>a<p>b</b>c");
+        let ended: Vec<bool> = arena
+            .iter()
+            .filter(|(_, node)| node.tag_name() == Some("b") && node.end_tag_span.is_some())
+            .map(|(_, node)| node.is_implicit)
+            .collect();
+        assert_eq!(ended, [false]);
+    }
+
+    #[test]
+    fn a_table_is_in_a_paragraph_in_quirks_mode_only() {
+        for (doctype, expected) in [
+            ("<!doctype html>", "body"),
+            ("<!doctype>", "p"),
+            ("<!doctype html x>", "p"),
+            ("<!doctype html public \"-//W3C//DTD HTML 4.01 Transitional//EN\">", "p"),
+            ("<!doctype html system \"about:legacy-compat\">", "body"),
+        ] {
+            let arena = parse_tree(&format!("{doctype}<p><table>"));
+            assert_eq!(ancestors(&arena, find(&arena, "table"))[0], expected, "{doctype}");
+        }
+    }
+
+    #[test]
+    fn an_end_tag_in_foreign_content_does_not_reach_past_an_integration_point() {
+        let arena = crate::parse_fragment("<div><svg><foreignObject><math></div><mi>");
+        assert_eq!(
+            ancestors(&arena, find(&arena, "mi")),
+            ["math", "foreignObject", "svg", "div"]
+        );
+    }
+
+    #[test]
+    fn a_document_of_more_than_a_million_characters_is_read_to_its_end() {
+        let html = format!("<p>{}</p><hr>", "a".repeat(1_000_001));
+        let arena = crate::parse_fragment(&html);
+        assert_eq!(ancestors(&arena, find(&arena, "hr")), Vec::<String>::new());
+    }
+
+    /// `</frameset>` closes the frameset, and `</html>` after it the document.
+    #[test]
+    fn a_frameset_and_the_html_after_it_have_their_end_tags() {
+        let arena = crate::parse_document("<!doctype html><html><frameset><frame></frameset></html>");
+        let end = |name: &str| arena.get(find(&arena, name)).end_tag_span.map(|span| span.start.offset);
+        assert_eq!(end("frameset"), Some(38));
+        assert_eq!(end("html"), Some(49));
+        assert!(arena.orphaned_end_tags.is_empty());
     }
 
     #[test]

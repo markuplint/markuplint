@@ -1,13 +1,14 @@
 //! Path A: builds the arena from an `MLASTDocument` (the MLAST JSON path; see crate root).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use markuplint_core::mlast::{self, MLASTChildNode, MLASTDocument, MLASTNode, NamespaceURI};
+use markuplint_core::utf16::ByteIndex;
 
 use crate::arena::{DomArena, NodeId};
 use crate::node::{
-    CloseTagInfo, CommentData, DoctypeData, DocumentData, DomNode, ElementData, EndTagData, InvalidData, NodeBase,
-    PSBlockData, TextData,
+    CloseTagInfo, CommentData, DoctypeData, DocumentData, DomNode, ElementData, EndTagData, NodeBase, PSBlockData,
+    TextData,
 };
 
 #[must_use]
@@ -29,6 +30,8 @@ pub fn build(doc: &MLASTDocument) -> DomArena {
     // (by UUID) when their parent element was converted, and also skip
     // EndTag entries which are structural markers, not real DOM nodes.
     let mut top_level_ids = Vec::new();
+    let uuids: HashSet<&str> = doc.node_list.iter().map(ast_node_uuid).collect();
+    let mut detached: Vec<(NodeId, &str)> = Vec::new();
     let mut close_tags = close_tags_by_element(doc);
     for ast_node in &doc.node_list {
         if matches!(ast_node, MLASTNode::EndTag(_)) {
@@ -41,7 +44,11 @@ pub fn build(doc: &MLASTDocument) -> DomArena {
         }
 
         let id = convert_node(ast_node, &mut arena);
-        top_level_ids.push(id);
+        match parent_uuid(ast_node).filter(|parent| uuids.contains(parent)) {
+            // Invalid markup in an element: no child node of it (see `convert_child_nodes`), nor of the document
+            Some(parent) => detached.push((id, parent)),
+            None => top_level_ids.push(id),
+        }
     }
 
     if let Some(DomNode::Document(doc_data)) = arena.get_mut(0) {
@@ -49,6 +56,14 @@ pub fn build(doc: &MLASTDocument) -> DomArena {
     }
 
     resolve_parents_and_siblings(&mut arena, &top_level_ids, 0);
+
+    // It still knows the element that it is written in, as in TS (`MLNode#parent`)
+    for (id, parent) in detached {
+        let parent = arena.id_by_uuid(parent);
+        if let Some(base) = arena.get_mut(id).and_then(DomNode::base_mut) {
+            base.parent = parent;
+        }
+    }
 
     for id in 0..arena.len() {
         if let Some(DomNode::Element(el)) = arena.get_mut(id)
@@ -58,7 +73,58 @@ pub fn build(doc: &MLASTDocument) -> DomArena {
         }
     }
 
+    arena.parse_errors.clone_from(&doc.parse_errors);
+    convert_offsets_to_bytes(&mut arena, &doc.raw);
+    arena.source = Some(doc.raw.clone());
+
     arena
+}
+
+/// The parsers of TypeScript count offsets in UTF-16 code units, and the arena holds byte offsets into its source, as
+/// the HTML parser path gives them.
+fn convert_offsets_to_bytes(arena: &mut DomArena, source: &str) {
+    let index = ByteIndex::new(source);
+    if matches!(index, ByteIndex::Ascii) {
+        return;
+    }
+    for node in &mut arena.nodes {
+        if let DomNode::Element(el) = node {
+            for attr in &mut el.attributes {
+                convert_attr(attr, &index);
+            }
+            if let Some(close_tag) = &mut el.close_tag {
+                close_tag.offset = index.get(close_tag.offset);
+            }
+        }
+        if let Some(base) = node.base_mut() {
+            base.offset = index.get(base.offset);
+        }
+    }
+    for error in &mut arena.parse_errors {
+        error.start_offset = index.get(error.start_offset);
+        error.end_offset = index.get(error.end_offset);
+    }
+}
+
+fn convert_attr(attr: &mut mlast::MLASTAttr, index: &ByteIndex) {
+    match attr {
+        mlast::MLASTAttr::HTMLAttr(attr) => {
+            attr.offset = index.get(attr.offset);
+            for token in [
+                &mut attr.spaces_before_name,
+                &mut attr.name,
+                &mut attr.spaces_before_equal,
+                &mut attr.equal,
+                &mut attr.spaces_after_equal,
+                &mut attr.start_quote,
+                &mut attr.value,
+                &mut attr.end_quote,
+            ] {
+                token.offset = index.get(token.offset);
+            }
+        }
+        mlast::MLASTAttr::Spread(attr) => attr.offset = index.get(attr.offset),
+    }
 }
 
 /// The end tag of each element, by the element's uuid. An element learns its end tag through
@@ -108,11 +174,12 @@ fn convert_node(ast_node: &MLASTNode, arena: &mut DomArena) -> NodeId {
 }
 
 /// The children of an element or a block. Some parsers (Vue) list an end tag among them; it is not
-/// a node (see [`close_tags_by_element`]), as TS `createNode` has none for an `endtag`.
+/// a node (see [`close_tags_by_element`]), as TS `createNode` has none for an `endtag`. Invalid markup is a node of the
+/// document, but no child node of the element that it is in (TS `MLNode#pureChildren`).
 fn convert_child_nodes(children: &[MLASTChildNode], arena: &mut DomArena) -> Vec<NodeId> {
     children
         .iter()
-        .filter(|child| !matches!(child, MLASTChildNode::EndTag(_)))
+        .filter(|child| !matches!(child, MLASTChildNode::EndTag(_) | MLASTChildNode::Invalid(_)))
         .map(|child| convert_child_node(child, arena))
         .collect()
 }
@@ -339,9 +406,7 @@ fn convert_omitted_tag(ot: &mlast::MLASTOmittedTag, arena: &mut DomArena) -> Nod
 }
 
 fn convert_invalid(inv: &mlast::MLASTInvalid, arena: &mut DomArena) -> NodeId {
-    // Following TS create-node.ts logic:
-    // kind === 'starttag' → Element (x-invalid, web-component)
-    // otherwise → Invalid node
+    // TS `createNode`: a start tag is an element (`x-invalid`), and anything else a bogus text
     if inv.kind.as_deref() == Some("starttag") {
         let id = arena.len();
         let node = DomNode::Element(ElementData {
@@ -375,14 +440,26 @@ fn convert_invalid(inv: &mlast::MLASTInvalid, arena: &mut DomArena) -> NodeId {
         arena.push(node)
     } else {
         let id = arena.len();
-        let node = DomNode::Invalid(InvalidData {
+        let node = DomNode::Text(TextData {
             base: make_base(
-                id, &inv.uuid, &inv.raw, inv.offset, inv.line, inv.col, "#invalid", inv.depth,
+                id, &inv.uuid, &inv.raw, inv.offset, inv.line, inv.col, "#text", inv.depth,
             ),
-            kind: inv.kind.clone(),
             is_bogus: inv.is_bogus,
         });
         arena.push(node)
+    }
+}
+
+fn parent_uuid(node: &MLASTNode) -> Option<&str> {
+    match node {
+        MLASTNode::Element(el) => el.parent_node_uuid.as_deref(),
+        MLASTNode::EndTag(et) => et.parent_node_uuid.as_deref(),
+        MLASTNode::Text(t) => t.parent_node_uuid.as_deref(),
+        MLASTNode::Comment(c) => c.parent_node_uuid.as_deref(),
+        MLASTNode::PSBlock(ps) => ps.parent_node_uuid.as_deref(),
+        MLASTNode::OmittedTag(ot) => ot.parent_node_uuid.as_deref(),
+        MLASTNode::Invalid(inv) => inv.parent_node_uuid.as_deref(),
+        MLASTNode::Doctype(_) => None,
     }
 }
 
@@ -408,16 +485,7 @@ fn resolve_parents_and_siblings(arena: &mut DomArena, child_ids: &[NodeId], pare
         let grandchild_ids: Vec<NodeId> = arena.get(child_id).map_or_default(|n| n.children().to_vec());
 
         if let Some(node) = arena.get_mut(child_id)
-            && let Some(base) = match node {
-                DomNode::Document(_) => None,
-                DomNode::Element(d) => Some(&mut d.base),
-                DomNode::Text(d) => Some(&mut d.base),
-                DomNode::Comment(d) => Some(&mut d.base),
-                DomNode::Doctype(d) => Some(&mut d.base),
-                DomNode::PSBlock(d) => Some(&mut d.base),
-                DomNode::Invalid(d) => Some(&mut d.base),
-                DomNode::EndTag(d) => Some(&mut d.base),
-            }
+            && let Some(base) = node.base_mut()
         {
             base.parent = Some(parent_id);
             base.prev_sibling = prev;

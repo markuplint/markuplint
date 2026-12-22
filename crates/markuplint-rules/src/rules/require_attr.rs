@@ -112,7 +112,7 @@ impl Rule for RequireAttr {
 
         for (node_id, el) in arena.elements() {
             let rule_config = config.get(node_id);
-            if rule_config.disabled || rule_config.value == serde_json::Value::Bool(false) || el.is_ghost {
+            if rule_config.disabled || rule_config.value == serde_json::Value::Bool(false) {
                 continue;
             }
 
@@ -612,6 +612,26 @@ mod tests {
                 serde_json::json!({ "options": { "ignoreAttrs": ["href"] } })
             ),
             []
+        );
+    }
+
+    /// An `html` whose tag is omitted is an element of the document as much as a written one.
+    #[test]
+    fn an_element_whose_tag_is_omitted_needs_its_attributes() {
+        let found = crate::test_util::lint_brief(
+            "require-attr",
+            "<!doctype html><title>a</title><p>x</p>",
+            serde_json::json!({ "node_rules": [{ "selector": "html", "rules": { "require-attr": "lang" } }] }),
+        );
+        assert_eq!(
+            found,
+            [crate::test_util::brief(
+                crate::violation::Severity::Error,
+                1,
+                16,
+                "The \"html\" element expects the \"lang\" attribute",
+                ""
+            )]
         );
     }
 }

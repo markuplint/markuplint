@@ -2,7 +2,10 @@
 //! root). Bypasses MLAST JSON entirely to minimize String allocation. Gated on the
 //! `html-parser` feature.
 
+use std::collections::HashSet;
+
 use markuplint_core::mlast::{ElementType, MLASTParseError, NamespaceURI};
+use markuplint_html_parser::input::{Position, Span};
 use markuplint_html_parser::tree::Arena as ParserArena;
 use markuplint_html_parser::tree::node::{Namespace, NodeId as ParserNodeId, NodeKind};
 
@@ -52,7 +55,6 @@ fn build(source: &str, parser_arena: &ParserArena, is_fragment: bool, as_fragmen
     let mut top_level_ids = Vec::new();
     let mut text_tags = TextTags::new(parser_arena);
 
-    let mut lifted = Vec::new();
     for &child_id in &parser_doc.children {
         convert_into(
             source,
@@ -62,19 +64,18 @@ fn build(source: &str, parser_arena: &ParserArena, is_fragment: bool, as_fragmen
             0,
             &mut text_tags,
             as_fragment_of_ts,
+            None,
             &mut top_level_ids,
-            &mut lifted,
         );
     }
-    // A text after the end tag of an element that was not converted (an implied element skipped for a fragment)
-    // stays where it is
-    top_level_ids.extend(lifted.into_iter().map(|(_, id)| id));
-
+    sort_by_source(&dom, &mut top_level_ids);
     if let Some(DomNode::Document(doc_data)) = dom.get_mut(0) {
         doc_data.children.clone_from(&top_level_ids);
     }
 
     resolve_links(&mut dom, &top_level_ids, 0);
+
+    text_tags.expose_dropped_source(source, &mut dom);
 
     // Add orphaned end tags as bogus Text nodes (matching TS behavior where
     // orphaned end tags become text nodes with isBogus=true). An orphaned end tag
@@ -105,17 +106,19 @@ fn build(source: &str, parser_arena: &ParserArena, is_fragment: bool, as_fragmen
     }
 
     dom.parse_errors = parser_arena
-        .tokenizer_errors
+        .parse_errors
         .iter()
+        // A fragment is not required to have a doctype, and this one is parsed as a document only to keep its tags
+        .filter(|e| !(as_fragment_of_ts && e.code == "missing-doctype"))
         .map(|e| MLASTParseError {
             code: e.code.to_owned(),
-            start_offset: e.position.offset,
-            start_line: e.position.line,
-            start_col: e.position.col,
-            end_offset: e.position.offset,
-            end_line: e.position.line,
-            end_col: e.position.col,
-            raw: extract_raw_for_parse_error(source, e.position.offset, e.position.offset),
+            start_offset: e.span.start.offset,
+            start_line: e.span.start.line,
+            start_col: e.span.start.col,
+            end_offset: e.span.end.offset,
+            end_line: e.span.end.line,
+            end_col: e.span.end.col,
+            raw: extract_raw_for_parse_error(source, e.span.start.offset, e.span.end.offset),
         })
         .collect();
 
@@ -133,9 +136,7 @@ const ELEMENTS_WITH_OPTIONAL_START_TAG: [&str; 5] = ["html", "head", "body", "tb
 
 /// The end tag of the element, when the element keeps it: an element written in the source, or one that the tree
 /// builder inserted for an omitted start tag ([`ELEMENTS_WITH_OPTIONAL_START_TAG`]).
-fn kept_end_tag_span(
-    node: &markuplint_html_parser::tree::node::TreeNode,
-) -> Option<markuplint_html_parser::input::Span> {
+fn kept_end_tag_span(node: &markuplint_html_parser::tree::node::TreeNode) -> Option<Span> {
     let span = node.end_tag_span?;
     if !node.is_implicit
         || ELEMENTS_WITH_OPTIONAL_START_TAG
@@ -150,22 +151,58 @@ fn kept_end_tag_span(
 
 /// The end tags that close nothing: the orphaned ones of the tree builder, and the end tags of the implied elements
 /// that keep none ([`kept_end_tag_span`]), in the order of the source.
-fn orphaned_end_tags(parser_arena: &ParserArena) -> Vec<(String, markuplint_html_parser::input::Span)> {
-    let mut tags: Vec<(String, markuplint_html_parser::input::Span)> = parser_arena.orphaned_end_tags.clone();
+fn orphaned_end_tags(parser_arena: &ParserArena) -> Vec<(String, Span)> {
+    let mut tags: Vec<(String, Span)> = parser_arena.orphaned_end_tags.clone();
     for (_, node) in parser_arena.iter() {
         if let (Some(span), None, Some(name)) = (node.end_tag_span, kept_end_tag_span(node), node.tag_name()) {
             tags.push((name.to_owned(), span));
         }
     }
-    // The tree builder records some of them twice (`</p>` with no `p` open makes a `p` and is orphaned too)
+    tags.extend(nameless_end_tags(parser_arena).map(|span| (String::new(), span)));
     tags.sort_by_key(|(_, span)| span.start.offset);
-    tags.dedup_by_key(|(_, span)| span.start.offset);
     tags
 }
 
-/// The line and the column of the byte offset `offset`, counted from `from` (a position at or before it) as the
-/// tokenizer counts them (`input.rs` of `markuplint-html-parser`: CR and CRLF are one line break).
-fn position_at(source: &str, from: markuplint_html_parser::input::Position, offset: usize) -> (u32, u32) {
+/// Whether the start tag ends with a solidus of its own: the one of `<a href=x/>` is in the value.
+fn is_self_closing_tag(
+    raw_tag: &str,
+    span: Span,
+    attributes: &[markuplint_html_parser::tree::node::Attribute],
+) -> bool {
+    raw_tag.ends_with("/>")
+        && attributes
+            .last()
+            .and_then(|attr| attr.value_span)
+            .is_none_or(|value| value.end.offset <= span.end.offset - "/>".len())
+}
+
+/// `</>`, which the tokenizer drops with an error at its `>`. It closes nothing, so it is an orphaned end tag, as in
+/// TS (which takes the `</` alone for one, and leaves the `>` to the text after it).
+fn nameless_end_tags(parser_arena: &ParserArena) -> impl Iterator<Item = Span> + '_ {
+    parser_arena
+        .parse_errors
+        .iter()
+        .filter(|error| error.code == "missing-end-tag-name")
+        .map(|error| {
+            let close = error.span.start;
+            Span::new(
+                Position {
+                    offset: close.offset - "</".len(),
+                    col: close.col - 2,
+                    ..close
+                },
+                Position {
+                    offset: close.offset + ">".len(),
+                    col: close.col + 1,
+                    ..close
+                },
+            )
+        })
+}
+
+/// The position of the byte offset `offset`, counted from `from` (a position at or before it) as the tokenizer counts
+/// it (`input.rs` of `markuplint-html-parser`: CR and CRLF are one line break, a column is a UTF-16 code unit).
+fn position_at(source: &str, from: Position, offset: usize) -> Position {
     let (mut line, mut col) = (from.line, from.col);
     let mut chars = source[from.offset..offset].chars().peekable();
     while let Some(ch) = chars.next() {
@@ -176,18 +213,54 @@ fn position_at(source: &str, from: markuplint_html_parser::input::Position, offs
             line += 1;
             col = 1;
         } else {
-            col += 1;
+            col += markuplint_core::utf16::units(ch);
         }
     }
-    (line, col)
+    Position { offset, line, col }
 }
 
-/// Port of TS `extractRawForParseError` (`@markuplint/html-parser`). parse5 reports
-/// most errors as a point, which would leave `raw` empty, so a point is widened to the
-/// surrounding run of characters up to a delimiter (whitespace, `<>"'/=&`), looking at
-/// most 32 characters ahead.
+/// Where a node of the DOM ends: at the end of its end tag, or else of its `raw` (the start tag of an element).
+fn end_position(source: &str, dom: &DomArena, id: NodeId) -> Option<Position> {
+    let node = dom.get(id)?;
+    let (offset, line, col, raw) = if let DomNode::Element(ElementData {
+        close_tag: Some(close), ..
+    }) = node
+    {
+        (close.offset, close.line, close.col, close.raw.as_str())
+    } else {
+        let base = node.base()?;
+        (base.offset, base.line, base.col, base.raw.as_str())
+    };
+    Some(position_at(source, Position { offset, line, col }, offset + raw.len()))
+}
+
+/// The position of an element that has no start tag of its own in the source (TS `#visitGhostElement`): where the
+/// sibling before it ends, or else where the start tag of its parent does.
+fn ghost_position(source: &str, dom: &DomArena, prev_sibling: Option<NodeId>, parent: Option<NodeId>) -> Position {
+    if let Some(end) = prev_sibling.and_then(|id| end_position(source, dom, id)) {
+        return end;
+    }
+    let Some(parent) = parent.and_then(|id| dom.get(id)).and_then(DomNode::base) else {
+        return Position {
+            offset: 0,
+            line: 1,
+            col: 1,
+        };
+    };
+    let start = Position {
+        offset: parent.offset,
+        line: parent.line,
+        col: parent.col,
+    };
+    position_at(source, start, parent.offset + parent.raw.len())
+}
+
+/// Port of TS `extractRawForParseError` (`@markuplint/html-parser`). A tokenizer error is a point, which would leave
+/// `raw` empty, so a point is widened to the run of characters around it up to a delimiter (white space, `<>"'/=&`),
+/// looking at most 32 UTF-16 code units ahead.
 fn extract_raw_for_parse_error(source: &str, start: usize, end: usize) -> String {
-    let is_delimiter = |c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | '\'' | '/' | '=' | '&');
+    let is_delimiter =
+        |c: char| markuplint_core::js::is_js_whitespace(c) || matches!(c, '<' | '>' | '"' | '\'' | '/' | '=' | '&');
     if end > start {
         return slice_span(source, start, end);
     }
@@ -197,19 +270,15 @@ fn extract_raw_for_parse_error(source: &str, start: usize, end: usize) -> String
         .rev()
         .find(|&(_, c)| is_delimiter(c))
         .map_or(0, |(i, c)| i + c.len_utf8());
-    let end = source[start..]
-        .char_indices()
-        .take(32)
-        .find(|&(_, c)| is_delimiter(c))
-        .map_or_else(
-            || {
-                source[start..]
-                    .char_indices()
-                    .nth(32)
-                    .map_or(source.len(), |(i, _)| start + i)
-            },
-            |(i, _)| start + i,
-        );
+    let mut end = start;
+    let mut units = 0;
+    for c in source[start..].chars() {
+        units += c.len_utf16();
+        if units > 32 || is_delimiter(c) {
+            break;
+        }
+        end += c.len_utf8();
+    }
     source[begin..end].to_owned()
 }
 
@@ -224,34 +293,38 @@ fn convert_into(
     depth: u32,
     text_tags: &mut TextTags,
     skip_implied: bool,
+    parent: Option<NodeId>,
     out: &mut Vec<NodeId>,
-    lifted: &mut Vec<(ParserNodeId, NodeId)>,
 ) {
     let node = parser_arena.get(parser_id);
+    // The DOM is what the source writes
+    if node.is_clone {
+        return;
+    }
     if matches!(node.kind, NodeKind::Text { .. }) {
-        for (start, end, closed) in text_tags.segments(node.span.start.offset, node.span.end.offset) {
+        let mut last_pos = node.span.start;
+        for (start, end) in text_tags.segments(node.span.start.offset, node.span.end.offset) {
             for (start, end) in text_tags.pieces(source, start, end) {
                 let dom_id = dom.len();
                 let uuid = dom_id.to_string();
                 let mut base = make_base(dom_id, &uuid, source, node, depth);
-                let start_pos = position_at(source, node.span.start, start);
+                let start_pos = position_at(source, last_pos, start);
+                last_pos = start_pos;
                 base.offset = start;
-                base.line = start_pos.0;
-                base.col = start_pos.1;
+                base.line = start_pos.line;
+                base.col = start_pos.col;
                 source[start..end].clone_into(&mut base.raw);
                 let text_id = dom.push(DomNode::Text(TextData { base, is_bogus: false }));
-                // The part after the end tag of an ancestor is not in it (TS makes a node of the end tag, and the
-                // text after it is a node of the level of the element that it closes)
-                match closed.filter(|&element| is_ancestor(parser_arena, element, parser_id)) {
-                    Some(element) => lifted.push((element, text_id)),
-                    None => out.push(text_id),
-                }
+                out.push(text_id);
             }
         }
         return;
     }
-    if skip_implied && matches!(node.kind, NodeKind::Element { .. }) && node.is_implicit {
-        let mut child_lifted = Vec::new();
+    if skip_implied
+        && node.is_implicit
+        && node.namespace() == Some(Namespace::Html)
+        && matches!(node.tag_name(), Some("html" | "head" | "body"))
+    {
         for &child_id in &node.children {
             convert_into(
                 source,
@@ -261,20 +334,17 @@ fn convert_into(
                 depth,
                 text_tags,
                 skip_implied,
+                parent,
                 out,
-                &mut child_lifted,
             );
-        }
-        for (element, id) in child_lifted {
-            if element == parser_id {
-                out.push(id);
-            } else {
-                lifted.push((element, id));
-            }
         }
         return;
     }
-    let mut after = Vec::new();
+    // The tree builder makes an element again for a misnested formatting element, from the same start tag. The one that
+    // comes later in the tree has no source of its own
+    let is_ghost = matches!(node.kind, NodeKind::Element { .. })
+        && (node.is_implicit || !text_tags.started.insert(node.span.start.offset));
+    let ghost_at = is_ghost.then(|| ghost_position(source, dom, out.last().copied(), parent));
     out.push(convert_parser_node(
         source,
         parser_arena,
@@ -283,31 +353,12 @@ fn convert_into(
         depth,
         text_tags,
         skip_implied,
-        &mut after,
-        lifted,
+        ghost_at,
     ));
-    out.extend(after);
 }
 
-/// Whether `ancestor` is an ancestor of `node` in the tree of the parser.
-fn is_ancestor(parser_arena: &ParserArena, ancestor: ParserNodeId, node: ParserNodeId) -> bool {
-    let mut current = parser_arena.get(node).parent;
-    while let Some(id) = current {
-        if id == ancestor {
-            return true;
-        }
-        current = parser_arena.get(id).parent;
-    }
-    false
-}
-
-/// Sets the depth of a node that is moved to another level.
-fn set_depth(dom: &mut DomArena, id: NodeId, depth: u32) {
-    if let Some(DomNode::Text(text)) = dom.get_mut(id) {
-        text.base.depth = depth;
-    }
-}
-
+/// `ghost_at` is the position of an element that has no start tag of its own in the source, which has no `raw` and no
+/// attributes: a rule that reads the attributes of a repeated formatting element would report each of them twice.
 #[allow(clippy::too_many_lines, clippy::too_many_arguments)]
 fn convert_parser_node(
     source: &str,
@@ -317,8 +368,7 @@ fn convert_parser_node(
     depth: u32,
     text_tags: &mut TextTags,
     skip_implied: bool,
-    after: &mut Vec<NodeId>,
-    lifted: &mut Vec<(ParserNodeId, NodeId)>,
+    ghost_at: Option<Position>,
 ) -> NodeId {
     let node = parser_arena.get(parser_id);
 
@@ -349,6 +399,13 @@ fn convert_parser_node(
         } => {
             let dom_id = dom.len();
             let uuid = dom_id.to_string();
+            let mut base = make_base(dom_id, &uuid, source, node, depth);
+            if let Some(position) = ghost_at {
+                base.raw.clear();
+                base.offset = position.offset;
+                base.line = position.line;
+                base.col = position.col;
+            }
 
             let ns_uri = match namespace {
                 Namespace::Html => NamespaceURI::XHTML,
@@ -369,6 +426,7 @@ fn convert_parser_node(
 
             let mlast_attrs = attributes
                 .iter()
+                .filter(|_| ghost_at.is_none())
                 .map(|attr| {
                     let attr_uuid = (dom.len() + 1).to_string(); // placeholder
                     markuplint_core::mlast::MLASTAttr::HTMLAttr(Box::new(markuplint_core::mlast::MLASTHTMLAttr {
@@ -400,11 +458,7 @@ fn convert_parser_node(
                                 valueless_token_span(attr.name_span)
                             },
                         ),
-                        equal: make_token(
-                            source,
-                            attr.equal_span
-                                .unwrap_or(markuplint_html_parser::input::Span::empty(attr.name_span.end)),
-                        ),
+                        equal: make_token(source, attr.equal_span.unwrap_or(Span::empty(attr.name_span.end))),
                         spaces_after_equal: make_token(
                             source,
                             if attr.equal_span.is_some() {
@@ -417,15 +471,14 @@ fn convert_parser_node(
                         // after any whitespace that follows the equal sign.
                         start_quote: make_token(
                             source,
-                            attr.quote_start_span
-                                .unwrap_or(markuplint_html_parser::input::Span::empty(attr.value_span.map_or_else(
-                                    || attr.equal_span.map_or(attr.name_span.end, |e| e.end),
-                                    |v| v.start,
-                                ))),
+                            attr.quote_start_span.unwrap_or(Span::empty(
+                                attr.value_span
+                                    .map_or_else(|| attr.equal_span.map_or(attr.name_span.end, |e| e.end), |v| v.start),
+                            )),
                         ),
                         value: make_token(
                             source,
-                            attr.value_span.unwrap_or(markuplint_html_parser::input::Span::empty(
+                            attr.value_span.unwrap_or(Span::empty(
                                 attr.quote_start_span
                                     .map_or(attr.equal_span.map_or(attr.name_span.end, |e| e.end), |q| q.end),
                             )),
@@ -433,9 +486,7 @@ fn convert_parser_node(
                         end_quote: make_token(
                             source,
                             attr.quote_end_span
-                                .unwrap_or(markuplint_html_parser::input::Span::empty(
-                                    attr.value_span.map_or(attr.name_span.end, |v| v.end),
-                                )),
+                                .unwrap_or(Span::empty(attr.value_span.map_or(attr.name_span.end, |v| v.end))),
                         ),
                         is_dynamic_value: None,
                         is_expression_value: None,
@@ -460,7 +511,7 @@ fn convert_parser_node(
 
             let pushed_id = dom.push(DomNode::Element(ElementData {
                 pretender_context: None,
-                base: make_base(dom_id, &uuid, source, node, depth),
+                base,
                 namespace: ns_uri,
                 element_type,
                 is_fragment: false,
@@ -473,8 +524,14 @@ fn convert_parser_node(
                 is_pass_through_component: false,
                 pair_node_id: None,
                 tag_open_char: "<".to_owned(),
-                tag_close_char: if *self_closing { "/>".to_owned() } else { ">".to_owned() },
-                is_ghost: node.is_implicit,
+                tag_close_char: if *self_closing
+                    || (ghost_at.is_none() && is_self_closing_tag(raw_tag, node.span, attributes))
+                {
+                    "/>".to_owned()
+                } else {
+                    ">".to_owned()
+                },
+                is_ghost: ghost_at.is_some(),
                 close_tag: kept_end_tag_span(node).map(|s| crate::node::CloseTagInfo {
                     raw: slice_span(source, s.start.offset, s.end.offset),
                     offset: s.start.offset,
@@ -495,7 +552,6 @@ fn convert_parser_node(
             // > namespace
             // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
             let mut child_ids: Vec<NodeId> = Vec::new();
-            let mut child_lifted = Vec::new();
             let drops_children = in_html_namespace && crate::helpers::is_raw_text_element_name(tag_name);
             for &child_id in node.children.iter().filter(|_| !drops_children) {
                 convert_into(
@@ -506,27 +562,11 @@ fn convert_parser_node(
                     depth + 1,
                     text_tags,
                     skip_implied,
+                    Some(dom_id),
                     &mut child_ids,
-                    &mut child_lifted,
                 );
             }
-            // A text after the end tag of this element follows it in its parent element; after the end tag of the
-            // root element, which has no parent element, it stays in it (where TS puts it)
-            let has_parent_element = node
-                .parent
-                .is_some_and(|parent| matches!(parser_arena.get(parent).kind, NodeKind::Element { .. }));
-            for (element, id) in child_lifted {
-                if element != parser_id {
-                    lifted.push((element, id));
-                } else if has_parent_element {
-                    set_depth(dom, id, depth);
-                    after.push(id);
-                } else {
-                    set_depth(dom, id, depth + 1);
-                    child_ids.push(id);
-                }
-            }
-
+            sort_by_source(dom, &mut child_ids);
             if let Some(DomNode::Element(data)) = dom.get_mut(dom_id) {
                 data.base.children = child_ids;
             }
@@ -590,11 +630,11 @@ fn make_base(
 
 /// Where the tokens around the equal sign of an attribute that has no equal sign sit, as the TS
 /// parser puts them: empty, at the end of the name.
-fn valueless_token_span(name: markuplint_html_parser::input::Span) -> markuplint_html_parser::input::Span {
-    markuplint_html_parser::input::Span::empty(name.end)
+fn valueless_token_span(name: Span) -> Span {
+    Span::empty(name.end)
 }
 
-fn make_token(source: &str, span: markuplint_html_parser::input::Span) -> markuplint_core::mlast::MLASTToken {
+fn make_token(source: &str, span: Span) -> markuplint_core::mlast::MLASTToken {
     static COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1_000_000);
     let id = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     markuplint_core::mlast::MLASTToken {
@@ -639,16 +679,20 @@ fn restore_foreign_attr_colon(name: &str) -> String {
 /// node is kept whole, tags included; otherwise the end tags are split out of it, each a
 /// node of its own between the texts. The texts here follow that: one kept whole when it
 /// contains a start tag, and otherwise one per part between the end tags the parser
-/// consumed.
+/// consumed. A tag, a comment or a text that is another node of the tree is a boundary in either case, and what no node
+/// has at all becomes a text ([`Self::expose_dropped_source`]).
 struct TextTags {
     /// `(start, end)` byte offsets of every end tag the parser consumed (the end tag
     /// of an element or an orphaned one), sorted.
     end_tags: Vec<(usize, usize)>,
     /// `(start, end)` byte offsets of the text nodes kept whole.
     kept_whole: Vec<(usize, usize)>,
-    /// `(start, end)` byte offsets of the end tags that an element keeps ([`kept_end_tag_span`]), sorted. TS makes
-    /// a node of each, so a text that the tree builder made across one is two texts.
-    element_end_tags: Vec<(usize, usize, ParserNodeId)>,
+    /// `(start, end)` byte offsets of what the other nodes are written with, sorted: the end tags that an element keeps
+    /// ([`kept_end_tag_span`]), and start tags, comments and texts, which the tree builder puts
+    /// somewhere else than the text around them in a table. A text that the tree builder made across one is two texts.
+    others: Vec<(usize, usize)>,
+    /// The offsets of the start tags that an element of the DOM has already.
+    started: HashSet<usize>,
 }
 
 impl TextTags {
@@ -658,43 +702,51 @@ impl TextTags {
             .iter()
             .map(|(_, span)| span)
             .chain(parser_arena.iter().filter_map(|(_, node)| node.end_tag_span.as_ref()))
+            .copied()
+            .chain(nameless_end_tags(parser_arena))
             .map(|span| (span.start.offset, span.end.offset))
             .collect();
         end_tags.sort_unstable();
         end_tags.dedup();
-        let mut element_end_tags: Vec<(usize, usize, ParserNodeId)> = parser_arena
-            .iter()
-            .filter_map(|(id, node)| kept_end_tag_span(node).map(|span| (span.start.offset, span.end.offset, id)))
-            .collect();
-        element_end_tags.sort_unstable();
-        element_end_tags.dedup_by_key(|&mut (start, _, _)| start);
+        let mut others: Vec<(usize, usize)> = Vec::new();
+        for (_, node) in parser_arena.iter() {
+            if let Some(span) = kept_end_tag_span(node) {
+                others.push((span.start.offset, span.end.offset));
+            }
+            if !node.is_implicit && !matches!(node.kind, NodeKind::Document) && !node.span.is_empty() {
+                others.push((node.span.start.offset, node.span.end.offset));
+            }
+        }
+        others.sort_unstable();
+        others.dedup_by_key(|&mut (start, _)| start);
         Self {
             end_tags,
             kept_whole: Vec::new(),
-            element_end_tags,
+            others,
+            started: HashSet::new(),
         }
     }
 
-    /// The parts of the text at `start..end` between the end tags of elements that lie in it (TS splits the text at
-    /// each, as each is a node of its own), the empty ones left out, each with the element whose end tag is the last
-    /// one before it.
-    fn segments(&self, start: usize, end: usize) -> Vec<(usize, usize, Option<ParserNodeId>)> {
+    /// The parts of the text at `start..end` between the other nodes that lie in it, the empty ones left out.
+    fn segments(&self, start: usize, end: usize) -> Vec<(usize, usize)> {
         let mut segments = Vec::new();
         let mut pos = start;
-        let mut closed = None;
-        let first = self.element_end_tags.partition_point(|&(s, _, _)| s < start);
-        for &(s, e, element) in &self.element_end_tags[first..] {
-            if e > end {
+        // Not the text itself
+        let first = self.others.partition_point(|&(s, _)| s <= start);
+        for &(s, e) in &self.others[first..] {
+            if s >= end {
                 break;
             }
+            if e > end || s < pos {
+                continue;
+            }
             if s > pos {
-                segments.push((pos, s, closed));
+                segments.push((pos, s));
             }
             pos = e;
-            closed = Some(element);
         }
         if end > pos {
-            segments.push((pos, end, closed));
+            segments.push((pos, end));
         }
         segments
     }
@@ -735,10 +787,160 @@ impl TextTags {
         pieces
     }
 
+    /// Makes a text of the source that the tree builder dropped: an ignored start tag (a second `<body>`), a tag that
+    /// the end of the file cuts off, characters where none may be. TS does it too (`#exposeRemnantNodes` of
+    /// `@markuplint/parser-utils`), so that a rule can report what the document has and the tree does not. A text next
+    /// to such source takes it in; otherwise the text is in no list of child nodes, as it is no content of an element.
+    /// White space is left out, which no rule reports.
+    fn expose_dropped_source(&mut self, source: &str, dom: &mut DomArena) {
+        let mut tokens = tokens_in_source(source, dom);
+        tokens.sort_by_key(|token| (token.start.offset, token.end));
+        let mut end = Position {
+            offset: 0,
+            line: 1,
+            col: 1,
+        };
+        let mut before: Option<NodeId> = None;
+        for token in tokens {
+            if token.start.offset > end.offset {
+                let next = token.text;
+                for (start, stop) in self.pieces(source, end.offset, token.start.offset) {
+                    if source[start..stop].chars().all(markuplint_core::js::is_js_whitespace) {
+                        continue;
+                    }
+                    let previous = before.filter(|_| start == end.offset);
+                    let following = next.filter(|_| stop == token.start.offset);
+                    let start = position_at(source, end, start);
+                    expose_text(source, dom, start, stop, previous, following);
+                }
+            }
+            if token.end >= end.offset {
+                end = position_at(source, token.start, token.end);
+                before = token.text;
+            }
+        }
+    }
+
     /// Whether the tag at `start..end` lies in a text node kept whole.
     fn is_kept_in_text(&self, start: usize, end: usize) -> bool {
         self.kept_whole.iter().any(|&(s, e)| s <= start && end <= e)
     }
+}
+
+/// What a node of the DOM is written with in the source.
+struct SourceToken {
+    start: Position,
+    end: usize,
+    /// The text that it is, when it is one.
+    text: Option<NodeId>,
+}
+
+/// The tokens of the source that a node of the DOM is made of, and the end of the source as an empty one. The body of a
+/// raw-text element, which has no node, is a part of its start tag here.
+fn tokens_in_source(source: &str, dom: &DomArena) -> Vec<SourceToken> {
+    let mut tokens = Vec::new();
+    for node in &dom.nodes {
+        let Some(base) = node.base() else {
+            continue;
+        };
+        let start = Position {
+            offset: base.offset,
+            line: base.line,
+            col: base.col,
+        };
+        let mut end = base.offset + base.raw.len();
+        if let DomNode::Element(el) = node {
+            if let Some(close) = &el.close_tag {
+                tokens.push(SourceToken {
+                    start: Position {
+                        offset: close.offset,
+                        line: close.line,
+                        col: close.col,
+                    },
+                    end: close.offset + close.raw.len(),
+                    text: None,
+                });
+            }
+            if !el.is_ghost
+                && el.namespace == NamespaceURI::XHTML
+                && crate::helpers::is_raw_text_element_name(&base.node_name)
+            {
+                end = el.close_tag.as_ref().map_or(source.len(), |close| close.offset);
+            }
+        }
+        if end > start.offset {
+            let text = matches!(node, DomNode::Text(_)).then_some(base.id);
+            tokens.push(SourceToken { start, end, text });
+        }
+    }
+    let end = tokens.iter().max_by_key(|token| token.end).map_or(
+        (
+            Position {
+                offset: 0,
+                line: 1,
+                col: 1,
+            },
+            0,
+        ),
+        |last| (last.start, last.end),
+    );
+    tokens.push(SourceToken {
+        start: position_at(source, position_at(source, end.0, end.1), source.len()),
+        end: source.len(),
+        text: None,
+    });
+    tokens
+}
+
+/// Puts the source `start..end` in the text it is next to (the one before it, or else the one after it), or makes a
+/// text of its own.
+fn expose_text(
+    source: &str,
+    dom: &mut DomArena,
+    start: Position,
+    end: usize,
+    previous: Option<NodeId>,
+    following: Option<NodeId>,
+) {
+    if let Some(DomNode::Text(text)) = previous.and_then(|id| dom.get_mut(id)) {
+        source[text.base.offset..end].clone_into(&mut text.base.raw);
+        return;
+    }
+    if let Some(DomNode::Text(text)) = following.and_then(|id| dom.get_mut(id)) {
+        source[start.offset..end + text.base.raw.len()].clone_into(&mut text.base.raw);
+        text.base.offset = start.offset;
+        text.base.line = start.line;
+        text.base.col = start.col;
+        return;
+    }
+    let id = dom.len();
+    dom.push(DomNode::Text(TextData {
+        base: NodeBase {
+            id,
+            uuid: id.to_string(),
+            raw: source[start.offset..end].to_owned(),
+            offset: start.offset,
+            line: start.line,
+            col: start.col,
+            node_name: "#text".to_owned(),
+            parent: None,
+            children: Vec::new(),
+            next_sibling: None,
+            prev_sibling: None,
+            depth: 0,
+        },
+        is_bogus: false,
+    }));
+}
+
+/// Puts sibling nodes in the order of the source, as TS does (`sortNodes`): the tree builder puts what may not be in a
+/// table before the table that it is written in.
+fn sort_by_source(dom: &DomArena, ids: &mut [NodeId]) {
+    ids.sort_by_key(|&id| {
+        dom.get(id)
+            .and_then(DomNode::base)
+            .map(|base| (base.offset, base.offset + base.raw.len()))
+    });
 }
 
 fn resolve_links(dom: &mut DomArena, child_ids: &[NodeId], parent_id: NodeId) {
@@ -749,16 +951,7 @@ fn resolve_links(dom: &mut DomArena, child_ids: &[NodeId], parent_id: NodeId) {
         let grandchild_ids: Vec<NodeId> = dom.get(child_id).map_or_default(|n| n.children().to_vec());
 
         if let Some(node) = dom.get_mut(child_id)
-            && let Some(base) = match node {
-                DomNode::Document(_) => None,
-                DomNode::Element(d) => Some(&mut d.base),
-                DomNode::Text(d) => Some(&mut d.base),
-                DomNode::Comment(d) => Some(&mut d.base),
-                DomNode::Doctype(d) => Some(&mut d.base),
-                DomNode::PSBlock(d) => Some(&mut d.base),
-                DomNode::Invalid(d) => Some(&mut d.base),
-                DomNode::EndTag(d) => Some(&mut d.base),
-            }
+            && let Some(base) = node.base_mut()
         {
             base.parent = Some(parent_id);
             base.prev_sibling = prev;
@@ -794,6 +987,59 @@ mod tests {
             .collect();
         assert_eq!(names, ["body", "p"]);
         assert!(arena.is_fragment());
+    }
+
+    /// Only the tags of the page are left out: an element that an end tag makes, or a `tbody`, is there as in any other
+    /// fragment.
+    #[test]
+    fn an_implied_element_of_the_content_is_there_in_a_source_opening_with_body() {
+        let html = "<body><p>a</br>b</p><table><tr><td></table></body>";
+        let parser_arena = markuplint_html_parser::parse_document(html);
+        let arena = build_from_html_arena(html, &parser_arena, false);
+        let names: Vec<&str> = arena.elements().map(|(_, el)| el.base.node_name.as_str()).collect();
+        assert_eq!(names, ["body", "p", "br", "table", "tbody", "tr", "td"]);
+    }
+
+    /// The browser copies the selected option into `selectedcontent`: the copy is not in the source.
+    #[test]
+    fn the_copy_in_selectedcontent_is_no_node() {
+        let html = concat!(
+            "<select><button><selectedcontent></selectedcontent></button>",
+            r#"<option><img src="a.png" alt="x">A</option></select>"#
+        );
+        let arena = build(html);
+        let images: Vec<&ElementData> = arena
+            .elements()
+            .map(|(_, el)| el)
+            .filter(|el| el.base.node_name == "img")
+            .collect();
+        assert_eq!(images.len(), 1);
+        assert_eq!(images[0].attributes.len(), 2);
+        assert_eq!(images[0].base.offset, html.find("<img").unwrap());
+    }
+
+    #[test]
+    fn what_the_tree_moves_before_a_table_stays_after_its_start_tag() {
+        let arena = build("<table><b>x</b></table>");
+        let names: Vec<&str> = arena
+            .children_of(0)
+            .unwrap()
+            .iter()
+            .filter_map(|&id| arena.get(id).and_then(DomNode::base))
+            .map(|base| base.node_name.as_str())
+            .collect();
+        assert_eq!(names, ["table", "b"]);
+    }
+
+    #[test]
+    fn a_source_that_is_a_fragment_misses_no_doctype() {
+        let codes = |html: &str| -> Vec<String> {
+            let parser_arena = markuplint_html_parser::parse_document(html);
+            let arena = build_from_html_arena(html, &parser_arena, false);
+            arena.parse_errors().iter().map(|error| error.code.clone()).collect()
+        };
+        assert_eq!(codes("<body>a</body>"), [""; 0]);
+        assert_eq!(codes("<html><body>a</body></html>"), ["missing-doctype"]);
     }
 
     #[test]
@@ -1078,5 +1324,81 @@ mod tests {
                 h.value.raw
             );
         }
+    }
+
+    fn element<'a>(dom: &'a DomArena, name: &str) -> &'a ElementData {
+        dom.elements().find(|(_, el)| el.base.node_name == name).unwrap().1
+    }
+
+    /// The names of the child nodes of an element.
+    fn children(dom: &DomArena, name: &str) -> Vec<String> {
+        element(dom, name)
+            .base
+            .children
+            .iter()
+            .filter_map(|&id| dom.get(id).and_then(DomNode::base))
+            .map(|base| base.node_name.clone())
+            .collect()
+    }
+
+    /// The tree builder makes `b` again in the second `p`: the one written keeps the tag, the other is a ghost.
+    #[test]
+    fn a_formatting_element_made_again_has_no_source_of_its_own() {
+        let dom = build("<p><b class=\"x\">a<p>b</b>");
+        let found: Vec<(&str, usize, bool, usize)> = dom
+            .elements()
+            .filter(|(_, el)| el.base.node_name == "b")
+            .map(|(_, el)| (el.base.raw.as_str(), el.base.offset, el.is_ghost, el.attributes.len()))
+            .collect();
+        assert_eq!(found, [("<b class=\"x\">", 3, false, 1), ("", 20, true, 0)]);
+    }
+
+    #[test]
+    fn source_that_the_tree_builder_drops_is_a_text_that_no_element_holds() {
+        let dom = build("<p>a</p><td>b");
+        assert_eq!(texts(&dom), [("a", false), ("<td>b", false)]);
+        let dom = build("<p>a</p><body><p></p>");
+        assert_eq!(texts(&dom), [("a", false), ("<body>", false)]);
+        assert_eq!(dom.texts_in_source_order().len(), 2);
+    }
+
+    #[test]
+    fn a_nameless_end_tag_is_orphaned() {
+        assert_eq!(texts(&build("a</>b")), [("a", false), ("b", false), ("</>", true)]);
+    }
+
+    #[test]
+    fn a_text_moved_out_of_a_table_ends_at_the_next_node() {
+        assert_eq!(texts(&build("<table>x<!--c-->y")), [("x", false), ("y", false)]);
+    }
+
+    #[test]
+    fn child_nodes_are_in_the_order_of_the_source() {
+        assert_eq!(
+            children(&build("<h1><table></table><table><img>"), "h1"),
+            ["table", "table", "img"]
+        );
+    }
+
+    #[test]
+    fn a_text_after_the_end_tag_of_body_stays_in_body() {
+        let dom = build_document("<!doctype html><body>a</body>b");
+        assert_eq!(children(&dom, "body"), ["#text", "#text"]);
+    }
+
+    #[test]
+    fn a_solidus_in_a_value_does_not_close_the_tag() {
+        assert_eq!(element(&build("<svg/>"), "svg").tag_close_char, "/>");
+        assert_eq!(element(&build("<svg id=a/>"), "svg").tag_close_char, ">");
+        assert_eq!(element(&build("<svg id=\"a\"/>"), "svg").tag_close_char, "/>");
+    }
+
+    #[test]
+    fn columns_count_utf16_code_units_and_offsets_bytes() {
+        let dom = build("\u{1f600}<p a a>");
+        let p = element(&dom, "p");
+        assert_eq!((p.base.offset, p.base.col), (4, 3));
+        let error = &dom.parse_errors()[0];
+        assert_eq!((error.start_offset, error.start_col), (10, 9));
     }
 }

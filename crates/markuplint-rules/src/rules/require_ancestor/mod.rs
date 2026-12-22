@@ -13,13 +13,13 @@
 //!   where the markup does not tell. The content of a declarative shadow root is reported.
 
 use markuplint_core::i18n::Primitive as Kw;
-use markuplint_core::mlast::NamespaceURI;
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::node::DomNode;
 use markuplint_selector::matcher;
-use markuplint_types::spec::types::{ElementSpec, MLMLSpec};
+use markuplint_types::spec::lookup::get_spec_by_tag_name;
+use markuplint_types::spec::types::MLMLSpec;
 
-use crate::aria_check::element_local_name;
+use crate::aria_check::{element_local_name, namespace_uri};
 use crate::diagnostic;
 use crate::helpers::{is_rendered_away, is_unresolved_component};
 use crate::rule::{Rule, RuleConfigSet};
@@ -30,20 +30,6 @@ use crate::violation::Violation;
 mod tests;
 
 pub struct RequireAncestor;
-
-/// TS `getSpecByTagName`: the spec named exactly as the element is in its namespace (`area` for
-/// HTML, `svg:area` for SVG). Unlike `get_spec_by_tag_name` it does not fall back to the HTML
-/// name, so an SVG `area` is not the HTML `area` element.
-fn exact_spec<'a>(spec: &'a MLMLSpec, local_name: &str, namespace: &NamespaceURI) -> Option<&'a ElementSpec> {
-    let prefix = match namespace {
-        NamespaceURI::XHTML => "",
-        NamespaceURI::SVG => "svg:",
-        NamespaceURI::MathML => "mml:",
-        NamespaceURI::XLink => "xlink:",
-    };
-    let name = format!("{prefix}{local_name}");
-    spec.specs.iter().find(|s| s.name == name)
-}
 
 /// TS `hasParentNode`: in a fragment document, an element whose parents up to the top of the file
 /// are all rendered away (or blocks of a template language) has no parent node.
@@ -74,7 +60,9 @@ impl Rule for RequireAncestor {
         let tr = config.translator();
         for (node_id, el) in arena.elements() {
             let local_name = element_local_name(el);
-            let Some(content_model) = exact_spec(spec, &local_name, &el.namespace).map(|s| &s.content_model) else {
+            let Some(content_model) =
+                get_spec_by_tag_name(spec, &local_name, Some(namespace_uri(&el.namespace))).map(|s| &s.content_model)
+            else {
                 continue;
             };
             let Some(descendant_of) = content_model.get("descendantOf").and_then(serde_json::Value::as_str) else {

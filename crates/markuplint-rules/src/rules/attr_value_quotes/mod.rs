@@ -55,8 +55,8 @@ impl Rule for AttrValueQuotes {
                     continue;
                 };
 
-                // Boolean attributes have neither value nor quotes, so there is nothing to check.
-                if html_attr.value.raw.is_empty() && html_attr.start_quote.raw.is_empty() {
+                // An attribute without `=` has no value to quote; `a=` has an empty one.
+                if html_attr.equal.raw.is_empty() {
                     continue;
                 }
 

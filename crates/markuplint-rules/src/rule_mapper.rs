@@ -75,20 +75,19 @@ fn entry_rule_value<'a>(
         .or_else(|| config_key.filter(|key| wildcard_disables(rules, key)).map(|_| &FALSE))
 }
 
-/// Whether a node rule has a namespace wildcard that is `false` covering the rule the config sets
-/// as `config_key`, so the rule is mapped though no entry names it.
+/// Whether a node rule says something of the rule itself (see [`own_rule_value`]). `config_key` is as in
+/// [`build_rule_config_set`].
 #[must_use]
-pub fn has_wildcard_for(node_rules: &[NodeRuleEntry], child_node_rules: &[NodeRuleEntry], config_key: &str) -> bool {
+pub fn maps_rule(
+    node_rules: &[NodeRuleEntry],
+    child_node_rules: &[NodeRuleEntry],
+    rule_id: &str,
+    config_key: Option<&str>,
+) -> bool {
     node_rules
         .iter()
         .chain(child_node_rules)
-        .filter(|entry| entry.name.is_none())
-        .any(|entry| {
-            entry
-                .rules
-                .as_ref()
-                .is_some_and(|rules| wildcard_disables(rules, config_key))
-        })
+        .any(|entry| own_rule_value(entry, rule_id, config_key).is_some())
 }
 
 /// Called once per rule in the lint loop. The resulting `RuleConfigSet`
@@ -110,15 +109,8 @@ pub fn build_rule_config_set(
     let mut node_map: HashMap<NodeId, MappingLayer> = HashMap::new();
     let aria_resolver = SpecAriaResolver { spec };
 
-    // Named entries are skipped here; they run independently via lint::run_named_entries.
     for entry in node_rules {
-        if entry.name.is_some() {
-            continue;
-        }
-        let Some(rules) = &entry.rules else {
-            continue;
-        };
-        let Some(rule_value) = entry_rule_value(rules, rule_id, config_key) else {
+        let Some(rule_value) = own_rule_value(entry, rule_id, config_key) else {
             continue;
         };
 
@@ -130,15 +122,8 @@ pub fn build_rule_config_set(
         }
     }
 
-    // Named entries are skipped here; they run independently.
     for entry in child_node_rules {
-        if entry.name.is_some() {
-            continue;
-        }
-        let Some(rules) = &entry.rules else {
-            continue;
-        };
-        let Some(rule_value) = entry_rule_value(rules, rule_id, config_key) else {
+        let Some(rule_value) = own_rule_value(entry, rule_id, config_key) else {
             continue;
         };
 
@@ -165,6 +150,15 @@ pub fn build_rule_config_set(
         global_config.clone(),
         node_map.into_iter().map(|(k, v)| (k, v.config)).collect(),
     )
+}
+
+/// What the entry sets the rule itself to. The rules of a named entry run apart from it (`lint::run_named_entries`), except
+/// that the ones it turns off next to them are off for the rule itself (TS `expandNamedNodeRules`).
+fn own_rule_value<'a>(entry: &'a NodeRuleEntry, rule_id: &str, config_key: Option<&str>) -> Option<&'a Value> {
+    let rules = entry.rules.as_ref()?;
+    let is_false = |value: &Value| matches!(value, Value::Bool(false));
+    entry_rule_value(rules, rule_id, config_key)
+        .filter(|value| entry.name.is_none() || (is_false(value) && !rules.values().all(is_false)))
 }
 
 /// Matching nodes get the nodeRule's config; all other nodes are disabled.
@@ -439,7 +433,6 @@ fn collect_descendants(arena: &DomArena, parent_id: NodeId) -> Vec<NodeId> {
             DomNode::Comment(c) => c.base.id,
             DomNode::Doctype(d) => d.base.id,
             DomNode::PSBlock(p) => p.base.id,
-            DomNode::Invalid(i) => i.base.id,
             DomNode::EndTag(e) => e.base.id,
             DomNode::Document(d) => d.id,
         })

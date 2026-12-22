@@ -1,6 +1,6 @@
 //! Table-related insertion modes per WHATWG §13.2.6.4.9–16.
 
-use crate::input::Position;
+use crate::input::Span;
 use crate::tokenizer::token::Token;
 
 use super::TreeBuilder;
@@ -92,8 +92,7 @@ impl TreeBuilder<'_> {
                         .iter()
                         .any(|a| a.raw_name.eq_ignore_ascii_case("type") && a.raw_value.eq_ignore_ascii_case("hidden"));
                     if is_hidden {
-                        self.insert_html_element(tag_name, attributes, *span);
-                        self.open_elements.pop();
+                        self.insert_void_element(tag_name, attributes, *span);
                     } else {
                         self.foster_parenting = true;
                         self.process_in_body(token);
@@ -115,12 +114,11 @@ impl TreeBuilder<'_> {
                     self.foster_parenting = false;
                 }
             },
-            Token::EndTag { tag_name, span, .. } => match tag_name.as_str() {
+            Token::EndTag { tag_name, .. } => match tag_name.as_str() {
                 "table" => {
                     if !self.has_element_in_table_scope("table") {
                         return;
                     }
-                    self.set_end_tag_span("table", *span);
                     self.pop_until("table");
                     self.reset_insertion_mode();
                 }
@@ -146,48 +144,30 @@ impl TreeBuilder<'_> {
     // §13.2.6.4.10 In table text
     // ========================================================================
     pub(super) fn process_in_table_text(&mut self, token: Token) {
-        if let Token::Character {
-            ch, offset, line, col, ..
-        } = &token
-        {
+        if let Token::Character { ch, span } = &token {
             if *ch == '\0' {
                 // Parse error. Ignore.
             } else {
-                self.pending_table_chars.push((
-                    *ch,
-                    Position {
-                        offset: *offset,
-                        line: *line,
-                        col: *col,
-                    },
-                ));
+                self.pending_table_chars.push((*ch, *span));
             }
         } else {
             // Flush pending table characters.
             let has_non_space = self.pending_table_chars.iter().any(|(ch, _)| !ch.is_ascii_whitespace());
-            let chars: Vec<(char, Position)> = std::mem::take(&mut self.pending_table_chars);
+            let chars: Vec<(char, Span)> = std::mem::take(&mut self.pending_table_chars);
             if has_non_space {
                 // Parse error. Process each through InBody with foster parenting.
                 // Per WHATWG: "process the token using the rules for the
                 // 'in body' insertion mode" with foster parenting enabled.
-                for (ch, pos) in chars {
-                    let char_token = Token::Character {
-                        ch,
-                        offset: pos.offset,
-                        line: pos.line,
-                        col: pos.col,
-                        source_offset: pos.offset,
-                        source_line: pos.line,
-                        source_col: pos.col,
-                    };
+                for (ch, span) in chars {
+                    let char_token = Token::Character { ch, span };
                     self.foster_parenting = true;
                     self.process_in_body(char_token);
                     self.foster_parenting = false;
                 }
             } else {
                 // Whitespace-only: insert normally into the table.
-                for (ch, pos) in chars {
-                    self.insert_character(ch, pos);
+                for (ch, span) in chars {
+                    self.insert_character(ch, span);
                 }
             }
             self.mode = self.original_mode.take().unwrap_or(InsertionMode::InTable);
@@ -205,7 +185,6 @@ impl TreeBuilder<'_> {
                     return;
                 }
                 self.generate_implied_end_tags(None);
-                self.set_end_tag_span("caption", *span);
                 self.pop_until("caption");
                 self.active_formatting.clear_up_to_last_marker();
                 self.mode = InsertionMode::InTable;
@@ -254,8 +233,8 @@ impl TreeBuilder<'_> {
     // ========================================================================
     pub(super) fn process_in_column_group(&mut self, token: Token) {
         match &token {
-            Token::Character { ch, .. } if ch.is_ascii_whitespace() => {
-                self.insert_character(*ch, Self::token_position(&token));
+            Token::Character { ch, span } if ch.is_ascii_whitespace() => {
+                self.insert_character(*ch, *span);
             }
             Token::Comment { data, span } => {
                 self.insert_comment(data, *span);
@@ -270,8 +249,7 @@ impl TreeBuilder<'_> {
                 span,
                 ..
             } if tag_name == "col" => {
-                self.insert_html_element(tag_name, attributes, *span);
-                self.open_elements.pop();
+                self.insert_void_element(tag_name, attributes, *span);
             }
             Token::StartTag { tag_name, .. } if tag_name == "template" => {
                 self.process_in_head(token);
@@ -330,7 +308,6 @@ impl TreeBuilder<'_> {
                     return;
                 }
                 self.clear_stack_to_table_body_context();
-                self.set_end_tag_span(tag_name, *span);
                 self.open_elements.pop();
                 self.mode = InsertionMode::InTable;
             }
@@ -398,7 +375,6 @@ impl TreeBuilder<'_> {
                     return;
                 }
                 self.clear_stack_to_table_row_context();
-                self.set_end_tag_span("tr", *span);
                 self.open_elements.pop();
                 self.mode = InsertionMode::InTableBody;
             }
@@ -433,7 +409,6 @@ impl TreeBuilder<'_> {
                     return;
                 }
                 self.clear_stack_to_table_row_context();
-                self.set_end_tag_span("tr", *span);
                 self.open_elements.pop();
                 self.mode = InsertionMode::InTableBody;
                 self.process_token(token);
@@ -462,7 +437,6 @@ impl TreeBuilder<'_> {
                     return;
                 }
                 self.generate_implied_end_tags(None);
-                self.set_end_tag_span(tag_name, *span);
                 self.pop_until(tag_name);
                 self.active_formatting.clear_up_to_last_marker();
                 self.mode = InsertionMode::InRow;
@@ -503,50 +477,33 @@ impl TreeBuilder<'_> {
     // Helper: clear stack to table context
     // ========================================================================
     pub(super) fn clear_stack_to_table_context(&mut self) {
-        loop {
-            if let Some(id) = self.current_node() {
-                let node = self.arena.get(id);
-                if let Some(name) = node.tag_name()
-                    && matches!(name, "table" | "template" | "html")
-                {
-                    return;
-                }
-                self.open_elements.pop();
-            } else {
-                return;
-            }
-        }
+        self.clear_stack_to(&["table"]);
     }
 
     pub(super) fn clear_stack_to_table_body_context(&mut self) {
-        loop {
-            if let Some(id) = self.current_node() {
-                let node = self.arena.get(id);
-                if let Some(name) = node.tag_name()
-                    && matches!(name, "tbody" | "tfoot" | "thead" | "template" | "html")
-                {
-                    return;
-                }
-                self.open_elements.pop();
-            } else {
-                return;
-            }
-        }
+        self.clear_stack_to(&["tbody", "tfoot", "thead"]);
     }
 
     pub(super) fn clear_stack_to_table_row_context(&mut self) {
-        loop {
-            if let Some(id) = self.current_node() {
-                let node = self.arena.get(id);
-                if let Some(name) = node.tag_name()
-                    && matches!(name, "tr" | "template" | "html")
-                {
-                    return;
-                }
-                self.open_elements.pop();
-            } else {
-                return;
-            }
+        self.clear_stack_to(&["tr"]);
+    }
+
+    /// > […] the UA must, while the current node is not a table, template, or html element, pop elements from the stack
+    /// > of open elements.
+    ///
+    /// The root of a fragment, the `html` element of the Standard, is the document node here: it stays in the stack,
+    /// as foster parenting puts what has no table there.
+    ///
+    /// @see <https://html.spec.whatwg.org/multipage/parsing.html#clear-the-stack-back-to-a-table-context>
+    fn clear_stack_to(&mut self, names: &[&str]) {
+        while self.open_elements.len() > 1
+            && let Some(id) = self.current_node()
+            && !names
+                .iter()
+                .chain(&["template", "html"])
+                .any(|name| self.arena.get(id).is_html_element(name))
+        {
+            self.open_elements.pop();
         }
     }
 

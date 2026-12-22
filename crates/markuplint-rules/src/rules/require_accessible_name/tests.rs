@@ -10,6 +10,7 @@
 //!   require-accessible-name-079..093 — v6_require_accessible_name_003..017
 //!   (Rust-only) v6_require_accessible_name_018 — an element with a dynamic attribute is skipped (TS `accnameMayBeMutable`)
 //!   (Rust-only) v6_require_accessible_name_019 — a reference may be to an element whose id is not known until it is rendered
+//!   v6_require_accessible_name_020  — Rust-only: an empty `title` gives an `svg` no name
 
 use super::*;
 use crate::aria::may_be_focusable::tests::make_arena;
@@ -557,4 +558,28 @@ fn v6_require_accessible_name_019() {
     assert_eq!(lint(html, Some("h")).len(), 1);
     let html = r#"<div><template><h2 id="h">Q</h2><button aria-labelledby="t"></button></template></div>"#;
     assert_eq!(lint(html, Some("h")), []);
+}
+
+#[test]
+fn v6_require_accessible_name_020() {
+    for html in [
+        "<svg role=\"img\"><title></title></svg>",
+        "<svg role=\"img\"><title> </title></svg>",
+    ] {
+        assert_eq!(
+            crate::test_util::lint_brief(
+                "require-accessible-name",
+                html,
+                serde_json::json!({ "rules": { "require-accessible-name": true } }),
+            ),
+            [crate::test_util::brief(
+                crate::violation::Severity::Error,
+                1,
+                1,
+                "Require accessible name",
+                "<svg role=\"img\">"
+            )],
+            "{html}"
+        );
+    }
 }

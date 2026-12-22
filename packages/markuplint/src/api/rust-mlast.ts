@@ -199,6 +199,14 @@ export function mlastForRust(ast: MLASTDocument, { spec, parser, renderings }: M
 		return result;
 	};
 
+	// The other side is a Rust string, which holds no lone surrogate. U+FFFD has the length of one, so the offsets stay.
+	const isWellFormed = ast.raw.isWellFormed();
+
+	// A list of child nodes may still hold what a node was before the parser replaced it in `nodeList`, which is what a
+	// document is made of (`MLNode#pureChildren` looks a child up by its `uuid`). Such a leftover has the references that
+	// `Parser#parse` removes from the nodes of `nodeList`.
+	const nodes = new Map<string, unknown>(ast.nodeList.map(node => [node.uuid, node]));
+
 	return JSON.stringify(
 		{
 			...ast,
@@ -211,7 +219,18 @@ export function mlastForRust(ast: MLASTDocument, { spec, parser, renderings }: M
 			slotElement: parser.slotElement,
 			templateContent: parser.templateContent,
 		},
-		(_key, value: unknown) => {
+		(key, value: unknown) => {
+			if (key === 'parentNode' || key === 'pairNode') {
+				return;
+			}
+			if (key === 'childNodes' && Array.isArray(value)) {
+				return (value as MLASTElement['childNodes'])
+					.filter(child => child.type !== 'endtag' && child.type !== 'invalid')
+					.map(child => nodes.get(child.uuid) ?? child);
+			}
+			if (!isWellFormed && typeof value === 'string') {
+				return value.toWellFormed();
+			}
 			if (isHTMLAttr(value)) {
 				return resolveAttr(value);
 			}

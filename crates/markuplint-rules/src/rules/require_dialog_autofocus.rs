@@ -42,9 +42,6 @@ impl Rule for RequireDialogAutofocus {
             if rule_config.disabled {
                 continue;
             }
-            if el.is_ghost {
-                continue;
-            }
 
             if el.base.node_name != "button" {
                 continue;

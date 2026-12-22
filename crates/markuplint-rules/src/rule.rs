@@ -14,6 +14,12 @@ pub trait Rule: Send + Sync {
         crate::violation::Severity::Error
     }
 
+    /// The parse error codes that this rule reports by itself (TS `meta.mirrorsParseErrorCodes`). The `parse-error`
+    /// channel ([`crate::parse_error_channel`]) leaves them to the rule when the configuration mentions it.
+    fn mirrored_parse_error_codes(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     /// `config` may include per-node overrides from `nodeRules`/`childNodeRules`.
     fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation>;
 }

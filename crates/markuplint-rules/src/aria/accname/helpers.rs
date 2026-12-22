@@ -304,6 +304,11 @@ pub fn text_content(arena: &DomArena, node_id: NodeId, resolver: &dyn AccnameRes
     text_content_of(arena, node_id, &|id| child_nodes(arena, id, resolver))
 }
 
+/// TS `textContent`: the text of the children written in the source, not of what a component renders.
+pub fn text_content_as_written(arena: &DomArena, node_id: NodeId) -> String {
+    text_content_of(arena, node_id, &|id| arena.children_of(id).unwrap_or_default().to_vec())
+}
+
 fn text_content_of(arena: &DomArena, node_id: NodeId, children: &dyn Fn(NodeId) -> Vec<NodeId>) -> String {
     let mut parts = Vec::new();
     for child_id in children(node_id) {

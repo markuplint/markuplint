@@ -37,7 +37,7 @@ impl Rule for NoRedundantAccessibleName {
 
         for (node_id, el) in arena.elements() {
             let rule_config = config.get(node_id);
-            if rule_config.disabled || el.is_ghost {
+            if rule_config.disabled {
                 continue;
             }
 

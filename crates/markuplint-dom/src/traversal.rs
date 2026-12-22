@@ -1,7 +1,7 @@
 use markuplint_core::mlast::MLASTBlockBehaviorType;
 
 use crate::arena::{DomArena, NodeId};
-use crate::node::{DomNode, ElementData};
+use crate::node::{DomNode, ElementData, TextData};
 use crate::tree::is_rendered_away;
 
 impl DomArena {
@@ -15,12 +15,28 @@ impl DomArena {
         self.get(id).map(DomNode::children)
     }
 
+    /// Every text of the document in the order of the source (TS `document.walkOn('Text')`), the ones that no element has
+    /// for a child included: an orphaned end tag, and the source that the tree builder dropped (a second `<body>`).
+    #[must_use]
+    pub fn texts_in_source_order(&self) -> Vec<&TextData> {
+        let mut texts: Vec<&TextData> = self
+            .nodes
+            .iter()
+            .filter_map(|node| match node {
+                DomNode::Text(text) => Some(text),
+                _ => None,
+            })
+            .collect();
+        texts.sort_by_key(|text| text.base.offset);
+        texts
+    }
+
     /// The source text between the end of an element's start tag and the start of its
     /// close tag, as TS slices it: `document.raw.slice(el.endOffset, el.closeTag.startOffset)`.
     ///
     /// The raw-text content of `<script>` and `<style>` is read this way, because the
     /// TS rules do. `None` when `id` is not an element, has no close tag, or the arena
-    /// has no [`Self::source`] (it was not built by the HTML parser path).
+    /// has no [`Self::source`] (it was not built from a document).
     #[must_use]
     pub fn element_inner_source(&self, id: NodeId) -> Option<&str> {
         let el = self.get(id)?.as_element()?;

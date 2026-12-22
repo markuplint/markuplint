@@ -183,9 +183,9 @@ impl ElementContext<'_> {
 /// Runs `check` on every element `gate` admits.
 ///
 /// `parse_options` runs once per element, since `nodeRules` can give an element options of its
-/// own. An element the rule is disabled for (globally, by `nodeRules`, or because it is a ghost
-/// element) is skipped, as in [`crate::attr_check::walk_attrs`]. `check` pushes onto the output
-/// because one element can produce several violations.
+/// own. An element the rule is disabled for (globally or by `nodeRules`) is skipped, as in
+/// [`crate::attr_check::walk_attrs`]. `check` pushes onto the output because one element can
+/// produce several violations.
 pub(crate) fn walk_elements<O>(
     rule_id: &str,
     arena: &DomArena,
@@ -199,7 +199,7 @@ pub(crate) fn walk_elements<O>(
 
     for (node_id, el) in arena.elements() {
         let rule_config = config.get(node_id);
-        if rule_config.disabled || rule_config.value == Value::Bool(false) || el.is_ghost {
+        if rule_config.disabled || rule_config.value == Value::Bool(false) {
             continue;
         }
 
@@ -363,7 +363,7 @@ fn locate_in_value(attr: &MLASTHTMLAttr, offset: usize) -> (u32, u32) {
                 line += 1;
                 col = 1;
             }
-            _ => col += 1,
+            _ => col += markuplint_core::utf16::units(ch),
         }
     }
     (line, col)
@@ -379,10 +379,6 @@ fn locate_in_value(attr: &MLASTHTMLAttr, offset: usize) -> (u32, u32) {
 /// > To split a string on ASCII whitespace, ...
 ///
 /// @see <https://infra.spec.whatwg.org/#split-on-ascii-whitespace>
-///
-/// Columns count characters (code points), as every other column of the DOM does: the parser
-/// advances one column per character. TS counts UTF-16 code units, so after a character outside
-/// the BMP a column differs by one, for these tokens as for any other position.
 pub(crate) fn role_tokens(attr: &MLASTHTMLAttr) -> Vec<RoleToken> {
     if attr.is_dynamic_value == Some(true) {
         return vec![];
@@ -426,10 +422,7 @@ pub(crate) fn is_ascii_whitespace(ch: char) -> bool {
     matches!(ch, '\t' | '\n' | '\u{0C}' | '\r' | ' ')
 }
 
-/// JS `\s`: Unicode `White_Space` except U+0085, plus U+FEFF.
-pub(crate) fn is_js_whitespace(ch: char) -> bool {
-    ch == '\u{FEFF}' || (ch.is_whitespace() && ch != '\u{85}')
-}
+pub(crate) use markuplint_core::js::is_js_whitespace;
 
 // ============================================================
 // Element ARIA (getARIA)

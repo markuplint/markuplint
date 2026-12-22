@@ -5,12 +5,14 @@ use crate::tree::node::NodeId;
 #[derive(Debug, Default)]
 pub struct OpenElementsStack {
     elements: Vec<NodeId>,
+    /// The elements that left the stack since [`Self::take_removed`].
+    removed: Vec<NodeId>,
 }
 
 impl OpenElementsStack {
     #[must_use]
     pub fn new() -> Self {
-        Self { elements: Vec::new() }
+        Self::default()
     }
 
     pub fn push(&mut self, id: NodeId) {
@@ -18,7 +20,15 @@ impl OpenElementsStack {
     }
 
     pub fn pop(&mut self) -> Option<NodeId> {
-        self.elements.pop()
+        let id = self.elements.pop();
+        self.removed.extend(id);
+        id
+    }
+
+    /// The elements that were popped or removed since the last call, in that order. An element that another one takes
+    /// the place of ([`Self::replace`], [`Self::replace_id`]) is not one of them.
+    pub fn take_removed(&mut self) -> Vec<NodeId> {
+        std::mem::take(&mut self.removed)
     }
 
     #[must_use]
@@ -42,7 +52,10 @@ impl OpenElementsStack {
     }
 
     pub fn remove(&mut self, id: NodeId) {
-        self.elements.retain(|&x| x != id);
+        if let Some(index) = self.position(id) {
+            self.elements.remove(index);
+            self.removed.push(id);
+        }
     }
 
     /// Top is most recent.

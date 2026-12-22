@@ -2,7 +2,7 @@
 
 use markuplint_core::mlast::{EndTagType, NamespaceURI};
 use markuplint_dom::arena::DomArena;
-use markuplint_types::spec::lookup::is_void_element;
+use markuplint_types::spec::lookup::is_void_element_name;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::create_message::Kw;
@@ -24,7 +24,7 @@ impl Rule for RequireEndTag {
         crate::violation::Severity::Warning
     }
 
-    fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
+    fn verify(&self, arena: &DomArena, _spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let tr = config.translator();
         let mut violations = Vec::new();
         let end_tag = arena.settings().end_tag;
@@ -44,7 +44,7 @@ impl Rule for RequireEndTag {
                 continue;
             }
 
-            if is_void_element(spec, &el.base.node_name) {
+            if is_void_element_name(&el.base.node_name) {
                 continue;
             }
 

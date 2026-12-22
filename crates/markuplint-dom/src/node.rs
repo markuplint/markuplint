@@ -11,7 +11,6 @@ pub enum DomNode {
     Comment(CommentData),
     Doctype(DoctypeData),
     PSBlock(PSBlockData),
-    Invalid(InvalidData),
     EndTag(EndTagData),
 }
 
@@ -26,8 +25,19 @@ impl DomNode {
             Self::Comment(d) => Some(&d.base),
             Self::Doctype(d) => Some(&d.base),
             Self::PSBlock(d) => Some(&d.base),
-            Self::Invalid(d) => Some(&d.base),
             Self::EndTag(d) => Some(&d.base),
+        }
+    }
+
+    pub(crate) fn base_mut(&mut self) -> Option<&mut NodeBase> {
+        match self {
+            Self::Document(_) => None,
+            Self::Element(d) => Some(&mut d.base),
+            Self::Text(d) => Some(&mut d.base),
+            Self::Comment(d) => Some(&mut d.base),
+            Self::Doctype(d) => Some(&mut d.base),
+            Self::PSBlock(d) => Some(&mut d.base),
+            Self::EndTag(d) => Some(&mut d.base),
         }
     }
 
@@ -48,7 +58,6 @@ impl DomNode {
             Self::Comment(d) => d.base.id,
             Self::Doctype(d) => d.base.id,
             Self::PSBlock(d) => d.base.id,
-            Self::Invalid(d) => d.base.id,
             Self::EndTag(d) => d.base.id,
         }
     }
@@ -62,7 +71,6 @@ impl DomNode {
             Self::Comment(d) => d.base.parent,
             Self::Doctype(d) => d.base.parent,
             Self::PSBlock(d) => d.base.parent,
-            Self::Invalid(d) => d.base.parent,
             Self::EndTag(d) => d.base.parent,
         }
     }
@@ -72,7 +80,7 @@ impl DomNode {
         match self {
             Self::Document(d) => &d.children,
             Self::Element(d) => &d.base.children,
-            Self::Text(_) | Self::Comment(_) | Self::Doctype(_) | Self::Invalid(_) | Self::EndTag(_) => &[],
+            Self::Text(_) | Self::Comment(_) | Self::Doctype(_) | Self::EndTag(_) => &[],
             Self::PSBlock(d) => &d.base.children,
         }
     }
@@ -85,14 +93,13 @@ impl DomNode {
         }
     }
 
-    /// Mirrors TS `pureChildren()` filtering: `EndTag`, `Invalid` (always bogus),
+    /// Mirrors TS `pureChildren()` filtering: `EndTag`
     /// and nodes with `is_bogus = true` (`Text`, `Comment`, `PSBlock`) are excluded
     /// from pure child iteration.
     #[must_use]
     pub fn is_bogus(&self) -> bool {
         match self {
             Self::EndTag(_) => true,
-            Self::Invalid(d) => d.is_bogus,
             Self::Text(d) => d.is_bogus,
             Self::Comment(d) => d.is_bogus,
             Self::PSBlock(d) => d.is_bogus,
@@ -150,6 +157,10 @@ pub struct ElementData {
     pub pair_node_id: Option<NodeId>,
     pub tag_open_char: String,
     pub tag_close_char: String,
+    /// Whether no start tag in the source is this element's own: its tag is omitted, or the tree builder made a
+    /// misnested formatting element again, which has no `raw` and no attributes. It is an element of the document all
+    /// the same, so a rule does not skip it (`require-attr` on `html` asks the one whose tag is omitted too), except
+    /// for a rule about how a tag is written.
     pub is_ghost: bool,
     pub close_tag: Option<CloseTagInfo>,
     /// Set by the pretending pass; see [`crate::pretender`].
@@ -202,11 +213,4 @@ pub struct PSBlockData {
 #[derive(Debug, Clone)]
 pub struct EndTagData {
     pub base: NodeBase,
-}
-
-#[derive(Debug, Clone)]
-pub struct InvalidData {
-    pub base: NodeBase,
-    pub kind: Option<String>,
-    pub is_bogus: bool,
 }

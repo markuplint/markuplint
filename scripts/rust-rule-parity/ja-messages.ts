@@ -20,7 +20,8 @@
  * the specs of the rules that contain the text. The report has, per rule, the number of differing
  * tests and one example pair. Calls where the two engines return a different number of violations
  * are listed apart (an English parity gap, not a translation gap), and so are calls the Rust engine
- * could not lint. The exit code is 1 while any rule differs, so a converted rule can be checked
+ * could not lint. When both throw, the text of the errors is compared, without the class name that the
+ * addon puts before it. The exit code is 1 while any rule differs, so a converted rule can be checked
  * by running with `--rule`.
  *
  * `ja-setup.ts` does the comparing; `vitest.rust-rule-ja-parity.config.ts` is its configuration.

@@ -3,7 +3,7 @@
 pub mod node;
 
 use crate::input::{Position, Span};
-use crate::tokenizer::TokenizerError;
+use crate::parse_error::ParseError;
 use node::{Attribute, Namespace, NodeId, NodeKind, TreeNode};
 
 #[derive(Debug)]
@@ -11,8 +11,8 @@ pub struct Arena {
     nodes: Vec<TreeNode>,
     /// End tags with no matching start tag in the open elements stack.
     pub orphaned_end_tags: Vec<(String, Span)>,
-    /// Non-fatal parse errors the tokenizer recorded, in source order; rules read them.
-    pub tokenizer_errors: Vec<TokenizerError>,
+    /// The parse errors, in the order in which they were found.
+    pub parse_errors: Vec<ParseError>,
 }
 
 impl Arena {
@@ -30,11 +30,12 @@ impl Arena {
             }),
             end_tag_span: None,
             is_implicit: false,
+            is_clone: false,
         };
         Self {
             nodes: vec![doc],
             orphaned_end_tags: Vec::new(),
-            tokenizer_errors: Vec::new(),
+            parse_errors: Vec::new(),
         }
     }
 
@@ -86,6 +87,7 @@ impl Arena {
             span,
             end_tag_span: None,
             is_implicit,
+            is_clone: false,
         });
         id
     }
@@ -99,6 +101,7 @@ impl Arena {
             span,
             end_tag_span: None,
             is_implicit: false,
+            is_clone: false,
         });
         id
     }
@@ -112,6 +115,7 @@ impl Arena {
             span,
             end_tag_span: None,
             is_implicit: false,
+            is_clone: false,
         });
         id
     }
@@ -129,6 +133,7 @@ impl Arena {
             span,
             end_tag_span: None,
             is_implicit: false,
+            is_clone: false,
         });
         id
     }
@@ -192,6 +197,7 @@ impl Arena {
             span,
             end_tag_span,
             is_implicit,
+            is_clone: true,
         });
 
         for child_id in children {

@@ -228,32 +228,14 @@ impl TreeBuilder<'_> {
     #[allow(clippy::too_many_lines)]
     pub(super) fn process_foreign_content(&mut self, token: Token) {
         match &token {
-            Token::Character {
-                ch,
-                offset,
-                line,
-                col,
-                source_offset,
-                source_line,
-                source_col,
-            } => {
-                let pos = crate::input::Position {
-                    offset: *offset,
-                    line: *line,
-                    col: *col,
-                };
-                let source_pos = crate::input::Position {
-                    offset: *source_offset,
-                    line: *source_line,
-                    col: *source_col,
-                };
+            Token::Character { ch, span } => {
                 if *ch == '\0' {
-                    self.insert_character_with_source('\u{FFFD}', pos, source_pos);
+                    self.insert_character('\u{FFFD}', *span);
                 } else {
                     if !ch.is_ascii_whitespace() {
                         self.frameset_ok = false;
                     }
-                    self.insert_character_with_source(*ch, pos, source_pos);
+                    self.insert_character(*ch, *span);
                 }
             }
             Token::Comment { data, span } => {
@@ -330,26 +312,18 @@ impl TreeBuilder<'_> {
                     *self_closing,
                 );
 
+                self.self_closing_is_acknowledged = true;
                 if *self_closing {
                     self.open_elements.pop();
                 }
             }
-            Token::EndTag { tag_name, span, .. } => {
-                // WHATWG §13.2.6.5 specifies end-tag breakout only for
-                // </br> and </p>. However, html5lib-tests expects ALL
-                // breakout-list end tags (</div>, </span>, etc.) to also
-                // trigger a pop-to-HTML before reprocessing. The spec text
-                // only mentions "br" and "p", but browser implementations
-                // (and thus the conformance tests) apply the breakout to
-                // the full list. We follow the test suite here.
-                //
-                // Spec: https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
-                // html5lib-tests: tree-construction/tests26.dat, pending-spec-changes.dat
-                if BREAKOUT_ELEMENTS.contains(&tag_name.as_str()) {
-                    // The end tags that break out into a `template` that patches into SVG or MathML are ignored:
-                    // `</p>` and `</br>` by the Standard (the same "ignore the token" as a start tag), and the
-                    // others, which the Standard reads by the stack walk below, reach the `template` and are
-                    // ignored by "in body", as the `template` is special
+            Token::EndTag { tag_name, .. } => {
+                // > An end tag whose tag name is "br", "p"
+                // > […] While the current node is not a MathML text integration point, an HTML integration point, or an
+                // > element in the HTML namespace, pop elements from the stack of open elements.
+                if matches!(tag_name.as_str(), "br" | "p") {
+                    // In a `template` that patches into SVG or MathML they break out of nothing: the Standard ignores
+                    // the token, as it does a start tag there
                     if self.exits_into_foreign_content_template() {
                         return;
                     }
@@ -380,53 +354,38 @@ impl TreeBuilder<'_> {
                     return;
                 }
 
-                self.set_end_tag_span(tag_name, *span);
-
-                // WHATWG §13.2.6.5: End tag in foreign content.
-                // Walk the stack from top looking for a match.
-                // In fragment mode, never pop the bottom element (context root).
-                let mut found = false;
-                let stack_len = self.open_elements.len();
-                let bottom = usize::from(self.is_fragment);
-                for i in (bottom..stack_len).rev() {
+                // > Loop: If node is the topmost element in the stack of open elements, then return. (fragment case)
+                // > If node's tag name, converted to ASCII lowercase, is the same as the tag name of the token, pop
+                // > elements from the stack of open elements until node has been popped from the stack, and then return.
+                // > Set node to the previous entry in the stack of open elements.
+                // > If node is not an element in the HTML namespace, return to the step labeled loop.
+                // > Otherwise, process the token according to the rules given in the section corresponding to the
+                // > current insertion mode in HTML content.
+                for i in (1..self.open_elements.len()).rev() {
                     let Some(node_id) = self.open_elements.get(i) else {
                         continue;
                     };
                     let node = self.arena.get(node_id);
-
-                    // If this node's tag matches (case-insensitive), pop
-                    // down to and including it.
-                    if node.tag_name().is_some_and(|n| n.eq_ignore_ascii_case(tag_name)) {
-                        // Pop elements from top to this node.
+                    // The element of the HTML namespace first: its name closes it only by the rules of HTML content,
+                    // which look at the scope (`<div><svg><foreignObject><math></div>`). A `template` that patches
+                    // into SVG or MathML is the current node and one of them.
+                    //
+                    // Not through the dispatcher: the current node is still a foreign element, so the token would come
+                    // back here
+                    if node.namespace() == Some(Namespace::Html) {
+                        self.process_in_current_mode(token);
+                        return;
+                    }
+                    if node.tag_name().is_some_and(|name| name.eq_ignore_ascii_case(tag_name)) {
                         while self.open_elements.len() > i {
                             self.open_elements.pop();
-                        }
-                        found = true;
-                        break;
-                    }
-
-                    // If we hit an HTML-namespace element, stop searching
-                    // and reprocess the end tag in InBody.
-                    if node.namespace() == Some(Namespace::Html) {
-                        // > If node is not an element in the HTML namespace, return to the step labeled loop.
-                        // > Otherwise, process the token according to the rules given in the section
-                        // > corresponding to the current insertion mode in HTML content.
-                        //
-                        // A `template` that patches into SVG or MathML is the current node or above it while its
-                        // content is read as foreign content: through the dispatcher its `</template>` would come
-                        // back here
-                        if self.is_foreign_content_template(node_id) {
-                            self.process_in_current_mode(token);
-                        } else {
-                            self.process_token(token);
                         }
                         return;
                     }
                 }
-
-                if !found {
-                    // No match found. Reprocess in current mode.
-                    self.process_token(token);
+                // Of the end tags that close nothing here, parse5 gives the error of this one a code
+                if tag_name == "template" {
+                    self.error("end-tag-without-matching-open-element", &token);
                 }
             }
             _ => {}

@@ -16,6 +16,7 @@
 //!   v6_no_unescaped_char_003  — Rust-only: escaped `<` is not reported
 //!   v6_no_unescaped_char_004  — Rust-only: strict mode masks entity-shaped sequences, known or not
 //!   v6_no_unescaped_char_005  — Rust-only: the hand-written masking is the regular expression TS has
+//!   v6_no_unescaped_char_006  — Rust-only: the column after an emoji counts UTF-16 code units
 
 use crate::lint::{LintConfig, lint};
 use crate::violation::{Severity, Violation};
@@ -212,4 +213,12 @@ fn v6_no_unescaped_char_005() {
         let expected = re.replace_all(s, |caps: &regex::Captures| "*".repeat(caps[0].len()));
         assert_eq!(super::mask_entities(s), expected, "{s:?}");
     });
+}
+
+/// TS counts the characters of the text here (`getLocationFromChars`), so it is one column short after an emoji.
+#[test]
+fn v6_no_unescaped_char_006() {
+    let violations = run("<p>\u{1f600} < b</p>");
+    assert_eq!(violations.len(), 1);
+    assert_eq!((violations[0].line, violations[0].col), (1, 7));
 }

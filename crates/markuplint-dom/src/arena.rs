@@ -14,13 +14,9 @@ pub type NodeId = usize;
 pub struct DomArena {
     pub(crate) nodes: Vec<DomNode>,
     pub(crate) uuid_to_id: HashMap<String, NodeId>,
-    /// Populated only when built from the HTML parser path (Path B), so rules can
-    /// read source text at specific offsets (e.g. `no-unescaped-char` checking
-    /// unresolved entity text); the MLAST path leaves it `None`.
+    /// The source of the document. Every offset in the arena is a byte offset into it.
     pub(crate) source: Option<String>,
-    /// Non-fatal parse errors (TS `document.parseErrors`), in source order. Populated
-    /// only on the HTML parser path (Path B), which records the character-reference
-    /// errors; the MLAST path leaves it empty.
+    /// Non-fatal parse errors (TS `document.parseErrors`), in the order the parser reported them.
     pub(crate) parse_errors: Vec<MLASTParseError>,
     /// What the parser says about its markup (TS `Document.endTag` and the like). Only the MLAST
     /// path (Path A) can carry anything but the HTML defaults, as only there is the parser not

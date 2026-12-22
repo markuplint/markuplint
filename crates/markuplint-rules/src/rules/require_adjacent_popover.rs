@@ -42,10 +42,6 @@ impl Rule for RequireAdjacentPopover {
         dfs_collect(arena, 0, &mut document_order);
 
         for (node_id, el) in arena.elements() {
-            if el.is_ghost {
-                continue;
-            }
-
             let Some(target_attr) = trigger_target_attr(el) else {
                 continue;
             };

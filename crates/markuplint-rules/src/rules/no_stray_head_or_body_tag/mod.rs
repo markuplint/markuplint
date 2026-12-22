@@ -79,10 +79,8 @@ impl Rule for NoStrayHeadOrBodyTag {
                 )),
             ),
         ];
-        for node_id in 0..arena.len() {
-            let Some(DomNode::Text(text)) = arena.get(node_id) else {
-                continue;
-            };
+        for text in arena.texts_in_source_order() {
+            let node_id = text.base.id;
             let in_raw_text = arena
                 .parent(node_id)
                 .and_then(DomNode::as_element)

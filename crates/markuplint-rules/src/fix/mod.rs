@@ -10,6 +10,7 @@
 //! ways at the first multi-byte character.
 
 use markuplint_core::mlast::{MLASTHTMLAttr, MLASTToken};
+use markuplint_core::utf16::Utf16Index;
 use serde::Serialize;
 
 #[cfg(test)]
@@ -110,42 +111,4 @@ fn token_range(tokens: &[&MLASTToken]) -> Option<(usize, usize)> {
     let first = tokens.iter().find(|token| !token.raw.is_empty())?;
     let last = tokens.iter().rfind(|token| !token.raw.is_empty())?;
     Some((first.offset, last.offset + last.raw.len()))
-}
-
-/// Maps a byte offset of a source to the UTF-16 code unit offset of the same position.
-pub enum Utf16Index {
-    /// Every byte is one code unit, so offsets are unchanged.
-    Ascii,
-    /// `table[byte]` is the code unit offset, for every byte of the source and its end.
-    Table(Vec<usize>),
-}
-
-impl Utf16Index {
-    #[must_use]
-    pub fn new(source: &str) -> Self {
-        if source.is_ascii() {
-            return Self::Ascii;
-        }
-        let mut table = Vec::with_capacity(source.len() + 1);
-        let mut units = 0;
-        for ch in source.chars() {
-            // A byte inside a character has no position of its own; it takes the
-            // start of the character so a stray offset never lands past it.
-            for _ in 0..ch.len_utf8() {
-                table.push(units);
-            }
-            units += ch.len_utf16();
-        }
-        table.push(units);
-        Self::Table(table)
-    }
-
-    /// An offset past the end of the source stays at the end.
-    #[must_use]
-    pub fn get(&self, byte: usize) -> usize {
-        match self {
-            Self::Ascii => byte,
-            Self::Table(table) => table.get(byte).copied().unwrap_or_else(|| table[table.len() - 1]),
-        }
-    }
 }

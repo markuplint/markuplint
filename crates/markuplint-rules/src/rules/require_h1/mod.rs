@@ -86,10 +86,11 @@ fn first_raw_char(arena: &DomArena) -> String {
         .and_then(DomNode::base);
     match first {
         Some(base)
-            if !doc
-                .raw
-                .get(..base.offset)
-                .is_some_and(|before| before.trim().is_empty()) =>
+            if base.offset == 0
+                || !doc
+                    .raw
+                    .get(..base.offset)
+                    .is_some_and(|before| before.chars().all(crate::js::is_js_whitespace)) =>
         {
             base.raw.chars().next().map_or_default(String::from)
         }

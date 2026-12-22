@@ -5,7 +5,7 @@ use markuplint_dom::arena::DomArena;
 use markuplint_dom::node::DomNode;
 use markuplint_types::spec::types::MLMLSpec;
 
-use crate::rule::{Rule, RuleConfigSet};
+use crate::rule::{Rule, RuleConfig, RuleConfigSet};
 use crate::violation::Violation;
 
 pub struct NoPseudoList;
@@ -40,6 +40,48 @@ const DEFAULT_BULLETS: &[&str] = &[
 /// Matches the TS `defaultOptions.spaceNeededBullets`.
 const SPACE_NEEDED_BULLETS: &[&str] = &["-", "*", "+"];
 
+/// The configuration of a text.
+#[allow(clippy::struct_excessive_bools)]
+struct Settings<'a> {
+    bullets: Vec<&'a str>,
+    space_needed: Vec<&'a str>,
+    no_prev: bool,
+    prev_element: bool,
+    prev_comment: bool,
+    prev_code_block: bool,
+}
+
+impl<'a> Settings<'a> {
+    fn new(config: &'a RuleConfig) -> Self {
+        let strings = |value: Option<&'a serde_json::Value>| -> Vec<&'a str> {
+            value
+                .and_then(serde_json::Value::as_array)
+                .map_or_default(|list| list.iter().filter_map(serde_json::Value::as_str).collect())
+        };
+        let flag = |name: &str, default: bool| {
+            config
+                .options
+                .get(name)
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(default)
+        };
+        let mut bullets = DEFAULT_BULLETS.to_vec();
+        bullets.extend(strings(Some(&config.value)));
+        let mut space_needed = strings(config.options.get("spaceNeededBullets"));
+        if space_needed.is_empty() {
+            space_needed = SPACE_NEEDED_BULLETS.to_vec();
+        }
+        Self {
+            bullets,
+            space_needed,
+            no_prev: flag("noPrev", true),
+            prev_element: flag("prevElement", true),
+            prev_comment: flag("prevComment", true),
+            prev_code_block: flag("prevCodeBlock", false),
+        }
+    }
+}
+
 impl Rule for NoPseudoList {
     fn id(&self) -> &'static str {
         "no-pseudo-list"
@@ -50,49 +92,8 @@ impl Rule for NoPseudoList {
     }
 
     fn verify(&self, arena: &DomArena, _spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
-        let global = config.global();
         let tr = config.translator();
-        let mut bullets: Vec<&str> = DEFAULT_BULLETS.to_vec();
-        let extra_owned: Vec<String>;
-        if let serde_json::Value::Array(arr) = &global.value {
-            extra_owned = arr.iter().filter_map(|v| v.as_str().map(String::from)).collect();
-            for s in &extra_owned {
-                bullets.push(s.as_str());
-            }
-        }
-
-        let space_needed_owned: Vec<String> = global
-            .options
-            .get("spaceNeededBullets")
-            .and_then(serde_json::Value::as_array)
-            .map_or_default(|arr| arr.iter().filter_map(|v| v.as_str().map(String::from)).collect());
-        let space_needed: Vec<&str> = if space_needed_owned.is_empty() {
-            SPACE_NEEDED_BULLETS.to_vec()
-        } else {
-            space_needed_owned.iter().map(String::as_str).collect()
-        };
-
-        let no_prev = global
-            .options
-            .get("noPrev")
-            .and_then(serde_json::Value::as_bool)
-            .unwrap_or(true);
-        let prev_element = global
-            .options
-            .get("prevElement")
-            .and_then(serde_json::Value::as_bool)
-            .unwrap_or(true);
-        let prev_comment = global
-            .options
-            .get("prevComment")
-            .and_then(serde_json::Value::as_bool)
-            .unwrap_or(true);
-        let prev_code_block = global
-            .options
-            .get("prevCodeBlock")
-            .and_then(serde_json::Value::as_bool)
-            .unwrap_or(false);
-
+        let global = Settings::new(config.global());
         let mut violations = Vec::new();
 
         for node in arena.descendants(0) {
@@ -118,23 +119,29 @@ impl Rule for NoPseudoList {
             }
 
             let text_node_id = text.base.id;
+            let rule_config = config.get(text_node_id);
+            if rule_config.disabled {
+                continue;
+            }
+            let own_settings = (!std::ptr::eq(rule_config, config.global())).then(|| Settings::new(rule_config));
+            let settings = own_settings.as_ref().unwrap_or(&global);
             let prev = arena.prev_sibling(text_node_id);
-            if !no_prev && prev.is_none() {
+            if !settings.no_prev && prev.is_none() {
                 continue;
             }
             if let Some(prev_node) = prev {
-                if !prev_element && prev_node.as_element().is_some() {
+                if !settings.prev_element && prev_node.as_element().is_some() {
                     continue;
                 }
-                if !prev_comment && matches!(prev_node, DomNode::Comment(_)) {
+                if !settings.prev_comment && matches!(prev_node, DomNode::Comment(_)) {
                     continue;
                 }
-                if !prev_code_block && matches!(prev_node, DomNode::PSBlock(_)) {
+                if !settings.prev_code_block && matches!(prev_node, DomNode::PSBlock(_)) {
                     continue;
                 }
             }
 
-            if !is_may_list_item(trimmed, &bullets, &space_needed) {
+            if !is_may_list_item(trimmed, &settings.bullets, &settings.space_needed) {
                 continue;
             }
 
@@ -142,7 +149,7 @@ impl Rule for NoPseudoList {
                 spec_conformance: None,
                 rule_id: self.id().to_string(),
                 name: None,
-                severity: global.severity,
+                severity: rule_config.severity,
                 message: tr.finish(&tr.t(
                     "Use {0}",
                     &[Kw::S(&tr.t("the \"{0*}\" {1}", &[Kw::S("li"), Kw::S("element")]))],
@@ -150,7 +157,7 @@ impl Rule for NoPseudoList {
                 line: text.base.line,
                 col: text.base.col,
                 raw: text.base.raw.clone(),
-                reason: None,
+                reason: rule_config.reason.clone(),
                 fix: None,
             });
         }
@@ -761,6 +768,27 @@ mod tests {
             html,
             serde_json::json!({ "rules": { "no-pseudo-list": true } }),
         )
+    }
+
+    #[test]
+    fn v6_no_pseudo_list_001() {
+        let count = |node_rule: serde_json::Value| {
+            crate::test_util::lint_brief(
+                "no-pseudo-list",
+                "<p>- a</p><div>- b</div>",
+                serde_json::json!({
+                    "rules": { "no-pseudo-list": true },
+                    "childNodeRules": [{ "selector": "p", "rules": { "no-pseudo-list": node_rule } }]
+                }),
+            )
+            .into_iter()
+            .map(|v| v.0)
+            .collect::<Vec<_>>()
+        };
+        use crate::violation::Severity::{Error, Warning};
+        assert_eq!(count(serde_json::json!(true)), [Warning, Warning]);
+        assert_eq!(count(serde_json::json!(false)), [Warning]);
+        assert_eq!(count(serde_json::json!({ "severity": "error" })), [Error, Warning]);
     }
 
     /// TS: `[no-pseudo-list-010]` a leading reference to U+0020 is white space before the bullet

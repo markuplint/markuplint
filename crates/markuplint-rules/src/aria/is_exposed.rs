@@ -24,7 +24,9 @@ pub fn is_exposed(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId, version: A
     let tag_name = &el.base.node_name;
 
     // Unknown, deprecated, or obsolete elements → exposed (conservative)
-    let Some(el_spec) = lookup::get_spec(spec, tag_name) else {
+    let Some(el_spec) =
+        lookup::get_spec_by_tag_name(spec, tag_name, Some(crate::aria_check::namespace_uri(&el.namespace)))
+    else {
         return true;
     };
     if el_spec.deprecated == Some(true) || el_spec.obsolete.is_some() {
@@ -201,6 +203,16 @@ pub(crate) mod tests {
 
     fn spec() -> MLMLSpec {
         load_spec(include_str!("../../../../packages/@markuplint/html-spec/index.json")).unwrap()
+    }
+
+    /// An element of SVG is not the HTML element of the same name, which is not in the accessibility tree.
+    #[test]
+    fn v6_an_unknown_svg_element_with_an_html_name_is_exposed() {
+        for (html, expected) in [("<svg><link/></svg>", true), ("<div><link></div>", false)] {
+            let arena = crate::test_util::html_arena(html);
+            let (id, _) = arena.elements().find(|(_, el)| el.base.node_name == "link").unwrap();
+            assert_eq!(is_exposed(&spec(), &arena, id, ARIAVersion::V1_2), expected, "{html}");
+        }
     }
 
     /// Build a simple parent > child arena for testing ancestor checks.
