@@ -152,6 +152,15 @@ describe('NapiDom E2E', () => {
 		expect(() => new NapiDom('{"foo": "bar"}')).toThrow(/Failed to parse MLAST JSON/);
 	});
 
+	it.each(['the syntax tree', 'the source'])('counts offsets as a JavaScript string does (%s)', from => {
+		const source = '<p>日本😀</p><b>x</b>';
+		const dom = from === 'the source' ? NapiDom.fromHtml(source) : buildDom(source);
+		const b = dom.getElements().find(el => el.nodeName === 'b')!;
+		expect(b.offset).toBe(11);
+		expect(dom.getNode(b.id)!.offset).toBe(11);
+		expect(dom.getChildren(b.id).map(node => node.offset)).toStrictEqual([14]);
+	});
+
 	it('handles comment nodes', () => {
 		const dom = buildDom('<!-- hello --><p>text</p>');
 
