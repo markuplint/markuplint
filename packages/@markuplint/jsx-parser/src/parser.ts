@@ -8,6 +8,7 @@ import { jsxParser, attrParser, getName } from './jsx.js';
 import { extractJSXFromCall } from './extract-jsx-from-call.js';
 
 type State = {
+	/** In the order of the code */
 	comments: readonly JSXComment[];
 };
 
@@ -74,7 +75,9 @@ class JSXParser extends Parser<JSXNode, State> {
 
 	tokenize() {
 		const ast = jsxParser(this.rawCode);
-		this.state.comments = ast.filter((node): node is JSXComment => node.type === 'Block' || node.type === 'Line');
+		this.state.comments = ast
+			.filter((node): node is JSXComment => node.type === 'Block' || node.type === 'Line')
+			.toSorted((a, b) => a.range[0] - b.range[0]);
 		return {
 			ast,
 			isFragment: true,
@@ -203,14 +206,7 @@ class JSXParser extends Parser<JSXNode, State> {
 				// parser. The replacement must keep the same string length
 				// (offset positions depend on it) and must preserve newlines
 				// (line numbers depend on them).
-				for (const comment of this.state.comments) {
-					if (comment.range[0] < openTag.range[0]) {
-						continue;
-					}
-					if (openTag.range[1] < openTag.range[1]) {
-						continue;
-					}
-
+				for (const comment of this.#getCommentsIn(openTag.range[0], openTag.range[1])) {
 					const raw = token.raw;
 					const commentToken = this.sliceFragment(comment.range[0], comment.range[1]);
 
@@ -313,6 +309,25 @@ class JSXParser extends Parser<JSXNode, State> {
 		for (const child of 'childNodes' in node ? node.childNodes : []) {
 			this.#deepen(child, levels);
 		}
+	}
+
+	#getCommentsIn(start: number, end: number): readonly JSXComment[] {
+		const { comments } = this.state;
+		let low = 0;
+		let high = comments.length;
+		while (low < high) {
+			const middle = Math.floor((low + high) / 2);
+			if (comments[middle]!.range[0] < start) {
+				low = middle + 1;
+			} else {
+				high = middle;
+			}
+		}
+		let last = low;
+		while (last < comments.length && comments[last]!.range[0] < end) {
+			last++;
+		}
+		return comments.slice(low, last);
 	}
 
 	/**
