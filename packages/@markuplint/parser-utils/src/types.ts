@@ -57,6 +57,9 @@ export type ParserOptions = {
 /**
  * Options passed to a single parse invocation, extending the base config parser options
  * with offset positioning and depth control for embedded code fragments.
+ *
+ * For the many parts of one source, use {@link parseEmbedded}: with the offsets alone, each parse reads white space as
+ * long as the source before the part.
  */
 export type ParseOptions = ConfigParserOptions & {
 	readonly offsetOffset?: number;
