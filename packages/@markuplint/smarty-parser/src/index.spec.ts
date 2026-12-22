@@ -147,6 +147,73 @@ describe('Tags', () => {
 	});
 });
 
+describe('An empty tag', () => {
+	/** The nodes with the parent of each one; the content of a tag is left out */
+	const treeOf = (code: string) => {
+		const { nodeList } = parse(code);
+		return nodeList.map(node => {
+			const parent = nodeList.find(({ uuid }) => uuid === node.parentNodeUuid);
+			return `${node.type} ${node.raw.replace(/^\{.*\}$/, '{}')} < ${parent?.raw ?? ''}`;
+		});
+	};
+
+	test.each([
+		'<!doctype html><html><head>{}<title>x</title></head><body>a</body></html>',
+		'<!doctype html><html>{}<head></head>{}<body></body></html>',
+		'<table>{}<tr>{}<td></td></tr></table>',
+		'<table><colgroup>{}<col></colgroup></table>',
+		'<select>{}<option>a</option></select>',
+		'<p>a{}b</p>{}',
+		'<p class="{}" id={} {}>a</p>',
+	])('is in the place that a tag with content is in: %s', code => {
+		const tree = treeOf(code);
+		expect(tree.join('\n')).toContain('{}');
+		expect(tree).toStrictEqual(treeOf(code.replaceAll('{}', '{$a}')).map(node => node.replaceAll('{$a}', '{}')));
+	});
+});
+
+describe('A tag after a `<` and a letter of a text', () => {
+	test.each([
+		['<p>a<b {}</p>', ['</p>']],
+		['<p>a<b {}{}</p>', ['</p>']],
+		['a<b {\n$c} d <i>x</i>', [' d ', '<i>', 'x', '</i>']],
+		['<p>a<b {$c}</p>', ['</p>']],
+	])('does not take the tags after it for attributes: %s', (code, after) => {
+		const { nodeList } = parse(code);
+		expect(nodeList.slice(-after.length).map(node => node.raw)).toStrictEqual(after);
+		expect(nodeList.filter(node => node.type === 'invalid')).toStrictEqual([]);
+	});
+});
+
+describe('A tag with a line break beside its delimiters', () => {
+	test.each([
+		'<p>{\n$a}</p>\n<b>x</b>',
+		'<p {\n$a\n}>a</p>\n<b>x</b>',
+		'<p class="{\n$a}">a</p>\n<b>x</b>',
+		'<script>function a() {\n\tb();\n}</script>\n<b>x</b>',
+	])('does not move the lines after it: %s', code => {
+		const { nodeList } = parse(code);
+		const lines = code.split('\n').length;
+		expect(nodeList.slice(-3).map(node => `${node.raw} ${node.line}:${node.col}`)).toStrictEqual([
+			`<b> ${lines}:1`,
+			`x ${lines}:4`,
+			`</b> ${lines}:5`,
+		]);
+	});
+});
+
+describe('A tag in a comment of HTML', () => {
+	test('is a part of the comment', () => {
+		const { nodeList } = parse('<!-- {$a} {* b *} --><p>{$c}</p>');
+		expect(nodeList.map(node => `${node.nodeName} ${node.raw}`)).toStrictEqual([
+			'#comment <!-- {$a} {* b *} -->',
+			'p <p>',
+			'#ps:smarty-scriptlet {$c}',
+			'p </p>',
+		]);
+	});
+});
+
 describe('Issues', () => {
 	test('#470', () => {
 		const ast = parse("<script>{literal}const obj = { foo: 'bar' };{/literal}</script>");
