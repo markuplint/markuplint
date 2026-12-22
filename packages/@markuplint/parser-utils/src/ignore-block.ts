@@ -125,7 +125,7 @@ function maskText(start: Readonly<RegExp> | string, end: Readonly<RegExp> | stri
 		const startTag = matched[0];
 		if (startTag === '') {
 			// A pattern that matches nothing opens no block, and it would be found at the same place for ever
-			startPattern.lastIndex += /[uv]/.test(startPattern.flags) && code.codePointAt(index)! > 0xFF_FF ? 2 : 1;
+			startPattern.lastIndex += /[uv]/.test(startPattern.flags) && code.codePointAt(index)! >= 0x1_00_00 ? 2 : 1;
 			continue;
 		}
 		const below = code.slice(index + startTag.length);
