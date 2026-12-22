@@ -1586,7 +1586,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				: token;
 
 		return {
-			uuid: randomUUID().slice(0, 8),
+			uuid: randomUUID(),
 			...props,
 		};
 	}
@@ -1760,7 +1760,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			: undefined;
 		const textNode: MLASTText = {
 			...firstNode,
-			uuid: randomUUID().slice(0, 8),
+			uuid: randomUUID(),
 			raw: nodes.map(n => n.raw).join(''),
 			data,
 		};
