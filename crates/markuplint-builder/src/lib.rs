@@ -15,6 +15,7 @@
 #![allow(clippy::cast_possible_truncation)]
 
 use markuplint_core::mlast::NamespaceURI;
+use markuplint_core::utf16::Utf16Index;
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::builder;
 use markuplint_dom::html_builder;
@@ -28,6 +29,8 @@ use napi_derive::napi;
 #[napi]
 pub struct NapiDom {
     arena: DomArena,
+    /// The offsets of the arena are bytes, and those of a JavaScript string are UTF-16 code units.
+    units: Utf16Index,
 }
 
 #[napi]
@@ -40,7 +43,7 @@ impl NapiDom {
     pub fn new(mlast_json: String) -> Result<Self> {
         let arena = builder::build_from_json(&mlast_json)
             .map_err(|e| Error::from_reason(format!("Failed to parse MLAST JSON: {e}")))?;
-        Ok(Self { arena })
+        Ok(Self::of(arena))
     }
 
     #[napi(factory)]
@@ -53,7 +56,7 @@ impl NapiDom {
             markuplint_html_parser::parse_document(&html)
         };
         let arena = html_builder::build_from_html_arena(&html, &parser_arena, is_fragment);
-        Self { arena }
+        Self::of(arena)
     }
 
     #[napi(getter)]
@@ -65,25 +68,25 @@ impl NapiDom {
     #[allow(clippy::needless_pass_by_value)]
     pub fn get_node_by_uuid(&self, uuid: String) -> Option<NapiNode> {
         let node = self.arena.get_by_uuid(&uuid)?;
-        Some(to_napi_node(node))
+        Some(self.to_node(node))
     }
 
     #[napi]
     pub fn get_node(&self, id: u32) -> Option<NapiNode> {
         let node = self.arena.get(id as NodeId)?;
-        Some(to_napi_node(node))
+        Some(self.to_node(node))
     }
 
     #[napi]
     pub fn get_elements(&self) -> Vec<NapiElement> {
-        self.arena.elements().map(|(_, el)| to_napi_element(el)).collect()
+        self.arena.elements().map(|(_, el)| self.to_element(el)).collect()
     }
 
     #[napi]
     pub fn get_children(&self, id: u32) -> Vec<NapiNode> {
         self.arena.children_of(id as NodeId).map_or_default(|ids| {
             ids.iter()
-                .filter_map(|&child_id| self.arena.get(child_id).map(to_napi_node))
+                .filter_map(|&child_id| self.arena.get(child_id).map(|node| self.to_node(node)))
                 .collect()
         })
     }
@@ -91,29 +94,58 @@ impl NapiDom {
     #[napi]
     pub fn get_parent(&self, id: u32) -> Option<NapiNode> {
         let parent = self.arena.parent(id as NodeId)?;
-        Some(to_napi_node(parent))
+        Some(self.to_node(parent))
     }
 
     #[napi]
     pub fn get_next_sibling(&self, id: u32) -> Option<NapiNode> {
         let sibling = self.arena.next_sibling(id as NodeId)?;
-        Some(to_napi_node(sibling))
+        Some(self.to_node(sibling))
     }
 
     #[napi]
     pub fn get_prev_sibling(&self, id: u32) -> Option<NapiNode> {
         let sibling = self.arena.prev_sibling(id as NodeId)?;
-        Some(to_napi_node(sibling))
+        Some(self.to_node(sibling))
     }
 
     #[napi]
     pub fn get_ancestors(&self, id: u32) -> Vec<NapiNode> {
-        self.arena.ancestors(id as NodeId).map(to_napi_node).collect()
+        self.arena
+            .ancestors(id as NodeId)
+            .map(|node| self.to_node(node))
+            .collect()
     }
 
     #[napi]
     pub fn get_descendants(&self, id: u32) -> Vec<NapiNode> {
-        self.arena.descendants(id as NodeId).map(to_napi_node).collect()
+        self.arena
+            .descendants(id as NodeId)
+            .map(|node| self.to_node(node))
+            .collect()
+    }
+}
+
+impl NapiDom {
+    fn of(arena: DomArena) -> Self {
+        let units = Utf16Index::new(arena.source().unwrap_or_default());
+        Self { arena, units }
+    }
+
+    fn to_node(&self, node: &DomNode) -> NapiNode {
+        let node = to_napi_node(node);
+        NapiNode {
+            offset: self.units.get(node.offset as usize) as u32,
+            ..node
+        }
+    }
+
+    fn to_element(&self, el: &ElementData) -> NapiElement {
+        let el = to_napi_element(el);
+        NapiElement {
+            offset: self.units.get(el.offset as usize) as u32,
+            ..el
+        }
     }
 }
 
@@ -205,7 +237,6 @@ fn node_type_str(node: &DomNode) -> &'static str {
         DomNode::Comment(_) => "comment",
         DomNode::Doctype(_) => "doctype",
         DomNode::PSBlock(_) => "psblock",
-        DomNode::Invalid(_) => "invalid",
         DomNode::EndTag(_) => "endtag",
     }
 }
@@ -339,6 +370,8 @@ pub struct NapiViolation {
     pub spec_conformance: Option<String>,
     /// TS `FixData`; the ranges are UTF-16 code unit offsets.
     pub fix: Option<NapiFixData>,
+    /// `true` on the lone `parse-error` of a document that could not be built (`LintResult::is_unparsable`).
+    pub is_fatal: Option<bool>,
 }
 
 #[napi(object)]
@@ -372,6 +405,7 @@ fn to_napi_violations(result: markuplint_rules::lint::LintResult) -> napi::Resul
     if let Some(message) = result.fatal_error() {
         return Err(napi::Error::from_reason(message));
     }
+    let is_fatal = result.is_unparsable.then_some(true);
     Ok(result
         .violations
         .into_iter()
@@ -390,6 +424,7 @@ fn to_napi_violations(result: markuplint_rules::lint::LintResult) -> napi::Resul
             reason: v.reason,
             spec_conformance: v.spec_conformance,
             fix: v.fix.map(to_napi_fix),
+            is_fatal,
         })
         .collect())
 }

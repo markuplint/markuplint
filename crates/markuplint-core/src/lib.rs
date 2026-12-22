@@ -10,9 +10,11 @@
 
 pub mod i18n;
 pub mod image_dimensions;
+pub mod js;
 pub mod literal;
 pub mod mlast;
 pub mod pretender;
+pub mod utf16;
 pub mod violation;
 
 pub type ParseError = serde_json::Error;

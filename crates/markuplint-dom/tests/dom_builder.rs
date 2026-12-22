@@ -1,5 +1,6 @@
 //! MLDOM builder and traversal tests.
 
+use markuplint_core::mlast::MLASTAttr;
 use markuplint_dom::arena::NodeId;
 use markuplint_dom::builder;
 use markuplint_dom::node::DomNode;
@@ -318,6 +319,7 @@ fn omitted_tag_is_ghost_element() {
         raw: String::new(),
         is_fragment: false,
         unknown_parse_error: None,
+        parse_errors: Vec::new(),
     };
     let arena = builder::build(&doc);
 
@@ -349,6 +351,7 @@ fn invalid_starttag_becomes_element() {
         raw: String::new(),
         is_fragment: false,
         unknown_parse_error: None,
+        parse_errors: Vec::new(),
     };
     let arena = builder::build(&doc);
 
@@ -360,7 +363,7 @@ fn invalid_starttag_becomes_element() {
 // --- Invalid node without starttag ---
 
 #[test]
-fn invalid_non_starttag_becomes_invalid_node() {
+fn invalid_non_starttag_becomes_text_node() {
     use markuplint_core::mlast::{MLASTDocument, MLASTInvalid, MLASTNode};
 
     let doc = MLASTDocument {
@@ -379,11 +382,11 @@ fn invalid_non_starttag_becomes_invalid_node() {
         raw: String::new(),
         is_fragment: false,
         unknown_parse_error: None,
+        parse_errors: Vec::new(),
     };
     let arena = builder::build(&doc);
 
-    let has_invalid = arena.descendants(0).any(|n| matches!(n, DomNode::Invalid(_)));
-    assert!(has_invalid, "should have an Invalid node");
+    assert!(matches!(arena.get(1), Some(DomNode::Text(text)) if text.base.raw == "garbage"));
     // No elements should exist
     assert_eq!(arena.elements().count(), 0);
 }
@@ -454,7 +457,6 @@ fn format_tree(arena: &markuplint_dom::arena::DomArena, id: NodeId, indent: usiz
         DomNode::Comment(d) => output.push_str(&format!("{prefix}Comment({})\n", d.base.raw)),
         DomNode::Doctype(d) => output.push_str(&format!("{prefix}Doctype({})\n", d.name)),
         DomNode::PSBlock(d) => output.push_str(&format!("{prefix}PSBlock({})\n", d.base.node_name)),
-        DomNode::Invalid(d) => output.push_str(&format!("{prefix}Invalid({})\n", d.base.node_name)),
         DomNode::EndTag(d) => output.push_str(&format!("{prefix}EndTag({})\n", d.base.node_name)),
     }
     for &child_id in node.children() {
@@ -708,4 +710,86 @@ fn v6_build_from_json_reads_a_document_up_to_the_limit_and_refuses_a_deeper_one(
     assert_eq!(built.expect("Failed to build a document at the limit"), deepest);
     let error = refused.unwrap_err();
     assert!(error.to_string().contains("nested too deeply"), "{error}");
+}
+
+// --- Offsets ---
+
+/// The offsets of an MLAST count UTF-16 code units; those of the DOM are bytes, so that a slice of the source at them is
+/// the raw source of the node.
+#[test]
+fn offsets_are_converted_to_bytes() {
+    let raw = "\u{65e5}\u{1f600}<p>a</p>";
+    let base = |uuid: &str, raw: &str, offset: usize| serde_json::json!({ "uuid": uuid, "raw": raw, "offset": offset, "line": 1, "col": offset + 1 });
+    let mut p = base("p", "<p>", 3);
+    p.as_object_mut().unwrap().extend(
+        serde_json::json!({
+            "type": "starttag", "nodeName": "p", "depth": 0, "parentNodeUuid": null, "elementType": "html",
+            "namespace": "http://www.w3.org/1999/xhtml", "attributes": [], "childNodes": [], "blockBehavior": null,
+            "pairNodeUuid": null, "tagOpenChar": "<", "tagCloseChar": ">", "isGhost": false, "isFragment": false
+        })
+        .as_object()
+        .unwrap()
+        .clone(),
+    );
+    let json = serde_json::json!({
+        "raw": raw, "isFragment": true, "nodeList": [p],
+        "parseErrors": [{
+            "code": "x", "raw": "a", "startOffset": 6, "startLine": 1, "startCol": 7,
+            "endOffset": 7, "endLine": 1, "endCol": 8
+        }]
+    });
+    let arena = builder::build_from_json(&json.to_string()).unwrap();
+    let (_, el) = arena.elements().next().unwrap();
+    assert_eq!(el.base.offset, 7);
+    assert_eq!(&raw[el.base.offset..el.base.offset + 3], "<p>");
+    let error = &arena.parse_errors()[0];
+    assert_eq!((error.start_offset, error.end_offset, error.start_col), (10, 11, 7));
+}
+
+/// The offsets inside a start tag, and that of the end tag, which only `nodeList` has.
+#[test]
+fn offsets_of_attributes_and_end_tags_are_converted_to_bytes() {
+    let raw = "\u{65e5}<p a=\"\u{e9}\" {b}></p>";
+    let token = |raw: &str, offset: usize| serde_json::json!({ "uuid": format!("t{offset}"), "raw": raw, "offset": offset, "line": 1, "col": offset + 1 });
+    let attributes = serde_json::json!([
+        {
+            "type": "attr", "uuid": "a", "raw": "a=\"\u{e9}\"", "offset": 4, "line": 1, "col": 5, "nodeName": "a",
+            "spacesBeforeName": token(" ", 3), "name": token("a", 4), "spacesBeforeEqual": token("", 5),
+            "equal": token("=", 5), "spacesAfterEqual": token("", 6), "startQuote": token("\"", 6),
+            "value": token("\u{e9}", 7), "endQuote": token("\"", 8), "isDuplicatable": false
+        },
+        { "type": "spread", "uuid": "b", "raw": "{b}", "offset": 10, "line": 1, "col": 11, "nodeName": "#spread" }
+    ]);
+    let start = serde_json::json!({
+        "uuid": "p", "raw": "<p a=\"\u{e9}\" {b}>", "offset": 1, "line": 1, "col": 2,
+        "type": "starttag", "nodeName": "p", "depth": 0, "parentNodeUuid": null, "elementType": "html",
+        "namespace": "http://www.w3.org/1999/xhtml", "childNodes": [], "blockBehavior": null, "pairNodeUuid": "e",
+        "tagOpenChar": "<", "tagCloseChar": ">", "isGhost": false, "isFragment": false, "attributes": attributes
+    });
+    let end = serde_json::json!({
+        "uuid": "e", "raw": "</p>", "offset": 14, "line": 1, "col": 15, "type": "endtag", "nodeName": "p",
+        "depth": 0, "parentNodeUuid": null, "elementType": "html", "namespace": "http://www.w3.org/1999/xhtml",
+        "attributes": [], "blockBehavior": null, "pairNodeUuid": "p", "tagOpenChar": "</", "tagCloseChar": ">"
+    });
+    let json = serde_json::json!({ "raw": raw, "isFragment": true, "nodeList": [start, end] });
+    let arena = builder::build_from_json(&json.to_string()).unwrap();
+    assert_eq!(arena.source(), Some(raw));
+    let (_, el) = arena.elements().next().unwrap();
+    let at = |offset: usize, expected: &str| assert_eq!(&raw[offset..offset + expected.len()], expected);
+    at(el.close_tag.as_ref().unwrap().offset, "</p>");
+    let [MLASTAttr::HTMLAttr(attr), MLASTAttr::Spread(spread)] = el.attributes.as_slice() else {
+        panic!("{:?}", el.attributes);
+    };
+    at(attr.offset, "a=");
+    for token in [
+        &attr.spaces_before_name,
+        &attr.name,
+        &attr.equal,
+        &attr.start_quote,
+        &attr.value,
+        &attr.end_quote,
+    ] {
+        at(token.offset, &token.raw);
+    }
+    at(spread.offset, "{b}");
 }

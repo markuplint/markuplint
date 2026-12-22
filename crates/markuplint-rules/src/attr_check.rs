@@ -9,8 +9,7 @@
 //! none re-derives it.
 //!
 //! The walk over elements and attributes ([`walk_attrs`]) is shared as well, so
-//! the per-node `nodeRules` handling, the ghost-element skip and the directive
-//! skip behave identically in every one of the four rules.
+//! the per-node `nodeRules` handling and the directive skip behave identically in every one of the four rules.
 
 use std::sync::Arc;
 
@@ -91,9 +90,8 @@ impl AttrCheckContext<'_> {
 /// Runs `check` on every attribute of every element the rule applies to.
 ///
 /// `parse_options` runs once per element, since `nodeRules` can give an element
-/// options of its own. An element the rule is disabled for (globally, by
-/// `nodeRules`, or because it is a ghost element) and attributes that are parser
-/// directives are skipped.
+/// options of its own. An element the rule is disabled for (globally or by
+/// `nodeRules`) and attributes that are parser directives are skipped.
 pub(crate) fn walk_attrs<O>(
     rule_id: &str,
     arena: &DomArena,
@@ -106,7 +104,7 @@ pub(crate) fn walk_attrs<O>(
 
     for (node_id, el) in arena.elements() {
         let rule_config = config.get(node_id);
-        if rule_config.disabled || rule_config.value == serde_json::Value::Bool(false) || el.is_ghost {
+        if rule_config.disabled || rule_config.value == serde_json::Value::Bool(false) {
             continue;
         }
 

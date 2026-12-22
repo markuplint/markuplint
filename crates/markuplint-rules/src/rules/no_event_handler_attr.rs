@@ -66,9 +66,14 @@ impl Rule for NoEventHandlerAttr {
                     continue;
                 }
 
-                if html_attr.node_name.len() <= 2 || !html_attr.node_name[..2].eq_ignore_ascii_case("on") {
+                let Some(event_name) = html_attr
+                    .node_name
+                    .split_at_checked(2)
+                    .filter(|(on, event)| on.eq_ignore_ascii_case("on") && !event.is_empty())
+                    .map(|(_, event)| event)
+                else {
                     continue;
-                }
+                };
 
                 // The ignore list matches the full attribute name, not the bare event name.
                 if ignore_list
@@ -78,7 +83,7 @@ impl Rule for NoEventHandlerAttr {
                     continue;
                 }
 
-                let event_name = html_attr.node_name[2..].to_ascii_lowercase();
+                let event_name = event_name.to_ascii_lowercase();
 
                 if let Some(ref events) = target_events {
                     let matched = events.iter().any(|pattern| {
@@ -250,5 +255,18 @@ mod tests {
         let v = run_mlast("html", resolved);
         assert_eq!(v.len(), 1);
         assert_eq!(v[0].3, "The \"onclick\" attribute is disallowed");
+    }
+
+    #[test]
+    fn v6_a_name_of_other_characters_is_not_an_event_handler() {
+        let config = || serde_json::json!({ "rules": { "no-event-handler-attr": true } });
+        assert_eq!(
+            crate::test_util::lint_brief("no-event-handler-attr", "<p 日 é o></p>", config()),
+            []
+        );
+        assert_eq!(
+            crate::test_util::lint_brief("no-event-handler-attr", "<p on日></p>", config()).len(),
+            1
+        );
     }
 }

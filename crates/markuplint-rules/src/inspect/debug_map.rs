@@ -9,13 +9,13 @@
 //! arena built from the source are bytes, so they are converted.
 
 use markuplint_core::mlast::{ElementType, MLASTAttr, MLASTHTMLAttr, MLASTToken, NamespaceURI};
+use markuplint_core::utf16::Utf16Index;
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::helpers;
 use markuplint_dom::node::{DomNode, ElementData};
 use markuplint_types::spec::types::MLMLSpec;
 
 use super::{document_order, parsed};
-use crate::fix::Utf16Index;
 use crate::lint::{LintConfig, pretended_document};
 
 /// The `debugMap()` of the document the rules run on, or `None` when the document did not parse.
@@ -234,18 +234,8 @@ fn visible_white_space(chars: &str) -> String {
         .map(|c| match c {
             '\n' => '⏎',
             '\t' => '→',
-            c if is_js_white_space(c) => '␣',
+            c if crate::js::is_js_whitespace(c) => '␣',
             c => c,
         })
         .collect()
-}
-
-/// A character of the JavaScript `\s` class, which is not the one of `char::is_whitespace`
-/// (U+0085 is not in it, and U+FEFF is).
-fn is_js_white_space(c: char) -> bool {
-    matches!(
-        c,
-        '\t' | '\n' | '\u{000B}' | '\u{000C}' | '\r' | ' ' | '\u{00A0}' | '\u{1680}' | '\u{2000}'
-            ..='\u{200A}' | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}'
-    )
 }

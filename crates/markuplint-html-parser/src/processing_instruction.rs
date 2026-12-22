@@ -51,6 +51,21 @@ pub fn read_processing_instruction(raw: &str) -> Option<ProcessingInstruction> {
     })
 }
 
+/// TS `isProcessingInstructionAt`: whether the `<?` whose `?` is at the byte offset `offset` starts a processing
+/// instruction that ends in the source. The Standard has no parse error for one, while a `<?` that is none is
+/// `unexpected-question-mark-instead-of-tag-name`.
+///
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#tag-open-state>
+#[must_use]
+pub fn is_processing_instruction_at(source: &str, offset: usize) -> bool {
+    let Some(start) = offset.checked_sub(1).filter(|&start| source[start..].starts_with("<?")) else {
+        return false;
+    };
+    source[start..]
+        .find('>')
+        .is_some_and(|end| read_processing_instruction(&source[start..=start + end]).is_some())
+}
+
 fn is_xml_space(c: char) -> bool {
     matches!(c, '\t' | '\n' | '\r' | ' ')
 }

@@ -1,10 +1,12 @@
+use crate::parse_error::ParseError;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Position {
     /// 0-based byte offset.
     pub offset: usize,
     /// 1-based line number.
     pub line: u32,
-    /// 1-based column number.
+    /// 1-based column number, in UTF-16 code units, as the TS engine and the editors count it.
     pub col: u32,
 }
 
@@ -48,6 +50,22 @@ pub struct Input<'a> {
     prev_pos: usize,
     prev_line: u32,
     prev_col: u32,
+    errors: Vec<ParseError>,
+    /// The offset after the last character that was reported, so that one that is read again is not reported twice.
+    reported_until: usize,
+}
+
+/// The error of a character of the input stream (WHATWG HTML §13.2.3.5). U+0000 is not one: the tokenizer handles it.
+///
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#preprocessing-the-input-stream>
+fn input_stream_error(ch: char) -> Option<&'static str> {
+    match ch {
+        ' '..='~' | '\t' | '\n' | '\x0C' | '\r' | '\0' => None,
+        '\x01'..='\x1F' | '\x7F'..='\u{9F}' => Some("control-character-in-input-stream"),
+        '\u{FDD0}'..='\u{FDEF}' => Some("noncharacter-in-input-stream"),
+        _ if u32::from(ch) & 0xFFFE == 0xFFFE => Some("noncharacter-in-input-stream"),
+        _ => None,
+    }
 }
 
 impl<'a> Input<'a> {
@@ -62,6 +80,8 @@ impl<'a> Input<'a> {
             prev_pos: 0,
             prev_line: 1,
             prev_col: 1,
+            errors: Vec::new(),
+            reported_until: 0,
         }
     }
 
@@ -78,6 +98,7 @@ impl<'a> Input<'a> {
         }
 
         let mut ch = self.current_char_at(self.pos);
+        self.report_input_stream_error(ch);
         self.pos += ch.len_utf8();
 
         // WHATWG §13.2.3.5: Preprocessing the input stream.
@@ -94,9 +115,35 @@ impl<'a> Input<'a> {
             self.line += 1;
             self.col = 1;
         } else {
-            self.col += 1;
+            self.col += markuplint_core::utf16::units(ch);
         }
 
+        Some(ch)
+    }
+
+    /// Records an error of the character at the current position, which the caller reads (or looks at) now.
+    fn report_input_stream_error(&mut self, ch: char) {
+        if let Some(code) = input_stream_error(ch)
+            && self.pos >= self.reported_until
+        {
+            self.reported_until = self.pos + ch.len_utf8();
+            self.errors.push(ParseError::at(code, self.position()));
+        }
+    }
+
+    pub fn error(&mut self, error: ParseError) {
+        self.errors.push(error);
+    }
+
+    pub fn take_errors(&mut self) -> Vec<ParseError> {
+        std::mem::take(&mut self.errors)
+    }
+
+    /// [`Self::peek`] where the Standard consumes the next input character: an error of the character is recorded
+    /// before the one that the state finds in it.
+    pub fn peek_input(&mut self) -> Option<char> {
+        let ch = self.peek()?;
+        self.report_input_stream_error(ch);
         Some(ch)
     }
 
@@ -132,11 +179,9 @@ impl<'a> Input<'a> {
     /// Case-insensitive.
     #[must_use]
     pub fn starts_with_ci(&self, s: &str) -> bool {
-        let remaining = &self.source[self.pos..];
-        if remaining.len() < s.len() {
-            return false;
-        }
-        remaining[..s.len()].eq_ignore_ascii_case(s)
+        self.bytes[self.pos..]
+            .get(..s.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(s.as_bytes()))
     }
 
     #[must_use]
@@ -189,6 +234,20 @@ impl<'a> Input<'a> {
     #[must_use]
     pub fn source(&self) -> &'a str {
         self.source
+    }
+
+    /// Skips a byte order mark at the start, which is not a part of the document. It keeps its place in the positions.
+    ///
+    /// > A leading Byte Order Mark (BOM) causes the character encoding argument to be ignored and will itself be skipped.
+    ///
+    /// @see <https://html.spec.whatwg.org/multipage/parsing.html#the-input-byte-stream>
+    pub fn skip_byte_order_mark(&mut self) {
+        if self.pos == 0 && self.source.starts_with('\u{FEFF}') {
+            self.pos = '\u{FEFF}'.len_utf8();
+            self.col += 1;
+            self.prev_pos = self.pos;
+            self.prev_col = self.col;
+        }
     }
 
     pub fn advance(&mut self, n: usize) {
@@ -383,6 +442,7 @@ mod tests {
         assert!(input.starts_with("<div"));
         assert!(input.starts_with_ci("<DIV"));
         assert!(!input.starts_with("div"));
+        assert!(!Input::new("aa日").starts_with_ci("aaa"));
     }
 
     #[test]

@@ -12,6 +12,7 @@
 //!   require-end-tag-010   — SKIP: Nunjucks parser
 //!     (the framework parsers stay in TS; `ml-engine.rust-framework.spec.ts` compares whole files)
 //!   v6_require_end_tag_001       — Rust-only: a pretender is foreign by the namespace of the element written
+//!   v6_require_end_tag_004  — Rust-only: an `iframe` without its end tag is reported
 
 use crate::lint::{LintConfig, lint};
 use crate::violation::Severity;
@@ -224,5 +225,21 @@ fn require_end_tag_011() {
             "Missing the end tag",
             "<body>"
         )]
+    );
+}
+
+/// `iframe` holds no content the specification allows, but it is not a void element.
+#[test]
+fn v6_require_end_tag_004() {
+    assert_eq!(
+        crate::test_util::lint_brief(
+            "require-end-tag",
+            "<div><iframe></div>",
+            serde_json::json!({ "rules": { "require-end-tag": true } }),
+        ),
+        [
+            crate::test_util::brief(Severity::Warning, 1, 1, "Missing the end tag", "<div>"),
+            crate::test_util::brief(Severity::Warning, 1, 6, "Missing the end tag", "<iframe>"),
+        ]
     );
 }

@@ -274,7 +274,7 @@ impl Rule for NoUnsupportedBrowserFeatures {
         let mut violations = Vec::new();
         for (node_id, el) in arena.elements() {
             let rule_config = config.get(node_id);
-            if rule_config.disabled || el.is_ghost {
+            if rule_config.disabled {
                 continue;
             }
             // Web components and authored elements reach this rule via `pretenders`: they

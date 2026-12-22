@@ -22,6 +22,10 @@ impl Rule for RequireDoctype {
         "require-doctype"
     }
 
+    fn mirrored_parse_error_codes(&self) -> &'static [&'static str] {
+        &["missing-doctype"]
+    }
+
     fn verify(&self, arena: &DomArena, _spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let tr = config.translator();
         let config = config.global();

@@ -160,8 +160,32 @@ fn merge_character_tokens(tokens: &[Value]) -> Vec<Value> {
     result
 }
 
-/// Run a single test case. Returns true if passed, false if failed.
-fn run_test(input: &str, expected: &[Value], initial_states: &[&str], last_start_tag: Option<&str>) -> bool {
+/// The `errors` of a test, as `(code, line, col)`, without `surrogate-in-input-stream`: a `str` holds no surrogate, so
+/// the input of those tests is another one here (U+FFFD).
+fn expected_errors(test: &Value) -> Vec<(String, u64, u64)> {
+    test["errors"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|error| error["code"] != "surrogate-in-input-stream")
+        .map(|error| {
+            (
+                error["code"].as_str().unwrap().to_owned(),
+                error["line"].as_u64().unwrap(),
+                error["col"].as_u64().unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// Run a single test case. Returns the difference when it fails.
+fn run_test(
+    input: &str,
+    expected: &[Value],
+    expected_errors: &[(String, u64, u64)],
+    initial_states: &[&str],
+    last_start_tag: Option<&str>,
+) -> Result<(), String> {
     let states = if initial_states.is_empty() {
         vec![State::Data]
     } else {
@@ -196,10 +220,24 @@ fn run_test(input: &str, expected: &[Value], initial_states: &[&str], last_start
 
         let merged = merge_character_tokens(&tokens);
         if merged != expected {
-            return false;
+            return Err(format!("tokens: {merged:?}"));
+        }
+        let errors: Vec<_> = tokenizer
+            .take_errors()
+            .into_iter()
+            .map(|error| {
+                (
+                    error.code.to_owned(),
+                    u64::from(error.span.start.line),
+                    u64::from(error.span.start.col),
+                )
+            })
+            .collect();
+        if errors != expected_errors {
+            return Err(format!("errors: {errors:?}, expected: {expected_errors:?}"));
         }
     }
-    true
+    Ok(())
 }
 
 struct TestFileResult {
@@ -232,30 +270,16 @@ fn run_test_file(path: &Path) -> TestFileResult {
     for test in tests {
         let input = test["input"].as_str().unwrap_or("");
         let expected = test["output"].as_array().unwrap_or(&Vec::new()).clone();
+        let errors = expected_errors(test);
         let double_escaped = test["doubleEscaped"].as_bool().unwrap_or(false);
-
-        if double_escaped {
-            let unescaped_input = unescape_unicode(input);
-            let unescaped_expected = unescape_json_value(&Value::Array(expected.clone()));
-            if let Value::Array(arr) = &unescaped_expected {
-                // Use unescaped values.
-                let initial_states: Vec<&str> = test["initialStates"]
-                    .as_array()
-                    .map(|a| a.iter().filter_map(Value::as_str).collect())
-                    .unwrap_or_default();
-                let last_start_tag = test["lastStartTag"].as_str();
-                if run_test(&unescaped_input, arr, &initial_states, last_start_tag) {
-                    passed += 1;
-                } else {
-                    failed += 1;
-                    let desc = test["description"].as_str().unwrap_or("<unknown>");
-                    if failure_details.len() < 3 {
-                        failure_details.push(format!("  {desc}: input={input:?}"));
-                    }
-                }
-                continue;
-            }
-        }
+        let (input, expected) = if double_escaped {
+            let Value::Array(expected) = unescape_json_value(&Value::Array(expected)) else {
+                unreachable!("an array stays an array");
+            };
+            (unescape_unicode(input), expected)
+        } else {
+            (input.to_owned(), expected)
+        };
 
         let initial_states: Vec<&str> = test["initialStates"]
             .as_array()
@@ -263,13 +287,14 @@ fn run_test_file(path: &Path) -> TestFileResult {
             .unwrap_or_default();
         let last_start_tag = test["lastStartTag"].as_str();
 
-        if run_test(input, &expected, &initial_states, last_start_tag) {
-            passed += 1;
-        } else {
-            failed += 1;
-            let desc = test["description"].as_str().unwrap_or("<unknown>");
-            if failure_details.len() < 3 {
-                failure_details.push(format!("  {desc}: input={input:?}"));
+        match run_test(&input, &expected, &errors, &initial_states, last_start_tag) {
+            Ok(()) => passed += 1,
+            Err(difference) => {
+                failed += 1;
+                let desc = test["description"].as_str().unwrap_or("<unknown>");
+                if failure_details.len() < 12 {
+                    failure_details.push(format!("  {desc}: input={input:?}: {difference}"));
+                }
             }
         }
     }

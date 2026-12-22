@@ -103,6 +103,9 @@ pub struct MLASTDocument {
     pub is_fragment: bool,
     #[serde(default)]
     pub unknown_parse_error: Option<String>,
+    /// The errors that the parser reported without giving up on the document.
+    #[serde(default)]
+    pub parse_errors: Vec<MLASTParseError>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

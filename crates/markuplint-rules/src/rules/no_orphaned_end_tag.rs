@@ -16,12 +16,19 @@ impl Rule for NoOrphanedEndTag {
         "no-orphaned-end-tag"
     }
 
+    fn mirrored_parse_error_codes(&self) -> &'static [&'static str] {
+        &["end-tag-without-matching-open-element"]
+    }
+
     fn verify(&self, arena: &DomArena, _spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let tr = config.translator();
-        let config = config.global();
         let mut violations = Vec::new();
 
         for i in 0..arena.len() {
+            let config = config.get(i);
+            if config.disabled {
+                continue;
+            }
             // Check bogus text nodes (orphaned end tags from HTML parser path)
             // Matches TS behavior: walkOn('Text', text => { if (text.isBogus) ... })
             if let Some(DomNode::Text(text)) = arena.get(i)

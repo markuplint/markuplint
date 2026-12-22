@@ -24,6 +24,10 @@ impl Rule for NoDuplicateAttr {
         "no-duplicate-attr"
     }
 
+    fn mirrored_parse_error_codes(&self) -> &'static [&'static str] {
+        &["duplicate-attribute"]
+    }
+
     fn verify(&self, arena: &DomArena, _spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let mut violations = Vec::new();
         let route = arena.settings().attr_name_route;

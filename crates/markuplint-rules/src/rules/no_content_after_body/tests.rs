@@ -20,7 +20,7 @@
 //!   no-content-after-body-019    → no_content_after_body_019
 //!   no-content-after-body-020    → no_content_after_body_020
 //!   v6_no_content_after_body_001  — Rust-only: elements after `</body>` and after `</html>` are reported, a comment is not
-//!   v6_no_content_after_body_002  — Rust-only: a text node that starts before `</body>` is not reported
+//!   v6_no_content_after_body_002  — Rust-only: a text of the tree builder that `</body>` splits is reported from the end tag on
 //!   v6_no_content_after_body_003  — Rust-only: the whitespace around `</html>` after `</body>` is not content
 
 use crate::test_util::{Brief, brief, lint_brief};
@@ -75,24 +75,27 @@ fn no_content_after_body_005() {
     assert_eq!(run("<!doctype html>\n<body><p>inside body</p></body>"), []);
 }
 
-/// Expected values from the TS rule (`mlRuleTest`) on the same input. The text `\n</body>\nb`
-/// starts before `</body>` and is not reported.
+/// Expected values from the TS rule (`mlRuleTest`) on the same input.
 #[test]
 fn v6_no_content_after_body_001() {
     assert_eq!(
         run("<!doctype html>\n<body>\n</body>\nb<div>x</div>\n<!-- c -->\n</html>\n<span>y</span>"),
         [
+            brief(Severity::Error, 3, 8, MESSAGE, "\nb"),
             brief(Severity::Error, 4, 2, MESSAGE, "<div>"),
             brief(Severity::Error, 7, 1, MESSAGE, "<span>"),
         ]
     );
 }
 
-/// The parser folds `a</body>b` into one text node that starts inside `<body>`; TS
-/// (`mlRuleTest`) reports nothing either.
+/// The tree builder makes one text node of `a</body>b`; the end tag splits it. Expected values from the TS rule
+/// (`mlRuleTest`) on the same input.
 #[test]
 fn v6_no_content_after_body_002() {
-    assert_eq!(run("<!doctype html>\n<body>a</body>b"), []);
+    assert_eq!(
+        run("<!doctype html>\n<body>a</body>b"),
+        [brief(Severity::Error, 2, 15, MESSAGE, "b")]
+    );
 }
 
 /// A document whose `<body>` ends with an element: the whitespace text after `</body>` spans

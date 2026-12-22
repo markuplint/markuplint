@@ -2,6 +2,7 @@
 
 use markuplint_core::literal::LiteralRendering;
 use markuplint_core::pretender::Pretender;
+use markuplint_core::utf16::Utf16Index;
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::builder;
 use markuplint_dom::node::DomNode;
@@ -11,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::diagnostic::{self, Diagnostic};
-use crate::fix::Utf16Index;
+use crate::parse_error_channel::{self, PARSE_ERROR_RULE_ID, SeverityOptions};
 use crate::pretending;
 use crate::rule::{Rule, RuleCommonSettings, RuleConfig, RuleConfigSet};
 use crate::rule_mapper::{self, NodeRuleEntry};
@@ -160,6 +161,10 @@ pub struct LintConfig {
     /// `markuplint-builder`); a document that another parser built says it itself (`MLASTDocument#isFragment`).
     #[serde(default, alias = "document_mode")]
     pub document_mode: DocumentMode,
+
+    /// The severities of what no rule reports (TS `Config['severity']`).
+    #[serde(default)]
+    pub severity: SeverityOptions,
 }
 
 /// TS `ParserOptions['documentMode']` of `@markuplint/ml-ast`, which `@markuplint/html-parser` reads: `auto`
@@ -182,6 +187,10 @@ pub struct LintResult {
     /// so a consumer that reads only `violations` sees the shape it always had.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<Diagnostic>,
+    /// Whether the document could not be built: the one violation is the `parse-error` that says so, and no rule ran.
+    /// A `parse-error` of [`crate::parse_error_channel`] is an error in a document that was built.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub is_unparsable: bool,
 }
 
 impl LintResult {
@@ -209,6 +218,7 @@ fn lint_with_rules(arena: &DomArena, spec: &MLMLSpec, config: &LintConfig, rules
     LintResult {
         violations,
         diagnostics,
+        is_unparsable: get_parse_error(arena).is_some(),
     }
 }
 
@@ -246,7 +256,6 @@ fn run_rules(arena: &DomArena, spec: &MLMLSpec, config: &LintConfig, rules: &[Bo
 
     let mut violations = Vec::new();
 
-    let has_node_rules = !config.node_rules.is_empty() || !config.child_node_rules.is_empty();
     let common_settings = config.rule_common_settings.clone().unwrap_or_default();
 
     // The index must accept plain keys ("no-duplicate-attr"), namespaced keys
@@ -281,6 +290,7 @@ fn run_rules(arena: &DomArena, spec: &MLMLSpec, config: &LintConfig, rules: &[Bo
     }
 
     // Separate loop: the expanded_entries borrows must outlive the index inserts.
+    let is_off = |rule: &str| matches!(config.rules.get(rule), Some(Value::Bool(false)));
     for ExpandedEntry {
         alias: alias_name,
         base_rule: base_rule_name,
@@ -288,7 +298,11 @@ fn run_rules(arena: &DomArena, spec: &MLMLSpec, config: &LintConfig, rules: &[Bo
         ..
     } in &expanded_entries
     {
-        if matches!(config_value, Value::Bool(false)) {
+        // TS `expandNamedRules`: a rule that is `false` globally is off in the groups too
+        if matches!(config_value, Value::Bool(false))
+            || is_off(base_rule_name)
+            || is_disabled_alias(&config.rules, alias_name, None)
+        {
             continue;
         }
         config_index
@@ -308,15 +322,7 @@ fn run_rules(arena: &DomArena, spec: &MLMLSpec, config: &LintConfig, rules: &[Bo
 
         let matching_entries = config_index.get(base_id);
 
-        let in_node_rules = has_node_rules
-            && (config
-                .node_rules
-                .iter()
-                .any(|nr| nr.rules.as_ref().is_some_and(|r| r.contains_key(base_id)))
-                || config
-                    .child_node_rules
-                    .iter()
-                    .any(|nr| nr.rules.as_ref().is_some_and(|r| r.contains_key(base_id))));
+        let in_node_rules = rule_mapper::maps_rule(&config.node_rules, &config.child_node_rules, base_id, None);
 
         if matching_entries.is_none() && !in_node_rules {
             continue;
@@ -391,9 +397,9 @@ fn run_rules(arena: &DomArena, spec: &MLMLSpec, config: &LintConfig, rules: &[Bo
                 global_config.severity = rule.default_severity();
             }
 
-            let maps_node_rules = in_node_rules
-                || rule_mapper::has_wildcard_for(&config.node_rules, &config.child_node_rules, config_key);
-            let config_set = if has_node_rules && maps_node_rules {
+            let maps_node_rules =
+                rule_mapper::maps_rule(&config.node_rules, &config.child_node_rules, base_id, Some(config_key));
+            let config_set = if maps_node_rules {
                 rule_mapper::build_rule_config_set(
                     base_id,
                     Some(config_key),
@@ -433,6 +439,7 @@ fn run_rules(arena: &DomArena, spec: &MLMLSpec, config: &LintConfig, rules: &[Bo
 
     run_named_entries(
         &config.node_rules,
+        &config.rules,
         false,
         &rule_lookup,
         arena,
@@ -442,6 +449,7 @@ fn run_rules(arena: &DomArena, spec: &MLMLSpec, config: &LintConfig, rules: &[Bo
     );
     run_named_entries(
         &config.child_node_rules,
+        &config.rules,
         true,
         &rule_lookup,
         arena,
@@ -470,17 +478,53 @@ fn run_rules(arena: &DomArena, spec: &MLMLSpec, config: &LintConfig, rules: &[Bo
                 reason: None,
                 fix: None,
             });
-    violations.splice(0..0, mapping_errors);
+    // TS `MLCore#verify` puts the errors of the parser before everything else
+    let is_mentioned = |rule: &dyn Rule| {
+        config.rules.contains_key(rule.id())
+            || expanded_entries.iter().any(|entry| entry.base_rule == rule.id())
+            || config
+                .node_rules
+                .iter()
+                .chain(&config.child_node_rules)
+                .flat_map(aliases_of_named_entry)
+                .any(|(alias, base_rule)| base_rule == rule.id() && config.rules.contains_key(&alias))
+    };
+    let parse_errors = parse_error_channel::violations(arena, &config.severity, rules, is_mentioned);
+    violations.splice(0..0, parse_errors.into_iter().chain(mapping_errors));
     violations
+}
+
+/// The rules that a named node rule runs, each as the alias its violations carry and the name of the rule. An entry
+/// that has no name runs none of its own.
+fn aliases_of_named_entry(entry: &NodeRuleEntry) -> Vec<(String, &str)> {
+    let (Some(name), Some(rules)) = (&entry.name, &entry.rules) else {
+        return Vec::new();
+    };
+    let enabled: Vec<&String> = rules
+        .iter()
+        .filter(|(_, v)| !matches!(v, Value::Bool(false)))
+        .map(|(rule, _)| rule)
+        .collect();
+    let use_derived = enabled.len() > 1;
+    enabled
+        .into_iter()
+        .map(|rule| {
+            let alias = if use_derived {
+                format!("{name}/{rule}")
+            } else {
+                name.clone()
+            };
+            (alias, rule.as_str())
+        })
+        .collect()
 }
 
 /// Rules build fixes in byte offsets; the TS side applies them to a JavaScript string,
 /// so they leave the engine in UTF-16 code units (see [`crate::fix`]). The index is built
 /// only when some violation carries a fix, and not at all for an ASCII source.
 ///
-/// An arena built from MLAST JSON (`lint`) has no source: its offsets come from the TS parser,
-/// which already counts UTF-16 code units, and the rules that need the source text to build a
-/// fix (`head-element-order`) leave the violation without one. So there is nothing to convert.
+/// An arena that was not built from a document (a test that puts one together) has no source, and there is nothing to
+/// convert.
 fn convert_fixes_to_utf16(arena: &DomArena, violations: &mut [Violation]) {
     if !violations.iter().any(|v| v.fix.is_some()) {
         return;
@@ -508,7 +552,7 @@ pub(crate) fn get_parse_error(arena: &DomArena) -> Option<Violation> {
 
         return Some(Violation {
             spec_conformance: None,
-            rule_id: "parse-error".to_string(),
+            rule_id: PARSE_ERROR_RULE_ID.to_string(),
             name: None,
             severity: crate::violation::Severity::Error,
             message: error_msg.clone(),
@@ -557,8 +601,24 @@ fn dedup_keeping_order(violations: &mut Vec<Violation>) {
     violations.retain(|v| seen.insert((v.rule_id.clone(), v.name.clone(), v.line, v.col, v.message.clone())));
 }
 
+/// Whether the configuration turns off a rule that a named group or a named node rule runs (TS `#runRulesOnce`): by its
+/// alias, by the name of the entry when the entry runs more than one, or by the namespace (`"a11y/*": false`).
+fn is_disabled_alias(rules: &serde_json::Map<String, Value>, alias: &str, entry_name: Option<&str>) -> bool {
+    let is_false = |key: &str| matches!(rules.get(key), Some(Value::Bool(false)));
+    is_false(alias)
+        || entry_name.is_some_and(is_false)
+        || rules.iter().any(|(key, value)| {
+            matches!(value, Value::Bool(false))
+                && key
+                    .strip_suffix('*')
+                    .is_some_and(|namespace| namespace.ends_with('/') && alias.starts_with(namespace))
+        })
+}
+
+#[allow(clippy::too_many_arguments)]
 fn run_named_entries(
     entries: &[NodeRuleEntry],
+    global_rules: &serde_json::Map<String, Value>,
     is_child_rule: bool,
     rule_lookup: &std::collections::HashMap<&str, &dyn Rule>,
     arena: &DomArena,
@@ -567,26 +627,11 @@ fn run_named_entries(
     violations: &mut Vec<Violation>,
 ) {
     for entry in entries {
-        let Some(name) = &entry.name else {
-            continue;
-        };
-        let Some(rules) = &entry.rules else {
-            continue;
-        };
-
-        let non_false: Vec<(&String, &Value)> =
-            rules.iter().filter(|(_, v)| !matches!(v, Value::Bool(false))).collect();
-
-        let use_derived = non_false.len() > 1;
-
-        for (base_rule_id, _) in &non_false {
-            let alias_name = if use_derived {
-                format!("{name}/{base_rule_id}")
-            } else {
-                name.clone()
-            };
-
-            let Some(&rule) = rule_lookup.get(base_rule_id.as_str()) else {
+        for (alias_name, base_rule_id) in aliases_of_named_entry(entry) {
+            if is_disabled_alias(global_rules, &alias_name, entry.name.as_deref()) {
+                continue;
+            }
+            let Some(&rule) = rule_lookup.get(base_rule_id) else {
                 continue;
             };
 
@@ -1039,6 +1084,7 @@ mod tests {
             pretenders: vec![],
             literal_rendering: LiteralRendering::default(),
             document_mode: DocumentMode::default(),
+            severity: SeverityOptions::default(),
         };
 
         let result = lint(&arena, &spec, &config);
@@ -1064,6 +1110,7 @@ mod tests {
             pretenders: vec![],
             literal_rendering: LiteralRendering::default(),
             document_mode: DocumentMode::default(),
+            severity: SeverityOptions::default(),
         };
 
         let result = lint(&arena, &spec, &config);
@@ -1086,6 +1133,7 @@ mod tests {
             pretenders: vec![],
             literal_rendering: LiteralRendering::default(),
             document_mode: DocumentMode::default(),
+            severity: SeverityOptions::default(),
         };
 
         let result = lint(&arena, &spec, &config);
@@ -2159,6 +2207,7 @@ mod tests {
             pretenders: vec![],
             literal_rendering: LiteralRendering::default(),
             document_mode: DocumentMode::default(),
+            severity: SeverityOptions::default(),
         };
 
         let result = lint(&arena, &spec, &config);
@@ -2189,6 +2238,7 @@ mod tests {
             pretenders: vec![],
             literal_rendering: LiteralRendering::default(),
             document_mode: DocumentMode::default(),
+            severity: SeverityOptions::default(),
         };
 
         let result = lint(&arena, &spec, &config);
@@ -2478,6 +2528,7 @@ mod tests {
             pretenders: vec![],
             literal_rendering: LiteralRendering::default(),
             document_mode: DocumentMode::default(),
+            severity: SeverityOptions::default(),
         };
 
         let result = lint(&arena, &spec, &config);
@@ -2662,6 +2713,16 @@ mod tests {
         assert_eq!(v.line, 2);
         assert_eq!(v.col, 5);
         assert!(v.message.contains("Broke mapping nodes"));
+
+        let config: LintConfig = serde_json::from_str("{}").unwrap();
+        let result = lint(&arena, &html_spec(), &config);
+        assert!(
+            serde_json::to_string(&result)
+                .unwrap()
+                .contains("\"is_unparsable\":true")
+        );
+        let built = lint(&html_arena("<p>"), &html_spec(), &config);
+        assert!(!serde_json::to_string(&built).unwrap().contains("unparsable"));
     }
 
     #[test]
@@ -2867,6 +2928,74 @@ mod engine_tests {
         );
         assert_eq!(violations.len(), 1);
         assert_eq!(violations[0].severity, Severity::Warning);
+    }
+
+    /// A rule of a named entry runs for the entry alone, and the entry's `false` beside others is for the rule itself.
+    #[test]
+    fn a_named_node_rule_does_not_run_the_rule_itself() {
+        let named = |value: serde_json::Value| {
+            serde_json::json!({
+                "rules": { "no-restricted-attr": { "options": { "disallowAttrs": ["a"] } } },
+                "nodeRules": [{ "name": "x/foo", "selector": "p", "rules": { "no-restricted-attr": value } }]
+            })
+        };
+        let names = |value: serde_json::Value| -> Vec<Option<String>> {
+            crate::test_util::lint_html("<p a b></p>", named(value))
+                .into_iter()
+                .map(|v| v.name)
+                .collect()
+        };
+        assert_eq!(
+            names(serde_json::json!({ "options": { "disallowAttrs": ["b"] } })),
+            [None, Some("x/foo".to_owned())]
+        );
+        // An entry that only turns rules off is an error of the configuration in TS, and does nothing
+        assert_eq!(names(serde_json::json!(false)), [None]);
+
+        let turned_off = crate::test_util::lint_html(
+            "<p a>&<</p><b a></b>",
+            serde_json::json!({
+                "rules": { "no-restricted-attr": { "options": { "disallowAttrs": ["a"] } } },
+                "nodeRules": [{
+                    "name": "x/foo",
+                    "selector": "p",
+                    "rules": { "no-restricted-attr": false, "require-attr": "title" }
+                }]
+            }),
+        );
+        let found: Vec<_> = turned_off
+            .iter()
+            .map(|v| (v.rule_id.as_str(), v.name.as_deref()))
+            .collect();
+        assert_eq!(found, [("no-restricted-attr", None), ("require-attr", Some("x/foo"))]);
+    }
+
+    /// TS `#runRulesOnce`: by the alias, by the namespace, or by the rule that a group of `rules` runs.
+    #[test]
+    fn a_named_rule_is_turned_off_in_rules() {
+        let html = "<p a></p>";
+        let entry = serde_json::json!({ "no-restricted-attr": { "options": { "disallowAttrs": ["a"] } } });
+        let count = |rules: serde_json::Value| {
+            crate::test_util::lint_html(
+                html,
+                serde_json::json!({ "rules": rules, "nodeRules": [{ "name": "x/foo", "selector": "p", "rules": entry }] }),
+            )
+            .len()
+        };
+        assert_eq!(count(serde_json::json!({})), 1);
+        assert_eq!(count(serde_json::json!({ "x/foo": false })), 0);
+        assert_eq!(count(serde_json::json!({ "x/*": false })), 0);
+        assert_eq!(count(serde_json::json!({ "y/*": false })), 1);
+        assert_eq!(count(serde_json::json!({ "no-restricted-attr": false })), 1);
+
+        let group = |rule: serde_json::Value| {
+            crate::test_util::lint_html(
+                html,
+                serde_json::json!({ "rules": { "x/foo": { "rules": entry }, "no-restricted-attr": rule } }),
+            )
+            .len()
+        };
+        assert_eq!(group(serde_json::json!(false)), 0);
     }
 
     #[test]

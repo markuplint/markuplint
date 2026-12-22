@@ -50,7 +50,7 @@ impl Rule for HeadingLevelsMatchAria {
         let mut violations = Vec::new();
         // TS `document.deepQuerySelectorAll('h1, h2, h3, h4, h5, h6')`: the headings of every tree
         for (node_id, el) in arena.elements() {
-            if el.is_ghost || heading_rank(el).is_none() {
+            if heading_rank(el).is_none() {
                 continue;
             }
             let rule_config = config.get(node_id);

@@ -13,7 +13,7 @@ use markuplint_core::i18n::Primitive as Kw;
 use markuplint_core::i18n::Translator;
 use markuplint_core::mlast::MLASTAttr;
 use markuplint_dom::arena::DomArena;
-use markuplint_dom::node::{DomNode, NodeBase};
+use markuplint_dom::node::DomNode;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::rule::{Rule, RuleConfig, RuleConfigSet};
@@ -79,10 +79,7 @@ impl Rule for NoUnescapedChar {
         let mut violations = Vec::new();
         let tr = config.translator();
 
-        for node in arena.descendants(0) {
-            let DomNode::Text(text) = node else {
-                continue;
-            };
+        for text in arena.texts_in_source_order() {
             // Bogus text nodes (e.g. orphaned end tags) are not real text content.
             if text.is_bogus {
                 continue;
@@ -100,11 +97,8 @@ impl Rule for NoUnescapedChar {
                 continue;
             }
 
-            // The parser decodes character references (`&lt;` → `<`), so `raw` may not
-            // be the source text; read the unresolved text from the source instead.
-            let raw = get_source_text_for_node(arena, &text.base).unwrap_or(&text.base.raw);
             check_chars(
-                raw,
+                &text.base.raw,
                 text.base.line,
                 text.base.col,
                 self.id(),
@@ -195,37 +189,7 @@ fn check_chars(
             line += 1;
             col = 1;
         } else {
-            col += 1;
+            col += markuplint_core::utf16::units(ch);
         }
     }
-}
-
-/// The source text of a text node, from its offset to the next sibling's offset (or
-/// the parent's close tag), which still holds the character references the parser
-/// resolved.
-fn get_source_text_for_node<'a>(arena: &'a DomArena, base: &NodeBase) -> Option<&'a str> {
-    let source = arena.source()?;
-    let start = base.offset;
-
-    let end = base
-        .next_sibling
-        .and_then(|id| arena.get(id))
-        .and_then(|n| n.base())
-        .map(|b| b.offset)
-        .or_else(|| {
-            base.parent.and_then(|id| arena.get(id)).and_then(|n| {
-                if let DomNode::Element(el) = n {
-                    // `close_tag` carries line/col but no offset, so locate its raw
-                    // text in the source instead.
-                    el.close_tag
-                        .as_ref()
-                        .map(|ct| source[start..].find(&ct.raw).map_or(source.len(), |pos| start + pos))
-                } else {
-                    None
-                }
-            })
-        })
-        .unwrap_or(source.len());
-
-    source.get(start..end)
 }

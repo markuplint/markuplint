@@ -37,6 +37,10 @@ pub struct TreeNode {
     pub end_tag_span: Option<Span>,
     /// Whether this node was implicitly created by the parser (ghost node).
     pub is_implicit: bool,
+    /// Whether this is a copy that the browser puts in a `selectedcontent`: the source writes the one in the `option`.
+    ///
+    /// @see <https://html.spec.whatwg.org/multipage/form-elements.html#clone-an-option-into-a-selectedcontent>
+    pub is_clone: bool,
 }
 
 #[derive(Debug, Clone)]

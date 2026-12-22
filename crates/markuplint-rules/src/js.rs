@@ -3,28 +3,7 @@
 //! `JSON.parse` (with the property order of the objects it creates), and
 //! `Number.prototype.toLocaleString('en')` of an index.
 
-/// The ECMAScript `WhiteSpace` and `LineTerminator` code points: what `String.prototype.trim` strips
-/// and what `\s` of a regular expression matches. Unlike [`char::is_whitespace`], that includes
-/// U+FEFF and excludes U+0085.
-///
-/// @see <https://tc39.es/ecma262/#sec-white-space>
-#[must_use]
-pub fn is_js_whitespace(c: char) -> bool {
-    matches!(
-        c,
-        '\u{9}'..='\u{D}'
-            | ' '
-            | '\u{A0}'
-            | '\u{1680}'
-            | '\u{2000}'..='\u{200A}'
-            | '\u{2028}'
-            | '\u{2029}'
-            | '\u{202F}'
-            | '\u{205F}'
-            | '\u{3000}'
-            | '\u{FEFF}'
-    )
-}
+pub use markuplint_core::js::is_js_whitespace;
 
 /// `Number.prototype.toLocaleString('en')` of a non-negative integer: groups of three
 /// digits separated by commas. The TS translator (`@markuplint/i18n`) formats a number

@@ -16,6 +16,7 @@
 //!   v6_attr_value_quotes_004  — Rust-only: whitespace between the equal sign and an unquoted value
 //!   v6_attr_value_quotes_005  — Rust-only: a directive is not a quoted string
 //!   v6_attr_value_quotes_006  — Rust-only: a value written as code is not a quoted string
+//!   v6_attr_value_quotes_007  — Rust-only: an equal sign with no value after it
 
 use crate::lint::{LintConfig, lint};
 use crate::test_util::fixed_code;
@@ -269,4 +270,17 @@ fn v6_attr_value_quotes_006() {
         ),
         []
     );
+}
+
+/// Rust-only: the attribute has an equal sign, so it is not a boolean attribute that is written by its name alone.
+#[test]
+fn v6_attr_value_quotes_007() {
+    for (html, count) in [("<p a=></p>", 1), ("<p a= ></p>", 1), ("<p a></p>", 0)] {
+        let found = crate::test_util::lint_brief(
+            "attr-value-quotes",
+            html,
+            serde_json::json!({ "rules": { "attr-value-quotes": true } }),
+        );
+        assert_eq!(found.len(), count, "{html}");
+    }
 }

@@ -64,10 +64,7 @@ impl Rule for NoUnclosedElementAtEof {
 
         let tr = config.translator();
 
-        let Some(source) = arena.source().or_else(|| match arena.document() {
-            Some(DomNode::Document(doc)) => Some(doc.raw.as_str()),
-            _ => None,
-        }) else {
+        let Some(source) = arena.source() else {
             return vec![];
         };
 

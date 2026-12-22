@@ -218,7 +218,7 @@ impl TreeBuilder<'_> {
     fn clone_element(&mut self, node_id: NodeId) -> NodeId {
         let node = self.arena.get(node_id);
         let span = node.span;
-        match &node.kind {
+        let made = match &node.kind {
             NodeKind::Element {
                 tag_name,
                 namespace,
@@ -236,6 +236,10 @@ impl TreeBuilder<'_> {
                 // Should not happen — adoption agency only deals with elements.
                 node_id
             }
+        };
+        if made != node_id {
+            self.adopted.insert(made);
         }
+        made
     }
 }

@@ -105,9 +105,7 @@ fn node_type(node: &DomNode) -> u32 {
         DomNode::Comment(_) => COMMENT_NODE,
         DomNode::Doctype(_) => DOCUMENT_TYPE_NODE,
         DomNode::PSBlock(_) => PREPROCESSOR_BLOCK_NODE,
-        // The invalid markup that is not a start tag is a text node to TS (`createNode`); the one
-        // that is a start tag is an element (`x-invalid`), which the builder made one already.
-        DomNode::Text(_) | DomNode::Invalid(_) | DomNode::Document(_) | DomNode::EndTag(_) => TEXT_NODE,
+        DomNode::Text(_) | DomNode::Document(_) | DomNode::EndTag(_) => TEXT_NODE,
     }
 }
 

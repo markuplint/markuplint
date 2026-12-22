@@ -5,20 +5,9 @@ pub mod state;
 pub mod token;
 
 use crate::input::{Input, Position, Span};
+use crate::parse_error::ParseError;
 use state::State;
 use token::{RawAttribute, Token};
-
-/// A parse error recorded by the tokenizer.
-///
-/// Only the character-reference errors are recorded so far; they are what the
-/// `no-malformed-character-reference` rule reports. Codes and positions follow parse5
-/// (the TS parser), which reports each error as a point (start and end coincide).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TokenizerError {
-    /// The WHATWG parse error code, e.g. `unknown-named-character-reference`.
-    pub code: &'static str,
-    pub position: Position,
-}
 
 #[allow(clippy::struct_excessive_bools)]
 pub struct Tokenizer<'a> {
@@ -68,7 +57,8 @@ pub struct Tokenizer<'a> {
     char_ref_start: Position,
     /// Whether the current numeric character reference was terminated by `;`.
     char_ref_has_semicolon: bool,
-    errors: Vec<TokenizerError>,
+    /// The start of the tag that is being read, until its token is emitted.
+    unfinished_tag: Option<Position>,
 }
 
 impl<'a> Tokenizer<'a> {
@@ -148,17 +138,53 @@ impl<'a> Tokenizer<'a> {
                 col: 1,
             },
             char_ref_has_semicolon: false,
-            errors: Vec::new(),
+            unfinished_tag: None,
         }
     }
 
     /// Takes the parse errors recorded so far.
-    pub fn take_errors(&mut self) -> Vec<TokenizerError> {
-        std::mem::take(&mut self.errors)
+    pub fn take_errors(&mut self) -> Vec<ParseError> {
+        self.input.take_errors()
     }
 
     fn error(&mut self, code: &'static str, position: Position) {
-        self.errors.push(TokenizerError { code, position });
+        self.input.error(ParseError::at(code, position));
+    }
+
+    /// An error at the character that was last consumed, or at the end of the input.
+    fn error_here(&mut self, code: &'static str) {
+        self.error(code, self.input.prev_position());
+    }
+
+    /// Records an error of the tree construction, in the order in which it is found among the others.
+    pub(crate) fn tree_error(&mut self, error: ParseError) {
+        self.input.error(error);
+    }
+
+    /// Where the "end-of-file" token is.
+    pub(crate) fn eof_position(&self) -> Position {
+        self.input.position()
+    }
+
+    /// Where the text before the end of the input ends: at the tag that the end of the input cuts off (it makes no
+    /// token), or at the end of the input.
+    pub(crate) fn last_text_end(&self) -> Position {
+        self.unfinished_tag.unwrap_or_else(|| self.input.position())
+    }
+
+    /// > When the user agent leaves the attribute name state […], the complete attribute's name must be compared to the
+    /// > other attributes on the same token; if there is already an attribute on the token with the exact same name,
+    /// > then this is a duplicate-attribute parse error
+    ///
+    /// @see <https://html.spec.whatwg.org/multipage/parsing.html#attribute-name-state>
+    fn check_duplicate_attribute(&mut self) {
+        if self
+            .current_attributes
+            .iter()
+            .any(|attr| attr.raw_name == self.current_attr_name)
+        {
+            self.error_here("duplicate-attribute");
+        }
     }
 
     /// Set the tokenizer state (used by the tree constructor to switch
@@ -189,28 +215,34 @@ impl<'a> Tokenizer<'a> {
         self.pending_tokens.insert(0, token);
     }
 
+    /// Emits the character that the source has at `pos`; `ch` is another one where the Standard replaces it (U+0000).
     fn emit_char(&mut self, ch: char, pos: Position) {
+        let rest = &self.input.source()[pos.offset..];
+        let (length, breaks_line) = match rest.chars().next() {
+            Some('\r') if rest.starts_with("\r\n") => (2, true),
+            Some(written) => (written.len_utf8(), matches!(written, '\r' | '\n')),
+            None => (0, false),
+        };
+        let end = Position {
+            offset: pos.offset + length,
+            line: if breaks_line { pos.line + 1 } else { pos.line },
+            col: if breaks_line {
+                1
+            } else if length == 4 {
+                // Two UTF-16 code units
+                pos.col + 2
+            } else {
+                pos.col + 1
+            },
+        };
         self.emit(Token::Character {
             ch,
-            offset: pos.offset,
-            line: pos.line,
-            col: pos.col,
-            source_offset: pos.offset,
-            source_line: pos.line,
-            source_col: pos.col,
+            span: Span::new(pos, end),
         });
     }
 
-    fn emit_char_with_source_pos(&mut self, ch: char, pos: Position, source_pos: Position) {
-        self.emit(Token::Character {
-            ch,
-            offset: pos.offset,
-            line: pos.line,
-            col: pos.col,
-            source_offset: source_pos.offset,
-            source_line: source_pos.line,
-            source_col: source_pos.col,
-        });
+    pub(crate) fn skip_byte_order_mark(&mut self) {
+        self.input.skip_byte_order_mark();
     }
 
     fn emit_current_tag(&mut self) {
@@ -220,8 +252,15 @@ impl<'a> Tokenizer<'a> {
         let attributes = std::mem::take(&mut self.current_attributes);
         let self_closing = self.current_self_closing;
         self.current_self_closing = false;
+        self.unfinished_tag = None;
 
         if self.is_end_tag {
+            if !attributes.is_empty() {
+                self.error_here("end-tag-with-attributes");
+            }
+            if self_closing {
+                self.error_here("end-tag-with-trailing-solidus");
+            }
             self.emit(Token::EndTag {
                 tag_name,
                 self_closing,
@@ -268,6 +307,7 @@ impl<'a> Tokenizer<'a> {
         self.current_self_closing = false;
         self.current_attributes.clear();
         self.current_tag_start = pos;
+        self.unfinished_tag = Some(pos);
         self.attr_spaces_start = None;
     }
 
@@ -277,6 +317,7 @@ impl<'a> Tokenizer<'a> {
         self.current_self_closing = false;
         self.current_attributes.clear();
         self.current_tag_start = pos;
+        self.unfinished_tag = Some(pos);
         self.attr_spaces_start = None;
     }
 
@@ -393,6 +434,7 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn emit_temp_buffer_as_chars(&mut self, base_offset: usize, base_line: u32, base_col: u32) {
+        self.unfinished_tag = None;
         let buf: Vec<char> = self.temp_buffer.chars().collect();
         let mut off = base_offset;
         for (col, ch) in (base_col..).zip(buf) {
@@ -537,6 +579,7 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::TagOpen;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 // WHATWG §13.2.5.1: "Parse error. Emit the current input
                 // character as a character token." — emit raw \0, not FFFD.
                 let pos = self.input.prev_position();
@@ -565,6 +608,7 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::RcDataLessThanSign;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 let pos = self.input.prev_position();
                 self.emit_char('\u{FFFD}', pos);
             }
@@ -587,6 +631,7 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::RawTextLessThanSign;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 let pos = self.input.prev_position();
                 self.emit_char('\u{FFFD}', pos);
             }
@@ -609,6 +654,7 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::ScriptDataLessThanSign;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 let pos = self.input.prev_position();
                 self.emit_char('\u{FFFD}', pos);
             }
@@ -628,6 +674,7 @@ impl<'a> Tokenizer<'a> {
     fn state_plaintext(&mut self) {
         match self.input.next_char() {
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 let pos = self.input.prev_position();
                 self.emit_char('\u{FFFD}', pos);
             }
@@ -662,7 +709,8 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::TagName;
             }
             Some('?') => {
-                // Parse error. Create a comment token.
+                self.error_here("unexpected-question-mark-instead-of-tag-name");
+                // Create a comment token.
                 self.current_comment.clear();
                 self.current_comment_start = Position {
                     offset: self.input.prev_position().offset - 1,
@@ -673,7 +721,8 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::BogusComment;
             }
             None => {
-                // Parse error. Emit '<' and EOF.
+                self.error_here("eof-before-tag-name");
+                // Emit '<' and EOF.
                 let pos = Position {
                     offset: self.input.position().offset - 1,
                     line: self.input.position().line,
@@ -683,7 +732,8 @@ impl<'a> Tokenizer<'a> {
                 self.emit(Token::Eof);
             }
             Some(_) => {
-                // Parse error. Emit '<' and reconsume.
+                self.error_here("invalid-first-character-of-tag-name");
+                // Emit '<' and reconsume.
                 let pos = Position {
                     offset: self.input.prev_position().offset - 1,
                     line: self.input.prev_position().line,
@@ -713,10 +763,12 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::TagName;
             }
             Some('>') => {
-                // Parse error. Switch to data.
+                self.error_here("missing-end-tag-name");
+                // Switch to data.
                 self.state = State::Data;
             }
             None => {
+                self.error_here("eof-before-tag-name");
                 let offset = self.input.position().offset;
                 let lt_pos = Position {
                     offset: offset - 2,
@@ -733,7 +785,8 @@ impl<'a> Tokenizer<'a> {
                 self.emit(Token::Eof);
             }
             Some(_) => {
-                // Parse error. Create a bogus comment.
+                self.error_here("invalid-first-character-of-tag-name");
+                // Create a bogus comment.
                 self.current_comment.clear();
                 self.current_comment_start = Position {
                     offset: self.input.prev_position().offset - 2,
@@ -763,9 +816,11 @@ impl<'a> Tokenizer<'a> {
                 self.emit_current_tag();
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 self.current_tag_name.push('\u{FFFD}');
             }
             None => {
+                self.error_here("eof-in-tag");
                 self.emit(Token::Eof);
             }
             Some(c) => {
@@ -778,7 +833,7 @@ impl<'a> Tokenizer<'a> {
     // §13.2.5.9–11 RCDATA less-than sign / end tag open / end tag name
     // ========================================================================
     fn state_rcdata_less_than_sign(&mut self) {
-        if self.input.peek() == Some('/') {
+        if self.input.peek_input() == Some('/') {
             self.input.next_char();
             self.temp_buffer.clear();
             self.state = State::RcDataEndTagOpen;
@@ -794,7 +849,7 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn state_rcdata_end_tag_open(&mut self) {
-        match self.input.peek() {
+        match self.input.peek_input() {
             Some(c) if c.is_ascii_alphabetic() => {
                 let pos = self.input.position();
                 self.create_end_tag(Position {
@@ -873,7 +928,7 @@ impl<'a> Tokenizer<'a> {
     // §13.2.5.12–14 RAWTEXT less-than sign / end tag open / end tag name
     // ========================================================================
     fn state_rawtext_less_than_sign(&mut self) {
-        if self.input.peek() == Some('/') {
+        if self.input.peek_input() == Some('/') {
             self.input.next_char();
             self.temp_buffer.clear();
             self.state = State::RawTextEndTagOpen;
@@ -889,7 +944,7 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn state_rawtext_end_tag_open(&mut self) {
-        match self.input.peek() {
+        match self.input.peek_input() {
             Some(c) if c.is_ascii_alphabetic() => {
                 let pos = self.input.position();
                 self.create_end_tag(Position {
@@ -966,27 +1021,23 @@ impl<'a> Tokenizer<'a> {
     // §13.2.5.15–31 Script data states
     // ========================================================================
     fn state_script_data_less_than_sign(&mut self) {
+        let after = self.input.position();
+        let lt_pos = Position {
+            offset: after.offset - 1,
+            col: after.col - 1,
+            ..after
+        };
         match self.input.next_char() {
             Some('/') => {
                 self.temp_buffer.clear();
                 self.state = State::ScriptDataEndTagOpen;
             }
             Some('!') => {
-                let lt_pos = Position {
-                    offset: self.input.prev_position().offset - 1,
-                    line: self.input.prev_position().line,
-                    col: self.input.prev_position().col - 1,
-                };
                 self.emit_char('<', lt_pos);
                 self.emit_char('!', self.input.prev_position());
                 self.state = State::ScriptDataEscapeStart;
             }
             _ => {
-                let lt_pos = Position {
-                    offset: self.input.position().offset - 1,
-                    line: self.input.position().line,
-                    col: self.input.position().col - 1,
-                };
                 self.emit_char('<', lt_pos);
                 self.input.reconsume();
                 self.state = State::ScriptData;
@@ -995,7 +1046,7 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn state_script_data_end_tag_open(&mut self) {
-        match self.input.peek() {
+        match self.input.peek_input() {
             Some(c) if c.is_ascii_alphabetic() => {
                 let pos = self.input.position();
                 self.create_end_tag(Position {
@@ -1070,7 +1121,7 @@ impl<'a> Tokenizer<'a> {
 
     // Script data escape states (§13.2.5.18–31)
     fn state_script_data_escape_start(&mut self) {
-        if self.input.peek() == Some('-') {
+        if self.input.peek_input() == Some('-') {
             self.input.next_char();
             self.emit_char('-', self.input.prev_position());
             self.state = State::ScriptDataEscapeStartDash;
@@ -1080,7 +1131,7 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn state_script_data_escape_start_dash(&mut self) {
-        if self.input.peek() == Some('-') {
+        if self.input.peek_input() == Some('-') {
             self.input.next_char();
             self.emit_char('-', self.input.prev_position());
             self.state = State::ScriptDataEscapedDashDash;
@@ -1099,9 +1150,11 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::ScriptDataEscapedLessThanSign;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 self.emit_char('\u{FFFD}', self.input.prev_position());
             }
             None => {
+                self.error_here("eof-in-script-html-comment-like-text");
                 self.emit(Token::Eof);
             }
             Some(c) => {
@@ -1120,10 +1173,12 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::ScriptDataEscapedLessThanSign;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 self.emit_char('\u{FFFD}', self.input.prev_position());
                 self.state = State::ScriptDataEscaped;
             }
             None => {
+                self.error_here("eof-in-script-html-comment-like-text");
                 self.emit(Token::Eof);
             }
             Some(c) => {
@@ -1146,10 +1201,12 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::ScriptData;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 self.emit_char('\u{FFFD}', self.input.prev_position());
                 self.state = State::ScriptDataEscaped;
             }
             None => {
+                self.error_here("eof-in-script-html-comment-like-text");
                 self.emit(Token::Eof);
             }
             Some(c) => {
@@ -1160,7 +1217,7 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn state_script_data_escaped_less_than_sign(&mut self) {
-        match self.input.peek() {
+        match self.input.peek_input() {
             Some('/') => {
                 self.input.next_char();
                 self.temp_buffer.clear();
@@ -1189,7 +1246,7 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn state_script_data_escaped_end_tag_open(&mut self) {
-        match self.input.peek() {
+        match self.input.peek_input() {
             Some(c) if c.is_ascii_alphabetic() => {
                 let pos = self.input.position();
                 self.create_end_tag(Position {
@@ -1285,9 +1342,11 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::ScriptDataDoubleEscapedLessThanSign;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 self.emit_char('\u{FFFD}', self.input.prev_position());
             }
             None => {
+                self.error_here("eof-in-script-html-comment-like-text");
                 self.emit(Token::Eof);
             }
             Some(c) => {
@@ -1307,10 +1366,12 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::ScriptDataDoubleEscapedLessThanSign;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 self.emit_char('\u{FFFD}', self.input.prev_position());
                 self.state = State::ScriptDataDoubleEscaped;
             }
             None => {
+                self.error_here("eof-in-script-html-comment-like-text");
                 self.emit(Token::Eof);
             }
             Some(c) => {
@@ -1334,10 +1395,12 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::ScriptData;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 self.emit_char('\u{FFFD}', self.input.prev_position());
                 self.state = State::ScriptDataDoubleEscaped;
             }
             None => {
+                self.error_here("eof-in-script-html-comment-like-text");
                 self.emit(Token::Eof);
             }
             Some(c) => {
@@ -1348,7 +1411,7 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn state_script_data_double_escaped_less_than_sign(&mut self) {
-        if self.input.peek() == Some('/') {
+        if self.input.peek_input() == Some('/') {
             self.input.next_char();
             self.temp_buffer.clear();
             self.emit_char('/', self.input.prev_position());
@@ -1393,7 +1456,8 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::AfterAttributeName;
             }
             Some('=') => {
-                // Parse error. Start new attribute with '=' as first char of name.
+                self.error_here("unexpected-equals-sign-before-attribute-name");
+                // Start new attribute with '=' as first char of name.
                 self.start_new_attribute();
                 self.current_attr_name.push('=');
                 self.state = State::AttributeName;
@@ -1416,21 +1480,25 @@ impl<'a> Tokenizer<'a> {
                 // prev_position() points to the delimiter char, which is the
                 // first char after the attribute name.
                 self.current_attr_name_end = self.input.prev_position();
+                self.check_duplicate_attribute();
                 self.input.reconsume();
                 self.state = State::AfterAttributeName;
             }
             Some('=') => {
                 let eq_start = self.input.prev_position();
                 self.current_attr_name_end = eq_start;
+                self.check_duplicate_attribute();
                 self.current_attr_spaces_before_eq = Span::empty(eq_start);
                 self.current_attr_equal = Some(Span::new(eq_start, self.input.position()));
                 self.state = State::BeforeAttributeValue;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 self.current_attr_name.push('\u{FFFD}');
             }
             Some(c @ ('"' | '\'' | '<')) => {
-                // Parse error but treated as attribute name chars.
+                self.error_here("unexpected-character-in-attribute-name");
+                // Treated as attribute name chars.
                 self.current_attr_name.push(c);
             }
             Some(c) => {
@@ -1466,6 +1534,7 @@ impl<'a> Tokenizer<'a> {
                 self.emit_current_tag();
             }
             None => {
+                self.error_here("eof-in-tag");
                 self.finish_attribute();
                 self.emit(Token::Eof);
             }
@@ -1499,7 +1568,7 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::AttributeValueSingleQuoted;
             }
             Some('>') => {
-                // Parse error. Missing attribute value.
+                self.error_here("missing-attribute-value");
                 self.current_attr_spaces_after_eq = self.spaces_after_equal();
                 self.current_attr_value_start = self.input.prev_position();
                 self.finish_attribute();
@@ -1530,9 +1599,11 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::CharacterReference;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 self.current_attr_value.push('\u{FFFD}');
             }
             None => {
+                self.error_here("eof-in-tag");
                 self.emit(Token::Eof);
             }
             Some(c) => {
@@ -1555,9 +1626,11 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::CharacterReference;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 self.current_attr_value.push('\u{FFFD}');
             }
             None => {
+                self.error_here("eof-in-tag");
                 self.emit(Token::Eof);
             }
             Some(c) => {
@@ -1586,12 +1659,17 @@ impl<'a> Tokenizer<'a> {
                 self.emit_current_tag();
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 self.current_attr_value.push('\u{FFFD}');
             }
             None => {
+                self.error_here("eof-in-tag");
                 self.emit(Token::Eof);
             }
             Some(c) => {
+                if matches!(c, '"' | '\'' | '<' | '=' | '`') {
+                    self.error_here("unexpected-character-in-unquoted-attribute-value");
+                }
                 self.current_attr_value.push(c);
             }
         }
@@ -1614,10 +1692,12 @@ impl<'a> Tokenizer<'a> {
                 self.emit_current_tag();
             }
             None => {
+                self.error_here("eof-in-tag");
                 self.emit(Token::Eof);
             }
             Some(_) => {
-                // Parse error. Reconsume in before attribute name.
+                self.error_here("missing-whitespace-between-attributes");
+                // Reconsume in before attribute name.
                 self.input.reconsume();
                 self.state = State::BeforeAttributeName;
             }
@@ -1635,10 +1715,12 @@ impl<'a> Tokenizer<'a> {
                 self.emit_current_tag();
             }
             None => {
+                self.error_here("eof-in-tag");
                 self.emit(Token::Eof);
             }
             Some(_) => {
-                // Parse error. Reconsume in before attribute name. The `/` sits between any
+                self.error_here("unexpected-solidus-in-tag");
+                // Reconsume in before attribute name. The `/` sits between any
                 // whitespace before it and the next attribute.
                 self.attr_spaces_start = None;
                 self.input.reconsume();
@@ -1657,6 +1739,7 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::Data;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 self.current_comment.push('\u{FFFD}');
             }
             None => {
@@ -1699,6 +1782,8 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::CDataSection;
             } else {
                 // For HTML, CDATA is a parse error. Treat as bogus comment.
+                // parse5 points at the last character of `[CDATA[`.
+                self.error_here("cdata-in-html-content");
                 self.current_comment.clear();
                 self.current_comment.push_str("[CDATA[");
                 self.current_comment_start = Position {
@@ -1710,6 +1795,8 @@ impl<'a> Tokenizer<'a> {
             }
         } else {
             // Parse error. Bogus comment.
+            self.input.peek_input();
+            self.error("incorrectly-opened-comment", pos);
             self.current_comment.clear();
             self.current_comment_start = Position {
                 offset: pos.offset - 2,
@@ -1729,7 +1816,8 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::CommentStartDash;
             }
             Some('>') => {
-                // Parse error. Emit empty comment.
+                self.error_here("abrupt-closing-of-empty-comment");
+                // Emit empty comment.
                 self.emit_current_comment();
                 self.state = State::Data;
             }
@@ -1746,11 +1834,12 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::CommentEnd;
             }
             Some('>') => {
-                // Parse error.
+                self.error_here("abrupt-closing-of-empty-comment");
                 self.emit_current_comment();
                 self.state = State::Data;
             }
             None => {
+                self.error_here("eof-in-comment");
                 self.emit_current_comment();
                 self.emit(Token::Eof);
             }
@@ -1772,9 +1861,11 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::CommentEndDash;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 self.current_comment.push('\u{FFFD}');
             }
             None => {
+                self.error_here("eof-in-comment");
                 self.emit_current_comment();
                 self.emit(Token::Eof);
             }
@@ -1819,15 +1910,10 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn state_comment_less_than_sign_bang_dash_dash(&mut self) {
-        match self.input.peek() {
-            Some('>') | None => {
-                self.state = State::CommentEnd;
-            }
-            _ => {
-                // Parse error.
-                self.state = State::CommentEnd;
-            }
+        if !matches!(self.input.peek_input(), Some('>') | None) {
+            self.error("nested-comment", self.input.position());
         }
+        self.state = State::CommentEnd;
     }
 
     fn state_comment_end_dash(&mut self) {
@@ -1836,6 +1922,7 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::CommentEnd;
             }
             None => {
+                self.error_here("eof-in-comment");
                 self.emit_current_comment();
                 self.emit(Token::Eof);
             }
@@ -1860,6 +1947,7 @@ impl<'a> Tokenizer<'a> {
                 self.current_comment.push('-');
             }
             None => {
+                self.error_here("eof-in-comment");
                 self.emit_current_comment();
                 self.emit(Token::Eof);
             }
@@ -1881,10 +1969,12 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::CommentEndDash;
             }
             Some('>') => {
+                self.error_here("incorrectly-closed-comment");
                 self.emit_current_comment();
                 self.state = State::Data;
             }
             None => {
+                self.error_here("eof-in-comment");
                 self.emit_current_comment();
                 self.emit(Token::Eof);
             }
@@ -1907,11 +1997,15 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::BeforeDoctypeName;
             }
             None => {
+                self.error_here("eof-in-doctype");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
             }
-            Some(_) => {
+            Some(c) => {
+                if c != '>' {
+                    self.error_here("missing-whitespace-before-doctype-name");
+                }
                 self.input.reconsume();
                 self.state = State::BeforeDoctypeName;
             }
@@ -1922,15 +2016,18 @@ impl<'a> Tokenizer<'a> {
         match self.input.next_char() {
             Some('\t' | '\n' | '\x0C' | ' ') => {}
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 self.current_doctype_name = Some("\u{FFFD}".to_owned());
                 self.state = State::DoctypeName;
             }
             Some('>') => {
+                self.error_here("missing-doctype-name");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.state = State::Data;
             }
             None => {
+                self.error_here("eof-in-doctype");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
@@ -1952,11 +2049,13 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::Data;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 if let Some(ref mut name) = self.current_doctype_name {
                     name.push('\u{FFFD}');
                 }
             }
             None => {
+                self.error_here("eof-in-doctype");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
@@ -1979,6 +2078,7 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::Data;
             }
             None => {
+                self.error_here("eof-in-doctype");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
@@ -1994,7 +2094,7 @@ impl<'a> Tokenizer<'a> {
                     self.state = State::AfterDoctypeSystemKeyword;
                 } else {
                     self.current_doctype_force_quirks = true;
-                    self.input.next_char(); // consume the erroneous char
+                    self.error("invalid-character-sequence-after-doctype-name", self.input.position());
                     self.state = State::BogusDoctype;
                 }
             }
@@ -2007,24 +2107,29 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::BeforeDoctypePublicIdentifier;
             }
             Some('"') => {
+                self.error_here("missing-whitespace-after-doctype-public-keyword");
                 self.current_doctype_public_id = Some(String::new());
                 self.state = State::DoctypePublicIdentifierDoubleQuoted;
             }
             Some('\'') => {
+                self.error_here("missing-whitespace-after-doctype-public-keyword");
                 self.current_doctype_public_id = Some(String::new());
                 self.state = State::DoctypePublicIdentifierSingleQuoted;
             }
             Some('>') => {
+                self.error_here("missing-doctype-public-identifier");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.state = State::Data;
             }
             None => {
+                self.error_here("eof-in-doctype");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
             }
             Some(_) => {
+                self.error_here("missing-quote-before-doctype-public-identifier");
                 self.current_doctype_force_quirks = true;
                 self.input.reconsume();
                 self.state = State::BogusDoctype;
@@ -2044,16 +2149,19 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::DoctypePublicIdentifierSingleQuoted;
             }
             Some('>') => {
+                self.error_here("missing-doctype-public-identifier");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.state = State::Data;
             }
             None => {
+                self.error_here("eof-in-doctype");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
             }
             Some(_) => {
+                self.error_here("missing-quote-before-doctype-public-identifier");
                 self.current_doctype_force_quirks = true;
                 self.input.reconsume();
                 self.state = State::BogusDoctype;
@@ -2067,16 +2175,19 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::AfterDoctypePublicIdentifier;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 if let Some(ref mut id) = self.current_doctype_public_id {
                     id.push('\u{FFFD}');
                 }
             }
             Some('>') => {
+                self.error_here("abrupt-doctype-public-identifier");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.state = State::Data;
             }
             None => {
+                self.error_here("eof-in-doctype");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
@@ -2095,16 +2206,19 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::AfterDoctypePublicIdentifier;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 if let Some(ref mut id) = self.current_doctype_public_id {
                     id.push('\u{FFFD}');
                 }
             }
             Some('>') => {
+                self.error_here("abrupt-doctype-public-identifier");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.state = State::Data;
             }
             None => {
+                self.error_here("eof-in-doctype");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
@@ -2127,19 +2241,23 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::Data;
             }
             Some('"') => {
+                self.error_here("missing-whitespace-between-doctype-public-and-system-identifiers");
                 self.current_doctype_system_id = Some(String::new());
                 self.state = State::DoctypeSystemIdentifierDoubleQuoted;
             }
             Some('\'') => {
+                self.error_here("missing-whitespace-between-doctype-public-and-system-identifiers");
                 self.current_doctype_system_id = Some(String::new());
                 self.state = State::DoctypeSystemIdentifierSingleQuoted;
             }
             None => {
+                self.error_here("eof-in-doctype");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
             }
             Some(_) => {
+                self.error_here("missing-quote-before-doctype-system-identifier");
                 self.current_doctype_force_quirks = true;
                 self.input.reconsume();
                 self.state = State::BogusDoctype;
@@ -2163,11 +2281,13 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::DoctypeSystemIdentifierSingleQuoted;
             }
             None => {
+                self.error_here("eof-in-doctype");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
             }
             Some(_) => {
+                self.error_here("missing-quote-before-doctype-system-identifier");
                 self.current_doctype_force_quirks = true;
                 self.input.reconsume();
                 self.state = State::BogusDoctype;
@@ -2181,24 +2301,29 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::BeforeDoctypeSystemIdentifier;
             }
             Some('"') => {
+                self.error_here("missing-whitespace-after-doctype-system-keyword");
                 self.current_doctype_system_id = Some(String::new());
                 self.state = State::DoctypeSystemIdentifierDoubleQuoted;
             }
             Some('\'') => {
+                self.error_here("missing-whitespace-after-doctype-system-keyword");
                 self.current_doctype_system_id = Some(String::new());
                 self.state = State::DoctypeSystemIdentifierSingleQuoted;
             }
             Some('>') => {
+                self.error_here("missing-doctype-system-identifier");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.state = State::Data;
             }
             None => {
+                self.error_here("eof-in-doctype");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
             }
             Some(_) => {
+                self.error_here("missing-quote-before-doctype-system-identifier");
                 self.current_doctype_force_quirks = true;
                 self.input.reconsume();
                 self.state = State::BogusDoctype;
@@ -2218,16 +2343,19 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::DoctypeSystemIdentifierSingleQuoted;
             }
             Some('>') => {
+                self.error_here("missing-doctype-system-identifier");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.state = State::Data;
             }
             None => {
+                self.error_here("eof-in-doctype");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
             }
             Some(_) => {
+                self.error_here("missing-quote-before-doctype-system-identifier");
                 self.current_doctype_force_quirks = true;
                 self.input.reconsume();
                 self.state = State::BogusDoctype;
@@ -2241,16 +2369,19 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::AfterDoctypeSystemIdentifier;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 if let Some(ref mut id) = self.current_doctype_system_id {
                     id.push('\u{FFFD}');
                 }
             }
             Some('>') => {
+                self.error_here("abrupt-doctype-system-identifier");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.state = State::Data;
             }
             None => {
+                self.error_here("eof-in-doctype");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
@@ -2269,16 +2400,19 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::AfterDoctypeSystemIdentifier;
             }
             Some('\0') => {
+                self.error_here("unexpected-null-character");
                 if let Some(ref mut id) = self.current_doctype_system_id {
                     id.push('\u{FFFD}');
                 }
             }
             Some('>') => {
+                self.error_here("abrupt-doctype-system-identifier");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.state = State::Data;
             }
             None => {
+                self.error_here("eof-in-doctype");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
@@ -2299,12 +2433,14 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::Data;
             }
             None => {
+                self.error_here("eof-in-doctype");
                 self.current_doctype_force_quirks = true;
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
             }
             Some(_) => {
-                // Parse error. NOT force quirks.
+                self.error_here("unexpected-character-after-doctype-system-identifier");
+                // NOT force quirks.
                 self.input.reconsume();
                 self.state = State::BogusDoctype;
             }
@@ -2321,9 +2457,10 @@ impl<'a> Tokenizer<'a> {
                 self.emit_current_doctype();
                 self.emit(Token::Eof);
             }
-            Some(_) => {
-                // Parse error for \0; ignore all other chars.
+            Some('\0') => {
+                self.error_here("unexpected-null-character");
             }
+            Some(_) => {}
         }
     }
 
@@ -2336,6 +2473,7 @@ impl<'a> Tokenizer<'a> {
                 self.state = State::CDataSectionBracket;
             }
             None => {
+                self.error_here("eof-in-cdata");
                 self.emit(Token::Eof);
             }
             Some(c) => {
@@ -2346,7 +2484,7 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn state_cdata_section_bracket(&mut self) {
-        if self.input.peek() == Some(']') {
+        if self.input.peek_input() == Some(']') {
             self.input.next_char();
             self.state = State::CDataSectionEnd;
         } else {
@@ -2356,7 +2494,7 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn state_cdata_section_end(&mut self) {
-        match self.input.peek() {
+        match self.input.peek_input() {
             Some(']') => {
                 self.input.next_char();
                 self.emit_char(']', self.input.prev_position());
@@ -2383,7 +2521,7 @@ impl<'a> Tokenizer<'a> {
         self.temp_buffer.clear();
         self.temp_buffer.push('&');
 
-        match self.input.peek() {
+        match self.input.peek_input() {
             Some(c) if c.is_ascii_alphanumeric() => {
                 self.state = State::NamedCharacterReference;
             }
@@ -2418,7 +2556,10 @@ impl<'a> Tokenizer<'a> {
 
             // In attribute context: if no trailing ';' and next char is '=' or alnum,
             // treat as non-reference per spec.
-            let next_is_eq_or_alnum = self.input.peek().is_some_and(|c| c == '=' || c.is_ascii_alphanumeric());
+            let next_is_eq_or_alnum = self
+                .input
+                .peek_input()
+                .is_some_and(|c| c == '=' || c.is_ascii_alphanumeric());
             if self.is_return_state_attribute() && !ends_with_semicolon && next_is_eq_or_alnum {
                 // Don't consume as a reference. Put the matched text in temp_buffer.
                 self.temp_buffer.clear();
@@ -2443,7 +2584,7 @@ impl<'a> Tokenizer<'a> {
             // No match found. Consume alphanumeric chars into temp_buffer
             // (they were not consumed yet since we used peek/slice).
             loop {
-                match self.input.peek() {
+                match self.input.peek_input() {
                     Some(c) if c.is_ascii_alphanumeric() => {
                         self.input.next_char();
                         self.temp_buffer.push(c);
@@ -2490,9 +2631,9 @@ impl<'a> Tokenizer<'a> {
     fn state_numeric_character_reference(&mut self) {
         self.char_ref_code = 0;
         self.char_ref_has_semicolon = false;
-        match self.input.peek() {
+        match self.input.peek_input() {
             Some('x' | 'X') => {
-                self.temp_buffer.push(self.input.peek().unwrap());
+                self.temp_buffer.push(self.input.peek_input().unwrap());
                 self.input.next_char();
                 self.state = State::HexadecimalCharacterReferenceStart;
             }
@@ -2503,7 +2644,7 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn state_hexadecimal_character_reference_start(&mut self) {
-        match self.input.peek() {
+        match self.input.peek_input() {
             Some(c) if c.is_ascii_hexdigit() => {
                 self.state = State::HexadecimalCharacterReference;
             }
@@ -2519,7 +2660,7 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn state_decimal_character_reference_start(&mut self) {
-        match self.input.peek() {
+        match self.input.peek_input() {
             Some(c) if c.is_ascii_digit() => {
                 self.state = State::DecimalCharacterReference;
             }
@@ -2641,19 +2782,11 @@ impl<'a> Tokenizer<'a> {
                 self.current_attr_value.push(ch);
             }
         } else {
-            // The tree builder ends the text node at `pos.offset + ch.len_utf8()`, so `pos` is
-            // where the reference ends, less the character. The end is the current position, not
-            // `prev_position()`: a reference with no semicolon (`&#10<`) reconsumes the character
-            // that follows it, which must not be part of the text node.
-            let end = self.input.position();
-            let source_pos = self.char_ref_start;
+            // The end is the current position, not `prev_position()`: a reference with no semicolon (`&#10<`)
+            // reconsumes the character that follows it, which must not be part of the text node.
+            let span = Span::new(self.char_ref_start, self.input.position());
             for ch in buf {
-                let pos = Position {
-                    offset: end.offset.saturating_sub(ch.len_utf8()),
-                    line: end.line,
-                    col: end.col.saturating_sub(1),
-                };
-                self.emit_char_with_source_pos(ch, pos, source_pos);
+                self.emit(Token::Character { ch, span });
             }
         }
     }
@@ -2996,24 +3129,16 @@ mod tests {
         let tokens = tokenize("ab");
         assert_eq!(tokens.len(), 2);
         match &tokens[0] {
-            Token::Character {
-                ch, offset, line, col, ..
-            } => {
+            Token::Character { ch, span } => {
                 assert_eq!(*ch, 'a');
-                assert_eq!(*offset, 0);
-                assert_eq!(*line, 1);
-                assert_eq!(*col, 1);
+                assert_eq!((span.start.offset, span.start.line, span.start.col), (0, 1, 1));
             }
             _ => panic!("expected Character"),
         }
         match &tokens[1] {
-            Token::Character {
-                ch, offset, line, col, ..
-            } => {
+            Token::Character { ch, span } => {
                 assert_eq!(*ch, 'b');
-                assert_eq!(*offset, 1);
-                assert_eq!(*line, 1);
-                assert_eq!(*col, 2);
+                assert_eq!((span.start.offset, span.start.line, span.start.col), (1, 1, 2));
             }
             _ => panic!("expected Character"),
         }
@@ -3053,7 +3178,7 @@ mod tests {
         tokenizer
             .take_errors()
             .into_iter()
-            .map(|e| (e.code, e.position.line, e.position.col))
+            .map(|e| (e.code, e.span.start.line, e.span.start.col))
             .collect()
     }
 

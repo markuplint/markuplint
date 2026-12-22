@@ -783,20 +783,20 @@ fn is_valid_landmark_role(
     false
 }
 
+/// TS `hasSvgAccessibleNameSource`: an empty attribute, `title` or `desc` gives no name.
 fn has_svg_accessible_name_source(arena: &DomArena, node_id: NodeId) -> bool {
-    helpers::has_attr(arena, node_id, "aria-label")
-        || helpers::has_attr(arena, node_id, "aria-labelledby")
-        || has_child_element(arena, node_id, "title")
-        || has_child_element(arena, node_id, "desc")
-}
-
-fn has_child_element(arena: &DomArena, node_id: NodeId, child_tag: &str) -> bool {
-    arena.children_of(node_id).unwrap_or_default().iter().any(|&cid| {
-        arena
-            .get(cid)
-            .and_then(|n| n.as_element())
-            .is_some_and(|el| el.base.node_name.eq_ignore_ascii_case(child_tag))
-    })
+    let has_text = |value: Option<&str>| crate::aria::value::has_text(value);
+    has_text(helpers::get_attr_value(arena, node_id, "aria-label"))
+        || has_text(helpers::get_attr_value(arena, node_id, "aria-labelledby"))
+        || arena.children_of(node_id).unwrap_or_default().iter().any(|&child| {
+            arena
+                .get(child)
+                .and_then(|n| n.as_element())
+                .is_some_and(|el| matches!(el.base.node_name.as_str(), "title" | "desc"))
+                && has_text(Some(&crate::aria::accname::helpers::text_content_as_written(
+                    arena, child,
+                )))
+        })
 }
 
 /// TS `props.some(p => p.isGlobal && el.hasAttr(p.name))`.
@@ -820,6 +820,23 @@ mod tests {
 
     fn spec() -> MLMLSpec {
         load_spec(include_str!("../../../../packages/@markuplint/html-spec/index.json")).unwrap()
+    }
+
+    #[test]
+    fn v6_an_svg_element_has_a_role_when_something_names_it() {
+        for (html, named) in [
+            ("<svg><title>a</title></svg>", true),
+            ("<svg><desc>a</desc></svg>", true),
+            ("<svg><desc> </desc></svg>", false),
+            ("<svg><g>a</g></svg>", false),
+            (r#"<svg aria-label="a"></svg>"#, true),
+            (r#"<svg aria-label=" "></svg>"#, false),
+        ] {
+            let arena = crate::test_util::html_arena(html);
+            let (id, _) = arena.elements().find(|(_, el)| el.base.node_name == "svg").unwrap();
+            let role = get_computed_role(&spec(), &arena, id, ARIAVersion::V1_2, false).role;
+            assert_eq!(role.is_some(), named, "{html}");
+        }
     }
 
     #[test]

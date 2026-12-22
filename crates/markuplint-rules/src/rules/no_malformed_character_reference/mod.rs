@@ -36,6 +36,10 @@ impl Rule for NoMalformedCharacterReference {
         "no-malformed-character-reference"
     }
 
+    fn mirrored_parse_error_codes(&self) -> &'static [&'static str] {
+        CHARACTER_REFERENCE_CODES
+    }
+
     fn verify(&self, arena: &DomArena, _spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let tr = config.translator();
         let config = config.global();

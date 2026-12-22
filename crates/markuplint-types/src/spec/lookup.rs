@@ -20,23 +20,24 @@ pub fn get_spec<'a>(spec: &'a MLMLSpec, name: &str) -> Option<&'a ElementSpec> {
     None
 }
 
+/// TS `getSpecByTagName`: the element of that name in that namespace, and no other of the same local name (`<image>` of
+/// HTML is not the `image` of SVG, nor `<tr>` in `<math>` the row of a table). Without a namespace, as [`get_spec`].
 pub fn get_spec_by_tag_name<'a>(spec: &'a MLMLSpec, name: &str, namespace: Option<&str>) -> Option<&'a ElementSpec> {
-    if let Some(ns) = namespace {
-        let prefix = namespace_to_prefix(ns);
-        if !prefix.is_empty() {
-            let prefixed = format!("{prefix}:{name}");
-            if let Some(el) = get_spec(spec, &prefixed) {
-                return Some(el);
-            }
-        }
-    }
-    get_spec(spec, name)
+    let Some(namespace) = namespace else {
+        return get_spec(spec, name);
+    };
+    let prefix = namespace_to_prefix(namespace);
+    let qualified = if prefix.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{prefix}:{name}")
+    };
+    spec.specs.iter().find(|s| s.name.eq_ignore_ascii_case(&qualified))
 }
 
 /// The void elements of the HTML standard, by local name. Port of `@markuplint/ml-spec`
 /// `isVoidElement()` (`algorithm/html/is-void-element.ts`), which is a fixed list rather
-/// than spec data: unlike [`is_void_element`] it excludes `iframe` (no content in the
-/// spec data, yet not void) and the obsolete `param`.
+/// than spec data: an `iframe` has no content in the spec data, yet is not void.
 ///
 /// <https://html.spec.whatwg.org/multipage/syntax.html#void-elements>
 #[must_use]
@@ -69,15 +70,6 @@ pub fn is_void_element_name(local_name: &str) -> bool {
 #[must_use]
 pub fn is_nothing_content_model_name(local_name: &str) -> bool {
     is_void_element_name(local_name) || matches!(local_name, "iframe" | "template" | "fencedframe")
-}
-
-/// Void elements have `contentModel.contents === false` in the spec data.
-pub fn is_void_element(spec: &MLMLSpec, name: &str) -> bool {
-    get_spec(spec, name).is_some_and(|el| {
-        el.content_model
-            .get("contents")
-            .is_some_and(|v| v.as_bool() == Some(false))
-    })
 }
 
 /// Categories are prefixed with `#` (e.g., `"#flow"`, `"#phrasing"`, `"#metadata"`).
@@ -121,6 +113,17 @@ mod tests {
         let spec = html_spec();
         let found = get_spec_by_tag_name(&spec, "annotation", Some("http://www.w3.org/1998/Math/MathML"));
         assert_eq!(found.map(|el| el.name.as_str()), Some("mml:annotation"));
+    }
+
+    #[test]
+    fn get_spec_by_tag_name_does_not_leave_the_namespace() {
+        let spec = html_spec();
+        let html = Some("http://www.w3.org/1999/xhtml");
+        let math = Some("http://www.w3.org/1998/Math/MathML");
+        assert!(get_spec_by_tag_name(&spec, "image", html).is_none());
+        assert!(get_spec_by_tag_name(&spec, "tr", math).is_none());
+        assert!(get_spec_by_tag_name(&spec, "tr", html).is_some());
+        assert!(get_spec_by_tag_name(&spec, "image", None).is_some());
     }
 
     // --- get_spec ---
@@ -183,28 +186,6 @@ mod tests {
         }
     }
 
-    // --- is_void_element ---
-
-    #[test]
-    fn void_elements() {
-        let spec = html_spec();
-        assert!(is_void_element(&spec, "br"), "br should be void");
-        assert!(is_void_element(&spec, "img"), "img should be void");
-        assert!(is_void_element(&spec, "hr"), "hr should be void");
-        assert!(is_void_element(&spec, "input"), "input should be void");
-        assert!(is_void_element(&spec, "meta"), "meta should be void");
-        assert!(is_void_element(&spec, "link"), "link should be void");
-    }
-
-    #[test]
-    fn non_void_elements() {
-        let spec = html_spec();
-        assert!(!is_void_element(&spec, "div"), "div should not be void");
-        assert!(!is_void_element(&spec, "p"), "p should not be void");
-        assert!(!is_void_element(&spec, "a"), "a should not be void");
-        assert!(!is_void_element(&spec, "span"), "span should not be void");
-    }
-
     // --- get_content_model_tags ---
 
     #[test]
@@ -265,13 +246,6 @@ mod tests {
     fn empty_name_returns_none() {
         let spec = html_spec();
         assert!(get_spec(&spec, "").is_none());
-        assert!(!is_void_element(&spec, ""));
         assert!(get_attr_specs(&spec, "").is_empty());
-    }
-
-    #[test]
-    fn void_element_nonexistent_returns_false() {
-        let spec = html_spec();
-        assert!(!is_void_element(&spec, "nonexistent"));
     }
 }

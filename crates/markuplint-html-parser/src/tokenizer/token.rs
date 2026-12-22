@@ -50,15 +50,9 @@ pub enum Token {
     },
     Character {
         ch: char,
-        offset: usize,
-        line: u32,
-        col: u32,
-        /// Source position of this character in the original HTML.
-        /// For character references (e.g., `&#9660;`), this points to `&`.
-        /// For normal characters, this equals `(offset, line, col)`.
-        source_offset: usize,
-        source_line: u32,
-        source_col: u32,
+        /// Where the source writes the character. A character reference is the source of each character that it stands
+        /// for, from the `&` to its end.
+        span: Span,
     },
     Comment {
         data: String,

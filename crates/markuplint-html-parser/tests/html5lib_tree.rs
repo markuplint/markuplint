@@ -231,27 +231,7 @@ struct TreeFileResult {
 
 /// Tests that are skipped with documented reasons.
 /// Each entry: (file_name, test_data_prefix, reason).
-const SKIP_TESTS: &[(&str, &str, &str)] = &[
-    // Spec/test divergence: `</div>` in foreign content, deeply nested.
-    //
-    // WHATWG §13.2.6.5 "any other end tag": walks the stack, finds <div>
-    // (HTML namespace), processes via InBody, which closes div and pops
-    // everything above it (svg, path, foreignObject, math).
-    //
-    // html5lib-tests expects <div> to remain open and "a" to become a
-    // child of <math>. Our output places "a" as a sibling of <math>
-    // inside <foreignObject> (div is closed by InBody).
-    //
-    // Expected: foreignObject > math > "a"
-    // Actual:   foreignObject > math + "a"  (div closed)
-    //
-    // Both behaviors are defensible interpretations. We follow WHATWG.
-    (
-        "tests10.dat",
-        "<div><svg><path><foreignObject><math></div>a",
-        "spec/test divergence: foreign content end tag walk vs integration point nesting",
-    ),
-];
+const SKIP_TESTS: &[(&str, &str, &str)] = &[];
 
 fn should_skip_test(filename: &str, test: &TreeTest) -> Option<&'static str> {
     for &(file, prefix, reason) in SKIP_TESTS {
@@ -369,8 +349,6 @@ fn html5lib_tree_construction_test_suite() {
         }
     }
 
-    // All executed tests must pass. Known failures are explicitly
-    // skipped in SKIP_TESTS with documented reasons.
     assert_eq!(
         total_failed, 0,
         "Unexpected failures: {total_failed}. If a test cannot pass, \

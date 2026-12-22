@@ -30,9 +30,6 @@ impl Rule for RequireAccessibleName {
             if rule_config.disabled {
                 continue;
             }
-            if el.is_ghost {
-                continue;
-            }
 
             if !is_exposed(spec, arena, node_id, version) {
                 continue;

@@ -23,7 +23,7 @@ impl Rule for LinkTypes {
 
         for (node_id, el) in arena.elements() {
             let rule_config = config.get(node_id);
-            if rule_config.disabled || el.is_ghost {
+            if rule_config.disabled {
                 continue;
             }
 
@@ -856,5 +856,13 @@ pub mod tests {
         );
         assert_eq!(v.len(), 1);
         assert!(v[0].message.contains("not allowed on the \"link\" element"));
+    }
+
+    /// A column counts UTF-16 code units: the emoji is two.
+    #[test]
+    fn the_column_of_a_keyword_after_an_emoji() {
+        let v = run("<link rel=\"\u{1f600} stylesheet foo\" href=\"a\">");
+        let found: Vec<(u32, &str)> = v.iter().map(|v| (v.col, v.raw.as_str())).collect();
+        assert_eq!(found, [(12, "\u{1f600}"), (26, "foo")]);
     }
 }

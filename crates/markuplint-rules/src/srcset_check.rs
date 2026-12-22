@@ -4,7 +4,7 @@
 //!
 //! Port of `packages/@markuplint/rules/src/srcset-sizes-constraint/parse-srcset.ts` and
 //! `sibling-helpers.ts`. The element walk ([`walk_image_candidates`]) is shared as well, so the
-//! `<img>` / `<source>`-in-`<picture>` gate, the spread-attribute skip, the ghost-element skip and
+//! `<img>` / `<source>`-in-`<picture>` gate, the spread-attribute skip and
 //! the per-node `nodeRules` handling behave identically in every one of the four rules.
 
 use markuplint_core::mlast::MLASTHTMLAttr;
@@ -208,7 +208,7 @@ pub(crate) enum CandidateGate {
 ///
 /// A `<source>` outside `<picture>` (`<video>` / `<audio>`) has no `srcset`; an element with a
 /// spread attribute (dynamic props) is skipped because any of the attributes checked may come from
-/// it; a ghost element and an element the rule is disabled for are skipped as everywhere else.
+/// it; an element the rule is disabled for is skipped as everywhere else.
 pub(crate) fn walk_image_candidates(
     rule_id: &str,
     arena: &DomArena,
@@ -220,7 +220,7 @@ pub(crate) fn walk_image_candidates(
 
     for (node_id, el) in arena.elements() {
         let rule_config = config.get(node_id);
-        if rule_config.disabled || rule_config.value == Value::Bool(false) || el.is_ghost || el.has_spread_attr {
+        if rule_config.disabled || rule_config.value == Value::Bool(false) || el.has_spread_attr {
             continue;
         }
 
