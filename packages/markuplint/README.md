@@ -166,6 +166,7 @@ $ markuplint "src/**/*.html" --experimental-rust-core
 **Known limitations:**
 
 - **Framework parsers still run in TypeScript** — a file of a framework parser (Vue, JSX, Svelte, etc.) is parsed by that parser as before, and the Rust engine evaluates the result, so only the rules get faster for it.
+- **Some positions and tags differ from the TypeScript engine** — `severity.parseError` works in both engines, but after a character outside the Basic Multilingual Plane (most emoji) `no-unescaped-char` gives the column as editors count it, and an end tag or a doctype that the HTML parser drops may be reported by another rule.
 
 Fallback is automatic and per-file: eligible files use Rust, ineligible files use TypeScript, and a warning is printed for a fallback (a missing native addon). An engine that lints the same file again (`--watch`, the language server) prints it once, and emits it every time as a `log` event of the phase `experimental-rust-core:fallback` for a caller that does not read stderr. Tracking issue: [#3566](https://github.com/markuplint/markuplint/issues/3566).
 

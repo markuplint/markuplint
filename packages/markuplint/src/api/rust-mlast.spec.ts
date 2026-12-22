@@ -36,6 +36,20 @@ const attrsOf = (json: string) => {
 };
 
 describe('mlastForRust', () => {
+	test('[rust-mlast-surrogate-001] has no lone surrogate, and the offsets of the source', () => {
+		const json = mlastForRust(html('<p title="\uD800">\uDC00😀</p><b></b>'), { spec: vueSpec, parser: {} });
+		const ast = JSON.parse(json) as { raw: string; nodeList: { raw: string; offset: number }[] };
+
+		expect(ast.raw).toBe('<p title="\uFFFD">\uFFFD😀</p><b></b>');
+		expect(ast.nodeList.map(node => [node.raw, node.offset])).toStrictEqual([
+			['<p title="\uFFFD">', 0],
+			['\uFFFD😀', 13],
+			['</p>', 16],
+			['<b>', 20],
+			['</b>', 23],
+		]);
+	});
+
 	test('[rust-mlast-directive-001] resolves the directives of the spec as the TypeScript attribute does', () => {
 		const attrs = attrsOf(
 			mlastForRust(html('<a :href="url" v-if="show" @click="go" :[name]="x" class="a" :class="b"></a>'), {

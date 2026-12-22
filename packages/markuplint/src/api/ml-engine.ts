@@ -563,6 +563,7 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 				spec,
 				literalValues: fabric.parser.literalValues,
 				documentMode: fabric.parserOptions.documentMode,
+				parseErrorSeverity: fabric.severity.parseError,
 			},
 		);
 		const specJson = JSON.stringify(spec);
@@ -638,8 +639,8 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 		// `MLCore.verify()` returns a document that did not parse as the one `parse-error`, without them.
 		// The Rust engine reports the errors of mapping the node rules onto the document itself, as
 		// `config-error`; they come after the errors of the config and before the deprecations.
-		const reported = (raw: readonly NapiViolation[], withFix: boolean) => [
-			...(raw.length === 1 && raw[0]?.ruleId === PARSE_ERROR_RULE_ID
+		const configViolationsWith = (raw: readonly NapiViolation[]) =>
+			isUnparsable(raw)
 				? []
 				: [
 						...configViolations,
@@ -648,13 +649,19 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 							false,
 						),
 						...deprecations,
-					]),
+					];
+		// The errors that the parser found in a document it did build come before the ones of the config.
+		const violations = [
 			...toViolations(
-				raw.filter(v => v.ruleId !== CONFIG_ERROR_RULE_ID),
-				withFix,
+				napiViolations.filter(v => v.ruleId === PARSE_ERROR_RULE_ID),
+				false,
+			),
+			...configViolationsWith(napiViolations),
+			...toViolations(
+				napiViolations.filter(v => v.ruleId !== PARSE_ERROR_RULE_ID && v.ruleId !== CONFIG_ERROR_RULE_ID),
+				fix,
 			),
 		];
-		const violations = reported(napiViolations, fix);
 
 		let fixedCode = sourceCode;
 		let fixSummary: FixSummary | undefined;
@@ -668,10 +675,17 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 						let parsed: boolean;
 						try {
 							const raw = lintHtml(code, configJson, specJson);
-							latest = reported(raw, true);
+							// `MLCore.verify()` puts the violations of the config first in this list
+							latest = [
+								...configViolationsWith(raw),
+								...toViolations(
+									raw.filter(v => v.ruleId !== CONFIG_ERROR_RULE_ID),
+									true,
+								),
+							];
 							// Read off what the engine returned, not off `latest`: a `parse-error` the
 							// config turns off is not reported but is still a document that did not parse.
-							parsed = !raw.some(v => v.ruleId === PARSE_ERROR_RULE_ID);
+							parsed = !isUnparsable(raw);
 						} catch (error) {
 							if (isFatalError(error)) {
 								throw error;
@@ -1523,10 +1537,20 @@ type NapiViolation = {
 	specConformance?: Violation['specConformance'];
 	/** UTF-16 offsets, like `FixData` (napi objects have no tuple type, so a range is `[start, end]` as an array). */
 	fix?: { edits: { range: number[]; text: string }[] };
+	/** Set on the lone `parse-error` of code that no document can be built from. */
+	isFatal?: boolean;
 };
 
-/** `ruleId` of the violation the Rust engine returns alone for code it cannot build a document from. */
+/**
+ * `ruleId` of the violation for code that no document can be built from ({@link isUnparsable}), and of each error
+ * that the parser found in a document it did build, which `severity.parseError` turns on.
+ */
 const PARSE_ERROR_RULE_ID = 'parse-error';
+
+/** Whether the engine could not build a document: no rule ran, and the one violation says so. */
+function isUnparsable(napiViolations: readonly NapiViolation[]): boolean {
+	return napiViolations.some(v => v.isFatal);
+}
 
 /**
  * Converts what the Rust engine returned to {@link Violation}s. `fix` is kept only when asked
@@ -1583,6 +1607,7 @@ function fatalParseErrorViolations(error: ParserError, { parseError }: MLFabric[
 			line: error.line,
 			col: error.col,
 			raw: error.raw,
+			isFatal: true,
 		},
 	];
 }
@@ -1907,6 +1932,7 @@ function buildRustConfigJson(
 		spec,
 		literalValues,
 		documentMode,
+		parseErrorSeverity,
 	}: {
 		/** The rule of the parser of the document (`MLParser#isComponentName`). */
 		readonly isComponentName: (name: string) => boolean;
@@ -1916,6 +1942,8 @@ function buildRustConfigJson(
 		readonly literalValues: MLFabric['parser']['literalValues'];
 		/** `parserOptions.documentMode`. */
 		readonly documentMode: MLFabric['parserOptions']['documentMode'];
+		/** `severity.parseError`, for the errors that do not keep the document from being built. */
+		readonly parseErrorSeverity: MLFabric['severity']['parseError'];
 	},
 ): string {
 	return JSON.stringify({
@@ -1923,6 +1951,7 @@ function buildRustConfigJson(
 		// a page decides what an id reference can tell: `hasElementOfUnknownId` of `@markuplint/ml-spec`). A parser
 		// that runs in TS has read it already, and its MLAST says what it decided (`isFragment`).
 		...(documentMode && { document_mode: documentMode }),
+		severity: { parseError: parseErrorSeverity },
 		rules: ruleset.rules ?? {},
 		node_rules: ruleset.nodeRules ?? [],
 		child_node_rules: ruleset.childNodeRules ?? [],
