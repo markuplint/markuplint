@@ -159,6 +159,34 @@ export class HtmlParser extends Parser<Node, State> {
 		return rawCode;
 	}
 
+	/**
+	 * parse5 makes no node for a source that has only end tags that nothing opens (`</div></body>`, the last part of a
+	 * page that is split into templates). `Parser` finds what the tree lacks in the gaps between nodes, and here there
+	 * are none, so the whole source is read as a text, which `Parser` divides into these tags.
+	 *
+	 * A source with a start tag that has no place in a fragment (`<frame>`) has no node either, and keeps none: it would
+	 * be left a text, whose `<` is not a character that the author forgot to escape.
+	 *
+	 * @param nodeList - The flat list of the nodes of the tree
+	 * @param options - Which of the nodes that the tree lacks are exposed
+	 * @returns The node list
+	 */
+	afterFlattenNodes(
+		nodeList: readonly MLASTNodeTreeItem[],
+		options?: {
+			readonly exposeInvalidNode?: boolean;
+			readonly exposeWhiteSpace?: boolean;
+			readonly concatText?: boolean;
+		},
+	) {
+		if (nodeList.length > 0 || !this.rawCode) {
+			return super.afterFlattenNodes(nodeList, options);
+		}
+		const text = this.visitText({ ...this.sliceFragment(0), depth: 0, parentNode: null });
+		const exposed = super.afterFlattenNodes(text, options);
+		return exposed.every(node => node.type === 'invalid') ? exposed : [];
+	}
+
 	afterParse(nodeList: readonly MLASTNodeTreeItem[], options?: ParseOptions) {
 		nodeList = super.afterParse(nodeList, options);
 		if (this.state.originalNames) {
