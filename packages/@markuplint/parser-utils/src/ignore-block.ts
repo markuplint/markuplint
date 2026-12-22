@@ -18,10 +18,20 @@ import { ParserError } from './parser-error.js';
  * Masks the source regions that match the given tag patterns so that
  * template expressions do not interfere with HTML tokenization.
  *
- * A block is masked in one of two forms. In content it is wrapped as a bogus comment (`<!…>`), which the HTML
- * tokenizer takes as one node. In a start tag, outside a quoted value, it is the characters of a name or of an
- * unquoted value, as the `>` of a bogus comment would end the tag there and leave the attributes after it as
- * text; `restoreNode` makes such a name a spread attribute.
+ * A block is masked in one of four forms:
+ *
+ * - In content it is wrapped as a bogus comment (`<!…>`), which the HTML tokenizer takes as one node
+ * - In a start tag, outside a quoted value, it is the characters of a name or of an unquoted value, as the `>` of a
+ *   bogus comment would end the tag there and leave the attributes after it as text; `restoreNode` makes such a name
+ *   a spread attribute
+ * - In content, when it has no room for the `<!` and the `>` (`{}` of Smarty, a `<%` at the end of the code, a `{`
+ *   before a line break, which has to stay), it is white space: the characters for which the tree construction opens
+ *   and closes no element where text is not allowed (`<head>{}<title>`, `<table>{}<tr>`)
+ * - In what only looks like a start tag (`a <b {}</p>`), when it has no room either, its last character is a `>`: that
+ *   ends the tag there, as the `>` of a bogus comment does, and the tags after it are not taken for attributes
+ *
+ * A block in another one (a tag in a comment of the template language, `{# {% a %} #}`) is a part of the code of the
+ * outer one, and no block of its own.
  *
  * Invariant: the masked output must keep exactly the same character count
  * and line breaks as the original source — `restoreNode` and all position
@@ -40,25 +50,48 @@ export function ignoreBlock(source: string, tags: readonly IgnoreTag[], maskChar
 			found.push({ ...block, type: tag.type });
 		}
 	}
-	const stack = found.toSorted((a, b) => a.index - b.index);
+	const stack: Code[] = [];
+	for (const block of found.toSorted((a, b) => a.index - b.index)) {
+		const outer = stack.at(-1);
+		if (outer && block.index < blockEnd(outer)) {
+			continue;
+		}
+		// The pattern of an outer block was looked for in a code where the inner ones are masked
+		const taggedCodeStart = block.index + block.startTag.length;
+		const taggedCode = source.slice(taggedCodeStart, taggedCodeStart + block.taggedCode.length);
+		stack.push({ ...block, taggedCode });
+	}
 
 	// Then one scan of the code tells where each block is. In a start tag, outside a quoted value, a block stands
 	// for attributes (`<div <?= $attrs ?>>`) or a part of one (`<div id=<?= $id ?>>`) and stays the characters of
 	// a name or an unquoted value; `restoreNode` makes a name that it is in a spread attribute. Anywhere else it is
 	// wrapped in `<!` ... `>` (bogus comment syntax) so the HTML tokenizer consumes the masked region as a single
 	// bogus comment node instead of interpreting it as text or markup. The slices drop three mask characters to
-	// compensate for the three wrapper characters, preserving the total length.
+	// compensate for the three wrapper characters, preserving the total length; a block where they would drop a line
+	// break, or that is shorter, takes one of the two other forms.
 	// The scan reads the code as it was before this step: a block that becomes a bogus comment is no tag either way
 	const scanner = new StartTagScanner();
 	const pieces: string[] = [];
 	let copied = 0;
 	for (const block of stack) {
 		const end = blockEnd(block);
-		if (scanner.placeAt(replaced, block.index) === 'tag' && scanner.closesTag(replaced, end)) {
+		const mask = replaced.slice(block.index, end);
+		const hasRoom = /^[^\n]{2}[\s\S]*[^\n]$/.test(mask);
+		const place = scanner.placeAt(replaced, block.index);
+		const isInTag = place === 'tag' || (place === 'tag-name' && !hasRoom);
+		if (isInTag ? scanner.closesTag(replaced, end) : !hasRoom && place !== 'data') {
 			continue;
 		}
-		const mask = replaced.slice(block.index, end);
-		pieces.push(replaced.slice(copied, block.index), `<!${mask.slice(2).slice(0, -1)}>`);
+		let wrapped: string;
+		if (hasRoom) {
+			wrapped = `<!${mask.slice(2, -1)}>`;
+		} else if (isInTag) {
+			// One character of the mask has to be left, by which `restoreNode` finds the block
+			wrapped = mask.replace(/(?<=[^\n]\n*)[^\n](?=\n*$)/, '>');
+		} else {
+			wrapped = mask.replaceAll(/[^\n]/g, ' ');
+		}
+		pieces.push(replaced.slice(copied, block.index), wrapped);
 		copied = end;
 	}
 	pieces.push(replaced.slice(copied));
@@ -92,7 +125,7 @@ function maskText(start: Readonly<RegExp> | string, end: Readonly<RegExp> | stri
 		const startTag = matched[0];
 		if (startTag === '') {
 			// A pattern that matches nothing opens no block, and it would be found at the same place for ever
-			startPattern.lastIndex++;
+			startPattern.lastIndex += /[uv]/.test(startPattern.flags) && code.codePointAt(index)! > 0xFF_FF ? 2 : 1;
 			continue;
 		}
 		const below = code.slice(index + startTag.length);
@@ -102,12 +135,10 @@ function maskText(start: Readonly<RegExp> | string, end: Readonly<RegExp> | stri
 		const block = { index, startTag, taggedCode, endTag, resolved: false };
 		stack.push(block);
 		const blockEndOffset = blockEnd(block);
-		// It will not replace line breaks because detects line number.
+		// The line breaks stay, as the line numbers are counted from them
 		pieces.push(
 			code.slice(copied, index),
-			maskChar.repeat(startTag.length),
-			taggedCode.replaceAll(/[^\n]/g, () => maskChar),
-			maskChar.repeat((endTag ?? '').length),
+			code.slice(index, blockEndOffset).replaceAll(/[^\n]/g, () => maskChar),
 		);
 		copied = blockEndOffset;
 		if (looksBack) {
@@ -191,8 +222,8 @@ export function restoreNode(
 				replacementChildNodes.push(aboveNode);
 			}
 
-			const { line, column } = getPosition(raw, offset);
-			const token = parser.createToken(raw, node.offset + offset, node.line + line - 1, node.col + column - 1);
+			const { line, col } = getPlaceInNode(node, offset);
+			const token = parser.createToken(raw, node.offset + offset, line, col);
 
 			const psNode: MLASTPreprocessorSpecificBlock = {
 				...token,
@@ -209,13 +240,8 @@ export function restoreNode(
 			replacementChildNodes.push(psNode);
 
 			if (below) {
-				const { line, column } = getPosition(node.raw, offset + raw.length);
-				const token = parser.createToken(
-					below,
-					node.offset + offset + raw.length,
-					node.line + line - 1,
-					node.col + column - 1,
-				);
+				const { line, col } = getPlaceInNode(node, offset + raw.length);
+				const token = parser.createToken(below, node.offset + offset + raw.length, line, col);
 
 				const aboveNode: MLASTText = {
 					...token,
@@ -228,6 +254,10 @@ export function restoreNode(
 
 				replacementChildNodes.push(aboveNode);
 			}
+		} else if (node.type === 'comment' || node.type === 'doctype') {
+			// `<!-- {$a} -->`: the block is a part of the node
+			parser.updateRaw(node, source.slice(node.offset, endOf(node)));
+			tag.resolved = true;
 		}
 
 		if (replacementChildNodes.length > 0) {
@@ -667,6 +697,12 @@ function replaceChildren(
 	Object.assign(parentNode, { childNodes });
 }
 
+/** The line and the column of an offset in the raw of a node; the column of the node counts only on its first line. */
+function getPlaceInNode(node: MLASTNodeTreeItem, offset: number) {
+	const { line, column } = getPosition(node.raw, offset);
+	return { line: node.line + line - 1, col: line === 1 ? node.col + column - 1 : column };
+}
+
 function endOf(node: MLASTNodeTreeItem) {
 	return node.offset + node.raw.length;
 }
@@ -680,7 +716,7 @@ function toPattern(pattern: Readonly<RegExp> | string, flags = '') {
 	if (typeof pattern === 'string') {
 		return new RegExp(escapeRegExpForStr(pattern), flags);
 	}
-	return new RegExp(pattern.source, (pattern.ignoreCase ? 'i' : '') + flags);
+	return new RegExp(pattern.source, pattern.flags.replaceAll(/[gy]/g, '') + flags);
 }
 
 function hasIgnoreBlock(textContent: string, maskChar: string) {
