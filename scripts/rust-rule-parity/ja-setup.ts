@@ -18,6 +18,9 @@ import { expect, vi } from 'vitest';
 type MarkuplintModule = typeof Markuplint;
 type RuleTestArgs = Parameters<MarkuplintModule['mlRuleTest']>;
 
+/** The start of a stack: `MLEngine` reports an error that a rule threw as one, at line 0 (`mlRuleTest` drops `ruleId`). */
+const STACK = /^\w*Error: /;
+
 const RULES_SRC = path.resolve('packages', '@markuplint', 'rules', 'src');
 
 /** One line of the output file. */
@@ -87,7 +90,13 @@ vi.mock('markuplint', async importOriginal => {
 			}
 			for (const [i, violation] of ts.violations.entries()) {
 				const other = rust.violations[i]!;
-				if (violation.message !== other.message) {
+				// The message of a thrown error is its stack, with the class of the error, the frames and what V8 says of
+				// a regular expression around the text: only the text has a counterpart in Rust.
+				const isSame =
+					violation.line === 0 && STACK.test(violation.message)
+						? other.message !== '' && violation.message.includes(other.message)
+						: violation.message === other.message;
+				if (!isSame) {
 					record({ kind: 'diff', rule: name, test, ts: violation.message, rust: other.message, source });
 					return;
 				}
