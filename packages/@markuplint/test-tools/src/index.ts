@@ -2,14 +2,15 @@
  * @module @markuplint/test-tools
  *
  * A private utility package that provides shared testing helpers for the markuplint repository.
- * Includes re-exports of common test dependencies (glob, execa) and DOM creation utilities
- * for constructing JSDOM-based elements used in unit and integration tests.
+ * Includes re-exports of common test dependencies (glob, execa), DOM creation utilities
+ * for constructing JSDOM-based elements used in unit and integration tests, and a counter of what a parser reads.
  *
  * The reader of the messages that a source file passes to the translator (the locale guards of
  * `@markuplint/rules` and `@markuplint/language-server`) is the subpath export `./translator-templates`,
  * kept out of this entry point because it loads the TypeScript compiler.
  */
 
+export * from './count-tokenized-characters.js';
 export * from './exports.js';
 
 import { JSDOM } from 'jsdom';
