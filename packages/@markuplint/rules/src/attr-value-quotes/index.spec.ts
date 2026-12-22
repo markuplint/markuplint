@@ -223,3 +223,21 @@ test('[attr-value-quotes-015] an attribute value in single quotes is reported in
 		},
 	]);
 });
+
+test.each([
+	['@markuplint/nunjucks-parser', '{# {% if a %} #}'],
+	['@markuplint/smarty-parser', '{ {*a*} }'],
+	['@markuplint/smarty-parser', '<p>{}</p>'],
+	['@markuplint/smarty-parser', '<!-- {$a} -->'],
+])(
+	'[attr-value-quotes-016] the fix of a value after a block of a template language changes only the value: %s %s',
+	async (parser, block) => {
+		const { fixedCode } = await mlRuleTest(
+			rule,
+			`${block}<p id='a'></p><p id=b></p>`,
+			{ parser: { '.*': parser } },
+			true,
+		);
+		expect(fixedCode).toBe(`${block}<p id="a"></p><p id="b"></p>`);
+	},
+);
