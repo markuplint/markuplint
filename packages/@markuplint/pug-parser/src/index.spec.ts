@@ -1808,3 +1808,42 @@ describe('a leading BOM', () => {
 		expect(() => parse('\uFEFFdiv\n  p(a="1"')).toThrow(expect.objectContaining({ line: 2, col: 10 }));
 	});
 });
+
+describe('A text with a part in another language', () => {
+	const placesOf = (code: string) =>
+		parse(code).nodeList.map(node => `${JSON.stringify(node.raw)} ${node.offset} ${node.line}:${node.col}`);
+
+	test('starts at the line break before it, after CRLF too', () => {
+		expect(placesOf('p.\n  a #[b c]\n  d')).toStrictEqual([
+			'"p" 0 1:1',
+			String.raw`"\n  a " 2 1:3`,
+			'"b" 9 2:7',
+			'"c" 11 2:9',
+			String.raw`"\n  d" 13 2:11`,
+		]);
+		expect(placesOf('p.\r\n  a <i>c</i>\r\n  d')).toStrictEqual([
+			'"p" 0 1:1',
+			String.raw`"\n  a " 3 1:4`,
+			'"<i>" 8 2:5',
+			'"c" 11 2:8',
+			'"</i>" 12 2:9',
+			String.raw`"\r\n  d" 16 2:13`,
+		]);
+	});
+
+	test('has the depth of its place, in the part too', () => {
+		const { nodeList } = parse('div\n  p.\n    a #[b c] <u>e</u>\n    f');
+		expect(nodeList.map(node => `${node.depth} ${node.raw.trim()}`)).toStrictEqual([
+			'0 div',
+			'1 p',
+			'2 a',
+			'2 b',
+			'3 c',
+			'2 ',
+			'2 <u>',
+			'3 e',
+			'2 </u>',
+			'2 f',
+		]);
+	});
+});

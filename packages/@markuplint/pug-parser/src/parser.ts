@@ -108,8 +108,8 @@ class PugParser extends Parser<ASTNode> {
 					});
 				}
 
-				const { offset, line, column = parentNode?.col ?? 1 } = originNode;
-				const htmlDoc = parseEmbedded(originNode.raw, { offset, line, col: column }, (rawCode, offsets) =>
+				// The place of the token: the column of the node is one of the code that pug-lexer reads, where CRLF is LF
+				const htmlDoc = parseEmbedded(originNode.raw, token, (rawCode, offsets) =>
 					new HtmlInPugParser().parse(rawCode, {
 						...offsets,
 						depth,
