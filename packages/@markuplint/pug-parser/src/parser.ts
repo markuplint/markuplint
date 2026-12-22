@@ -9,7 +9,7 @@ import type {
 import type { ChildToken, ParseOptions, Token } from '@markuplint/parser-utils';
 
 import { HtmlParser } from '@markuplint/html-parser';
-import { ParserError, Parser, AttrState, getNamespace } from '@markuplint/parser-utils';
+import { ParserError, Parser, AttrState, getNamespace, parseEmbedded } from '@markuplint/parser-utils';
 
 import { PUG_LITERAL_VALUES } from './literal-values.js';
 import { pugParse } from './pug-parser/index.js';
@@ -108,18 +108,19 @@ class PugParser extends Parser<ASTNode> {
 					});
 				}
 
-				const htmlDoc = new HtmlInPugParser().parse(originNode.raw, {
-					offsetOffset: originNode.offset,
-					offsetLine: originNode.line,
-					offsetColumn: originNode.column ?? parentNode?.col,
-					depth,
-					// HTML emitted by a single Pug line is always a partial —
-					// Pug itself owns the document boundary (`doctype html`,
-					// `html(...)`, etc.). Force fragment parsing so parse5
-					// doesn't fire `missing-doctype` on every inline HTML
-					// chunk.
-					documentMode: 'fragment',
-				});
+				const { offset, line, column = parentNode?.col ?? 1 } = originNode;
+				const htmlDoc = parseEmbedded(originNode.raw, { offset, line, col: column }, (rawCode, offsets) =>
+					new HtmlInPugParser().parse(rawCode, {
+						...offsets,
+						depth,
+						// HTML emitted by a single Pug line is always a partial —
+						// Pug itself owns the document boundary (`doctype html`,
+						// `html(...)`, etc.). Force fragment parsing so parse5
+						// doesn't fire `missing-doctype` on every inline HTML
+						// chunk.
+						documentMode: 'fragment',
+					}),
+				);
 				// Surface tokenizer-level parse errors from the embedded
 				// HtmlInPugParser so users who opt in via
 				// `severity.parseError` see them on the outer Pug document.
@@ -130,12 +131,10 @@ class PugParser extends Parser<ASTNode> {
 					if (node.nodeName === '#ps:tag-interpolation') {
 						// Remove `#[` and `]`
 						const raw = node.raw.slice(2, -1);
-						const innerNodes = new PugParser().parse(raw, {
-							offsetOffset: node.offset + 2,
-							offsetLine: node.line,
-							offsetColumn: node.col + 2,
-							depth: node.depth,
-						});
+						const place = { offset: node.offset + 2, line: node.line, col: node.col + 2 };
+						const innerNodes = parseEmbedded(raw, place, (rawCode, offsets) =>
+							new PugParser().parse(rawCode, { ...offsets, depth: node.depth }),
+						);
 						newNodeList.push(...innerNodes.nodeList);
 						continue;
 					}

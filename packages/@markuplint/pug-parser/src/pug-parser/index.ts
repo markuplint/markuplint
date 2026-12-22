@@ -1,9 +1,10 @@
 import lexer from 'pug-lexer';
 // @ts-ignore
-import parser from 'pug-parser';
+import { Parser } from 'pug-parser';
 
 import { getOffsetFromLineAndCol } from '../utils/get-offset-from-line-and-col.js';
-import { getOffsetsFromCode } from '@markuplint/parser-utils/location';
+import { PugSource } from './pug-source.js';
+import { TokenQueue } from './token-queue.js';
 import type {
 	ASTAttr,
 	ASTBlock,
@@ -53,22 +54,26 @@ export function pugParse(pug: string, useOffset = false) {
 		lexOrigin = newLexOrigin;
 	}
 
-	// pug-parser mutates the token array it consumes, so clone the tokens first to keep
+	// pug-parser mutates the tokens it consumes, so clone them first to keep
 	// an independent reference for correlating AST nodes with lexer tokens afterwards.
 	const lex: lexer.Token[] = structuredClone(lexOrigin);
-	const originAst = parser(lexOrigin);
-	const ast = optimizeAST(originAst, lex, pug);
+	const originAst = parseTokens(lexOrigin);
+	const ast = optimizeAST(originAst, new PugSource(pug, lex));
 	return ast;
 }
 
-function getOffsetsFromLines(pug: string): number[] {
-	const lines = pug.split(/\n/);
-	let chars = 0;
-	const result = lines.map(line => {
-		chars += line.length + 1;
-		return chars;
-	});
-	return result;
+/**
+ * What the default function of pug-parser does, with a `TokenQueue` as the stream of the tokens. `tokens` is a property
+ * that pug-parser does not document: `token-queue.spec.ts` compares the result with the one of the default function.
+ *
+ * @see https://github.com/pugjs/pug/blob/master/packages/pug-parser/index.js
+ */
+function parseTokens(tokens: readonly lexer.Token[]): PugAST.Block {
+	const parser = new Parser(tokens);
+	parser.tokens = new TokenQueue(tokens);
+	// The keys whose value is `undefined` (`filename`) are to be dropped
+	// eslint-disable-next-line unicorn/prefer-structured-clone
+	return JSON.parse(JSON.stringify(parser.parse()));
 }
 
 function mergeTextNode(
@@ -94,9 +99,7 @@ function mergeTextNode(
 function optimizeAST(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	originalAST: PugAST.Block | null,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	tokens: readonly lexer.Token[],
-	pug: string,
+	source: PugSource,
 ): ASTBlock {
 	const nodes: ASTNode[] = [];
 
@@ -111,33 +114,30 @@ function optimizeAST(
 	for (const node of originalAST.nodes) {
 		const line = node.line;
 		const column = node.column ?? 0;
-		const offsets = getOffsetsFromLines(pug);
-		const lineOffset = Math.max(offsets[line - 2] ?? 0, 0);
-		const offset = lineOffset + column - 1;
+		const offset = source.offsetOf(line, column);
 
-		const { endLine, endColumn, endOffset } = getLocationFromToken(offset, line, column, tokens);
-		const raw = pug.slice(offset, endOffset);
+		const { endLine, endColumn, endOffset } = getLocationFromToken(offset, line, column, source);
+		const raw = source.code.slice(offset, endOffset);
 
 		switch (node.type) {
 			case 'Block': {
-				const block = optimizeAST(node, tokens, pug);
+				const block = optimizeAST(node, source);
 				nodes.push(...block.nodes);
 				continue;
 			}
 			case 'Tag': {
-				const attrs = getAttrs(node.attrs, tokens, offsets, pug);
+				const attrs = getAttrs(node.attrs, source);
 
 				const { endOffset, endLine, endColumn } = getEndAttributeLocation(
 					node.name,
 					offset,
 					line,
 					column,
-					tokens,
-					offsets,
+					source,
 				);
 
-				const raw = pug.slice(offset, endOffset);
-				const block = optimizeAST(node.block, tokens, pug);
+				const raw = source.code.slice(offset, endOffset);
+				const block = optimizeAST(node.block, source);
 
 				const tagNode: ASTTag = {
 					type: 'Tag',
@@ -161,7 +161,7 @@ function optimizeAST(
 				continue;
 			}
 			case 'Conditional': {
-				const block = optimizeAST(node.consequent, tokens, pug);
+				const block = optimizeAST(node.consequent, source);
 
 				const condNode: ASTConditional = {
 					type: node.type,
@@ -179,12 +179,12 @@ function optimizeAST(
 
 				nodes.push(condNode);
 
-				const altNodes = optimizeASTOfConditionalNode(node, tokens, pug, offsets, 0);
+				const altNodes = optimizeASTOfConditionalNode(node, source, 0);
 				nodes.push(...altNodes);
 				continue;
 			}
 			case 'Each': {
-				const block = optimizeAST(node.block, tokens, pug);
+				const block = optimizeAST(node.block, source);
 
 				const eachNode: ASTEach = {
 					type: node.type,
@@ -205,7 +205,7 @@ function optimizeAST(
 				continue;
 			}
 			case 'Include': {
-				const block = optimizeAST(node.block, tokens, pug);
+				const block = optimizeAST(node.block, source);
 
 				const includeNode: ASTInclude = {
 					type: node.type,
@@ -245,16 +245,16 @@ function optimizeAST(
 			case 'Mixin': {
 				// TODO: Mixin call arguments are dynamic expressions, not static HTML attributes.
 				// Parsing them as attributes would require evaluating Pug/JS expressions at build time.
-				// const attrs = getAttrs(node.attrs, tokens, offsets, pug);
+				// const attrs = getAttrs(node.attrs, source);
 				const attrs: ASTAttr[] = [];
 
-				const { endLine, endColumn, endOffset } = getLocationFromToken(offset, line, column, tokens, [
+				const { endLine, endColumn, endOffset } = getLocationFromToken(offset, line, column, source, [
 					'mixin',
 					'call',
 				]);
-				const raw = pug.slice(offset, endOffset);
+				const raw = source.code.slice(offset, endOffset);
 
-				const block = node.block && optimizeAST(node.block, tokens, pug);
+				const block = node.block && optimizeAST(node.block, source);
 
 				const mixinNode: ASTMixin = {
 					type: 'Mixin',
@@ -301,8 +301,7 @@ function optimizeAST(
 							...node,
 							type: 'Block',
 						},
-						tokens,
-						pug,
+						source,
 					).nodes,
 					raw,
 					offset,
@@ -334,7 +333,7 @@ function optimizeAST(
 				continue;
 			}
 			case 'BlockComment': {
-				const block = optimizeAST(node.block, tokens, pug);
+				const block = optimizeAST(node.block, source);
 
 				const commentNode: ASTBlockComment = {
 					type: node.type,
@@ -354,7 +353,7 @@ function optimizeAST(
 				continue;
 			}
 			case 'Code': {
-				const block = optimizeAST(node.block, tokens, pug);
+				const block = optimizeAST(node.block, source);
 
 				const newNode: ASTCode = {
 					type: node.type,
@@ -377,7 +376,7 @@ function optimizeAST(
 				continue;
 			}
 			case 'Text': {
-				const pipelessText = getPipelessText(node, pug, tokens);
+				const pipelessText = getPipelessText(node, source);
 				if (pipelessText) {
 					const textNode: ASTText = {
 						...node,
@@ -387,7 +386,7 @@ function optimizeAST(
 					break;
 				}
 
-				const textNodes = getRawTextAndLocationEnd(node.val, offset, line, column, tokens, pug);
+				const textNodes = getRawTextAndLocationEnd(node.val, offset, line, column, source);
 
 				nodes.push(...textNodes);
 				continue;
@@ -409,7 +408,7 @@ function optimizeAST(
 			}
 			case 'Case':
 			case 'When': {
-				const block = optimizeAST(node.block, tokens, pug);
+				const block = optimizeAST(node.block, source);
 
 				const caseNode: ASTCase | ASTWhen = {
 					type: node.type,
@@ -428,19 +427,18 @@ function optimizeAST(
 				continue;
 			}
 			case 'Filter': {
-				const attrs = getAttrs(node.attrs, tokens, offsets, pug);
+				const attrs = getAttrs(node.attrs, source);
 
 				const { endOffset, endLine, endColumn } = getEndAttributeLocation(
 					node.name,
 					offset,
 					line,
 					column,
-					tokens,
-					offsets,
+					source,
 				);
 
-				const raw = pug.slice(offset, endOffset);
-				const block = optimizeAST(node.block, tokens, pug);
+				const raw = source.code.slice(offset, endOffset);
+				const block = optimizeAST(node.block, source);
 
 				const filterNode: ASTFilter = {
 					type: node.type,
@@ -505,7 +503,7 @@ function optimizeAST(
 				continue;
 			}
 			case 'InterpolatedTag': {
-				const block = optimizeAST(node.block, tokens, pug);
+				const block = optimizeAST(node.block, source);
 
 				const optimizedNode: ASTInterpolatedTag = {
 					...node,
@@ -559,7 +557,7 @@ function optimizeAST(
 		}
 	}
 
-	const mergedNodes = mergeTextNode(nodes, pug);
+	const mergedNodes = mergeTextNode(nodes, source.code);
 
 	return {
 		type: 'Block',
@@ -571,31 +569,21 @@ function optimizeAST(
 function optimizeASTOfConditionalNode(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: PugAST.CodeHelpers.Conditional,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	tokens: readonly lexer.Token[],
-	pug: string,
-	offsets: readonly number[],
+	source: PugSource,
 	depth: number,
 ) {
 	const altNodes: ASTNode[] = [];
 
-	let tokenOfCurrentNode: lexer.Token | null = null;
-	for (const token of tokens) {
-		if (token.type === 'else-if' && token.loc.start.line === node.consequent.line - 1) {
-			tokenOfCurrentNode = token;
-			break;
-		}
-	}
+	const tokenOfCurrentNode = source.tokenOnLine('else-if', node.consequent.line - 1);
 
 	if (tokenOfCurrentNode) {
 		// console.log(JSON.stringify(node, null, 2));
-		const lineOffset = Math.max(offsets[node.line - 2] ?? 0, 0);
-		const offset = lineOffset + (node.column ?? 0) - 1;
+		const offset = source.offsetOf(node.line, node.column ?? 0);
 
 		const length = tokenOfCurrentNode.loc.end.column - tokenOfCurrentNode.loc.start.column;
 		const endOffset = offset + length;
-		const raw = pug.slice(offset, endOffset);
-		const block = optimizeAST(node.consequent, tokens, pug);
+		const raw = source.code.slice(offset, endOffset);
+		const block = optimizeAST(node.consequent, source);
 
 		altNodes.push({
 			type: 'Conditional',
@@ -615,24 +603,18 @@ function optimizeASTOfConditionalNode(
 	if ('alternate' in node && node.alternate) {
 		switch (node.alternate.type) {
 			case 'Block': {
-				let tokenOfCurrentNode: lexer.Token | null = null;
-				for (const token of tokens) {
-					if (token.type === 'else' && token.loc.start.line === node.alternate.line - 1) {
-						tokenOfCurrentNode = token;
-						break;
-					}
-				}
+				const tokenOfCurrentNode = source.tokenOnLine('else', node.alternate.line - 1);
 
 				if (!tokenOfCurrentNode) {
 					return [];
 				}
 
-				const lineOffset = Math.max(offsets[tokenOfCurrentNode.loc.start.line - 2] ?? 0, 0);
-				const offset = lineOffset + tokenOfCurrentNode.loc.start.column - 1;
+				const { line, column } = tokenOfCurrentNode.loc.start;
+				const offset = source.offsetOf(line, column);
 				const length = tokenOfCurrentNode.loc.end.column - tokenOfCurrentNode.loc.start.column;
 				const endOffset = offset + length;
-				const raw = pug.slice(offset, endOffset);
-				const block = optimizeAST(node.alternate, tokens, pug);
+				const raw = source.code.slice(offset, endOffset);
+				const block = optimizeAST(node.alternate, source);
 
 				altNodes.push({
 					type: 'Conditional',
@@ -650,7 +632,7 @@ function optimizeASTOfConditionalNode(
 				break;
 			}
 			case 'Conditional': {
-				const nodes = optimizeASTOfConditionalNode(node.alternate, tokens, pug, offsets, depth + 1);
+				const nodes = optimizeASTOfConditionalNode(node.alternate, source, depth + 1);
 				altNodes.push(...nodes);
 			}
 		}
@@ -663,22 +645,10 @@ function getLocationFromToken(
 	offset: number,
 	line: number,
 	column: number,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	tokens: readonly lexer.Token[],
-	tokenType?: string | readonly string[],
+	source: PugSource,
+	tokenTypes?: readonly string[],
 ) {
-	const tokenTypes = typeof tokenType === 'string' ? (tokenType === '' ? null : [tokenType]) : (tokenType ?? null);
-	let tokenOfCurrentNode: lexer.Token | null = null;
-	for (const token of tokens) {
-		if (
-			(tokenTypes == null || tokenTypes.includes(token.type)) &&
-			token.loc.start.line === line &&
-			token.loc.start.column === column
-		) {
-			tokenOfCurrentNode = token;
-			break;
-		}
-	}
+	const tokenOfCurrentNode = source.tokenAt(line, column, tokenTypes);
 
 	if (!tokenOfCurrentNode) {
 		throw new Error('Parse error: Not found pair of token and AST node.');
@@ -697,24 +667,14 @@ function getLocationFromToken(
 function getAttrs(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	originalAttrs: readonly PugAST.AbstractNodeTypes.Attribute[],
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	tokens: readonly lexer.Token[],
-	offsets: readonly number[],
-	pug: string,
+	source: PugSource,
 ) {
 	const attrs: ASTAttr[] = [];
 
 	for (const attr of originalAttrs) {
-		const attrLineOffset = offsets[attr.line - 2] ?? 0;
-		const attrOffset = attrLineOffset + attr.column - 1;
+		const attrOffset = source.offsetOf(attr.line, attr.column);
 
-		let tokenOfCurrentAttr: lexer.Token | null = null;
-		for (const token of tokens) {
-			if (token.loc.start.line === attr.line && token.loc.start.column === attr.column) {
-				tokenOfCurrentAttr = token;
-				break;
-			}
-		}
+		const tokenOfCurrentAttr = source.tokenAt(attr.line, attr.column);
 
 		if (!tokenOfCurrentAttr) {
 			throw new Error('Parse error');
@@ -722,7 +682,7 @@ function getAttrs(
 
 		const length = tokenOfCurrentAttr.loc.end.column - tokenOfCurrentAttr.loc.start.column;
 		const attrEndOffset = attrOffset + length;
-		const raw = pug.slice(attrOffset, attrEndOffset);
+		const raw = source.code.slice(attrOffset, attrEndOffset);
 
 		attrs.push({
 			name: attr.name,
@@ -741,17 +701,8 @@ function getAttrs(
 	return attrs;
 }
 
-function getEndAttributeLocation(
-	nodeName: string,
-	offset: number,
-	line: number,
-	column: number,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	tokens: readonly lexer.Token[],
-	offsets: readonly number[],
-) {
-	let beforeNewlineToken: lexer.Token | null = null;
-	for (const token of tokens) {
+function getEndAttributeLocation(nodeName: string, offset: number, line: number, column: number, source: PugSource) {
+	for (const { token, previous: beforeNewlineToken } of source.tokensFrom(line, column + 1)) {
 		if (
 			beforeNewlineToken &&
 			(token.loc.start.line > line || (token.loc.start.line >= line && token.loc.start.column > column)) &&
@@ -761,15 +712,12 @@ function getEndAttributeLocation(
 			token.type !== 'id' &&
 			token.type !== 'class'
 		) {
-			const endAttrLineOffset = Math.max(offsets[beforeNewlineToken.loc.end.line - 2] ?? 0, 0);
-			const endAttrOffset = endAttrLineOffset + beforeNewlineToken.loc.end.column - 1;
 			return {
-				endOffset: endAttrOffset,
+				endOffset: source.offsetOf(beforeNewlineToken.loc.end.line, beforeNewlineToken.loc.end.column),
 				endLine: beforeNewlineToken.loc.end.line,
 				endColumn: beforeNewlineToken.loc.end.column,
 			};
 		}
-		beforeNewlineToken = token;
 	}
 	return {
 		endOffset: offset + nodeName.length,
@@ -781,31 +729,20 @@ function getEndAttributeLocation(
 function getPipelessText(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: PugAST.Text,
-	pug: string,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	tokens: readonly lexer.Token[],
+	source: PugSource,
 ) {
-	let startPipelessText: lexer.Token | null = null;
-	let endPipelessText: lexer.Token | null = null;
-	for (const token of tokens) {
-		if (token.type === 'start-pipeless-text') {
-			startPipelessText = token;
-		}
-		if (token.type === 'end-pipeless-text') {
-			endPipelessText = token;
-		}
-	}
-
-	if (!(startPipelessText && endPipelessText)) {
+	if (!source.pipelessText) {
 		return null;
 	}
+
+	const { start: startPipelessText, end: endPipelessText } = source.pipelessText;
 
 	if (startPipelessText.loc.start.line < node.line && node.line < endPipelessText.loc.start.line) {
 		const { line, column } = startPipelessText.loc.start;
 		const { line: endLine, column: endColumn } = endPipelessText.loc.end;
-		const offset = getOffsetFromLineAndCol(pug, line, column);
-		const endOffset = getOffsetFromLineAndCol(pug, endLine, endColumn);
-		const raw = pug.slice(offset, endOffset);
+		const offset = getOffsetFromLineAndCol(source.code, line, column);
+		const endOffset = getOffsetFromLineAndCol(source.code, endLine, endColumn);
+		const raw = source.code.slice(offset, endOffset);
 		return {
 			raw,
 			offset,
@@ -825,9 +762,7 @@ function getRawTextAndLocationEnd(
 	offset: number,
 	line: number,
 	column: number,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	tokens: readonly lexer.Token[],
-	pug: string,
+	source: PugSource,
 ): ASTText[] {
 	if (val.trim() === '') {
 		return [];
@@ -839,7 +774,7 @@ function getRawTextAndLocationEnd(
 
 	const result: ASTText[] = [];
 
-	for (const token of tokens) {
+	for (const { token } of source.tokensFrom(line, column)) {
 		if (token.loc.start.line < line || (token.loc.start.line === line && token.loc.start.column < column)) {
 			continue;
 		}
@@ -868,8 +803,8 @@ function getRawTextAndLocationEnd(
 			}
 		}
 
-		const rawLoc = getOffsetsFromCode(pug, line, column, endLine, endColumn);
-		const raw = pug.slice(offset, rawLoc.endOffset);
+		const endOffset = source.offsetOf(endLine, endColumn);
+		const raw = source.code.slice(offset, endOffset);
 
 		if (raw.trim().startsWith('|')) {
 			// It is a piped text
@@ -882,7 +817,7 @@ function getRawTextAndLocationEnd(
 				raw,
 				val: raw,
 				offset,
-				endOffset: rawLoc.endOffset,
+				endOffset,
 				line,
 				endLine,
 				column,
@@ -891,7 +826,7 @@ function getRawTextAndLocationEnd(
 			});
 		}
 
-		offset = rawLoc.endOffset;
+		offset = endOffset;
 		line = endLine;
 		column = endColumn;
 
