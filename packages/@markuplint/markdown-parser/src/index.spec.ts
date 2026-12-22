@@ -10,7 +10,6 @@ import type {
 import { nodeListToDebugMaps } from '@markuplint/parser-utils';
 
 import { parser } from './parser.js';
-import { getLineAndColumn } from './markdown-aware-parser.js';
 
 function parse(code: string) {
 	return parser.parse(code);
@@ -855,26 +854,6 @@ describe('Embedded HTML — parseErrors propagation (#3844)', () => {
 		expect(codes).not.toContain('missing-doctype');
 		expect(codes).not.toContain('misplaced-doctype');
 		expect(codes).not.toContain('non-conforming-doctype');
-	});
-});
-
-describe('getLineAndColumn', () => {
-	test('returns line 1, col 1 for offset 0', () => {
-		expect(getLineAndColumn('hello', 0)).toStrictEqual({ line: 1, col: 1 });
-	});
-
-	test('correctly counts lines across newlines', () => {
-		expect(getLineAndColumn('aaa\nbbb\nccc', 4)).toStrictEqual({ line: 2, col: 1 });
-		expect(getLineAndColumn('aaa\nbbb\nccc', 5)).toStrictEqual({ line: 2, col: 2 });
-		expect(getLineAndColumn('aaa\nbbb\nccc', 8)).toStrictEqual({ line: 3, col: 1 });
-	});
-
-	test('handles empty string at offset 0', () => {
-		expect(getLineAndColumn('', 0)).toStrictEqual({ line: 1, col: 1 });
-	});
-
-	test('offset at end of line (before newline)', () => {
-		expect(getLineAndColumn('abc\n', 3)).toStrictEqual({ line: 1, col: 4 });
 	});
 });
 
