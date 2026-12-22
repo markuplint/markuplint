@@ -2,7 +2,9 @@ import type { Parser } from './parser.js';
 import type { Code, IgnoreBlock, IgnoreTag } from './types.js';
 import type {
 	MLASTAttr,
+	MLASTChildNode,
 	MLASTNodeTreeItem,
+	MLASTParentNode,
 	MLASTPreprocessorSpecificBlock,
 	MLASTSpreadAttr,
 	MLASTText,
@@ -28,23 +30,17 @@ import { ParserError } from './parser-error.js';
  */
 export function ignoreBlock(source: string, tags: readonly IgnoreTag[], maskChar = MASK_CHAR): IgnoreBlock {
 	let replaced = source;
-	const stack: Code[] = [];
+	const found: Code[] = [];
 	// First every block of every pattern is masked as characters of a name, so that no `>` of a block that is
 	// masked later ends a tag that is read before it
 	for (const tag of tags) {
-		const text = maskText(
-			tag.start,
-			tag.end,
-			replaced,
-			(startTag, taggedCode, endTag) =>
-				maskChar.repeat(startTag.length) +
-				taggedCode.replaceAll(/[^\n]/g, maskChar) +
-				maskChar.repeat((endTag ?? '').length),
-		);
+		const text = maskText(tag.start, tag.end, replaced, maskChar);
 		replaced = text.replaced;
-		stack.push(...text.stack.map(res => ({ ...res, type: tag.type })));
+		for (const block of text.stack) {
+			found.push({ ...block, type: tag.type });
+		}
 	}
-	const sorted = stack.toSorted((a, b) => a.index - b.index);
+	const stack = found.toSorted((a, b) => a.index - b.index);
 
 	// Then one scan of the code tells where each block is. In a start tag, outside a quoted value, a block stands
 	// for attributes (`<div <?= $attrs ?>>`) or a part of one (`<div id=<?= $id ?>>`) and stays the characters of
@@ -56,14 +52,14 @@ export function ignoreBlock(source: string, tags: readonly IgnoreTag[], maskChar
 	const scanner = new StartTagScanner();
 	const pieces: string[] = [];
 	let copied = 0;
-	for (const block of sorted) {
-		const length = block.startTag.length + block.taggedCode.length + (block.endTag ?? '').length;
-		if (scanner.isInStartTagAt(replaced, block.index) && closesTag(replaced, block.index + length)) {
+	for (const block of stack) {
+		const end = blockEnd(block);
+		if (scanner.placeAt(replaced, block.index) === 'tag' && scanner.closesTag(replaced, end)) {
 			continue;
 		}
-		const mask = replaced.slice(block.index, block.index + length);
+		const mask = replaced.slice(block.index, end);
 		pieces.push(replaced.slice(copied, block.index), `<!${mask.slice(2).slice(0, -1)}>`);
-		copied = block.index + length;
+		copied = end;
 	}
 	pieces.push(replaced.slice(copied));
 	replaced = pieces.join('');
@@ -71,40 +67,57 @@ export function ignoreBlock(source: string, tags: readonly IgnoreTag[], maskChar
 	return {
 		source,
 		replaced,
-		stack: sorted,
+		stack,
 		maskChar,
 	};
 }
 
-function maskText(
-	start: Readonly<RegExp> | string,
-	end: Readonly<RegExp> | string,
-	replaced: string,
-	masking: (startTag: string, taggedCode: string, endTag?: string) => string,
-) {
+/**
+ * Masks the blocks of one pattern. A block is looked for from the end of the one before it, and what a pattern sees
+ * when it looks back (a lookbehind, `\b`) is the mask of that block, not its code: in `{a}{b}`, the second `{` is not
+ * after a `}`.
+ */
+function maskText(start: Readonly<RegExp> | string, end: Readonly<RegExp> | string, code: string, maskChar: string) {
 	const stack: Omit<Code, 'type'>[] = [];
-	start = removeGlobalOption(start);
-	end = removeGlobalOption(end);
-	while (start.test(replaced)) {
-		const [index, above, startTag, _below] = snap(replaced, start);
-		if (!startTag || !_below) {
+	const pieces: string[] = [];
+	const startPattern = toPattern(start, 'g');
+	const endPattern = toPattern(end);
+	// Only a pattern that looks back needs the masks put in the code before each search, which copies the code
+	const looksBack = /\(\?<[!=]|\\b/i.test(startPattern.source);
+	let searched = code;
+	let copied = 0;
+	let matched: RegExpExecArray | null;
+	while ((matched = startPattern.exec(searched))) {
+		const { index } = matched;
+		const startTag = matched[0];
+		if (startTag === '') {
+			// A pattern that matches nothing opens no block, and it would be found at the same place for ever
+			startPattern.lastIndex++;
 			continue;
 		}
-		const [, taggedCode, endTag, below] = snap(_below, end);
-		stack.push({
-			index,
-			startTag,
-			taggedCode,
-			endTag: endTag ?? null,
-			resolved: false,
-		});
-		/**
-		 * It will not replace line breaks because detects line number.
-		 */
-		replaced = above + masking(startTag, taggedCode, endTag) + (below ?? '');
+		const below = code.slice(index + startTag.length);
+		const endMatched = endPattern.exec(below);
+		const taggedCode = below.slice(0, endMatched?.index);
+		const endTag = endMatched?.[0] ?? null;
+		const block = { index, startTag, taggedCode, endTag, resolved: false };
+		stack.push(block);
+		const blockEndOffset = blockEnd(block);
+		// It will not replace line breaks because detects line number.
+		pieces.push(
+			code.slice(copied, index),
+			maskChar.repeat(startTag.length),
+			taggedCode.replaceAll(/[^\n]/g, () => maskChar),
+			maskChar.repeat((endTag ?? '').length),
+		);
+		copied = blockEndOffset;
+		if (looksBack) {
+			searched = pieces.join('') + code.slice(copied);
+		}
+		startPattern.lastIndex = copied;
 	}
+	pieces.push(code.slice(copied));
 	return {
-		replaced,
+		replaced: pieces.join(''),
 		stack,
 	};
 }
@@ -117,19 +130,23 @@ export function restoreNode(
 	ignoreBlock: IgnoreBlock,
 	throwErrorWhenTagHasUnresolved = true,
 ) {
-	const newNodeList = [...nodeList];
 	const { source, stack, maskChar } = ignoreBlock;
 
 	if (stack.length === 0) {
-		return newNodeList;
+		return [...nodeList];
 	}
+
+	const blocks = new BlockIndex(stack);
+	const nodes = new NodeQueue(nodeList);
+	const replacements = new Map<string, readonly MLASTChildNode[]>();
+	const parentNodes = new Set<MLASTParentNode>();
 
 	for (const tag of stack) {
 		const raw = `${tag.startTag}${tag.taggedCode}${tag.endTag ?? ''}`;
 		const tagIndexEnd = tag.index + raw.length;
 
-		const nodeEndOffset = (n: MLASTNodeTreeItem) => n.offset + n.raw.length;
-		const node = newNodeList.find(node => node.offset <= tag.index && nodeEndOffset(node) >= tagIndexEnd);
+		nodes.skipUntil(tagIndexEnd);
+		const node = nodes.findAround(tag.index, tagIndexEnd);
 
 		if (!node) {
 			continue;
@@ -137,7 +154,7 @@ export function restoreNode(
 
 		const replacementChildNodes: (MLASTText | MLASTPreprocessorSpecificBlock)[] = [];
 
-		if (node.offset === tag.index && nodeEndOffset(node) === tagIndexEnd) {
+		if (node.offset === tag.index && endOf(node) === tagIndexEnd) {
 			const token = parser.createToken(raw, node.offset, node.line, node.col);
 
 			const psNode: MLASTPreprocessorSpecificBlock = {
@@ -160,8 +177,7 @@ export function restoreNode(
 			const below = node.raw.slice(offset + raw.length);
 
 			if (above) {
-				const { line, column } = getPosition(node.raw, 0);
-				const token = parser.createToken(above, node.offset, node.line + line - 1, node.col + column - 1);
+				const token = parser.createToken(above, node.offset, node.line, node.col);
 
 				const aboveNode: MLASTText = {
 					...token,
@@ -216,20 +232,26 @@ export function restoreNode(
 
 		if (replacementChildNodes.length > 0) {
 			if (node.type !== 'doctype' && node.parentNode?.childNodes) {
-				parser.replaceChild(node.parentNode, node, ...replacementChildNodes);
+				replacements.set(node.uuid, replacementChildNodes);
+				parentNodes.add(node.parentNode);
 			}
 
-			const index = newNodeList.indexOf(node);
-			newNodeList.splice(index, 1, ...replacementChildNodes);
+			nodes.replaceFound(replacementChildNodes);
 
 			tag.resolved = true;
 		}
 	}
 
+	for (const parentNode of parentNodes) {
+		replaceChildren(parentNode, replacements);
+	}
+
+	const newNodeList = nodes.toArray();
+
 	for (const node of newNodeList) {
 		if (node.type === 'starttag') {
 			// A block in the place of a name stands for attributes that the markup does not show, as a spread does
-			const attributes = restoreBlocksInNames(parser, node.attributes, ignoreBlock);
+			const attributes = restoreBlocksInNames(parser, node.attributes, ignoreBlock, blocks);
 			if (attributes !== node.attributes) {
 				// The code of the blocks in the place of a name, a comment too, is put back in the raw of the tag
 				for (const attr of node.attributes) {
@@ -245,33 +267,30 @@ export function restoreNode(
 				if (attr.type === 'spread' || attr.value.raw === '' || !hasIgnoreBlock(attr.value.raw, maskChar)) {
 					continue;
 				}
-				for (const tag of stack) {
-					const raw = tag.startTag + tag.taggedCode + tag.endTag;
-					const length = raw.length;
-
-					if (
-						attr.value.offset <= tag.index &&
-						tag.index + length <= attr.value.offset + attr.value.raw.length
-					) {
-						const offset = tag.index - attr.value.offset;
-						const above = attr.value.raw.slice(0, offset);
-						const below = attr.value.raw.slice(offset + length);
-						parser.updateRaw(attr.value, above + raw + below);
-						parser.updateAttr(attr, { isDynamicValue: true });
-						tag.resolved = true;
+				const valueEnd = attr.value.offset + attr.value.raw.length;
+				for (const tag of blocks.overlapping(attr.value.offset, valueEnd)) {
+					if (tag.index < attr.value.offset || valueEnd < blockEnd(tag)) {
+						continue;
 					}
-
-					parser.updateRaw(
-						attr,
-						attr.name.raw +
-							attr.spacesBeforeEqual.raw +
-							attr.equal.raw +
-							attr.spacesAfterEqual.raw +
-							attr.startQuote.raw +
-							attr.value.raw +
-							attr.endQuote.raw,
-					);
+					const raw = tag.startTag + tag.taggedCode + (tag.endTag ?? '');
+					const offset = tag.index - attr.value.offset;
+					const above = attr.value.raw.slice(0, offset);
+					const below = attr.value.raw.slice(offset + raw.length);
+					parser.updateRaw(attr.value, above + raw + below);
+					parser.updateAttr(attr, { isDynamicValue: true });
+					tag.resolved = true;
 				}
+
+				parser.updateRaw(
+					attr,
+					attr.name.raw +
+						attr.spacesBeforeEqual.raw +
+						attr.equal.raw +
+						attr.spacesAfterEqual.raw +
+						attr.startQuote.raw +
+						attr.value.raw +
+						attr.endQuote.raw,
+				);
 
 				const length = attr.raw.length;
 				const offset = attr.offset - node.offset;
@@ -307,6 +326,7 @@ export function restoreNode(
  * @param parser - The parser
  * @param attributes - The attributes of a start tag
  * @param ignoreBlock - The masked blocks
+ * @param blocksOfCode - The same blocks, found by the range that they are in
  * @returns The attributes, or the same array when no name has a block
  */
 function restoreBlocksInNames(
@@ -315,11 +335,10 @@ function restoreBlocksInNames(
 	attributes: readonly MLASTAttr[],
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	ignoreBlock: IgnoreBlock,
+	blocksOfCode: BlockIndex,
 ): readonly MLASTAttr[] {
 	const end = (attr: MLASTAttr) => attr.offset + attr.raw.length;
-	const blockEnd = (tag: Code) => tag.index + tag.startTag.length + tag.taggedCode.length + (tag.endTag ?? '').length;
-	const blocksOf = (attr: MLASTAttr) =>
-		ignoreBlock.stack.filter(tag => tag.index < end(attr) && blockEnd(tag) > attr.offset);
+	const blocksOf = (attr: MLASTAttr) => blocksOfCode.overlapping(attr.offset, end(attr));
 
 	if (!attributes.some(attr => attr.type !== 'spread' && hasIgnoreBlock(attr.name.raw, ignoreBlock.maskChar))) {
 		return attributes;
@@ -392,11 +411,11 @@ function restoreBlocksInNames(
 }
 
 /**
- * Whether a position of a code is in a start tag and not in a quoted value of an attribute, read as the tokenizer of
- * HTML reads tags: a `<` and a letter open a tag, which a `>` closes outside quotes. A comment, a bogus comment
+ * Tells whether a position of a code is in content, in a start tag or in a quoted value of an attribute, read as the
+ * tokenizer of HTML reads tags: a `<` and a letter open a tag, which a `>` closes outside quotes. A comment, a bogus comment
  * (`<!…>`, `<?…>`) and the content of `script` and `style` are skipped. The content of the other elements of raw text
  * and of escapable raw text (`textarea`, `title`, `xmp`, `iframe`, `noembed`, `noframes`) is not: a `<` and a letter
- * in it are taken for a tag (see {@link closesTag}, which keeps a block there a bogus comment when no `>` closes it).
+ * in it are taken for a tag (see {@link StartTagScanner.closesTag}, which keeps a block there a bogus comment when no `>` closes it).
  * A position in the name of a tag (`<div<?= $a ?>>`) is not in a place of an attribute.
  *
  * It scans a code once: each call goes on from where the one before stopped, as the blocks are asked about in the
@@ -409,13 +428,16 @@ class StartTagScanner {
 	#state: 'data' | 'tag-name' | 'tag' | 'dq' | 'sq' | 'comment' | 'bogus' | 'raw-text' = 'data';
 	#rawTextEnd = '';
 	#lastInTag = '';
+	/** The last answer of {@link StartTagScanner.closesTag}, and the offset of the character that gave it */
+	#closing = { until: -1, closes: false };
 
 	/**
 	 * @param code - The code; the part before the position the call before was given does not change
 	 * @param position - The offset of a block, not before the one of the call before
-	 * @returns `true` if a block there is in the place of an attribute
+	 * @returns Where the position is: `data` is content, `tag` is the place of an attribute, and `dq` and `sq` are a
+	 *   quoted value
 	 */
-	isInStartTagAt(code: string, position: number): boolean {
+	placeAt(code: string, position: number) {
 		let i = this.#pos;
 		while (i < position) {
 			const char = code[i]!;
@@ -495,63 +517,170 @@ class StartTagScanner {
 			i++;
 		}
 		this.#pos = Math.max(i, this.#pos);
-		return this.#state === 'tag';
+		return this.#state;
+	}
+
+	/**
+	 * Whether a `>` closes the start tag after a position before another tag opens: a block in what only looks like a
+	 * tag (`<p>a<b <?= $a ?></p>`, a `<` and a letter in text) is left a bogus comment, as it was.
+	 *
+	 * The answer is the same for every block up to the character that gives it, so a tag of many blocks is read once.
+	 *
+	 * @param code - The masked code, the same one in each call
+	 * @param from - The offset after a block that is in the place of an attribute or in the name of the tag, not before
+	 *   the one of the call before
+	 * @returns `true` if the tag closes
+	 */
+	closesTag(code: string, from: number): boolean {
+		if (from <= this.#closing.until) {
+			return this.#closing.closes;
+		}
+		let quote: '"' | "'" | null = null;
+		let last = '';
+		let i = from;
+		for (; i < code.length; i++) {
+			const char = code[i]!;
+			if (quote) {
+				if (char === quote) {
+					quote = null;
+					last = char;
+				}
+				continue;
+			}
+			if (char === '>' || char === '<') {
+				break;
+			}
+			if ((char === '"' || char === "'") && last === '=') {
+				quote = char;
+			}
+			if (!/[\t\n\f\r ]/.test(char)) {
+				last = char;
+			}
+		}
+		this.#closing = { until: i, closes: code[i] === '>' };
+		return this.#closing.closes;
+	}
+}
+
+/** The blocks of a code, found by a range without a look at each of them. No block overlaps another one. */
+class BlockIndex {
+	readonly #blocks: readonly Code[];
+
+	/**
+	 * @param blocks - The blocks in the order of the code
+	 */
+	constructor(blocks: readonly Code[]) {
+		this.#blocks = blocks;
+	}
+
+	/** The blocks that have a character in the range, in the order of the code */
+	overlapping(start: number, end: number): Code[] {
+		let low = 0;
+		let high = this.#blocks.length;
+		while (low < high) {
+			const middle = Math.floor((low + high) / 2);
+			if (blockEnd(this.#blocks[middle]!) <= start) {
+				low = middle + 1;
+			} else {
+				high = middle;
+			}
+		}
+		const found: Code[] = [];
+		for (let i = low; i < this.#blocks.length && this.#blocks[i]!.index < end; i++) {
+			found.push(this.#blocks[i]!);
+		}
+		return found;
 	}
 }
 
 /**
- * Whether a `>` closes the start tag after a position before another tag opens: a block in what only looks like a
- * tag (`<p>a<b <?= $a ?></p>`, a `<` and a letter in text) is left a bogus comment, as it was.
- *
- * @param code - The masked code
- * @param from - The offset after a block
- * @returns `true` if the tag closes
+ * The nodes of a list, looked through once while the blocks are put back in the order of the code: a node that ends
+ * before every block that is left is not looked at again.
  */
-function closesTag(code: string, from: number): boolean {
-	let quote: '"' | "'" | null = null;
-	let last = '';
-	for (let i = from; i < code.length; i++) {
-		const char = code[i]!;
-		if (quote) {
-			if (char === quote) {
-				quote = null;
-				last = char;
+class NodeQueue {
+	readonly #skipped: MLASTNodeTreeItem[] = [];
+	/** The nodes that a block may be in, the first one last, so that the nodes there are replaced without a shift */
+	readonly #rest: MLASTNodeTreeItem[];
+	readonly #isSorted: boolean;
+	#found = -1;
+
+	constructor(nodeList: readonly MLASTNodeTreeItem[]) {
+		this.#rest = nodeList.toReversed();
+		this.#isSorted = nodeList.every((node, i) => i === 0 || nodeList[i - 1]!.offset <= node.offset);
+	}
+
+	/** Leaves the nodes at the front that end before the offset. */
+	skipUntil(offset: number) {
+		while (this.#rest.length > 0 && endOf(this.#rest.at(-1)!) < offset) {
+			this.#skipped.push(this.#rest.pop()!);
+		}
+	}
+
+	/** The first node that has the whole range in it */
+	findAround(start: number, end: number): MLASTNodeTreeItem | null {
+		for (let i = this.#rest.length - 1; i >= 0; i--) {
+			const node = this.#rest[i]!;
+			if (node.offset > start) {
+				if (this.#isSorted) {
+					break;
+				}
+				continue;
 			}
-			continue;
+			if (endOf(node) >= end) {
+				this.#found = i;
+				return node;
+			}
 		}
-		if (char === '>') {
-			return true;
-		}
-		if (char === '<') {
-			return false;
-		}
-		if ((char === '"' || char === "'") && last === '=') {
-			quote = char;
-		}
-		if (!/[\t\n\f\r ]/.test(char)) {
-			last = char;
-		}
+		return null;
 	}
-	return false;
+
+	/** Puts nodes in the place of the one that was found last. */
+	replaceFound(nodes: readonly MLASTNodeTreeItem[]) {
+		this.#rest.splice(this.#found, 1, ...nodes.toReversed());
+	}
+
+	toArray(): MLASTNodeTreeItem[] {
+		return [...this.#skipped, ...this.#rest.toReversed()];
+	}
 }
 
-function snap(str: string, reg: Readonly<RegExp>): [number, string] | [number, string, string, string] {
-	const matched = reg.exec(str);
-	if (!matched) {
-		return [-1, str];
+/**
+ * Puts the replacements in the place of the children of a node. A replacement may be replaced as well: the text after a
+ * block has the next block in it.
+ */
+function replaceChildren(
+	parentNode: MLASTParentNode,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	replacements: ReadonlyMap<string, readonly MLASTChildNode[]>,
+) {
+	const childNodes: MLASTChildNode[] = [];
+	const rest = parentNode.childNodes.toReversed();
+	let child: MLASTChildNode | undefined;
+	while ((child = rest.pop())) {
+		const replacement = replacements.get(child.uuid);
+		if (replacement) {
+			rest.push(...replacement.toReversed());
+		} else {
+			childNodes.push(child);
+		}
 	}
-	const index = matched.index;
-	const snapPoint = matched[0];
-	const above = str.slice(0, index);
-	const below = str.slice(index).slice(snapPoint.length);
-	return [index, above, snapPoint, below];
+	Object.assign(parentNode, { childNodes });
 }
 
-function removeGlobalOption(reg: Readonly<RegExp> | string) {
-	if (typeof reg === 'string') {
-		return new RegExp(escapeRegExpForStr(reg));
+function endOf(node: MLASTNodeTreeItem) {
+	return node.offset + node.raw.length;
+}
+
+function blockEnd(block: Omit<Code, 'type'>) {
+	return block.index + block.startTag.length + block.taggedCode.length + (block.endTag ?? '').length;
+}
+
+/** The pattern without the options that carry a state from one match to the next, and with the ones given. */
+function toPattern(pattern: Readonly<RegExp> | string, flags = '') {
+	if (typeof pattern === 'string') {
+		return new RegExp(escapeRegExpForStr(pattern), flags);
 	}
-	return new RegExp(reg.source, reg.ignoreCase ? 'i' : '');
+	return new RegExp(pattern.source, (pattern.ignoreCase ? 'i' : '') + flags);
 }
 
 function hasIgnoreBlock(textContent: string, maskChar: string) {

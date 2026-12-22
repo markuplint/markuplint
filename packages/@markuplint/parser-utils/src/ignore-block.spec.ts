@@ -1,6 +1,9 @@
+import type { MLASTText } from '@markuplint/ml-ast';
+
 import { describe, test, expect } from 'vitest';
 
-import { ignoreBlock } from './ignore-block.js';
+import { ignoreBlock, restoreNode } from './ignore-block.js';
+import { Parser } from './parser.js';
 
 const tags = [
 	{
@@ -206,5 +209,43 @@ describe('ignoreBlock in a start tag', () => {
 		expect(ignoreBlock('<script>if (a<b) {}</script><%= x %>', tags).replaced).toBe(
 			`<script>if (a<b) {}</script><!${mask(5)}>`,
 		);
+	});
+});
+
+describe('ignoreBlock: a code of many blocks', () => {
+	// The limit is far above what a time that grows with the size takes (well under a second), and far below what one
+	// that grows with the square of the size takes (tens of seconds)
+	test.each([
+		['in content', 'text of a template <%= value %>\n'.repeat(100_000)],
+		['in one start tag', `<p ${'<%= value %> '.repeat(30_000)}>`],
+		['after a `<` and a letter that is no tag', `a <b ${'<%= value %> '.repeat(30_000)}`],
+	])('is masked in a time that does not grow with the square of its size: %s', (_, source) => {
+		const start = performance.now();
+		const { replaced } = ignoreBlock(source, tags);
+		const elapsed = performance.now() - start;
+		expect(replaced).toHaveLength(source.length);
+		expect(replaced).not.toContain('value');
+		expect(elapsed).toBeLessThan(5000);
+	});
+});
+
+describe('restoreNode: a list of nodes that is not in the order of the code', () => {
+	test('has the blocks in the places of their nodes', () => {
+		class TestParser extends Parser<never> {}
+		const source = '<%a%><%b%><%c%>';
+		const text = (offset: number): MLASTText => ({
+			uuid: `${offset}`,
+			type: 'text',
+			nodeName: '#text',
+			raw: '<!@@>',
+			offset,
+			line: 1,
+			col: offset + 1,
+			depth: 0,
+			parentNode: null,
+			parentNodeUuid: null,
+		});
+		const nodeList = restoreNode(new TestParser(), [text(5), text(0), text(10)], ignoreBlock(source, tags, '@'));
+		expect(nodeList.map(node => `${node.raw}@${node.offset}`)).toStrictEqual(['<%b%>@5', '<%a%>@0', '<%c%>@10']);
 	});
 });

@@ -51,11 +51,13 @@ import { domLog, PerformanceTimer } from './debug.js';
 import { isComponentName } from './decision.js';
 import { detectElementType } from './detect-element-type.js';
 import { AttrState, TagState } from './enums.js';
-import { getEndCol, getEndLine, getOffsetsFromCode, getPosition } from './get-location.js';
+import { getEndCol, getEndLine } from './get-location.js';
 import { CharQueue } from './char-queue.js';
+import { ChildList } from './child-list.js';
 import { ignoreBlock, restoreNode } from './ignore-block.js';
 import { ignoreFrontMatter } from './ignore-front-matter.js';
 import { ParserError } from './parser-error.js';
+import { PositionFinder } from './position-finder.js';
 import { shiftPositions } from './shift-leading-bom.js';
 import { sortNodes } from './sort-nodes.js';
 import { getChildNamespace, getEncoding, getNamespace } from './get-namespace.js';
@@ -105,6 +107,9 @@ function startsAtDocumentHead(options?: ParseOptions): boolean {
  * libraries are chosen to span multiple major framework versions (e.g.
  * `vue-eslint-parser` covers both Vue 2 and Vue 3 template syntax) so the
  * parsers keep working across version ranges without frequent updates.
+ *
+ * A parser that finds code of another language in its source (an HTML block of Markdown, a template literal) has
+ * it parsed by a parser of that language through {@link parseEmbedded}, which gives the positions in the source.
  *
  * A direct subclass also decides what happens to a leading BOM (`leadingBom` of
  * {@link ParserOptions}): `'mask'` when its tokenizer takes the BOM for content,
@@ -161,6 +166,9 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	#authoredElementName?: ParserAuthoredElementNameDistinguishing;
 	#originalRawCode = '';
 	#rawCode = '';
+	/** The positions in `#rawCode` */
+	#positions = new PositionFinder('');
+	readonly #childList = new ChildList();
 	#defaultDepth = 0;
 	/** Whether a `parse()` of this instance is running: the state that it holds is one document's. */
 	#parsing = false;
@@ -378,7 +386,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * Overrides must call `super.beforeParse()` first: the offset spaces
 	 * prepended here are removed again by {@link Parser.afterParse}, and the
 	 * two hooks must stay symmetric or position reporting for embedded code
-	 * fragments (e.g., a `<template>` block inside a `.vue` file) breaks.
+	 * fragments (e.g., an HTML block of Markdown) breaks.
 	 *
 	 * A leading BOM is handled after this hook (`leadingBom` of {@link ParserOptions}),
 	 * and only if the returned code still starts with it: an override that moves or
@@ -1435,6 +1443,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		node: MLASTNodeTreeItem,
 		props: Partial<Pick<MLASTNodeTreeItem, 'offset' | 'line' | 'col' | 'depth'>>,
 	) {
+		this.#childList.moved(node);
 		Object.assign(node, {
 			offset: props.offset ?? node.offset,
 			line: props.line ?? node.line,
@@ -1450,6 +1459,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * @param raw new raw code
 	 */
 	updateRaw(node: MLASTToken, raw: string) {
+		this.#childList.moved(node);
 		Object.assign(node, {
 			raw,
 		});
@@ -1591,12 +1601,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 */
 	sliceFragment(start: number, end?: number): Token {
 		const raw = this.rawCode.slice(start, end);
-		const { line: l, column } = getPosition(this.rawCode, start);
 		return {
 			raw,
 			offset: start,
-			line: l,
-			col: column,
+			...this.#positions.at(start),
 		};
 	}
 
@@ -1611,13 +1619,17 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * @returns The computed start and end byte offsets
 	 */
 	getOffsetsFromCode(startLine: number, startCol: number, endLine: number, endCol: number) {
-		return getOffsetsFromCode(this.rawCode, startLine, startCol, endLine, endCol);
+		return {
+			offset: this.#positions.offsetOf(startLine, startCol),
+			endOffset: this.#positions.offsetOf(endLine, endCol),
+		};
 	}
 
 	/**
 	 * Walks through a node list depth-first, invoking the walker callback for each node.
 	 * The walker receives the current node, the sequentially previous node, and the depth.
 	 * Automatically recurses into child nodes of parent elements and preprocessor blocks.
+	 * It goes through a copy of each list: a node that the walker adds to the list being walked is not visited.
 	 *
 	 * @template Node - The specific AST node type being walked
 	 * @param nodeList - The list of nodes to walk
@@ -1625,7 +1637,8 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * @param depth - The current depth (starts at 0 for top-level calls)
 	 */
 	walk<Node extends MLASTNodeTreeItem>(nodeList: readonly Node[], walker: Walker<Node>, depth = 0) {
-		for (const node of nodeList) {
+		const nodes = [...nodeList];
+		for (const node of nodes) {
 			walker(node, this.#walkMethodSequentailPrevNode, depth);
 			this.#walkMethodSequentailPrevNode = node;
 			if ('childNodes' in node && node.childNodes.length > 0) {
@@ -1650,29 +1663,33 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			return;
 		}
 
-		const newChildNodes = [...parentNode.childNodes];
+		// Neither the list that the parent has now nor the one that it gets is changed in place: something else may hold it
+		this.#childList.close(parentNode);
+		this.#childList.append(parentNode, childNodes);
+		this.#childList.close(parentNode);
+	}
 
-		for (const appendingChild of childNodes) {
-			const currentIndex = parentNode.childNodes.findIndex(n => n.uuid === appendingChild.uuid);
-
-			Object.assign(appendingChild, { parentNode, parentNodeUuid: parentNode.uuid });
-
-			if (currentIndex === -1) {
-				newChildNodes.push(appendingChild);
-				continue;
-			}
-
-			newChildNodes.splice(currentIndex, 1, appendingChild);
+	/**
+	 * {@link Parser.appendChild} for the nodes that the parse adds to a parent one by one, in a time that does not grow
+	 * with the number of the children that the parent has: the list is changed in place, until `appendChild` is called
+	 * for the parent.
+	 *
+	 * A subclass that overrides `appendChild` sees every child.
+	 */
+	#appendChildInPlace(parentNode: MLASTParentNode | null, ...childNodes: readonly MLASTChildNode[]) {
+		if (this.appendChild !== Parser.prototype.appendChild) {
+			this.appendChild(parentNode, ...childNodes);
+			return;
 		}
-
-		Object.assign(parentNode, {
-			childNodes: newChildNodes.toSorted(sortNodes),
-		});
+		if (parentNode && childNodes.length > 0) {
+			this.#childList.append(parentNode, childNodes);
+		}
 	}
 
 	/**
 	 * Replaces a child node within a parent's child list with one or more replacement nodes.
 	 * If the old child is not found in the parent, the operation is a no-op.
+	 * The parse itself does not call it; it is for subclasses.
 	 *
 	 * @param parentNode - The parent node containing the child to replace
 	 * @param oldChildNode - The existing child node to be replaced
@@ -1753,10 +1770,12 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		}
 
 		for (const node of nodes) {
-			this.#removeChild(node.parentNode ?? null, node);
+			if (node.parentNode) {
+				this.#removeChildren(node.parentNode, new Set([node]));
+			}
 		}
 
-		this.appendChild(textNode.parentNode ?? null, textNode);
+		this.#appendChildInPlace(textNode.parentNode ?? null, textNode);
 
 		return textNode;
 	}
@@ -1817,7 +1836,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			);
 
 			if (remnantNodes.length > 1) {
-				this.appendChild(parentNode, ...remnantNodes);
+				this.#appendChildInPlace(parentNode, ...remnantNodes);
 				return remnantNodes;
 			}
 
@@ -1828,12 +1847,12 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 
 			if (exposeInvalidNode && remnantNode.raw.trim() !== '') {
 				const invalidNode = this.#convertIntoInvalidNode(remnantNode);
-				this.appendChild(parentNode, invalidNode);
+				this.#appendChildInPlace(parentNode, invalidNode);
 				return [remnantNode];
 			}
 
 			if (exposeWhitespace && remnantNode.type === 'text' && remnantNode.raw.trim() === '') {
-				this.appendChild(parentNode, remnantNode);
+				this.#appendChildInPlace(parentNode, remnantNode);
 				return [remnantNode];
 			}
 		}
@@ -1978,15 +1997,14 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 */
 	#orphanEndTagToBogusMark(nodeList: readonly MLASTNodeTreeItem[]) {
 		const newNodeList: MLASTNodeTreeItem[] = [];
+		// The uuids of the end tags that the start tags so far are paired with
+		const ownedEndTags = new Set<string>();
 		for (let node of nodeList) {
-			if (node.type === 'endtag') {
-				const endTagUUID = node.uuid;
-				const openTag = newNodeList.findLast<MLASTElement>((n): n is MLASTElement =>
-					n.type === 'starttag' ? n.pairNodeUuid === endTagUUID : false,
-				);
-				if (!openTag) {
-					node = this.#convertIntoInvalidNode(node);
-				}
+			if (node.type === 'starttag' && node.pairNodeUuid) {
+				ownedEndTags.add(node.pairNodeUuid);
+			}
+			if (node.type === 'endtag' && !ownedEndTags.has(node.uuid)) {
+				node = this.#convertIntoInvalidNode(node);
 			}
 			newNodeList.push(node);
 		}
@@ -1996,7 +2014,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	#pairing(startTag: MLASTElement, endTag: MLASTElementCloseTag) {
 		Object.assign(startTag, { pairNode: endTag, pairNodeUuid: endTag.uuid });
 		Object.assign(endTag, { pairNode: startTag, pairNodeUuid: startTag.uuid });
-		this.appendChild(startTag.parentNode ?? null, endTag);
+		this.#appendChildInPlace(startTag.parentNode ?? null, endTag);
 	}
 
 	#parseEndTag(token: ChildToken, namelessFragment: boolean): MLASTElementCloseTag {
@@ -2021,7 +2039,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			...overwriteProps,
 		};
 
-		this.appendChild(token.parentNode, startTag);
+		this.#appendChildInPlace(token.parentNode, startTag);
 		return startTag;
 	}
 
@@ -2309,12 +2327,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		};
 	}
 
-	#removeChild(parentNode: MLASTParentNode | null, ...childNodes: readonly MLASTNodeTreeItem[]) {
-		if (!parentNode || childNodes.length === 0) {
-			return;
-		}
-		const newChildNodes = parentNode.childNodes.filter(n => !childNodes.includes(n));
-		Object.assign(parentNode, { childNodes: newChildNodes });
+	/** Takes the nodes out of the child nodes of their parent. */
+	#removeChildren(parentNode: MLASTParentNode, nodes: ReadonlySet<MLASTNodeTreeItem>) {
+		const childNodes = parentNode.childNodes.filter(child => !nodes.has(child));
+		Object.assign(parentNode, { childNodes });
 	}
 
 	/**
@@ -2362,13 +2378,19 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			}
 		}
 
+		const keptNodes = new Set([...kept.values()].map(index => sorted[index]));
+		const removed = new Map<MLASTParentNode, Set<MLASTNodeTreeItem>>();
 		for (const index of dropped) {
 			const node = sorted[index] as MLASTNodeTreeItem;
 			// The same node that is in the tree twice is kept once, and it is not taken out of its parent
-			if (seen.has(node) && [...kept.values()].some(keptIndex => sorted[keptIndex] === node)) {
+			if (keptNodes.has(node) || !node.parentNode) {
 				continue;
 			}
-			this.#removeChild(node.parentNode ?? null, node);
+			const siblings = removed.get(node.parentNode) ?? new Set();
+			removed.set(node.parentNode, siblings.add(node));
+		}
+		for (const [parentNode, nodes] of removed) {
+			this.#removeChildren(parentNode, nodes);
 		}
 		return sorted.filter((_, index) => !dropped.has(index));
 	}
@@ -2459,6 +2481,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 
 	#setRawCode(rawCode: string, originalRawCode?: string) {
 		this.#rawCode = rawCode;
+		this.#positions = new PositionFinder(rawCode);
 		this.#originalRawCode = originalRawCode ?? this.#originalRawCode;
 	}
 
