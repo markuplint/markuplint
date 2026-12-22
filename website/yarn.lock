@@ -7740,13 +7740,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:15.0.3":
-  version: 15.0.3
-  resolution: "glob@npm:15.0.3"
+"glob@npm:15.0.5":
+  version: 15.0.5
+  resolution: "glob@npm:15.0.5"
   dependencies:
-    minimatch: "npm:^11.0.12"
-    path-scurry: "npm:^4.1.0"
-  checksum: 10c0/859b5a5e2d5d45528628feac59f018e3fbc92d140e2c8efe4e7f678047f141e294a2a39d9bfb1f4ba9bc6775a11d54336782ddd2fd1ad8a6e40ed95f1410de6c
+    minimatch: "npm:^11.0.13"
+    path-scurry: "npm:^4.1.2"
+  checksum: 10c0/c9be7e7a5e4eaacd4aad4f7758978b2301e73e0470d6e8a5454cc4b7c9118f7174a7b671aa457d305bf298f9eb91f356b60bbce1ed00efce62bb74e506e9a888
   languageName: node
   linkType: hard
 
@@ -9358,7 +9358,7 @@ __metadata:
     dotenv: "npm:18.0.10"
     eslint-plugin-react: "npm:7.37.5"
     eslint-plugin-react-hooks: "npm:7.1.1"
-    glob: "npm:15.0.3"
+    glob: "npm:15.0.5"
     gray-matter: "npm:4.0.3"
     oxfmt: "npm:0.83.0"
     prism-react-renderer: "npm:2.4.1"
@@ -10358,7 +10358,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.12":
+"minimatch@npm:^11.0.13":
   version: 11.0.13
   resolution: "minimatch@npm:11.0.13"
   dependencies:
@@ -11059,10 +11059,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"path-scurry@npm:^4.1.0":
-  version: 4.1.1
-  resolution: "path-scurry@npm:4.1.1"
-  checksum: 10c0/0312241264dae2e86a7c8a5be4d242d083eb13874f424c8d3567934484a218126f7afee88b7fa03c8e79a5f5a7e57530dd5adf473597e9dec1bff30519f88b74
+"path-scurry@npm:^4.1.2":
+  version: 4.1.2
+  resolution: "path-scurry@npm:4.1.2"
+  checksum: 10c0/0e053df25b514681262beed81c065c38b58ba01fac80372eab9d239752bd3b0f1103b1b3cd5bbe1ed62e6c3eaac1202e5bee48dc31504f052a0b5fe75a8d8b47
   languageName: node
   linkType: hard
 

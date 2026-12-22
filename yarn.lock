@@ -2135,7 +2135,7 @@ __metadata:
   dependencies:
     "@isaacs/brace-expansion": "npm:5.0.1"
     "@markuplint/rules": "npm:5.11.0"
-    glob: "npm:15.0.3"
+    glob: "npm:15.0.5"
     jsonc-parser: "npm:3.3.1"
     mustache: "npm:4.2.0"
   languageName: unknown
@@ -2149,7 +2149,7 @@ __metadata:
     "@markuplint/ml-core": "npm:5.11.0"
     "@types/fs-extra": "npm:11.0.4"
     fs-extra: "npm:11.4.1"
-    glob: "npm:^15.0.3"
+    glob: "npm:^15.0.5"
     prettier: "npm:^3.10.3"
     typescript: "npm:~6.0.3"
   bin:
@@ -2191,7 +2191,7 @@ __metadata:
     "@types/node": "npm:26.6.12"
     cosmiconfig: "npm:^10.0.1"
     debug: "npm:^4.4.3"
-    glob: "npm:^15.0.3"
+    glob: "npm:^15.0.5"
     ignore: "npm:^7.0.17"
     import-meta-resolve: "npm:^4.2.0"
     jsonc: "npm:^3.0.0"
@@ -2225,7 +2225,7 @@ __metadata:
     "@types/cli-progress": "npm:3.11.6"
     cheerio: "npm:1.2.0"
     cli-progress: "npm:3.12.0"
-    glob: "npm:15.0.3"
+    glob: "npm:15.0.5"
     jsonc-parser: "npm:3.3.1"
     type-fest: "npm:6.0.3"
   languageName: unknown
@@ -2432,7 +2432,7 @@ __metadata:
     "@markuplint/svelte-parser": "npm:5.11.0"
     "@markuplint/vue-parser": "npm:5.11.0"
     es-module-lexer: "npm:^3.0.6"
-    glob: "npm:^15.0.3"
+    glob: "npm:^15.0.5"
     meow: "npm:^14.1.0"
     typescript: "npm:~6.0.3"
   peerDependencies:
@@ -2575,7 +2575,7 @@ __metadata:
     "@vitest/coverage-v8": "npm:5.1.2"
     browser-resolve: "npm:2.0.0"
     execa: "npm:10.2.1"
-    glob: "npm:15.0.3"
+    glob: "npm:15.0.5"
     jsdom: "npm:31.3.0"
     textlint-rule-prh: "npm:6.1.1"
     type-fest: "npm:6.0.3"
@@ -8863,13 +8863,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:15.0.3, glob@npm:^15.0.3":
-  version: 15.0.3
-  resolution: "glob@npm:15.0.3"
+"glob@npm:15.0.5, glob@npm:^15.0.5":
+  version: 15.0.5
+  resolution: "glob@npm:15.0.5"
   dependencies:
-    minimatch: "npm:^11.0.12"
-    path-scurry: "npm:^4.1.0"
-  checksum: 10c0/859b5a5e2d5d45528628feac59f018e3fbc92d140e2c8efe4e7f678047f141e294a2a39d9bfb1f4ba9bc6775a11d54336782ddd2fd1ad8a6e40ed95f1410de6c
+    minimatch: "npm:^11.0.13"
+    path-scurry: "npm:^4.1.2"
+  checksum: 10c0/c9be7e7a5e4eaacd4aad4f7758978b2301e73e0470d6e8a5454cc4b7c9118f7174a7b671aa457d305bf298f9eb91f356b60bbce1ed00efce62bb74e506e9a888
   languageName: node
   linkType: hard
 
@@ -11260,7 +11260,7 @@ __metadata:
     "@vscode/test-electron": "npm:3.1.0"
     "@vscode/vsce": "npm:4.1.1"
     esbuild: "npm:0.28.2"
-    glob: "npm:15.0.3"
+    glob: "npm:15.0.5"
     mocha: "npm:12.0.3"
     typescript: "npm:6.0.3"
     vscode-languageclient: "npm:11.0.1"
@@ -12359,7 +12359,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.12, minimatch@npm:^11.0.13":
+"minimatch@npm:^11.0.13":
   version: 11.0.13
   resolution: "minimatch@npm:11.0.13"
   dependencies:
@@ -13796,10 +13796,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"path-scurry@npm:^4.1.0":
-  version: 4.1.1
-  resolution: "path-scurry@npm:4.1.1"
-  checksum: 10c0/0312241264dae2e86a7c8a5be4d242d083eb13874f424c8d3567934484a218126f7afee88b7fa03c8e79a5f5a7e57530dd5adf473597e9dec1bff30519f88b74
+"path-scurry@npm:^4.1.2":
+  version: 4.1.2
+  resolution: "path-scurry@npm:4.1.2"
+  checksum: 10c0/0e053df25b514681262beed81c065c38b58ba01fac80372eab9d239752bd3b0f1103b1b3cd5bbe1ed62e6c3eaac1202e5bee48dc31504f052a0b5fe75a8d8b47
   languageName: node
   linkType: hard
 

@@ -50,7 +50,7 @@
 		"@markuplint/shared": "5.9.0",
 		"cosmiconfig": "^10.0.1",
 		"debug": "^4.4.3",
-		"glob": "^15.0.3",
+		"glob": "^15.0.5",
 		"ignore": "^7.0.17",
 		"import-meta-resolve": "^4.2.0",
 		"jsonc": "^3.0.0",
