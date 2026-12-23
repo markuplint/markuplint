@@ -7,6 +7,7 @@
 {"col":37,"line":17,"message":"It is the default value","raw":"text","ruleId":"no-default-value","severity":"warning"}
 {"col":43,"line":17,"message":"\"name\" should be before \"type\"","raw":"name","ruleId":"attr-order","severity":"warning"}
 {"col":56,"line":17,"message":"The \"label\" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)","raw":"<input type=\"text\" name=\"x2\" />","ruleId":"label-no-multiple-controls","severity":"error"}
+{"col":56,"line":17,"message":"Require accessible name","raw":"<input type=\"text\" name=\"x2\" />","ruleId":"require-accessible-name","severity":"error"}
 {"col":69,"line":17,"message":"It is the default value","raw":"text","ruleId":"no-default-value","severity":"warning"}
 {"col":75,"line":17,"message":"\"name\" should be before \"type\"","raw":"name","ruleId":"attr-order","severity":"warning"}
 {"col":31,"line":19,"message":"It is the default value","raw":"text","ruleId":"no-default-value","severity":"warning"}
