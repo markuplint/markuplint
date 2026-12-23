@@ -16,10 +16,8 @@ import { DICTIONARY, createProject } from '../test/project.js';
 /** The command of textlint is one of Node.js. Bun and Deno run its API below. */
 const isNode = !('bun' in process.versions) && !('deno' in process.versions);
 
-const command = path.join(
-	path.dirname(createRequire(import.meta.url).resolve('textlint/package.json')),
-	'bin/textlint.js',
-);
+const textlintDirectory = path.dirname(createRequire(import.meta.url).resolve('textlint/package.json'));
+const command = path.join(textlintDirectory, 'bin/textlint.js');
 
 const plugins = { '@markuplint/markup': { partialTextRules: ['prh'] } };
 
@@ -52,8 +50,8 @@ function textlint(...args: readonly string[]) {
 	return execa(process.execPath, [command, ...args], { cwd: project, reject: false });
 }
 
-async function linterOf(config: string) {
-	const descriptor = await loadTextlintrc({ configFilePath: path.join(project, config) });
+async function linterOf(config: string, options: { readonly node_modulesDir?: string } = {}) {
+	const descriptor = await loadTextlintrc({ configFilePath: path.join(project, config), ...options });
 	return createLinter({ descriptor, cwd: project });
 }
 
@@ -117,6 +115,16 @@ describe('the Node.js API', () => {
 		expect(
 			results.flatMap(({ messages }) => messages.map(({ ruleId, line, column }) => [ruleId, line, column])),
 		).toStrictEqual([['prh', 1, files['wrong.tsx'].indexOf('ウ') + 1]]);
+	});
+
+	/**
+	 * Node.js does not read the `exports` of a package that it is given the directory of. On Windows, the name of a
+	 * package with a scope is a path for it too, as textlint puts a `\` in it.
+	 */
+	test('loads the plugin from the directory of the packages', async () => {
+		const linter = await linterOf('fixable.json', { node_modulesDir: path.dirname(textlintDirectory) });
+		const results = await linter.lintFiles([path.join(project, 'wrong.tsx')]);
+		expect(results.flatMap(({ messages }) => messages.map(({ ruleId }) => ruleId))).toStrictEqual(['prh']);
 	});
 
 	test.each(['wrong.tsx', 'right.html'] as const)('gives no output for %s when a rule can fix', async name => {

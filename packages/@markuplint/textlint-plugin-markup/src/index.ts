@@ -12,6 +12,9 @@
  *   again ({@link MarkupProcessor}), but with rules none of which can fix, it is not asked, and the file loses its
  *   markup. A plugin cannot tell a fix from a lint, and guessing it (from the arguments of the process, from a stack
  *   trace) would destroy a file when the guess is wrong.
+ * - **`package.json` has a `main` beside its `exports`.** textlint finds a plugin with `path.join(<the directory of the
+ *   packages>, <the name>)`. Node.js reads no `exports` for a directory, and on Windows not for the name alone either,
+ *   as it has a `\` in it then. Without the `main`, textlint finds no plugin there and checks nothing.
  * - **markuplint does not depend on textlint.** The dependency goes from this package to those of markuplint, so that
  *   installing markuplint does not install textlint.
  * - **`markup.ts` is the only place that asks markuplint for a document**, and `content-categories.ts` the only one
