@@ -11241,7 +11241,7 @@ __metadata:
     glob: "npm:15.0.5"
     mocha: "npm:12.0.3"
     typescript: "npm:6.0.3"
-    vscode-languageclient: "npm:11.0.1"
+    vscode-languageclient: "npm:12.0.0"
     vscode-languageserver: "npm:11.0.2"
   languageName: unknown
   linkType: soft
@@ -17131,13 +17131,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vscode-jsonrpc@npm:10.0.1":
-  version: 10.0.1
-  resolution: "vscode-jsonrpc@npm:10.0.1"
-  checksum: 10c0/bf175d89b4120dd96fffe362c542879c51d29afd6c6abb67711cae65727b0f1efbfdc11882133a445ace4b7b60f2c5334a693144ce36721429c4b05ef3d08dad
-  languageName: node
-  linkType: hard
-
 "vscode-jsonrpc@npm:10.0.2":
   version: 10.0.2
   resolution: "vscode-jsonrpc@npm:10.0.2"
@@ -17145,25 +17138,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vscode-languageclient@npm:11.0.1":
-  version: 11.0.1
-  resolution: "vscode-languageclient@npm:11.0.1"
+"vscode-languageclient@npm:12.0.0":
+  version: 12.0.0
+  resolution: "vscode-languageclient@npm:12.0.0"
   dependencies:
-    minimatch: "npm:^10.2.6"
+    minimatch: "npm:^11.0.9"
     semver: "npm:^7.8.1"
-    vscode-languageserver-protocol: "npm:3.18.6"
+    vscode-languageserver-protocol: "npm:3.18.7"
     vscode-languageserver-textdocument: "npm:1.0.16"
-  checksum: 10c0/27b7dad1de0473fc6614caf0c4f26addd425ffa00ecc38a0d843320902e572867f63f6a00fee341d2b120d1859eb21a898d8769f5434c821edca0e906ab9106d
-  languageName: node
-  linkType: hard
-
-"vscode-languageserver-protocol@npm:3.18.6":
-  version: 3.18.6
-  resolution: "vscode-languageserver-protocol@npm:3.18.6"
-  dependencies:
-    vscode-jsonrpc: "npm:10.0.1"
-    vscode-languageserver-types: "npm:3.18.6"
-  checksum: 10c0/c061dbfbb4b1fbabd6d1f84d9b4d0c8d826458a3efb009f9d0c1c5da7105b274127a848fcfcd0e9b61d31a81f1a822aaafad41b5900a4f7d403d52d199c2afbf
+  checksum: 10c0/bcf616428644ca7e23a2a4d08464e54e72dfec4ef271205b6120b5208d1398a3eb4409d7c7b3de1d42038a5bff1dea7a2b196555a76fa52ec9daedf2024257e9
   languageName: node
   linkType: hard
 
