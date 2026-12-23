@@ -30,8 +30,8 @@ export default createRule({
 			}
 			if (
 				attrSpec.deprecated ||
-				toNoEmptyStringArrayFromStringOrArray(attrSpec.deprecatedWhen).some(selector =>
-					attr.ownerElement.matches(selector),
+				toNoEmptyStringArrayFromStringOrArray(attrSpec.deprecatedWhen).some(
+					selector => attr.ownerElement.renderedMatchState(selector) === 'matched',
 				)
 			) {
 				report({

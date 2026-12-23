@@ -15,6 +15,8 @@ description: HTML要素のコンテンツモデルと構造的な制約を検証
 
 関連するいくつかの構造的制約は別のルールに分かれています: 禁止された祖先要素の子孫として要素が出現する、またはコンテンツモデルが限定する祖先要素以外を祖先に持つのは[`no-disallowed-ancestor`](/docs/rules/no-disallowed-ancestor)の担当（例: `<address>`内の`<address>`、`<section>`内の`<main>`）、必須の祖先要素が存在しないのは[`require-ancestor`](/docs/rules/require-ancestor)の担当（例: `<map>`外の`<area>`）、兄弟要素間でユニークであるべき属性が重複しているのは[`no-duplicate-sibling-attr`](/docs/rules/no-duplicate-sibling-attr)の担当（例: 複数の`<track default>`）です。
 
+要素に当てた設定は、その要素の中身についてのものです。報告された子要素を許すには、子要素ではなく、その親（`<ul><p></p></ul>`の`p`なら`ul`）に対してルールを無効にします。
+
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
 
 ❌ 間違ったコード例

@@ -492,3 +492,48 @@ test('[require-adjacent-popover-031] a popover attribute that a spread after it 
 	);
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([
+	[
+		'<button popovertarget="a">a</button><p class="x">b</p><div id="a" popover>c</div>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[],
+	],
+	[
+		'<button popovertarget="a">a</button><p class="x">b</p><p>c</p><div id="a" popover>c</div>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[
+			{
+				severity: 'warning',
+				message: 'Detected perceptible nodes between the trigger and corresponding target',
+				line: 1,
+				col: 58,
+				raw: 'c',
+			},
+		],
+	],
+	[
+		'<button popovertarget="a">a</button><p>b</p><div id="a" popover>c</div>',
+		{ rule: true, nodeRule: [{ selector: 'button', rule: false }] },
+		[],
+	],
+	[
+		'<button popovertarget="a">a</button><p>b</p><div id="a" popover>c</div>',
+		{ rule: false, nodeRule: [{ selector: 'button', rule: { severity: 'error' as const } }] },
+		[
+			{
+				severity: 'error',
+				message: 'Detected perceptible nodes between the trigger and corresponding target',
+				line: 1,
+				col: 40,
+				raw: 'b',
+			},
+		],
+	],
+])(
+	'[require-adjacent-popover-032] nodeRules turn the rule off for what is between, or the trigger: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

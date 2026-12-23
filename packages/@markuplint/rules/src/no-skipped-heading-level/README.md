@@ -15,6 +15,8 @@ The heading level compared here is the [HTML computed heading level](https://htm
 
 When a `headingoffset` or `headingreset` is known only at run time (`headingoffset={n}` of a framework), a heading may have more than one level. It is reported only when the skip holds for every level the two headings may have: an offset only adds, so an `h3` under `headingoffset={n}` after an `h1` is still reported, while an `h4` after an `h2` that is under `headingoffset={n}` is not. An offset that a spread attribute (`{...props}`) or a component that no pretender resolved might give is not known either, and neither is the offset of the usage site above a file that is a part of a page (a component, a partial, a JSX file, an HTML file that does not begin with a doctype or an `html` element) or above the content of a `template` element. Two headings below the same such ancestor have the same offset, so it does not hide a skip between them: `<section {...props}><h1>…</h1><h3>…</h3></section>` is reported. A heading outside that ancestor that follows one inside it is not reported, as the offset of the one inside is any of 0 to 8. In a file that is a part of a page, a heading inside that ancestor that follows one outside it is not reported either, as the spread may also set `headingreset`, which leaves the heading without the offset of the usage site that the one before it has.
 
+When the heading before it depends on which branch of a condition is rendered, a heading is reported only when it skips a level after each of the headings that may come before it.
+
 <!-- prettier-ignore-end -->
 
 ❌ Examples of **incorrect** code for this rule

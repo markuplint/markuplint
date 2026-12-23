@@ -113,3 +113,207 @@ test('[no-consecutive-br-011] an ideographic space between two br does not fill 
 		},
 	]);
 });
+
+test.each([
+	[
+		'<p>a<br><br class="x">b</p><p>a<br><br>b</p>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 36, raw: '<br>' }],
+	],
+	['<p>a<br class="x"><br>b</p>', { rule: true, nodeRule: [{ selector: '.x', rule: false }] }, []],
+	[
+		'<p>a<br><br class="x">b<br><br></p>',
+		{ rule: false, nodeRule: [{ selector: '.x', rule: { severity: 'error' as const } }] },
+		[{ severity: 'error', message: 'Consecutive "br" elements detected', line: 1, col: 9, raw: '<br class="x">' }],
+	],
+])(
+	'[no-consecutive-br-012] nodeRules turn the rule off for either of the two: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	['<p>{#if a}<br>{:else}<br>{/if}</p>', { rule: true, parser: { '.*': '@markuplint/svelte-parser' } }, []],
+	[
+		'<p>{#if a}<br>{/if}<br></p>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 20, raw: '<br>' }],
+	],
+	[
+		'<p><br>{#if a}<br>{/if}</p>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 15, raw: '<br>' }],
+	],
+	[
+		'<p>{#if a}<br><br>{/if}</p>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 15, raw: '<br>' }],
+	],
+	['<p><br>{#if a}<b>b</b>{/if}<br></p>', { rule: true, parser: { '.*': '@markuplint/svelte-parser' } }, []],
+	[
+		'<p><br />{a ? <br /> : null}</p>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 15, raw: '<br />' }],
+	],
+	[
+		'<p><br /><><br /></></p>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 12, raw: '<br />' }],
+	],
+	['<p><br />{a}</p>', { rule: true, parser: { '.*': '@markuplint/jsx-parser' } }, []],
+])('[no-consecutive-br-013] elements of a conditional block: %s %j', async (code, config, expected) => {
+	const { violations } = await mlRuleTest(rule, code, config);
+	expect(violations).toStrictEqual(expected);
+});
+
+test.each([
+	['<p><br />{name}<br /></p>', { rule: true, parser: { '.*': '@markuplint/jsx-parser' } }, []],
+	['<p><br />{a && <b>b</b>}<br /></p>', { rule: true, parser: { '.*': '@markuplint/jsx-parser' } }, []],
+	[
+		"<p><br />{' '}\n<br /></p>",
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 2, col: 1, raw: '<br />' }],
+	],
+	[
+		'<p><br />{/* a */}<br /></p>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 19, raw: '<br />' }],
+	],
+	["<p><br />{'/* a */'}<br /></p>", { rule: true, parser: { '.*': '@markuplint/jsx-parser' } }, []],
+	['<template><p><br>{{ name }}<br></p></template>', { rule: true, parser: { '.*': '@markuplint/vue-parser' } }, []],
+	[
+		'<template><p><br><slot></slot><br></p></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[],
+	],
+	[
+		'<p><br>{#if a}{/if}<br></p>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 20, raw: '<br>' }],
+	],
+])('[no-consecutive-br-014] what is between the two: %s %j', async (code, config, expected) => {
+	const { violations } = await mlRuleTest(rule, code, config);
+	expect(violations).toStrictEqual(expected);
+});
+
+test.each([
+	[
+		'<template><div><br><slot>c<br>d</slot></div></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[],
+	],
+	[
+		'<template><div><slot><br><br></slot></div></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 26, raw: '<br>' }],
+	],
+	[
+		'<template><C><template #a>x<br></template><template #b><br>y</template></C></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[],
+	],
+	[
+		'<template><C><template #a><br><br></template></C></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 31, raw: '<br>' }],
+	],
+	[
+		'<template><C><br><template #b>y</template><br></C></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 43, raw: '<br>' }],
+	],
+	[
+		'<template><C><br><template #default><br></template></C></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 37, raw: '<br>' }],
+	],
+])(
+	'[no-consecutive-br-015] what is in a slot, or for another slot, is next to what is in the same one: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<p>{#if a}<br>b{:else}<br>{/if}<br></p>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 32, raw: '<br>' }],
+	],
+	[
+		'<p>{#if a}<br>{:else}<br>{/if}<br></p>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 31, raw: '<br>' }],
+	],
+	[
+		'<p><br>{#if a}<b>b</b>{:else}<br>{/if}</p>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 30, raw: '<br>' }],
+	],
+	[
+		'<p><br>{#if a}<b>b</b>{:else}<br>{/if}<br></p>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 30, raw: '<br>' },
+			{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 39, raw: '<br>' },
+		],
+	],
+	[
+		'<p><br>{#if a}<b>b</b>{/if}{#if c}<br>{/if}</p>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[],
+	],
+	[
+		'<template><p><br><b v-if="a">b</b><br v-else></p></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 35, raw: '<br v-else>' }],
+	],
+])('[no-consecutive-br-016] the first of each branch may be next: %s %j', async (code, config, expected) => {
+	const { violations } = await mlRuleTest(rule, code, config);
+	expect(violations).toStrictEqual(expected);
+});
+
+test.each([
+	[
+		'<p><br><!-- a --><br></p>',
+		{ rule: true },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 18, raw: '<br>' }],
+	],
+	[
+		'<p><br />{// a\n}<br /></p>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 2, col: 2, raw: '<br />' }],
+	],
+])('[no-consecutive-br-017] a comment between the two renders nothing: %s %j', async (code, config, expected) => {
+	const { violations } = await mlRuleTest(rule, code, config);
+	expect(violations).toStrictEqual(expected);
+});
+
+test.each([
+	['p\n  if a\n    br\n  else\n    br', { rule: true, parser: { '.*': '@markuplint/pug-parser' } }, []],
+	[
+		'p\n  if a\n    br\n  br',
+		{ rule: true, parser: { '.*': '@markuplint/pug-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 4, col: 3, raw: 'br' }],
+	],
+	[
+		'p\n  if a\n    br\n    br',
+		{ rule: true, parser: { '.*': '@markuplint/pug-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 4, col: 5, raw: 'br' }],
+	],
+	['<p>{a && <br />}{!a && <br />}</p>', { rule: true, parser: { '.*': '@markuplint/jsx-parser' } }, []],
+	[
+		'<p>{a && <br />}<br /></p>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[{ severity: 'warning', message: 'Consecutive "br" elements detected', line: 1, col: 17, raw: '<br />' }],
+	],
+])(
+	'[no-consecutive-br-018] whether two blocks whose code is not read are rendered together is not known: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

@@ -89,7 +89,7 @@ export default createRule({
 			// the markup does not decide (a dynamic `shadowrootmode`) does not say it has no effect.
 			if (
 				toNoEmptyStringArrayFromStringOrArray(spec.ineffective).some(
-					selector => attr.ownerElement.matchState(selector) === 'matched',
+					selector => attr.ownerElement.renderedMatchState(selector) === 'matched',
 				)
 			) {
 				return;

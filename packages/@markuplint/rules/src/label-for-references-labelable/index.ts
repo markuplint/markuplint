@@ -1,32 +1,9 @@
 import { createRule } from '@markuplint/ml-core';
+import { getLabelableState } from '@markuplint/ml-spec';
 
 import { getElementByIdInTree, isAttrUnknown, isPretenderAttrsUnknown, resolveForwardedReference } from '../helpers.js';
 
 import meta from './meta.js';
-
-/**
- * Labelable elements per HTML LS §4.10.2 *Categories: Labelable elements*.
- * `<input>` is labelable except when its `type` is in the Hidden state; the
- * `:not([type="hidden" i])` clause matches the spec exclusion ASCII
- * case-insensitively.
- *
- * Known limitation: form-associated custom elements (HTML LS §4.13.5.9) are
- * also labelable, but detecting this requires runtime `ElementInternals`
- * inspection which is unavailable at parse time. This selector treats
- * custom elements as non-labelable — same as `form-attr-references-form`
- * and `input-list-references-datalist`.
- *
- * @see https://html.spec.whatwg.org/multipage/forms.html#category-label
- */
-const LABELABLE_SELECTOR = [
-	'button',
-	'input:not([type="hidden" i])',
-	'meter',
-	'output',
-	'progress',
-	'select',
-	'textarea',
-].join(',');
 
 /**
  * Require the `for` attribute on a `<label>` element to reference an
@@ -38,6 +15,12 @@ const LABELABLE_SELECTOR = [
  * Existence of the ID itself is the responsibility of
  * `no-refer-to-non-existent-id`; this rule only checks the element type
  * when the ID resolves.
+ *
+ * Known limitation: form-associated custom elements (HTML LS §4.13.5.9) are
+ * also labelable, but detecting this requires runtime `ElementInternals`
+ * inspection which is unavailable at parse time. `getLabelableState` treats
+ * custom elements as non-labelable — same as `form-attr-references-form`
+ * and `input-list-references-datalist`.
  *
  * @see https://html.spec.whatwg.org/multipage/forms.html#attr-label-for
  */
@@ -65,7 +48,7 @@ export default createRule<boolean, null>({
 			const resolved = resolveForwardedReference(target);
 			if (!resolved) return;
 
-			if (!resolved.mayMatch(LABELABLE_SELECTOR)) {
+			if (getLabelableState(resolved) === 'unmatched') {
 				report({
 					scope: forAttr,
 					line: forAttr.valueNode?.startLine,

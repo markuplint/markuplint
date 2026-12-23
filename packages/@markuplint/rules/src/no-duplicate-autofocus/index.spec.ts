@@ -139,3 +139,56 @@ test('[no-duplicate-autofocus-014] an ancestor that a component whose `as` attri
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([
+	['{#if a}<input autofocus>{:else}<input autofocus>{/if}', []],
+	[
+		'{#if a}<input autofocus>{/if}<input autofocus>',
+		[
+			{
+				severity: 'error',
+				message: 'The "autofocus" attribute must be unique in the document',
+				line: 1,
+				col: 30,
+				raw: '<input autofocus>',
+			},
+		],
+	],
+])(
+	'[no-duplicate-autofocus-015] elements of different branches are not rendered together: %s',
+	async (code, expected) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			rule: true,
+			parser: { '.*': '@markuplint/svelte-parser' },
+		});
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<input autofocus><input autofocus class="x">',
+		{ rule: false, nodeRule: [{ selector: '.x', rule: true }] },
+		[
+			{
+				severity: 'error',
+				message: 'The "autofocus" attribute must be unique in the document',
+				line: 1,
+				col: 18,
+				raw: '<input autofocus class="x">',
+			},
+		],
+	],
+	['<input autofocus class="x"><input autofocus>', { rule: false, nodeRule: [{ selector: '.x', rule: true }] }, []],
+	[
+		'<input autofocus class="y"><input autofocus class="x">',
+		{ rule: true, nodeRule: [{ selector: '.y', rule: false }] },
+		[],
+	],
+])(
+	'[no-duplicate-autofocus-016] nodeRules turn the rule on for the second one, or off for the first one: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

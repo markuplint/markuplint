@@ -2,7 +2,7 @@ import type { Element } from '@markuplint/ml-core';
 
 import { createRule } from '@markuplint/ml-core';
 
-import { isAttrUnknown } from '../helpers.js';
+import { getRepeatedElements, isAttrUnknown, isTurnedOff } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -21,20 +21,29 @@ export default createRule<boolean, null>({
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		const visibleMains: Element<boolean, null>[] = [];
 
-		await document.walkOn('Element', el => {
-			if (el.localName !== 'main') {
-				return;
-			}
-			const hidden = el.getAttributeNode('hidden');
-			if (hidden && el.hasAttribute('hidden') ? isAttrUnknown(hidden) : el.attributeMayBeSetByCode('hidden')) {
-				return;
-			}
-			if (!el.hasAttribute('hidden')) {
-				visibleMains.push(el);
-			}
-		});
+		await document.walkOn(
+			'Element',
+			el => {
+				if (el.localName !== 'main' || isTurnedOff(el)) {
+					return;
+				}
+				const hidden = el.getAttributeNode('hidden');
+				if (
+					hidden && el.hasAttribute('hidden') ? isAttrUnknown(hidden) : el.attributeMayBeSetByCode('hidden')
+				) {
+					return;
+				}
+				if (!el.hasAttribute('hidden')) {
+					visibleMains.push(el);
+				}
+			},
+			false,
+		);
 
-		for (const el of visibleMains.slice(1)) {
+		for (const el of getRepeatedElements(visibleMains)) {
+			if (el.rule.disabled) {
+				continue;
+			}
 			report({
 				scope: el,
 				message: t('There must not be more than one visible "{0*}" element in a document', 'main'),

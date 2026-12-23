@@ -107,7 +107,7 @@ AccName アルゴリズムは以下の優先順位でアクセシブル名を解
 型: `boolean`
 デフォルト: `false`
 
-`true` の場合、`placeholder` 属性を冗長性チェックに含めます。デフォルトでは、`placeholder` は最終手段のフォールバックであるため無視されます。
+`true` の場合、`placeholder` 属性を冗長性チェックに含めます。デフォルトでは、`placeholder` は最終手段のフォールバックであるため無視されます。読み取るのは、`textarea` と、`placeholder` が効く型の `input` だけです。
 
 ```json
 {

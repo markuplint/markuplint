@@ -1,8 +1,13 @@
 import type { Element } from '@markuplint/ml-core';
 
-import { createRule, isPretenderDeclaredElement, withPretenderDeclaredElements } from '@markuplint/ml-core';
+import {
+	createRule,
+	isPretenderDeclaredElement,
+	mayBeRenderedTogether,
+	withPretenderDeclaredElements,
+} from '@markuplint/ml-core';
 
-import { getDOMValue, isAttrUnknown } from '../helpers.js';
+import { getDOMValue, isAttrUnknown, isTurnedOff } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -28,11 +33,17 @@ export default createRule({
 			t('{0} of {1}', t('the {0}', 'value'), t('the "{0*}" {1}', 'id', 'attribute')),
 			'duplicated',
 		);
-		const idsOfTree = new Map<object, Set<string>>();
+		const elementsOfTree = new Map<object, Map<string, Element<any, any>[]>>();
 		const elements: Element<any, any>[] = [];
-		await document.walkOn('Element', node => {
-			elements.push(node);
-		});
+		await document.walkOn(
+			'Element',
+			node => {
+				if (!isTurnedOff(node)) {
+					elements.push(node);
+				}
+			},
+			false,
+		);
 		for (const node of withPretenderDeclaredElements(elements)) {
 			// A declared element is not in the source: it is reported where the component is written
 			const context = node.pretenderContext;
@@ -49,12 +60,13 @@ export default createRule({
 				continue;
 			}
 			const root = node.getRootNode();
-			let ids = idsOfTree.get(root);
-			if (!ids) {
-				ids = new Set();
-				idsOfTree.set(root, ids);
+			let elementsOfId = elementsOfTree.get(root);
+			if (!elementsOfId) {
+				elementsOfId = new Map();
+				elementsOfTree.set(root, elementsOfId);
 			}
-			if (ids.has(id)) {
+			const previous = elementsOfId.get(id) ?? [];
+			if (!(origin ?? node).rule.disabled && previous.some(element => mayBeRenderedTogether(element, node))) {
 				report(
 					origin
 						? { scope: origin, message }
@@ -67,7 +79,7 @@ export default createRule({
 							},
 				);
 			}
-			ids.add(id);
+			elementsOfId.set(id, [...previous, node]);
 		}
 	},
 });

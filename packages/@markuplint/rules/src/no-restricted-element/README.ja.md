@@ -50,6 +50,8 @@ HTML標準に準拠しているかどうかは[`permitted-contents`](../permitte
 
 `nodeRules`または` childNodeRules`に指定されている場合、ターゲット要素の子要素から要素を検索します。その下にある`template`要素の内容や宣言的シャドウルートも対象です。
 
+1つの要素は、1つのセレクターにつき1回だけ報告します。複数の設定がその要素を禁止しているときの深刻度と理由は、設定を持つ最も内側の要素のものです。見つかった要素自身に`false`を当てる（`{ "selector": "small.legal", "rules": { "no-restricted-element": false } }`）と、その要素は報告しません。
+
 ```json class=config
 {
   "nodeRules": [

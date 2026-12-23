@@ -248,3 +248,60 @@ test.each([
 	const { violations } = await mlRuleTest(rule, code);
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([
+	[
+		'<html><body></body><p class="x">a</p><p>b</p></html>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[
+			{
+				severity: 'error',
+				message: 'Content after the end tag of the "body" element is not allowed',
+				line: 1,
+				col: 38,
+				raw: '<p>',
+			},
+		],
+	],
+	['<html><body></body><p>a</p>b</html>', { rule: true, nodeRule: [{ selector: 'body', rule: false }] }, []],
+	[
+		'<html><body></body><p>a</p>b</html>',
+		{ rule: false, nodeRule: [{ selector: 'body', rule: { severity: 'info' as const } }] },
+		[
+			{
+				severity: 'info',
+				message: 'Content after the end tag of the "body" element is not allowed',
+				line: 1,
+				col: 20,
+				raw: '<p>',
+			},
+			{
+				severity: 'info',
+				message: 'Content after the end tag of the "body" element is not allowed',
+				line: 1,
+				col: 28,
+				raw: 'b',
+			},
+		],
+	],
+])(
+	'[no-content-after-body-021] nodeRules turn the rule off for what is after the body: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<html><body><p class="z"></p></body><p>a</p>b</html>',
+		{ rule: false, nodeRule: [{ selector: '.z', rule: true }] },
+		[],
+	],
+])(
+	'[no-content-after-body-022] nothing is reported when nodeRules turn the rule on for another element only: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

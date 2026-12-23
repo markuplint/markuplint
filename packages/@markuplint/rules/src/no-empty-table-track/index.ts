@@ -1,6 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { isAttrUnknown } from '../helpers.js';
+import { getReportScope, isAttrUnknown } from '../helpers.js';
 import { Grid } from '../table-row-column-alignment/grid.js';
 import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
 
@@ -46,8 +46,12 @@ export default createRule<boolean>({
 
 			for (const range of columnsAreKnown ? grid.getColumnsWithoutAnchor() : []) {
 				const count = range.right - range.left;
+				const scope = getReportScope(range.source.getAttributeNode('colspan') ?? range.source, table);
+				if (!scope) {
+					continue;
+				}
 				report({
-					scope: range.source.getAttributeNode('colspan') ?? range.source,
+					...scope,
 					message:
 						count === 1
 							? t('{0} {1} has no cells beginning in it', t('1'), t('column'))
@@ -56,9 +60,10 @@ export default createRule<boolean>({
 			}
 
 			for (const row of grid.getRows()) {
-				if (row.anchorCount === 0) {
+				const scope = row.anchorCount === 0 && getReportScope(row.element, table);
+				if (scope) {
 					report({
-						scope: row.element,
+						...scope,
 						message: t('{0} {1} has no cells beginning in it', t('1'), t('row')),
 					});
 				}

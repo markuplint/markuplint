@@ -616,3 +616,64 @@ describe('an offset that the markup does not tell', () => {
 		]);
 	});
 });
+
+test.each([
+	[
+		'<h1>a</h1><h3 class="x">b</h3><h5>c</h5>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 31, raw: '<h5>' }],
+	],
+	['<h1>a</h1><h2 class="x">b</h2><h3>c</h3>', { rule: true, nodeRule: [{ selector: '.x', rule: false }] }, []],
+	[
+		'<h1>a</h1><h3>b</h3>',
+		{ rule: false, nodeRule: [{ selector: 'h3', rule: { severity: 'info' as const } }] },
+		[{ severity: 'info', message: 'Heading levels must not be skipped', line: 1, col: 11, raw: '<h3>' }],
+	],
+])(
+	'[no-skipped-heading-level-042] nodeRules turn the rule off for a heading, which is still a lead: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	['{#if a}<h1>a</h1>{:else}<h3>b</h3>{/if}', { rule: true, parser: { '.*': '@markuplint/svelte-parser' } }, []],
+	[
+		'<h1>a</h1>{#if a}<h2>b</h2>{:else}<h3>c</h3>{/if}',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 35, raw: '<h3>' }],
+	],
+	['<h1>a</h1>{#if a}<h2>b</h2>{/if}<h3>c</h3>', { rule: true, parser: { '.*': '@markuplint/svelte-parser' } }, []],
+	[
+		'{#if a}<h1>a</h1>{:else}<h2>b</h2>{/if}<h4>c</h4>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 40, raw: '<h4>' }],
+	],
+	[
+		'{#if a}<h2>a</h2>{:else}<h1>b</h1>{/if}<h3>c</h3>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[],
+	],
+	[
+		'<h3>a</h3>{#if a}<h1>a</h1>{:else}<h1>b</h1>{/if}<h3>c</h3>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 50, raw: '<h3>' }],
+	],
+	[
+		'<template><h1>a</h1><h2 v-if="a">b</h2><h3 v-else>c</h3></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 40, raw: '<h3 v-else>' }],
+	],
+	[
+		'<div><h1>a</h1>{a ? <h2>b</h2> : <h3>c</h3>}</div>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 34, raw: '<h3>' }],
+	],
+])(
+	'[no-skipped-heading-level-043] the lead of each branch of a conditional block: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

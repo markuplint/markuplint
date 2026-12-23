@@ -164,3 +164,111 @@ test('[no-extra-selected-options-013] an option that the pretender declares in t
 		},
 	]);
 });
+
+test.each([
+	[
+		'<select><option selected>a</option><option selected class="x">b</option><option selected>c</option></select>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "select" element cannot have more than one selected "option" descendant unless the "multiple" attribute is specified',
+				line: 1,
+				col: 73,
+				raw: '<option selected>',
+			},
+		],
+	],
+	[
+		'<select><option selected>a</option><option selected>b</option></select>',
+		{ rule: true, nodeRule: [{ selector: 'select', rule: false }] },
+		[],
+	],
+	[
+		'<select><option selected>a</option><option selected>b</option></select>',
+		{ rule: false, nodeRule: [{ selector: 'select', rule: { severity: 'info' as const } }] },
+		[
+			{
+				severity: 'info',
+				message:
+					'The "select" element cannot have more than one selected "option" descendant unless the "multiple" attribute is specified',
+				line: 1,
+				col: 36,
+				raw: '<option selected>',
+			},
+		],
+	],
+	[
+		'<select><option selected>a</option><option selected>b</option></select>',
+		{ rule: false, nodeRule: [{ selector: 'option', rule: true }] },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "select" element cannot have more than one selected "option" descendant unless the "multiple" attribute is specified',
+				line: 1,
+				col: 36,
+				raw: '<option selected>',
+			},
+		],
+	],
+])(
+	'[no-extra-selected-options-014] nodeRules turn the rule off for an option or the select: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<select>{#if a}<option selected>a</option>{:else}<option selected>b</option>{/if}</select>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[],
+	],
+	[
+		'<select>{#if a}<optgroup label="a"><option selected>a</option></optgroup>{:else}<option selected>b</option>{/if}</select>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[],
+	],
+	[
+		'<select>{a ? <option selected>a</option> : <option selected>b</option>}</select>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[],
+	],
+	[
+		'<select>{#if a}<option selected>a</option>{/if}<option selected>b</option></select>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "select" element cannot have more than one selected "option" descendant unless the "multiple" attribute is specified',
+				line: 1,
+				col: 48,
+				raw: '<option selected>',
+			},
+		],
+	],
+	[
+		'<select><><option selected>a</option></><option selected>b</option></select>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "select" element cannot have more than one selected "option" descendant unless the "multiple" attribute is specified',
+				line: 1,
+				col: 41,
+				raw: '<option selected>',
+			},
+		],
+	],
+])(
+	'[no-extra-selected-options-015] options of different branches are not rendered together: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

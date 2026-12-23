@@ -57,7 +57,9 @@ export default createRule({
 				const current = ancestor;
 				const reads = asksName ? readingsOfName(current) : [asIs];
 				if (
-					forbiddenAncestors.some(selector => reads.every(read => current.matches(read(selector)))) ||
+					forbiddenAncestors.some(selector =>
+						reads.every(read => current.renderedMatchState(read(selector)) === 'matched'),
+					) ||
 					(permittedAncestors &&
 						!permittedAncestors.some(selector =>
 							reads.some(read => matchesPermitted(current, read(selector))),
@@ -130,7 +132,7 @@ function matchesPermitted<T extends RuleConfigValue, O extends PlainData>(
 	ancestor: Element<T, O>,
 	selector: string,
 ): boolean {
-	return selector === '#custom' ? ancestor.isCustomElement : ancestor.mayMatch(selector);
+	return selector === '#custom' ? ancestor.isCustomElement : ancestor.renderedMatchState(selector) !== 'unmatched';
 }
 
 const asIs = (selector: string) => selector;

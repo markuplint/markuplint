@@ -1,8 +1,15 @@
 import type { Element } from '@markuplint/ml-core';
 
 import { createRule } from '@markuplint/ml-core';
+import { getSpec } from '@markuplint/ml-spec';
 
-import { isAttrUnknown } from '../helpers.js';
+import {
+	getChildElementsOfEveryBranch,
+	getRenderedParentElement,
+	getRepeatedElements,
+	isAttrUnknown,
+	isTurnedOff,
+} from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -27,8 +34,7 @@ export default createRule({
 	meta: meta,
 	async verify({ document, report, t }) {
 		await document.walkOn('Element', el => {
-			const elSpec = document.specs.specs.find(s => s.name === el.localName);
-			const uniqueAttrs = elSpec?.contentModel?.uniqueAttrs;
+			const uniqueAttrs = getSpec(el, document.specs.specs)?.contentModel?.uniqueAttrs;
 			if (!uniqueAttrs || uniqueAttrs.length === 0) {
 				return;
 			}
@@ -36,17 +42,19 @@ export default createRule({
 				if (!hasKnownAttribute(el, attrName)) {
 					continue;
 				}
-				const parent = el.parentElement;
+				const parent = getRenderedParentElement(el);
 				if (!parent) {
 					continue;
 				}
 				// Only report on the second (and subsequent) element that has the attribute
-				const precedingSiblings = [...parent.children];
-				const elIndex = precedingSiblings.indexOf(el);
-				const hasPrecedingDuplicate = precedingSiblings
-					.slice(0, elIndex)
-					.some(child => child.localName === el.localName && hasKnownAttribute(child, attrName));
-				if (hasPrecedingDuplicate) {
+				const elements = getChildElementsOfEveryBranch(parent).filter(
+					child =>
+						child.localName === el.localName &&
+						hasKnownAttribute(child, attrName) &&
+						!isTurnedOff(child) &&
+						getRenderedParentElement(child) === parent,
+				);
+				if (getRepeatedElements(elements).includes(el)) {
 					report({
 						scope: el,
 						message: t(

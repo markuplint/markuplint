@@ -153,8 +153,7 @@ export default createRule<RequiredAttributes, Options>({
 				} else if (spec.required === true) {
 					invalid = attrMatches(el, spec.condition) && didntHave;
 				} else if (spec.required != null && spec.required !== false) {
-					const selector = typeof spec.required === 'string' ? spec.required : spec.required.join(',');
-					invalid = el.matches(selector) && didntHave;
+					invalid = attrMatches(el, spec.required) && didntHave;
 				}
 
 				const sortedCandidate = candidate.filter(n => !isIgnored(n)).toSorted();

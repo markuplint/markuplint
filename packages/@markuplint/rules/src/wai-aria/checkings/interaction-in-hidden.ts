@@ -1,5 +1,5 @@
 import type { Options } from '../types.js';
-import type { Attr, Element, ElementChecker } from '@markuplint/ml-core';
+import type { Element, ElementChecker } from '@markuplint/ml-core';
 
 import { getComposedParentElement, isAriaTrue, mayBeFocusable } from '@markuplint/ml-spec';
 
@@ -26,11 +26,11 @@ export const checkingInteractionInHidden: ElementChecker<boolean, Options> =
 		if (!mayBeFocusable(el, el.ownerMLDocument.specs)) {
 			return;
 		}
-		const ariaHidden = getClosestAriaHidden(el);
-		if (!ariaHidden) {
+		const hidden = getClosestAriaHidden(el);
+		if (!hidden) {
 			return;
 		}
-		if (el === ariaHidden.ownerElement) {
+		if (el === hidden) {
 			return {
 				scope: el,
 				message: t('It may be focusable in spite of it has aria-hidden=true'),
@@ -50,17 +50,18 @@ export const checkingInteractionInHidden: ElementChecker<boolean, Options> =
  * and it goes on from a declarative shadow root to its host.
  *
  * @param el - The element to start searching from (inclusive).
- * @returns The `aria-hidden` attribute node if found, or `null` if no ancestor is hidden.
+ * @returns The element that has it, as it is in the tree: the attribute of a component that a pretender stands for
+ *   belongs to the stand-in, which is not `el`. `null` if neither `el` nor an ancestor is hidden.
  */
 function getClosestAriaHidden(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<boolean, Options>,
-): Attr<boolean, Options> | null {
+): Element<boolean, Options> | null {
 	let current: Element<boolean, Options> | null = el;
 	while (current) {
 		const ariaHidden = current.getAttributeNode('aria-hidden');
 		if (ariaHidden && isAriaTrue(ariaHidden.value)) {
-			return ariaHidden;
+			return current;
 		}
 		current = getComposedParentElement(current);
 	}

@@ -43,7 +43,7 @@ export default createRule<boolean, null>({
 	defaultOptions: null,
 	async verify({ document, report, t }) {
 		await document.walkOn('Element', el => {
-			if (!el.matches(FORM_ASSOCIATED_SELECTOR)) return;
+			if (el.renderedMatchState(FORM_ASSOCIATED_SELECTOR) !== 'matched') return;
 			if (isPretenderAttrsUnknown(el)) return;
 
 			const formAttr = el.getAttributeNode('form');

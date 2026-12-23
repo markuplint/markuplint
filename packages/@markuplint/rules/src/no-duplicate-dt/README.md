@@ -7,6 +7,8 @@ description: No duplicate names in `<dl>`
 
 No duplicate names in `<dl>`.
 
+Names in different branches of a condition (`{#if}` and `{:else}` of Svelte, `v-if` and `v-else` of Vue, `a ? … : …` of JSX and Astro) are never rendered together, so they are not compared with each other.
+
 :::info
 
 Not included in any preset: `markuplint:html-standard` only admits rules for a HTML LS MUST; this is a SHOULD.

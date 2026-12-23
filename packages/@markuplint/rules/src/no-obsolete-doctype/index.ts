@@ -20,7 +20,7 @@ export default createRule({
 
 		const doctype = document.doctype;
 
-		if (!doctype) {
+		if (!doctype || doctype.rule.disabled) {
 			return;
 		}
 

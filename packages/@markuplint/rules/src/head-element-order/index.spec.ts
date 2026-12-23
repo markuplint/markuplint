@@ -506,9 +506,227 @@ test('[head-element-order-038] the children whose place is known are judged besi
 			severity: 'warning',
 			line: 1,
 			col: 49,
-			message: 'The "title" element should be before the "meta" element',
+			message: 'The "meta" element should be before the "title" element',
 			raw: '<meta charSet="utf-8" />',
 		},
 	]);
 	expect(fixedCode).toBe(code);
 });
+
+test.each([
+	[
+		'<html><head><title class="x">a</title><meta charset="utf-8"></head><body></body></html>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[
+			{
+				severity: 'warning',
+				message: 'The "meta" element should be before the "title" element',
+				line: 1,
+				col: 39,
+				raw: '<meta charset="utf-8">',
+			},
+		],
+	],
+	[
+		'<html><head><title>a</title><meta charset="utf-8"></head><body></body></html>',
+		{ rule: true, nodeRule: [{ selector: 'head', rule: false }] },
+		[],
+	],
+	[
+		'<html><head><title>a</title><meta charset="utf-8"></head><body></body></html>',
+		{ rule: false, nodeRule: [{ selector: 'head', rule: { severity: 'error' as const } }] },
+		[
+			{
+				severity: 'error',
+				message: 'The "meta" element must be before the "title" element',
+				line: 1,
+				col: 13,
+				raw: '<title>',
+			},
+			{
+				severity: 'error',
+				message: 'The "meta" element must be before the "title" element',
+				line: 1,
+				col: 29,
+				raw: '<meta charset="utf-8">',
+			},
+		],
+	],
+])(
+	'[head-element-order-039] nodeRules turn the rule off for a child or the head: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test('[head-element-order-040] the message says which one is to be the former, for each that is not in its place', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<html><head><script></script><title>a</title><link rel="a" href="a"><meta charset="utf-8"></head><body></body></html>',
+		{ rule: true },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'The "meta" element should be before the "script" element',
+			line: 1,
+			col: 13,
+			raw: '<script>',
+		},
+		{
+			severity: 'warning',
+			message: 'The "meta" element should be before the "script" element',
+			line: 1,
+			col: 69,
+			raw: '<meta charset="utf-8">',
+		},
+	]);
+});
+
+test('[head-element-order-041] base is before the elements that take a URL, by default', async () => {
+	const code =
+		'<html><head><meta charset="utf-8"><title>a</title><link rel="a" href="a"><base href="/"></head><body></body></html>';
+	const { violations } = await mlRuleTest(rule, code, { rule: true });
+	const { fixedCode } = await mlRuleTest(rule, code, { rule: true }, true);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'The "base" element should be before the "link" element',
+			line: 1,
+			col: 51,
+			raw: '<link rel="a" href="a">',
+		},
+		{
+			severity: 'warning',
+			message: 'The "base" element should be before the "link" element',
+			line: 1,
+			col: 74,
+			raw: '<base href="/">',
+		},
+	]);
+	expect(fixedCode).toBe(
+		'<html><head><meta charset="utf-8"><title>a</title><base href="/"><link rel="a" href="a"></head><body></body></html>',
+	);
+});
+
+test.each([
+	[
+		'<html><head><title>a</title><link rel="a" href="a"><meta charset="utf-8"></head><body></body></html>',
+		{ rule: true },
+		[
+			{
+				severity: 'warning',
+				message: 'The "meta" element should be before the "title" element',
+				line: 1,
+				col: 13,
+				raw: '<title>',
+			},
+			{
+				severity: 'warning',
+				message: 'The "meta" element should be before the "link" element',
+				line: 1,
+				col: 29,
+				raw: '<link rel="a" href="a">',
+			},
+			{
+				severity: 'warning',
+				message: 'The "meta" element should be before the "title" element',
+				line: 1,
+				col: 52,
+				raw: '<meta charset="utf-8">',
+			},
+		],
+	],
+	[
+		'<html><head><script></script><meta charset="utf-8"><title>a</title><link rel="a" href="a"></head><body></body></html>',
+		{ rule: true },
+		[
+			{
+				severity: 'warning',
+				message: 'The "link" element should be before the "script" element',
+				line: 1,
+				col: 13,
+				raw: '<script>',
+			},
+			{
+				severity: 'warning',
+				message: 'The "meta" element should be before the "script" element',
+				line: 1,
+				col: 30,
+				raw: '<meta charset="utf-8">',
+			},
+			{
+				severity: 'warning',
+				message: 'The "title" element should be before the "script" element',
+				line: 1,
+				col: 52,
+				raw: '<title>',
+			},
+			{
+				severity: 'warning',
+				message: 'The "link" element should be before the "script" element',
+				line: 1,
+				col: 68,
+				raw: '<link rel="a" href="a">',
+			},
+		],
+	],
+])(
+	'[head-element-order-042] the message says an order that the markup does not have: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<html><head><meta name="b"><meta name="a"></head><body></body></html>',
+		{ rule: { value: [{ selector: 'meta[name]', order: 'alphabetical' as const, attr: 'name' }] } },
+		[
+			{
+				severity: 'warning',
+				message: 'The "<meta name="a">" tag should be before the "<meta name="b">" tag',
+				line: 1,
+				col: 13,
+				raw: '<meta name="b">',
+			},
+			{
+				severity: 'warning',
+				message: 'The "<meta name="a">" tag should be before the "<meta name="b">" tag',
+				line: 1,
+				col: 28,
+				raw: '<meta name="a">',
+			},
+		],
+	],
+])(
+	'[head-element-order-043] the message tells two elements of the same name apart: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test('[head-element-order-044] no fix is given when it would move a child that nodeRules turn the rule off for', async () => {
+	const code =
+		'<html><head><script></script><title class="x">a</title><meta charset="utf-8"></head><body></body></html>';
+	const nodeRule = [{ selector: '.x', rule: false }];
+	expect((await mlRuleTest(rule, code, { rule: true }, true)).fixedCode).not.toBe(code);
+	expect((await mlRuleTest(rule, code, { rule: true, nodeRule }, true)).fixedCode).toBe(code);
+});
+
+test.each([
+	[
+		'<html><head><title>a</title><meta charset="utf-8"></head><body><p class="z"></p></body></html>',
+		{ rule: false, nodeRule: [{ selector: '.z', rule: true }] },
+		[],
+	],
+])(
+	'[head-element-order-045] nothing is reported when nodeRules turn the rule on for another element only: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

@@ -951,3 +951,21 @@ test('[attr-order-081] a member of a family of global attributes sorts among the
 		{ severity: 'warning', line: 1, col: 25, message: '"id" should be before "msg-username"', raw: 'id' },
 	]);
 });
+
+test('[attr-order-082] the prop that names the element of a component is not one of its attributes', async () => {
+	for (const attr of [`:as="'button'"`, 'as="button"']) {
+		expect(
+			(
+				await mlRuleTest(rule, `<template><Btn ${attr} type="button" /></template>`, {
+					rule: { value: ['type', 'as'] },
+					parser: { '.*': '@markuplint/vue-parser' },
+					specs: { '.*': '@markuplint/vue-spec' },
+					pretenders: [
+						{ selector: 'Btn', as: { element: 'div', elementFromAttr: 'as', inheritAttrs: true } },
+					],
+				})
+			).violations,
+			attr,
+		).toStrictEqual([]);
+	}
+});

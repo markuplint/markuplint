@@ -3,14 +3,13 @@ import type { PlainData } from '@markuplint/ml-config';
 import type { Element, RuleConfigValue, Document } from '@markuplint/ml-core';
 import type { ComputedRole } from '@markuplint/ml-spec';
 
-import { createRule, expandConditionalBlocks, getComputedRole, mayBeAbsentWith } from '@markuplint/ml-core';
-import { ARIA_RECOMMENDED_VERSION, isExposed } from '@markuplint/ml-spec';
+import { createRule, getComputedRole, getRenderedChildNodes, mayBeAbsentWith } from '@markuplint/ml-core';
+import { ARIA_RECOMMENDED_VERSION, isExposed, matchesSpecSelector, takesPlaceholder } from '@markuplint/ml-spec';
 import { hasText, splitOnAsciiWhitespace } from '@markuplint/shared';
 
 import {
 	accnameMayBeMutable,
 	getElementByIdInTree,
-	getOwnedLabel,
 	labelledbyTargetGivesKnownText,
 	textContentOfEveryBranch,
 } from '../helpers.js';
@@ -134,13 +133,12 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	}
 
 	// 3. label (explicit or implicit) — only for labelable elements
-	const ownedLabel = getOwnedLabel(el);
-	if (ownedLabel) {
+	if (hasLabelWithText(el)) {
 		sources.push({ label: 'label' });
 	}
 
 	// 4. alt — img, area, input[type=image]
-	if (el.matches('img, area, input[type=image]')) {
+	if (matchesSpecSelector(el, 'img, area, input[type=image i]')) {
 		const alt = el.getAttribute('alt');
 		if (hasText(alt)) {
 			sources.push({ label: 'alt' });
@@ -162,7 +160,7 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	}
 
 	// 6. value — input[type=button/submit/reset]
-	if (el.matches('input[type=button], input[type=submit], input[type=reset]')) {
+	if (matchesSpecSelector(el, 'input:is([type=button i], [type=submit i], [type=reset i])')) {
 		const value = el.getAttribute('value');
 		if (hasText(value)) {
 			sources.push({ label: 'value' });
@@ -171,12 +169,12 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 
 	// 7. legend — fieldset, and toolbar (the first child legend names it: https://open-ui.org/components/toolbar.explainer/#naming)
 	// (direct child only, in any branch of a conditional block)
-	if (el.matches('fieldset, toolbar') && hasFirstLegendWithText(el)) {
+	if (matchesSpecSelector(el, 'fieldset, toolbar') && hasFirstLegendWithText(el)) {
 		sources.push({ label: 'legend' });
 	}
 
 	// 8. caption — table (direct child only, in any branch of a conditional block)
-	if (el.matches('table') && hasChildWithText(el, 'caption')) {
+	if (matchesSpecSelector(el, 'table') && hasChildWithText(el, 'caption')) {
 		sources.push({ label: 'caption' });
 	}
 
@@ -189,7 +187,7 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	}
 
 	// 10. placeholder (optional)
-	if (options.checkPlaceholderFallback) {
+	if (options.checkPlaceholderFallback && takesPlaceholder(el)) {
 		const placeholder = el.getAttribute('placeholder');
 		if (hasText(placeholder)) {
 			sources.push({ label: 'placeholder' });
@@ -197,6 +195,27 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	}
 
 	return sources;
+}
+
+/**
+ * Whether a `label` is known to label the element, and to have a text for its name. A `label` that has none but the
+ * control in it (`<label><input aria-label="a"></label>`) names nothing, so nothing overrides it. One that the markup does
+ * not tell to label the element (`<label htmlFor={id}>`) is not counted.
+ */
+function hasLabelWithText<V extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<V, O>,
+): boolean {
+	const labels = el.getLabels();
+	if (labels.some(({ label, isKnown }) => isKnown && hasText(textContentOfEveryBranch(label, el)))) {
+		return true;
+	}
+	// A text that is not a text node (the `alt` of an `img`) is read by the computation of the name, which reads every label
+	return (
+		labels.length > 0 &&
+		labels.every(({ isKnown }) => isKnown) &&
+		el.getHostLanguageLabelSource(ARIA_RECOMMENDED_VERSION) === 'label'
+	);
 }
 
 /**
@@ -214,7 +233,7 @@ function hasFirstLegendWithText<V extends RuleConfigValue, O extends PlainData>(
 	el: Element<V, O>,
 ): boolean {
 	const earlier: Element<V, O>[] = [];
-	for (const child of expandConditionalBlocks(el.childNodes)) {
+	for (const child of getRenderedChildNodes(el, { everyBranch: true })) {
 		if (!child.is(child.ELEMENT_NODE) || child.localName !== 'legend') {
 			continue;
 		}
@@ -231,7 +250,7 @@ function hasChildWithText<V extends RuleConfigValue, O extends PlainData>(
 	el: Element<V, O>,
 	localName: string,
 ): boolean {
-	for (const child of expandConditionalBlocks(el.childNodes)) {
+	for (const child of getRenderedChildNodes(el, { everyBranch: true })) {
 		if (child.is(child.ELEMENT_NODE) && child.localName === localName && hasText(textContentOfEveryBranch(child))) {
 			return true;
 		}

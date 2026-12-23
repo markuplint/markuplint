@@ -33,7 +33,7 @@ export default createRule<boolean, Options>({
 		'in-document-fragment': false,
 	},
 	verify({ document, report, t }) {
-		if (document.nodeList.length === 0) {
+		if (document.rule.disabled || document.nodeList.length === 0) {
 			return;
 		}
 

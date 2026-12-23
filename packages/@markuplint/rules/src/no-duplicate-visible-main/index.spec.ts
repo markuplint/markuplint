@@ -76,3 +76,52 @@ test.each(['<><main /><main {...p} /></>', '<><main {...p} /><main /></>'])(
 		expect(violations).toStrictEqual([]);
 	},
 );
+
+test.each([
+	['{#if a}<main></main>{:else}<main></main>{/if}', []],
+	[
+		'{#if a}<main></main>{/if}<main></main>',
+		[
+			{
+				severity: 'error',
+				message: 'There must not be more than one visible "main" element in a document',
+				line: 1,
+				col: 26,
+				raw: '<main>',
+			},
+		],
+	],
+])(
+	'[no-duplicate-visible-main-009] elements of different branches are not rendered together: %s',
+	async (code, expected) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			rule: true,
+			parser: { '.*': '@markuplint/svelte-parser' },
+		});
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<main></main><main class="x"></main>',
+		{ rule: false, nodeRule: [{ selector: '.x', rule: true }] },
+		[
+			{
+				severity: 'error',
+				message: 'There must not be more than one visible "main" element in a document',
+				line: 1,
+				col: 14,
+				raw: '<main class="x">',
+			},
+		],
+	],
+	['<main class="x"></main><main></main>', { rule: false, nodeRule: [{ selector: '.x', rule: true }] }, []],
+	['<main class="y"></main><main class="x"></main>', { rule: true, nodeRule: [{ selector: '.y', rule: false }] }, []],
+])(
+	'[no-duplicate-visible-main-010] nodeRules turn the rule on for the second one, or off for the first one: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

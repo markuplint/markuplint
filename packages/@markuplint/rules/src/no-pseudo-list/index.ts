@@ -93,7 +93,10 @@ export default createRule<Bullets, Options>({
 				return;
 			}
 
-			if (text.length === 1) {
+			// The characters: one outside the Basic Multilingual Plane (an emoji) is two in the length of the text
+			const characters = [...text];
+
+			if (characters.length === 1) {
 				// character only
 				return;
 			}
@@ -120,7 +123,7 @@ export default createRule<Bullets, Options>({
 			const bullets = textNode.rule.value;
 			const spaceNeededBullets = textNode.rule.options.spaceNeededBullets ?? [];
 
-			if (isMayListItem(text, bullets, spaceNeededBullets)) {
+			if (isMayListItem(characters, bullets, spaceNeededBullets)) {
 				report({
 					scope: textNode,
 					message: t('Use {0}', t('the "{0*}" {1}', 'li', 'element')),
@@ -138,24 +141,22 @@ export default createRule<Bullets, Options>({
  * second character is whitespace. Consecutive identical characters are not
  * treated as bullets (e.g., `--` is not a list item).
  *
- * @param text - The text content to evaluate.
+ * @param characters - The characters of the text, one per code point.
  * @param bullets - Characters recognized as bullet symbols.
  * @param spaceNeededBullets - Bullet characters that require a following space.
  * @returns `true` if the text appears to be a list item.
  */
-function isMayListItem(text: string, bullets: Bullets, spaceNeededBullets: readonly string[]) {
-	const textArray = [...text];
-	const firstLetter = textArray[0] ?? '';
+function isMayListItem(characters: readonly string[], bullets: Bullets, spaceNeededBullets: readonly string[]) {
+	const [firstLetter = '', secondLetter] = characters;
 	const isBullet = bullets.includes(firstLetter);
 	const needSpace = spaceNeededBullets.includes(firstLetter);
 
-	const continuous = firstLetter === textArray[1];
+	const continuous = firstLetter === secondLetter;
 	if (continuous) {
 		return false;
 	}
 
-	if (isBullet && needSpace && text[1]) {
-		const secondLetter = text[1];
+	if (isBullet && needSpace && secondLetter) {
 		const isSpace = /^\s$/.test(secondLetter);
 		return isSpace;
 	}

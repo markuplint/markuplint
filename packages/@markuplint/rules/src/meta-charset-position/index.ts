@@ -23,6 +23,8 @@ export default createRule<boolean>({
 		const declarations = document.querySelectorAll('meta[charset], meta[http-equiv="content-type" i]');
 
 		for (const el of declarations) {
+			if (el.rule.disabled) continue;
+
 			const byteOffset = Buffer.byteLength(document.raw.slice(0, el.startOffset), 'utf8');
 			if (byteOffset < BYTE_LIMIT) continue;
 

@@ -51,3 +51,30 @@ test('[no-obsolete-doctype-005] legacy-compat system identifier is a conforming 
 	);
 	expect(violations.length).toBe(0);
 });
+
+test.each([
+	[
+		'<!doctype html public "-//W3C//DTD HTML 4.01//EN"><p>a</p>',
+		{ rule: true, nodeRule: [{ selector: '*', rule: false }] },
+		[
+			{
+				severity: 'error',
+				message: 'Never declare obsolete doctype',
+				line: 1,
+				col: 1,
+				raw: '<!doctype html public "-//W3C//DTD HTML 4.01//EN">',
+			},
+		],
+	],
+	[
+		'<!doctype html public "-//W3C//DTD HTML 4.01//EN"><p>a</p>',
+		{ rule: false, nodeRule: [{ selector: 'p', rule: true }] },
+		[],
+	],
+])(
+	'[no-obsolete-doctype-006] nodeRules that turn the rule off for every element do not reach the doctype: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
