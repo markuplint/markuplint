@@ -155,4 +155,35 @@ describe.skipIf(!nativeAddonIsBuilt)('command: scoped suppressions on the Rust e
 				.join(''),
 		).not.toContain('unused suppression');
 	});
+
+	test('[command-rust-006] what cannot be read in the spec is a warning of the run, once for all files', async () => {
+		const config = path.join(tmpDir, 'config.json');
+		await fs.writeFile(
+			config,
+			JSON.stringify({
+				specs: { '\\.html$': path.resolve(import.meta.dirname, '../../test/unreadable-spec/spec.json') },
+				rules: { 'permitted-contents': true, 'no-duplicate-id': true },
+			}),
+			'utf8',
+		);
+		const files = ['a.html', 'b.html'].map(name => path.join(tmpDir, name));
+		await Promise.all(files.map(file => fs.writeFile(file, '<ul id="a"><li id="a"></li></ul>\n', 'utf8')));
+
+		expect(await run(files, { config, experimentalRustCore: true })).toBe(true);
+		expect(reported()).toStrictEqual(['config-error 1:1', 'no-duplicate-id 1:16', 'no-duplicate-id 1:16']);
+	});
+
+	test('[command-rust-007] an option of a rule that cannot be read fails the file', async () => {
+		const config = path.join(tmpDir, 'config.json');
+		await fs.writeFile(
+			config,
+			JSON.stringify({ rules: { 'no-restricted-element': ['p['], 'no-duplicate-id': true } }),
+			'utf8',
+		);
+		const file = path.join(tmpDir, 'a.html');
+		await fs.writeFile(file, '<ul id="a"><li id="a"></li></ul>\n', 'utf8');
+
+		expect(await run([file], { config, experimentalRustCore: true })).toBe(true);
+		expect(reported()).toStrictEqual(['@markuplint/core 0:0']);
+	});
 });

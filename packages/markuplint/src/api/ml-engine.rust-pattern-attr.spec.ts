@@ -37,9 +37,8 @@ const lines = (violations: readonly Violation[]) =>
 
 /**
  * The value of `<input pattern>` is a regular expression that the HTML Standard compiles with
- * the `v` flag. The Rust engine has no JavaScript regular expression engine, so Node.js answers
- * through the validator that `MLEngine` registers with the native addon: the two engines must
- * say the same of every value.
+ * the `v` flag. Node.js answers for the Rust engine too, through the validator that `MLEngine`
+ * registers with the native addon: the two engines must say the same of every value.
  *
  * @see https://html.spec.whatwg.org/multipage/input.html#compiled-pattern-regular-expression
  */

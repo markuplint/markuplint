@@ -43,7 +43,13 @@ import {
 import { schemaToSpec } from '@markuplint/ml-spec';
 import { ParserError, isComponentName as isComponentNameByDefault } from '@markuplint/parser-utils';
 import { resolveBrowserSupportForRust, ruleAliasTable } from '@markuplint/rules';
-import { ConfigLoadError, ConfigParserError, InvalidRegexLiteralError, isFatalError } from '@markuplint/shared';
+import {
+	ConfigLoadError,
+	ConfigParserError,
+	InvalidRegexLiteralError,
+	isFatalError,
+	regexParser,
+} from '@markuplint/shared';
 import { Emitter } from 'strict-event-emitter';
 
 import { log as coreLog, verbosely } from '../debug.js';
@@ -551,6 +557,7 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 		const spec = schemaToSpec(fabric.schemas);
 		// Build config JSON for Rust
 		const browserSupport = await resolveBrowserSupport(fabric.ruleset, this.#file.path);
+		const isHtmlParser = this.#parserModName === '@markuplint/html-parser';
 		const configJson = buildRustConfigJson(
 			fabric.ruleset,
 			fabric.ruleCommonSettings,
@@ -559,9 +566,9 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 			this.#file.path,
 			fabric.locale.locale,
 			{
-				isComponentName: fabric.parser.isComponentName?.bind(fabric.parser) ?? isComponentNameByDefault,
+				parser: fabric.parser,
+				isTsParser: !isHtmlParser,
 				spec,
-				literalValues: fabric.parser.literalValues,
 				documentMode: fabric.parserOptions.documentMode,
 				parseErrorSeverity: fabric.severity.parseError,
 			},
@@ -579,19 +586,13 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 			pretenders: fabric.pretenders,
 			filename: this.#file.path,
 		};
-		const isHtmlParser = this.#parserModName === '@markuplint/html-parser';
 		const view = isHtmlParser
 			? createHtmlDocumentView(napi, sourceCode, configJson, specJson)
 			: createTsDocumentView(tsParser, sourceCode);
-		// A selector of the config that cannot be read fails the document, as it does in TS: there is
-		// the one `parse-error`, and no rule runs.
-		const configSelectorError = findConfigSelectorError(fabric, view);
-		const lintHtml = configSelectorError
-			? () => fatalParseErrorViolations(configSelectorError, fabric.severity)
-			: isHtmlParser
-				? napi.lintHtml
-				: (code: string, config: string, specJson: string) =>
-						lintWithTsParser(napi, tsParser, code, config, specJson);
+		const lintHtml = isHtmlParser
+			? napi.lintHtml
+			: (code: string, config: string, specJson: string) =>
+					lintWithTsParser(napi, tsParser, code, config, specJson);
 
 		log('exec: rust path lint');
 
@@ -628,10 +629,15 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 		}
 
 		// The document that was linted, for whoever asks for its nodes afterward. It is the code before
-		// a fix, as the TS engine's document is.
-		// A selector of the config that cannot be read fails the document in TS: there is none to read.
-		this.#rustView = configSelectorError ? NO_DOCUMENT_VIEW : view;
+		// a fix, as the TS engine's document is. One that the configuration failed is none to read.
+		const configFailure = readConfigFailure(napiViolations, fabric);
+		this.#rustView = configFailure ? NO_DOCUMENT_VIEW : view;
 		this.#linted = true;
+		if (configFailure instanceof ConfigParserError) {
+			napiViolations = fatalParseErrorViolations(configFailure, fabric.severity);
+		} else if (configFailure) {
+			return this.#reportConfigFailure(configFailure);
+		}
 
 		// What `MLCore.verify()` puts ahead of the rule violations; it does not run on this path.
 		const configViolations = createConfigViolationsOf(fabric.ruleset, fabric.rules, fabric.configErrors ?? []);
@@ -1537,7 +1543,10 @@ type NapiViolation = {
 	specConformance?: Violation['specConformance'];
 	/** UTF-16 offsets, like `FixData` (napi objects have no tuple type, so a range is `[start, end]` as an array). */
 	fix?: { edits: { range: number[]; text: string }[] };
-	/** Set on the lone `parse-error` of code that no document can be built from. */
+	/**
+	 * Set on the lone violation of code that no document can be built from: a `parse-error`, or a `config-error`
+	 * when what cannot be read is in the configuration ({@link readConfigFailure}).
+	 */
 	isFatal?: boolean;
 };
 
@@ -1612,38 +1621,53 @@ function fatalParseErrorViolations(error: ParserError, { parseError }: MLFabric[
 	];
 }
 
-/** `Node.ELEMENT_NODE`, the `nodeType` of an element of {@link PositionedNode}. */
-const ELEMENT_NODE_TYPE = 1;
-
 /**
- * The error that fails the document in TS for a selector of `nodeRules` or `childNodeRules` that
- * cannot be read: `MLDocument` matches them against the elements while it is built, and the
- * `InvalidSelectorError` becomes a `ConfigParserError` that names the configuration. The config
- * already holds that error with the text of the TS selector parser (`ConfigProvider` creates every
- * selector, so it is in `configErrors` wherever it is written), so it is not made again here.
+ * The error that the TS engine reports when an element comes to a selector (`nodeRules`, `childNodeRules`, a pretender)
+ * or a regular expression (`regexSelector`) of the configuration that cannot be read. The Rust engine tells which one it
+ * is, in the `raw` of a fatal `config-error`; the text of the error is that of the parser that rejects it in TS.
  *
- * It fails the document only when there is an element to match against. The selectors of the
- * pretenders are not read: TS matches them against the elements that can pretend, and a warning
- * about one is all there is when none does.
+ * - A selector: `MLDocument` matches it while it is built, and the `InvalidSelectorError` becomes the `parse-error` of a
+ *   `ConfigParserError` that names the configuration, or the file that a pretender made by a scan or a file names.
+ *   `ConfigProvider` creates every selector, so the config already holds an error with the text of the selector parser.
+ *   Its message ends with the file it was found in, and with its position when it has one: what the parser said is what
+ *   comes before.
+ * - A regular expression: it fails the file as a config that cannot be loaded does.
  */
-function findConfigSelectorError(fabric: MLFabric, view: RustDocumentView): ConfigParserError | null {
-	const selectors = new Set(
-		[...(fabric.ruleset.nodeRules ?? []), ...(fabric.ruleset.childNodeRules ?? [])].flatMap(rule =>
-			rule.selector ? [rule.selector] : [],
-		),
-	);
-	const error = fabric.configErrors?.find(
-		(candidate): candidate is ConfigParserError =>
-			candidate instanceof ConfigParserError && selectors.has(candidate.raw),
-	);
-	if (!error || !view.nodes()?.some(node => node.nodeType === ELEMENT_NODE_TYPE)) {
+function readConfigFailure(napiViolations: readonly NapiViolation[], fabric: MLFabric): Error | null {
+	const failure = napiViolations.find(v => v.isFatal && v.ruleId === CONFIG_ERROR_RULE_ID);
+	if (!failure) {
 		return null;
 	}
-	// The message of the config's error ends with the file it was found in, and with its position when
-	// it has one: what the selector parser said is what comes before.
-	const at = error.message.lastIndexOf(` in ${error.filePath}`);
-	const message = at === -1 ? error.message : error.message.slice(0, at);
-	return new ConfigParserError(message, { filePath: 'the configuration' });
+	const { raw } = failure;
+	const isSelector = [
+		...(fabric.ruleset.nodeRules ?? []),
+		...(fabric.ruleset.childNodeRules ?? []),
+		...fabric.pretenders,
+	].some(({ selector }) => selector === raw);
+	if (!isSelector) {
+		return readRegexLiteralError(raw) ?? new Error(failure.message);
+	}
+	const error = fabric.configErrors?.find(
+		(candidate): candidate is ConfigParserError => candidate instanceof ConfigParserError && candidate.raw === raw,
+	);
+	const at = error?.message.lastIndexOf(` in ${error.filePath}`) ?? -1;
+	const message = error ? (at === -1 ? error.message : error.message.slice(0, at)) : failure.message;
+	// The pretenders are applied before the node rules are mapped, so the first of them with the selector is what failed
+	const filePath = fabric.pretenders.find(({ selector }) => selector === raw)?.filePath;
+	return new ConfigParserError(message, filePath ? { filePath, raw } : { filePath: 'the configuration' });
+}
+
+/** What `regexParser` throws for the literal, or `null` when it reads it. */
+function readRegexLiteralError(literal: string): InvalidRegexLiteralError | null {
+	try {
+		regexParser(literal);
+		return null;
+	} catch (error) {
+		if (error instanceof InvalidRegexLiteralError) {
+			return error;
+		}
+		throw error;
+	}
 }
 
 /** What a violation that is kept but not reported is given for a severity. */
@@ -1674,11 +1698,8 @@ function lintWithTsParser(
 		}
 		throw error;
 	}
-	// The values that the framework renders are read from the TS `Document`. It is built without the pretenders: the
-	// attributes of an element that a pretender makes stand for a component are those of the pretender there
-	// (`MLElement#attributes`), which are not in the AST, while the Rust engine is sent the attributes written on the
-	// component and applies the pretenders itself; what an attribute renders as and which of two of one name the
-	// element has (`findDecidingAttr`, read by `getAttributePretended` for a `fromAttr` name) do not depend on them.
+	// The values that the framework renders are read from the TS `Document`. It is built without the pretenders, which the
+	// Rust engine applies itself: what an attribute written on a component renders as does not depend on them.
 	const document = createRenderingDocument(ast, { ...tsParser, pretenders: [] });
 	return napi.lint(mlastForRust(ast, { spec, parser, renderings: renderAttrs(document) }), configJson, specJson);
 }
@@ -1820,8 +1841,8 @@ async function loadNapiBinding(): Promise<NapiBinding> {
 		return cachedNapi;
 	}
 	const mod = (await import('@markuplint/core')) as NapiBinding;
-	// The Rust engine has no JavaScript regular expression engine: Node.js decides whether the
-	// value of a `pattern` attribute is one. A module without the setter is left alone (a test
+	// Node.js decides whether the value of a `pattern` attribute is a regular expression: the reader that the Rust
+	// engine has may know another version of Unicode (`\p{…}`). A module without the setter is left alone (a test
 	// double throws on a member it does not define, so `in` asks without reading it).
 	if ('setPatternValidator' in mod) {
 		mod.setPatternValidator?.(isValidPatternAttributeValue);
@@ -1911,13 +1932,12 @@ function enablesRule(ruleset: Partial<Readonly<Ruleset>>, ruleId: string): boole
  * `pretenders` is the already-resolved list for this file: scanning the project, reading the
  * `files` and following `auto` stay in TS, and the Rust engine only applies the result.
  *
- * Namespaced rule IDs (e.g., "html-standard/no-duplicate-attr") are passed through as-is.
- * Rust strips the namespace prefix internally for rule lookup and preserves the original
- * key in violation ruleIds.
+ * The names of the rules, those of the named groups and the named node rules included (`html-standard/no-duplicate-attr`),
+ * are passed through as they are: what a name stands for is told in `crates/markuplint-rules/src/ruleset.rs`.
  *
  * `ruleCommonSettings` carries settings that several rules read but that belong to no
  * rule's own options (`ariaVersion`, which the ARIA rules fall back to when a rule has no
- * `version` option of its own). Dropping it would make the Rust engine ignore the version
+ * `ariaVersion` option of its own). Dropping it would make the Rust engine ignore the version
  * the TS engine applies.
  */
 function buildRustConfigJson(
@@ -1928,18 +1948,18 @@ function buildRustConfigJson(
 	filename: string,
 	locale: string,
 	{
-		isComponentName,
+		parser,
+		isTsParser,
 		spec,
-		literalValues,
 		documentMode,
 		parseErrorSeverity,
 	}: {
-		/** The rule of the parser of the document (`MLParser#isComponentName`). */
-		readonly isComponentName: (name: string) => boolean;
+		/** The parser of the document, for its rules that are functions and its `literalValues`. */
+		readonly parser: MLFabric['parser'];
+		/** Whether the parser runs in TS, not in Rust. */
+		readonly isTsParser: boolean;
 		/** The merged spec of the document. */
 		readonly spec: Parameters<typeof getBooleanAttrNames>[0];
-		/** `MLParser#literalValues`. */
-		readonly literalValues: MLFabric['parser']['literalValues'];
 		/** `parserOptions.documentMode`. */
 		readonly documentMode: MLFabric['parserOptions']['documentMode'];
 		/** `severity.parseError`, for the errors that do not keep the document from being built. */
@@ -1967,12 +1987,14 @@ function buildRustConfigJson(
 			filename,
 			locale,
 		},
-		pretenders: pretenders.map(pretender => withComponentFlags(pretender, isComponentName)),
-		// What renders a literal that a pretender writes as code (`{ expression }`), as `MLAttr` does
-		...(pretenders.length > 0 && {
+		pretenders: pretenders.map(pretender => withComponentFlags(pretender, parser)),
+		// What renders a literal as `MLAttr` does: one that a pretender writes as code (`{ expression }`), and one that is
+		// written on a component, which becomes an attribute of the element that the component stands for. The `as`
+		// attribute makes a component stand for an element without a pretender, so a document of a framework needs it always
+		...((pretenders.length > 0 || isTsParser) && {
 			literalRendering: {
 				specLiteralValues: spec.literalValues,
-				parserLiteralValues: literalValues,
+				parserLiteralValues: parser.literalValues,
 				booleanAttrNames: [...getBooleanAttrNames(spec)],
 			},
 		}),
@@ -1984,9 +2006,11 @@ function buildRustConfigJson(
  * (`MLParser#isComponentName`: a function, so it cannot go over JSON), and decides the type of the
  * element that the pretender makes (`authored` or `html`) and the namespace it is in. The answer goes
  * next to each name: `asIsComponent` for a string `as`, and `isComponent` on an `OriginalNode`, a slot
- * and an element of `contents`.
+ * and an element of `contents`. So does that of `MLParser#isPassThroughComponent`, which tells whether what a
+ * component of the slots and the contents renders is known.
  */
-function withComponentFlags(pretender: Pretender, isComponentName: (name: string) => boolean) {
+function withComponentFlags(pretender: Pretender, parser: MLFabric['parser']) {
+	const isComponentName = (name: string) => parser.isComponentName?.(name) ?? isComponentNameByDefault(name);
 	// The type requires `as`, but a pretender of an unchecked JSON file may have none, and then the
 	// element is what its `as` attribute names, which `MLElement#pretending` and the Rust engine decide.
 	const as: Pretender['as'] | null | undefined = pretender.as;
@@ -1996,13 +2020,15 @@ function withComponentFlags(pretender: Pretender, isComponentName: (name: string
 	if (typeof as === 'string') {
 		return { ...pretender, asIsComponent: isComponentName(as) };
 	}
+	const flags = (name: string) => ({
+		isComponent: isComponentName(name),
+		isPassThroughComponent: parser.isPassThroughComponent?.(name),
+	});
 	const flagContents = (contents: readonly PretenderContent[] | undefined) =>
-		contents?.map(entry =>
-			'element' in entry ? { ...entry, isComponent: isComponentName(entry.element) } : entry,
-		);
+		contents?.map(entry => ('element' in entry ? { ...entry, ...flags(entry.element) } : entry));
 	const flagNode = (node: Omit<OriginalNode, 'slots'>) => ({
 		...node,
-		isComponent: isComponentName(node.element),
+		...flags(node.element),
 		...(node.contents && { contents: flagContents(node.contents) }),
 	});
 	const { slots } = as;

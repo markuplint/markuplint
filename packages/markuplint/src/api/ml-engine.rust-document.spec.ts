@@ -43,11 +43,44 @@ const fixtures: readonly Fixture[] = [
 			'<DIV CLASS=A>\n\t<svg viewBox="0 0 1 1"><foreignObject><X-Foo Data-X=1></X-Foo></foreignObject></svg>\n</DIV>',
 	},
 	{
+		name: 'elements with a prefix',
+		fileName: 'a.html',
+		sourceCode: '<div><svg:rect id="a"></svg:rect><svg><svg:rect id="b" /></svg><a:b:c></a:b:c></div>',
+	},
+	{
 		name: 'an element that a pretender stands for',
 		fileName: 'a.html',
 		sourceCode: '<MyButton class="c" aria-label="l">x</MyButton><p>y</p>',
 		config: {
 			pretenders: [{ selector: 'MyButton', as: { element: 'button', inheritAttrs: true } }],
+		},
+	},
+	// A name with a prefix is no name that enters a namespace: the `svg:svg` is an element of HTML outside an `<svg>`,
+	// and the `svg:foreignObject` no integration point in one
+	{
+		name: 'elements that a pretender names with a prefix',
+		fileName: 'a.html',
+		sourceCode: '<x-svg><path /></x-svg><svg><x-rect></x-rect><x-foreign><a>t</a></x-foreign></svg>',
+		config: {
+			pretenders: [
+				{ selector: 'x-svg', as: 'svg:svg' },
+				{ selector: 'x-rect', as: { element: 'svg:rect', namespace: 'svg' } },
+				{ selector: 'x-foreign', as: { element: 'svg:foreignObject' } },
+			],
+		},
+	},
+	{
+		name: 'elements that a pretender names with a prefix in JSX',
+		fileName: 'a.jsx',
+		sourceCode:
+			'<div><Icon><path /><svg:svg><path /></svg:svg></Icon><X><path /></X><svg><X /><Foreign><svg:rect /></Foreign></svg></div>',
+		config: {
+			parser: { '\\.jsx$': '@markuplint/jsx-parser' },
+			pretenders: [
+				{ selector: 'Icon', as: 'svg' },
+				{ selector: 'X', as: 'svg:svg' },
+				{ selector: 'Foreign', as: { element: 'svg:foreignObject', slots: [{ element: 'svg:svg' }] } },
+			],
 		},
 	},
 ];
@@ -159,6 +192,29 @@ describe.skipIf(!nativeAddonIsBuilt)('experimentalRustCore describes the documen
 		expect(expected.nodes).not.toBeNull();
 		expect(actual).toStrictEqual(expected);
 	});
+
+	it.each([
+		['a pretender', { pretenders: [{ selector: ':role()', as: 'button' }] }],
+		['a node rule', { nodeRules: [{ selector: ':role()', rules: { 'no-duplicate-id': true } }] }],
+		[
+			'a `regexSelector` of a node rule',
+			{ nodeRules: [{ regexSelector: { nodeName: '/[/' }, rules: { 'no-duplicate-id': true } }] },
+		],
+	] satisfies [string, Config][])(
+		'has no document when the selector of %s cannot be read, as the TypeScript engine',
+		async (_name, config) => {
+			for (const rust of [false, true]) {
+				const { engine } = await exec(
+					{ name: '', fileName: 'a.html', sourceCode: '<my-a></my-a>', config },
+					rust,
+				);
+
+				expect(engine.positionedNodes()).toBeNull();
+				expect(engine.searchNodes('my-a')).toStrictEqual([]);
+				expect(engine.accessibilityAt(1, 2, '1.3')).toBeNull();
+			}
+		},
+	);
 
 	it('shows the document before a fix, as the TypeScript engine does', async () => {
 		const file = await MLEngine.toMLFile({ sourceCode: '<DIV></DIV>', name: 'a.html' });

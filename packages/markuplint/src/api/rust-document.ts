@@ -8,23 +8,24 @@ import { isFatalError } from '@markuplint/shared';
 /**
  * What a consumer reads of the document that a lint of the Rust path ran on. The Rust engine builds
  * no `MLDocument`, so these views stand for it, and the engine asks for them only when a
- * consumer does: none costs a lint that nobody reads them in.
+ * consumer does: none costs a lint that nobody reads them in. There is no document when it could not be built: it did
+ * not parse, or a selector of the configuration cannot be read.
  */
 export type RustDocumentView = {
-	/** The TS `Document#nodeList`, as the scope of a suppression reads it; `null` when the document did not parse. */
+	/** The TS `Document#nodeList`, as the scope of a suppression reads it; `null` when there is no document. */
 	readonly nodes: () => readonly PositionedNode[] | null;
-	/** The TS `Document#debugMap()`; `null` when the document did not parse. */
+	/** The TS `Document#debugMap()`; `null` when there is no document. */
 	readonly debugMap: () => readonly string[] | null;
 	/**
 	 * TS `Document#deepQuerySelectorAll()`: where the elements that the selector matches start, in
-	 * every tree of the document; none when the document did not parse. It throws for a selector
+	 * every tree of the document; none when there is no document. It throws for a selector
 	 * that cannot be read.
 	 */
 	readonly search: (selector: string) => readonly SearchedPosition[];
 	/**
 	 * TS `Document#searchNodeByLocation()` and `Document#getAccessibilityProp()`: the element at the
-	 * position and what the accessibility tree has of it; `null` when there is none, or the
-	 * document did not parse.
+	 * position and what the accessibility tree has of it; `null` when there is none, or no
+	 * document.
 	 */
 	readonly accessibility: (line: number, col: number, ariaVersion: ARIAVersion) => AccessibilityAt | null;
 };
@@ -47,7 +48,7 @@ export type SearchedPosition = {
  * take what `lintHtml` takes, and build the same document.
  */
 export type RustInspectBinding = {
-	/** JSON of {@link InspectedNode}`[]`, or `null` when the document did not parse. */
+	/** JSON of {@link InspectedNode}`[]`, or `null` when there is no document. */
 	nodeListHtml: (html: string, configJson: string, specJson: string) => string | null;
 	debugMapHtml: (html: string, configJson: string, specJson: string) => string[] | null;
 	searchHtml: (html: string, selector: string, configJson: string, specJson: string) => SearchedPosition[];
