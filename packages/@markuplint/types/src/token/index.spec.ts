@@ -144,3 +144,32 @@ test('fromPatterns', () => {
 		'/00',
 	]);
 });
+
+test('fromPatterns takes a match that is not at the start for no match', () => {
+	// The text before the match belongs to no pattern, so the rest is one token
+	expect(TokenCollection.fromPatterns('ab12', [/\d+/]).map(t => [t.offset, t.value])).toStrictEqual([
+		[0, ''],
+		[0, 'ab12'],
+	]);
+	expect(TokenCollection.fromPatterns('1x2y', [/\d+/, /y/]).map(t => [t.offset, t.value])).toStrictEqual([
+		[0, '1'],
+		[1, ''],
+		[1, 'x2y'],
+	]);
+	// A pattern after it is matched with the same rest
+	expect(TokenCollection.fromPatterns('ab12', [/\d+/, /[a-z]+/]).map(t => [t.offset, t.value])).toStrictEqual([
+		[0, ''],
+		[0, 'ab'],
+		[2, '12'],
+	]);
+	expect(
+		TokenCollection.fromPatterns('1wxy2d', [/\d+/, /[a-z](?=\d|$)/], { repeat: true }).map(t => [
+			t.offset,
+			t.value,
+		]),
+	).toStrictEqual([
+		[0, '1'],
+		[1, ''],
+		[1, 'wxy2d'],
+	]);
+});

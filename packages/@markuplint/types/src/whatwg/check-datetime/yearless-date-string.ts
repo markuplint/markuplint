@@ -1,7 +1,7 @@
 import type { CustomSyntaxChecker } from '../../types.js';
 
 import { log } from '../../debug.js';
-import { TokenCollection } from '../../token/index.js';
+import { Token, TokenCollection } from '../../token/index.js';
 
 import { datetimeTokenCheck } from './datetime-tokens.js';
 
@@ -14,7 +14,10 @@ export const checkYearlessDateString: CustomSyntaxChecker = () =>
 			log('CHECK: yearless-date-string');
 		}
 
-		const tokens = TokenCollection.fromPatterns(value, [
+		// > Optionally, two U+002D HYPHEN-MINUS characters (-)
+		const date = value.startsWith('--') ? new Token(value.slice(2), 2, value) : value;
+
+		const tokens = TokenCollection.fromPatterns(date, [
 			// MM
 			/[^-]*/,
 			// -
