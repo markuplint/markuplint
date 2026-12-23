@@ -2,7 +2,7 @@ import type { MLASTDocument } from '@markuplint/ml-ast';
 import type { ParseOptions } from '@markuplint/parser-utils';
 
 import { HtmlParser } from '@markuplint/html-parser';
-import { ParserError } from '@markuplint/parser-utils';
+import { ParserError, PositionFinder, parseEmbedded } from '@markuplint/parser-utils';
 
 import { findTemplateLiterals } from './find-template-literals.js';
 
@@ -83,15 +83,14 @@ export class TaggedTemplateLiteralParser extends HtmlParser {
 		// Parse all matched template literals and merge their node lists.
 		const allNodeLists: MLASTDocument['nodeList'][number][] = [];
 
-		for (const tpl of templateLiterals) {
-			const { line: offsetLine, col: offsetColumn } = getLineAndColumn(rawCode, tpl.contentStart);
+		const positions = new PositionFinder(rawCode);
 
-			const doc = super.parse(tpl.htmlContent, {
-				...options,
-				offsetOffset: tpl.contentStart,
-				offsetLine,
-				offsetColumn,
-			});
+		for (const tpl of templateLiterals) {
+			const place = { offset: tpl.contentStart, ...positions.at(tpl.contentStart) };
+
+			const doc = parseEmbedded(tpl.htmlContent, place, (code, offsets) =>
+				super.parse(code, { ...options, ...offsets }),
+			);
 
 			allNodeLists.push(...doc.nodeList);
 		}
@@ -102,20 +101,6 @@ export class TaggedTemplateLiteralParser extends HtmlParser {
 			isFragment: true,
 		};
 	}
-}
-
-function getLineAndColumn(source: string, offset: number): { line: number; col: number } {
-	let line = 1;
-	let col = 1;
-	for (let i = 0; i < offset; i++) {
-		if (source[i] === '\n') {
-			line++;
-			col = 1;
-		} else {
-			col++;
-		}
-	}
-	return { line, col };
 }
 
 /**

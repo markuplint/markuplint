@@ -1522,3 +1522,27 @@ describe('a leading BOM', () => {
 test('follows the integration points of the HTML parser, which reads the HTML string of the template', () => {
 	expect(parser.integrationPoints).toBe('html');
 });
+
+describe('a special element', () => {
+	const rawsOf = (code: string) => parse(code).nodeList.map(node => node.raw);
+
+	// The raw of the block is the whole element, so its end tag is no text
+	test.each([
+		['<script>x</script>', ['<script>', '</script>']],
+		['<style>a{}</style>', ['<style>', '</style>']],
+		['<meta>', ['<meta>']],
+		['\n<meta>\n', ['\n', '<meta>', '\n']],
+		['', []],
+	])('has no end tag in the texts in it and after it: `title` before %j', (after, raws) => {
+		const code = `<svelte:head><title>a</title>${after}</svelte:head>`;
+		expect(rawsOf(code)).toStrictEqual([code, '<title>a</title>', 'a', ...raws]);
+	});
+
+	test.each([
+		['<svelte:element this="b">a {b}</svelte:element>', ['a ', '{b}']],
+		['<svelte:element this="b"><i>a</i></svelte:element>', ['<i>', 'a', '</i>']],
+		['<svelte:fragment>a</svelte:fragment>', ['a']],
+	])('has only its children in it: %s', (code, raws) => {
+		expect(rawsOf(`${code}\n<p>x</p>`)).toStrictEqual([code, ...raws, '\n', '<p>', 'x', '</p>']);
+	});
+});

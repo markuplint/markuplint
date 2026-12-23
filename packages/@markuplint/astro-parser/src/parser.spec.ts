@@ -100,6 +100,7 @@ div {
 	const map = nodeListToDebugMaps(ast.nodeList, true);
 	expect(map).toEqual([
 		'[1:1]>[3:4](0,31)#ps:Frontmatter: ---␣⏎const␣name␣=␣"World";␣⏎---',
+		'[3:4]>[4:1](31,33)#text: ␣⏎',
 		'[4:1]>[5:2](33,42)style: <style␣⏎>',
 		'[9:1]>[9:9](71,79)style: </style>',
 		'[9:9]>[10:1](79,81)#text: ␣⏎',

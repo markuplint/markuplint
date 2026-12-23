@@ -1,13 +1,15 @@
 import type { MLASTNodeTreeItem, MLASTParentNode } from '@markuplint/ml-ast';
+import type { Token } from '@markuplint/parser-utils';
 import type { RootContent } from 'mdast';
 
 import { HtmlParser } from '@markuplint/html-parser';
+import { parseEmbedded } from '@markuplint/parser-utils';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 
-import { MarkdownAwareParser, getLineAndColumn } from './markdown-aware-parser.js';
+import { MarkdownAwareParser } from './markdown-aware-parser.js';
 
 type MdastNode = RootContent;
 
@@ -86,7 +88,7 @@ class MarkdownParser extends MarkdownAwareParser {
 
 		switch (originNode.type) {
 			case 'html': {
-				return this.#parseHtmlRegion(originNode, offset);
+				return this.#parseHtmlRegion(originNode, token);
 			}
 			case 'text': {
 				// The text as Markdown reads it: character references decoded, backslash escapes removed. `visitText`
@@ -109,20 +111,19 @@ class MarkdownParser extends MarkdownAwareParser {
 		}
 	}
 
-	#parseHtmlRegion(originNode: { readonly value: string }, offset: number): readonly MLASTNodeTreeItem[] {
-		const { line, col } = getLineAndColumn(this.rawCode, offset);
-		const doc = this.#htmlParser.parse(originNode.value, {
-			offsetOffset: offset,
-			offsetLine: line,
-			offsetColumn: col,
-			// HTML embedded inside Markdown is always a partial — never a
-			// full document — so force fragment parsing to keep parse5 from
-			// emitting `missing-doctype` / `misplaced-doctype` on every
-			// inline HTML block. Users cannot meaningfully override this
-			// because there is no Markdown construct that wraps a complete
-			// HTML document.
-			documentMode: 'fragment',
-		});
+	#parseHtmlRegion(originNode: { readonly value: string }, place: Token): readonly MLASTNodeTreeItem[] {
+		const doc = parseEmbedded(originNode.value, place, (rawCode, offsets) =>
+			this.#htmlParser.parse(rawCode, {
+				...offsets,
+				// HTML embedded inside Markdown is always a partial — never a
+				// full document — so force fragment parsing to keep parse5 from
+				// emitting `missing-doctype` / `misplaced-doctype` on every
+				// inline HTML block. Users cannot meaningfully override this
+				// because there is no Markdown construct that wraps a complete
+				// HTML document.
+				documentMode: 'fragment',
+			}),
+		);
 		// Surface tokenizer-level parse errors (e.g. `duplicate-attribute`)
 		// collected by the embedded HtmlParser. Without this, every parse
 		// error inside an inline HTML block would be silently dropped on

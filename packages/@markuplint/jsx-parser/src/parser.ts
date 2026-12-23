@@ -1,5 +1,5 @@
 import type { JSXComment, JSXNode } from './jsx.js';
-import type { MLASTBlockBehavior, MLASTNodeTreeItem, MLASTParentNode } from '@markuplint/ml-ast';
+import type { MLASTBlockBehavior, MLASTChildNode, MLASTNodeTreeItem, MLASTParentNode } from '@markuplint/ml-ast';
 import type { ChildToken, Token } from '@markuplint/parser-utils';
 
 import { Parser, ParserError, isPotentialCustomElementName } from '@markuplint/parser-utils';
@@ -8,6 +8,7 @@ import { jsxParser, attrParser, getName } from './jsx.js';
 import { extractJSXFromCall } from './extract-jsx-from-call.js';
 
 type State = {
+	/** In the order of the code */
 	comments: readonly JSXComment[];
 };
 
@@ -74,7 +75,9 @@ class JSXParser extends Parser<JSXNode, State> {
 
 	tokenize() {
 		const ast = jsxParser(this.rawCode);
-		this.state.comments = ast.filter((node): node is JSXComment => node.type === 'Block' || node.type === 'Line');
+		this.state.comments = ast
+			.filter((node): node is JSXComment => node.type === 'Block' || node.type === 'Line')
+			.toSorted((a, b) => a.range[0] - b.range[0]);
 		return {
 			ast,
 			isFragment: true,
@@ -105,7 +108,8 @@ class JSXParser extends Parser<JSXNode, State> {
 	 * returns a flat list: JSX elements found inside expression containers are
 	 * collected separately from their containers, so the containment recorded
 	 * via `__parentId` in `#parentIdMap` must be re-applied here by adopting
-	 * orphan nodes as children of the corresponding psblock.
+	 * orphan nodes as children of the corresponding psblock: of the psblocks that
+	 * are in the same element, the one that the node is written in.
 	 *
 	 * @param nodeTree - The traversed node tree
 	 * @returns The node tree with psblock children re-attached
@@ -113,38 +117,35 @@ class JSXParser extends Parser<JSXNode, State> {
 	afterTraverse(nodeTree: readonly MLASTNodeTreeItem[]) {
 		nodeTree = super.afterTraverse(nodeTree);
 
+		// Grouped by the id of the element around them, each group in reverse order so that `pop()` gives the first one
+		const orphans = new Map<number | null, MLASTChildNode[]>();
+		for (const node of nodeTree.toReversed()) {
+			const parentId = this.#parentIdMap.get(node);
+			if (parentId === undefined || node.type === 'doctype' || node.parentNode) {
+				continue;
+			}
+			const siblings = orphans.get(parentId) ?? [];
+			siblings.push(node);
+			orphans.set(parentId, siblings);
+		}
+
 		this.walk(nodeTree, psBlockNode => {
 			if (psBlockNode.type !== 'psblock') {
 				return;
 			}
 
-			const nParentId = this.#parentIdMap.get(psBlockNode) ?? null;
+			// The psblocks of one element come in the order of the code, so a node before the end of this one is in it
+			const siblings = orphans.get(this.#parentIdMap.get(psBlockNode) ?? null);
+			const endOffset = psBlockNode.offset + psBlockNode.raw.length;
+			const adopted: MLASTChildNode[] = [];
+			let node: MLASTChildNode | undefined;
+			while ((node = siblings?.at(-1)) && node.offset < endOffset) {
+				siblings?.pop();
+				this.#deepen(node, psBlockNode.depth + 1 - node.depth);
+				adopted.push(node);
+			}
 
-			this.walk(nodeTree, candidate => {
-				if (psBlockNode.uuid === candidate.uuid) {
-					return;
-				}
-
-				const dParentId = this.#parentIdMap.get(candidate);
-
-				if (nParentId !== dParentId) {
-					return;
-				}
-
-				if (candidate.parentNode) {
-					return;
-				}
-
-				if (candidate.type === 'doctype') {
-					return;
-				}
-
-				this.updateLocation(candidate, {
-					depth: psBlockNode.depth + 1,
-				});
-
-				this.appendChild(psBlockNode, candidate);
-			});
+			this.appendChild(psBlockNode, ...adopted);
 		});
 
 		return nodeTree;
@@ -205,14 +206,7 @@ class JSXParser extends Parser<JSXNode, State> {
 				// parser. The replacement must keep the same string length
 				// (offset positions depend on it) and must preserve newlines
 				// (line numbers depend on them).
-				for (const comment of this.state.comments) {
-					if (comment.range[0] < openTag.range[0]) {
-						continue;
-					}
-					if (openTag.range[1] < openTag.range[1]) {
-						continue;
-					}
-
+				for (const comment of this.#getCommentsIn(openTag.range[0], openTag.range[1])) {
 					const raw = token.raw;
 					const commentToken = this.sliceFragment(comment.range[0], comment.range[1]);
 
@@ -307,6 +301,33 @@ class JSXParser extends Parser<JSXNode, State> {
 			exposeWhiteSpace: false,
 			exposeInvalidNode: false,
 		});
+	}
+
+	/** Adds the levels to the depth of the node and of all that is in it. */
+	#deepen(node: MLASTChildNode, levels: number) {
+		this.updateLocation(node, { depth: node.depth + levels });
+		for (const child of 'childNodes' in node ? node.childNodes : []) {
+			this.#deepen(child, levels);
+		}
+	}
+
+	#getCommentsIn(start: number, end: number): readonly JSXComment[] {
+		const { comments } = this.state;
+		let low = 0;
+		let high = comments.length;
+		while (low < high) {
+			const middle = Math.floor((low + high) / 2);
+			if (comments[middle]!.range[0] < start) {
+				low = middle + 1;
+			} else {
+				high = middle;
+			}
+		}
+		let last = low;
+		while (last < comments.length && comments[last]!.range[0] < end) {
+			last++;
+		}
+		return comments.slice(low, last);
 	}
 
 	/**

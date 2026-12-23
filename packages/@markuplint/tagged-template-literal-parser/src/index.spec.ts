@@ -421,3 +421,15 @@ const greeting = html\`<h1>Hello</h1>\`;`);
 		expect(maps).toContainEqual(expect.stringContaining('div: </div>'));
 	});
 });
+
+describe('Options', () => {
+	test('of the parse are those of each template', () => {
+		const code = 'html`<x-a></x-a>`; html`<b-c></b-c>`;';
+		const typesOf = (options?: Parameters<typeof parse>[1]) =>
+			parse(code, options)
+				.nodeList.filter(node => node.type === 'starttag')
+				.map(node => node.elementType);
+		expect(typesOf()).toStrictEqual(['web-component', 'web-component']);
+		expect(typesOf({ authoredElementName: ['b-c'] })).toStrictEqual(['web-component', 'authored']);
+	});
+});

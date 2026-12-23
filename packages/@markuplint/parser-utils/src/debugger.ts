@@ -80,11 +80,12 @@ export function attributesToDebugMaps(attributes: readonly MLASTAttr[]) {
  * and ghost/bogus markers. Useful for visualizing the parsed DOM structure.
  *
  * @param nodeTree - The flat list of AST nodes to visualize as a tree
- * @param idFilter - Whether to replace UUIDs with short sequential hex IDs for readability
+ * @param idFilter - Whether to replace UUIDs with short sequential hex IDs for readability; the first 8 characters
+ *   of each UUID are shown otherwise
  * @returns An array of formatted strings representing the tree view
  */
 export function nodeTreeDebugView(nodeTree: readonly MLASTNode[], idFilter = false) {
-	const filter = idFilter ? uuidFilter : (id: string) => id;
+	const filter = idFilter ? uuidFilter : (id: string) => id.slice(0, 8);
 	return nodeTree
 		.map((n, i) => {
 			const lines: string[] = [];

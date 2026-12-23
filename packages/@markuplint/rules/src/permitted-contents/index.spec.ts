@@ -5420,3 +5420,26 @@ test.each([
 test('[permitted-contents-342] the legend of a fieldset outside the menu elements still takes a heading', async () => {
 	expect((await mlRuleTest(rule, '<fieldset><legend><h2>h</h2></legend>x</fieldset>')).violations).toStrictEqual([]);
 });
+
+test.each([
+	['<table>{x}<thead><tr><th>a</th></tr></thead>{b && <tbody><tr><td>b</td></tr></tbody>}</table>', []],
+	['<fieldset>{x}<legend>c</legend>{b && <p>y</p>}</fieldset>', []],
+	[
+		'<figure>{a && <p>x</p>}<figcaption>c</figcaption>{b && <p>y</p>}</figure>',
+		[
+			{
+				severity: 'error',
+				line: 1,
+				col: 56,
+				message: 'The "p" element is not allowed in the "figure" element in this context',
+				raw: '<p>',
+			},
+		],
+	],
+])(
+	'[permitted-contents-343] an element in an expression of JSX is where the expression is, after other expressions too: %s',
+	async (code, expected) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations).toStrictEqual(expected);
+	},
+);

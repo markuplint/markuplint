@@ -1,4 +1,3 @@
-import type { Replacements } from './optimize-starts-head-or-body.js';
 import type { Node, SourceRange } from './types.js';
 import type { MLASTNodeTreeItem, MLASTParentNode, MLASTParseError, MLASTTag, NamespaceURI } from '@markuplint/ml-ast';
 import type { ChildToken, ParseOptions, ParserOptions } from '@markuplint/parser-utils';
@@ -12,13 +11,15 @@ import { parseWithImplicitEndTags } from './implicit-end-tags.js';
 import { isDocumentFragment } from './is-document-fragment.js';
 import { isProcessingInstructionAt } from './processing-instruction.js';
 import {
+	OriginalNames,
 	optimizeStartsHeadTagOrBodyTagResume,
 	optimizeStartsHeadTagOrBodyTagSetup,
 } from './optimize-starts-head-or-body.js';
 import { getEndPosition } from '@markuplint/parser-utils/location';
 
 type State = {
-	startsHeadTagOrBodyTag: Replacements | null;
+	/** The names of the `<head>` and `<body>` tags, when the code starts with one of them */
+	originalNames: OriginalNames | null;
 	/** The offsets of the start tags that an element of this parse was made from. */
 	startTagOffsets: Set<number>;
 	/** Reads the end tag that parse5 processed for an element it inserted without a start tag (set by `tokenize`). */
@@ -67,7 +68,7 @@ export class HtmlParser extends Parser<Node, State> {
 			// parse5 takes a leading BOM for text (so `<html><head><body>` open implicitly)
 			{ ...options, rawTextElements: ['style', 'script', 'xmp'], leadingBom: 'mask' },
 			{
-				startsHeadTagOrBodyTag: null,
+				originalNames: null,
 				startTagOffsets: new Set(),
 				implicitEndTag: null,
 				ownedEndTagOffsets: new Set(),
@@ -103,6 +104,7 @@ export class HtmlParser extends Parser<Node, State> {
 		const isFragment = mode === 'document' ? false : mode === 'fragment' ? true : isDocumentFragment(this.rawCode);
 		const collected: MLASTParseError[] = [];
 		const rawCode = this.rawCode;
+		const writtenCode = this.state.originalNames?.restore(rawCode, 0) ?? rawCode;
 		const { root: doc, getImplicitEndTag } = parseWithImplicitEndTags(rawCode, isFragment, {
 			scriptingEnabled: false,
 			sourceCodeLocationInfo: true,
@@ -124,7 +126,7 @@ export class HtmlParser extends Parser<Node, State> {
 					endOffset,
 					endLine: error.endLine,
 					endCol: error.endCol,
-					raw: extractRawForParseError(rawCode, startOffset, endOffset),
+					raw: extractRawForParseError(writtenCode, startOffset, endOffset),
 				});
 			},
 		});
@@ -141,10 +143,12 @@ export class HtmlParser extends Parser<Node, State> {
 
 	beforeParse(rawCode: string, options?: ParseOptions) {
 		rawCode = super.beforeParse(rawCode, options);
-		const replacements = optimizeStartsHeadTagOrBodyTagSetup(rawCode);
-		if (replacements?.code) {
-			this.state.startsHeadTagOrBodyTag = replacements;
-			return replacements.code;
+		const { code, heads, bodies } = optimizeStartsHeadTagOrBodyTagSetup(rawCode);
+		if (heads.length + bodies.length > 0) {
+			this.state.originalNames = new OriginalNames(rawCode);
+		}
+		if (code) {
+			return code;
 		}
 		this.state.afterPosition = {
 			endOffset: (options?.offsetOffset ?? 0) + this.state.afterPosition.endOffset,
@@ -155,10 +159,38 @@ export class HtmlParser extends Parser<Node, State> {
 		return rawCode;
 	}
 
+	/**
+	 * parse5 makes no node for a source that has only end tags that nothing opens (`</div></body>`, the last part of a
+	 * page that is split into templates). `Parser` finds what the tree lacks in the gaps between nodes, and here there
+	 * are none, so the whole source is read as a text, which `Parser` divides into these tags.
+	 *
+	 * A source with a start tag that has no place in a fragment (`<frame>`) has no node either, and keeps none: it would
+	 * be left a text, whose `<` is not a character that the author forgot to escape.
+	 *
+	 * @param nodeList - The flat list of the nodes of the tree
+	 * @param options - Which of the nodes that the tree lacks are exposed
+	 * @returns The node list
+	 */
+	afterFlattenNodes(
+		nodeList: readonly MLASTNodeTreeItem[],
+		options?: {
+			readonly exposeInvalidNode?: boolean;
+			readonly exposeWhiteSpace?: boolean;
+			readonly concatText?: boolean;
+		},
+	) {
+		if (nodeList.length > 0 || !this.rawCode) {
+			return super.afterFlattenNodes(nodeList, options);
+		}
+		const text = this.visitText({ ...this.sliceFragment(0), depth: 0, parentNode: null });
+		const exposed = super.afterFlattenNodes(text, options);
+		return exposed.every(node => node.type === 'invalid') ? exposed : [];
+	}
+
 	afterParse(nodeList: readonly MLASTNodeTreeItem[], options?: ParseOptions) {
 		nodeList = super.afterParse(nodeList, options);
-		if (this.state.startsHeadTagOrBodyTag) {
-			return optimizeStartsHeadTagOrBodyTagResume(this, nodeList, this.state.startsHeadTagOrBodyTag);
+		if (this.state.originalNames) {
+			return optimizeStartsHeadTagOrBodyTagResume(this, nodeList, this.state.originalNames);
 		}
 		return nodeList;
 	}

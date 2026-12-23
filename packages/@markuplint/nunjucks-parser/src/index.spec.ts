@@ -76,3 +76,14 @@ describe('blocks in a start tag', () => {
 		]);
 	});
 });
+
+describe('a tag in a comment', () => {
+	test('is a part of the comment, and does not move what is after it', () => {
+		const code = '{# {% if a %} {{ b }} #}<p {# {{ c }} #} id=b></p>';
+		expect(nodeListToDebugMaps(parse(code).nodeList)).toStrictEqual([
+			'[1:1]>[1:25](0,24)#ps:nunjucks-comment: {#␣{%␣if␣a␣%}␣{{␣b␣}}␣#}',
+			'[1:25]>[1:47](24,46)p: <p␣{#␣{{␣c␣}}␣#}␣id=b>',
+			'[1:47]>[1:51](46,50)p: </p>',
+		]);
+	});
+});

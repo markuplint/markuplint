@@ -536,22 +536,3 @@ export abstract class MarkdownAwareParser extends Parser<MdastNode> {
 		}
 	}
 }
-
-/**
- * Equivalent to `getPosition()` in `@markuplint/parser-utils`, but that
- * function is not exported from the package. Kept as a standalone utility
- * to avoid coupling to parser-utils internals.
- */
-export function getLineAndColumn(source: string, offset: number): { line: number; col: number } {
-	let line = 1;
-	let col = 1;
-	for (let i = 0; i < offset; i++) {
-		if (source[i] === '\n') {
-			line++;
-			col = 1;
-		} else {
-			col++;
-		}
-	}
-	return { line, col };
-}
