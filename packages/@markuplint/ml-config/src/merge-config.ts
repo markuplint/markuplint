@@ -86,6 +86,7 @@ export function mergeConfig(a: Config, b?: Config): OptimizedConfig {
  * Merges two rule configurations with right-side precedence.
  *
  * If `b` is `false`, the rule is unconditionally disabled.
+ * If `a` is `false` and `b` is a config object without `value`, the rule is enabled with its default value.
  * If `b` is a direct value (including arrays), it overrides `a`.
  * If both are full config objects, their properties are merged
  * (severity/value/reason/reasonOnly: right-side wins, options: shallow-merged).
@@ -128,7 +129,10 @@ export function mergeRule(a: Nullable<AnyRule>, b: AnyRule): AnyRule {
 	}
 
 	const severity = oB.severity ?? (isRuleConfigValue(oA) ? undefined : oA.severity);
-	const value = oB.value ?? (isRuleConfigValue(oA) ? oA : oA.value);
+	const baseValue = isRuleConfigValue(oA) ? oA : oA.value;
+	// `false` says that the rule is off, which is not a value to take over: the right side turns the rule on, and without
+	// a `value` of its own the rule takes its default value.
+	const value = oB.value ?? (baseValue === false ? undefined : baseValue);
 	const options = mergeObject(isRuleConfigValue(oA) ? undefined : oA.options, oB.options);
 	const reason = oB.reason ?? (isRuleConfigValue(oA) ? undefined : oA.reason);
 	const reasonOnly = oB.reasonOnly ?? (isRuleConfigValue(oA) ? undefined : oA.reasonOnly);
