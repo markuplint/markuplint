@@ -11,7 +11,7 @@ import { trimAsciiWhitespace } from '@markuplint/shared';
  * Configuration options for the require-datetime rule.
  */
 type Options = {
-	/** Languages to use when parsing natural language date/time text content. */
+	/** Languages to read the text with, for the value that the message suggests. */
 	langs?: Lang[];
 };
 
