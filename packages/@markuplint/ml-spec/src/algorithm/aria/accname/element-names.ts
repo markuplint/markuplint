@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/prefer-readonly-parameter-types -- AccnameElement wraps mutable DOM types */
 
-import type { AccnameComputeFn, AccnameElement, AccnameResolver, AccnameResult } from './types.js';
+import type { AccnameComputeFn, AccnameElement, AccnameResolver, AccnameResult, AccnameVisited } from './types.js';
 
 import { hasText } from '@markuplint/shared';
 
@@ -17,6 +17,7 @@ import {
 	getTextContent,
 	isSvgElement,
 	resolveNameFromContent,
+	takesPlaceholder,
 } from './helpers.js';
 import { resolveLabelText } from './label-steps.js';
 import { makeResult } from './result.js';
@@ -36,7 +37,7 @@ import { makeResult } from './result.js';
 export function getElementSpecificName(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -105,13 +106,13 @@ export function getElementSpecificName(
 
 /**
  * HTML-AAM §3.5.76 (input[text-like], textarea, select, meter, progress, output).
- * Name sources: label → title → placeholder.
+ * Name sources: label → title → placeholder, the last one only where it applies ({@link takesPlaceholder}).
  * @see https://www.w3.org/TR/html-aam/#el-input-text
  */
 function handleLabelableWithTitle(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -125,7 +126,7 @@ function handleLabelableWithTitle(
 		return makeResult(title, 'title');
 	}
 
-	const placeholder = el.getAttribute('placeholder');
+	const placeholder = takesPlaceholder(el) ? el.getAttribute('placeholder') : null;
 	if (placeholder != null && hasText(placeholder)) {
 		return makeResult(placeholder, 'placeholder');
 	}
@@ -145,7 +146,7 @@ function handleLabelableWithTitle(
 function handleInput(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -180,7 +181,7 @@ function handleInputButton(
 	el: AccnameElement,
 	type: string,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -218,7 +219,7 @@ function handleInputButton(
 function handleInputImage(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -248,7 +249,7 @@ function handleInputImage(
 function handleButton(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -282,7 +283,7 @@ function handleButton(
 function handleFieldset(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -309,7 +310,7 @@ function handleFieldset(
 function handleTable(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -390,7 +391,7 @@ function handleFigure(el: AccnameElement): AccnameResult | null {
 function handleSummary(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -415,7 +416,7 @@ function handleSummary(
 function handleAnchor(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {

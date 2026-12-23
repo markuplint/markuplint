@@ -1,4 +1,5 @@
 import type { ARIAVersion, ComputedRole, MLMLSpec, RoleComputationError } from '../../types/index.js';
+import type { NamespaceURI } from '@markuplint/ml-ast';
 import type { ReadonlyDeep } from 'type-fest';
 
 import { asciiLowerCase, splitOnAsciiWhitespace } from '@markuplint/shared';
@@ -6,7 +7,6 @@ import { asciiLowerCase, splitOnAsciiWhitespace } from '@markuplint/shared';
 import { XHTML_NAMESPACE } from '../../const/index.js';
 import { labelledbyMayReferToUnknownId, labelledbyRefersToElement } from '../dom/has-unknown-id.js';
 import { getRoleSpec } from './get-role-spec.js';
-import { resolveNamespace } from '../../utils/resolve-namespace.js';
 
 import { getPermittedRoles } from './get-permitted-roles.js';
 
@@ -30,7 +30,7 @@ export function getExplicitRole(
 	const roleValue = el.getAttribute('role');
 	const roleNames = splitOnAsciiWhitespace(asciiLowerCase(roleValue ?? ''));
 	const permittedRoles = getPermittedRoles(el, version, specs);
-	const { namespaceURI } = resolveNamespace(el.localName, el.namespaceURI);
+	const namespaceURI = (el.namespaceURI ?? XHTML_NAMESPACE) as NamespaceURI;
 
 	// A `role` attribute with no token (`role=""`) is still a `role` that names no role that exists
 	let error: RoleComputationError = roleValue != null && roleNames.length === 0 ? 'ROLE_NO_EXISTS' : 'NO_EXPLICIT';

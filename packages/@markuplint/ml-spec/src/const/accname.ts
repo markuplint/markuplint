@@ -50,6 +50,45 @@ export const TEXT_LIKE_INPUT_TYPES: ReadonlySet<string> = new Set([
 	'number',
 ]);
 
+/**
+ * The `type` keywords of the states of `input` that the `placeholder` attribute does not apply to.
+ *
+ * @see https://html.spec.whatwg.org/multipage/input.html#input-type-attr-summary
+ */
+export const INPUT_TYPES_WITHOUT_PLACEHOLDER: ReadonlySet<string> = new Set([
+	'hidden',
+	'date',
+	'month',
+	'week',
+	'time',
+	'datetime-local',
+	'color',
+	'range',
+	'checkbox',
+	'radio',
+	'file',
+	'submit',
+	'image',
+	'reset',
+	'button',
+]);
+
+/**
+ * The labelable elements but the form-associated custom elements, by name: an `input` is one unless it is in the Hidden
+ * state (see `getLabelableState`).
+ *
+ * @see https://html.spec.whatwg.org/multipage/forms.html#category-label
+ */
+export const LABELABLE_ELEMENTS: ReadonlySet<string> = new Set([
+	'button',
+	'input',
+	'meter',
+	'output',
+	'progress',
+	'select',
+	'textarea',
+]);
+
 /** Default accessible name for input[type=submit] per HTML-AAM §4.1 */
 export const DEFAULT_SUBMIT_LABEL = 'Submit';
 

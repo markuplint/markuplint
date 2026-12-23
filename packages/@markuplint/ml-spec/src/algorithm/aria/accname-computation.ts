@@ -2,25 +2,12 @@ import type { AccnameElement, AccnameResolver } from './accname/types.js';
 import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
 
 import { computeAccessibleName } from './accname/compute.js';
-import { EMBEDDED_CONTROL_ROLES, escapeCSS } from './accname/helpers.js';
+import { EMBEDDED_CONTROL_ROLES, escapeCSS, findAncestorLabels } from './accname/helpers.js';
 import { isNativeEmbeddedControl } from '../../const/index.js';
+import { memoizeAnswer } from '../../utils/answer-memo.js';
 import { getComputedRole } from './get-computed-role.js';
 import { isExposedAsPresentational } from './is-presentational.js';
 import { isAriaTrue } from './is-aria-true.js';
-
-/**
- * [Implementation-specific] Reentrant guard to prevent infinite recursion when
- * getComputedRole evaluates `:aria(has name)` selectors, which call back into getAccname.
- *
- * This breaks the cycle: `getAccname → createDomResolver → allowsNameFromContent
- * → getComputedRole → getARIA → matches(":aria(has name)") → getAccname`.
- *
- * Module-level state is intentional: the guard must span the entire call stack
- * within a single synchronous computation. `WeakSet` ensures no memory leaks
- * (entries are GC'd with their Element), and `try/finally` in `getAccname`
- * guarantees cleanup even on exceptions.
- */
-const computingElements = new WeakSet<Element>();
 
 /**
  * Computes the accessible name for a DOM `Element` using the AccName 1.2 algorithm.
@@ -29,9 +16,10 @@ const computingElements = new WeakSet<Element>();
  * with the DOM environment. It creates a DOM-based `AccnameResolver` and delegates to
  * `computeAccessibleName`.
  *
- * **Reentrant guard**: Uses a `WeakSet<Element>` to detect and short-circuit
- * recursive calls caused by the `:aria(has name)` pseudo-class selector in
- * `getComputedRole` → `getARIA` → `matches` chain.
+ * **Reentrance**: a condition of the ARIA spec may ask for the name of the element whose name is being
+ * computed (`getAccname` → `getComputedRole` → `getARIA` → `matches(':aria(has name)')` → `getAccname`).
+ * That question gets no name, and what was computed from it is not kept (`memoizeAnswer`). The name itself
+ * is not kept either: the element may be one of a live DOM.
  *
  * @param el - The DOM element to compute the accessible name for
  * @param specs - The ML specification data for role resolution
@@ -45,20 +33,13 @@ export function getAccname(
 	specs: MLMLSpec,
 	version: ARIAVersion,
 ): string {
-	if (computingElements.has(el)) {
-		return '';
-	}
-	computingElements.add(el);
-	const resolver = createDomResolver(el, specs, version);
-	// try/finally ensures the reentrant guard (WeakSet) is cleaned up even
-	// when computeAccessibleName throws. This is NOT a try/catch — exceptions
-	// propagate to the caller (ml-core's getAccname catches them).
-	try {
-		const result = computeAccessibleName(el, resolver);
-		return result.name;
-	} finally {
-		computingElements.delete(el);
-	}
+	return memoizeAnswer(
+		null,
+		el,
+		`accname:${version}`,
+		() => computeAccessibleName(el, createDomResolver(el, specs, version)).name,
+		() => '',
+	);
 }
 
 /**
@@ -86,6 +67,17 @@ function createDomResolver(
 		getLabelsForId(id: string): readonly AccnameElement[] {
 			const labels = root.querySelectorAll(`label[for="${escapeCSS(id)}"]`);
 			return [...labels];
+		},
+		getLabels(target: AccnameElement): readonly AccnameElement[] {
+			const labels = new Set([
+				...(target.id ? this.getLabelsForId(target.id) : []),
+				...findAncestorLabels(target),
+			]);
+			if (labels.size < 2) {
+				return [...labels];
+			}
+			// In tree order, whichever way each label refers to the element
+			return [...root.querySelectorAll('label')].filter(label => labels.has(label));
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		allowsNameFromContent(target: AccnameElement): boolean {

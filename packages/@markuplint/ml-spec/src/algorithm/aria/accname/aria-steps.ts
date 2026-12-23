@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/prefer-readonly-parameter-types -- AccnameElement wraps mutable DOM types */
 
-import type { AccnameComputeFn, AccnameElement, AccnameResolver, AccnameResult } from './types.js';
+import type { AccnameComputeFn, AccnameElement, AccnameResolver, AccnameResult, AccnameVisited } from './types.js';
 
 import { hasText, splitOnAsciiWhitespace } from '@markuplint/shared';
 
@@ -29,7 +29,7 @@ import { flattenText, makeResult } from './result.js';
 export function resolveAriaLabelledby(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 ): AccnameResult | null {
 	const labelledbyAttr = el.getAttribute('aria-labelledby');
@@ -98,7 +98,7 @@ export function resolveAriaLabelledby(
 export function computeReferenced(
 	referenced: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 ): AccnameResult {
 	const traversalResolver: AccnameResolver = resolver.isHidden(referenced)

@@ -482,14 +482,14 @@ describe('element-specific name computation (HTML-AAM §4.1, and the specificati
 			expect(result.source).toBe('label');
 		});
 
-		test('select with placeholder fallback', () => {
+		test('select has no placeholder fallback', () => {
 			const el = element('select', {
 				attrs: { placeholder: 'Choose...' },
 			});
 			const resolver = createTestResolver();
 			const result = computeAccessibleName(el, resolver);
-			expect(result.name).toBe('Choose...');
-			expect(result.source).toBe('placeholder');
+			expect(result.name).toBe('');
+			expect(result.source).toBeNull();
 		});
 
 		test('textarea title takes precedence over placeholder', () => {

@@ -1,6 +1,8 @@
+import { createJSDOMElement } from '@markuplint/test-tools';
 import { describe, expect, test } from 'vitest';
 
 import { computeAccessibleName } from '../compute.js';
+import { findAncestorLabels } from '../helpers.js';
 
 import { createTestResolver, element, textNode } from './test-helpers.js';
 
@@ -120,7 +122,7 @@ describe('label association', () => {
 		expect(result.source).toBeNull();
 	});
 
-	test('T4-3: explicit label takes precedence over implicit label', () => {
+	test('T4-3: explicit label and implicit label are concatenated', () => {
 		const input = element('input', {
 			attrs: { id: 'name', type: 'text' },
 		});
@@ -136,9 +138,20 @@ describe('label association', () => {
 			labels: new Map([['name', [explicitLabel]]]),
 		});
 		const result = computeAccessibleName(input, resolver);
-		// When both explicit (for=id) and implicit (ancestor) labels exist,
-		// explicit label wins and implicit is ignored
-		expect(result.name).toBe('Explicit');
+		// Both explicit (for=id) and implicit (ancestor) labels are associated. This resolver does not tell their
+		// tree order (`getLabels`), so the explicit ones come first
+		expect(result.name).toBe('Explicit Implicit:');
 		expect(result.source).toBe('label');
+	});
+
+	test('ancestor labels are concatenated from the outermost one', () => {
+		const input = createJSDOMElement('<label>outer <label>inner <input></label></label>', 'input');
+		const inner = input.parentElement!;
+		expect(findAncestorLabels(input as never)).toStrictEqual([inner.parentElement, inner]);
+	});
+
+	test('an element of another namespace is not the labeled control', () => {
+		const input = createJSDOMElement('<label>a<svg><button></button></svg><input></label>', 'input');
+		expect(findAncestorLabels(input as never)).toStrictEqual([input.closest('label')]);
 	});
 });

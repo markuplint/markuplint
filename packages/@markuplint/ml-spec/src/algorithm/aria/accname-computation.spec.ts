@@ -171,3 +171,93 @@ describe('Issues', () => {
 		expect(getAccname(c('<input placeholder=" placeholder text " />'), specs, version)).toBe('placeholder text');
 	});
 });
+
+/**
+ * @see https://html.spec.whatwg.org/multipage/forms.html#labeled-control
+ */
+describe('the labels of a control', () => {
+	const nameOf = (html: string, id: string) => {
+		const el = c(`<div>${html}</div>`).querySelector(`[id="${id}"]`);
+		if (!el) {
+			throw new Error(`No element has the id "${id}"`);
+		}
+		return getAccname(el, specs, version);
+	};
+
+	test.each([
+		['the first labelable descendant', '<label>Name <input id="a"></label>', 'Name'],
+		['a nested one', '<label>Name <span><input id="a"></span></label>', 'Name'],
+		['not the second one', '<label>Name <input><input id="a"></label>', ''],
+		['not one after a button', '<label>Name <span><button></button></span><input id="a"></label>', ''],
+		['a hidden input is not labelable', '<label><input type="hidden"><input id="a"> Name</label>', 'Name'],
+		['nor is it in another case', '<label><input type="HIDDEN"><input id="a"> Name</label>', 'Name'],
+		['a `for` that refers to another', '<label for="b">Name <input id="a"></label><input id="b">', ''],
+		['a `for` that refers to nothing', '<label for="x">Name <input id="a"></label>', ''],
+		['an empty `for`', '<label for="">Name <input id="a"></label>', ''],
+		['a `for` that refers to the descendant', '<label for="a">Name <input id="a"></label>', 'Name'],
+		['a `for` that refers to the second one', '<label for="a">Name <input><input id="a"></label>', 'Name'],
+		['in tree order', '<label>First <input id="a"></label><label for="a">Second</label>', 'First Second'],
+		[
+			'in tree order, the other way',
+			'<label for="a">First</label><label>Second <input id="a"></label>',
+			'First Second',
+		],
+		['an empty label before the ancestor', '<label for="a"></label><label>Name <input id="a"></label>', 'Name'],
+	])('%s', (_, html, expected) => {
+		expect(nameOf(html, 'a')).toBe(expected);
+	});
+
+	test('two controls, each in the label of the other', () => {
+		const html =
+			'<label for="a">A <button id="b"></button></label><label for="b">B <button id="a"></button></label>';
+		expect(nameOf(html, 'a')).toBe('A B');
+		expect(nameOf(html, 'b')).toBe('B A');
+	});
+
+	test('a label in a cycle of three', () => {
+		const html =
+			'<label for="a">A <button id="b"></button></label>' +
+			'<label for="b">B <button id="c"></button></label>' +
+			'<label for="c">C <button id="a"></button></label>';
+		expect(nameOf(html, 'a')).toBe('A B C');
+	});
+});
+
+/**
+ * @see https://html.spec.whatwg.org/multipage/input.html#input-type-attr-summary
+ */
+describe('`placeholder`', () => {
+	const nameOf = (html: string) => getAccname(c(html), specs, version);
+
+	test.each(['text', 'search', 'tel', 'url', 'email', 'password', 'number', 'TEXT', 'foo', ''])(
+		'names an input of the type "%s"',
+		type => {
+			expect(nameOf(`<input type="${type}" placeholder="Name">`)).toBe('Name');
+		},
+	);
+
+	test.each([
+		'date',
+		'month',
+		'week',
+		'time',
+		'datetime-local',
+		'color',
+		'range',
+		'checkbox',
+		'radio',
+		'file',
+		'button',
+	])('does not name an input of the type "%s"', type => {
+		expect(nameOf(`<input type="${type}" placeholder="Name">`)).toBe('');
+	});
+
+	test('names an input without a type and a textarea', () => {
+		expect(nameOf('<input placeholder="Name">')).toBe('Name');
+		expect(nameOf('<textarea placeholder="Name"></textarea>')).toBe('Name');
+	});
+
+	test.each(['select', 'meter', 'progress', 'output'])('does not name %s', localName => {
+		expect(nameOf(`<${localName} placeholder="Name"></${localName}>`)).toBe('');
+	});
+});

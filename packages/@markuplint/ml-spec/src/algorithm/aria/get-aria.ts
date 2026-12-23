@@ -4,6 +4,7 @@ import type { ReadonlyDeep } from 'type-fest';
 
 import { isFatalError } from '@markuplint/shared';
 
+import { memoizeAnswer } from '../../utils/answer-memo.js';
 import { getSpecByTagName } from '../../utils/get-spec-by-tag-name.js';
 import { getMatchState } from '../../utils/match-state.js';
 import { selectorAttrNames } from '../../utils/selector-attr-names.js';
@@ -104,7 +105,7 @@ function namesConsumedAttr(
 	);
 }
 
-const unknownConditionCache = new WeakMap<Element, readonly string[]>();
+const unknownConditionCache = new WeakMap<Element, Map<string, readonly string[]>>();
 
 const ARIA_VERSIONS = ['1.1', '1.2', '1.3'] as const;
 
@@ -132,10 +133,19 @@ export function getUnknownARIAConditions(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 ): readonly string[] {
-	const cached = unknownConditionCache.get(el);
-	if (cached !== undefined) {
-		return cached;
+	let cache = unknownConditionCache.get(el);
+	if (!cache) {
+		cache = new Map();
+		unknownConditionCache.set(el, cache);
 	}
+	return memoizeAnswer(cache, el, 'unknown-aria-conditions', () => findUnknownARIAConditions(specs, el));
+}
+
+function findUnknownARIAConditions(
+	specs: MLMLSpec,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): readonly string[] {
 	const aria = getSpecByTagName(specs.specs, el.localName, el.namespaceURI)?.aria;
 	const unknown: string[] = [];
 	if (aria) {
@@ -162,7 +172,6 @@ export function getUnknownARIAConditions(
 			}
 		}
 	}
-	unknownConditionCache.set(el, unknown);
 	return unknown;
 }
 
