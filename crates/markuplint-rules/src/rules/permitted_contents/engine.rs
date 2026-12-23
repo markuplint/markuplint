@@ -14,6 +14,8 @@ use markuplint_types::spec::content_model::{
     ChoicePattern, ContentModelContents, ModelOrPatterns, PermittedContentPattern,
 };
 
+use crate::aria_resolver_impl::SpecAriaResolver;
+
 use super::context::{Collection, ContentModelResult, Ctx, Hints, MatchResult, Mode, ResultType};
 
 /// TS `contentModel`.
@@ -26,7 +28,33 @@ pub(super) fn content_model(ctx: &Ctx<'_>, el: NodeId) -> Vec<ContentModelResult
         return Vec::new();
     };
     let ignore_unresolved_components = ctx.options.ignore_has_mutable_children && !ctx.has_user_tag_rule(el);
-    start(ctx, &model, el, ignore_unresolved_components)
+    let result = start(ctx, &model.contents, el, ignore_unresolved_components);
+
+    // A condition of the content model that the markup does not decide is read as not met above. What the element has if
+    // it were met is read as well, and only what both report is reported: the markup does not tell that the element has
+    // the one model and not the other.
+    if model.alternatives.is_empty() || result.iter().all(|r| r.ty.is_matched()) {
+        return result;
+    }
+    let others: Vec<_> = model
+        .alternatives
+        .iter()
+        .map(|alternative| start(ctx, alternative, el, ignore_unresolved_components))
+        .collect();
+    result
+        .into_iter()
+        .filter(|r| r.ty.is_matched() || others.iter().all(|other| other.iter().any(|o| is_same_result(r, o))))
+        .collect()
+}
+
+/// TS `isSameResult`: the same kind, for the same node, of the same query, with the same diagnostic hints.
+fn is_same_result(a: &ContentModelResult, b: &ContentModelResult) -> bool {
+    a.ty == b.ty
+        && a.scope == b.scope
+        && a.query == b.query
+        && a.hint.max == b.hint.max
+        && a.hint.not == b.hint.not
+        && a.hint.transparent == b.hint.transparent
 }
 
 /// TS `start`.
@@ -496,7 +524,7 @@ const MAX_PATTERNS: usize = 1024;
 
 /// TS `representTransparentNodes`.
 fn represent_transparent_nodes(ctx: &Ctx<'_>, child_nodes: &[NodeId]) -> Vec<TransparentNode> {
-    let parent_results = match child_nodes.first().and_then(|&first| ctx.parent_element(first)) {
+    let parent_results = match child_nodes.first().and_then(|&first| ctx.arena.parent_element(first)) {
         Some(parent) => represent_transparent_nodes(ctx, &[parent]),
         None => vec![TransparentNode {
             nodes: Vec::new(),
@@ -584,7 +612,7 @@ fn transparent_branch_groups(ctx: &Ctx<'_>, child: NodeId) -> Option<Vec<Vec<Ite
         return None;
     }
 
-    let ContentModelContents::Patterns(models) = ctx.resolve_content_model(child)? else {
+    let ContentModelContents::Patterns(models) = ctx.resolve_content_model(child)?.contents else {
         return None;
     };
     let transparent_query = models.iter().find_map(|m| match m {
@@ -635,7 +663,7 @@ fn transparent_branch_groups(ctx: &Ctx<'_>, child: NodeId) -> Option<Vec<Vec<Ite
                 continue;
             }
             if ctx.is_element(node) {
-                let (matched, not) = matches(ctx, &transparent_query, node);
+                let (matched, not) = matches(ctx, &transparent_query, &transparent_query, node);
                 if !matched {
                     branch_children.push(Item::Error(MatchResult {
                         ty: ResultType::TransparentModelDisallows,
@@ -672,24 +700,41 @@ fn transparent_branch_groups(ctx: &Ctx<'_>, child: NodeId) -> Option<Vec<Vec<Ite
 pub(super) struct Condition {
     selector: String,
     selector_as_first_child: Option<String>,
+    /// The entries of the category that the selector parser rejects, with what it says.
+    unreadable: Vec<(String, String)>,
+    /// The category has no entry, which TS throws on.
+    is_empty: bool,
     has_custom: bool,
-    has_text: bool,
-    has_non_empty_text: bool,
+    /// TS `hasText` and `hasNonEmptyText`.
+    text: TextOfCategory,
+}
+
+/// Which text a category has.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TextOfCategory {
+    /// None but white space.
+    Whitespace,
+    NonEmpty,
+    Any,
 }
 
 /// TS `matches` of `utils.ts`: whether the node matches the selector as TS `search` reads it, and
-/// what makes it fail when it does not. In `Origin` mode the pretender of the node is hidden.
-pub(super) fn matches(ctx: &Ctx<'_>, selector: &str, node: NodeId) -> (bool, Option<NodeId>) {
-    let Some(list) = ctx.selector(selector) else {
+/// what makes it fail when it does not. What the markup does not decide (a value known only when it is rendered, an
+/// attribute that a spread attribute may set) is not known to be disallowed, so it is read as a match. In `Origin` mode
+/// the pretender of the node is hidden. `query` is what the content model says, which the selector is made of.
+pub(super) fn matches(ctx: &Ctx<'_>, selector: &str, query: &str, node: NodeId) -> (bool, Option<NodeId>) {
+    let Some(list) = ctx.selector(selector, query) else {
         return (false, None);
     };
     let original = ctx.mode == Mode::Origin;
-    if matcher::matches_identity(&list, ctx.arena, node, Some(ctx.spec), original) {
+    let resolver = SpecAriaResolver { spec: ctx.spec };
+    let state = matcher::identity_state(&list, ctx.arena, node, Some(ctx.spec), Some(&resolver), original);
+    if !matches!(state, matcher::MatchState::Unmatched) {
         return (true, None);
     }
     (
         false,
-        matcher::unmatched_not_node(&list, ctx.arena, node, Some(ctx.spec), original),
+        matcher::unmatched_not_node(&list, ctx.arena, node, Some(ctx.spec), Some(&resolver), original),
     )
 }
 
@@ -723,9 +768,14 @@ fn build_condition(ctx: &Ctx<'_>, query: &str) -> Condition {
             return Condition {
                 selector: query.to_string(),
                 selector_as_first_child: None,
+                unreadable: Vec::new(),
+                is_empty: false,
                 has_custom: query == "#custom",
-                has_text: query == "#text",
-                has_non_empty_text: query == "#nonEmptyText",
+                text: match query {
+                    "#text" => TextOfCategory::Any,
+                    "#nonEmptyText" => TextOfCategory::NonEmpty,
+                    _ => TextOfCategory::Whitespace,
+                },
             };
         }
         _ => {}
@@ -749,9 +799,10 @@ fn build_condition(ctx: &Ctx<'_>, query: &str) -> Condition {
     let mut condition = Condition {
         selector: query.to_string(),
         selector_as_first_child: None,
+        unreadable: Vec::new(),
+        is_empty: false,
         has_custom: false,
-        has_text: false,
-        has_non_empty_text: false,
+        text: TextOfCategory::Whitespace,
     };
     let Some((name, matched_len)) = category else {
         return condition;
@@ -759,24 +810,28 @@ fn build_condition(ctx: &Ctx<'_>, query: &str) -> Condition {
     let rest = &query[matched_len..];
     let tag = format!("#{name}");
     if tag == "#nonEmptyText" {
-        condition.has_non_empty_text = true;
+        condition.text = TextOfCategory::NonEmpty;
         condition.selector = rest.to_string();
         return condition;
     }
 
     let mut selectors = Vec::new();
     let mut first_child_bases = Vec::new();
-    for entry in category_to_tag_names(ctx, &tag) {
+    let entries = category_to_tag_names(ctx, &tag);
+    condition.is_empty = entries.is_empty();
+    for entry in entries {
         match entry.as_str() {
             "#custom" => condition.has_custom = true,
-            "#text" => condition.has_text = true,
+            "#text" => condition.text = TextOfCategory::Any,
             _ => {
                 if let Some(base) = content_model_first_child_base(&entry) {
                     first_child_bases.push(base.to_string());
-                } else if markuplint_selector::parser::parse(&entry).is_ok() {
-                    // An entry the selector parser rejects covers no element (as for `:model()`)
-                    // rather than making the whole list unreadable.
-                    selectors.push(entry);
+                } else {
+                    // Read one at a time, so that an entry that cannot be read does not take the others with it
+                    match crate::diagnostic::read_selector(&entry, ctx.spec) {
+                        Ok(_) => selectors.push(entry),
+                        Err(reason) => condition.unreadable.push((entry, reason)),
+                    }
                 }
             }
         }
@@ -805,6 +860,10 @@ fn category_to_tag_names(ctx: &Ctx<'_>, tag: &str) -> Vec<String> {
 /// TS `matchesSelector`.
 fn matches_selector(ctx: &Ctx<'_>, query: &str, child: Option<NodeId>) -> MatchResult {
     let condition = opt_condition(ctx, query);
+    if condition.is_empty {
+        ctx.report_unreadable(query, query, "The content model category has no entry");
+    }
+    let has_text = condition.text == TextOfCategory::Any;
     let result =
         |ty: ResultType, matched: Vec<NodeId>, unmatched: Vec<NodeId>, zero_match: bool, hint: Hints| MatchResult {
             ty,
@@ -816,7 +875,7 @@ fn matches_selector(ctx: &Ctx<'_>, query: &str, child: Option<NodeId>) -> MatchR
         };
 
     let Some(child) = child else {
-        if condition.has_text {
+        if has_text {
             return result(ResultType::MatchedZero, Vec::new(), Vec::new(), true, Hints::default());
         }
         // #nonEmptyText requires actual non-empty text — a missing node is not acceptable
@@ -826,13 +885,13 @@ fn matches_selector(ctx: &Ctx<'_>, query: &str, child: Option<NodeId>) -> MatchR
     match ctx.arena.get(child) {
         Some(DomNode::Text(text)) => {
             let whitespace = matcher::is_inter_element_whitespace(&text.base.raw);
-            if condition.has_non_empty_text {
+            if condition.text == TextOfCategory::NonEmpty {
                 if whitespace {
                     return result(ResultType::MissingNode, Vec::new(), Vec::new(), false, Hints::default());
                 }
                 return result(ResultType::Matched, vec![child], Vec::new(), false, Hints::default());
             }
-            if condition.has_text || whitespace {
+            if has_text || whitespace {
                 return result(ResultType::Matched, vec![child], Vec::new(), true, Hints::default());
             }
             // Disallows a text node
@@ -848,41 +907,32 @@ fn matches_selector(ctx: &Ctx<'_>, query: &str, child: Option<NodeId>) -> MatchR
             ResultType::Matched,
             vec![child],
             Vec::new(),
-            condition.has_text || condition.has_non_empty_text,
+            condition.text != TextOfCategory::Whitespace,
             Hints::default(),
         ),
         Some(DomNode::Element(_)) => {
             if condition.has_custom && is_treated_as_custom(ctx, child) {
-                return result(
-                    ResultType::Matched,
-                    vec![child],
-                    Vec::new(),
-                    condition.has_text,
-                    Hints::default(),
-                );
+                return result(ResultType::Matched, vec![child], Vec::new(), has_text, Hints::default());
             }
-            let (mut matched, mut not) = matches(ctx, &condition.selector, child);
+            let (mut matched, mut not) = matches(ctx, &condition.selector, query, child);
             // The siblings are looked at only for an element that the rest does not take.
             if !matched
                 && let Some(as_first_child) = &condition.selector_as_first_child
                 && matcher::is_content_model_first_child(ctx.arena, child)
             {
-                (matched, not) = matches(ctx, as_first_child, child);
+                (matched, not) = matches(ctx, as_first_child, query, child);
             }
             if matched {
-                return result(
-                    ResultType::Matched,
-                    vec![child],
-                    Vec::new(),
-                    condition.has_text,
-                    Hints::default(),
-                );
+                return result(ResultType::Matched, vec![child], Vec::new(), has_text, Hints::default());
+            }
+            for (entry, reason) in &condition.unreadable {
+                ctx.report_unreadable(entry, query, reason);
             }
             let hint = Hints {
                 not,
                 ..Hints::default()
             };
-            if condition.has_text {
+            if has_text {
                 return result(
                     ResultType::UnmatchedSelectorButMayEmpty,
                     Vec::new(),
@@ -893,12 +943,6 @@ fn matches_selector(ctx: &Ctx<'_>, query: &str, child: Option<NodeId>) -> MatchR
             }
             result(ResultType::UnmatchedSelectors, Vec::new(), vec![child], false, hint)
         }
-        _ => result(
-            ResultType::Matched,
-            vec![child],
-            Vec::new(),
-            condition.has_text,
-            Hints::default(),
-        ),
+        _ => result(ResultType::Matched, vec![child], Vec::new(), has_text, Hints::default()),
     }
 }

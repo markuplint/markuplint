@@ -15,33 +15,83 @@
 //! @see <https://dom.spec.whatwg.org/#concept-tree>
 //! @see <https://html.spec.whatwg.org/multipage/scripting.html#the-template-element>
 
-use markuplint_core::mlast::{ElementType, MLASTAttr, NamespaceURI};
+use std::borrow::Cow;
+
+use markuplint_core::foreign_names::adjust_svg_tag_name;
+use markuplint_core::mlast::{
+    AttrNameRoute, DocumentSettings, ElementType, MLASTAttr, MLASTBlockBehaviorType, NamespaceURI, TagNameFold,
+};
 use markuplint_types::spec::types::{MLMLSpec, TemplateContent};
 
 use crate::arena::{DomArena, NodeId};
 use crate::helpers::{attr_value, get_attr_node_from_el};
 use crate::node::{DomNode, ElementData};
 use crate::pretender::PretenderContext;
+use crate::traversal::is_flattened;
 
-/// TS `el.localName`: an HTML element's name is lower-cased, a foreign (SVG, `MathML`) or
-/// authored/web-component element keeps the case it was written in.
+/// The name that the element has in the DOM ([`local_name_of`]), of what a pretender makes of a component when it is one.
 #[must_use]
-pub fn element_local_name(el: &ElementData) -> String {
-    if el.element_type == ElementType::Html && el.namespace == NamespaceURI::XHTML {
-        el.base.node_name.to_ascii_lowercase()
+pub fn element_local_name(el: &ElementData) -> &str {
+    &el.base.node_name
+}
+
+/// The name in the DOM of an element that is written `name`. A component and a custom element
+/// keep its case. An element of HTML is lower-cased unless the language tells names by their case (JSX: `<Button>` is no
+/// `button`). For an element of SVG or `MathML`, the HTML parser lower-cases the name and restores the case that SVG
+/// writes it in (`<clippath>` is `clipPath`), and code keeps it.
+///
+/// A prefix (`<svg:rect>`) is a part of the name for the HTML parser, and for `createElement`, which makes an element of
+/// HTML. `createElementNS`, with which code makes an element of SVG or `MathML` (JSX, Vue), takes it off: the element is
+/// a `rect`. That goes for what is taken for a component by its name too (`<svg:linearGradient>` in Vue).
+/// TS `MLElement#localName` takes it off in every language: where a consumer gets that name, [`without_prefix`] takes it
+/// off.
+///
+/// @see <https://dom.spec.whatwg.org/#ref-for-dom-element-localname%E2%91%A0>
+/// @see <https://dom.spec.whatwg.org/#validate-and-extract>
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign>
+#[must_use]
+pub fn local_name_of<'a>(
+    name: &'a str,
+    element_type: &ElementType,
+    namespace: &NamespaceURI,
+    settings: &DocumentSettings,
+) -> Cow<'a, str> {
+    let is_foreign = *namespace != NamespaceURI::XHTML;
+    if is_foreign && settings.attr_name_route == AttrNameRoute::DomApi {
+        return Cow::Borrowed(without_prefix(name));
+    }
+    if *element_type != ElementType::Html {
+        return Cow::Borrowed(name);
+    }
+    match TagNameFold::of(settings) {
+        TagNameFold::Exact => return Cow::Borrowed(name),
+        TagNameFold::DomApi | TagNameFold::HtmlParser => {}
+    }
+    let lower = if name.bytes().any(|b| b.is_ascii_uppercase()) {
+        Cow::Owned(name.to_ascii_lowercase())
     } else {
-        el.base.node_name.clone()
+        Cow::Borrowed(name)
+    };
+    if *namespace != NamespaceURI::SVG {
+        return lower;
+    }
+    match lower {
+        Cow::Borrowed(lower) => Cow::Borrowed(adjust_svg_tag_name(lower)),
+        Cow::Owned(lower) => {
+            let adjusted = adjust_svg_tag_name(&lower);
+            if adjusted == name {
+                Cow::Borrowed(name)
+            } else {
+                Cow::Owned(adjusted.to_owned())
+            }
+        }
     }
 }
 
-/// Whether [`element_local_name`] is `name`, without making the string: the selector engine asks
-/// it of every ancestor it passes.
-fn has_local_name(el: &ElementData, name: &str) -> bool {
-    if el.element_type == ElementType::Html && el.namespace == NamespaceURI::XHTML {
-        el.base.node_name.eq_ignore_ascii_case(name)
-    } else {
-        el.base.node_name == name
-    }
+/// What follows the prefix of a name (`rect` of `svg:rect`; TS `resolveNamespace(name).localName`), up to the next `:`.
+#[must_use]
+pub fn without_prefix(name: &str) -> &str {
+    name.split(':').nth(1).unwrap_or(name)
 }
 
 /// Whether the element has a directive of a template engine (Vue's `v-if`); a spread attribute is
@@ -57,7 +107,7 @@ fn has_directive(el: &ElementData) -> bool {
 /// (`MLASTElement#renderedAway`): it cannot tell Vue's `v-show` from `v-if`.
 #[must_use]
 pub fn has_directive_template(el: &ElementData) -> bool {
-    has_local_name(el, "template") && has_directive(el)
+    element_local_name(el) == "template" && has_directive(el)
 }
 
 /// TS `isRenderedAwayElement` (`MLElement#isRenderedAway`): the framework or the template engine renders
@@ -73,6 +123,17 @@ pub fn is_rendered_away(el: &ElementData) -> bool {
     el.is_fragment || el.rendered_away.unwrap_or_else(|| has_directive_template(el))
 }
 
+/// Whether [`DomArena::child_nodes`] replaces the element by its own child nodes.
+#[must_use]
+pub fn is_flattened_element(el: &ElementData) -> bool {
+    el.is_fragment
+        || (el
+            .block_behavior
+            .as_ref()
+            .is_some_and(|behavior| behavior.behavior_type == MLASTBlockBehaviorType::Each)
+            && is_rendered_away(el))
+}
+
 /// TS `MLElement#isHTMLTemplateElement` (`isHTMLTemplateElement` of `ml-core`'s `tree-scope.ts`):
 /// an HTML `template` element, whose children are the content of the template, a tree of its own
 /// with no ancestors in the document. A fragment, a `template` of a framework that keeps the
@@ -86,7 +147,7 @@ pub fn is_rendered_away(el: &ElementData) -> bool {
 pub fn is_html_template_element(el: &ElementData, spec: Option<&MLMLSpec>) -> bool {
     !el.is_fragment
         && el.namespace == NamespaceURI::XHTML
-        && has_local_name(el, "template")
+        && element_local_name(el) == "template"
         && spec.is_none_or(|spec| spec.template_content != Some(TemplateContent::InPlace))
         && !is_rendered_away(el)
 }
@@ -237,8 +298,8 @@ fn can_be_shadow_host(host: &ElementData) -> Option<bool> {
     }
     let name = element_local_name(host);
     Some(
-        SHADOW_HOST_NAMES.contains(&name.as_str())
-            || markuplint_types::whatwg::custom_element_name::is_custom_element_name(&name),
+        SHADOW_HOST_NAMES.contains(&name)
+            || markuplint_types::whatwg::custom_element_name::is_custom_element_name(name),
     )
 }
 
@@ -355,10 +416,21 @@ fn compute_declarative_shadow_root_attachment(
 /// The elements below a node in the order of the markup, as `getDescendants` of the TS selector
 /// engine reads them (a `:has()` is tried against them): what is in the content of an HTML
 /// `template` element is not below the `template`, which is a tree of its own, so an HTML
-/// `template` element has no descendants and one met on the way is not entered. A block of a template
-/// language is walked through.
+/// `template` element has no descendants and one met on the way is not entered. They are the elements among the
+/// [`DomArena::child_nodes`], so what is in a conditional block of a template language is not one of them.
 #[must_use]
 pub fn descendant_elements(arena: &DomArena, spec: Option<&MLMLSpec>, id: NodeId) -> Vec<NodeId> {
+    elements_below(arena, spec, id, false)
+}
+
+/// The elements below a node that a query of it reaches, in the order of the markup (TS `querySelectorAll('*')` of
+/// `MLParentNode`): [`descendant_elements`] with those in the conditional blocks.
+#[must_use]
+pub fn queried_descendants(arena: &DomArena, spec: Option<&MLMLSpec>, id: NodeId) -> Vec<NodeId> {
+    elements_below(arena, spec, id, true)
+}
+
+fn elements_below(arena: &DomArena, spec: Option<&MLMLSpec>, id: NodeId, enters_blocks: bool) -> Vec<NodeId> {
     let mut out = Vec::new();
     let Some(node) = arena.get(id) else {
         return out;
@@ -371,13 +443,57 @@ pub fn descendant_elements(arena: &DomArena, spec: Option<&MLMLSpec>, id: NodeId
         let Some(node) = arena.get(child) else {
             continue;
         };
-        if let DomNode::Element(el) = node {
-            out.push(child);
-            if is_html_template_element(el, spec) {
-                continue;
-            }
+        let is_entered = is_flattened(node)
+            || match node {
+                DomNode::Element(el) => {
+                    out.push(child);
+                    !is_html_template_element(el, spec)
+                }
+                DomNode::PSBlock(_) => enters_blocks,
+                _ => false,
+            };
+        if is_entered {
+            stack.extend(node.children().iter().rev().copied());
         }
-        stack.extend(node.children().iter().rev().copied());
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_prefix_is_no_part_of_a_foreign_name_that_code_makes() {
+        let name_in = |name: &'static str, namespace: NamespaceURI, attr_name_route: AttrNameRoute| {
+            let settings = DocumentSettings {
+                attr_name_route,
+                ..DocumentSettings::default()
+            };
+            local_name_of(name, &ElementType::Html, &namespace, &settings).into_owned()
+        };
+        // `createElementNS`
+        assert_eq!(name_in("svg:rect", NamespaceURI::SVG, AttrNameRoute::DomApi), "rect");
+        // `createElement`
+        assert_eq!(
+            name_in("svg:rect", NamespaceURI::XHTML, AttrNameRoute::DomApi),
+            "svg:rect"
+        );
+        // The HTML parser, which a language that makes only what is dynamic with the DOM API (Svelte) has as well
+        assert_eq!(
+            name_in("svg:rect", NamespaceURI::SVG, AttrNameRoute::HtmlParser),
+            "svg:rect"
+        );
+        assert_eq!(
+            name_in("svg:rect", NamespaceURI::SVG, AttrNameRoute::DomApiWhenDynamic),
+            "svg:rect"
+        );
+    }
+
+    #[test]
+    fn a_name_without_its_prefix() {
+        for (name, local) in [("rect", "rect"), ("svg:rect", "rect"), ("a:b:c", "b"), ("a:", "")] {
+            assert_eq!(without_prefix(name), local, "{name}");
+        }
+    }
 }

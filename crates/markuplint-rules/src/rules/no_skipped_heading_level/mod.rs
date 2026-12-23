@@ -31,17 +31,16 @@ impl Rule for NoSkippedHeadingLevel {
 
     fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let tr = config.translator();
-        let config = config.global();
         let mut violations = Vec::new();
 
         // The content of a `template` element and a declarative shadow root are trees of their own,
         // and where they are inserted is not known from the markup: the headings of each tree are
         // the sequence that the heading lead is judged in, as the headings of the document are.
         let trees = Trees::new(arena, spec);
-        let levels = HeadingLevels::new(arena, spec, &trees);
+        let levels = HeadingLevels::new(arena, spec);
         let mut lead_of_tree: HashMap<TreeRoot, NodeId> = HashMap::new();
 
-        for (node_id, el) in arena.elements() {
+        for (node_id, el) in arena.queried_elements() {
             if heading_rank(el).is_none() {
                 continue;
             }
@@ -53,16 +52,17 @@ impl Rule for NoSkippedHeadingLevel {
             };
             // A skip that holds for every level the two may have together
             if pairs.iter().all(|&(lead_level, level)| lead_level + 1 < level) {
+                let rule_config = config.get(node_id);
                 violations.push(Violation {
                     spec_conformance: None,
                     rule_id: self.id().to_string(),
                     name: None,
-                    severity: config.severity,
+                    severity: rule_config.severity,
                     message: tr.finish(&tr.t("{0} must not be skipped", &[Kw::S(&tr.t("Heading levels", &[]))])),
                     line: el.base.line,
                     col: el.base.col,
                     raw: el.base.raw.clone(),
-                    reason: None,
+                    reason: rule_config.reason.clone(),
                     fix: None,
                 });
             }

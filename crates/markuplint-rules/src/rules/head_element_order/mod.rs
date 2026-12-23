@@ -15,12 +15,12 @@ use markuplint_core::mlast::NamespaceURI;
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers::{get_attr_value, is_raw_text_element_name};
 use markuplint_dom::node::{DomNode, ElementData};
-use markuplint_selector::matcher::{self, MatchState};
 use markuplint_types::spec::types::MLMLSpec;
 use serde_json::Value;
 
 use crate::diagnostic;
 use crate::fix::Fix;
+use crate::matching::MatchState;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::{Severity, Violation};
 
@@ -89,13 +89,11 @@ fn entries_from(value: &Value) -> Vec<Entry> {
         .collect()
 }
 
-/// The element children of `parent`.
+/// TS `parent.childElements`.
 fn element_children(arena: &DomArena, parent: NodeId) -> Vec<NodeId> {
     arena
-        .children_of(parent)
-        .unwrap_or_default()
-        .iter()
-        .copied()
+        .child_nodes(parent)
+        .into_iter()
         .filter(|&id| arena.get(id).and_then(DomNode::as_element).is_some())
         .collect()
 }
@@ -106,7 +104,7 @@ fn known_children(
     spec: &MLMLSpec,
     children: &[NodeId],
     entries: &[Entry],
-    selectors: &[Option<markuplint_selector::ast::SelectorList>],
+    selectors: &[Option<std::sync::Arc<markuplint_selector::ast::SelectorList>>],
 ) -> Vec<NodeId> {
     children
         .iter()
@@ -126,7 +124,7 @@ fn is_place_unknown(
     spec: &MLMLSpec,
     node_id: NodeId,
     entries: &[Entry],
-    selectors: &[Option<markuplint_selector::ast::SelectorList>],
+    selectors: &[Option<std::sync::Arc<markuplint_selector::ast::SelectorList>>],
 ) -> bool {
     let Some(el) = arena.get(node_id).and_then(DomNode::as_element) else {
         return false;
@@ -135,12 +133,12 @@ fn is_place_unknown(
         let Some(selector) = selector else {
             continue;
         };
-        match matcher::match_state(selector, arena, node_id, None, Some(spec), None) {
-            MatchState::Unknown(_) => return true,
+        match crate::matching::match_state(selector, arena, node_id, spec) {
+            MatchState::Unknown => return true,
             MatchState::Unmatched => {}
-            MatchState::Matched(_) => {
+            MatchState::Matched => {
                 if crate::helpers::selector_attr_names(&entry.selector).iter().any(|name| {
-                    crate::helpers::selector_attr(el, name)
+                    markuplint_dom::helpers::get_attr_node_from_el(el, name)
                         .is_some_and(|attr| crate::helpers::attr_may_be_consumed(el, attr))
                 }) {
                     return true;
@@ -240,10 +238,7 @@ impl Rule for HeadElementOrder {
 
     fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         // TS `document.querySelector('head')`: the first `<head>` in document order.
-        let Some((head_id, _)) = arena
-            .elements()
-            .find(|(_, el)| el.base.node_name.eq_ignore_ascii_case("head"))
-        else {
+        let Some((head_id, _)) = arena.queried_elements().find(|(_, el)| el.base.node_name == "head") else {
             return vec![];
         };
         let head_config = config.get(head_id);
@@ -280,7 +275,7 @@ impl Rule for HeadElementOrder {
                     .iter()
                     .position(|sel| {
                         sel.as_ref()
-                            .is_some_and(|sel| matcher::matches(sel, arena, node_id, None, Some(spec), None))
+                            .is_some_and(|sel| crate::matching::matches(sel, arena, node_id, spec))
                     })
                     .unwrap_or(entries.len());
                 let sub_key = entries

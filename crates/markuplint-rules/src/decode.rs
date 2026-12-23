@@ -1,16 +1,14 @@
 //! Ports of `decodeEntities` and `decodeHref` from `@markuplint/shared`
 //! (`packages/@markuplint/shared/src/functions.ts`).
 //!
-//! Both work on JavaScript (UTF-16) strings in TS. A result that would hold an
-//! unpaired surrogate has no Rust `String`, which is why [`decode_entities`]
-//! returns an `Option`.
+//! The value of an attribute is decoded by `markuplint_core::attr_value`.
 
 use std::borrow::Cow;
 
+use markuplint_core::char_ref::lookup_named;
 use markuplint_core::mlast::NamespaceURI;
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::node::DomNode;
-use markuplint_html_parser::tokenizer::char_ref::{find_longest_match, lookup_named};
 
 /// The elements of the HTML namespace whose content the tokenizer reads without a character
 /// reference: the RAWTEXT state (`style`, `xmp`, `iframe`, `noembed`, `noframes`), the script data
@@ -54,10 +52,7 @@ pub fn text_data(arena: &DomArena, id: NodeId) -> Cow<'_, str> {
         .and_then(DomNode::as_element);
     if let Some(parent) = parent {
         if matches!(parent.namespace, NamespaceURI::XHTML) {
-            if NO_CHARACTER_REFERENCE_ELEMENTS
-                .iter()
-                .any(|name| parent.base.node_name.eq_ignore_ascii_case(name))
-            {
+            if NO_CHARACTER_REFERENCE_ELEMENTS.contains(&parent.base.node_name.as_str()) {
                 return Cow::Borrowed(raw);
             }
         } else if raw.contains(CDATA_OPEN) {
@@ -76,9 +71,27 @@ pub fn text_has_no_text(arena: &DomArena, id: NodeId) -> bool {
     text_data(arena, id).trim_ascii().is_empty()
 }
 
+/// TS `MLElement#textContent`: the characters of the text among the [`DomArena::child_nodes`] at any depth. What is in a
+/// conditional block is not among them, as which branch renders is not known
+/// ([`crate::conditional_block::expand_conditional_blocks`] reads them all).
+///
+/// @see <https://dom.spec.whatwg.org/#dom-node-textcontent>
+#[must_use]
+pub fn text_content(arena: &DomArena, id: NodeId) -> String {
+    let mut text = String::new();
+    for child in arena.child_nodes(id) {
+        match arena.get(child) {
+            Some(DomNode::Text(_)) => text.push_str(&text_data(arena, child)),
+            Some(DomNode::Element(_)) => text.push_str(&text_content(arena, child)),
+            _ => {}
+        }
+    }
+    text
+}
+
 fn decode_text(raw: &str) -> Cow<'_, str> {
     if raw.contains('&') {
-        decode_entities(raw).map_or(Cow::Borrowed(raw), Cow::Owned)
+        Cow::Owned(decode_entities(raw))
     } else {
         Cow::Borrowed(raw)
     }
@@ -179,30 +192,29 @@ const LEGACY_NAMES: &[&str] = &[
 /// (alternatives in that order, the first that matches wins) with the referenced
 /// characters, and leaves a match that names no reference as it is.
 ///
-/// The table is the WHATWG one the HTML parser uses, which has the same names as the
-/// one `html-entities` ships; the two differ only in `&lang;` and `&rang;`, which
-/// `html-entities` maps to U+2329 and U+232A (the WHATWG table: U+27E8, U+27E9).
+/// What a reference stands for is what the tokenizer makes of it, by the WHATWG table that the HTML
+/// parser uses. `html-entities` differs from it in three: it maps `&lang;` and `&rang;` to U+2329 and
+/// U+232A (the table: U+27E8, U+27E9), and `&#x10FFFF;` to U+FFFD.
 ///
-/// Returns `None` when the result holds an unpaired surrogate (a numeric reference to
-/// one), which such a TS string can, and a Rust `String` cannot, contain.
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-end-state>
 #[must_use]
-pub fn decode_entities(text: &str) -> Option<String> {
-    let mut out: Vec<u16> = Vec::with_capacity(text.len());
+pub fn decode_entities(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(amp) = rest.find('&') {
-        out.extend(rest[..amp].encode_utf16());
+        out.push_str(&rest[..amp]);
         let at = &rest[amp..];
         let len = match_reference(at);
         if len == 0 {
-            out.push(u16::from(b'&'));
+            out.push('&');
             rest = &at[1..];
             continue;
         }
         decode_reference(&at[..len], &mut out);
         rest = &at[len..];
     }
-    out.extend(rest.encode_utf16());
-    String::from_utf16(&out).ok()
+    out.push_str(rest);
+    out
 }
 
 /// The length of the reference the body pattern matches at the start of `text` (which
@@ -246,45 +258,24 @@ fn match_reference(text: &str) -> usize {
     }
 }
 
-/// TS `getDecodedEntity` of `html-entities` for a matched `entity` (`&...`), pushed as
-/// UTF-16 code units.
-fn decode_reference(entity: &str, out: &mut Vec<u16>) {
-    match entity {
-        "&lang;" => return out.push(0x2329),
-        "&rang;" => return out.push(0x232A),
-        _ => {}
-    }
+/// TS `getDecodedEntity` of `html-entities` for a matched `entity` (`&...`).
+fn decode_reference(entity: &str, out: &mut String) {
     if let Some(chars) = lookup_named(entity) {
-        for c in chars {
-            let mut buf = [0u16; 2];
-            out.extend_from_slice(c.encode_utf16(&mut buf));
-        }
+        out.extend(chars);
         return;
     }
     let Some(number) = entity.strip_prefix("&#") else {
-        out.extend(entity.encode_utf16());
+        out.push_str(entity);
         return;
     };
-    // `parseInt` of the digits (a trailing `;` ends them); a value too large for `u32`
-    // only has to compare as "at least U+10FFFF".
+    // `parseInt` of the digits (a trailing `;` ends them)
     let code = match number.strip_prefix(['x', 'X']) {
         Some(hex) => parse_prefix(hex, 16),
         None => parse_prefix(number, 10),
     };
-    if code >= 0x10_FFFF {
-        out.push(0xFFFD);
-    } else if code > 0xFFFF {
-        // Below U+10FFFF, so a valid scalar value outside the surrogate range.
-        let mut buf = [0u16; 2];
-        if let Some(c) = char::from_u32(code) {
-            out.extend_from_slice(c.encode_utf16(&mut buf));
-        }
-    } else {
-        // `fromCharCode(numericUnicodeMap[code] || code)`: one UTF-16 code unit, which
-        // may be an unpaired surrogate.
-        let unit = u16::try_from(code).unwrap_or(0xFFFD);
-        out.push(numeric_unicode_map(unit).unwrap_or(unit));
-    }
+    let code = numeric_unicode_map(code).unwrap_or(code);
+    // A surrogate, and what is greater than U+10FFFF, has no `char`
+    out.push(char::from_u32(code).unwrap_or('\u{FFFD}'));
 }
 
 /// The leading digits of `s` in `radix`, saturating at `u32::MAX`.
@@ -295,7 +286,7 @@ fn parse_prefix(s: &str, radix: u32) -> u32 {
 }
 
 /// `numericUnicodeMap` of `html-entities`: NUL and the C1 range as Windows-1252 maps them.
-fn numeric_unicode_map(code: u16) -> Option<u16> {
+fn numeric_unicode_map(code: u32) -> Option<u32> {
     Some(match code {
         0 => 65533,
         128 => 8364,
@@ -359,193 +350,65 @@ pub fn decode_href(href: &str) -> String {
     String::from_utf8(decoded).unwrap_or_else(|_| href.to_owned())
 }
 
-/// An attribute value with its character references decoded, and where each character of it is
-/// written (TS `DecodedAttrValue` of `@markuplint/shared`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DecodedAttrValue {
-    pub value: String,
-    /// The byte offset in the written value of each character of [`Self::value`] (that of the `&` for a
-    /// character of a reference), and the length of the written value after them.
-    pub offsets: Vec<usize>,
-}
-
-impl DecodedAttrValue {
-    /// The value as written, each character where it is.
-    #[must_use]
-    pub fn as_written(raw: &str) -> Self {
-        let mut offsets: Vec<usize> = raw.char_indices().map(|(i, _)| i).collect();
-        offsets.push(raw.len());
-        Self {
-            value: raw.to_owned(),
-            offsets,
-        }
-    }
-}
-
-/// TS `decodeAttrValue(raw, 'html')` of `@markuplint/shared`: the value as the tokenizer of HTML
-/// decodes an attribute value.
-///
-/// > If the character reference was consumed as part of an attribute (return state is either attribute
-/// > value (double-quoted) state, attribute value (single-quoted) state or attribute value (unquoted)
-/// > state), and the last character matched is not a U+003B SEMICOLON character (;), and the next input
-/// > character is either a U+003D EQUALS SIGN character (=) or an ASCII alphanumeric, then, for historical
-/// > reasons, flush code points consumed as a character reference and switch to the return state.
-///
-/// @see <https://html.spec.whatwg.org/multipage/parsing.html#named-character-reference-state>
-/// @see <https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-end-state>
-#[must_use]
-pub fn decode_attr_value(raw: &str) -> DecodedAttrValue {
-    if !raw.contains('&') {
-        return DecodedAttrValue::as_written(raw);
-    }
-    let mut value = String::with_capacity(raw.len());
-    let mut offsets = Vec::with_capacity(raw.len() + 1);
-    let mut index = 0;
-    while index < raw.len() {
-        let rest = &raw[index..];
-        if rest.starts_with('&')
-            && let Some((chars, len)) = read_attr_reference(rest)
-        {
-            for ch in chars {
-                value.push(ch);
-                offsets.push(index);
-            }
-            index += len;
-            continue;
-        }
-        let ch = rest.chars().next().unwrap_or('\0');
-        value.push(ch);
-        offsets.push(index);
-        index += ch.len_utf8();
-    }
-    offsets.push(raw.len());
-    DecodedAttrValue { value, offsets }
-}
-
-/// The characters of the reference at the start of `rest` (which starts with `&`) and its length, as
-/// the tokenizer reads it in an attribute value, or `None` when it is kept as written.
-fn read_attr_reference(rest: &str) -> Option<(Vec<char>, usize)> {
-    if let Some(numeric) = rest.strip_prefix("&#") {
-        let (digits_start, radix) = match numeric.as_bytes().first() {
-            Some(b'x' | b'X') => (1, 16),
-            _ => (0, 10),
-        };
-        let digits = &numeric[digits_start..];
-        let digit_len = digits.bytes().take_while(|b| (*b as char).is_digit(radix)).count();
-        if digit_len == 0 {
-            return None;
-        }
-        let code = digits[..digit_len]
-            .chars()
-            .try_fold(0u32, |acc, ch| {
-                acc.checked_mul(radix)
-                    .map(|n| n.saturating_add(ch.to_digit(radix).unwrap_or(0)))
-            })
-            .unwrap_or(u32::MAX);
-        let mut len = 2 + digits_start + digit_len;
-        if rest[len..].starts_with(';') {
-            len += 1;
-        }
-        return Some((vec![numeric_reference_char(code)], len));
-    }
-    let (chars, len) = find_longest_match(rest)?;
-    if !rest[..len].ends_with(';') {
-        let next = rest[len..].chars().next();
-        if next.is_some_and(|ch| ch == '=' || ch.is_ascii_alphanumeric()) {
-            return None;
-        }
-    }
-    Some((chars.to_vec(), len))
-}
-
-/// The character of a numeric character reference (the numeric character reference end state).
-fn numeric_reference_char(code: u32) -> char {
-    match code {
-        0x00 => '\u{FFFD}',
-        c if c > 0x10_FFFF || (0xD800..=0xDFFF).contains(&c) => '\u{FFFD}',
-        0x80 => '\u{20AC}',
-        0x82 => '\u{201A}',
-        0x83 => '\u{0192}',
-        0x84 => '\u{201E}',
-        0x85 => '\u{2026}',
-        0x86 => '\u{2020}',
-        0x87 => '\u{2021}',
-        0x88 => '\u{02C6}',
-        0x89 => '\u{2030}',
-        0x8A => '\u{0160}',
-        0x8B => '\u{2039}',
-        0x8C => '\u{0152}',
-        0x8E => '\u{017D}',
-        0x91 => '\u{2018}',
-        0x92 => '\u{2019}',
-        0x93 => '\u{201C}',
-        0x94 => '\u{201D}',
-        0x95 => '\u{2022}',
-        0x96 => '\u{2013}',
-        0x97 => '\u{2014}',
-        0x98 => '\u{02DC}',
-        0x99 => '\u{2122}',
-        0x9A => '\u{0161}',
-        0x9B => '\u{203A}',
-        0x9C => '\u{0153}',
-        0x9E => '\u{017E}',
-        0x9F => '\u{0178}',
-        c => char::from_u32(c).unwrap_or('\u{FFFD}'),
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use markuplint_core::attr_value::{AttrValueDecoding, DecodedAttrValue};
+
     use super::*;
 
-    /// Expected values from `decodeEntities` of `@markuplint/shared`.
+    fn decode_attr_value(raw: &str) -> DecodedAttrValue {
+        markuplint_core::attr_value::decode_attr_value(raw, AttrValueDecoding::Html)
+    }
+
+    /// Expected values from `decodeEntities` of `@markuplint/shared`, but for `&lang;`, `&rang;` and `&#1114111;`, which
+    /// are what the tokenizer makes of them.
     #[test]
     fn v6_decode_entities_001() {
-        let cases: &[(&str, Option<&str>)] = &[
-            ("", Some("")),
-            ("a&amp;b", Some("a&b")),
-            ("&amp", Some("&")),
-            ("&ampfoo;", Some("&foo;")),
-            ("&notit;", Some("\u{AC}it;")),
-            ("&notin;", Some("\u{2209}")),
-            ("&lang;", Some("\u{2329}")),
-            ("&rang;", Some("\u{232A}")),
-            ("&#38;", Some("&")),
-            ("&#x26;", Some("&")),
-            ("&#X26", Some("&")),
-            ("&#0;", Some("\u{FFFD}")),
-            ("&#128;", Some("\u{20AC}")),
-            ("&#129;", Some("\u{81}")),
-            ("&#xD83D;&#xDE00;", Some("\u{1F600}")),
-            ("&#xD800;", None),
-            ("&#1114111;", Some("\u{FFFD}")),
-            ("&#1114110;", Some("\u{10FFFE}")),
-            ("&#99999999999999999999;", Some("\u{FFFD}")),
-            ("&#x1F600;", Some("\u{1F600}")),
-            ("&foo;", Some("&foo;")),
-            ("&Abreve;", Some("\u{102}")),
-            ("&Abreve", Some("&Abreve")),
-            ("&;", Some("&;")),
-            ("&#;", Some("&#;")),
-            ("&#x;", Some("&#x;")),
-            ("& amp;", Some("& amp;")),
-            ("&centerdot;", Some("\u{B7}")),
-            ("&cent", Some("\u{A2}")),
-            ("&ltrie;", Some("\u{22B4}")),
-            ("&ltri;", Some("\u{25C3}")),
-            ("&lt;rie", Some("<rie")),
-            ("&AMP;x", Some("&x")),
-            ("&#65abc", Some("Aabc")),
-            ("&#x41g", Some("Ag")),
-            ("&&amp;&", Some("&&&")),
-            ("x&nbsp;y&nbspz", Some("x\u{A0}y\u{A0}z")),
-            ("&NotEqualTilde;", Some("\u{2242}\u{338}")),
-            ("&acE;", Some("\u{223E}\u{333}")),
-            ("&#xFFFF;", Some("\u{FFFF}")),
-            ("&#65536;", Some("\u{10000}")),
+        let cases: &[(&str, &str)] = &[
+            ("", ""),
+            ("a&amp;b", "a&b"),
+            ("&amp", "&"),
+            ("&ampfoo;", "&foo;"),
+            ("&notit;", "\u{AC}it;"),
+            ("&notin;", "\u{2209}"),
+            ("&lang;", "\u{27E8}"),
+            ("&rang;", "\u{27E9}"),
+            ("&#38;", "&"),
+            ("&#x26;", "&"),
+            ("&#X26", "&"),
+            ("&#0;", "\u{FFFD}"),
+            ("&#128;", "\u{20AC}"),
+            ("&#129;", "\u{81}"),
+            ("&#xD83D;&#xDE00;", "\u{FFFD}\u{FFFD}"),
+            ("&#xD800;", "\u{FFFD}"),
+            ("&#1114111;", "\u{10FFFF}"),
+            ("&#1114110;", "\u{10FFFE}"),
+            ("&#99999999999999999999;", "\u{FFFD}"),
+            ("&#x1F600;", "\u{1F600}"),
+            ("&foo;", "&foo;"),
+            ("&Abreve;", "\u{102}"),
+            ("&Abreve", "&Abreve"),
+            ("&;", "&;"),
+            ("&#;", "&#;"),
+            ("&#x;", "&#x;"),
+            ("& amp;", "& amp;"),
+            ("&centerdot;", "\u{B7}"),
+            ("&cent", "\u{A2}"),
+            ("&ltrie;", "\u{22B4}"),
+            ("&ltri;", "\u{25C3}"),
+            ("&lt;rie", "<rie"),
+            ("&AMP;x", "&x"),
+            ("&#65abc", "Aabc"),
+            ("&#x41g", "Ag"),
+            ("&&amp;&", "&&&"),
+            ("x&nbsp;y&nbspz", "x\u{A0}y\u{A0}z"),
+            ("&NotEqualTilde;", "\u{2242}\u{338}"),
+            ("&acE;", "\u{223E}\u{333}"),
+            ("&#xFFFF;", "\u{FFFF}"),
+            ("&#65536;", "\u{10000}"),
         ];
         for (input, expected) in cases {
-            assert_eq!(decode_entities(input).as_deref(), *expected, "{input}");
+            assert_eq!(decode_entities(input), *expected, "{input}");
         }
     }
 
@@ -598,6 +461,42 @@ mod tests {
         ];
         for (input, expected) in cases {
             assert_eq!(decode_href(input), *expected, "{input}");
+        }
+    }
+
+    #[derive(serde::Deserialize)]
+    struct Case {
+        function: String,
+        raw: String,
+        value: String,
+    }
+
+    /// The values of `decodeEntities` and `decodeHref` of `@markuplint/shared`, as
+    /// `packages/@markuplint/shared/src/decode-port.spec.ts` writes them (it says how to update the file), but for the
+    /// references that `html-entities` reads otherwise than the tokenizer.
+    #[test]
+    fn v6_decode_values_of_ts_001() {
+        let of_the_tokenizer = [
+            ("&lang;", "\u{27E8}"),
+            ("&rang;", "\u{27E9}"),
+            ("&#1114111;", "\u{10FFFF}"),
+        ];
+        let cases: Vec<Case> = include_str!("decode/expected.ndjson")
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert!(!cases.is_empty());
+        for Case { function, raw, value } in cases {
+            if function == "decodeHref" {
+                assert_eq!(decode_href(&raw), value, "{raw}");
+                continue;
+            }
+            let expected = of_the_tokenizer.iter().find(|(name, _)| *name == raw);
+            assert_eq!(
+                decode_entities(&raw),
+                expected.map_or(value.as_str(), |(_, value)| value),
+                "{raw}"
+            );
         }
     }
 }

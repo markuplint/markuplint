@@ -38,13 +38,9 @@ pub(crate) fn collect_candidates(
         return None;
     }
     let candidates = arena
-        .descendants(0)
-        .filter_map(|node| node.as_element().map(|el| (node.id(), el)))
+        .queried_elements()
         .filter(|&(id, el)| {
-            matches!(
-                el.base.node_name.to_ascii_lowercase().as_str(),
-                "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
-            ) || has_attr(arena, id, "role")
+            matches!(el.base.node_name.as_str(), "h1" | "h2" | "h3" | "h4" | "h5" | "h6") || has_attr(arena, id, "role")
         })
         .map(|(id, _)| (trees.root_of(id), id))
         .collect();

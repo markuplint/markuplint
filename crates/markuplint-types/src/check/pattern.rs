@@ -1,20 +1,24 @@
 //! Port of `packages/@markuplint/types/src/pattern.ts`.
 
-use super::js_regex::{JsRegex, split_literal};
+use super::OnUnreadable;
+use super::js_regex::read_literal;
 use super::types::{CheckResult, Expect, ExpectType, PatternType, Reason, UnmatchedOpts, matched, unmatched_with};
 
 /// TS `checkPattern`: `/.../flags` is a regular expression the value is tested against, and any
-/// other pattern is the value itself.
+/// other pattern is the value itself. A literal that cannot be read is told to `on_unreadable`, and
+/// matches ([`super::check_with`]).
 #[must_use]
-pub fn check_pattern(value: &str, type_def: &PatternType) -> CheckResult {
-    // TS `/^\/(.*)\/([gim])*$/`: the capture keeps the last flag only
+pub fn check_pattern(value: &str, type_def: &PatternType, on_unreadable: OnUnreadable<'_>) -> CheckResult {
     let pattern = &type_def.pattern;
-    if let Some((body, flags)) = split_literal(pattern, "gim").filter(|(body, _)| !body.is_empty()) {
-        let last_flag: String = flags.chars().last().map_or_default(String::from);
-        if JsRegex::cached(body, &last_flag).is_some_and(|re| re.is_match(value)) {
-            return matched();
+    let is_matched = match read_literal(pattern, false) {
+        Some(Some(regex)) => regex.is_match(value),
+        Some(None) => {
+            on_unreadable(pattern);
+            true
         }
-    } else if value == pattern.as_str() {
+        None => value == pattern,
+    };
+    if is_matched {
         return matched();
     }
 

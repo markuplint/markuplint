@@ -20,7 +20,7 @@ use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers::get_attr_node_from_el;
 use markuplint_dom::node::DomNode;
 use markuplint_selector::ast::SelectorList;
-use markuplint_selector::{matcher, parser};
+use markuplint_selector::parser;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::helpers::{is_attr_unknown, is_pretender_attrs_unknown};
@@ -28,7 +28,7 @@ use crate::reference_target::resolve_forwarded_reference;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::rules::label_for_references_labelable::LABELABLE_SELECTOR;
 use crate::slot_content::{declared_content, query_selector_all_of};
-use crate::tree_scope::{Trees, is_expression};
+use crate::tree_scope::Trees;
 use crate::violation::Violation;
 
 #[cfg(test)]
@@ -72,7 +72,7 @@ impl Rule for LabelNoMultipleControls {
                 trees
                     .descendant_elements_in_tree(node_id)
                     .into_iter()
-                    .filter(|&id| matcher::matches(&form_control, arena, id, None, Some(spec), None))
+                    .filter(|&id| crate::matching::matches(&form_control, arena, id, spec))
                     .collect()
             };
             if controls.is_empty() {
@@ -105,16 +105,17 @@ impl Rule for LabelNoMultipleControls {
                     continue;
                 };
                 // TS reports with the control as the scope, so the control's settings apply.
+                let control_config = config.get(control_id);
                 violations.push(Violation {
                     spec_conformance: None,
                     rule_id: self.id().to_string(),
                     name: None,
-                    severity: config.get(control_id).severity,
+                    severity: control_config.severity,
                     message: message.clone(),
                     line: control.base.line,
                     col: control.base.col,
                     raw: control.base.raw.clone(),
-                    reason: None,
+                    reason: control_config.reason.clone(),
                     fix: None,
                 });
             }
@@ -144,11 +145,7 @@ fn has_external_labeled_control(
         return false;
     }
     // The target is resolved in the tree of the label
-    let Some(target) = trees.element_by_id_in_tree(
-        label_id,
-        markuplint_dom::helpers::attr_value(for_attr),
-        is_expression(for_attr),
-    ) else {
+    let Some(target) = trees.element_by_id_in_tree(label_id, markuplint_dom::helpers::attr_value(for_attr)) else {
         return false;
     };
     if trees.contains(label_id, target) {
@@ -159,5 +156,5 @@ fn has_external_labeled_control(
     let Some(resolved) = resolve_forwarded_reference(arena, spec, target) else {
         return false;
     };
-    matcher::matches(labelable, arena, resolved, None, Some(spec), None)
+    crate::matching::matches(labelable, arena, resolved, spec)
 }

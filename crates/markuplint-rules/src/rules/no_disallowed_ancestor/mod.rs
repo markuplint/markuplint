@@ -31,7 +31,6 @@ use markuplint_dom::helpers::get_html_attr_from_el;
 use markuplint_types::spec::aria::ARIAVersion;
 
 use crate::aria::accname;
-use crate::aria_resolver_impl::SpecAriaResolver;
 use crate::diagnostic;
 use crate::helpers::{
     ancestor_elements, attribute_may_be_set_by_code, content_model_field, is_attr_unknown, is_html_template_element,
@@ -61,13 +60,13 @@ struct Entry {
 }
 
 impl Entry {
-    fn parse(origin: &str, source: &str) -> Option<Self> {
-        let selector = diagnostic::parse_selector(origin, source)?;
+    fn parse(origin: &str, source: &str, spec: &MLMLSpec) -> Option<Self> {
+        let selector = diagnostic::parse_selector(origin, source, spec)?;
         let swapped_source = swap_name_query(source);
         let swapped = if swapped_source == source {
             None
         } else {
-            diagnostic::parse_selector(origin, &swapped_source)
+            diagnostic::parse_selector(origin, &swapped_source, spec)
         };
         Some(Self { selector, swapped })
     }
@@ -177,7 +176,6 @@ impl Rule for NoDisallowedAncestor {
     }
 
     fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
-        let resolver = SpecAriaResolver { spec };
         let mut violations = Vec::new();
         let tr = config.translator();
         for (node_id, el) in arena.elements() {
@@ -189,18 +187,19 @@ impl Rule for NoDisallowedAncestor {
                 .unwrap_or_default()
                 .iter()
                 .filter_map(serde_json::Value::as_str)
-                .filter_map(|s| Entry::parse("spec content model forbiddenAncestors", s))
+                .filter_map(|s| Entry::parse("spec content model forbiddenAncestors", s, spec))
                 .collect();
+            // An entry that cannot be read may permit any ancestor, so none is reported as not permitted
             let permitted: Option<Vec<PermittedAncestor>> =
-                selectors(spec, name, "permittedAncestors").map(|entries| {
+                selectors(spec, name, "permittedAncestors").and_then(|entries| {
                     entries
                         .iter()
                         .filter_map(serde_json::Value::as_str)
-                        .filter_map(|s| {
+                        .map(|s| {
                             if s == "#custom" {
                                 Some(PermittedAncestor::Custom)
                             } else {
-                                Entry::parse("spec content model permittedAncestors", s)
+                                Entry::parse("spec content model permittedAncestors", s, spec)
                                     .map(PermittedAncestor::Selector)
                             }
                         })
@@ -209,9 +208,7 @@ impl Rule for NoDisallowedAncestor {
             if forbidden.is_empty() && permitted.is_none() {
                 continue;
             }
-            let matches = |sel: &SelectorList, ancestor: NodeId| {
-                matcher::matches(sel, arena, ancestor, None, Some(spec), Some(&resolver))
-            };
+            let matches = |sel: &SelectorList, ancestor: NodeId| crate::matching::matches(sel, arena, ancestor, spec);
             // The name of an ancestor is computed only for an element whose entries ask for it
             let asks_name = forbidden.iter().any(|entry| entry.swapped.is_some())
                 || permitted.as_ref().is_some_and(|entries| {
@@ -231,7 +228,7 @@ impl Rule for NoDisallowedAncestor {
                             // An entry that the markup does not decide may permit the ancestor (TS `mayMatch`)
                             PermittedAncestor::Selector(entry) => entry
                                 .readings(name_unknown)
-                                .any(|sel| matcher::may_match(sel, arena, ancestor, None, Some(spec), Some(&resolver))),
+                                .any(|sel| crate::matching::may_match(sel, arena, ancestor, spec)),
                         })
                     })
             };

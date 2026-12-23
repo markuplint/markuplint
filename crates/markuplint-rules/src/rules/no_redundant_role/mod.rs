@@ -63,7 +63,10 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
     let Some(implicit_role) = ctx.implicit_role_name() else {
         return;
     };
-    if let Some(token) = tokens.iter().find(|token| token.value == implicit_role) {
+    if let Some(token) = tokens
+        .iter()
+        .find(|token| token.value.eq_ignore_ascii_case(implicit_role))
+    {
         violations.push(
             ctx.token_violation(
                 token,
@@ -79,7 +82,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
                                         Kw::S("the implicit role"),
                                         Kw::S(
                                             &ctx.tr
-                                                .t("the \"{0*}\" {1}", &[Kw::S(&ctx.local_name()), Kw::S("element")]),
+                                                .t("the \"{0*}\" {1}", &[Kw::S(ctx.local_name()), Kw::S("element")]),
                                         ),
                                     ],
                                 ),

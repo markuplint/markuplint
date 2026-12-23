@@ -1,7 +1,8 @@
-use markuplint_core::mlast::{ElementType, MLASTAttr, MLASTBlockBehavior, NamespaceURI, SlotTarget};
+use markuplint_core::mlast::{DocumentSettings, ElementType, MLASTAttr, MLASTBlockBehavior, NamespaceURI, SlotTarget};
 
 use crate::arena::NodeId;
 use crate::pretender::PretenderContext;
+use crate::tree::local_name_of;
 
 #[derive(Debug, Clone)]
 pub enum DomNode {
@@ -116,6 +117,9 @@ pub struct NodeBase {
     pub offset: usize,
     pub line: u32,
     pub col: u32,
+    /// Of an element, its name in the DOM ([`crate::tree::local_name_of`]), which a name of a spec, a selector or another
+    /// element is compared with as it is. The name in the source is
+    /// [`crate::helpers::get_raw_tag_name`].
     pub node_name: String,
     pub parent: Option<NodeId>,
     pub children: Vec<NodeId>,
@@ -154,6 +158,11 @@ pub struct ElementData {
     pub slot_target: Option<SlotTarget>,
     /// TS `MLDocument#isPassThroughComponent` of the name as written (see `MLASTElement::is_pass_through_component`).
     pub is_pass_through_component: bool,
+    /// TS `MLParser#isNativeTag` of the name as written (see `MLASTElement::is_native_tag`).
+    pub is_native_tag: Option<bool>,
+    /// The name as the parser gives it, when the name in the DOM (`base.node_name`) is another
+    /// ([`Self::settle`]).
+    pub written_name: Option<String>,
     pub pair_node_id: Option<NodeId>,
     pub tag_open_char: String,
     pub tag_close_char: String,
@@ -165,6 +174,27 @@ pub struct ElementData {
     pub close_tag: Option<CloseTagInfo>,
     /// Set by the pretending pass; see [`crate::pretender`].
     pub pretender_context: Option<PretenderContext>,
+}
+
+impl ElementData {
+    /// Makes of the element what the DOM has under `settings`: its name ([`crate::tree::local_name_of`]), from the name
+    /// that the parser gave it, and each of its attributes
+    /// ([`belong_to`](markuplint_core::mlast::MLASTHTMLAttr::belong_to)). They are up to its namespace and its type, so
+    /// what changes one of the two calls it again.
+    pub fn settle(&mut self, settings: &DocumentSettings) {
+        let written = self
+            .written_name
+            .take()
+            .unwrap_or_else(|| std::mem::take(&mut self.base.node_name));
+        let name = local_name_of(&written, &self.element_type, &self.namespace, settings).into_owned();
+        self.written_name = (name != written).then_some(written);
+        self.base.node_name = name;
+        for attr in &mut self.attributes {
+            if let MLASTAttr::HTMLAttr(attr) = attr {
+                attr.belong_to(&self.element_type, &self.namespace, settings);
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone)]

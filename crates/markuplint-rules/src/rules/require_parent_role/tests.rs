@@ -39,6 +39,16 @@ fn run_rule(html: &str, value: serde_json::Value) -> Vec<Violation> {
     lint(&html_arena(html), &spec(), &config).violations
 }
 
+/// [`run_rule`] in an edition of WAI-ARIA.
+fn run_rule_in(html: &str, aria_version: &str) -> Vec<Violation> {
+    lint(
+        &html_arena(html),
+        &spec(),
+        &crate::test_util::aria_version_config("require-parent-role", aria_version),
+    )
+    .violations
+}
+
 /// `(severity, line, col, message, raw)`, the fields the TS specs assert.
 type Expected<'a> = (Severity, u32, u32, &'a str, &'a str);
 
@@ -152,9 +162,9 @@ fn v6_require_parent_role_003() {
     );
     // A `generic` ancestor is transparent from ARIA 1.3 (the default) only.
     assert_violations(
-        &run_rule(
+        &run_rule_in(
             r#"<div role="listbox"><div><div role="option"></div></div></div>"#,
-            serde_json::json!({ "options": { "version": "1.2" } }),
+            "1.2",
         ),
         &[(
             Severity::Error,

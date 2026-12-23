@@ -171,18 +171,17 @@ fn no_duplicate_id_027() {
 }
 
 /// TS: `[no-duplicate-id-028]` JSX keeps the last: the first `id` of the element is the one that
-/// another of its name decides over (`not_deciding`, which the TS side sends for JSX)
+/// another of its name decides over
 #[test]
 fn no_duplicate_id_028() {
     const _ID: &str = "no-duplicate-id-028";
     let jsx_like = |html: &str| {
         let mut arena = html_arena(html);
-        let first = arena.elements().next().unwrap().0;
-        if let Some(markuplint_core::mlast::MLASTAttr::HTMLAttr(attr)) =
-            arena.element_mut(first).unwrap().attributes.first_mut()
-        {
-            attr.not_deciding = Some(true);
-        }
+        arena.set_settings(markuplint_core::mlast::DocumentSettings {
+            attr_name_route: markuplint_core::mlast::AttrNameRoute::DomApi,
+            duplicate_attr_precedence: markuplint_core::mlast::DuplicateAttrPrecedence::Last,
+            ..arena.settings()
+        });
         crate::test_util::lint_arena_brief(
             "no-duplicate-id",
             &arena,

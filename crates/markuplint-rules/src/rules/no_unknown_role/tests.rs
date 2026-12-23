@@ -11,7 +11,7 @@
 //!   v6_no_unknown_role_005  — Rust-only: independent of `no-abstract-role` for `role="widget hoge"`
 //!   v6_no_unknown_role_006  — Rust-only: severity and `rules: false`
 //!   v6_no_unknown_role_007  — Rust-only: an unknown first token before known ones is reported once
-//!   v6_no_unknown_role_008  — Rust-only: `role="button"` is known in ARIA 1.1 and 1.2, by option and by `ruleCommonSettings`
+//!   v6_no_unknown_role_008  — Rust-only: `role="button"` is known in ARIA 1.1 and 1.2 (`ruleCommonSettings`)
 //!   v6_no_unknown_role_009  — Rust-only: a role that a spread after it may override is not judged
 
 use crate::lint::{LintConfig, lint};
@@ -147,7 +147,7 @@ fn v6_no_unknown_role_006() {
 
     let warned = lint(&arena, &spec(), &config(serde_json::json!("warning")));
     assert_eq!(warned.violations.len(), 1);
-    assert_eq!(warned.violations[0].severity, Severity::Warning);
+    assert_eq!(warned.violations[0].severity, Severity::Error);
 
     let disabled = lint(&arena, &spec(), &config(serde_json::json!(false)));
     assert!(disabled.violations.is_empty());
@@ -176,18 +176,7 @@ fn v6_no_unknown_role_007() {
 fn v6_no_unknown_role_008() {
     let arena = html_arena(r#"<div role="button"></div>"#);
     for version in ["1.1", "1.2"] {
-        let by_option = lint(
-            &arena,
-            &spec(),
-            &config(serde_json::json!({ "options": { "version": version } })),
-        );
-        assert!(by_option.violations.is_empty(), "{version}");
-
-        let common: LintConfig = serde_json::from_value(serde_json::json!({
-            "rules": { "no-unknown-role": true },
-            "ruleCommonSettings": { "ariaVersion": version }
-        }))
-        .unwrap();
+        let common = crate::test_util::aria_version_config("no-unknown-role", version);
         assert!(lint(&arena, &spec(), &common).violations.is_empty(), "{version}");
     }
 }

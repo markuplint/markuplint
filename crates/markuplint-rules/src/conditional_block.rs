@@ -118,37 +118,3 @@ pub fn has_conditional_node(arena: &DomArena) -> bool {
         (0..arena.len()).any(|id| may_be_left_out(arena, id))
     })
 }
-
-/// TS `textContentOfEveryBranch`: the text of an element as `Element#textContent` has it, with the
-/// branches of the conditional blocks read as one ([`expand_conditional_blocks`]): which branch is rendered
-/// is not known from the markup, so a rule that must not report on what it cannot know reads every one of
-/// them. The text of every branch, concatenated.
-#[must_use]
-pub fn text_content_of_every_branch(arena: &DomArena, id: NodeId) -> String {
-    let mut text = String::new();
-    for child in expand_conditional_blocks(arena, &arena.child_nodes(id)) {
-        match arena.get(child) {
-            Some(DomNode::Element(_)) => text.push_str(&text_content_of_every_branch(arena, child)),
-            // `textContent` is the characters as the DOM has them (`MLText#data`)
-            Some(DomNode::Text(_)) => text.push_str(&crate::decode::text_data(arena, child)),
-            // A block that stays (it has no behavior) has the text of its own child nodes, as `MLNode#textContent`
-            Some(DomNode::PSBlock(_)) => text.push_str(&text_content_of_node(arena, child)),
-            _ => {}
-        }
-    }
-    text
-}
-
-/// TS `MLNode#textContent` of a node that is no element, text or comment: the text of every child node,
-/// comments excluded.
-fn text_content_of_node(arena: &DomArena, id: NodeId) -> String {
-    let mut text = String::new();
-    for child in arena.child_nodes(id) {
-        match arena.get(child) {
-            Some(DomNode::Text(_)) => text.push_str(&crate::decode::text_data(arena, child)),
-            Some(DomNode::Element(_) | DomNode::PSBlock(_)) => text.push_str(&text_content_of_node(arena, child)),
-            _ => {}
-        }
-    }
-    text
-}

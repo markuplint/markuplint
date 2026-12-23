@@ -11,11 +11,12 @@
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_core::mlast::MLASTAttr;
 use markuplint_dom::arena::DomArena;
-use markuplint_types::spec::types::{Attribute, AttributeCondition, MLMLSpec};
+use markuplint_types::spec::types::{Attribute, MLMLSpec};
 
-use crate::attr_check::{MatchState, attr_match_state, selector_match_state};
+use crate::attr_check::attr_match_state;
 use crate::attr_name_key::{attr_specs_of, find_attr_spec, to_normalized_value};
 use crate::fix::Fix;
+use crate::matching::{AskedOf, MatchState, spec_condition_state};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::{Severity, Violation};
 
@@ -127,7 +128,9 @@ impl Rule for NoDefaultValue {
                 // Where the condition of the attribute does not hold it has no meaning, so there is
                 // no default to be the same as (`no-disallowed-attr` reports it). A condition that
                 // the markup does not decide counts as holding.
-                if attr_match_state(arena, node_id, spec, attr_spec.condition.as_ref()) == MatchState::Unmatched {
+                if attr_match_state(arena, (node_id, AskedOf::AttrOwner), spec, attr_spec.condition.as_ref())
+                    == MatchState::Unmatched
+                {
                     continue;
                 }
 
@@ -135,15 +138,15 @@ impl Rule for NoDefaultValue {
                 // that `no-ineffective-attr` reports; the specification does not say that leaving it
                 // out is the same as its default value. A selector that the markup does not decide
                 // does not say it has no effect.
-                let ineffective = match &attr_spec.ineffective {
-                    None => Vec::new(),
-                    Some(AttributeCondition::Single(s)) => vec![s.clone()],
-                    Some(AttributeCondition::Multiple(v)) => v.clone(),
-                };
-                if ineffective
-                    .iter()
-                    .any(|selector| selector_match_state(arena, node_id, spec, selector) == MatchState::Matched)
-                {
+                if attr_spec.ineffective.as_ref().is_some_and(|ineffective| {
+                    spec_condition_state(
+                        "spec attribute ineffective condition",
+                        ineffective,
+                        arena,
+                        (node_id, AskedOf::AttrOwner),
+                        spec,
+                    ) == MatchState::Matched
+                }) {
                     continue;
                 }
 

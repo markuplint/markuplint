@@ -84,7 +84,7 @@ impl Rule for NoUnescapedChar {
             if text.is_bogus {
                 continue;
             }
-            if let Some(parent_id) = text.base.parent
+            if let Some(parent_id) = arena.parent_in_dom(text.base.id)
                 && let Some(DomNode::Element(parent_el)) = arena.get(parent_id)
                 && IGNORE_PARENTS
                     .iter()

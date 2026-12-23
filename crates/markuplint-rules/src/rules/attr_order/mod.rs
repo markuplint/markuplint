@@ -7,6 +7,7 @@ use std::collections::HashSet;
 
 use markuplint_core::mlast::{MLASTAttr, MLASTHTMLAttr};
 use markuplint_dom::arena::DomArena;
+use markuplint_types::check::js_regex::{JsRegex, read_literal};
 use markuplint_types::spec::types::MLMLSpec;
 use serde_json::Value;
 
@@ -307,36 +308,17 @@ fn spec_attr_names(spec: &MLMLSpec, category: &str) -> GroupNames {
     names
 }
 
-/// The flag letters of a JavaScript regular expression literal (TS `regexParser`).
-const REGEX_FLAGS: &str = "dgimsuvy";
-
 /// What an entry `pattern` matches the name as written with (TS `compileEntries`).
 ///
-/// `/pattern/flags` is read with its flags (TS `regexParser` of `@markuplint/shared`). A literal
-/// that `RegExp` rejects (a pattern that cannot be read, a flag given twice, `u` with `v`) fails the
-/// file with the configuration that holds it (TS `InvalidRegexLiteralError`). `g` and `y` would
-/// carry `lastIndex` from one attribute to the next, which TS resets: `g` changes nothing then, and
-/// `y` anchors the match at the start of the name. Any other string is a pattern with no flags, and
-/// one that cannot be read matches nothing.
-fn compile_pattern(pattern: &str) -> Option<std::rc::Rc<markuplint_types::check::js_regex::JsRegex>> {
-    use markuplint_types::check::js_regex::{JsRegex, split_literal};
-    let Some((body, flags)) = split_literal(pattern, REGEX_FLAGS).filter(|(body, _)| !body.is_empty()) else {
+/// `/pattern/flags` is read with its flags ([`read_literal`]). A literal that `RegExp` rejects fails the file with the
+/// configuration that holds it (TS `InvalidRegexLiteralError`). Any other string is a pattern with no flags, and one that
+/// cannot be read matches nothing.
+fn compile_pattern(pattern: &str) -> Option<std::rc::Rc<JsRegex>> {
+    let Some(compiled) = read_literal(pattern, false) else {
         return JsRegex::cached(pattern, "");
     };
-    let repeated = flags.char_indices().any(|(i, c)| flags[i + c.len_utf8()..].contains(c));
-    let compiled = if repeated || (flags.contains('u') && flags.contains('v')) {
-        None
-    } else if flags.contains('y') {
-        JsRegex::cached(&format!("^(?:{body})"), &flags.replace('m', ""))
-    } else {
-        JsRegex::cached(body, flags)
-    };
     if compiled.is_none() {
-        crate::diagnostic::report_option_error(
-            "attr-order pattern",
-            pattern,
-            &format!("Invalid regular expression literal \"{pattern}\""),
-        );
+        crate::diagnostic::report_option_literal("attr-order pattern", pattern);
     }
     compiled
 }

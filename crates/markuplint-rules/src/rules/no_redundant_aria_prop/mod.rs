@@ -15,13 +15,12 @@
 
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
+use markuplint_dom::helpers::{attr_value, get_attr_node_from_el};
 use markuplint_types::spec::aria;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria::equivalent_value::{is_same_as_native, native_attr_type};
-use crate::aria_check::{
-    ElementContext, ElementGate, aria_prop_attrs, attr_name, decoded_value, find_attr, name_key, walk_elements,
-};
+use crate::aria_check::{ElementContext, ElementGate, aria_prop_attrs, attr_name, name_key, spec_of, walk_elements};
 use crate::attr_check::with_element_attr_context;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::{Severity, Violation};
@@ -56,7 +55,7 @@ impl Rule for NoRedundantAriaProp {
 fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
     let attrs = aria_prop_attrs(ctx.el);
     // TS: `getAttrSpecs()` is null for an element the spec does not know.
-    if attrs.is_empty() || markuplint_types::spec::lookup::get_spec(ctx.spec, ctx.el_name).is_none() {
+    if attrs.is_empty() || spec_of(ctx.spec, ctx.el).is_none() {
         return;
     }
     let props = &aria::get_aria_spec(ctx.spec, ctx.version).props;
@@ -76,7 +75,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
             };
 
             // The zero-length string is the absent attribute, which restates nothing
-            let value = decoded_value(attr);
+            let value = attr_value(attr);
             if value.is_empty() {
                 continue;
             }
@@ -92,13 +91,13 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
                 let Some(native_type) = native_attr_type(&equivalent.html_attr_name, attr_ctx) else {
                     continue;
                 };
-                let Some(native) = find_attr(ctx.el, &equivalent.html_attr_name) else {
+                let Some(native) = get_attr_node_from_el(ctx.el, &equivalent.html_attr_name) else {
                     continue;
                 };
 
                 let is_same = is_same_as_native(
-                    &value,
-                    Some(&decoded_value(native)),
+                    value,
+                    Some(attr_value(native)),
                     native_type.0.as_ref(),
                     &equivalent.html_attr_name,
                     equivalent.value.as_deref(),

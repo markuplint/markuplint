@@ -13,13 +13,13 @@
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::helpers::get_attr_node_from_el;
-use markuplint_selector::{matcher, parser};
+use markuplint_selector::parser;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::helpers::{is_attr_unknown, is_pretender_attrs_unknown};
 use crate::reference_target::resolve_forwarded_reference;
 use crate::rule::{Rule, RuleConfigSet};
-use crate::tree_scope::{Trees, is_expression};
+use crate::tree_scope::Trees;
 use crate::violation::Violation;
 
 #[cfg(test)]
@@ -49,7 +49,7 @@ impl Rule for FormAttrReferencesForm {
             if rule_config.disabled {
                 continue;
             }
-            if !matcher::matches(&selector, arena, node_id, None, Some(spec), None) {
+            if !crate::matching::matches(&selector, arena, node_id, spec) {
                 continue;
             }
             if is_pretender_attrs_unknown(el) {
@@ -64,11 +64,7 @@ impl Rule for FormAttrReferencesForm {
 
             // An unresolved ID is left to `no-refer-to-non-existent-id`.
             let Some(target) = trees
-                .element_by_id_in_tree(
-                    node_id,
-                    markuplint_dom::helpers::attr_value(form_attr),
-                    is_expression(form_attr),
-                )
+                .element_by_id_in_tree(node_id, markuplint_dom::helpers::attr_value(form_attr))
                 // A shadow root with a reference target forwards the reference to an element in it: that element is
                 // the one whose kind matters, and where the markup does not tell it there is nothing to report
                 .and_then(|id| resolve_forwarded_reference(arena, spec, id))

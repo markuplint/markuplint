@@ -2,7 +2,7 @@ use markuplint_core::mlast::MLASTBlockBehaviorType;
 
 use crate::arena::{DomArena, NodeId};
 use crate::node::{DomNode, ElementData, TextData};
-use crate::tree::is_rendered_away;
+use crate::tree::{is_flattened_element, is_rendered_away};
 
 impl DomArena {
     #[must_use]
@@ -78,31 +78,137 @@ impl DomArena {
     pub fn child_nodes(&self, id: NodeId) -> Vec<NodeId> {
         let mut nodes = Vec::new();
         for child_id in self.pure_children_of(id) {
-            let is_loop = |behavior: Option<&markuplint_core::mlast::MLASTBlockBehavior>| {
-                behavior.is_some_and(|behavior| behavior.behavior_type == MLASTBlockBehaviorType::Each)
-            };
-            let flatten = match self.get(child_id) {
-                Some(DomNode::Element(el)) => {
-                    el.is_fragment || (is_loop(el.block_behavior.as_ref()) && is_rendered_away(el))
-                }
-                Some(DomNode::PSBlock(block)) => {
-                    block.is_fragment
-                        || block.block_behavior.as_ref().is_some_and(|behavior| {
-                            matches!(
-                                behavior.behavior_type,
-                                MLASTBlockBehaviorType::Each | MLASTBlockBehaviorType::End
-                            )
-                        })
-                }
-                _ => false,
-            };
-            if flatten {
+            if self.get(child_id).is_some_and(is_flattened) {
                 nodes.extend(self.child_nodes(child_id));
             } else {
                 nodes.push(child_id);
             }
         }
         nodes
+    }
+
+    /// TS `previousElementSibling`: the nearest element before the node among the [`Self::child_nodes`] of what
+    /// contains it, that has the same parent in the DOM.
+    #[must_use]
+    pub fn prev_element_sibling(&self, id: NodeId) -> Option<NodeId> {
+        self.element_sibling(id, Side::Before)
+    }
+
+    /// TS `nextElementSibling` ([`Self::prev_element_sibling`], the other way).
+    #[must_use]
+    pub fn next_element_sibling(&self, id: NodeId) -> Option<NodeId> {
+        self.element_sibling(id, Side::After)
+    }
+
+    /// The elements that [`Self::next_element_sibling`] gives one after another, nearest first.
+    #[must_use]
+    pub fn following_element_siblings(&self, id: NodeId) -> Vec<NodeId> {
+        let Some((siblings, position)) = self.siblings_of(id) else {
+            return Vec::new();
+        };
+        if siblings
+            .iter()
+            .any(|&sibling| self.get(sibling).is_some_and(is_flattened))
+        {
+            return std::iter::successors(self.next_element_sibling(id), |&next| self.next_element_sibling(next))
+                .collect();
+        }
+        siblings[position + 1..]
+            .iter()
+            .copied()
+            .filter(|&sibling| self.get(sibling).is_some_and(|node| node.as_element().is_some()))
+            .collect()
+    }
+
+    fn siblings_of(&self, id: NodeId) -> Option<(&[NodeId], usize)> {
+        let siblings = self.get(self.get(id)?.parent_id()?)?.children();
+        let position = siblings.iter().position(|&sibling| sibling == id)?;
+        Some((siblings, position))
+    }
+
+    fn element_sibling(&self, id: NodeId, side: Side) -> Option<NodeId> {
+        let (siblings, position) = self.siblings_of(id)?;
+        let mut before = siblings[..position].iter().rev();
+        let mut after = siblings[position + 1..].iter();
+        while let Some(&sibling) = match side {
+            Side::Before => before.next(),
+            Side::After => after.next(),
+        } {
+            let node = self.get(sibling)?;
+            if is_flattened(node) {
+                return self.element_sibling_over_blocks(id, side);
+            }
+            if node.as_element().is_some() {
+                return Some(sibling);
+            }
+        }
+        None
+    }
+
+    /// [`Self::element_sibling`] of a node that has a flattened node beside it. Each step looks among the child nodes of
+    /// what contains the node it has reached, as TS `prevNode` and `nextNode` do: from an element after `{#each}` it goes
+    /// into the block, and it does not leave the block again.
+    fn element_sibling_over_blocks(&self, id: NodeId, side: Side) -> Option<NodeId> {
+        let parent = self.parent_in_dom(id);
+        let mut current = id;
+        loop {
+            current = self.node_beside(current, side)?;
+            if self.get(current)?.as_element().is_some() && self.parent_in_dom(current) == parent {
+                return Some(current);
+            }
+        }
+    }
+
+    /// TS `MLNode#prevNode`: the node before this one among the [`Self::child_nodes`] of what contains it.
+    #[must_use]
+    pub fn prev_node(&self, id: NodeId) -> Option<NodeId> {
+        self.node_beside(id, Side::Before)
+    }
+
+    /// TS `MLNode#nextSibling`: the next node among the [`Self::child_nodes`] of what contains the node, that has the same
+    /// parent in the DOM.
+    #[must_use]
+    pub fn next_node_of_parent(&self, id: NodeId) -> Option<NodeId> {
+        let parent = self.parent_in_dom(id);
+        std::iter::successors(self.node_beside(id, Side::After), |&next| {
+            self.node_beside(next, Side::After)
+        })
+        .find(|&next| self.parent_in_dom(next) == parent)
+    }
+
+    fn node_beside(&self, id: NodeId, side: Side) -> Option<NodeId> {
+        let (siblings, position) = self.siblings_of(id)?;
+        let beside = match side {
+            Side::Before => siblings[..position].last(),
+            Side::After => siblings.get(position + 1),
+        }?;
+        if !self.get(*beside).is_some_and(is_flattened) {
+            return Some(*beside);
+        }
+        let nodes = self.child_nodes(self.get(id)?.parent_id()?);
+        let position = nodes.iter().position(|&node| node == id)?;
+        match side {
+            Side::Before => nodes[..position].last(),
+            Side::After => nodes.get(position + 1),
+        }
+        .copied()
+    }
+
+    /// TS `MLNode#parentElement`: a block of a template language is walked through.
+    #[must_use]
+    pub fn parent_element(&self, id: NodeId) -> Option<NodeId> {
+        self.parent_in_dom(id)
+            .filter(|&parent| self.get(parent).is_some_and(|node| node.as_element().is_some()))
+    }
+
+    /// TS `MLNode#parent`: a block of a template language is walked through.
+    #[must_use]
+    pub fn parent_in_dom(&self, id: NodeId) -> Option<NodeId> {
+        let mut parent = self.get(id)?.parent_id()?;
+        while let DomNode::PSBlock(block) = self.get(parent)? {
+            parent = block.base.parent?;
+        }
+        Some(parent)
     }
 
     /// TS `node.conditionalChildNodes()`: the child nodes of each way the conditional blocks among
@@ -302,6 +408,12 @@ impl DomArena {
         self.elements_including_virtual().filter(|(_, data)| !data.is_virtual())
     }
 
+    /// The elements that a query of the document reaches (TS `deepQuerySelectorAll('*')`): [`Self::elements`] without
+    /// those that [`Self::child_nodes`] replaces by their own child nodes, as no list of child nodes has them.
+    pub fn queried_elements(&self) -> impl Iterator<Item = (NodeId, &ElementData)> {
+        self.elements().filter(|(_, el)| !is_flattened_element(el))
+    }
+
     pub fn elements_including_virtual(&self) -> impl Iterator<Item = (NodeId, &ElementData)> {
         self.nodes.iter().filter_map(|n| {
             if let DomNode::Element(data) = n {
@@ -382,6 +494,29 @@ fn entries_to_patterns(entries: Vec<Entry>) -> Vec<Vec<NodeId>> {
 enum Mode {
     If,
     Switch,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Side {
+    Before,
+    After,
+}
+
+/// Whether [`DomArena::child_nodes`] replaces the node by its own child nodes.
+pub(crate) fn is_flattened(node: &DomNode) -> bool {
+    match node {
+        DomNode::Element(el) => is_flattened_element(el),
+        DomNode::PSBlock(block) => {
+            block.is_fragment
+                || block.block_behavior.as_ref().is_some_and(|behavior| {
+                    matches!(
+                        behavior.behavior_type,
+                        MLASTBlockBehaviorType::Each | MLASTBlockBehaviorType::End
+                    )
+                })
+        }
+        _ => false,
+    }
 }
 
 /// The kind of a block: the part of its `blockBehavior` type before the `:`.

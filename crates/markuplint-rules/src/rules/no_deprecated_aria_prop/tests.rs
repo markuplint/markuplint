@@ -38,8 +38,20 @@ fn config(value: serde_json::Value) -> LintConfig {
 
 /// `(severity, line, col, message, raw)` of every violation.
 fn run(html: &str, value: serde_json::Value) -> Vec<(Severity, u32, u32, String, String)> {
+    run_config(html, &config(value))
+}
+
+/// [`run`] in an edition of WAI-ARIA.
+fn run_in(html: &str, aria_version: &str) -> Vec<(Severity, u32, u32, String, String)> {
+    run_config(
+        html,
+        &crate::test_util::aria_version_config("no-deprecated-aria-prop", aria_version),
+    )
+}
+
+fn run_config(html: &str, config: &LintConfig) -> Vec<(Severity, u32, u32, String, String)> {
     let arena = html_arena(html);
-    lint(&arena, &spec(), &config(value))
+    lint(&arena, &spec(), config)
         .violations
         .into_iter()
         .map(|v| (v.severity, v.line, v.col, v.message, v.raw))
@@ -123,13 +135,7 @@ fn v6_no_deprecated_aria_prop_003() {
 
 #[test]
 fn v6_no_deprecated_aria_prop_004() {
-    assert_eq!(
-        run(
-            r#"<article aria-disabled="true"></article>"#,
-            serde_json::json!({ "options": { "version": "1.1" } })
-        ),
-        vec![]
-    );
+    assert_eq!(run_in(r#"<article aria-disabled="true"></article>"#, "1.1"), vec![]);
 }
 
 #[test]

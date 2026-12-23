@@ -41,12 +41,15 @@ pub mod lint;
 mod lint_diagnostics_tests;
 #[cfg(test)]
 mod lint_spec_conformance_tests;
+pub(crate) mod matching;
 pub mod parse_error_channel;
 pub mod pretending;
 pub mod reference_target;
 pub mod rule;
 pub mod rule_mapper;
+mod rule_value;
 pub mod rules;
+mod ruleset;
 pub mod slot_assignment;
 pub(crate) mod slot_content;
 pub(crate) mod srcset_check;

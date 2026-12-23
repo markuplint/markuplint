@@ -325,8 +325,11 @@ fn tree_elements(arena: &DomArena, spec: &MLMLSpec) -> Arc<HashMap<TreeRoot, Vec
     arena.memoize("aria-owns-tree-elements", WHOLE_ARENA, || {
         let trees = Trees::new(arena, spec);
         let mut elements: HashMap<TreeRoot, Vec<NodeId>> = HashMap::new();
-        let in_tree_order =
-            crate::declared_elements::with_pretender_declared_elements(arena, spec, arena.elements().map(|(id, _)| id));
+        let in_tree_order = crate::declared_elements::with_pretender_declared_elements(
+            arena,
+            spec,
+            arena.queried_elements().map(|(id, _)| id),
+        );
         for id in in_tree_order {
             let root = trees.root_of(crate::declared_elements::declared_origin(arena, id).unwrap_or(id));
             if !matches!(root, TreeRoot::NoTree(_)) {

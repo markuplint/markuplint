@@ -37,8 +37,20 @@ fn config(value: serde_json::Value) -> LintConfig {
 
 /// `(severity, line, col, message, raw)` of every violation.
 fn run(html: &str, value: serde_json::Value) -> Vec<(Severity, u32, u32, String, String)> {
+    run_config(html, &config(value))
+}
+
+/// [`run`] in an edition of WAI-ARIA.
+fn run_in(html: &str, aria_version: &str) -> Vec<(Severity, u32, u32, String, String)> {
+    run_config(
+        html,
+        &crate::test_util::aria_version_config("no-default-aria-value", aria_version),
+    )
+}
+
+fn run_config(html: &str, config: &LintConfig) -> Vec<(Severity, u32, u32, String, String)> {
     let arena = html_arena(html);
-    lint(&arena, &spec(), &config(value))
+    lint(&arena, &spec(), config)
         .violations
         .into_iter()
         .map(|v| (v.severity, v.line, v.col, v.message, v.raw))
@@ -105,7 +117,7 @@ fn v6_no_default_aria_value_004() {
     let mut attr = html_attrs(el).next().unwrap().clone();
 
     assert!(is_judged(&attr));
-    assert!(is_same_value(&decoded_value(&attr), "off"));
+    assert!(is_same_value(&attr_value(&attr), "off"));
     attr.is_dynamic_value = Some(true);
     assert!(!is_judged(&attr));
 }
@@ -114,7 +126,7 @@ fn v6_no_default_aria_value_004() {
 fn v6_no_default_aria_value_005() {
     let html = r#"<div aria-live="off"></div>"#;
     assert_eq!(
-        run(html, serde_json::json!({ "options": { "version": "1.1" } })),
+        run_in(html, "1.1"),
         vec![violation(Severity::Warning, 1, 6, "aria-live=\"off\"")]
     );
     assert_eq!(

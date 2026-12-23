@@ -39,7 +39,7 @@ impl Rule for NoTableSpanOverflow {
                 };
                 // A value that is not known (a prop that the component may take for itself, one that a spread
                 // after it may override) may not reach past the row group
-                let Some(rowspan) = table_grid::attr_node(cell, "rowspan")
+                let Some(rowspan) = markuplint_dom::helpers::get_attr_node_from_el(cell, "rowspan")
                     .filter(|rowspan| !crate::helpers::is_attr_unknown(cell, rowspan))
                 else {
                     continue;

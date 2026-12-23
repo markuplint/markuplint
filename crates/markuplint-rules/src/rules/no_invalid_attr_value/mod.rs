@@ -6,16 +6,16 @@
 //! (a name `no-unknown-attr` or `no-disallowed-attr` reports is not checked here).
 
 use markuplint_core::i18n::Primitive as Kw;
-use markuplint_core::mlast::{MLASTAttr, MLASTHTMLAttr};
+use markuplint_core::mlast::MLASTHTMLAttr;
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::helpers;
 use markuplint_types::spec::types::{Attribute, MLMLSpec};
 use markuplint_types::w3c::smil_timing::compare_clock_values;
 
 use crate::attr_check::{
-    AttrCheckContext, AttrEligibility, attr_check_value, get_clean_value, lookup_name_option,
-    resolve_attr_eligibility_of, walk_attrs,
+    AttrCheckContext, AttrEligibility, attr_check_value, lookup_name_option, resolve_attr_eligibility_of, walk_attrs,
 };
+use crate::helpers::may_have_unknown_attribute;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::Violation;
 
@@ -34,30 +34,6 @@ impl Rule for NoInvalidAttrValue {
     }
 }
 
-/// TS `MLElement#mayHaveUnknownAttribute(name)`: a spread attribute after the last attribute of the
-/// name (or with none of the name written) may set it, so the value that the markup shows is not
-/// the one the element has.
-fn may_have_unknown_attribute(el: &markuplint_dom::node::ElementData, name: &str) -> bool {
-    if el.attributes.iter().any(MLASTAttr::spread_overrides_written) {
-        return true;
-    }
-    let mut unknown = false;
-    for attr in &el.attributes {
-        if attr.is_spread() {
-            unknown = true;
-            continue;
-        }
-        if let MLASTAttr::HTMLAttr(attr) = attr
-            && attr.is_directive != Some(true)
-            && !helpers::is_absent(attr)
-            && helpers::is_named_by(el, attr, name)
-        {
-            unknown = false;
-        }
-    }
-    unknown
-}
-
 /// The attribute whose clock value the value of `name` must not be greater than
 /// (`clockValueNotGreaterThan`), with its value, when that value is one its own type accepts: an
 /// invalid value has its own report, and the user agent ignores it, so it is not compared. A spread
@@ -72,8 +48,8 @@ fn clock_upper_bound(
     let upper = helpers::get_attr_node_from_el(ctx.el, upper_name)?;
     if upper.is_dynamic_value == Some(true)
         || helpers::is_absent(upper)
-        || may_have_unknown_attribute(ctx.el, name)
-        || may_have_unknown_attribute(ctx.el, upper_name)
+        || may_have_unknown_attribute(ctx.el, name, &ctx.arena.settings())
+        || may_have_unknown_attribute(ctx.el, upper_name, &ctx.arena.settings())
     {
         return None;
     }
@@ -109,7 +85,7 @@ fn value_violation(
         line: value_node.line,
         col: value_node.col,
         raw: value_node.raw.clone(),
-        reason: None,
+        reason: ctx.reason.cloned(),
         fix: None,
     }
 }
@@ -126,11 +102,8 @@ fn check(options: &serde_json::Value, html_attr: &MLASTHTMLAttr, ctx: &AttrCheck
         return vec![];
     }
     let name = helpers::attr_name(html_attr);
-    // TS `attr.value`: the character references of a value written in the markup are decoded
-    let decoded = crate::attr_check::decoded_written_value(html_attr);
-    let value = decoded
-        .as_ref()
-        .map_or_else(|| get_clean_value(html_attr), |d| d.value.as_str());
+    let decoded = html_attr.markup_value();
+    let value = helpers::attr_value(html_attr);
 
     // Whether an entry of `allowAttrs` is the attribute is up to the attribute: the DOM decides
     // whether two spellings are one name (`MLAttr#isNamedBy`).
@@ -151,7 +124,9 @@ fn check(options: &serde_json::Value, html_attr: &MLASTHTMLAttr, ctx: &AttrCheck
         let Some(specs) = ctx.attr_specs.as_ref() else {
             return vec![];
         };
-        let AttrEligibility::Ok { spec } = resolve_attr_eligibility_of(html_attr, specs, ctx) else {
+        let (AttrEligibility::Ok { spec } | AttrEligibility::ConditionUnknown { spec }) =
+            resolve_attr_eligibility_of(html_attr, specs, ctx)
+        else {
             return vec![];
         };
         same_value_as.clone_from(&spec.same_value_as);
@@ -184,7 +159,8 @@ fn check(options: &serde_json::Value, html_attr: &MLASTHTMLAttr, ctx: &AttrCheck
     if let Some(other_name) = same_value_as.as_deref()
         && let Some(other) = helpers::get_attr_node_from_el(ctx.el, other_name)
         && other.is_dynamic_value != Some(true)
-        && !crate::attr_check::attr_dom_value(other).eq_ignore_ascii_case(value)
+        && !helpers::is_absent(other)
+        && !helpers::attr_value(other).eq_ignore_ascii_case(value)
     {
         violations.push(value_violation(
             ctx,
@@ -193,7 +169,7 @@ fn check(options: &serde_json::Value, html_attr: &MLASTHTMLAttr, ctx: &AttrCheck
                 "{0} expects {1}",
                 &[
                     Kw::S(&ctx.tr.t("the \"{0*}\" {1}", &[Kw::S(name), Kw::S("attribute")])),
-                    Kw::S(&format!("\"{}\"", crate::attr_check::attr_dom_value(other))),
+                    Kw::S(&format!("\"{}\"", helpers::attr_value(other))),
                 ],
             )),
         ));
@@ -237,7 +213,7 @@ fn check(options: &serde_json::Value, html_attr: &MLASTHTMLAttr, ctx: &AttrCheck
 fn invalid_value_violation(
     ctx: &AttrCheckContext<'_>,
     html_attr: &MLASTHTMLAttr,
-    decoded: Option<&crate::decode::DecodedAttrValue>,
+    decoded: Option<&markuplint_core::attr_value::DecodedAttrValue>,
     one: crate::attr_check::InvalidValue,
 ) -> Violation {
     let value_node = &html_attr.value;
@@ -245,7 +221,10 @@ fn invalid_value_violation(
     // it is written
     let located = decoded.and_then(|decoded| {
         let offset = crate::attr_check::offset_in_value(&decoded.value, one.loc.line, one.loc.col)?;
-        crate::attr_check::locate_in_decoded_value(html_attr, decoded, offset, offset + one.loc.raw.len())
+        // The length is that of the part of the result, which need not be the text at the place
+        let length = one.loc.raw.encode_utf16().count();
+        let end = markuplint_types::js_string::offset_after(&decoded.value, offset, length)?;
+        crate::attr_check::locate_in_decoded_value(html_attr, decoded, offset, end)
     });
     // The value of an expression is what the code results in, so a position in it is not a
     // position in the source (an escape, a quote): the whole value that is written is reported
@@ -272,7 +251,7 @@ fn invalid_value_violation(
         line,
         col,
         raw,
-        reason: None,
+        reason: ctx.reason.cloned(),
         fix: None,
     }
 }

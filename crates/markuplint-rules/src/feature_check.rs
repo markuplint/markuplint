@@ -14,13 +14,14 @@
 //! checked (`MLAttr#isNamedBy`). The option of an element replaces that of the rule for it.
 
 use markuplint_core::i18n::Primitive as Kw;
-use markuplint_core::mlast::{ElementType, MLASTAttr, MLASTHTMLAttr, NamespaceURI};
+use markuplint_core::mlast::{ElementType, MLASTAttr, MLASTHTMLAttr};
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::helpers::{attr_name, attr_value, is_named_by};
 use markuplint_dom::node::ElementData;
 use markuplint_types::spec::types::{Attribute, ElementSpec, MLMLSpec};
 use serde_json::Value;
 
+use crate::aria_check::{element_local_name, spec_of};
 use crate::attr_name_key::{attr_specs_of, find_attr_spec, matches_name_pattern};
 use crate::rule::RuleConfigSet;
 use crate::violation::Violation;
@@ -205,19 +206,19 @@ pub(crate) fn check_features(
         if el.element_type != ElementType::Html && el.pretended().is_none() {
             continue;
         }
-        let (el_name, spec_name) = names_of(el, tag_name_case_sensitive);
+        let el_name = element_local_name(el);
         let empty = Value::Null;
         let ignore = IgnoreFeatures::parse(rule_config.options.get("ignoreFeatures").unwrap_or(&empty));
-        let el_spec = spec.specs.iter().find(|s| s.name == spec_name);
+        let el_spec = spec_of(spec, el);
 
-        let element_ignored = ignore.element_ignored(&el_name, tag_name_case_sensitive);
+        let element_ignored = ignore.element_ignored(el_name, tag_name_case_sensitive);
         if !element_ignored
             && let Some(el_spec) = el_spec
             && flag.of_element(el_spec)
         {
             violations.push(violation(
                 rule_config,
-                message(&el_name, "element"),
+                message(el_name, "element"),
                 el.base.line,
                 el.base.col,
                 el.base.raw.clone(),
@@ -239,7 +240,7 @@ pub(crate) fn check_features(
             if html_attr.is_directive == Some(true) {
                 continue;
             }
-            if ignore.attr_ignored(el, html_attr, &el_name, tag_name_case_sensitive) {
+            if ignore.attr_ignored(el, html_attr, el_name, tag_name_case_sensitive) {
                 continue;
             }
             let Some(attr_spec) = find_attr_spec(&attr_specs, el, html_attr) else {
@@ -274,29 +275,11 @@ pub(crate) fn check_features(
     violations
 }
 
-/// TS `el.localName`, and the name that TS `getSpec()` looks the element up by: the local name with
-/// the prefix of its namespace (`svg:a` for an `<a>` of SVG). An element of SVG or `MathML` keeps the
-/// name the parser gave it.
-fn names_of(el: &ElementData, tag_name_case_sensitive: bool) -> (String, String) {
-    let el_name = if el.namespace != NamespaceURI::XHTML || tag_name_case_sensitive {
-        el.base.node_name.clone()
-    } else {
-        el.base.node_name.to_ascii_lowercase()
-    };
-    let spec_name = match el.namespace {
-        NamespaceURI::SVG => format!("svg:{el_name}"),
-        NamespaceURI::MathML => format!("mml:{el_name}"),
-        _ => el_name.clone(),
-    };
-    (el_name, spec_name)
-}
-
 /// The experimental keywords of the value of `attr` ([`experimental_parts`]) and where each is
 /// ([`locate_in_value`]). One place is one report, as the engine keeps one of two equal reports.
 fn experimental_value_places(attr: &MLASTHTMLAttr, spec: &Attribute) -> Vec<(String, u32, u32, String)> {
-    // TS `attr.value`: the character references of a value written in the markup are decoded
-    let decoded = crate::attr_check::decoded_written_value(attr);
-    let value = decoded.as_ref().map_or_else(|| attr_value(attr), |d| d.value.as_str());
+    let decoded = attr.markup_value();
+    let value = attr_value(attr);
     let mut places: Vec<(String, u32, u32, String)> = Vec::new();
     for part in experimental_parts(value, spec) {
         let (line, col, raw) = locate_in_value(attr, decoded.as_ref(), part.start, part.end);
@@ -365,7 +348,7 @@ fn experimental_parts<'v>(value: &'v str, spec: &Attribute) -> Vec<ExperimentalP
 /// part of the value is in the source.
 fn locate_in_value(
     attr: &MLASTHTMLAttr,
-    decoded: Option<&crate::decode::DecodedAttrValue>,
+    decoded: Option<&markuplint_core::attr_value::DecodedAttrValue>,
     start: usize,
     end: usize,
 ) -> (u32, u32, String) {

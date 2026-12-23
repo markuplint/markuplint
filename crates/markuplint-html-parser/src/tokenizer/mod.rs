@@ -1,8 +1,9 @@
 //! HTML tokenizer implementing WHATWG §13.2.5.
 
-pub mod char_ref;
 pub mod state;
 pub mod token;
+
+use markuplint_core::char_ref::find_longest_match;
 
 use crate::input::{Input, Position, Span};
 use crate::parse_error::ParseError;
@@ -2546,7 +2547,7 @@ impl<'a> Tokenizer<'a> {
         let amp_offset = self.input.position().offset - 1; // '&' was already consumed
         let remaining = self.input.slice(amp_offset, self.input.source().len());
 
-        if let Some((chars, match_len)) = char_ref::find_longest_match(remaining) {
+        if let Some((chars, match_len)) = find_longest_match(remaining) {
             let matched_text = &remaining[..match_len];
             let ends_with_semicolon = matched_text.ends_with(';');
 

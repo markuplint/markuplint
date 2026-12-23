@@ -447,7 +447,7 @@ fn v6_no_prohibited_naming_006() {
     assert_violations(
         &violations,
         &[(
-            Severity::Warning,
+            Severity::Error,
             1,
             7,
             "The \"aria-label\" ARIA property is prohibited on the \"abbr\" element",
@@ -457,15 +457,6 @@ fn v6_no_prohibited_naming_006() {
 
     let violations = run_rule(r#"<abbr aria-label="x">y</abbr>"#, serde_json::json!(false));
     assert_violations(&violations, &[]);
-}
-
-/// The MLAST of a `div` with these attributes, linted by `no-prohibited-naming`: `(name, value, what the TS engine worked out)`.
-fn lint_div(attrs: &[(&str, &str, serde_json::Value)]) -> Vec<crate::test_util::Brief> {
-    crate::test_util::lint_mlast_brief(
-        "no-prohibited-naming",
-        &crate::test_util::mlast_element("div", attrs, &serde_json::json!({})),
-        serde_json::json!({ "rules": { "no-prohibited-naming": true } }),
-    )
 }
 
 fn code() -> serde_json::Value {

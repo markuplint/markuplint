@@ -7,25 +7,29 @@ publish = false
 [dependencies]
 markuplint-core = { path = "../markuplint-core" }
 markuplint-dom = { path = "../markuplint-dom" }
-markuplint-html-parser = { path = "../markuplint-html-parser" }
 markuplint-selector = { path = "../markuplint-selector" }
 markuplint-types = { path = "../markuplint-types" }
 strsim = "0.11"
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-# Pinned exactly: a low-download-count, single-maintainer crate on the
-# natural-language date parsing path (rules/require_datetime.rs). A caret
-# range would let a future 0.1.x land without review whenever the
-# lockfile is regenerated.
-whichtime = "=0.1.0"
+# The time zones of the dates that `require_datetime` reads (`rules/require_datetime/chrono/date.rs`). The time zone
+# database is bundled, so that a zone named by `TZ` is known on a system without one, as it is in Node.js.
+jiff = { version = "1.1.1", default-features = false, features = [
+    "std",
+    "tz-system",
+    "tzdb-bundle-always",
+    "tzdb-concatenated",
+    "tzdb-zoneinfo",
+] }
 
 [dev-dependencies]
 # The tests compare each hand-written matcher with the regular expression it replaced; `equivalence` gives
-# the strings, and no rule compiles a regular expression of its own.
+# the strings. A rule uses no `regex` itself: the ones of chrono-node run on `JsRegex` of `markuplint-types`.
 regex = { workspace = true }
 # `equivalence`, the strings of the tests that compare a matcher with the regular expression it replaced.
 markuplint-types = { path = "../markuplint-types", features = ["test-support"] }
 markuplint-dom = { path = "../markuplint-dom", features = ["html-parser"] }
+markuplint-html-parser = { path = "../markuplint-html-parser" }
 
 [lints]
 workspace = true

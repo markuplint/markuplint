@@ -7,7 +7,7 @@
 use super::lookup;
 use super::types::{ARIARoleInSchema, ARIASpec, ElementARIA, MLMLSpec};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ARIAVersion {
     V1_1,
     V1_2,
@@ -25,6 +25,16 @@ impl ARIAVersion {
             "1.2" => Some(Self::V1_2),
             "1.3" => Some(Self::V1_3),
             _ => None,
+        }
+    }
+
+    /// The name that [`Self::parse`] reads.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::V1_1 => "1.1",
+            Self::V1_2 => "1.2",
+            Self::V1_3 => "1.3",
         }
     }
 }

@@ -15,9 +15,9 @@
 
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
+use markuplint_dom::helpers::get_attr_node_from_el;
 use markuplint_types::spec::types::MLMLSpec;
 
-use crate::aria_check::find_attr;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::{Severity, Violation};
 
@@ -46,7 +46,7 @@ impl Rule for NoAriaHiddenOnHiddenUntilFound {
         let tr = config.translator();
         for (node_id, el) in arena.elements() {
             // TS `el.getAttrNode('aria-hidden')`.
-            let Some(aria_hidden) = find_attr(el, "aria-hidden") else {
+            let Some(aria_hidden) = get_attr_node_from_el(el, "aria-hidden") else {
                 continue;
             };
             if crate::helpers::is_attr_unknown(el, aria_hidden)
@@ -55,7 +55,7 @@ impl Rule for NoAriaHiddenOnHiddenUntilFound {
                 continue;
             }
             // TS `el.getAttrNode('hidden')`: a `hidden` that the markup does not tell is not judged.
-            let Some(hidden) = find_attr(el, "hidden") else {
+            let Some(hidden) = get_attr_node_from_el(el, "hidden") else {
                 continue;
             };
             if crate::helpers::is_attr_unknown(el, hidden)

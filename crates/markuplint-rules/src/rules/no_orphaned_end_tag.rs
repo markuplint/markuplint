@@ -43,7 +43,7 @@ impl Rule for NoOrphanedEndTag {
                     line: text.base.line,
                     col: text.base.col,
                     raw: text.base.raw.clone(),
-                    reason: None,
+                    reason: config.reason.clone(),
                     fix: Some(Fix::remove(text.base.offset, text.base.offset + text.base.raw.len())),
                 });
             }
@@ -58,7 +58,7 @@ impl Rule for NoOrphanedEndTag {
                     line: end_tag.base.line,
                     col: end_tag.base.col,
                     raw: end_tag.base.raw.clone(),
-                    reason: None,
+                    reason: config.reason.clone(),
                     fix: Some(Fix::remove(
                         end_tag.base.offset,
                         end_tag.base.offset + end_tag.base.raw.len(),

@@ -424,7 +424,7 @@ fn convert_parser_node(
                 ElementType::Html
             };
 
-            let mlast_attrs = attributes
+            let mut mlast_attrs: Vec<_> = attributes
                 .iter()
                 .filter(|_| ghost_at.is_none())
                 .map(|attr| {
@@ -491,12 +491,17 @@ fn convert_parser_node(
                         is_dynamic_value: None,
                         is_expression_value: None,
                         is_absent: None,
-                        not_deciding: None,
+                        is_set_through_dom_api: false,
+                        keeps_last: false,
                         value_decoded: None,
                         is_spread: None,
                         spread_overrides_written: None,
                         is_inner_html: None,
                         literal_expression: None,
+                        is_component_name: None,
+                        decoded_value: None,
+                        value_decoding: markuplint_core::attr_value::AttrValueDecoding::default(),
+                        is_unescaped_value: None,
                         is_directive: None,
                         potential_name: None,
                         potential_value: None,
@@ -508,6 +513,11 @@ fn convert_parser_node(
                     }))
                 })
                 .collect();
+            for attr in &mut mlast_attrs {
+                if let markuplint_core::mlast::MLASTAttr::HTMLAttr(attr) = attr {
+                    attr.decode_value(markuplint_core::attr_value::AttrValueDecoding::Html);
+                }
+            }
 
             let pushed_id = dom.push(DomNode::Element(ElementData {
                 pretender_context: None,
@@ -522,6 +532,8 @@ fn convert_parser_node(
                 rendered_raw_text: None,
                 slot_target: None,
                 is_pass_through_component: false,
+                is_native_tag: None,
+                written_name: None,
                 pair_node_id: None,
                 tag_open_char: "<".to_owned(),
                 tag_close_char: if *self_closing

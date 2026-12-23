@@ -4,9 +4,10 @@
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers;
 use markuplint_types::spec::aria::{self, ARIAVersion};
-use markuplint_types::spec::lookup;
 use markuplint_types::spec::types::MLMLSpec;
 
+use crate::aria::conditions::condition_state;
+use crate::matching::{AskedOf, MatchState, spec_match_state};
 use crate::slot_assignment::{composed_ancestors_inclusive, composed_parent_element, is_not_rendered};
 
 pub fn is_exposed(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId, version: ARIAVersion) -> bool {
@@ -21,27 +22,19 @@ pub fn is_exposed(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId, version: A
         return true;
     };
 
-    let tag_name = &el.base.node_name;
-
     // Unknown, deprecated, or obsolete elements → exposed (conservative)
-    let Some(el_spec) =
-        lookup::get_spec_by_tag_name(spec, tag_name, Some(crate::aria_check::namespace_uri(&el.namespace)))
-    else {
+    let Some(el_spec) = crate::aria_check::spec_of(spec, el) else {
         return true;
     };
     if el_spec.deprecated == Some(true) || el_spec.obsolete.is_some() {
         return true;
     }
 
-    if !is_exposed_element(spec, arena, node_id, tag_name) {
-        return false;
-    }
-
-    if is_including(spec, arena, node_id, version) {
-        return true;
-    }
-
-    true
+    // TS asks `isIncluding()` of an element that is exposed so far, which changes nothing: the element that no criterion of
+    // it includes is exposed as well.
+    *arena.memoize("is-exposed-element", node_id, || {
+        is_exposed_element(spec, arena, node_id)
+    })
 }
 
 /// WAI-ARIA exclusion rules (§6.4.1).
@@ -98,62 +91,24 @@ fn is_excluding(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId, version: ARI
     false
 }
 
-/// WAI-ARIA inclusion rules (§6.4.2).
-fn is_including(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId, version: ARIAVersion) -> bool {
-    if super::value::is_aria_true(helpers::get_attr_value(arena, node_id, "aria-hidden")) {
-        return false;
-    }
-
-    if let Some(role_attr) = helpers::get_attr_value(arena, node_id, "role") {
-        let first_role = role_attr.split_ascii_whitespace().next().unwrap_or("");
-        if !first_role.is_empty()
-            && let Some(role_spec) = aria::get_role_spec(spec, first_role, version)
-            && !role_spec.is_abstract.unwrap_or(false)
-        {
-            return true;
-        }
-    }
-
-    let aria_spec = aria::get_aria_spec(spec, version);
-    if let Some(el) = arena.get(node_id).and_then(|n| n.as_element()) {
-        for attr in &el.attributes {
-            if let markuplint_core::mlast::MLASTAttr::HTMLAttr(html_attr) = attr {
-                let attr_name = &html_attr.node_name;
-                if aria_spec
-                    .props
-                    .iter()
-                    .any(|p| p.is_global == Some(true) && p.name == *attr_name)
-                {
-                    return true;
-                }
-            }
-        }
-    }
-
-    false
-}
-
-fn is_exposed_element(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId, tag_name: &str) -> bool {
-    if let Some(svg_tags) = spec.def.content_models.get("#SVGRenderable")
-        && svg_tags.iter().any(|t| t.eq_ignore_ascii_case(tag_name))
-    {
+/// TS `isExposedElement`: what HTML and SVG say of the element.
+fn is_exposed_element(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId) -> bool {
+    let state_in = |category: &str| {
+        let entries = spec.def.content_models.get(category).into_iter().flatten();
+        let origin = format!("spec content model {category}");
+        entries
+            .map(|entry| spec_match_state(&origin, entry, arena, (node_id, AskedOf::Element), spec))
+            .collect::<Vec<_>>()
+    };
+    if state_in("#SVGRenderable").contains(&MatchState::Matched) {
         return true;
     }
-
-    if let Some(metadata_tags) = spec.def.content_models.get("#metadata")
-        && metadata_tags.iter().any(|t| t.eq_ignore_ascii_case(tag_name))
-    {
-        return false;
-    }
-
-    if tag_name.eq_ignore_ascii_case("input")
-        && let Some(type_val) = helpers::get_attr_value(arena, node_id, "type")
-        && type_val.eq_ignore_ascii_case("hidden")
-    {
-        return false;
-    }
-
-    true
+    // What the markup does not decide (`type={t}`) is not taken as exposed: the rules that read it report an element that is
+    // exposed
+    state_in("#metadata")
+        .iter()
+        .all(|&state| state == MatchState::Unmatched)
+        && condition_state(spec, arena, node_id, "input[type=hidden i]") == MatchState::Unmatched
 }
 
 fn is_presentational(role: &str) -> bool {
@@ -267,12 +222,17 @@ pub(crate) mod tests {
                         is_dynamic_value: None,
                         is_expression_value: None,
                         is_absent: None,
-                        not_deciding: None,
+                        is_set_through_dom_api: false,
+                        keeps_last: false,
                         value_decoded: None,
                         is_spread: None,
                         spread_overrides_written: None,
                         is_inner_html: None,
                         literal_expression: None,
+                        is_component_name: None,
+                        decoded_value: None,
+                        value_decoding: markuplint_core::attr_value::AttrValueDecoding::default(),
+                        is_unescaped_value: None,
                         is_directive: None,
                         potential_name: None,
                         potential_value: None,
@@ -320,6 +280,8 @@ pub(crate) mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),
@@ -352,6 +314,8 @@ pub(crate) mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),

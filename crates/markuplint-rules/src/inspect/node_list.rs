@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 
-use markuplint_core::mlast::{ElementType, MLASTAttr, NamespaceURI};
+use markuplint_core::mlast::MLASTAttr;
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers;
 use markuplint_dom::node::{DomNode, ElementData};
+use markuplint_dom::tree::{element_local_name, without_prefix};
 use markuplint_types::spec::types::MLMLSpec;
 use serde::Serialize;
 
@@ -28,7 +29,8 @@ const PREPROCESSOR_BLOCK_NODE: u32 = 101;
 #[serde(rename_all = "camelCase")]
 pub struct InspectedNode {
     pub node_type: u32,
-    /// TS `MLElement#localName`; empty for a node that is not an element.
+    /// TS `MLElement#localName`, which has no prefix in any language; empty for a node that is not an element. The scope
+    /// of a suppression names an element by it, and a file of suppressions is written with either engine.
     pub local_name: String,
     /// TS `MLElement#id`.
     pub id: String,
@@ -51,13 +53,13 @@ pub struct InspectedAttr {
     pub value: String,
 }
 
-/// The `nodeList` of the document the rules run on, or `None` when the document did not parse.
+/// The `nodeList` of the document the rules run on, or `None` when the document could not be built.
 #[must_use]
 pub fn node_list(arena: &DomArena, spec: &MLMLSpec, config: &LintConfig) -> Option<Vec<InspectedNode>> {
     if !parsed(arena) {
         return None;
     }
-    let arena = &*pretended_document(arena, spec, config);
+    let arena = &*pretended_document(arena, spec, config).ok()?;
     let order = document_order(arena);
     let index: HashMap<NodeId, usize> = order.iter().enumerate().map(|(i, &id)| (id, i)).collect();
 
@@ -77,13 +79,13 @@ fn inspect(arena: &DomArena, index: &HashMap<NodeId, usize>, id: NodeId, node: &
         id: String::new(),
         class_list: Vec::new(),
         attributes: Vec::new(),
-        parent_element: parent_element(arena, id).and_then(|parent| index.get(&parent).copied()),
+        parent_element: arena.parent_element(id).and_then(|parent| index.get(&parent).copied()),
         children: Vec::new(),
         start_line,
         start_col,
     };
     if let DomNode::Element(el) = node {
-        inspected.local_name = local_name(arena, el);
+        without_prefix(element_local_name(el)).clone_into(&mut inspected.local_name);
         helpers::get_attr_value_from_el(el, "id")
             .unwrap_or_default()
             .clone_into(&mut inspected.id);
@@ -107,35 +109,6 @@ fn node_type(node: &DomNode) -> u32 {
         DomNode::PSBlock(_) => PREPROCESSOR_BLOCK_NODE,
         DomNode::Text(_) | DomNode::Document(_) | DomNode::EndTag(_) => TEXT_NODE,
     }
-}
-
-/// TS `MLNode#parentElement`.
-fn parent_element(arena: &DomArena, id: NodeId) -> Option<NodeId> {
-    let mut current = arena.get(id)?.parent_id();
-    while let Some(parent) = current {
-        match arena.get(parent)? {
-            DomNode::Element(_) => return Some(parent),
-            DomNode::Document(_) => return None,
-            other => current = other.parent_id(),
-        }
-    }
-    None
-}
-
-/// TS `MLElement#localName`. The element carries the identity of the pretender when it pretends
-/// (the pretending pass writes it in place), which is the element TS delegates to.
-fn local_name(arena: &DomArena, el: &ElementData) -> String {
-    // TS `resolveNamespace(nodeName).localName`: what follows the prefix (`svg:rect`).
-    let mut parts = el.base.node_name.split(':');
-    let first = parts.next().unwrap_or_default();
-    let written = parts.next().unwrap_or(first);
-    if el.namespace != NamespaceURI::XHTML || el.element_type != ElementType::Html {
-        return written.to_owned();
-    }
-    if arena.settings().tag_name_case_sensitive {
-        return written.to_owned();
-    }
-    written.to_ascii_lowercase()
 }
 
 /// The tokens of TS `MLElement#classList`: the values of every `class` attribute, split at white

@@ -23,13 +23,11 @@ use markuplint_core::mlast::{MLASTAttr, MLASTHTMLAttr, SlotElement};
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers::{attr_value, get_attr_node_from_el, is_absent, is_named_by};
 use markuplint_dom::node::DomNode;
-use markuplint_dom::pretender::PretenderContext;
-use markuplint_dom::tree::element_local_name;
+use markuplint_dom::tree::{element_local_name, is_flattened_element, queried_descendants};
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::declared_elements::{pretender_declared_elements, with_pretender_declared_elements};
-use crate::decode::decode_entities;
-use crate::helpers::{is_html_template_element, is_unresolved_component};
+use crate::helpers::{is_html_template_element, may_have_unknown_attribute};
 use crate::slot_assignment::shadow_root_template;
 
 pub use markuplint_dom::tree::{
@@ -91,7 +89,8 @@ impl<'a> Trees<'a> {
                     root
                 };
                 self.roots.insert(child, own_root);
-                if !matches!(own_root, TreeRoot::NoTree(_)) {
+                // What the child nodes do not have, no query finds
+                if !matches!(own_root, TreeRoot::NoTree(_)) && !is_flattened_element(el) {
                     self.elements.entry(own_root).or_default().push(child);
                     self.add_id(child, own_root);
                     // What a pretender declares is rendered by the component in its tree, in the order it renders
@@ -134,7 +133,11 @@ impl<'a> Trees<'a> {
             .and_then(dom_value)
             && !id.is_empty()
         {
-            self.ids.entry(root).or_default().entry(id).or_insert(element);
+            self.ids
+                .entry(root)
+                .or_default()
+                .entry(id.to_owned())
+                .or_insert(element);
         }
     }
 
@@ -168,20 +171,14 @@ impl<'a> Trees<'a> {
     }
 
     /// TS `getElementByIdInTree` (`packages/@markuplint/rules/src/helpers.ts`): the element that a
-    /// reference written in an attribute of `el` resolves to, in the tree of `el`. The reference is
-    /// compared with its character references resolved, unless it is written as code
-    /// (`is_expression`). `None` when `el` is in no tree.
+    /// reference written in an attribute of `el` resolves to, in the tree of `el`. `None` when `el` is in no tree.
     #[must_use]
-    pub fn element_by_id_in_tree(&self, el: NodeId, reference: &str, is_expression: bool) -> Option<NodeId> {
+    pub fn element_by_id_in_tree(&self, el: NodeId, reference: &str) -> Option<NodeId> {
         let root = self.root_of(el);
         if let TreeRoot::NoTree(_) = root {
             return None;
         }
-        if is_expression {
-            self.element_by_id(root, reference)
-        } else {
-            self.element_by_id(root, &decode_or_keep(reference))
-        }
+        self.element_by_id(root, reference)
     }
 
     /// TS `querySelectorAllInTree`: the elements of the tree of `el`; none when `el` is in no tree.
@@ -220,38 +217,9 @@ impl<'a> Trees<'a> {
     /// its own), and a `template` element that is in no tree is not one of them.
     #[must_use]
     pub fn descendant_elements_in_tree(&self, ancestor: NodeId) -> Vec<NodeId> {
-        let mut out = Vec::new();
-        let Some(el) = self.arena.get(ancestor) else {
-            return out;
-        };
-        if el
-            .as_element()
-            .is_some_and(|el| is_html_template_element(el, self.spec))
-        {
-            return out;
-        }
-        self.collect_descendants(el.children(), &mut out);
+        let mut out = queried_descendants(self.arena, Some(self.spec), ancestor);
+        out.retain(|&id| !self.is_in_no_tree(id));
         out
-    }
-
-    fn collect_descendants(&self, children: &[NodeId], out: &mut Vec<NodeId>) {
-        for &child in children {
-            let Some(node) = self.arena.get(child) else {
-                continue;
-            };
-            match node {
-                DomNode::Element(el) => {
-                    if !self.is_in_no_tree(child) {
-                        out.push(child);
-                    }
-                    if !is_html_template_element(el, self.spec) {
-                        self.collect_descendants(node.children(), out);
-                    }
-                }
-                DomNode::PSBlock(_) => self.collect_descendants(node.children(), out),
-                _ => {}
-            }
-        }
     }
 }
 
@@ -297,19 +265,19 @@ pub fn element_by_id_of(arena: &DomArena, spec: &MLMLSpec, root: TreeRoot, id: &
 const WHOLE_ARENA: NodeId = 0;
 
 /// The elements of the arena for each id, as the DOM has it, in the order of
-/// [`DomArena::elements`] with the elements that a pretender declares put in where the component renders them
+/// [`DomArena::queried_elements`] with the elements that a pretender declares put in where the component renders them
 /// ([`with_pretender_declared_elements`]), whatever tree they are in. Computed once per arena.
 fn ids_of(arena: &DomArena, spec: &MLMLSpec) -> std::sync::Arc<HashMap<String, Vec<NodeId>>> {
     arena.memoize("element-ids", WHOLE_ARENA, || {
         let mut ids: HashMap<String, Vec<NodeId>> = HashMap::new();
-        for node_id in with_pretender_declared_elements(arena, spec, arena.elements().map(|(id, _)| id)) {
+        for node_id in with_pretender_declared_elements(arena, spec, arena.queried_elements().map(|(id, _)| id)) {
             if let Some(id) = arena
                 .get(node_id)
                 .and_then(DomNode::as_element)
                 .and_then(|el| get_attr_node_from_el(el, "id"))
                 .and_then(dom_value)
             {
-                ids.entry(id).or_default().push(node_id);
+                ids.entry(id.to_owned()).or_default().push(node_id);
             }
         }
         ids
@@ -376,11 +344,9 @@ fn roots_of_unknown_id(arena: &DomArena, spec: &MLMLSpec) -> std::sync::Arc<std:
 ///
 /// - a block of a template language or an expression that has no behavior;
 /// - an element whose `id` is a value that code gives, or a later `id` of the same element that is;
-/// - a spread after the last `id` attribute, or one without an `id` attribute; a spread that overrides the
-///   attributes wherever they are written (`x-bind="obj"` of Alpine.js) wherever it is;
+/// - an element whose `id` code may set or override, or that renders what the markup does not show
+///   ([`may_have_unknown_attribute`]);
 /// - an attribute that replaces the children with markup that the template does not show (`v-html`);
-/// - a component that no pretender resolved, unless the language says that it renders what it is given (Vue's
-///   built-in components) and no pretender stands for it;
 /// - a pretender whose content is not known, which has no declarative shadow root in its place;
 /// - the `slot` of a framework;
 /// - an element that a pretender declares that is one of the above (an `id` that is `{ dynamic: true }`, an
@@ -399,24 +365,13 @@ fn may_bring_unknown_id(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> b
         return false;
     }
 
-    // The attributes follow a pretender, so the spread is the one of the element that the id would be on. An
-    // element can write `id` twice (`id="a" :id="x"`): the later one wins in the languages that have a spread
-    // attribute, so a dynamic one among them is not known, and a spread is overridden only by the last one
-    let mut last_id_index = None;
-    for (index, attr) in el.attributes.iter().enumerate() {
-        if let MLASTAttr::HTMLAttr(html_attr) = attr
-            && !is_absent(html_attr)
-            && is_named_by(el, html_attr, "id")
-        {
-            if html_attr.is_dynamic_value == Some(true) {
-                return true;
-            }
-            last_id_index = Some(index);
-        }
-    }
-    if el.attributes.iter().enumerate().any(|(index, attr)| {
-        attr.is_spread() && (last_id_index.is_none_or(|last| index > last) || attr.spread_overrides_written())
-    }) {
+    // An element can write `id` twice (`id="a" :id="x"`): the later one wins in the languages that have a spread
+    // attribute, so a dynamic one among them is not known
+    let has_dynamic_id = el.attributes.iter().any(|attr| {
+        matches!(attr, MLASTAttr::HTMLAttr(attr)
+            if attr.is_dynamic_value == Some(true) && !is_absent(attr) && is_named_by(el, attr, "id"))
+    });
+    if has_dynamic_id || may_have_unknown_attribute(el, "id", &arena.settings()) {
         return true;
     }
 
@@ -426,17 +381,8 @@ fn may_bring_unknown_id(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> b
         return true;
     }
 
-    let pretended = match &el.pretender_context {
-        Some(PretenderContext::Pretender(pretended)) => Some(pretended),
-        _ => None,
-    };
-
-    // The name of an element that a pretender stands for is the pretender's, so only the name written is asked
-    if is_unresolved_component(el) && (pretended.is_some() || !el.is_pass_through_component) {
-        return true;
-    }
-
-    if pretended
+    if el
+        .pretended()
         .and_then(|pretended| pretended.slot_content.as_ref())
         .is_some_and(|content| content.mutable)
         && shadow_root_template(arena, spec, node_id).is_none()
@@ -455,39 +401,14 @@ pub fn attribute_may_be_set_by_code(el: &markuplint_dom::node::ElementData, name
     crate::helpers::attribute_may_be_set_by_code(el, name)
 }
 
-/// TS `MLAttr#isExpressionValue`: the value is written as code, a string with no character reference
-/// in it. A value that the framework has rendered ([`MLASTHTMLAttr::value_decoded`]) is the string that the DOM has
-/// as well, whose character references are decoded already, so it is not decoded again either.
+/// TS `getDOMValue` (`tree-scope.ts` of `ml-core`): the string that the DOM has for an attribute. `None` when the value
+/// is not known until it is rendered (a dynamic value), or the attribute is a directive.
 #[must_use]
-pub fn is_expression(attr: &MLASTHTMLAttr) -> bool {
-    attr.is_expression_value == Some(true) || attr.value_decoded == Some(true)
-}
-
-/// TS `getDOMValue` (`tree-scope.ts` of `ml-core`): the string that the DOM has for an attribute,
-/// with the character references in the markup resolved (`a&#x62;` is `ab`). A value written as code
-/// is a string already, with no character reference in it. `None` when the value is not known
-/// until it is rendered (a dynamic value), or the attribute is a directive.
-#[must_use]
-pub fn dom_value(attr: &MLASTHTMLAttr) -> Option<String> {
-    dom_value_of(attr, attr_value(attr))
-}
-
-/// [`dom_value`] of a part of the value as it is written (one token of a list).
-#[must_use]
-pub fn dom_value_of(attr: &MLASTHTMLAttr, written: &str) -> Option<String> {
+pub fn dom_value(attr: &MLASTHTMLAttr) -> Option<&str> {
     if attr.is_dynamic_value == Some(true) || attr.is_directive == Some(true) {
         return None;
     }
-    if is_expression(attr) {
-        return Some(written.to_owned());
-    }
-    Some(decode_or_keep(written))
-}
-
-/// TS `decodeEntities`, which keeps an unpaired surrogate that a Rust `String` cannot hold: such
-/// a value is kept as written.
-pub fn decode_or_keep(written: &str) -> String {
-    decode_entities(written).unwrap_or_else(|| written.to_owned())
+    Some(attr_value(attr))
 }
 
 #[cfg(test)]

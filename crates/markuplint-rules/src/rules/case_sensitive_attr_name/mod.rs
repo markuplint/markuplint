@@ -14,6 +14,7 @@ use markuplint_types::spec::types::MLMLSpec;
 
 use crate::attr_name_key::{attr_specs_of, find_attr_spec};
 use crate::fix::Fix;
+use crate::helpers::attr_may_be_consumed;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::{Severity, Violation};
 
@@ -46,12 +47,10 @@ impl Rule for CaseSensitiveAttrName {
             if rule_config.disabled {
                 continue;
             }
-            // TS `el.elementType !== 'html'`, as written (a pretender does not change it).
-            if *el.identity(true).element_type != ElementType::Html {
+            if el.element_type != ElementType::Html {
                 continue;
             }
             let case = rule_config.value.as_str().unwrap_or("lower");
-            // TS uses "should" for warning, "must" for error
             let verb = if rule_config.severity == Severity::Error {
                 "must"
             } else {
@@ -63,6 +62,10 @@ impl Rule for CaseSensitiveAttrName {
                 let MLASTAttr::HTMLAttr(html_attr) = attr else {
                     continue;
                 };
+                // A prop that the component may take for itself is not an attribute that the markup tells
+                if attr_may_be_consumed(el, html_attr) {
+                    continue;
+                }
 
                 // TS `attr.nameNode?.raw !== attr.name`: a name the parser resolved to another
                 // (JSX's `tabIndex` is `tabindex`) is not the name written, so there is no case to
@@ -76,7 +79,22 @@ impl Rule for CaseSensitiveAttrName {
                     .as_deref()
                     .and_then(|specs| find_attr_spec(specs, el, html_attr));
                 let name_start = html_attr.name.offset;
-                let replace = |text: String| Fix::replace_range(name_start, name_start + raw_name.len(), text);
+                let mut report = |what: &str, expected: &str, fixed_name: String| {
+                    violations.push(Violation {
+                        spec_conformance: None,
+                        rule_id: self.id().to_string(),
+                        name: None,
+                        severity: rule_config.severity,
+                        message: tr.finish(&tr.t(&format!("{{0}} {verb} be {{1}}"), &[Kw::S(what), Kw::S(expected)])),
+                        line: html_attr.name.line,
+                        col: html_attr.name.col,
+                        raw: raw_name.to_owned(),
+                        reason: rule_config.reason.clone(),
+                        fix: Fix::of_attr(html_attr, || {
+                            Fix::replace_range(name_start, name_start + raw_name.len(), fixed_name)
+                        }),
+                    });
+                };
 
                 // The names of SVG and MathML are case-sensitive in the DOM: the spelling of the
                 // spec is the one, whatever the option says
@@ -88,24 +106,11 @@ impl Rule for CaseSensitiveAttrName {
                         .and_then(|s| s.name.as_deref())
                         && spec_name != name
                     {
-                        violations.push(Violation {
-                            spec_conformance: None,
-                            rule_id: self.id().to_string(),
-                            name: None,
-                            severity: rule_config.severity,
-                            message: tr.finish(&tr.t(
-                                &format!("{{0}} {verb} be {{1}}"),
-                                &[
-                                    Kw::S(&tr.t("the \"{0*}\" {1}", &[Kw::S(name), Kw::S("attribute")])),
-                                    Kw::S(&format!("\"{spec_name}\"")),
-                                ],
-                            )),
-                            line: html_attr.name.line,
-                            col: html_attr.name.col,
-                            raw: raw_name.to_owned(),
-                            reason: rule_config.reason.clone(),
-                            fix: Some(replace(spec_name.to_owned())),
-                        });
+                        report(
+                            &tr.t("the \"{0*}\" {1}", &[Kw::S(name), Kw::S("attribute")]),
+                            &format!("\"{spec_name}\""),
+                            spec_name.to_owned(),
+                        );
                     }
                     continue;
                 }
@@ -130,24 +135,11 @@ impl Rule for CaseSensitiveAttrName {
                 } else {
                     name.to_lowercase()
                 };
-                violations.push(Violation {
-                    spec_conformance: None,
-                    rule_id: self.id().to_string(),
-                    name: None,
-                    severity: rule_config.severity,
-                    message: tr.finish(&tr.t(
-                        &format!("{{0}} {verb} be {{1}}"),
-                        &[
-                            Kw::S(&tr.t("{0} of {1}", &[Kw::S("attribute names"), Kw::S("HTML elements")])),
-                            Kw::S(case_str),
-                        ],
-                    )),
-                    line: html_attr.name.line,
-                    col: html_attr.name.col,
-                    raw: raw_name.to_owned(),
-                    reason: rule_config.reason.clone(),
-                    fix: Some(replace(fixed_name)),
-                });
+                report(
+                    &tr.t("{0} of {1}", &[Kw::S("attribute names"), Kw::S("HTML elements")]),
+                    case_str,
+                    fixed_name,
+                );
             }
         }
 

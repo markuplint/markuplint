@@ -6,8 +6,7 @@
 //! - [`walk_elements`]: the preamble every `index.ts` shares (`document.walkOn('Element')`,
 //!   `getSpec`, the `#ARIAAttrs` gate), including the two rules that deviate from it
 //!   ([`ElementGate`]).
-//! - [`resolve_aria_version`]: `el.rule.options?.version ?? document.ruleCommonSettings?.ariaVersion
-//!   ?? ARIA_RECOMMENDED_VERSION`.
+//! - [`resolve_aria_version`]: `document.ruleCommonSettings?.ariaVersion ?? ARIA_RECOMMENDED_VERSION`.
 //! - [`get_element_aria`]: `getARIA()` (`ml-spec/src/algorithm/aria/get-aria.ts`) with
 //!   `resolveVersion()` and `optimizePermittedRoles()`, typed ([`ResolvedElementARIA`]).
 //! - [`role_tokens`]: `attr.tokenList.allTokens()` for the `role` attribute, so a role problem is
@@ -21,6 +20,7 @@ use std::cell::OnceCell;
 
 use markuplint_core::mlast::{ElementType, MLASTAttr, MLASTHTMLAttr, NamespaceURI};
 use markuplint_dom::arena::{DomArena, NodeId};
+use markuplint_dom::helpers::get_attr_node_from_el;
 use markuplint_dom::node::ElementData;
 use markuplint_types::spec::aria::{self, ARIAVersion};
 use markuplint_types::spec::lookup::get_spec_by_tag_name;
@@ -31,28 +31,35 @@ use markuplint_types::spec::types::{
 use serde_json::Value;
 
 use crate::aria::computed_role::get_computed_role;
+use crate::aria::conditions::condition_state_of;
 use crate::aria_resolver_impl::SpecAriaResolver;
+use crate::matching::{AskedOf, MatchState};
 use crate::rule::{RuleCommonSettings, RuleConfigSet};
-use crate::violation::{Severity, Violation};
+use crate::violation::{Reason, Severity, Violation};
 
 // ============================================================
 // Version
 // ============================================================
 
-/// The ARIA version a rule checks against.
-///
-/// TS: `el.rule.options?.version ?? document.ruleCommonSettings?.ariaVersion ??
-/// ARIA_RECOMMENDED_VERSION`. The rules' `schema.json` has no `options`, yet the TS rules still
-/// read `options.version`, and their specs pass it (`rule: { options: { version: '1.2' } }`), so
-/// it stays the first source. A value that is not one of `1.1` / `1.2` / `1.3` is skipped rather
-/// than trusted, so a typo falls through to the next source instead of selecting no version.
-pub(crate) fn resolve_aria_version(options: &Value, common_settings: &RuleCommonSettings) -> ARIAVersion {
+/// The ARIA version a rule checks against: TS `document.ruleCommonSettings?.ariaVersion ?? ARIA_RECOMMENDED_VERSION`.
+/// A value that is not one of `1.1` / `1.2` / `1.3` is skipped rather than trusted, so a typo does not select no
+/// version.
+pub(crate) fn resolve_aria_version(common_settings: &RuleCommonSettings) -> ARIAVersion {
+    common_settings
+        .aria_version
+        .as_deref()
+        .and_then(ARIAVersion::parse)
+        .unwrap_or(ARIAVersion::RECOMMENDED)
+}
+
+/// [`resolve_aria_version`] of a rule that has the option `ariaVersion` (`require-accessible-name`,
+/// `no-refer-to-non-existent-id`), which comes first.
+pub(crate) fn resolve_aria_version_option(options: &Value, common_settings: &RuleCommonSettings) -> ARIAVersion {
     options
-        .get("version")
+        .get("ariaVersion")
         .and_then(Value::as_str)
         .and_then(ARIAVersion::parse)
-        .or_else(|| common_settings.aria_version.as_deref().and_then(ARIAVersion::parse))
-        .unwrap_or(ARIAVersion::RECOMMENDED)
+        .unwrap_or_else(|| resolve_aria_version(common_settings))
 }
 
 // ============================================================
@@ -117,7 +124,7 @@ pub(crate) struct ElementContext<'a> {
     pub(crate) version: ARIAVersion,
     pub(crate) rule_id: &'a str,
     pub(crate) severity: Severity,
-    pub(crate) reason: Option<&'a str>,
+    pub(crate) reason: Option<&'a Reason>,
     /// TS `t()` for the locale of the run.
     pub(crate) tr: markuplint_core::i18n::Translator<'static>,
     /// Resolved on first use: a rule asks for it once per attribute, and it matches selectors.
@@ -125,15 +132,21 @@ pub(crate) struct ElementContext<'a> {
 }
 
 impl ElementContext<'_> {
-    /// [`get_element_aria`] for this element at the version the rule is configured for.
+    /// TS `getARIA()` of `attr.ownerElement` at the version the rule is configured for: what the element says of the
+    /// ARIA attributes that it has ([`AskedOf::AttrOwner`]).
     pub(crate) fn aria(&self) -> Option<&ResolvedElementARIA> {
+        let owner = (self.node_id, AskedOf::AttrOwner);
         self.aria
-            .get_or_init(|| get_element_aria(self.spec, self.arena, self.node_id, self.el_name, self.version))
+            .get_or_init(|| {
+                get_element_aria_matching(self.spec, self.arena, self.node_id, self.version, &mut |selector| {
+                    condition_state_of(self.spec, self.arena, owner, selector) == MatchState::Matched
+                })
+            })
             .as_ref()
     }
 
     /// TS `el.localName`, the element name the messages quote.
-    pub(crate) fn local_name(&self) -> String {
+    pub(crate) fn local_name(&self) -> &str {
         element_local_name(self.el)
     }
 
@@ -174,7 +187,7 @@ impl ElementContext<'_> {
             line,
             col,
             raw,
-            reason: self.reason.map(str::to_string),
+            reason: self.reason.cloned(),
             fix: None,
         }
     }
@@ -199,11 +212,11 @@ pub(crate) fn walk_elements<O>(
 
     for (node_id, el) in arena.elements() {
         let rule_config = config.get(node_id);
-        if rule_config.disabled || rule_config.value == Value::Bool(false) {
+        if rule_config.disabled {
             continue;
         }
 
-        let el_spec = get_spec_by_tag_name(spec, &el.base.node_name, Some(namespace_uri(&el.namespace)));
+        let el_spec = spec_of(spec, el);
         if !gate.admits(el_spec, el) {
             continue;
         }
@@ -215,10 +228,10 @@ pub(crate) fn walk_elements<O>(
             node_id,
             el,
             el_name: &el.base.node_name,
-            version: resolve_aria_version(&rule_config.options, config.common_settings()),
+            version: resolve_aria_version(config.common_settings()),
             rule_id,
             severity: rule_config.severity,
-            reason: rule_config.reason.as_deref(),
+            reason: rule_config.reason.as_ref(),
             tr: config.translator(),
             aria: OnceCell::new(),
         };
@@ -226,6 +239,12 @@ pub(crate) fn walk_elements<O>(
     }
 
     violations
+}
+
+/// The specification of what the element is in the DOM: the one of its local name in its namespace, compared as it is
+/// (TS `getSpecByTagName(specs, el.localName, el.namespaceURI)`). It follows the pretender.
+pub(crate) fn spec_of<'s>(spec: &'s MLMLSpec, el: &ElementData) -> Option<&'s ElementSpec> {
+    get_spec_by_tag_name(spec, element_local_name(el), namespace_uri(&el.namespace))
 }
 
 pub(crate) fn namespace_uri(namespace: &NamespaceURI) -> &'static str {
@@ -276,7 +295,7 @@ pub(crate) fn is_aria_prop_attr(el: &ElementData, attr: &MLASTHTMLAttr) -> bool 
 
 /// TS `el.getAttrNode('role')`.
 pub(crate) fn role_attr(el: &ElementData) -> Option<&MLASTHTMLAttr> {
-    find_attr(el, "role")
+    get_attr_node_from_el(el, "role")
 }
 
 /// TS `getAriaAttrs` (`packages/@markuplint/rules/src/helpers.ts`): the `aria-*` attributes that the element has.
@@ -313,68 +332,16 @@ pub(crate) struct RoleToken {
     pub(crate) col: u32,
 }
 
-/// TS `MLAttr#value` as the DOM has it, with where each character of it is written: a value that the
-/// framework renders (`potentialValue`, which the TS side of the MLAST path also sends for a string
-/// whose character references the language decodes) is that value; code is not decoded; a value
-/// written in the markup is decoded as the tokenizer of HTML decodes an attribute value
-/// (`MLAttr#locateInValue`, `decodeAttrValue` of `@markuplint/shared`).
-///
-/// A rendered value that is not the written one has no character of it in the source, so each of its
-/// characters is placed where the value starts unless the two are as long as each other.
-pub(crate) fn decoded_attr_value(attr: &MLASTHTMLAttr) -> crate::decode::DecodedAttrValue {
-    let raw = &attr.value.raw;
-    if let Some(rendered) = attr.potential_value.as_deref() {
-        if rendered == raw || rendered.len() == raw.len() {
-            return crate::decode::DecodedAttrValue::as_written(rendered);
-        }
-        let mut decoded = crate::decode::DecodedAttrValue::as_written(rendered);
-        decoded.offsets.iter_mut().for_each(|offset| *offset = 0);
-        return decoded;
-    }
-    if attr.is_expression_value == Some(true) || attr.value_decoded == Some(true) {
-        return crate::decode::DecodedAttrValue::as_written(raw);
-    }
-    crate::decode::decode_attr_value(raw)
-}
-
-/// [`decoded_attr_value`] without where each character is written.
-pub(crate) fn decoded_value(attr: &MLASTHTMLAttr) -> String {
-    decoded_attr_value(attr).value
-}
-
-/// The line and column of the byte `offset` of the written value of `attr`.
-///
-/// The HTML parser counts "\r\n", "\r" and "\n" each as one line break.
-fn locate_in_value(attr: &MLASTHTMLAttr, offset: usize) -> (u32, u32) {
-    let raw = &attr.value.raw;
-    let mut line = attr.value.line;
-    let mut col = attr.value.col;
-    let mut chars = raw[..offset.min(raw.len())].chars().peekable();
-    while let Some(ch) = chars.next() {
-        match ch {
-            '\r' => {
-                if chars.peek() == Some(&'\n') {
-                    chars.next();
-                }
-                line += 1;
-                col = 1;
-            }
-            '\n' => {
-                line += 1;
-                col = 1;
-            }
-            _ => col += markuplint_core::utf16::units(ch),
-        }
-    }
-    (line, col)
-}
-
 /// The tokens of a token list attribute (`role`, an ID reference list) with their positions.
 ///
-/// Port of `attr.tokenList.allTokens()` (`ml-core/src/ml-dom/node/dom-token-list.ts`): the value the
-/// DOM has ([`decoded_attr_value`]) is split on ASCII white space, as the DOM splits a token list,
-/// and each token is located where it is written (`MLAttr#locateInValue`). An attribute with a
-/// dynamic value has no token list at all, hence no tokens.
+/// Port of `attr.tokenList.allTokens()` (`ml-core/src/ml-dom/node/dom-token-list.ts`): the value of the attribute is
+/// split on ASCII white space, as the DOM splits a token list. An attribute with a dynamic value has no token list at
+/// all, hence no tokens. Where a token is:
+///
+/// - In a value written in the markup, where it is written (TS `MLAttr#locateInValue`).
+/// - In code that is a string of the same characters in quotes (`role={"a b"}`), its place in the string.
+/// - In any other code (an escape, a wrapper), the start of the value.
+/// - In a value that the parser gives, its place in the value from where the value starts.
 ///
 /// > To split a string on ASCII whitespace, ...
 ///
@@ -383,36 +350,44 @@ pub(crate) fn role_tokens(attr: &MLASTHTMLAttr) -> Vec<RoleToken> {
     if attr.is_dynamic_value == Some(true) {
         return vec![];
     }
-    let decoded = decoded_attr_value(attr);
-    let raw = &attr.value.raw;
-    let chars: Vec<char> = decoded.value.chars().collect();
-    let mut tokens = Vec::new();
-    let mut index = 0;
-    while index < chars.len() {
-        if is_ascii_whitespace(chars[index]) {
-            index += 1;
-            continue;
-        }
-        let start = index;
-        while index < chars.len() && !is_ascii_whitespace(chars[index]) {
-            index += 1;
-        }
-        let value: String = chars[start..index].iter().collect();
-        let raw_start = decoded.offsets[start].min(raw.len());
-        let raw_end = decoded.offsets[index].min(raw.len()).max(raw_start);
-        let token_raw = raw
-            .get(raw_start..raw_end)
-            .filter(|written| !written.is_empty())
-            .map_or_else(|| value.clone(), str::to_owned);
-        let (line, col) = locate_in_value(attr, raw_start);
-        tokens.push(RoleToken {
-            value,
-            raw: token_raw,
-            line,
-            col,
-        });
-    }
-    tokens
+    let value = markuplint_dom::helpers::attr_value(attr);
+    let base = &attr.value;
+    let written = attr.markup_value();
+    let is_expression = attr.is_expression_value == Some(true);
+    let is_plain_string = ['"', '\'', '`'].iter().any(|&quote| {
+        base.raw
+            .strip_prefix(quote)
+            .and_then(|rest| rest.strip_suffix(quote))
+            .is_some_and(|content| content == value)
+    });
+    let shift = u32::from(is_expression);
+    value
+        .split_ascii_whitespace()
+        .map(|token| {
+            // The token is a part of `value`
+            let start = token.as_ptr() as usize - value.as_ptr() as usize;
+            let located = written.as_ref().and_then(|decoded| {
+                crate::attr_check::locate_in_decoded_value(attr, decoded, start, start + token.len())
+            });
+            let (line, col, raw) = located.unwrap_or_else(|| {
+                if is_expression && !is_plain_string {
+                    return (base.line, base.col, token.to_owned());
+                }
+                let (line, col) = markuplint_types::token::get_position(value, start);
+                let line = u32::try_from(line).unwrap_or(1);
+                let col = u32::try_from(col).unwrap_or(1);
+                // What starts the value (the quote) is before a token on the first line only
+                let col = if line > 1 { col } else { base.col + shift + col - 1 };
+                (base.line + line - 1, col, token.to_owned())
+            });
+            RoleToken {
+                value: token.to_owned(),
+                raw,
+                line,
+                col,
+            }
+        })
+        .collect()
 }
 
 /// ASCII white space: U+0009 TAB, U+000A LF, U+000C FF, U+000D CR, or U+0020 SPACE.
@@ -541,8 +516,7 @@ pub(crate) enum AltMethod {
 /// 2. **Every** condition whose selector matches the element is then applied, in the order the
 ///    spec lists them, each replacing the fields it carries (not merging into them). A later
 ///    match therefore wins, which is why [`ARIAConditions`] keeps source order.
-/// 3. A condition whose selector does not parse is skipped, as TS skips one that throws a
-///    `SyntaxError`.
+/// 3. A condition whose selector cannot be read is not met, and is reported ([`crate::diagnostic`]).
 /// 4. `permittedRoles` lists are optimized, see [`optimize_permitted_roles`].
 ///
 /// Conditions are matched with an ARIA resolver, so `:aria(has name)` / `:role()` conditions
@@ -555,10 +529,9 @@ pub(crate) fn get_element_aria(
     spec: &MLMLSpec,
     arena: &DomArena,
     node_id: NodeId,
-    el_name: &str,
     version: ARIAVersion,
 ) -> Option<ResolvedElementARIA> {
-    get_element_aria_with(spec, arena, node_id, el_name, version, Some(&SpecAriaResolver { spec }))
+    get_element_aria_with(spec, arena, node_id, version, Some(&SpecAriaResolver { spec }))
 }
 
 /// [`get_element_aria`] with the conditions matched through `resolver` (`None` matches without
@@ -568,12 +541,11 @@ pub(crate) fn get_element_aria_with(
     spec: &MLMLSpec,
     arena: &DomArena,
     node_id: NodeId,
-    el_name: &str,
     version: ARIAVersion,
     resolver: Option<&dyn markuplint_selector::aria_resolver::AriaResolver>,
 ) -> Option<ResolvedElementARIA> {
     let el = arena.get(node_id)?.as_element()?;
-    let el_spec = get_spec_by_tag_name(spec, el_name, Some(namespace_uri(&el.namespace)))?;
+    let el_spec = spec_of(spec, el)?;
     let aria = &el_spec.aria;
     // `aria` is always present in the Rust model; the two fields the schema requires being absent
     // is how a spec without an ARIA section shows up.
@@ -585,19 +557,13 @@ pub(crate) fn get_element_aria_with(
 
     if let Some(conditions) = conditions {
         for (selector, override_value) in conditions {
-            // A condition that the markup does not decide is not met (TS `el.matches`, which is false for
-            // `unknown`), unless every value the attribute may have meets it
-            let matched = if let Some(state) =
-                crate::aria::conditions::undecided_condition_state(spec, arena, node_id, selector)
-            {
-                state == crate::aria::conditions::MatchState::Matched
-            } else {
-                let Some(parsed) = crate::diagnostic::parse_selector("spec ARIA condition", selector) else {
-                    continue;
-                };
-                markuplint_selector::matcher::matches(&parsed, arena, node_id, None, Some(spec), resolver)
-            };
-            if !matched {
+            // A condition that the markup does not decide is not met (TS `el.matches`), and neither is one that
+            // cannot be read; `crate::aria::conditions` tells that the role is not known then
+            let is_met =
+                crate::diagnostic::parse_selector("spec ARIA condition", selector, spec).is_some_and(|parsed| {
+                    markuplint_selector::matcher::matches(&parsed, arena, node_id, None, Some(spec), resolver)
+                });
+            if !is_met {
                 continue;
             }
             layer.overlay(Layer::from_value(override_value));
@@ -613,12 +579,11 @@ pub(crate) fn get_element_aria_matching(
     spec: &MLMLSpec,
     arena: &DomArena,
     node_id: NodeId,
-    el_name: &str,
     version: ARIAVersion,
     matches: &mut dyn FnMut(&str) -> bool,
 ) -> Option<ResolvedElementARIA> {
     let el = arena.get(node_id)?.as_element()?;
-    let el_spec = get_spec_by_tag_name(spec, el_name, Some(namespace_uri(&el.namespace)))?;
+    let el_spec = spec_of(spec, el)?;
     let aria = &el_spec.aria;
     if aria.implicit_role.is_none() && aria.permitted_roles.is_none() {
         return None;
@@ -935,14 +900,6 @@ impl<'a> ElementContext<'a> {
             .find(|prop| prop.name == name)
             .map_or("property", |prop| prop_type_label(&prop.prop_type))
     }
-}
-
-/// TS `el.getAttrNode(name)` for an HTML attribute: the first attribute that `name` names as
-/// the DOM names it (`MLAttr#isNamedBy`).
-pub(crate) fn find_attr<'e>(el: &'e ElementData, name: &str) -> Option<&'e MLASTHTMLAttr> {
-    html_attrs(el).find(|attr| {
-        !markuplint_dom::helpers::is_not_deciding(attr) && markuplint_dom::helpers::is_named_by(el, attr, name)
-    })
 }
 
 #[cfg(test)]

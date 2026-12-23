@@ -1,5 +1,5 @@
 //! The HTML computed heading level of an element and what the markup tells of it, for the heading rules
-//! (`require-h1`, `no-duplicate-h1`, `no-skipped-heading-level`).
+//! (`require-h1`, `no-duplicate-h1`, `no-skipped-heading-level`) and the `:heading()` pseudo-class.
 //!
 //! Ports `getPossibleHeadingLevels` and `getPossibleHeadingLevelPairs`
 //! (`packages/@markuplint/ml-spec/src/algorithm/html/computed-heading-level.ts`) and `isTopHeading`
@@ -19,10 +19,6 @@
 //! That is a decision of markuplint, not text of the specification. Two headings below the same unknown ancestor
 //! share its offset, so a pair is read together with the shared offset taken at 0.
 //!
-//! Known limitation: TS also takes an attribute that is not written on the element that a component stands for by
-//! its `as` attribute (`fromAsAttribute`) and a kebab-case Vue component (`tagNameKind`) as not known; the Rust DOM
-//! records neither.
-//!
 //! <https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-offset>
 //! <https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level>
 
@@ -32,17 +28,14 @@ use markuplint_core::mlast::NamespaceURI;
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers::{attr_value, get_attr_node_from_el};
 use markuplint_dom::node::{DomNode, ElementData};
-use markuplint_dom::pretender::PretenderContext;
+use markuplint_dom::tree::tree_parent_element;
 use markuplint_types::spec::aria::ARIAVersion;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria::computed_props::get_computed_aria_props;
 use crate::aria::computed_role::get_computed_role;
-use crate::helpers::is_unresolved_component;
-use crate::tree_scope::{
-    ShadowRootAttachment, TreeRoot, Trees, attribute_may_be_set_by_code, declarative_shadow_root_attachment,
-    shadow_host,
-};
+use crate::helpers::may_have_unknown_attribute;
+use crate::tree_scope::{ShadowRootAttachment, TreeRoot, declarative_shadow_root_attachment, root_of, shadow_host};
 
 /// Any offset from this one on gives every heading the level 9 (the lowest rank is 1), so an offset that is not known
 /// has nine values to try.
@@ -54,7 +47,7 @@ pub fn heading_rank(el: &ElementData) -> Option<u32> {
     if el.namespace != NamespaceURI::XHTML {
         return None;
     }
-    match el.base.node_name.to_ascii_lowercase().as_str() {
+    match el.base.node_name.as_str() {
         "h1" => Some(1),
         "h2" => Some(2),
         "h3" => Some(3),
@@ -63,18 +56,6 @@ pub fn heading_rank(el: &ElementData) -> Option<u32> {
         "h6" => Some(6),
         _ => None,
     }
-}
-
-/// TS `MLElement#mayHaveUnknownAttribute`: code may set or override the attribute
-/// ([`attribute_may_be_set_by_code`]), or the element is a component that no pretender resolved, which renders what
-/// the markup does not show.
-#[must_use]
-pub fn may_have_unknown_attribute(el: &ElementData, name: &str) -> bool {
-    if attribute_may_be_set_by_code(el, name) {
-        return true;
-    }
-    let pretended = matches!(el.pretender_context, Some(PretenderContext::Pretender(_)));
-    is_unresolved_component(el) && (pretended || !el.is_pass_through_component)
 }
 
 /// One inclusive ancestor of the walk, or the top of a tree whose usage site is not known.
@@ -115,13 +96,12 @@ pub struct LevelOptions {
 pub struct HeadingLevels<'a> {
     arena: &'a DomArena,
     spec: &'a MLMLSpec,
-    trees: &'a Trees<'a>,
 }
 
 impl<'a> HeadingLevels<'a> {
     #[must_use]
-    pub fn new(arena: &'a DomArena, spec: &'a MLMLSpec, trees: &'a Trees<'a>) -> Self {
-        Self { arena, spec, trees }
+    pub fn new(arena: &'a DomArena, spec: &'a MLMLSpec) -> Self {
+        Self { arena, spec }
     }
 
     fn element(&self, id: NodeId) -> Option<&'a ElementData> {
@@ -130,10 +110,10 @@ impl<'a> HeadingLevels<'a> {
 
     /// TS `getHeadingOffsetParent`: the parent element in the HTML tree, and the host above a shadow root.
     fn heading_offset_parent(&self, id: NodeId) -> Option<NodeId> {
-        if let Some(parent) = self.trees.tree_parent_element(id) {
+        if let Some(parent) = tree_parent_element(self.arena, Some(self.spec), id) {
             return Some(parent);
         }
-        match self.trees.root_of(id) {
+        match root_of(self.arena, self.spec, id) {
             TreeRoot::Content(template)
                 if declarative_shadow_root_attachment(self.arena, self.spec, template)
                     == ShadowRootAttachment::Attached =>
@@ -163,7 +143,7 @@ impl<'a> HeadingLevels<'a> {
                 && ancestor.namespace == NamespaceURI::XHTML
             {
                 let offset = get_attr_node_from_el(ancestor, "headingoffset");
-                if may_have_unknown_attribute(ancestor, "headingoffset")
+                if may_have_unknown_attribute(ancestor, "headingoffset", &self.arena.settings())
                     || offset.is_some_and(|attr| attr.is_dynamic_value == Some(true))
                 {
                     step.unknown_offset = true;
@@ -171,7 +151,7 @@ impl<'a> HeadingLevels<'a> {
                     step.known = parse_non_negative_integer(attr_value(attr)).unwrap_or(0);
                 }
                 let reset_attr = get_attr_node_from_el(ancestor, "headingreset");
-                if may_have_unknown_attribute(ancestor, "headingreset")
+                if may_have_unknown_attribute(ancestor, "headingreset", &self.arena.settings())
                     || reset_attr.is_some_and(|attr| attr.is_dynamic_value == Some(true))
                 {
                     step.unknown_reset = true;
@@ -187,7 +167,7 @@ impl<'a> HeadingLevels<'a> {
         }
         // The walk reached the top of the tree: a file that is a part of a page has the ancestors of its usage site
         // above it, and so has the content of a `template` element, which is inserted where the markup does not tell
-        let root = self.trees.root_of(top);
+        let root = root_of(self.arena, self.spec, top);
         let usage_site_unknown = match root {
             TreeRoot::Document | TreeRoot::NoTree(_) => self.arena.is_fragment(),
             TreeRoot::Content(_) => true,

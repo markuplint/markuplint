@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::node::DomNode;
+use markuplint_selector::parser;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::rule::{Rule, RuleConfigSet};
@@ -21,51 +22,33 @@ impl Rule for NoDuplicateDt {
         crate::violation::Severity::Warning
     }
 
-    fn verify(&self, arena: &DomArena, _spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
+    fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let mut violations = Vec::new();
         let tr = config.translator();
         let message = tr.finish(&tr.t(
             "{0} {1:c}",
             &[Kw::S(&tr.t("The {0}", &[Kw::S("name")])), Kw::S("duplicated")],
         ));
+        let names_of_groups = parser::parse(":scope > dt, :scope > div > dt").expect("a valid built-in selector");
 
-        for (node_id, el) in arena.elements() {
+        for (node_id, el) in arena.queried_elements() {
             let rule_config = config.get(node_id);
             if rule_config.disabled {
                 continue;
             }
-            if !el.base.node_name.eq_ignore_ascii_case("dl") {
+            if el.base.node_name != "dl" {
                 continue;
             }
 
-            // TS `:scope > dt, :scope > div > dt`, in document order
-            let mut dts = Vec::new();
-            for child_id in arena.children_of(el.base.id).into_iter().flatten().copied() {
-                let Some(DomNode::Element(child_el)) = arena.get(child_id) else {
-                    continue;
-                };
-                if child_el.base.node_name.eq_ignore_ascii_case("dt") {
-                    dts.push(child_id);
-                } else if child_el.base.node_name.eq_ignore_ascii_case("div") {
-                    for grandchild_id in arena.children_of(child_id).into_iter().flatten().copied() {
-                        if let Some(DomNode::Element(g)) = arena.get(grandchild_id)
-                            && g.base.node_name.eq_ignore_ascii_case("dt")
-                        {
-                            dts.push(grandchild_id);
-                        }
-                    }
-                }
-            }
-
             let mut names: HashSet<String> = HashSet::new();
-            for dt_id in dts {
+            for dt_id in crate::matching::query_selector_all(node_id, &names_of_groups, arena, spec) {
                 let Some(DomNode::Element(dt)) = arena.get(dt_id) else {
                     continue;
                 };
                 // The characters of the text, with the character references decoded, trimmed of ASCII
                 // white space only (TS `trimAsciiWhitespace(dt.textContent)`): a no-break space is a
                 // character of the name
-                let name = collect_text_content(arena, dt_id).trim_ascii().to_string();
+                let name = crate::decode::text_content(arena, dt_id).trim_ascii().to_string();
                 if name.is_empty() {
                     continue;
                 }
@@ -90,24 +73,6 @@ impl Rule for NoDuplicateDt {
 
         violations
     }
-}
-
-fn collect_text_content(arena: &DomArena, node_id: usize) -> String {
-    let mut result = String::new();
-    if let Some(children) = arena.children_of(node_id) {
-        for &child_id in children {
-            match arena.get(child_id) {
-                Some(DomNode::Text(_)) => {
-                    result.push_str(&crate::decode::text_data(arena, child_id));
-                }
-                Some(DomNode::Element(_)) => {
-                    result.push_str(&collect_text_content(arena, child_id));
-                }
-                _ => {}
-            }
-        }
-    }
-    result
 }
 
 #[cfg(test)]
@@ -151,6 +116,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),

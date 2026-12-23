@@ -11,8 +11,9 @@
 //! - [`accessibility_at`]: the element at a position, with its role, name and ARIA properties.
 //!
 //! They describe the same document as [`crate::lint::lint`]: the arena after the pretenders were
-//! applied ([`crate::lint::pretended_document`]), and nothing at all when the document did not parse,
-//! as TS has no document then either.
+//! applied ([`crate::lint::pretended_document`]), and nothing at all when the document could not be
+//! built (it did not parse, or a selector of the configuration cannot be read), as TS has no document
+//! then either.
 //!
 //! The TS `nodeList` is the AST's `nodeList` without the end tags, in document order. A
 //! pre-order walk of the arena from its root is that order: the arena keeps the end tags and the

@@ -1,96 +1,41 @@
-//! A JavaScript regular expression, as far as a pattern of a spec or an option needs one.
+//! A JavaScript regular expression, as far as a pattern of a spec, an option or a ported library needs one.
 //!
-//! `fancy-regex` reads lookahead, backreferences and fixed-length lookbehind. JavaScript also
-//! takes a lookbehind of any length (`/(?<![^\s]+)noreferrer/`); one that leads the pattern is
-//! tested here by matching it against the end of the text before each position the rest of the
-//! pattern matches at.
-//!
-//! The syntax of `fancy-regex` is Rust's, whose classes are Unicode: [`translate`] rewrites what
-//! JavaScript (without the `u` flag) reads differently, so that `\d`, `\w`, `\s` and `\b` are
-//! ASCII (and `\s` the JS white space), `.` leaves out the four line terminators, `[` `&` and `~`
-//! are plain characters in a class, `[]` matches nothing and `[^]` anything, and `\0` is NUL. What
-//! it leaves is the Unicode case folding of the `i` flag, the line terminators of the `m` flag, and
-//! two hyphens in a row in a class (`[a-c--]`), which Rust reads as a set difference.
+//! `regress` matches, and the module `pattern` reads the pattern and writes what `regress` is given for it.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::ops::Range;
 use std::rc::Rc;
 
+use regress::backends;
+
+use self::pattern::{Reading, TextReading};
 use crate::js_string::is_line_terminator;
 
+mod pattern;
+
 /// A compiled JavaScript regular expression.
-pub enum JsRegex {
-    Plain(fancy_regex::Regex),
-    /// `(?<=X)R` / `(?<!X)R` with a lookbehind `X` that `fancy-regex` cannot compile.
-    LeadingLookbehind {
-        negative: bool,
-        /// `(?:X)$`
-        behind: fancy_regex::Regex,
-        /// `^(?:R)`
-        rest: fancy_regex::Regex,
-    },
-}
-
-/// The inline flags of the JS flags `i`, `m` and `s`; the others do not change what matches.
-fn inline_flags(flags: &str) -> String {
-    let inline: String = ['i', 'm', 's'].iter().filter(|f| flags.contains(**f)).collect();
-    if inline.is_empty() {
-        inline
-    } else {
-        format!("(?{inline})")
-    }
-}
-
-/// The end of the group that starts at byte `start` (an opening parenthesis), skipping escapes
-/// and character classes.
-fn group_end(pattern: &str, start: usize) -> Option<usize> {
-    let bytes = pattern.as_bytes();
-    let mut depth = 0usize;
-    let mut i = start;
-    let mut in_class = false;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'\\' => {
-                i += 2;
-                continue;
-            }
-            b'[' if !in_class => in_class = true,
-            b']' if in_class => in_class = false,
-            b'(' if !in_class => depth += 1,
-            b')' if !in_class => {
-                depth -= 1;
-                if depth == 0 {
-                    return Some(i);
-                }
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    None
+pub struct JsRegex {
+    regex: regress::Regex,
+    text: TextReading,
+    /// See [`pattern::Written::nests_loops`].
+    nests_loops: bool,
+    /// The name and the number of each named group. `regress` gives them in another order in a lookbehind.
+    names: Vec<(String, usize)>,
 }
 
 /// The groups of the first match of a [`JsRegex`].
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct JsCaptures {
-    /// `numbered[i]` is `$i` (`$0` is the whole match); a group that did not take part is `None`.
+    /// `numbered[i]` is `$i` (`$0` is the whole match); a group that did not take part is `None`. Half of a character,
+    /// which a group may hold in JavaScript, is U+FFFD: a Rust string has no such thing.
     pub numbered: Vec<Option<String>>,
+    /// Where each group of `numbered` is in the text, in bytes (JS `match.indices` counts UTF-16 code units). A place
+    /// between the halves of a character is the start of the character, so the length of a range is not always that of
+    /// the string.
+    pub ranges: Vec<Option<Range<usize>>>,
     /// The named groups that took part, in the order of the pattern.
     pub named: Vec<(String, String)>,
-}
-
-fn captures_of(re: &fancy_regex::Regex, text: &str) -> Option<JsCaptures> {
-    let caps = re.captures(text).ok()??;
-    Some(JsCaptures {
-        numbered: (0..caps.len())
-            .map(|i| caps.get(i).map(|m| m.as_str().to_owned()))
-            .collect(),
-        named: re
-            .capture_names()
-            .flatten()
-            .filter_map(|name| caps.name(name).map(|m| (name.to_owned(), m.as_str().to_owned())))
-            .collect(),
-    })
 }
 
 /// The flags, then the pattern, to the compiled expression (`None` for one that cannot be read).
@@ -115,126 +60,48 @@ pub fn split_literal<'a>(pattern: &'a str, flags: &str) -> Option<(&'a str, &'a 
     (tail.chars().all(|c| flags.contains(c)) && !body.contains(is_line_terminator)).then_some((body, tail))
 }
 
-/// The characters of JS `\s`, as the body of a class.
-const WHITE_SPACE: &str =
-    r"\t\n\x0B\x0C\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}";
+/// The flag letters of a JavaScript regular expression literal.
+const LITERAL_FLAGS: &str = "dgimsuvy";
 
-/// The characters of JS `\w`, as the body of a class.
-const WORD: &str = "0-9A-Za-z_";
-
-/// JS `\b`: the position between a word character and anything else, on either side.
-const WORD_BOUNDARY: &str = "(?:(?<=[0-9A-Za-z_])(?![0-9A-Za-z_])|(?<![0-9A-Za-z_])(?=[0-9A-Za-z_]))";
-
-/// JS `\B`: the position that is not [`WORD_BOUNDARY`].
-const NOT_WORD_BOUNDARY: &str = "(?:(?<=[0-9A-Za-z_])(?=[0-9A-Za-z_])|(?<![0-9A-Za-z_])(?![0-9A-Za-z_]))";
-
-/// The class that JS `[]` and `[^]` stand for: every scalar value.
-const EVERYTHING: &str = r"\x{0}-\x{10FFFF}";
-
-/// `pattern`, read as JavaScript reads it, in the syntax of `fancy-regex`. `dot_all` is the `s`
-/// flag: `.` then matches the line terminators as well.
+/// TS `regexParser` of `@markuplint/shared`: a configuration value in the form of a regular expression literal,
+/// `/pattern/flags`, as that regular expression, `ignore_case` adding `i` to the flags that are written.
+///
+/// `g` and `y` would carry `lastIndex` over to the next text, which every reader in TS resets: `g` changes nothing then,
+/// and `y` anchors the match at the start of the text, which `^` is not under the `m` flag.
+///
+/// `None` for a string that is not in this form, and `Some(None)` for a literal that `RegExp` rejects: a pattern that
+/// cannot be read, a flag given twice, `u` with `v`.
 #[must_use]
-pub fn translate(pattern: &str, dot_all: bool) -> String {
-    let mut out = String::with_capacity(pattern.len() + 16);
-    let mut chars = pattern.chars().peekable();
-    let mut in_class = false;
-    // Whether the last thing written in a class is a class escape.
-    let mut after_class_escape = false;
-    while let Some(c) = chars.next() {
-        let was_class_escape = std::mem::take(&mut after_class_escape);
-        match c {
-            '\\' => {
-                let Some(next) = chars.next() else {
-                    out.push('\\');
-                    break;
-                };
-                let class_escape = matches!(next, 'd' | 'D' | 'w' | 'W' | 's' | 'S');
-                if in_class && class_escape {
-                    after_class_escape = true;
-                }
-                match (next, in_class) {
-                    ('d', false) => out.push_str("[0-9]"),
-                    ('d', true) => out.push_str("0-9"),
-                    ('D', _) => out.push_str("[^0-9]"),
-                    ('w', false) => {
-                        out.push('[');
-                        out.push_str(WORD);
-                        out.push(']');
-                    }
-                    ('w', true) => out.push_str(WORD),
-                    ('W', _) => {
-                        out.push_str("[^");
-                        out.push_str(WORD);
-                        out.push(']');
-                    }
-                    ('s', false) => {
-                        out.push('[');
-                        out.push_str(WHITE_SPACE);
-                        out.push(']');
-                    }
-                    ('s', true) => out.push_str(WHITE_SPACE),
-                    ('S', _) => {
-                        out.push_str("[^");
-                        out.push_str(WHITE_SPACE);
-                        out.push(']');
-                    }
-                    // A boundary between a character of `\w` and one that is not, with `\w` ASCII
-                    ('b', false) => out.push_str(WORD_BOUNDARY),
-                    // in a class JS `\b` is a backspace
-                    ('b', true) => out.push_str(r"\x08"),
-                    ('B', false) => out.push_str(NOT_WORD_BOUNDARY),
-                    ('0', _) if !chars.peek().is_some_and(char::is_ascii_digit) => out.push_str(r"\x00"),
-                    _ => {
-                        out.push('\\');
-                        out.push(next);
-                    }
-                }
-            }
-            '[' if in_class => out.push_str(r"\["),
-            '[' => {
-                let negated = chars.peek() == Some(&'^');
-                if negated {
-                    chars.next();
-                }
-                if chars.peek() == Some(&']') {
-                    // JS `[]` matches nothing and `[^]` anything; Rust reads the `]` as a member
-                    chars.next();
-                    out.push_str(if negated { "[" } else { "[^" });
-                    out.push_str(EVERYTHING);
-                    out.push(']');
-                } else {
-                    in_class = true;
-                    out.push('[');
-                    if negated {
-                        out.push('^');
-                    }
-                }
-            }
-            ']' if in_class => {
-                in_class = false;
-                out.push(']');
-            }
-            // set operators of Rust
-            '&' | '~' if in_class => {
-                out.push('\\');
-                out.push(c);
-            }
-            // A `-` next to a class escape is a character in JS, and a range to it is an error in Rust.
-            '-' if in_class => {
-                let mut ahead = chars.clone();
-                let before_class_escape =
-                    ahead.next() == Some('\\') && matches!(ahead.next(), Some('d' | 'D' | 'w' | 'W' | 's' | 'S'));
-                out.push_str(if was_class_escape || before_class_escape {
-                    r"\-"
-                } else {
-                    "-"
-                });
-            }
-            '.' if !in_class && !dot_all => out.push_str(r"[^\n\r\x{2028}\x{2029}]"),
-            _ => out.push(c),
-        }
+pub fn read_literal(text: &str, ignore_case: bool) -> Option<Option<Rc<JsRegex>>> {
+    let (body, flags) = split_literal(text, LITERAL_FLAGS).filter(|(body, _)| !body.is_empty())?;
+    let repeated = flags.char_indices().any(|(i, c)| flags[i + c.len_utf8()..].contains(c));
+    if repeated || (flags.contains('u') && flags.contains('v')) {
+        return Some(None);
     }
-    out
+    let mut flags = flags.to_owned();
+    if ignore_case && !flags.contains('i') {
+        flags.push('i');
+    }
+    let regex = JsRegex::cached(body, &flags);
+    Some(if flags.contains('y') {
+        // Only a pattern that can be read alone is one here (`a)(b`)
+        regex.and_then(|_| JsRegex::cached(&format!("(?<![\\s\\S])(?:{body})"), &flags))
+    } else {
+        regex
+    })
+}
+
+/// What a message says after a pattern of a configuration, a literal or not, that cannot be read: the reason when it is
+/// one of JavaScript whose groups, classes or quantifiers are more than what can be read here, and nothing for another.
+/// The parentheses and brackets are only counted, so one that has a mistake too may be told to be too large.
+#[must_use]
+pub fn reason_of_unread(pattern: &str) -> &'static str {
+    let (body, flags) = split_literal(pattern, LITERAL_FLAGS).unwrap_or((pattern, ""));
+    if pattern::is_too_deep(body, flags.contains('v')) || JsRegex::compile(body, flags).is_err_and(|limit| limit) {
+        ": it has more groups, classes or quantifiers than the Rust engine reads"
+    } else {
+        ""
+    }
 }
 
 impl JsRegex {
@@ -244,8 +111,7 @@ impl JsRegex {
     /// stays small; a pattern that `nodeRules` gives to one element only is still one entry. A
     /// pattern that cannot be read is kept as `None`, so it is not tried again either.
     ///
-    /// The cache is per thread, so that a hit takes no lock and builds no key; the directive
-    /// matchers of [`super::directive`] are kept the same way.
+    /// The cache is per thread, so that a hit takes no lock and builds no key.
     #[must_use]
     pub fn cached(pattern: &str, flags: &str) -> Option<Rc<Self>> {
         let found = CACHE.with(|cache| {
@@ -269,282 +135,105 @@ impl JsRegex {
         compiled
     }
 
-    /// `None` when the pattern cannot be read.
+    /// JS `new RegExp(pattern, flags)`: `None` when it rejects the pattern. Of the flags, `d`, `g` and `y` are not read.
     #[must_use]
     pub fn new(pattern: &str, flags: &str) -> Option<Self> {
-        let prefix = inline_flags(flags);
-        let dot_all = flags.contains('s');
-        if let Ok(re) = fancy_regex::Regex::new(&format!("{prefix}{}", translate(pattern, dot_all))) {
-            return Some(Self::Plain(re));
-        }
-        let negative = if pattern.starts_with("(?<!") {
-            true
-        } else if pattern.starts_with("(?<=") {
-            false
-        } else {
-            return None;
+        Self::compile(pattern, flags).ok()
+    }
+
+    /// [`Self::new`] for texts that [`code_units`](crate::js_string::code_units) has written, so that a group that has
+    /// half of a character is a slice of the text. With the `u` or the `v` flag, the two halves of a character are one
+    /// again for the pattern.
+    #[must_use]
+    pub fn for_code_units(pattern: &str, flags: &str) -> Option<Self> {
+        let mut regex = Self::new(pattern, flags)?;
+        regex.text.is_split = true;
+        Some(regex)
+    }
+
+    /// [`Self::new`], with whether `regress` rejects the pattern for a limit that it has.
+    fn compile(pattern: &str, flags: &str) -> Result<Self, bool> {
+        let has = |flag: char| flags.contains(flag);
+        let reading = Reading {
+            unicode: has('u') || has('v'),
+            sets: has('v'),
+            ignores_case: has('i'),
         };
-        let end = group_end(pattern, 0)?;
-        let behind = &pattern[4..end];
-        let rest = &pattern[end + 1..];
-        Some(Self::LeadingLookbehind {
-            negative,
-            behind: fancy_regex::Regex::new(&format!("{prefix}(?:{})$", translate(behind, dot_all))).ok()?,
-            rest: fancy_regex::Regex::new(&format!("{prefix}^(?:{})", translate(rest, dot_all))).ok()?,
+        let options = regress::Flags {
+            icase: reading.ignores_case,
+            multiline: has('m'),
+            dot_all: has('s'),
+            // The strict grammar of the `u` flag is that of the `v` flag as well
+            unicode: reading.unicode,
+            unicode_sets: reading.sets,
+            ..regress::Flags::default()
+        };
+        let written = pattern::write(pattern, reading).ok_or(false)?;
+        let regex = regress::Regex::with_flags(&written.pattern, options)
+            .map_err(|error| error.text.contains("limit exceeded") || error.text.contains("too deeply nested"))?;
+        Ok(Self {
+            regex,
+            text: written.text,
+            nests_loops: written.nests_loops,
+            names: written.names,
         })
     }
 
-    /// The groups of JS `re.exec(text)`. For a lookbehind that leads the pattern, the groups are
-    /// those of the rest of the pattern, numbered from 1 as if the lookbehind had none.
+    /// The first match in a text that is written as [`TextReading::text`] does. `PikeVMExecutor` always ends, and takes
+    /// some ten times as long as the other one, so only the patterns that need it are given to it.
+    ///
+    /// As in JavaScript, nothing gives a match up: the time that a pattern like `(a+)+$` takes grows exponentially with
+    /// the text.
+    fn find(&self, text: &str) -> Option<regress::Match> {
+        if self.nests_loops {
+            backends::find::<backends::PikeVMExecutor>(&self.regex, text, 0).next()
+        } else {
+            self.regex.find(text)
+        }
+    }
+
+    /// The groups of JS `re.exec(text)`.
     #[must_use]
     pub fn captures(&self, text: &str) -> Option<JsCaptures> {
-        match self {
-            Self::Plain(re) => captures_of(re, text),
-            Self::LeadingLookbehind { negative, behind, rest } => {
-                let start = (0..=text.len()).filter(|i| text.is_char_boundary(*i)).find(|i| {
-                    rest.is_match(&text[*i..]).unwrap_or(false)
-                        && behind.is_match(&text[..*i]).unwrap_or(false) != *negative
-                })?;
-                captures_of(rest, &text[start..])
+        let read = self.text.text(text);
+        let found = self.find(&read)?;
+        let is_rewritten = read.len() != text.len();
+        let units: Option<Vec<u16>> = (is_rewritten && !self.text.is_split).then(|| text.encode_utf16().collect());
+        let unit_at = |offset: usize| self.text.units_before(&read, offset);
+        let offset_of = |offset: usize| {
+            if !is_rewritten {
+                return offset;
             }
-        }
+            text.char_indices()
+                .flat_map(|(offset, c)| std::iter::repeat_n(offset, self.text.length_of(c)))
+                .nth(unit_at(offset))
+                .unwrap_or(text.len())
+        };
+        let text_of = |range: Range<usize>| match &units {
+            Some(units) => String::from_utf16_lossy(&units[unit_at(range.start)..unit_at(range.end)]),
+            None => text[offset_of(range.start)..offset_of(range.end)].to_owned(),
+        };
+        let numbered: Vec<_> = found.groups().map(|group| group.map(text_of)).collect();
+        Some(JsCaptures {
+            named: self
+                .names
+                .iter()
+                .filter_map(|(name, number)| Some((name.clone(), numbered.get(*number)?.clone()?)))
+                .collect(),
+            numbered,
+            ranges: found
+                .groups()
+                .map(|group| group.map(|range| offset_of(range.start)..offset_of(range.end)))
+                .collect(),
+        })
     }
 
     /// JS `re.test(text)`.
     #[must_use]
     pub fn is_match(&self, text: &str) -> bool {
-        match self {
-            Self::Plain(re) => re.is_match(text).unwrap_or(false),
-            Self::LeadingLookbehind { negative, behind, rest } => {
-                (0..=text.len()).filter(|i| text.is_char_boundary(*i)).any(|i| {
-                    rest.is_match(&text[i..]).unwrap_or(false)
-                        && behind.is_match(&text[..i]).unwrap_or(false) != *negative
-                })
-            }
-        }
+        self.find(&self.text.text(text)).is_some()
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn variable_length_lookbehind() {
-        let re = JsRegex::new(r"(?<![^\s]+)noreferrer(?![^\s]+)", "").unwrap();
-        assert!(re.is_match("noreferrer noopener"));
-        assert!(re.is_match("noopener noreferrer"));
-        assert!(!re.is_match("noreferrernoopener"));
-        assert!(!re.is_match("xnoreferrer"));
-    }
-
-    #[test]
-    fn cached_compiles_once_and_remembers_a_failure() {
-        let first = JsRegex::cached(r"^cached-\d+$", "").unwrap();
-        let second = JsRegex::cached(r"^cached-\d+$", "").unwrap();
-        assert!(Rc::ptr_eq(&first, &second));
-        assert!(first.is_match("cached-1"));
-        assert!(JsRegex::cached("(", "").is_none());
-        // The failure is kept in the cache, so it is not compiled again.
-        assert!(CACHE.with(|cache| cache.borrow()[""]["("].is_none()));
-        assert!(JsRegex::cached("(", "").is_none());
-    }
-
-    #[test]
-    fn split_literal_is_the_regular_expression() {
-        use crate::equivalence::for_each_string;
-
-        for flags in ["gim", "gi"] {
-            let re = regex::Regex::new(&format!(r"^/([^\n\r\u{{2028}}\u{{2029}}]*)/([{flags}]*)$")).unwrap();
-            let alphabet = [
-                "/", "a", "g", "i", "m", "x", "G", "\n", "\r", "\u{2028}", "\u{2029}", "\u{85}",
-            ];
-            for_each_string(&alphabet, 5, &mut |s| {
-                let expected = re
-                    .captures(s)
-                    .map(|c| (c.get(1).unwrap().as_str(), c.get(2).unwrap().as_str()));
-                assert_eq!(split_literal(s, flags), expected, "split_literal({s:?}, {flags:?})");
-            });
-        }
-    }
-
-    #[test]
-    fn captures_are_numbered_and_named() {
-        let re = JsRegex::new(r"^(?<value>a(b))(c)?$", "").unwrap();
-        let caps = re.captures("ab").unwrap();
-        assert_eq!(
-            caps.numbered,
-            [Some("ab".to_owned()), Some("ab".to_owned()), Some("b".to_owned()), None]
-        );
-        assert_eq!(caps.named, [("value".to_owned(), "ab".to_owned())]);
-        assert!(re.captures("x").is_none());
-        let behind = JsRegex::new(r"(?<![^\s]+)(no)(?![^\s]+)", "").unwrap();
-        assert_eq!(behind.captures("x no y").unwrap().numbered[1], Some("no".to_owned()));
-    }
-
-    /// What `new RegExp(pattern).test(input)` answers in Node.js 26 for each of `INPUTS`, as the
-    /// inputs that match; `None` for a pattern that JS cannot read.
-    #[allow(clippy::type_complexity)]
-    const JS_CASES: &[(&str, Option<&[&str]>)] = &[
-        (r#"\d"#, Some(&["7", "a7", "5-"])),
-        (r#"^\d+$"#, Some(&["7"])),
-        (
-            r#"\D"#,
-            Some(&[
-                "\u{663}", "a", "a7", "A_", "_", " ", "\u{9}", "\u{A}", "\u{D}", "\u{2028}", "\u{2029}", "\u{A0}",
-                "\u{85}", "\u{FEFF}", "\u{3000}", "\u{E9}", "\u{17F}", "a\u{A}c", "abc", "a\u{D}c", "foo", "xfoo",
-                "foo bar", "foox", "no", "yes", "aa", "ab", "[", "a&", "&", "~", "-", ".", "/", "]", "\\", "\\d",
-                "\u{0}", "\u{8}", "+", "5-",
-            ]),
-        ),
-        (
-            r#"^\w+$"#,
-            Some(&[
-                "7", "a", "a7", "A_", "_", "abc", "foo", "xfoo", "foox", "no", "yes", "aa", "ab",
-            ]),
-        ),
-        (
-            r#"\W"#,
-            Some(&[
-                "\u{663}", " ", "\u{9}", "\u{A}", "\u{D}", "\u{2028}", "\u{2029}", "\u{A0}", "\u{85}", "\u{FEFF}",
-                "\u{3000}", "\u{E9}", "\u{17F}", "a\u{A}c", "a\u{D}c", "foo bar", "[", "a&", "&", "~", "-", ".", "/",
-                "]", "\\", "\\d", "\u{0}", "\u{8}", "+", "5-",
-            ]),
-        ),
-        (
-            r#"^\s+$"#,
-            Some(&[
-                " ", "\u{9}", "\u{A}", "\u{D}", "\u{2028}", "\u{2029}", "\u{A0}", "\u{FEFF}", "\u{3000}",
-            ]),
-        ),
-        (
-            r#"\S"#,
-            Some(&[
-                "7", "\u{663}", "a", "a7", "A_", "_", "\u{85}", "\u{E9}", "\u{17F}", "a\u{A}c", "abc", "a\u{D}c",
-                "foo", "xfoo", "foo bar", "foox", "no", "yes", "aa", "ab", "[", "a&", "&", "~", "-", ".", "/", "]",
-                "\\", "\\d", "\u{0}", "\u{8}", "+", "5-",
-            ]),
-        ),
-        (r#"[\d]"#, Some(&["7", "a7", "5-"])),
-        (
-            r#"[^\d]"#,
-            Some(&[
-                "\u{663}", "a", "a7", "A_", "_", " ", "\u{9}", "\u{A}", "\u{D}", "\u{2028}", "\u{2029}", "\u{A0}",
-                "\u{85}", "\u{FEFF}", "\u{3000}", "\u{E9}", "\u{17F}", "a\u{A}c", "abc", "a\u{D}c", "foo", "xfoo",
-                "foo bar", "foox", "no", "yes", "aa", "ab", "[", "a&", "&", "~", "-", ".", "/", "]", "\\", "\\d",
-                "\u{0}", "\u{8}", "+", "5-",
-            ]),
-        ),
-        (
-            r#"[\w-.]"#,
-            Some(&[
-                "7", "a", "a7", "A_", "_", "a\u{A}c", "abc", "a\u{D}c", "foo", "xfoo", "foo bar", "foox", "no", "yes",
-                "aa", "ab", "a&", "-", ".", "\\d", "5-",
-            ]),
-        ),
-        (r#"[+-\d]"#, Some(&["7", "a7", "-", "+", "5-"])),
-        (
-            r#"[\s\d]+"#,
-            Some(&[
-                "7", "a7", " ", "\u{9}", "\u{A}", "\u{D}", "\u{2028}", "\u{2029}", "\u{A0}", "\u{FEFF}", "\u{3000}",
-                "a\u{A}c", "a\u{D}c", "foo bar", "5-",
-            ]),
-        ),
-        (
-            r#"[\D]"#,
-            Some(&[
-                "\u{663}", "a", "a7", "A_", "_", " ", "\u{9}", "\u{A}", "\u{D}", "\u{2028}", "\u{2029}", "\u{A0}",
-                "\u{85}", "\u{FEFF}", "\u{3000}", "\u{E9}", "\u{17F}", "a\u{A}c", "abc", "a\u{D}c", "foo", "xfoo",
-                "foo bar", "foox", "no", "yes", "aa", "ab", "[", "a&", "&", "~", "-", ".", "/", "]", "\\", "\\d",
-                "\u{0}", "\u{8}", "+", "5-",
-            ]),
-        ),
-        (r#"a.c"#, Some(&["abc"])),
-        (
-            r#"^.$"#,
-            Some(&[
-                "7", "\u{663}", "a", "_", " ", "\u{9}", "\u{A0}", "\u{85}", "\u{FEFF}", "\u{3000}", "\u{E9}",
-                "\u{17F}", "[", "&", "~", "-", ".", "/", "]", "\\", "\u{0}", "\u{8}", "+",
-            ]),
-        ),
-        (r#"\bfoo\b"#, Some(&["foo", "foo bar"])),
-        (r#"\Bo"#, Some(&["foo", "xfoo", "foo bar", "foox", "no"])),
-        (r#"[\b]"#, Some(&["\u{8}"])),
-        (r#"\0"#, Some(&["\u{0}"])),
-        (r#"[[]"#, Some(&["["])),
-        (
-            r#"[a&&b]"#,
-            Some(&["a", "a7", "a\u{A}c", "abc", "a\u{D}c", "foo bar", "aa", "ab", "a&", "&"]),
-        ),
-        (
-            r#"[a~~b]"#,
-            Some(&["a", "a7", "a\u{A}c", "abc", "a\u{D}c", "foo bar", "aa", "ab", "a&", "~"]),
-        ),
-        (r#"[]"#, Some(&[])),
-        (
-            r#"[^]"#,
-            Some(&[
-                "7", "\u{663}", "a", "a7", "A_", "_", " ", "\u{9}", "\u{A}", "\u{D}", "\u{2028}", "\u{2029}", "\u{A0}",
-                "\u{85}", "\u{FEFF}", "\u{3000}", "\u{E9}", "\u{17F}", "a\u{A}c", "abc", "a\u{D}c", "foo", "xfoo",
-                "foo bar", "foox", "no", "yes", "aa", "ab", "[", "a&", "&", "~", "-", ".", "/", "]", "\\", "\\d",
-                "\u{0}", "\u{8}", "+", "5-",
-            ]),
-        ),
-        (
-            r#"^[^]$"#,
-            Some(&[
-                "7", "\u{663}", "a", "_", " ", "\u{9}", "\u{A}", "\u{D}", "\u{2028}", "\u{2029}", "\u{A0}", "\u{85}",
-                "\u{FEFF}", "\u{3000}", "\u{E9}", "\u{17F}", "[", "&", "~", "-", ".", "/", "]", "\\", "\u{0}", "\u{8}",
-                "+",
-            ]),
-        ),
-        (
-            r#"^(?!no).+$"#,
-            Some(&[
-                "7", "\u{663}", "a", "a7", "A_", "_", " ", "\u{9}", "\u{A0}", "\u{85}", "\u{FEFF}", "\u{3000}",
-                "\u{E9}", "\u{17F}", "abc", "foo", "xfoo", "foo bar", "foox", "yes", "aa", "ab", "[", "a&", "&", "~",
-                "-", ".", "/", "]", "\\", "\\d", "\u{0}", "\u{8}", "+", "5-",
-            ]),
-        ),
-        (r#"(a)\1"#, Some(&["aa"])),
-        (r#"\/"#, Some(&["/"])),
-        (r#"\-"#, Some(&["-", "5-"])),
-        (r#"[\]]"#, Some(&["]"])),
-        (r#"[\\]"#, Some(&["\\", "\\d"])),
-        (r#"\\d"#, Some(&["\\d"])),
-    ];
-
-    const INPUTS: &[&str] = &[
-        "", "7", "\u{663}", "a", "a7", "A_", "_", " ", "\u{9}", "\u{A}", "\u{D}", "\u{2028}", "\u{2029}", "\u{A0}",
-        "\u{85}", "\u{FEFF}", "\u{3000}", "\u{E9}", "\u{17F}", "a\u{A}c", "abc", "a\u{D}c", "foo", "xfoo", "foo bar",
-        "foox", "no", "yes", "aa", "ab", "[", "a&", "&", "~", "-", ".", "/", "]", "\\", "\\d", "\u{0}", "\u{8}", "+",
-        "5-",
-    ];
-
-    #[test]
-    fn a_pattern_is_read_as_javascript_reads_it() {
-        for (pattern, hits) in JS_CASES {
-            let Some(hits) = hits else {
-                assert!(JsRegex::new(pattern, "").is_none(), "{pattern:?}");
-                continue;
-            };
-            let re = JsRegex::new(pattern, "").unwrap_or_else(|| panic!("{pattern:?} is not read"));
-            for input in INPUTS {
-                assert_eq!(re.is_match(input), hits.contains(input), "{pattern:?} on {input:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn the_s_flag_lets_the_dot_match_a_line_terminator() {
-        assert!(!JsRegex::new("^.$", "").unwrap().is_match("\n"));
-        assert!(JsRegex::new("^.$", "s").unwrap().is_match("\n"));
-    }
-
-    #[test]
-    fn plain_pattern_with_flags() {
-        let re = JsRegex::new(r"^\/|^https:\/\/", "i").unwrap();
-        assert!(re.is_match("HTTPS://example.com"));
-        assert!(!re.is_match("./path"));
-    }
-}
+mod tests;

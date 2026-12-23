@@ -11,7 +11,7 @@
 
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
-use markuplint_selector::{matcher, parser};
+use markuplint_selector::parser;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::rule::{Rule, RuleConfigSet};
@@ -36,9 +36,9 @@ impl Rule for MetaCharsetPosition {
         let selector = parser::parse(DECLARATIONS).expect("a valid built-in selector");
         let tr = config.translator();
         arena
-            .elements()
+            .queried_elements()
             .filter(|&(node_id, el)| {
-                el.base.offset >= BYTE_LIMIT && matcher::matches(&selector, arena, node_id, None, Some(spec), None)
+                el.base.offset >= BYTE_LIMIT && crate::matching::matches(&selector, arena, node_id, spec)
             })
             .filter_map(|(node_id, el)| {
                 let rule_config = config.get(node_id);

@@ -66,6 +66,16 @@ fn run_rule(html: &str, value: serde_json::Value) -> Vec<Violation> {
     lint(&html_arena(html), &spec(), &config).violations
 }
 
+/// [`run_rule`] in an edition of WAI-ARIA.
+fn run_rule_in(html: &str, aria_version: &str) -> Vec<Violation> {
+    lint(
+        &html_arena(html),
+        &spec(),
+        &crate::test_util::aria_version_config("require-owned-elements", aria_version),
+    )
+    .violations
+}
+
 /// `(severity, line, col, message, raw)`, the fields the TS specs assert.
 type Expected<'a> = (Severity, u32, u32, &'a str, &'a str);
 
@@ -235,9 +245,9 @@ fn v6_require_owned_elements_005() {
         &[],
     );
     assert_violations(
-        &run_rule(
+        &run_rule_in(
             r#"<div role="list"><div><div role="listitem"></div></div></div>"#,
-            serde_json::json!({ "options": { "version": "1.2" } }),
+            "1.2",
         ),
         &[(Severity::Error, 1, 1, EXPECTS_LISTITEM, "<div role=\"list\">")],
     );
@@ -395,7 +405,7 @@ fn v6_require_owned_elements_014() {
     assert_violations(
         &run_pretended(
             "<x-list><li>a</li></x-list>",
-            serde_json::json!({ "options": { "version": "1.3" } }),
+            serde_json::json!(true),
             serde_json::json!([{ "selector": "x-list", "as": {
                 "element": "div",
                 "attrs": [{ "name": "role", "value": "list" }],
@@ -481,7 +491,7 @@ fn v6_require_owned_elements_019() {
     assert_violations(
         &run_pretended(
             "<x-list><x-wrap></x-wrap></x-list>",
-            serde_json::json!({ "options": { "version": "1.3" } }),
+            serde_json::json!(true),
             serde_json::json!([
                 { "selector": "x-list", "as": "ul" },
                 { "selector": "x-wrap", "as": { "element": "div", "contents": [{ "dynamic": true }] } }

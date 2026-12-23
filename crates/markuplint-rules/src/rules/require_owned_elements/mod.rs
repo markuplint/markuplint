@@ -40,7 +40,7 @@ use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria::computed_role::{ResolvedRole, get_computed_role};
 use crate::aria::owns::{has_preprocessor_block, resolve_aria_owns_children};
-use crate::aria_check::{ElementContext, ElementGate, element_local_name, is_js_whitespace, walk_elements};
+use crate::aria_check::{ElementContext, ElementGate, element_local_name, walk_elements};
 use crate::helpers::{has_mutable_attributes, has_mutable_children_with, is_role_unknown};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::slot_assignment::{composed_parent_element, get_assigned_nodes, is_slot_element, shadow_root_template};
@@ -472,7 +472,7 @@ fn flat_child_nodes(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId) -> Optio
     match shadow_root_template_of(spec, arena, node_id) {
         ShadowTemplate::Unknown => return None,
         ShadowTemplate::Template(template) => {
-            return Some(expand_children(arena, template, arena.child_nodes(template)));
+            return Some(expand_children(arena, spec, template, &arena.child_nodes(template)));
         }
         ShadowTemplate::None => {}
     }
@@ -485,7 +485,7 @@ fn flat_child_nodes(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId) -> Optio
             }
         }
         let given = arena.pretender_given_children(node_id).unwrap_or_default();
-        return Some(expand_children(arena, node_id, given));
+        return Some(expand_children(arena, spec, node_id, &given));
     }
 
     // The virtual slot wrapper has no child nodes of its own.
@@ -493,17 +493,17 @@ fn flat_child_nodes(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId) -> Optio
         && slot_content(arena, *origin).and_then(|content| content.wrapper) == Some(node_id)
     {
         let given = arena.pretender_given_children(*origin).unwrap_or_default();
-        return Some(expand_children(arena, *origin, given));
+        return Some(expand_children(arena, spec, *origin, &given));
     }
 
-    Some(expand_children(arena, node_id, arena.child_nodes(node_id)))
+    Some(expand_children(arena, spec, node_id, &arena.child_nodes(node_id)))
 }
 
 /// TS `mayBeBeforeCreated()`: every child node is whitespace-only text, or every child element is
 /// a `<script>` or a `<template>`.
 fn may_be_before_created(arena: &DomArena, children: &[NodeId]) -> bool {
     let blank = children.iter().all(|&child_id| match arena.get(child_id) {
-        Some(DomNode::Text(text)) => text.base.raw.chars().all(is_js_whitespace),
+        Some(DomNode::Text(_)) => crate::decode::text_has_no_text(arena, child_id),
         _ => false,
     });
     if blank {
@@ -512,5 +512,5 @@ fn may_be_before_created(arena: &DomArena, children: &[NodeId]) -> bool {
     children
         .iter()
         .filter_map(|&child_id| arena.get(child_id).and_then(DomNode::as_element))
-        .all(|el| matches!(element_local_name(el).as_str(), "script" | "template"))
+        .all(|el| matches!(element_local_name(el), "script" | "template"))
 }

@@ -13,9 +13,9 @@ use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria::accname::get_accname;
 use crate::aria::may_be_focusable::may_be_focusable;
-use crate::aria_check::{is_js_whitespace, resolve_aria_version};
+use crate::aria_check::resolve_aria_version;
 use crate::rule::{Rule, RuleConfigSet};
-use crate::tree_scope::{Trees, is_expression};
+use crate::tree_scope::Trees;
 use crate::violation::Violation;
 
 /// Command values from the Invoker Commands API that relate to popover behavior. Comparison is
@@ -36,12 +36,12 @@ impl Rule for RequireAdjacentPopover {
     fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let mut violations = Vec::new();
         let tr = config.translator();
-        let version = resolve_aria_version(&serde_json::Value::Null, config.common_settings());
+        let version = resolve_aria_version(config.common_settings());
         let trees = Trees::new(arena, spec);
         let mut document_order = Vec::new();
         dfs_collect(arena, 0, &mut document_order);
 
-        for (node_id, el) in arena.elements() {
+        for (node_id, el) in arena.queried_elements() {
             let Some(target_attr) = trigger_target_attr(el) else {
                 continue;
             };
@@ -49,7 +49,7 @@ impl Rule for RequireAdjacentPopover {
             if target_id.is_empty() {
                 continue;
             }
-            let Some(target) = trees.element_by_id_in_tree(node_id, target_id, is_expression(target_attr)) else {
+            let Some(target) = trees.element_by_id_in_tree(node_id, target_id) else {
                 continue;
             };
             // What a pretender declares is in no list of subsequent nodes, and where the component renders it among
@@ -170,7 +170,7 @@ fn is_perceptible(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId, version: A
         Some(DomNode::Element(_)) => {
             !get_accname(spec, arena, node_id, version).name.is_empty() || may_be_focusable(spec, arena, node_id)
         }
-        Some(DomNode::Text(text)) => !text.base.raw.trim_matches(is_js_whitespace).is_empty(),
+        Some(DomNode::Text(_)) => !crate::decode::text_has_no_text(arena, node_id),
         _ => false,
     }
 }
@@ -232,12 +232,17 @@ mod tests {
             is_dynamic_value: None,
             is_expression_value: None,
             is_absent: None,
-            not_deciding: None,
+            is_set_through_dom_api: false,
+            keeps_last: false,
             value_decoded: None,
             is_spread: None,
             spread_overrides_written: None,
             is_inner_html: None,
             literal_expression: None,
+            is_component_name: None,
+            decoded_value: None,
+            value_decoding: markuplint_core::attr_value::AttrValueDecoding::default(),
+            is_unescaped_value: None,
             is_directive: None,
             potential_name: None,
             potential_value: None,
@@ -276,6 +281,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),

@@ -25,7 +25,6 @@ impl Rule for CaseSensitiveTagName {
     }
 
     fn verify(&self, arena: &DomArena, _spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
-        let case = config.global().value.as_str().unwrap_or("lower");
         let mut violations = Vec::new();
         let tr = config.translator();
 
@@ -45,11 +44,11 @@ impl Rule for CaseSensitiveTagName {
                 continue;
             }
 
-            // TS uses "should" for warning, "must" for error
-            let verb = if rule_config.severity == Severity::Warning {
-                "should"
-            } else {
+            let case = rule_config.value.as_str().unwrap_or("lower");
+            let verb = if rule_config.severity == Severity::Error {
                 "must"
+            } else {
+                "should"
             };
             let message = tr.finish(&tr.t(
                 &format!("{{0}} {verb} be {{1}}"),

@@ -1,11 +1,14 @@
 //! `no-event-handler-attr` rule: disallow inline event handler attributes.
 
 use markuplint_core::i18n::Primitive as Kw;
-use markuplint_core::mlast::MLASTAttr;
+use markuplint_core::mlast::{ElementType, MLASTAttr};
 use markuplint_dom::arena::DomArena;
+use markuplint_dom::helpers::attr_name;
+use markuplint_types::check::js_regex::read_literal;
 use markuplint_types::spec::types::MLMLSpec;
+use serde_json::Value;
 
-use crate::helpers::pattern_match;
+use crate::helpers::{attr_may_be_consumed, pattern_match};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::Violation;
 
@@ -21,39 +24,15 @@ impl Rule for NoEventHandlerAttr {
     }
 
     fn verify(&self, arena: &DomArena, _spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
-        let global = config.global();
-
-        // Config value: boolean (default true). If false, rule is disabled.
-        if global.value == serde_json::Value::Bool(false) {
-            return vec![];
-        }
-
-        // If value is an array of event names, only those events are disallowed
-        let target_events: Option<Vec<String>> = match &global.value {
-            serde_json::Value::Array(arr) => {
-                Some(arr.iter().filter_map(|v| v.as_str().map(str::to_lowercase)).collect())
-            }
-            _ => None,
-        };
-
-        let ignore_list: Vec<String> = match global.options.get("ignore") {
-            Some(serde_json::Value::Array(arr)) => arr.iter().filter_map(|v| v.as_str().map(String::from)).collect(),
-            Some(serde_json::Value::String(s)) => vec![s.clone()],
-            _ => vec![],
-        };
-
         let tr = config.translator();
         let mut violations = Vec::new();
 
         for (node_id, el) in arena.elements() {
             let rule_config = config.get(node_id);
-            if rule_config.disabled {
+            if rule_config.disabled || el.element_type != ElementType::Html {
                 continue;
             }
-            // TS `attr.ownerElement.elementType !== 'html'`, as written (a pretender does not change it).
-            if *el.identity(true).element_type != markuplint_core::mlast::ElementType::Html {
-                continue;
-            }
+            let ignore_list = strings_of(rule_config.options.get("ignore"));
             for attr in &el.attributes {
                 let MLASTAttr::HTMLAttr(html_attr) = attr else {
                     continue;
@@ -61,38 +40,28 @@ impl Rule for NoEventHandlerAttr {
 
                 // Framework directives that resolve to an `onXxx` name (Vue `@click`, Alpine
                 // `x-on:click`, htmx `hx-on:click`, Svelte `on:click`) never reach the DOM as a
-                // literal inline-handler attribute.
-                if html_attr.is_directive == Some(true) {
+                // literal inline-handler attribute. A prop that the component may take for itself is not
+                // an attribute that the markup tells.
+                if html_attr.is_directive == Some(true) || attr_may_be_consumed(el, html_attr) {
                     continue;
                 }
 
-                let Some(event_name) = html_attr
-                    .node_name
-                    .split_at_checked(2)
-                    .filter(|(on, event)| on.eq_ignore_ascii_case("on") && !event.is_empty())
-                    .map(|(_, event)| event)
-                else {
+                let name = attr_name(html_attr);
+                // The ignore list matches the full attribute name, not the bare event name.
+                if ignore_list.iter().any(|pattern| pattern_match(name, pattern)) {
+                    continue;
+                }
+                let Some(event_name) = event_name_of(name) else {
                     continue;
                 };
-
-                // The ignore list matches the full attribute name, not the bare event name.
-                if ignore_list
-                    .iter()
-                    .any(|pattern| pattern_match(&html_attr.node_name, pattern))
-                {
+                let is_disallowed = match &rule_config.value {
+                    Value::Array(_) => strings_of(Some(&rule_config.value))
+                        .iter()
+                        .any(|pattern| matches_event_name(&event_name, pattern)),
+                    value => *value != Value::Bool(false),
+                };
+                if !is_disallowed {
                     continue;
-                }
-
-                let event_name = event_name.to_ascii_lowercase();
-
-                if let Some(ref events) = target_events {
-                    let matched = events.iter().any(|pattern| {
-                        // Event names support regex patterns.
-                        pattern_match(&event_name, pattern)
-                    });
-                    if !matched {
-                        continue;
-                    }
                 }
 
                 violations.push(Violation {
@@ -102,13 +71,10 @@ impl Rule for NoEventHandlerAttr {
                     severity: rule_config.severity,
                     message: tr.finish(&tr.t(
                         "{0} is disallowed",
-                        &[Kw::S(&tr.t(
-                            "the \"{0*}\" {1}",
-                            &[Kw::S(&html_attr.node_name), Kw::S("attribute")],
-                        ))],
+                        &[Kw::S(&tr.t("the \"{0*}\" {1}", &[Kw::S(name), Kw::S("attribute")]))],
                     )),
-                    line: html_attr.name.line,
-                    col: html_attr.name.col,
+                    line: html_attr.line,
+                    col: html_attr.col,
                     raw: html_attr.raw.clone(),
                     reason: rule_config.reason.clone(),
                     fix: None,
@@ -117,6 +83,32 @@ impl Rule for NoEventHandlerAttr {
         }
 
         violations
+    }
+}
+
+/// A string, or the strings of a list.
+fn strings_of(value: Option<&Value>) -> Vec<&str> {
+    match value {
+        Some(Value::String(text)) => vec![text],
+        Some(Value::Array(list)) => list.iter().filter_map(Value::as_str).collect(),
+        _ => vec![],
+    }
+}
+
+/// TS `extractEventName`: what follows `on`, in lower case, or `None` for an attribute that is no event handler.
+fn event_name_of(attr_name: &str) -> Option<String> {
+    attr_name
+        .split_at_checked(2)
+        .filter(|(on, event)| on.eq_ignore_ascii_case("on") && !event.is_empty())
+        .map(|(_, event)| event.to_lowercase())
+}
+
+/// TS `matchEventName`: the pattern is a regular expression literal, or a name compared without regard to case.
+fn matches_event_name(event_name: &str, pattern: &str) -> bool {
+    if read_literal(pattern, false).is_some() {
+        pattern_match(event_name, pattern)
+    } else {
+        event_name == pattern.to_lowercase()
     }
 }
 
@@ -173,7 +165,6 @@ mod tests {
             options: serde_json::Value::Null,
             disabled: false,
             reason: None,
-            reason_only: None,
         };
         let violations = rule.verify(&arena, &s, &RuleConfigSet::global_only(config));
         assert!(violations.is_empty());

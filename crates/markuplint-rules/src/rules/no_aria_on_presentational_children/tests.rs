@@ -49,6 +49,16 @@ fn run_rule(html: &str, value: serde_json::Value) -> Vec<Violation> {
     lint(&html_arena(html), &spec(), &config).violations
 }
 
+/// [`run_rule`] in an edition of WAI-ARIA.
+fn run_rule_in(html: &str, aria_version: &str) -> Vec<Violation> {
+    lint(
+        &html_arena(html),
+        &spec(),
+        &crate::test_util::aria_version_config("no-aria-on-presentational-children", aria_version),
+    )
+    .violations
+}
+
 /// `(line 1, col, raw, role)` of each violation, which the TS specs assert with the message of
 /// `ineffective(role)` and the severity `warning`.
 type AttrExpected<'a> = (u32, &'a str, &'a str);
@@ -885,10 +895,7 @@ fn v6_no_aria_on_presentational_children_005() {
         assert_violations(&run_rule(html, serde_json::json!(true)), &expected);
     }
     assert_violations(
-        &run_rule(
-            r#"<div role="separator"><span aria-label="x"></span></div>"#,
-            serde_json::json!({ "options": { "version": "1.1" } }),
-        ),
+        &run_rule_in(r#"<div role="separator"><span aria-label="x"></span></div>"#, "1.1"),
         &[(Severity::Warning, 1, 29, &message_for("separator"), r#"aria-label="x""#)],
     );
 }

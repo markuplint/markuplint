@@ -10,10 +10,12 @@
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers::get_attr_value_from_el;
-use markuplint_dom::node::{DomNode, ElementData};
+use markuplint_dom::node::DomNode;
+use markuplint_selector::parser;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria_check::element_local_name;
+use crate::matching::query_selector_all;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::slot_content::declared_content;
 use crate::violation::Violation;
@@ -31,6 +33,9 @@ impl Rule for NoExtraSelectedOptions {
     fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let mut violations = Vec::new();
         let tr = config.translator();
+        let parse = |selector| parser::parse(selector).expect("a valid built-in selector");
+        let options_of_select = parse(":scope > option[selected], :scope > optgroup > option[selected]");
+        let options_of_group = parse(":scope > option[selected]");
 
         for (node_id, el) in arena.elements() {
             let rule_config = config.get(node_id);
@@ -47,25 +52,23 @@ impl Rule for NoExtraSelectedOptions {
             }
 
             // What the pretender declares that the component renders around the children (`contents`) is content too
-            let children: Vec<&ElementData> = match declared_content(arena, spec, node_id) {
+            let selected: Vec<NodeId> = match declared_content(arena, spec, node_id) {
                 Some(declared) => declared
                     .into_iter()
-                    .filter_map(|id| arena.get(id)?.as_element())
+                    .flat_map(|id| match arena.get(id).and_then(DomNode::as_element) {
+                        Some(el) if element_local_name(el) == "option" => {
+                            get_attr_value_from_el(el, "selected").map(|_| id).into_iter().collect()
+                        }
+                        Some(el) if element_local_name(el) == "optgroup" => {
+                            query_selector_all(id, &options_of_group, arena, spec)
+                        }
+                        _ => Vec::new(),
+                    })
                     .collect(),
-                None => child_elements(arena, node_id).collect(),
+                None => query_selector_all(node_id, &options_of_select, arena, spec),
             };
-            let mut selected = Vec::new();
-            for child in children {
-                match element_local_name(child).as_str() {
-                    "option" => selected.push(child),
-                    "optgroup" => selected
-                        .extend(child_elements(arena, child.base.id).filter(|opt| element_local_name(opt) == "option")),
-                    _ => {}
-                }
-            }
-            selected.retain(|opt| get_attr_value_from_el(opt, "selected").is_some());
 
-            for opt in selected.iter().skip(1) {
+            for opt in selected.iter().skip(1).filter_map(|&id| arena.get(id)?.as_element()) {
                 violations.push(Violation {
                     spec_conformance: None,
                     rule_id: self.id().to_owned(),
@@ -86,12 +89,4 @@ impl Rule for NoExtraSelectedOptions {
 
         violations
     }
-}
-
-fn child_elements(arena: &DomArena, node_id: NodeId) -> impl Iterator<Item = &ElementData> {
-    arena
-        .children_of(node_id)
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|&id| arena.get(id).and_then(DomNode::as_element))
 }

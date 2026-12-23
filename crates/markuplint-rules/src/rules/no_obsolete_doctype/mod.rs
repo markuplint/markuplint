@@ -61,7 +61,7 @@ impl Rule for NoObsoleteDoctype {
             line: dt.base.line,
             col: dt.base.col,
             raw: dt.base.raw.clone(),
-            reason: None,
+            reason: config.reason.clone(),
             fix: None,
         }]
     }

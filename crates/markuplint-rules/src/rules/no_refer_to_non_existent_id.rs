@@ -19,10 +19,14 @@ use markuplint_dom::arena::DomArena;
 use markuplint_types::spec::aria::{self, ARIAVersion};
 use markuplint_types::spec::types::{ARIAAttributeValue, MLMLSpec};
 
+use markuplint_dom::helpers::{is_overridden, name_key};
+
+use crate::aria_check::resolve_aria_version_option;
 use crate::attr_name_key::{attr_specs_of, find_attr_spec};
 use crate::declared_elements::with_pretender_declared_elements;
+use crate::helpers::attr_may_be_consumed;
 use crate::rule::{Rule, RuleConfigSet};
-use crate::tree_scope::{TreeRoot, Trees, dom_value, dom_value_of, has_element_of_unknown_id};
+use crate::tree_scope::{TreeRoot, Trees, dom_value, has_element_of_unknown_id};
 use crate::violation::Violation;
 
 pub struct NoReferToNonExistentId;
@@ -34,27 +38,7 @@ impl Rule for NoReferToNonExistentId {
 
     fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let mut violations = Vec::new();
-        let global = config.global();
-
-        let version = match global.options.get("ariaVersion").and_then(|v| v.as_str()) {
-            Some("1.1") => ARIAVersion::V1_1,
-            Some("1.2") => ARIAVersion::V1_2,
-            Some("1.3") => ARIAVersion::V1_3,
-            _ => ARIAVersion::RECOMMENDED,
-        };
-
-        // Built from the spec rather than hardcoded so new ARIA versions are picked up.
-        let aria_spec = aria::get_aria_spec(spec, version);
-        // The ARIA properties of the ID reference type, and whether each is a list (TS `aria.value`)
-        let aria_id_attrs: HashMap<String, DomIdType> = aria_spec
-            .props
-            .iter()
-            .filter_map(|p| match p.value {
-                ARIAAttributeValue::IdReference => Some((p.name.clone(), DomIdType::Single)),
-                ARIAAttributeValue::IdReferenceList => Some((p.name.clone(), DomIdType::List(Separator::Space))),
-                _ => None,
-            })
-            .collect();
+        let mut aria_id_attrs_of_version: HashMap<ARIAVersion, HashMap<String, DomIdType>> = HashMap::new();
 
         let tr = config.translator();
         let trees = Trees::new(arena, spec);
@@ -72,6 +56,11 @@ impl Rule for NoReferToNonExistentId {
                 continue;
             };
 
+            let version = resolve_aria_version_option(&rule_config.options, config.common_settings());
+            let aria_id_attrs = aria_id_attrs_of_version
+                .entry(version)
+                .or_insert_with(|| aria_id_attrs(spec, version));
+
             for attr in &el.attributes {
                 let MLASTAttr::HTMLAttr(html_attr) = attr else {
                     continue;
@@ -80,11 +69,16 @@ impl Rule for NoReferToNonExistentId {
                 if html_attr.is_dynamic_value == Some(true) || html_attr.is_directive == Some(true) {
                     continue;
                 }
+                // A prop that the component may take for itself, and an attribute that another of its name overrides
+                // (`no-duplicate-attr` reports it), are not attributes that the element is known to have
+                if attr_may_be_consumed(el, html_attr) || is_overridden(el, html_attr) {
+                    continue;
+                }
 
-                let attr_name_lower = html_attr.node_name.to_ascii_lowercase();
+                let name = name_key(el, html_attr);
                 let value = markuplint_dom::helpers::attr_value(html_attr);
 
-                if value.is_empty() || attr_name_lower == "id" {
+                if name == "id" {
                     continue;
                 }
 
@@ -100,7 +94,7 @@ impl Rule for NoReferToNonExistentId {
                 // Spec attribute types that denote an ID reference:
                 // - `type === "DOMID"` → single ID reference
                 // - `type.token === "DOMID"` with a separator → ID reference list
-                let id_ref_type = if let Some(&kind) = aria_id_attrs.get(&attr_name_lower) {
+                let id_ref_type = if let Some(&kind) = aria_id_attrs.get(&name) {
                     kind
                 } else {
                     match find_attr_spec(&attr_specs, el, html_attr) {
@@ -110,10 +104,7 @@ impl Rule for NoReferToNonExistentId {
                         None => DomIdType::None,
                     }
                 };
-                // TS `MLAttr#value` is the value the DOM has: its character references are decoded, so `&#32;`
-                // separates two ids as a space does
-                let value = dom_value_of(html_attr, value).unwrap_or_else(|| value.to_owned());
-                for id_ref in id_refs(&value, id_ref_type) {
+                for id_ref in id_refs(value, id_ref_type) {
                     if !id_set.contains(id_ref) {
                         violations.push(Violation {
                             spec_conformance: None,
@@ -134,6 +125,20 @@ impl Rule for NoReferToNonExistentId {
 
         violations
     }
+}
+
+/// The ARIA properties of the ID reference type, and whether each is a list (TS `aria.value`). Built from the spec
+/// rather than hardcoded so new ARIA versions are picked up.
+fn aria_id_attrs(spec: &MLMLSpec, version: ARIAVersion) -> HashMap<String, DomIdType> {
+    aria::get_aria_spec(spec, version)
+        .props
+        .iter()
+        .filter_map(|p| match p.value {
+            ARIAAttributeValue::IdReference => Some((p.name.clone(), DomIdType::Single)),
+            ARIAAttributeValue::IdReferenceList => Some((p.name.clone(), DomIdType::List(Separator::Space))),
+            _ => None,
+        })
+        .collect()
 }
 
 #[derive(Clone, Copy)]
@@ -176,7 +181,7 @@ fn collect_ids(arena: &DomArena, spec: &MLMLSpec, trees: &Trees<'_>) -> HashMap<
     let mut ids_of_tree: HashMap<TreeRoot, HashSet<String>> = HashMap::new();
 
     // What a pretender declares is rendered in the tree of the pretended element, and is in no child list
-    for node_id in with_pretender_declared_elements(arena, spec, arena.elements().map(|(id, _)| id)) {
+    for node_id in with_pretender_declared_elements(arena, spec, arena.queried_elements().map(|(id, _)| id)) {
         let Some(el) = arena.get(node_id).and_then(markuplint_dom::node::DomNode::as_element) else {
             continue;
         };
@@ -194,7 +199,7 @@ fn collect_ids(arena: &DomArena, spec: &MLMLSpec, trees: &Trees<'_>) -> HashMap<
         if let Some(value) = dom_value(html_attr)
             && !value.is_empty()
         {
-            ids_of_tree.entry(root).or_default().insert(value);
+            ids_of_tree.entry(root).or_default().insert(value.to_owned());
         }
     }
 
@@ -438,12 +443,17 @@ mod tests {
                         is_dynamic_value: None,
                         is_expression_value: None,
                         is_absent: None,
-                        not_deciding: None,
+                        is_set_through_dom_api: false,
+                        keeps_last: false,
                         value_decoded: None,
                         is_spread: None,
                         spread_overrides_written: None,
                         is_inner_html: None,
                         literal_expression: None,
+                        is_component_name: None,
+                        decoded_value: None,
+                        value_decoding: markuplint_core::attr_value::AttrValueDecoding::default(),
+                        is_unescaped_value: None,
                         is_directive: None,
                         potential_name: None,
                         potential_value: None,
@@ -482,6 +492,8 @@ mod tests {
                 rendered_raw_text: None,
                 slot_target: None,
                 is_pass_through_component: false,
+                is_native_tag: None,
+                written_name: None,
                 pair_node_id: None,
                 tag_open_char: "<".to_string(),
                 tag_close_char: ">".to_string(),
@@ -596,12 +608,17 @@ mod tests {
             is_dynamic_value: Some(true),
             is_expression_value: Some(true),
             is_absent: None,
-            not_deciding: None,
+            is_set_through_dom_api: false,
+            keeps_last: false,
             value_decoded: None,
             is_spread: None,
             spread_overrides_written: None,
             is_inner_html: None,
             literal_expression: None,
+            is_component_name: None,
+            decoded_value: None,
+            value_decoding: markuplint_core::attr_value::AttrValueDecoding::default(),
+            is_unescaped_value: None,
             is_directive: None,
             potential_name: None,
             potential_value: None,
@@ -638,6 +655,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),
@@ -686,12 +705,17 @@ mod tests {
             is_dynamic_value: None,
             is_expression_value: None,
             is_absent: None,
-            not_deciding: None,
+            is_set_through_dom_api: false,
+            keeps_last: false,
             value_decoded: None,
             is_spread: None,
             spread_overrides_written: None,
             is_inner_html: None,
             literal_expression: None,
+            is_component_name: None,
+            decoded_value: None,
+            value_decoding: markuplint_core::attr_value::AttrValueDecoding::default(),
+            is_unescaped_value: None,
             is_directive: None,
             potential_name: None,
             potential_value: None,
@@ -728,6 +752,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),

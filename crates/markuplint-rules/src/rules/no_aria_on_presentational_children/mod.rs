@@ -40,14 +40,13 @@ use crate::aria::accname::{
 use crate::aria::computed_role::{ComputedRole, get_computed_role, get_implicit_role};
 use crate::aria::value::has_text;
 use crate::aria_check::{
-    ElementContext, ElementGate, element_local_name, html_attrs, is_aria_prop_attr, is_ascii_whitespace, name_key,
-    walk_elements,
+    ElementContext, ElementGate, element_local_name, html_attrs, is_aria_prop_attr, name_key, walk_elements,
 };
 use crate::attr_name_key::namespace_key_of;
 use crate::helpers::{is_labelable, is_role_unknown};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::slot_assignment::composed_parent_element;
-use crate::tree_scope::{TreeRoot, Trees, dom_value, dom_value_of, is_expression, root_of};
+use crate::tree_scope::{TreeRoot, Trees, dom_value, root_of};
 use crate::violation::{Severity, Violation};
 
 #[cfg(test)]
@@ -221,8 +220,8 @@ fn get_visits(env: &Env<'_>, ctx: &ElementContext<'_>) -> Vec<AccnameVisit> {
             && env
                 .referenced
                 .get(&root_of(env.arena, env.spec, id))
-                .is_some_and(|ids| ids.contains(&id_value))
-            && env.trees.element_by_id_in_tree(id, &id_value, true) == Some(id)
+                .is_some_and(|ids| ids.contains(id_value))
+            && env.trees.element_by_id_in_tree(id, id_value) == Some(id)
         {
             visits.extend(env.visits_of(id, true, ctx.version, ctx.node_id));
         }
@@ -246,10 +245,7 @@ fn get_labeled_controls(env: &Env<'_>, label: NodeId) -> Vec<NodeId> {
         return Vec::new();
     }
     let mut controls: Vec<NodeId> = get_attr_node_from_el(el, "for")
-        .and_then(|attr| {
-            env.trees
-                .element_by_id_in_tree(label, attr_value(attr), is_expression(attr))
-        })
+        .and_then(|attr| env.trees.element_by_id_in_tree(label, attr_value(attr)))
         .into_iter()
         .collect();
     controls.extend(env.trees.descendant_elements_in_tree(label).into_iter().filter(|&id| {
@@ -265,17 +261,18 @@ fn get_labeled_controls(env: &Env<'_>, label: NodeId) -> Vec<NodeId> {
 /// of the referrer: an id is resolved in the tree of the element that refers to it.
 fn referenced_ids(arena: &DomArena, spec: &MLMLSpec) -> HashMap<TreeRoot, HashSet<String>> {
     let mut ids_of_tree: HashMap<TreeRoot, HashSet<String>> = HashMap::new();
-    for (referrer, el) in arena.elements() {
+    for (referrer, el) in arena.queried_elements() {
         for name in ["aria-labelledby", "aria-describedby"] {
             let Some(attr) = get_attr_node_from_el(el, name) else {
                 continue;
             };
             let ids = ids_of_tree.entry(root_of(arena, spec, referrer)).or_default();
-            for id in attr_value(attr).split_whitespace() {
-                if let Some(dom_id) = dom_value_of(attr, id) {
-                    ids.insert(dom_id);
-                }
-            }
+            ids.extend(
+                dom_value(attr)
+                    .into_iter()
+                    .flat_map(str::split_whitespace)
+                    .map(str::to_owned),
+            );
         }
     }
     ids_of_tree
@@ -328,7 +325,7 @@ fn takes_effect(env: &Env<'_>, ctx: &ElementContext<'_>, attr: &MLASTHTMLAttr, c
             let own_id = get_attr_value_from_el(el, "id").unwrap_or_default();
             let refers_to_itself = !own_id.is_empty()
                 && get_attr_value_from_el(el, "aria-labelledby")
-                    .is_some_and(|value| value.split(is_ascii_whitespace).any(|id| id == own_id));
+                    .is_some_and(|value| value.split_ascii_whitespace().any(|id| id == own_id));
             let overridden = labelledby_gives_text(env, ctx) && !refers_to_itself;
             has_text(Some(attr_value(attr)))
                 && shown
@@ -339,12 +336,7 @@ fn takes_effect(env: &Env<'_>, ctx: &ElementContext<'_>, attr: &MLASTHTMLAttr, c
             // The value of a range embedded control: `aria-valuetext`, else `aria-valuenow`
             let role = get_attr_value_from_el(el, "role")
                 .map(str::to_ascii_lowercase)
-                .and_then(|value| {
-                    value
-                        .split(is_ascii_whitespace)
-                        .find(|token| !token.is_empty())
-                        .map(str::to_owned)
-                });
+                .and_then(|value| value.split_ascii_whitespace().next().map(str::to_owned));
             let is_range = matches!(role.as_deref(), Some("slider" | "spinbutton"))
                 || (element_local_name(el) == "input"
                     && get_attr_value_from_el(el, "type").is_some_and(|t| t.eq_ignore_ascii_case("range")));
@@ -401,7 +393,7 @@ fn labelledby_gives_text(env: &Env<'_>, ctx: &ElementContext<'_>) -> bool {
     };
     attr_value(attr).split_whitespace().any(|id| {
         env.trees
-            .element_by_id_in_tree(ctx.node_id, id, is_expression(attr))
+            .element_by_id_in_tree(ctx.node_id, id)
             .is_some_and(|referenced| {
                 !get_referenced_text_alternative(env.spec, env.arena, referenced, ctx.version).is_empty()
             })

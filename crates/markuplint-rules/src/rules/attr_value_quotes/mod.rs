@@ -24,25 +24,7 @@ impl Rule for AttrValueQuotes {
     }
 
     fn verify(&self, arena: &DomArena, _spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
-        let quote_style = config.global().value.as_str().unwrap_or("double");
-
-        let (expected_quote, kind) = match quote_style {
-            "single" => ("'", "single"),
-            _ => ("\"", "double"),
-        };
         let tr = config.translator();
-        let message = tr.finish(&tr.t(
-            "{0} must be quoted with {1}",
-            &[
-                Kw::S("Attribute value"),
-                Kw::S(if kind == "double" {
-                    "double quotation marks"
-                } else {
-                    "single quotation marks"
-                }),
-            ],
-        ));
-
         let mut violations = Vec::new();
 
         for (node_id, el) in arena.elements() {
@@ -50,6 +32,10 @@ impl Rule for AttrValueQuotes {
             if rule_config.disabled {
                 continue;
             }
+            let (expected_quote, style) = match rule_config.value.as_str() {
+                Some("single") => ("'", "single quotation marks"),
+                _ => ("\"", "double quotation marks"),
+            };
             for attr in &el.attributes {
                 let MLASTAttr::HTMLAttr(html_attr) = attr else {
                     continue;
@@ -71,22 +57,25 @@ impl Rule for AttrValueQuotes {
                         rule_id: self.id().to_string(),
                         name: None,
                         severity: rule_config.severity,
-                        message: message.clone(),
+                        message: tr
+                            .finish(&tr.t("{0} must be quoted with {1}", &[Kw::S("Attribute value"), Kw::S(style)])),
                         line: html_attr.name.line,
                         col: html_attr.name.col,
                         raw: html_attr.raw.clone(),
                         reason: rule_config.reason.clone(),
                         // An unquoted value has quote tokens of no width, which the edits
                         // turn into insertions on either side of the value.
-                        fix: Some(Fix::new(
-                            [&html_attr.start_quote, &html_attr.end_quote]
-                                .into_iter()
-                                .map(|quote| TextEdit {
-                                    range: [quote.offset, quote.offset + quote.raw.len()],
-                                    text: expected_quote.to_string(),
-                                })
-                                .collect(),
-                        )),
+                        fix: Fix::of_attr(html_attr, || {
+                            Fix::new(
+                                [&html_attr.start_quote, &html_attr.end_quote]
+                                    .into_iter()
+                                    .map(|quote| TextEdit {
+                                        range: [quote.offset, quote.offset + quote.raw.len()],
+                                        text: expected_quote.to_string(),
+                                    })
+                                    .collect(),
+                            )
+                        }),
                     });
                 }
             }

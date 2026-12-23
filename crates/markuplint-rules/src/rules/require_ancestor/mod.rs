@@ -15,11 +15,9 @@
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::node::DomNode;
-use markuplint_selector::matcher;
-use markuplint_types::spec::lookup::get_spec_by_tag_name;
 use markuplint_types::spec::types::MLMLSpec;
 
-use crate::aria_check::{element_local_name, namespace_uri};
+use crate::aria_check::spec_of;
 use crate::diagnostic;
 use crate::helpers::{is_rendered_away, is_unresolved_component};
 use crate::rule::{Rule, RuleConfigSet};
@@ -59,16 +57,14 @@ impl Rule for RequireAncestor {
         let mut violations = Vec::new();
         let tr = config.translator();
         for (node_id, el) in arena.elements() {
-            let local_name = element_local_name(el);
-            let Some(content_model) =
-                get_spec_by_tag_name(spec, &local_name, Some(namespace_uri(&el.namespace))).map(|s| &s.content_model)
-            else {
+            let Some(content_model) = spec_of(spec, el).map(|s| &s.content_model) else {
                 continue;
             };
             let Some(descendant_of) = content_model.get("descendantOf").and_then(serde_json::Value::as_str) else {
                 continue;
             };
-            let Some(selector) = diagnostic::parse_selector("spec content model descendantOf", descendant_of) else {
+            let Some(selector) = diagnostic::parse_selector("spec content model descendantOf", descendant_of, spec)
+            else {
                 continue;
             };
             let mut found = false;
@@ -76,7 +72,7 @@ impl Rule for RequireAncestor {
             for ancestor in trees.tree_ancestor_elements(node_id) {
                 // TS `ancestor.mayMatch(descendantOf)`: an ancestor that the markup does not decide matches
                 // (an attribute that code may set) may be the one
-                if matcher::may_match(&selector, arena, ancestor, None, Some(spec), None) {
+                if crate::matching::may_match(&selector, arena, ancestor, spec) {
                     found = true;
                     break;
                 }

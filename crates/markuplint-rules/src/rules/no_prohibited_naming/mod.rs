@@ -17,12 +17,10 @@
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_core::mlast::ElementType;
 use markuplint_dom::arena::DomArena;
+use markuplint_dom::helpers::get_attr_node_from_el;
 use markuplint_types::spec::types::MLMLSpec;
 
-use crate::aria_check::{
-    ElementContext, ElementGate, aria_prop_attrs, attr_name, find_attr, name_key, role_attr, walk_elements,
-};
-use crate::attr_check::get_clean_value;
+use crate::aria_check::{ElementContext, ElementGate, aria_prop_attrs, attr_name, name_key, role_attr, walk_elements};
 use crate::helpers::is_role_unknown;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::Violation;
@@ -63,11 +61,11 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
     }
 
     let is_autonomous_custom_element =
-        ctx.el.element_type == ElementType::WebComponent && find_attr(ctx.el, "is").is_none();
+        ctx.el.element_type == ElementType::WebComponent && get_attr_node_from_el(ctx.el, "is").is_none();
     // The role attribute is a set of tokens split on ASCII white space (TS `hasText`): a value of U+00A0
     // is a token, so an explicit role is set
     let has_explicit_role_attr = is_autonomous_custom_element
-        && role_attr(ctx.el).is_some_and(|attr| !get_clean_value(attr).trim_ascii().is_empty());
+        && role_attr(ctx.el).is_some_and(|attr| !markuplint_dom::helpers::attr_value(attr).trim_ascii().is_empty());
     if has_explicit_role_attr {
         return;
     }

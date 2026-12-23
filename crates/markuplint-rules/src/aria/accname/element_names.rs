@@ -299,7 +299,7 @@ fn handle_anchor(
 fn handle_svg_element(arena: &DomArena, node_id: NodeId, resolver: &dyn AccnameResolver) -> Option<AccnameResult> {
     for title_id in find_rendered_children_by_local_name(arena, node_id, "title", resolver) {
         let text = text_content(arena, title_id, resolver);
-        if !text.is_empty() {
+        if crate::aria::value::has_text(Some(&text)) {
             return Some(AccnameResult::new(text, AccnameSource::SvgTitle));
         }
     }

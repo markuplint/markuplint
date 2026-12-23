@@ -11,6 +11,7 @@
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_core::mlast::MLASTHTMLAttr;
 use markuplint_dom::arena::DomArena;
+use markuplint_dom::helpers::{attr_value, get_attr_node_from_el};
 use markuplint_types::spec::aria;
 use markuplint_types::spec::types::{ARIAProperty, MLMLSpec};
 
@@ -19,9 +20,7 @@ use crate::aria::implicit_value::{
     get_implicit_value_of_role, has_implicit_value_of_some_role, is_value_of_native_state,
 };
 use crate::aria::value::{is_valid_floating_point_number, trim_ascii_whitespace};
-use crate::aria_check::{
-    ElementContext, ElementGate, aria_prop_attrs, decoded_value, find_attr, name_key, walk_elements,
-};
+use crate::aria_check::{ElementContext, ElementGate, aria_prop_attrs, name_key, walk_elements};
 use crate::attr_check::{AttrCheckContext, AttrEligibility, resolve_attr_eligibility, with_element_attr_context};
 use crate::helpers::is_role_unknown;
 use crate::rule::{Rule, RuleConfigSet};
@@ -109,7 +108,7 @@ fn is_default_value(
         .flatten()
         .any(|equivalent| {
             equivalent.condition.is_none()
-                && find_attr(ctx.el, &equivalent.html_attr_name).is_some()
+                && get_attr_node_from_el(ctx.el, &equivalent.html_attr_name).is_some()
                 // A condition that the markup does not decide may hold (TS `status !== 'condition-not-met'`)
                 && !matches!(
                     resolve_attr_eligibility(&equivalent.html_attr_name, attr_ctx),
@@ -128,7 +127,7 @@ fn is_default_value(
     let Some(default_value) = implicit.or_else(|| prop.and_then(|prop| prop.default_value.clone())) else {
         return false;
     };
-    is_same_value(&decoded_value(attr), &default_value)
+    is_same_value(attr_value(attr), &default_value)
 }
 
 /// A value that code gives is not known, and is not judged.

@@ -11,6 +11,7 @@
 //!   (Rust-only) v6_require_accessible_name_018 — an element with a dynamic attribute is skipped (TS `accnameMayBeMutable`)
 //!   (Rust-only) v6_require_accessible_name_019 — a reference may be to an element whose id is not known until it is rendered
 //!   v6_require_accessible_name_020  — Rust-only: an empty `title` gives an `svg` no name
+//!   v6_require_accessible_name_021  — Rust-only: a `label` and the controls in it, each a part of the name of the other
 
 use super::*;
 use crate::aria::may_be_focusable::tests::make_arena;
@@ -582,4 +583,22 @@ fn v6_require_accessible_name_020() {
             "{html}"
         );
     }
+}
+
+/// The name of the `label` holds those of its controls, and the name of a control is its `label`: the computation ends.
+#[test]
+fn v6_require_accessible_name_021() {
+    let run = |html: &str| {
+        let arena = crate::test_util::html_arena(html);
+        RequireAccessibleName
+            .verify(&arena, &spec(), &RuleConfigSet::global_only(RuleConfig::default()))
+            .into_iter()
+            .map(|v| (v.col, v.raw))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(run("<label>a<input type=\"checkbox\"><button>b</button></label>"), []);
+    assert_eq!(
+        run("<label><input type=\"checkbox\"><button></button></label>"),
+        [(8, "<input type=\"checkbox\">".to_owned()), (31, "<button>".to_owned())]
+    );
 }

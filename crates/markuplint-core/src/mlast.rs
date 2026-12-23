@@ -3,6 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::attr_value::{AttrValueDecoding, DecodedAttrValue, decode_attr_value};
+
 /// How a parser expects end tags (TS `MLParser.endTag`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -33,6 +35,18 @@ pub enum AttrNameRoute {
     DomApiWhenDynamic,
 }
 
+impl AttrNameRoute {
+    /// TS `MLAttr#isSetThroughDOMAPI`: whether code sets an attribute whose value is written as code or not.
+    #[must_use]
+    pub fn is_dom_api(self, is_expression_value: bool) -> bool {
+        match self {
+            Self::HtmlParser => false,
+            Self::DomApi => true,
+            Self::DomApiWhenDynamic => is_expression_value,
+        }
+    }
+}
+
 /// TS `MLParser#slotElement`: what the `slot` element is in the language of the document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 pub enum SlotElement {
@@ -60,10 +74,33 @@ pub enum TemplateContent {
     InPlace,
 }
 
-/// What the TS `Document` takes from the parser besides its nodes (`MLParser.endTag`,
-/// `booleanish`, `tagNameCaseSensitive`, `attrNameCaseSensitive`, `attrNameRoute`,
-/// `componentNameVariants`, `slotElement`). The TS engine sends them next to the `MLASTDocument` fields in the
-/// same JSON, and every field may be absent, as it is for the HTML parser.
+/// TS `IntegrationPoints` (`MLParser#integrationPoints`): the elements of SVG and `MathML` whose children the language
+/// takes for elements of HTML.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+pub enum IntegrationPoints {
+    /// Those of the HTML parser. Absent means this.
+    #[default]
+    #[serde(rename = "html")]
+    Html,
+    /// `foreignObject` alone, as the DOM builder of React: JSX and MDX.
+    #[serde(rename = "foreign-object")]
+    ForeignObject,
+}
+
+/// TS `MLParser#duplicateAttrPrecedence`: which one of two attributes of one name the element has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DuplicateAttrPrecedence {
+    /// The first, as in HTML. Absent means this.
+    #[default]
+    First,
+    /// The last, as code that sets one property twice (JSX).
+    Last,
+}
+
+/// What the TS `Document` takes from the parser besides its nodes (the options of `MLParser` that have the names of
+/// the fields). The TS engine sends them next to the `MLASTDocument` fields in the same JSON, and every field may be
+/// absent, as it is for the HTML parser.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[allow(clippy::struct_excessive_bools)] // one flag per option of the TS `MLParser`, read as the JSON has them
@@ -92,6 +129,77 @@ pub struct DocumentSettings {
     /// absent when the parser does not declare it.
     #[serde(default)]
     pub template_content: Option<TemplateContent>,
+    /// The integration points of SVG and `MathML` that the language follows (TS `MLParser.integrationPoints`).
+    #[serde(default)]
+    pub integration_points: IntegrationPoints,
+    /// How the character references of an attribute value written in the markup are decoded (TS
+    /// `MLParser.attrValueDecoding`).
+    #[serde(default)]
+    pub attr_value_decoding: AttrValueDecoding,
+    /// The same for an attribute of a component or a custom element (TS `MLParser.componentAttrValueDecoding`); absent
+    /// when it does not differ. [`Self::attr_value_decoding_of`] is the answer for an element.
+    #[serde(default)]
+    pub component_attr_value_decoding: Option<AttrValueDecoding>,
+    /// Which one of two attributes of one name the element has (TS `MLParser.duplicateAttrPrecedence`).
+    #[serde(default)]
+    pub duplicate_attr_precedence: DuplicateAttrPrecedence,
+    /// The same for a component or a custom element (TS `MLParser.componentDuplicateAttrPrecedence`); absent when it
+    /// does not differ. [`Self::duplicate_attr_precedence_of`] is the answer for an element.
+    #[serde(default)]
+    pub component_duplicate_attr_precedence: Option<DuplicateAttrPrecedence>,
+}
+
+impl DocumentSettings {
+    /// A framework may pass an attribute to a component or a custom element otherwise than it writes one of an HTML
+    /// element, so which of the two settings says it depends on the element.
+    #[must_use]
+    pub fn attr_value_decoding_of(&self, element_type: &ElementType) -> AttrValueDecoding {
+        self.component_attr_value_decoding
+            .filter(|_| *element_type != ElementType::Html)
+            .unwrap_or(self.attr_value_decoding)
+    }
+
+    /// As [`Self::attr_value_decoding_of`]: Astro writes the attributes of an HTML element into a string, of which the
+    /// HTML parser keeps the first, and passes those of a component as an object, whose later key replaces an earlier one.
+    #[must_use]
+    pub fn duplicate_attr_precedence_of(&self, element_type: &ElementType) -> DuplicateAttrPrecedence {
+        self.component_duplicate_attr_precedence
+            .filter(|_| *element_type != ElementType::Html)
+            .unwrap_or(self.duplicate_attr_precedence)
+    }
+}
+
+/// What the language makes of the case of a tag name (TS `MLElement#localName`). Its prefix is another matter:
+/// `local_name_of` of `markuplint-dom` has both.
+///
+/// - <https://html.spec.whatwg.org/multipage/parsing.html#tag-name-state>
+/// - <https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign>
+/// - <https://dom.spec.whatwg.org/#dom-document-createelement>
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TagNameFold {
+    /// The HTML parser of the browser reads the name: it lower-cases it, and restores the case of a name of SVG.
+    #[default]
+    HtmlParser,
+    /// Code makes the element: `createElement` lower-cases the name of an element of HTML, and `createElementNS`
+    /// keeps the name of any other (Vue).
+    DomApi,
+    /// The language tells names by their case, so every name is the one that is written (JSX, Svelte, Astro).
+    Exact,
+}
+
+impl TagNameFold {
+    /// A language that does not tell names by their case and whose attributes do not go through the HTML parser makes
+    /// its elements with the DOM API (Vue).
+    #[must_use]
+    pub fn of(settings: &DocumentSettings) -> Self {
+        if settings.tag_name_case_sensitive {
+            Self::Exact
+        } else if settings.attr_name_route == AttrNameRoute::HtmlParser {
+            Self::HtmlParser
+        } else {
+            Self::DomApi
+        }
+    }
 }
 
 /// Corresponds to `MLASTDocument` in TS.
@@ -167,6 +275,11 @@ pub struct MLASTElement {
     /// rule is a function, so the TS side asks it and sends the answer on the element.
     #[serde(default)]
     pub is_pass_through_component: bool,
+    /// TS `MLParser#isNativeTag` of the name as written: whether the language takes the tag for a native element.
+    /// Absent for a parser that has no rule of its own, whose native elements are those of the spec. The rule is a
+    /// function, so the TS side asks it and sends the answer on the element.
+    #[serde(default)]
+    pub is_native_tag: Option<bool>,
     pub pair_node_uuid: Option<String>,
     pub tag_open_char: String,
     pub tag_close_char: String,
@@ -453,20 +566,31 @@ pub struct MLASTHTMLAttr {
     /// rule that judges the name sees it, but a lookup by name does not find it, as the DOM does not.
     #[serde(default)]
     pub is_absent: Option<bool>,
-    /// The element does not have this attribute: another of its name is the one it has (TS
-    /// `MLElement#getAttrNode`, `findDecidingAttr`: the first in the HTML syntax, the one that code
-    /// sets last in JSX), or the one that code sets last is not output. A lookup by name does not
-    /// find it, as the DOM does not; a rule that judges what is written still sees it. The TS side
-    /// of the MLAST path decides it; the HTML parser keeps the first of two attributes of one name,
-    /// which a lookup that takes the first finds, so it never sets it.
-    #[serde(default)]
-    pub not_deciding: Option<bool>,
-    /// Whether the value (`potentialValue`, else the written one) is the string that the DOM has (TS `MLAttr#value`):
-    /// the TS side of the MLAST path read it from what the framework renders, which decodes the character
-    /// references as the language does (`attrValueDecoding`), so it is not decoded again. The HTML parser never sets
-    /// it: a value written in HTML is decoded by the tokenizer's rules.
+    /// TS `MLAttr#isSetThroughDOMAPI`: the name reaches the DOM through `setAttribute`, not through the HTML parser of
+    /// the browser. Of two attributes of one name, it is one of what decides which the element has
+    /// (`markuplint_dom::helpers::find_deciding_attr`). [`Self::belong_to`] decides it.
+    #[serde(skip)]
+    pub is_set_through_dom_api: bool,
+    /// Whether the element that the attribute is one of keeps the last of two attributes of one name
+    /// ([`DocumentSettings::duplicate_attr_precedence_of`]). [`Self::belong_to`] decides it.
+    #[serde(skip)]
+    pub keeps_last: bool,
+    /// Whether the value (`potentialValue`, else the written one) is not a value of the markup with character references
+    /// to decode: the TS side of the MLAST path read it from what the framework renders, or the parser resolved it. The
+    /// HTML parser never sets it.
     #[serde(default)]
     pub value_decoded: Option<bool>,
+    /// The value written in the markup with its character references decoded (TS `MLAttr#value`), when it has any: see
+    /// [`Self::decode_value`].
+    #[serde(skip)]
+    pub decoded_value: Option<String>,
+    /// How the character references of the value are decoded: that of the element that the attribute is one of.
+    #[serde(skip)]
+    pub value_decoding: AttrValueDecoding,
+    /// TS `MLASTHTMLAttr#isUnescapedValue` (`!=` of Pug): the value is output without the escape of its characters, so
+    /// that the HTML parser of the browser reads its character references.
+    #[serde(default)]
+    pub is_unescaped_value: Option<bool>,
     /// TS `MLAttr#isSpread` (`packages/@markuplint/ml-core/src/ml-dom/node/attr.ts`) of an attribute that is not a spread of the syntax tree: the spec says that
     /// the directive is one (`DirectivePattern#isSpread`, `v-bind="obj"` of Vue), as it gives the
     /// element the attributes of an object that the template does not show. The name of the attribute stays as
@@ -489,6 +613,12 @@ pub struct MLASTHTMLAttr {
     /// tells them apart when a pretender forwards the attribute (`{ fromAttr }`).
     #[serde(default)]
     pub literal_expression: Option<String>,
+    /// TS `MLDocument#isComponentName` of the value, as the document folds it for a tag name: whether the element
+    /// that the attribute names (`as="Tabs.Root"`) is a component. The rule is a function of the parser, so the TS
+    /// side asks it and sends the answer; absent, the form that most languages share tells
+    /// (`markuplint_rules::pretending`).
+    #[serde(default)]
+    pub is_component_name: Option<bool>,
     #[serde(default)]
     pub is_directive: Option<bool>,
     #[serde(default)]
@@ -509,6 +639,47 @@ pub struct MLASTHTMLAttr {
     /// `MLAttr#duplicateKey`); `None` when no pattern matched.
     #[serde(default)]
     pub directive_key: Option<DirectiveKey>,
+}
+
+impl MLASTHTMLAttr {
+    /// Whether the value is one that is written in the markup, whose character references the language decodes (TS
+    /// `MLAttr#locateInValue` is not null): not code, not a directive, and not a value that the parser or the framework
+    /// gives.
+    #[must_use]
+    pub fn is_markup_value(&self) -> bool {
+        self.potential_value.is_none()
+            && self.value_decoded != Some(true)
+            && self.is_expression_value != Some(true)
+            && self.is_directive != Some(true)
+    }
+
+    /// Makes the attribute one of an element of `element_type` in `namespace`, which decides the key of its name, which
+    /// of two attributes of one name the element has, and how its value is decoded. It is done again when the attribute
+    /// becomes one of another element (a pretender that takes it over).
+    pub fn belong_to(&mut self, element_type: &ElementType, namespace: &NamespaceURI, settings: &DocumentSettings) {
+        let is_expression = self.is_expression_value == Some(true);
+        self.name_fold = Some(AttrNameFold::of(settings, element_type, namespace, is_expression));
+        self.is_set_through_dom_api = settings.attr_name_route.is_dom_api(is_expression);
+        self.keeps_last = settings.duplicate_attr_precedence_of(element_type) == DuplicateAttrPrecedence::Last;
+        self.decode_value(settings.attr_value_decoding_of(element_type));
+    }
+
+    /// Decodes the value as `decoding` says.
+    pub fn decode_value(&mut self, decoding: AttrValueDecoding) {
+        self.value_decoding = decoding;
+        self.decoded_value = if self.value.raw.contains('&') {
+            self.markup_value().map(|decoded| decoded.value)
+        } else {
+            None
+        };
+    }
+
+    /// The value with where each character of it is written, when it is written in the markup ([`Self::is_markup_value`]).
+    #[must_use]
+    pub fn markup_value(&self) -> Option<DecodedAttrValue> {
+        self.is_markup_value()
+            .then(|| decode_attr_value(&self.value.raw, self.value_decoding))
+    }
 }
 
 /// The part of a matching directive pattern that decides what `no-duplicate-attr` compares
@@ -541,9 +712,11 @@ pub enum AttrNameFold {
     /// letters fold, but a name with a capital letter is a prop of the framework (`defaultValue` of
     /// React), which only its exact spelling names (TS `MLAttr#isFrameworkPropName`).
     DomApi,
-    /// An element of SVG or `MathML` that the HTML parser reads: the ASCII letters fold, and the
-    /// parser restores the case of the names of the specifications (`viewbox` is `viewBox`).
-    Foreign,
+    /// An element of SVG that the HTML parser reads: the ASCII letters fold, and the parser restores the case of the
+    /// names that SVG writes in another (`viewbox` is `viewBox`).
+    Svg,
+    /// The same for `MathML` (`definitionurl` is `definitionURL`).
+    MathMl,
     /// The name as written: an element of SVG or `MathML` whose attributes code sets, or the prop
     /// of a component.
     Exact,
@@ -552,12 +725,19 @@ pub enum AttrNameFold {
 }
 
 impl AttrNameFold {
+    /// TS `MLAttr#nameCaseInsensitive`: a selector names the attribute without regard to ASCII case.
+    #[must_use]
+    pub fn is_case_insensitive(self) -> bool {
+        matches!(self, Self::Ascii | Self::DomApi)
+    }
+
     /// What the HTML parser does with the name of an attribute of an element in `namespace`.
     #[must_use]
     pub fn of_parser(namespace: &NamespaceURI) -> Self {
         match namespace {
-            NamespaceURI::XHTML => Self::Ascii,
-            _ => Self::Foreign,
+            NamespaceURI::SVG => Self::Svg,
+            NamespaceURI::MathML => Self::MathMl,
+            NamespaceURI::XHTML | NamespaceURI::XLink => Self::Ascii,
         }
     }
 
@@ -577,16 +757,9 @@ impl AttrNameFold {
                 Self::Exact
             };
         }
-        // TS `MLAttr#isSetThroughDOMAPI`
-        let through_dom_api = match settings.attr_name_route {
-            AttrNameRoute::HtmlParser => false,
-            AttrNameRoute::DomApi => true,
-            AttrNameRoute::DomApiWhenDynamic => is_expression_value,
-        };
-        match (namespace, through_dom_api) {
-            (NamespaceURI::XHTML, false) => Self::Ascii,
+        match (namespace, settings.attr_name_route.is_dom_api(is_expression_value)) {
+            (_, false) => Self::of_parser(namespace),
             (NamespaceURI::XHTML, true) => Self::DomApi,
-            (_, false) => Self::Foreign,
             (_, true) => Self::Exact,
         }
     }

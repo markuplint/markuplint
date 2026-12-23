@@ -27,6 +27,7 @@ use markuplint_types::spec::types::MLMLSpec;
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::aria_check::element_local_name;
 use crate::feature_check::IgnoreFeatures;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::{Severity, Violation};
@@ -283,18 +284,13 @@ impl Rule for NoUnsupportedBrowserFeatures {
             {
                 continue;
             }
-            // TS `el.localName`
-            let el_name = if tag_name_case_sensitive {
-                el.base.node_name.clone()
-            } else {
-                el.base.node_name.to_ascii_lowercase()
-            };
+            let el_name = element_local_name(el);
             // The `ignoreFeatures` of an element replaces that of the rule
             let empty = Value::Null;
             let ignore = IgnoreFeatures::parse(rule_config.options.get("ignoreFeatures").unwrap_or(&empty));
-            let element = support.elements.get(&el_name);
+            let element = support.elements.get(el_name);
 
-            let element_ignored = ignore.element_ignored(&el_name, tag_name_case_sensitive);
+            let element_ignored = ignore.element_ignored(el_name, tag_name_case_sensitive);
             if !element_ignored {
                 let unsupported = check_all(element.and_then(|e| e.compat.as_ref()), &support.targets);
                 if !unsupported.is_empty() {
@@ -303,7 +299,7 @@ impl Rule for NoUnsupportedBrowserFeatures {
                         rule_id: self.id().to_string(),
                         name: None,
                         severity: rule_config.severity,
-                        message: format_message(tr, &el_name, "element", &unsupported),
+                        message: format_message(tr, el_name, "element", &unsupported),
                         line: el.base.line,
                         col: el.base.col,
                         raw: el.base.raw.clone(),
@@ -328,7 +324,7 @@ impl Rule for NoUnsupportedBrowserFeatures {
                 if html_attr.is_directive == Some(true) {
                     continue;
                 }
-                if ignore.attr_ignored(el, html_attr, &el_name, tag_name_case_sensitive) {
+                if ignore.attr_ignored(el, html_attr, el_name, tag_name_case_sensitive) {
                     continue;
                 }
                 let unsupported = check_all(find_attr_support(element, el, html_attr), &support.targets);

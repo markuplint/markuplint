@@ -14,11 +14,12 @@
 //! `warning`.
 
 use markuplint_dom::arena::{DomArena, NodeId};
+use markuplint_dom::helpers::get_attr_node_from_el;
 use markuplint_dom::node::ElementData;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria::may_be_focusable::may_be_focusable;
-use crate::aria_check::{ElementContext, ElementGate, find_attr, walk_elements};
+use crate::aria_check::{ElementContext, ElementGate, walk_elements};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::slot_assignment::composed_ancestors_inclusive;
 use crate::violation::{Severity, Violation};
@@ -80,5 +81,5 @@ fn closest_aria_hidden(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> Op
 
 /// TS `isAriaTrue(el.getAttrNode('aria-hidden')?.value)`.
 fn is_aria_hidden(el: &ElementData) -> bool {
-    crate::aria::value::is_aria_true(find_attr(el, "aria-hidden").map(markuplint_dom::helpers::attr_value))
+    crate::aria::value::is_aria_true(get_attr_node_from_el(el, "aria-hidden").map(markuplint_dom::helpers::attr_value))
 }

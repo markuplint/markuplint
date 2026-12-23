@@ -73,7 +73,7 @@ fn no_redundant_role_003() {
     let result = lint(
         &arena,
         &spec(),
-        &config(serde_json::json!({ "options": { "version": "1.1" } })),
+        &crate::test_util::aria_version_config("no-redundant-role", "1.1"),
     );
 
     assert_eq!(result.violations.len(), 1);
@@ -127,9 +127,15 @@ fn v6_no_redundant_role_003() {
         "The \"navigation\" role is the implicit role of the \"nav\" element"
     );
 
+    // The value of `role` is matched without regard to case.
     let arena = html_arena(r#"<nav role="Navigation"></nav>"#);
     let result = lint(&arena, &spec(), &config(serde_json::json!(true)));
-    assert!(result.violations.is_empty());
+    let found: Vec<_> = result
+        .violations
+        .iter()
+        .map(|v| (v.line, v.col, v.raw.as_str()))
+        .collect();
+    assert_eq!(found, [(1, 12, "Navigation")]);
 }
 
 #[test]

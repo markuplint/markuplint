@@ -13,6 +13,7 @@ use markuplint_types::spec::types::MLMLSpec;
 use serde_json::json;
 
 use super::apply_pretenders;
+use crate::diagnostic::ConfigFailure;
 use crate::lint::{LintConfig, lint};
 use crate::violation::Severity;
 
@@ -41,13 +42,17 @@ fn pretended(html: &str, pretenders: serde_json::Value) -> (DomArena, NodeId) {
 }
 
 fn apply(arena: &mut DomArena, pretenders: serde_json::Value) {
+    try_apply(arena, pretenders).unwrap();
+}
+
+fn try_apply(arena: &mut DomArena, pretenders: serde_json::Value) -> Result<(), ConfigFailure> {
     let pretenders: Vec<markuplint_core::pretender::Pretender> = serde_json::from_value(pretenders).unwrap();
     apply_pretenders(
         arena,
         &pretenders,
         &markuplint_core::literal::LiteralRendering::default(),
         &spec(),
-    );
+    )
 }
 
 fn el(arena: &DomArena, id: NodeId) -> &ElementData {
@@ -108,9 +113,8 @@ fn v6_pretending_002() {
     assert!(!matches(&arena, id, "span"));
     // Each phase reads one identity throughout: `:model()` and `:not()` see the
     // original name in the second phase, and a compound never mixes the two.
-    // assert!(matches(&arena, id, ":model(custom)"));
-    // TS has no `custom` category, so `:model(custom)` selects nothing (it used to match any name
-    // with a hyphen here); `v6_pretending_021` reads the second phase with `:model(phrasing)`.
+    // There is no `custom` category, so `:model(custom)` selects nothing; `v6_pretending_021` reads
+    // the second phase with `:model(phrasing)`.
     assert!(!matches(&arena, id, ":model(custom)"));
     assert!(matches(&arena, id, "x-custom:not(div)"));
     assert!(!matches(&arena, id, "div:model(custom)"));
@@ -359,11 +363,22 @@ fn v6_pretending_019() {
     assert_eq!(el(&arena, btn).base.col, 4);
 }
 
-/// An invalid selector matches nothing.
+/// An invalid selector fails the document when an element comes to it: one that a pretender before it matches does
+/// not, and neither does an element of HTML, which never pretends.
 #[test]
 fn v6_pretending_020() {
-    let (arena, id) = pretended("<x-btn></x-btn>", json!([{ "selector": "x-btn[", "as": "button" }]));
-    assert!(el(&arena, id).pretender_context.is_none());
+    let invalid = json!({ "selector": "x-btn[", "as": "button" });
+    let failure = |html: &str, pretenders: serde_json::Value| {
+        try_apply(&mut html_arena(html), pretenders)
+            .err()
+            .map(|failure| failure.written)
+    };
+    assert_eq!(failure("<x-btn></x-btn>", json!([invalid])).as_deref(), Some("x-btn["));
+    assert_eq!(
+        failure("<x-a></x-a>", json!([{ "selector": "x-a", "as": "a" }, invalid])),
+        None
+    );
+    assert_eq!(failure("<div></div>", json!([invalid])), None);
 }
 
 /// `:model()` reads one identity per phase, and `#custom` follows it: a custom element that
@@ -1007,7 +1022,7 @@ fn v6_pretending_expression_001() {
     }]))
     .unwrap();
     let mut arena = html_arena("<x-a></x-a>");
-    apply_pretenders(&mut arena, &pretenders, &boolean_disabled(), &spec());
+    apply_pretenders(&mut arena, &pretenders, &boolean_disabled(), &spec()).unwrap();
     let id = arena.elements().next().unwrap().0;
     assert_eq!(
         value_of(&arena, id, "aria-busy"),
@@ -1053,7 +1068,7 @@ fn v6_pretending_expression_002() {
         if let Some(MLASTAttr::HTMLAttr(a)) = arena.element_mut(id).unwrap().attributes.first_mut() {
             a.literal_expression = Some(code.to_owned());
         }
-        apply_pretenders(&mut arena, &pretenders, &boolean_disabled(), &spec());
+        apply_pretenders(&mut arena, &pretenders, &boolean_disabled(), &spec()).unwrap();
         assert_eq!(value_of(&arena, id, "disabled"), Some(disabled), "{code}");
         assert_eq!(value_of(&arena, id, "aria-label"), Some(label.clone()), "{code}");
         assert_eq!(value_of(&arena, id, "title"), None, "{code}");
@@ -1178,4 +1193,60 @@ fn v6_pretending_contents_001() {
         panic!("expected an element");
     };
     assert!(el(&arena, b).base.uuid.ends_with("_pretender_content_1"));
+}
+
+/// The children of a component that does not render them (`slots: null`) give no name, so `aria-label` overrides
+/// nothing. TS reads the children as they are written here.
+#[test]
+fn v6_pretending_redundant_name_001() {
+    let overridden = |html: &str, slots: serde_json::Value| -> Vec<String> {
+        let as_ = json!({ "element": "button", "inheritAttrs": true, "slots": slots });
+        lint_with(
+            html,
+            json!({ "rules": { "no-redundant-accessible-name": true }, "pretenders": [{ "selector": "x-btn", "as": as_ }] }),
+        )
+        .into_iter()
+        .map(|v| v.message)
+        .collect()
+    };
+    let message = "The accessible name from \"aria-label\" overrides \"content\"";
+    let html = r#"<x-btn aria-label="a">b</x-btn>"#;
+    assert_eq!(overridden(html, json!(true)), [message]);
+    assert_eq!(overridden(html, json!(null)), Vec::<String>::new());
+
+    let in_a_button = r#"<button aria-label="a"><x-btn>b</x-btn></button>"#;
+    assert_eq!(overridden(in_a_button, json!(true)), [message]);
+    assert_eq!(overridden(in_a_button, json!(null)), Vec::<String>::new());
+}
+
+/// A shadow root without a `slot` renders none of the children of its host.
+#[test]
+fn v6_pretending_redundant_name_002() {
+    let overridden = |shadow: &str| -> Vec<(u32, String)> {
+        lint_with(
+            &format!(r#"<div role="button" aria-label="a"><template shadowrootmode="open">{shadow}</template>b</div>"#),
+            json!({ "rules": { "no-redundant-accessible-name": true } }),
+        )
+        .into_iter()
+        .map(|v| (v.col, v.message))
+        .collect()
+    };
+    let of_the_host = [(
+        1,
+        "The accessible name from \"aria-label\" overrides \"content\"".to_owned(),
+    )];
+    assert_eq!(overridden("<slot></slot>"), of_the_host);
+    assert_eq!(overridden("<i></i>"), []);
+    assert_eq!(overridden("<i>c</i>"), of_the_host);
+}
+
+/// A prefix that is written in the document is a part of the name, as in a tag (TS takes it off).
+#[test]
+fn v6_pretending_022() {
+    let (arena, id) = pretended(
+        r#"<x-x as="svg:rect"></x-x>"#,
+        json!([{ "selector": "x-x", "as": { "element": "div", "elementFromAttr": "as" } }]),
+    );
+    assert!(matches(&arena, id, r"svg\:rect"));
+    assert!(!matches(&arena, id, "rect"));
 }

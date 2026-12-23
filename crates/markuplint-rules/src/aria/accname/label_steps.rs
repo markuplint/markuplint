@@ -147,7 +147,7 @@ fn find_ancestor_label(arena: &DomArena, node_id: NodeId, resolver: &dyn Accname
         if arena
             .get(id)
             .and_then(DomNode::as_element)
-            .is_some_and(|el| el.base.node_name.eq_ignore_ascii_case("label"))
+            .is_some_and(|el| el.base.node_name == "label")
         {
             return Some(id);
         }

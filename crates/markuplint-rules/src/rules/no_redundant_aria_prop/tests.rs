@@ -88,14 +88,14 @@ fn v6_no_redundant_aria_prop_001() {
     let html = r#"<input required aria-required="true">"#;
     let message = "The \"aria-required\" ARIA property has the same semantics as the current \"required\" attribute or the implicit \"required\" attribute";
 
-    // The severity is the rule's default (warning) unless the config names one.
+    // The severity is the rule's default (warning) unless the config has a `severity`: a string is a value.
     assert_violations(
         &run_rule(html, serde_json::json!(true)),
         &[(Severity::Warning, 1, 17, message, "aria-required=\"true\"")],
     );
     assert_violations(
         &run_rule(html, serde_json::json!("error")),
-        &[(Severity::Error, 1, 17, message, "aria-required=\"true\"")],
+        &[(Severity::Warning, 1, 17, message, "aria-required=\"true\"")],
     );
     assert_violations(
         &run_rule(html, serde_json::json!({ "severity": "error" })),

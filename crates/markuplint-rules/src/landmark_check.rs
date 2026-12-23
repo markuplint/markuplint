@@ -11,7 +11,7 @@
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::node::DomNode;
 use markuplint_selector::ast::SelectorList;
-use markuplint_selector::{matcher, parser};
+use markuplint_selector::parser;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::helpers::is_html_template_element;
@@ -124,5 +124,5 @@ pub(crate) fn parse(selector: &str) -> SelectorList {
 }
 
 pub(crate) fn matches(selector: &SelectorList, arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> bool {
-    matcher::matches(selector, arena, node_id, None, Some(spec), None)
+    crate::matching::matches(selector, arena, node_id, spec)
 }

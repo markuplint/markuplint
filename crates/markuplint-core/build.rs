@@ -11,7 +11,7 @@ fn main() {
     let out_dir = env::var("OUT_DIR").unwrap();
     let dest = Path::new(&out_dir).join("entities_generated.rs");
 
-    let json_path = Path::new("src/tokenizer/entities.json");
+    let json_path = Path::new("src/entities.json");
     println!("cargo:rerun-if-changed={}", json_path.display());
 
     let json_str = fs::read_to_string(json_path).expect("Failed to read entities.json");

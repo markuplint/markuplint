@@ -7,15 +7,14 @@
 //! carrying both flags is reported by both rules.
 
 use markuplint_core::i18n::Primitive as Kw;
-use markuplint_core::mlast::{ElementType, MLASTAttr, NamespaceURI};
+use markuplint_core::mlast::{ElementType, MLASTAttr};
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::helpers::attr_name;
-use markuplint_selector::matcher;
-use markuplint_types::spec::lookup::get_spec;
-use markuplint_types::spec::types::{AttributeCondition, MLMLSpec};
+use markuplint_types::spec::types::MLMLSpec;
 
+use crate::aria_check::{element_local_name, spec_of};
 use crate::attr_name_key::{attr_specs_of, find_attr_spec};
-use crate::diagnostic;
+use crate::matching::{AskedOf, MatchState, spec_condition_state};
 use crate::rule::RuleConfigSet;
 use crate::violation::Violation;
 
@@ -83,10 +82,15 @@ pub(crate) fn verify_attr_lifecycle(
                 Lifecycle::Obsolete => attr_spec.obsolete == Some(true),
                 Lifecycle::Deprecated => {
                     attr_spec.deprecated == Some(true)
-                        || attr_spec
-                            .deprecated_when
-                            .as_ref()
-                            .is_some_and(|when| matches_any(when, arena, spec, node_id))
+                        || attr_spec.deprecated_when.as_ref().is_some_and(|when| {
+                            spec_condition_state(
+                                "spec attribute deprecatedWhen",
+                                when,
+                                arena,
+                                (node_id, AskedOf::AttrOwner),
+                                spec,
+                            ) == MatchState::Matched
+                        })
                 }
             };
             if !flagged {
@@ -122,26 +126,6 @@ pub(crate) fn verify_attr_lifecycle(
     violations
 }
 
-/// Whether the element matches one of the selectors (TS `toNoEmptyStringArrayFromStringOrArray()`
-/// then `Element#matches()`): an empty selector is left out.
-fn matches_any(
-    selectors: &AttributeCondition,
-    arena: &DomArena,
-    spec: &MLMLSpec,
-    node_id: markuplint_dom::arena::NodeId,
-) -> bool {
-    let list: Vec<&str> = match selectors {
-        AttributeCondition::Single(s) => vec![s.as_str()],
-        AttributeCondition::Multiple(v) => v.iter().map(String::as_str).collect(),
-    };
-    list.into_iter().filter(|s| !s.is_empty()).any(|selector| {
-        let Some(parsed) = diagnostic::parse_selector("spec attribute deprecatedWhen", selector) else {
-            return false;
-        };
-        matcher::matches(&parsed, arena, node_id, Some(node_id), Some(spec), None)
-    })
-}
-
 /// Reports every HTML, SVG or `MathML` element whose spec carries the `lifecycle` flag.
 ///
 /// TS reports `obsolete` when the field is present at all (`spec.obsolete != null`)
@@ -165,18 +149,8 @@ pub(crate) fn verify_element_lifecycle(
         if rule_config.disabled || (el.element_type != ElementType::Html && el.pretended().is_none()) {
             continue;
         }
-        // TS `el.localName`: lower-case for HTML, as written (case-adjusted by the
-        // parser) for SVG.
-        let (local_name, qualified_name) = match el.namespace {
-            NamespaceURI::XHTML => {
-                let name = el.base.node_name.to_ascii_lowercase();
-                (name.clone(), name)
-            }
-            NamespaceURI::SVG => (el.base.node_name.clone(), format!("svg:{}", el.base.node_name)),
-            NamespaceURI::MathML => (el.base.node_name.clone(), format!("mml:{}", el.base.node_name)),
-            NamespaceURI::XLink => continue,
-        };
-        let Some(el_spec) = get_spec(spec, &qualified_name) else {
+        let local_name = element_local_name(el);
+        let Some(el_spec) = spec_of(spec, el) else {
             continue;
         };
         let flagged = match lifecycle {
@@ -194,7 +168,7 @@ pub(crate) fn verify_element_lifecycle(
             message: tr.finish(&tr.t(
                 "{0} is {1:c}",
                 &[
-                    Kw::S(&tr.t("the \"{0*}\" {1}", &[Kw::S(&local_name), Kw::S("element")])),
+                    Kw::S(&tr.t("the \"{0*}\" {1}", &[Kw::S(local_name), Kw::S("element")])),
                     Kw::S(lifecycle.key()),
                 ],
             )),

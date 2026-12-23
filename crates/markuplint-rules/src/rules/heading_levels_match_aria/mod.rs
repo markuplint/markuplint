@@ -25,7 +25,6 @@ use markuplint_types::spec::types::MLMLSpec;
 use crate::aria_check::resolve_aria_version;
 use crate::heading_level::{HeadingLevels, LevelOptions, accessibility_heading_level, heading_rank};
 use crate::rule::{Rule, RuleConfigSet};
-use crate::tree_scope::Trees;
 use crate::violation::{Severity, Violation};
 
 #[cfg(test)]
@@ -44,12 +43,11 @@ impl Rule for HeadingLevelsMatchAria {
 
     fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let tr = config.translator();
-        let version = resolve_aria_version(&serde_json::Value::Null, config.common_settings());
-        let trees = Trees::new(arena, spec);
-        let levels = HeadingLevels::new(arena, spec, &trees);
+        let version = resolve_aria_version(config.common_settings());
+        let levels = HeadingLevels::new(arena, spec);
         let mut violations = Vec::new();
         // TS `document.deepQuerySelectorAll('h1, h2, h3, h4, h5, h6')`: the headings of every tree
-        for (node_id, el) in arena.elements() {
+        for (node_id, el) in arena.queried_elements() {
             if heading_rank(el).is_none() {
                 continue;
             }
@@ -76,7 +74,7 @@ impl Rule for HeadingLevelsMatchAria {
                     line: el.base.line,
                     col: el.base.col,
                     raw: el.base.raw.clone(),
-                    reason: None,
+                    reason: rule_config.reason.clone(),
                     fix: None,
                 });
             }

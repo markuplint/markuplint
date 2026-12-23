@@ -24,7 +24,7 @@ pub fn debug_map(arena: &DomArena, spec: &MLMLSpec, config: &LintConfig) -> Opti
     if !parsed(arena) {
         return None;
     }
-    let arena = &*pretended_document(arena, spec, config);
+    let arena = &*pretended_document(arena, spec, config).ok()?;
     let offsets = arena.source().map_or(Utf16Index::Ascii, Utf16Index::new);
     let mut lines = Vec::new();
     for id in document_order(arena) {
@@ -104,8 +104,9 @@ fn element_lines(arena: &DomArena, offsets: &Utf16Index, el: &ElementData, lines
 /// TS `MLElement#nodeName`: the name an HTML element is written in capitals, the name of any other
 /// as it was written.
 fn element_node_name(el: &ElementData) -> String {
+    let written = el.written_name.as_ref().unwrap_or(&el.base.node_name);
     if el.namespace == NamespaceURI::XHTML && el.element_type == ElementType::Html {
-        return el.base.node_name.to_ascii_uppercase();
+        return written.to_uppercase();
     }
     // The HTML parser folds the case of a name it reads; the tag still has the case it was written in.
     if el.pretended().is_none()
@@ -114,7 +115,7 @@ fn element_node_name(el: &ElementData) -> String {
     {
         return raw.to_owned();
     }
-    el.base.node_name.clone()
+    written.clone()
 }
 
 fn element_type_name(element_type: &ElementType) -> &'static str {

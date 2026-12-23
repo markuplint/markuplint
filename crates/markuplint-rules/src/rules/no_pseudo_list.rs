@@ -4,7 +4,9 @@ use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::node::DomNode;
 use markuplint_types::spec::types::MLMLSpec;
+use serde_json::Value;
 
+use crate::aria_check::is_js_whitespace;
 use crate::rule::{Rule, RuleConfig, RuleConfigSet};
 use crate::violation::Violation;
 
@@ -53,24 +55,17 @@ struct Settings<'a> {
 
 impl<'a> Settings<'a> {
     fn new(config: &'a RuleConfig) -> Self {
-        let strings = |value: Option<&'a serde_json::Value>| -> Vec<&'a str> {
-            value
-                .and_then(serde_json::Value::as_array)
-                .map_or_default(|list| list.iter().filter_map(serde_json::Value::as_str).collect())
-        };
-        let flag = |name: &str, default: bool| {
-            config
-                .options
-                .get(name)
-                .and_then(serde_json::Value::as_bool)
-                .unwrap_or(default)
-        };
-        let mut bullets = DEFAULT_BULLETS.to_vec();
-        bullets.extend(strings(Some(&config.value)));
-        let mut space_needed = strings(config.options.get("spaceNeededBullets"));
-        if space_needed.is_empty() {
-            space_needed = SPACE_NEEDED_BULLETS.to_vec();
-        }
+        let strings = |list: &'a [Value]| -> Vec<&'a str> { list.iter().filter_map(Value::as_str).collect() };
+        let flag = |name: &str, default: bool| config.options.get(name).and_then(Value::as_bool).unwrap_or(default);
+        let bullets = config
+            .value
+            .as_array()
+            .map_or_else(|| DEFAULT_BULLETS.to_vec(), |bullets| strings(bullets));
+        let space_needed = config
+            .options
+            .get("spaceNeededBullets")
+            .and_then(Value::as_array)
+            .map_or_else(|| SPACE_NEEDED_BULLETS.to_vec(), |bullets| strings(bullets));
         Self {
             bullets,
             space_needed,
@@ -107,14 +102,13 @@ impl Rule for NoPseudoList {
             // an ideographic space included, is trimmed: a bullet indented with one still looks like a
             // list item, which is what the rule is about
             let data = crate::decode::text_data(arena, text.base.id);
-            let trimmed = data.trim_matches(crate::aria_check::is_js_whitespace);
+            let trimmed = data.trim_matches(is_js_whitespace);
             if trimmed.is_empty() {
                 continue;
             }
 
-            // Single character only → skip (TS: text.length === 1)
-            let chars: Vec<char> = trimmed.chars().collect();
-            if chars.len() == 1 {
+            // A character alone is no item of a list
+            if trimmed.chars().nth(1).is_none() {
                 continue;
             }
 
@@ -125,7 +119,7 @@ impl Rule for NoPseudoList {
             }
             let own_settings = (!std::ptr::eq(rule_config, config.global())).then(|| Settings::new(rule_config));
             let settings = own_settings.as_ref().unwrap_or(&global);
-            let prev = arena.prev_sibling(text_node_id);
+            let prev = arena.prev_node(text_node_id).and_then(|prev| arena.get(prev));
             if !settings.no_prev && prev.is_none() {
                 continue;
             }
@@ -166,33 +160,19 @@ impl Rule for NoPseudoList {
     }
 }
 
-/// Matches TS `isMayListItem()`:
-/// - Consecutive identical chars (e.g., `--`) → not a list item
-/// - Space-needed bullets (e.g., `-`, `*`, `+`) require whitespace after → `- item` yes, `-item` no
-/// - Other bullets → always match
+/// TS `isMayListItem()`: whether the text begins with a bullet. A bullet written twice (`--`) is none, and one of
+/// `space_needed_bullets` is one only before a white space (`- item`, not `-item`).
 fn is_may_list_item(text: &str, bullets: &[&str], space_needed_bullets: &[&str]) -> bool {
-    let matched_bullet = bullets.iter().find(|b| text.starts_with(**b));
-    let Some(bullet) = matched_bullet else {
+    let mut letters = text.chars();
+    let Some(first) = letters.next() else {
         return false;
     };
-
-    let after_bullet = &text[bullet.len()..];
-    let chars_after: Vec<char> = after_bullet.chars().collect();
-
-    // Consecutive identical characters (e.g., `--`, `**`) → not a list item
-    if let Some(first_after) = chars_after.first() {
-        let bullet_chars: Vec<char> = bullet.chars().collect();
-        if bullet_chars.last().is_some_and(|last| first_after == last) {
-            return false;
-        }
+    let second = letters.next();
+    if second == Some(first) {
+        return false;
     }
-
-    // Space-needed bullets require whitespace after
-    if space_needed_bullets.contains(bullet) {
-        return chars_after.first().is_some_and(|c| c.is_whitespace());
-    }
-
-    true
+    let is_first = |bullet: &&str| bullet.chars().eq([first]);
+    bullets.iter().any(is_first) && (!space_needed_bullets.iter().any(is_first) || second.is_none_or(is_js_whitespace))
 }
 
 #[cfg(test)]
@@ -243,6 +223,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),
@@ -441,6 +423,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),
@@ -473,6 +457,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),
@@ -569,6 +555,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),
@@ -682,6 +670,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),

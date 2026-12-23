@@ -37,7 +37,7 @@ pub fn resolve_forwarded_reference(arena: &DomArena, spec: &MLMLSpec, el: NodeId
         let Some(template) = shadow_root_template(arena, spec, current) else {
             // A `template` that asks for a reference target but whose shadow root is not known to attach (its
             // `shadowrootmode` is known only when it is rendered) may forward the reference
-            let undecided = arena.children_of(current).unwrap_or_default().iter().any(|&child| {
+            let undecided = arena.child_nodes(current).into_iter().any(|child| {
                 matches!(arena.get(child), Some(DomNode::Element(_)))
                     && has_attr(arena, child, "shadowrootreferencetarget")
                     && declarative_shadow_root_attachment(arena, spec, child) == ShadowRootAttachment::Unknown
@@ -54,10 +54,10 @@ pub fn resolve_forwarded_reference(arena: &DomArena, spec: &MLMLSpec, el: NodeId
             return Some(current);
         };
         let id = dom_value(attr);
-        if id.as_deref() == Some("") {
+        if id == Some("") {
             return Some(current);
         }
-        current = element_by_id_of(arena, spec, TreeRoot::Content(template), &id?)?;
+        current = element_by_id_of(arena, spec, TreeRoot::Content(template), id?)?;
     }
     None
 }

@@ -11,12 +11,12 @@
 
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
-use markuplint_dom::node::DomNode;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria_check::resolve_aria_version;
 use crate::h1_check::collect_candidates;
 use crate::heading_level::{HeadingLevels, LevelOptions};
+use crate::helpers::first_character;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::tree_scope::{TreeRoot, Trees};
 use crate::violation::{Severity, Violation};
@@ -37,13 +37,13 @@ impl Rule for RequireH1 {
 
     fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let tr = config.translator();
-        let version = resolve_aria_version(&serde_json::Value::Null, config.common_settings());
+        let version = resolve_aria_version(config.common_settings());
         let config = config.global();
         let trees = Trees::new(arena, spec);
         let Some((candidates, _)) = collect_candidates(arena, &trees, config) else {
             return vec![];
         };
-        let levels = HeadingLevels::new(arena, spec, &trees);
+        let levels = HeadingLevels::new(arena, spec);
         // The top heading of the document is required: what is in the content of a `template` element or in a
         // declarative shadow root is a tree of its own, and where it is inserted is not known
         if candidates.iter().any(|&(root, id)| {
@@ -51,7 +51,6 @@ impl Rule for RequireH1 {
         }) {
             return vec![];
         }
-        let raw = first_raw_char(arena);
         let message = tr.finish(&tr.t("Require {0}", &[Kw::S(&tr.t("a heading of level {0*}", &[Kw::S("1")]))]));
         vec![Violation {
             spec_conformance: None,
@@ -61,39 +60,9 @@ impl Rule for RequireH1 {
             message,
             line: 1,
             col: 1,
-            raw,
-            reason: None,
+            raw: first_character(arena),
+            reason: config.reason.clone(),
             fix: None,
         }]
-    }
-}
-
-/// TS `nodeList[0].raw.slice(0, 1)`: the first character of the first node. The HTML parser of TS
-/// covers the source from offset 0, but the WHATWG tree builder of Rust drops white space before
-/// `<html>`: when only white space is before the first node, it is the first character of the
-/// source. A parser of another language (JSX) has code before its first node, which is not a node.
-///
-/// Known limitation: a JSX file whose markup begins after white space alone reports that white
-/// space, where TS reports `<`.
-fn first_raw_char(arena: &DomArena) -> String {
-    let Some(DomNode::Document(doc)) = arena.document() else {
-        return String::new();
-    };
-    let first = doc
-        .children
-        .first()
-        .and_then(|&id| arena.get(id))
-        .and_then(DomNode::base);
-    match first {
-        Some(base)
-            if base.offset == 0
-                || !doc
-                    .raw
-                    .get(..base.offset)
-                    .is_some_and(|before| before.chars().all(crate::js::is_js_whitespace)) =>
-        {
-            base.raw.chars().next().map_or_default(String::from)
-        }
-        _ => doc.raw.chars().next().map_or_default(String::from),
     }
 }

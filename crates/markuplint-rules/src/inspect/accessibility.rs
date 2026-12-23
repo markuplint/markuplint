@@ -3,7 +3,7 @@
 
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::node::DomNode;
-use markuplint_dom::tree::element_local_name;
+use markuplint_dom::tree::{element_local_name, without_prefix};
 use markuplint_types::spec::aria::{self, ARIAVersion};
 use markuplint_types::spec::types::MLMLSpec;
 use serde::Serialize;
@@ -24,7 +24,7 @@ use crate::tree_scope::{ShadowRootAttachment, TreeRoot, declarative_shadow_root_
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InspectedAccessibility {
-    /// TS `MLElement#localName`.
+    /// TS `MLElement#localName`, which has no prefix in any language.
     pub node_name: String,
     pub aria: InspectedAria,
 }
@@ -104,7 +104,7 @@ pub fn accessibility_at(
     if !parsed(arena) {
         return None;
     }
-    let arena = &*pretended_document(arena, spec, config);
+    let arena = &*pretended_document(arena, spec, config).ok()?;
 
     let id = search_node_at_location(arena, line, col)?;
     let DomNode::Element(element) = arena.get(id)? else {
@@ -112,7 +112,7 @@ pub fn accessibility_at(
     };
 
     Some(InspectedAccessibility {
-        node_name: element_local_name(element),
+        node_name: without_prefix(element_local_name(element)).to_owned(),
         aria: accessibility_of(arena, spec, id, version),
     })
 }

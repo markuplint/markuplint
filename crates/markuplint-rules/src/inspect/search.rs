@@ -21,12 +21,11 @@ pub struct SearchHit {
 /// document after the pretenders were applied, as a selector of a node rule is. The document is
 /// the scope, so `:scope` is no element of it.
 ///
-/// No element when the document did not parse, as TS has no document then.
+/// No element when the document could not be built, as TS has no document then.
 ///
 /// # Errors
 ///
-/// The message of the selector that cannot be read: a syntax error, or a `:model()` that names no
-/// category of the spec (TS's `InvalidSelectorError`).
+/// The message of TS's `InvalidSelectorError` for a selector that cannot be read.
 pub fn search(
     arena: &DomArena,
     spec: &MLMLSpec,
@@ -37,9 +36,12 @@ pub fn search(
         return Ok(Vec::new());
     }
     let list = markuplint_selector::parser::parse(selector)
-        .and_then(|list| markuplint_selector::extended::validate_model_categories(&list, spec).map(|()| list))?;
+        .and_then(|list| markuplint_selector::extended::validate_arguments(&list, spec).map(|()| list))?;
 
-    let arena = &*pretended_document(arena, spec, config);
+    let Ok(arena) = pretended_document(arena, spec, config) else {
+        return Ok(Vec::new());
+    };
+    let arena = &*arena;
     let aria = SpecAriaResolver { spec };
     let document = arena.document_id();
 

@@ -25,11 +25,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use markuplint_core::mlast::{MLASTAttr, MLASTHTMLAttr};
+use markuplint_core::mlast::MLASTHTMLAttr;
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers;
 use markuplint_dom::node::{DomNode, ElementData};
-use serde_json::Value;
 
 use crate::rule::RuleConfigSet;
 use crate::violation::Violation;
@@ -244,17 +243,14 @@ pub(crate) fn slot_cell_indexes(slots: &[Slot]) -> Vec<Option<usize>> {
 
 /// The direct element children of `parent` whose name is one of `names` (TS `findChildren`).
 pub(crate) fn find_children(arena: &DomArena, parent: NodeId, names: &[&str]) -> Vec<NodeId> {
-    let Some(node) = arena.get(parent) else {
-        return vec![];
-    };
-    node.children()
-        .iter()
-        .copied()
+    arena
+        .child_nodes(parent)
+        .into_iter()
         .filter(|&id| {
             arena
                 .get(id)
                 .and_then(DomNode::as_element)
-                .is_some_and(|el| names.iter().any(|name| el.base.node_name.eq_ignore_ascii_case(name)))
+                .is_some_and(|el| names.contains(&el.base.node_name.as_str()))
         })
         .collect()
 }
@@ -264,25 +260,17 @@ pub(crate) fn element(arena: &DomArena, id: NodeId) -> Option<&ElementData> {
     arena.get(id).and_then(DomNode::as_element)
 }
 
-/// The HTML attribute `name` of `el` (TS `getAttrNode`).
-pub(crate) fn attr_node<'a>(el: &'a ElementData, name: &str) -> Option<&'a MLASTHTMLAttr> {
-    el.attributes.iter().find_map(|attr| match attr {
-        MLASTAttr::HTMLAttr(html_attr) if html_attr.node_name.eq_ignore_ascii_case(name) => Some(&**html_attr),
-        _ => None,
-    })
-}
-
 /// Every `<table>` the rule is enabled for, together with its grid.
 ///
 /// The `<table>`'s own config decides, as TS `document.querySelectorAll('table')` reports through
 /// the table's (or one of its descendants') rule settings.
 pub(crate) fn tables<'a>(arena: &'a DomArena, config: &'a RuleConfigSet) -> impl Iterator<Item = (NodeId, Grid)> + 'a {
-    arena.elements().filter_map(move |(node_id, el)| {
-        if !el.base.node_name.eq_ignore_ascii_case("table") {
+    arena.queried_elements().filter_map(move |(node_id, el)| {
+        if el.base.node_name != "table" {
             return None;
         }
         let rule_config = config.get(node_id);
-        if rule_config.disabled || rule_config.value == Value::Bool(false) {
+        if rule_config.disabled {
             return None;
         }
         Some((node_id, Grid::new(arena, node_id)))
@@ -358,7 +346,7 @@ fn collect_column_markup(arena: &DomArena, table: NodeId) -> Vec<ColumnRange> {
     };
 
     for child in find_children(arena, table, &["colgroup", "col"]) {
-        if element(arena, child).is_some_and(|el| el.base.node_name.eq_ignore_ascii_case("col")) {
+        if element(arena, child).is_some_and(|el| el.base.node_name == "col") {
             append(child);
             continue;
         }
@@ -529,7 +517,7 @@ fn process_row_group(arena: &DomArena, group: NodeId, initial_xwidth: usize) -> 
         })
         .collect();
 
-    let tag_name = element(arena, group).map_or_else(String::new, |el| el.base.node_name.to_ascii_lowercase());
+    let tag_name = element(arena, group).map_or_else(String::new, |el| el.base.node_name.clone());
 
     (
         RowGroup {
@@ -550,10 +538,12 @@ fn process_row_group(arena: &DomArena, group: NodeId, initial_xwidth: usize) -> 
 /// taken. The slot grid reads every span as it is written, so a rule that judges a table by it does not judge one with
 /// such a cell.
 pub(crate) fn has_unknown_span(el: &ElementData) -> bool {
-    ["colspan", "rowspan"].iter().any(|name| match attr_node(el, name) {
-        Some(attr) => crate::helpers::is_attr_unknown(el, attr),
-        None => crate::helpers::attribute_may_be_set_by_code(el, name),
-    })
+    ["colspan", "rowspan"]
+        .iter()
+        .any(|name| match helpers::get_attr_node_from_el(el, name) {
+            Some(attr) => crate::helpers::is_attr_unknown(el, attr),
+            None => crate::helpers::attribute_may_be_set_by_code(el, name),
+        })
 }
 
 /// Whether a cell anchored in the grid has a span that the markup does not tell ([`has_unknown_span`]).

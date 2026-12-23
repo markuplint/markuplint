@@ -1,8 +1,8 @@
-use markuplint_types::check::check;
 use markuplint_types::check::types::{
     CheckResult, DirectiveType, EnumType, ListNumber, ListType, NumberType, NumericKind, PatternType, Reason,
     Separator, Type, UnmatchedResult,
 };
+use markuplint_types::check::{check, check_with};
 
 // --- Keyword types ---
 
@@ -243,6 +243,66 @@ fn directive() {
     assert!(check("next #id", &dir, None).is_matched());
     assert!(!check("nex #id", &dir, None).is_matched());
     assert!(!check(" next #id", &dir, None).is_matched());
+}
+
+/// The groups that TS `checkDirective` takes the token from: the one named `token`, else the first one, else nothing.
+#[test]
+fn v6_directive_token() {
+    let directive = |literal: &str, token: &str| {
+        Type::Directive(DirectiveType {
+            directive: vec![literal.to_owned()],
+            token: Box::new(Type::Pattern(PatternType {
+                pattern: token.to_owned(),
+            })),
+            ref_: None,
+        })
+    };
+    let is_matched =
+        |value: &str, literal: &str, token: &str| check(value, &directive(literal, token), None).is_matched();
+    assert!(is_matched("a-b", "/^(a)-(?<token>b)$/", "b"));
+    assert!(is_matched("a-b", "/^(a)-(b)$/", "a"));
+    assert!(is_matched("a", "/^a$/", ""));
+    assert!(is_matched("A-b", "/^a-(.+)$/i", "b"));
+    // Not in the form of a literal: a prefix
+    assert!(is_matched("/a/xb", "/a/x", "b"));
+}
+
+/// TS throws an `InvalidRegexLiteralError` when the value comes to the literal.
+#[test]
+fn v6_unreadable_literal() {
+    use std::cell::RefCell;
+
+    let pattern = |pattern: &str| {
+        Type::Pattern(PatternType {
+            pattern: pattern.to_owned(),
+        })
+    };
+    let directive = |directives: &[&str], token: Type| {
+        Type::Directive(DirectiveType {
+            directive: directives.iter().map(|&directive| directive.to_owned()).collect(),
+            token: Box::new(token),
+            ref_: None,
+        })
+    };
+    let unreadable = |value: &str, type_def: &Type| {
+        let literals = RefCell::new(Vec::new());
+        let result = check_with(value, type_def, &|literal| {
+            literals.borrow_mut().push(literal.to_owned())
+        });
+        (result.is_matched(), literals.into_inner())
+    };
+    let one = |literal: &str| (true, vec![literal.to_owned()]);
+
+    assert_eq!(unreadable("a", &pattern("/[/")), one("/[/"));
+    assert_eq!(unreadable("a", &pattern("/a/gg")), one("/a/gg"));
+    assert_eq!(unreadable("a", &pattern("[")), (false, vec![]));
+    assert_eq!(unreadable("a b", &directive(&["/(/"], pattern("b"))), one("/(/"));
+    assert_eq!(unreadable("a b", &directive(&["a "], pattern("/[/"))), one("/[/"));
+    // The first directive that takes the value ends the search
+    assert_eq!(
+        unreadable("a b", &directive(&["a ", "/(/"], pattern("b"))),
+        (true, vec![])
+    );
 }
 
 // --- JSON ---

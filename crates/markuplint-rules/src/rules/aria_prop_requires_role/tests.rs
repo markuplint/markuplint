@@ -46,8 +46,20 @@ fn config(value: serde_json::Value) -> LintConfig {
 
 /// `(severity, line, col, message, raw)` of every violation.
 fn run(html: &str, value: serde_json::Value) -> Vec<(Severity, u32, u32, String, String)> {
+    run_config(html, &config(value))
+}
+
+/// [`run`] in an edition of WAI-ARIA.
+fn run_in(html: &str, aria_version: &str) -> Vec<(Severity, u32, u32, String, String)> {
+    run_config(
+        html,
+        &crate::test_util::aria_version_config("aria-prop-requires-role", aria_version),
+    )
+}
+
+fn run_config(html: &str, config: &LintConfig) -> Vec<(Severity, u32, u32, String, String)> {
     let arena = html_arena(html);
-    lint(&arena, &spec(), &config(value))
+    lint(&arena, &spec(), config)
         .violations
         .into_iter()
         .map(|v| (v.severity, v.line, v.col, v.message, v.raw))
@@ -147,10 +159,7 @@ fn v6_aria_prop_requires_role_004() {
 #[test]
 fn v6_aria_prop_requires_role_005() {
     assert_eq!(
-        run(
-            r#"<section aria-checked="true"></section>"#,
-            serde_json::json!({ "options": { "version": "1.1" } })
-        ),
+        run_in(r#"<section aria-checked="true"></section>"#, "1.1"),
         vec![violation(
             1,
             10,

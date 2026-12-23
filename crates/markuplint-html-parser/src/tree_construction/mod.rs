@@ -77,6 +77,8 @@ pub struct TreeBuilder<'a> {
     skip_next_newline: bool,
     /// Whether the document is in quirks mode (affects p/table nesting).
     quirks_mode: bool,
+    /// Whether a document without a DOCTYPE is in quirks mode, which a part of a document is not.
+    pub(crate) is_quirks_without_doctype: bool,
     /// The fragment context tag name (for distinguishing "html" from "head" etc.).
     fragment_context: Option<String>,
     /// Tracked `<selectedcontent>` element for customizable `<select>`.
@@ -133,6 +135,7 @@ impl<'a> TreeBuilder<'a> {
             reprocess_depth: 0,
             skip_next_newline: false,
             quirks_mode: false,
+            is_quirks_without_doctype: true,
             fragment_context: None,
             selectedcontent_element: None,
             ended: Vec::new(),
@@ -939,7 +942,7 @@ impl<'a> TreeBuilder<'a> {
             _ => {
                 // Parse error. No DOCTYPE → quirks mode.
                 self.error("missing-doctype", &token);
-                self.quirks_mode = true;
+                self.quirks_mode = self.is_quirks_without_doctype;
                 self.mode = InsertionMode::BeforeHtml;
                 self.process_token(token);
             }
@@ -2643,6 +2646,23 @@ mod tests {
             let arena = parse_tree(&format!("{doctype}<p><table>"));
             assert_eq!(ancestors(&arena, find(&arena, "table"))[0], expected, "{doctype}");
         }
+    }
+
+    /// A source that opens with `<head>` or `<body>` is a part of a document, which does not tell whether it has a DOCTYPE.
+    #[test]
+    fn a_part_of_a_document_is_not_in_quirks_mode() {
+        for (html, expected) in [
+            ("<html><body><p><table>", "p"),
+            ("<body><p><table>", "body"),
+            (" <BODY\nclass><p><table>", "body"),
+            ("<head></head><p><table>", "body"),
+            ("<header></header><p><table>", "p"),
+        ] {
+            let arena = crate::parse_document(html);
+            assert_eq!(ancestors(&arena, find(&arena, "table"))[0], expected, "{html}");
+        }
+        let arena = crate::parse_whole_document("<body><p><table>");
+        assert_eq!(ancestors(&arena, find(&arena, "table"))[0], "p");
     }
 
     #[test]

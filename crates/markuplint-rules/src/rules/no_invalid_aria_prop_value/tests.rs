@@ -53,8 +53,20 @@ fn config(value: serde_json::Value) -> LintConfig {
 
 /// `(severity, line, col, message, raw)` of every violation.
 fn run(html: &str, value: serde_json::Value) -> Vec<(Severity, u32, u32, String, String)> {
+    run_config(html, &config(value))
+}
+
+/// [`run`] in an edition of WAI-ARIA.
+fn run_in(html: &str, aria_version: &str) -> Vec<(Severity, u32, u32, String, String)> {
+    run_config(
+        html,
+        &crate::test_util::aria_version_config("no-invalid-aria-prop-value", aria_version),
+    )
+}
+
+fn run_config(html: &str, config: &LintConfig) -> Vec<(Severity, u32, u32, String, String)> {
     let arena = html_arena(html);
-    lint(&arena, &spec(), &config(value))
+    lint(&arena, &spec(), config)
         .violations
         .into_iter()
         .map(|v| (v.severity, v.line, v.col, v.message, v.raw))
@@ -237,7 +249,7 @@ fn v6_no_invalid_aria_prop_value_006() {
 fn v6_no_invalid_aria_prop_value_007() {
     let html = r#"<div aria-live="hoge"></div>"#;
     assert_eq!(
-        run(html, serde_json::json!({ "options": { "version": "1.1" } })),
+        run_in(html, "1.1"),
         vec![violation(
             1,
             6,
@@ -712,9 +724,9 @@ const _ID_027: &str = "no-invalid-aria-prop-value-027";
 #[test]
 fn no_invalid_aria_prop_value_027() {
     assert_eq!(
-        run(
+        run_in(
             r#"<div role="menuitemradio" aria-checked="" tabindex="0">a</div>"#,
-            serde_json::json!({ "options": { "version": "1.2" } })
+            "1.2"
         ),
         vec![violation(
             1,
@@ -729,15 +741,14 @@ const _ID_028: &str = "no-invalid-aria-prop-value-028";
 /// TS: in ARIA 1.1, an empty value of a focusable separator is an author error only for aria-valuenow
 #[test]
 fn no_invalid_aria_prop_value_028() {
-    let v11 = || serde_json::json!({ "options": { "version": "1.1" } });
     for html in [
         r#"<div role="separator" tabindex="0" aria-valuenow="5" aria-valuemin=""></div>"#,
         r#"<div role="separator" tabindex="0" aria-valuenow="5" aria-valuemax=""></div>"#,
     ] {
-        assert_eq!(run(html, v11()), vec![], "{html}");
+        assert_eq!(run_in(html, "1.1"), vec![], "{html}");
     }
     assert_eq!(
-        run(r#"<div role="separator" tabindex="0" aria-valuenow=""></div>"#, v11()),
+        run_in(r#"<div role="separator" tabindex="0" aria-valuenow=""></div>"#, "1.1"),
         vec![violation(
             1,
             36,

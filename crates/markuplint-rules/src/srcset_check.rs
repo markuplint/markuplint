@@ -9,9 +9,8 @@
 
 use markuplint_core::mlast::MLASTHTMLAttr;
 use markuplint_dom::arena::{DomArena, NodeId};
-use markuplint_dom::node::{DomNode, ElementData};
+use markuplint_dom::node::ElementData;
 use markuplint_types::primitive::is_uint;
-use serde_json::Value;
 
 use crate::rule::{RuleConfig, RuleConfigSet};
 use crate::violation::Violation;
@@ -51,8 +50,8 @@ pub(crate) struct SrcsetDescriptors {
 pub(crate) fn parse_srcset(value: &str) -> SrcsetDescriptors {
     let mut descriptors = SrcsetDescriptors::default();
 
-    for segment in value.trim().split(',') {
-        let mut tokens = segment.split_whitespace();
+    for segment in value.split(',') {
+        let mut tokens = segment.split_ascii_whitespace();
         if tokens.next().is_none() {
             continue;
         }
@@ -134,20 +133,10 @@ pub(crate) fn is_dynamic(attr: &MLASTHTMLAttr) -> bool {
 ///
 /// Per the spec the sibling a `<source>` depends on does not have to be the immediately next one.
 pub(crate) fn following_element_siblings(arena: &DomArena, node_id: NodeId) -> impl Iterator<Item = &ElementData> {
-    let mut current = arena
-        .get(node_id)
-        .and_then(|node| node.base())
-        .and_then(|base| base.next_sibling);
-    std::iter::from_fn(move || {
-        while let Some(id) = current {
-            let node = arena.get(id)?;
-            current = node.base().and_then(|base| base.next_sibling);
-            if let DomNode::Element(el) = node {
-                return Some(el);
-            }
-        }
-        None
-    })
+    arena
+        .following_element_siblings(node_id)
+        .into_iter()
+        .filter_map(|id| arena.get(id)?.as_element())
 }
 
 /// The first following sibling `<img>` (TS `findFollowingImg`).
@@ -220,14 +209,14 @@ pub(crate) fn walk_image_candidates(
 
     for (node_id, el) in arena.elements() {
         let rule_config = config.get(node_id);
-        if rule_config.disabled || rule_config.value == Value::Bool(false) || el.has_spread_attr {
+        if rule_config.disabled || el.has_spread_attr {
             continue;
         }
 
         let local_name = match el.base.node_name.as_str() {
             "img" if gate != CandidateGate::PictureSource => "img",
             "link" if gate == CandidateGate::ImgPictureSourceOrLink => "link",
-            "source" if parent_is_picture(arena, el) => "source",
+            "source" if parent_is_picture(arena, node_id) => "source",
             _ => continue,
         };
 
@@ -245,11 +234,10 @@ pub(crate) fn walk_image_candidates(
     violations
 }
 
-fn parent_is_picture(arena: &DomArena, el: &ElementData) -> bool {
-    el.base
-        .parent
-        .and_then(|parent| arena.get(parent))
-        .and_then(DomNode::as_element)
+fn parent_is_picture(arena: &DomArena, node_id: NodeId) -> bool {
+    arena
+        .parent_element(node_id)
+        .and_then(|parent| arena.get(parent)?.as_element())
         .is_some_and(|parent| parent.base.node_name == "picture")
 }
 

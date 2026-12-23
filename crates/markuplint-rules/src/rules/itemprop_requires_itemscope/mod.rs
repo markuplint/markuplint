@@ -24,13 +24,13 @@ use std::collections::{HashMap, HashSet};
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers::get_attr_node_from_el;
 use markuplint_selector::ast::SelectorList;
-use markuplint_selector::{matcher, parser};
+use markuplint_selector::parser;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::create_message::Kw;
 use crate::helpers::{attribute_may_be_set_by_code, is_attr_unknown};
 use crate::rule::{Rule, RuleConfigSet};
-use crate::tree_scope::{TreeRoot, Trees, dom_value, dom_value_of};
+use crate::tree_scope::{TreeRoot, Trees, dom_value};
 use crate::violation::Violation;
 
 #[cfg(test)]
@@ -56,10 +56,9 @@ impl Rule for ItempropRequiresItemscope {
         let itemref_sel = parse("[itemref]");
         let itemprop = parse("[itemprop]");
         let itemscope = parse("[itemscope]");
-        let matches_sel =
-            |selector: &SelectorList, id: NodeId| matcher::matches(selector, arena, id, None, Some(spec), None);
+        let matches_sel = |selector: &SelectorList, id: NodeId| crate::matching::matches(selector, arena, id, spec);
         // TS `Element#mayMatch('[itemscope]')`: the element has `itemscope`, or code may give it
-        let may_have_scope = |id: NodeId| matcher::may_match(&itemscope, arena, id, None, Some(spec), None);
+        let may_have_scope = |id: NodeId| crate::matching::may_match(&itemscope, arena, id, spec);
 
         let trees = Trees::new(arena, spec);
 
@@ -73,7 +72,7 @@ impl Rule for ItempropRequiresItemscope {
         // element of its tree that has an id, so those are not checked. The element that is an item is not one of
         // its own properties, so a host is not counted for itself.
         let mut hosts_of_tree: HashMap<TreeRoot, Vec<ItemrefHost>> = HashMap::new();
-        for (el_id, el) in arena.elements() {
+        for (el_id, el) in arena.queried_elements() {
             if get_attr_node_from_el(el, "itemref").is_none()
                 && attribute_may_be_set_by_code(el, "itemref")
                 && may_have_scope(el_id)
@@ -89,18 +88,17 @@ impl Rule for ItempropRequiresItemscope {
             }
         }
         // An `itemscope` that code may set may make an element with a written `itemref` an item
-        for (host_id, host) in arena.elements() {
+        for (host_id, host) in arena.queried_elements() {
             if !matches_sel(&itemref_sel, host_id) || !may_have_scope(host_id) {
                 continue;
             }
             let itemref = get_attr_node_from_el(host, "itemref");
-            let ids = itemref.map_or_else(HashSet::new, |itemref| {
-                markuplint_dom::helpers::attr_value(itemref)
-                    .split(|c: char| c.is_ascii_whitespace())
-                    .filter(|token| !token.is_empty())
-                    .filter_map(|token| dom_value_of(itemref, token))
-                    .collect()
-            });
+            let ids = itemref
+                .and_then(dom_value)
+                .into_iter()
+                .flat_map(str::split_ascii_whitespace)
+                .map(str::to_owned)
+                .collect();
             hosts_of_tree
                 .entry(trees.root_of(host_id))
                 .or_default()
@@ -112,7 +110,7 @@ impl Rule for ItempropRequiresItemscope {
         }
 
         let mut violations = Vec::new();
-        for (node_id, el) in arena.elements() {
+        for (node_id, el) in arena.queried_elements() {
             if !matches_sel(&itemprop, node_id) {
                 continue;
             }
@@ -138,7 +136,7 @@ impl Rule for ItempropRequiresItemscope {
             let id_attr = get_attr_node_from_el(el, "id");
             let is_itemref_target = id_attr
                 .and_then(dom_value)
-                .is_some_and(|id| !id.is_empty() && other_hosts().any(|host| host.ids.contains(&id)));
+                .is_some_and(|id| !id.is_empty() && other_hosts().any(|host| host.ids.contains(id)));
             // Only an element with an id can be what an `itemref` refers to: one whose id the markup does not tell
             // (`is_attr_unknown`, or not written but code may set it) may have an id that any `itemref` lists
             let id_is_unknown = id_attr.map_or_else(
