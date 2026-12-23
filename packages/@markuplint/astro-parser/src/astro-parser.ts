@@ -25,8 +25,7 @@ const ASTRO_DIAGNOSTIC_SEVERITY_ERROR = 'error';
  * Tier 1 covers only errors raised by markuplint's own code.
  */
 function isAstroEslintParseError(error: unknown): error is SyntaxError & {
-	readonly lineNumber?: number;
-	readonly column?: number;
+	readonly index?: number;
 } {
 	return error instanceof SyntaxError && 'originalAST' in error;
 }
@@ -79,10 +78,8 @@ export function astroParse(code: string): AstroRoot {
 		if (!isAstroEslintParseError(error)) {
 			throw error;
 		}
-		throw new ParserError(error.message, {
-			line: typeof error.lineNumber === 'number' ? error.lineNumber : 1,
-			col: typeof error.column === 'number' ? error.column : 0,
-		});
+		// Its `column` is 0-based, and a CR without an LF starts a line for it
+		throw new ParserError(error.message, locate(code, error.index ?? 0));
 	}
 
 	// Defensive: if a future `astro-eslint-parser` stops gating severity=Error

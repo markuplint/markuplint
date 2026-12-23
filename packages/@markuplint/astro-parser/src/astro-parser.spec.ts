@@ -775,6 +775,15 @@ describe('Issues', () => {
 			test('unclosed expression throws ParserError (normalized from upstream SyntaxError)', () => {
 				expect(() => astroParse('<div>{ x </div>')).toThrow(ParserError);
 			});
+
+			test.each([
+				['in the frontmatter', '---\nconst = 1;\n---\n<p>a</p>', 2, 7],
+				['in the template', '<div>\n  <p>{a.}</p>\n</div>', 2, 9],
+				['after characters of more than one byte', '<p>日本{a.}</p>', 1, 9],
+				['after a BOM, which is counted as one character', '\uFEFF<p>{a.}</p>', 1, 8],
+			])('the position of an upstream syntax error: %s', (_, code, line, col) => {
+				expect(() => astroParse(code)).toThrow(expect.objectContaining({ line, col }));
+			});
 		});
 	});
 });
