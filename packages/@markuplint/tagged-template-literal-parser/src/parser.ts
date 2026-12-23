@@ -56,17 +56,18 @@ export class TaggedTemplateLiteralParser extends HtmlParser {
 	 * @returns The parsed AST document containing nodes from all matched template literals
 	 */
 	parse(rawCode: string, options?: ParseOptions): MLASTDocument {
+		const positions = new PositionFinder(rawCode);
+
 		let templateLiterals;
 		try {
 			templateLiterals = findTemplateLiterals(rawCode, this.#tagNames);
 		} catch (error) {
 			if (error instanceof Error && 'location' in error) {
-				const loc = error.location as { start?: { line: number; column: number } };
+				const loc = error.location as { start?: { offset: number } };
 				if (loc.start) {
-					throw new ParserError(error.message, {
-						line: loc.start.line,
-						col: loc.start.column,
-					});
+					// Its `line` and `column` are not used: the column is 0-based, and a CR without an LF, U+2028
+					// and U+2029 start a line
+					throw new ParserError(error.message, positions.at(loc.start.offset));
 				}
 			}
 			throw error;
@@ -82,8 +83,6 @@ export class TaggedTemplateLiteralParser extends HtmlParser {
 
 		// Parse all matched template literals and merge their node lists.
 		const allNodeLists: MLASTDocument['nodeList'][number][] = [];
-
-		const positions = new PositionFinder(rawCode);
 
 		for (const tpl of templateLiterals) {
 			const place = { offset: tpl.contentStart, ...positions.at(tpl.contentStart) };
