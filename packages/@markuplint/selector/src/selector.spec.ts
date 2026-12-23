@@ -2,7 +2,7 @@
 
 import { createJSDOMElement, markAttrAsDynamic } from '@markuplint/test-tools';
 import { JSDOM } from 'jsdom';
-import { describe, test, expect, beforeEach } from 'vitest';
+import { describe, test, expect, beforeEach, vi } from 'vitest';
 
 import { InvalidSelectorError } from './invalid-selector-error.js';
 import { Selector } from './selector.js';
@@ -985,5 +985,197 @@ describe('the selector list in the argument of a pseudo-class', () => {
 
 	test('the negation of an empty :is() matches every element', () => {
 		expect(createSelector(':not(:is())').match(p())).toStrictEqual([0, 0, 0]);
+	});
+});
+
+/**
+ * @returns The `n` attribute of the elements that match, in tree order
+ */
+function matchedOf(html: string, selector: string) {
+	const fragment = JSDOM.fragment(html);
+	const sel = createSelector(selector);
+	return [...fragment.querySelectorAll('*')].filter(el => sel.match(el)).map(el => el.getAttribute('n'));
+}
+
+describe(':has()', () => {
+	test.each([
+		// Each relative selector of the list goes by the combinator that it starts with
+		['<ul><li n="1"></li><li n="2"></li></ul>', 'li:has(b, + li)', ['1']],
+		['<ul><li n="1"></li><li n="2"></li></ul>', 'li:has(+ li, b)', ['1']],
+		['<ul><li n="1"></li><li n="2"></li></ul>', 'li:has(+ b, li)', []],
+		['<ul><li n="1"><b></b></li><li n="2"></li><li n="3"></li></ul>', 'li:has(b, + li)', ['1', '2']],
+		['<div n="1"><p n="2"><b></b></p></div>', 'div:has(> b, p b)', ['1']],
+		// What is below a sibling
+		['<ul><li n="1"></li><li n="2"><a></a></li></ul>', 'li:has(+ li a)', ['1']],
+		['<ul><li n="1"></li><li n="2"><a></a></li></ul>', 'li:has(+ li > a)', ['1']],
+		['<ul><li n="1"></li><li n="2"></li><li n="3"><a></a></li></ul>', 'li:has(+ li a)', ['2']],
+		['<ul><li n="1"></li><li n="2"></li><li n="3"><a></a></li></ul>', 'li:has(~ li a)', ['1', '2']],
+		// A sibling before the element is not after it
+		['<ul><li n="1"></li><li n="2"></li></ul>', 'li:has(~ li)', ['1']],
+		['<i n="1"></i><b n="2"></b>', 'b:has(~ i)', []],
+		// The anchor is the element, not one above it
+		['<section n="1"><div n="2"><p n="3"></p></div></section>', 'div:has(section p)', []],
+		['<section n="1"><div n="2"><p n="3"></p></div></section>', 'section:has(div p)', ['1']],
+		['<div n="1"><div n="2"><p n="3"></p></div></div>', 'div:has(div p)', ['1']],
+		['<section n="1"><div n="2"><p n="3"></p></div></section>', 'div:has(:is(section p))', ['2']],
+		['<div n="1"><b n="2"></b><p n="3"></p></div>', 'div:has(b + p)', ['1']],
+		// An element at the top of a fragment
+		['<h2 n="1">a</h2><p n="2">b</p>', 'h2:has(+ p)', ['1']],
+		['<h2 n="1">a</h2><i></i><p n="2">b</p>', 'h2:has(+ p)', []],
+		['<h2 n="1">a</h2><i></i><p n="2">b</p>', 'h2:has(~ p)', ['1']],
+		// `:scope` says where the anchor is
+		['<section n="1"><p n="2"></p></section>', 'section:has(:scope > p)', ['1']],
+		['<section n="1"><div n="2"><p n="3"></p></div></section>', 'section:has(:scope > p)', []],
+		['<section n="1"><p n="2"></p></section>', ':has(section:scope > p)', ['1']],
+		['<section n="1"><div n="2"><p n="3"></p></div></section>', 'div:has(section > :scope > p)', ['2']],
+		['<section n="1"><p n="2"></p></section>', 'section:has(:is(:scope > p))', ['1']],
+		['<div n="1"><p n="2"></p></div>', 'div:has(:is(:scope) > p)', ['1']],
+		['<ul><li n="1"></li><li n="2"></li><b></b></ul>', 'li:has(~ li:has(~ b))', ['1']],
+		['<ul><li n="1"></li><i></i><b></b><u></u></ul>', 'li:has(~ i:has(~ b) ~ u)', ['1']],
+		['<ul><u></u><li n="1"></li><i></i><b></b></ul>', 'li:has(~ i:has(~ b) ~ u)', []],
+		// One in an inner `:has()` is the anchor of that one
+		['<section n="1"><div n="2"><p n="3"><b></b></p></div></section>', 'div:has(section p:has(:scope > b))', []],
+		['<section n="1"><div n="2"><p n="3"><b></b></p></div></section>', 'section:has(div p:has(:scope > b))', ['1']],
+	])('%s %s', (html, selector, expected) => {
+		expect(matchedOf(html, selector)).toStrictEqual(expected);
+	});
+
+	test('the siblings before a candidate are read once for an anchor', () => {
+		const el = createTestElement(`<ul>${'<li></li>'.repeat(100)}</ul>`, 'li');
+		let prototype = Object.getPrototypeOf(el);
+		while (!Object.hasOwn(prototype, 'previousElementSibling')) {
+			prototype = Object.getPrototypeOf(prototype);
+		}
+		const spy = vi.spyOn(prototype, 'previousElementSibling', 'get');
+		expect(createSelector('li:has(~ li)').match(el)).toStrictEqual([0, 0, 2]);
+		expect(spy.mock.calls.length).toBeLessThanOrEqual(100);
+		spy.mockRestore();
+	});
+
+	test('the result has the elements that the relative selectors match', () => {
+		const el = createTestElement('<section><div><p></p></div><b></b></section>');
+		const [result] = createSelector(':has(div p, > b)').search(el);
+		expect(result.has.map(res => res.nodes.map(node => node.localName))).toStrictEqual([['p'], ['b']]);
+	});
+});
+
+describe('attribute values', () => {
+	test.each([
+		['<p id="y"></p>', '[id$="xy"]', false],
+		['<p id="xy"></p>', '[id$="xy"]', true],
+		['<p id="xyxy"></p>', '[id$="xy"]', true],
+		['<p id="xyz"></p>', '[id$="xy"]', false],
+		// The empty value
+		['<p title="abc"></p>', '[title*=""]', false],
+		['<p title="abc"></p>', '[title^=""]', false],
+		['<p title="abc"></p>', '[title$=""]', false],
+		['<p title="abc"></p>', '[title~=""]', false],
+		['<p title=""></p>', '[title*=""]', false],
+		['<p title=""></p>', '[title=""]', true],
+		// `|=` compares strings
+		['<p lang="a+"></p>', '[lang|="a+"]', true],
+		['<p lang="a+-b"></p>', '[lang|="a+"]', true],
+		['<p lang="aa"></p>', '[lang|="a+"]', false],
+		['<p lang="en"></p>', '[lang|="("]', false],
+		['<p lang="en"></p>', '[lang|="."]', false],
+		['<p title="en-US"></p>', '[title|="en"]', true],
+		['<p title="english"></p>', '[title|="en"]', false],
+	])('%s %s', (html, selector, expected) => {
+		expect(createSelector(selector).match(createTestElement(html)) !== false).toBe(expected);
+	});
+
+	test.each([
+		['<input type="TEXT">', '[type=text]', true],
+		['<input type="text">', '[TYPE=TEXT]', true],
+		['<a rel="NoOpener NoFollow"></a>', '[rel~=nofollow]', true],
+		['<p lang="EN-us"></p>', '[lang|=en]', true],
+		['<form method="POST"></form>', '[method^=po]', true],
+		['<form method="POST"></form>', '[method$=ST]', true],
+		['<form accept-charset="UTF-8"></form>', '[accept-charset*="utf"]', true],
+		// Only ASCII letters are folded
+		['<a rel="\u212A"></a>', '[rel=k]', false],
+		// The attributes that are not in the list
+		['<p title="A"></p>', '[title=a]', false],
+		['<p id="A"></p>', '[id=a]', false],
+		['<p role="A"></p>', '[role=a]', false],
+		// The flags
+		['<input type="TEXT">', '[type=text s]', false],
+		['<input type="TEXT">', '[type="text" S]', false],
+		['<input type="TEXT">', '[type="text"s]', false],
+		['<input type="TEXT">', '[type=TEXT s]', true],
+		['<input type="A S">', '[type="a s"]', true],
+		['<p title="A"></p>', '[title=a i]', true],
+	])('%s %s, by the list of HTML of the values that have no case', (html, selector, expected) => {
+		expect(createSelector(selector).match(createTestElement(html)) !== false).toBe(expected);
+	});
+
+	test('an element of SVG has values with case', () => {
+		const svg = createTestElement('<svg><a type="TEXT" lang="EN"></a></svg>', 'a');
+		expect(createSelector('[type=text]').match(svg)).toBe(false);
+		expect(createSelector('[type=TEXT]').match(svg)).not.toBe(false);
+		expect(createSelector('[lang=en]').match(svg)).toBe(false);
+	});
+
+	test('a prop of a component has a value with case, which the case of its name tells', () => {
+		const attr = { name: 'type', localName: 'type', value: 'TEXT', namespaceURI: null };
+		const el = { nodeType: 1, nodeName: 'X', localName: 'x', id: '', classList: { contains: () => false } };
+		const typeOf = nameCaseInsensitive =>
+			createSelector('[type=text]').match({ ...el, attributes: [{ ...attr, nameCaseInsensitive }] });
+		expect(typeOf(false)).toBe(false);
+		expect(typeOf(true)).toStrictEqual([0, 1, 0]);
+	});
+});
+
+describe('the specificity is that of what is written, whatever the element is', () => {
+	test.each([
+		// The most specific selector of the list that matches
+		['<h1 id="a"></h1>', 'h1, #a', [1, 0, 0]],
+		['<h1 id="a"></h1>', '#a, h1', [1, 0, 0]],
+		['<h1 id="a"></h1>', 'h1, #b', [0, 0, 1]],
+		// What does not match is counted in :not(), :is() and :has()
+		['<p></p>', 'p:not(#x a)', [1, 0, 2]],
+		['<p></p>', 'p:not(a.b, #x)', [1, 0, 1]],
+		['<p></p>', ':is(p, #x a.b)', [1, 1, 1]],
+		['<p><b></b></p>', ':has(b, #x > a)', [1, 0, 1]],
+		['<p><b></b></p>', 'p:has(> b)', [0, 0, 2]],
+		['<p><b></b></p>', ':where(p):has(:where(#x), b)', [0, 0, 1]],
+	])('%s %s', (html, selector, expected) => {
+		expect(createSelector(selector).match(createTestElement(html))).toStrictEqual(expected);
+	});
+
+	test.each([
+		['#x section p', [1, 0, 2]],
+		['#x p', [1, 0, 1]],
+		['section:is(.y) p', [0, 1, 2]],
+		['section:not(.z) > div > p', [0, 1, 3]],
+		['p:closest(section, #z)', [1, 0, 1]],
+		['.y i ~ p', [0, 1, 2]],
+		['u + i + p', [0, 0, 3]],
+	])('of a selector with combinators: %s', (selector, expected) => {
+		const p = createTestElement(
+			'<main id="x"><section class="y"><div><u></u><i></i><p></p></div></section></main>',
+			'p',
+		);
+		expect(createSelector(selector).match(p)).toStrictEqual(expected);
+	});
+
+	test('of an extended pseudo-class is that of a pseudo-class', () => {
+		const selector = new Selector(':not(:x(a)):x(b)', {
+			x: content => el => ({ specificity: [9, 9, 9], matched: content === 'b', nodes: [el], has: [] }),
+		});
+		expect(selector.match(createTestElement('<p></p>'))).toStrictEqual([0, 2, 0]);
+	});
+});
+
+describe('a sibling of a child of the document that is the scope', () => {
+	test.each([
+		[':scope > h1 + p', true],
+		[':scope > h1 ~ p', true],
+		[':scope h1 + p', true],
+		[':scope > h2 + p', false],
+		['h1 + p', true],
+	])('%s', (selector, expected) => {
+		const fragment = JSDOM.fragment('<h1></h1><p></p>');
+		expect(createSelector(selector).match(fragment.querySelector('p'), fragment) !== false).toBe(expected);
 	});
 });

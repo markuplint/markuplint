@@ -16,7 +16,8 @@ export function isNonDocumentTypeChildNode(node: SelectorNode): node is Selector
  * to elements in the HTML namespace (e.g. `localName === 'meta'` while
  * `nodeName === 'META'`); SVG, MathML, and custom elements keep
  * `localName === nodeName`, so the inequality check discriminates them without
- * inspecting `namespaceURI`.
+ * inspecting `namespaceURI`. The one other difference is a prefix, which only
+ * `nodeName` has: `createElementNS()` makes an SVG `rect` of `svg:rect`.
  *
  * Per HTML LS / Selectors Level 4, tag and attribute name comparisons are
  * ASCII case-insensitive only for HTML elements. Any new logic that compares
@@ -36,5 +37,5 @@ export function isPureHTMLElement(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
 ) {
-	return el.localName !== el.nodeName;
+	return el.localName !== el.nodeName && el.localName !== el.nodeName.slice(el.nodeName.indexOf(':') + 1);
 }

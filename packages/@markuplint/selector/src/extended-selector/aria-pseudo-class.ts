@@ -1,4 +1,3 @@
-import type { SelectorElement, SelectorResult } from '../types.js';
 import type { ARIAVersion, MLMLSpec } from '@markuplint/ml-spec';
 
 import {
@@ -9,6 +8,7 @@ import {
 } from '@markuplint/ml-spec';
 
 import { InvalidSelectorError } from '../invalid-selector-error.js';
+import { ofRenderedElement } from './of-rendered-element.js';
 
 /**
  * Version syntax is parsed but not yet used for filtering.
@@ -40,10 +40,7 @@ import { InvalidSelectorError } from '../invalid-selector-error.js';
 export function ariaPseudoClass(specs: MLMLSpec) {
 	return (content: string) => {
 		const aria = ariaPseudoClassParser(content);
-		return (
-			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			el: SelectorElement,
-		): SelectorResult => {
+		return ofRenderedElement(el => {
 			const version = aria.version ?? ARIA_RECOMMENDED_VERSION;
 
 			// Prefer MLElement.getAccessibleName() (cached) over ml-spec's
@@ -98,7 +95,7 @@ export function ariaPseudoClass(specs: MLMLSpec) {
 					};
 				}
 			}
-		};
+		});
 	};
 }
 

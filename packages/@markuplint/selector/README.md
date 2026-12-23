@@ -71,14 +71,14 @@ An argument given to `:scope`, `:root` or `:first-child`, which take none, and a
 Per HTML LS / Selectors Level 4 — Case sensitivity, names are matched
 according to the element's namespace:
 
-| Match target    | HTML namespace                                                                                            | SVG / MathML / custom elements                  |
-| --------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Tag name        | ASCII case-insensitive (`DIV` matches `div`)                                                              | Case-sensitive                                  |
-| Attribute name  | ASCII case-insensitive (`[CHARSET]` matches `<meta CHARSET>` and `<meta charset>`)                        | Case-sensitive (e.g. SVG `viewBox` ≠ `viewbox`) |
-| Attribute value | Case-sensitive by default; use the `i` flag (e.g. `[lang="en" i]`) for case-insensitive value comparisons | Same                                            |
-| Pseudo-class    | ASCII case-insensitive (`:NOT(div)` matches like `:not(div)`)                                             | Same                                            |
+| Match target    | HTML namespace                                                                                                                                                                                                                                                                                      | SVG / MathML                                    |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Tag name        | ASCII case-insensitive (`DIV` matches `div`); case-sensitive for a custom element                                                                                                                                                                                                                   | Case-sensitive                                  |
+| Attribute name  | ASCII case-insensitive (`[CHARSET]` matches `<meta CHARSET>` and `<meta charset>`)                                                                                                                                                                                                                  | Case-sensitive (e.g. SVG `viewBox` ≠ `viewbox`) |
+| Attribute value | ASCII case-insensitive for [the attributes that HTML lists](https://html.spec.whatwg.org/multipage/semantics-other.html#case-sensitivity-of-selectors) (`type`, `rel`, `lang`, …), case-sensitive for the others; the `i` flag (`[title="a" i]`) and the `s` flag (`[type="text" s]`) override both | Case-sensitive; the `i` flag overrides it       |
+| Pseudo-class    | ASCII case-insensitive (`:NOT(div)` matches like `:not(div)`)                                                                                                                                                                                                                                       | Same                                            |
 
-The `i` flag scopes to attribute **values** only — it does not affect
+The `i` and `s` flags scope to attribute **values** only — they do not affect
 attribute name matching, which is governed by the namespace rules above.
 
 ## Extended Selector

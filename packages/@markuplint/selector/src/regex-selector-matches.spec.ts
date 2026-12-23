@@ -1,3 +1,4 @@
+import { InvalidRegexLiteralError, isFatalError } from '@markuplint/shared';
 import { test, expect } from 'vitest';
 
 import { regexSelectorMatches } from './regex-selector-matches.js';
@@ -34,4 +35,16 @@ test('regexSelectorMatches adds `i` to the flags that are written when it ignore
 test('regexSelectorMatches keeps no `lastIndex` of a `g` flag from one call to the next (a guard against reusing one RegExp)', () => {
 	expect(regexSelectorMatches('/^data-/g', 'data-a', false)).toStrictEqual({ $0: 'data-' });
 	expect(regexSelectorMatches('/^data-/g', 'data-b', false)).toStrictEqual({ $0: 'data-' });
+});
+
+test.each(['[', '(', '/[/', 'a**'])('what `RegExp` does not accept is the fault of the configuration: %s', pattern => {
+	let thrown: unknown;
+	try {
+		regexSelectorMatches(pattern, 'a', false);
+	} catch (error) {
+		thrown = error;
+	}
+	expect(thrown).toBeInstanceOf(InvalidRegexLiteralError);
+	expect((thrown as InvalidRegexLiteralError).literal).toBe(pattern);
+	expect(isFatalError(thrown)).toBe(false);
 });
