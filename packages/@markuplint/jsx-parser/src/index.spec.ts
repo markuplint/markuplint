@@ -902,3 +902,15 @@ describe('a leading BOM', () => {
 		]);
 	});
 });
+
+describe('the position of a syntax error', () => {
+	test.each([
+		['the character that is wrong', 'const = 1;', 1, 7],
+		['on another line, after a tab', 'const a = (\n\t<p>a</div>\n);', 2, 8],
+		['after a BOM, which is counted as one character', '\uFEFFconst = 1;', 1, 8],
+		// TypeScript starts a line after it, and the positions of the nodes do not
+		['after a line separator (U+2028)', 'const a = <p>\u2028{b.}</p>;', 1, 18],
+	])('%s', (_, code, line, col) => {
+		expect(() => parse(code)).toThrow(expect.objectContaining({ line, col }));
+	});
+});
