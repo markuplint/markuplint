@@ -116,8 +116,8 @@ describe('basic test', () => {
 			'Attribute names of HTML elements should be lowercase',
 			'Tag names of HTML elements should be lowercase',
 			'Tag names of HTML elements should be lowercase',
-			'The "meta" element should be before the "meta" element',
-			'The "meta" element should be before the "meta" element',
+			'The "<meta http-equiv = "X-UA-Compatible" content=ie=edge>" tag should be before the "<meta name =viewport content = "width=device-width, initial-scale=1.0">" tag',
+			'The "<meta http-equiv = "X-UA-Compatible" content=ie=edge>" tag should be before the "<meta name =viewport content = "width=device-width, initial-scale=1.0">" tag',
 		]);
 	});
 
