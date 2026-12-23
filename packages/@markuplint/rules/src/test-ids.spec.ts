@@ -51,6 +51,7 @@ const UNIT_SPECS: ReadonlySet<string> = new Set([
 	'permitted-contents/represent-transparent-nodes.spec.ts',
 	'permitted-contents/start.spec.ts',
 	'permitted-contents/utils.spec.ts',
+	'require-datetime/chrono-port.spec.ts',
 	'require-datetime/utils.spec.ts',
 ]);
 
