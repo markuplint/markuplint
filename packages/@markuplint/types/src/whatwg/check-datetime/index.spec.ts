@@ -250,6 +250,12 @@ test('time-zone-offset', () => {
 	expect(isTimeZoneOffset('+0000:').reason).toBe('extra-token');
 });
 
+test.each(['-00:00', '-0000'])('time-zone-offset-string: an offset of zero is not negative: %s', value => {
+	expect(isTimeZoneOffset(value).reason).toBe('unexpected-token');
+	expect(isGlobalDateAndTime(`2000-01-01T00:00${value}`).reason).toBe('unexpected-token');
+	expect(isTimeZoneOffset(value.replace(/.$/, '1')).matched).toBe(true);
+});
+
 test('global-date-and-time-string', () => {
 	expect(isGlobalDateAndTime('2000-01-01').reason).toBe('missing-token');
 	expect(isGlobalDateAndTime('2000-01-01T00:00').reason).toBe('missing-token');

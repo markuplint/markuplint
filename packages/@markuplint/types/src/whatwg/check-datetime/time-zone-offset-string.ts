@@ -95,5 +95,15 @@ export function parseTimeZone(zone: string | Readonly<Token>) {
 		log('Failed: %O', res);
 	}
 
+	// > Either a U+002B PLUS SIGN character (+) or, if the time-zone offset is not zero, a U+002D HYPHEN-MINUS character (-), representing the sign of the time-zone offset
+	const sign = zoneTokens[0];
+	if (res.matched && sign && /^-00:?00$/.test(value)) {
+		return sign.unmatched({
+			reason: 'unexpected-token',
+			expects: [{ type: 'const', value: '+' }],
+			partName: 'time-zone',
+		});
+	}
+
 	return res;
 }
