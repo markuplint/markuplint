@@ -403,9 +403,17 @@ describe('Rust lint() E2E', () => {
 		expect(violations).toHaveLength(0);
 	});
 
-	it('respects severity override', () => {
+	it('takes a string for the value of a rule and not for its severity', () => {
 		const violations = lintHtml('<div id="x" id="y"></div>', {
 			'no-duplicate-attr': 'warning',
+		});
+		expect(violations).toHaveLength(1);
+		expect(violations[0]!.severity).toBe('error');
+	});
+
+	it('respects severity override', () => {
+		const violations = lintHtml('<div id="x" id="y"></div>', {
+			'no-duplicate-attr': { severity: 'warning' },
 		});
 		expect(violations).toHaveLength(1);
 		expect(violations[0]!.severity).toBe('warning');

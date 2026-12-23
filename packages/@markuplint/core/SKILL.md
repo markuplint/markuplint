@@ -3,6 +3,7 @@ description: Maintenance tasks for @markuplint/core — Rust-based MLDOM, lint e
 globs:
   - crates/markuplint-core/src/**/*.rs
   - crates/markuplint-dom/src/**/*.rs
+  - crates/markuplint-html-parser/src/**/*.rs
   - crates/markuplint-rules/src/**/*.rs
   - crates/markuplint-selector/src/**/*.rs
   - crates/markuplint-types/src/**/*.rs
@@ -18,9 +19,10 @@ You are maintaining `@markuplint/core`, the Rust-based DOM engine for markuplint
 
 ## Architecture
 
-This package is a Node.js native addon built with napi-rs v3. It wraps six Rust crates:
+This package is a Node.js native addon built with napi-rs v3. It wraps these Rust crates:
 
-- **markuplint-core** (`crates/markuplint-core/`) — MLAST serde types
+- **markuplint-core** (`crates/markuplint-core/`) — MLAST serde types, and the facts of HTML and JavaScript that the HTML parser and the DOM share
+- **markuplint-html-parser** (`crates/markuplint-html-parser/`) — HTML parser (WHATWG)
 - **markuplint-dom** (`crates/markuplint-dom/`) — Arena-based DOM builder and traversal
 - **markuplint-rules** (`crates/markuplint-rules/`) — Lint engine, rule trait, built-in rules (permitted-contents, no-duplicate-attr)
 - **markuplint-selector** (`crates/markuplint-selector/`) — CSS selector parser and matcher
