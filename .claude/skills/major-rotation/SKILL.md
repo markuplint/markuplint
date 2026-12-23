@@ -54,7 +54,7 @@ Workflows and scripts:
 
 Packages:
 
-- Optional peers `^N-1.x` of `@markuplint/*` (`packages/markuplint`, `file-resolver`, `pretenders`): `lerna version` does not rewrite them; raise them to `^N.0.0` (`peer-dependencies.spec.ts`).
+- Optional peers `^N-1.x` of `@markuplint/*` (`packages/markuplint`, `file-resolver`, `pretenders`, `textlint-plugin-markup`): `lerna version` does not rewrite them; raise them to `^N.0.0` (`peer-dependencies.spec.ts`).
 - `language-server` dispatches on the loaded `markuplint` version (`document-events.ts`); add a branch if `N` changed the API it calls.
 
 Documentation and skills:

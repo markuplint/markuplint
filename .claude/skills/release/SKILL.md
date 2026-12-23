@@ -314,9 +314,9 @@ Formatting rules:
 - Separate sections with `---` horizontal rules
 - `Highlights` summarizes the most impactful changes (not every change)
 - `Other Changes` uses a flat bullet list (no subheadings)
-- `Updated Packages` lists only packages with version bumps in this release
+- `Updated Packages` lists only packages with version bumps in this release, without the private ones, which npm does not have (`npx lerna list --all` marks them)
 - Omit sections that have no entries
-- Check every numeric claim ("N rules", "M packages", "K new rules") against the tree at the tag before publishing the notes: count the directories under `packages/@markuplint/rules/src/` that have a `README.md` (the loose `.ts` files and the helper directories without one are not rules), and `npx lerna list` minus the private packages (`@markuplint/test-tools`) for packages. A count carried over from a draft or a CHANGELOG summary has been wrong before
+- Check every numeric claim ("N rules", "M packages", "K new rules") against the tree at the tag before publishing the notes: count the directories under `packages/@markuplint/rules/src/` that have a `README.md` (the loose `.ts` files and the helper directories without one are not rules), and `npx lerna list` for packages (it leaves the private ones out). A count carried over from a draft or a CHANGELOG summary has been wrong before
 
 ## 12. X (Twitter) post
 
