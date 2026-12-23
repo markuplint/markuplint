@@ -85,6 +85,12 @@ To apply rules only to certain elements, use [**selectors**](./selectors) with t
 }
 ```
 
+A setting that a selector gives an element takes priority over the one in `rules`. Among selectors, the one with the higher [specificity](./selectors#specificity) applies, and of the same specificity the later one.
+
+What a rule reports on an element goes by the setting of that element, also when the rule finds it by examining another one. For example, `no-duplicate-dt` examines a `<dl>` and reports a `<dt>`: with `"no-duplicate-dt": false` for the `<dt>`, that `<dt>` is not reported. A text and a comment have the setting of the element that they are in, unless the `childNodeRules` of that element give them one of their own.
+
+There are two exceptions. The setting of [`permitted-contents`](/docs/rules/permitted-contents) is about the contents of an element, so turn it off for the parent (`ul`), not for the child that is reported. What a rule reports on the document itself (`require-doctype`, `no-obsolete-doctype`, `require-h1`, and `require-element` in `rules`) goes by `rules`.
+
 You can use base rule names (e.g., `"no-unknown-role"`) and namespace wildcards (e.g., `"a11y/*": false`) in both `nodeRules` and `childNodeRules`. These automatically apply to virtual rules created by presets — see the [nodeRules reference](/docs/configuration/properties#noderules) for details.
 
 ## Using custom rules

@@ -85,6 +85,12 @@ Markuplintは[設定ファイル](/docs/configuration)が見つからない場�
 }
 ```
 
+セレクタで要素に当てた設定は、`rules` の設定より優先されます。セレクタどうしでは、[詳細度](./selectors#詳細度)の高いものが適用され、同じ詳細度なら後に書いたものが適用されます。
+
+ある要素についての報告は、その要素の設定に従います。ルールが別の要素を調べて見つけた場合も同じです。例えば `no-duplicate-dt` は `<dl>` を調べて `<dt>` を報告します。`<dt>` に `"no-duplicate-dt": false` を当てると、その `<dt>` は報告されません。テキストとコメントの設定は、それを含む要素の設定です。ただし、その要素の`childNodeRules`がテキストやコメントに当てた設定があれば、そちらになります。
+
+例外は2つあります。[`permitted-contents`](/docs/rules/permitted-contents)の設定は要素の中身についてのものなので、報告された子ではなく、親（`ul`）に対して無効にします。文書そのものについての報告（`require-doctype`、`no-obsolete-doctype`、`require-h1`、`rules`に書いた`require-element`）は、`rules`の設定に従います。
+
 `nodeRules` と `childNodeRules` ではベースルール名（例: `"no-unknown-role"`）や名前空間ワイルドカード（例: `"a11y/*": false`）も使用できます。これらはプリセットが作成した仮想ルールに自動的に適用されます — 詳細は [nodeRules リファレンス](/docs/configuration/properties#noderules) を参照してください。
 
 ## カスタムルールを使う {#using-custom-rules}
