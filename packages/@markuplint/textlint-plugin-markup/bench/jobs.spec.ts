@@ -27,6 +27,24 @@ const jobs = new Map(
 	}),
 );
 
+describe('a budget that compares two processes', () => {
+	const names = BUDGETS.flatMap(({ figure, base }) => [figure, base]).filter(name => name.startsWith('files: '));
+
+	test('is there', () => {
+		expect(names).not.toHaveLength(0);
+	});
+
+	// With one sample of each, a slow moment of the machine that falls on one of them breaks the budget
+	test.each(names)('has three samples or more of "%s"', name => {
+		const samples = JOBS.filter(job => job.scenario === 'files')
+			.filter(({ options: { count, pretenders, route } }) =>
+				name.startsWith(`files: ${count}, pretenders ${pretenders}, ${route}, `),
+			)
+			.map(({ samples }) => samples);
+		expect(samples).toStrictEqual([expect.toSatisfy((count: number) => count >= 3)]);
+	});
+});
+
 describe('the jobs, each at its smallest', () => {
 	const measured: Measurement[] = [];
 

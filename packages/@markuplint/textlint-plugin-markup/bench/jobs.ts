@@ -18,6 +18,7 @@ export type Job = {
 }[Scenario];
 
 const ROUTES: readonly Route[] = ['dom', 'plugin', 'prh'];
+const PRETENDERS: readonly PretendersKind[] = ['none', 'data'];
 const SHAPES: readonly Shape[] = ['deeper', 'nested', 'siblings', 'fragmented', 'diagnostics'];
 
 // The names of the figures that the budgets are about have these numbers
@@ -25,9 +26,9 @@ const FILES = 1000;
 const SIZES = [1, 2, 4];
 const EDITS = 300;
 
-const filesOf = (count: number, samples: number): readonly Job[] =>
-	(['none', 'data'] as const satisfies readonly PretendersKind[]).flatMap(pretenders =>
-		ROUTES.map(route => ({ scenario: 'files' as const, options: { count, route, pretenders }, samples })),
+const filesOf = (count: number, samples: number, routes = ROUTES, kinds = PRETENDERS): readonly Job[] =>
+	kinds.flatMap(pretenders =>
+		routes.map(route => ({ scenario: 'files' as const, options: { count, route, pretenders }, samples })),
 	);
 
 /** The jobs of one run. */
@@ -35,7 +36,10 @@ export const JOBS: readonly Job[] = [
 	{ scenario: 'stages', options: {} },
 	...filesOf(1, 5),
 	...filesOf(100, 2),
-	...filesOf(FILES, 1),
+	// Two budgets compare these. A slow moment of the machine is not to decide them, so there is more than one sample
+	...filesOf(FILES, 3, ['dom', 'plugin'], ['none']),
+	...filesOf(FILES, 1, ['prh'], ['none']),
+	...filesOf(FILES, 1, ROUTES, ['data']),
 	{ scenario: 'settings', options: { pretenders: 'none', components: 100 } },
 	{ scenario: 'settings', options: { pretenders: 'data', components: 100 } },
 	{ scenario: 'settings', options: { pretenders: 'scan', components: 100 } },
