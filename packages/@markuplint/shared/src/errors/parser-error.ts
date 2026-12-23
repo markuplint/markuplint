@@ -3,7 +3,12 @@
  * used to construct meaningful error messages with source locations.
  */
 export type ParserErrorInfo = {
+	/** 1-based. An error without it is on line 1; `0` says that the line is not known */
 	readonly line?: number;
+	/**
+	 * 1-based, as the column of a token is. `0`, also when it is left out, says that it is not known. Convert the
+	 * column of an upstream parser that counts from 0, as those of TypeScript and Astro do
+	 */
 	readonly col?: number;
 	readonly raw?: string;
 	readonly stack?: string;
