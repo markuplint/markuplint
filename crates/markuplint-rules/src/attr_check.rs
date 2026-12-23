@@ -19,34 +19,15 @@ use markuplint_dom::helpers;
 use markuplint_dom::node::ElementData;
 use markuplint_types::check::candidate::get_candidate;
 use markuplint_types::check::types::{CheckResult, Type, value_to_type};
-use markuplint_types::spec::lookup::get_spec;
 use markuplint_types::spec::types::{Attribute, AttributeCondition, MLMLSpec};
 
+use crate::aria_check::spec_of;
 use crate::attr_name_key::{attr_specs_of, find_attr_spec, namespace_key_of};
 use crate::create_message::{Kw, create_message_value_expected};
+use crate::matching::{AskedOf, MatchState, spec_condition_state, spec_match_state};
 use crate::rule::RuleConfigSet;
-use crate::violation::Violation;
+use crate::violation::{Reason, Violation};
 use markuplint_core::i18n::Translator;
-
-/// Value constraint for `disallowAttrs` entries.
-#[derive(Debug)]
-pub(crate) enum ValueConstraint {
-    /// Accept any value (no constraint).
-    Any,
-    /// Value must be one of these strings.
-    Enum(Vec<String>),
-    /// Value must match this pattern (TS `checkPattern`): `/…/flags` is a JavaScript regular
-    /// expression, and any other string is the value itself.
-    Pattern(String),
-    /// Value must match a named type (e.g., `NoEmptyAny`, `Int`).
-    Type(String),
-}
-
-/// One entry of `disallowAttrs` that names an attribute together with a value constraint.
-pub(crate) struct AttrEntry {
-    pub(crate) name: String,
-    pub(crate) constraint: ValueConstraint,
-}
 
 /// TS `AttrEligibility`: what the spec says about one attribute on one element, in the order the
 /// pre-split `invalid-attr` rule decided it: existence, then `noUse`, then `condition`.
@@ -60,6 +41,9 @@ pub(crate) enum AttrEligibility {
     NoUse,
     /// The attribute exists, but its `condition` does not hold on this element.
     ConditionNotMet,
+    /// The markup does not decide the `condition` of the attribute: it is not known to be disallowed, and its value is
+    /// checked against the type the spec gives it, as for an attribute that applies.
+    ConditionUnknown { spec: Box<Attribute> },
     /// The attribute applies. A `ConditionalAttributeType[]` is resolved to the type of this element.
     Ok { spec: Box<Attribute> },
 }
@@ -69,14 +53,13 @@ pub(crate) struct AttrCheckContext<'a> {
     pub(crate) arena: &'a DomArena,
     pub(crate) node_id: NodeId,
     pub(crate) el: &'a ElementData,
-    pub(crate) el_name: &'a str,
     pub(crate) element_type: ElementType,
     /// TS `getAttrSpecs(el, specs)`; `None` for an element the spec does not know.
     pub(crate) attr_specs: Option<Arc<Vec<Attribute>>>,
     pub(crate) rule_id: &'a str,
     pub(crate) severity: &'a crate::violation::Severity,
     /// The `reason` of the config of the element.
-    pub(crate) reason: Option<&'a str>,
+    pub(crate) reason: Option<&'a Reason>,
     /// TS `t()` for the locale of the run.
     pub(crate) tr: markuplint_core::i18n::Translator<'static>,
 }
@@ -104,12 +87,11 @@ pub(crate) fn walk_attrs<O>(
 
     for (node_id, el) in arena.elements() {
         let rule_config = config.get(node_id);
-        if rule_config.disabled || rule_config.value == serde_json::Value::Bool(false) {
+        if rule_config.disabled {
             continue;
         }
 
         let options = parse_options(&rule_config.options);
-        let el_name = &el.base.node_name;
         let attr_specs = attr_specs_of(spec, el);
 
         for attr in &el.attributes {
@@ -125,12 +107,11 @@ pub(crate) fn walk_attrs<O>(
                 arena,
                 node_id,
                 el,
-                el_name,
                 element_type: el.element_type.clone(),
                 attr_specs: attr_specs.clone(),
                 rule_id,
                 severity: &rule_config.severity,
-                reason: rule_config.reason.as_deref(),
+                reason: rule_config.reason.as_ref(),
                 tr: config.translator(),
             };
             violations.extend(check(&options, html_attr, &ctx));
@@ -152,7 +133,6 @@ pub(crate) fn with_element_attr_context<R>(
         arena: element.arena,
         node_id: element.node_id,
         el: element.el,
-        el_name: element.el_name,
         element_type: element.el.element_type.clone(),
         attr_specs: attr_specs_of(element.spec, element.el),
         rule_id: element.rule_id,
@@ -253,20 +233,19 @@ fn resolve(
         spec.attr_type = combine_matched_conditional_types(&matched);
     }
 
-    // A condition that the markup does not decide (TS `condition-unknown`) is not known to be unmet:
-    // the value is checked against the type the spec gives it, as for an attribute that applies
-    if attr_match_state(ctx.arena, ctx.node_id, ctx.spec, spec.condition.as_ref()) == MatchState::Unmatched {
-        return AttrEligibility::ConditionNotMet;
+    let owner = (ctx.node_id, AskedOf::AttrOwner);
+    match attr_match_state(ctx.arena, owner, ctx.spec, spec.condition.as_ref()) {
+        MatchState::Unmatched => AttrEligibility::ConditionNotMet,
+        MatchState::Unknown => AttrEligibility::ConditionUnknown { spec: Box::new(spec) },
+        MatchState::Matched => AttrEligibility::Ok { spec: Box::new(spec) },
     }
-
-    AttrEligibility::Ok { spec: Box::new(spec) }
 }
 
 /// Whether the spec lets elements of this name carry properties it does not
 /// define (`possibleToAddProperties`), in which case an unrecognized or
 /// condition-less attribute is not reported.
 pub(crate) fn element_allows_additional_properties(ctx: &AttrCheckContext<'_>) -> bool {
-    get_spec(ctx.spec, ctx.el_name).is_some_and(|s| s.possible_to_add_properties == Some(true))
+    spec_of(ctx.spec, ctx.el).is_some_and(|s| s.possible_to_add_properties == Some(true))
 }
 
 /// Reports with `raw` set to the attribute name only.
@@ -280,7 +259,7 @@ pub(crate) fn attr_violation(ctx: &AttrCheckContext<'_>, html_attr: &MLASTHTMLAt
         line: html_attr.name.line,
         col: html_attr.name.col,
         raw: html_attr.name.raw.clone(),
-        reason: ctx.reason.map(String::from),
+        reason: ctx.reason.cloned(),
         fix: None,
     }
 }
@@ -297,14 +276,12 @@ pub(crate) fn attr_full_violation(ctx: &AttrCheckContext<'_>, html_attr: &MLASTH
         line: html_attr.name.line,
         col: html_attr.name.col,
         raw: html_attr.raw.clone(),
-        reason: ctx.reason.map(String::from),
+        reason: ctx.reason.cloned(),
         fix: None,
     }
 }
 
-/// Create a violation at the attribute VALUE position (for invalid-value type).
-///
-/// Matches TS behavior where `invalid-value` reports at `valueNode.startLine/startCol`.
+/// Reports the value: at the position of the value as it is written, with `raw` set to what it is (TS `attr.value`).
 pub(crate) fn attr_value_violation(
     ctx: &AttrCheckContext<'_>,
     html_attr: &MLASTHTMLAttr,
@@ -318,8 +295,8 @@ pub(crate) fn attr_value_violation(
         message,
         line: html_attr.value.line,
         col: html_attr.value.col,
-        raw: html_attr.value.raw.clone(),
-        reason: ctx.reason.map(String::from),
+        raw: helpers::attr_value(html_attr).to_owned(),
+        reason: ctx.reason.cloned(),
         fix: None,
     }
 }
@@ -327,81 +304,21 @@ pub(crate) fn attr_value_violation(
 /// TS `node.matches(selector)`, which reads a selector that the markup does not decide (a spread
 /// attribute may set an attribute it names, [`MatchState::Unknown`]) as not matched. So the
 /// `datetime` of a `<time>` that a spread attribute may give a `format` matches neither of its
-/// conditional types, and is read as `Any`. An unparsable selector does not match.
+/// conditional types, and is read as `Any`.
 fn node_matches(selector: &str, ctx: &AttrCheckContext<'_>) -> bool {
-    selector_match_state(ctx.arena, ctx.node_id, ctx.spec, selector) == MatchState::Matched
+    let owner = (ctx.node_id, AskedOf::AttrOwner);
+    spec_match_state("spec attribute condition", selector, ctx.arena, owner, ctx.spec) == MatchState::Matched
 }
 
-/// TS `MLElement#matchState`: the three outcomes of a selector on an element
-/// ([`markuplint_selector::matcher::MatchState`] without its specificity).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum MatchState {
-    Matched,
-    Unmatched,
-    Unknown,
-}
-
-/// TS `el.matchState(selector)` (see [`MatchState`]). An unparsable selector does not match.
-pub(crate) fn selector_match_state(arena: &DomArena, node_id: NodeId, spec: &MLMLSpec, selector: &str) -> MatchState {
-    let Some(sel) = crate::diagnostic::parse_selector("spec attribute condition", selector) else {
-        return MatchState::Unmatched;
-    };
-    match markuplint_selector::matcher::match_state(&sel, arena, node_id, Some(node_id), Some(spec), None) {
-        markuplint_selector::matcher::MatchState::Matched(_) => MatchState::Matched,
-        markuplint_selector::matcher::MatchState::Unknown(_) => MatchState::Unknown,
-        markuplint_selector::matcher::MatchState::Unmatched => MatchState::Unmatched,
-    }
-}
-
-/// TS `attrMatchState`: whether the `condition` of an attribute holds on the element, as
-/// [`selector_match_state`] asks of the selectors joined as a selector list. No condition holds.
+/// TS `attrMatchState`: whether the `condition` of an attribute holds on the element. No condition holds.
 pub(crate) fn attr_match_state(
     arena: &DomArena,
-    node_id: NodeId,
+    asked: (NodeId, AskedOf),
     spec: &MLMLSpec,
     condition: Option<&AttributeCondition>,
 ) -> MatchState {
-    let Some(condition) = condition else {
-        return MatchState::Matched;
-    };
-    let selector = match condition {
-        AttributeCondition::Single(s) => s.clone(),
-        AttributeCondition::Multiple(v) => v.join(","),
-    };
-    selector_match_state(arena, node_id, spec, &selector)
-}
-
-/// TS `conditionDependsOnDynamicAttr`: a condition reads literal attribute values, so when an
-/// attribute it names has a dynamic value, the condition is indeterminate. An attribute that the
-/// framework does not output is known not to be there.
-pub(crate) fn condition_depends_on_dynamic_attr(el: &ElementData, condition: &AttributeCondition) -> bool {
-    let selectors: Vec<&str> = match condition {
-        AttributeCondition::Single(s) => vec![s.as_str()],
-        AttributeCondition::Multiple(v) => v.iter().map(String::as_str).collect(),
-    };
-    let mut names: Vec<String> = Vec::new();
-    for selector in selectors {
-        // JS `/\[\s*([^\s\]=~|^$*]+)/g`
-        let mut rest = selector;
-        while let Some(start) = rest.find('[') {
-            let after = rest[start + 1..].trim_start();
-            let name: String = after
-                .chars()
-                .take_while(|c| !c.is_whitespace() && !"]=~|^$*".contains(*c))
-                .collect();
-            if !name.is_empty() && !names.contains(&name) {
-                names.push(name);
-            }
-            rest = &rest[start + 1..];
-        }
-    }
-    el.attributes.iter().any(|attr| {
-        let MLASTAttr::HTMLAttr(attr) = attr else {
-            return false;
-        };
-        attr.is_dynamic_value == Some(true)
-            && !helpers::is_absent(attr)
-            && names.iter().any(|name| helpers::is_named_by(el, attr, name))
+    condition.map_or(MatchState::Matched, |condition| {
+        spec_condition_state("spec attribute condition", condition, arena, asked, spec)
     })
 }
 
@@ -514,68 +431,39 @@ fn intersect_enums(enums: &[&serde_json::Map<String, serde_json::Value>]) -> ser
     serde_json::Value::Object(result)
 }
 
-/// Get the clean attribute value, stripping trailing `>` and whitespace
-/// that the parser may include in unquoted attribute values. A value that the framework renders
-/// (`potentialValue`, TS `MLAttr#value`) is the value.
-pub(crate) fn get_clean_value(html_attr: &MLASTHTMLAttr) -> &str {
-    if let Some(rendered) = html_attr.potential_value.as_deref() {
-        return rendered;
-    }
-    let raw = &html_attr.value.raw;
-    // A quoted value is already clean; only unquoted values pick up trailing `>`/whitespace.
-    if !html_attr.start_quote.raw.is_empty() {
-        return raw;
-    }
-    raw.trim_end_matches('>').trim_end()
-}
-
-/// TS `MLAttr#value` of a value written in the markup: the value as the language makes it of the
-/// source, its character references decoded as the tokenizer of HTML decodes an attribute value,
-/// with where each character of it is written (TS `#decode`). `None` for a value that is not
-/// decoded: one that the parser or the framework gives (`potentialValue`, a value that the
-/// framework has rendered, [`MLASTHTMLAttr::value_decoded`]), code, a directive, a name the parser
-/// sets, or the value of an attribute that a pretender makes, which is a string already.
-///
-/// @see <https://html.spec.whatwg.org/multipage/parsing.html#attribute-value-(double-quoted)-state>
-pub(crate) fn decoded_written_value(html_attr: &MLASTHTMLAttr) -> Option<crate::decode::DecodedAttrValue> {
-    let decodable = html_attr.potential_value.is_none()
-        && html_attr.potential_name.is_none()
-        && html_attr.is_expression_value != Some(true)
-        && html_attr.value_decoded != Some(true)
-        && html_attr.is_directive != Some(true)
-        && !crate::pretending::is_pretended_html_attr(html_attr);
-    decodable.then(|| crate::decode::decode_attr_value(get_clean_value(html_attr)))
-}
-
-/// TS `MLAttr#value`: [`get_clean_value`] with its character references decoded where the markup
-/// writes it ([`decoded_written_value`]).
-pub(crate) fn attr_dom_value(html_attr: &MLASTHTMLAttr) -> std::borrow::Cow<'_, str> {
-    match decoded_written_value(html_attr) {
-        Some(decoded) => std::borrow::Cow::Owned(decoded.value),
-        None => std::borrow::Cow::Borrowed(get_clean_value(html_attr)),
-    }
-}
-
 /// TS `MLAttr#locateInValue(start, end)`: where the part of the decoded value between the byte
-/// offsets `start` and `end` is written, as `(line, col, raw)`. `None` when the value is not
-/// decoded from the markup ([`decoded_written_value`]) or has no such part.
+/// offsets `start` and `end` is written, as `(line, col, raw)`; `decoded` is the value of the markup
+/// ([`MLASTHTMLAttr::markup_value`]). `None` when it has no such part. An offset may be between the
+/// halves of a character ([`markuplint_types::js_string::HALF_LEN`]).
 pub(crate) fn locate_in_decoded_value(
     html_attr: &MLASTHTMLAttr,
-    decoded: &crate::decode::DecodedAttrValue,
+    decoded: &markuplint_core::attr_value::DecodedAttrValue,
     start: usize,
     end: usize,
 ) -> Option<(u32, u32, String)> {
-    let char_index = |offset: usize| Some(decoded.value.get(..offset)?.chars().count());
-    let raw_start = *decoded.offsets.get(char_index(start)?)?;
-    let raw_end = *decoded.offsets.get(char_index(end)?)?;
     let token = &html_attr.value;
-    let raw = token.raw.get(raw_start..raw_end)?;
+    let place = |offset: usize| {
+        if offset > decoded.value.len() {
+            return None;
+        }
+        let boundary = decoded.value.floor_char_boundary(offset);
+        let written = *decoded.offsets.get(decoded.value[..boundary].chars().count())?;
+        // Both halves of a character reference are at its `&`
+        let is_reference = token.raw.get(written..)?.starts_with('&');
+        Some(if is_reference {
+            written
+        } else {
+            written + offset - boundary
+        })
+    };
+    let (raw_start, raw_end) = (place(start)?, place(end)?);
+    let raw = markuplint_types::js_string::slice(&token.raw, raw_start, raw_end);
     let (line, column) = markuplint_types::token::get_position(&token.raw, raw_start);
     let line = u32::try_from(line).unwrap_or(1);
     let column = u32::try_from(column).unwrap_or(1);
     // The value starts after the quote on its first line only
     let col = if line > 1 { column } else { token.col + column - 1 };
-    Some((token.line + line - 1, col, raw.to_owned()))
+    Some((token.line + line - 1, col, raw.into_owned()))
 }
 
 /// TS `offsetInValue` (of `no-invalid-attr-value`): the byte offset in `value` of the place `line`
@@ -586,14 +474,7 @@ pub(crate) fn offset_in_value(value: &str, line: usize, col: usize) -> Option<us
     for _ in 0..line {
         offset += value.get(offset..)?.find('\n')? + 1;
     }
-    let mut units = 0;
-    for (index, ch) in value.get(offset..)?.char_indices() {
-        if units >= col {
-            return (units == col).then_some(offset + index);
-        }
-        units += ch.len_utf16();
-    }
-    (units == col).then_some(value.len())
+    markuplint_types::js_string::offset_after(value, offset, col)
 }
 
 /// Where an unmatched value is in the value (TS `Loc`): the line and column are 0-based offsets
@@ -657,7 +538,7 @@ pub(crate) fn attr_check_value(
 
     let mut invalid: Vec<(String, InvalidValue)> = Vec::new();
     for type_val in types {
-        let (message, loc) = value_check(tr, name, value, type_val)?;
+        let (message, loc) = value_check(tr, name, value, type_val, is_custom_rule)?;
         let key = format!("{}:{}", loc.line, loc.col);
         if let Some((_, current)) = invalid.iter_mut().find(|(k, _)| *k == key) {
             current.message =
@@ -720,6 +601,7 @@ fn value_check(
     name: &str,
     value: &str,
     type_val: &serde_json::Value,
+    is_custom_rule: bool,
 ) -> Option<(String, ValueLoc)> {
     // The presence of a boolean attribute is its true value, and the value, if there is one, is the empty
     // string or the name of the attribute, which is the enumerated type of those two (TS `valueCheck`).
@@ -733,7 +615,13 @@ fn value_check(
     };
     // A type the checker cannot read accepts any value
     let type_def = value_to_type(type_val)?;
-    let CheckResult::Unmatched(matches) = markuplint_types::check::check(value, &type_def, None) else {
+    let CheckResult::Unmatched(matches) = markuplint_types::check::check_with(value, &type_def, &|literal| {
+        if is_custom_rule {
+            crate::diagnostic::report_option_literal("type", literal);
+        } else {
+            crate::diagnostic::report_unreadable_literal(&format!("spec type of the \"{name}\" attribute"), literal);
+        }
+    }) else {
         return None;
     };
     let base = tr.t("the \"{0*}\" {1}", &[Kw::S(name), Kw::S("attribute")]);
@@ -748,33 +636,8 @@ fn value_check(
     ))
 }
 
-/// Parse a value constraint from a JSON value specification.
-/// Handles: `"Any"`, `{ enum: [...] }`, `{ pattern: "..." }`, `"TypeName"`.
-pub(crate) fn parse_value_constraint(value: &serde_json::Value) -> ValueConstraint {
-    match value {
-        serde_json::Value::String(s) => {
-            if s == "Any" {
-                ValueConstraint::Any
-            } else {
-                ValueConstraint::Type(s.clone())
-            }
-        }
-        serde_json::Value::Object(obj) => {
-            if let Some(enum_arr) = obj.get("enum").and_then(serde_json::Value::as_array) {
-                let values: Vec<String> = enum_arr.iter().filter_map(|v| v.as_str().map(String::from)).collect();
-                ValueConstraint::Enum(values)
-            } else if let Some(pattern) = obj.get("pattern").and_then(serde_json::Value::as_str) {
-                ValueConstraint::Pattern(pattern.to_string())
-            } else {
-                ValueConstraint::Any
-            }
-        }
-        _ => ValueConstraint::Any,
-    }
-}
-
 /// TS `createNameOptionLookup(stringValue)`: the value an option that lists attributes
-/// (`allowAttrs`) gives `attr`, `None` when no entry names it. A bare name gives `any`. An entry
+/// (`allowAttrs`, `disallowAttrs`) gives `attr`, `None` when no entry names it. A bare name gives `any`. An entry
 /// spelled as the attribute is written wins, the last of a spelling wins; otherwise the last entry
 /// that the attribute accepts (`MLAttr#isNamedBy`) wins.
 pub(crate) fn lookup_name_option(
@@ -819,55 +682,5 @@ pub(crate) fn has_ignored_prefix(options: &serde_json::Value, el: &ElementData, 
             .filter_map(serde_json::Value::as_str)
             .any(|prefix| helpers::is_prefixed_by(el, attr, prefix)),
         _ => false,
-    }
-}
-
-/// Parse the `disallowAttrs` option.
-/// Formats: `string[]`, `[{ name, value }]`, `{ name: constraint }`.
-pub(crate) fn parse_disallow_attrs(options: &serde_json::Value) -> (Vec<String>, Vec<AttrEntry>) {
-    let mut simple = Vec::new();
-    let mut entries = Vec::new();
-
-    match options.get("disallowAttrs") {
-        Some(serde_json::Value::Array(arr)) => {
-            for v in arr {
-                if let Some(s) = v.as_str() {
-                    simple.push(s.to_string());
-                } else if let Some(name) = v.get("name").and_then(serde_json::Value::as_str) {
-                    if let Some(value_spec) = v.get("value") {
-                        entries.push(AttrEntry {
-                            name: name.to_string(),
-                            constraint: parse_value_constraint(value_spec),
-                        });
-                    } else {
-                        entries.push(AttrEntry {
-                            name: name.to_string(),
-                            constraint: ValueConstraint::Any,
-                        });
-                    }
-                }
-            }
-        }
-        Some(serde_json::Value::Object(obj)) => {
-            for (name, type_val) in obj {
-                entries.push(AttrEntry {
-                    name: name.clone(),
-                    constraint: parse_value_constraint(type_val),
-                });
-            }
-        }
-        _ => {}
-    }
-
-    (simple, entries)
-}
-
-pub(crate) fn check_type_constraint(value: &str, type_name: &str) -> bool {
-    match type_name {
-        "Int" | "Integer" => value.parse::<i64>().is_ok(),
-        "Float" | "Number" => value.parse::<f64>().is_ok(),
-        "URL" | "NoEmptyAny" => !value.is_empty(),
-        // Boolean attributes are valid if they exist; unknown types are allowed
-        _ => true,
     }
 }

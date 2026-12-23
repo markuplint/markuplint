@@ -1,0 +1,70 @@
+{"function":"decodeEntities","raw":"","value":""}
+{"function":"decodeEntities","raw":"a&amp;b","value":"a&b"}
+{"function":"decodeEntities","raw":"&amp","value":"&"}
+{"function":"decodeEntities","raw":"&ampfoo;","value":"&foo;"}
+{"function":"decodeEntities","raw":"&ampx","value":"&x"}
+{"function":"decodeEntities","raw":"&amp=","value":"&="}
+{"function":"decodeEntities","raw":"&amp b","value":"& b"}
+{"function":"decodeEntities","raw":"&notit;","value":"¬it;"}
+{"function":"decodeEntities","raw":"&not x","value":"¬ x"}
+{"function":"decodeEntities","raw":"&notin;","value":"∉"}
+{"function":"decodeEntities","raw":"&lang;","value":"〈"}
+{"function":"decodeEntities","raw":"&rang;","value":"〉"}
+{"function":"decodeEntities","raw":"&#38;","value":"&"}
+{"function":"decodeEntities","raw":"&#32","value":" "}
+{"function":"decodeEntities","raw":"&#x26;","value":"&"}
+{"function":"decodeEntities","raw":"&#X26","value":"&"}
+{"function":"decodeEntities","raw":"&#X41;","value":"A"}
+{"function":"decodeEntities","raw":"&#0;","value":"�"}
+{"function":"decodeEntities","raw":"&#128;","value":"€"}
+{"function":"decodeEntities","raw":"&#129;","value":""}
+{"function":"decodeEntities","raw":"&#xD83D;&#xDE00;","value":"��"}
+{"function":"decodeEntities","raw":"&#xD800;","value":"�"}
+{"function":"decodeEntities","raw":"&#xFFFF;","value":"￿"}
+{"function":"decodeEntities","raw":"&#65536;","value":"𐀀"}
+{"function":"decodeEntities","raw":"&#1114110;","value":"􏿾"}
+{"function":"decodeEntities","raw":"&#1114111;","value":"�"}
+{"function":"decodeEntities","raw":"&#x110000;","value":"�"}
+{"function":"decodeEntities","raw":"&#99999999999999999999;","value":"�"}
+{"function":"decodeEntities","raw":"&#x1F600;","value":"😀"}
+{"function":"decodeEntities","raw":"&foo;","value":"&foo;"}
+{"function":"decodeEntities","raw":"&apos;","value":"'"}
+{"function":"decodeEntities","raw":"&Abreve;","value":"Ă"}
+{"function":"decodeEntities","raw":"&Abreve","value":"&Abreve"}
+{"function":"decodeEntities","raw":"&;","value":"&;"}
+{"function":"decodeEntities","raw":"&#;","value":"&#;"}
+{"function":"decodeEntities","raw":"&#x;","value":"&#x;"}
+{"function":"decodeEntities","raw":"& amp;","value":"& amp;"}
+{"function":"decodeEntities","raw":"&centerdot;","value":"·"}
+{"function":"decodeEntities","raw":"&cent","value":"¢"}
+{"function":"decodeEntities","raw":"&ltrie;","value":"⊴"}
+{"function":"decodeEntities","raw":"&ltri;","value":"◃"}
+{"function":"decodeEntities","raw":"&lt;rie","value":"<rie"}
+{"function":"decodeEntities","raw":"&AMP;x","value":"&x"}
+{"function":"decodeEntities","raw":"&#65abc","value":"Aabc"}
+{"function":"decodeEntities","raw":"&#x41g","value":"Ag"}
+{"function":"decodeEntities","raw":"&&amp;&","value":"&&&"}
+{"function":"decodeEntities","raw":"x&nbsp;y&nbspz","value":"x y z"}
+{"function":"decodeEntities","raw":"&NotEqualTilde;","value":"≂̸"}
+{"function":"decodeEntities","raw":"&acE;","value":"∾̳"}
+{"function":"decodeEntities","raw":"あ&あ;&amp;😀b","value":"あ&あ;&😀b"}
+{"function":"decodeHref","raw":"foo","value":"foo"}
+{"function":"decodeHref","raw":"a%20b","value":"a b"}
+{"function":"decodeHref","raw":"%E3%81%82","value":"あ"}
+{"function":"decodeHref","raw":"%","value":"%"}
+{"function":"decodeHref","raw":"%2","value":"%2"}
+{"function":"decodeHref","raw":"%zz","value":"%zz"}
+{"function":"decodeHref","raw":"%+F","value":"%+F"}
+{"function":"decodeHref","raw":"%C3","value":"%C3"}
+{"function":"decodeHref","raw":"%C3%28","value":"%C3%28"}
+{"function":"decodeHref","raw":"%ED%A0%80","value":"%ED%A0%80"}
+{"function":"decodeHref","raw":"%F4%90%80%80","value":"%F4%90%80%80"}
+{"function":"decodeHref","raw":"%F0%9F%98%80","value":"😀"}
+{"function":"decodeHref","raw":"apple%3Aorange","value":"apple:orange"}
+{"function":"decodeHref","raw":"%25","value":"%"}
+{"function":"decodeHref","raw":"a%2Fb","value":"a/b"}
+{"function":"decodeHref","raw":"%c3%a9","value":"é"}
+{"function":"decodeHref","raw":"%C0%AF","value":"%C0%AF"}
+{"function":"decodeHref","raw":"%E3%81","value":"%E3%81"}
+{"function":"decodeHref","raw":"あ%E3%81%82","value":"ああ"}
+{"function":"decodeHref","raw":"%E3あ","value":"%E3あ"}

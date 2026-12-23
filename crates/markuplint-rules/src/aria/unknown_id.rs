@@ -5,12 +5,8 @@ use markuplint_dom::helpers::{attr_value, get_attr_node_from_el};
 use markuplint_dom::node::DomNode;
 use markuplint_types::spec::types::MLMLSpec;
 
-use crate::aria_check::is_ascii_whitespace;
 use crate::helpers::referenced_text_may_be_unknown;
-use crate::tree_scope::{
-    TreeRoot, decode_or_keep, element_by_id_of, has_element_of_unknown_id, is_expression, is_unknown_value_attr,
-    root_of,
-};
+use crate::tree_scope::{TreeRoot, element_by_id_of, has_element_of_unknown_id, is_unknown_value_attr, root_of};
 
 /// TS `labelledbyMayReferToUnknownId`: whether the `aria-labelledby` of the element may refer to an element that
 /// gives a name, as far as the markup tells: its value is not known until it is rendered (`aria-labelledby={id}`), a
@@ -41,16 +37,8 @@ pub fn labelledby_may_refer_to_unknown_id(arena: &DomArena, spec: &MLMLSpec, nod
         return false;
     }
     let resolved: Vec<Option<NodeId>> = attr_value(attr)
-        .split(is_ascii_whitespace)
-        .filter(|token| !token.is_empty())
-        .map(|token| {
-            let id = if is_expression(attr) {
-                token.to_owned()
-            } else {
-                decode_or_keep(token)
-            };
-            element_by_id_of(arena, spec, root, &id)
-        })
+        .split_ascii_whitespace()
+        .map(|token| element_by_id_of(arena, spec, root, token))
         .collect();
     if resolved
         .iter()

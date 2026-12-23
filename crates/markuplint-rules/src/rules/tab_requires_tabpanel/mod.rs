@@ -15,14 +15,15 @@
 
 use markuplint_core::mlast::MLASTHTMLAttr;
 use markuplint_dom::arena::{DomArena, NodeId};
+use markuplint_dom::helpers::get_attr_node_from_el;
 use markuplint_types::spec::aria::ARIAVersion;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria::computed_role::get_computed_role;
-use crate::aria_check::{ElementContext, ElementGate, find_attr, walk_elements};
+use crate::aria_check::{ElementContext, ElementGate, walk_elements};
 use crate::create_message::Kw;
 use crate::rule::{Rule, RuleConfigSet};
-use crate::tree_scope::{decode_or_keep, dom_value, dom_value_of, element_by_id_of, is_expression, root_of};
+use crate::tree_scope::{dom_value, element_by_id_of, root_of};
 use crate::violation::Violation;
 
 #[cfg(test)]
@@ -53,7 +54,7 @@ fn check(ctx: &ElementContext<'_>) -> Option<Violation> {
         return None;
     }
 
-    let selected = static_value(find_attr(ctx.el, "aria-selected"))?;
+    let selected = static_value(get_attr_node_from_el(ctx.el, "aria-selected"))?;
     if !crate::aria::value::is_aria_true(Some(selected)) {
         return None;
     }
@@ -62,28 +63,20 @@ fn check(ctx: &ElementContext<'_>) -> Option<Violation> {
 
     let root = root_of(ctx.arena, ctx.spec, ctx.node_id);
 
-    if let Some(controls_attr) = find_attr(ctx.el, "aria-controls")
-        && let Some(controls) = static_value(Some(controls_attr))
-        && split_on_ascii_whitespace(controls).any(|id| {
-            let id = if is_expression(controls_attr) {
-                id.to_owned()
-            } else {
-                decode_or_keep(id)
-            };
-            element_by_id_of(ctx.arena, ctx.spec, root, &id).is_some_and(is_tabpanel)
-        })
+    if let Some(controls) = static_value(get_attr_node_from_el(ctx.el, "aria-controls"))
+        && controls
+            .split_ascii_whitespace()
+            .any(|id| element_by_id_of(ctx.arena, ctx.spec, root, id).is_some_and(is_tabpanel))
     {
         return None;
     }
 
     // The tabpanel refers to the tab in the tree of the tab
-    if let Some(tab_id) = find_attr(ctx.el, "id").and_then(dom_value) {
-        let labelled = ctx.arena.elements().any(|(node_id, el)| {
-            find_attr(el, "aria-labelledby").is_some_and(|labelledby| {
-                static_value(Some(labelledby)).is_some_and(|value| {
-                    split_on_ascii_whitespace(value)
-                        .any(|id| dom_value_of(labelledby, id).is_some_and(|id| id == tab_id))
-                })
+    if let Some(tab_id) = get_attr_node_from_el(ctx.el, "id").and_then(dom_value) {
+        let labelled = ctx.arena.queried_elements().any(|(node_id, el)| {
+            get_attr_node_from_el(el, "aria-labelledby").is_some_and(|labelledby| {
+                static_value(Some(labelledby))
+                    .is_some_and(|value| value.split_ascii_whitespace().any(|id| id == tab_id))
             }) && root_of(ctx.arena, ctx.spec, node_id) == root
                 && is_tabpanel(node_id)
         });
@@ -113,16 +106,4 @@ fn has_role(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId, version: ARIAVer
 fn static_value(attr: Option<&MLASTHTMLAttr>) -> Option<&str> {
     attr.filter(|attr| attr.is_dynamic_value != Some(true))
         .map(markuplint_dom::helpers::attr_value)
-}
-
-/// TS `splitOnAsciiWhitespace`: the tokens of an ID reference list, split on ASCII white space.
-///
-/// > A set of space-separated tokens is a string containing zero or more words (known as tokens) separated by one or
-/// > more ASCII whitespace
-///
-/// @see <https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#set-of-space-separated-tokens>
-fn split_on_ascii_whitespace(value: &str) -> impl Iterator<Item = &str> {
-    value
-        .split(crate::aria_check::is_ascii_whitespace)
-        .filter(|token| !token.is_empty())
 }

@@ -12,12 +12,16 @@
 //! [`Pretended::original`]. Positions and `raw` are not touched: a report on a
 //! pretended element points at what the user wrote, as TS reports on the origin.
 //!
-//! Known difference: TS delegates only `localName`/`nodeName`/`attributes`; the
-//! element's own `namespaceURI` and `elementType` stay the original's, while the
-//! attributes' `ownerElement` is the `as` element (`elementType: 'html'`, the
-//! pretender namespace). The in-place identity has one owner for both, so it takes
-//! the `as` element's. Rules ported later that read the element's own
-//! `elementType` / `namespaceURI` in TS read [`OriginalIdentity`] instead.
+//! TS delegates `localName`, `nodeName`, `namespaceURI` and `attributes`; the
+//! element's own `elementType` and `isForeignElement` stay the original's, while
+//! those of the attributes' `ownerElement` are the `as` element's. The in-place
+//! identity has one owner for both, so it takes the `as` element's: a rule that
+//! reads `el.elementType` or `el.isForeignElement` in TS reads
+//! [`ElementData::identity`]`(true)`.
+//!
+//! What reads the document with the pretender of one element hidden (TS sets its
+//! `pretenderContext` to `null` for the time of the reading) goes through
+//! [`DomArena::with_original`](crate::arena::DomArena::with_original).
 //!
 //! ## Virtual elements
 //!
@@ -28,10 +32,12 @@
 //! [`DomArena::elements`](crate::arena::DomArena::elements) skips them, as TS
 //! keeps them out of the document's `nodeList`.
 
+use std::sync::{Mutex, PoisonError};
+
 use markuplint_core::mlast::{ElementType, MLASTAttr, NamespaceURI};
 use markuplint_core::pretender::PretenderAria;
 
-use crate::arena::NodeId;
+use crate::arena::{DomArena, NodeId};
 use crate::node::ElementData;
 
 /// TS `PretenderContext`.
@@ -58,11 +64,10 @@ pub struct Pretended {
     /// at the usage site (TS resets the children of the `as` element to empty).
     pub renders_children: bool,
     /// The element the children given at the usage site are rendered in (TS
-    /// `#getRenderedParent` of a child): its namespace and its name, which decide the
-    /// namespace of a child. The element pretended to, its slot wrapper, or, for several
-    /// slots, a wrapper that gives every child the namespace the others do. `None` when the
-    /// slots give the children different namespaces.
-    pub children_in: Option<(NamespaceURI, String)>,
+    /// `#getRenderedParent` of a child), which decides the namespace of a child: this element with its effective
+    /// identity, its slot wrapper, or, for several slots, a wrapper that gives every child the namespace the
+    /// others do. `None` when the slots give the children different namespaces.
+    pub children_in: Option<NodeId>,
     /// TS `PretenderContextPretender#fromAsAttribute`: no pretender is given for the component, and
     /// the `as` attribute written at the usage site makes it stand for an element (`<Text as="p">`).
     /// The name of the element is what the component renders, and nothing else of it is known: its
@@ -79,9 +84,13 @@ pub struct Pretended {
 #[derive(Debug, Clone)]
 pub struct OriginalIdentity {
     pub node_name: String,
+    /// [`ElementData::written_name`]
+    pub written_name: Option<String>,
     pub namespace: NamespaceURI,
     pub element_type: ElementType,
     pub attributes: Vec<MLASTAttr>,
+    /// [`ElementData::has_spread_attr`]
+    pub has_spread_attr: bool,
 }
 
 /// The identity selectors and rules read: the effective one, or for a pretended
@@ -89,9 +98,16 @@ pub struct OriginalIdentity {
 #[derive(Debug, Clone, Copy)]
 pub struct ElementIdentity<'a> {
     pub node_name: &'a str,
+    /// The name as the parser or the pretender gives it ([`ElementData::written_name`]).
+    pub written_name: &'a str,
     pub namespace: &'a NamespaceURI,
     pub element_type: &'a ElementType,
     pub attributes: &'a [MLASTAttr],
+    /// TS `MLParser#isNativeTag` of the name ([`ElementData::is_native_tag`]), which is asked of a name that is written
+    /// in the document, never of the name that a pretender gives.
+    pub is_native_tag: Option<bool>,
+    /// [`Pretended::from_as_attribute`]
+    pub from_as_attribute: bool,
 }
 
 /// TS `PretenderSlotContent`.
@@ -173,21 +189,102 @@ impl ElementData {
         if original && let Some(p) = self.pretended() {
             return ElementIdentity {
                 node_name: &p.original.node_name,
+                written_name: p.original.written_name.as_ref().unwrap_or(&p.original.node_name),
                 namespace: &p.original.namespace,
                 element_type: &p.original.element_type,
                 attributes: &p.original.attributes,
+                is_native_tag: self.is_native_tag,
+                from_as_attribute: false,
             };
         }
         ElementIdentity {
             node_name: &self.base.node_name,
+            written_name: self.written_name.as_ref().unwrap_or(&self.base.node_name),
             namespace: &self.namespace,
             element_type: &self.element_type,
             attributes: &self.attributes,
+            is_native_tag: self.is_native_tag.filter(|_| self.pretended().is_none()),
+            from_as_attribute: self.pretended().is_some_and(|p| p.from_as_attribute),
         }
     }
 }
 
-impl crate::arena::DomArena {
+impl ElementData {
+    /// Gives the element the identity it was written with, and no pretender.
+    fn stop_pretending(&mut self) {
+        let Some(PretenderContext::Pretender(pretended)) = self.pretender_context.take() else {
+            return;
+        };
+        let OriginalIdentity {
+            node_name,
+            written_name,
+            namespace,
+            element_type,
+            attributes,
+            has_spread_attr,
+        } = pretended.original;
+        self.base.node_name = node_name;
+        self.written_name = written_name;
+        self.namespace = namespace;
+        self.element_type = element_type;
+        self.attributes = attributes;
+        self.has_spread_attr = has_spread_attr;
+    }
+}
+
+/// A copy of the document in which one element does not pretend.
+struct Unpretended {
+    arena: DomArena,
+    /// The element that does not, with what it is when it does.
+    hidden: Option<(NodeId, ElementData)>,
+}
+
+impl Unpretended {
+    fn hide(&mut self, id: NodeId) {
+        if self.hidden.as_ref().is_some_and(|(hidden, _)| *hidden == id) {
+            return;
+        }
+        if let Some((hidden, pretending)) = self.hidden.take()
+            && let Some(el) = self.arena.element_mut(hidden)
+        {
+            *el = pretending;
+        }
+        if let Some(el) = self.arena.element_mut(id) {
+            let pretending = el.clone();
+            el.stop_pretending();
+            self.hidden = Some((id, pretending));
+        }
+    }
+}
+
+impl DomArena {
+    /// What `read` reads of the document while the element `id` has its [original identity](OriginalIdentity) and every
+    /// other element the one it has (TS `MLElement#matchMLSelector`, which hides the pretender of the element for the
+    /// time of its second try).
+    ///
+    /// The copy that `read` is given is made once and kept with the document, and the elements take turns in it. A
+    /// reading inside a reading hides one more element, in a copy of the copy.
+    pub fn with_original<R>(&self, id: NodeId, read: impl FnOnce(&Self) -> R) -> R {
+        let pretends = self
+            .get(id)
+            .and_then(|node| node.as_element())
+            .is_some_and(|el| el.pretended().is_some());
+        if !pretends {
+            return read(self);
+        }
+        let kept = self.memoize("unpretended", 0, || Mutex::new(None::<Unpretended>));
+        // Taken out rather than locked for the time of the reading, so that nothing waits for it
+        let taken = kept.lock().unwrap_or_else(PoisonError::into_inner).take();
+        let mut copy = taken.unwrap_or_else(|| Unpretended {
+            arena: self.clone(),
+            hidden: None,
+        });
+        copy.hide(id);
+        let result = read(&copy.arena);
+        *kept.lock().unwrap_or_else(PoisonError::into_inner) = Some(copy);
+        result
+    }
+
     /// TS `pretenderContext.as.childNodes` of a pretended element: the children
     /// written at the usage site, or none for `slots: null` (the component renders
     /// none of them). `None` when `id` does not pretend.
@@ -220,7 +317,7 @@ impl crate::arena::DomArena {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arena::{DomArena, DomArenaBuilder};
+    use crate::arena::DomArenaBuilder;
     use crate::node::{DocumentData, DomNode, NodeBase};
 
     fn element(name: &str, context: Option<PretenderContext>) -> ElementData {
@@ -249,6 +346,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_owned(),
             tag_close_char: ">".to_owned(),
@@ -277,16 +376,18 @@ mod tests {
     fn pretend(el: &mut ElementData) {
         let original = OriginalIdentity {
             node_name: std::mem::replace(&mut el.base.node_name, "button".to_owned()),
+            written_name: None,
             namespace: el.namespace.clone(),
             element_type: std::mem::replace(&mut el.element_type, ElementType::Html),
             attributes: Vec::new(),
+            has_spread_attr: std::mem::replace(&mut el.has_spread_attr, true),
         };
         el.pretender_context = Some(PretenderContext::Pretender(Box::new(Pretended {
             original,
             aria: None,
             slot_content: None,
             renders_children: true,
-            children_in: Some((NamespaceURI::XHTML, "button".to_owned())),
+            children_in: Some(1),
             from_as_attribute: false,
             inherit_attrs: false,
         })));

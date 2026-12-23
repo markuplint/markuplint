@@ -1,7 +1,7 @@
 use markuplint_core::mlast::{MLASTAttr, MLASTHTMLAttr};
 
 use super::{Fix, TextEdit};
-use crate::test_util::html_arena;
+use crate::test_util::{html_arena, lint_html};
 
 /// The attribute at `index` of the first element of `html`.
 fn attr_of(html: &str, index: usize) -> MLASTHTMLAttr {
@@ -144,6 +144,22 @@ fn v6_fix_018_offset_inside_a_character_takes_the_start_of_it() {
     let mut fix = Fix::insert_before(4, "x");
     fix.convert_to_utf16("<p>日");
     assert_eq!(fix.edits[0].range, [3, 3]);
+}
+
+#[test]
+fn v6_fix_019_an_attribute_that_a_pretender_made_has_no_fix() {
+    let fixes = |html: &str, attrs: serde_json::Value| -> Vec<Option<Fix>> {
+        let config = serde_json::json!({
+            "rules": { "case-sensitive-attr-name": true },
+            "pretenders": [{ "selector": "x-a", "as": { "element": "button", "inheritAttrs": true, "attrs": attrs } }],
+        });
+        lint_html(html, config).into_iter().map(|v| v.fix).collect()
+    };
+    let made = serde_json::json!([{ "name": "ID", "value": "a" }]);
+    assert_eq!(fixes("<x-a></x-a>", made), [None]);
+    // One that is written on the element is in the source: `ID` is bytes 5..7
+    let written = fixes(r#"<x-a ID="a"></x-a>"#, serde_json::json!([]));
+    assert_eq!(written, [Some(Fix::replace_range(5, 7, "id"))]);
 }
 
 #[test]

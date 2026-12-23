@@ -553,7 +553,7 @@ fn v6_element_supports_aria_prop_008() {
     assert_violations(
         &violations,
         &[(
-            Severity::Warning,
+            Severity::Error,
             1,
             5,
             "The \"aria-atomic\" ARIA property is disallowed on the \"br\" element",

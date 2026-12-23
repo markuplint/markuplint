@@ -2,15 +2,12 @@
 //! `wai-aria/checkings/equivalent-value.ts`), which `no-redundant-aria-prop` and `no-contradictory-aria-prop`
 //! share, and the eligibility of the equivalent HTML attribute that both read.
 
-use markuplint_types::spec::types::{Attribute, AttributeCondition};
 use serde_json::Value;
 
 use super::value::{
     is_valid_floating_point_number, is_valid_integer, parse_floating_point_number_value, trim_ascii_whitespace,
 };
-use crate::attr_check::{
-    AttrCheckContext, AttrEligibility, condition_depends_on_dynamic_attr, resolve_attr_eligibility,
-};
+use crate::attr_check::{AttrCheckContext, AttrEligibility, resolve_attr_eligibility};
 
 /// TS `isSameAsNative`: whether the value of an `aria-*` attribute is the value of its equivalent HTML attribute,
 /// compared as the value type of the HTML attribute reads them: a number as a number (`max="10.0"` and
@@ -112,13 +109,10 @@ fn parse_integer_value(value: &str, attr_type: Option<&Value>, name: &str) -> Op
 /// forbidden native attribute can still be implicit).
 pub(crate) fn native_attr_type(name: &str, ctx: &AttrCheckContext<'_>) -> Option<NativeAttrType> {
     match resolve_attr_eligibility(name, ctx) {
-        AttrEligibility::Unknown { .. } | AttrEligibility::ConditionNotMet => None,
-        AttrEligibility::Ok { spec } => {
-            if is_condition_unknown(&spec, ctx) {
-                return None;
-            }
-            Some(NativeAttrType(Some(spec.attr_type.clone())))
-        }
+        AttrEligibility::Unknown { .. }
+        | AttrEligibility::ConditionNotMet
+        | AttrEligibility::ConditionUnknown { .. } => None,
+        AttrEligibility::Ok { spec } => Some(NativeAttrType(Some(spec.attr_type.clone()))),
         AttrEligibility::NoUse | AttrEligibility::Exempt => Some(NativeAttrType(
             ctx.attr_specs
                 .as_ref()
@@ -130,11 +124,3 @@ pub(crate) fn native_attr_type(name: &str, ctx: &AttrCheckContext<'_>) -> Option
 
 /// The value type of an equivalent HTML attribute that applies to the element, when the spec gives one.
 pub(crate) struct NativeAttrType(pub(crate) Option<Value>);
-
-/// A condition of the attribute spec that the markup does not decide (TS `attrMatchState` is `unknown`): an
-/// attribute it reads has a value that code gives, or a spread attribute may set one.
-fn is_condition_unknown(spec: &Attribute, ctx: &AttrCheckContext<'_>) -> bool {
-    spec.condition.as_ref().is_some_and(|condition: &AttributeCondition| {
-        ctx.el.has_spread_attr || condition_depends_on_dynamic_attr(ctx.el, condition)
-    })
-}

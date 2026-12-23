@@ -4,35 +4,35 @@ use super::attr_specs::get_attr_specs_list;
 use super::types::{Attribute, ElementSpec, MLMLSpec};
 use std::collections::HashMap;
 
-/// Handles namespace-prefixed names (e.g., `"svg:svg"` matches an element
-/// with `name == "svg:svg"`). Falls back to plain name match.
+/// The element that the spec names `name`: the local name, after `svg:` for an element of SVG and `mml:` for one of
+/// `MathML`. The names are compared as they are: whether the case of a tag name means anything is for the language to say
+/// (`<Button>` of JSX is a component, `<BUTTON>` of HTML is `button`), so the caller gives the local name.
 pub fn get_spec<'a>(spec: &'a MLMLSpec, name: &str) -> Option<&'a ElementSpec> {
-    if let Some(el) = spec.specs.iter().find(|s| s.name.eq_ignore_ascii_case(name)) {
-        return Some(el);
-    }
-    // Such elements may appear without prefix in the DOM but are stored with the prefix in the spec.
-    for prefix in &["svg", "math"] {
-        let prefixed = format!("{prefix}:{name}");
-        if let Some(el) = spec.specs.iter().find(|s| s.name.eq_ignore_ascii_case(&prefixed)) {
-            return Some(el);
-        }
-    }
-    None
+    spec.specs.iter().find(|s| s.name == name)
 }
 
-/// TS `getSpecByTagName`: the element of that name in that namespace, and no other of the same local name (`<image>` of
-/// HTML is not the `image` of SVG, nor `<tr>` in `<math>` the row of a table). Without a namespace, as [`get_spec`].
-pub fn get_spec_by_tag_name<'a>(spec: &'a MLMLSpec, name: &str, namespace: Option<&str>) -> Option<&'a ElementSpec> {
-    let Some(namespace) = namespace else {
-        return get_spec(spec, name);
-    };
+/// TS `getSpecByTagName`: the element of that local name in that namespace, and no other of the same local name
+/// (`<image>` of HTML is not the `image` of SVG, nor `<tr>` in `<math>` the row of a table).
+///
+/// The HTML parser gives `<svg:circle>` that local name, prefix and all, and no namespace but the one of HTML, so it
+/// is not the `circle` of SVG, which the spec writes the same.
+///
+/// @see <https://html.spec.whatwg.org/multipage/parsing.html#creating-and-inserting-nodes>
+pub fn get_spec_by_tag_name<'a>(spec: &'a MLMLSpec, local_name: &str, namespace: &str) -> Option<&'a ElementSpec> {
     let prefix = namespace_to_prefix(namespace);
-    let qualified = if prefix.is_empty() {
-        name.to_owned()
-    } else {
-        format!("{prefix}:{name}")
-    };
-    spec.specs.iter().find(|s| s.name.eq_ignore_ascii_case(&qualified))
+    if prefix.is_empty() {
+        return if local_name.contains(':') {
+            None
+        } else {
+            get_spec(spec, local_name)
+        };
+    }
+    spec.specs.iter().find(|s| {
+        s.name
+            .strip_prefix(prefix)
+            .and_then(|rest| rest.strip_prefix(':'))
+            .is_some_and(|name| name == local_name)
+    })
 }
 
 /// The void elements of the HTML standard, by local name. Port of `@markuplint/ml-spec`
@@ -111,19 +111,19 @@ mod tests {
     #[test]
     fn get_spec_by_tag_name_uses_the_mml_prefix_for_mathml() {
         let spec = html_spec();
-        let found = get_spec_by_tag_name(&spec, "annotation", Some("http://www.w3.org/1998/Math/MathML"));
+        let found = get_spec_by_tag_name(&spec, "annotation", "http://www.w3.org/1998/Math/MathML");
         assert_eq!(found.map(|el| el.name.as_str()), Some("mml:annotation"));
     }
 
     #[test]
     fn get_spec_by_tag_name_does_not_leave_the_namespace() {
         let spec = html_spec();
-        let html = Some("http://www.w3.org/1999/xhtml");
-        let math = Some("http://www.w3.org/1998/Math/MathML");
+        let html = "http://www.w3.org/1999/xhtml";
+        let math = "http://www.w3.org/1998/Math/MathML";
         assert!(get_spec_by_tag_name(&spec, "image", html).is_none());
         assert!(get_spec_by_tag_name(&spec, "tr", math).is_none());
         assert!(get_spec_by_tag_name(&spec, "tr", html).is_some());
-        assert!(get_spec_by_tag_name(&spec, "image", None).is_some());
+        assert!(get_spec_by_tag_name(&spec, "svg:image", html).is_none());
     }
 
     // --- get_spec ---
@@ -137,10 +137,10 @@ mod tests {
     }
 
     #[test]
-    fn get_spec_case_insensitive() {
+    fn get_spec_compares_the_name_as_it_is() {
         let spec = html_spec();
-        assert!(get_spec(&spec, "DIV").is_some());
-        assert!(get_spec(&spec, "Div").is_some());
+        assert!(get_spec(&spec, "DIV").is_none());
+        assert!(get_spec(&spec, "Div").is_none());
     }
 
     #[test]
@@ -161,15 +161,15 @@ mod tests {
     #[test]
     fn get_spec_by_tag_name_with_svg_namespace() {
         let spec = html_spec();
-        let svg = get_spec_by_tag_name(&spec, "svg", Some("http://www.w3.org/2000/svg"));
+        let svg = get_spec_by_tag_name(&spec, "svg", "http://www.w3.org/2000/svg");
         assert!(svg.is_some());
         assert_eq!(svg.unwrap().name, "svg:svg");
     }
 
     #[test]
-    fn get_spec_by_tag_name_without_namespace() {
+    fn get_spec_by_tag_name_with_html_namespace() {
         let spec = html_spec();
-        let div = get_spec_by_tag_name(&spec, "div", None);
+        let div = get_spec_by_tag_name(&spec, "div", "http://www.w3.org/1999/xhtml");
         assert!(div.is_some());
         assert_eq!(div.unwrap().name, "div");
     }

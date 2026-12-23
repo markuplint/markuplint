@@ -113,7 +113,7 @@ fn get_slot_name(el: &ElementData, name: &str) -> Option<String> {
     }
     match get_attr_node_from_el(el, name) {
         None => Some(String::new()),
-        Some(attr) => dom_value(attr),
+        Some(attr) => dom_value(attr).map(str::to_owned),
     }
 }
 
@@ -313,7 +313,7 @@ pub fn get_flat_tree_slot(arena: &DomArena, spec: &MLMLSpec, node: NodeId) -> Fl
     }
 }
 
-/// TS `getFlattenedSlottables`: the nodes a `slot` renders, with each assigned slot replaced by what
+/// The flattened slottables of the DOM Standard: the nodes a `slot` renders, with each assigned slot replaced by what
 /// that slot renders in turn, and the children of a slot that takes none in its place. Empty when the
 /// assignment is not known.
 #[must_use]

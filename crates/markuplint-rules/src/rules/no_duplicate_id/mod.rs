@@ -79,7 +79,7 @@ impl Rule for NoDuplicateId {
             let Some(value) = dom_value(id_attr) else {
                 continue;
             };
-            if !ids_of_tree.insert((trees.root_of(node_id), value)) {
+            if !ids_of_tree.insert((trees.root_of(node_id), value.to_owned())) {
                 let scope = origin.unwrap_or(node_id);
                 let rule_config = config.get(scope);
                 let (line, col, raw) = match origin.and_then(|origin| arena.get(origin)?.as_element()) {

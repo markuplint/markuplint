@@ -5,10 +5,11 @@ use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_types::spec::aria::{self, ARIAVersion};
 use markuplint_types::spec::types::MLMLSpec;
 
-use super::conditions::{MatchState, condition_state};
+use super::conditions::condition_state;
 use crate::aria_check::{
-    AltMethod, ElementProperties, ResolvedElementARIA, element_local_name, get_element_aria, get_element_aria_matching,
+    AltMethod, ElementProperties, ResolvedElementARIA, get_element_aria, get_element_aria_matching,
 };
+use crate::matching::MatchState;
 
 /// A state or property that a role owns, as `getRoleSpec` gives it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -119,7 +120,6 @@ pub fn get_aria_required_states(
     let Some(el) = arena.get(node_id).and_then(|node| node.as_element()) else {
         return Vec::new();
     };
-    let el_name = element_local_name(el);
     let mut focusable: Option<bool> = None;
     let mut el_aria: Option<Option<ResolvedElementARIA>> = None;
     let mut if_unknown_holds: Option<Vec<Option<ResolvedElementARIA>>> = None;
@@ -136,14 +136,14 @@ pub fn get_aria_required_states(
                 satisfied_by_element: required,
             }
         } else {
-            let el_aria = el_aria.get_or_insert_with(|| get_element_aria(spec, arena, node_id, &el_name, version));
+            let el_aria = el_aria.get_or_insert_with(|| get_element_aria(spec, arena, node_id, version));
             let prop_spec = props.iter().find(|prop| prop.name == owned.name);
             let mut satisfied = given_by_attr(el_aria.as_ref(), &owned.name, arena, node_id)
                 || prop_spec
                     .is_some_and(|prop| super::implicit_value::get_native_state_value(el, prop, Some(role)).is_some());
             if !satisfied {
-                let specs = if_unknown_holds
-                    .get_or_insert_with(|| aria_specs_if_unknown_holds(spec, arena, node_id, &el_name, version));
+                let specs =
+                    if_unknown_holds.get_or_insert_with(|| aria_specs_if_unknown_holds(spec, arena, node_id, version));
                 satisfied = specs
                     .iter()
                     .any(|aria| given_by_attr(aria.as_ref(), &owned.name, arena, node_id));
@@ -169,11 +169,10 @@ fn aria_specs_if_unknown_holds(
     spec: &MLMLSpec,
     arena: &DomArena,
     node_id: NodeId,
-    el_name: &str,
     version: ARIAVersion,
 ) -> Vec<Option<ResolvedElementARIA>> {
     let mut unknown: Vec<String> = Vec::new();
-    get_element_aria_matching(spec, arena, node_id, el_name, version, &mut |selector| {
+    get_element_aria_matching(spec, arena, node_id, version, &mut |selector| {
         let state = condition_state(spec, arena, node_id, selector);
         if state == MatchState::Unknown {
             unknown.push(selector.to_owned());
@@ -183,7 +182,7 @@ fn aria_specs_if_unknown_holds(
     unknown
         .iter()
         .map(|condition| {
-            get_element_aria_matching(spec, arena, node_id, el_name, version, &mut |selector| {
+            get_element_aria_matching(spec, arena, node_id, version, &mut |selector| {
                 selector == condition || condition_state(spec, arena, node_id, selector) == MatchState::Matched
             })
         })

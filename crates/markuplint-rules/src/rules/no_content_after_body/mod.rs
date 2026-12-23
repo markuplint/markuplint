@@ -51,13 +51,10 @@ impl Rule for NoContentAfterBody {
 
     fn verify(&self, arena: &DomArena, _spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         // TS `document.querySelector('body')`: the first `<body>` in document order.
-        let Some((body_id, body)) = arena
-            .elements()
-            .find(|(_, el)| el.base.node_name.eq_ignore_ascii_case("body"))
-        else {
+        let Some((body_id, body)) = arena.queried_elements().find(|(_, el)| el.base.node_name == "body") else {
             return vec![];
         };
-        let Some(closed_by) = closing_element(arena, body) else {
+        let Some(closed_by) = closing_element(arena, body_id, body) else {
             return vec![];
         };
         let Some(close_tag) = &closed_by.close_tag else {
@@ -67,7 +64,7 @@ impl Rule for NoContentAfterBody {
         let tr = config.translator();
         let message = tr.finish(&tr.t(
             "Content after the end tag of the \"{0*}\" element is not allowed",
-            &[Kw::S(&closed_by.base.node_name.to_ascii_lowercase())],
+            &[Kw::S(&closed_by.base.node_name)],
         ));
 
         let mut violations = Vec::new();
@@ -103,7 +100,7 @@ fn visit(
     boundary: usize,
     report: &mut dyn FnMut(NodeId, &markuplint_dom::node::NodeBase),
 ) {
-    for &child_id in arena.children_of(parent).unwrap_or_default() {
+    for child_id in arena.child_nodes(parent) {
         let Some(node) = arena.get(child_id) else {
             continue;
         };
@@ -122,13 +119,11 @@ fn visit(
 
 /// The element whose end tag closed `body`: `body` itself, or the `html` element that is its parent
 /// when `body` has no end tag of its own; `None` when neither has one.
-fn closing_element<'a>(arena: &'a DomArena, body: &'a ElementData) -> Option<&'a ElementData> {
+fn closing_element<'a>(arena: &'a DomArena, body_id: NodeId, body: &'a ElementData) -> Option<&'a ElementData> {
     if body.close_tag.is_some() {
         return Some(body);
     }
-    let parent = arena.get(body.base.parent?)?.as_element()?;
-    (parent.base.node_name.eq_ignore_ascii_case("html")
-        && matches!(parent.namespace, NamespaceURI::XHTML)
-        && parent.close_tag.is_some())
-    .then_some(parent)
+    let parent = arena.get(arena.parent_element(body_id)?)?.as_element()?;
+    (parent.base.node_name == "html" && matches!(parent.namespace, NamespaceURI::XHTML) && parent.close_tag.is_some())
+        .then_some(parent)
 }

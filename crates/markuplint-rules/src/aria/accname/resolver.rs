@@ -14,24 +14,24 @@ use crate::aria::reference_forwarding::reference_forwarding_hosts;
 use crate::conditional_block::{expand_conditional_blocks, may_be_absent_with};
 use crate::helpers::is_html_template_element;
 use crate::slot_assignment::{get_assigned_nodes, shadow_root_template, tree_parent_element};
-use crate::tree_scope::{TreeRoot, decode_or_keep, dom_value, element_by_id_of, root_of};
+use crate::tree_scope::{TreeRoot, dom_value, element_by_id_of, root_of};
 
 /// The key of an answer of [`DomArena::memoize`] that is about the whole arena and not one node.
 const WHOLE_ARENA: NodeId = 0;
 
 /// The `label` elements of the arena for each value of their `for`, as the DOM has it, in the
-/// order of [`DomArena::elements`], whatever tree they are in. The name of every labelable element
+/// order of [`DomArena::queried_elements`], whatever tree they are in. The name of every labelable element
 /// looks its labels up, so a scan of the arena per lookup makes a rule quadratic in the size of the
 /// document; this is computed once per arena.
 fn labels_by_for(arena: &DomArena) -> Arc<HashMap<String, Vec<NodeId>>> {
     arena.memoize("labels-by-for", WHOLE_ARENA, || {
         let mut labels: HashMap<String, Vec<NodeId>> = HashMap::new();
-        for (node_id, el) in arena.elements() {
-            if !el.base.node_name.eq_ignore_ascii_case("label") {
+        for (node_id, el) in arena.queried_elements() {
+            if el.base.node_name != "label" {
                 continue;
             }
             if let Some(value) = dom::get_attr_node_from_el(el, "for").and_then(dom_value) {
-                labels.entry(value).or_default().push(node_id);
+                labels.entry(value.to_owned()).or_default().push(node_id);
             }
         }
         labels
@@ -112,14 +112,13 @@ pub fn rendered_child_nodes(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId) 
 
 impl AccnameResolver for SpecAccnameResolver<'_> {
     fn get_element_by_id(&self, id: &str) -> Option<NodeId> {
-        element_by_id_of(self.arena, self.spec, self.root, &decode_or_keep(id))
+        element_by_id_of(self.arena, self.spec, self.root, id)
     }
 
     fn get_labels_for_id(&self, id: &str) -> Vec<NodeId> {
         if matches!(self.root, TreeRoot::NoTree(_)) {
             return Vec::new();
         }
-        let dom_id = decode_or_keep(id);
         let labels_in = |root: TreeRoot, for_id: &str| -> Vec<NodeId> {
             labels_by_for(self.arena).get(for_id).map_or_else(Vec::new, |labels| {
                 labels
@@ -129,10 +128,10 @@ impl AccnameResolver for SpecAccnameResolver<'_> {
                     .collect()
             })
         };
-        let mut labels = labels_in(self.root, &dom_id);
+        let mut labels = labels_in(self.root, id);
         // A reference to a host resolves to the element that the reference target of its shadow root names, so a
         // label of the host labels that element (a proposal, whatwg/html#10995)
-        let element = element_by_id_of(self.arena, self.spec, self.root, &dom_id);
+        let element = element_by_id_of(self.arena, self.spec, self.root, id);
         for host in element.map_or_else(Vec::new, |el| reference_forwarding_hosts(self.arena, self.spec, el)) {
             let host_root = root_of(self.arena, self.spec, host);
             let host_id = self
@@ -144,7 +143,7 @@ impl AccnameResolver for SpecAccnameResolver<'_> {
             if let Some(host_id) = host_id.filter(|id| !id.is_empty())
                 && !matches!(host_root, TreeRoot::NoTree(_))
             {
-                labels.extend(labels_in(host_root, &host_id));
+                labels.extend(labels_in(host_root, host_id));
             }
         }
         labels
@@ -152,7 +151,7 @@ impl AccnameResolver for SpecAccnameResolver<'_> {
 
     fn allows_name_from_content(&self, node_id: NodeId) -> bool {
         use crate::aria::computed_role;
-        let cr = computed_role::get_computed_role(self.spec, self.arena, node_id, self.version, true);
+        let cr = computed_role::get_computed_role(self.spec, self.arena, node_id, self.version, false);
         cr.role.as_ref().is_some_and(|r| {
             markuplint_types::spec::aria::get_role_spec(self.spec, &r.name, self.version)
                 .is_some_and(|rs| rs.accessible_name_from_content == Some(true))
@@ -166,7 +165,7 @@ impl AccnameResolver for SpecAccnameResolver<'_> {
 
     fn is_embedded_control(&self, node_id: NodeId) -> bool {
         use crate::aria::computed_role;
-        let cr = computed_role::get_computed_role(self.spec, self.arena, node_id, self.version, true);
+        let cr = computed_role::get_computed_role(self.spec, self.arena, node_id, self.version, false);
         match cr.role {
             Some(role) => EMBEDDED_CONTROL_ROLES.contains(&role.name.as_str()),
             // TS `isNativeEmbeddedControl`: a native control that has no role
@@ -180,23 +179,19 @@ impl AccnameResolver for SpecAccnameResolver<'_> {
 
     /// TS `getPrecomputedName` of `@markuplint/ml-core`: the `aria.name` of the
     /// pretender. `{ fromAttr }` reads the attribute the user wrote on the
-    /// component (case-insensitively), not one of the pretender's.
+    /// component, not one of the pretender's.
     fn get_precomputed_name(&self, node_id: NodeId) -> Option<String> {
-        let pretended = self.arena.get(node_id)?.as_element()?.pretended()?;
+        let el = self.arena.get(node_id)?.as_element()?;
+        let pretended = el.pretended()?;
         match pretended.aria.as_ref()?.name.as_ref()? {
             PretenderAriaName::Bool(_) => Some(PRETENDER_NAME_SENTINEL.to_owned()),
             PretenderAriaName::FromAttr { from_attr } => {
-                let value = pretended.original.attributes.iter().find_map(|attr| match attr {
-                    markuplint_core::mlast::MLASTAttr::HTMLAttr(a)
-                        // Of two attributes of one name, the one that `getAttrValue` reads (TS `findDecidingAttr`)
-                        if !markuplint_dom::helpers::is_absent(a)
-                            && !markuplint_dom::helpers::is_not_deciding(a)
-                            && a.node_name.eq_ignore_ascii_case(from_attr) =>
-                    {
-                        Some(markuplint_dom::helpers::attr_value(a))
-                    }
-                    _ => None,
-                })?;
+                let origin = &pretended.original;
+                let attr =
+                    markuplint_dom::helpers::find_deciding_attr(&origin.element_type, &origin.attributes, |attr| {
+                        markuplint_dom::helpers::is_named_by(el, attr, from_attr)
+                    })?;
+                let value = markuplint_dom::helpers::attr_value(attr);
                 (!value.is_empty()).then(|| value.to_owned())
             }
         }

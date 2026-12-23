@@ -89,6 +89,7 @@ describe.skipIf(!nativeAddonIsBuilt)('the accessibility properties at a position
 		['an element on the second line of a CRLF source', '<div>\r\n<button>b</button>\r\n</div>', 2, 1, 'button'],
 		['a custom element', '<my-el>x</my-el>', 1, 1, null],
 		['an svg element', '<svg><circle r="1"></circle></svg>', 1, 6, null],
+		['an element with a prefix', '<div><svg:rect></svg:rect></div>', 1, 6, null],
 		[
 			'a property with a value of another type for the role',
 			'<div role="spinbutton" aria-valuenow="abc"></div>',

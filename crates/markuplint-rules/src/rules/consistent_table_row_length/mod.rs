@@ -100,7 +100,8 @@ impl ConsistentTableRowLength {
         let Some(unexpected) = unexpected else {
             // The overshoot starts inside a spanned cell, so the `colspan` is the culprit.
             let (span_start, colspan) = cells.iter().rev().find_map(|&cell| {
-                let colspan = table_grid::attr_node(table_grid::element(arena, cell)?, "colspan")?;
+                let colspan =
+                    markuplint_dom::helpers::get_attr_node_from_el(table_grid::element(arena, cell)?, "colspan")?;
                 crate::helpers::parse_non_negative_integer(Some(markuplint_dom::helpers::attr_value(colspan)))
                     .is_some_and(|n| n > 1)
                     .then_some((cell, colspan))

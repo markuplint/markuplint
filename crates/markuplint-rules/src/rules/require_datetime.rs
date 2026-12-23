@@ -1,35 +1,21 @@
 //! `require-datetime` rule: `<time>` elements must have a `datetime` attribute.
 //!
-//! When a `<time>` element lacks the `datetime` attribute, this rule attempts to
-//! parse the text content as a date/time using `whichtime` (natural language) and
-//! a manual `YYYY/MM/DD` fallback, then suggests a candidate `datetime` value
-//! built from components that are certain.
+//! When a `<time>` element lacks the `datetime` attribute, this rule reads the text content as a date or a time in
+//! natural language, with [`chrono`], and suggests the value of `datetime` that the text tells.
+
+mod chrono;
 
 use markuplint_core::i18n::Primitive as Kw;
-use markuplint_core::mlast::MLASTAttr;
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::node::DomNode;
+use markuplint_dom::tree::queried_descendants;
 use markuplint_types::spec::types::MLMLSpec;
 use markuplint_types::whatwg::datetime::is_datetime;
-use whichtime::{Component, Locale, WhichTime};
 
 use crate::helpers::{has_mutable_children, is_unresolved_component};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::Violation;
-
-/// TS `/^\d{4}\/\d{2}\/\d{2}$/`: `YYYY/MM/DD` in ASCII digits.
-fn is_slash_date(text: &str) -> bool {
-    let mut parts = text.split('/');
-    let shapes = [4, 2, 2].map(|len| {
-        parts
-            .next()
-            .is_some_and(|part| part.len() == len && part.bytes().all(|b| b.is_ascii_digit()))
-    });
-    shapes.into_iter().all(|ok| ok) && parts.next().is_none()
-}
-
-/// Default locales to try (matches TS implementation).
-const DEFAULT_LANGS: &[&str] = &["en", "ja", "fr", "nl", "ru", "de", "pt", "zh"];
+use chrono::{Component, Locale, ParsingComponents, Reference};
 
 pub struct RequireDatetime;
 
@@ -38,47 +24,38 @@ impl Rule for RequireDatetime {
         "require-datetime"
     }
 
-    fn verify(&self, arena: &DomArena, _spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
+    fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let tr = config.translator();
         let mut violations = Vec::new();
+        let Some(selector) = crate::diagnostic::parse_selector("require-datetime", "time:not([datetime])", spec) else {
+            return violations;
+        };
 
-        for (node_id, el) in arena.elements() {
+        for (node_id, el) in arena.queried_elements() {
             let rule_config = config.get(node_id);
             if rule_config.disabled {
                 continue;
             }
-            if !el.base.node_name.eq_ignore_ascii_case("time") {
-                continue;
-            }
-
-            let has_datetime = el.attributes.iter().any(|attr| {
-                if let MLASTAttr::HTMLAttr(html_attr) = attr {
-                    html_attr.node_name.eq_ignore_ascii_case("datetime")
-                } else {
-                    false
-                }
-            });
-
-            if has_datetime {
+            if !crate::matching::matches(&selector, arena, node_id, spec) {
                 continue;
             }
 
             // The text of the element is the text of its descendants, which a component may render.
-            if has_mutable_children(arena, node_id, false) || has_unresolved_component_descendant(arena, node_id) {
+            if has_mutable_children(arena, node_id, false) || has_unresolved_component_descendant(arena, spec, node_id)
+            {
                 continue;
             }
 
-            let text = get_text_content(arena, node_id);
+            let text = crate::decode::text_content(arena, node_id);
+            let text = text.trim_ascii();
 
-            // WHATWG datetime values are always ASCII; guarding on `is_ascii` also avoids
-            // panics in the datetime parser on multibyte strings.
-            if text.is_ascii() && is_datetime(&text) {
+            if is_datetime(text) {
                 continue;
             }
 
             let langs = read_langs(&rule_config.options);
 
-            let candidate = try_slash_date_fallback(&text).or_else(|| try_whichtime_parse(&text, &langs));
+            let candidate = candidate_datetime_string(text, &langs, &Reference::now());
 
             let message = if let Some(ref dt) = candidate {
                 tr.finish(&tr.t("need {0*}", &[Kw::S(&format!("datetime=\"{dt}\""))]))
@@ -111,183 +88,111 @@ impl Rule for RequireDatetime {
 
 /// TS `[...time.querySelectorAll('*')].some(el => el.isUnresolvedComponent())`: the descendants include
 /// those in the branches of a block of template syntax.
-fn has_unresolved_component_descendant(arena: &DomArena, node_id: NodeId) -> bool {
-    arena.children_of(node_id).is_some_and(|children| {
-        children.iter().any(|&child_id| match arena.get(child_id) {
-            Some(DomNode::Element(el)) => {
-                is_unresolved_component(el) || has_unresolved_component_descendant(arena, child_id)
-            }
-            Some(DomNode::PSBlock(_)) => has_unresolved_component_descendant(arena, child_id),
-            _ => false,
-        })
+fn has_unresolved_component_descendant(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> bool {
+    queried_descendants(arena, Some(spec), node_id).into_iter().any(|id| {
+        arena
+            .get(id)
+            .and_then(DomNode::as_element)
+            .is_some_and(is_unresolved_component)
     })
 }
 
-/// TS `trimAsciiWhitespace(time.textContent)`: the data of every descendant text node, its character
-/// references decoded ([`crate::decode::text_data`]), without the ASCII white space around it
-/// (U+00A0 is a character).
-///
-/// @see <https://dom.spec.whatwg.org/#dom-node-textcontent>
-fn get_text_content(arena: &DomArena, node_id: NodeId) -> String {
-    fn collect(arena: &DomArena, node_id: NodeId, text: &mut String) {
-        let Some(children) = arena.children_of(node_id) else {
-            return;
-        };
-        for &child_id in children {
-            match arena.get(child_id) {
-                Some(DomNode::Text(_)) => text.push_str(&crate::decode::text_data(arena, child_id)),
-                Some(DomNode::Element(_)) => collect(arena, child_id, text),
-                _ => {}
-            }
-        }
-    }
-    let mut text = String::new();
-    collect(arena, node_id, &mut text);
-    text.trim_matches(['\t', '\n', '\x0C', '\r', ' ']).to_string()
-}
-
-/// Falls back to `DEFAULT_LANGS` when `langs` is unset or empty.
+/// The languages of the option `langs`, or every language when it is not set.
 fn read_langs(options: &serde_json::Value) -> Vec<Locale> {
-    if let Some(arr) = options.get("langs").and_then(|v| v.as_array()) {
-        let locales: Vec<Locale> = arr
-            .iter()
-            .filter_map(|v| v.as_str())
-            .filter_map(str_to_locale)
-            .collect();
-        if !locales.is_empty() {
-            return locales;
-        }
-    }
-    DEFAULT_LANGS.iter().filter_map(|s| str_to_locale(s)).collect()
+    options.get("langs").and_then(serde_json::Value::as_array).map_or_else(
+        || Locale::ALL.to_vec(),
+        |langs| {
+            langs
+                .iter()
+                .filter_map(|lang| Locale::from_name(lang.as_str()?))
+                .collect()
+        },
+    )
 }
 
-fn str_to_locale(s: &str) -> Option<Locale> {
-    match s.to_ascii_lowercase().as_str() {
-        "en" => Some(Locale::En),
-        "ja" => Some(Locale::Ja),
-        "fr" => Some(Locale::Fr),
-        "nl" => Some(Locale::Nl),
-        "ru" => Some(Locale::Ru),
-        "de" => Some(Locale::De),
-        "pt" => Some(Locale::Pt),
-        "zh" => Some(Locale::Zh),
-        _ => None,
-    }
-}
-
-/// Manual fallback for `YYYY/MM/DD` format (not handled by whichtime).
-fn try_slash_date_fallback(text: &str) -> Option<String> {
-    if is_slash_date(text) {
-        let candidate = text.replace('/', "-");
-        if is_datetime(&candidate) {
-            return Some(candidate);
+/// The value of `datetime` that the text tells (TS `getCandidateDatetimeString`), read in the first of the languages
+/// that finds one in it. What a language finds is none when it is a range, or when `datetime` has no valid value for it
+/// (a year before 1, a day of the week alone).
+fn candidate_datetime_string(text: &str, langs: &[Locale], reference: &Reference) -> Option<String> {
+    langs.iter().find_map(|locale| {
+        let first = locale.parse(text, reference).into_iter().next()?;
+        if first.end.is_some() {
+            return None;
         }
-    }
-    None
-}
-
-/// Returns a candidate datetime string built from certain components.
-fn try_whichtime_parse(text: &str, langs: &[Locale]) -> Option<String> {
-    let wt = WhichTime::new();
-
-    for &locale in langs {
-        let parser = wt.get_locale_parser(locale);
-        let results = parser.parse(text, None).unwrap_or_default();
-
-        for result in &results {
-            // Skip ranges (where end is present)
-            if result.end.is_some() {
-                continue;
-            }
-
-            let start = &result.start;
-            if let Some(candidate) = build_candidate(start) {
-                return Some(candidate);
-            }
-        }
-    }
-
-    None
-}
-
-fn build_candidate(fc: &whichtime::FastComponents) -> Option<String> {
-    let has_year = fc.is_certain(Component::Year);
-    let has_month = fc.is_certain(Component::Month);
-    let has_day = fc.is_certain(Component::Day);
-    let has_hour = fc.is_certain(Component::Hour);
-    let has_minute = fc.is_certain(Component::Minute);
-    let has_second = fc.is_certain(Component::Second);
-    let has_offset = fc.is_certain(Component::TimezoneOffset);
-
-    let year = fc.get(Component::Year);
-    let month = fc.get(Component::Month);
-    let day = fc.get(Component::Day);
-    let hour = fc.get(Component::Hour);
-    let minute = fc.get(Component::Minute);
-    let second = fc.get(Component::Second);
-    let offset = fc.get(Component::TimezoneOffset);
-
-    let mut date_part: Option<String> = None;
-    let mut time_part: Option<String> = None;
-
-    if has_year && has_month && has_day {
-        if let (Some(y), Some(m), Some(d)) = (year, month, day) {
-            date_part = Some(format!("{y:04}-{m:02}-{d:02}"));
-        }
-    } else if has_year && has_month && !has_day {
-        if let (Some(y), Some(m)) = (year, month) {
-            date_part = Some(format!("{y:04}-{m:02}"));
-        }
-    } else if !has_year
-        && has_month
-        && has_day
-        && let (Some(m), Some(d)) = (month, day)
-    {
-        // Yearless date: MM-DD.
-        date_part = Some(format!("{m:02}-{d:02}"));
-    }
-
-    if has_hour && has_minute && has_second {
-        if let (Some(h), Some(mi), Some(s)) = (hour, minute, second) {
-            time_part = Some(format!("{h:02}:{mi:02}:{s:02}"));
-        }
-    } else if has_hour
-        && has_minute
-        && let (Some(h), Some(mi)) = (hour, minute)
-    {
-        time_part = Some(format!("{h:02}:{mi:02}"));
-    }
-
-    let tz_suffix = if has_offset {
-        offset.map(|off| {
-            if off == 0 {
-                "Z".to_string()
-            } else {
-                let sign = if off >= 0 { '+' } else { '-' };
-                let abs_off = off.unsigned_abs();
-                let hours = abs_off / 60;
-                let mins = abs_off % 60;
-                format!("{sign}{hours:02}{mins:02}")
-            }
-        })
-    } else {
-        None
-    };
-
-    let result = match (date_part, time_part) {
-        (Some(d), Some(t)) => Some(format!("{d}T{t}")),
-        (Some(d), None) => Some(d),
-        (None, Some(t)) => Some(t),
-        (None, None) => None,
-    };
-
-    result.map(|r| {
-        if let Some(ref tz) = tz_suffix {
-            format!("{r}{tz}")
-        } else {
-            r
-        }
+        datetime_string(&first.start).filter(|value| is_datetime(value))
     })
+}
+
+fn certain(components: &ParsingComponents, component: Component) -> Option<f64> {
+    components
+        .is_certain(component)
+        .then(|| components.get(component))
+        .flatten()
+}
+
+/// TS `parseADatetime` and `toDatetimeString`: the string of the components that are certain, `None` when they are not
+/// those of a value of `datetime` (a year alone, a day of the week).
+fn datetime_string(start: &ParsingComponents) -> Option<String> {
+    let certain = |component| certain(start, component);
+    let date = match (
+        certain(Component::Year),
+        certain(Component::Month),
+        certain(Component::Day),
+    ) {
+        (Some(year), Some(month), Some(day)) => Some(format!("{}-{}-{}", pad(year, 4), pad(month, 2), pad(day, 2))),
+        (Some(year), Some(month), None) => Some(format!("{}-{}", pad(year, 4), pad(month, 2))),
+        (None, Some(month), Some(day)) => Some(format!("{}-{}", pad(month, 2), pad(day, 2))),
+        (None, None, None) => None,
+        _ => return None,
+    };
+    let time = match (
+        certain(Component::Hour),
+        certain(Component::Second),
+        certain(Component::Millisecond),
+    ) {
+        (Some(hour), second, millisecond) => {
+            // The minute that the text does not write (`5pm`) is 0
+            let minute = start.get(Component::Minute).unwrap_or(0.0);
+            let mut time = format!("{}:{}", pad(hour, 2), pad(minute, 2));
+            if let Some(second) = second {
+                time.push(':');
+                time.push_str(&pad(second, 2));
+                if let Some(millisecond) = millisecond {
+                    time.push('.');
+                    time.push_str(&pad(millisecond, 3));
+                }
+            } else if millisecond.is_some() {
+                return None;
+            }
+            Some(time)
+        }
+        (None, None, None) => None,
+        _ => return None,
+    };
+    match (date, time) {
+        // A time goes with a whole date only
+        (Some(date), Some(time)) => {
+            (certain(Component::Year).is_some() && certain(Component::Day).is_some()).then(|| {
+                let zone = certain(Component::TimezoneOffset).map_or_else(String::new, zone_string);
+                format!("{date}T{time}{zone}")
+            })
+        }
+        // A date alone and a time alone have no time zone
+        (date, time) => date.or(time),
+    }
+}
+
+/// The time-zone offset string of an offset in minutes.
+fn zone_string(offset: f64) -> String {
+    let sign = if offset < 0.0 { '-' } else { '+' };
+    let offset = offset.abs();
+    format!("{sign}{}{}", pad((offset / 60.0).floor(), 2), pad(offset % 60.0, 2))
+}
+
+/// JS `number.toString().padStart(length, '0')`
+fn pad(number: f64, length: usize) -> String {
+    // Adding 0 makes the negative zero of JS, which is written `0`, a zero in Rust as well
+    format!("{:0>length$}", (number + 0.0).to_string())
 }
 
 #[cfg(test)]
@@ -331,43 +236,120 @@ mod tests {
 
     // --- Unit tests for helper functions ---
 
+    /// Friday, 20 January 2023, as the test of TS `parseADatetime` has it.
+    fn candidate(text: &str, langs: &[Locale]) -> Option<String> {
+        let zone = jiff::tz::TimeZone::UTC;
+        candidate_datetime_string(text, langs, &Reference::at(1_674_172_800_000.0, &zone))
+    }
+
+    /// The values of TS `utils.spec.ts`
     #[test]
-    fn slash_date_fallback() {
-        assert_eq!(try_slash_date_fallback("2000/01/01"), Some("2000-01-01".to_string()));
-        assert_eq!(try_slash_date_fallback("not-a-date"), None);
-        assert_eq!(try_slash_date_fallback("2000/01/01 extra"), None);
+    fn v6_require_datetime_001_candidates_of_the_ts_tests() {
+        for (text, expected) in [
+            ("2000/1/1", "2000-01-01"),
+            ("1/2/2011", "2011-01-02"),
+            ("2000/1/2 12:15", "2000-01-02T12:15"),
+            ("3000/12/31 23:59:59.999", "3000-12-31T23:59:59.999"),
+            ("Sat Aug 17 2013 18:40:39 GMT+0900 (JST)", "2013-08-17T18:40:39+0900"),
+            ("2014-11-30T08:15:30-05:30", "2014-11-30T08:15:30-0530"),
+            ("6:15PM, June 13, 2022", "2022-06-13T18:15"),
+            ("昭和60年7月9日", "1985-07-09"),
+            ("Le 5 juin 2001", "2001-06-05"),
+            ("3:00PM", "15:00"),
+            ("5 days ago", "2023-01-15"),
+            ("午後2時", "14:00"),
+        ] {
+            assert_eq!(candidate(text, &Locale::ALL).as_deref(), Some(expected), "{text}");
+        }
+        assert_eq!(candidate("2015", &[Locale::En]), None);
+        assert_eq!(candidate("令和5年", &[Locale::Ja]), None);
     }
 
     #[test]
-    fn whichtime_english_date() {
-        let langs = vec![Locale::En];
-        let result = try_whichtime_parse("January 1, 2024", &langs);
-        assert_eq!(result, Some("2024-01-01".to_string()));
+    fn v6_require_datetime_002_candidate_of_an_english_date() {
+        assert_eq!(
+            candidate("January 1, 2024", &[Locale::En]).as_deref(),
+            Some("2024-01-01")
+        );
     }
 
     #[test]
-    fn whichtime_japanese_era() {
-        let langs = vec![Locale::Ja];
-        let result = try_whichtime_parse("令和5年1月3日", &langs);
-        assert_eq!(result, Some("2023-01-03".to_string()));
+    fn v6_require_datetime_003_candidate_of_a_japanese_era() {
+        assert_eq!(candidate("令和5年1月3日", &[Locale::Ja]).as_deref(), Some("2023-01-03"));
     }
 
     #[test]
-    fn whichtime_unparseable() {
-        let langs = DEFAULT_LANGS
-            .iter()
-            .filter_map(|s| str_to_locale(s))
-            .collect::<Vec<_>>();
-        let result = try_whichtime_parse("Content", &langs);
-        assert_eq!(result, None);
+    fn v6_require_datetime_004_no_candidate_of_another_text() {
+        assert_eq!(candidate("Content", &Locale::ALL), None);
     }
 
     #[test]
-    fn whichtime_yearless_date() {
-        // "1月3日" → month=1, day=3 certain; year implied (not certain)
-        let langs = vec![Locale::Ja];
-        let result = try_whichtime_parse("1月3日", &langs);
-        assert_eq!(result, Some("01-03".to_string()));
+    fn v6_require_datetime_005_candidate_of_a_date_without_a_year() {
+        // The year is implied, and what is implied is not in the value
+        assert_eq!(candidate("1月3日", &[Locale::Ja]).as_deref(), Some("01-03"));
+    }
+
+    /// A month or a day of the week alone, and words that only imply a time.
+    #[test]
+    fn v6_require_datetime_006_no_candidate_of_other_components() {
+        for text in ["June", "Friday", "this evening", "in the morning"] {
+            assert_eq!(candidate(text, &[Locale::En]), None, "{text}");
+        }
+    }
+
+    /// `datetime` has a time zone only with a date and a time, no year before 1, and a fraction of a second.
+    #[test]
+    fn v6_require_datetime_007_a_candidate_is_a_valid_value() {
+        for (text, expected) in [
+            ("20 January 2023 5pm JST", Some("2023-01-20T17:00+0900")),
+            ("5pm JST", Some("17:00")),
+            ("10 August 234 BC", None),
+            ("2012-08-10T10:20:30.005Z", Some("2012-08-10T10:20:30.005+0000")),
+        ] {
+            assert_eq!(candidate(text, &[Locale::En]).as_deref(), expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn v6_require_datetime_008_a_language_that_finds_no_value_gives_way_to_the_next() {
+        // English reads the day and the month only
+        assert_eq!(candidate("10. August 2012", &[Locale::En]), None);
+        assert_eq!(
+            candidate("10. August 2012", &[Locale::En, Locale::De]).as_deref(),
+            Some("2012-08-10")
+        );
+        assert_eq!(candidate("Tuesday, 5 May", &Locale::ALL).as_deref(), Some("05-05"));
+    }
+
+    /// The date is read against now, in the time zone of the system.
+    #[test]
+    fn v6_require_datetime_009_a_relative_date_is_read_against_now() {
+        let tomorrow = || {
+            let now = jiff::tz::TimeZone::system().to_datetime(jiff::Timestamp::now());
+            now.date().tomorrow().unwrap().to_string()
+        };
+        let message = |date: &str| format!("Need datetime=\"{date}\"");
+        let before = tomorrow();
+        let violations = crate::test_util::lint_html(
+            "<time>tomorrow</time>",
+            serde_json::json!({ "rules": { "require-datetime": true } }),
+        );
+        let after = tomorrow();
+        assert_eq!(violations.len(), 1);
+        // The day may change in between
+        assert!([message(&before), message(&after)].contains(&violations[0].message));
+    }
+
+    #[test]
+    fn v6_require_datetime_010_no_candidate_of_a_range() {
+        assert_eq!(candidate("5 - 7 June 2001", &[Locale::En]), None);
+    }
+
+    #[test]
+    fn v6_require_datetime_011_numbers_are_padded_as_in_js() {
+        assert_eq!(pad(7.0, 2), "07");
+        assert_eq!(pad(-44.0, 4), "0-44");
+        assert_eq!(pad(-0.0, 2), "00");
     }
 
     #[test]
@@ -380,8 +362,13 @@ mod tests {
     #[test]
     fn read_langs_custom() {
         let options = serde_json::json!({"langs": ["en", "ja"]});
-        let langs = read_langs(&options);
-        assert_eq!(langs.len(), 2);
+        assert_eq!(read_langs(&options), [Locale::En, Locale::Ja]);
+    }
+
+    #[test]
+    fn v6_require_datetime_012_read_langs_empty() {
+        let options = serde_json::json!({"langs": []});
+        assert_eq!(read_langs(&options), []);
     }
 
     #[test]
@@ -389,31 +376,6 @@ mod tests {
         // Text "2000-01-01" is a valid WHATWG datetime → no violation expected
         // (This requires integration test with HTML parser for text node support)
         assert!(is_datetime("2000-01-01"));
-    }
-
-    #[test]
-    fn slash_date_is_the_regular_expression() {
-        // JS `\d` is ASCII, so the reference spells it out. The pieces make a date of the right
-        // shape in a few of them, and one of any other.
-        let re = regex::Regex::new(r"^[0-9]{4}/[0-9]{2}/[0-9]{2}$").unwrap();
-        let pieces = [
-            "2024", "202", "20245", "01", "1", "012", "/", "0", "\u{661}", "\n", "-", "\u{FF11}",
-        ];
-        markuplint_types::equivalence::for_each_string(&pieces, 5, &mut |s| {
-            assert_eq!(is_slash_date(s), re.is_match(s), "{s:?}");
-        });
-        for date in [
-            "2024/01/02",
-            "0001/01/01",
-            "2024/01/02/",
-            "2024/1/02",
-            "12024/01/02",
-            "2024/01/023",
-            "2024/01/02\n",
-        ] {
-            assert_eq!(is_slash_date(date), re.is_match(date), "{date:?}");
-        }
-        assert!(is_slash_date("2024/01/02"));
     }
 
     /// TS: `[require-datetime-015]` the content is read with its character references decoded

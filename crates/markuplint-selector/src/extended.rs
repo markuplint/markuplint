@@ -8,10 +8,12 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use markuplint_core::js::is_js_whitespace;
+use markuplint_types::spec::aria::{ARIAVersion, get_role_spec};
 use markuplint_types::spec::lookup;
 use markuplint_types::spec::types::MLMLSpec;
 
-use crate::ast::SelectorList;
+use crate::ast::{PseudoClassSelector, SelectorList, SimpleSelector};
 use crate::parser;
 
 /// One entry of a content-model category.
@@ -27,6 +29,8 @@ pub enum ModelEntry {
     FirstChild(SelectorList),
     /// Any other entry, a selector (`audio[controls]`, `ul:has(>li)`, `sup `, `mml|math`).
     Selector(SelectorList),
+    /// An entry that the selector parser rejects, with what it says: whether it covers an element is not known.
+    Unreadable { entry: String, reason: String },
 }
 
 /// The compound of a content model entry `<compound>:first-child` (`style` of `style:first-child`),
@@ -48,8 +52,7 @@ pub fn content_model_first_child_base(entry: &str) -> Option<&str> {
 /// The entries of a category, by the name `:model()` was given (`flow`, `SVGRenderable`).
 ///
 /// Like TS `contentModelCategoryToTagNames()`, a category is looked up by its lower-cased name
-/// first and then case-insensitively. An entry the selector parser rejects is left out, so it
-/// covers no element and nothing reports it (#4222).
+/// first and then case-insensitively.
 ///
 /// Parsing is cached by the entries themselves: a selector asks for the same category once per
 /// element, and two specs that list the same entries share one parse while specs that differ in a
@@ -74,19 +77,33 @@ pub fn model_entries(spec: &MLMLSpec, category: &str) -> Option<Rc<Vec<ModelEntr
         if let Some(parsed) = cache.borrow().get(raw) {
             return Some(Rc::clone(parsed));
         }
+        let mut depends_on_spec = false;
+        let mut read = |selector: &str| {
+            let list = parser::parse(selector)?;
+            depends_on_spec |= has_argument_of_spec(&list);
+            validate_arguments(&list, spec).map(|()| list)
+        };
         let parsed = Rc::new(
             raw.iter()
-                .filter_map(|entry| match entry.as_str() {
-                    "#custom" => Some(ModelEntry::Custom),
-                    "#text" => Some(ModelEntry::Text),
+                .map(|entry| match entry.as_str() {
+                    "#custom" => ModelEntry::Custom,
+                    "#text" => ModelEntry::Text,
                     _ => match content_model_first_child_base(entry) {
-                        Some(base) => parser::parse(base).ok().map(ModelEntry::FirstChild),
-                        None => parser::parse(entry).ok().map(ModelEntry::Selector),
-                    },
+                        Some(base) => read(base).map(ModelEntry::FirstChild),
+                        None => read(entry).map(ModelEntry::Selector),
+                    }
+                    .unwrap_or_else(|reason| ModelEntry::Unreadable {
+                        entry: entry.clone(),
+                        reason,
+                    }),
                 })
                 .collect::<Vec<_>>(),
         );
-        cache.borrow_mut().insert(raw.to_vec(), Rc::clone(&parsed));
+        // An entry that names a category or a role is read again for each element, as another spec that lists the same
+        // entries may not define what it names. The data has none
+        if !depends_on_spec {
+            cache.borrow_mut().insert(raw.to_vec(), Rc::clone(&parsed));
+        }
         Some(parsed)
     })
 }
@@ -226,46 +243,76 @@ mod tests {
     }
 }
 
-/// TS `readContentModelCategory`, which `createSelector` runs when it is given the spec: every
-/// `:model()` of `selector`, nested ones too, names a category of `#contentModels` (compared ASCII
-/// case-insensitively). A category the spec does not define is a typo that matches no element, so
-/// it is the fault of the selector, as it is in TS.
+/// What TS `createSelector` checks when it is given the spec, in `selector` and in the selectors that its pseudo-classes
+/// hold: a `:model()` names a category of `#contentModels` (`readContentModelCategory`; compared ASCII
+/// case-insensitively), and a `:role()` a role that its ARIA version defines and that is not abstract
+/// (`assertRoleIsDefined`). Any other one is a typo that matches no element, so it is the fault of the selector.
 ///
 /// # Errors
 ///
-/// The message of TS's `InvalidSelectorError` for the first category that is empty or unknown.
-pub fn validate_model_categories(selector: &SelectorList, spec: &MLMLSpec) -> Result<(), String> {
-    use crate::ast::{PseudoClassSelector, SimpleSelector};
+/// The message of TS's `InvalidSelectorError` for the first argument that is wrong.
+pub fn validate_arguments(selector: &SelectorList, spec: &MLMLSpec) -> Result<(), String> {
+    visit_pseudo_classes(selector, &mut |pseudo_class| match pseudo_class {
+        PseudoClassSelector::Model(category) => validate_category(category, spec),
+        PseudoClassSelector::Role { role, version } => validate_role(role, *version, spec),
+        _ => Ok(()),
+    })
+}
 
+/// Whether the selector names something that a spec defines: whether it is valid depends on the spec.
+fn has_argument_of_spec(selector: &SelectorList) -> bool {
+    visit_pseudo_classes(selector, &mut |pseudo_class| match pseudo_class {
+        PseudoClassSelector::Model(_) | PseudoClassSelector::Role { .. } => Err(()),
+        _ => Ok(()),
+    })
+    .is_err()
+}
+
+/// Calls `visit` with each pseudo-class of the selector and of the selectors that they hold, until it fails.
+fn visit_pseudo_classes<E>(
+    selector: &SelectorList,
+    visit: &mut impl FnMut(&PseudoClassSelector) -> Result<(), E>,
+) -> Result<(), E> {
     for complex in &selector.selectors {
-        let compounds = std::iter::once(&complex.subject).chain(complex.chain.iter().map(|(_, c)| c));
-        for part in compounds.flat_map(|c| &c.parts) {
-            let SimpleSelector::PseudoClass(pseudo) = part else {
+        let compounds = complex.chain.iter().map(|(_, compound)| compound).rev();
+        for part in compounds.chain([&complex.subject]).flat_map(|compound| &compound.parts) {
+            let SimpleSelector::PseudoClass(pseudo_class) = part else {
                 continue;
             };
-            match pseudo {
-                PseudoClassSelector::Model(category) => {
-                    let name = category.trim();
-                    if name.is_empty() {
-                        return Err("The content model category is empty".to_string());
-                    }
-                    let key = format!("#{}", name.to_ascii_lowercase());
-                    if !spec.def.content_models.keys().any(|k| k.eq_ignore_ascii_case(&key)) {
-                        return Err(format!("Unknown content model category: {name}"));
-                    }
-                }
-                PseudoClassSelector::Not(list)
-                | PseudoClassSelector::Is(list)
-                | PseudoClassSelector::Has(list)
-                | PseudoClassSelector::Where(list) => validate_model_categories(list, spec)?,
-                PseudoClassSelector::Scope
-                | PseudoClassSelector::Root
-                | PseudoClassSelector::FirstChild
-                | PseudoClassSelector::DisplaySize(..)
-                | PseudoClassSelector::Role(_)
-                | PseudoClassSelector::Aria(_) => {}
+            visit(pseudo_class)?;
+            if let PseudoClassSelector::Not(list)
+            | PseudoClassSelector::Is(list)
+            | PseudoClassSelector::Has(list)
+            | PseudoClassSelector::Where(list) = pseudo_class
+            {
+                visit_pseudo_classes(list, visit)?;
             }
         }
     }
     Ok(())
+}
+
+fn validate_category(category: &str, spec: &MLMLSpec) -> Result<(), String> {
+    let name = category.trim_matches(is_js_whitespace);
+    if name.is_empty() {
+        return Err("The content model category is empty".to_string());
+    }
+    let key = format!("#{}", name.to_ascii_lowercase());
+    let categories = &spec.def.content_models;
+    if categories.contains_key(&key) || categories.keys().any(|k| k.eq_ignore_ascii_case(&key)) {
+        Ok(())
+    } else {
+        Err(format!("Unknown content model category: {name}"))
+    }
+}
+
+fn validate_role(role: &str, version: ARIAVersion, spec: &MLMLSpec) -> Result<(), String> {
+    let number = version.as_str();
+    match get_role_spec(spec, role, version) {
+        None => Err(format!("Unknown role in WAI-ARIA {number}: {role}")),
+        Some(found) if found.is_abstract == Some(true) => Err(format!(
+            "The {role} role is abstract: no element has it (WAI-ARIA {number})"
+        )),
+        Some(_) => Ok(()),
+    }
 }

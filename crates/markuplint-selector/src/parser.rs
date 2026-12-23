@@ -1,524 +1,319 @@
-//! CSS selector parser.
+//! CSS selector parser: port of what TS `selector.ts` does when a selector is created (`Ruleset`, `StructuredSelector`,
+//! `SelectorTarget#add`, `compilePseudo`), over the syntax tree of [`crate::syntax`]. What the engine does not support
+//! is found here, not when the selector meets an element, so that a selector of a configuration is rejected for every
+//! document.
+
+use markuplint_core::js::is_js_whitespace;
+use markuplint_types::spec::aria::ARIAVersion;
 
 use crate::ast::{
     AttrOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector, DisplaySizeOperator,
     PseudoClassSelector, SelectorList, SimpleSelector,
 };
+use crate::syntax::{self, Attribute, Namespace, Node, NodeKind, Selector, SyntaxError};
 
+/// Reads a selector without a spec: the categories of `:model()` and the roles of `:role()`, which only a spec lists,
+/// are for [`crate::extended::validate_arguments`].
+///
 /// # Errors
 ///
-/// Returns an error string if the selector is malformed.
+/// The message of the `InvalidSelectorError` that TS `createSelector` throws.
 pub fn parse(input: &str) -> Result<SelectorList, String> {
-    let mut parser = Parser::new(input);
-    let list = parser.parse_selector_list()?;
+    let selectors = syntax::parse(input).map_err(|error| match error {
+        SyntaxError::Rejected(message) => format!("Invalid selector: \"{input}\" ({message})"),
+        SyntaxError::Defect => format!("Invalid selector: \"{input}\""),
+    })?;
+    let list = read_list(selectors.iter(), Place::Top)?;
+    // TS tests the first selector of the list only: `a, > b` is read, and its `> b` matches nothing
+    if let Some(first) = selectors.first()
+        && starts_with_combinator(first)
+    {
+        return Err(format!("Invalid selector: \"{first}\""));
+    }
     Ok(list)
 }
 
-struct Parser<'a> {
-    input: &'a str,
-    pos: usize,
+/// Where a selector list stands, which decides what a combinator at the start of a selector relates to.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    /// Not in a pseudo-class: nothing.
+    Top,
+    /// In `:not()`, `:is()` and `:where()`: `:scope`, which TS puts before it.
+    Argument,
+    /// In `:has()`: the element that `:has()` is applied to.
+    Relative,
 }
 
-impl<'a> Parser<'a> {
-    fn new(input: &'a str) -> Self {
-        Self { input, pos: 0 }
-    }
+fn read_list<'a>(selectors: impl Iterator<Item = &'a Selector>, place: Place) -> Result<SelectorList, String> {
+    Ok(SelectorList {
+        selectors: selectors
+            .map(|selector| read_complex_selector(selector, place))
+            .collect::<Result<_, _>>()?,
+    })
+}
 
-    fn remaining(&self) -> &str {
-        &self.input[self.pos..]
-    }
+fn starts_with_combinator(selector: &Selector) -> bool {
+    matches!(selector.nodes.first(), Some(node) if matches!(node.kind, NodeKind::Combinator))
+}
 
-    fn peek(&self) -> Option<char> {
-        self.remaining().chars().next()
+fn read_complex_selector(selector: &Selector, place: Place) -> Result<ComplexSelector, String> {
+    let mut head_combinator = None;
+    let mut chain = Vec::new();
+    let mut compound = Compound::default();
+    if place == Place::Argument && starts_with_combinator(selector) {
+        compound.pseudo_classes.push(PseudoClassSelector::Scope);
     }
-
-    fn advance(&mut self) -> Option<char> {
-        let ch = self.remaining().chars().next()?;
-        self.pos += ch.len_utf8();
-        Some(ch)
-    }
-
-    fn skip_whitespace(&mut self) {
-        while self.peek().is_some_and(|c| c.is_ascii_whitespace()) {
-            self.advance();
-        }
-    }
-
-    fn parse_selector_list(&mut self) -> Result<SelectorList, String> {
-        self.parse_list(false)
-    }
-
-    /// The argument of `:has()`: each selector may start with a combinator.
-    fn parse_relative_selector_list(&mut self) -> Result<SelectorList, String> {
-        self.parse_list(true)
-    }
-
-    fn parse_list(&mut self, relative: bool) -> Result<SelectorList, String> {
-        let mut selectors = vec![self.parse_complex_selector(relative)?];
-        loop {
-            self.skip_whitespace();
-            if self.peek() == Some(',') {
-                self.advance();
-                self.skip_whitespace();
-                selectors.push(self.parse_complex_selector(relative)?);
-            } else {
-                break;
+    for (i, node) in selector.nodes.iter().enumerate() {
+        match &node.kind {
+            NodeKind::Combinator => {
+                let combinator = read_combinator(&node.value)?;
+                if i == 0 && place == Place::Relative {
+                    head_combinator = Some(combinator);
+                } else {
+                    chain.push((combinator, std::mem::take(&mut compound).finish()));
+                }
+            }
+            NodeKind::Str => return Err(format!("Unsupported selector: {selector}")),
+            NodeKind::Nesting => return Err(format!("Unsupported nested selector: {selector}")),
+            NodeKind::Comment => return Err(format!("Unsupported comment in selector: {selector}")),
+            NodeKind::Tag(namespace) => {
+                compound.set_type(namespace.as_ref(), SimpleSelector::Type(node.value.clone()))?;
+            }
+            NodeKind::Universal(namespace) => compound.set_type(namespace.as_ref(), SimpleSelector::Universal)?,
+            NodeKind::Id => compound.others.push(SimpleSelector::Id(node.value.clone())),
+            NodeKind::Class => compound.others.push(SimpleSelector::Class(node.value.clone())),
+            NodeKind::Attribute(attribute) => compound
+                .others
+                .push(SimpleSelector::Attribute(read_attribute(attribute))),
+            NodeKind::Pseudo(arguments) => {
+                compound
+                    .pseudo_classes
+                    .push(read_pseudo_class(node, arguments, selector)?);
             }
         }
-        Ok(SelectorList { selectors })
+    }
+    chain.reverse();
+    Ok(ComplexSelector {
+        subject: compound.finish(),
+        chain,
+        head_combinator,
+    })
+}
+
+/// The parts of a compound selector, in the order TS tests them as far as it matters: the pseudo-classes last, which
+/// are the ones that take time and that a failure of another part spares.
+#[derive(Default)]
+struct Compound {
+    /// The type selector, with its namespace. Of several (`div*`), TS reads the last one.
+    type_selector: Vec<SimpleSelector>,
+    others: Vec<SimpleSelector>,
+    pseudo_classes: Vec<PseudoClassSelector>,
+}
+
+impl Compound {
+    /// TS finds a namespace that the engine does not support when the selector meets an element, and only then: here
+    /// it is found when the selector is created, as every other part of a selector is.
+    fn set_type(&mut self, namespace: Option<&Namespace>, selector: SimpleSelector) -> Result<(), String> {
+        self.type_selector.clear();
+        if let Some(Namespace::Named { name, .. }) = namespace {
+            match name.to_lowercase().as_str() {
+                "*" => {}
+                name @ ("svg" | "mml") => self.type_selector.push(SimpleSelector::Namespace(name.to_owned())),
+                name => return Err(format!("The {name} namespace is not supported")),
+            }
+        }
+        self.type_selector.push(selector);
+        Ok(())
     }
 
-    fn parse_complex_selector(&mut self, relative: bool) -> Result<ComplexSelector, String> {
-        self.skip_whitespace();
-        let head_combinator = if relative {
-            let head = match self.peek() {
-                Some('>') => Some(Combinator::Child),
-                Some('+') => Some(Combinator::NextSibling),
-                Some('~') => Some(Combinator::SubsequentSibling),
-                _ => None,
-            };
-            if head.is_some() {
-                self.advance();
-                self.skip_whitespace();
+    fn finish(self) -> CompoundSelector {
+        let mut parts = self.type_selector;
+        parts.extend(self.others);
+        parts.extend(self.pseudo_classes.into_iter().map(SimpleSelector::PseudoClass));
+        CompoundSelector { parts }
+    }
+}
+
+const REQUEST: &str =
+    "If you want it, please request it as the issue (https://github.com/markuplint/markuplint/issues/new).";
+
+/// TS `assertSupportedCombinator`.
+fn read_combinator(value: &str) -> Result<Combinator, String> {
+    match value.trim_matches(is_js_whitespace) {
+        "" => Ok(Combinator::Descendant),
+        ">" => Ok(Combinator::Child),
+        "+" => Ok(Combinator::NextSibling),
+        "~" => Ok(Combinator::SubsequentSibling),
+        "||" => Err(format!("Unsupported column combinator yet. {REQUEST}")),
+        _ => Err(format!("Unsupported {value} combinator in selector")),
+    }
+}
+
+fn read_attribute(attribute: &Attribute) -> AttributeSelector {
+    AttributeSelector {
+        namespace: match &attribute.namespace {
+            Some(Namespace::Named { name, .. }) if name != "*" => Some(name.clone()),
+            _ => None,
+        },
+        name: attribute.name.clone(),
+        operator: match attribute.operator.as_deref() {
+            Some("=") => Some(AttrOperator::Equals),
+            Some("~=") => Some(AttrOperator::Includes),
+            Some("|=") => Some(AttrOperator::DashMatch),
+            Some("^=") => Some(AttrOperator::PrefixMatch),
+            Some("$=") => Some(AttrOperator::SuffixMatch),
+            Some("*=") => Some(AttrOperator::SubstringMatch),
+            _ => None,
+        },
+        value: attribute.value.clone(),
+        case_insensitive: attribute.insensitive,
+    }
+}
+
+/// TS `UNSUPPORTED_YET_PSEUDOS`.
+const UNSUPPORTED_YET_PSEUDOS: [&str; 28] = [
+    ":enable",
+    ":disable",
+    ":read-write",
+    ":read-only",
+    ":placeholder-shown",
+    ":default",
+    ":checked",
+    ":indeterminate",
+    ":valid",
+    ":invalid",
+    ":in-range",
+    ":out-of-range",
+    ":required",
+    ":optional",
+    ":blank",
+    ":user-invalid",
+    ":empty",
+    ":nth-child",
+    ":nth-last-child",
+    ":last-child",
+    ":only-child",
+    ":nth-of-type",
+    ":nth-last-of-type",
+    ":first-of-type",
+    ":last-of-type",
+    ":only-of-type",
+    ":nth-last-col",
+    ":nth-col",
+];
+
+/// TS `compilePseudo`. `selector` is the one that the pseudo-class belongs to, and `arguments` the selectors in its
+/// parentheses.
+fn read_pseudo_class(node: &Node, arguments: &[Selector], selector: &Selector) -> Result<PseudoClassSelector, String> {
+    let name = node.value.to_ascii_lowercase();
+    if UNSUPPORTED_YET_PSEUDOS.contains(&name.as_str()) {
+        return Err(format!("Unsupported pseudo {node} selector yet. {REQUEST}"));
+    }
+    // The parser splits the argument at each comma: joined by the commas, it is what the author wrote
+    let content = || arguments.iter().map(ToString::to_string).collect::<Vec<_>>().join(",");
+    let list = |is_forgiving| read_argument_list(node, arguments, selector, is_forgiving);
+    match name.as_str() {
+        ":not" => Ok(PseudoClassSelector::Not(read_list(
+            list(false)?.into_iter(),
+            Place::Argument,
+        )?)),
+        ":is" => Ok(PseudoClassSelector::Is(read_list(
+            list(true)?.into_iter(),
+            Place::Argument,
+        )?)),
+        ":where" => Ok(PseudoClassSelector::Where(read_list(
+            list(true)?.into_iter(),
+            Place::Argument,
+        )?)),
+        ":has" => Ok(PseudoClassSelector::Has(read_list(
+            list(false)?.into_iter(),
+            Place::Relative,
+        )?)),
+        ":scope" | ":root" | ":first-child" => {
+            if !arguments.is_empty() {
+                return Err(format!(
+                    "Invalid selector: \"{selector}\" ({} takes no argument)",
+                    node.value
+                ));
             }
-            head
-        } else {
-            None
-        };
-        let first = self.parse_compound_selector()?;
-        let mut compounds = vec![first];
-        let mut combinators = Vec::new();
+            Ok(match name.as_str() {
+                ":scope" => PseudoClassSelector::Scope,
+                ":root" => PseudoClassSelector::Root,
+                _ => PseudoClassSelector::FirstChild,
+            })
+        }
+        ":heading" => read_heading_levels(node, arguments, selector).map(PseudoClassSelector::Heading),
+        ":display-size" => read_display_size(&content()),
+        ":model" => Ok(PseudoClassSelector::Model(content())),
+        ":role" => read_role(&content()),
+        ":aria" => read_aria(&content()),
+        _ => Err(format!("Unsupported pseudo {node} selector.")),
+    }
+}
 
-        loop {
-            let had_whitespace = self.skip_whitespace_and_check();
-            match self.peek() {
-                Some('>') => {
-                    self.advance();
-                    self.skip_whitespace();
-                    combinators.push(Combinator::Child);
-                    compounds.push(self.parse_compound_selector()?);
-                }
-                Some('+') => {
-                    self.advance();
-                    self.skip_whitespace();
-                    combinators.push(Combinator::NextSibling);
-                    compounds.push(self.parse_compound_selector()?);
-                }
-                Some('~') => {
-                    self.advance();
-                    self.skip_whitespace();
-                    combinators.push(Combinator::SubsequentSibling);
-                    compounds.push(self.parse_compound_selector()?);
-                }
-                Some(c) if had_whitespace && is_selector_start(c) => {
-                    combinators.push(Combinator::Descendant);
-                    compounds.push(self.parse_compound_selector()?);
-                }
-                _ => break,
+/// TS `readSelectorList`: the selectors of the argument of `:not()`, `:is()`, `:where()` and `:has()`, without the empty
+/// ones, which only a forgiving list (`:is()`, `:where()`) may have.
+fn read_argument_list<'a>(
+    node: &Node,
+    arguments: &'a [Selector],
+    selector: &Selector,
+    is_forgiving: bool,
+) -> Result<Vec<&'a Selector>, String> {
+    let list: Vec<_> = arguments.iter().filter(|item| !is_empty_selector(item)).collect();
+    if !is_forgiving {
+        let name = &node.value;
+        if list.len() != arguments.len() {
+            return Err(format!(
+                "Invalid selector: \"{selector}\" (the selector list of {name}() has an empty item)"
+            ));
+        }
+        // TS reads it, and fails with an error that says nothing of the selector when it meets an element
+        if list.is_empty() {
+            return Err(format!(
+                "Invalid selector: \"{selector}\" ({name} takes a selector list)"
+            ));
+        }
+    }
+    Ok(list)
+}
+
+/// TS `isEmptySelector`.
+fn is_empty_selector(selector: &Selector) -> bool {
+    selector
+        .nodes
+        .iter()
+        .all(|node| matches!(node.kind, NodeKind::Str) && node.value.trim_matches(is_js_whitespace).is_empty())
+}
+
+/// TS `readHeadingLevels`: the levels that `:heading()` lists, or `None` for `:heading`.
+fn read_heading_levels(node: &Node, arguments: &[Selector], selector: &Selector) -> Result<Option<Vec<i64>>, String> {
+    if arguments.is_empty() {
+        return Ok(None);
+    }
+    arguments
+        .iter()
+        .map(|argument| {
+            let argument = argument.to_string();
+            let item = argument.trim_matches(is_js_whitespace);
+            let digits = item.strip_prefix(['+', '-']).unwrap_or(item);
+            if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+                return Err(format!(
+                    "Invalid selector: \"{selector}\" (the argument of {}() is a comma-separated list of integers)",
+                    node.value
+                ));
             }
-        }
-
-        let subject = compounds.pop().unwrap();
-        let mut chain = Vec::new();
-        for (compound, combinator) in compounds.into_iter().zip(combinators) {
-            chain.push((combinator, compound));
-        }
-        chain.reverse();
-
-        Ok(ComplexSelector {
-            subject,
-            chain,
-            head_combinator,
+            // A number that does not fit is no level of a heading
+            Ok(item.parse().unwrap_or(i64::MAX))
         })
-    }
-
-    fn skip_whitespace_and_check(&mut self) -> bool {
-        let start = self.pos;
-        self.skip_whitespace();
-        self.pos > start
-    }
-
-    fn parse_compound_selector(&mut self) -> Result<CompoundSelector, String> {
-        let mut parts = Vec::new();
-
-        loop {
-            match self.peek() {
-                Some('*') => {
-                    self.advance();
-                    parts.push(SimpleSelector::Universal);
-                }
-                Some('#') => {
-                    self.advance();
-                    let name = self.parse_ident()?;
-                    parts.push(SimpleSelector::Id(name));
-                }
-                Some('.') => {
-                    self.advance();
-                    let name = self.parse_ident()?;
-                    parts.push(SimpleSelector::Class(name));
-                }
-                Some('[') => {
-                    parts.push(SimpleSelector::Attribute(self.parse_attribute_selector()?));
-                }
-                Some(':') => {
-                    parts.push(SimpleSelector::PseudoClass(self.parse_pseudo_class()?));
-                }
-                Some(c) if is_ident_start(c) => {
-                    let name = self.parse_ident()?;
-                    if self.peek() == Some('|') {
-                        self.advance();
-                        let local = self.parse_ident()?;
-                        parts.push(SimpleSelector::Namespace(name));
-                        parts.push(SimpleSelector::Type(local));
-                    } else {
-                        parts.push(SimpleSelector::Type(name));
-                    }
-                }
-                _ => break,
-            }
-        }
-
-        if parts.is_empty() {
-            return Err(format!("Expected selector at position {}", self.pos));
-        }
-
-        Ok(CompoundSelector { parts })
-    }
-
-    /// The rest of an identifier from a `\\`: the code points of the name, with each escape read as
-    /// CSS reads it (`le\\vel` is `level`, `\\31 a` is `1a`).
-    ///
-    /// @see <https://drafts.csswg.org/css-syntax-3/#consume-escaped-code-point>
-    fn parse_escaped_ident(&mut self) -> Result<String, String> {
-        let mut name = String::new();
-        loop {
-            match self.peek() {
-                Some('\\') => {
-                    self.advance();
-                    let hex: String = self
-                        .remaining()
-                        .chars()
-                        .take_while(char::is_ascii_hexdigit)
-                        .take(6)
-                        .collect();
-                    if hex.is_empty() {
-                        match self.advance() {
-                            Some('\n' | '\r' | '\u{C}') | None => {
-                                return Err(format!("Invalid escape at position {}", self.pos));
-                            }
-                            Some(c) => name.push(c),
-                        }
-                    } else {
-                        self.pos += hex.len();
-                        let code = u32::from_str_radix(&hex, 16).unwrap_or(0xFFFD);
-                        let c = match code {
-                            0 | 0xD800..=0xDFFF => '\u{FFFD}',
-                            _ => char::from_u32(code).unwrap_or('\u{FFFD}'),
-                        };
-                        name.push(c);
-                        // One white space after a hex escape belongs to it
-                        if self.remaining().starts_with("\r\n") {
-                            self.pos += 2;
-                        } else if matches!(self.peek(), Some(' ' | '\t' | '\n' | '\r' | '\u{C}')) {
-                            self.advance();
-                        }
-                    }
-                }
-                Some(c) if c.is_ascii_alphanumeric() || c == '_' || c == '-' || !c.is_ascii() => {
-                    name.push(c);
-                    self.advance();
-                }
-                _ => break,
-            }
-        }
-        Ok(name)
-    }
-
-    fn parse_ident(&mut self) -> Result<String, String> {
-        let mut name = String::new();
-        // Allow leading hyphen(s) for custom elements / dashed-ident
-        while self.peek() == Some('-') {
-            name.push('-');
-            self.advance();
-        }
-        match self.peek() {
-            Some(c) if c.is_ascii_alphabetic() || c == '_' || !c.is_ascii() => {
-                name.push(c);
-                self.advance();
-            }
-            _ if !name.is_empty() => {
-                // Bare hyphens (e.g., CSS custom properties)
-                return Ok(name);
-            }
-            _ => {
-                return Err(format!("Expected identifier at position {}", self.pos));
-            }
-        }
-        while let Some(c) = self.peek() {
-            if c.is_ascii_alphanumeric() || c == '_' || c == '-' || !c.is_ascii() {
-                name.push(c);
-                self.advance();
-            } else {
-                break;
-            }
-        }
-        Ok(name)
-    }
-
-    fn parse_attribute_selector(&mut self) -> Result<AttributeSelector, String> {
-        self.advance(); // skip '['
-        self.skip_whitespace();
-
-        // A namespace of any (`*|`) or of none (`|`): the attributes of the markup are named by
-        // their names alone, so either names the attribute as the name does. A named namespace
-        // (`xlink|`) is not read.
-        if self.remaining().starts_with("*|") && !self.remaining().starts_with("*|=") {
-            self.advance();
-            self.advance();
-        } else if self.remaining().starts_with('|') && !self.remaining().starts_with("|=") {
-            self.advance();
-        }
-        let name = if self.peek() == Some('\\') {
-            self.parse_escaped_ident()?
-        } else {
-            let mut name = self.parse_ident()?;
-            if self.peek() == Some('\\') {
-                name.push_str(&self.parse_escaped_ident()?);
-            }
-            name
-        };
-        self.skip_whitespace();
-
-        if self.peek() == Some(']') {
-            self.advance();
-            return Ok(AttributeSelector {
-                name,
-                operator: None,
-                value: None,
-                case_insensitive: false,
-            });
-        }
-
-        let operator = self.parse_attr_operator()?;
-        self.skip_whitespace();
-        let value = self.parse_attr_value()?;
-        self.skip_whitespace();
-
-        let case_insensitive = if self.peek() == Some('i') || self.peek() == Some('I') {
-            self.advance();
-            self.skip_whitespace();
-            true
-        } else {
-            false
-        };
-
-        if self.peek() != Some(']') {
-            return Err(format!("Expected ']' at position {}", self.pos));
-        }
-        self.advance();
-
-        Ok(AttributeSelector {
-            name,
-            operator: Some(operator),
-            value: Some(value),
-            case_insensitive,
-        })
-    }
-
-    fn parse_attr_operator(&mut self) -> Result<AttrOperator, String> {
-        match self.peek() {
-            Some('=') => {
-                self.advance();
-                Ok(AttrOperator::Equals)
-            }
-            Some('~') => {
-                self.advance();
-                self.expect('=')?;
-                Ok(AttrOperator::Includes)
-            }
-            Some('|') => {
-                self.advance();
-                self.expect('=')?;
-                Ok(AttrOperator::DashMatch)
-            }
-            Some('^') => {
-                self.advance();
-                self.expect('=')?;
-                Ok(AttrOperator::PrefixMatch)
-            }
-            Some('$') => {
-                self.advance();
-                self.expect('=')?;
-                Ok(AttrOperator::SuffixMatch)
-            }
-            Some('*') => {
-                self.advance();
-                self.expect('=')?;
-                Ok(AttrOperator::SubstringMatch)
-            }
-            _ => Err(format!("Expected attribute operator at position {}", self.pos)),
-        }
-    }
-
-    fn parse_attr_value(&mut self) -> Result<String, String> {
-        match self.peek() {
-            Some('"' | '\'') => self.parse_quoted_string(),
-            Some(c) if is_ident_start(c) || c == '-' || c == '.' => self.parse_unquoted_attr_value(),
-            _ => Err(format!("Expected attribute value at position {}", self.pos)),
-        }
-    }
-
-    /// Permissive (allows dots, digits, etc.) to match postcss-selector-parser
-    /// behavior for values like `.svg`.
-    fn parse_unquoted_attr_value(&mut self) -> Result<String, String> {
-        let mut value = String::new();
-        while let Some(c) = self.peek() {
-            if c == ']' || c == ' ' || c == '\t' || c == '\n' || c == '\r' {
-                break;
-            }
-            value.push(c);
-            self.advance();
-        }
-        if value.is_empty() {
-            return Err(format!("Expected attribute value at position {}", self.pos));
-        }
-        Ok(value)
-    }
-
-    fn parse_quoted_string(&mut self) -> Result<String, String> {
-        let quote = self.advance().unwrap();
-        let mut value = String::new();
-        loop {
-            match self.advance() {
-                Some(c) if c == quote => break,
-                Some('\\') => {
-                    if let Some(escaped) = self.advance() {
-                        value.push(escaped);
-                    }
-                }
-                Some(c) => value.push(c),
-                None => return Err("Unterminated string".to_string()),
-            }
-        }
-        Ok(value)
-    }
-
-    fn parse_pseudo_class(&mut self) -> Result<PseudoClassSelector, String> {
-        self.advance();
-        // A second `:` denotes a pseudo-element, which is unsupported.
-        if self.peek() == Some(':') {
-            return Err(format!("Pseudo-elements not supported at position {}", self.pos));
-        }
-
-        let name = self.parse_ident()?;
-
-        if self.peek() == Some('(') {
-            self.advance();
-            let lower = name.to_ascii_lowercase();
-            match lower.as_str() {
-                "not" => {
-                    let list = self.parse_selector_list()?;
-                    self.skip_whitespace();
-                    self.expect(')')?;
-                    Ok(PseudoClassSelector::Not(list))
-                }
-                "is" => {
-                    let list = self.parse_selector_list()?;
-                    self.skip_whitespace();
-                    self.expect(')')?;
-                    Ok(PseudoClassSelector::Is(list))
-                }
-                "has" => {
-                    let list = self.parse_relative_selector_list()?;
-                    self.skip_whitespace();
-                    self.expect(')')?;
-                    Ok(PseudoClassSelector::Has(list))
-                }
-                "where" => {
-                    let list = self.parse_selector_list()?;
-                    self.skip_whitespace();
-                    self.expect(')')?;
-                    Ok(PseudoClassSelector::Where(list))
-                }
-                "model" => {
-                    let content = self.parse_paren_content()?;
-                    Ok(PseudoClassSelector::Model(content))
-                }
-                "role" => {
-                    let content = self.parse_paren_content()?;
-                    validate_role_content(&content)?;
-                    Ok(PseudoClassSelector::Role(content))
-                }
-                "aria" => {
-                    let content = self.parse_paren_content()?;
-                    validate_aria_content(&content)?;
-                    Ok(PseudoClassSelector::Aria(content))
-                }
-                "display-size" => {
-                    let content = self.parse_paren_content()?;
-                    parse_display_size(&content)
-                }
-                _ => Err(format!("Unsupported pseudo-class :{name}()")),
-            }
-        } else {
-            let lower = name.to_ascii_lowercase();
-            match lower.as_str() {
-                "scope" => Ok(PseudoClassSelector::Scope),
-                "root" => Ok(PseudoClassSelector::Root),
-                "first-child" => Ok(PseudoClassSelector::FirstChild),
-                _ => Err(format!("Unsupported pseudo-class :{name}")),
-            }
-        }
-    }
-
-    fn parse_paren_content(&mut self) -> Result<String, String> {
-        let mut content = String::new();
-        let mut depth = 1u32;
-        loop {
-            match self.advance() {
-                Some('(') => {
-                    depth += 1;
-                    content.push('(');
-                }
-                Some(')') => {
-                    depth -= 1;
-                    if depth == 0 {
-                        break;
-                    }
-                    content.push(')');
-                }
-                Some(c) => content.push(c),
-                None => return Err("Unterminated parentheses".to_string()),
-            }
-        }
-        Ok(content.trim().to_string())
-    }
-
-    fn expect(&mut self, expected: char) -> Result<(), String> {
-        match self.advance() {
-            Some(c) if c == expected => Ok(()),
-            Some(c) => Err(format!(
-                "Expected '{expected}' but found '{c}' at position {}",
-                self.pos
-            )),
-            None => Err(format!("Expected '{expected}' but reached end of input")),
-        }
-    }
-}
-
-fn is_ident_start(c: char) -> bool {
-    c.is_ascii_alphabetic() || c == '_' || c == '-' || !c.is_ascii()
-}
-
-fn is_selector_start(c: char) -> bool {
-    is_ident_start(c) || matches!(c, '*' | '#' | '.' | '[' | ':')
+        .collect::<Result<_, _>>()
+        .map(Some)
 }
 
 /// The content of `:display-size()`: an operator (`=`, `>`, `>=`, `<`, `<=`) and a number of
 /// digits, with whitespace around either (TS `parse` of `display-size-pseudo-class.ts`).
-fn parse_display_size(content: &str) -> Result<PseudoClassSelector, String> {
+fn read_display_size(content: &str) -> Result<PseudoClassSelector, String> {
     let unsupported = || format!("Unsupported syntax: {content}");
-    let rest = content.trim_start();
+    let rest = content.trim_start_matches(is_js_whitespace);
     let (operator, rest) = [
         (">=", DisplaySizeOperator::GreaterOrEqual),
         ("<=", DisplaySizeOperator::LessOrEqual),
@@ -529,7 +324,7 @@ fn parse_display_size(content: &str) -> Result<PseudoClassSelector, String> {
     .into_iter()
     .find_map(|(token, operator)| rest.strip_prefix(token).map(|rest| (operator, rest)))
     .ok_or_else(unsupported)?;
-    let digits = rest.trim();
+    let digits = rest.trim_matches(is_js_whitespace);
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return Err(unsupported());
     }
@@ -537,44 +332,36 @@ fn parse_display_size(content: &str) -> Result<PseudoClassSelector, String> {
     Ok(PseudoClassSelector::DisplaySize(operator, value))
 }
 
-/// Accepted syntax: `hasName`, `has name`, `hasNoName`, `has no name`,
-/// with optional version suffix `|1.1`, `|1.2`, `|1.3`.
-fn validate_aria_content(content: &str) -> Result<(), String> {
-    let (query_str, version_str) = content.split_once('|').map_or((content, None), |(l, r)| (l, Some(r)));
-
-    let normalized: String = query_str.split_whitespace().collect::<String>().to_lowercase();
-    if normalized != "hasname" && normalized != "hasnoname" {
-        return Err(format!("Unsupported :aria() syntax: \"{content}\""));
+/// The two parts of the argument of `:role()` and `:aria()`, `<what>|<ARIA version>`. The version is compared as it is
+/// written, and what follows a second `|` is not read.
+fn split_version(content: &str) -> Result<(&str, ARIAVersion), String> {
+    let mut parts = content.split('|');
+    let what = parts.next().unwrap_or_default();
+    match parts.next() {
+        None => Ok((what, ARIAVersion::RECOMMENDED)),
+        Some(version) => ARIAVersion::parse(version)
+            .map(|version| (what, version))
+            .ok_or_else(|| format!("Unsupported ARIA version: {version}")),
     }
-
-    if let Some(v) = version_str {
-        validate_aria_version(v.trim())?;
-    }
-
-    Ok(())
 }
 
-/// Accepted syntax: `roleName`, with optional version suffix `|1.1`, `|1.2`, `|1.3`.
-fn validate_role_content(content: &str) -> Result<(), String> {
-    let (role_name, version_str) = content.split_once('|').map_or((content, None), |(l, r)| (l, Some(r)));
-
-    if role_name.trim().is_empty() {
-        return Err("Empty :role() selector".to_string());
-    }
-
-    if let Some(v) = version_str {
-        validate_aria_version(v.trim())?;
-    }
-
-    Ok(())
+/// TS `ariaRolePseudoClassParser`.
+fn read_role(content: &str) -> Result<PseudoClassSelector, String> {
+    let (role, version) = split_version(content)?;
+    let role = role.trim_matches(is_js_whitespace).to_lowercase();
+    Ok(PseudoClassSelector::Role { role, version })
 }
 
-/// Accepts `1.1`, `1.2`, `1.3`.
-fn validate_aria_version(version: &str) -> Result<(), String> {
-    match version {
-        "1.1" | "1.2" | "1.3" => Ok(()),
-        _ => Err(format!("Unsupported ARIA version: \"{version}\"")),
-    }
+/// TS `ariaPseudoClassParser`.
+fn read_aria(content: &str) -> Result<PseudoClassSelector, String> {
+    let (query, version) = split_version(content)?;
+    let query: String = query.chars().filter(|c| !is_js_whitespace(*c)).collect();
+    let has_name = match query.to_lowercase().as_str() {
+        "hasname" => true,
+        "hasnoname" => false,
+        _ => return Err(format!("Unsupported syntax: {content}")),
+    };
+    Ok(PseudoClassSelector::Aria { has_name, version })
 }
 
 #[cfg(test)]
@@ -655,9 +442,9 @@ mod tests {
         };
         assert_eq!(name_of(r#"[*|le\vel="low"]"#), "level");
         assert_eq!(name_of("[|href]"), "href");
+        assert_eq!(name_of("[xlink|href]"), "href");
         assert_eq!(name_of(r"[\31 a]"), "1a");
         assert_eq!(name_of(r"[data-\61 b]"), "data-ab");
-        assert!(parse("[xlink|href]").is_err());
         let list = parse("[a|=b]").unwrap();
         assert!(matches!(&list.selectors[0].subject.parts[0], SimpleSelector::Attribute(a) if a.name == "a"));
     }
@@ -750,11 +537,70 @@ mod tests {
     #[test]
     fn parse_role_extension() {
         let list = parse(":role(button)").unwrap();
-        if let SimpleSelector::PseudoClass(PseudoClassSelector::Role(r)) = &list.selectors[0].subject.parts[0] {
-            assert_eq!(r, "button");
+        if let SimpleSelector::PseudoClass(PseudoClassSelector::Role { role, .. }) = &list.selectors[0].subject.parts[0]
+        {
+            assert_eq!(role, "button");
         } else {
             panic!("Expected :role()");
         }
+    }
+
+    fn role_of(input: &str) -> (String, ARIAVersion) {
+        let list = parse(input).unwrap();
+        let SimpleSelector::PseudoClass(PseudoClassSelector::Role { role, version }) =
+            &list.selectors[0].subject.parts[0]
+        else {
+            panic!("Expected :role()");
+        };
+        (role.clone(), *version)
+    }
+
+    #[test]
+    fn parse_role_simple() {
+        let (role, version) = role_of(":role(button)");
+        assert_eq!(role, "button");
+        assert!(matches!(version, ARIAVersion::V1_3));
+    }
+
+    #[test]
+    fn parse_role_with_version() {
+        let (role, version) = role_of(":role(button|1.1)");
+        assert_eq!(role, "button");
+        assert!(matches!(version, ARIAVersion::V1_1));
+    }
+
+    #[test]
+    fn parse_role_case_insensitive() {
+        assert_eq!(role_of(":role(BUTTON)").0, "button");
+    }
+
+    fn aria_of(input: &str) -> (bool, ARIAVersion) {
+        let list = parse(input).unwrap();
+        let SimpleSelector::PseudoClass(PseudoClassSelector::Aria { has_name, version }) =
+            &list.selectors[0].subject.parts[0]
+        else {
+            panic!("Expected :aria()");
+        };
+        (*has_name, *version)
+    }
+
+    #[test]
+    fn parse_aria_has_name() {
+        let (has_name, version) = aria_of(":aria(has name)");
+        assert!(has_name);
+        assert!(matches!(version, ARIAVersion::V1_3));
+    }
+
+    #[test]
+    fn parse_aria_has_no_name() {
+        assert!(!aria_of(":aria(has no name)").0);
+    }
+
+    #[test]
+    fn parse_aria_with_version() {
+        let (has_name, version) = aria_of(":aria(hasName|1.2)");
+        assert!(has_name);
+        assert!(matches!(version, ARIAVersion::V1_2));
     }
 
     #[test]
@@ -809,9 +655,9 @@ mod tests {
     }
 
     #[test]
-    fn error_leading_combinator_outside_has() {
+    fn error_leading_combinator_outside_pseudo_class() {
         assert!(parse(">li").is_err());
-        assert!(parse(":is(>li)").is_err());
+        assert!(parse(":is(>li)").is_ok());
     }
 
     #[test]
@@ -827,8 +673,8 @@ mod tests {
     // --- Error cases ---
 
     #[test]
-    fn error_empty_string() {
-        assert!(parse("").is_err());
+    fn empty_string_is_the_scope() {
+        assert!(parse("").unwrap().selectors[0].subject.parts.is_empty());
     }
 
     #[test]
@@ -864,7 +710,7 @@ mod tests {
     fn v6_error_closest_is_not_supported() {
         assert_eq!(
             parse("p:closest(section)").unwrap_err(),
-            "Unsupported pseudo-class :closest()"
+            "Unsupported pseudo :closest(section) selector."
         );
         assert!(parse("p:not(:closest(section))").is_err());
         assert!(parse("p:is(:closest(section))").is_err());
@@ -872,15 +718,17 @@ mod tests {
     }
 
     #[test]
-    fn error_trailing_combinator() {
-        // "div >" with nothing after — parsed as compound `div` then
-        // child combinator expects another compound but finds EOF
-        assert!(parse("div >").is_err());
+    fn trailing_combinator_relates_to_the_scope() {
+        let list = parse("div >").unwrap();
+        assert!(list.selectors[0].subject.parts.is_empty());
+        assert_eq!(list.selectors[0].chain.len(), 1);
     }
 
     #[test]
-    fn error_double_comma() {
-        assert!(parse("div,,p").is_err());
+    fn double_comma_has_an_empty_selector() {
+        let list = parse("div,,p").unwrap();
+        assert_eq!(list.selectors.len(), 3);
+        assert!(list.selectors[1].subject.parts.is_empty());
     }
 
     #[test]

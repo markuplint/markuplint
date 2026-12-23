@@ -9,9 +9,9 @@
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::node::DomNode;
 use markuplint_selector::ast::SelectorList;
-use markuplint_selector::matcher;
 use markuplint_types::spec::lookup::{get_content_model_tags, is_nothing_content_model_name};
 use markuplint_types::spec::types::MLMLSpec;
+use serde_json::Value;
 
 use crate::create_message::Kw;
 use crate::diagnostic;
@@ -108,33 +108,22 @@ impl Rule for NoEmptyPalpableContent {
 
     fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let tr = config.translator();
-        let global = config.global();
-        let ignore_if_aria_busy = global
-            .options
-            .get("ignoreIfAriaBusy")
-            .and_then(serde_json::Value::as_bool)
-            .unwrap_or(true);
-
-        let extends_exposable = global
-            .options
-            .get("extendsExposableElements")
-            .and_then(serde_json::Value::as_bool)
-            .unwrap_or(true);
-
         // One entry at a time, so that an entry this parser rejects drops out alone (and is
         // reported) instead of silencing the rule; `v6_no_empty_palpable_content_014` keeps the
         // spec's entries parseable.
-        let exposable: &[&str] = if extends_exposable { EXPOSABLE_ELEMENTS } else { &[] };
-        let palpable = SelectorList {
-            selectors: get_content_model_tags(spec, "#palpable")
-                .unwrap_or_default()
-                .iter()
-                .map(String::as_str)
-                .chain(exposable.iter().copied())
-                .filter_map(|entry| diagnostic::parse_selector("spec content model #palpable", entry))
+        let list_of = |entries: &mut dyn Iterator<Item = &str>| SelectorList {
+            selectors: entries
+                .filter_map(|entry| diagnostic::parse_selector("spec content model #palpable", entry, spec))
                 .flat_map(|list| list.selectors.clone())
                 .collect(),
         };
+        let palpable = list_of(
+            &mut get_content_model_tags(spec, "#palpable")
+                .unwrap_or_default()
+                .iter()
+                .map(String::as_str),
+        );
+        let exposable = list_of(&mut EXPOSABLE_ELEMENTS.iter().copied());
 
         let mut violations = Vec::new();
 
@@ -147,7 +136,11 @@ impl Rule for NoEmptyPalpableContent {
                 continue;
             }
 
-            if !matcher::matches(&palpable, arena, node_id, None, Some(spec), None) {
+            let is_on = |name| rule_config.options.get(name).and_then(Value::as_bool).unwrap_or(true);
+
+            let matches = |list| crate::matching::matches(list, arena, node_id, spec);
+            let is_judged = matches(&palpable) || is_on("extendsExposableElements") && matches(&exposable);
+            if !is_judged {
                 continue;
             }
 
@@ -155,7 +148,7 @@ impl Rule for NoEmptyPalpableContent {
                 continue;
             }
 
-            if ignore_if_aria_busy {
+            if is_on("ignoreIfAriaBusy") {
                 // The value that code gives (`aria-busy={loading}`) is not the code, and a spread
                 // attribute may set it: the element may be busy when it is rendered
                 let aria_busy = markuplint_dom::helpers::get_attr_node_from_el(el, "aria-busy");

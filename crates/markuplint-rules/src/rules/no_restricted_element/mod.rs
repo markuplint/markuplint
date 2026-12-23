@@ -7,7 +7,8 @@
 
 use markuplint_core::i18n::{Primitive as Kw, Translator};
 use markuplint_dom::arena::DomArena;
-use markuplint_selector::matcher;
+use markuplint_dom::node::DomNode;
+use markuplint_dom::tree::is_flattened_element;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::diagnostic;
@@ -36,29 +37,27 @@ impl Rule for NoRestrictedElement {
         let mut violations = Vec::new();
         let tr = config.translator();
 
-        let global_selectors = parse_selectors(&config.global().value, spec);
-        for (node_id, el) in arena.elements() {
-            // TS `report({ scope: el })`: the config of the element found, which a node rule may
-            // give its own severity and reason
-            let rule_config = config.get(node_id);
-            if rule_config.disabled {
-                continue;
-            }
-            for (selector_str, sel) in &global_selectors {
-                if matcher::matches(sel, arena, node_id, Some(node_id), Some(spec), None) {
-                    violations.push(Violation {
-                        spec_conformance: None,
-                        rule_id: self.id().to_string(),
-                        name: None,
-                        severity: rule_config.severity,
-                        message: disallowed(tr, selector_str),
-                        line: el.base.line,
-                        col: el.base.col,
-                        raw: el.base.raw.clone(),
-                        reason: rule_config.reason.clone(),
-                        fix: None,
-                    });
+        // TS `document.deepQuerySelectorAll(query)` of each query in turn
+        for (query, selector) in parse_selectors(&config.global().value, spec) {
+            for (node_id, el) in arena.queried_elements() {
+                // TS `report({ scope: el })`: the config of the element found, which a node rule may
+                // give its own severity and reason
+                let rule_config = config.get(node_id);
+                if rule_config.disabled || !crate::matching::is_selected_from(0, &selector, arena, node_id, spec) {
+                    continue;
                 }
+                violations.push(Violation {
+                    spec_conformance: None,
+                    rule_id: self.id().to_string(),
+                    name: None,
+                    severity: rule_config.severity,
+                    message: disallowed(tr, &query),
+                    line: el.base.line,
+                    col: el.base.col,
+                    raw: el.base.raw.clone(),
+                    reason: rule_config.reason.clone(),
+                    fix: None,
+                });
             }
         }
 
@@ -66,43 +65,29 @@ impl Rule for NoRestrictedElement {
         // mirroring TS `el.querySelectorAll` on nodeRule-matched elements.
         for (node_id, _el) in arena.elements() {
             let rule_config = config.get(node_id);
-            if rule_config.disabled {
+            if rule_config.disabled || !config.has_own_value(node_id) {
                 continue;
             }
 
-            // Same value as global means there is no override here.
-            if rule_config.value == config.global().value {
-                continue;
-            }
-
-            let override_selectors = parse_selectors(&rule_config.value, spec);
-            if override_selectors.is_empty() {
-                continue;
-            }
-
-            for descendant in arena.descendants(node_id) {
-                let Some(desc_el) = descendant.as_element() else {
-                    continue;
-                };
-                let desc_id = desc_el.base.id;
-                if desc_id == node_id {
-                    continue; // The override applies to descendants, not the matched element itself.
-                }
-                for (selector_str, sel) in &override_selectors {
-                    if matcher::matches(sel, arena, desc_id, Some(desc_id), Some(spec), None) {
-                        violations.push(Violation {
-                            spec_conformance: None,
-                            rule_id: self.id().to_string(),
-                            name: None,
-                            severity: rule_config.severity,
-                            message: disallowed(tr, selector_str),
-                            line: desc_el.base.line,
-                            col: desc_el.base.col,
-                            raw: desc_el.base.raw.clone(),
-                            reason: rule_config.reason.clone(),
-                            fix: None,
-                        });
+            for (query, selector) in parse_selectors(&rule_config.value, spec) {
+                for el in arena.descendants(node_id).filter_map(DomNode::as_element) {
+                    if is_flattened_element(el)
+                        || !crate::matching::is_selected_from(node_id, &selector, arena, el.base.id, spec)
+                    {
+                        continue;
                     }
+                    violations.push(Violation {
+                        spec_conformance: None,
+                        rule_id: self.id().to_string(),
+                        name: None,
+                        severity: rule_config.severity,
+                        message: disallowed(tr, &query),
+                        line: el.base.line,
+                        col: el.base.col,
+                        raw: el.base.raw.clone(),
+                        reason: rule_config.reason.clone(),
+                        fix: None,
+                    });
                 }
             }
         }
@@ -114,7 +99,7 @@ impl Rule for NoRestrictedElement {
 fn parse_selectors(
     value: &serde_json::Value,
     spec: &MLMLSpec,
-) -> Vec<(String, markuplint_selector::ast::SelectorList)> {
+) -> Vec<(String, std::sync::Arc<markuplint_selector::ast::SelectorList>)> {
     let strs: Vec<String> = match value {
         serde_json::Value::Array(arr) => arr.iter().filter_map(|v| v.as_str().map(String::from)).collect(),
         serde_json::Value::String(s) => vec![s.clone()],

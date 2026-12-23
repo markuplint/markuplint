@@ -59,7 +59,7 @@ impl Rule for NoMalformedCharacterReference {
                 line: e.start_line,
                 col: e.start_col,
                 raw: e.raw.clone(),
-                reason: None,
+                reason: config.reason.clone(),
                 fix: None,
             })
             .collect()

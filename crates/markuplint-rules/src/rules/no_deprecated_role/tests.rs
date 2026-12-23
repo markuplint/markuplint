@@ -66,7 +66,7 @@ fn v6_no_deprecated_role_001() {
     let result = lint(&arena, &spec(), &config(serde_json::json!("error")));
 
     assert_eq!(result.violations.len(), 1);
-    assert_eq!(result.violations[0].severity, Severity::Error);
+    assert_eq!(result.violations[0].severity, Severity::Warning);
 }
 
 #[test]

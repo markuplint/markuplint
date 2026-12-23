@@ -1,10 +1,10 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_types::spec::types::MLMLSpec;
 use serde_json::Value;
 
-use crate::violation::Violation;
+use crate::violation::{Reason, Violation};
 
 pub trait Rule: Send + Sync {
     fn id(&self) -> &str;
@@ -32,9 +32,7 @@ pub struct RuleConfig {
     /// The `options` field from config.
     pub options: Value,
     pub disabled: bool,
-    pub reason: Option<String>,
-    /// `reasonOnly`: the `reason` replaces the message of a violation instead of going with it.
-    pub reason_only: Option<bool>,
+    pub reason: Option<Reason>,
 }
 
 impl Default for RuleConfig {
@@ -45,7 +43,6 @@ impl Default for RuleConfig {
             options: Value::Null,
             disabled: false,
             reason: None,
-            reason_only: None,
         }
     }
 }
@@ -53,8 +50,8 @@ impl Default for RuleConfig {
 /// The config's `ruleCommonSettings`: settings shared by several rules that are not
 /// part of any one rule's own `options`.
 ///
-/// Only `ariaVersion` exists so far. The ARIA rules read it as the fallback for
-/// `options.version` (TS: `document.ruleCommonSettings?.ariaVersion`).
+/// `ariaVersion` is the one that a user sets. The rules that read a role or an ARIA property check against it
+/// (TS: `document.ruleCommonSettings?.ariaVersion`).
 #[derive(Debug, Clone, Default, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RuleCommonSettings {
@@ -85,6 +82,8 @@ pub struct RuleConfigSet {
     global: RuleConfig,
     /// From `nodeRules`/`childNodeRules`.
     overrides: HashMap<NodeId, RuleConfig>,
+    /// The nodes whose value an entry of `nodeRules`/`childNodeRules` writes ([`Self::has_own_value`]).
+    valued: HashSet<NodeId>,
     /// From top-level `ruleCommonSettings`; shared by every rule of one lint run.
     common_settings: RuleCommonSettings,
 }
@@ -94,12 +93,28 @@ impl RuleConfigSet {
         Self {
             global,
             overrides,
+            valued: HashSet::new(),
             common_settings: RuleCommonSettings::default(),
         }
     }
 
     pub fn global_only(global: RuleConfig) -> Self {
         Self::new(global, HashMap::new())
+    }
+
+    /// The nodes whose value an entry of `nodeRules`/`childNodeRules` writes, for [`Self::has_own_value`].
+    #[must_use]
+    pub(crate) fn with_valued(mut self, valued: HashSet<NodeId>) -> Self {
+        self.valued = valued;
+        self
+    }
+
+    /// Whether the value of a node is another one than that of the document (TS `node.rule.value !== document.rule.value`):
+    /// one that an entry writes is, though the two say the same, and an entry that sets something else has that of the
+    /// document.
+    #[must_use]
+    pub fn has_own_value(&self, node_id: NodeId) -> bool {
+        self.valued.contains(&node_id) || self.get(node_id).value != self.global.value
     }
 
     /// Attaches the config's `ruleCommonSettings`. Kept apart from [`Self::new`] so the
@@ -146,13 +161,5 @@ impl RuleConfigSet {
 
     pub fn has_overrides(&self) -> bool {
         !self.overrides.is_empty()
-    }
-
-    /// Whether the config that gave a violation its `reason` says `reasonOnly`. A rule copies the
-    /// `reason` of the config of the node it reports on, so the text tells the config apart.
-    pub fn is_reason_only(&self, reason: &str) -> bool {
-        std::iter::once(&self.global)
-            .chain(self.overrides.values())
-            .any(|config| config.reason.as_deref() == Some(reason) && config.reason_only == Some(true))
     }
 }

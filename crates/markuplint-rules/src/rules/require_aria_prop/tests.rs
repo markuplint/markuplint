@@ -48,6 +48,16 @@ fn run_rule(html: &str, value: serde_json::Value) -> Vec<Violation> {
     lint(&html_arena(html), &spec(), &config).violations
 }
 
+/// [`run_rule`] in an edition of WAI-ARIA.
+fn run_rule_in(html: &str, aria_version: &str) -> Vec<Violation> {
+    lint(
+        &html_arena(html),
+        &spec(),
+        &crate::test_util::aria_version_config("require-aria-prop", aria_version),
+    )
+    .violations
+}
+
 /// `(severity, line, col, message, raw)`, the fields the TS specs assert.
 type Expected<'a> = (Severity, u32, u32, &'a str, &'a str);
 
@@ -61,10 +71,6 @@ fn assert_violations(actual: &[Violation], expected: &[Expected<'_>]) {
         assert_eq!(violation.message, *message);
         assert_eq!(violation.raw, *raw);
     }
-}
-
-fn version(version: &str) -> serde_json::Value {
-    serde_json::json!({ "options": { "version": version } })
 }
 
 /// TS: `[require-aria-prop-001]`
@@ -161,14 +167,14 @@ fn require_aria_prop_009() {
 #[test]
 fn require_aria_prop_010() {
     const _ID: &str = "require-aria-prop-010";
-    assert_violations(&run_rule(r#"<div role="separator"></div>"#, version("1.2")), &[]);
+    assert_violations(&run_rule_in(r#"<div role="separator"></div>"#, "1.2"), &[]);
 }
 
 /// TS: `[require-aria-prop-011]`
 #[test]
 fn require_aria_prop_011() {
     const _ID: &str = "require-aria-prop-011";
-    let violations = run_rule(r#"<div role="separator" tabindex="0"></div>"#, version("1.2"));
+    let violations = run_rule_in(r#"<div role="separator" tabindex="0"></div>"#, "1.2");
     assert!(!violations.is_empty(), "violations: {violations:?}");
     assert!(violations.iter().any(|v| v.message.contains("aria-valuenow")));
 }
@@ -220,7 +226,7 @@ fn v6_require_aria_prop_001() {
     );
     // The required properties come from the configured ARIA version.
     assert_violations(
-        &run_rule(r#"<div role="slider"></div>"#, version("1.1")),
+        &run_rule_in(r#"<div role="slider"></div>"#, "1.1"),
         &[(
             Severity::Error,
             1,

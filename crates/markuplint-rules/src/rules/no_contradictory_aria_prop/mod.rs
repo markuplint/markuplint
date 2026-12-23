@@ -23,15 +23,14 @@
 
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
+use markuplint_dom::helpers::{attr_value, get_attr_node_from_el};
 use markuplint_types::spec::aria;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria::equivalent_value::{is_same_as_native, native_attr_type};
 use crate::aria::may_be_focusable::is_content_editable;
 use crate::aria::value::{is_aria_true, is_valid_aria_value_type};
-use crate::aria_check::{
-    ElementContext, ElementGate, aria_prop_attrs, attr_name, decoded_value, find_attr, name_key, walk_elements,
-};
+use crate::aria_check::{ElementContext, ElementGate, aria_prop_attrs, attr_name, name_key, spec_of, walk_elements};
 use crate::attr_check::{attr_spec_is_boolean, with_element_attr_context};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::Violation;
@@ -89,7 +88,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
         return;
     }
     // TS: `getAttrSpecs()` is null for an element the spec does not know.
-    let known = markuplint_types::spec::lookup::get_spec(ctx.spec, ctx.el_name).is_some();
+    let known = spec_of(ctx.spec, ctx.el).is_some();
     let props = &aria::get_aria_spec(ctx.spec, ctx.version).props;
     let tr = ctx.tr;
     let message = |name: &str, key: &str, with: String| {
@@ -115,7 +114,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
             let Some(prop) = props.iter().find(|prop| prop.name == key) else {
                 continue;
             };
-            let value = decoded_value(attr);
+            let value = attr_value(attr);
 
             // An editable element is not read-only, whatever element it is:
             //
@@ -123,11 +122,11 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
             //
             // @see https://www.w3.org/TR/html-aria/#docconformance-attr
             if prop.name == "aria-readonly"
-                && is_aria_true(Some(&value))
+                && is_aria_true(Some(value))
                 && is_content_editable(ctx.spec, ctx.arena, ctx.node_id)
             {
                 // The element's own `contenteditable`, or that of the editing host it is in
-                let own = find_attr(ctx.el, "contenteditable").is_some();
+                let own = get_attr_node_from_el(ctx.el, "contenteditable").is_some();
                 let with = if own {
                     tr.t(
                         "the current \"{0*}\" {1}",
@@ -147,7 +146,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
             };
             // The zero-length string is the absent attribute, and a value that is not valid is the default
             // (`no-invalid-aria-prop-value` reports it): neither opposes a native attribute
-            if value.is_empty() || !is_valid_aria_value_type(&prop.value, &value, &prop.enum_values) {
+            if value.is_empty() || !is_valid_aria_value_type(&prop.value, value, &prop.enum_values) {
                 continue;
             }
 
@@ -162,11 +161,11 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
                     continue;
                 };
 
-                let with = if let Some(native) = find_attr(ctx.el, native_name) {
+                let with = if let Some(native) = get_attr_node_from_el(ctx.el, native_name) {
                     if !FORBIDDEN_BESIDE_NATIVE_ATTRS.contains(&native_name)
                         && is_same_as_native(
-                            &value,
-                            Some(&decoded_value(native)),
+                            value,
+                            Some(attr_value(native)),
                             native_type.0.as_ref(),
                             native_name,
                             equivalent.value.as_deref(),
@@ -180,7 +179,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
                         continue;
                     }
                     tr.t("the current \"{0*}\" {1}", &[Kw::S(native_name), Kw::S("attribute")])
-                } else if is_aria_true(Some(&value))
+                } else if is_aria_true(Some(value))
                     && IMPLICIT_STATE_ATTRS.contains(&native_name)
                     && equivalent.is_not_strict_equivalent != Some(true)
                     && attr_spec_is_boolean(native_name, attr_ctx)

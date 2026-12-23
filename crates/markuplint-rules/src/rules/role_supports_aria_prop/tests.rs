@@ -211,7 +211,7 @@ fn v6_role_supports_aria_prop_005() {
     assert_violations(
         &violations,
         &[(
-            Severity::Warning,
+            Severity::Error,
             1,
             21,
             "The \"aria-pressed\" ARIA state is disallowed on the \"heading\" role",

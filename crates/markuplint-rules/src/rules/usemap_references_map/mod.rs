@@ -14,7 +14,7 @@ use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::helpers::get_attr_node_from_el;
 use markuplint_dom::node::DomNode;
-use markuplint_selector::{matcher, parser};
+use markuplint_selector::parser;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::helpers::{is_attr_unknown, is_pretender_attrs_unknown};
@@ -61,9 +61,7 @@ impl Rule for UsemapReferencesMap {
             if arena.is_fragment() && trees.root_of(node_id) == TreeRoot::Document {
                 continue;
             }
-            // The character references are resolved on both sides, as the DOM has the strings
-            let value =
-                dom_value(usemap_attr).unwrap_or_else(|| markuplint_dom::helpers::attr_value(usemap_attr).to_owned());
+            let value = markuplint_dom::helpers::attr_value(usemap_attr);
             let Some(target_name) = value.strip_prefix('#').filter(|name| !name.is_empty()) else {
                 continue;
             };
@@ -73,14 +71,14 @@ impl Rule for UsemapReferencesMap {
                 let Some(map) = arena.get(map_id).and_then(DomNode::as_element) else {
                     return false;
                 };
-                if !matcher::matches(&map_selector, arena, map_id, None, Some(spec), None) {
+                if !crate::matching::matches(&map_selector, arena, map_id, spec) {
                     return false;
                 }
                 let Some(name) = get_attr_node_from_el(map, "name") else {
                     return false;
                 };
                 // A name that is not known until it is rendered may be the one that the reference means
-                name.is_dynamic_value == Some(true) || dom_value(name).as_deref() == Some(target_name)
+                name.is_dynamic_value == Some(true) || dom_value(name) == Some(target_name)
             });
             if resolved {
                 continue;

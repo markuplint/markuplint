@@ -48,7 +48,7 @@ impl Rule for RequireDoctype {
             line: 1,
             col: 1,
             raw: String::new(),
-            reason: None,
+            reason: config.reason.clone(),
             fix: None,
         }]
     }

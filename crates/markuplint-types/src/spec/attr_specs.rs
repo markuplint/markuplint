@@ -21,7 +21,7 @@ use super::types::{Attribute, MLMLSpec};
 pub struct AttrSpecsCache(RwLock<HashMap<String, Option<Arc<Vec<Attribute>>>>>);
 
 /// TS `getAttrSpecs(localName, namespace, schema)`: the attributes of the element spec that
-/// `spec_name` names (as [`get_spec`] finds it: `svg:svg`, or `svg` for it), sorted by name
+/// `spec_name` names (as [`get_spec`] finds it: `svg:svg`), sorted by name
 /// without regard to case. `None` when the spec has no such element.
 ///
 /// # Panics

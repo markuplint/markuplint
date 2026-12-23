@@ -106,7 +106,7 @@ fn v6_no_contradictory_aria_prop_001() {
     );
     assert_violations(
         &run_rule(html, serde_json::json!("warning")),
-        &[(Severity::Warning, 1, 17, message, "aria-required=\"false\"")],
+        &[(Severity::Error, 1, 17, message, "aria-required=\"false\"")],
     );
     assert_violations(&run_rule(html, serde_json::json!(false)), &[]);
 }

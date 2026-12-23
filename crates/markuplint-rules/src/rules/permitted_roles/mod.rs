@@ -26,12 +26,13 @@ use markuplint_dom::arena::DomArena;
 use markuplint_types::spec::aria::{ARIAVersion, get_aria_spec};
 use markuplint_types::spec::types::MLMLSpec;
 
-use crate::aria::conditions::{MatchState, condition_state, unknown_role_conditions};
+use crate::aria::conditions::{condition_state_of, unknown_role_conditions};
 use crate::aria_check::{
     ElementContext, ElementGate, PermittedRoles as ElementPermittedRoles, role_attr, role_tokens, walk_elements,
 };
 use crate::aria_check::{ResolvedElementARIA, get_element_aria_matching};
 use crate::helpers::is_role_unknown;
+use crate::matching::{AskedOf, MatchState};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::Violation;
 
@@ -88,7 +89,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
     }
     let permitted = permitted_role_names(ctx);
     let tokens = role_tokens(attr);
-    let el_name = &ctx.local_name();
+    let el_name = ctx.local_name();
 
     if permitted.is_empty() {
         if let Some(first) = tokens.first() {
@@ -135,17 +136,11 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
 /// element is known to lack.
 fn permitted_role_names(ctx: &ElementContext<'_>) -> Vec<String> {
     let mut names = permitted_role_names_of(ctx, ctx.aria());
-    for alone in unknown_role_conditions(ctx.spec, ctx.arena, ctx.node_id) {
-        let aria = get_element_aria_matching(
-            ctx.spec,
-            ctx.arena,
-            ctx.node_id,
-            ctx.el_name,
-            ctx.version,
-            &mut |selector| {
-                selector == alone || condition_state(ctx.spec, ctx.arena, ctx.node_id, selector) == MatchState::Matched
-            },
-        );
+    let owner = (ctx.node_id, AskedOf::AttrOwner);
+    for alone in unknown_role_conditions(ctx.spec, ctx.arena, owner).iter() {
+        let aria = get_element_aria_matching(ctx.spec, ctx.arena, ctx.node_id, ctx.version, &mut |selector| {
+            selector == alone || condition_state_of(ctx.spec, ctx.arena, owner, selector) == MatchState::Matched
+        });
         for name in permitted_role_names_of(ctx, aria.as_ref()) {
             if !names.contains(&name) {
                 names.push(name);

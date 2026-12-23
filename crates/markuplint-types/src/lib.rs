@@ -6,8 +6,10 @@
 //! is a hand-written matcher, and its tests compare it with the regular expression it replaced
 //! over every short string of the characters that tell them apart (the `test-support` feature
 //! gives the crates that do the same the helper). A regular expression is compiled only for a
-//! pattern that a user writes, with JavaScript semantics ([`check::js_regex`]). The value of a
-//! `pattern` attribute needs a JavaScript engine, which the host registers
+//! pattern that a user writes, and for the ones of the library that `require-datetime` of
+//! `markuplint-rules` ports, with JavaScript semantics ([`check::js_regex`]). Whether the value of a
+//! `pattern` attribute is a regular expression is for the JavaScript engine of the host to say; when
+//! the host registers no function that asks it, a reader of the grammar in Rust answers
 //! ([`check::pattern_syntax`]).
 
 pub mod check;

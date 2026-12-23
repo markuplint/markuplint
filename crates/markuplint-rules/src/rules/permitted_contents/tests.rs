@@ -64,6 +64,8 @@ fn make_parent_children(parent_tag: &str, children: &[(&str, &[(&str, &str)])]) 
         rendered_raw_text: None,
         slot_target: None,
         is_pass_through_component: false,
+        is_native_tag: None,
+        written_name: None,
         pair_node_id: None,
         tag_open_char: "<".to_string(),
         tag_close_char: ">".to_string(),
@@ -102,6 +104,8 @@ fn make_parent_children(parent_tag: &str, children: &[(&str, &[(&str, &str)])]) 
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),
@@ -423,6 +427,8 @@ fn void_element_whitespace_only_valid() {
         rendered_raw_text: None,
         slot_target: None,
         is_pass_through_component: false,
+        is_native_tag: None,
+        written_name: None,
         pair_node_id: None,
         tag_open_char: "<".to_string(),
         tag_close_char: ">".to_string(),
@@ -1042,6 +1048,7 @@ mod engine_steps {
             mode: Mode::Pretended,
             caches: &caches,
             transparent_mode: std::cell::RefCell::default(),
+            unreadable: std::cell::Cell::default(),
         };
         let div = arena
             .elements()

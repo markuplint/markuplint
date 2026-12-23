@@ -6,6 +6,7 @@ use markuplint_core::mlast::NamespaceURI;
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers;
 use markuplint_dom::node::{DomNode, ElementData};
+use markuplint_dom::tree::element_local_name;
 use markuplint_types::spec::aria::{self, ARIAVersion};
 use markuplint_types::spec::types::{ARIARoleInSchema, MLMLSpec};
 
@@ -313,16 +314,6 @@ pub(crate) fn closest_non_presentational_descendants(
 // Explicit role
 // ============================================================
 
-/// TS `el.localName`: lower-cased for an element of the HTML namespace, as written (as the
-/// parser restored its case) for SVG and `MathML`.
-fn local_name(el: &ElementData) -> String {
-    if el.namespace == NamespaceURI::XHTML {
-        el.base.node_name.to_ascii_lowercase()
-    } else {
-        el.base.node_name.clone()
-    }
-}
-
 /// TS `getARIA()` for the element, with its conditions matched through the ARIA resolver as
 /// `el.matches` does (`:aria(has name)` on `<section>`). Computing a name asks for the role of the
 /// same element again; that nested evaluation matches without the resolver, so it terminates.
@@ -330,29 +321,22 @@ fn element_aria(
     spec: &MLMLSpec,
     arena: &DomArena,
     node_id: NodeId,
-    el: &ElementData,
     version: ARIAVersion,
 ) -> Option<crate::aria_check::ResolvedElementARIA> {
     let spec_resolver = crate::aria_resolver_impl::SpecAriaResolver { spec };
     let guard = ConditionGuard::enter(node_id);
     let resolver: Option<&dyn markuplint_selector::aria_resolver::AriaResolver> =
         if guard.nested { None } else { Some(&spec_resolver) };
-    crate::aria_check::get_element_aria_with(spec, arena, node_id, &local_name(el), version, resolver)
+    crate::aria_check::get_element_aria_with(spec, arena, node_id, version, resolver)
 }
 
 /// TS `getPermittedRoles()`: the roles the element may take explicitly. `true` is every
 /// non-abstract core and DPUB role, an AAM object the non-abstract roles of the mappings it
 /// names, and the implicit role is added (with its synonym) unless the spec says `false`.
-fn permitted_role_names(
-    spec: &MLMLSpec,
-    arena: &DomArena,
-    node_id: NodeId,
-    el: &ElementData,
-    version: ARIAVersion,
-) -> Vec<String> {
+fn permitted_role_names(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId, version: ARIAVersion) -> Vec<String> {
     use crate::aria_check::PermittedRoles;
 
-    let Some(element_aria) = element_aria(spec, arena, node_id, el, version) else {
+    let Some(element_aria) = element_aria(spec, arena, node_id, version) else {
         return Vec::new();
     };
     let specs = aria::get_aria_spec(spec, version);
@@ -408,8 +392,8 @@ fn is_never_rendered(arena: &DomArena, node_id: NodeId, el: &ElementData) -> boo
     if el.namespace != NamespaceURI::XHTML {
         return false;
     }
-    let name = local_name(el);
-    if NEVER_RENDERED_HTML_ELEMENTS.contains(&name.as_str()) {
+    let name = element_local_name(el);
+    if NEVER_RENDERED_HTML_ELEMENTS.contains(&name) {
         return true;
     }
     name == "input"
@@ -437,13 +421,10 @@ pub(crate) fn get_explicit_role(
         };
     };
     // A role is a keyword, ASCII case-insensitive, in a value that ASCII white space separates
-    let role_value = crate::aria_check::decoded_value(role_attr).to_ascii_lowercase();
-    let permitted = permitted_role_names(spec, arena, node_id, el, version);
+    let role_value = markuplint_dom::helpers::attr_value(role_attr).to_ascii_lowercase();
+    let permitted = permitted_role_names(spec, arena, node_id, version);
     let is_svg = el.namespace == NamespaceURI::SVG;
-    let role_names: Vec<&str> = role_value
-        .split(crate::aria_check::is_ascii_whitespace)
-        .filter(|token| !token.is_empty())
-        .collect();
+    let role_names: Vec<&str> = role_value.split_ascii_whitespace().collect();
     // A `role` attribute with no token (`role=""`) is still a `role` that names no role that exists
     let mut error = if role_names.is_empty() {
         RoleComputationError::RoleNoExists
@@ -530,7 +511,7 @@ pub(crate) fn get_implicit_role(
     el: &ElementData,
     version: ARIAVersion,
 ) -> ComputedRole {
-    let Some(role_name) = element_aria(spec, arena, node_id, el, version).and_then(|aria| aria.implicit_role) else {
+    let Some(role_name) = element_aria(spec, arena, node_id, version).and_then(|aria| aria.implicit_role) else {
         return ComputedRole {
             role: None,
             error_type: None,
@@ -768,11 +749,7 @@ fn is_valid_landmark_role(
             labelledby.map_or_else(Vec::new, |attr| helpers::attr_value(attr).split_whitespace().collect());
         let root = root_of(arena, spec, node_id);
         if !matches!(root, TreeRoot::NoTree(_)) {
-            if ids.iter().any(|id| {
-                element_by_id_of(arena, spec, root, id).is_some()
-                    || crate::decode::decode_entities(id)
-                        .is_some_and(|decoded| element_by_id_of(arena, spec, root, &decoded).is_some())
-            }) {
+            if ids.iter().any(|id| element_by_id_of(arena, spec, root, id).is_some()) {
                 return true;
             }
             if !ids.is_empty() && has_element_of_unknown_id(arena, spec, node_id) {
@@ -788,14 +765,12 @@ fn has_svg_accessible_name_source(arena: &DomArena, node_id: NodeId) -> bool {
     let has_text = |value: Option<&str>| crate::aria::value::has_text(value);
     has_text(helpers::get_attr_value(arena, node_id, "aria-label"))
         || has_text(helpers::get_attr_value(arena, node_id, "aria-labelledby"))
-        || arena.children_of(node_id).unwrap_or_default().iter().any(|&child| {
+        || arena.child_nodes(node_id).into_iter().any(|child| {
             arena
                 .get(child)
                 .and_then(|n| n.as_element())
-                .is_some_and(|el| matches!(el.base.node_name.as_str(), "title" | "desc"))
-                && has_text(Some(&crate::aria::accname::helpers::text_content_as_written(
-                    arena, child,
-                )))
+                .is_some_and(|el| matches!(element_local_name(el), "title" | "desc"))
+                && has_text(Some(&crate::decode::text_content(arena, child)))
         })
 }
 

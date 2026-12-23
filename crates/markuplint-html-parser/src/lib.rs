@@ -74,12 +74,15 @@ fn opens_document(tag: &str) -> bool {
 /// Standard parses it.
 #[must_use]
 pub fn should_parse_as_document(html: &str) -> bool {
+    !is_document_fragment(html) || opens_with_head_or_body(html)
+}
+
+fn opens_with_head_or_body(html: &str) -> bool {
     let opening = html.trim_start_matches(is_js_whitespace);
-    !is_document_fragment(html)
-        || ["<head", "<body"].iter().any(|name| {
-            strip_prefix_ignoring_case(opening, name)
-                .is_some_and(|rest| rest.starts_with(|c| c == '>' || is_js_whitespace(c)))
-        })
+    ["<head", "<body"].iter().any(|name| {
+        strip_prefix_ignoring_case(opening, name)
+            .is_some_and(|rest| rest.starts_with(|c| c == '>' || is_js_whitespace(c)))
+    })
 }
 
 #[must_use]
@@ -114,9 +117,23 @@ pub fn parse_fragment_with_context_ns(html: &str, context: &str, ns: tree::node:
     builder.arena
 }
 
+/// Parses what [`should_parse_as_document`] takes for a document. A source that opens with `<head>` or `<body>` is a part
+/// of one (TS parses it as a fragment), and the part does not tell that the document has no DOCTYPE: it is not in quirks
+/// mode.
 #[must_use]
 pub fn parse_document(html: &str) -> Arena {
+    parse_document_in(html, !opens_with_head_or_body(html))
+}
+
+/// Parses a source that is a whole document, whatever it opens with (TS `parse` of parse5).
+#[must_use]
+pub fn parse_whole_document(html: &str) -> Arena {
+    parse_document_in(html, true)
+}
+
+fn parse_document_in(html: &str, is_quirks_without_doctype: bool) -> Arena {
     let mut builder = TreeBuilder::new(html, false);
+    builder.is_quirks_without_doctype = is_quirks_without_doctype;
     builder.run();
     builder.arena
 }

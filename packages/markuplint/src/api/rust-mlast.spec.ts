@@ -1,10 +1,11 @@
-import type { MLASTElement, MLASTHTMLAttr } from '@markuplint/ml-ast';
+import type { MLASTDocument, MLASTElement, MLASTHTMLAttr } from '@markuplint/ml-ast';
 import type { ExtendedSpec } from '@markuplint/ml-spec';
 
 import { parser } from '@markuplint/html-parser';
 import htmlSpec from '@markuplint/html-spec';
 import { parser as jsxParser } from '@markuplint/jsx-parser';
 import { Document, convertRuleset } from '@markuplint/ml-core';
+import { parser as vueParser } from '@markuplint/vue-parser';
 import { describe, expect, test } from 'vitest';
 
 import { mlastForRust, renderAttrs } from './rust-mlast.js';
@@ -34,6 +35,23 @@ const attrsOf = (json: string) => {
 	const el = nodeList.find(node => node.type === 'starttag')!;
 	return Object.fromEntries((el.attributes as MLASTHTMLAttr[]).map(attr => [attr.name.raw, attr]));
 };
+
+/** The document as the engine builds it to read what an attribute renders as. */
+const jsxDocument = (ast: MLASTDocument) =>
+	new Document(
+		ast,
+		convertRuleset(),
+		[htmlSpec],
+		{},
+		{
+			booleanish: jsxParser.booleanish,
+			attrExpressionLanguage: jsxParser.attrExpressionLanguage,
+			literalValues: jsxParser.literalValues,
+			attrNameRoute: jsxParser.attrNameRoute,
+			attrValueDecoding: jsxParser.attrValueDecoding,
+			duplicateAttrPrecedence: jsxParser.duplicateAttrPrecedence,
+		},
+	);
 
 describe('mlastForRust', () => {
 	test('[rust-mlast-surrogate-001] has no lone surrogate, and the offsets of the source', () => {
@@ -162,18 +180,9 @@ describe('mlastForRust', () => {
 		const ast = jsxParser.parse(
 			'<button disabled={false} aria-busy={true} title={x} aria-hidden="" aria-pressed hidden />',
 		);
-		const document = new Document(
-			ast,
-			convertRuleset(),
-			[htmlSpec],
-			{},
-			{
-				booleanish: jsxParser.booleanish,
-				attrExpressionLanguage: jsxParser.attrExpressionLanguage,
-				literalValues: jsxParser.literalValues,
-			},
+		const attrs = attrsOf(
+			mlastForRust(ast, { spec: {}, parser: jsxParser, renderings: renderAttrs(jsxDocument(ast)) }),
 		);
-		const attrs = attrsOf(mlastForRust(ast, { spec: {}, parser: jsxParser, renderings: renderAttrs(document) }));
 		const pick = (attr: MLASTHTMLAttr & { isExpressionValue?: true; isAbsent?: true }) => ({
 			potentialValue: attr.potentialValue,
 			isDynamicValue: attr.isDynamicValue,
@@ -232,33 +241,82 @@ describe('mlastForRust', () => {
 		expect(attrs['aria-busy']).not.toHaveProperty('isAbsent', true);
 	});
 
-	test('[rust-mlast-render-003] marks an attribute that another of its name decides over', () => {
-		const notDeciding = (code: string) => {
-			const ast = jsxParser.parse(code);
-			const document = new Document(
-				ast,
-				convertRuleset(),
-				[htmlSpec],
-				{},
-				{
-					booleanish: jsxParser.booleanish,
-					attrExpressionLanguage: jsxParser.attrExpressionLanguage,
-					literalValues: jsxParser.literalValues,
-					attrNameRoute: jsxParser.attrNameRoute,
-					duplicateAttrPrecedence: jsxParser.duplicateAttrPrecedence,
-				},
-			);
-			const json = mlastForRust(ast, { spec: {}, parser: jsxParser, renderings: renderAttrs(document) });
-			const { nodeList } = JSON.parse(json) as { nodeList: MLASTElement[] };
-			const el = nodeList.find(node => node.type === 'starttag')!;
-			return (el.attributes as (MLASTHTMLAttr & { notDeciding?: true })[]).map(attr => attr.notDeciding);
-		};
+	test('[rust-mlast-render-004] sends a value written in the markup as it is written', () => {
+		const ast = jsxParser.parse('<a title="a&amp;b" lang={"a&amp;b"} hidden />');
+		const attrs = attrsOf(
+			mlastForRust(ast, { spec: {}, parser: jsxParser, renderings: renderAttrs(jsxDocument(ast)) }),
+		);
 
-		// The one that code sets last is the role in JSX
-		expect(notDeciding('<div role="buton" role={x} />')).toStrictEqual([true, undefined]);
-		expect(notDeciding('<div role={x} role="listitem" />')).toStrictEqual([true, undefined]);
-		// The one that code sets last is not output, so the element has no role
-		expect(notDeciding('<div role="button" role={undefined} />')).toStrictEqual([true, undefined]);
-		expect(notDeciding('<div role="button" />')).toStrictEqual([undefined]);
+		// `attrValueDecoding` of the parser says how its character references are decoded
+		expect(attrs.title).toMatchObject({ value: { raw: 'a&amp;b' } });
+		expect(attrs.title).not.toHaveProperty('potentialValue');
+		expect(attrs.title).not.toHaveProperty('valueDecoded');
+		// The string of a literal has none, and neither has what a shorthand renders
+		expect(attrs.lang).toMatchObject({ potentialValue: 'a&amp;b', valueDecoded: true });
+		expect(attrs.hidden).toMatchObject({ valueDecoded: true });
+	});
+
+	test('[rust-mlast-render-005] leaves which attribute of a name decides to the settings', () => {
+		const ast = jsxParser.parse('<div role="button" role={undefined} />');
+		const json = mlastForRust(ast, {
+			spec: {},
+			parser: jsxParser,
+			renderings: renderAttrs(jsxDocument(ast)),
+		});
+
+		expect(JSON.parse(json)).toMatchObject({ attrNameRoute: 'dom-api', duplicateAttrPrecedence: 'last' });
+	});
+});
+
+describe('the rules of a parser that are functions', () => {
+	type Flags = { isComponentName?: boolean; isNativeTag?: boolean; isPassThroughComponent?: boolean };
+	const elements = (code: string) => {
+		const { nodeList } = JSON.parse(mlastForRust(vueParser.parse(code), { spec: {}, parser: vueParser })) as {
+			nodeList: (MLASTElement & Flags)[];
+		};
+		return nodeList.filter(node => node.type === 'starttag');
+	};
+
+	test('[rust-mlast-functions-001] sends whether a tag is native, asked of the name as the document folds it', () => {
+		expect(
+			elements('<template><marquee /><p /><Foo /><svg><clipPath /></svg></template>').map(el => [
+				el.nodeName,
+				el.isNativeTag,
+			]),
+		).toStrictEqual([
+			['marquee', false],
+			['p', true],
+			// It is no element of HTML, so it is not asked
+			['Foo', undefined],
+			['svg', true],
+			['clipPath', true],
+		]);
+	});
+
+	test('[rust-mlast-functions-002] sends a component that renders what it is given', () => {
+		expect(
+			elements('<template><Transition /><keep-alive /><x-foo /><p /></template>').map(el => [
+				el.nodeName,
+				el.isPassThroughComponent,
+			]),
+		).toStrictEqual([
+			['Transition', true],
+			['keep-alive', true],
+			['x-foo', undefined],
+			['p', undefined],
+		]);
+	});
+
+	test('[rust-mlast-functions-003] sends whether a value is the name of a component when the common form does not tell', () => {
+		const values = ['fooBar', 'transition', 'RouterLink', 'p', 'clipPath'];
+		const [el] = elements(`<template><Foo ${values.map((value, i) => `a${i}="${value}"`).join(' ')} /></template>`);
+
+		expect((el!.attributes as (MLASTHTMLAttr & Flags)[]).map(attr => attr.isComponentName)).toStrictEqual([
+			true,
+			true,
+			undefined,
+			undefined,
+			undefined,
+		]);
 	});
 });

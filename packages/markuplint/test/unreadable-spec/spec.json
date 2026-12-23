@@ -1,0 +1,31 @@
+{
+	"def": {
+		"#contentModels": {
+			"#phrasing": ["b:not-a-pseudo-class"]
+		}
+	},
+	"specs": [
+		{
+			"name": "ul",
+			"contentModel": {
+				"contents": [{ "zeroOrMore": "li[" }]
+			}
+		},
+		{
+			"name": "nav",
+			"aria": {
+				"implicitRole": "navigation",
+				"permittedRoles": true,
+				"conditions": {
+					"nav:not-a-pseudo-class": { "implicitRole": "region" }
+				}
+			}
+		},
+		{
+			"name": "p",
+			"attributes": {
+				"title": { "type": { "pattern": "/[/" } }
+			}
+		}
+	]
+}

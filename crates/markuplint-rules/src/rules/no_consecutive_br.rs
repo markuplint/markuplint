@@ -1,7 +1,8 @@
 //! `no-consecutive-br` rule: reports consecutive `<br>` elements.
 
 use markuplint_core::i18n::Primitive as Kw;
-use markuplint_dom::arena::DomArena;
+use markuplint_core::mlast::NamespaceURI;
+use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::node::DomNode;
 use markuplint_types::spec::types::MLMLSpec;
 
@@ -24,36 +25,31 @@ impl Rule for NoConsecutiveBr {
         let mut violations = Vec::new();
         let tr = config.translator();
 
-        for (node_id, el) in arena.elements() {
-            let rule_config = config.get(node_id);
-            if rule_config.disabled {
-                continue;
-            }
-            if !el.base.node_name.eq_ignore_ascii_case("br") {
+        for (node_id, el) in arena.queried_elements() {
+            if el.base.node_name != "br" {
                 continue;
             }
 
             // Any white space between the two `<br>`, of the decoded characters of the text (`&#32;`), a no-break
             // space (`&nbsp;`) and an ideographic space included, does not break consecutiveness: what the rule
             // looks for is a blank line made of `br`, which such a space does not fill (TS `nodeValue.trim()`).
-            let mut next_id = el.base.next_sibling;
-            while let Some(sid) = next_id {
-                match arena.get(sid) {
-                    Some(DomNode::Text(t))
-                        if crate::decode::text_data(arena, sid)
-                            .trim_matches(crate::aria_check::is_js_whitespace)
-                            .is_empty() =>
-                    {
-                        next_id = t.base.next_sibling;
-                    }
-                    _ => break,
-                }
-            }
-
-            if let Some(sid) = next_id
-                && let Some(DomNode::Element(next_el)) = arena.get(sid)
-                && next_el.base.node_name.eq_ignore_ascii_case("br")
+            let is_blank = |&id: &NodeId| {
+                matches!(arena.get(id), Some(DomNode::Text(_)))
+                    && crate::decode::text_data(arena, id)
+                        .trim_matches(crate::aria_check::is_js_whitespace)
+                        .is_empty()
+            };
+            let next = std::iter::successors(arena.next_node_of_parent(node_id), |&id| arena.next_node_of_parent(id))
+                .find(|id| !is_blank(id));
+            if let Some(DomNode::Element(next_el)) = next.and_then(|id| arena.get(id))
+                && next_el.base.node_name == "br"
+                && next_el.namespace == NamespaceURI::XHTML
             {
+                // TS reports with the second one as the scope, so its settings apply
+                let rule_config = config.get(next_el.base.id);
+                if rule_config.disabled {
+                    continue;
+                }
                 violations.push(Violation {
                     spec_conformance: None,
                     rule_id: self.id().to_string(),
@@ -194,6 +190,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),
@@ -240,6 +238,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),
@@ -406,6 +406,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),
@@ -439,6 +441,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),

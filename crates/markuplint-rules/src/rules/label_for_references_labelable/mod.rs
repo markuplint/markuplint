@@ -14,13 +14,13 @@
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::helpers::get_attr_node_from_el;
-use markuplint_selector::{matcher, parser};
+use markuplint_selector::parser;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::helpers::{is_attr_unknown, is_pretender_attrs_unknown};
 use crate::reference_target::resolve_forwarded_reference;
 use crate::rule::{Rule, RuleConfigSet};
-use crate::tree_scope::{Trees, is_expression};
+use crate::tree_scope::Trees;
 use crate::violation::Violation;
 
 #[cfg(test)]
@@ -70,11 +70,8 @@ impl Rule for LabelForReferencesLabelable {
             }
 
             // An unresolved ID is left to `no-refer-to-non-existent-id`.
-            let Some(target) = trees.element_by_id_in_tree(
-                node_id,
-                markuplint_dom::helpers::attr_value(for_attr),
-                is_expression(for_attr),
-            ) else {
+            let Some(target) = trees.element_by_id_in_tree(node_id, markuplint_dom::helpers::attr_value(for_attr))
+            else {
                 continue;
             };
             // A shadow root with a reference target forwards the reference to an element in it: that element is the
@@ -84,7 +81,7 @@ impl Rule for LabelForReferencesLabelable {
             };
             // An element that may be labelable (an `input` whose `type` is known only when it is rendered) is taken as
             // labelable, as TS asks `mayMatch` (dev 37db28322)
-            if matcher::may_match(&labelable, arena, target, None, Some(spec), None) {
+            if crate::matching::may_match(&labelable, arena, target, spec) {
                 continue;
             }
 

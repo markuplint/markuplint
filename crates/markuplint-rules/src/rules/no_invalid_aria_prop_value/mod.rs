@@ -7,7 +7,7 @@
 //! property is matched by the attribute name as written, case-sensitively (`ARIA-LIVE="x"` is not looked
 //! at, as in TS), and an attribute with a dynamic value is skipped.
 //!
-//! The value is the one the DOM has ([`decoded_value`]): the JSX shorthand `<div aria-hidden />` is the
+//! The value is the one the DOM has ([`attr_value`]): the JSX shorthand `<div aria-hidden />` is the
 //! literal `true`, which the TS side of the MLAST path renders to `"true"`, and a character reference of the
 //! markup is the character it names.
 
@@ -15,6 +15,7 @@ use markuplint_core::i18n::Primitive as Kw;
 use markuplint_core::i18n::Translator;
 use markuplint_core::mlast::MLASTHTMLAttr;
 use markuplint_dom::arena::DomArena;
+use markuplint_dom::helpers::attr_value;
 use markuplint_dom::node::ElementData;
 use markuplint_types::spec::aria;
 #[cfg(test)]
@@ -25,7 +26,7 @@ use crate::aria::computed_role::get_computed_role;
 use crate::aria::required_state::required_props_of;
 use crate::aria::value::is_valid_aria_value;
 use crate::aria_check::{
-    ElementContext, ElementGate, aria_prop_attrs, attr_name, decoded_value, name_key, prop_type_label, walk_elements,
+    ElementContext, ElementGate, aria_prop_attrs, attr_name, name_key, prop_type_label, walk_elements,
 };
 use crate::helpers::is_role_unknown;
 use crate::rule::{Rule, RuleConfigSet};
@@ -111,7 +112,7 @@ fn invalid_value_message(
 /// The message for `attr` when its value is not a valid one for the property (TS `checkingValue` over
 /// [`is_valid_aria_value`], the reader that the computed ARIA props share), `None` when it is, when the
 /// property is unknown, or when the value is dynamic. The value is the one the DOM has
-/// ([`decoded_value`]). With `role_unknown` (TS `isRoleUnknown`) every value type of the property is a
+/// ([`attr_value`]). With `role_unknown` (TS `isRoleUnknown`) every value type of the property is a
 /// candidate; with `required` an empty value is an author error.
 fn invalid_value_message_in(
     tr: Translator<'static>,
@@ -129,8 +130,8 @@ fn invalid_value_message_in(
     let key = name_key(el, attr);
     let prop = props.iter().find(|p| p.name == key)?;
 
-    let value = decoded_value(attr);
-    if is_valid_aria_value(prop, &value, role_name, role_unknown, required) {
+    let value = attr_value(attr);
+    if is_valid_aria_value(prop, value, role_name, role_unknown, required) {
         return None;
     }
 
@@ -139,7 +140,7 @@ fn invalid_value_message_in(
         &[
             Kw::S(&tr.t(
                 "{0} is {1:c}",
-                &[Kw::S(&tr.t("the \"{0*}\"", &[Kw::S(&value)])), Kw::S("disallowed")],
+                &[Kw::S(&tr.t("the \"{0*}\"", &[Kw::S(value)])), Kw::S("disallowed")],
             )),
             Kw::S(&tr.t(
                 "the \"{0*}\" {1}",

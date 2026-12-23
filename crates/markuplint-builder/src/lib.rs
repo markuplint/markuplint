@@ -8,9 +8,9 @@
 //! DOM-construction paths (MLAST-JSON vs. full-Rust); see the `markuplint-dom`
 //! crate docs for why both exist.
 //!
-//! One behavior differs by design from the TypeScript engine unless the host acts: the value of a
-//! `pattern` attribute is validated by a JavaScript function that `set_pattern_validator`
-//! registers on the thread of the lint, and by an approximation when there is none.
+//! One behavior may differ from the TypeScript engine unless the host acts: the value of a `pattern`
+//! attribute is validated by a JavaScript function that `set_pattern_validator` registers on the
+//! thread of the lint, and by an approximation in Rust when there is none.
 
 #![allow(clippy::cast_possible_truncation)]
 
@@ -370,7 +370,8 @@ pub struct NapiViolation {
     pub spec_conformance: Option<String>,
     /// TS `FixData`; the ranges are UTF-16 code unit offsets.
     pub fix: Option<NapiFixData>,
-    /// `true` on the lone `parse-error` of a document that could not be built (`LintResult::is_unparsable`).
+    /// `true` on the lone violation of a document that could not be built, a `parse-error` or a `config-error`
+    /// (`LintResult::is_unparsable`).
     pub is_fatal: Option<bool>,
 }
 
@@ -421,7 +422,7 @@ fn to_napi_violations(result: markuplint_rules::lint::LintResult) -> napi::Resul
             line: v.line,
             col: v.col,
             raw: v.raw,
-            reason: v.reason,
+            reason: v.reason.map(String::from),
             spec_conformance: v.spec_conformance,
             fix: v.fix.map(to_napi_fix),
             is_fatal,
@@ -446,12 +447,11 @@ fn parse_config(
 /// Registers the function `(value: string) => boolean` that decides whether the value of a
 /// `pattern` attribute is a regular expression, or removes it (`undefined`).
 ///
-/// The HTML Standard compiles that value as a JavaScript regular expression with the `v` flag,
-/// which only a JavaScript engine reads exactly. A lint asks the function registered on its own
-/// thread (each thread registers its own). Without one, or when it throws or answers with
-/// anything but a boolean, the lint falls back to an approximation that reads what Rust's
-/// `fancy-regex` reads: it disagrees with the `v` flag for some patterns, such as `[(]`, `a{` and
-/// `\-`, which the `v` flag rejects. `MLEngine` of `markuplint` registers it when it loads the
+/// The HTML Standard compiles that value as a JavaScript regular expression with the `v` flag. A
+/// lint asks the function registered on its own thread (each thread registers its own). Without
+/// one, or when it throws or answers with anything but a boolean, the lint falls back to an
+/// approximation: a reader of that grammar in Rust, which may have another version of Unicode
+/// (`\p{…}`) than the JavaScript engine. `MLEngine` of `markuplint` registers it when it loads the
 /// addon, so a direct user of the addon registers one too to get the answers of the TypeScript
 /// engine.
 #[napi]
@@ -521,7 +521,10 @@ pub fn lint_html(html: String, config_json: String, spec_json: String) -> napi::
 fn arena_from_html(html: &str, mode: DocumentMode) -> DomArena {
     match mode {
         DocumentMode::Document => {
-            return html_builder::build_document_from_html_arena(html, &markuplint_html_parser::parse_document(html));
+            return html_builder::build_document_from_html_arena(
+                html,
+                &markuplint_html_parser::parse_whole_document(html),
+            );
         }
         DocumentMode::Fragment => {
             return html_builder::build_from_html_arena(html, &markuplint_html_parser::parse_fragment(html), true);
@@ -541,8 +544,8 @@ fn arena_from_html(html: &str, mode: DocumentMode) -> DomArena {
 }
 
 /// The nodes of the document `lint_html` lints, as the scope of a suppression reads them (the TS
-/// `nodeList`; see `markuplint_rules::inspect`), as a JSON array. `None` when the document did
-/// not parse.
+/// `nodeList`; see `markuplint_rules::inspect`), as a JSON array. `None` when the document
+/// could not be built.
 ///
 /// # Errors
 ///
@@ -557,7 +560,7 @@ pub fn node_list_html(html: String, config_json: String, spec_json: String) -> n
         .transpose()
 }
 
-/// The TS `debugMap()` of the document `lint_html` lints. `None` when the document did not parse.
+/// The TS `debugMap()` of the document `lint_html` lints. `None` when the document could not be built.
 ///
 /// # Errors
 ///
@@ -579,7 +582,7 @@ pub struct NapiPosition {
 
 /// The elements of the document `lint_html` lints that a selector matches, in every tree of it and
 /// in the order of the markup (TS `Document#deepQuerySelectorAll`, which `markuplint --search`
-/// reads). None when the document did not parse.
+/// reads). None when the document could not be built.
 ///
 /// # Errors
 ///
@@ -609,7 +612,7 @@ pub fn search_html(
 /// The element of the document `lint_html` lints at a position, with the accessibility properties
 /// the hover of the language server shows (TS `Document#searchNodeByLocation` and
 /// `Document#getAccessibilityProp`), as JSON. None where TS returns `null` (no node there, the node is
-/// not an element, or the document did not parse).
+/// not an element, or the document could not be built).
 ///
 /// `aria_version` is `"1.1"`, `"1.2"` or `"1.3"`.
 ///

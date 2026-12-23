@@ -38,19 +38,24 @@ impl Rule for NoDuplicateSiblingAttr {
                 continue;
             }
             let local_name = element_local_name(el);
-            let unique_attrs = unique_attrs(spec, &local_name);
+            let unique_attrs = unique_attrs(spec, local_name);
             if unique_attrs.is_empty() {
                 continue;
             }
-            let Some(parent) = el.base.parent.and_then(|p| arena.get(p)).and_then(DomNode::as_element) else {
+            let Some(parent) = arena.parent_element(node_id) else {
                 continue;
             };
+            // An element in a conditional block is not among the child nodes: it is after those written before the block
             let preceding: Vec<NodeId> = arena
-                .children_of(parent.base.id)
-                .unwrap_or_default()
-                .iter()
-                .copied()
-                .take_while(|&id| id != node_id)
+                .child_nodes(parent)
+                .into_iter()
+                .take_while(|&id| {
+                    id != node_id
+                        && arena
+                            .get(id)
+                            .and_then(DomNode::base)
+                            .is_none_or(|base| base.offset < el.base.offset)
+                })
                 .collect();
 
             for attr_name in unique_attrs {
@@ -70,7 +75,7 @@ impl Rule for NoDuplicateSiblingAttr {
                         severity: rule_config.severity,
                         message: tr.finish(&tr.t(
                             "The \"{0*}\" attribute must not appear on more than one \"{1*}\" element within the same parent",
-                            &[Kw::S(attr_name), Kw::S(&local_name)],
+                            &[Kw::S(attr_name), Kw::S(local_name)],
                         )),
                         line: el.base.line,
                         col: el.base.col,

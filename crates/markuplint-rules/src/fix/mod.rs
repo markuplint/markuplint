@@ -13,6 +13,8 @@ use markuplint_core::mlast::{MLASTHTMLAttr, MLASTToken};
 use markuplint_core::utf16::Utf16Index;
 use serde::Serialize;
 
+use crate::pretending::is_pretended_html_attr;
+
 #[cfg(test)]
 mod tests;
 
@@ -58,38 +60,55 @@ impl Fix {
         Self::replace_range(start, end, "")
     }
 
+    /// The fix of a report on an attribute. One that a pretender made has none (TS `MLRule#verify`): it is not in the
+    /// source, and the position of its tokens is that of the element, so an edit of its range would rewrite the tag.
+    #[must_use]
+    pub fn of_attr(attr: &MLASTHTMLAttr, fix: impl FnOnce() -> Self) -> Option<Self> {
+        (!is_pretended_html_attr(attr)).then(fix)
+    }
+
     /// TS `removeAttr` (`packages/@markuplint/rules/src/helpers.ts`): removes the attribute
     /// together with the whitespace before its name, from the first token that has text to
-    /// the last. `None` when no token has any (TS returns no edits, which means no fix).
+    /// the last. `None` when no token has any (TS returns no edits, which means no fix), and as
+    /// [`Self::of_attr`] says.
     #[must_use]
     pub fn remove_attr(attr: &MLASTHTMLAttr) -> Option<Self> {
-        token_range(&[
-            &attr.spaces_before_name,
-            &attr.name,
-            &attr.spaces_before_equal,
-            &attr.equal,
-            &attr.spaces_after_equal,
-            &attr.start_quote,
-            &attr.value,
-            &attr.end_quote,
-        ])
-        .map(|(start, end)| Self::remove(start, end))
+        Self::remove_tokens(
+            attr,
+            &[
+                &attr.spaces_before_name,
+                &attr.name,
+                &attr.spaces_before_equal,
+                &attr.equal,
+                &attr.spaces_after_equal,
+                &attr.start_quote,
+                &attr.value,
+                &attr.end_quote,
+            ],
+        )
     }
 
     /// TS `removeAttrValue`: removes what follows the attribute name — the equal sign, the
     /// quotes and the value, and the whitespace around them. `None` for an attribute
-    /// without a value.
+    /// without a value, and as [`Self::of_attr`] says.
     #[must_use]
     pub fn remove_attr_value(attr: &MLASTHTMLAttr) -> Option<Self> {
-        token_range(&[
-            &attr.spaces_before_equal,
-            &attr.equal,
-            &attr.spaces_after_equal,
-            &attr.start_quote,
-            &attr.value,
-            &attr.end_quote,
-        ])
-        .map(|(start, end)| Self::remove(start, end))
+        Self::remove_tokens(
+            attr,
+            &[
+                &attr.spaces_before_equal,
+                &attr.equal,
+                &attr.spaces_after_equal,
+                &attr.start_quote,
+                &attr.value,
+                &attr.end_quote,
+            ],
+        )
+    }
+
+    fn remove_tokens(attr: &MLASTHTMLAttr, tokens: &[&MLASTToken]) -> Option<Self> {
+        let (start, end) = token_range(tokens)?;
+        Self::of_attr(attr, || Self::remove(start, end))
     }
 
     /// Rewrites every range from byte offsets into `source` to UTF-16 code unit offsets.

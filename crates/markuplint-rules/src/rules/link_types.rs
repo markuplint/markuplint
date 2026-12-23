@@ -563,7 +563,6 @@ static NON_HTML_REL_VALUES: &[&str] = &[
 pub mod tests {
     use super::*;
     use crate::rule::{RuleConfig, RuleConfigSet};
-    use crate::violation::Severity;
 
     fn html_arena(html: &str) -> DomArena {
         let as_doc = markuplint_html_parser::should_parse_as_document(html);

@@ -10,15 +10,14 @@ use markuplint_core::mlast::{AttrNameRoute, ElementType, NamespaceURI};
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::helpers::{camelize, get_attr_value_from_el, get_html_attr_from_el};
 use markuplint_dom::node::ElementData;
-use markuplint_selector::matcher;
 use markuplint_types::spec::types::{AttributeCondition, AttributeRequired, MLMLSpec};
 
 use crate::aria_check::element_local_name;
-use crate::attr_check::{MatchState, attr_match_state};
+use crate::attr_check::attr_match_state;
 use crate::attr_name_key::attr_specs_of;
 use crate::create_message::Kw;
-use crate::diagnostic;
 use crate::helpers::pattern_match;
+use crate::matching::{AskedOf, MatchState};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::Violation;
 use markuplint_core::i18n::Translator;
@@ -112,7 +111,7 @@ impl Rule for RequireAttr {
 
         for (node_id, el) in arena.elements() {
             let rule_config = config.get(node_id);
-            if rule_config.disabled || rule_config.value == serde_json::Value::Bool(false) {
+            if rule_config.disabled {
                 continue;
             }
 
@@ -173,8 +172,12 @@ impl Rule for RequireAttr {
                         .iter()
                         .find(|s| is_same_attr_name(arena, el, s.name.as_deref().unwrap_or_default(), name))
                 });
-                attr_match_state(arena, node_id, spec, alternative.and_then(|a| a.condition.as_ref()))
-                    != MatchState::Unmatched
+                attr_match_state(
+                    arena,
+                    (node_id, AskedOf::Element),
+                    spec,
+                    alternative.and_then(|a| a.condition.as_ref()),
+                ) != MatchState::Unmatched
             };
 
             // The spec's requirements: only for an element written as an HTML element (TS
@@ -222,7 +225,7 @@ impl Rule for RequireAttr {
                             .collect();
                         if !active.is_empty() && !active.iter().any(|n| has_attribute(n)) {
                             active.sort_unstable();
-                            let message = expects_message(tr, &el_name, &active, active[0]);
+                            let message = expects_message(tr, el_name, &active, active[0]);
                             report(&mut violations, message, el.base.line, el.base.col, el.base.raw.clone());
                         }
                     }
@@ -254,7 +257,7 @@ impl Rule for RequireAttr {
                 if invalid {
                     let mut sorted: Vec<&str> = candidate.iter().copied().filter(|n| !is_ignored(n)).collect();
                     sorted.sort_unstable();
-                    let message = expects_message(tr, &el_name, &sorted, &requirement.name);
+                    let message = expects_message(tr, el_name, &sorted, &requirement.name);
                     report(&mut violations, message, el.base.line, el.base.col, el.base.raw.clone());
                 }
 
@@ -298,12 +301,7 @@ impl Rule for RequireAttr {
 
 /// TS `attrMatches` / `el.matches(selector)`: the selectors of a condition are OR-ed.
 fn condition_matches(condition: &AttributeCondition, arena: &DomArena, node_id: usize, spec: &MLMLSpec) -> bool {
-    let selector = match condition {
-        AttributeCondition::Single(s) => s.clone(),
-        AttributeCondition::Multiple(v) => v.join(","),
-    };
-    diagnostic::parse_selector("spec attribute condition", &selector)
-        .is_some_and(|sel| matcher::matches(&sel, arena, node_id, Some(node_id), Some(spec), None))
+    attr_match_state(arena, (node_id, AskedOf::Element), spec, Some(condition)) == MatchState::Matched
 }
 
 #[cfg(test)]

@@ -4,19 +4,20 @@
 use markuplint_core::i18n::{Primitive as Kw, Translator};
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers;
+use markuplint_dom::node::DomNode;
 use markuplint_types::spec::aria::ARIAVersion;
 use markuplint_types::spec::types::MLMLSpec;
 use serde_json::Value;
 
+use crate::aria::accname::resolver::rendered_child_nodes;
 use crate::aria::accname::{AccnameSource, get_host_language_label_source, get_referenced_text_alternative};
 use crate::aria::computed_role::get_computed_role;
 use crate::aria::is_exposed::is_exposed;
 use crate::aria::value::has_text;
-use crate::aria_check::is_ascii_whitespace;
-use crate::conditional_block::{expand_conditional_blocks, may_be_absent_with, text_content_of_every_branch};
+use crate::conditional_block::{expand_conditional_blocks, may_be_absent_with};
 use crate::helpers::{accname_may_be_mutable, get_owned_label, referenced_text_may_be_unknown};
 use crate::rule::{Rule, RuleConfigSet};
-use crate::tree_scope::{decode_or_keep, element_by_id_of, is_expression, root_of};
+use crate::tree_scope::{element_by_id_of, root_of};
 use crate::violation::Violation;
 
 pub struct NoRedundantAccessibleName;
@@ -134,26 +135,13 @@ fn collect_naming_sources(
     // 1. aria-labelledby
     if let Some(attr) = helpers::get_attr_node_from_el(el, "aria-labelledby") {
         // An ID reference list is split on ASCII white space; U+00A0 is a character of an id
-        let ids: Vec<&str> = helpers::attr_value(attr)
-            .split(is_ascii_whitespace)
-            .filter(|id| !id.is_empty())
-            .collect();
+        let ids: Vec<&str> = helpers::attr_value(attr).split_ascii_whitespace().collect();
         if !ids.is_empty() {
             // The ids are resolved in the tree of the element. An IDREF resolves to the first element
             // with that id, so with duplicate ids a reference only counts as self-referencing when
             // this element is that first match.
             let root = root_of(arena, spec, node_id);
-            let targets: Vec<Option<NodeId>> = ids
-                .iter()
-                .map(|id| {
-                    let id = if is_expression(attr) {
-                        (*id).to_owned()
-                    } else {
-                        decode_or_keep(id)
-                    };
-                    element_by_id_of(arena, spec, root, &id)
-                })
-                .collect();
+            let targets: Vec<Option<NodeId>> = ids.iter().map(|id| element_by_id_of(arena, spec, root, id)).collect();
             let is_self_referencing = targets.contains(&Some(node_id));
             // Step 2B goes on to the next step when the text of the references is empty, so a reference that gives
             // no text is not a source; what a pretender declares, or any other element whose text is not known,
@@ -201,12 +189,10 @@ fn collect_naming_sources(
             .chain(aria_spec.graphics_roles.iter())
             .chain(aria_spec.dpub_roles.iter())
             .find(|r| r.name == role.name);
-        if role_spec.is_some_and(|rs| rs.accessible_name_from_content == Some(true)) {
-            // A branch of a conditional block is content when it is rendered, so the text of any of them counts
-            let text = text_content_of_every_branch(arena, node_id);
-            if has_text(Some(&text)) {
-                sources.push("content");
-            }
+        if role_spec.is_some_and(|rs| rs.accessible_name_from_content == Some(true))
+            && has_text(Some(&rendered_text(arena, spec, node_id)))
+        {
+            sources.push("content");
         }
     }
 
@@ -221,12 +207,12 @@ fn collect_naming_sources(
     // 7. legend — fieldset, and toolbar (the first child legend names it:
     // https://open-ui.org/components/toolbar.explainer/#naming), direct child only, in any branch of a
     // conditional block
-    if matches!(tag, "fieldset" | "toolbar") && has_first_legend_with_text(arena, node_id) {
+    if matches!(tag, "fieldset" | "toolbar") && has_first_legend_with_text(arena, spec, node_id) {
         sources.push("legend");
     }
 
     // 8. caption — table direct child only, in any branch of a conditional block
-    if tag == "table" && has_child_with_text(arena, node_id, "caption") {
+    if tag == "table" && has_child_with_text(arena, spec, node_id, "caption") {
         sources.push("caption");
     }
 
@@ -261,35 +247,54 @@ fn is_input_type(el: &markuplint_dom::node::ElementData, type_val: &str) -> bool
         && helpers::get_attr_value_from_el(el, "type").is_some_and(|t| t.eq_ignore_ascii_case(type_val))
 }
 
+/// The children that the computation of the accessible name reads. TS reads the children as they are written here, so it
+/// says that `aria-label` overrides the content of a component that does not render what it is given (`slots: null`, or
+/// a shadow root without a `slot`), which gives no name.
+fn rendered_children(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> Vec<NodeId> {
+    rendered_child_nodes(spec, arena, node_id).unwrap_or_else(|| arena.child_nodes(node_id))
+}
+
+/// The text of [`rendered_children`], of every branch of a conditional block: a branch is content when it is rendered.
+fn rendered_text(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> String {
+    expand_conditional_blocks(arena, &rendered_children(arena, spec, node_id))
+        .into_iter()
+        .map(|child| match arena.get(child) {
+            Some(DomNode::Element(_)) => rendered_text(arena, spec, child),
+            Some(DomNode::Text(_)) => crate::decode::text_data(arena, child).into_owned(),
+            _ => String::new(),
+        })
+        .collect()
+}
+
 /// TS `hasChildWithText`: whether a child element named `local_name`, in any branch of a conditional
 /// block, has text.
-fn has_child_with_text(arena: &DomArena, node_id: NodeId, local_name: &str) -> bool {
-    expand_conditional_blocks(arena, &arena.child_nodes(node_id))
+fn has_child_with_text(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId, local_name: &str) -> bool {
+    expand_conditional_blocks(arena, &rendered_children(arena, spec, node_id))
         .into_iter()
         .any(|child| {
             arena
                 .get(child)
-                .and_then(markuplint_dom::node::DomNode::as_element)
-                .is_some_and(|el| el.base.node_name.eq_ignore_ascii_case(local_name))
-                && has_text(Some(&text_content_of_every_branch(arena, child)))
+                .and_then(DomNode::as_element)
+                .is_some_and(|el| el.base.node_name == local_name)
+                && has_text(Some(&rendered_text(arena, spec, child)))
         })
 }
 
 /// TS `hasFirstLegendWithText`: whether the `legend` that names the element has text. It is the first child
 /// `legend`, or a later one that every earlier one may be absent with (a branch of a conditional block): an
 /// empty first `legend` is still the one that names the element, so a later one with text does not count.
-fn has_first_legend_with_text(arena: &DomArena, node_id: NodeId) -> bool {
+fn has_first_legend_with_text(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> bool {
     let mut earlier: Vec<NodeId> = Vec::new();
-    for child in expand_conditional_blocks(arena, &arena.child_nodes(node_id)) {
+    for child in expand_conditional_blocks(arena, &rendered_children(arena, spec, node_id)) {
         let is_legend = arena
             .get(child)
-            .and_then(markuplint_dom::node::DomNode::as_element)
-            .is_some_and(|el| el.base.node_name.eq_ignore_ascii_case("legend"));
+            .and_then(DomNode::as_element)
+            .is_some_and(|el| el.base.node_name == "legend");
         if !is_legend {
             continue;
         }
         if earlier.iter().all(|&other| may_be_absent_with(arena, other, child))
-            && has_text(Some(&text_content_of_every_branch(arena, child)))
+            && has_text(Some(&rendered_text(arena, spec, child)))
         {
             return true;
         }

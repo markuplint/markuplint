@@ -42,7 +42,7 @@ impl Rule for LabelHasControl {
                 continue;
             }
             // TS `el.localName !== 'label'`
-            if !el.base.node_name.eq_ignore_ascii_case("label") {
+            if el.base.node_name != "label" {
                 continue;
             }
             if is_pretender_attrs_unknown(el) {

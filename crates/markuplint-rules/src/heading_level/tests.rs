@@ -10,8 +10,7 @@ fn levels_of(html: &str, fragment: bool) -> Vec<Vec<u32>> {
         document_arena(html)
     };
     let spec = spec();
-    let trees = Trees::new(&arena, &spec);
-    let levels = HeadingLevels::new(&arena, &spec, &trees);
+    let levels = HeadingLevels::new(&arena, &spec);
     arena
         .elements()
         .filter(|(_, el)| heading_rank(el).is_some())

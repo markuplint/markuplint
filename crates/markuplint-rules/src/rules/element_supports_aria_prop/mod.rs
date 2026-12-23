@@ -16,11 +16,12 @@
 //! no restriction of its own.
 
 use markuplint_dom::arena::DomArena;
+use markuplint_dom::helpers::get_attr_node_from_el;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria_check::{
     AltMethod, ElementContext, ElementGate, ElementProperties, Restriction, WithoutAlt, aria_prop_attrs, attr_name,
-    find_attr, name_key, walk_elements,
+    name_key, walk_elements,
 };
 use crate::create_message::Kw;
 use crate::rule::{Rule, RuleConfigSet};
@@ -64,7 +65,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
         let prop_type = ctx.prop_type_of(&key);
         let tr = ctx.tr;
         let prop_label = format!("ARIA {prop_type}");
-        let on_element = || tr.t("the \"{0*}\" {1}", &[Kw::S(&ctx.local_name()), Kw::S("element")]);
+        let on_element = || tr.t("the \"{0*}\" {1}", &[Kw::S(ctx.local_name()), Kw::S("element")]);
         let disallowed = || {
             ctx.attr_violation(
                 attr,
@@ -140,7 +141,7 @@ fn check(ctx: &ElementContext<'_>, violations: &mut Vec<Violation>) {
 fn alt_hint(ctx: &ElementContext<'_>, alt: &WithoutAlt, prop_label: &str) -> String {
     let tr = ctx.tr;
     let target = tr.t("the \"{0*}\" {1}", &[Kw::S(&alt.target), Kw::S("attribute")]);
-    let has_native_attr = alt.method == AltMethod::SetAttr && find_attr(ctx.el, &alt.target).is_some();
+    let has_native_attr = alt.method == AltMethod::SetAttr && get_attr_node_from_el(ctx.el, &alt.target).is_some();
     let sentence = if has_native_attr {
         tr.t(
             "As its {0} is already provided by {1}",

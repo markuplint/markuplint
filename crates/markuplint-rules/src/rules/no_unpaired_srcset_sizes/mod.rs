@@ -24,8 +24,9 @@
 use markuplint_dom::arena::DomArena;
 use markuplint_types::spec::types::MLMLSpec;
 
-use crate::attr_check::{MatchState, attr_match_state};
+use crate::attr_check::attr_match_state;
 use crate::attr_name_key::attr_specs_of;
+use crate::matching::{AskedOf, MatchState};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::srcset_check::{
     CandidateContext, CandidateGate, allows_auto_sizes, attr_node, find_following_img, is_dynamic, is_lazy_loading,
@@ -73,7 +74,7 @@ fn check_link(ctx: &CandidateContext<'_>, spec: &MLMLSpec) -> Option<Violation> 
     let condition = imagesrcset_spec
         .as_ref()
         .and_then(|attr_spec| attr_spec.condition.as_ref());
-    if attr_match_state(ctx.arena, ctx.node_id, spec, condition) == MatchState::Unmatched {
+    if attr_match_state(ctx.arena, (ctx.node_id, AskedOf::Element), spec, condition) == MatchState::Unmatched {
         return None;
     }
     let imagesrcset = attr_node(ctx.el, "imagesrcset")?;

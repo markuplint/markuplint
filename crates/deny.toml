@@ -19,17 +19,9 @@ targets = [
 [advisories]
 db-urls = ["https://github.com/rustsec/advisory-db"]
 yanked = "deny"
-# Each entry says why it is kept. Both are advisories of the type "unmaintained", not of a flaw: the author of the
-# crates is winding down their maintenance, and `whichtime`, which the `require-datetime` rule uses to read a
-# date written in natural language, depends on them. The workspace keeps using it until an alternative is chosen,
-# and drops the entries when the dependency is gone.
-ignore = [
-    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained; whichtime depends on it" },
-    { id = "RUSTSEC-2026-0555", reason = "chrono-tz is unmaintained; whichtime depends on it" },
-]
 
 [licenses]
-# Every license expression currently present across the 141 third-party
+# Every license expression currently present across the 118 third-party
 # crates in Cargo.lock. A crate with an expression not covered here
 # fails the check until reviewed and added.
 allow = [
@@ -61,15 +53,14 @@ allow-wildcard-paths = true
 # scripts are reviewed as ordinary source changes.
 allow-build-scripts = [
     "anyhow",
-    "chrono-tz",
     "getrandom",
-    "iana-time-zone-haiku",
     "icu_normalizer_data",
     "icu_properties_data",
     "libc",
     "napi",
     "napi-sys",
-    "num-traits",
+    "portable-atomic",
+    "portable-atomic-util",
     "prettyplease",
     "proc-macro2",
     "quote",
@@ -77,9 +68,6 @@ allow-build-scripts = [
     "serde",
     "serde_core",
     "serde_json",
-    "thiserror",
-    "wasm-bindgen",
-    "wasm-bindgen-shared",
     "wit-bindgen",
     "wit-bindgen-rust",
     "wit-bindgen-rust-macro",

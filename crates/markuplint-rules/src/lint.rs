@@ -11,11 +11,11 @@ use markuplint_types::spec::types::MLMLSpec;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::diagnostic::{self, Diagnostic};
+use crate::diagnostic::{self, ConfigFailure, Diagnostic};
 use crate::parse_error_channel::{self, PARSE_ERROR_RULE_ID, SeverityOptions};
 use crate::pretending;
-use crate::rule::{Rule, RuleCommonSettings, RuleConfig, RuleConfigSet};
-use crate::rule_mapper::{self, NodeRuleEntry};
+use crate::rule::{Rule, RuleCommonSettings, RuleConfigSet};
+use crate::rule_mapper::{NodeRuleEntry, NodeRuleMapping, Undecided};
 use crate::rules::aria_prop_requires_role::AriaPropRequiresRole;
 use crate::rules::attr_order::AttrOrder;
 use crate::rules::attr_value_quotes::AttrValueQuotes;
@@ -127,12 +127,13 @@ use crate::rules::tab_requires_tabpanel::TabRequiresTabpanel;
 use crate::rules::usemap_references_map::UsemapReferencesMap;
 use crate::rules::valid_importmap::ValidImportmap;
 use crate::rules::valid_speculation_rules::ValidSpeculationRules;
+use crate::ruleset::Ruleset;
 use crate::violation::{Severity, Violation};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LintConfig {
-    /// Rule configurations: `{ "rule-id": true | "error" | { severity, value, options } }`.
+    /// What each rule is set to: `{ "rule-id": value | { severity, value, options } }` (see [`crate::rule_value`]).
     #[serde(default)]
     pub rules: serde_json::Map<String, Value>,
 
@@ -182,25 +183,27 @@ pub enum DocumentMode {
 #[derive(Debug, Serialize)]
 pub struct LintResult {
     pub violations: Vec<Violation>,
-    /// Selectors from the spec or the config that the engine could not read and so
-    /// did not apply. See [`crate::diagnostic`]. Omitted from the serialized form when empty,
-    /// so a consumer that reads only `violations` sees the shape it always had.
+    /// Selectors of the spec and options of the rules that the engine could not read. See
+    /// [`crate::diagnostic`]. Those of the spec are among the `violations` as well. Omitted from the serialized
+    /// form when empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<Diagnostic>,
-    /// Whether the document could not be built: the one violation is the `parse-error` that says so, and no rule ran.
-    /// A `parse-error` of [`crate::parse_error_channel`] is an error in a document that was built.
+    /// Whether the document could not be built, so that no rule ran: the one violation says why. It is the `parse-error`
+    /// of a document that does not parse (one of [`crate::parse_error_channel`] is an error in a document that was
+    /// built), or the `config-error` of a selector or a regular expression literal of the configuration that cannot be
+    /// read, which is its `raw` ([`crate::diagnostic::ConfigFailure`]).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub is_unparsable: bool,
 }
 
 impl LintResult {
-    /// The first selector of a rule's options that the engine could not read
-    /// ([`Diagnostic::fatal`]), as the message of TS's `InvalidSelectorError`. TS fails the whole
-    /// file on it, so the caller does too.
+    /// The first option of a rule that the engine could not use ([`Diagnostic::fatal`]), as the message of the error
+    /// of TS (an `InvalidSelectorError` for a selector). TS fails the whole file on it, so the caller does too.
     #[must_use]
     pub fn fatal_error(&self) -> Option<String> {
         self.diagnostics.iter().find(|d| d.fatal).map(|d| match &d.message {
             Some(message) => message.clone(),
+            None if d.reason_names_selector() => format!("InvalidSelectorError: {}", d.reason),
             None => format!("InvalidSelectorError: {} ({})", d.reason, d.selector),
         })
     }
@@ -214,12 +217,89 @@ pub fn lint(arena: &DomArena, spec: &MLMLSpec, config: &LintConfig) -> LintResul
 /// rule's `default_severity()` is applied, say) can be tested with a purpose-built
 /// rule instead of depending on whichever built-in rule happens to exercise it.
 fn lint_with_rules(arena: &DomArena, spec: &MLMLSpec, config: &LintConfig, rules: &[Box<dyn Rule>]) -> LintResult {
-    let (violations, diagnostics) = diagnostic::collect(|| run_rules(arena, spec, config, rules));
+    // TS: if (this.#document instanceof ParserError) { return parse-error only }
+    // When the document has a parse error (e.g., unclosed formatting elements
+    // causing "Broke mapping nodes" in TS), return only a parse-error violation
+    // and skip all rules, matching TS behavior.
+    if let Some(parse_error) = get_parse_error(arena) {
+        return unparsable(parse_error);
+    }
+    let (reported, diagnostics) = diagnostic::collect(|| run_rules(arena, spec, config, rules));
+    let Reported {
+        parse_errors,
+        config_errors,
+        of_rules,
+    } = match reported {
+        Ok(reported) => reported,
+        Err(ConfigFailure { written, message }) => {
+            return unparsable(Violation {
+                severity: Severity::Error,
+                raw: written,
+                ..config_error(message)
+            });
+        }
+    };
+    let spec_errors = unreadable_spec_selectors(&diagnostics);
+    // The order of TS `MLCore#verify`
+    let violations = parse_errors
+        .into_iter()
+        .chain(config_errors)
+        .chain(spec_errors)
+        .chain(of_rules)
+        .collect();
     LintResult {
         violations,
         diagnostics,
-        is_unparsable: get_parse_error(arena).is_some(),
+        is_unparsable: false,
     }
+}
+
+/// The result of a document that could not be built.
+fn unparsable(reason: Violation) -> LintResult {
+    LintResult {
+        violations: vec![reason],
+        diagnostics: Vec::new(),
+        is_unparsable: true,
+    }
+}
+
+/// TS `createConfigErrorViolations`.
+fn config_error(message: String) -> Violation {
+    Violation {
+        spec_conformance: None,
+        rule_id: "config-error".to_string(),
+        name: None,
+        severity: Severity::Warning,
+        message,
+        line: 1,
+        col: 1,
+        raw: String::new(),
+        reason: None,
+        fix: None,
+    }
+}
+
+/// One warning for each selector of the spec that could not be read, whichever rules came to it.
+fn unreadable_spec_selectors(diagnostics: &[Diagnostic]) -> Vec<Violation> {
+    let mut seen = std::collections::HashSet::new();
+    diagnostics
+        .iter()
+        .filter(|diagnostic| !diagnostic.fatal && seen.insert((&diagnostic.origin, &diagnostic.selector)))
+        .map(|diagnostic| {
+            let Diagnostic {
+                origin,
+                selector,
+                reason,
+                message,
+                ..
+            } = diagnostic;
+            config_error(if message.is_some() || diagnostic.reason_names_selector() {
+                format!("{reason} in the {origin}")
+            } else {
+                format!("Invalid selector: \"{selector}\" ({reason}) in the {origin}")
+            })
+        })
+        .collect()
 }
 
 /// The document the rules run on, and the one [`crate::inspect`] describes: the arena with the
@@ -228,293 +308,123 @@ fn lint_with_rules(arena: &DomArena, spec: &MLMLSpec, config: &LintConfig, rules
 /// TS applies pretenders while building the document, before rule mapping, so that `nodeRules`
 /// selectors see the pretender identity. The caller's arena is left as built; only a document
 /// with pretenders pays for the copy.
+///
+/// # Errors
+///
+/// As [`pretending::apply_pretenders`].
 pub(crate) fn pretended_document<'a>(
     arena: &'a DomArena,
     spec: &MLMLSpec,
     config: &LintConfig,
-) -> std::borrow::Cow<'a, DomArena> {
+) -> Result<std::borrow::Cow<'a, DomArena>, ConfigFailure> {
     if pretending::may_pretend(arena, &config.pretenders) {
         let mut copy = arena.clone();
-        pretending::apply_pretenders(&mut copy, &config.pretenders, &config.literal_rendering, spec);
-        std::borrow::Cow::Owned(copy)
+        pretending::apply_pretenders(&mut copy, &config.pretenders, &config.literal_rendering, spec)?;
+        Ok(std::borrow::Cow::Owned(copy))
     } else {
-        std::borrow::Cow::Borrowed(arena)
+        Ok(std::borrow::Cow::Borrowed(arena))
     }
 }
 
-#[allow(clippy::too_many_lines)]
-fn run_rules(arena: &DomArena, spec: &MLMLSpec, config: &LintConfig, rules: &[Box<dyn Rule>]) -> Vec<Violation> {
-    // TS: if (this.#document instanceof ParserError) { return parse-error only }
-    // When the document has a parse error (e.g., unclosed formatting elements
-    // causing "Broke mapping nodes" in TS), return only a parse-error violation
-    // and skip all rules, matching TS behavior.
-    if let Some(parse_error) = get_parse_error(arena) {
-        return vec![parse_error];
+/// What a document that was built has to report.
+struct Reported {
+    parse_errors: Vec<Violation>,
+    /// The errors of mapping the node rules: one for each element that an entry matches, ahead of what the rules report.
+    config_errors: Vec<Violation>,
+    of_rules: Vec<Violation>,
+}
+
+/// TS `MLCore#runAllRules`, on the document built from `arena`.
+///
+/// The rules run once with a selector of `nodeRules` or `childNodeRules` that the markup does not decide as not met. When
+/// there is one they run again with it as met, and a violation is kept only when both runs report it: the markup does not
+/// tell which configuration the element has.
+fn run_rules(
+    arena: &DomArena,
+    spec: &MLMLSpec,
+    config: &LintConfig,
+    rules: &[Box<dyn Rule>],
+) -> Result<Reported, ConfigFailure> {
+    let arena = &*pretended_document(arena, spec, config)?;
+    let ruleset = Ruleset::new(&config.rules, &config.node_rules, &config.child_node_rules, rules);
+    let mapping = NodeRuleMapping::read(&ruleset, arena, spec)?;
+
+    let run = |undecided| run_rules_once(arena, spec, config, &ruleset, &mapping, undecided);
+    let mut of_rules = run(Undecided::Unmet);
+    if mapping.has_undecided() {
+        keep_common(&mut of_rules, &run(Undecided::Met));
     }
+    convert_fixes_to_utf16(arena, &mut of_rules);
 
-    let arena = &*pretended_document(arena, spec, config);
+    let is_mentioned = |rule: &dyn Rule| {
+        ruleset
+            .runs
+            .iter()
+            .any(|run| run.rule.id() == rule.id() && ruleset.mentions(run))
+    };
+    Ok(Reported {
+        parse_errors: parse_error_channel::violations(arena, &config.severity, rules, is_mentioned),
+        config_errors: mapping
+            .namespace_wildcard_messages()
+            .into_iter()
+            .map(config_error)
+            .collect(),
+        of_rules,
+    })
+}
 
-    let mut violations = Vec::new();
-
-    let common_settings = config.rule_common_settings.clone().unwrap_or_default();
-
-    // The index must accept plain keys ("no-duplicate-attr"), namespaced keys
-    // ("html-standard/no-duplicate-attr"), and NamedRuleGroup entries
-    // ("a11y/no-accesskey": { rules: { "no-restricted-attr": { options: ... } } }).
-    // NamedRuleGroups are expanded inline: the inner rules are indexed by their
-    // base rule ID, with the alias name preserved for violation ruleIds.
-
-    let mut expanded_entries: Vec<ExpandedEntry> = Vec::new();
-    let mut config_index: std::collections::HashMap<&str, Vec<(&str, &Value)>> = std::collections::HashMap::new();
-
-    for (key, value) in &config.rules {
-        // A rule that is `false` globally is not configured globally: it runs only where a
-        // `nodeRules` entry enables it (#4173), as a rule with no entry does below.
-        if matches!(value, Value::Bool(false)) {
-            continue;
-        }
-        if is_named_rule_group(value) {
-            if let Value::Object(obj) = value {
-                expand_named_rule_group(key, obj, &mut expanded_entries);
-            }
-        } else if key.contains('/') {
-            // TS reads a key with a namespace whose value is not a named rule group as the name of a
-            // rule, and the only such rules are the virtual ones a group makes. So this runs no rule:
-            // the config says it is not found.
-        } else {
-            config_index
-                .entry(key.as_str())
-                .or_default()
-                .push((key.as_str(), value));
-        }
+/// Keeps the violations that `others` has as well. A fix that is not the same in both is dropped.
+fn keep_common(violations: &mut Vec<Violation>, others: &[Violation]) {
+    fn key(v: &Violation) -> (&str, Option<&str>, Severity, u32, u32, &str, &str) {
+        (
+            &v.rule_id,
+            v.name.as_deref(),
+            v.severity,
+            v.line,
+            v.col,
+            &v.message,
+            &v.raw,
+        )
     }
-
-    // Separate loop: the expanded_entries borrows must outlive the index inserts.
-    let is_off = |rule: &str| matches!(config.rules.get(rule), Some(Value::Bool(false)));
-    for ExpandedEntry {
-        alias: alias_name,
-        base_rule: base_rule_name,
-        config: config_value,
-        ..
-    } in &expanded_entries
-    {
-        // TS `expandNamedRules`: a rule that is `false` globally is off in the groups too
-        if matches!(config_value, Value::Bool(false))
-            || is_off(base_rule_name)
-            || is_disabled_alias(&config.rules, alias_name, None)
-        {
-            continue;
-        }
-        config_index
-            .entry(base_rule_name.as_str())
-            .or_default()
-            .push((alias_name.as_str(), config_value));
-    }
-
-    // What each named rule group declares, by the name of its rule: the violations of the rule carry it.
-    let conformance_of: std::collections::HashMap<&str, &str> = expanded_entries
-        .iter()
-        .filter_map(|entry| Some((entry.alias.as_str(), entry.spec_conformance.as_deref()?)))
-        .collect();
-
-    for rule in rules {
-        let base_id = rule.id();
-
-        let matching_entries = config_index.get(base_id);
-
-        let in_node_rules = rule_mapper::maps_rule(&config.node_rules, &config.child_node_rules, base_id, None);
-
-        if matching_entries.is_none() && !in_node_rules {
-            continue;
-        }
-
-        let Some(entries) = matching_entries else {
-            // No matching config entries but rule appears in nodeRules — run once with the global
-            // config disabled: only the elements a nodeRule matches have the rule enabled, as in TS.
-            let global_config = RuleConfig {
-                disabled: true,
-                ..Default::default()
-            };
-            let config_set = if in_node_rules {
-                rule_mapper::build_rule_config_set(
-                    base_id,
-                    None,
-                    &global_config,
-                    &config.node_rules,
-                    &config.child_node_rules,
-                    arena,
-                    spec,
-                    rule.default_severity(),
-                )
-            } else {
-                RuleConfigSet::global_only(global_config)
-            }
-            .with_common_settings(common_settings.clone());
-            let rule_violations = verify_rule(rule.as_ref(), base_id, arena, spec, &config_set);
-            violations.extend(rule_violations);
-            continue;
+    let fixes: std::collections::HashMap<_, _> = others.iter().map(|v| (key(v), &v.fix)).collect();
+    violations.retain_mut(|v| {
+        let Some(&fix) = fixes.get(&key(v)) else {
+            return false;
         };
-
-        // When all config entries are NamedRuleGroups (have '/') and the rule
-        // appears in unnamed nodeRules, run an additional base pass (name=None).
-        // The global config is DISABLED — only unnamed-nodeRule-matched elements
-        // get the rule enabled, matching TS behavior where the base rule is not
-        // globally enabled but activates through nodeRule overrides.
-        let all_namespaced = entries.iter().all(|(key, _)| key.contains('/'));
-        if all_namespaced && in_node_rules {
-            let disabled_global = RuleConfig {
-                disabled: true,
-                ..Default::default()
-            };
-            let config_set = rule_mapper::build_rule_config_set(
-                base_id,
-                None,
-                &disabled_global,
-                &config.node_rules,
-                &config.child_node_rules,
-                arena,
-                spec,
-                rule.default_severity(),
-            )
-            .with_common_settings(common_settings.clone());
-            let rule_violations = verify_rule(rule.as_ref(), base_id, arena, spec, &config_set);
-            violations.extend(rule_violations);
+        if v.fix != *fix {
+            v.fix = None;
         }
+        true
+    });
+}
 
-        for (config_key, config_value) in entries {
-            let Some(mut global_config) = parse_rule_config(config_value) else {
-                continue;
-            };
-            // Apply rule's default severity if config didn't specify one.
-            // TS: each rule has `defaultSeverity` (e.g., class-naming = 'warning').
-            // parse_rule_config defaults to Error; override if config had no explicit severity.
-            // A string like "warning"/"error"/"info" IS an explicit severity — don't override.
-            let has_explicit_severity = config_value
-                .as_str()
-                .is_some_and(|s| matches!(s, "error" | "warning" | "info"))
-                || config_value.as_object().is_some_and(|o| o.get("severity").is_some());
-            if !has_explicit_severity {
-                global_config.severity = rule.default_severity();
-            }
-
-            let maps_node_rules =
-                rule_mapper::maps_rule(&config.node_rules, &config.child_node_rules, base_id, Some(config_key));
-            let config_set = if maps_node_rules {
-                rule_mapper::build_rule_config_set(
-                    base_id,
-                    Some(config_key),
-                    &global_config,
-                    &config.node_rules,
-                    &config.child_node_rules,
-                    arena,
-                    spec,
-                    rule.default_severity(),
-                )
-            } else {
-                RuleConfigSet::global_only(global_config)
-            }
-            .with_common_settings(common_settings.clone());
-
-            let mut rule_violations = verify_rule(rule.as_ref(), base_id, arena, spec, &config_set);
-
-            // If the config key has a namespace prefix, set the alias name
-            // (TS keeps ruleId as the base rule name, alias goes in the `name` field)
-            if config_key.contains('/') {
-                for v in &mut rule_violations {
-                    v.name = Some((*config_key).to_string());
-                    if let Some(level) = conformance_of.get(config_key) {
-                        v.spec_conformance = Some((*level).to_owned());
-                    }
+/// TS `MLCore#runRulesOnce`.
+fn run_rules_once(
+    arena: &DomArena,
+    spec: &MLMLSpec,
+    config: &LintConfig,
+    ruleset: &Ruleset<'_>,
+    mapping: &NodeRuleMapping<'_>,
+    undecided: Undecided,
+) -> Vec<Violation> {
+    let common_settings = config.rule_common_settings.clone().unwrap_or_default();
+    ruleset
+        .runs
+        .iter()
+        .filter(|run| !ruleset.is_idle(run))
+        .flat_map(|run| {
+            let config_set = mapping
+                .configs_of(run, undecided)
+                .with_common_settings(common_settings.clone());
+            let mut violations = verify_rule(run.rule, run.rule.id(), arena, spec, &config_set);
+            if let Some(wrapped) = &run.wrapped {
+                for violation in &mut violations {
+                    violation.rule_id = wrapped.base.to_string();
+                    violation.name = Some(run.name.to_string());
+                    violation.spec_conformance = wrapped.spec_conformance.map(str::to_owned);
                 }
             }
-
-            violations.extend(rule_violations);
-        }
-    }
-
-    // Each named nodeRule runs its base rule independently, scoped to matching
-    // nodes only, to match TS's virtual rule behavior where each named nodeRule
-    // is expanded into a separate rule execution.
-    let rule_lookup: std::collections::HashMap<&str, &dyn Rule> = rules.iter().map(|r| (r.id(), r.as_ref())).collect();
-
-    run_named_entries(
-        &config.node_rules,
-        &config.rules,
-        false,
-        &rule_lookup,
-        arena,
-        spec,
-        &common_settings,
-        &mut violations,
-    );
-    run_named_entries(
-        &config.child_node_rules,
-        &config.rules,
-        true,
-        &rule_lookup,
-        arena,
-        spec,
-        &common_settings,
-        &mut violations,
-    );
-
-    dedup_keeping_order(&mut violations);
-    convert_fixes_to_utf16(arena, &mut violations);
-
-    // The errors of mapping the node rules, which TS reports once for each element and puts ahead of
-    // the rule violations: so they are not among the violations that are deduplicated.
-    let mapping_errors =
-        rule_mapper::namespace_wildcard_messages(&config.node_rules, &config.child_node_rules, arena, spec)
-            .into_iter()
-            .map(|message| Violation {
-                spec_conformance: None,
-                rule_id: "config-error".to_string(),
-                name: None,
-                severity: crate::violation::Severity::Warning,
-                message,
-                line: 1,
-                col: 1,
-                raw: String::new(),
-                reason: None,
-                fix: None,
-            });
-    // TS `MLCore#verify` puts the errors of the parser before everything else
-    let is_mentioned = |rule: &dyn Rule| {
-        config.rules.contains_key(rule.id())
-            || expanded_entries.iter().any(|entry| entry.base_rule == rule.id())
-            || config
-                .node_rules
-                .iter()
-                .chain(&config.child_node_rules)
-                .flat_map(aliases_of_named_entry)
-                .any(|(alias, base_rule)| base_rule == rule.id() && config.rules.contains_key(&alias))
-    };
-    let parse_errors = parse_error_channel::violations(arena, &config.severity, rules, is_mentioned);
-    violations.splice(0..0, parse_errors.into_iter().chain(mapping_errors));
-    violations
-}
-
-/// The rules that a named node rule runs, each as the alias its violations carry and the name of the rule. An entry
-/// that has no name runs none of its own.
-fn aliases_of_named_entry(entry: &NodeRuleEntry) -> Vec<(String, &str)> {
-    let (Some(name), Some(rules)) = (&entry.name, &entry.rules) else {
-        return Vec::new();
-    };
-    let enabled: Vec<&String> = rules
-        .iter()
-        .filter(|(_, v)| !matches!(v, Value::Bool(false)))
-        .map(|(rule, _)| rule)
-        .collect();
-    let use_derived = enabled.len() > 1;
-    enabled
-        .into_iter()
-        .map(|rule| {
-            let alias = if use_derived {
-                format!("{name}/{rule}")
-            } else {
-                name.clone()
-            };
-            (alias, rule.as_str())
+            violations
         })
         .collect()
 }
@@ -587,74 +497,22 @@ fn parse_error_position(msg: &str, arena: &DomArena) -> (u32, u32, String) {
     (1, 1, String::new())
 }
 
-/// TS does not deduplicate violations at all — each `VirtualRule` (`NamedRuleGroup`)
-/// produces its own violations independently. Rust includes `name` in the dedup
-/// key so that violations from different `NamedRuleGroup`s sharing the same base
-/// rule are preserved (matching TS behavior).
-fn dedup_keeping_order(violations: &mut Vec<Violation>) {
-    // No sort: TS `MLCore` returns violations in the order the rules ran, each rule
-    // in the order it reported (`#runAllRules` concatenates `rule.verify()` results).
-    // Name is part of the dedup key because TS VirtualRules have distinct
-    // identities — each NamedRuleGroup runs independently and its violations
-    // are separate. The first occurrence stays where it was.
-    let mut seen = std::collections::HashSet::new();
-    violations.retain(|v| seen.insert((v.rule_id.clone(), v.name.clone(), v.line, v.col, v.message.clone())));
-}
-
-/// Whether the configuration turns off a rule that a named group or a named node rule runs (TS `#runRulesOnce`): by its
-/// alias, by the name of the entry when the entry runs more than one, or by the namespace (`"a11y/*": false`).
-fn is_disabled_alias(rules: &serde_json::Map<String, Value>, alias: &str, entry_name: Option<&str>) -> bool {
-    let is_false = |key: &str| matches!(rules.get(key), Some(Value::Bool(false)));
-    is_false(alias)
-        || entry_name.is_some_and(is_false)
-        || rules.iter().any(|(key, value)| {
-            matches!(value, Value::Bool(false))
-                && key
-                    .strip_suffix('*')
-                    .is_some_and(|namespace| namespace.ends_with('/') && alias.starts_with(namespace))
-        })
-}
-
-#[allow(clippy::too_many_arguments)]
-fn run_named_entries(
-    entries: &[NodeRuleEntry],
-    global_rules: &serde_json::Map<String, Value>,
-    is_child_rule: bool,
-    rule_lookup: &std::collections::HashMap<&str, &dyn Rule>,
-    arena: &DomArena,
-    spec: &MLMLSpec,
-    common_settings: &RuleCommonSettings,
-    violations: &mut Vec<Violation>,
-) {
-    for entry in entries {
-        for (alias_name, base_rule_id) in aliases_of_named_entry(entry) {
-            if is_disabled_alias(global_rules, &alias_name, entry.name.as_deref()) {
-                continue;
-            }
-            let Some(&rule) = rule_lookup.get(base_rule_id) else {
-                continue;
-            };
-
-            let Some(config_set) = rule_mapper::build_named_rule_config_set(
-                base_rule_id,
-                entry,
-                is_child_rule,
-                arena,
-                spec,
-                rule.default_severity(),
-            ) else {
-                continue;
-            };
-            let config_set = config_set.with_common_settings(common_settings.clone());
-
-            let mut rule_violations = verify_rule(rule, base_rule_id, arena, spec, &config_set);
-            for v in &mut rule_violations {
-                v.name = Some(alias_name.clone());
-                v.spec_conformance.clone_from(&entry.spec_conformance);
-            }
-            violations.extend(rule_violations);
+/// TS `MLRuleContext#report`: a rule that reports the same thing of the same place again in one run says it once. What a
+/// pretender gives is all at the element, so two of its attributes may be reported alike, and an element whose start tag is
+/// omitted (it has no `raw`) is where the next one begins. Another rule, and the same rule run by a named group or entry,
+/// reports for itself.
+fn drop_repeated_reports(violations: &mut Vec<Violation>) {
+    let mut seen: std::collections::HashMap<_, Vec<String>> = std::collections::HashMap::new();
+    violations.retain(|v| {
+        let raws = seen.entry((v.line, v.col, v.message.clone())).or_default();
+        let is_repeated = raws
+            .iter()
+            .any(|raw| *raw == v.raw || raw.is_empty() || v.raw.is_empty());
+        if !is_repeated {
+            raws.push(v.raw.clone());
         }
-    }
+        !is_repeated
+    });
 }
 
 /// Runs `rule` and resolves the `reason` of each violation as TS `resolveMessageAndReason` does:
@@ -667,9 +525,10 @@ fn verify_rule(
     config_set: &RuleConfigSet,
 ) -> Vec<Violation> {
     let mut violations = diagnostic::in_rule(rule_id, || rule.verify(arena, spec, config_set));
+    drop_repeated_reports(&mut violations);
     for violation in &mut violations {
-        if let Some(reason) = violation.reason.take_if(|reason| config_set.is_reason_only(reason)) {
-            violation.message = reason;
+        if let Some(reason) = violation.reason.take_if(|reason| reason.is_message()) {
+            violation.message = reason.into();
         }
     }
     violations
@@ -687,302 +546,128 @@ pub fn lint_from_json(mlast_json: &str, config_json: &str, spec_json: &str) -> R
     serde_json::to_string(&result).map_err(|e| format!("Serialization error: {e}"))
 }
 
-/// A `NamedRuleGroup` is an object with a `rules` key whose value is also an object.
-/// Example: `{ "specConformance": "normative", "severity": "warning", "rules": { "no-duplicate-id": true } }`
-fn is_named_rule_group(value: &Value) -> bool {
-    match value {
-        Value::Object(obj) => obj.get("rules").is_some_and(|v| matches!(v, Value::Object(_))),
-        _ => false,
-    }
-}
-
-/// A rule that a named rule group expands to.
-struct ExpandedEntry {
-    /// The name its violations carry (`a11y/no-accesskey`).
-    alias: String,
-    /// The rule that runs.
-    base_rule: String,
-    config: Value,
-    /// The `specConformance` of the group.
-    spec_conformance: Option<String>,
-}
-
-/// For a `NamedRuleGroup` entry like `"a11y/no-accesskey": { rules: { "no-restricted-attr": { options: ... } } }`:
-/// - Single non-false inner rule: alias = outer key (`a11y/no-accesskey`), base = inner key (`no-restricted-attr`)
-/// - Multiple non-false inner rules: alias = `outer_key/inner_key`, base = inner key
-///
-/// The group-level `severity` is inherited by inner rules that don't specify their own.
-fn expand_named_rule_group<'a>(
-    outer_key: &'a str,
-    group: &'a serde_json::Map<String, Value>,
-    expanded: &mut Vec<ExpandedEntry>,
-) {
-    let Some(Value::Object(inner_rules)) = group.get("rules") else {
-        return;
-    };
-
-    let group_severity = group.get("severity").and_then(|v| v.as_str());
-    let group_conformance = group.get("specConformance").and_then(|v| v.as_str());
-
-    let non_false_entries: Vec<(&String, &Value)> = inner_rules
-        .iter()
-        .filter(|(_, v)| !matches!(v, Value::Bool(false)))
-        .collect();
-
-    let use_derived_name = non_false_entries.len() > 1;
-
-    for (base_rule_name, rule_config) in inner_rules {
-        if matches!(rule_config, Value::Bool(false)) {
-            continue;
-        }
-
-        let alias_name = if use_derived_name {
-            format!("{outer_key}/{base_rule_name}")
-        } else {
-            outer_key.to_string()
-        };
-
-        let effective_config = if let Some(group_sev) = group_severity {
-            apply_group_severity(rule_config, group_sev)
-        } else {
-            rule_config.clone()
-        };
-
-        expanded.push(ExpandedEntry {
-            alias: alias_name,
-            base_rule: base_rule_name.clone(),
-            config: effective_config,
-            spec_conformance: group_conformance.map(str::to_owned),
-        });
-    }
-}
-
-fn apply_group_severity(config: &Value, group_severity: &str) -> Value {
-    match config {
-        // `value: true` is emitted explicitly to avoid coupling to
-        // parse_rule_config()'s default of Bool(true) for a missing "value".
-        Value::Bool(true) => serde_json::json!({ "severity": group_severity, "value": true }),
-        Value::Object(obj) if !obj.contains_key("severity") => {
-            let mut new_obj = obj.clone();
-            new_obj.insert("severity".to_string(), Value::String(group_severity.to_string()));
-            Value::Object(new_obj)
-        }
-        _ => config.clone(),
-    }
-}
-
-/// Accepted config-value formats:
-/// - `true` → enabled with default severity (error)
-/// - `false` → disabled
-/// - `"error"` / `"warning"` / `"info"` → severity only
-/// - `{ "severity": "warning", "value": ..., "options": ... }` → full config
-pub fn parse_rule_config(value: &Value) -> Option<RuleConfig> {
-    match value {
-        Value::Bool(false) => None,
-        Value::Bool(true) => Some(RuleConfig::default()),
-        Value::String(s) => {
-            if let Some(severity) = match s.as_str() {
-                "error" => Some(Severity::Error),
-                "warning" => Some(Severity::Warning),
-                "info" => Some(Severity::Info),
-                _ => None,
-            } {
-                Some(RuleConfig {
-                    severity,
-                    ..Default::default()
-                })
-            } else {
-                // Non-severity string → treated as the rule value
-                Some(RuleConfig {
-                    value: Value::String(s.clone()),
-                    ..Default::default()
-                })
-            }
-        }
-        Value::Object(obj) => {
-            let severity = obj
-                .get("severity")
-                .and_then(|v| v.as_str())
-                .map_or(Severity::Error, |s| match s {
-                    "warning" => Severity::Warning,
-                    "info" => Severity::Info,
-                    _ => Severity::Error,
-                });
-            let rule_value = obj.get("value").cloned().unwrap_or(Value::Bool(true));
-            let options = obj.get("options").cloned().unwrap_or(Value::Null);
-            let reason = obj.get("reason").and_then(|v| v.as_str()).map(String::from);
-            let reason_only = obj.get("reasonOnly").and_then(Value::as_bool);
-            Some(RuleConfig {
-                severity,
-                value: rule_value,
-                options,
-                disabled: false,
-                reason,
-                reason_only,
-            })
-        }
-        // Arrays and other JSON values are treated as the rule value
-        other => Some(RuleConfig {
-            value: other.clone(),
-            ..Default::default()
-        }),
-    }
-}
-
-// One registration per rule, so the length follows the number of rules.
+// One registration per rule, so the length follows the number of rules. They are in the order of their names, which
+// is that of TS (`@markuplint/rules`): the violations come out in this order.
 #[allow(clippy::too_many_lines)]
 fn get_all_rules() -> Vec<Box<dyn Rule>> {
     vec![
-        Box::new(NoDuplicateAttr),
+        Box::new(AriaPropRequiresRole),
+        Box::new(AttrOrder),
         Box::new(AttrValueQuotes),
         Box::new(CaseSensitiveAttrName),
         Box::new(CaseSensitiveTagName),
-        Box::new(NoMalformedCharacterReference),
-        Box::new(NoUnescapedChar),
         Box::new(ClassNaming),
-        Box::new(NoObsoleteAttr),
-        Box::new(NoDeprecatedAttr),
-        Box::new(NoObsoleteElement),
-        Box::new(NoDeprecatedElement),
-        Box::new(NoRestrictedElement),
-        Box::new(RequireDoctype),
-        Box::new(NoObsoleteDoctype),
-        Box::new(RequireEndTag),
-        Box::new(NoSkippedHeadingLevel),
-        Box::new(NoDuplicateId),
-        Box::new(NoIneffectiveAttr),
-        Box::new(LabelHasControl),
-        Box::new(NoNestedTopLevelLandmark),
-        Box::new(RequireLandmarkLabel),
-        Box::new(LinkTypes),
-        Box::new(RequireAdjacentPopover),
-        Box::new(NoAmbiguousNavigableTargetNames),
-        Box::new(NoBooleanAttrValue),
-        Box::new(NoConsecutiveBr),
-        Box::new(NoDefaultValue),
-        Box::new(NoDuplicateDt),
-        Box::new(NoEmptyPalpableContent),
-        Box::new(NoHardcodedId),
-        Box::new(NoOrphanedEndTag),
-        Box::new(NoReferToNonExistentId),
-        Box::new(NoUnsupportedBrowserFeatures),
-        Box::new(NoExperimentalFeatures),
-        Box::new(NoNonstandardFeatures),
-        Box::new(NoEventHandlerAttr),
-        Box::new(PermittedContents),
-        Box::new(PlaceholderLabelOption),
-        Box::new(NoRedundantAccessibleName),
-        Box::new(RequireAccessibleName),
-        Box::new(RequireDatetime),
-        Box::new(RequireDialogAutofocus),
-        Box::new(NoUnpairedSrcsetSizes),
-        Box::new(NoMixedSrcsetDescriptors),
-        Box::new(NoMismatchedAspectRatio),
-        Box::new(SizesAutoRequiresLazyLoading),
-        Box::new(NoAlwaysMatchingSource),
-        Box::new(RequireAttr),
-        Box::new(RequireElement),
-        Box::new(RequireH1),
-        Box::new(NoDuplicateH1),
-        Box::new(NoTableCellOverlap),
-        Box::new(NoTableSpanOverflow),
-        Box::new(NoEmptyTableTrack),
         Box::new(ConsistentTableRowLength),
-        Box::new(NoPseudoList),
-        Box::new(NoUnknownAttr),
-        Box::new(NoDisallowedAttr),
-        Box::new(NoInvalidAttrValue),
-        Box::new(NoRestrictedAttr),
-        Box::new(NoAriaOnUnsupportedElement),
-        Box::new(NoUnknownRole),
-        Box::new(NoAbstractRole),
-        Box::new(NoDeprecatedRole),
-        Box::new(NoRedundantRole),
-        Box::new(PermittedRoles),
-        Box::new(NoDeprecatedAriaProp),
-        Box::new(NoInvalidAriaPropValue),
-        Box::new(NoDefaultAriaValue),
-        Box::new(AriaPropRequiresRole),
-        Box::new(NoProhibitedNaming),
         Box::new(ElementSupportsAriaProp),
-        Box::new(RoleSupportsAriaProp),
-        Box::new(NoRedundantAriaProp),
-        Box::new(NoContradictoryAriaProp),
-        Box::new(RequireAriaProp),
-        Box::new(RequireParentRole),
-        Box::new(RequireOwnedElements),
-        Box::new(TabRequiresTabpanel),
-        Box::new(NoAriaOnPresentationalChildren),
-        Box::new(NoAriaOwnsOnPresentationalChildren),
-        Box::new(NoCircularAriaOwns),
-        Box::new(NoDuplicateAriaOwns),
-        Box::new(NoFocusableInAriaHidden),
-        Box::new(MeterValueBounds),
-        Box::new(ProgressValueBounds),
-        Box::new(NoExtraSelectedOptions),
-        Box::new(NoInputFileValue),
-        Box::new(NoDuplicateAutofocus),
-        Box::new(NoDuplicateSiblingAttr),
         Box::new(FormAttrReferencesForm),
-        Box::new(InputListReferencesDatalist),
-        Box::new(LabelForReferencesLabelable),
-        Box::new(LabelNoMultipleControls),
-        Box::new(MapIdNameMatch),
-        Box::new(UsemapReferencesMap),
-        Box::new(ItempropRequiresItemscope),
-        Box::new(AttrOrder),
-        Box::new(NoBrokenFragmentLink),
-        Box::new(ValidImportmap),
-        Box::new(ValidSpeculationRules),
         Box::new(HeadElementOrder),
         Box::new(HeadingLevelsMatchAria),
+        Box::new(InputListReferencesDatalist),
+        Box::new(ItempropRequiresItemscope),
+        Box::new(LabelForReferencesLabelable),
+        Box::new(LabelHasControl),
+        Box::new(LabelNoMultipleControls),
+        Box::new(LinkTypes),
+        Box::new(MapIdNameMatch),
         Box::new(MetaCharsetPosition),
-        Box::new(NoContentAfterBody),
-        Box::new(NoStrayHeadOrBodyTag),
-        Box::new(NoUnclosedElementAtEof),
-        Box::new(NoDuplicateVisibleMain),
-        Box::new(NoDisallowedAncestor),
-        Box::new(RequireAncestor),
+        Box::new(MeterValueBounds),
+        Box::new(NoAbstractRole),
+        Box::new(NoAlwaysMatchingSource),
+        Box::new(NoAmbiguousNavigableTargetNames),
         Box::new(NoAriaHiddenOnHiddenUntilFound),
+        Box::new(NoAriaOnPresentationalChildren),
+        Box::new(NoAriaOnUnsupportedElement),
+        Box::new(NoAriaOwnsOnPresentationalChildren),
+        Box::new(NoBooleanAttrValue),
+        Box::new(NoBrokenFragmentLink),
+        Box::new(NoCircularAriaOwns),
+        Box::new(NoConsecutiveBr),
+        Box::new(NoContentAfterBody),
+        Box::new(NoContradictoryAriaProp),
+        Box::new(NoDefaultAriaValue),
+        Box::new(NoDefaultValue),
+        Box::new(NoDeprecatedAriaProp),
+        Box::new(NoDeprecatedAttr),
+        Box::new(NoDeprecatedElement),
+        Box::new(NoDeprecatedRole),
+        Box::new(NoDisallowedAncestor),
+        Box::new(NoDisallowedAttr),
+        Box::new(NoDuplicateAriaOwns),
+        Box::new(NoDuplicateAttr),
+        Box::new(NoDuplicateAutofocus),
+        Box::new(NoDuplicateDt),
+        Box::new(NoDuplicateH1),
+        Box::new(NoDuplicateId),
+        Box::new(NoDuplicateSiblingAttr),
+        Box::new(NoDuplicateVisibleMain),
+        Box::new(NoEmptyPalpableContent),
+        Box::new(NoEmptyTableTrack),
+        Box::new(NoEventHandlerAttr),
+        Box::new(NoExperimentalFeatures),
+        Box::new(NoExtraSelectedOptions),
+        Box::new(NoFocusableInAriaHidden),
+        Box::new(NoHardcodedId),
+        Box::new(NoIneffectiveAttr),
+        Box::new(NoInputFileValue),
+        Box::new(NoInvalidAriaPropValue),
+        Box::new(NoInvalidAttrValue),
+        Box::new(NoMalformedCharacterReference),
+        Box::new(NoMismatchedAspectRatio),
+        Box::new(NoMixedSrcsetDescriptors),
+        Box::new(NoNestedTopLevelLandmark),
+        Box::new(NoNonstandardFeatures),
+        Box::new(NoObsoleteAttr),
+        Box::new(NoObsoleteDoctype),
+        Box::new(NoObsoleteElement),
+        Box::new(NoOrphanedEndTag),
+        Box::new(NoProhibitedNaming),
+        Box::new(NoPseudoList),
+        Box::new(NoRedundantAccessibleName),
+        Box::new(NoRedundantAriaProp),
+        Box::new(NoRedundantRole),
+        Box::new(NoReferToNonExistentId),
+        Box::new(NoRestrictedAttr),
+        Box::new(NoRestrictedElement),
+        Box::new(NoSkippedHeadingLevel),
+        Box::new(NoStrayHeadOrBodyTag),
+        Box::new(NoTableCellOverlap),
+        Box::new(NoTableSpanOverflow),
+        Box::new(NoUnclosedElementAtEof),
+        Box::new(NoUnescapedChar),
+        Box::new(NoUnknownAttr),
+        Box::new(NoUnknownRole),
+        Box::new(NoUnpairedSrcsetSizes),
+        Box::new(NoUnsupportedBrowserFeatures),
+        Box::new(PermittedContents),
+        Box::new(PermittedRoles),
+        Box::new(PlaceholderLabelOption),
+        Box::new(ProgressValueBounds),
+        Box::new(RequireAccessibleName),
+        Box::new(RequireAdjacentPopover),
+        Box::new(RequireAncestor),
+        Box::new(RequireAriaProp),
+        Box::new(RequireAttr),
+        Box::new(RequireDatetime),
+        Box::new(RequireDialogAutofocus),
+        Box::new(RequireDoctype),
+        Box::new(RequireElement),
+        Box::new(RequireEndTag),
+        Box::new(RequireH1),
+        Box::new(RequireLandmarkLabel),
+        Box::new(RequireOwnedElements),
+        Box::new(RequireParentRole),
+        Box::new(RoleSupportsAriaProp),
+        Box::new(SizesAutoRequiresLazyLoading),
+        Box::new(TabRequiresTabpanel),
+        Box::new(UsemapReferencesMap),
+        Box::new(ValidImportmap),
+        Box::new(ValidSpeculationRules),
     ]
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn parse_rule_config_true() {
-        let config = parse_rule_config(&Value::Bool(true));
-        assert!(config.is_some());
-        assert_eq!(config.unwrap().severity, Severity::Error);
-    }
-
-    #[test]
-    fn parse_rule_config_false() {
-        assert!(parse_rule_config(&Value::Bool(false)).is_none());
-    }
-
-    #[test]
-    fn parse_rule_config_severity_string() {
-        let config = parse_rule_config(&Value::String("warning".to_string()));
-        assert!(config.is_some());
-        assert_eq!(config.unwrap().severity, Severity::Warning);
-    }
-
-    #[test]
-    fn parse_rule_config_object() {
-        let value = serde_json::json!({
-            "severity": "info",
-            "value": true,
-            "options": { "allowDataAttrs": true }
-        });
-        let config = parse_rule_config(&value);
-        assert!(config.is_some());
-        let config = config.unwrap();
-        assert_eq!(config.severity, Severity::Info);
-        assert_eq!(config.value, Value::Bool(true));
-    }
 
     #[test]
     fn v6_lint_config_pretenders_default_empty() {
@@ -1010,7 +695,8 @@ mod tests {
     // --- Integration test: full pipeline ---
 
     /// #4222: a spec selector the parser rejects comes back in `LintResult.diagnostics`,
-    /// attributed to the rule that was running, once however many elements are tried.
+    /// attributed to the rule that was running, once however many elements are tried, and as one
+    /// `config-error` warning ahead of the violations of the rules, which go on.
     #[test]
     fn v6_lint_diagnostics_001_reports_a_rejected_spec_selector_with_its_rule() {
         let mut spec = load_spec(include_str!("../../../packages/@markuplint/html-spec/index.json")).unwrap();
@@ -1025,7 +711,18 @@ mod tests {
 
         let result = lint(&arena, &spec, &config);
 
-        assert_eq!(result.violations.len(), 2);
+        let rule_ids: Vec<&str> = result.violations.iter().map(|v| v.rule_id.as_str()).collect();
+        assert_eq!(
+            rule_ids,
+            ["config-error", "no-empty-palpable-content", "no-empty-palpable-content"]
+        );
+        assert_eq!(result.violations[0].severity, Severity::Warning);
+        assert_eq!(
+            result.violations[0].message,
+            "Invalid selector: \"x-foo:not-a-supported-pseudo\" \
+             (Unsupported pseudo :not-a-supported-pseudo selector.) in the spec content model #palpable"
+        );
+        assert!(!result.is_unparsable);
         assert_eq!(
             result.diagnostics,
             vec![Diagnostic {
@@ -1040,10 +737,10 @@ mod tests {
         assert!(!result.diagnostics[0].reason.is_empty());
     }
 
-    /// A `nodeRules` selector the parser rejects is reported with no rule: it is read before
-    /// any rule runs.
+    /// A `nodeRules` selector the parser rejects fails the document, as TS fails to build it: it is
+    /// read before any rule runs.
     #[test]
-    fn v6_lint_diagnostics_002_reports_a_rejected_node_rules_selector() {
+    fn v6_lint_diagnostics_002_fails_the_document_on_a_rejected_node_rules_selector() {
         let spec = load_spec(include_str!("../../../packages/@markuplint/html-spec/index.json")).unwrap();
         let arena = crate::test_util::html_arena("<div></div>");
         let config: LintConfig = serde_json::from_value(serde_json::json!({
@@ -1053,9 +750,15 @@ mod tests {
 
         let result = lint(&arena, &spec, &config);
 
-        assert_eq!(result.diagnostics.len(), 1);
-        assert_eq!(result.diagnostics[0].origin, "config nodeRules selector");
-        assert_eq!(result.diagnostics[0].selector, "div:not-a-supported-pseudo");
+        assert!(result.is_unparsable);
+        assert_eq!(result.violations.len(), 1);
+        assert_eq!(result.violations[0].rule_id, "config-error");
+        assert_eq!(result.violations[0].severity, Severity::Error);
+        assert_eq!(result.violations[0].raw, "div:not-a-supported-pseudo");
+        assert_eq!(
+            result.violations[0].message,
+            "Unsupported pseudo :not-a-supported-pseudo selector."
+        );
     }
 
     #[test]
@@ -1118,7 +821,7 @@ mod tests {
     }
 
     #[test]
-    fn lint_pipeline_severity_override() {
+    fn v6_lint_severity_name_001_lint_pipeline_name_of_a_severity_is_a_value() {
         use crate::rules::no_duplicate_attr::tests::make_element_with_attrs;
 
         let arena = make_element_with_attrs("div", &[("id", "a"), ("id", "b")]);
@@ -1138,7 +841,7 @@ mod tests {
 
         let result = lint(&arena, &spec, &config);
         assert_eq!(result.violations.len(), 1);
-        assert_eq!(result.violations[0].severity, Severity::Warning);
+        assert_eq!(result.violations[0].severity, Severity::Error);
     }
 
     // --- nodeRules / childNodeRules integration tests ---
@@ -1238,8 +941,8 @@ mod tests {
     }
 
     #[test]
-    fn node_rules_severity_override() {
-        // no-duplicate-attr is "error" by default, but "warning" for <main>
+    fn v6_lint_severity_name_002_node_rules_name_of_a_severity_is_a_value() {
+        // no-duplicate-attr is "error" by default, and "warning" is what its value is for <main>
         let arena = html_arena(r#"<div id="a" id="b"><main id="c" id="d"></main></div>"#);
         let spec = html_spec();
         let config: LintConfig = serde_json::from_value(serde_json::json!({
@@ -1257,19 +960,10 @@ mod tests {
 
         let result = lint(&arena, &spec, &config);
         assert_eq!(result.violations.len(), 2);
-        // Find violations by their severity
-        let div_v = result
-            .violations
-            .iter()
-            .find(|v| v.severity == Severity::Error)
-            .unwrap();
-        let main_v = result
-            .violations
-            .iter()
-            .find(|v| v.severity == Severity::Warning)
-            .unwrap();
-        assert_eq!(div_v.raw, "id");
-        assert_eq!(main_v.raw, "id");
+        for violation in &result.violations {
+            assert_eq!(violation.severity, Severity::Error);
+            assert_eq!(violation.raw, "id");
+        }
     }
 
     #[test]
@@ -2419,9 +2113,7 @@ mod tests {
         .unwrap();
 
         let result = lint(&arena, &spec, &config);
-        // TS does not deduplicate — base rule and NamedRuleGroup produce separate
-        // violations. Name is included in the dedup key, so violations with
-        // name=None (base) and name=Some("html-standard/dup") are preserved.
+        // The base rule and the named group each report
         let all: Vec<_> = result
             .violations
             .iter()
@@ -2438,36 +2130,6 @@ mod tests {
             names.contains(&Some("html-standard/dup")),
             "NamedRuleGroup violation should have alias name"
         );
-    }
-
-    #[test]
-    fn is_named_rule_group_detection() {
-        // Positive cases
-        assert!(is_named_rule_group(&serde_json::json!({
-            "rules": { "no-duplicate-id": true }
-        })));
-        assert!(is_named_rule_group(&serde_json::json!({
-            "specConformance": "normative",
-            "rules": { "no-duplicate-id": true }
-        })));
-        assert!(is_named_rule_group(&serde_json::json!({
-            "severity": "warning",
-            "rules": { "no-restricted-attr": { "options": {} } }
-        })));
-
-        // Negative cases
-        assert!(!is_named_rule_group(&Value::Bool(true)));
-        assert!(!is_named_rule_group(&Value::Bool(false)));
-        assert!(!is_named_rule_group(&Value::String("error".to_string())));
-        // Object with "options" but no "rules" key → regular rule config
-        assert!(!is_named_rule_group(&serde_json::json!({
-            "severity": "warning",
-            "options": { "foo": true }
-        })));
-        // Object with "rules" as array (not object) → not a NamedRuleGroup
-        assert!(!is_named_rule_group(&serde_json::json!({
-            "rules": ["a", "b"]
-        })));
     }
 
     #[test]
@@ -2909,7 +2571,7 @@ mod engine_tests {
     #[test]
     fn explicit_severity_overrides_the_rule_default() {
         let as_string = run("<div></div>", serde_json::json!({ "rules": { "test-probe": "error" } }));
-        assert_eq!(as_string[0].severity, Severity::Error);
+        assert_eq!(as_string[0].severity, Severity::Warning);
 
         let as_object = run(
             "<div></div>",
@@ -3024,6 +2686,72 @@ mod engine_tests {
         );
         assert_eq!(violations.len(), 1);
         assert_eq!(violations[0].message, "Some(\"1.1\")");
+    }
+
+    fn violation(col: u32, message: &str, raw: &str, fix: Option<&str>) -> Violation {
+        Violation {
+            spec_conformance: None,
+            rule_id: "a".to_owned(),
+            name: None,
+            severity: Severity::Error,
+            message: message.to_owned(),
+            line: 1,
+            col,
+            raw: raw.to_owned(),
+            reason: None,
+            fix: fix.map(|text| crate::fix::Fix::replace_range(0, 1, text.to_owned())),
+        }
+    }
+
+    #[test]
+    fn v6_lint_repeated_reports_001() {
+        let mut violations = vec![
+            violation(1, "m", "<a>", None),
+            violation(1, "m", "<a>", None),
+            // Another place, another message, another text
+            violation(2, "m", "<a>", None),
+            violation(1, "n", "<a>", None),
+            violation(1, "m", "a", None),
+            // An element whose start tag is omitted is where the next one begins
+            violation(1, "m", "", None),
+            violation(5, "m", "", None),
+            violation(5, "m", "<b>", None),
+        ];
+        drop_repeated_reports(&mut violations);
+        let left: Vec<_> = violations
+            .iter()
+            .map(|v| (v.col, v.message.as_str(), v.raw.as_str()))
+            .collect();
+        assert_eq!(
+            left,
+            [
+                (1, "m", "<a>"),
+                (2, "m", "<a>"),
+                (1, "n", "<a>"),
+                (1, "m", "a"),
+                (5, "m", "")
+            ]
+        );
+    }
+
+    /// What the two runs of a `nodeRules` entry that the markup does not decide have in common.
+    #[test]
+    fn v6_lint_keep_common_001() {
+        let mut violations = vec![
+            violation(1, "m", "<a>", Some("x")),
+            violation(2, "m", "<a>", Some("x")),
+            violation(3, "m", "<a>", None),
+        ];
+        let others = [
+            violation(1, "m", "<a>", Some("x")),
+            violation(2, "m", "<a>", Some("y")),
+            violation(3, "n", "<a>", None),
+        ];
+        keep_common(&mut violations, &others);
+        assert_eq!(
+            violations.iter().map(|v| (v.col, v.fix.is_some())).collect::<Vec<_>>(),
+            [(1, true), (2, false)]
+        );
     }
 
     #[test]

@@ -3,7 +3,9 @@
 //!
 //! An offset is a byte offset into the original value (TS counts UTF-16 code units); the line and
 //! column an unmatched result carries are counted as TS counts them (the column in UTF-16 code
-//! units), so a position in a message is the one the TypeScript engine reports.
+//! units), so a position in a message is the one the TypeScript engine reports. A token of
+//! [`TokenCollection::from_patterns`] may start between the halves of a character outside the BMP,
+//! as in TS ([`HALF_LEN`]).
 
 use std::rc::Rc;
 
@@ -11,6 +13,7 @@ use crate::check::types::{
     CheckResult, Expect, ExpectType, ListConflict, ListNumber, ListType, Reason, Separator, UnmatchedOpts,
     UnmatchedResult, matched, unmatched_with,
 };
+use crate::js_string::{HALF_LEN, code_units, from_code_units, is_white_space, offset_after};
 
 /// A token pattern of [`TokenCollection::from_patterns`]: the length in bytes of the match that
 /// starts at the start of the text, `None` for no match. A pattern is a class and a count, or a
@@ -55,10 +58,12 @@ pub struct Token {
 #[must_use]
 pub fn get_position(value: &str, offset: usize) -> (usize, usize) {
     let offset = offset.min(value.len());
-    let before = value.get(..offset).unwrap_or(value);
+    let boundary = value.floor_char_boundary(offset);
+    let before = &value[..boundary];
     let line = before.matches('\n').count() + 1;
     let last = before.rsplit('\n').next().unwrap_or("");
-    (line, last.encode_utf16().count() + 1)
+    let half = (offset - boundary) / HALF_LEN;
+    (line, last.encode_utf16().count() + half + 1)
 }
 
 impl Token {
@@ -91,10 +96,13 @@ impl Token {
         (shifted, line, column)
     }
 
-    /// TS `token.length`, in bytes.
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.value.len()
+    /// The location of the place that is as far past the start of the token as its text is long (TS
+    /// `Token.shiftLocation` with the `length` of the token).
+    fn end_location(&self) -> (usize, usize, usize) {
+        let length = self.value.encode_utf16().count();
+        let end = offset_after(&self.original_value, self.offset, length).unwrap_or(self.original_value.len());
+        let (line, column) = get_position(&self.original_value, end);
+        (end, line, column)
     }
 
     #[must_use]
@@ -335,32 +343,39 @@ impl TokenCollection {
         options: TokenCollectionOptions,
         repeat: bool,
     ) -> Self {
-        let mut strings: String = value.to_owned();
+        // The patterns of TS have no `u` flag
+        let units = code_units(value);
+        let mut strings: &str = &units;
         let mut cumulative_offset = start_offset;
         let mut tokens: Vec<Token> = Vec::new();
 
-        let mut add_token = |token_value: &str, strings: &mut String, cumulative_offset: &mut usize| {
-            tokens.push(Token::new(token_value, *cumulative_offset, Rc::clone(original), &[]));
-            *strings = strings.get(token_value.len()..).unwrap_or("").to_owned();
-            *cumulative_offset += token_value.len();
+        // JS `strings.slice(tokenValue.length)`, of a token that need not be at the start of the rest
+        let mut add_token = |token_value: &str, strings: &mut &str| {
+            let value = from_code_units(token_value);
+            tokens.push(Token::new(&value, cumulative_offset, Rc::clone(original), &[]));
+            let length = token_value.chars().count();
+            let mut rest = strings.chars();
+            rest.by_ref().take(length).for_each(drop);
+            *strings = rest.as_str();
+            // What is at the offset need not be what was cut: `value` may be such a token itself
+            cumulative_offset = offset_after(original, cumulative_offset, length).unwrap_or(original.len());
         };
 
         loop {
             let mut is_broken = false;
             for pattern in patterns {
-                let token_value = match find_leftmost(&strings, *pattern) {
-                    Some((0, end)) => strings[..end].to_owned(),
-                    Some((_, end)) => strings.get(end..).unwrap_or("").to_owned(),
+                let token_value = match find_leftmost(strings, *pattern) {
+                    Some((0, end)) => &strings[..end],
+                    Some((_, end)) => &strings[end..],
                     None => {
                         is_broken = true;
-                        String::new()
+                        ""
                     }
                 };
-                add_token(&token_value, &mut strings, &mut cumulative_offset);
+                add_token(token_value, &mut strings);
             }
             if is_broken {
-                let rest = strings.clone();
-                add_token(&rest, &mut strings, &mut cumulative_offset);
+                add_token(strings, &mut strings);
             }
             if !repeat || strings.is_empty() {
                 break;
@@ -368,8 +383,7 @@ impl TokenCollection {
         }
 
         if !strings.is_empty() {
-            let rest = strings.clone();
-            add_token(&rest, &mut strings, &mut cumulative_offset);
+            add_token(strings, &mut strings);
         }
 
         Self { tokens, options }
@@ -517,7 +531,6 @@ impl TokenCollection {
     pub fn each_check(&self, callbacks: &[TokenEachCheck<'_>]) -> CheckResult {
         let (mut head, mut tail) = self.head_and_tail();
         let mut prev: Option<Token> = None;
-        let mut cumulative_offset = 0;
         let mut pass_count: usize = 0;
         let mut first_unmatched: Option<UnmatchedResult> = None;
         let mut wait: i64 = 20;
@@ -531,7 +544,7 @@ impl TokenCollection {
                         && result.offset == 0
                         && result.length == 0
                     {
-                        let (offset, line, column) = p.shift_location(cumulative_offset);
+                        let (offset, line, column) = p.end_location();
                         if first_unmatched.is_none() {
                             first_unmatched = Some(UnmatchedResult {
                                 offset,
@@ -568,13 +581,12 @@ impl TokenCollection {
                 _ => {
                     if let Some(h) = &head
                         && !h.value.is_empty()
-                        && !h.value.chars().all(char::is_whitespace)
+                        && !h.value.chars().all(is_white_space)
                     {
                         pass_count += usize::try_from(4 * wait).unwrap_or(0);
                     }
                 }
             }
-            cumulative_offset = head.as_ref().map_or(0, Token::len);
             let next = tail.head_and_tail();
             prev = head;
             head = next.0;
@@ -708,5 +720,36 @@ mod tests {
     fn position_counts_utf16() {
         assert_eq!(get_position("例a\nbc", 6), (2, 2));
         assert_eq!(get_position("例ab", 4), (1, 3));
+        // Between the halves of a character
+        assert_eq!(get_position("例\n\u{1F600}a", 6), (2, 2));
+        assert_eq!(get_position("例\n\u{1F600}a", 8), (2, 3));
+    }
+
+    #[test]
+    fn from_patterns_cuts_by_code_units() {
+        let digits: Matcher = |value| Some(value.bytes().take_while(u8::is_ascii_digit).count()).filter(|len| *len > 0);
+        let other: Matcher = |value| value.chars().next().filter(|c| !c.is_ascii_digit()).map(char::len_utf8);
+        // What `TokenCollection.fromPatterns(value, [/[0-9]+/, /[^0-9]/], { repeat: true })` of TS gives: the value (half of
+        // a character is U+FFFD) and the column of each token
+        for (value, expected) in [
+            ("1\u{E9}2x", vec![("1", 1), ("\u{E9}", 2), ("2", 3), ("x", 4)]),
+            (
+                "1\u{1F389}2x",
+                vec![("1", 1), ("\u{FFFD}", 2), ("x", 3), ("", 4), ("2", 4), ("x", 5)],
+            ),
+            ("\u{1F389}1x", vec![("x", 1), ("\u{FFFD}", 2), ("1", 3), ("x", 4)]),
+            (
+                "\u{E9}1\u{1F389}2",
+                vec![("\u{1F389}2", 1), ("\u{FFFD}", 4), ("2", 5), ("", 6), ("", 6)],
+            ),
+        ] {
+            let tokens =
+                TokenCollection::from_patterns(value, &[digits, other], TokenCollectionOptions::default(), true);
+            let tokens: Vec<_> = tokens
+                .iter()
+                .map(|token| (token.value.as_str(), get_position(value, token.offset).1))
+                .collect();
+            assert_eq!(tokens, expected, "{value}");
+        }
     }
 }

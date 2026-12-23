@@ -96,10 +96,7 @@ pub fn is_valid_aria_value_type(value_type: &ARIAAttributeValue, value: &str, to
         ARIAAttributeValue::Number => is_valid_floating_point_number(trimmed),
         ARIAAttributeValue::Token => tokens.contains(&lower),
         ARIAAttributeValue::TokenList => {
-            let mut list = lower
-                .split(is_ascii_whitespace)
-                .filter(|token| !token.is_empty())
-                .peekable();
+            let mut list = lower.split_ascii_whitespace().peekable();
             list.peek().is_some() && list.all(|token| tokens.iter().any(|allowed| allowed == token))
         }
         ARIAAttributeValue::TrueFalse => matches!(lower.as_str(), "true" | "false"),

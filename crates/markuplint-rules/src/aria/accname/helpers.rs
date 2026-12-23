@@ -6,6 +6,7 @@ use markuplint_core::mlast::NamespaceURI;
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers as dom;
 use markuplint_dom::node::DomNode;
+use markuplint_dom::tree::element_local_name;
 
 use super::AccnameResolver;
 
@@ -17,7 +18,7 @@ pub const EMBEDDED_CONTROL_ROLES: [&str; 6] = ["textbox", "combobox", "listbox",
 /// role: a `textarea`, a `select`, or an `input` whose type is not a button, an image, a checkbox, a radio
 /// or hidden.
 pub fn is_native_embedded_control(el: &markuplint_dom::node::ElementData) -> bool {
-    match crate::aria_check::element_local_name(el).as_str() {
+    match crate::aria_check::element_local_name(el) {
         "textarea" | "select" => true,
         "input" => {
             let input_type =
@@ -34,10 +35,7 @@ pub fn is_native_embedded_control(el: &markuplint_dom::node::ElementData) -> boo
 /// TS `flattenText`: runs of ASCII white space become one space, and the ends are trimmed of it. Non-ASCII white
 /// space (U+00A0) is text and stays.
 pub fn flatten_text(text: &str) -> String {
-    text.split(crate::aria_check::is_ascii_whitespace)
-        .filter(|word| !word.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
+    text.split_ascii_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Collect name from content (Steps 2F/2C).
@@ -226,59 +224,38 @@ pub fn is_svg_descriptive_element(arena: &DomArena, node_id: NodeId) -> bool {
             .is_some_and(|el| el.base.node_name == "title" || el.base.node_name == "desc")
 }
 
+/// TS `TEXT_LIKE_INPUT_TYPES`: the types of an `input` whose value is its text.
+const TEXT_LIKE_INPUT_TYPES: &[&str] = &["text", "search", "tel", "url", "email", "password", "number"];
+
+/// TS `getEmbeddedControlValue`: the value of a range (its `aria-valuetext`, `aria-valuenow` or `value`), of a text box
+/// (its `value`) and of a `select` (the text of the options that are selected); the text of any other control, and of one
+/// whose value is not written.
+///
+/// @see <https://w3c.github.io/accname/#comp_embedded_control>
 fn get_embedded_control_value(arena: &DomArena, node_id: NodeId, resolver: &dyn AccnameResolver) -> String {
-    let Some(el) = arena.get(node_id).and_then(|n| n.as_element()) else {
-        return String::new();
-    };
-    let tag = &el.base.node_name;
+    let attr = |name: &str| dom::get_attr_value(arena, node_id, name);
+    let role = attr("role").unwrap_or_default().to_ascii_lowercase();
+    let role = role.split_ascii_whitespace().next().unwrap_or_default();
+    let input_type = is_named(arena, node_id, "input").then(|| get_input_type(arena, node_id));
+    let input_type = input_type.as_deref();
 
-    let role_attr = dom::get_attr_value(arena, node_id, "role").and_then(|r| {
-        r.to_ascii_lowercase()
-            .split(crate::aria_check::is_ascii_whitespace)
-            .find(|token| !token.is_empty())
-            .map(String::from)
-    });
-
-    let effective_role = role_attr.as_deref().unwrap_or_else(|| match tag.as_str() {
-        "input" => {
-            let t = dom::get_attr_value(arena, node_id, "type").unwrap_or("text");
-            match t {
-                "range" | "number" => "spinbutton",
-                _ => "textbox",
-            }
-        }
-        "textarea" => "textbox",
-        "select" => "listbox",
-        _ => "",
-    });
-
-    match effective_role {
-        "slider" | "spinbutton" => {
-            if let Some(vt) = dom::get_attr_value(arena, node_id, "aria-valuetext")
-                && crate::aria::value::has_text(Some(vt))
-            {
-                return vt.to_string();
-            }
-            if let Some(vn) = dom::get_attr_value(arena, node_id, "aria-valuenow")
-                && crate::aria::value::has_text(Some(vn))
-            {
-                return vn.to_string();
-            }
-            dom::get_attr_value(arena, node_id, "value").map_or_default(String::from)
-        }
-        "textbox" | "combobox" | "searchbox" => dom::get_attr_value(arena, node_id, "value")
-            .map_or_else(|| text_content(arena, node_id, resolver), String::from),
-        "listbox" => {
-            // Only native <select> uses selected-option logic;
-            // ARIA listbox (div[role=listbox]) uses textContent.
-            if tag == "select" {
-                get_selected_option_text(arena, node_id, resolver)
-            } else {
-                text_content(arena, node_id, resolver)
-            }
-        }
-        _ => String::new(),
+    if matches!(role, "slider" | "spinbutton") || input_type == Some("range") {
+        return ["aria-valuetext", "aria-valuenow", "value"]
+            .into_iter()
+            .filter_map(attr)
+            .find(|value| crate::aria::value::has_text(Some(value)))
+            .map_or_else(|| text_content(arena, node_id, resolver), str::to_owned);
     }
+    if matches!(role, "textbox" | "combobox" | "searchbox")
+        || is_named(arena, node_id, "textarea")
+        || input_type.is_some_and(|input_type| TEXT_LIKE_INPUT_TYPES.contains(&input_type))
+    {
+        return attr("value").map_or_else(|| text_content(arena, node_id, resolver), str::to_owned);
+    }
+    if is_named(arena, node_id, "select") {
+        return get_selected_option_text(arena, node_id, resolver);
+    }
+    text_content(arena, node_id, resolver)
 }
 
 /// The child nodes the name computation traverses for `node_id`: what the
@@ -287,46 +264,22 @@ fn get_embedded_control_value(arena: &DomArena, node_id: NodeId, resolver: &dyn 
 pub fn child_nodes(arena: &DomArena, node_id: NodeId, resolver: &dyn AccnameResolver) -> Vec<NodeId> {
     resolver
         .get_child_nodes(node_id)
-        .unwrap_or_else(|| arena.children_of(node_id).map_or_default(<[NodeId]>::to_vec))
-}
-
-/// `el.textContent` as written: the text of the descendants, comments excluded.
-pub fn collect_text_content(arena: &DomArena, node_id: NodeId) -> String {
-    text_content_of(arena, node_id, &|id| {
-        arena.children_of(id).map_or_default(<[NodeId]>::to_vec)
-    })
+        .unwrap_or_else(|| arena.child_nodes(node_id))
 }
 
 /// TS `getTextContent`: the text content as the resolver sees the element — the
 /// text of the nodes it says the element renders, at any depth. Text written
 /// inside a pretended component that never renders its children is not part of it.
 pub fn text_content(arena: &DomArena, node_id: NodeId, resolver: &dyn AccnameResolver) -> String {
-    text_content_of(arena, node_id, &|id| child_nodes(arena, id, resolver))
-}
-
-/// TS `textContent`: the text of the children written in the source, not of what a component renders.
-pub fn text_content_as_written(arena: &DomArena, node_id: NodeId) -> String {
-    text_content_of(arena, node_id, &|id| arena.children_of(id).unwrap_or_default().to_vec())
-}
-
-fn text_content_of(arena: &DomArena, node_id: NodeId, children: &dyn Fn(NodeId) -> Vec<NodeId>) -> String {
-    let mut parts = Vec::new();
-    for child_id in children(node_id) {
-        let Some(child) = arena.get(child_id) else {
-            continue;
-        };
-        match child {
-            DomNode::Text(_) => parts.push(crate::decode::text_data(arena, child_id).into_owned()),
-            DomNode::Element(_) => {
-                let text = text_content_of(arena, child_id, children);
-                if !text.is_empty() {
-                    parts.push(text);
-                }
-            }
+    let mut text = String::new();
+    for child in child_nodes(arena, node_id, resolver) {
+        match arena.get(child) {
+            Some(DomNode::Text(_)) => text.push_str(&crate::decode::text_data(arena, child)),
+            Some(DomNode::Element(_)) => text.push_str(&text_content(arena, child, resolver)),
             _ => {}
         }
     }
-    parts.join("")
+    text
 }
 
 fn get_selected_option_text(arena: &DomArena, node_id: NodeId, resolver: &dyn AccnameResolver) -> String {
@@ -354,24 +307,22 @@ fn get_selected_option_text(arena: &DomArena, node_id: NodeId, resolver: &dyn Ac
     String::new()
 }
 
+/// TS `collectOptions`: the `option` children, and those of the `optgroup` children.
 fn collect_options(arena: &DomArena, node_id: NodeId, resolver: &dyn AccnameResolver) -> Vec<NodeId> {
+    let is_option = |id: NodeId| is_named(arena, id, "option");
     let mut options = Vec::new();
     for child_id in child_nodes(arena, node_id, resolver) {
-        let Some(el) = arena.get(child_id).and_then(|n| n.as_element()) else {
-            continue;
-        };
-        if el.base.node_name.eq_ignore_ascii_case("option") {
+        if is_option(child_id) {
             options.push(child_id);
-        } else if el.base.node_name.eq_ignore_ascii_case("optgroup") {
-            options.extend(collect_options(arena, child_id, resolver));
+        } else if is_named(arena, child_id, "optgroup") {
+            options.extend(
+                child_nodes(arena, child_id, resolver)
+                    .into_iter()
+                    .filter(|&id| is_option(id)),
+            );
         }
     }
     options
-}
-
-/// The first child element named `tag`, among the children as written.
-pub fn find_child_by_local_name(arena: &DomArena, node_id: NodeId, tag: &str) -> Option<NodeId> {
-    find_named(arena, arena.children_of(node_id)?, tag)
 }
 
 /// TS `findChildrenByLocalName`: the children that a lookup of a name (`legend`, `caption`, the SVG
@@ -388,7 +339,7 @@ pub fn find_rendered_children_by_local_name(
     let mut found = Vec::new();
     let mut matched: Vec<NodeId> = Vec::new();
     for child in child_nodes(arena, node_id, resolver) {
-        if find_named(arena, &[child], tag).is_none() {
+        if !is_named(arena, child, tag) {
             continue;
         }
         // Invariant: `matched` holds the children with the name before `child`. `all` of an empty list is
@@ -407,16 +358,11 @@ pub fn find_rendered_children_by_local_name(
     found
 }
 
-fn find_named(arena: &DomArena, children: &[NodeId], tag: &str) -> Option<NodeId> {
-    children
-        .iter()
-        .find(|&&cid| {
-            arena
-                .get(cid)
-                .and_then(|n| n.as_element())
-                .is_some_and(|el| el.base.node_name.eq_ignore_ascii_case(tag))
-        })
-        .copied()
+fn is_named(arena: &DomArena, id: NodeId, local_name: &str) -> bool {
+    arena
+        .get(id)
+        .and_then(DomNode::as_element)
+        .is_some_and(|el| element_local_name(el) == local_name)
 }
 
 pub fn is_svg_element(arena: &DomArena, node_id: NodeId) -> bool {

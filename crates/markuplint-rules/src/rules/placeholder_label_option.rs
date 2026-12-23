@@ -13,6 +13,7 @@ use markuplint_dom::helpers::{attr_value, get_html_attr_from_el};
 use markuplint_dom::node::{DomNode, ElementData};
 use markuplint_types::spec::types::MLMLSpec;
 
+use crate::aria_check::element_local_name;
 use crate::create_message::Kw;
 use crate::helpers::{attribute_may_be_set_by_code, is_attr_unknown};
 use crate::rule::{Rule, RuleConfigSet};
@@ -27,8 +28,8 @@ impl Rule for PlaceholderLabelOption {
     fn verify(&self, arena: &DomArena, _spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let tr = config.translator();
         let mut violations = Vec::new();
-        for (node_id, el) in arena.elements() {
-            if local_name(el) != "select" {
+        for (node_id, el) in arena.queried_elements() {
+            if element_local_name(el) != "select" {
                 continue;
             }
             let rule_config = config.get(node_id);
@@ -55,15 +56,6 @@ impl Rule for PlaceholderLabelOption {
             });
         }
         violations
-    }
-}
-
-/// TS `el.localName`.
-fn local_name(el: &ElementData) -> String {
-    if el.namespace == markuplint_core::mlast::NamespaceURI::XHTML {
-        el.base.node_name.to_ascii_lowercase()
-    } else {
-        el.base.node_name.clone()
     }
 }
 
@@ -126,7 +118,7 @@ fn first_option(arena: &DomArena, parent: NodeId, inside_optgroup: bool) -> Opti
         let Some(DomNode::Element(child)) = arena.get(child_id) else {
             continue;
         };
-        match local_name(child).as_str() {
+        match element_local_name(child) {
             "option" => return Some((child_id, inside_optgroup)),
             // > node is a selectedcontent element
             // https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-option-list
@@ -260,12 +252,17 @@ mod tests {
             is_dynamic_value: None,
             is_expression_value: None,
             is_absent: None,
-            not_deciding: None,
+            is_set_through_dom_api: false,
+            keeps_last: false,
             value_decoded: None,
             is_spread: None,
             spread_overrides_written: None,
             is_inner_html: None,
             literal_expression: None,
+            is_component_name: None,
+            decoded_value: None,
+            value_decoding: markuplint_core::attr_value::AttrValueDecoding::default(),
+            is_unescaped_value: None,
             is_directive: None,
             potential_name: None,
             potential_value: None,
@@ -304,6 +301,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),

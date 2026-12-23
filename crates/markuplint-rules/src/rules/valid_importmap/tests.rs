@@ -572,7 +572,16 @@ fn v6_valid_importmap_009() {
             r#"<script type="import&#109;ap">x</script><script type=" importmap">x</script><svg><script type="importmap">x</script></svg>"#,
             rule_only()
         ),
-        [err_at(1, 82, "Import map must be valid JSON")]
+        [
+            brief(
+                Severity::Error,
+                1,
+                1,
+                "Import map must be valid JSON",
+                r#"<script type="import&#109;ap">"#
+            ),
+            err_at(1, 82, "Import map must be valid JSON")
+        ]
     );
 }
 

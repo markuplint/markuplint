@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
-use markuplint_core::mlast::{MLASTAttr, SlotTarget};
+use markuplint_core::mlast::{DocumentSettings, ElementType, MLASTAttr, NamespaceURI, SlotTarget};
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers::{get_attr_node_from_el, get_attr_value, get_attr_value_from_el, has_attr};
 use markuplint_dom::node::{DomNode, ElementData};
-use markuplint_types::check::js_regex::{JsRegex, split_literal};
+use markuplint_types::check::js_regex::read_literal;
 use markuplint_types::spec::aria::ARIAVersion;
 use markuplint_types::spec::types::MLMLSpec;
 
@@ -16,44 +16,23 @@ use crate::conditional_block::expand_conditional_blocks;
 use crate::slot_assignment::{get_assigned_nodes, shadow_root_template};
 use crate::slot_content::slot_content;
 use crate::tree_scope::{
-    ShadowRootAttachment, TreeRoot, declarative_shadow_root_attachment, decode_or_keep, dom_value, element_by_id_of,
-    has_element_of_unknown_id, is_expression, root_of,
+    ShadowRootAttachment, TreeRoot, declarative_shadow_root_attachment, dom_value, element_by_id_of,
+    has_element_of_unknown_id, root_of,
 };
 
-/// If the pattern is wrapped in `/` (e.g. `/^[a-z]+$/i`), it is treated
-/// as a regular expression (with optional flags `g`, `i`, `m`).
-/// Otherwise, the pattern is compared as an exact string match.
+/// TS `match()` of `@markuplint/rules/src/helpers.ts`: a pattern in the form of a regular expression literal
+/// (`/^[a-z]+$/i`, [`read_literal`]) is that regular expression, and any other is the text itself.
 ///
-/// The expression is read as JavaScript reads it ([`JsRegex`]: lookaround, a lookbehind of any
-/// length), and of the flags only the last counts, as the capture of TS `/^\/(.*)\/([gim])*$/` keeps.
-///
-/// Mirrors the TS `match()` helper in `@markuplint/rules/src/helpers.ts`.
+/// A literal that `RegExp` rejects fails the file with the configuration that holds it (TS `InvalidRegexLiteralError`).
 pub fn pattern_match(needle: &str, pattern: &str) -> bool {
-    if let Some((body, flags)) = split_literal(pattern, "gim").filter(|(body, _)| !body.is_empty()) {
-        let last_flag: String = flags.chars().last().map_or_default(String::from);
-        // TS `new RegExp` throws for a pattern it cannot read
-        return JsRegex::cached(body, &last_flag).is_some_and(|re| re.is_match(needle));
+    match read_literal(pattern, false) {
+        Some(Some(regex)) => regex.is_match(needle),
+        Some(None) => {
+            crate::diagnostic::report_option_literal("pattern", pattern);
+            false
+        }
+        None => needle == pattern,
     }
-    needle == pattern
-}
-
-/// TS `el.pretenderContext?.type === 'pretender' && !el.hasAttr('as')`: an element
-/// a pretender makes pretend, without the `as` attribute that would say its type at the
-/// usage site. The reference rules skip such an element, whose attributes and
-/// descendants are those of the component's usage, not of what it renders.
-///
-/// The `as` attribute is read from the attributes written on the element (its original
-/// identity): when it names the element, it is not one of the attributes of the element it makes
-/// (TS a1cf2f06a), so TS reads `PretenderContextPretender#elementFromAttr` besides `hasAttr('as')`
-/// (`isPretenderNotNamedByAttr`).
-#[must_use]
-pub fn is_pretender_without_as_attr(el: &ElementData) -> bool {
-    el.pretended().is_some_and(|pretended| {
-        !pretended.original.attributes.iter().any(|attr| {
-            matches!(attr, MLASTAttr::HTMLAttr(a) if !markuplint_dom::helpers::is_absent(a)
-                && a.node_name.eq_ignore_ascii_case("as"))
-        })
-    })
 }
 
 /// TS `isPretenderAttrsUnknown` (`packages/@markuplint/rules/src/helpers.ts`): the element stands for an element that a
@@ -151,7 +130,7 @@ pub fn attribute_may_be_set_by_code(el: &ElementData, name: &str) -> bool {
 /// role is what the element has. A `role` that the framework does not output (`role={undefined}`,
 /// `MLAttr#isAbsent`) is not found by [`get_attr_node_from_el`], so the element has no role attribute and is
 /// judged by its implicit role. Of two `role` attributes, the one that decides the role is read: the first in the
-/// HTML syntax and in Vue, the last in JSX and MDX ([`markuplint_core::mlast::MLASTHTMLAttr::not_deciding`]).
+/// HTML syntax and in Vue, the last in JSX and MDX ([`markuplint_dom::helpers::find_deciding_attr`]).
 ///
 /// The spread is read from the effective attributes of the element, as the role is, so that both follow a
 /// pretender (`has_spread_attr` of [`ElementData`] reads the attributes that are written on the element itself
@@ -163,7 +142,7 @@ pub fn is_role_unknown(spec: &MLMLSpec, arena: &DomArena, node_id: NodeId) -> bo
     let Some(el) = arena.get(node_id).and_then(|node| node.as_element()) else {
         return false;
     };
-    // The one that decides the role, of two `role` attributes (`not_deciding` of `MLASTHTMLAttr`). The spread that may
+    // The one that decides the role, of two `role` attributes. The spread that may
     // override a written role, or set one that is not written, is read by [`attribute_may_be_set_by_code`]; a role that
     // the component may take for itself is not known either ([`is_attr_unknown`])
     let role = markuplint_dom::helpers::get_html_attr_from_el(el, "role");
@@ -307,6 +286,34 @@ pub fn is_unresolved_component(el: &ElementData) -> bool {
     el.element_type == markuplint_core::mlast::ElementType::Authored
 }
 
+/// TS `MLElement##computeRendersWhatIsNotKnown`: whether the element renders what the markup does not show: a component
+/// that no pretender resolved, unless the language says that it renders what it is given (Vue's built-in components),
+/// and a custom element name that the language resolves to a component unless the project says that it is a custom
+/// element (Vue). The name of an element that a pretender stands for is the pretender's, so only the name written is
+/// asked of the language.
+#[must_use]
+pub fn renders_what_is_not_known(el: &ElementData, settings: &DocumentSettings) -> bool {
+    let pretends = el.pretended().is_some();
+    match el.element_type {
+        ElementType::Html => false,
+        ElementType::Authored => pretends || !el.is_pass_through_component,
+        ElementType::WebComponent => {
+            !pretends
+                && settings.component_name_variants
+                && el.namespace == NamespaceURI::XHTML
+                && !el.is_pass_through_component
+        }
+    }
+}
+
+/// TS `MLElement#mayHaveUnknownAttribute`: code may set or override the attribute, so what the markup tells of it is not
+/// what the element has ([`attribute_may_be_set_by_code`]), or the element is one that a component renders by its `as`
+/// attribute, or one that renders what the markup does not show ([`renders_what_is_not_known`]).
+#[must_use]
+pub fn may_have_unknown_attribute(el: &ElementData, name: &str, settings: &DocumentSettings) -> bool {
+    is_made_of_as_attribute(el) || attribute_may_be_set_by_code(el, name) || renders_what_is_not_known(el, settings)
+}
+
 /// TS `mayRenderUnknownChildren`: a child node that may stand for children that are not known —
 /// a preprocessor block without a behavior (`{value}`, an `include`), a `slot`, a `<template v-slot>`
 /// for a slot other than the default one, or, with `components`, a component whose output is not known.
@@ -379,14 +386,7 @@ pub fn accname_may_come_from_unknown_content(arena: &DomArena, spec: &MLMLSpec, 
         // no element and is not a reference that an element whose id is not known may satisfy
         let referenced: Vec<Option<NodeId>> = value
             .split_whitespace()
-            .map(|id| {
-                let id = if is_expression(labelledby) {
-                    id.to_owned()
-                } else {
-                    decode_or_keep(id)
-                };
-                element_by_id_of(arena, spec, root, &id)
-            })
+            .map(|id| element_by_id_of(arena, spec, root, id))
             .collect();
         if referenced
             .iter()
@@ -458,7 +458,7 @@ fn has_unknown_content(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> bo
 
 /// TS `labelable`: the selectors of the elements a `label` can be associated with.
 pub(crate) fn is_labelable(el: &ElementData) -> bool {
-    match el.base.node_name.to_ascii_lowercase().as_str() {
+    match el.base.node_name.as_str() {
         "button" | "meter" | "output" | "progress" | "select" | "textarea" => true,
         "input" => !get_attr_value_from_el(el, "type").is_some_and(|t| t.eq_ignore_ascii_case("hidden")),
         _ => false,
@@ -483,7 +483,7 @@ pub fn get_owned_label(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> Op
             if is_html_template_element(a, spec) {
                 break;
             }
-            if a.base.node_name.eq_ignore_ascii_case("label") {
+            if a.base.node_name == "label" {
                 return Some(a.base.id);
             }
         }
@@ -492,7 +492,7 @@ pub fn get_owned_label(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> Op
         arena
             .elements()
             .find(|&(label_id, label)| {
-                label.base.node_name.eq_ignore_ascii_case("label")
+                label.base.node_name == "label"
                     && get_attr_node_from_el(label, "for")
                         .and_then(dom_value)
                         .is_some_and(|value| value == id)
@@ -502,7 +502,7 @@ pub fn get_owned_label(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> Op
     };
     if let Some(id) = get_attr_node_from_el(el, "id").and_then(dom_value)
         && !id.is_empty()
-        && let Some(label) = label_for(&id, root)
+        && let Some(label) = label_for(id, root)
     {
         return Some(label);
     }
@@ -518,8 +518,8 @@ pub fn get_owned_label(arena: &DomArena, spec: &MLMLSpec, node_id: NodeId) -> Op
         else {
             continue;
         };
-        if let Some(label) = label_for(&host_id, host_root)
-            && element_by_id_of(arena, spec, host_root, &host_id) == Some(host)
+        if let Some(label) = label_for(host_id, host_root)
+            && element_by_id_of(arena, spec, host_root, host_id) == Some(host)
         {
             return Some(label);
         }
@@ -617,6 +617,37 @@ pub(crate) fn parse_non_negative_integer(text: Option<&str>) -> Option<u64> {
         return None;
     }
     Some(value)
+}
+
+/// TS `document.nodeList[0].raw.slice(0, 1)`: the first character of the first node, the `raw` of what is reported of
+/// the document as a whole. The HTML parser of TS covers the source from offset 0, but the WHATWG tree builder of Rust
+/// drops white space before `<html>`: when only white space is before the first node, it is the first character of the
+/// source. A parser of another language (JSX) has code before its first node, which is not a node.
+///
+/// Known limitation: a JSX file whose markup begins after white space alone reports that white
+/// space, where TS reports `<`.
+#[must_use]
+pub fn first_character(arena: &DomArena) -> String {
+    let Some(DomNode::Document(doc)) = arena.document() else {
+        return String::new();
+    };
+    let first = doc
+        .children
+        .first()
+        .and_then(|&id| arena.get(id))
+        .and_then(DomNode::base);
+    match first {
+        Some(base)
+            if base.offset == 0
+                || !doc
+                    .raw
+                    .get(..base.offset)
+                    .is_some_and(|before| before.chars().all(crate::js::is_js_whitespace)) =>
+        {
+            base.raw.chars().next().map_or_default(String::from)
+        }
+        _ => doc.raw.chars().next().map_or_default(String::from),
+    }
 }
 
 #[cfg(test)]
@@ -949,8 +980,8 @@ mod unknown_tests {
 /// TS `selectorAttrNames` (`@markuplint/ml-spec`): the local names of the attributes that the attribute selectors of a
 /// selector read, in the order they are written: `input[type='checkbox' i]` reads `type`, `a:not([href])` reads `href`,
 /// and `[xlink|href]` and `[*|href]` read `href` (the namespace prefix is not a part of the name). TS reads them with
-/// `/\[\s*(?:[^\s|\]=]*\|)?([^\s~|^$*=\]]+)/g`; no crate here compiles a regular expression, so the same match is
-/// made by hand: after `[` and white space, a namespace prefix when `|` follows a run of characters that are not white
+/// `/\[\s*(?:[^\s|\]=]*\|)?([^\s~|^$*=\]]+)/g`; the same match is made by hand here, as the other matchers of the
+/// workspace are: after `[` and white space, a namespace prefix when `|` follows a run of characters that are not white
 /// space, `|`, `]` or `=` and a name follows it (`[a|=b]` is the operator `|=`, not a prefix), then the name, a run of
 /// characters that are not white space or one of `~|^$*=]`.
 ///
@@ -984,24 +1015,6 @@ pub fn selector_attr_names(selector: &str) -> Vec<String> {
         rest = &after[consumed..];
     }
     names
-}
-
-/// The attribute that an attribute selector of the name compares (TS `getAttrNode` as `SelectorElement` reads it): the
-/// first that the framework outputs and that no other of its name decides over, the name compared as the selector
-/// compares it, with the ASCII letters folded. A selector that reads `[charset]` finds `charSet` of a JSX prop, so a
-/// reader of the attributes that a selector names asks the same way.
-#[must_use]
-pub fn selector_attr<'a>(el: &'a ElementData, name: &str) -> Option<&'a markuplint_core::mlast::MLASTHTMLAttr> {
-    el.attributes.iter().find_map(|attr| match attr {
-        MLASTAttr::HTMLAttr(html_attr)
-            if !markuplint_dom::helpers::is_absent(html_attr)
-                && !markuplint_dom::helpers::is_not_deciding(html_attr)
-                && html_attr.node_name.eq_ignore_ascii_case(name) =>
-        {
-            Some(&**html_attr)
-        }
-        _ => None,
-    })
 }
 
 #[cfg(test)]

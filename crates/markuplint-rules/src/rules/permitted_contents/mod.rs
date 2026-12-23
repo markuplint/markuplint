@@ -6,7 +6,7 @@
 //! |---------|------|
 //! | `index.ts` | [`PermittedContents::verify`] and the messages |
 //! | `content-model.ts`, `slot-content.ts`, `utils.ts` (`Collection`, `mergeHints`) | `context.rs` |
-//! | `start.ts`, `order.ts`, `choice.ts`, `count-pattern.ts`, `recursive-branch.ts`, `transparent.ts`, `represent-transparent-nodes.ts`, `matches-selector.ts` | `engine.rs` |
+//! | `start.ts`, `order.ts`, `choice.ts`, `count-pattern.ts`, `recursive-branch.ts`, `complex-branch.ts`, `transparent.ts`, `represent-transparent-nodes.ts`, `matches-selector.ts` | `engine.rs` |
 //!
 //! The messages are built with `t()` as the TS rule builds them, in the locale of the run.
 
@@ -19,6 +19,7 @@ use markuplint_types::spec::types::MLMLSpec;
 
 use markuplint_core::i18n::{Primitive as Kw, Translator};
 
+use crate::aria_check::element_local_name;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::Violation;
 
@@ -35,7 +36,6 @@ impl Rule for PermittedContents {
         let mut violations = Vec::new();
         let caches = Caches::default();
         let tr = config.translator();
-        let mut reported = std::collections::HashSet::new();
 
         for (node_id, el) in arena.elements() {
             let rule_config = config.get(node_id);
@@ -58,6 +58,7 @@ impl Rule for PermittedContents {
                     mode: Mode::Pretended,
                     caches: &caches,
                     transparent_mode: std::cell::RefCell::default(),
+                    unreadable: std::cell::Cell::default(),
                 };
                 if rules.iter().any(|rule| probe.has_tag_rule(node_id, rule)) {
                     modes.push(Mode::Origin);
@@ -73,16 +74,17 @@ impl Rule for PermittedContents {
                     mode,
                     caches: &caches,
                     transparent_mode: std::cell::RefCell::default(),
+                    unreadable: std::cell::Cell::default(),
                 };
-                for result in engine::content_model(&ctx, node_id) {
-                    if let Some((scope, message)) = report(&ctx, tr, node_id, &result) {
+                let results = engine::content_model(&ctx, node_id);
+                if ctx.unreadable.get() {
+                    continue;
+                }
+                for result in results {
+                    if let Some((scope, message)) = report(&ctx, tr, config, node_id, &result) {
+                        // TS `report({ scope })`: the settings are those of what is reported, not of `el`
+                        let rule_config = config.get(scope);
                         let (line, col, raw) = position(arena, scope);
-                        // A transparent element is looked through from each element it is in, so
-                        // the same violation is found more than once; TS keeps the first
-                        // (`MLRuleContext` keys a report by its position, message and raw).
-                        if !reported.insert((line, col, message.clone(), raw.clone())) {
-                            continue;
-                        }
                         violations.push(Violation {
                             spec_conformance: None,
                             rule_id: self.id().to_string(),
@@ -106,7 +108,13 @@ impl Rule for PermittedContents {
 
 /// The node to report a result on and the message (TS `verify` of `index.ts`), or `None` for a
 /// result that is not reported.
-fn report(ctx: &Ctx<'_>, tr: Translator<'_>, el: NodeId, result: &ContentModelResult) -> Option<(NodeId, String)> {
+fn report(
+    ctx: &Ctx<'_>,
+    tr: Translator<'_>,
+    config: &RuleConfigSet,
+    el: NodeId,
+    result: &ContentModelResult,
+) -> Option<(NodeId, String)> {
     let ContentModelResult { ty, scope, query, hint } = result;
     let max_message = hint.max.map(|max| {
         tr.finish(
@@ -117,7 +125,7 @@ fn report(ctx: &Ctx<'_>, tr: Translator<'_>, el: NodeId, result: &ContentModelRe
     });
     // A required child may be what a block, a slot or the pretender's dynamic content renders
     let skips_missing = || {
-        ctx.options.ignore_has_mutable_children
+        Options::from_value(&config.get(*scope).options).ignore_has_mutable_children
             && (!ctx.is_element(*scope) || ctx.has_mutable_child_nodes(*scope) || ctx.is_content_mutable(el))
     };
 
@@ -197,11 +205,11 @@ fn name(ctx: &Ctx<'_>, tr: Translator<'_>, node: NodeId) -> String {
     match ctx.arena.get(node) {
         Some(DomNode::Element(el)) => {
             let display = if ctx.mode == Mode::Origin {
-                Ctx::raw_name(el).to_string()
+                Ctx::raw_name(el)
             } else {
-                ctx.local_name(el)
+                element_local_name(el)
             };
-            tr.t("the \"{0*}\" {1}", &[Kw::S(&display), Kw::S("element")])
+            tr.t("the \"{0*}\" {1}", &[Kw::S(display), Kw::S("element")])
         }
         Some(DomNode::Text(_)) => tr.t("the {0}", &[Kw::S("text node")]),
         Some(DomNode::Doctype(_)) => tr.t("the {0}", &[Kw::S("doctype")]),

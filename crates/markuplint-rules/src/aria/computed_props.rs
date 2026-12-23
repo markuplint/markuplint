@@ -10,6 +10,8 @@ use super::computed_role::get_computed_role;
 use super::implicit_value::{get_implicit_value_of_role, get_native_state_value};
 use super::required_state::get_aria_required_states;
 use super::value::is_valid_aria_value;
+use crate::attr_check::attr_match_state;
+use crate::matching::{AskedOf, MatchState};
 
 /// Where the value of a computed ARIA property comes from (TS `ARIAPropReferenceType`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -121,9 +123,9 @@ fn compute_value(
 
     // An empty value is the absent attribute (see `is_valid_aria_value`)
     if let Some(attr) = helpers::get_html_attr_from_el(el, &prop_spec.name) {
-        let value = crate::aria_check::decoded_value(attr);
-        if !value.is_empty() && is_valid_aria_value(prop_spec, &value, Some(role), false, false) {
-            return (Some(value), AriaPropSource::AriaAttr);
+        let value = markuplint_dom::helpers::attr_value(attr);
+        if !value.is_empty() && is_valid_aria_value(prop_spec, value, Some(role), false, false) {
+            return (Some(value.to_owned()), AriaPropSource::AriaAttr);
         }
     }
 
@@ -137,7 +139,7 @@ fn compute_value(
         && let Some(attr) = helpers::get_html_attr_from_el(el, &equivalent.html_attr_name)
     {
         let value = match &equivalent.value {
-            None => crate::aria_check::decoded_value(attr),
+            None => helpers::attr_value(attr).to_owned(),
             Some(value) => value.clone(),
         };
         return (Some(value), AriaPropSource::HtmlAttr);
@@ -206,24 +208,13 @@ fn equivalent_over_aria(
     let attr_spec = attr_specs
         .iter()
         .find(|attr_spec| attr_spec.name.as_deref() == Some(equivalent.html_attr_name.as_str()))?;
-    let conditions: Vec<&String> = match &attr_spec.condition {
-        None => Vec::new(),
-        Some(markuplint_types::spec::types::AttributeCondition::Single(condition)) => vec![condition],
-        Some(markuplint_types::spec::types::AttributeCondition::Multiple(conditions)) => conditions.iter().collect(),
-    };
-    if !conditions.is_empty()
-        && !conditions.iter().any(|condition| {
-            crate::diagnostic::parse_selector("spec attribute condition", condition).is_some_and(|selector| {
-                markuplint_selector::matcher::matches(&selector, arena, node_id, None, Some(spec), None)
-            })
-        })
-    {
+    if attr_match_state(arena, (node_id, AskedOf::Element), spec, attr_spec.condition.as_ref()) != MatchState::Matched {
         return None;
     }
     let value = equivalent
         .value
         .clone()
-        .unwrap_or_else(|| crate::aria_check::decoded_value(attr));
+        .unwrap_or_else(|| helpers::attr_value(attr).to_owned());
     (!value.is_empty()).then_some(value)
 }
 

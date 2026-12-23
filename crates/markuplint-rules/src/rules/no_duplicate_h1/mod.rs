@@ -40,13 +40,13 @@ impl Rule for NoDuplicateH1 {
 
     fn verify(&self, arena: &DomArena, spec: &MLMLSpec, config: &RuleConfigSet) -> Vec<Violation> {
         let tr = config.translator();
-        let version = resolve_aria_version(&serde_json::Value::Null, config.common_settings());
+        let version = resolve_aria_version(config.common_settings());
         let config = config.global();
         let trees = Trees::new(arena, spec);
         let Some((candidates, is_fragment)) = collect_candidates(arena, &trees, config) else {
             return vec![];
         };
-        let levels = HeadingLevels::new(arena, spec, &trees);
+        let levels = HeadingLevels::new(arena, spec);
         let options = LevelOptions {
             fragment_as_document: is_fragment,
         };
@@ -82,7 +82,7 @@ impl Rule for NoDuplicateH1 {
                 line: second.base.line,
                 col: second.base.col,
                 raw: second.base.raw.clone(),
-                reason: None,
+                reason: config.reason.clone(),
                 fix: None,
             })
             .collect()

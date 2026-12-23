@@ -1,4 +1,4 @@
-//! Trait for ARIA computation, used by `:role()` and `:aria()` pseudo-classes.
+//! Trait for what `:role()`, `:aria()` and `:heading()` read of the document.
 //!
 //! This trait breaks the circular dependency between `markuplint-selector`
 //! (which needs ARIA computation) and `markuplint-rules` (which provides it
@@ -8,7 +8,7 @@ use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_types::spec::aria::ARIAVersion;
 
 /// Implemented by `markuplint-rules` and passed to the matcher to resolve
-/// `:role()` and `:aria()` pseudo-classes.
+/// `:role()`, `:aria()` and `:heading()` pseudo-classes.
 pub trait AriaResolver {
     /// `None` when the element has no role.
     fn get_computed_role_name(&self, arena: &DomArena, node_id: NodeId, version: ARIAVersion) -> Option<String>;
@@ -28,4 +28,14 @@ pub trait AriaResolver {
     fn has_unknown_aria_condition(&self, _arena: &DomArena, _node_id: NodeId) -> bool {
         false
     }
+
+    /// TS `getPossibleHeadingLevels`: the heading levels of HTML that an `h1`–`h6` may have (several when the markup does
+    /// not tell an offset above it), or `None` for any other element. `None` by default.
+    fn possible_heading_levels(&self, _arena: &DomArena, _node_id: NodeId) -> Option<Vec<u32>> {
+        None
+    }
+
+    /// Told of an entry of a content model category that the selector parser rejects, each time `:model()` comes to it
+    /// ([`crate::extended::ModelEntry::Unreadable`]). Does nothing by default.
+    fn unreadable_model_entry(&self, _category: &str, _entry: &str, _reason: &str) {}
 }

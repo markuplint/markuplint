@@ -1595,3 +1595,42 @@ fn no_invalid_attr_value_315() {
         )]
     );
 }
+
+/// Not in the TS spec: a value is cut by code units, and half of a character is U+FFFD in Rust
+#[test]
+fn v6_no_invalid_attr_value_001() {
+    for (value, col, message, raw) in [
+        (
+            "1w\u{3042}2d 3h 4m 5.s",
+            30,
+            "Missing the fractional part part. The fractional part part of the \"datetime\" attribute needs fractional part",
+            "",
+        ),
+        (
+            "P1DT1H5M\u{1D7D9}5S",
+            25,
+            "The time part includes unexpected characters. It expects number",
+            "\u{FFFD}",
+        ),
+        (
+            "2024-01-05T10:0\u{1F389}",
+            31,
+            "The minute part includes unexpected characters",
+            "0\u{1F389}",
+        ),
+    ] {
+        let message =
+            format!("{message} (https://html.spec.whatwg.org/multipage/text-level-semantics.html#datetime-value)");
+        assert_eq!(
+            decoded_brief(&format!(r#"<time datetime="{value}"></time>"#)),
+            [crate::test_util::brief(
+                crate::violation::Severity::Error,
+                1,
+                col,
+                &message,
+                raw
+            )],
+            "{value}"
+        );
+    }
+}

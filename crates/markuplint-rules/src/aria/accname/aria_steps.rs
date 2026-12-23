@@ -18,10 +18,7 @@ pub fn resolve_aria_labelledby(
 ) -> Option<AccnameResult> {
     let attr = dom::get_attr_value(arena, node_id, "aria-labelledby")?;
     // An ID reference list is split on ASCII white space; U+00A0 is a character of an id
-    let idrefs: Vec<&str> = attr
-        .split(crate::aria_check::is_ascii_whitespace)
-        .filter(|idref| !idref.is_empty())
-        .collect();
+    let idrefs: Vec<&str> = attr.split_ascii_whitespace().collect();
     if idrefs.is_empty() {
         return None;
     }
@@ -144,9 +141,11 @@ impl AccnameResolver for NothingHidden<'_> {
 /// Step 2D: Resolve `aria-label`. The `slot` element of HTML is skipped (the computation goes on to
 /// the following steps): it renders what is given to it, and has no label of its own.
 pub fn resolve_aria_label(arena: &DomArena, node_id: NodeId) -> Option<AccnameResult> {
-    if arena.get(node_id).and_then(|node| node.as_element()).is_some_and(|el| {
-        el.base.node_name.eq_ignore_ascii_case("slot") && el.namespace == markuplint_core::mlast::NamespaceURI::XHTML
-    }) {
+    if arena
+        .get(node_id)
+        .and_then(|node| node.as_element())
+        .is_some_and(|el| el.base.node_name == "slot" && el.namespace == markuplint_core::mlast::NamespaceURI::XHTML)
+    {
         return None;
     }
     let attr = dom::get_attr_value(arena, node_id, "aria-label")?;

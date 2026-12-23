@@ -118,6 +118,11 @@ pub struct Slot {
     #[serde(default, deserialize_with = "deserialize_truthy_bool")]
     pub is_component: bool,
 
+    /// Whether the component renders what it is given as it is written (TS `MLDocument#isPassThroughComponent`, a
+    /// function of the parser as well).
+    #[serde(default, deserialize_with = "deserialize_truthy_bool")]
+    pub is_pass_through_component: bool,
+
     #[serde(default)]
     pub contents: Option<Vec<PretenderContent>>,
 
@@ -235,6 +240,8 @@ pub enum PretenderContent {
         element: String,
         /// Whether `element` is a component's name (see [`Pretender::as_is_component`]).
         is_component: bool,
+        /// See [`Slot::is_pass_through_component`].
+        is_pass_through_component: bool,
         attrs: Option<Vec<PretenderAttr>>,
         /// The key `dynamic` is also there. It makes a difference only among the entries of the
         /// several slots, where TS asks it of every entry (`'dynamic' in entry`).
@@ -269,6 +276,7 @@ impl<'de> Deserialize<'de> for PretenderContent {
             return Ok(Self::Element {
                 element,
                 is_component: map.get("isComponent").is_some_and(is_truthy),
+                is_pass_through_component: map.get("isPassThroughComponent").is_some_and(is_truthy),
                 attrs,
                 dynamic,
             });
@@ -535,6 +543,7 @@ mod tests {
                 PretenderContent::Element {
                     element: "img".into(),
                     is_component: false,
+                    is_pass_through_component: false,
                     attrs: Some(vec![PretenderAttr {
                         name: "alt".into(),
                         value: Some(PretenderAttrValue::Literal("x".into())),
@@ -544,6 +553,7 @@ mod tests {
                 PretenderContent::Element {
                     element: "source".into(),
                     is_component: false,
+                    is_pass_through_component: false,
                     attrs: None,
                     dynamic: false,
                 },
@@ -578,6 +588,7 @@ mod tests {
             PretenderContent::Element {
                 element: "b".into(),
                 is_component: true,
+                is_pass_through_component: false,
                 attrs: None,
                 dynamic: true,
             }

@@ -43,3 +43,33 @@ describe('experimentalRustCore when the Rust engine fails on fixed code', () => 
 		expect(lintHtml.mock.calls[1]![0]).toBe('<div></DIV>');
 	});
 });
+
+describe('experimentalRustCore when the Rust engine cannot read what the TypeScript one reads', () => {
+	it.each([
+		['a selector', { nodeRules: [{ selector: 'p', rules: { 'no-duplicate-id': true } }] }, 'p'],
+		[
+			'a regular expression',
+			{ nodeRules: [{ regexSelector: { nodeName: '/p/' }, rules: { 'no-duplicate-id': true } }] },
+			'/p/',
+		],
+	])('fails the file with the message of the Rust engine for %s', async (_name, config, raw) => {
+		lintHtml.mockReset();
+		lintHtml.mockReturnValueOnce([
+			{
+				ruleId: 'config-error',
+				severity: 'error',
+				message: 'It cannot be read',
+				line: 1,
+				col: 1,
+				raw,
+				isFatal: true,
+			},
+		]);
+
+		const file = await MLEngine.toMLFile({ sourceCode: '<p></p>', name: 'page.html' });
+		const engine = new MLEngine(file!, { noSearchConfig: true, locale: 'en', experimentalRustCore: true, config });
+		const result = await engine.exec();
+
+		expect(result?.violations.map(v => v.message)).toStrictEqual([expect.stringContaining('It cannot be read')]);
+	});
+});

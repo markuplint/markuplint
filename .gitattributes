@@ -7,3 +7,6 @@ scripts/spec-baseline/fixtures/** text eol=lf
 # of them, and a build from a local clone copies it from the working directory.
 *.mjs text eol=lf
 *.sh text eol=lf
+
+# The records that a spec compares as a file snapshot, whose text has no CR.
+*.ndjson text eol=lf

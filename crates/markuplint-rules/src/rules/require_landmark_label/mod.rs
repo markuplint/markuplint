@@ -44,7 +44,7 @@ impl Rule for RequireLandmarkLabel {
         }
         let mut violations = Vec::new();
         let tr = config.translator();
-        let version = resolve_aria_version(&serde_json::Value::Null, config.common_settings());
+        let version = resolve_aria_version(config.common_settings());
         let trees = Trees::new(arena, spec);
         // Landmarks are counted by tree: the content of a `template` element is a tree of its own
         let roles_of_trees = compute_landmark_roles_of_each_tree(arena, spec, &trees);

@@ -1,4 +1,4 @@
-use markuplint_core::mlast::{AttrNameFold, AttrNameRoute, MLASTAttr, MLASTHTMLAttr};
+use markuplint_core::mlast::{AttrNameFold, AttrNameRoute, ElementType, MLASTAttr, MLASTHTMLAttr, NamespaceURI};
 
 use crate::arena::{DomArena, NodeId};
 use crate::node::ElementData;
@@ -23,11 +23,14 @@ pub fn get_attr_value<'a>(arena: &'a DomArena, node_id: NodeId, attr_name: &str)
 
 /// TS `MLAttr#value`: the value a rule judges. It is the value the parser or the framework
 /// resolved (`potentialValue`: a literal that a framework renders, `aria-busy={true}` is `"true"`),
-/// else the one as written. A rule that reports the source, or asks how the value is written (its
-/// quotes, its escapes), reads the `value` token instead.
+/// else the one as written with its character references decoded. A rule that reports the source, or asks how the value
+/// is written (its quotes, its escapes), reads the `value` token instead.
 #[must_use]
 pub fn attr_value(attr: &MLASTHTMLAttr) -> &str {
-    attr.potential_value.as_deref().unwrap_or(&attr.value.raw)
+    attr.decoded_value
+        .as_deref()
+        .or(attr.potential_value.as_deref())
+        .unwrap_or(&attr.value.raw)
 }
 
 /// TS `MLAttr#isAbsent`: the framework does not output the attribute (`disabled={false}`), so a
@@ -38,11 +41,49 @@ pub fn is_absent(attr: &MLASTHTMLAttr) -> bool {
     attr.is_absent == Some(true)
 }
 
-/// Whether the element does not have this attribute, as another of its name is the one it has
-/// (TS `findDecidingAttr`, which `MLElement#getAttrNode` reads: [`MLASTHTMLAttr::not_deciding`]).
-#[must_use]
-pub fn is_not_deciding(attr: &MLASTHTMLAttr) -> bool {
-    attr.not_deciding == Some(true)
+/// TS `findDecidingAttr` (`packages/@markuplint/ml-core/src/ml-dom/node/named-node-map.ts`, which has the reasons): the
+/// one attribute of a name that an element of `element_type` has, of `attributes`, the ones that `is_of_name` takes for
+/// attributes of the name.
+///
+/// Of the keys that code sets ([`MLASTHTMLAttr::is_set_through_dom_api`]), the one that is first written last and that
+/// the framework outputs, each with the first or the last value given for it ([`MLASTHTMLAttr::keeps_last`]). Without
+/// such a key, the first attribute that the framework outputs, or the last for a component whose props are an object.
+///
+/// <https://html.spec.whatwg.org/multipage/parsing.html#attribute-name-state>
+pub fn find_deciding_attr<'a>(
+    element_type: &ElementType,
+    attributes: &'a [MLASTAttr],
+    is_of_name: impl Fn(&MLASTHTMLAttr) -> bool,
+) -> Option<&'a MLASTHTMLAttr> {
+    let mut first: Option<&MLASTHTMLAttr> = None;
+    let mut last: Option<&MLASTHTMLAttr> = None;
+    // The keys that code sets, in the order that they are first written, each with the attribute that it keeps
+    let mut keys: Vec<&MLASTHTMLAttr> = Vec::new();
+    for attr in attributes {
+        let MLASTAttr::HTMLAttr(attr) = attr else {
+            continue;
+        };
+        if !is_of_name(attr) {
+            continue;
+        }
+        if attr.is_set_through_dom_api && attr.is_directive != Some(true) && !attr.is_duplicatable {
+            match keys.iter_mut().find(|kept| attr_name(kept) == attr_name(attr)) {
+                Some(kept) if attr.keeps_last => *kept = attr,
+                Some(_) => {}
+                None => keys.push(attr),
+            }
+            continue;
+        }
+        if is_absent(attr) {
+            continue;
+        }
+        first = first.or(Some(attr));
+        last = Some(attr);
+    }
+    if keys.is_empty() && *element_type != ElementType::Html && last.is_some_and(|attr| attr.keeps_last) {
+        return last;
+    }
+    keys.into_iter().rfind(|attr| !is_absent(attr)).or(first)
 }
 
 /// The attribute that [`get_attr_value_from_el`] reads the value of (TS `getAttrNode()`, as
@@ -50,13 +91,8 @@ pub fn is_not_deciding(attr: &MLASTHTMLAttr) -> bool {
 /// value.
 #[must_use]
 pub fn get_html_attr_from_el<'a>(el: &'a ElementData, attr_name: &str) -> Option<&'a MLASTHTMLAttr> {
-    el.attributes.iter().find_map(|attr| match attr {
-        MLASTAttr::HTMLAttr(html_attr)
-            if !is_absent(html_attr) && !is_not_deciding(html_attr) && is_named_by(el, html_attr, attr_name) =>
-        {
-            Some(&**html_attr)
-        }
-        _ => None,
+    find_deciding_attr(&el.element_type, &el.attributes, |attr| {
+        is_named_by(el, attr, attr_name)
     })
 }
 
@@ -82,12 +118,58 @@ pub fn get_attr_node_from_el<'a>(el: &'a ElementData, attr_name: &str) -> Option
 /// another of its name (`:class`, `class:list`), is not overridden and overrides nothing.
 #[must_use]
 pub fn is_overridden(el: &ElementData, attr: &MLASTHTMLAttr) -> bool {
+    is_overridden_among(el, &el.element_type, &el.attributes, attr)
+}
+
+/// [`is_overridden`] of an attribute of `attributes`, those of the element of `element_type` that `el` is read as.
+#[must_use]
+pub fn is_overridden_among(
+    el: &ElementData,
+    element_type: &ElementType,
+    attributes: &[MLASTAttr],
+    attr: &MLASTHTMLAttr,
+) -> bool {
     if attr.is_directive == Some(true) || attr.is_duplicatable {
         return false;
     }
-    get_attr_node_from_el(el, attr_name(attr)).is_some_and(|deciding| {
+    find_deciding_attr(element_type, attributes, |other| {
+        is_named_by(el, other, attr_name(attr))
+    })
+    .is_some_and(|deciding| {
         !std::ptr::eq(deciding, attr) && !deciding.is_duplicatable && deciding.is_directive != Some(true)
     })
+}
+
+/// Whether a selector that writes `name` names `attr` (TS `SelectorAttr#domName`, `#nameCaseInsensitive` and
+/// `#nameIsCamelized`): the name is compared with the one that the DOM gives the attribute, without regard to case on an
+/// element of the HTML namespace, and as it is on one of SVG or `MathML` and for a prop, which Vue camelizes.
+#[must_use]
+pub fn is_selected_by(el: &ElementData, attr: &MLASTHTMLAttr, name: &str) -> bool {
+    match name_fold(el, attr) {
+        AttrNameFold::Ascii | AttrNameFold::DomApi => attr_name(attr).eq_ignore_ascii_case(name),
+        AttrNameFold::Svg | AttrNameFold::MathMl => name_key(el, attr) == name,
+        AttrNameFold::Exact => attr_name(attr) == name,
+        AttrNameFold::VueProp => camelize(attr_name(attr)) == camelize(name),
+    }
+}
+
+/// The known namespace prefix of the name of an attribute and the rest of it (TS `MLAttr#namespaceURI` and
+/// `#localName`): `xlink:href` is `href` of `xlink`. The HTML parser lower-cases the name before it adjusts a foreign
+/// attribute, and a name that code sets keeps the case of its prefix.
+///
+/// <https://html.spec.whatwg.org/multipage/parsing.html#adjust-foreign-attributes>
+#[must_use]
+pub fn attr_namespace(attr: &MLASTHTMLAttr) -> Option<(&'static str, &str)> {
+    let (prefix, rest) = attr_name(attr).split_once(':')?;
+    let known = ["html", "svg", "mml", "xlink"].into_iter().find(|known| {
+        if attr.is_set_through_dom_api {
+            prefix == *known
+        } else {
+            prefix.eq_ignore_ascii_case(known)
+        }
+    })?;
+    let local_name = rest.split(':').next().unwrap_or(rest);
+    (!local_name.is_empty()).then_some((known, local_name))
 }
 
 /// `attr_name` names the attribute as the DOM names it ([`is_named_by`]).
@@ -212,9 +294,7 @@ const SVG_ATTR_NAMES: &[&str] = &[
 /// - <https://html.spec.whatwg.org/multipage/parsing.html#adjust-svg-attributes>
 /// - <https://html.spec.whatwg.org/multipage/parsing.html#adjust-mathml-attributes>
 #[must_use]
-pub fn adjust_foreign_attr_name(name: &str, namespace: &markuplint_core::mlast::NamespaceURI) -> String {
-    use markuplint_core::mlast::NamespaceURI;
-
+pub fn adjust_foreign_attr_name(name: &str, namespace: &NamespaceURI) -> String {
     let lower = name.to_ascii_lowercase();
     match namespace {
         NamespaceURI::SVG => SVG_ATTR_NAMES
@@ -248,7 +328,8 @@ pub fn name_fold(el: &ElementData, attr: &MLASTHTMLAttr) -> AttrNameFold {
 pub fn key_of(el: &ElementData, attr: &MLASTHTMLAttr, name: &str) -> String {
     match name_fold(el, attr) {
         AttrNameFold::Ascii | AttrNameFold::DomApi => name.to_ascii_lowercase(),
-        AttrNameFold::Foreign => adjust_foreign_attr_name(name, &el.namespace),
+        AttrNameFold::Svg => adjust_foreign_attr_name(name, &NamespaceURI::SVG),
+        AttrNameFold::MathMl => adjust_foreign_attr_name(name, &NamespaceURI::MathML),
         AttrNameFold::Exact => name.to_owned(),
         AttrNameFold::VueProp => camelize(name),
     }
@@ -315,7 +396,15 @@ pub fn is_named_by(el: &ElementData, attr: &MLASTHTMLAttr, name: &str) -> bool {
     if is_framework_prop_name(el, attr, name) {
         return false;
     }
-    key_of(el, attr, name) == name_key(el, attr)
+    // The key of the two names is the same one. Every element of a document asks it of every attribute, so a fold that
+    // does no more than the ASCII case makes no string
+    match name_fold(el, attr) {
+        AttrNameFold::Exact => false,
+        AttrNameFold::VueProp => camelize(name) == camelize(attr_name(attr)),
+        AttrNameFold::Ascii | AttrNameFold::DomApi | AttrNameFold::Svg | AttrNameFold::MathMl => {
+            name.eq_ignore_ascii_case(attr_name(attr))
+        }
+    }
 }
 
 /// TS `MLAttr#isPrefixedBy`: whether the name of `attr` starts with `prefix`, a prefix of an
@@ -336,8 +425,7 @@ pub fn is_prefixed_by(el: &ElementData, attr: &MLASTHTMLAttr, prefix: &str) -> b
 /// for a prop.
 #[must_use]
 pub fn name_case_insensitive(el: &ElementData) -> bool {
-    el.element_type != markuplint_core::mlast::ElementType::Authored
-        && el.namespace == markuplint_core::mlast::NamespaceURI::XHTML
+    el.element_type != ElementType::Authored && el.namespace == NamespaceURI::XHTML
 }
 
 /// TS `MLAttr#isFrameworkPropName`.

@@ -43,7 +43,7 @@ impl Rule for NoEmptyTableTrack {
             let columns_are_known = !table_grid::has_unknown_span_anchor(arena, &grid)
                 && !grid.column_markup.iter().any(|range| {
                     table_grid::element(arena, range.source).is_some_and(|source| {
-                        table_grid::attr_node(source, "span")
+                        markuplint_dom::helpers::get_attr_node_from_el(source, "span")
                             .is_some_and(|span| crate::helpers::is_attr_unknown(source, span))
                     })
                 });
@@ -69,10 +69,12 @@ impl Rule for NoEmptyTableTrack {
                         &[Kw::S(&tr.t(&count.to_string(), &[])), Kw::S(&tr.t("columns", &[]))],
                     )
                 });
-                violations.push(match table_grid::attr_node(source, "colspan") {
-                    Some(colspan) => table_grid::attr_violation(self.id(), config, range.source, colspan, message),
-                    None => table_grid::element_violation(self.id(), config, range.source, source, message),
-                });
+                violations.push(
+                    match markuplint_dom::helpers::get_attr_node_from_el(source, "colspan") {
+                        Some(colspan) => table_grid::attr_violation(self.id(), config, range.source, colspan, message),
+                        None => table_grid::element_violation(self.id(), config, range.source, source, message),
+                    },
+                );
             }
 
             for row in grid.rows() {

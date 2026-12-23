@@ -1,7 +1,7 @@
 //! What the evaluation of one element reads: the arena, the spec merged with the user's tag rules,
 //! the options and the [`Mode`], and the results it passes between the steps.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -15,14 +15,9 @@ use markuplint_selector::matcher;
 use markuplint_types::spec::content_model::{ContentModel, ContentModelContents};
 use markuplint_types::spec::types::MLMLSpec;
 
-/// TS `Mode`: which identity of a pretended element is evaluated. `Pretended` is the element the
-/// pretender stands for; `Origin` is the element as written, evaluated against a user's tag rule
-/// keyed on its name (#3739).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Mode {
-    Origin,
-    Pretended,
-}
+use crate::aria_check::element_local_name;
+use crate::matching::{self, MatchState};
+pub(super) use crate::slot_content::Mode;
 
 /// TS `Options`.
 #[derive(Debug, Clone, Copy)]
@@ -51,6 +46,8 @@ impl Options {
 pub(super) struct TagRule {
     pub tag: String,
     pub model: Rc<ContentModel>,
+    /// The entry as the user wrote it.
+    source: serde_json::Value,
 }
 
 impl TagRule {
@@ -67,9 +64,23 @@ impl TagRule {
                 Some(Self {
                     tag,
                     model: Rc::new(model),
+                    source: entry.clone(),
                 })
             })
             .collect()
+    }
+
+    /// Whether the user wrote the query somewhere in the model.
+    fn has_query(&self, query: &str) -> bool {
+        fn is_in(value: &serde_json::Value, query: &str) -> bool {
+            match value {
+                serde_json::Value::String(text) => text == query,
+                serde_json::Value::Array(items) => items.iter().any(|item| is_in(item, query)),
+                serde_json::Value::Object(fields) => fields.values().any(|field| is_in(field, query)),
+                _ => false,
+            }
+        }
+        is_in(&self.source, query)
     }
 }
 
@@ -173,6 +184,14 @@ pub(super) struct MatchResult {
     pub hint: Hints,
 }
 
+/// The content model of an element.
+pub(super) struct ResolvedModel {
+    pub contents: ContentModelContents,
+    /// TS `getAlternativeContentModels`: what the element has if a condition that the markup does not decide is met, for
+    /// each such condition before the one that is met.
+    pub alternatives: Vec<ContentModelContents>,
+}
+
 /// TS `ContentModelResult`.
 #[derive(Debug, Clone)]
 pub(super) struct ContentModelResult {
@@ -254,7 +273,7 @@ impl Collection {
 #[derive(Default)]
 pub(super) struct Caches {
     spec_models: RefCell<HashMap<String, Option<Rc<ContentModel>>>>,
-    selectors: RefCell<HashMap<String, Option<Arc<SelectorList>>>>,
+    selectors: RefCell<HashMap<String, Result<Arc<SelectorList>, String>>>,
     pub conditions: RefCell<HashMap<String, Rc<super::engine::Condition>>>,
 }
 
@@ -268,6 +287,9 @@ pub(super) struct Ctx<'a> {
     pub caches: &'a Caches,
     /// TS `transparentMode`: the nodes evaluated through a transparent content model so far.
     pub transparent_mode: RefCell<HashSet<NodeId>>,
+    /// Whether a selector that the evaluation came to cannot be read: what the element permits is not known then, and
+    /// nothing of it is reported.
+    pub unreadable: Cell<bool>,
 }
 
 impl<'a> Ctx<'a> {
@@ -295,68 +317,58 @@ impl<'a> Ctx<'a> {
         self.text(id).is_some_and(matcher::is_inter_element_whitespace)
     }
 
-    /// TS `parentElement`. A block or a fragment between a node and its element parent is not a
-    /// parent in the DOM: its children are the element's.
-    pub fn parent_element(&self, id: NodeId) -> Option<NodeId> {
-        let mut parent = self.arena.get(id)?.parent_id()?;
-        loop {
-            match self.arena.get(parent)? {
-                DomNode::Element(el) if !el.is_fragment => return Some(parent),
-                DomNode::Element(_) | DomNode::PSBlock(_) => parent = self.arena.get(parent)?.parent_id()?,
-                _ => return None,
-            }
-        }
-    }
-
-    /// The parsed selector, `None` when the parser rejects it (reported once, as a diagnostic).
-    pub fn selector(&self, selector: &str) -> Option<Arc<SelectorList>> {
-        if let Some(cached) = self.caches.selectors.borrow().get(selector) {
-            return cached.clone();
-        }
-        let parsed = crate::diagnostic::parse_selector("spec content model", selector);
-        self.caches
-            .selectors
-            .borrow_mut()
-            .insert(selector.to_string(), parsed.clone());
+    /// The parsed selector, `None` when the parser rejects it. `query` is what it was made of
+    /// ([`Self::report_unreadable`]).
+    pub fn selector(&self, selector: &str, query: &str) -> Option<Arc<SelectorList>> {
+        let cached = self.caches.selectors.borrow().get(selector).cloned();
+        let parsed = cached.unwrap_or_else(|| {
+            let parsed = crate::diagnostic::read_selector(selector, self.spec);
+            self.caches
+                .selectors
+                .borrow_mut()
+                .insert(selector.to_string(), parsed.clone());
+            parsed
+        });
         parsed
+            .inspect_err(|reason| self.report_unreadable(selector, query, reason))
+            .ok()
     }
 
-    /// TS `Element#matches`: the element matches the selector with the identity of its pretender
-    /// or with its own.
-    pub fn element_matches(&self, id: NodeId, selector: &str) -> bool {
-        self.selector(selector)
-            .is_some_and(|list| matcher::matches(&list, self.arena, id, None, Some(self.spec), None))
+    /// Reports a selector of a content model that the parser rejects. One that a tag rule of the user holds fails the
+    /// file, as TS `createSelector` does; for one of the data of the specification, see [`Self::unreadable`].
+    pub fn report_unreadable(&self, selector: &str, query: &str, reason: &str) {
+        self.unreadable.set(true);
+        if self.rules.iter().any(|rule| rule.has_query(query)) {
+            crate::diagnostic::report_option_selector("config permitted-contents selector", query, reason);
+        } else {
+            crate::diagnostic::report_unreadable_selector("spec content model", selector, reason);
+        }
     }
 
-    /// TS `MLElement#mayMatch`: the element matches the selector, or the markup does not decide it
-    /// ([`matcher::may_match`]).
+    /// TS `getMatchState`: the state of the selector for the element with the identity of its pretender or with its own.
+    /// [`MatchState::Unknown`] when the selector cannot be read.
+    fn element_match_state(&self, id: NodeId, selector: &str) -> MatchState {
+        self.selector(selector, selector).map_or(MatchState::Unknown, |list| {
+            matching::match_state(&list, self.arena, id, self.spec)
+        })
+    }
+
+    /// TS `MLElement#mayMatch`: the element matches the selector, or the markup does not decide it.
     pub fn element_may_match(&self, id: NodeId, selector: &str) -> bool {
-        self.selector(selector)
-            .is_some_and(|list| matcher::may_match(&list, self.arena, id, None, Some(self.spec), None))
+        self.selector(selector, selector)
+            .is_some_and(|list| matching::may_match(&list, self.arena, id, self.spec))
     }
 
     // ---------------------------------------------------------------------------------------
     // The element as `@markuplint/ml-core` sees it
     // ---------------------------------------------------------------------------------------
 
-    /// TS `MLElement#localName`: the name as written for a foreign element, a component and in a
-    /// document that tells the case of a tag name apart, else in lower case. It follows the
-    /// pretender, whose identity the element holds in place.
-    pub fn local_name(&self, el: &ElementData) -> String {
-        let case_kept = !matches!(el.namespace, NamespaceURI::XHTML)
-            || !matches!(el.element_type, ElementType::Html)
-            || self.arena.settings().tag_name_case_sensitive;
-        if case_kept {
-            el.base.node_name.clone()
-        } else {
-            el.base.node_name.to_ascii_lowercase()
-        }
-    }
-
     /// TS `MLElement#rawName`: the name the element is written with, before it pretended.
     pub fn raw_name(el: &ElementData) -> &str {
-        el.pretended()
-            .map_or(el.base.node_name.as_str(), |p| p.original.node_name.as_str())
+        let (node_name, written_name) = el.pretended().map_or((&el.base.node_name, &el.written_name), |p| {
+            (&p.original.node_name, &p.original.written_name)
+        });
+        written_name.as_ref().unwrap_or(node_name)
     }
 
     /// TS `MLElement#isUnresolvedComponent`: a component whose output no pretender resolved. A
@@ -398,19 +410,12 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    fn is_fragment_pretender(&self, id: NodeId) -> bool {
-        self.mode == Mode::Pretended
-            && self
-                .element(id)
-                .is_some_and(|el| el.pretended().is_some() && el.base.node_name == "#fragment")
-    }
-
     /// TS `isMovedToHead`.
     fn is_moved_to_head(&self, parent: NodeId, child: NodeId) -> bool {
         let Some(selectors) = self.spec.moved_to_head.as_ref() else {
             return false;
         };
-        if !self.is_element(child) || self.element(parent).is_some_and(|el| self.local_name(el) == "head") {
+        if !self.is_element(child) || self.element(parent).is_some_and(|el| element_local_name(el) == "head") {
             return false;
         }
         // An element that the framework may move (an attribute known only when it is rendered) is taken as moved
@@ -419,44 +424,15 @@ impl<'a> Ctx<'a> {
 
     /// TS `expandChildren`.
     pub fn expand_children(&self, id: NodeId, given: &[NodeId]) -> Vec<NodeId> {
-        self.fill_and_expand(id, given)
+        crate::slot_content::fill_and_expand(self.arena, id, given, self.mode)
             .into_iter()
             .filter(|&child| !self.is_moved_to_head(id, child))
             .collect()
     }
 
-    fn fill_and_expand(&self, id: NodeId, given: &[NodeId]) -> Vec<NodeId> {
-        // What the component renders is what it is given, as the pretender says (`slots` or not)
-        let passed = if self.mode == Mode::Pretended && crate::slot_content::is_pretended(self.arena, id) {
-            crate::slot_content::expand_default_slot_templates(self.arena, given)
-        } else {
-            given.to_vec()
-        };
-        let children = match self.slot_content(id) {
-            Some(content) => content.fill(&passed),
-            None => passed,
-        };
-        children
-            .into_iter()
-            .flat_map(|child| {
-                if self.is_fragment_pretender(child) {
-                    self.fill_and_expand(child, &self.arena.child_nodes(child))
-                } else {
-                    vec![child]
-                }
-            })
-            .collect()
-    }
-
     /// TS `isContentMutable`.
     pub fn is_content_mutable(&self, id: NodeId) -> bool {
-        if self.slot_content(id).is_some_and(|content| content.mutable) {
-            return true;
-        }
-        self.arena
-            .child_nodes(id)
-            .into_iter()
-            .any(|child| self.is_fragment_pretender(child) && self.is_content_mutable(child))
+        self.mode == Mode::Pretended && crate::slot_content::is_content_mutable(self.arena, id)
     }
 
     /// TS `hasMutableChildNodes`: a child is a block of a preprocessor without a behavior, or a
@@ -466,7 +442,7 @@ impl<'a> Ctx<'a> {
             .into_iter()
             .any(|child| match self.arena.get(child) {
                 Some(DomNode::PSBlock(block)) => block.block_behavior.is_none(),
-                Some(DomNode::Element(el)) => self.local_name(el) == "slot",
+                Some(DomNode::Element(el)) => element_local_name(el) == "slot",
                 _ => false,
             })
     }
@@ -487,12 +463,12 @@ impl<'a> Ctx<'a> {
     /// The content model the spec, merged with the user's tag rules after it (TS `cachedSpecs`),
     /// gives the element by its name and namespace (TS `getSpecByTagName`).
     fn spec_model(&self, el: &ElementData) -> Option<Rc<ContentModel>> {
-        let local_name = self.local_name(el);
+        let local_name = element_local_name(el);
         let name = match el.namespace {
             NamespaceURI::SVG => format!("svg:{local_name}"),
             NamespaceURI::MathML => format!("mml:{local_name}"),
             NamespaceURI::XLink => format!("xlink:{local_name}"),
-            NamespaceURI::XHTML => local_name,
+            NamespaceURI::XHTML => local_name.to_owned(),
         };
         let cached = self.caches.spec_models.borrow().get(&name).cloned();
         let base = if let Some(model) = cached {
@@ -519,17 +495,28 @@ impl<'a> Ctx<'a> {
     /// The contents of a content model for the element: those of the first `conditional` entry
     /// whose condition the element meets, or the model's own (TS `getContentModel` and
     /// `contentsOfTagRule`).
-    fn contents_for(&self, id: NodeId, model: &ContentModel) -> ContentModelContents {
-        model
-            .conditional
-            .iter()
-            .flatten()
-            .find(|cond| self.element_matches(id, &cond.condition))
-            .map_or_else(|| model.contents.clone(), |cond| cond.contents.clone())
+    fn contents_for(&self, id: NodeId, model: &ContentModel) -> ResolvedModel {
+        let mut alternatives = Vec::new();
+        for cond in model.conditional.iter().flatten() {
+            match self.element_match_state(id, &cond.condition) {
+                MatchState::Matched => {
+                    return ResolvedModel {
+                        contents: cond.contents.clone(),
+                        alternatives,
+                    };
+                }
+                MatchState::Unknown => alternatives.push(cond.contents.clone()),
+                MatchState::Unmatched => {}
+            }
+        }
+        ResolvedModel {
+            contents: model.contents.clone(),
+            alternatives,
+        }
     }
 
-    /// TS `resolveContentModel`.
-    pub fn resolve_content_model(&self, id: NodeId) -> Option<ContentModelContents> {
+    /// TS `resolveContentModel` and `resolveAlternativeContentModels`.
+    pub fn resolve_content_model(&self, id: NodeId) -> Option<ResolvedModel> {
         let el = self.element(id)?;
         if self.mode == Mode::Origin && el.pretended().is_some() {
             let rule = self.rules.iter().find(|rule| self.has_tag_rule(id, rule))?;

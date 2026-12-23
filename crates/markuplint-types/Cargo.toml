@@ -11,7 +11,10 @@ publish = false
 test-support = []
 
 [dependencies]
-fancy-regex = "0.21"
+# The regular expressions of JavaScript. `backend-pikevm`: see `check/js_regex/pattern.rs`. `prohibit-unsafe`: the
+# patterns are those of a configuration, on which a bug of the crate is to panic, which ends the process, and not to read
+# other memory.
+regress = { version = "0.12", default-features = false, features = ["std", "backend-pikevm", "prohibit-unsafe"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 strsim = "0.11"

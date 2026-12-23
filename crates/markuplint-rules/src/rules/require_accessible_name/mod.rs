@@ -2,12 +2,12 @@
 
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
-use markuplint_types::spec::aria::ARIAVersion;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria::accname::may_have_accessible_name;
 use crate::aria::computed_role::get_computed_role;
 use crate::aria::is_exposed::is_exposed;
+use crate::aria_check::resolve_aria_version_option;
 use crate::helpers::{accname_may_be_mutable, accname_may_come_from_unknown_content};
 use crate::rule::{Rule, RuleConfigSet};
 use crate::violation::Violation;
@@ -23,14 +23,13 @@ impl Rule for RequireAccessibleName {
         let tr = config.translator();
         let mut violations = Vec::new();
 
-        let version = parse_aria_version(config.global());
-
         for (node_id, el) in arena.elements() {
             let rule_config = config.get(node_id);
             if rule_config.disabled {
                 continue;
             }
 
+            let version = resolve_aria_version_option(&rule_config.options, config.common_settings());
             if !is_exposed(spec, arena, node_id, version) {
                 continue;
             }
@@ -70,19 +69,6 @@ impl Rule for RequireAccessibleName {
 
         violations
     }
-}
-
-fn parse_aria_version(config: &crate::rule::RuleConfig) -> ARIAVersion {
-    config
-        .options
-        .get("ariaVersion")
-        .and_then(serde_json::Value::as_str)
-        .map_or(ARIAVersion::RECOMMENDED, |s| match s {
-            "1.1" => ARIAVersion::V1_1,
-            "1.2" => ARIAVersion::V1_2,
-            "1.3" => ARIAVersion::V1_3,
-            _ => ARIAVersion::RECOMMENDED,
-        })
 }
 
 #[cfg(test)]

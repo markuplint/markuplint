@@ -1,0 +1,538 @@
+{"pattern":"\\d","flags":"","results":[["",null],["7",{"groups":[[0,1]]}],["٣",null],["a",null],["a7",{"groups":[[1,2]]}],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",{"groups":[[0,1]]}]]}
+{"pattern":"^\\d+$","flags":"","results":[["",null],["7",{"groups":[[0,1]]}],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"\\D","flags":"","results":[["",null],["7",null],["٣",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["a7",{"groups":[[0,1]]}],["A_",{"groups":[[0,1]]}],["_",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["\t",{"groups":[[0,1]]}],["\n",{"groups":[[0,1]]}],["\r",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["",{"groups":[[0,1]]}],["﻿",{"groups":[[0,1]]}],["　",{"groups":[[0,1]]}],["é",{"groups":[[0,1]]}],["ſ",{"groups":[[0,1]]}],["a\nc",{"groups":[[0,1]]}],["abc",{"groups":[[0,1]]}],["a\rc",{"groups":[[0,1]]}],["foo",{"groups":[[0,1]]}],["xfoo",{"groups":[[0,1]]}],["foo bar",{"groups":[[0,1]]}],["foox",{"groups":[[0,1]]}],["no",{"groups":[[0,1]]}],["yes",{"groups":[[0,1]]}],["aa",{"groups":[[0,1]]}],["ab",{"groups":[[0,1]]}],["[",{"groups":[[0,1]]}],["a&",{"groups":[[0,1]]}],["&",{"groups":[[0,1]]}],["~",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}],[".",{"groups":[[0,1]]}],["/",{"groups":[[0,1]]}],["]",{"groups":[[0,1]]}],["\\",{"groups":[[0,1]]}],["\\d",{"groups":[[0,1]]}],["\u0000",{"groups":[[0,1]]}],["\b",{"groups":[[0,1]]}],["+",{"groups":[[0,1]]}],["5-",{"groups":[[1,2]]}]]}
+{"pattern":"^\\w+$","flags":"","results":[["",null],["7",{"groups":[[0,1]]}],["٣",null],["a",{"groups":[[0,1]]}],["a7",{"groups":[[0,2]]}],["A_",{"groups":[[0,2]]}],["_",{"groups":[[0,1]]}],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",{"groups":[[0,3]]}],["a\rc",null],["foo",{"groups":[[0,3]]}],["xfoo",{"groups":[[0,4]]}],["foo bar",null],["foox",{"groups":[[0,4]]}],["no",{"groups":[[0,2]]}],["yes",{"groups":[[0,3]]}],["aa",{"groups":[[0,2]]}],["ab",{"groups":[[0,2]]}],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"\\W","flags":"","results":[["",null],["7",null],["٣",{"groups":[[0,1]]}],["a",null],["a7",null],["A_",null],["_",null],[" ",{"groups":[[0,1]]}],["\t",{"groups":[[0,1]]}],["\n",{"groups":[[0,1]]}],["\r",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["",{"groups":[[0,1]]}],["﻿",{"groups":[[0,1]]}],["　",{"groups":[[0,1]]}],["é",{"groups":[[0,1]]}],["ſ",{"groups":[[0,1]]}],["a\nc",{"groups":[[1,2]]}],["abc",null],["a\rc",{"groups":[[1,2]]}],["foo",null],["xfoo",null],["foo bar",{"groups":[[3,4]]}],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",{"groups":[[0,1]]}],["a&",{"groups":[[1,2]]}],["&",{"groups":[[0,1]]}],["~",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}],[".",{"groups":[[0,1]]}],["/",{"groups":[[0,1]]}],["]",{"groups":[[0,1]]}],["\\",{"groups":[[0,1]]}],["\\d",{"groups":[[0,1]]}],["\u0000",{"groups":[[0,1]]}],["\b",{"groups":[[0,1]]}],["+",{"groups":[[0,1]]}],["5-",{"groups":[[1,2]]}]]}
+{"pattern":"^\\s+$","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",{"groups":[[0,1]]}],["\t",{"groups":[[0,1]]}],["\n",{"groups":[[0,1]]}],["\r",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["",null],["﻿",{"groups":[[0,1]]}],["　",{"groups":[[0,1]]}],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"\\S","flags":"","results":[["",null],["7",{"groups":[[0,1]]}],["٣",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["a7",{"groups":[[0,1]]}],["A_",{"groups":[[0,1]]}],["_",{"groups":[[0,1]]}],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",{"groups":[[0,1]]}],["﻿",null],["　",null],["é",{"groups":[[0,1]]}],["ſ",{"groups":[[0,1]]}],["a\nc",{"groups":[[0,1]]}],["abc",{"groups":[[0,1]]}],["a\rc",{"groups":[[0,1]]}],["foo",{"groups":[[0,1]]}],["xfoo",{"groups":[[0,1]]}],["foo bar",{"groups":[[0,1]]}],["foox",{"groups":[[0,1]]}],["no",{"groups":[[0,1]]}],["yes",{"groups":[[0,1]]}],["aa",{"groups":[[0,1]]}],["ab",{"groups":[[0,1]]}],["[",{"groups":[[0,1]]}],["a&",{"groups":[[0,1]]}],["&",{"groups":[[0,1]]}],["~",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}],[".",{"groups":[[0,1]]}],["/",{"groups":[[0,1]]}],["]",{"groups":[[0,1]]}],["\\",{"groups":[[0,1]]}],["\\d",{"groups":[[0,1]]}],["\u0000",{"groups":[[0,1]]}],["\b",{"groups":[[0,1]]}],["+",{"groups":[[0,1]]}],["5-",{"groups":[[0,1]]}]]}
+{"pattern":"[\\d]","flags":"","results":[["",null],["7",{"groups":[[0,1]]}],["٣",null],["a",null],["a7",{"groups":[[1,2]]}],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",{"groups":[[0,1]]}]]}
+{"pattern":"[^\\d]","flags":"","results":[["",null],["7",null],["٣",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["a7",{"groups":[[0,1]]}],["A_",{"groups":[[0,1]]}],["_",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["\t",{"groups":[[0,1]]}],["\n",{"groups":[[0,1]]}],["\r",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["",{"groups":[[0,1]]}],["﻿",{"groups":[[0,1]]}],["　",{"groups":[[0,1]]}],["é",{"groups":[[0,1]]}],["ſ",{"groups":[[0,1]]}],["a\nc",{"groups":[[0,1]]}],["abc",{"groups":[[0,1]]}],["a\rc",{"groups":[[0,1]]}],["foo",{"groups":[[0,1]]}],["xfoo",{"groups":[[0,1]]}],["foo bar",{"groups":[[0,1]]}],["foox",{"groups":[[0,1]]}],["no",{"groups":[[0,1]]}],["yes",{"groups":[[0,1]]}],["aa",{"groups":[[0,1]]}],["ab",{"groups":[[0,1]]}],["[",{"groups":[[0,1]]}],["a&",{"groups":[[0,1]]}],["&",{"groups":[[0,1]]}],["~",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}],[".",{"groups":[[0,1]]}],["/",{"groups":[[0,1]]}],["]",{"groups":[[0,1]]}],["\\",{"groups":[[0,1]]}],["\\d",{"groups":[[0,1]]}],["\u0000",{"groups":[[0,1]]}],["\b",{"groups":[[0,1]]}],["+",{"groups":[[0,1]]}],["5-",{"groups":[[1,2]]}]]}
+{"pattern":"[\\w-.]","flags":"","results":[["",null],["7",{"groups":[[0,1]]}],["٣",null],["a",{"groups":[[0,1]]}],["a7",{"groups":[[0,1]]}],["A_",{"groups":[[0,1]]}],["_",{"groups":[[0,1]]}],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",{"groups":[[0,1]]}],["abc",{"groups":[[0,1]]}],["a\rc",{"groups":[[0,1]]}],["foo",{"groups":[[0,1]]}],["xfoo",{"groups":[[0,1]]}],["foo bar",{"groups":[[0,1]]}],["foox",{"groups":[[0,1]]}],["no",{"groups":[[0,1]]}],["yes",{"groups":[[0,1]]}],["aa",{"groups":[[0,1]]}],["ab",{"groups":[[0,1]]}],["[",null],["a&",{"groups":[[0,1]]}],["&",null],["~",null],["-",{"groups":[[0,1]]}],[".",{"groups":[[0,1]]}],["/",null],["]",null],["\\",null],["\\d",{"groups":[[1,2]]}],["\u0000",null],["\b",null],["+",null],["5-",{"groups":[[0,1]]}]]}
+{"pattern":"[+-\\d]","flags":"","results":[["",null],["7",{"groups":[[0,1]]}],["٣",null],["a",null],["a7",{"groups":[[1,2]]}],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",{"groups":[[0,1]]}],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",{"groups":[[0,1]]}],["5-",{"groups":[[0,1]]}]]}
+{"pattern":"[\\s\\d]+","flags":"","results":[["",null],["7",{"groups":[[0,1]]}],["٣",null],["a",null],["a7",{"groups":[[1,2]]}],["A_",null],["_",null],[" ",{"groups":[[0,1]]}],["\t",{"groups":[[0,1]]}],["\n",{"groups":[[0,1]]}],["\r",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["",null],["﻿",{"groups":[[0,1]]}],["　",{"groups":[[0,1]]}],["é",null],["ſ",null],["a\nc",{"groups":[[1,2]]}],["abc",null],["a\rc",{"groups":[[1,2]]}],["foo",null],["xfoo",null],["foo bar",{"groups":[[3,4]]}],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",{"groups":[[0,1]]}]]}
+{"pattern":"[\\D]","flags":"","results":[["",null],["7",null],["٣",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["a7",{"groups":[[0,1]]}],["A_",{"groups":[[0,1]]}],["_",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["\t",{"groups":[[0,1]]}],["\n",{"groups":[[0,1]]}],["\r",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["",{"groups":[[0,1]]}],["﻿",{"groups":[[0,1]]}],["　",{"groups":[[0,1]]}],["é",{"groups":[[0,1]]}],["ſ",{"groups":[[0,1]]}],["a\nc",{"groups":[[0,1]]}],["abc",{"groups":[[0,1]]}],["a\rc",{"groups":[[0,1]]}],["foo",{"groups":[[0,1]]}],["xfoo",{"groups":[[0,1]]}],["foo bar",{"groups":[[0,1]]}],["foox",{"groups":[[0,1]]}],["no",{"groups":[[0,1]]}],["yes",{"groups":[[0,1]]}],["aa",{"groups":[[0,1]]}],["ab",{"groups":[[0,1]]}],["[",{"groups":[[0,1]]}],["a&",{"groups":[[0,1]]}],["&",{"groups":[[0,1]]}],["~",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}],[".",{"groups":[[0,1]]}],["/",{"groups":[[0,1]]}],["]",{"groups":[[0,1]]}],["\\",{"groups":[[0,1]]}],["\\d",{"groups":[[0,1]]}],["\u0000",{"groups":[[0,1]]}],["\b",{"groups":[[0,1]]}],["+",{"groups":[[0,1]]}],["5-",{"groups":[[1,2]]}]]}
+{"pattern":"a.c","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",{"groups":[[0,3]]}],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"^.$","flags":"","results":[["",null],["7",{"groups":[[0,1]]}],["٣",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["a7",null],["A_",null],["_",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["\t",{"groups":[[0,1]]}],["\n",null],["\r",null],[" ",null],[" ",null],[" ",{"groups":[[0,1]]}],["",{"groups":[[0,1]]}],["﻿",{"groups":[[0,1]]}],["　",{"groups":[[0,1]]}],["é",{"groups":[[0,1]]}],["ſ",{"groups":[[0,1]]}],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",{"groups":[[0,1]]}],["a&",null],["&",{"groups":[[0,1]]}],["~",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}],[".",{"groups":[[0,1]]}],["/",{"groups":[[0,1]]}],["]",{"groups":[[0,1]]}],["\\",{"groups":[[0,1]]}],["\\d",null],["\u0000",{"groups":[[0,1]]}],["\b",{"groups":[[0,1]]}],["+",{"groups":[[0,1]]}],["5-",null]]}
+{"pattern":"\\bfoo\\b","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",{"groups":[[0,3]]}],["xfoo",null],["foo bar",{"groups":[[0,3]]}],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"\\Bo","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",{"groups":[[1,2]]}],["xfoo",{"groups":[[2,3]]}],["foo bar",{"groups":[[1,2]]}],["foox",{"groups":[[1,2]]}],["no",{"groups":[[1,2]]}],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"[\\b]","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",{"groups":[[0,1]]}],["+",null],["5-",null]]}
+{"pattern":"\\0","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",{"groups":[[0,1]]}],["\b",null],["+",null],["5-",null]]}
+{"pattern":"[[]","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",{"groups":[[0,1]]}],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"[a&&b]","flags":"","results":[["",null],["7",null],["٣",null],["a",{"groups":[[0,1]]}],["a7",{"groups":[[0,1]]}],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",{"groups":[[0,1]]}],["abc",{"groups":[[0,1]]}],["a\rc",{"groups":[[0,1]]}],["foo",null],["xfoo",null],["foo bar",{"groups":[[4,5]]}],["foox",null],["no",null],["yes",null],["aa",{"groups":[[0,1]]}],["ab",{"groups":[[0,1]]}],["[",null],["a&",{"groups":[[0,1]]}],["&",{"groups":[[0,1]]}],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"[a~~b]","flags":"","results":[["",null],["7",null],["٣",null],["a",{"groups":[[0,1]]}],["a7",{"groups":[[0,1]]}],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",{"groups":[[0,1]]}],["abc",{"groups":[[0,1]]}],["a\rc",{"groups":[[0,1]]}],["foo",null],["xfoo",null],["foo bar",{"groups":[[4,5]]}],["foox",null],["no",null],["yes",null],["aa",{"groups":[[0,1]]}],["ab",{"groups":[[0,1]]}],["[",null],["a&",{"groups":[[0,1]]}],["&",null],["~",{"groups":[[0,1]]}],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"[]","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"[^]","flags":"","results":[["",null],["7",{"groups":[[0,1]]}],["٣",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["a7",{"groups":[[0,1]]}],["A_",{"groups":[[0,1]]}],["_",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["\t",{"groups":[[0,1]]}],["\n",{"groups":[[0,1]]}],["\r",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["",{"groups":[[0,1]]}],["﻿",{"groups":[[0,1]]}],["　",{"groups":[[0,1]]}],["é",{"groups":[[0,1]]}],["ſ",{"groups":[[0,1]]}],["a\nc",{"groups":[[0,1]]}],["abc",{"groups":[[0,1]]}],["a\rc",{"groups":[[0,1]]}],["foo",{"groups":[[0,1]]}],["xfoo",{"groups":[[0,1]]}],["foo bar",{"groups":[[0,1]]}],["foox",{"groups":[[0,1]]}],["no",{"groups":[[0,1]]}],["yes",{"groups":[[0,1]]}],["aa",{"groups":[[0,1]]}],["ab",{"groups":[[0,1]]}],["[",{"groups":[[0,1]]}],["a&",{"groups":[[0,1]]}],["&",{"groups":[[0,1]]}],["~",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}],[".",{"groups":[[0,1]]}],["/",{"groups":[[0,1]]}],["]",{"groups":[[0,1]]}],["\\",{"groups":[[0,1]]}],["\\d",{"groups":[[0,1]]}],["\u0000",{"groups":[[0,1]]}],["\b",{"groups":[[0,1]]}],["+",{"groups":[[0,1]]}],["5-",{"groups":[[0,1]]}]]}
+{"pattern":"^[^]$","flags":"","results":[["",null],["7",{"groups":[[0,1]]}],["٣",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["a7",null],["A_",null],["_",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["\t",{"groups":[[0,1]]}],["\n",{"groups":[[0,1]]}],["\r",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["",{"groups":[[0,1]]}],["﻿",{"groups":[[0,1]]}],["　",{"groups":[[0,1]]}],["é",{"groups":[[0,1]]}],["ſ",{"groups":[[0,1]]}],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",{"groups":[[0,1]]}],["a&",null],["&",{"groups":[[0,1]]}],["~",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}],[".",{"groups":[[0,1]]}],["/",{"groups":[[0,1]]}],["]",{"groups":[[0,1]]}],["\\",{"groups":[[0,1]]}],["\\d",null],["\u0000",{"groups":[[0,1]]}],["\b",{"groups":[[0,1]]}],["+",{"groups":[[0,1]]}],["5-",null]]}
+{"pattern":"^(?!no).+$","flags":"","results":[["",null],["7",{"groups":[[0,1]]}],["٣",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["a7",{"groups":[[0,2]]}],["A_",{"groups":[[0,2]]}],["_",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["\t",{"groups":[[0,1]]}],["\n",null],["\r",null],[" ",null],[" ",null],[" ",{"groups":[[0,1]]}],["",{"groups":[[0,1]]}],["﻿",{"groups":[[0,1]]}],["　",{"groups":[[0,1]]}],["é",{"groups":[[0,1]]}],["ſ",{"groups":[[0,1]]}],["a\nc",null],["abc",{"groups":[[0,3]]}],["a\rc",null],["foo",{"groups":[[0,3]]}],["xfoo",{"groups":[[0,4]]}],["foo bar",{"groups":[[0,7]]}],["foox",{"groups":[[0,4]]}],["no",null],["yes",{"groups":[[0,3]]}],["aa",{"groups":[[0,2]]}],["ab",{"groups":[[0,2]]}],["[",{"groups":[[0,1]]}],["a&",{"groups":[[0,2]]}],["&",{"groups":[[0,1]]}],["~",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}],[".",{"groups":[[0,1]]}],["/",{"groups":[[0,1]]}],["]",{"groups":[[0,1]]}],["\\",{"groups":[[0,1]]}],["\\d",{"groups":[[0,2]]}],["\u0000",{"groups":[[0,1]]}],["\b",{"groups":[[0,1]]}],["+",{"groups":[[0,1]]}],["5-",{"groups":[[0,2]]}]]}
+{"pattern":"(a)\\1","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",{"groups":[[0,2],[0,1]]}],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"\\/","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",{"groups":[[0,1]]}],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"\\-","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",{"groups":[[0,1]]}],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",{"groups":[[1,2]]}]]}
+{"pattern":"[\\]]","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",{"groups":[[0,1]]}],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"[\\\\]","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",{"groups":[[0,1]]}],["\\d",{"groups":[[0,1]]}],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"\\\\d","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",{"groups":[[0,2]]}],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"\\é","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",{"groups":[[0,1]]}],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"[\\é]","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",{"groups":[[0,1]]}],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"^\\a$","flags":"","results":[["",null],["7",null],["٣",null],["a",{"groups":[[0,1]]}],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"\\o","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",{"groups":[[1,2]]}],["xfoo",{"groups":[[2,3]]}],["foo bar",{"groups":[[1,2]]}],["foox",{"groups":[[1,2]]}],["no",{"groups":[[1,2]]}],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"^\\yes\\z?$","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",null],["xfoo",null],["foo bar",null],["foox",null],["no",null],["yes",{"groups":[[0,3]]}],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"[\\o]","flags":"","results":[["",null],["7",null],["٣",null],["a",null],["a7",null],["A_",null],["_",null],[" ",null],["\t",null],["\n",null],["\r",null],[" ",null],[" ",null],[" ",null],["",null],["﻿",null],["　",null],["é",null],["ſ",null],["a\nc",null],["abc",null],["a\rc",null],["foo",{"groups":[[1,2]]}],["xfoo",{"groups":[[2,3]]}],["foo bar",{"groups":[[1,2]]}],["foox",{"groups":[[1,2]]}],["no",{"groups":[[1,2]]}],["yes",null],["aa",null],["ab",null],["[",null],["a&",null],["&",null],["~",null],["-",null],[".",null],["/",null],["]",null],["\\",null],["\\d",null],["\u0000",null],["\b",null],["+",null],["5-",null]]}
+{"pattern":"\\uD83D\\uDE00","flags":"","results":[["😀",{"groups":[[0,2]]}],["a",null]]}
+{"pattern":"\\uD83D","flags":"","results":[["a😀",{"groups":[[1,2]]}],["a",null]]}
+{"pattern":"^[\\uD800-\\uDFFF]","flags":"","results":[["😀",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^.$","flags":"","results":[["😀",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^.$","flags":"u","results":[["😀",{"groups":[[0,2]]}]]}
+{"pattern":"^..$","flags":"","results":[["😀",{"groups":[[0,2]]}]]}
+{"pattern":"a(.)","flags":"","results":[["a😀b",{"groups":[[0,2],[1,2]]}]]}
+{"pattern":"😀+b","flags":"","results":[["x😀b",{"groups":[[1,4]]}]]}
+{"pattern":"[😀]","flags":"u","results":[["x😀",{"groups":[[1,3]]}]]}
+{"pattern":"[^\\uD83D]","flags":"u","results":[["😀",{"groups":[[0,2]]}]]}
+{"pattern":"[\\u3000-\\uFFFD]b","flags":"","results":[["😀b",{"groups":[[1,3]]}]]}
+{"pattern":"[\\uDC00-\\uFFFF]b","flags":"","results":[["😀b",{"groups":[[1,3]]}]]}
+{"pattern":"^\\w$","flags":"i","results":[["ſ",null],["K",null],["s",{"groups":[[0,1]]}]]}
+{"pattern":"^\\w$","flags":"iu","results":[["ſ",{"groups":[[0,1]]}],["K",{"groups":[[0,1]]}]]}
+{"pattern":"s","flags":"i","results":[["ſ",null],["S",{"groups":[[0,1]]}]]}
+{"pattern":"ſ","flags":"i","results":[["s",null],["ſ",{"groups":[[0,1]]}]]}
+{"pattern":"[a-z]","flags":"i","results":[["K",null]]}
+{"pattern":"[\\u0100-\\u024F]","flags":"i","results":[["ſ",{"groups":[[0,1]]}],["s",null],["ā",{"groups":[[0,1]]}]]}
+{"pattern":"[^\\W]","flags":"i","results":[["s",{"groups":[[0,1]]}],["ſ",null]]}
+{"pattern":"[\\W]","flags":"i","results":[["k",null],["ſ",{"groups":[[0,1]]}]]}
+{"pattern":"[\\W]","flags":"iu","results":[["k",null],["ſ",null],["-",{"groups":[[0,1]]}]]}
+{"pattern":"ω","flags":"i","results":[["Ω",null],["Ω",{"groups":[[0,1]]}]]}
+{"pattern":"ß","flags":"i","results":[["ẞ",null]]}
+{"pattern":"é","flags":"i","results":[["É",{"groups":[[0,1]]}]]}
+{"pattern":"^\\u{2}$","flags":"","results":[["uu",{"groups":[[0,2]]}],["\u0002",null]]}
+{"pattern":"^\\u{61}$","flags":"u","results":[["a",{"groups":[[0,1]]}]]}
+{"pattern":"a\\cJb","flags":"","results":[["a\nb",{"groups":[[0,3]]}]]}
+{"pattern":"\\c\\u0061","flags":"","results":[["\\ca",{"groups":[[0,3]]}]]}
+{"pattern":"[\\x61-\\x63-e]","flags":"","results":[["b",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}],["d",null]]}
+{"pattern":"\\101","flags":"","results":[["A",{"groups":[[0,1]]}]]}
+{"pattern":"(?<é>a)\\k<é>","flags":"","results":[["aa",{"groups":[[0,2],[0,1]],"named":{"é":[0,1]}}]]}
+{"pattern":"^[.!]$","flags":"v","results":[["!",{"groups":[[0,1]]}],[".",{"groups":[[0,1]]}]]}
+{"pattern":"[\\p{L}--[a-z]]","flags":"v","results":[["a",null],["é",{"groups":[[0,1]]}]]}
+{"pattern":"[\\w&&\\d]","flags":"v","results":[["a",null],["1",{"groups":[[0,1]]}]]}
+{"pattern":"[\\b]","flags":"v","results":[["b",null],["\b",{"groups":[[0,1]]}]]}
+{"pattern":"^\\p{Lu}$","flags":"u","results":[["É",{"groups":[[0,1]]}],["é",null]]}
+{"pattern":"(?:(?:a|)*b)*x","flags":"","results":[["ab",null],["abx",{"groups":[[0,3]]}]]}
+{"pattern":"(?:(?:a?a){2})+a","flags":"","results":[["aaa",{"groups":[[0,3]]}]]}
+{"pattern":"(?:(a*){2}b)*$","flags":"","results":[["aabab",{"groups":[[0,5],[4,4]]}]]}
+{"pattern":"(?<=a|bc)d","flags":"","results":[["ad",{"groups":[[1,2]]}],["bcd",{"groups":[[2,3]]}],["cd",null]]}
+{"pattern":"(?<!a)b","flags":"","results":[["ab",null],["bb",{"groups":[[0,1]]}]]}
+{"pattern":"\\uD83D","flags":"u","results":[["😀",null],["􏠽",null]]}
+{"pattern":"\\uD83D","flags":"","results":[["􏠽",null]]}
+{"pattern":"[\\uD83D]","flags":"u","results":[["😀",null]]}
+{"pattern":"^[\\uD800-\\uE000]$","flags":"u","results":[["",{"groups":[[0,1]]}],["�",null],["😀",null]]}
+{"pattern":"\\uD83D\\u0061","flags":"","results":[["😀a",null]]}
+{"pattern":"^\\uD83D\\uDE00$","flags":"u","results":[["😀",{"groups":[[0,2]]}]]}
+{"pattern":"^\\ud83d\\uDE00+$","flags":"","results":[["😀",{"groups":[[0,2]]}],["😀😀",null]]}
+{"pattern":"^[😀-😂]$","flags":"u","results":[["😁",{"groups":[[0,2]]}],["a",null]]}
+{"pattern":"ı","flags":"i","results":[["􏜀",null],["ı",{"groups":[[0,1]]}]]}
+{"pattern":"i","flags":"i","results":[["ı",null],["I",{"groups":[[0,1]]}]]}
+{"pattern":"ı","flags":"i","results":[["i",null],["ı",{"groups":[[0,1]]}]]}
+{"pattern":"ı","flags":"iu","results":[["i",null],["ı",{"groups":[[0,1]]}]]}
+{"pattern":"[kå]","flags":"i","results":[["K",{"groups":[[0,1]]}],["Å",{"groups":[[0,1]]}],["K",null]]}
+{"pattern":"ᾏ","flags":"i","results":[["ᾇ",null],["ᾏ",{"groups":[[0,1]]}]]}
+{"pattern":"[ﬅ]","flags":"i","results":[["ﬆ",null]]}
+{"pattern":"[ﬀ-ﬆ]","flags":"i","results":[["ﬆ",{"groups":[[0,1]]}],["ﬅ",{"groups":[[0,1]]}],["s",null]]}
+{"pattern":"(.)\\1","flags":"i","results":[["sſ",null],["sS",{"groups":[[0,2],[0,1]]}],["ſſ",{"groups":[[0,2],[0,1]]}]]}
+{"pattern":"^[İ-Ĳ]$","flags":"i","results":[["ı",{"groups":[[0,1]]}],["I",null],["i",null],["ĳ",{"groups":[[0,1]]}]]}
+{"pattern":"[^ſ]","flags":"i","results":[["s",{"groups":[[0,1]]}],["ſ",null]]}
+{"pattern":"(?i:s)","flags":"","results":[["ſ",null],["S",{"groups":[[0,1]]}]]}
+{"pattern":"^(?i:[\\w])$","flags":"","results":[["ſ",null],["S",{"groups":[[0,1]]}]]}
+{"pattern":"^(?i:[\\W])$","flags":"","results":[["ſ",{"groups":[[0,1]]}],["s",null]]}
+{"pattern":"ſ(?i:s)","flags":"","results":[["ſS",{"groups":[[0,2]]}],["sS",null]]}
+{"pattern":"(?-i:s)k","flags":"i","results":[["sK",{"groups":[[0,2]]}],["SK",null]]}
+{"pattern":"^(?i:[\\W])$","flags":"u","results":[["ſ",null],["-",{"groups":[[0,1]]}]]}
+{"pattern":"^(?-i:[\\W])$","flags":"iu","results":[["ſ",{"groups":[[0,1]]}],["s",null]]}
+{"pattern":"^(?s:.(?i:[\\W]))$","flags":"u","results":[["aſ",null],["a-",{"groups":[[0,2]]}]]}
+{"pattern":"^(?i:(?-i:[\\W]))$","flags":"u","results":[["ſ",{"groups":[[0,1]]}]]}
+{"pattern":"^(?i:a)[\\W]$","flags":"u","results":[["aſ",{"groups":[[0,2]]}]]}
+{"pattern":"^\\t\\n\\v\\f\\r\\0$","flags":"","results":[["\t\n\u000b\f\r\u0000",{"groups":[[0,6]]}]]}
+{"pattern":"^\\t\\n\\v\\f\\r\\0$","flags":"u","results":[["\t\n\u000b\f\r\u0000",{"groups":[[0,6]]}]]}
+{"pattern":"^\\x41\\x4$","flags":"","results":[["Ax4",{"groups":[[0,3]]}]]}
+{"pattern":"^\\cj\\c1$","flags":"","results":[["\n\\c1",{"groups":[[0,4]]}]]}
+{"pattern":"^[\\c1]$","flags":"","results":[["\u0011",{"groups":[[0,1]]}],["1",null],["c",null]]}
+{"pattern":"^[\\c_]$","flags":"","results":[["\u001f",{"groups":[[0,1]]}],["_",null]]}
+{"pattern":"^[\\c]$","flags":"","results":[["c",{"groups":[[0,1]]}],["\\",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\c!]$","flags":"","results":[["c",{"groups":[[0,1]]}],["\\",{"groups":[[0,1]]}],["!",{"groups":[[0,1]]}]]}
+{"pattern":"^\\400\\47\\477\\8$","flags":"","results":[[" 0''78",{"groups":[[0,6]]}]]}
+{"pattern":"^[\\101\\8]+$","flags":"","results":[["A8",{"groups":[[0,2]]}]]}
+{"pattern":"^(a)\\2$","flags":"","results":[["a\u0002",{"groups":[[0,2],[0,1]]}],["a",null]]}
+{"pattern":"^(a)\\11$","flags":"","results":[["a\t",{"groups":[[0,2],[0,1]]}]]}
+{"pattern":"^\\1(a)$","flags":"","results":[["a",{"groups":[[0,1],[0,1]]}]]}
+{"pattern":"^\\k<n>\\u\\x\\p{L}$","flags":"","results":[["k<n>uxp{L}",{"groups":[[0,10]]}]]}
+{"pattern":"^\\u{}$","flags":"","results":[["u{}",{"groups":[[0,3]]}]]}
+{"pattern":"^\\uZ123$","flags":"","results":[["uZ123",{"groups":[[0,5]]}]]}
+{"pattern":"^\\u{0061}\\/\\$$","flags":"u","results":[["a/$",{"groups":[[0,3]]}]]}
+{"pattern":"^[\\-\\b]$","flags":"u","results":[["-",{"groups":[[0,1]]}],["\b",{"groups":[[0,1]]}],["b",null]]}
+{"pattern":"^[\\b]$","flags":"","results":[["\b",{"groups":[[0,1]]}],["b",null]]}
+{"pattern":"^\\x2a$","flags":"","results":[["*",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\x5d\\x2d]$","flags":"u","results":[["]",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}],["x",null]]}
+{"pattern":"^a}]$","flags":"","results":[["a}]",{"groups":[[0,3]]}]]}
+{"pattern":"(?:a|b)+?","flags":"","results":[["ab",{"groups":[[0,1]]}]]}
+{"pattern":"(?:(?=(a|b))(?:a|b))+(c)","flags":"","results":[["abc",{"groups":[[0,3],[1,2],[2,3]]}]]}
+{"pattern":"^a{0,4294967296}$","flags":"","results":[["a",{"groups":[[0,1]]}]]}
+{"pattern":"^a{4294967297}$","flags":"","results":[["a",null]]}
+{"pattern":"^(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:a|b)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+$","flags":"","results":[["ab",{"groups":[[0,2]]}],["ac",null]]}
+{"pattern":"[ΐ]","flags":"i","results":[["ΐ",null]]}
+{"pattern":"[ΰ]","flags":"i","results":[["ΰ",null]]}
+{"pattern":"^[\\^]$","flags":"v","results":[["^",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\$]$","flags":"v","results":[["$",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\\\]$","flags":"v","results":[["\\",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\.]$","flags":"v","results":[[".",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\*]$","flags":"v","results":[["*",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\+]$","flags":"v","results":[["+",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\?]$","flags":"v","results":[["?",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\(]$","flags":"v","results":[["(",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\)]$","flags":"v","results":[[")",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\[]$","flags":"v","results":[["[",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\]]$","flags":"v","results":[["]",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\{]$","flags":"v","results":[["{",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\}]$","flags":"v","results":[["}",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\|]$","flags":"v","results":[["|",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\/]$","flags":"v","results":[["/",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\&]$","flags":"v","results":[["&",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\-]$","flags":"v","results":[["-",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\!]$","flags":"v","results":[["!",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\#]$","flags":"v","results":[["#",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\%]$","flags":"v","results":[["%",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\,]$","flags":"v","results":[[",",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\:]$","flags":"v","results":[[":",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\;]$","flags":"v","results":[[";",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\<]$","flags":"v","results":[["<",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\=]$","flags":"v","results":[["=",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\>]$","flags":"v","results":[[">",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\@]$","flags":"v","results":[["@",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\~]$","flags":"v","results":[["~",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\`]$","flags":"v","results":[["`",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[a&b]$","flags":"v","results":[["&",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a!b]$","flags":"v","results":[["!",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a#b]$","flags":"v","results":[["#",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a$b]$","flags":"v","results":[["$",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a%b]$","flags":"v","results":[["%",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a*b]$","flags":"v","results":[["*",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a+b]$","flags":"v","results":[["+",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a,b]$","flags":"v","results":[[",",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a.b]$","flags":"v","results":[[".",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a:b]$","flags":"v","results":[[":",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a;b]$","flags":"v","results":[[";",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a<b]$","flags":"v","results":[["<",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a=b]$","flags":"v","results":[["=",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a>b]$","flags":"v","results":[[">",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a?b]$","flags":"v","results":[["?",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a@b]$","flags":"v","results":[["@",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a`b]$","flags":"v","results":[["`",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^[a~b]$","flags":"v","results":[["~",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["c",null]]}
+{"pattern":"^\\p{Basic_Emoji}$","flags":"v","results":[["😀",{"groups":[[0,2]]}],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[\\p{Basic_Emoji}a]$","flags":"v","results":[["😀",{"groups":[[0,2]]}],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\p{Basic_Emoji}--\\q{😀|1️⃣|🇯🇵|👍🏽|🏴󠁧󠁢󠁥󠁮󠁧󠁿|👨‍👩‍👧|a}]$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[\\p{Basic_Emoji}&&\\q{😀|1️⃣|🇯🇵|👍🏽|🏴󠁧󠁢󠁥󠁮󠁧󠁿|👨‍👩‍👧|a}]$","flags":"v","results":[["😀",{"groups":[[0,2]]}],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[^\\d--\\p{Basic_Emoji}]$","flags":"v","results":[["1",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^\\p{Emoji_Keycap_Sequence}$","flags":"v","results":[["😀",null],["1️⃣",{"groups":[[0,3]]}],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[\\p{Emoji_Keycap_Sequence}a]$","flags":"v","results":[["😀",null],["1️⃣",{"groups":[[0,3]]}],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\p{Emoji_Keycap_Sequence}--\\q{😀|1️⃣|🇯🇵|👍🏽|🏴󠁧󠁢󠁥󠁮󠁧󠁿|👨‍👩‍👧|a}]$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[\\p{Emoji_Keycap_Sequence}&&\\q{😀|1️⃣|🇯🇵|👍🏽|🏴󠁧󠁢󠁥󠁮󠁧󠁿|👨‍👩‍👧|a}]$","flags":"v","results":[["😀",null],["1️⃣",{"groups":[[0,3]]}],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[^\\d--\\p{Emoji_Keycap_Sequence}]$","flags":"v","results":[["1",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^\\p{RGI_Emoji}$","flags":"v","results":[["😀",{"groups":[[0,2]]}],["1️⃣",{"groups":[[0,3]]}],["🇯🇵",{"groups":[[0,4]]}],["👍🏽",{"groups":[[0,4]]}],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",{"groups":[[0,14]]}],["👨‍👩‍👧",{"groups":[[0,8]]}],["a",null]]}
+{"pattern":"^[\\p{RGI_Emoji}a]$","flags":"v","results":[["😀",{"groups":[[0,2]]}],["1️⃣",{"groups":[[0,3]]}],["🇯🇵",{"groups":[[0,4]]}],["👍🏽",{"groups":[[0,4]]}],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",{"groups":[[0,14]]}],["👨‍👩‍👧",{"groups":[[0,8]]}],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\p{RGI_Emoji}--\\q{😀|1️⃣|🇯🇵|👍🏽|🏴󠁧󠁢󠁥󠁮󠁧󠁿|👨‍👩‍👧|a}]$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[\\p{RGI_Emoji}&&\\q{😀|1️⃣|🇯🇵|👍🏽|🏴󠁧󠁢󠁥󠁮󠁧󠁿|👨‍👩‍👧|a}]$","flags":"v","results":[["😀",{"groups":[[0,2]]}],["1️⃣",{"groups":[[0,3]]}],["🇯🇵",{"groups":[[0,4]]}],["👍🏽",{"groups":[[0,4]]}],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",{"groups":[[0,14]]}],["👨‍👩‍👧",{"groups":[[0,8]]}],["a",null]]}
+{"pattern":"^[^\\d--\\p{RGI_Emoji}]$","flags":"v","results":[["1",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^\\p{RGI_Emoji_Flag_Sequence}$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",{"groups":[[0,4]]}],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[\\p{RGI_Emoji_Flag_Sequence}a]$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",{"groups":[[0,4]]}],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\p{RGI_Emoji_Flag_Sequence}--\\q{😀|1️⃣|🇯🇵|👍🏽|🏴󠁧󠁢󠁥󠁮󠁧󠁿|👨‍👩‍👧|a}]$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[\\p{RGI_Emoji_Flag_Sequence}&&\\q{😀|1️⃣|🇯🇵|👍🏽|🏴󠁧󠁢󠁥󠁮󠁧󠁿|👨‍👩‍👧|a}]$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",{"groups":[[0,4]]}],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[^\\d--\\p{RGI_Emoji_Flag_Sequence}]$","flags":"v","results":[["1",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^\\p{RGI_Emoji_Modifier_Sequence}$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",{"groups":[[0,4]]}],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[\\p{RGI_Emoji_Modifier_Sequence}a]$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",{"groups":[[0,4]]}],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\p{RGI_Emoji_Modifier_Sequence}--\\q{😀|1️⃣|🇯🇵|👍🏽|🏴󠁧󠁢󠁥󠁮󠁧󠁿|👨‍👩‍👧|a}]$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[\\p{RGI_Emoji_Modifier_Sequence}&&\\q{😀|1️⃣|🇯🇵|👍🏽|🏴󠁧󠁢󠁥󠁮󠁧󠁿|👨‍👩‍👧|a}]$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",{"groups":[[0,4]]}],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[^\\d--\\p{RGI_Emoji_Modifier_Sequence}]$","flags":"v","results":[["1",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^\\p{RGI_Emoji_Tag_Sequence}$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",{"groups":[[0,14]]}],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[\\p{RGI_Emoji_Tag_Sequence}a]$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",{"groups":[[0,14]]}],["👨‍👩‍👧",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\p{RGI_Emoji_Tag_Sequence}--\\q{😀|1️⃣|🇯🇵|👍🏽|🏴󠁧󠁢󠁥󠁮󠁧󠁿|👨‍👩‍👧|a}]$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[\\p{RGI_Emoji_Tag_Sequence}&&\\q{😀|1️⃣|🇯🇵|👍🏽|🏴󠁧󠁢󠁥󠁮󠁧󠁿|👨‍👩‍👧|a}]$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",{"groups":[[0,14]]}],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[^\\d--\\p{RGI_Emoji_Tag_Sequence}]$","flags":"v","results":[["1",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^\\p{RGI_Emoji_ZWJ_Sequence}$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",{"groups":[[0,8]]}],["a",null]]}
+{"pattern":"^[\\p{RGI_Emoji_ZWJ_Sequence}a]$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",{"groups":[[0,8]]}],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\p{RGI_Emoji_ZWJ_Sequence}--\\q{😀|1️⃣|🇯🇵|👍🏽|🏴󠁧󠁢󠁥󠁮󠁧󠁿|👨‍👩‍👧|a}]$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",null],["a",null]]}
+{"pattern":"^[\\p{RGI_Emoji_ZWJ_Sequence}&&\\q{😀|1️⃣|🇯🇵|👍🏽|🏴󠁧󠁢󠁥󠁮󠁧󠁿|👨‍👩‍👧|a}]$","flags":"v","results":[["😀",null],["1️⃣",null],["🇯🇵",null],["👍🏽",null],["🏴󠁧󠁢󠁥󠁮󠁧󠁿",null],["👨‍👩‍👧",{"groups":[[0,8]]}],["a",null]]}
+{"pattern":"^[^\\d--\\p{RGI_Emoji_ZWJ_Sequence}]$","flags":"v","results":[["1",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\q{ab|}&&\\p{RGI_Emoji}]$","flags":"v","results":[["",null],["ab",null]]}
+{"pattern":"(?<=((?:a|ba)+))c","flags":"","results":[["abac",{"groups":[[3,4],[2,3]]}],["aac",{"groups":[[2,3],[0,2]]}],["c",null]]}
+{"pattern":"(?<=((?:a|ab)+?))c","flags":"","results":[["abaabc",{"groups":[[5,6],[3,5]]}]]}
+{"pattern":"(?<=((?:a|ba|cab){2,}))c","flags":"","results":[["cababac",{"groups":[[6,7],[0,6]]}]]}
+{"pattern":"(?<!^((?:a|ba)+))c","flags":"","results":[["abac",null],["bbac",{"groups":[[3,4],null]}]]}
+{"pattern":"(?<=(?=((?:a|ab)+))[ab]*)c","flags":"","results":[["ababc",{"groups":[[4,5],[0,1]]}]]}
+{"pattern":"(?=(.(?<=((?:a|ba)+))(?:a|ab)+))","flags":"","results":[["abaab",{"groups":[[2,2],[2,4],[2,3]]}]]}
+{"pattern":"(?<=x)(?:a|ab)+","flags":"","results":[["xabab",{"groups":[[1,2]]}]]}
+{"pattern":"(?<=(?<n>a)(b))c","flags":"","results":[["abc",{"groups":[[2,3],[0,1],[1,2]],"named":{"n":[0,1]}}]]}
+{"pattern":"(?<=(?<y>\\d+)-(?<m>\\d+))$","flags":"","results":[["2020-12",{"groups":[[7,7],[0,4],[5,7]],"named":{"y":[0,4],"m":[5,7]}}]]}
+{"pattern":"(?<=(?<b>b)(?<=(?<a>a)b))(?<c>c)|(?<d>d)","flags":"","results":[["abc",{"groups":[[2,3],[1,2],[0,1],[2,3],null],"named":{"b":[1,2],"a":[0,1],"c":[2,3]}}],["d",{"groups":[[0,1],null,null,null,[0,1]],"named":{"d":[0,1]}}]]}
+{"pattern":"(?<\\u0061>.)\\k<a>","flags":"","results":[["aa",{"groups":[[0,2],[0,1]],"named":{"a":[0,1]}}]]}
+{"pattern":"(?<𝒜>.)\\k<\\u{1D49C}>","flags":"","results":[["aa",{"groups":[[0,2],[0,1]],"named":{"𝒜":[0,1]}}]]}
+{"pattern":"(?<\\ud835\\udc9c>.)\\k<𝒜>","flags":"u","results":[["aa",{"groups":[[0,2],[0,1]],"named":{"𝒜":[0,1]}}]]}
+{"pattern":"(?:(?<n>a)|(?<n>b))\\k<n>","flags":"","results":[["bb",{"groups":[[0,2],null,[0,1]],"named":{"n":[0,1]}}],["ab",null],["aa",{"groups":[[0,2],[0,1],null],"named":{"n":[0,1]}}]]}
+{"pattern":"(?<n>a)|b|(?<n>c)","flags":"","results":[["c",{"groups":[[0,1],null,[0,1]],"named":{"n":[0,1]}}]]}
+{"pattern":"[(?<n>]\\k","flags":"","results":[["nk",{"groups":[[0,2]]}]]}
+{"pattern":"\\(?<n>\\k","flags":"","results":[["<n>k",{"groups":[[0,4]]}]]}
+{"pattern":"(?<=a)\\k","flags":"","results":[["ak",{"groups":[[1,2]]}]]}
+{"pattern":"(?<!a)\\k","flags":"","results":[["bk",{"groups":[[1,2]]}]]}
+{"pattern":"(a|\\1b)a","flags":"","results":[["aba",{"groups":[[1,3],[1,2]]}]]}
+{"pattern":"(a\\1+?)?a$","flags":"","results":[["aaa",{"groups":[[1,3],[1,2]]}]]}
+{"pattern":"(?<n>a|\\k<n>b)a","flags":"","results":[["aba",{"groups":[[1,3],[1,2]],"named":{"n":[1,2]}}]]}
+{"pattern":"(a)(b|\\1c)*","flags":"","results":[["abac",{"groups":[[0,4],[0,1],[2,4]]}]]}
+{"pattern":"(a)\\1{2}","flags":"","results":[["aaa",{"groups":[[0,3],[0,1]]}],["aa",null]]}
+{"pattern":"(?=(a))\\1","flags":"","results":[["a",{"groups":[[0,1],[0,1]]}]]}
+{"pattern":"(1|2|3|4|5|6|7|8|9|A|B|C)(?:)","flags":"","results":[["C",{"groups":[[0,1],[0,1]]}],["1",{"groups":[[0,1],[0,1]]}],["9",{"groups":[[0,1],[0,1]]}],["0",null]]}
+{"pattern":"a|ab|abc|abcd|b|c|d|e|bcde|cde","flags":"","results":[["abcde",{"groups":[[0,1]]}],["bcde",{"groups":[[0,1]]}]]}
+{"pattern":"(?s:.)(?m:^b)","flags":"","results":[["a\nb",{"groups":[[1,3]]}]]}
+{"pattern":"^a{,2}b{2$","flags":"","results":[["a{,2}b{2",{"groups":[[0,8]]}]]}
+{"pattern":"a{1,2}?","flags":"","results":[["aa",{"groups":[[0,1]]}]]}
+{"pattern":"a{2,}","flags":"","results":[["a",null],["aaa",{"groups":[[0,3]]}]]}
+{"pattern":"^a{2}$","flags":"","results":[["aa",{"groups":[[0,2]]}],["aaa",null]]}
+{"pattern":"a??b","flags":"","results":[["ab",{"groups":[[0,2]]}]]}
+{"pattern":"a+?","flags":"","results":[["aa",{"groups":[[0,1]]}]]}
+{"pattern":"(?=a)*b","flags":"","results":[["b",{"groups":[[0,1]]}]]}
+{"pattern":"a{0}b","flags":"","results":[["ab",{"groups":[[1,2]]}]]}
+{"pattern":"^a{99999999999999999999}$","flags":"","results":[["a",null]]}
+{"pattern":"^a{0,99999999999999999999}$","flags":"","results":[["aa",{"groups":[[0,2]]}]]}
+{"pattern":"(?:(?:a|b)+c)*d","flags":"","results":[["abcacd",{"groups":[[0,6]]}],["abcabcad",{"groups":[[7,8]]}]]}
+{"pattern":"(?:(a|ab)+c)*d","flags":"","results":[["abcaabcd",{"groups":[[0,8],[4,6]]}]]}
+{"pattern":"^(?:(?:a|ab)?b)*$","flags":"","results":[["abbab",{"groups":[[0,5]]}],["aab",null]]}
+{"pattern":"^(?:(a|ab)?b)*$","flags":"","results":[["abbab",{"groups":[[0,5],[3,4]]}],["abb",{"groups":[[0,3],null]}]]}
+{"pattern":"^(?:(?:a|ab)??b)*$","flags":"","results":[["abbab",{"groups":[[0,5]]}]]}
+{"pattern":"^(?:(?:a|ab){2}b)*$","flags":"","results":[["aabbabab",{"groups":[[0,8]]}],["aababb",null]]}
+{"pattern":"^(?:(?:a|ab)+?b)*c","flags":"","results":[["aabbabbc",{"groups":[[0,8]]}]]}
+{"pattern":"(?:(?:a|b)??(?:ab|a)?)+c","flags":"","results":[["aabac",{"groups":[[0,5]]}]]}
+{"pattern":"(?:(?:a||b)*c)*d","flags":"","results":[["abcbcd",{"groups":[[0,6]]}]]}
+{"pattern":"(?:(?:a|ab){1,2}b){2}","flags":"","results":[["aabbab",{"groups":[[0,6]]}],["abbabb",{"groups":[[0,5]]}]]}
+{"pattern":"(?:(?=(?:a|b)+)a)*c","flags":"","results":[["aac",{"groups":[[0,3]]}]]}
+{"pattern":"(?:(?:(?:a|ab)+c?)+b)+$","flags":"","results":[["aabcab",{"groups":[[0,6]]}],["abcabb",{"groups":[[0,6]]}]]}
+{"pattern":"(?:a|b)?","flags":"","results":[["a",{"groups":[[0,1]]}],["c",{"groups":[[0,0]]}]]}
+{"pattern":"(?:a|b)??","flags":"","results":[["a",{"groups":[[0,0]]}]]}
+{"pattern":"(?:|a)?b","flags":"","results":[["ab",{"groups":[[0,2]]}]]}
+{"pattern":"(|a)+b","flags":"","results":[["aab",{"groups":[[0,3],[1,2]]}]]}
+{"pattern":"^[a-\\d--z]$","flags":"","results":[["a",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}],["5",{"groups":[[0,1]]}],["m",{"groups":[[0,1]]}],["b",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\d-a-z]$","flags":"","results":[["-",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}],["z",{"groups":[[0,1]]}],["b",null],["5",{"groups":[[0,1]]}]]}
+{"pattern":"^[a-]$","flags":"","results":[["a",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}]]}
+{"pattern":"^[-a]$","flags":"u","results":[["a",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}]]}
+{"pattern":"^[a-c-e]$","flags":"","results":[["b",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}],["e",{"groups":[[0,1]]}],["d",null]]}
+{"pattern":"[]a]","flags":"","results":[["a]",null]]}
+{"pattern":"^[^a-c]$","flags":"","results":[["b",null],["d",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\s\\S]$","flags":"u","results":[["😀",{"groups":[[0,2]]}],["\n",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\p{Lu}\\d]$","flags":"u","results":[["É",{"groups":[[0,1]]}],["5",{"groups":[[0,1]]}],["é",null]]}
+{"pattern":"^[^\\P{Lu}]$","flags":"u","results":[["É",{"groups":[[0,1]]}],["é",null]]}
+{"pattern":"^[\\P{Lu}]$","flags":"iu","results":[["a",{"groups":[[0,1]]}],["A",{"groups":[[0,1]]}],["1",{"groups":[[0,1]]}]]}
+{"pattern":"^[^\\]\\\\]$","flags":"","results":[["]",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[^]$","flags":"u","results":[["\n",{"groups":[[0,1]]}]]}
+{"pattern":"[&&]","flags":"","results":[["&",{"groups":[[0,1]]}]]}
+{"pattern":"^[a-c&]$","flags":"v","results":[["&",{"groups":[[0,1]]}],["b",{"groups":[[0,1]]}],["-",null]]}
+{"pattern":"^[\\&\\-\\(]$","flags":"v","results":[["-",{"groups":[[0,1]]}],["&",{"groups":[[0,1]]}],["(",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\w--\\d--a]$","flags":"v","results":[["b",{"groups":[[0,1]]}],["a",null],["1",null]]}
+{"pattern":"^[\\w&&\\D&&[^b]]$","flags":"v","results":[["a",{"groups":[[0,1]]}],["b",null],["1",null]]}
+{"pattern":"^[[a-c]--b]$","flags":"v","results":[["a",{"groups":[[0,1]]}],["b",null]]}
+{"pattern":"^[^\\d]$","flags":"v","results":[["1",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[[^\\d]--a]$","flags":"v","results":[["b",{"groups":[[0,1]]}],["a",null],["1",null]]}
+{"pattern":"^[\\x61\\cJ\\u{62}\\u0063\\n\\0]$","flags":"v","results":[["a",{"groups":[[0,1]]}],["\n",{"groups":[[0,1]]}],["b",{"groups":[[0,1]]}],["c",{"groups":[[0,1]]}],["\u0000",{"groups":[[0,1]]}],["d",null]]}
+{"pattern":"^[\\uD83D\\uDE00\\uD83D]$","flags":"v","results":[["😀",{"groups":[[0,2]]}]]}
+{"pattern":"^[\\uD800-\\uE000]$","flags":"v","results":[["",{"groups":[[0,1]]}],["�",null]]}
+{"pattern":"^[\\t\\n\\v\\f\\r\\b]+$","flags":"v","results":[["\t\n\u000b\f\r\b",{"groups":[[0,6]]}]]}
+{"pattern":"^\\P{Lu}$","flags":"iv","results":[["a",null],["A",null],["1",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\P{Lu}]$","flags":"iv","results":[["a",null],["1",{"groups":[[0,1]]}]]}
+{"pattern":"^[^\\P{Lu}]$","flags":"iv","results":[["a",{"groups":[[0,1]]}],["A",{"groups":[[0,1]]}],["1",null]]}
+{"pattern":"^[^\\p{Lu}]$","flags":"iv","results":[["a",null],["1",{"groups":[[0,1]]}]]}
+{"pattern":"^\\P{Lu}$","flags":"v","results":[["a",{"groups":[[0,1]]}],["A",null]]}
+{"pattern":"^[\\p{Lu}&&\\p{Ll}]$","flags":"iv","results":[["a",{"groups":[[0,1]]}],["A",{"groups":[[0,1]]}],["1",null]]}
+{"pattern":"^[\\w--[a-c]]$","flags":"iv","results":[["B",null],["b",null],["d",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\w--\\p{Lu}]$","flags":"iv","results":[["a",null],["1",{"groups":[[0,1]]}]]}
+{"pattern":"^[[^b]]$","flags":"iv","results":[["B",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[^[^b]]$","flags":"iv","results":[["B",{"groups":[[0,1]]}],["a",null]]}
+{"pattern":"^[\\W]$","flags":"iv","results":[["ſ",null],["-",{"groups":[[0,1]]}],["k",null]]}
+{"pattern":"^[\\Wa]$","flags":"iv","results":[["ſ",null],["-",{"groups":[[0,1]]}],["A",{"groups":[[0,1]]}]]}
+{"pattern":"^[^\\W]$","flags":"iv","results":[["ſ",{"groups":[[0,1]]}],["-",null],["k",{"groups":[[0,1]]}]]}
+{"pattern":"^[[^\\W]\\s]$","flags":"iv","results":[["ſ",{"groups":[[0,1]]}],[" ",{"groups":[[0,1]]}],["-",null]]}
+{"pattern":"^[[^a]&&[^b]]$","flags":"iv","results":[["A",null],["B",null],["c",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\p{Lu}[^\\p{L}]]$","flags":"iv","results":[["a",{"groups":[[0,1]]}],["1",{"groups":[[0,1]]}],["-",{"groups":[[0,1]]}],["あ",null]]}
+{"pattern":"\\p{RGI_Emoji}","flags":"v","results":[["👍🏽",{"groups":[[0,4]]}],["👍",{"groups":[[0,2]]}],["a",null]]}
+{"pattern":"^[\\p{RGI_Emoji}a]$","flags":"v","results":[["👍🏽",{"groups":[[0,4]]}],["a",{"groups":[[0,1]]}]]}
+{"pattern":"[\\q{ab|abc|}]","flags":"v","results":[["abcd",{"groups":[[0,3]]}],["ab",{"groups":[[0,2]]}],["c",{"groups":[[0,0]]}]]}
+{"pattern":"^[\\q{ab}c]+$","flags":"v","results":[["abcab",{"groups":[[0,5]]}],["a",null]]}
+{"pattern":"^[^\\q{a|b}]$","flags":"v","results":[["a",null],["c",{"groups":[[0,1]]}]]}
+{"pattern":"[\\q{ab}]","flags":"iv","results":[["AB",{"groups":[[0,2]]}]]}
+{"pattern":"(?<=[\\q{ab}])$","flags":"iv","results":[["aB",{"groups":[[2,2]]}],["ba",null]]}
+{"pattern":"^[\\q{ab|cd}--\\q{AB}]$","flags":"iv","results":[["ab",null],["cd",{"groups":[[0,2]]}]]}
+{"pattern":"^[\\q{ab|cd}--\\q{AB}]$","flags":"v","results":[["ab",{"groups":[[0,2]]}],["cd",{"groups":[[0,2]]}]]}
+{"pattern":"^[\\q{ab|cd|}&&\\q{ab|x|}]$","flags":"v","results":[["ab",{"groups":[[0,2]]}],["cd",null],["",{"groups":[[0,0]]}],["x",null]]}
+{"pattern":"^[\\q{ςx}--\\q{σx}]$","flags":"iv","results":[["σx",null]]}
+{"pattern":"^[\\q{ıx}--\\q{ix}]$","flags":"iv","results":[["ıx",{"groups":[[0,2]]}]]}
+{"pattern":"^[\\p{RGI_Emoji}--\\q{👍🏽}]$","flags":"v","results":[["👍🏽",null],["👍",{"groups":[[0,2]]}],["🇯🇵",{"groups":[[0,4]]}]]}
+{"pattern":"^[\\p{RGI_Emoji}&&\\q{👍🏽|a|}]$","flags":"v","results":[["👍🏽",{"groups":[[0,4]]}],["👍",null],["",null]]}
+{"pattern":"^[\\q{ab|}--\\p{RGI_Emoji}]$","flags":"v","results":[["ab",{"groups":[[0,2]]}],["",{"groups":[[0,0]]}]]}
+{"pattern":"^[\\q{👍🏽|}[\\p{RGI_Emoji_Flag_Sequence}--\\q{🇯🇵|}]]$","flags":"v","results":[["👍🏽",{"groups":[[0,4]]}],["🇯🇵",null],["🇫🇷",{"groups":[[0,4]]}],["",{"groups":[[0,0]]}]]}
+{"pattern":"^[^\\d--\\p{RGI_Emoji}]$","flags":"v","results":[["1",null],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[^\\d&&\\p{RGI_Emoji}]$","flags":"v","results":[["1",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[^\\p{RGI_Emoji}&&\\d]$","flags":"v","results":[["1",{"groups":[[0,1]]}],["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\w--\\q{a|bc}]+$","flags":"v","results":[["b",{"groups":[[0,1]]}],["a",null],["bc",{"groups":[[0,2]]}]]}
+{"pattern":"^[\\q{}]$","flags":"v","results":[["",{"groups":[[0,0]]}],["a",null]]}
+{"pattern":"^(?:[\\q{ab|a}]b)+$","flags":"v","results":[["abab",{"groups":[[0,4]]}],["abbab",{"groups":[[0,5]]}]]}
+{"pattern":"^[\\q{\\uD83Da|b}]$","flags":"v","results":[["b",{"groups":[[0,1]]}],["😀a",null]]}
+{"pattern":"^[\\p{ASCII}--\\q{a|\\-}]$","flags":"v","results":[["a",null],["-",null],["b",{"groups":[[0,1]]}]]}
+{"pattern":"^(?:[\\q{ab}]|x)$","flags":"v","results":[["ab",{"groups":[[0,2]]}],["x",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\q{a\\.b|\\[}]$","flags":"v","results":[["a.b",{"groups":[[0,3]]}],["axb",null],["[",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\q{a.|\\[}]$","flags":"v","results":[["a.",{"groups":[[0,2]]}],["ab",null],["[",{"groups":[[0,1]]}]]}
+{"pattern":"\\uD800","flags":"","results":[["𐀀",{"groups":[[0,1]]}]]}
+{"pattern":"^\\uD800\\uDC00\\uDBFF\\uDFFF$","flags":"u","results":[["𐀀􏿿",{"groups":[[0,4]]}]]}
+{"pattern":"^\\uDC00\\uDC00$","flags":"u","results":[["",null]]}
+{"pattern":"^[\\u{10FFFF}]$","flags":"u","results":[["􏿿",{"groups":[[0,2]]}]]}
+{"pattern":"^\\u{9}$","flags":"u","results":[["\t",{"groups":[[0,1]]}]]}
+{"pattern":"^[ᾈ-ᾏ]$","flags":"i","results":[["ᾉ",{"groups":[[0,1]]}],["ᾁ",null]]}
+{"pattern":"^[\\0-\\x02]$","flags":"i","results":[["\u0000",{"groups":[[0,1]]}],["\u0003",null]]}
+{"pattern":"^\\x4g$","flags":"","results":[["x4g",{"groups":[[0,3]]}]]}
+{"pattern":"^\\0a$","flags":"u","results":[["\u0000a",{"groups":[[0,2]]}]]}
+{"pattern":"^\\377\\301\\1011\\118$","flags":"","results":[["ÿÁA1\t8",{"groups":[[0,6]]}]]}
+{"pattern":"^(a)(?:b)\\2$","flags":"","results":[["ab\u0002",{"groups":[[0,3],[0,1]]}]]}
+{"pattern":"(?si:s)","flags":"","results":[["ſ",null],["S",{"groups":[[0,1]]}]]}
+{"pattern":"^a{10}b{0,12}$","flags":"","results":[["aaaaaaaaaa",{"groups":[[0,10]]}],["aaaaaaaaaaa",null],["aaaaaaaaaabbbbbbbbbbbbb",null]]}
+{"pattern":"^[a-a]$","flags":"","results":[["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[a-a]$","flags":"v","results":[["a",{"groups":[[0,1]]}]]}
+{"pattern":"^[a--b]$","flags":"v","results":[["a",{"groups":[[0,1]]}],["b",null]]}
+{"pattern":"^[\\W]$","flags":"iu","results":[["",{"groups":[[0,1]]}],["ƀ",{"groups":[[0,1]]}],["Å",{"groups":[[0,1]]}],["K",null],["K",null]]}
+{"pattern":"^[\\W]$","flags":"i","results":[["",{"groups":[[0,1]]}],["￿",{"groups":[[0,1]]}],["K",null],["K",{"groups":[[0,1]]}],["`",{"groups":[[0,1]]}],["\u0000",{"groups":[[0,1]]}],["",{"groups":[[0,1]]}]]}
+{"pattern":"^[\\q{ab}a\\q{cd}]$","flags":"v","results":[["ab",{"groups":[[0,2]]}],["cd",{"groups":[[0,2]]}],["a",{"groups":[[0,1]]}]]}
+{"pattern":"(?<=[a[\\q{cd}]])$","flags":"iv","results":[["CD",{"groups":[[2,2]]}],["A",{"groups":[[1,1]]}]]}
+{"pattern":"^\\uD83D\\uE000$","flags":"u","results":[["🠀",null]]}
+{"pattern":"^(a?)\\1$","flags":"","results":[["aa",{"groups":[[0,2],[0,1]]}],["",{"groups":[[0,0],[0,0]]}]]}
+{"pattern":"^[^[\\d--\\p{RGI_Emoji}]]$","flags":"v","results":[["a",{"groups":[[0,1]]}],["1",null]]}
+{"pattern":"^[\\cJ]$","flags":"v","results":[["\n",{"groups":[[0,1]]}],["\b",null]]}
+{"pattern":"^[\\x41b]$","flags":"v","results":[["A",{"groups":[[0,1]]}],["b",{"groups":[[0,1]]}],["1",null]]}
+{"pattern":"^[\\uD7FF-\\uE000]$","flags":"v","results":[["퟿",{"groups":[[0,1]]}],["",{"groups":[[0,1]]}],["",null]]}
+{"pattern":"^[\\uD800-\\uE000]$","flags":"v","results":[["퟿",null],["",{"groups":[[0,1]]}],["퟾",null]]}
+{"pattern":"^[\\uD7FE-\\uDFFF]$","flags":"v","results":[["퟾",{"groups":[[0,1]]}],["퟿",{"groups":[[0,1]]}],["",null],["",null]]}
+{"pattern":"^[\\q{a\\uD800|bc}]$","flags":"v","results":[["bc",{"groups":[[0,2]]}],["a",null]]}
+{"pattern":"^[\\q{a\\uD800|bc}\\p{RGI_Emoji}]$","flags":"v","results":[["bc",{"groups":[[0,2]]}],["a",null],["a[]",null],["👍🏽",{"groups":[[0,4]]}]]}
+{"pattern":"^[^[\\p{RGI_Emoji}]&&[^]]$","flags":"v","results":[["a",{"groups":[[0,1]]}]]}
+{"pattern":"{","flags":"","results":[["a",null]]}
+{"pattern":"a{","flags":"","results":[["a",null]]}
+{"pattern":"]","flags":"","results":[["a",null]]}
+{"pattern":"\\k<n>","flags":"","results":[["a",null]]}
+{"pattern":"(?<n>a)|(?<n>b)","flags":"","results":[["a",{"groups":[[0,1],[0,1],null],"named":{"n":[0,1]}}]]}
+{"pattern":"\\b{","flags":"","results":[["a",null]]}
+{"pattern":"[a-\\W]","flags":"i","results":[["a",{"groups":[[0,1]]}]]}
+{"pattern":"(?i:a)b","flags":"","results":[["a",null]]}
+{"pattern":"[\\p{L}--[a-z]]","flags":"v","results":[["a",null]]}
+{"pattern":"a++","flags":"","results":null}
+{"pattern":"(?i)a","flags":"","results":null}
+{"pattern":"\\b*","flags":"","results":null}
+{"pattern":"a\\B{2}","flags":"","results":null}
+{"pattern":"[b-a]","flags":"","results":null}
+{"pattern":"a)(b","flags":"","results":null}
+{"pattern":"(?<n>a)(?<n>b)","flags":"","results":null}
+{"pattern":"*","flags":"","results":null}
+{"pattern":"(?:+a)","flags":"","results":null}
+{"pattern":"{1}","flags":"","results":null}
+{"pattern":"a{2,1}","flags":"","results":null}
+{"pattern":"a{1}{2}","flags":"","results":null}
+{"pattern":"a**","flags":"","results":null}
+{"pattern":"a|*","flags":"","results":null}
+{"pattern":"(","flags":"","results":null}
+{"pattern":"(?a)","flags":"","results":null}
+{"pattern":"(?x:a)","flags":"","results":null}
+{"pattern":"(?ii:a)","flags":"","results":null}
+{"pattern":"(?i-i:a)","flags":"","results":null}
+{"pattern":"(?-:a)","flags":"","results":null}
+{"pattern":"(?i","flags":"","results":null}
+{"pattern":"(?<a","flags":"","results":null}
+{"pattern":"(?<>a)","flags":"","results":null}
+{"pattern":"(?<1>a)","flags":"","results":null}
+{"pattern":"^*","flags":"","results":null}
+{"pattern":"(?<=a)*","flags":"","results":null}
+{"pattern":"[a","flags":"","results":null}
+{"pattern":"[z-a]","flags":"","results":null}
+{"pattern":"\\","flags":"","results":null}
+{"pattern":"(?<n>a)\\k","flags":"","results":null}
+{"pattern":"(?<n>a)\\k<m>","flags":"","results":null}
+{"pattern":"(?<n>a)[\\k]","flags":"","results":null}
+{"pattern":"(?<n>(?<n>a))","flags":"","results":null}
+{"pattern":"(?:(?<n>a)|b)(?<n>c)","flags":"","results":null}
+{"pattern":"((?<n>a)|x)(y|(?<n>b))","flags":"","results":null}
+{"pattern":"(?<n>a)|(?<n>b)(?<n>c)","flags":"","results":null}
+{"pattern":"(?<a>.)(?<\\u0061>.)","flags":"","results":null}
+{"pattern":"\\B?","flags":"","results":null}
+{"pattern":"a)","flags":"","results":null}
+{"pattern":"(?<\\u005Cu0061>b)","flags":"","results":null}
+{"pattern":"\\u{110000}","flags":"u","results":null}
+{"pattern":"\\-","flags":"u","results":null}
+{"pattern":"{","flags":"u","results":null}
+{"pattern":"}","flags":"u","results":null}
+{"pattern":"]","flags":"u","results":null}
+{"pattern":"a{","flags":"u","results":null}
+{"pattern":"a{1","flags":"u","results":null}
+{"pattern":"(?=a)*","flags":"u","results":null}
+{"pattern":"\\_","flags":"u","results":null}
+{"pattern":"\\c","flags":"u","results":null}
+{"pattern":"\\c1","flags":"u","results":null}
+{"pattern":"[\\c1]","flags":"u","results":null}
+{"pattern":"\\x4","flags":"u","results":null}
+{"pattern":"\\u006","flags":"u","results":null}
+{"pattern":"\\u{}","flags":"u","results":null}
+{"pattern":"\\u{61","flags":"u","results":null}
+{"pattern":"\\00","flags":"u","results":null}
+{"pattern":"\\01","flags":"u","results":null}
+{"pattern":"\\8","flags":"u","results":null}
+{"pattern":"(a)\\2","flags":"u","results":null}
+{"pattern":"\\k","flags":"u","results":null}
+{"pattern":"\\k<n>","flags":"u","results":null}
+{"pattern":"[\\d-a]","flags":"u","results":null}
+{"pattern":"[a-\\d]","flags":"u","results":null}
+{"pattern":"[\\k]","flags":"u","results":null}
+{"pattern":"\\p{L","flags":"u","results":null}
+{"pattern":"\\pL","flags":"u","results":null}
+{"pattern":"\\p{Foo}","flags":"u","results":null}
+{"pattern":"[\\p{L}-z]","flags":"u","results":null}
+{"pattern":"[\\-\\_]","flags":"u","results":null}
+{"pattern":"[a-\\W]","flags":"iu","results":null}
+{"pattern":"[\\W-a]","flags":"iu","results":null}
+{"pattern":"[a&&]","flags":"v","results":null}
+{"pattern":"[a!!]","flags":"v","results":null}
+{"pattern":"[a##]","flags":"v","results":null}
+{"pattern":"[a$$]","flags":"v","results":null}
+{"pattern":"[a%%]","flags":"v","results":null}
+{"pattern":"[a**]","flags":"v","results":null}
+{"pattern":"[a++]","flags":"v","results":null}
+{"pattern":"[a,,]","flags":"v","results":null}
+{"pattern":"[a..]","flags":"v","results":null}
+{"pattern":"[a::]","flags":"v","results":null}
+{"pattern":"[a;;]","flags":"v","results":null}
+{"pattern":"[a<<]","flags":"v","results":null}
+{"pattern":"[a==]","flags":"v","results":null}
+{"pattern":"[a>>]","flags":"v","results":null}
+{"pattern":"[a??]","flags":"v","results":null}
+{"pattern":"[a@@]","flags":"v","results":null}
+{"pattern":"[a``]","flags":"v","results":null}
+{"pattern":"[a~~]","flags":"v","results":null}
+{"pattern":"[a^^]","flags":"v","results":null}
+{"pattern":"[^\\p{Basic_Emoji}]","flags":"v","results":null}
+{"pattern":"[\\P{Basic_Emoji}]","flags":"v","results":null}
+{"pattern":"[^\\p{Emoji_Keycap_Sequence}]","flags":"v","results":null}
+{"pattern":"[\\P{Emoji_Keycap_Sequence}]","flags":"v","results":null}
+{"pattern":"[^\\p{RGI_Emoji}]","flags":"v","results":null}
+{"pattern":"[\\P{RGI_Emoji}]","flags":"v","results":null}
+{"pattern":"[^\\p{RGI_Emoji_Flag_Sequence}]","flags":"v","results":null}
+{"pattern":"[\\P{RGI_Emoji_Flag_Sequence}]","flags":"v","results":null}
+{"pattern":"[^\\p{RGI_Emoji_Modifier_Sequence}]","flags":"v","results":null}
+{"pattern":"[\\P{RGI_Emoji_Modifier_Sequence}]","flags":"v","results":null}
+{"pattern":"[^\\p{RGI_Emoji_Tag_Sequence}]","flags":"v","results":null}
+{"pattern":"[\\P{RGI_Emoji_Tag_Sequence}]","flags":"v","results":null}
+{"pattern":"[^\\p{RGI_Emoji_ZWJ_Sequence}]","flags":"v","results":null}
+{"pattern":"[\\P{RGI_Emoji_ZWJ_Sequence}]","flags":"v","results":null}
+{"pattern":"[\\q{(}]","flags":"v","results":null}
+{"pattern":"[\\q{)}]","flags":"v","results":null}
+{"pattern":"[\\q{[}]","flags":"v","results":null}
+{"pattern":"[\\q{]}]","flags":"v","results":null}
+{"pattern":"[\\q{{}]","flags":"v","results":null}
+{"pattern":"[\\q{/}]","flags":"v","results":null}
+{"pattern":"[\\q{-}]","flags":"v","results":null}
+{"pattern":"[!!]","flags":"v","results":null}
+{"pattern":"[a--]","flags":"v","results":null}
+{"pattern":"[a&&&b]","flags":"v","results":null}
+{"pattern":"[(]","flags":"v","results":null}
+{"pattern":"[a-]","flags":"v","results":null}
+{"pattern":"[\\p{L]","flags":"v","results":null}
+{"pattern":"[a&&]","flags":"v","results":null}
+{"pattern":"[&&a]","flags":"v","results":null}
+{"pattern":"[--a]","flags":"v","results":null}
+{"pattern":"[a&&&]","flags":"v","results":null}
+{"pattern":"[a-b--c]","flags":"v","results":null}
+{"pattern":"[a-b&&c]","flags":"v","results":null}
+{"pattern":"[a-a--b]","flags":"v","results":null}
+{"pattern":"[a--b&&c]","flags":"v","results":null}
+{"pattern":"[a&&b--c]","flags":"v","results":null}
+{"pattern":"[ab--c]","flags":"v","results":null}
+{"pattern":"[a--bc]","flags":"v","results":null}
+{"pattern":"[a&&bc]","flags":"v","results":null}
+{"pattern":"[a!!]","flags":"v","results":null}
+{"pattern":"[)]","flags":"v","results":null}
+{"pattern":"[-a]","flags":"v","results":null}
+{"pattern":"[/]","flags":"v","results":null}
+{"pattern":"[|]","flags":"v","results":null}
+{"pattern":"[{]","flags":"v","results":null}
+{"pattern":"[}]","flags":"v","results":null}
+{"pattern":"[b-a]","flags":"v","results":null}
+{"pattern":"[a-\\d]","flags":"v","results":null}
+{"pattern":"[\\d-a]","flags":"v","results":null}
+{"pattern":"[\\q]","flags":"v","results":null}
+{"pattern":"[\\q{a]","flags":"v","results":null}
+{"pattern":"[\\c1]","flags":"v","results":null}
+{"pattern":"[\\01]","flags":"v","results":null}
+{"pattern":"[\\_]","flags":"v","results":null}
+{"pattern":"[\\x4]","flags":"v","results":null}
+{"pattern":"[\\u{110000}]","flags":"v","results":null}
+{"pattern":"[\\k]","flags":"v","results":null}
+{"pattern":"[a","flags":"v","results":null}
+{"pattern":"[[a]","flags":"v","results":null}
+{"pattern":"[^\\q{ab}]","flags":"v","results":null}
+{"pattern":"[^\\q{}]","flags":"v","results":null}
+{"pattern":"[^[\\q{ab}]]","flags":"v","results":null}
+{"pattern":"[^\\p{RGI_Emoji}--\\d]","flags":"v","results":null}
+{"pattern":"[^\\p{RGI_Emoji}&&\\q{ab}]","flags":"v","results":null}
+{"pattern":"\\P{RGI_Emoji}","flags":"v","results":null}

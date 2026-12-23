@@ -31,7 +31,7 @@ fn node_id(arena: &DomArena, name: &str) -> NodeId {
 
 fn aria_of(html: &str, name: &str, version: ARIAVersion) -> ResolvedElementARIA {
     let arena = html_arena(html);
-    get_element_aria(&spec(), &arena, node_id(&arena, name), name, version).unwrap()
+    get_element_aria(&spec(), &arena, node_id(&arena, name), version).unwrap()
 }
 
 fn role_attr_of(html: &str) -> MLASTHTMLAttr {
@@ -59,37 +59,47 @@ fn config_set() -> RuleConfigSet {
 
 #[test]
 fn version_defaults_to_recommended() {
-    let version = resolve_aria_version(&Value::Null, &RuleCommonSettings::default());
+    let version = resolve_aria_version(&RuleCommonSettings::default());
     assert_eq!(version, ARIAVersion::V1_3);
 }
 
 #[test]
 fn version_from_options() {
-    let options = serde_json::json!({ "version": "1.2" });
+    let options = serde_json::json!({ "ariaVersion": "1.2" });
     assert_eq!(
-        resolve_aria_version(&options, &RuleCommonSettings::default()),
+        resolve_aria_version_option(&options, &RuleCommonSettings::default()),
         ARIAVersion::V1_2
+    );
+}
+
+/// `ariaVersion` is the only name of the option.
+#[test]
+fn v6_aria_check_002_version_is_no_option() {
+    let options = serde_json::json!({ "version": "1.1" });
+    assert_eq!(
+        resolve_aria_version_option(&options, &RuleCommonSettings::default()),
+        ARIAVersion::V1_3
     );
 }
 
 #[test]
 fn version_from_common_settings() {
     let common: RuleCommonSettings = serde_json::from_str(r#"{ "ariaVersion": "1.1" }"#).unwrap();
-    assert_eq!(resolve_aria_version(&Value::Null, &common), ARIAVersion::V1_1);
+    assert_eq!(resolve_aria_version(&common), ARIAVersion::V1_1);
 }
 
 #[test]
 fn version_option_wins_over_common_settings() {
-    let options = serde_json::json!({ "version": "1.2" });
+    let options = serde_json::json!({ "ariaVersion": "1.2" });
     let common: RuleCommonSettings = serde_json::from_str(r#"{ "ariaVersion": "1.1" }"#).unwrap();
-    assert_eq!(resolve_aria_version(&options, &common), ARIAVersion::V1_2);
+    assert_eq!(resolve_aria_version_option(&options, &common), ARIAVersion::V1_2);
 }
 
 #[test]
 fn version_unknown_value_falls_through() {
-    let options = serde_json::json!({ "version": "9.9" });
+    let options = serde_json::json!({ "ariaVersion": "9.9" });
     let common: RuleCommonSettings = serde_json::from_str(r#"{ "ariaVersion": "1.1" }"#).unwrap();
-    assert_eq!(resolve_aria_version(&options, &common), ARIAVersion::V1_1);
+    assert_eq!(resolve_aria_version_option(&options, &common), ARIAVersion::V1_1);
 }
 
 #[test]
@@ -179,7 +189,7 @@ fn gate_web_component_lets_spec_less_custom_elements_through() {
 }
 
 #[test]
-fn walk_skips_when_globally_disabled() {
+fn v6_aria_check_001_walk_does_not_take_a_false_value_for_a_disabled_rule() {
     let arena = html_arena("<div></div>");
     let config = RuleConfigSet::global_only(RuleConfig {
         value: Value::Bool(false),
@@ -195,7 +205,7 @@ fn walk_skips_when_globally_disabled() {
         |_| (),
         |(), _, _| count += 1,
     );
-    assert_eq!(count, 0);
+    assert_eq!(count, 1);
 }
 
 #[test]
@@ -286,7 +296,7 @@ fn reason_and_severity_come_from_the_rule_config() {
     let arena = html_arena("<div></div>");
     let config = RuleConfigSet::global_only(RuleConfig {
         severity: Severity::Warning,
-        reason: Some("because".to_string()),
+        reason: Some(crate::violation::Reason::new("because", false)),
         ..RuleConfig::default()
     });
     let violations = walk_elements(
@@ -419,10 +429,7 @@ fn role_tokens_columns_count_characters() {
 fn aria_of_unknown_element_is_none() {
     let arena = html_arena("<my-element></my-element>");
     let id = node_id(&arena, "my-element");
-    assert_eq!(
-        get_element_aria(&spec(), &arena, id, "my-element", ARIAVersion::V1_3),
-        None
-    );
+    assert_eq!(get_element_aria(&spec(), &arena, id, ARIAVersion::V1_3), None);
 }
 
 #[test]
@@ -589,13 +596,13 @@ fn aria_naming_prohibited_ignores_the_1_1_block() {
 
     // `namingProhibited` was introduced in ARIA 1.2, so the `1.1` block's value is not read
     // (the other fields of the block still are).
-    let v1_1 = get_element_aria(&spec, &arena, id, "div", ARIAVersion::V1_1).unwrap();
+    let v1_1 = get_element_aria(&spec, &arena, id, ARIAVersion::V1_1).unwrap();
     assert_eq!(v1_1.implicit_role.as_deref(), Some("group"));
     assert!(v1_1.naming_prohibited);
-    let v1_2 = get_element_aria(&spec, &arena, id, "div", ARIAVersion::V1_2).unwrap();
+    let v1_2 = get_element_aria(&spec, &arena, id, ARIAVersion::V1_2).unwrap();
     assert_eq!(v1_2.implicit_role.as_deref(), Some("group"));
     assert!(!v1_2.naming_prohibited);
-    let v1_3 = get_element_aria(&spec, &arena, id, "div", ARIAVersion::V1_3).unwrap();
+    let v1_3 = get_element_aria(&spec, &arena, id, ARIAVersion::V1_3).unwrap();
     assert_eq!(v1_3.implicit_role.as_deref(), Some("generic"));
     assert!(v1_3.naming_prohibited);
 }
@@ -616,7 +623,7 @@ fn aria_conditions_apply_in_source_order() {
     let arena = html_arena("<div data-a data-b></div>");
     let id = node_id(&arena, "div");
 
-    let aria = get_element_aria(&spec, &arena, id, "div", ARIAVersion::V1_3).unwrap();
+    let aria = get_element_aria(&spec, &arena, id, ARIAVersion::V1_3).unwrap();
     assert_eq!(aria.implicit_role.as_deref(), Some("navigation"));
     assert!(aria.naming_prohibited);
 }
@@ -636,7 +643,7 @@ fn aria_condition_with_an_unparsable_selector_is_skipped() {
     let arena = html_arena("<div></div>");
     let id = node_id(&arena, "div");
 
-    let aria = get_element_aria(&spec, &arena, id, "div", ARIAVersion::V1_3).unwrap();
+    let aria = get_element_aria(&spec, &arena, id, ARIAVersion::V1_3).unwrap();
     assert_eq!(aria.implicit_role.as_deref(), Some("generic"));
     assert!(aria.naming_prohibited);
 }

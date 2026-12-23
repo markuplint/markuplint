@@ -1,5 +1,7 @@
 //! CSS selector AST types.
 
+use markuplint_types::spec::aria::ARIAVersion;
+
 #[derive(Debug, Clone)]
 pub struct SelectorList {
     pub selectors: Vec<ComplexSelector>,
@@ -23,6 +25,8 @@ pub enum Combinator {
     SubsequentSibling,
 }
 
+/// Without a part, it stands for the `:scope` element, as TS reads what is not written: before the comma of `,h1`, after
+/// the combinator of `ul>`. A selector is matched with the element under test as `:scope` unless it is given another.
 #[derive(Debug, Clone)]
 pub struct CompoundSelector {
     pub parts: Vec<SimpleSelector>,
@@ -36,13 +40,19 @@ pub enum SimpleSelector {
     Class(String),
     Attribute(AttributeSelector),
     PseudoClass(PseudoClassSelector),
+    /// `svg` or `mml`.
     Namespace(String),
 }
 
 #[derive(Debug, Clone)]
 pub struct AttributeSelector {
+    /// The namespace that the selector names (`xlink` of `[xlink|href]`); `None` for any (`*|`) and for none.
+    pub namespace: Option<String>,
     pub name: String,
+    /// `None` without an operator, and for one that is not of Selectors (`==`), which TS reads and which holds for any
+    /// value.
     pub operator: Option<AttrOperator>,
+    /// `None` for a condition on the presence of the attribute, which `[a=]` is as well.
     pub value: Option<String>,
     pub case_insensitive: bool,
 }
@@ -87,10 +97,19 @@ pub enum PseudoClassSelector {
     DisplaySize(DisplaySizeOperator, f64),
     /// markuplint extension: matches an element's content-model category.
     Model(String),
+    /// `:heading`, and `:heading(<integer>#)` with its levels: an `h1`–`h6` whose heading level of HTML is one of them.
+    /// A level that no heading has (`0`, `10`) matches nothing.
+    Heading(Option<Vec<i64>>),
     /// markuplint extension: matches an element's computed ARIA role.
-    Role(String),
+    Role {
+        role: String,
+        version: ARIAVersion,
+    },
     /// markuplint extension: matches an element by accessible-name presence.
-    Aria(String),
+    Aria {
+        has_name: bool,
+        version: ARIAVersion,
+    },
 }
 
 /// Specificity as `[id, class, type]`.

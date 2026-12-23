@@ -1,52 +1,13 @@
 //! Foreign content processing per WHATWG §13.2.6.5 (SVG and `MathML`
 //! embedded in HTML).
 
+use markuplint_core::foreign_names::adjust_svg_tag_name;
+
 use crate::input::Span;
 use crate::tokenizer::token::{RawAttribute, Token};
 use crate::tree::node::Namespace;
 
 use super::TreeBuilder;
-
-/// SVG tag name adjustments (camelCase).
-const SVG_TAG_ADJUSTMENTS: &[(&str, &str)] = &[
-    ("altglyph", "altGlyph"),
-    ("altglyphdef", "altGlyphDef"),
-    ("altglyphitem", "altGlyphItem"),
-    ("animatecolor", "animateColor"),
-    ("animatemotion", "animateMotion"),
-    ("animatetransform", "animateTransform"),
-    ("clippath", "clipPath"),
-    ("feblend", "feBlend"),
-    ("fecolormatrix", "feColorMatrix"),
-    ("fecomponenttransfer", "feComponentTransfer"),
-    ("fecomposite", "feComposite"),
-    ("feconvolvematrix", "feConvolveMatrix"),
-    ("fediffuselighting", "feDiffuseLighting"),
-    ("fedisplacementmap", "feDisplacementMap"),
-    ("fedistantlight", "feDistantLight"),
-    ("fedropshadow", "feDropShadow"),
-    ("feflood", "feFlood"),
-    ("fefunca", "feFuncA"),
-    ("fefuncb", "feFuncB"),
-    ("fefuncg", "feFuncG"),
-    ("fefuncr", "feFuncR"),
-    ("fegaussianblur", "feGaussianBlur"),
-    ("feimage", "feImage"),
-    ("femerge", "feMerge"),
-    ("femergenode", "feMergeNode"),
-    ("femorphology", "feMorphology"),
-    ("feoffset", "feOffset"),
-    ("fepointlight", "fePointLight"),
-    ("fespecularlighting", "feSpecularLighting"),
-    ("fespotlight", "feSpotLight"),
-    ("fetile", "feTile"),
-    ("feturbulence", "feTurbulence"),
-    ("foreignobject", "foreignObject"),
-    ("glyphref", "glyphRef"),
-    ("lineargradient", "linearGradient"),
-    ("radialgradient", "radialGradient"),
-    ("textpath", "textPath"),
-];
 
 /// Elements that cause a breakout from foreign content back to HTML.
 const BREAKOUT_ELEMENTS: &[&str] = &[
@@ -289,7 +250,7 @@ impl TreeBuilder<'_> {
                     .unwrap_or(Namespace::Html);
 
                 let adjusted_name = if current_ns == Namespace::Svg {
-                    adjust_svg_tag_name(tag)
+                    adjust_svg_tag_name(tag).to_owned()
                 } else {
                     tag.to_owned()
                 };
@@ -467,20 +428,6 @@ fn adjust_foreign_attributes(attrs: &[RawAttribute]) -> Vec<RawAttribute> {
             }
         })
         .collect()
-}
-
-/// The name that the tree builder gives an SVG element: the case of a name that is not all lower case is restored
-/// (`textpath` is `textPath`), as the table of the rule for a start tag in foreign content says.
-///
-/// @see <https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign>
-#[must_use]
-pub fn adjust_svg_tag_name(name: &str) -> String {
-    for &(from, to) in SVG_TAG_ADJUSTMENTS {
-        if name == from {
-            return to.to_owned();
-        }
-    }
-    name.to_owned()
 }
 
 fn has_font_attrs(attributes: &[RawAttribute]) -> bool {

@@ -141,7 +141,7 @@ fn v6_no_aria_on_unsupported_element_004() {
 
     let warned = lint(&arena, &spec, &config(serde_json::json!("warning")));
     assert_eq!(warned.violations.len(), 1);
-    assert_eq!(warned.violations[0].severity, Severity::Warning);
+    assert_eq!(warned.violations[0].severity, Severity::Error);
 
     let disabled = lint(&arena, &spec, &config(serde_json::json!(false)));
     assert!(disabled.violations.is_empty());

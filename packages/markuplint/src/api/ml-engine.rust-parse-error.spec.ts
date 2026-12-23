@@ -178,8 +178,8 @@ const differences: readonly {
 			'1:6 no-unescaped-char Illegal characters must escape in character reference [<]',
 		],
 		rust: [
-			'1:6 no-unescaped-char Illegal characters must escape in character reference [<]',
 			'1:2 no-orphaned-end-tag Orphaned end tag detected [</b>]',
+			'1:6 no-unescaped-char Illegal characters must escape in character reference [<]',
 		],
 	},
 	{

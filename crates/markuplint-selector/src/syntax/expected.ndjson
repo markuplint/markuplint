@@ -1,0 +1,137 @@
+{"selector":"h1,,h2","tree":"tag `h1` value=h1 ,  , tag `h2` value=h2"}
+{"selector":"h1,","tree":"tag `h1` value=h1"}
+{"selector":",","tree":""}
+{"selector":"","tree":""}
+{"selector":" ","tree":"string ` ` value="}
+{"selector":"div*","tree":"tag `div` value=div; universal `*` value=*"}
+{"selector":"*div","tree":"universal `*` value=*; tag `div` value=div"}
+{"selector":"a/deep/b","tree":"tag `a` value=a; combinator `/deep/` value=/deep/; tag `b` value=b"}
+{"selector":"a >>> b","tree":"tag `a` value=a; combinator ` >>> ` value=>>>; tag `b` value=b"}
+{"selector":"a > > b","tree":"tag `a` value=a; combinator ` > ` value=>; combinator `> ` value=>; tag `b` value=b"}
+{"selector":"> a","tree":"combinator `> ` value=>; tag `a` value=a"}
+{"selector":"a >","tree":"tag `a` value=a; combinator ` >` value=>"}
+{"selector":"a||b","tree":"tag `a` value=a; combinator `||` value=||; tag `b` value=b"}
+{"selector":"&.b","tree":"nesting `&` value=&; class `.b` value=b"}
+{"selector":"a&","tree":"tag `a` value=a; nesting `&` value=&"}
+{"selector":"(x)","tree":"string `(x)` value=(x)"}
+{"selector":"a(x)","tree":"tag `a(x)` value=a(x)"}
+{"selector":"\"s\"","tree":"string `\"s\"` value=\"s\""}
+{"selector":"1a","tree":"tag `1a` value=1a"}
+{"selector":".1a","tree":"class `.1a` value=1a"}
+{"selector":"#1a","tree":"id `#1a` value=1a"}
+{"selector":"a%b","tree":"tag `a%b` value=a%b"}
+{"selector":"$a","tree":"tag `$a` value=$a"}
+{"selector":"#{$a}","tree":"tag `#{$a}` value=#{$a}"}
+{"selector":"::before","tree":"pseudo `::before` value=::before"}
+{"selector":":before","tree":"pseudo `:before` value=:before"}
+{"selector":":not","tree":"pseudo `:not` value=:not"}
+{"selector":":not()","tree":"pseudo `:not()` value=:not ()"}
+{"selector":":not(a,)","tree":"pseudo `:not(a,)` value=:not (tag `a` value=a , )"}
+{"selector":"a  b","tree":"tag `a` value=a; combinator `  ` value= ; tag `b` value=b"}
+{"selector":"a\n>\tb","tree":"tag `a` value=a; combinator `\n>\t` value=>; tag `b` value=b"}
+{"selector":" a , b ","tree":"tag ` a ` value=a , tag ` b ` value=b"}
+{"selector":"a /*c*/ b","tree":"tag `a` value=a; combinator ` /*c*/ ` value= ; tag `b` value=b"}
+{"selector":"a/*c*/b","tree":"tag `a` value=a; comment `/*c*/` value=/*c*/; tag `b` value=b"}
+{"selector":"a/*c*/,b","tree":"tag `a` value=a; comment `/*c*/` value=/*c*/ , tag `b` value=b"}
+{"selector":"a /*c*/,b","tree":"tag `a /*c*/` value=a , tag `b` value=b"}
+{"selector":"/*c*/ a","tree":"comment `/*c*/` value=/*c*/; tag ` a` value=a"}
+{"selector":":is( a , b )","tree":"pseudo `:is( a , b )` value=:is (tag ` a ` value=a , tag ` b ` value=b)"}
+{"selector":":is(/*c*/a)","tree":"pseudo `:is(/*c*/a)` value=:is (comment `/*c*/` value=/*c*/; tag `a` value=a)"}
+{"selector":":is(a/*c*/)","tree":"pseudo `:is(a/*c*/)` value=:is (tag `a` value=a; comment `/*c*/` value=/*c*/)"}
+{"selector":"\\31 a","tree":"tag `\\31 a` value=1a"}
+{"selector":"\\000031b","tree":"tag `\\000031b` value=1b"}
+{"selector":".\\31 23","tree":"class `.\\31 23` value=123"}
+{"selector":"#a\\.b","tree":"id `#a\\.b` value=a.b"}
+{"selector":"\\0 ","tree":"tag `\\0 ` value=�"}
+{"selector":"\\d800 ","tree":"tag `\\d800 ` value=�"}
+{"selector":"\\110000 ","tree":"tag `\\110000 ` value=�"}
+{"selector":"\\\\","tree":"tag `\\\\` value=\\"}
+{"selector":"a\\\nb","tree":"tag `a\\` value=a\\; combinator `\n` value= ; tag `b` value=b"}
+{"selector":"\\é","tree":"tag `\\é` value=é"}
+{"selector":"[a=\"\\31 \"]","tree":"attribute `[a=\"\\31 \"]` name=a operator== value=1"}
+{"selector":"[\\61 =b]","tree":"attribute `[\\61 =b]` name=a operator== value=b"}
+{"selector":":n\\6ft(a)","tree":"pseudo `:n\\6ft(a)` value=:n\\6ft (tag `a` value=a)"}
+{"selector":"\\73 vg|a","tree":"tag `\\73 vg|a` namespace=svg value=a"}
+{"selector":"[a]","tree":"attribute `[a]` name=a"}
+{"selector":"[ a ]","tree":"attribute `[ a ]` name=a"}
+{"selector":"[a=b]","tree":"attribute `[a=b]` name=a operator== value=b"}
+{"selector":"[a = b]","tree":"attribute `[a = b]` name=a operator== value=b"}
+{"selector":"[a=\"b\"]","tree":"attribute `[a=\"b\"]` name=a operator== value=b"}
+{"selector":"[a='b']","tree":"attribute `[a='b']` name=a operator== value=b"}
+{"selector":"[a=\"b\" i]","tree":"attribute `[a=\"b\" i]` name=a operator== value=b insensitive"}
+{"selector":"[a=\"b\"i]","tree":"attribute `[a=\"b\"i]` name=a operator== value=b insensitive"}
+{"selector":"[a=b i]","tree":"attribute `[a=b i]` name=a operator== value=b insensitive"}
+{"selector":"[a=b I]","tree":"attribute `[a=b I]` name=a operator== value=b insensitive"}
+{"selector":"[a=b s]","tree":"attribute `[a=b s]` name=a operator== value=b"}
+{"selector":"[a==b]","tree":"attribute `[a==b]` name=a operator=== value=b"}
+{"selector":"[a~=b]","tree":"attribute `[a~=b]` name=a operator=~= value=b"}
+{"selector":"[a|=b]","tree":"attribute `[a|=b]` name=a operator=|= value=b"}
+{"selector":"[a^=b]","tree":"attribute `[a^=b]` name=a operator=^= value=b"}
+{"selector":"[a$=b]","tree":"attribute `[a$=b]` name=a operator=$= value=b"}
+{"selector":"[a*=b]","tree":"attribute `[a*=b]` name=a operator=*= value=b"}
+{"selector":"[a!=b]","tree":"rejected: Unexpected \"!\" found."}
+{"selector":"[svg|a]","tree":"attribute `[svg|a]` name=a namespace=svg"}
+{"selector":"[*|a]","tree":"attribute `[*|a]` name=a namespace=*"}
+{"selector":"[|a]","tree":"attribute `[|a]` name=a namespace="}
+{"selector":"[svg|a|=b]","tree":"attribute `[svg|a|=b]` name=a namespace=svg operator=|= value=b"}
+{"selector":"[a/*c*/=/*d*/b/*e*/]","tree":"attribute `[a/*c*/=/*d*/b/*e*/]` name=a operator== value=b"}
+{"selector":"[a=\"\"]","tree":"attribute `[a=\"\"]` name=a operator== value="}
+{"selector":"[a=\"]\"]","tree":"attribute `[a=\"]\"]` name=a operator== value=]"}
+{"selector":"[a=b c]","tree":"attribute `[a=b c]` name=a operator== value=b"}
+{"selector":"[data-a.b]","tree":"attribute `[data-a.b]` name=data-a.b"}
+{"selector":"[a:b]","tree":"rejected: Unexpected \":\" found."}
+{"selector":"svg|a","tree":"tag `svg|a` namespace=svg value=a"}
+{"selector":"*|a","tree":"tag `*|a` namespace=* value=a"}
+{"selector":"|a","tree":"tag `|a` namespace= value=a"}
+{"selector":"svg|*","tree":"universal `svg|*` namespace=svg value=*"}
+{"selector":"*|*","tree":"universal `*|*` namespace=* value=*"}
+{"selector":"|*","tree":"universal `|*` namespace= value=*"}
+{"selector":"a|b|c","tree":"tag `b|c` namespace=b value=c"}
+{"selector":":NOT(a)","tree":"pseudo `:NOT(a)` value=:NOT (tag `a` value=a)"}
+{"selector":":not(a, b)","tree":"pseudo `:not(a, b)` value=:not (tag `a` value=a , tag ` b` value=b)"}
+{"selector":":is(a > b)","tree":"pseudo `:is(a > b)` value=:is (tag `a` value=a; combinator ` > ` value=>; tag `b` value=b)"}
+{"selector":":has(> a)","tree":"pseudo `:has(> a)` value=:has (combinator `> ` value=>; tag `a` value=a)"}
+{"selector":":role(button|1.2)","tree":"pseudo `:role(button|1.2)` value=:role (tag `button|1` namespace=button value=1; class `.2` value=2)"}
+{"selector":":aria(has no name)","tree":"pseudo `:aria(has no name)` value=:aria (tag `has` value=has; combinator ` ` value= ; tag `no` value=no; combinator ` ` value= ; tag `name` value=name)"}
+{"selector":":model(flow)","tree":"pseudo `:model(flow)` value=:model (tag `flow` value=flow)"}
+{"selector":":nth-child(2n + 1)","tree":"pseudo `:nth-child(2n + 1)` value=:nth-child (tag `2n` value=2n; combinator ` + ` value=+; tag `1` value=1)"}
+{"selector":":display-size(>= 2)","tree":"pseudo `:display-size(>= 2)` value=:display-size (combinator `>` value=>; tag `=` value==; combinator ` ` value= ; tag `2` value=2)"}
+{"selector":":is(:is(a))","tree":"pseudo `:is(:is(a))` value=:is (pseudo `:is(a)` value=:is (tag `a` value=a))"}
+{"selector":":a::b","tree":"pseudo `:a` value=:a; pseudo `::b` value=::b"}
+{"selector":":heading(1, 2)","tree":"pseudo `:heading(1, 2)` value=:heading (tag `1` value=1 , tag ` 2` value=2)"}
+{"selector":"a)","tree":"rejected: Expected an opening parenthesis."}
+{"selector":":not(","tree":"DEFECT"}
+{"selector":":not(a","tree":"rejected: Expected a closing parenthesis."}
+{"selector":"(","tree":"DEFECT"}
+{"selector":"[a","tree":"rejected: Expected a closing square bracket."}
+{"selector":"[","tree":"rejected: Expected a closing square bracket."}
+{"selector":"[]","tree":"rejected: Expected an attribute."}
+{"selector":"[=b]","tree":"rejected: Expected an attribute, found \"=\" instead."}
+{"selector":"[a=]","tree":"attribute `[a]` name=a operator=="}
+{"selector":"[a=\"b]","tree":"rejected: Unclosed quote"}
+{"selector":".","tree":"class `.` value="}
+{"selector":"#","tree":"id `#` value="}
+{"selector":". a","tree":"class `.` value=; combinator ` ` value= ; tag `a` value=a"}
+{"selector":"#.a","tree":"id `#` value=; class `.a` value=a"}
+{"selector":":","tree":"rejected: Expected a pseudo-class or pseudo-element."}
+{"selector":"::","tree":"rejected: Expected a pseudo-class or pseudo-element."}
+{"selector":"a:","tree":"rejected: Expected a pseudo-class or pseudo-element."}
+{"selector":": a","tree":"rejected: Expected a pseudo-class or pseudo-element."}
+{"selector":"a:(b)","tree":"rejected: Expected a pseudo-class or pseudo-element."}
+{"selector":"\"a","tree":"rejected: Unclosed quote"}
+{"selector":"'","tree":"rejected: Unclosed quote"}
+{"selector":"a/*c","tree":"rejected: Unclosed comment"}
+{"selector":"/","tree":"rejected: Unexpected '/'. Escaping special characters with \\ may help."}
+{"selector":"a;b","tree":"rejected: Expected a backslash preceding the semicolon."}
+{"selector":"a{b}","tree":"tag `a{b}` value=a{b}"}
+{"selector":"@a","tree":"tag `@a` value=@a"}
+{"selector":"[a]b\"","tree":"rejected: Unclosed quote"}
+{"selector":"!","tree":"rejected: Unexpected '!'. Escaping special characters with \\ may help."}
+{"selector":"^","tree":"tag `^` value=^"}
+{"selector":"=","tree":"tag `=` value=="}
+{"selector":"]","tree":"rejected: Expected an opening square bracket."}
+{"selector":"a|","tree":"rejected: Unexpected '|'."}
+{"selector":"|","tree":"rejected: Unexpected '|'."}
+{"selector":"a| b","tree":"rejected: Unexpected '|'."}
+{"selector":"[a|]","tree":"attribute `[a]` name=a"}
+{"selector":"[a\"b\"]","tree":"rejected: Expected an attribute followed by an operator preceding the string."}

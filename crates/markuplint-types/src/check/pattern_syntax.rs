@@ -9,13 +9,12 @@
 //! > Let anchoredPattern be the string "^(?:", followed by pattern, followed by ")$".
 //!
 //! The value is compiled alone and then wrapped, both as a JavaScript regular expression with the
-//! `v` flag; the attribute is ignored when either fails. Only a JavaScript engine reads that
-//! grammar exactly, so the host that has one (the Node.js process the native addon runs in)
-//! registers it with [`set_validator`] and every check on that thread asks it. Without one,
-//! [`is_valid`] falls back to [`JsRegex`], which reads what `fancy-regex` reads: an approximation
-//! that is wrong for a pattern that only the `v` flag accepts or rejects and for a construct
-//! `fancy-regex` reads differently. It is what the unit tests of this crate, a Rust-only caller
-//! and a direct user of the native addon that registers nothing get.
+//! `v` flag; the attribute is ignored when either fails. The host that has a JavaScript engine (the
+//! Node.js process the native addon runs in) registers it with [`set_validator`] and every check on
+//! that thread asks it, so that the answer is the one of its version of Unicode. Without one,
+//! [`is_valid`] falls back to an approximation: [`JsRegex`], which reads that grammar but for the
+//! little that its `pattern` module names. It is what the unit tests of this crate, a Rust-only
+//! caller and a direct user of the native addon that registers nothing get.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -59,9 +58,9 @@ pub fn is_valid(value: &str) -> bool {
         .unwrap_or_else(|| approximately_valid(value))
 }
 
-/// Both compilations of the spec, without the `v` flag, as far as `fancy-regex` reads them.
+/// Both compilations of the spec, as far as [`JsRegex`] reads them.
 fn approximately_valid(value: &str) -> bool {
-    JsRegex::new(value, "").is_some() && JsRegex::new(&format!("^(?:{value})$"), "").is_some()
+    JsRegex::new(value, "v").is_some() && JsRegex::new(&format!("^(?:{value})$"), "v").is_some()
 }
 
 #[cfg(test)]
@@ -87,17 +86,14 @@ mod tests {
         assert!(!is_valid("a)(b"));
     }
 
-    /// What the approximation answers for the values that only the `v` flag decides. Node.js
-    /// rejects each of the five (`[(]`, `a{`, `{`, `\-` and `[a-]` need escapes under `v`) and
-    /// accepts the set difference, which the approximation accepts as well because the syntax of
-    /// `regex` has the same operator. This pins the difference, so that a change of `fancy-regex`
-    /// shows; the engine of the host is asked first.
+    /// The values that only the `v` flag decides. Node.js rejects each of the five (`[(]`, `a{`, `{`,
+    /// `\-` and `[a-]` need escapes under `v`) and accepts the set difference.
     #[test]
-    fn approximation_differs_from_the_v_flag_on_what_only_it_decides() {
+    fn approximation_answers_as_the_v_flag_on_what_only_it_decides() {
         set_validator(None);
         assert!(is_valid(r"[\p{L}--[a-z]]"));
         for value in ["[(]", "a{", "{", r"\-", "[a-]"] {
-            assert!(is_valid(value), "{value}");
+            assert!(!is_valid(value), "{value}");
         }
     }
 

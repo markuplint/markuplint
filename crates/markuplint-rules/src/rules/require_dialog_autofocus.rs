@@ -17,7 +17,7 @@ use markuplint_types::spec::types::MLMLSpec;
 
 use crate::declared_elements::declared_origin;
 use crate::rule::{Rule, RuleConfigSet};
-use crate::tree_scope::{Trees, attribute_may_be_set_by_code, is_expression};
+use crate::tree_scope::{Trees, attribute_may_be_set_by_code};
 use crate::violation::Violation;
 
 pub struct RequireDialogAutofocus;
@@ -37,7 +37,7 @@ impl Rule for RequireDialogAutofocus {
         let trees = Trees::new(arena, spec);
         let mut reported_dialogs: HashSet<NodeId> = HashSet::new();
 
-        for (node_id, el) in arena.elements() {
+        for (node_id, el) in arena.queried_elements() {
             let rule_config = config.get(node_id);
             if rule_config.disabled {
                 continue;
@@ -72,8 +72,7 @@ impl Rule for RequireDialogAutofocus {
                 continue;
             }
 
-            let Some(target_node_id) = trees.element_by_id_in_tree(node_id, target_id, is_expression(commandfor))
-            else {
+            let Some(target_node_id) = trees.element_by_id_in_tree(node_id, target_id) else {
                 continue;
             };
             // What a pretender declares has no content declared, so an element with `autofocus` may be in it

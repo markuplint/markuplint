@@ -12,14 +12,15 @@ use std::collections::HashSet;
 
 use markuplint_core::mlast::MLASTHTMLAttr;
 use markuplint_dom::arena::{DomArena, NodeId};
+use markuplint_dom::helpers::attr_value;
 use markuplint_dom::node::{DomNode, ElementData};
 use markuplint_types::spec::types::MLMLSpec;
 use serde_json::Value;
 
 use crate::aria_check::{attr_name, element_local_name, html_attrs};
-use crate::decode::{decode_entities, decode_href};
+use crate::decode::decode_href;
 use crate::rule::{Rule, RuleConfigSet};
-use crate::tree_scope::{TreeRoot, Trees, dom_value};
+use crate::tree_scope::{TreeRoot, Trees};
 use crate::violation::{Severity, Violation};
 
 #[cfg(test)]
@@ -76,16 +77,14 @@ impl Rule for NoBrokenFragmentLink {
             }
 
             // TS `el.matches('a[href], area[href]')`.
-            if !matches!(element_local_name(el).as_str(), "a" | "area") {
+            if !matches!(element_local_name(el), "a" | "area") {
                 continue;
             }
             let Some(href) = attr_node(el, "href") else {
                 continue;
             };
 
-            // TS `MLAttr#value` is the value the DOM has: its character references are decoded
-            let href_value = dom_value(href).unwrap_or_else(|| attr_value(href).to_owned());
-            let Some(raw_fragment) = fragment_of(&href_value) else {
+            let Some(raw_fragment) = fragment_of(attr_value(href)) else {
                 continue;
             };
             let decoded = decode_href(raw_fragment);
@@ -124,18 +123,10 @@ fn attr_node<'a>(el: &'a ElementData, name: &str) -> Option<&'a MLASTHTMLAttr> {
     html_attrs(el).find(|attr| attr_name(attr) == name)
 }
 
-/// TS `attr.value`: the value the parser resolved, otherwise the value as written
-/// (character references are not decoded).
-fn attr_value(attr: &MLASTHTMLAttr) -> &str {
-    attr.potential_value.as_deref().unwrap_or(&attr.value.raw)
-}
-
-/// The entity-decoded values of the `attr_name` attribute of every element (TS
+/// The values of the `attr_name` attribute of every element (TS
 /// `querySelectorAll('[id]')` / `'[name]'`), and whether any of them is dynamic.
 ///
-/// TS leaves out values whose `valueType` is `code` (a value the framework resolves is kept) and
-/// does not decode an expression (`id={"a&amp;b"}`). A decoded value holding an unpaired surrogate is left out: no decoded
-/// fragment can equal it (`decodeURIComponent` never yields one).
+/// TS leaves out values whose `valueType` is `code` (a value the framework resolves is kept).
 fn collect_values(arena: &DomArena, elements: &[NodeId], attr_name: &str) -> (HashSet<String>, bool) {
     let mut values = HashSet::new();
     let mut has_dynamic = false;
@@ -153,12 +144,7 @@ fn collect_values(arena: &DomArena, elements: &[NodeId], attr_name: &str) -> (Ha
         if attr.value_type.as_deref() == Some("code") && attr.potential_value.is_none() {
             continue;
         }
-        // An expression is code, not markup: its string has no character reference to decode
-        if attr.is_expression_value == Some(true) {
-            values.insert(attr_value(attr).to_owned());
-        } else if let Some(decoded) = decode_entities(attr_value(attr)) {
-            values.insert(decoded);
-        }
+        values.insert(attr_value(attr).to_owned());
     }
     (values, has_dynamic)
 }

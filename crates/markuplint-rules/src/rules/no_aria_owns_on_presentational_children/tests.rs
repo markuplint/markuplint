@@ -82,7 +82,7 @@ fn no_aria_owns_on_presentational_children_005() {
     let violations = lint_brief(
         RULE,
         r#"<button type="button" aria-owns="x">Save</button><span id="x"></span>"#,
-        serde_json::json!({ "rules": { RULE: { "options": { "version": "1.2" } } } }),
+        serde_json::json!({ "rules": { RULE: true }, "ruleCommonSettings": { "ariaVersion": "1.2" } }),
     );
     assert_eq!(
         violations,

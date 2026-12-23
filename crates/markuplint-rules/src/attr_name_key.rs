@@ -5,11 +5,13 @@
 
 use std::sync::Arc;
 
-use markuplint_core::mlast::{ElementType, MLASTHTMLAttr, NamespaceURI};
+use markuplint_core::mlast::{ElementType, MLASTHTMLAttr};
 use markuplint_dom::helpers;
 use markuplint_dom::node::ElementData;
 use markuplint_types::spec::attr_specs::get_attr_specs_list;
 use markuplint_types::spec::types::{Attribute, MLMLSpec};
+
+use crate::aria_check::spec_of;
 
 /// The attributes of one element, keyed as the DOM keys them.
 pub(crate) struct AttrNames<'a> {
@@ -46,35 +48,13 @@ pub(crate) fn namespace_key_of(el: &ElementData, attr: &MLASTHTMLAttr) -> String
 
 /// TS `getAttrSpecs(el, specs)`: the attributes the spec gives the element, global ones merged,
 /// looked up by the local name with the prefix of its namespace (`svg:a` for an `<a>` of SVG).
-/// `None` for an element the spec does not know (a custom element, a component).
+/// `None` for an element the spec does not know (a custom element, a component). An element that the
+/// framework takes for its own but that the spec names (`<slot>` of Vue) has those of the spec.
 ///
 /// A pretender is looked up as the element it pretends to be: TS `el.localName` and
 /// `el.namespaceURI` follow the pretender.
 pub(crate) fn attr_specs_of(spec: &MLMLSpec, el: &ElementData) -> Option<Arc<Vec<Attribute>>> {
-    let spec_name = match el.namespace {
-        NamespaceURI::SVG => format!("svg:{}", el.base.node_name),
-        NamespaceURI::MathML => format!("mml:{}", el.base.node_name),
-        _ => el.base.node_name.to_ascii_lowercase(),
-    };
-    if el.element_type == ElementType::Authored {
-        return None;
-    }
-    // TS `getSpecByTagName()` compares the name with the prefix exactly, so a language that keeps the
-    // case of a tag name does not take `<textpath>` for `textPath`; `get_spec` folds the case.
-    if matches!(el.namespace, NamespaceURI::SVG | NamespaceURI::MathML)
-        && !spec.specs.iter().any(|s| s.name == spec_name)
-    {
-        return None;
-    }
-    // An element of HTML has the name without a prefix, so it is not the element of SVG or MathML
-    // of its local name that `get_spec` falls back to (`<circle>` in the content of a `<template>`
-    // that patches no SVG is an unknown element of HTML)
-    if !matches!(el.namespace, NamespaceURI::SVG | NamespaceURI::MathML)
-        && !spec.specs.iter().any(|s| s.name.eq_ignore_ascii_case(&spec_name))
-    {
-        return None;
-    }
-    get_attr_specs_list(spec, &spec_name)
+    get_attr_specs_list(spec, &spec_of(spec, el)?.name)
 }
 
 /// TS `namePatternOf`: the prefix of a spec whose name is a family of names, a key ending with

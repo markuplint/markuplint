@@ -15,12 +15,12 @@ use std::collections::HashSet;
 use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::{DomArena, NodeId};
 use markuplint_dom::helpers::{get_attr_node_from_el, get_attr_value_from_el};
-use markuplint_selector::matcher::{self, MatchState};
 use markuplint_selector::{ast::SelectorList, parser};
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::aria_check::element_local_name;
 use crate::helpers::is_attr_unknown;
+use crate::matching::MatchState;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::tree_scope::Trees;
 use crate::violation::Violation;
@@ -110,9 +110,9 @@ fn scoping_root(
         let Some(el) = arena.get(id).and_then(markuplint_dom::node::DomNode::as_element) else {
             break;
         };
-        match matcher::match_state(roots, arena, id, None, Some(spec), None) {
-            MatchState::Unknown(_) => return ScopingRoot::Unknown,
-            MatchState::Matched(_) => {
+        match crate::matching::match_state(roots, arena, id, spec) {
+            MatchState::Unknown => return ScopingRoot::Unknown,
+            MatchState::Matched => {
                 let popover = get_attr_node_from_el(el, "popover");
                 // A popover that the markup does not tell may make it a popover
                 if element_local_name(el) != "dialog" && popover.is_some_and(|popover| is_attr_unknown(el, popover)) {

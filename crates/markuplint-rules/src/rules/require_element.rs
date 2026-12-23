@@ -4,11 +4,10 @@ use markuplint_core::i18n::Primitive as Kw;
 use markuplint_dom::arena::DomArena;
 use markuplint_dom::node::DomNode;
 use markuplint_selector::ast::SelectorList;
-use markuplint_selector::matcher;
 use markuplint_types::spec::types::MLMLSpec;
 
 use crate::diagnostic;
-use crate::helpers::{has_mutable_children, is_unresolved_component, may_render_unknown_children};
+use crate::helpers::{first_character, has_mutable_children, is_unresolved_component, may_render_unknown_children};
 use crate::rule::RuleConfig;
 use crate::rule::{Rule, RuleConfigSet};
 use crate::tree_scope::{TreeRoot, Trees};
@@ -42,20 +41,13 @@ impl Rule for RequireElement {
                             !(option(global, "ignoreOmittedElements") && el.is_ghost)
                                 // What the markup does not decide (an attribute that code may set) may be the
                                 // element that is required (TS `someDescendantMayMatch`)
-                                && matcher::may_match(&sel, arena, id, Some(id), Some(spec), None)
+                                && (crate::matching::is_selected_from(0, &sel, arena, id, spec)
+                                    || crate::matching::may_match(&sel, arena, id, spec))
                         })
                     });
                     if exists {
                         continue;
                     }
-                    // TS `document.nodeList[0]?.raw.slice(0, 1)`
-                    let raw = arena
-                        .children_of(0)
-                        .and_then(|children| children.first())
-                        .and_then(|&first| arena.get(first))
-                        .and_then(DomNode::base)
-                        .and_then(|base| base.raw.chars().next())
-                        .map_or_default(String::from);
                     violations.push(Violation {
                         spec_conformance: None,
                         rule_id: self.id().to_string(),
@@ -67,7 +59,7 @@ impl Rule for RequireElement {
                         )),
                         line: 1,
                         col: 1,
-                        raw,
+                        raw: first_character(arena),
                         reason: global.reason.clone(),
                         fix: None,
                     });
@@ -79,7 +71,7 @@ impl Rule for RequireElement {
         if config.has_overrides() {
             for (node_id, el) in arena.elements() {
                 let node_config = config.get(node_id);
-                if node_config.disabled || std::ptr::eq(node_config, global) || node_config.value == global.value {
+                if node_config.disabled || !config.has_own_value(node_id) {
                     continue;
                 }
                 if option(node_config, "ignoreHasMutableContents")
@@ -94,7 +86,7 @@ impl Rule for RequireElement {
                     let exists = arena.child_nodes(node_id).into_iter().any(|child_id| {
                         arena.get(child_id).and_then(DomNode::as_element).is_some_and(|child| {
                             !(option(node_config, "ignoreOmittedElements") && child.is_ghost)
-                                && matcher::may_match(&sel, arena, child_id, Some(child_id), Some(spec), None)
+                                && crate::matching::may_match(&sel, arena, child_id, spec)
                         })
                     });
                     if exists {
@@ -133,7 +125,7 @@ fn option(config: &RuleConfig, name: &str) -> bool {
 }
 
 /// The selectors of the rule value, with what they parse to.
-fn selectors(config: &RuleConfig, spec: &MLMLSpec) -> Vec<(String, SelectorList)> {
+fn selectors(config: &RuleConfig, spec: &MLMLSpec) -> Vec<(String, std::sync::Arc<SelectorList>)> {
     let queries: Vec<String> = match &config.value {
         serde_json::Value::Array(arr) => arr.iter().filter_map(|v| v.as_str().map(String::from)).collect(),
         serde_json::Value::String(s) => vec![s.clone()],
@@ -226,6 +218,8 @@ mod tests {
             rendered_raw_text: None,
             slot_target: None,
             is_pass_through_component: false,
+            is_native_tag: None,
+            written_name: None,
             pair_node_id: None,
             tag_open_char: "<".to_string(),
             tag_close_char: ">".to_string(),

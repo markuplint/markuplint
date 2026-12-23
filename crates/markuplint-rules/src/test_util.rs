@@ -26,7 +26,10 @@ pub(crate) fn html_arena(html: &str) -> DomArena {
 /// Parses `html` as the whole document, as the HTML parser does with `parserOptions.documentMode: 'document'`: a
 /// document that is not a part of a page, whose ids the markup decides (TS `MLDocument#isFragment` is `false`).
 pub(crate) fn document_arena(html: &str) -> DomArena {
-    markuplint_dom::html_builder::build_document_from_html_arena(html, &markuplint_html_parser::parse_document(html))
+    markuplint_dom::html_builder::build_document_from_html_arena(
+        html,
+        &markuplint_html_parser::parse_whole_document(html),
+    )
 }
 
 /// Makes the `id` of the element whose `id` is `id` not known until it is rendered (`<h2 id={x}>`), as the TS engine
@@ -385,4 +388,13 @@ pub(crate) fn push_spread_attr(arena: &mut DomArena, tag: &str, nth: usize) {
         .unwrap_or_else(|| panic!("no {nth}th element named {tag}"));
     let index = arena.element_mut(el).unwrap().attributes.len();
     insert_spread_attr(arena, el, index);
+}
+
+/// The configuration that turns one rule on and checks against an edition of WAI-ARIA.
+pub(crate) fn aria_version_config(rule_id: &str, version: &str) -> LintConfig {
+    serde_json::from_value(serde_json::json!({
+        "rules": { rule_id: true },
+        "ruleCommonSettings": { "ariaVersion": version }
+    }))
+    .unwrap()
 }
