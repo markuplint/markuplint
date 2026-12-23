@@ -172,11 +172,16 @@ export class MLRule<T extends RuleConfigValue, O extends PlainData = undefined> 
 			};
 		}
 		if (isRuleConfig(configSettings)) {
+			// `false` turns a rule off here, too, as it does in `mergeRule` of `@markuplint/ml-config`: a rule never gets it as
+			// its value.
+			// @ts-ignore
+			const disabled = configSettings.value === false;
 			return {
-				disabled: false,
+				disabled,
 				severity: configSettings.severity ?? this.defaultSeverity,
 				value:
 					configSettings.value === undefined ||
+					disabled ||
 					// @ts-ignore
 					configSettings.value === true
 						? this.defaultValue

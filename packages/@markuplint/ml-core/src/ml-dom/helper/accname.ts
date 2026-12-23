@@ -26,7 +26,6 @@ import {
 import { log } from '../../debug.js';
 
 import { expandConditionalBlocks, mayBeAbsentWith } from './conditional-block.js';
-import { getDOMValue, getReferenceForwardingHosts } from './tree-scope.js';
 
 const accnameLog = log.extend('accname');
 
@@ -280,26 +279,14 @@ function createMLCoreResolver(
 		getElementById(id: string): AccnameElement | null {
 			return root?.getElementById(id) ?? null;
 		},
-		getLabelsForId(id: string): readonly AccnameElement[] {
-			if (!root) {
-				return [];
-			}
-			const labelsIn = (tree: MLDocument<any, any> | MLDocumentFragment<any, any>, forId: string) =>
-				[...tree.querySelectorAll('label[for]')].filter(
-					label => getDOMValue(label.getAttributeNode('for')) === forId,
-				);
-			const labels = labelsIn(root, id);
-			// A reference to a host resolves to the element that the reference target of its shadow root names, so a label
-			// of the host labels that element (a proposal, whatwg/html#10995)
-			const element = root.getElementById(id);
-			for (const host of element ? getReferenceForwardingHosts(element) : []) {
-				const hostRoot = host.getRootNode();
-				const hostId = getDOMValue(host.getAttributeNode('id'));
-				if (hostId && (hostRoot.is(hostRoot.DOCUMENT_NODE) || hostRoot.is(hostRoot.DOCUMENT_FRAGMENT_NODE))) {
-					labels.push(...labelsIn(hostRoot, hostId));
-				}
-			}
-			return labels;
+		// The interface requires it, and `getLabels`, which tells all labels in tree order, is read in its place
+		getLabelsForId(): readonly AccnameElement[] {
+			return [];
+		},
+		getLabels(target: AccnameElement): readonly AccnameElement[] {
+			// A `label` that may label the element may name it, so the element is not taken as one without a name.
+			// The cast stands for what the interface does not say: the elements are those of this DOM (#3178)
+			return (target as MLElement<any, any>).getLabels().map(({ label }) => label);
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		allowsNameFromContent(target: AccnameElement): boolean {

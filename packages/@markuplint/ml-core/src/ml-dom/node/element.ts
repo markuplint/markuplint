@@ -1,5 +1,6 @@
 /* global StylePropertyMap, StylePropertyMapReadOnly */
 
+import type { LabelOfControl } from '../helper/labels.js';
 import type { DeclarativeShadowRootAttachment } from '../helper/tree-scope.js';
 import type { MLChildNode } from './child-node.js';
 import type { MLDocument } from './document.js';
@@ -27,7 +28,7 @@ import type {
 } from '@markuplint/ml-config';
 import type { AccnameSource, AccnameVisit, ARIAVersion, MatchState } from '@markuplint/ml-spec';
 
-import { getSpecByTagName, labelledbyMayReferToUnknownId, resolveNamespace } from '@markuplint/ml-spec';
+import { getLabelableState, getSpecByTagName, labelledbyMayReferToUnknownId, memoizeAnswer } from '@markuplint/ml-spec';
 import { pretenderNamespaceToURI } from '@markuplint/ml-config';
 import { ConfigParserError, getChildNamespace } from '@markuplint/parser-utils';
 import type { SelectorMatches } from '@markuplint/selector';
@@ -41,6 +42,7 @@ import {
 	getReferencedTextAlternative,
 } from '../helper/accname.js';
 import { adjustForeignTagName } from '../helper/foreign-tag-names.js';
+import { getLabels } from '../helper/labels.js';
 import { literalToExpression } from '../helper/literal-values.js';
 import { markPretendedAttr } from '../helper/pretended-attrs.js';
 import {
@@ -131,6 +133,21 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		return (
 			this.elementType === 'html' && !document.tagNameCaseSensitive && document.attrNameRoute === 'html-parser'
 		);
+	}
+
+	/**
+	 * The local name as the tag gives it, before the case of it is folded. Only what makes an element of SVG or
+	 * MathML through the DOM API (`createElementNS` of JSX and Vue) takes a prefix off: `<svg:rect />` in an `<svg>`
+	 * is a `rect`. To the HTML parser, and to `createElement`, `foo:div` is the name as a whole.
+	 *
+	 * @see https://dom.spec.whatwg.org/#validate-and-extract
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#create-an-element-for-the-token
+	 */
+	get #localName(): string {
+		const name = this._astToken.nodeName;
+		return this.isForeignElement && this.ownerMLDocument.attrNameRoute === 'dom-api'
+			? name.split(':')[1] || name
+			: name;
 	}
 
 	/**
@@ -249,8 +266,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * It is `false` in any other document, so that a caller that compares a name as it is can ask
 	 * it as well without changing what it does there. It ignores the pretender: the name is the one
-	 * the element is written with. To ask so, it hides the pretender of this element for the length of the
-	 * call (as {@link matchMLSelector} does for its second try), so nothing in it may be async.
+	 * the element is written with ({@link MLElement.readAsWritten}).
 	 *
 	 * @param name - The name as the user wrote it
 	 * @returns Whether the name stands for this element
@@ -259,17 +275,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		if (!this.ownerMLDocument.componentNameVariants) {
 			return false;
 		}
-		const pretenderContext = this.pretenderContext;
-		if (pretenderContext?.type !== 'pretender') {
-			return this.tagNameKind !== undefined && typeNameMatches(name, this);
-		}
-		// The element as written, not as the pretender makes it: as `matchMLSelector` does for its second try
-		this.pretenderContext = null;
-		try {
-			return this.tagNameKind !== undefined && typeNameMatches(name, this);
-		} finally {
-			this.pretenderContext = pretenderContext;
-		}
+		return this.readAsWritten(() => this.tagNameKind !== undefined && typeNameMatches(name, this));
 	}
 
 	/**
@@ -277,7 +283,6 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * HTML). It can still have a {@link closeTag}, when the source writes the end tag (`</body>`).
 	 */
 	readonly isOmitted: boolean;
-	#localName: string;
 	#foreignLocalName: string | null = null;
 
 	/**
@@ -314,37 +319,18 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * logic is needed. The cache is garbage-collected together with the
 	 * MLElement instance when the document is released.
 	 *
+	 * It holds the answer to each question about the name (`name:1.2`): {@link getAccessibleName},
+	 * {@link mayHaveAccessibleName}, {@link getAccessibleNameVisits}, {@link getReferencedTextAlternative} and
+	 * {@link getHostLanguageLabelSource}. A name depends on roles, and a role on names, so the answers go through
+	 * `memoizeAnswer` of `@markuplint/ml-spec`, which keeps an answer only when it is final.
+	 *
 	 * Introduced to resolve {@link https://github.com/markuplint/markuplint/issues/2179 | #2179}
 	 * (AccName performance bottleneck).
 	 *
-	 * @see {@link getAccessibleName} — the public method that reads/writes this cache
+	 * @see {@link getAccessibleName} — the public method that most callers read it through
 	 */
-	#accessibleNameCache: Map<ARIAVersion, string> = new Map();
-
-	/**
-	 * Safe for the same reason as {@link #accessibleNameCache}.
-	 */
-	#mayHaveAccessibleNameCache: Map<ARIAVersion, boolean> = new Map();
-	/**
-	 * The versions for which {@link mayHaveAccessibleName} is reading every branch at this moment: a call
-	 * for one of them comes from the computation itself.
-	 */
-	#computingEveryBranch: Set<ARIAVersion> = new Set();
-	/**
-	 * Memoizes {@link getAccessibleNameVisits}, keyed by `${version}:${asReferenced}`.
-	 * Safe for the same reason as {@link #accessibleNameCache}.
-	 */
-	#accessibleNameVisitsCache: Map<string, ReadonlyMap<MLElement<any, any>, readonly AccnameVisit[]>> = new Map();
-	/**
-	 * Memoizes {@link getHostLanguageLabelSource}. Safe for the same reason as
-	 * {@link #accessibleNameCache}.
-	 */
-	#hostLanguageLabelSourceCache: Map<ARIAVersion, AccnameSource | null> = new Map();
-	/**
-	 * Memoizes {@link getReferencedTextAlternative}. Safe for the same reason as
-	 * {@link #accessibleNameCache}.
-	 */
-	#referencedTextAlternativeCache: Map<ARIAVersion, string> = new Map();
+	#nameAnswers: Map<string, unknown> = new Map();
+	#labels: readonly LabelOfControl<MLElement<any, any>>[] | undefined;
 	#normalizedAttrs: Map<MLAttr<T, O>[], MLNamedNodeMap<T, O>> = new Map();
 	#normalizedString: string | null = null;
 	#referencedTextMayBeUnknown: boolean | undefined;
@@ -461,10 +447,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			? (document.getAstNodeByUuid(astNode.pairNodeUuid) as MLASTElementCloseTag | undefined)
 			: null;
 		this.closeTag = pairAstNode ? new MLElementCloseTag(pairAstNode, document, this) : null;
-		const ns = resolveNamespace(astNode.nodeName, astNode.namespace);
 		this.#namespaceURI = astNode.namespace;
 		this.elementType = astNode.elementType;
-		this.#localName = ns.localName;
 
 		this.isOmitted = astNode.isGhost;
 
@@ -1139,6 +1123,18 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
+	 * The elements that have this one as their `parentElement`, in tree order: `children` with those in a conditional
+	 * block (`{#if}`), of every branch.
+	 *
+	 * @implements `SelectorElement#childElementsOfEveryBranch` of `@markuplint/selector`
+	 */
+	get childElementsOfEveryBranch(): readonly MLElement<T, O>[] {
+		this.#childElementsOfEveryBranch ??= getElementsInBlocks(this.childNodes);
+		return this.#childElementsOfEveryBranch;
+	}
+	#childElementsOfEveryBranch: readonly MLElement<T, O>[] | undefined;
+
+	/**
 	 * @implements DOM API: `Element`
 	 * @see https://dom.spec.whatwg.org/#ref-for-dom-element-classlist%E2%91%A0
 	 */
@@ -1404,6 +1400,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * <foreignObject> => "foreignObject"
 	 * <x-foo> => "x-foo"
 	 * <X-FOO> => "x-foo"
+	 * <foo:div> => "foo:div"
 	 * ```
 	 *
 	 * The name of an element in a foreign namespace that the HTML parser reads is lower-cased and then
@@ -1443,8 +1440,13 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @see https://dom.spec.whatwg.org/#ref-for-dom-nondocumenttypechildnode-nextelementsibling%E2%91%A1
 	 */
 	get nextElementSibling(): MLElement<T, O> | null {
-		return nextElementSibling(this);
+		// Kept, as a sibling combinator (`li ~ li`) goes from one to the next for every element of a list
+		if (this.#nextElementSibling === undefined) {
+			this.#nextElementSibling = nextElementSibling(this);
+		}
+		return this.#nextElementSibling;
 	}
+	#nextElementSibling: MLElement<T, O> | null | undefined;
 
 	/**
 	 * Returns a string appropriate for the type of node as `Element`
@@ -3363,8 +3365,12 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @see https://dom.spec.whatwg.org/#ref-for-dom-nondocumenttypechildnode-previouselementsibling%E2%91%A1
 	 */
 	get previousElementSibling(): MLElement<T, O> | null {
-		return previousElementSibling(this);
+		if (this.#previousElementSibling === undefined) {
+			this.#previousElementSibling = previousElementSibling(this);
+		}
+		return this.#previousElementSibling;
 	}
+	#previousElementSibling: MLElement<T, O> | null | undefined;
 
 	/**
 	 * Returns the original raw element name exactly as it appears in the AST,
@@ -3402,6 +3408,18 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		}
 
 		return super.rule;
+	}
+
+	/**
+	 * The setting that a selector gave, as {@link MLNode.selectedRule} says. An element that stands for a component (a
+	 * pretender) has the one of the component, which is what the configuration selects, as {@link MLElement.rule} does.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 */
+	override get selectedRule(): RuleInfo<T, O> | null {
+		return this.pretenderContext?.type === 'origin'
+			? this.pretenderContext.origin.selectedRule
+			: super.selectedRule;
 	}
 
 	/**
@@ -3873,7 +3891,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * On the first call for a given ARIA version the full AccName Computation
 	 * algorithm runs (tree walk, `aria-labelledby` resolution, `<label>` lookup,
-	 * etc.) and the result is stored in {@link #accessibleNameCache}.
+	 * etc.) and the result is stored in {@link #nameAnswers}.
 	 * Subsequent calls for the same version return the cached value in O(1).
 	 *
 	 * **All callers that need the accessible name of an MLElement should use
@@ -3897,13 +3915,17 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @returns The computed accessible name string (may be empty)
 	 */
 	getAccessibleName(version: ARIAVersion): string {
-		const cached = this.#accessibleNameCache.get(version);
-		if (cached != null) {
-			return cached;
-		}
-		const name = getAccname(this, version);
-		this.#accessibleNameCache.set(version, name);
-		return name;
+		// A role that depends on whether the element has a name (`:aria(has name)` of the spec) is asked by the
+		// computation of the name itself: no name is known then
+		return this.#answerOfName(
+			`name:${version}`,
+			() => getAccname(this, version),
+			() => '',
+		);
+	}
+
+	#answerOfName<A>(question: string, compute: () => A, whenInProgress?: () => A): A {
+		return memoizeAnswer(this.#nameAnswers as Map<string, A>, this, question, compute, whenInProgress);
 	}
 
 	/**
@@ -3932,11 +3954,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * conditional block in the document.
 	 *
 	 * The role of an element depends on its name (`:aria(has name)` in the spec) and its name on its
-	 * role, so this is called from inside the computation it makes. Invariants: a call for an element
-	 * that is being computed answers from the name as written, or from the reference above, and counts
-	 * itself in `everyBranchFallbacks`; a name found is final and is cached, and that no branch has one is
-	 * cached only when no such call happened during the computation, as the answer is partial then. A
-	 * document without a conditional block is answered by the name as written and the reference above.
+	 * role, so this is called from inside the computation it makes. A call for an element that is being
+	 * computed answers from the reference above, and what was computed from that answer is not kept
+	 * (`memoizeAnswer` of `@markuplint/ml-spec`).
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @see https://w3c.github.io/accname/#comp_name_from_content
@@ -3949,34 +3969,32 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * non-ASCII white space only, such as U+00A0, is not empty.
 	 */
 	mayHaveAccessibleName(version: ARIAVersion): boolean {
-		const cached = this.#mayHaveAccessibleNameCache.get(version);
-		if (cached != null) {
-			return cached;
+		if (hasText(this.getAccessibleName(version))) {
+			return true;
 		}
-		// The role of an element depends on its name (`:aria(has name)` of the spec), and its name on its role, so
-		// a call that the computation itself makes sees only the name as written, as `getAccessibleName` does
-		if (this.#computingEveryBranch.has(version)) {
-			everyBranchFallbacks++;
-			// The reference does not depend on the computation that is running, so it is answered here too
-			return hasText(this.getAccessibleName(version)) || labelledbyMayReferToUnknownId(this);
-		}
-		this.#computingEveryBranch.add(version);
-		const fallbacksBefore = everyBranchFallbacks;
-		try {
-			// Only a name found is final: that no branch has one is not known when the computation used the
-			// name as written of an element that is being computed
-			const found =
-				hasText(this.getAccessibleName(version)) ||
-				// What the `aria-labelledby` refers to is not known (`aria-labelledby={id}`, `<p id={id}>`)
-				labelledbyMayReferToUnknownId(this) ||
-				(this.ownerMLDocument.hasConditionalNode && hasText(getAccnameOfEveryBranch(this, version)));
-			if (found || (this.ownerMLDocument.hasConditionalNode && fallbacksBefore === everyBranchFallbacks)) {
-				this.#mayHaveAccessibleNameCache.set(version, found);
-			}
-			return found;
-		} finally {
-			this.#computingEveryBranch.delete(version);
-		}
+		// What the `aria-labelledby` refers to is not known (`aria-labelledby={id}`, `<p id={id}>`)
+		const mayBeNamedByReference = () => labelledbyMayReferToUnknownId(this);
+		return this.#answerOfName(
+			`may-have-name:${version}`,
+			() =>
+				mayBeNamedByReference() ||
+				(this.ownerMLDocument.hasConditionalNode && hasText(getAccnameOfEveryBranch(this, version))),
+			mayBeNamedByReference,
+		);
+	}
+
+	/**
+	 * Returns the `label` elements of this control, and those that may be one as far as the markup tells
+	 * (`isKnown: false`), in tree order: see the module comment of `helper/labels.ts`. An element that is not
+	 * labelable has none.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @see https://html.spec.whatwg.org/multipage/forms.html#dom-lfe-labels
+	 * @returns The labels, empty when the element has none
+	 */
+	getLabels(): readonly LabelOfControl<MLElement<any, any>>[] {
+		this.#labels ??= getLabelableState(this) === 'unmatched' ? [] : getLabels(this);
+		return this.#labels;
 	}
 
 	/**
@@ -3999,14 +4017,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		version: ARIAVersion,
 		asReferenced = false,
 	): ReadonlyMap<MLElement<any, any>, readonly AccnameVisit[]> {
-		const key = `${version}:${asReferenced}`;
-		const cached = this.#accessibleNameVisitsCache.get(key);
-		if (cached != null) {
-			return cached;
-		}
-		const visits = getAccnameVisits(this, version, asReferenced);
-		this.#accessibleNameVisitsCache.set(key, visits);
-		return visits;
+		return this.#answerOfName(`name-visits:${version}:${asReferenced}`, () =>
+			getAccnameVisits(this, version, asReferenced),
+		);
 	}
 
 	/**
@@ -4019,13 +4032,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @returns The text alternative (may be empty)
 	 */
 	getReferencedTextAlternative(version: ARIAVersion): string {
-		const cached = this.#referencedTextAlternativeCache.get(version);
-		if (cached != null) {
-			return cached;
-		}
-		const text = getReferencedTextAlternative(this, version);
-		this.#referencedTextAlternativeCache.set(version, text);
-		return text;
+		return this.#answerOfName(`referenced-text:${version}`, () => getReferencedTextAlternative(this, version));
 	}
 
 	/**
@@ -4039,12 +4046,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @returns The source, or `null` if the element has no host language text alternative
 	 */
 	getHostLanguageLabelSource(version: ARIAVersion): AccnameSource | null {
-		if (this.#hostLanguageLabelSourceCache.has(version)) {
-			return this.#hostLanguageLabelSourceCache.get(version) ?? null;
-		}
-		const source = getHostLanguageLabelSource(this, version);
-		this.#hostLanguageLabelSourceCache.set(version, source);
-		return source;
+		return this.#answerOfName(`host-label-source:${version}`, () => getHostLanguageLabelSource(this, version));
 	}
 
 	/**
@@ -4413,13 +4415,12 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		if (!this.#isMadeOfAsAttribute && !attrs.some(attr => attr.isSpread === true)) {
 			return false;
 		}
-		const nameKey = name.toLowerCase();
 		let lastIndex = -1;
 		let hasSpread = false;
 		for (const [index, attr] of attrs.entries()) {
 			if (attr.isSpread === true) {
 				hasSpread = true;
-			} else if (attr.nameKey === nameKey && !attr.isAbsent) {
+			} else if (attr.nameKey === attr.keyOf(name) && !attr.isAbsent) {
 				lastIndex = index;
 			}
 		}
@@ -4670,11 +4671,80 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		scope?: MLParentNode<T, O>,
 	): MatchState {
-		const result = this.matchMLSelector(selector, scope);
-		if (result.matched) {
-			return 'matched';
+		return toMatchState(this.matchMLSelector(selector, scope));
+	}
+
+	/**
+	 * Whether the element that is rendered matches a selector ({@link MLElement.matchState}). For a component that a
+	 * pretender stands for, that is what it renders alone, and not the component as it is written.
+	 *
+	 * It is for a condition of a specification (`:where(a[href])`, `[tabindex]`), which is about what is rendered: a
+	 * prop that the component does not pass on (`<Heading tabindex="0">`) is no attribute of any element. A selector
+	 * that a user writes takes {@link MLElement.matches} or {@link MLElement.matchState}, which match either, so that the
+	 * name and the props of a component select it. `getMatchState` of `@markuplint/ml-spec` reads this one.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @param selector - The CSS selector
+	 * @returns `'matched'`, `'unmatched'`, or `'unknown'`
+	 */
+	renderedMatchState(selector: string): MatchState {
+		return this.readAsRendered(() =>
+			toMatchState(matchSelector(this, selector, undefined, this.ownerMLDocument.specs)),
+		);
+	}
+
+	/**
+	 * Reads this element as it is written, without the pretender that stands for it. Nothing in `read` may be async.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @template R - What is read
+	 * @param read - Reads the element
+	 * @returns What `read` returns
+	 */
+	readAsWritten<R>(read: () => R): R {
+		const pretender = this.pretenderContext;
+		if (pretender?.type !== 'pretender') {
+			return read();
 		}
-		return result.unknown ? 'unknown' : 'unmatched';
+		const outer = readingAsWritten;
+		try {
+			readingAsWritten = [...outer, { el: this, pretender }];
+			this.pretenderContext = null;
+			return read();
+		} finally {
+			this.pretenderContext = pretender;
+			readingAsWritten = outer;
+		}
+	}
+
+	/**
+	 * Reads the elements as they are rendered, also while one is read as it is written
+	 * ({@link MLElement.readAsWritten}). A role and a name are what the rendered element has: `X:role(button)` asks
+	 * whether the element written as `X` is rendered as a button. So `:role()` and `:aria()` read through it, and no
+	 * answer about the element as it is written is kept as the one about the rendered element.
+	 *
+	 * @implements `SelectorElement#readAsRendered` of `@markuplint/selector`
+	 * @template R - What is read
+	 * @param read - Reads the elements
+	 * @returns What `read` returns
+	 */
+	readAsRendered<R>(read: () => R): R {
+		const hidden = readingAsWritten;
+		if (hidden.length === 0) {
+			return read();
+		}
+		try {
+			readingAsWritten = [];
+			for (const { el, pretender } of hidden) {
+				el.pretenderContext = pretender;
+			}
+			return read();
+		} finally {
+			for (const { el } of hidden) {
+				el.pretenderContext = null;
+			}
+			readingAsWritten = hidden;
+		}
 	}
 
 	/**
@@ -4712,18 +4782,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			}
 		}
 
-		let _pretender: PretenderContextPretender<MLElement<T, O>, T, O> | null = null;
-		// don't expose pretenders temporarily
-		if (this.pretenderContext?.type === 'pretender') {
-			_pretender = this.pretenderContext;
-			this.pretenderContext = null;
-		}
-
-		const matched = matchSelector(this, selector, scope, this.ownerMLDocument.specs);
-
-		if (_pretender) {
-			this.pretenderContext = _pretender;
-		}
+		const matched = this.readAsWritten(() => matchSelector(this, selector, scope, this.ownerMLDocument.specs));
 
 		if (unknownOfStandIn && !matched.matched && !matched.unknown) {
 			return unknownOfStandIn;
@@ -4943,10 +5002,17 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				if (pretenderElement.elementFromAttr !== undefined) {
 					omitted.add(fold(pretenderElement.elementFromAttr));
 				}
+				// The prop is named as the element reads it, however it is written: `:as` of Vue is `as`, which the
+				// spec package tells and not the parser (`MLAttr#name`). The spelling of the source (`className` of React,
+				// whose name is `class`) is the name of the prop too.
 				attributes.push(
-					...this._astToken.attributes.filter(
-						attr => attr.type === 'spread' || !omitted.has(fold(attr.potentialName ?? attr.nodeName)),
-					),
+					...this._astToken.attributes.filter((attr, i) => {
+						if (attr.type === 'spread') {
+							return true;
+						}
+						const names = [attr.potentialName ?? attr.nodeName, this.#attributes[i]?.name];
+						return !names.some(name => name !== undefined && omitted.has(fold(name)));
+					}),
 				);
 			}
 			if (pretenderElement.attrs) {
@@ -5604,15 +5670,21 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 }
 
+function toMatchState(result: SelectorMatches): MatchState {
+	if (result.matched) {
+		return 'matched';
+	}
+	return result.unknown ? 'unknown' : 'unmatched';
+}
+
 /**
- * How many times {@link MLElement.mayHaveAccessibleName} answered with the name as written because the
- * element was being computed. A computation during which it grew is a partial answer.
- *
- * It is module-level on purpose: the computation is synchronous and runs on one thread, and the counter is
- * compared only across the duration of one call, so only a computation nested in it can move it, which is
- * what makes the answer partial whichever document or element it belongs to.
+ * The elements that are read as they are written at this moment, with the pretender that is hidden
+ * ({@link MLElement.readAsWritten}). It is module-level on purpose, as a read is synchronous and runs on one thread.
  */
-let everyBranchFallbacks = 0;
+let readingAsWritten: readonly {
+	readonly el: MLElement<any, any>;
+	readonly pretender: PretenderContextPretender<MLElement<any, any>, any, any>;
+}[] = [];
 
 /**
  * The walk of {@link MLElement.hasMutableChildren}. A block that carries a `blockBehavior` is not
@@ -5698,4 +5770,16 @@ function isEditable(
 		current = current.treeParentElement;
 	}
 	return false;
+}
+
+function getElementsInBlocks<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: Iterable<MLNode<T, O>>,
+): MLElement<T, O>[] {
+	return [...nodes].flatMap(node => {
+		if (node.is(node.ELEMENT_NODE)) {
+			return [node];
+		}
+		return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) ? getElementsInBlocks(node.childNodes) : [];
+	});
 }

@@ -4,6 +4,10 @@ interface Location {
 	raw: string;
 }
 
+/**
+ * Finds the characters in the text, a character outside the Basic Multilingual Plane included. A column counts UTF-16
+ * code units, as that of every other location does.
+ */
 export function getLocationFromChars(
 	searches: readonly string[],
 	text: string,
@@ -30,7 +34,7 @@ export function getLocationFromChars(
 					raw: char,
 				});
 			}
-			offset++;
+			offset += char.length;
 		}
 	}
 	return foundLocations;
