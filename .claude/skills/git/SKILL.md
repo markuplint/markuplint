@@ -50,17 +50,17 @@ When committing changes that span multiple packages, always commit **from leaves
 | 4    | `parser-utils`, `selector`                                                                                                                                    |
 | 5    | `ml-config`                                                                                                                                                   |
 | 6    | `html-parser`                                                                                                                                                 |
-| 7    | Framework parsers (jsx, vue, svelte, pug, astro, alpine, ejs, erb, htmx, liquid, markdown, mdx, mustache, nunjucks, php, smarty, tagged-template-literal) — `mdx-parser` depends on `markdown-parser`, so commit markdown first |
+| 7    | Framework parsers (jsx, vue, svelte, pug, astro, alpine, ejs, erb, liquid, markdown, mdx, mustache, nunjucks, php, smarty, tagged-template-literal) — `mdx-parser` depends on `markdown-parser`, so commit markdown first |
 | 8    | `ml-core`                                                                                                                                                     |
 | 9    | `rules`, `file-resolver`                                                                                                                                      |
-| 10   | `pretenders`, `create-rule`                                                                                                                                   |
+| 10   | `pretenders`, `create-rule`, `textlint-plugin-markup`                                                                                                         |
 | 11   | `markuplint`                                                                                                                                                  |
 | 12   | `language-server`                                                                                                                                             |
 
 - Within the same tier, order does not matter
 - Root config changes (`.oxlintrc.json`, `.oxfmtrc.json`, `tsconfig.base.json`, CI) should be committed before any package changes
 - Single-package changes do not need ordering -- just commit that package
-- **The package set differs between the two lines** (the v6 line drops `htmx-parser` and `rule-textlint`, and adds `core` — the napi addon that `markuplint` depends on, so commit it before Tier 11). The table above describes the `dev` line; on any branch, `npx lerna list --graph` is the source of truth
+- **The package set differs between the two lines** (the v6 line drops `create-rule`, and adds `core` — the napi addon that `markuplint` depends on, so commit it before Tier 11). The table above describes the `dev` line; on any branch, `npx lerna list --graph` is the source of truth
 - If unsure, verify with `npx lerna list --graph`
 - `crates/*` changes are outside the Lerna graph. Commit them before the packages that consume them (`core`, then `markuplint`)
 

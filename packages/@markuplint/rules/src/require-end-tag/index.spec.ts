@@ -88,7 +88,7 @@ test('[require-end-tag-006] React', async () => {
 		{
 			severity: 'error',
 			line: 1,
-			col: 6,
+			col: 7,
 			message: "JSX element 'span' has no corresponding closing tag.",
 			raw: '',
 		},
@@ -157,7 +157,7 @@ test('[require-end-tag-009] Astro', async () => {
 		{
 			severity: 'error',
 			line: 1,
-			col: 21,
+			col: 22,
 			message: "ParserError: Expected corresponding JSX closing tag for 'span'.",
 			raw: '',
 		},

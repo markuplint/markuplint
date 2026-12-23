@@ -2,7 +2,7 @@ import type { JSXComment, JSXNode } from './jsx.js';
 import type { MLASTBlockBehavior, MLASTChildNode, MLASTNodeTreeItem, MLASTParentNode } from '@markuplint/ml-ast';
 import type { ChildToken, Token } from '@markuplint/parser-utils';
 
-import { Parser, ParserError, isPotentialCustomElementName } from '@markuplint/parser-utils';
+import { Parser, ParserError, PositionFinder, isPotentialCustomElementName } from '@markuplint/parser-utils';
 
 import { jsxParser, attrParser, getName } from './jsx.js';
 import { extractJSXFromCall } from './extract-jsx-from-call.js';
@@ -86,17 +86,16 @@ class JSXParser extends Parser<JSXNode, State> {
 
 	parseError(error: any) {
 		// TSError from @typescript-eslint/typescript-estree exposes
-		// `lineNumber` and `column` as prototype getter properties.
-		// Some runtimes (e.g. Bun) may fail the `in` check for these
-		// getters, so we read `error.location.start` (an own property
+		// `index` as a prototype getter property.
+		// Some runtimes (e.g. Bun) may fail the `in` check for a
+		// getter, so we read `error.location.start` (an own property
 		// on TSError) directly instead.
 		if (error instanceof Error && 'location' in error) {
-			const loc = error.location as { start?: { line: number; column: number } };
+			const loc = error.location as { start?: { offset: number } };
 			if (loc.start) {
-				return new ParserError(error.message, {
-					line: loc.start.line,
-					col: loc.start.column,
-				});
+				// Its `line` and `column` are not used: the column is 0-based, and a CR without an LF, U+2028 and
+				// U+2029 start a line
+				return new ParserError(error.message, new PositionFinder(this.rawCode).at(loc.start.offset));
 			}
 		}
 		return super.parseError(error);

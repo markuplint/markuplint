@@ -146,8 +146,12 @@
 			"rangeStrategy": "bump"
 		},
 		{
-			"description": "test-tools is private; its dependencies stay exact like devDependencies",
-			"matchFileNames": ["packages/@markuplint/test-tools/package.json"],
+			"description": "A private package has no consumer to share a dependency with; its dependencies stay exact like devDependencies. A peer dependency keeps its range, which says what the package works with",
+			"matchFileNames": [
+				"packages/@markuplint/test-tools/package.json",
+				"packages/@markuplint/textlint-plugin-markup/package.json"
+			],
+			"matchDepTypes": ["dependencies", "optionalDependencies"],
 			"rangeStrategy": "pin"
 		},
 		{
@@ -194,6 +198,11 @@
 				"vscode-languageclient"
 			],
 			"groupName": "vscode-languageserver-node"
+		},
+		{
+			"description": "textlint and the @textlint packages are released together from textlint/textlint, each depending on the exact version of the others, so an update of one alone leaves two kernels installed, and the specs of @markuplint/textlint-plugin-markup would test another kernel than the one that the command runs. group:monorepos does not group them",
+			"matchPackageNames": ["textlint", "@textlint/**"],
+			"groupName": "textlint monorepo"
 		},
 		{
 			"description": "Do not update engines.vscode — it is raised by hand, to the lowest VS Code that the forks we support (Cursor, Windsurf, VSCodium) have all reached and whose Node.js meets engines.node of the language server (test-vscode.yml runs that minimum)",

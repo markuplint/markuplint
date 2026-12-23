@@ -237,8 +237,9 @@ class VueParser extends Parser<ASTNode, State> {
 	}
 
 	parseError(error: any) {
-		// vue-eslint-parser syntax errors carry `lineNumber` (1-based) and
-		// `column` (0-based); non-SyntaxError cases fall back to the base handler.
+		// vue-eslint-parser syntax errors carry `lineNumber` and `column`, both
+		// 1-based: the ones that are thrown are those of espree. Non-SyntaxError
+		// cases fall back to the base handler.
 		if (error instanceof SyntaxError && 'lineNumber' in error && 'column' in error) {
 			throw new ParserError(error.message, {
 				line: error.lineNumber as number,

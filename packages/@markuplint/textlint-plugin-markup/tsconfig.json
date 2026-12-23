@@ -1,0 +1,20 @@
+{
+	"extends": "../../../tsconfig.json",
+	"compilerOptions": {
+		"composite": true
+	},
+	"references": [
+		{
+			"path": "../file-resolver"
+		},
+		{
+			"path": "../ml-core"
+		},
+		{
+			"path": "../ml-spec"
+		},
+		{
+			"path": "../shared"
+		}
+	]
+}

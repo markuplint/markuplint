@@ -362,6 +362,17 @@ describe('Error handling', () => {
 			expect(error.col).toBeGreaterThan(0);
 		}
 	});
+
+	test.each([
+		['the character that is wrong', 'const = 1;', 1, 7],
+		['after a template literal, on another line', 'const t = html`<p>a</p>`;\n  const = 1;', 2, 9],
+		['in an expression of a template literal', 'const t = html`\n<p>${a.}</p>`;', 2, 8],
+		['after a BOM, which is counted as one character', '\uFEFFconst = 1;', 1, 8],
+		// TypeScript starts a line after it, and the positions of the nodes do not
+		['after a line separator (U+2028)', 'const t = html`\u2028<p>${a.}</p>`;', 1, 24],
+	])('the position of a syntax error: %s', (_, code, line, col) => {
+		expect(() => parse(code)).toThrow(expect.objectContaining({ line, col }));
+	});
 });
 
 describe('Known limitations', () => {

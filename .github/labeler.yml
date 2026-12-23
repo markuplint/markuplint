@@ -61,6 +61,7 @@ Parser:
     - changed-files:
           - any-glob-to-any-file:
                 - packages/@markuplint/*-parser/src/**/*
+                - packages/@markuplint/textlint-plugin-markup/src/**/*
 
 'Plugin API: Extends Config':
     - changed-files:
