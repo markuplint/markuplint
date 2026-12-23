@@ -41,6 +41,6 @@
 		"type-fest": "^6.0.3"
 	},
 	"devDependencies": {
-		"@typescript-eslint/typescript-estree": "8.75.0"
+		"@typescript-eslint/typescript-estree": "8.76.0"
 	}
 }
