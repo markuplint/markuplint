@@ -58,6 +58,7 @@ allow-build-scripts = [
     "rustversion",
     "serde",
     "serde_core",
+    "serde_json",
     "zmij",
     "zmij_ecma",
 ]

@@ -4,7 +4,7 @@
 
 ## Verification gate
 
-Before committing a change under `crates/`, run from `crates/`:
+Before committing a change under `crates/`, or to the fixtures that `markuplint-jsx-parser/tests/records.rs` reads, run from `crates/`:
 
 ```bash
 cargo metadata --locked --format-version 1 > /dev/null

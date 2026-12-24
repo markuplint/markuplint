@@ -3,7 +3,7 @@
  * rotation of the lines (the `major-rotation` skill) cannot leave one behind. Each check holds on
  * every line's tree: a file that only one line has is not read here.
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, test } from 'vitest';
@@ -85,6 +85,19 @@ describe('the configurations follow RELEASE_LINES', () => {
 		expect(sorted(disabled)).toStrictEqual(
 			sorted([...linesWithRole('lts'), ...linesWithRole('experimental')].map(line => line.branch)),
 		);
+	});
+
+	test('Renovate leaves to the stable line each crate that it has', () => {
+		const config = JSON.parse(read('.github/renovate.json')) as {
+			packageRules: { matchFileNames?: string[] }[];
+		};
+		const left = config.packageRules
+			.flatMap(rule => rule.matchFileNames ?? [])
+			.flatMap(pattern => /^!crates\/([^/]+)\/\*\*$/.exec(pattern)?.[1] ?? []);
+		const crates = readdirSync(path.join(root, 'crates')).filter(name => name.startsWith('markuplint-'));
+		// The tree of the next major has crates of its own, which are not in the list
+		const isNextMajor = existsSync(path.join(root, 'packages/@markuplint/core/package.json'));
+		expect(sorted(left)).toStrictEqual(sorted(crates.filter(name => !isNextMajor || left.includes(name))));
 	});
 
 	test('the PR labeler gives each line its major as a label', () => {
