@@ -1,6 +1,8 @@
 import type { OptimizedConfig, Pretender, PretenderAutoOptions, PretenderFileData } from '@markuplint/ml-config';
 import type * as Pretenders from '@markuplint/pretenders';
+import type { GlobOptions } from 'glob';
 
+import fs from 'node:fs';
 import path from 'node:path';
 
 import { rebaseHandWrittenPretenderFilePath, rebasePretenderFilePath } from '@markuplint/ml-config';
@@ -130,6 +132,23 @@ export type PretenderResolver = {
 };
 
 /**
+ * What is used here of the `DiskRecord` of `@markuplint/pretenders`: what was read from the disk for the caches of that
+ * package, and whether they still hold. It has a type of its own because a declaration file that names the one of an
+ * optional peer does not type-check where the peer is not installed.
+ */
+export type PretenderDiskRecord = {
+	/** @returns Whether the caches hold, as far as it is known */
+	isCurrent(): boolean;
+	/** @param filePath - The absolute path of a file or a directory that is about to be read */
+	recordRead(filePath: string): void;
+	/**
+	 * @param filePath - The absolute path at which nothing was found
+	 * @param kind - What was looked for
+	 */
+	recordAbsence(filePath: string, kind: 'directory' | 'file'): void;
+};
+
+/**
  * What the target-independent sections yield, with the files they were read from.
  */
 type TargetIndependentResult = {
@@ -144,10 +163,13 @@ type TargetIndependentResult = {
  * kept as well — the host's next config resolution creates a new resolver).
  *
  * @param config - The pretenders configuration section from the optimized config
+ * @param record - The record of `@markuplint/pretenders` ({@link invalidatePretenderResolutionCaches}),
+ *   when the host asks it whether what the resolver has read still holds. Where `config.scan` looks for
+ *   files is added to it
  * @returns The resolver; its `resolve()` yields `[]` when `config` is absent, and rejects as
  *   {@link resolvePretenders} does when `@markuplint/pretenders` is needed and not installed
  */
-export function createPretenderResolver(config: PretendersConfig): PretenderResolver {
+export function createPretenderResolver(config: PretendersConfig, record?: PretenderDiskRecord): PretenderResolver {
 	// The promise is retained, not its result, so that overlapping first calls
 	// share one read, and the files it was read from ride along with the result.
 	let targetIndependent: Promise<TargetIndependentResult> | null = null;
@@ -158,7 +180,7 @@ export function createPretenderResolver(config: PretendersConfig): PretenderReso
 				return [];
 			}
 
-			targetIndependent ??= resolveTargetIndependentPretenders(config);
+			targetIndependent ??= resolveTargetIndependentPretenders(config, record);
 			const retained = await targetIndependent;
 			const data = [...retained.pretenders];
 			for (const dependency of retained.dependencies) {
@@ -218,6 +240,7 @@ export function resolvePretenders(
  */
 async function resolveTargetIndependentPretenders(
 	config: NonNullable<PretendersConfig>,
+	record: PretenderDiskRecord | undefined,
 ): Promise<TargetIndependentResult> {
 	const data: Pretender[] = [];
 	const dependencies = new Set<string>();
@@ -269,8 +292,9 @@ async function resolveTargetIndependentPretenders(
 			// The patterns are absolute paths of the platform (`#pathResolve`), which Windows writes
 			// with backslashes, and a glob reads one as an escape unless it is a slash. Only there:
 			// elsewhere a backslash is the escape a pattern may mean (`\[id\]`, a directory of brackets).
+			const options = record ? { fs: recordSearch(record) } : {};
 			const globResults = await Promise.all(
-				patterns.map(p => glob(process.platform === 'win32' ? normalizeForGlob(p) : p)),
+				patterns.map(p => glob(process.platform === 'win32' ? normalizeForGlob(p) : p, options)),
 			);
 			const resolved = globResults.flat().map(f => path.resolve(f));
 			if (resolved.length > 0) {
@@ -285,6 +309,34 @@ async function resolveTargetIndependentPretenders(
 	}
 
 	return { pretenders: data, dependencies };
+}
+
+/**
+ * The methods by which `glob` looks for files, all of them whichever it uses. A file that is made later in a
+ * directory that it has read may match the pattern, as may one at a path that a pattern names in full.
+ */
+function recordSearch(record: PretenderDiskRecord): NonNullable<GlobOptions['fs']> {
+	const recordMissing = (filePath: string) => (error: unknown) => {
+		record.recordAbsence(filePath, 'file');
+		throw error;
+	};
+	return {
+		readdir(directory, options, callback) {
+			record.recordRead(directory);
+			fs.readdir(directory, options, callback);
+		},
+		readdirSync(directory, options) {
+			record.recordRead(directory);
+			return fs.readdirSync(directory, options);
+		},
+		promises: {
+			readdir(directory, options) {
+				record.recordRead(directory);
+				return fs.promises.readdir(directory, options);
+			},
+			lstat: filePath => fs.promises.lstat(filePath).catch(recordMissing(filePath)),
+		},
+	};
 }
 
 /**
@@ -404,9 +456,11 @@ export function hasResolvableCollision(pretenders: readonly Pretender[]): boolea
  * caches in that case either, and when it is installed but fails to load, which
  * is logged under the `ml-fr` debug namespace: what needs it fails on its own, with the reason.
  *
- * @returns A promise that resolves once the caches have been cleared
+ * @returns Once the caches have been cleared, the record that tells whether those made from here on
+ *   hold. `undefined` when there is none: `@markuplint/pretenders` cannot be loaded, or is of a version
+ *   before the record, which the range of the peer dependency allows
  */
-export async function invalidatePretenderResolutionCaches(): Promise<void> {
+export async function invalidatePretenderResolutionCaches(): Promise<PretenderDiskRecord | undefined> {
 	let clearPretenderCaches: typeof Pretenders.clearPretenderCaches;
 	try {
 		({ clearPretenderCaches } = await import('@markuplint/pretenders'));
@@ -417,7 +471,7 @@ export async function invalidatePretenderResolutionCaches(): Promise<void> {
 		if (missingPackageOf(error) !== PRETENDERS_PACKAGE) {
 			log('Failed to load %s to clear its caches: %O', PRETENDERS_PACKAGE, error);
 		}
-		return;
+		return undefined;
 	}
-	clearPretenderCaches();
+	return clearPretenderCaches();
 }

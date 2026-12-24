@@ -497,19 +497,31 @@ describe('invalidatePretenderResolutionCaches (long-running processes)', () => {
 		await writeFile(importerFile, "import Item from './target';\nexport const E = () => <Item>x</Item>;");
 
 		const before = await resolvePretenders({ scan: [{ files: [targetFile, importerFile] }] });
-		expect(before.find(p => p.selector === 'E')?.as).toStrictEqual({ element: 'button', slots: null });
+		expect(before.find(p => p.selector === 'E')?.as).toStrictEqual({
+			element: 'button',
+			slots: null,
+			contents: [{ text: 'x' }],
+		});
 
 		// Rename the default-exported declaration without invalidating caches: the
 		// stale export table still says the default export's local name is "Item",
 		// which no longer exists after the rename, leaving `E` unresolved.
 		await writeFile(targetFile, 'export default function Widget() { return <span>x</span>; }');
 		const stale = await resolvePretenders({ scan: [{ files: [targetFile, importerFile] }] });
-		expect(stale.find(p => p.selector === 'E')?.as).toStrictEqual({ element: 'Item', slots: null });
+		expect(stale.find(p => p.selector === 'E')?.as).toStrictEqual({
+			element: 'Item',
+			slots: null,
+			contents: [{ text: 'x' }],
+		});
 
 		await invalidatePretenderResolutionCaches();
 
 		const fresh = await resolvePretenders({ scan: [{ files: [targetFile, importerFile] }] });
-		expect(fresh.find(p => p.selector === 'E')?.as).toStrictEqual({ element: 'span', slots: null });
+		expect(fresh.find(p => p.selector === 'E')?.as).toStrictEqual({
+			element: 'span',
+			slots: null,
+			contents: [{ text: 'x' }],
+		});
 	});
 });
 
