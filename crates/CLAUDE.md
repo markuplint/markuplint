@@ -17,6 +17,7 @@ cargo test --locked
 - **Keep the local toolchain current** (`rustup update stable`). Nothing in the repo pins a Rust version (`rust-version` in `vendor/Cargo.toml` is only the oldest one that the vendored crate builds with), and CI installs whatever stable is current, so clippy's lint set moves even when no code changes — a stale local toolchain reports clean on exactly the code CI rejects. When CI names a lint that does not reproduce locally, compare `rustc --version` before looking for anything subtler.
 - `cargo fmt` has no `--locked` flag, so the metadata call is what fails fast on a stale lock.
 - Dependency changes also pass `cargo-deny` in CI (`deny.toml`, `.github/workflows/cargo-deny.yml`) — licences, sources, build scripts and advisories. Adding a crate means satisfying `deny.toml`.
+- After a change to `markuplint-js-bindings` or `markuplint-jsx-parser`, build the addon in `crates/` (`cargo build --release --locked -p markuplint-js-bindings`) and run `yarn vitest run --config vitest.rust-jsx.config.ts` in the root, as `.github/workflows/rust-jsx.yml` does. It needs the packages built (`yarn build`).
 
 ## Supply chain
 
