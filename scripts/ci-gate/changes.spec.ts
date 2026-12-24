@@ -16,26 +16,34 @@ describe('splitPaths', () => {
 
 describe('touchedGates', () => {
 	test.each([
-		{ files: ['crates/markuplint-js-analysis/src/lib.rs'], rust: true, cargo_deny: true },
-		{ files: ['crates/Cargo.lock'], rust: true, cargo_deny: true },
+		{ files: ['crates/markuplint-js-analysis/src/lib.rs'], gates: ['rust', 'cargo_deny', 'rust_jsx'] },
+		{ files: ['crates/Cargo.lock'], gates: ['rust', 'cargo_deny', 'rust_jsx'] },
 		// The policy of the licence check, wherever the file lives (it is `crates/deny.toml` now).
-		{ files: ['deny.toml'], rust: false, cargo_deny: true },
-		{ files: ['.github/workflows/rust.yml'], rust: true, cargo_deny: false },
-		{ files: ['.github/workflows/cargo-deny.yml'], rust: false, cargo_deny: true },
+		{ files: ['deny.toml'], gates: ['cargo_deny'] },
+		{ files: ['.github/workflows/rust.yml'], gates: ['rust'] },
+		{ files: ['.github/workflows/cargo-deny.yml'], gates: ['cargo_deny'] },
+		{ files: ['.github/workflows/rust-jsx.yml'], gates: ['rust_jsx'] },
 		// The check of `crates/vendor` against upstream, which that workflow runs
-		{ files: ['scripts/vendored-crates/vendored.ts'], rust: false, cargo_deny: true },
-		{ files: ['packages/@markuplint/rules/src/a.ts', 'package.json'], rust: false, cargo_deny: false },
-		{ files: ['package.json', 'crates/a.rs'], rust: true, cargo_deny: true },
+		{ files: ['scripts/vendored-crates/vendored.ts'], gates: ['cargo_deny'] },
+		// The specs of the packages run with the Rust parser too
+		{ files: ['packages/@markuplint/rules/src/a.ts', 'website/a.ts'], gates: ['rust_jsx'] },
+		{ files: ['vitest.rust-jsx.config.ts'], gates: ['rust_jsx'] },
+		{ files: ['website/a.ts'], gates: [] },
+		{ files: ['website/a.ts', 'crates/a.rs'], gates: ['rust', 'cargo_deny', 'rust_jsx'] },
 		// The directory is `crates/`, not a prefix of the name.
-		{ files: ['crates-extra/a.rs', 'x/crates/a.rs'], rust: false, cargo_deny: false },
+		{ files: ['crates-extra/a.rs', 'x/crates/a.rs'], gates: [] },
 		// The files are the workflows themselves, not the others of the directory.
-		{ files: ['.github/workflows/rust.yml.bak', '.github/workflows/test.yml'], rust: false, cargo_deny: false },
+		{ files: ['.github/workflows/rust.yml.bak', '.github/workflows/test.yml'], gates: [] },
 		// What a test of a crate reads
-		{ files: ['scripts/jsx-baseline/fixtures/expected/jsx.parse.ndjson'], rust: true, cargo_deny: false },
-		{ files: ['scripts/jsx-baseline/record.ts'], rust: false, cargo_deny: false },
-		{ files: [], rust: false, cargo_deny: false },
-	])('$files gives rust=$rust cargo_deny=$cargo_deny', ({ files, rust, cargo_deny }) => {
-		expect(touchedGates(files)).toStrictEqual({ rust, cargo_deny });
+		{ files: ['scripts/jsx-baseline/fixtures/expected/jsx.parse.ndjson'], gates: ['rust', 'rust_jsx'] },
+		{ files: ['scripts/jsx-baseline/record.ts'], gates: ['rust_jsx'] },
+		{ files: [], gates: [] },
+	])('$files gives $gates', ({ files, gates }) => {
+		expect(touchedGates(files)).toStrictEqual({
+			rust: gates.includes('rust'),
+			cargo_deny: gates.includes('cargo_deny'),
+			rust_jsx: gates.includes('rust_jsx'),
+		});
 	});
 });
 
@@ -48,8 +56,8 @@ describe('index.ts', () => {
 		);
 
 	test('prints a line for each workflow, as `$GITHUB_OUTPUT` takes them', () => {
-		expect(run('package.json\0crates/\u00E9.rs\0')).toBe('rust=true\ncargo_deny=true\n');
-		expect(run('package.json\0deny.toml\0')).toBe('rust=false\ncargo_deny=true\n');
-		expect(run('')).toBe('rust=false\ncargo_deny=false\n');
+		expect(run('package.json\0crates/\u00E9.rs\0')).toBe('rust=true\ncargo_deny=true\nrust_jsx=true\n');
+		expect(run('website/a.ts\0deny.toml\0')).toBe('rust=false\ncargo_deny=true\nrust_jsx=false\n');
+		expect(run('')).toBe('rust=false\ncargo_deny=false\nrust_jsx=false\n');
 	});
 });
