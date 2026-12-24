@@ -10,6 +10,9 @@ import type { Token } from 'parse5';
 
 import { foreignContent, html } from 'parse5';
 
+/** What the scopes ask of an element: its name, in lower case but for an element of SVG, and its namespace */
+export type OpenElement = Pick<Element, 'tagName' | 'namespaceURI'>;
+
 /** The parts of a table, whose end tags are read through the boundaries of the others */
 const ELEMENTS_OF_TABLE: ReadonlySet<string> = new Set([
 	'table',
@@ -140,7 +143,7 @@ const ELEMENTS_WITH_IMPLIED_END_TAG: ReadonlySet<string> = new Set([
  * @param tagName - The name of an end tag
  * @returns The index of the element that the end tag closes, or -1
  */
-export function findOpenElement(openElements: readonly Element[], tagName: string): number {
+export function findOpenElement(openElements: readonly OpenElement[], tagName: string): number {
 	const name = tagName.toLowerCase();
 	const foreign = findLastBefore(openElements, [name], element => element.namespaceURI === html.NS.HTML);
 	if (foreign !== -1 && openElements[foreign]!.namespaceURI !== html.NS.HTML) {
@@ -269,10 +272,25 @@ export function closeByStartTag(
  * @returns The elements that are still open
  * @see https://html.spec.whatwg.org/multipage/parsing.html#adoption-agency-algorithm
  */
-export function closeFormattingElement(openElements: readonly Element[], index: number): readonly Element[] {
+export function closeFormattingElement<T extends OpenElement>(openElements: readonly T[], index: number): readonly T[] {
 	return openElements.filter(
 		(element, i) => i < index || (i > index && (isSpecialElement(element) || isFormattingElement(element))),
 	);
+}
+
+/**
+ * @param openElements - A stack of open elements, from the root
+ * @param tagName - The name of an end tag
+ * @returns The elements that are still open after the end tag, or `null` when the parser ignores it
+ */
+export function closeByEndTag<T extends OpenElement>(openElements: readonly T[], tagName: string): readonly T[] | null {
+	const index = findOpenElement(openElements, tagName);
+	if (index === -1) {
+		return null;
+	}
+	return isFormattingElement(openElements[index]!)
+		? closeFormattingElement(openElements, index)
+		: openElements.slice(0, index);
 }
 
 /** A part of a table closes what is open up to the part that holds it, and is ignored outside of a table */
@@ -296,20 +314,20 @@ function closeByPartOfTable(openElements: readonly Element[], name: string): rea
 }
 
 /** The index of the innermost element with one of the names, unless a boundary is in it; or -1 */
-function findLastBefore(
-	openElements: readonly Element[],
+function findLastBefore<T extends OpenElement>(
+	openElements: readonly T[],
 	names: readonly string[],
-	isBoundary: (element: Element) => boolean,
+	isBoundary: (element: T) => boolean,
 ): number {
 	const index = openElements.findLastIndex(element => names.includes(nameOf(element)) || isBoundary(element));
 	return names.includes(nameOf(openElements[index])) ? index : -1;
 }
 
-function nameOf(element: Element | undefined): string {
+function nameOf(element: OpenElement | undefined): string {
 	return element?.tagName.toLowerCase() ?? '';
 }
 
-function isFormattingElement(element: Element): boolean {
+function isFormattingElement(element: OpenElement): boolean {
 	return FORMATTING_ELEMENTS.has(nameOf(element));
 }
 
@@ -317,11 +335,11 @@ function isSpecialName(name: string): boolean {
 	return html.SPECIAL_ELEMENTS[html.NS.HTML].has(html.getTagID(name));
 }
 
-function isSpecialElement(element: Element): boolean {
+function isSpecialElement(element: OpenElement): boolean {
 	return html.SPECIAL_ELEMENTS[element.namespaceURI].has(html.getTagID(element.tagName));
 }
 
-function isScope(element: Element): boolean {
+function isScope(element: OpenElement): boolean {
 	return element.namespaceURI === html.NS.HTML ? SCOPES.has(nameOf(element)) : isSpecialElement(element);
 }
 

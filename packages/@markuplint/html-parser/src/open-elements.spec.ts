@@ -4,7 +4,7 @@ import type { Token } from 'parse5';
 import { defaultTreeAdapter, html, Token as Parse5Token } from 'parse5';
 import { describe, expect, test } from 'vitest';
 
-import { closeByStartTag, closeFormattingElement, findOpenElement } from './open-elements.js';
+import { closeByEndTag, closeByStartTag, closeFormattingElement, findOpenElement } from './open-elements.js';
 
 const NAMESPACES: Readonly<Record<string, html.NS>> = { svg: html.NS.SVG, math: html.NS.MATHML };
 
@@ -72,6 +72,22 @@ describe('findOpenElement', () => {
 	])('%s: </%s>', (names, tagName, expected) => {
 		expect(findOpenElement(stack(names), tagName)).toBe(expected);
 	});
+});
+
+test.each([
+	['html div section p', 'section', 'html div'],
+	// A formatting element leaves the blocks in it open
+	['html b div span', 'b', 'html div'],
+	['html table td b', 'td', 'html table'],
+])('`closeByEndTag`: %j without `</%s>` is %j', (openElements, tagName, expected) => {
+	expect(namesOf(closeByEndTag(stack(openElements), tagName)!)).toBe(expected);
+});
+
+test.each([
+	['html li ul', 'li'],
+	['html b table td', 'b'],
+])('`closeByEndTag`: the parser ignores the end tag in %j: `</%s>`', (openElements, tagName) => {
+	expect(closeByEndTag(stack(openElements), tagName)).toBeNull();
 });
 
 describe('closeByStartTag', () => {
