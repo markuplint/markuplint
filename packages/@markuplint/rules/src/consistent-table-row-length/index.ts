@@ -1,7 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { findChildren } from '../table-row-column-alignment/find-children.js';
-import { Grid, getIndexes } from '../table-row-column-alignment/grid.js';
+import { getReportScope, getReportScopeOfAttr, selectContentOwners } from '../rendered-children.js';
+import { getGrid, getIndexes } from '../table-row-column-alignment/grid.js';
 import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
 
 import meta from './meta.js';
@@ -21,40 +21,44 @@ import { parseNonNegativeInteger } from '@markuplint/ml-spec';
  *
  * Skips a table whose width the markup does not tell, too: a cell whose `colspan` or `rowspan` is known only
  * when it is rendered, is a prop that a component may take for itself, or may be set or overridden by a spread
- * (`hasUnknownSpan`) makes the width of every row it reaches unknown.
+ * (`hasUnknownSpan`) makes the width of every row it reaches unknown. A row with a cell that a component or an
+ * expression renders and the markup does not tell, or that a condition or a loop may leave out or repeat, may be wider than
+ * the cells that it has in any case, and so may the rows that such a cell may span: only an extra column of such a row is
+ * reported. A row is not compared with one of another branch of a condition.
  */
 export default createRule<boolean>({
 	meta,
 	defaultSeverity: 'warning',
 	verify({ document, report, t }) {
-		const tables = document.deepQuerySelectorAll('table');
-
-		for (const table of tables) {
-			const grid = new Grid(table);
+		for (const table of selectContentOwners(document, 'table')) {
+			const grid = getGrid(table);
 
 			if (grid.hasOverlapped()) {
 				continue;
 			}
 
-			if (grid.getAnchors().some(anchor => hasUnknownSpan(anchor.cell))) {
+			if (grid.getCells().some(cell => hasUnknownSpan(cell))) {
 				continue;
 			}
 
-			const baseColLength = grid.getBaseColLength();
-
 			for (const row of grid.getRows()) {
-				if (row.anchorCount === 0) {
+				const { cells } = row;
+				if (cells.length === 0) {
 					continue;
 				}
 
+				const baseColLength = grid.getExpectedColLength(row);
 				const colLength = row.slots.length;
 
-				if (colLength === baseColLength) {
+				if (
+					baseColLength === null ||
+					colLength === baseColLength ||
+					(row.knownColumns !== Number.POSITIVE_INFINITY && colLength < baseColLength)
+				) {
 					continue;
 				}
 
 				const indexes = getIndexes(row.slots);
-				const cells = findChildren(row.element, 'th, td');
 
 				if (colLength > baseColLength) {
 					const index = indexes.slice(baseColLength)[0];
@@ -70,7 +74,7 @@ export default createRule<boolean>({
 							continue;
 						}
 						report({
-							scope: colSpan,
+							scope: getReportScopeOfAttr(colSpan),
 							message: t('Exceeds the number of available {0}', 'columns'),
 						});
 
@@ -80,7 +84,7 @@ export default createRule<boolean>({
 					const diff = colLength - baseColLength;
 
 					report({
-						scope: unexpected,
+						scope: getReportScope(unexpected),
 						message: t(
 							'{0} extra {1} in {2}',
 							t(`${diff}`),
@@ -95,7 +99,7 @@ export default createRule<boolean>({
 				const diff = baseColLength - colLength;
 
 				report({
-					scope: row.element,
+					scope: getReportScope(row.element),
 					message: t(
 						'{0} missing {1} in {2}',
 						t(`${diff}`),

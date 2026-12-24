@@ -9,6 +9,8 @@ Warns when a `<table>` has a row or a column that no cell is anchored to — a t
 
 Split out of the former `table-row-column-alignment` rule, alongside [`no-table-cell-overlap`](/docs/rules/no-table-cell-overlap), [`no-table-span-overflow`](/docs/rules/no-table-span-overflow), and [`consistent-table-row-length`](/docs/rules/consistent-table-row-length). This rule reports nothing on a table `no-table-cell-overlap` already reports on, since the anchors an overlapping table derives are no longer reliable. When the markup does not tell the `colspan` or `rowspan` of a cell (a value known only when it is rendered, a prop that a framework component written with a bare `as` attribute may take for itself, or one that a spread attribute may set or override), or the `span` written on a `<col>` / `<colgroup>`, the columns of that table are not judged, as which column each cell starts in is not known; its rows are still judged.
 
+What an expression such as `{cells}` or a component that no [pretender](/docs/guides/beyond-html#pretenders) resolves renders may be a cell, so neither the row that has it nor the columns from its place on are reported. The same goes for the columns from a cell on that a condition or a loop may leave out or repeat. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
+
 ❌ Examples of **incorrect** code for this rule
 
 ```html

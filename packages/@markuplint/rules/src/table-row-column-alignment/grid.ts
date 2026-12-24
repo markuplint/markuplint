@@ -1,36 +1,33 @@
 import type { CellType } from './types.js';
+import type { Anchor, Row, RowGroup } from './row-group.js';
 import type { Element } from '@markuplint/ml-core';
 
-import { findChildren } from './find-children.js';
-import { parseNonNegativeInteger } from '@markuplint/ml-spec';
+import { areRenderedTogether } from '../helpers.js';
+
+import { findChildren, hasKnownChildren, mayHaveUnknownChildren } from './find-children.js';
+import { parseColspan } from './parse-span.js';
+import { processRowGroup, readRowGroups, ROW_GROUPS } from './row-group.js';
+
+/** Kept by the element, weakly, for the reason that `findChildren` tells. */
+const grids = new WeakMap<Element<boolean>, Grid>();
 
 /**
- * HTML LS [§4.9.12.1 *Forming a table*](https://html.spec.whatwg.org/multipage/tables.html#forming-a-table)
- * Step 8 clamps `colspan` to the range 1–1000.
+ * Models a table, once for all the rules that judge it.
+ *
+ * @param table - The table element to model.
+ * @returns The grid of the table.
  */
-const MAX_COLSPAN = 1000;
-
-/**
- * HTML LS [§4.9.12.1 *Forming a table*](https://html.spec.whatwg.org/multipage/tables.html#forming-a-table)
- * Step 9 clamps `rowspan` to the range 0–65534.
- */
-const MAX_ROWSPAN = 65_534;
-
-/** A `<th>` / `<td>` anchored to a slot, together with the slots it covers. */
-export type Anchor = {
-	/** The cell element. */
-	readonly cell: Element<boolean>;
-	/** The slot column the cell is anchored to (spec: xcurrent when the cell was placed). */
-	readonly x: number;
-	/** The slot row the cell is anchored to, counted within the owning row group (spec: ycurrent). */
-	readonly y: number;
-	/** The clamped `colspan`. */
-	readonly colspan: number;
-	/** The clamped `rowspan`, or the distance to the end of the row group for a downward-growing cell. */
-	readonly rowspan: number;
-	/** Whether `rowspan="0"` made the cell grow downward to the end of its row group (spec Step 10). */
-	readonly growsDownward: boolean;
-};
+export function getGrid(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	table: Element<boolean>,
+): Grid {
+	let grid = grids.get(table);
+	if (!grid) {
+		grid = new Grid(table);
+		grids.set(table, grid);
+	}
+	return grid;
+}
 
 /** A contiguous slot column range together with the element that established it. */
 export type ColumnRange = {
@@ -43,38 +40,6 @@ export type ColumnRange = {
 	readonly left: number;
 	/** The first column to the right that is not part of the range. */
 	readonly right: number;
-};
-
-/** One row of slots, paired with the `<tr>` that established it. */
-export type Row = {
-	/** The `<tr>` element. */
-	readonly element: Element<boolean>;
-	/**
-	 * The slots the row occupies. Its length is the row's width, which mirrors
-	 * nu-validator's insertion point at the end of the row: the cells anchored in
-	 * the row plus the run of slots that spans from earlier rows continue into.
-	 */
-	readonly slots: readonly CellType[];
-	/** How many cells are anchored in this row (spec Step 20 counts rows by this). */
-	readonly anchorCount: number;
-};
-
-/** One row group — `<thead>`, `<tbody>`, `<tfoot>`, or the implicit group parse5 inserts. */
-export type RowGroup = {
-	/** The tag name of the element that established the group, lowercased. */
-	readonly tagName: string;
-	/** The rows of the group, in document order. */
-	readonly rows: readonly Row[];
-	/** Every cell anchored within the group, in document order. */
-	readonly anchors: readonly Anchor[];
-	/**
-	 * Anchors whose `rowspan` reaches past the last row of the group. HTML LS
-	 * §4.9.12 forbids this ("A cell cannot cover slots that are from two or more
-	 * row groups."), and the *ending a row group* algorithm clips the cell instead.
-	 */
-	readonly overflows: readonly Anchor[];
-	/** Whether any slot of the group is covered twice (spec Step 14). */
-	readonly hasOverlap: boolean;
 };
 
 /**
@@ -100,8 +65,12 @@ export type RowGroup = {
  * - **Row group boundaries**. The spec's *ending a row group* algorithm clips a cell to its
  *   row group, so slots are covered per group; {@link RowGroup.overflows} keeps the cells that
  *   were clipped so `no-table-span-overflow` can report them.
+ *
+ * The rows and cells are those that the table is rendered with ({@link findChildren}), those of every branch of a
+ * condition included. The model tells what the markup does not decide, and which rows are in one render: a rule does not
+ * judge a row by another one that is never rendered with it.
  */
-export class Grid {
+class Grid {
 	/** Column ranges established by `<col>` / `<colgroup>`, in document order. */
 	readonly columnMarkup: readonly ColumnRange[];
 
@@ -110,6 +79,12 @@ export class Grid {
 
 	/** The number of slot columns in the table (spec: xwidth). */
 	readonly xwidth: number;
+
+	/** How many columns, from the left, the markup tells of whether a cell begins in them: `Infinity` for all. */
+	readonly knownColumns: number;
+
+	/** The number of columns that rows should have ({@link getExpectedColLength}), and the rows that decide it */
+	#base: { readonly colLength: number | null; readonly rows: readonly Row[] } | undefined;
 
 	/**
 	 * Constructs a grid model from a `<table>` element.
@@ -127,25 +102,46 @@ export class Grid {
 
 		const rowGroups: RowGroup[] = [];
 
-		for (const groupElement of findChildren(table, 'thead, tbody, tfoot')) {
-			const group = processRowGroup(groupElement, xwidth);
+		for (const source of readRowGroups(table)) {
+			const group = processRowGroup(source, xwidth);
 			xwidth = group.xwidth;
 			rowGroups.push(group.rowGroup);
 		}
 
 		this.rowGroups = rowGroups;
 		this.xwidth = xwidth;
+
+		const [firstColumn, ...columns] = findChildren(table, 'colgroup, col');
+		const hasKnownMarkup =
+			!mayHaveUnknownChildren(table) &&
+			columns.every(
+				column =>
+					column.isRenderedWith(firstColumn!) === 'always' &&
+					firstColumn!.isRenderedWith(column) === 'always',
+			) &&
+			findChildren(table, 'colgroup').every(group => hasKnownChildren(group, 'col')) &&
+			findChildren(table, ROW_GROUPS).every(group => !mayHaveUnknownChildren(group));
+		let knownColumns = hasKnownMarkup ? Number.POSITIVE_INFINITY : 0;
+		for (const row of this.getRows()) {
+			knownColumns = Math.min(knownColumns, row.knownColumns);
+		}
+		this.knownColumns = knownColumns;
 	}
 
-	/** @returns Every cell anchored in the table, in document order. */
+	/** @returns Every cell anchored in the table of which the markup tells the slot, in document order. */
 	getAnchors() {
 		return this.rowGroups.flatMap(group => group.anchors);
 	}
 
+	/** @returns Every cell written in the table, in document order. */
+	getCells() {
+		return this.rowGroups.flatMap(group => group.cells);
+	}
+
 	/**
-	 * Determines the expected (base) column count that rows are compared against.
+	 * Determines the expected (base) column count that a row is compared with.
 	 *
-	 * Rows decide it, preferring `<thead>` then `<tfoot>` since a heading or footing
+	 * Rows whose width is known decide it, preferring `<thead>` then `<tfoot>` since a heading or footing
 	 * row is the more deliberate declaration. Column markup is deliberately *not*
 	 * consulted: HTML LS §4.9.12.1 Step 7 grows xwidth to fit a row that is wider
 	 * than the `<col>` markup, so such a row is not an error (tracked as a
@@ -153,21 +149,28 @@ export class Grid {
 	 * A row narrower than the column markup is caught by the Step 20 column scan
 	 * instead, which reports the `<col>` that no cell ever starts in.
 	 *
-	 * @returns The base number of columns that rows should have.
+	 * When none of the rows that have the number of columns so decided is in one render with the given row (they are in
+	 * another branch of a condition), those that are decide it.
+	 *
+	 * @param row - A row.
+	 * @returns The base number of columns that the row should have, or `null` when no row decides it.
 	 */
-	getBaseColLength() {
-		const preferred =
-			this.rowGroups.find(group => group.tagName === 'thead' && group.rows.length > 0) ??
-			this.rowGroups.find(group => group.tagName === 'tfoot' && group.rows.length > 0) ??
-			this.rowGroups.find(group => group.rows.length > 0);
-
-		return preferred ? getBaseColLength(preferred.rows) : 0;
+	getExpectedColLength(row: Row) {
+		const isInOneRender = (other: Row) => areRenderedTogether(other.renderedWith, row.renderedWith);
+		this.#base ??= decideColLength(this.rowGroups, () => true);
+		const { colLength, rows } = this.#base;
+		return rows.some(other => other.slots.length === colLength && isInOneRender(other))
+			? colLength
+			: decideColLength(this.rowGroups, isInOneRender).colLength;
 	}
 
 	/**
-	 * Collects the columns that no cell is anchored to (spec Step 20), merging
+	 * Collects the columns that no cell is anchored to (spec Step 20), as far as the markup tells, merging
 	 * neighbouring columns that the same element established into one range so a
 	 * `colspan` overshooting by four columns is reported once, not four times.
+	 *
+	 * A cell adds no column to a render that does not have it, so the slots of every row have to be told in one that does
+	 * ({@link Row.renderedWith}).
 	 *
 	 * @returns The offending ranges, in column order.
 	 */
@@ -176,13 +179,13 @@ export class Grid {
 		const anchored = new Set(anchors.map(anchor => anchor.x));
 		const ranges: ColumnRange[] = [];
 
-		for (let x = 0; x < this.xwidth; x++) {
+		for (let x = 0; x < Math.min(this.xwidth, this.knownColumns); x++) {
 			if (anchored.has(x)) {
 				continue;
 			}
 
 			const source = this.#findColumnSource(x, anchors);
-			if (!source) {
+			if (!source || this.#hasRowOfOtherRender(source)) {
 				continue;
 			}
 
@@ -210,6 +213,16 @@ export class Grid {
 	 */
 	hasOverlapped() {
 		return this.rowGroups.some(group => group.hasOverlap);
+	}
+
+	/** Whether the slots of a row are told in a render that does not have an element, while another one may have both. */
+	#hasRowOfOtherRender(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		el: Element<boolean>,
+	) {
+		return this.getRows().some(
+			({ element, renderedWith }) => renderedWith !== element && renderedWith.isRenderedWith(el) === 'never',
+		);
 	}
 
 	/**
@@ -265,7 +278,7 @@ function collectColumnMarkup(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		source: Element<boolean>,
 	) => {
-		const span = parseSpan(source.getAttribute('span'), 1, 1, MAX_COLSPAN);
+		const span = parseColspan(source.getAttribute('span'));
 		ranges.push({ source, left, right: left + span });
 		left += span;
 	};
@@ -288,6 +301,26 @@ function collectColumnMarkup(
 	}
 
 	return ranges;
+}
+
+/**
+ * Finds the rows of the row group that decides how many columns a row should have, and that number.
+ *
+ * @param rowGroups - The row groups of the table.
+ * @param isAsked - Which of their rows are asked.
+ * @returns The base number of columns, `null` when there is no such row, and the rows.
+ */
+function decideColLength(rowGroups: readonly RowGroup[], isAsked: (row: Row) => boolean) {
+	const groups = rowGroups
+		.map(({ tagName, rows }) => ({
+			tagName,
+			rows: rows.filter(row => row.knownColumns === Number.POSITIVE_INFINITY && isAsked(row)),
+		}))
+		.filter(group => group.rows.length > 0);
+	const preferred =
+		groups.find(group => group.tagName === 'thead') ?? groups.find(group => group.tagName === 'tfoot') ?? groups[0];
+	const rows = preferred?.rows ?? [];
+	return { colLength: rows.length > 0 ? getBaseColLength(rows) : null, rows };
 }
 
 /**
@@ -319,152 +352,4 @@ function getBaseColLength(rows: readonly Row[]) {
 	}
 
 	return closest;
-}
-
-/**
- * Parses a `colspan` / `rowspan` / `span` attribute value the way HTML LS does:
- * a value that is missing or fails to parse falls back to the default, and a parsed
- * value is clamped to the range the spec allows.
- *
- * @param value - The raw attribute value.
- * @param fallback - The value to use when the attribute is absent or fails to parse.
- * @param min - The lower bound of the clamp range.
- * @param max - The upper bound of the clamp range.
- * @returns The effective span.
- */
-function parseSpan(value: string | null | undefined, fallback: number, min: number, max: number) {
-	if (value == null) {
-		return fallback;
-	}
-
-	const parsed = parseNonNegativeInteger(value);
-	if (parsed === null) {
-		return fallback;
-	}
-
-	return Math.min(Math.max(parsed, min), max);
-}
-
-/**
- * Runs the spec's *algorithm for processing rows* over one row group.
- *
- * @param groupElement - The `<thead>` / `<tbody>` / `<tfoot>` element.
- * @param initialXwidth - The table's xwidth before this group is processed.
- * @returns The modelled row group and the xwidth the group grew the table to.
- */
-function processRowGroup(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	groupElement: Element<boolean>,
-	initialXwidth: number,
-) {
-	const rowElements = findChildren(groupElement, 'tr');
-	const rowCount = rowElements.length;
-
-	/** The anchor covering each slot, keyed by `"row:column"`. */
-	const covered = new Map<string, Anchor>();
-	/** Slots a second cell tried to cover (spec Step 14). */
-	const overlapped = new Set<string>();
-	const anchors: Anchor[] = [];
-	const overflows: Anchor[] = [];
-	const widths: number[] = [];
-	const anchorCounts: number[] = [];
-
-	let xwidth = initialXwidth;
-
-	for (const [y, rowElement] of rowElements.entries()) {
-		let xcurrent = 0;
-		let anchorCount = 0;
-
-		for (const cell of findChildren(rowElement, 'th, td')) {
-			const colspan = parseSpan(cell.getAttribute('colspan'), 1, 1, MAX_COLSPAN);
-			const declaredRowspan = parseSpan(cell.getAttribute('rowspan'), 1, 0, MAX_ROWSPAN);
-			const growsDownward = declaredRowspan === 0;
-			const rowspan = growsDownward ? Math.max(rowCount - y, 1) : declaredRowspan;
-
-			// Step 6
-			while (xcurrent < xwidth && covered.has(`${y}:${xcurrent}`)) {
-				xcurrent += 1;
-			}
-
-			// Step 7
-			if (xcurrent === xwidth) {
-				xwidth += 1;
-			}
-
-			// Step 11
-			xwidth = Math.max(xwidth, xcurrent + colspan);
-
-			const anchor: Anchor = { cell, x: xcurrent, y, colspan, rowspan, growsDownward };
-			anchors.push(anchor);
-			anchorCount += 1;
-
-			// Steps 13 and 14. The bottom is clipped to the row group per *ending a row group*.
-			const bottom = Math.min(y + rowspan, rowCount);
-			for (let cy = y; cy < bottom; cy++) {
-				for (let cx = xcurrent; cx < xcurrent + colspan; cx++) {
-					const key = `${cy}:${cx}`;
-					if (covered.has(key)) {
-						overlapped.add(key);
-						continue;
-					}
-					covered.set(key, anchor);
-				}
-			}
-
-			if (!growsDownward && y + rowspan > rowCount) {
-				overflows.push(anchor);
-			}
-
-			xcurrent += colspan;
-		}
-
-		// The row is as wide as its own cells plus the run of continuing spans that follows them.
-		while (covered.has(`${y}:${xcurrent}`)) {
-			xcurrent += 1;
-		}
-
-		widths[y] = xcurrent;
-		anchorCounts[y] = anchorCount;
-	}
-
-	const rows: Row[] = rowElements.map((element, y) => {
-		const slots: CellType[] = [];
-
-		for (let x = 0; x < (widths[y] ?? 0); x++) {
-			const key = `${y}:${x}`;
-
-			if (overlapped.has(key)) {
-				slots.push('x');
-				continue;
-			}
-
-			const anchor = covered.get(key);
-			if (!anchor) {
-				continue;
-			}
-
-			slots.push(
-				anchor.x === x && anchor.y === y
-					? anchor.colspan > 1 || anchor.rowspan > 1
-						? '◎'
-						: '●'
-					: anchor.y === y
-						? '→'
-						: '↓',
-			);
-		}
-
-		return { element, slots, anchorCount: anchorCounts[y] ?? 0 };
-	});
-
-	return {
-		rowGroup: {
-			tagName: groupElement.localName,
-			rows,
-			anchors,
-			overflows,
-			hasOverlap: overlapped.size > 0,
-		} satisfies RowGroup,
-		xwidth,
-	};
 }

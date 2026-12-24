@@ -226,3 +226,112 @@ test('[no-table-span-overflow-010] a rowspan that a spread after it may override
 	);
 	expect(violations).toStrictEqual([]);
 });
+
+describe('Rows of a template', () => {
+	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+
+	test.each([
+		['<table><tbody><tr><td rowSpan="2" /></tr>{rows}</tbody></table>', jsx],
+		['<table><tbody><tr><td rowSpan="2" /></tr><Rows /></tbody></table>', jsx],
+		['<table><tbody><tr><td rowSpan="3" /></tr>{rows.map(row => <tr><td /></tr>)}</tbody></table>', jsx],
+		['<table><tbody><tr><td rowspan="2"></td></tr>{#if a}<tr><td></td></tr>{/if}</tbody></table>', svelte],
+		['<table><tbody><tr><td rowspan="3"></td></tr>{#each a as b}<tr><td></td></tr>{/each}</tbody></table>', svelte],
+		['<table><tbody>{#each a as b}<tr><td rowspan="2"></td></tr><tr><td></td></tr>{/each}</tbody></table>', svelte],
+	])('[no-table-span-overflow-011] there may be a row for the cell to span: %s', async (source, options) => {
+		const { violations } = await mlRuleTest(rule, source, options);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		['<table><tbody>{#each a as b}<tr><td rowspan="2"></td></tr>{/each}</tbody></table>', 37, 'rowspan="2"'],
+		[
+			'<table><tbody>{#each a as b}<tr><td rowspan="2"></td></tr>{/each}</tbody><tbody><tr><td></td></tr></tbody></table>',
+			37,
+			'rowspan="2"',
+		],
+		[
+			'<table><tbody>{#if a}<tr><td rowspan="2"></td></tr>{:else}<tr><td></td></tr>{/if}</tbody></table>',
+			30,
+			'rowspan="2"',
+		],
+		[
+			'<table><tbody><tr><td rowspan="3"></td></tr>{#if a}<tr><td></td></tr>{/if}</tbody></table>',
+			23,
+			'rowspan="3"',
+		],
+	])('[no-table-span-overflow-012] there are too few rows for the cell in any case: %s', async (source, col, raw) => {
+		const { violations } = await mlRuleTest(rule, source, svelte);
+		expect(violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message: 'Exceeds the number of available rows', raw },
+		]);
+	});
+
+	test.each([
+		[
+			'<table><tbody><tr>{#each a as b}<td rowspan="3"></td>{/each}</tr></tbody></table>',
+			svelte,
+			37,
+			'rowspan="3"',
+		],
+		[
+			'<table><tbody><tr><td></td>{#if a}<td rowspan="2"></td>{/if}</tr></tbody></table>',
+			svelte,
+			39,
+			'rowspan="2"',
+		],
+		['<table><tbody><tr>{cells}<td rowSpan="2" /></tr></tbody></table>', jsx, 30, 'rowSpan="2"'],
+	])(
+		'[no-table-span-overflow-013] a cell that may be left out or repeated, or whose column is not told, has too few rows: %s',
+		async (source, options, col, raw) => {
+			const { violations } = await mlRuleTest(rule, source, options);
+			expect(violations).toStrictEqual([
+				{ severity: 'error', line: 1, col, message: 'Exceeds the number of available rows', raw },
+			]);
+		},
+	);
+
+	test.each([
+		['<table><tr><td rowSpan="3" /></tr><tr><td /></tr></table>', jsx, 16, 'rowSpan="3"'],
+		['<table><tr><td rowSpan="2" /></tr><tbody><tr><td /></tr></tbody></table>', jsx, 16, 'rowSpan="2"'],
+		[
+			'<table><tr><td rowSpan="2" /></tr><tbody><tr><td /></tr></tbody><tr><td /></tr></table>',
+			jsx,
+			16,
+			'rowSpan="2"',
+		],
+		[
+			'<table>{#if a}<tr><td rowspan="2"></td></tr><tbody><tr><td></td></tr></tbody><tr><td></td></tr>{/if}</table>',
+			svelte,
+			23,
+			'rowspan="2"',
+		],
+	])(
+		'[no-table-span-overflow-014] a cell of a row that is written in the table itself reaches past the rows before the next row group: %s',
+		async (source, options, col, raw) => {
+			const { violations } = await mlRuleTest(rule, source, options);
+			expect(violations).toStrictEqual([
+				{ severity: 'error', line: 1, col, message: 'Exceeds the number of available rows', raw },
+			]);
+		},
+	);
+
+	test.each([
+		['<table><tr><td rowSpan="2" /></tr><tr><td /></tr></table>', jsx],
+		['<table><tr><td rowSpan="3" /></tr>{rows}</table>', jsx],
+		[
+			'<table><tr><td rowspan="2"></td></tr>{#if a}<tbody><tr><td></td></tr></tbody>{/if}<tr><td></td></tr></table>',
+			svelte,
+		],
+		[
+			'<table>{#if a}<tr><td rowspan="2"></td></tr>{:else}<tbody><tr><td></td></tr></tbody>{/if}<tr><td></td></tr></table>',
+			svelte,
+		],
+	])(
+		'[no-table-span-overflow-015] a cell of a row that is written in the table itself has enough rows, or may have: %s',
+		async (source, options) => {
+			const { violations } = await mlRuleTest(rule, source, options);
+			expect(violations).toStrictEqual([]);
+		},
+	);
+});

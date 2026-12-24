@@ -1,6 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { Grid } from '../table-row-column-alignment/grid.js';
+import { getReportScope, selectContentOwners } from '../rendered-children.js';
+import { getGrid } from '../table-row-column-alignment/grid.js';
 import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
 import { noTranslate } from '../no-translate.js';
 
@@ -19,19 +20,17 @@ import meta from './meta.js';
 export default createRule<boolean>({
 	meta,
 	verify({ document, report, t }) {
-		const tables = document.deepQuerySelectorAll('table');
-
-		for (const table of tables) {
-			const grid = new Grid(table);
+		for (const table of selectContentOwners(document, 'table')) {
+			const grid = getGrid(table);
 
 			// The grid reads every span as it is written
-			if (grid.getAnchors().some(anchor => hasUnknownSpan(anchor.cell))) {
+			if (grid.getCells().some(cell => hasUnknownSpan(cell))) {
 				continue;
 			}
 
 			if (grid.hasOverlapped()) {
 				report({
-					scope: table,
+					scope: getReportScope(table),
 					message: t(
 						//
 						'{0} are causing {1}',

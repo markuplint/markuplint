@@ -1,7 +1,8 @@
 import { createRule } from '@markuplint/ml-core';
 
 import { isAttrUnknown } from '../helpers.js';
-import { Grid } from '../table-row-column-alignment/grid.js';
+import { getReportScope, getReportScopeOfAttr, selectContentOwners } from '../rendered-children.js';
+import { getGrid } from '../table-row-column-alignment/grid.js';
 import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
 
 import meta from './meta.js';
@@ -24,21 +25,23 @@ import meta from './meta.js';
  * (`hasUnknownSpan`), or a `span` of the column markup that is written: the columns of such a table are not judged.
  * A `span` that is not written is not asked, as a wider column group adds columns that no cell begins in and takes
  * none away. A row with no cell anchored in it stays one whatever the spans are, so the rows are judged.
+ *
+ * What a component or an expression renders and the markup does not tell may be a cell: neither the row that has it nor
+ * the columns from its place on are judged. Nor are the columns from a cell on that a render may leave out or repeat, or
+ * that has other spans in another branch of a condition.
  */
 export default createRule<boolean>({
 	meta,
 	verify({ document, report, t }) {
-		const tables = document.deepQuerySelectorAll('table');
-
-		for (const table of tables) {
-			const grid = new Grid(table);
+		for (const table of selectContentOwners(document, 'table')) {
+			const grid = getGrid(table);
 
 			if (grid.hasOverlapped()) {
 				continue;
 			}
 
 			const columnsAreKnown =
-				!grid.getAnchors().some(anchor => hasUnknownSpan(anchor.cell)) &&
+				!grid.getCells().some(cell => hasUnknownSpan(cell)) &&
 				!grid.columnMarkup.some(range => {
 					const span = range.source.getAttributeNode('span');
 					return !!span && isAttrUnknown(span);
@@ -46,8 +49,9 @@ export default createRule<boolean>({
 
 			for (const range of columnsAreKnown ? grid.getColumnsWithoutAnchor() : []) {
 				const count = range.right - range.left;
+				const colspan = range.source.getAttributeNode('colspan');
 				report({
-					scope: range.source.getAttributeNode('colspan') ?? range.source,
+					scope: colspan ? getReportScopeOfAttr(colspan) : getReportScope(range.source),
 					message:
 						count === 1
 							? t('{0} {1} has no cells beginning in it', t('1'), t('column'))
@@ -56,9 +60,9 @@ export default createRule<boolean>({
 			}
 
 			for (const row of grid.getRows()) {
-				if (row.anchorCount === 0) {
+				if (row.isEmpty) {
 					report({
-						scope: row.element,
+						scope: getReportScope(row.element),
 						message: t('{0} {1} has no cells beginning in it', t('1'), t('row')),
 					});
 				}

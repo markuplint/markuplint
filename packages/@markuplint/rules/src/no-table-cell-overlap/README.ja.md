@@ -9,6 +9,8 @@ description: テーブル内で2つのセルが同じスロットを覆うよう
 
 旧`table-row-column-alignment`ルールから、[`no-table-span-overflow`](/docs/rules/no-table-span-overflow)、[`no-empty-table-track`](/docs/rules/no-empty-table-track)、[`consistent-table-row-length`](/docs/rules/consistent-table-row-length)とともに分割されました。テーブルにセルの重複があると、この3つの姉妹ルールが導出するグリッドは信頼できなくなるため、このルールが報告するテーブルに対してはこの3つは何も報告しません。
 
+条件の別々の分岐にある行は、同じ表に同時に現れないため、そのセルは重複しません。マークアップから分からないもの(`{rows}`の行や、もう一方のセルより前にある条件の中のセル)によって決まる重複は、報告しません。[ルールが読むもの](/docs/guides/beyond-html#what-the-rules-read)も参照してください。
+
 ❌ 間違ったコード例
 
 ```html
