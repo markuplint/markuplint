@@ -1356,7 +1356,6 @@ describe('Issues', () => {
 	});
 });
 
-// The top-level `<style>` is the CSS of the component: Svelte compiles it, so it is not markup.
 describe('<svelte:options>', () => {
 	test.each([
 		['before a script', '<svelte:options runes />\n<script>let a;</script>\n<p></p>', '<svelte:options runes />'],
@@ -1375,6 +1374,7 @@ describe('<svelte:options>', () => {
 	});
 });
 
+// The top-level `<style>` is the CSS of the component: Svelte compiles it, so it is not markup.
 // "There can only be one top-level <style> tag per component. However, it is possible to have a <style> tag
 // nested inside other elements or logic blocks. In that case, the <style> tag will be inserted as-is into the
 // DOM; no scoping or processing will be done on the <style> tag."

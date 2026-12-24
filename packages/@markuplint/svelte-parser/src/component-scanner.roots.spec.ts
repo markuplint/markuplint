@@ -131,6 +131,23 @@ describe('slots and snippets', () => {
 		).toStrictEqual([{ scope: 'a', contents: [{ dynamic: true }] }]);
 	});
 
+	test('the name of a snippet, and of a parameter, may have other letters than those of ASCII', () => {
+		expect(contents('{#snippet 行()}<b />{/snippet}{@render 行()}')).toStrictEqual([{ element: 'b' }]);
+		expect(
+			contents('{#snippet é()}<b />{/snippet}{#snippet c(é)}{@render é()}{/snippet}{@render c(x)}'),
+		).toStrictEqual([{ scope: 'é', contents: [{ dynamic: true }] }]);
+	});
+
+	test('snippets that render another one twice are read up to a number of them', () => {
+		const chain = Array.from(
+			{ length: 30 },
+			(_, i) => `{#snippet a${i + 1}()}{@render a${i}()}{@render a${i}()}{/snippet}`,
+		).join('');
+		expect(JSON.stringify(contents(`{#snippet a0()}<b />{/snippet}${chain}{@render a30()}`)).length).toBeLessThan(
+			100_000,
+		);
+	});
+
 	test('two snippets of one name are not told apart', () => {
 		expect(
 			contents('{#if x}{#snippet a()}<b />{/snippet}{@render a()}{:else}{#snippet a()}<i />{/snippet}{/if}'),
@@ -145,6 +162,15 @@ describe('texts', () => {
 			{ branches: [[{ text: 'c' }], []] },
 			{ text: ' ' },
 			{ element: 'b' },
+		]);
+	});
+
+	test('the white space in an element that keeps it is as it is written', () => {
+		expect(roots('<pre>\n a\n  &lt;b {#if x} c {/if}\n</pre> ')).toStrictEqual([
+			{
+				element: 'pre',
+				contents: [{ text: ' a\n  <b ' }, { branches: [[{ text: ' c ' }], []] }, { text: '\n' }],
+			},
 		]);
 	});
 

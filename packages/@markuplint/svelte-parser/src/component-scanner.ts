@@ -398,6 +398,7 @@ function createLanguage(doc: MLASTDocument): TemplateLanguage {
 	const snippets = getSnippets(doc);
 	/** The names that a render tag does not find a snippet of the file by: those of the parameters, and of what is read */
 	const hidden: ReadonlySet<string>[] = [];
+	let expansions = 0;
 
 	return {
 		getAttrs: extractAttrs,
@@ -445,7 +446,10 @@ function createLanguage(doc: MLASTDocument): TemplateLanguage {
 					if (!snippet) {
 						return [{ render: code }];
 					}
-					hidden.push(new Set([name, ...snippet.parameters.split(/[^\w$]+/)]));
+					if (++expansions > MAX_EXPANSIONS) {
+						return [{ dynamic: true }];
+					}
+					hidden.push(new Set([name, ...snippet.parameters.split(NO_IDENTIFIER)]));
 					const contents = read(snippet.node.childNodes);
 					hidden.pop();
 					return withParameters(snippet.parameters, contents);
@@ -464,10 +468,17 @@ function createLanguage(doc: MLASTDocument): TemplateLanguage {
 	};
 }
 
+/**
+ * How many render tags are read as the snippet that they call. A snippet that calls another one twice renders twice as
+ * much, and so on for each snippet that calls the one before.
+ */
+const MAX_EXPANSIONS = 1000;
+
 const SLOT_NAME = /^<slot\b[^>]*?\sname\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>/]+))/;
 const RENDER = /^\{\s*@render\b([\s\S]*)\}$/;
-const CALLED_NAME = /^([\w$]+)\s*(?:\?\.\s*)?\(/;
-const SNIPPET = /^\{\s*#snippet\s+([\w$]+)\s*(?:<[^(]*>\s*)?\(([\s\S]*)\)\s*\}/;
+const NO_IDENTIFIER = /[^$\p{ID_Continue}\u200C\u200D]+/u;
+const CALLED_NAME = /^([$\p{ID_Continue}\u200C\u200D]+)\s*(?:\?\.\s*)?\(/u;
+const SNIPPET = /^\{\s*#snippet\s+([$\p{ID_Continue}\u200C\u200D]+)\s*(?:<[^(]*>\s*)?\(([\s\S]*)\)\s*\}/u;
 /** What a block names: each item (`{#each items as item, i}`), or what a promise gives (`{#await p then v}`, `{:catch e}`) */
 const BLOCK_NAMES = /^\{\s*(?:#each\b[\s\S]*\sas|(?:#await\b[\s\S]*\s|:)(?:then|catch))\s([\s\S]*)\}$/;
 const CONSTANT_NAMES = /^\{\s*@const\s([^=]*)=/;
