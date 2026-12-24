@@ -7,7 +7,7 @@ title: 'Renames and Splits'
 
 Master reference for rule-name changes with a **stable v4** lineage (`v4.18.3`). Option-format changes beyond a rename or split are on the per-rule pages under `rules/`. ARIA version and `wai-aria` option mapping: [ARIA](/docs/migration/v4-to-v5/aria).
 
-v5 redoes the catalog: verb-prefix names, one rule per independent check, and spec-conformance metadata. **v4's 38 built-in rules become 106 in v5.** Of that: 12 were renamed, 10 were split, `wai-aria` became 21 independent rules, and the rest are new checks with no v4 predecessor.
+v5 redoes the catalog: verb-prefix names, one rule per independent check, and spec-conformance metadata. **v4's 38 built-in rules become 112 in v5.** Of that: 12 were renamed, 10 were split, `wai-aria` became 21 independent rules, and the rest are new checks with no v4 predecessor.
 
 Old names that **were renamed or split** keep working: Markuplint reports a deprecation warning and expands the config. Those aliases are removed in v6. Names that **did not change** have no alias — see [Known migration gap](#known-migration-gap).
 
@@ -100,7 +100,7 @@ The alias does this automatically. Hand-written configs should match that routin
 
 These checks have no v4 rule to migrate from. Presets may enable some of them (see [Preset changes](#preset-changes)).
 
-`attr-order`, `form-attr-references-form`, `head-element-order`, `input-list-references-datalist`, `itemprop-requires-itemscope`, `label-for-references-labelable`, `label-no-multiple-controls`, `link-types`, `map-id-name-match`, `meta-charset-position`, `meter-value-bounds`, `no-always-matching-source`, `no-aria-hidden-on-hidden-until-found`, `no-content-after-body`, `no-duplicate-autofocus`, `no-duplicate-visible-main`, `no-experimental-features`, `no-extra-selected-options`, `no-input-file-value`, `no-mismatched-aspect-ratio`, `no-mixed-srcset-descriptors`, `no-nonstandard-features`, `no-redundant-accessible-name`, `no-stray-head-or-body-tag`, `no-unclosed-element-at-eof`, `no-unpaired-srcset-sizes`, `no-unsupported-browser-features`, `progress-value-bounds`, `require-dialog-autofocus`, `sizes-auto-requires-lazy-loading`, `usemap-references-map`, `valid-importmap`, `valid-speculation-rules`.
+`attr-order`, `form-attr-references-form`, `head-element-order`, `input-list-references-datalist`, `itemprop-requires-itemscope`, `label-for-references-labelable`, `label-no-multiple-controls`, `link-types`, `map-id-name-match`, `meta-charset-position`, `meter-value-bounds`, `no-always-matching-source`, `no-aria-hidden-on-hidden-until-found`, `no-content-after-body`, `no-duplicate-autofocus`, `no-duplicate-visible-main`, `no-experimental-features`, `no-extra-selected-options`, `no-input-file-value`, `no-mismatched-aspect-ratio`, `no-mixed-srcset-descriptors`, `no-nonstandard-features`, `no-redundant-accessible-name`, `no-stray-head-or-body-tag`, `no-stray-start-tag-or-doctype`, `no-unclosed-element-at-eof`, `no-unpaired-srcset-sizes`, `no-unsupported-browser-features`, `progress-value-bounds`, `require-dialog-autofocus`, `sizes-auto-requires-lazy-loading`, `usemap-references-map`, `valid-importmap`, `valid-speculation-rules`.
 
 `label-no-multiple-controls` is new as a **rule name**, but the check lived inside v4 `label-has-control` — [Known migration gap](#known-migration-gap).
 

@@ -7,7 +7,7 @@ title: '改名と分割'
 
 **安定版 v4**（`v4.18.3`）由来のルール名変更のマスターです。改名・分割を超えるオプション形式は `rules/` 配下。[ARIA バージョンと `wai-aria` の対応](/docs/migration/v4-to-v5/aria) も参照してください。
 
-v5 は動詞 prefix、独立した検査ごとに 1 ルール、仕様準拠メタデータです。**v4 の組み込み 38 ルールは v5 で 106 になります。** うち 12 がリネーム、10 が分割、`wai-aria` が 21 ルール、残りは v4 に前身のない新検査です。
+v5 は動詞 prefix、独立した検査ごとに 1 ルール、仕様準拠メタデータです。**v4 の組み込み 38 ルールは v5 で 112 になります。** うち 12 がリネーム、10 が分割、`wai-aria` が 21 ルール、残りは v4 に前身のない新検査です。
 
 **改名・分割された**旧名は非推奨警告付きで展開されます（v6 で削除）。**名前が変わっていない**ルールにはエイリアスがありません。[既知の移行ギャップ](#既知の移行ギャップ) を参照してください。
 
@@ -98,7 +98,7 @@ v4 は 5 分類（`validation`、`a11y`、`naming-convention`、`maintainability
 
 移行元のない検査です。プリセットが有効化するものは [プリセット](#プリセットの変更) を参照。
 
-`attr-order`、`form-attr-references-form`、`head-element-order`、`input-list-references-datalist`、`itemprop-requires-itemscope`、`label-for-references-labelable`、`label-no-multiple-controls`、`link-types`、`map-id-name-match`、`meta-charset-position`、`meter-value-bounds`、`no-always-matching-source`、`no-aria-hidden-on-hidden-until-found`、`no-content-after-body`、`no-duplicate-autofocus`、`no-duplicate-visible-main`、`no-experimental-features`、`no-extra-selected-options`、`no-input-file-value`、`no-mismatched-aspect-ratio`、`no-mixed-srcset-descriptors`、`no-nonstandard-features`、`no-redundant-accessible-name`、`no-stray-head-or-body-tag`、`no-unclosed-element-at-eof`、`no-unpaired-srcset-sizes`、`no-unsupported-browser-features`、`progress-value-bounds`、`require-dialog-autofocus`、`sizes-auto-requires-lazy-loading`、`usemap-references-map`、`valid-importmap`、`valid-speculation-rules`。
+`attr-order`、`form-attr-references-form`、`head-element-order`、`input-list-references-datalist`、`itemprop-requires-itemscope`、`label-for-references-labelable`、`label-no-multiple-controls`、`link-types`、`map-id-name-match`、`meta-charset-position`、`meter-value-bounds`、`no-always-matching-source`、`no-aria-hidden-on-hidden-until-found`、`no-content-after-body`、`no-duplicate-autofocus`、`no-duplicate-visible-main`、`no-experimental-features`、`no-extra-selected-options`、`no-input-file-value`、`no-mismatched-aspect-ratio`、`no-mixed-srcset-descriptors`、`no-nonstandard-features`、`no-redundant-accessible-name`、`no-stray-head-or-body-tag`、`no-stray-start-tag-or-doctype`、`no-unclosed-element-at-eof`、`no-unpaired-srcset-sizes`、`no-unsupported-browser-features`、`progress-value-bounds`、`require-dialog-autofocus`、`sizes-auto-requires-lazy-loading`、`usemap-references-map`、`valid-importmap`、`valid-speculation-rules`。
 
 `label-no-multiple-controls` はルール名としては新規ですが、検査自体は v4 の `label-has-control` 内にありました。[既知の移行ギャップ](#既知の移行ギャップ)。
 
