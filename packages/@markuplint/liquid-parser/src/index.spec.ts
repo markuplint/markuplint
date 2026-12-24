@@ -13,3 +13,11 @@ describe('Tags', () => {
 		expect(parse('{{ any }}').nodeList[0]?.nodeName).toBe('#ps:liquid-output');
 	});
 });
+
+test.each([
+	['{{ a }}', [null]],
+	['{% if a %}', undefined],
+])('what a block renders, as far as its tag tells: %s', (code, renderedText) => {
+	const blocks = parse(code).nodeList.map(node => (node.type === 'psblock' ? node.renderedText : node.raw));
+	expect(blocks).toStrictEqual([renderedText]);
+});

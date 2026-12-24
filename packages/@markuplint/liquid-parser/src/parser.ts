@@ -29,6 +29,7 @@ class LiquidParser extends HtmlParser {
 					type: 'liquid-output',
 					start: '{{',
 					end: '}}',
+					renderedText: [null],
 				},
 			],
 		});
