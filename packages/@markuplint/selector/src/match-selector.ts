@@ -11,6 +11,7 @@ import type { MLMLSpec } from '@markuplint/ml-spec';
 
 import { isElement, isNonDocumentTypeChildNode, isPureHTMLElement } from './is.js';
 import { regexSelectorMatches } from './regex-selector-matches.js';
+import { getElementSibling, getElementSiblings } from './siblings.js';
 import { createSelector } from './create-selector.js';
 
 /**
@@ -162,7 +163,7 @@ class SelectorTarget {
 		switch (combinator) {
 			// Descendant combinator
 			case ' ': {
-				return search(siblingsOrAncestors(el, 'parentElement'), ' ');
+				return search(getAncestors(el), ' ');
 			}
 			// Child combinator
 			case '>': {
@@ -170,19 +171,21 @@ class SelectorTarget {
 			}
 			// Next-sibling combinator
 			case '+': {
-				return search(el.previousElementSibling ? [el.previousElementSibling] : [], ' + ');
+				const previous = getElementSibling(el, 'previousElementSibling');
+				return search(previous ? [previous] : [], ' + ');
 			}
 			// Subsequent-sibling combinator
 			case '~': {
-				return search(siblingsOrAncestors(el, 'previousElementSibling'), ' ~ ');
+				return search(getElementSiblings(el, 'previousElementSibling'), ' ~ ');
 			}
 			// Prev-sibling combinator
 			case ':has(+)': {
-				return search(el.nextElementSibling ? [el.nextElementSibling] : [], ':has(+ ', true);
+				const next = getElementSibling(el, 'nextElementSibling');
+				return search(next ? [next] : [], ':has(+ ', true);
 			}
 			// Subsequent-sibling (in front) combinator
 			case ':has(~)': {
-				return search(siblingsOrAncestors(el, 'nextElementSibling'), ':has(~ ', true);
+				return search(getElementSiblings(el, 'nextElementSibling'), ':has(~ ', true);
 			}
 			default: {
 				throw new Error(`Unsupported ${combinator as string} combinator in selector`);
@@ -320,14 +323,11 @@ function uncombinedRegexSelect(el: SelectorNode, selector: RegexSelectorWithoutC
 	return { matched: false };
 }
 
-function* siblingsOrAncestors(
-	el: SelectorElement,
-	direction: 'parentElement' | 'previousElementSibling' | 'nextElementSibling',
-): Generator<SelectorElement> {
-	let node = el[direction];
+function* getAncestors(el: SelectorElement): Generator<SelectorElement> {
+	let node = el.parentElement;
 	while (node) {
 		yield node;
-		node = node[direction];
+		node = node.parentElement;
 	}
 }
 
