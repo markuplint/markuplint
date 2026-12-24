@@ -1,6 +1,7 @@
+import type { TextEnd } from './sentence.js';
 import type { RenderedText } from './white-space.js';
 
-import { endsWithSentence, hasSentence, hasWord } from './sentence.js';
+import { NO_TEXT, addToEnd, hasSentence } from './sentence.js';
 import { collapseWhiteSpace, hasCharacter, keepWhiteSpace } from './white-space.js';
 
 /** Characters of a text, and the characters of the source that give them. */
@@ -87,6 +88,7 @@ export class ParagraphWriter {
 	#blocks: ProseBlock[] = [];
 	#parts: PlacedText[][] = [[]];
 	#isCut = false;
+	#textEnd: TextEnd = NO_TEXT;
 	/** The blocks that come after those of the paragraph */
 	#asides: ProseBlock[] = [];
 
@@ -108,6 +110,7 @@ export class ParagraphWriter {
 	 */
 	write(rendered: RenderedText, place: Place) {
 		this.#parts.at(-1)!.push({ ...rendered, place });
+		this.#textEnd = addToEnd(this.#textEnd, rendered.text);
 	}
 
 	/** The text before and the text after are of one paragraph, and are not read as one. */
@@ -133,17 +136,23 @@ export class ParagraphWriter {
 		const blocks = this.#blocks;
 		const parts = this.#parts;
 		const isCut = this.#isCut;
+		const textEnd = this.#textEnd;
 		const asides = this.#asides;
 		this.#blocks = [];
 		this.#parts = [[]];
 		this.#isCut = false;
+		this.#textEnd = NO_TEXT;
 		this.#asides = [];
 		read();
 		this.end();
-		this.#asides = [...asides, ...this.#blocks];
+		for (const block of this.#blocks) {
+			asides.push(block);
+		}
+		this.#asides = asides;
 		this.#blocks = blocks;
 		this.#parts = parts;
 		this.#isCut = isCut;
+		this.#textEnd = textEnd;
 	}
 
 	/**
@@ -151,14 +160,7 @@ export class ParagraphWriter {
 	 * space, the end of a link that the sentence is in, something that is not told.
 	 */
 	endsWithSentence(): boolean {
-		let end = '';
-		for (const { text } of this.#parts.flat().toReversed()) {
-			end = (text + end).trimEnd();
-			if (hasWord(end)) {
-				break;
-			}
-		}
-		return endsWithSentence(end);
+		return this.#textEnd.isSentence;
 	}
 
 	/** What comes next is of another paragraph. */
@@ -173,9 +175,12 @@ export class ParagraphWriter {
 				this.#blocks.push(this.#toBlock(texts, isPartial));
 			}
 		}
-		this.#blocks.push(...this.#asides);
+		for (const block of this.#asides) {
+			this.#blocks.push(block);
+		}
 		this.#parts = [[]];
 		this.#isCut = false;
+		this.#textEnd = NO_TEXT;
 		this.#asides = [];
 	}
 

@@ -104,6 +104,10 @@ describe('the top level', () => {
 			whole('中'),
 		]);
 	});
+
+	test('a text after a tag that HTML drops is a paragraph of its own', () => {
+		expect(textOf(readHTML('<select><select>一'))).toStrictEqual([whole('一')]);
+	});
 });
 
 describe('a text that is cut', () => {

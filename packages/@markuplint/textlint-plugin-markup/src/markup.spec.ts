@@ -93,7 +93,7 @@ describe('the configuration of markuplint', () => {
 		for (const name of ['a.tsx', 'b.tsx', 'c.tsx']) {
 			expect(await elementsOf(source, name)).toStrictEqual([['<T>', 'p']]);
 		}
-		expect(readFile.mock.calls.filter(([file]) => String(file).endsWith('/tsconfig.json'))).toHaveLength(1);
+		expect(readFile.mock.calls.filter(([file]) => path.basename(String(file)) === 'tsconfig.json')).toHaveLength(1);
 	});
 
 	test('a name that several pretenders with a file have is resolved again for each file', async () => {

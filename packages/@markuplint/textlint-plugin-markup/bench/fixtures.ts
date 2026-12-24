@@ -44,6 +44,10 @@ export const SHAPES = {
 	siblings: (size: number) => '<p>一つの文。</p>'.repeat(2000 * size),
 	/** One paragraph of many small pieces */
 	fragmented: (size: number) => `<p>${'<span>字</span>'.repeat(2000 * size)}</p>`,
+	/** One paragraph with a reference to a note after each sentence, which is read aside of it */
+	notes: (size: number) => `<p>${'文。<sup>1</sup>'.repeat(1000 * size)}</p>`,
+	/** Quotations in quotations. The marks of each are of the language around it, which no `lang` tells */
+	quotations: (size: number) => nested('q', 50 * size).repeat(20),
 	/** One paragraph with a diagnostic in every few characters, each about two pieces */
 	diagnostics: (size: number) => `<p>${'ウ<span>エブ</span>、'.repeat(500 * size)}</p>`,
 } as const satisfies Record<string, (size: number) => string>;

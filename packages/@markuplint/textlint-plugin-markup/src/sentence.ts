@@ -6,6 +6,8 @@ const IDEOGRAPHIC_FULL_STOP = /[。｡]|(?<!\p{Number})．/u;
 
 const ENDS_WITH_SENTENCE = new RegExp(String.raw`\p{Sentence_Terminal}${CLOSING}$`, 'u');
 
+const ONLY_CLOSING = new RegExp(`^${CLOSING}$`, 'u');
+
 const SENTENCE_BEFORE_SPACE = new RegExp(String.raw`\p{Sentence_Terminal}${CLOSING}\s`, 'u');
 
 const JAPANESE_OR_CHINESE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
@@ -37,12 +39,35 @@ export function hasWord(text: string): boolean {
 	return /[\p{Letter}\p{Number}]/u.test(text);
 }
 
+/** What the end of a text is. */
+export type TextEnd = {
+	/**
+	 * Whether a sentence ends where the text ends: its last character, but for white space and for the brackets and the
+	 * quotation marks that close, ends a sentence
+	 */
+	readonly isSentence: boolean;
+	/** Whether white space is the last of it, after which a mark closes nothing */
+	readonly isSpace: boolean;
+};
+
+/** The end of a text that has nothing yet. */
+export const NO_TEXT: TextEnd = { isSentence: false, isSpace: false };
+
 /**
- * Whether a sentence ends where a text ends.
+ * The end of a text that is put together of pieces. It is told from the piece that comes last and from the end before it,
+ * so that no piece is read again, however many there are.
  *
- * @param text - A text
- * @returns `true` when its last character, but for the brackets and the quotation marks that close, ends a sentence
+ * @param before - The end of the pieces before
+ * @param piece - The piece that comes after them
+ * @returns The end of the text with the piece
  */
-export function endsWithSentence(text: string): boolean {
-	return ENDS_WITH_SENTENCE.test(text);
+export function addToEnd(before: TextEnd, piece: string): TextEnd {
+	const text = piece.trimEnd();
+	if (text === '') {
+		return { ...before, isSpace: before.isSpace || piece !== '' };
+	}
+	return {
+		isSentence: ONLY_CLOSING.test(text) ? before.isSentence && !before.isSpace : ENDS_WITH_SENTENCE.test(text),
+		isSpace: text !== piece,
+	};
 }

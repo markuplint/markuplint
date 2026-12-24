@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { endsWithSentence, hasSentence, hasWord } from './sentence.js';
+import { NO_TEXT, addToEnd, hasSentence, hasWord } from './sentence.js';
 
 describe('a text has a sentence', () => {
 	test.each([
@@ -49,10 +49,24 @@ test.each([
 	['A sentence.', true],
 	['(Is it?)', true],
 	['一つ目。二つ目', false],
-	['文です。 ', false],
+	['文です。 ', true],
 	['', false],
 ])('%j ends with a sentence: %j', (text, expected) => {
-	expect(endsWithSentence(text)).toBe(expected);
+	expect(addToEnd(NO_TEXT, text).isSentence).toBe(expected);
+});
+
+test.each([
+	[['文です', '。'], true],
+	[['「文です。', '」'], true],
+	[['文です。', ' ', '\n'], true],
+	[['文です。', '', '」'], true],
+	[['文です。 ', '」'], false],
+	[['文です。', ' ', '」'], false],
+	[['文です。', '次'], false],
+	[['「', '」'], false],
+])('%j ends with a sentence as one text: %j', (pieces, expected) => {
+	// eslint-disable-next-line unicorn/no-array-reduce
+	expect(pieces.reduce(addToEnd, NO_TEXT).isSentence).toBe(expected);
 });
 
 test.each([

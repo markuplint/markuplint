@@ -19,7 +19,7 @@ export type Job = {
 
 const ROUTES: readonly Route[] = ['dom', 'plugin', 'prh'];
 const PRETENDERS: readonly PretendersKind[] = ['none', 'data'];
-const SHAPES: readonly Shape[] = ['deeper', 'siblings', 'fragmented', 'diagnostics'];
+const SHAPES: readonly Shape[] = ['deeper', 'siblings', 'fragmented', 'notes', 'quotations', 'diagnostics'];
 
 // The names of the figures that the budgets are about have these numbers
 const FILES = 1000;

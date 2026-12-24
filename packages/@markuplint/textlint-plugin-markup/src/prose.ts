@@ -65,7 +65,7 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 	const movedByTable = findFosterParented(document);
 	const moved = new Set([...movedByTable.values()].flat());
 	const paragraphs = new ParagraphWriter(document.isFragment ? 0 : undefined);
-	const guessedLanguages = new Map<MarkupElement, string | undefined>();
+	const guessedLanguages = new Map<MarkupNode, string | undefined>();
 	let lastFragment = 0;
 
 	/** Reads what is not known to be shown along with what is around it in the source. On both sides, that is not told. */
@@ -204,13 +204,20 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 		}
 	};
 
-	/** The guess is made once for the parent: a paragraph can have many quotations */
-	const guessLanguageAround = (element: MarkupElement) => {
-		const parent = element.parentElement ?? element;
-		if (!guessedLanguages.has(parent)) {
-			guessedLanguages.set(parent, guessLanguage(parent.textContent ?? ''));
+	/** Each node is asked once: a paragraph can have many quotations, and one can be in another */
+	const guessLanguageOf = (node: MarkupNode): string | undefined => {
+		if (!guessedLanguages.has(node)) {
+			let language: string | undefined;
+			if (node.is(node.ELEMENT_NODE)) {
+				for (const child of node.childNodes) {
+					language ??= child.is(child.COMMENT_NODE) ? undefined : guessLanguageOf(child);
+				}
+			} else {
+				language = guessLanguage(node.textContent ?? '');
+			}
+			guessedLanguages.set(node, language);
 		}
-		return guessedLanguages.get(parent);
+		return guessedLanguages.get(node);
 	};
 
 	/**
@@ -219,7 +226,10 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 	 * @see https://html.spec.whatwg.org/multipage/rendering.html#phrasing-content-3
 	 */
 	const readQuotation = (element: MarkupElement, place: Place, read: () => void) => {
-		const [open, close] = quotationMarksOf(place.language || guessLanguageAround(element), place.quoteDepth);
+		const [open, close] = quotationMarksOf(
+			place.language || guessLanguageOf(element.parentElement ?? element),
+			place.quoteDepth,
+		);
 		paragraphs.write({ node: element, text: open }, place);
 		read();
 		paragraphs.write({ node: element, text: close }, place);
