@@ -39,6 +39,7 @@ export class SvelteParser extends Parser<SvelteNode> {
 	constructor() {
 		super({
 			endTagType: 'xml',
+			commentsInTag: true,
 			tagNameCaseSensitive: true,
 			// A value in `{…}` is JavaScript
 			attrExpressionLanguage: 'javascript',
