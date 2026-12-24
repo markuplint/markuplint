@@ -117,6 +117,17 @@ describe('where the source has each character', () => {
 				{ text: '三', start: 26, end: 28 },
 			],
 		],
+		// Only the lower case makes an escape sequence of a code
+		[
+			String.raw`<p>{'\U4E8C\X41\x4a'}</p>`,
+			[
+				{ text: 'U', start: 2, end: 4 },
+				{ text: '4E8C', start: 4, end: 8 },
+				{ text: 'X', start: 8, end: 10 },
+				{ text: '41', start: 10, end: 12 },
+				{ text: 'J', start: 12, end: 16 },
+			],
+		],
 		// A line continuation gives nothing
 		[
 			"<p>{'一\\\r\n二'}</p>",

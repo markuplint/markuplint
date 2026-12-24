@@ -4,8 +4,8 @@ import type { TSESTree } from '@typescript-eslint/types';
 /** `null` is for something that the code does not tell (`MLASTPreprocessorSpecificBlock#renderedText`). */
 type Pieces = readonly (MLASTTextPiece | null)[];
 
-/** An escape sequence, or a line break that a template literal gives as a LF. */
-const ESCAPE = /\\(?:u\{[\da-f]+\}|u[\da-f]{4}|x[\da-f]{2}|\r\n|[\s\S])|\r\n?/giu;
+/** An escape sequence, or a line break that a template literal gives as a LF. `\U` and `\X` are `U` and `X`. */
+const ESCAPE = /\\(?:u\{[\dA-Fa-f]+\}|u[\dA-Fa-f]{4}|x[\dA-Fa-f]{2}|\r\n|[\s\S])|\r\n?/gu;
 
 /** What a character after a backslash gives, when it is not the character itself. */
 const ESCAPED: Readonly<Record<string, string>> = {
@@ -158,7 +158,7 @@ function charsOf(escape: string): string {
 	if (!escape.startsWith('\\')) {
 		return '\n';
 	}
-	const codePoint = /^\\(?:u\{(.+)\}|u(.{4})|x(.{2}))$/iu.exec(escape);
+	const codePoint = /^\\(?:u\{(.+)\}|u(.{4})|x(.{2}))$/u.exec(escape);
 	if (codePoint) {
 		return String.fromCodePoint(Number.parseInt(codePoint[1] ?? codePoint[2] ?? codePoint[3] ?? '', 16));
 	}
