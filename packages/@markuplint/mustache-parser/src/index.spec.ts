@@ -93,3 +93,30 @@ describe('Tags', () => {
 		expect(parse('{{! any }}').nodeList[0]?.nodeName).toBe('#ps:mustache-comment');
 	});
 });
+
+test.each([
+	['{{', [['psblock', 0, '{{']]],
+	[
+		'a{{',
+		[
+			['text', 0, 'a'],
+			['psblock', 1, '{{'],
+		],
+	],
+	[
+		'<p>{{',
+		[
+			['starttag', 0, '<p>'],
+			['psblock', 3, '{{'],
+		],
+	],
+	[
+		'<p>{{{',
+		[
+			['starttag', 0, '<p>'],
+			['psblock', 3, '{{{'],
+		],
+	],
+])('a block that the file ends in: %s', (code, expected) => {
+	expect(parse(code).nodeList.map(({ type, offset, raw }) => [type, offset, raw])).toStrictEqual(expected);
+});
