@@ -85,13 +85,13 @@
 			"enabled": false
 		},
 		{
-			"description": "What only v6 has, which no dev -> v6 merge brings: the Cargo workspace, the napi package of @markuplint/core and its @napi-rs/cli, the workflows of the Rust gate and of lint.yml, and the Rust image and actions that files shared with dev name on v6 (the Dockerfile, test.yml). When v6 adds a dependency to a file that dev also has, add its name to matchDepNames",
+			"description": "What only v6 has, which no dev -> v6 merge brings: its own crates, the napi package of @markuplint/core and its @napi-rs/cli, the napi job of rust.yml, lint.yml, and the Rust image and action that files shared with dev name on v6 (the Dockerfile, test.yml). A crate that dev has too is left out by a `!` pattern. When v6 adds a dependency to a file that dev also has, add its name to matchDepNames",
 			"matchBaseBranches": ["v6"],
 			"matchFileNames": [
 				"crates/**",
+				"!crates/markuplint-js-analysis/**",
 				"packages/@markuplint/core/**",
 				".github/workflows/rust.yml",
-				".github/workflows/cargo-deny.yml",
 				".github/workflows/lint.yml"
 			],
 			"enabled": true
@@ -99,7 +99,7 @@
 		{
 			"description": "See the rule above",
 			"matchBaseBranches": ["v6"],
-			"matchDepNames": ["rust", "dtolnay/rust-toolchain", "EmbarkStudios/cargo-deny-action"],
+			"matchDepNames": ["rust", "dtolnay/rust-toolchain"],
 			"enabled": true
 		},
 		{
@@ -165,9 +165,15 @@
 			"enabled": false
 		},
 		{
-			"description": "Renovate reads this file from the default branch only, so it also governs the Cargo workspace that exists only on v6. Lock file maintenance regenerates Cargo.lock with every crate at its newest version and bypasses minimumReleaseAge; npm closes that gap inside the package manager (npmMinimalAgeGate in .yarnrc.yml), Cargo has no equivalent until registry.global-min-publish-age (Rust 1.100) is configured on v6. Re-enable once it is.",
+			"description": "Renovate reads this file from the default branch only, so it governs the Cargo workspaces of both dev and v6. Lock file maintenance regenerates Cargo.lock with every crate at its newest version and bypasses minimumReleaseAge; npm closes that gap inside the package manager (npmMinimalAgeGate in .yarnrc.yml), Cargo has no equivalent until registry.global-min-publish-age (Rust 1.100) is configured on both. Re-enable once it is.",
 			"matchManagers": ["cargo"],
 			"matchUpdateTypes": ["lockFileMaintenance"],
+			"enabled": false
+		},
+		{
+			"description": "The passes of the React Compiler in crates/vendor are written against the AST of one release of Oxc, so an update of the crates of Oxc alone does not compile (oxc_resolver has versions of its own and no AST). Both move together, by hand (module JSDoc of scripts/vendored-crates/vendored.ts). A vulnerability fix still opens a PR (vulnerabilityAlerts.enabled overrides this rule)",
+			"matchManagers": ["cargo"],
+			"matchPackageNames": ["oxc_*", "!oxc_resolver"],
 			"enabled": false
 		},
 		{

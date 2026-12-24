@@ -136,8 +136,7 @@ describe('a setup file of the default vitest config', () => {
 	});
 });
 
-// `crates/` is a directory of the v6 line, which no rule is written for: that it makes the plan
-// full is the same fact as for any directory that nobody thought of.
+// `crates/` is the Rust workspace, which no rule is written for: that it makes the plan full is the same fact as for any directory that nobody thought of.
 describe('a file that no rule recognises', () => {
 	test.each(['crates/core/src/lib.rs', 'unknown-dir/file.txt', 'new-root-file.json'])(
 		'%s makes the plan full',
