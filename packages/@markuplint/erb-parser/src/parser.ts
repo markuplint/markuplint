@@ -28,11 +28,13 @@ class ERubyParser extends HtmlParser {
 					type: 'erb-ruby-expression',
 					start: '<%=',
 					end: '%>',
+					renderedText: [null],
 				},
 				{
 					type: 'erb-comment',
 					start: '<%#',
 					end: '%>',
+					renderedText: [],
 				},
 				{
 					type: 'erb-ruby-code',

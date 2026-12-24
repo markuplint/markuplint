@@ -132,3 +132,12 @@ describe('blocks in a start tag', () => {
 		expect(attrs.map(attr => [attr.type, attr.raw])).toStrictEqual([['attr', 'class="a"']]);
 	});
 });
+
+test.each([
+	['<%= a %>', [null]],
+	['<%# a %>', []],
+	['<% a %>', undefined],
+])('what a block renders, as far as its tag tells: %s', (code, renderedText) => {
+	const blocks = parse(code).nodeList.map(node => (node.type === 'psblock' ? node.renderedText : node.raw));
+	expect(blocks).toStrictEqual([renderedText]);
+});
