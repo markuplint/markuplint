@@ -391,7 +391,40 @@ test.each([
 	expect(violations).toStrictEqual(expected);
 });
 
-test('[label-no-multiple-controls-028] a hidden input is not a control that a label names', async () => {
+test.each([
+	['<label>a <% if (a) { %><input name="b"><% } else { %><input name="c"><% } %></label>', []],
+	[
+		'<label>a <% if (a) { %><input name="b"><% } %><input></label>',
+		[
+			{
+				severity: 'error',
+				message:
+					'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)',
+				line: 1,
+				col: 47,
+				raw: '<input>',
+			},
+		],
+	],
+	[
+		'<% if (a) { %><label class="b"><% } else { %><label><% } %>c <input name="d"><input></label>',
+		[
+			{
+				severity: 'error',
+				message:
+					'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)',
+				line: 1,
+				col: 78,
+				raw: '<input>',
+			},
+		],
+	],
+])('[label-no-multiple-controls-028] controls in the branches of a template language: %s', async (code, expected) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual(expected);
+});
+
+test('[label-no-multiple-controls-029] a hidden input is not a control that a label names', async () => {
 	for (const code of [
 		'<label>a<input type="hidden" name="a"><input type="checkbox" name="a"></label>',
 		'<label>a<input type="checkbox" name="a"><input type="HIDDEN" name="a"></label>',
@@ -412,7 +445,7 @@ test.each([
 	['erb', '<label><% if a %><input><% else %><select></select><% end %></label>'],
 	['php', '<label><?php if ($a): ?><input><?php else: ?><select></select><?php endif; ?></label>'],
 ])(
-	'[label-no-multiple-controls-029] two controls of which one or the other may be rendered (%s: %s)',
+	'[label-no-multiple-controls-030] two controls of which one or the other may be rendered (%s: %s)',
 	async (language, code) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
@@ -430,7 +463,7 @@ test.each([
 	['jsx', '<label>{a && <><input /><select></select></>}</label>', '<select>'],
 	['erb', '<label><% if a %><input><% end %><select></select></label>', '<select>'],
 	['erb', '<label><%= a %><input><%= a %><select></select><%= a %></label>', '<select>'],
-])('[label-no-multiple-controls-030] two controls that a render has together (%s: %s)', async (language, code, raw) => {
+])('[label-no-multiple-controls-031] two controls that a render has together (%s: %s)', async (language, code, raw) => {
 	const parser = { '.*': `@markuplint/${language}-parser` };
 	const { violations } = await mlRuleTest(rule, code, { parser });
 	expect(violations).toStrictEqual([
@@ -445,7 +478,7 @@ test.each([
 	]);
 });
 
-test('[label-no-multiple-controls-031] the controls in the label that a component renders its children in are counted', async () => {
+test('[label-no-multiple-controls-032] the controls in the label that a component renders its children in are counted', async () => {
 	const options = {
 		parser: { '.*': '@markuplint/jsx-parser' },
 		pretenders: [

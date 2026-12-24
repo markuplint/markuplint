@@ -23,7 +23,7 @@ import {
 
 import { log } from '../../debug.js';
 
-import { expandConditionalBlocks, mayBeAbsentWith } from './conditional-block.js';
+import { expandConditionalBlocks, mayBeAbsentWith, mayBeRenderedTogether } from './conditional-block.js';
 import { getReferencedElement } from './id-reference.js';
 
 const accnameLog = log.extend('accname');
@@ -332,7 +332,9 @@ function createMLCoreResolver(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		getChildNodes(target: AccnameElement): Iterable<AccnameNode> {
 			// TODO: Remove cast when AccnameResolver is generic (#3178)
-			return getRenderedChildNodes(target as MLElement<any, any>, { everyBranch });
+			const children = getRenderedChildNodes(target as MLElement<any, any>, { everyBranch });
+			// What the computation reads outside of the element (a `label`) may have what is never rendered with it
+			return [...children].filter(child => mayBeRenderedTogether(child, el));
 		},
 	};
 }

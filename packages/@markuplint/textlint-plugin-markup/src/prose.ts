@@ -1,8 +1,9 @@
 import type { MarkupBlock, MarkupDocument, MarkupElement, MarkupNode } from './markup.js';
 import type { Place, ProseBlock } from './paragraph-writer.js';
 import type { ShownContent } from './shown-content.js';
+import type { FlatBranch } from '@markuplint/ml-core';
 
-import { mayBeLeftOut } from '@markuplint/ml-core';
+import { getFlatBranchesIn, mayBeLeftOut } from '@markuplint/ml-core';
 
 import { ContentCategories } from './content-categories.js';
 import { findFosterParented } from './foster-parenting.js';
@@ -66,6 +67,8 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 	const moved = new Set([...movedByTable.values()].flat());
 	const paragraphs = new ParagraphWriter(document.isFragment ? 0 : undefined);
 	const guessedLanguages = new Map<MarkupNode, string | undefined>();
+	/** The branches that are read now, of those whose tags are beside their content (`<% if (a) { %>`) */
+	const branchesInReading = new Set<FlatBranch>();
 	let lastFragment = 0;
 
 	/** Reads what is not known to be shown along with what is around it in the source. On both sides, that is not told. */
@@ -84,6 +87,11 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 
 	/** Reads an expression, or a block of a template engine: the text it renders, and the nodes that are written in it. */
 	const readBlock = (block: MarkupBlock, place: Place) => {
+		const { syntacticalParentNode: parent } = block;
+		if (parent && getFlatBranchesIn(parent, block).length > 0) {
+			// The tag at the end of the branch that has the start tag. What another branch has there is not told
+			paragraphs.cut();
+		}
 		const branches = branchesOf(block).values();
 		let branch = branches.next();
 		const readBranchesBefore = (offset: number) => {
@@ -272,14 +280,43 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 	};
 
 	const readNodes = (nodes: Iterable<MarkupNode>, place: Place) => {
-		for (const node of nodes) {
-			if (moved.has(node)) {
+		readBranches(
+			[...nodes].flatMap(node => (moved.has(node) ? [] : [...(movedByTable.get(node) ?? []), node])),
+			place,
+		);
+	};
+
+	/** Reads the nodes in the order that they are given in, what a branch has apart from the others. */
+	const readBranches = (nodes: readonly MarkupNode[], place: Place) => {
+		const branches = nodes.map(node => {
+			const branch = getFlatBranchesIn(node, document).find(branch => !branchesInReading.has(branch));
+			return branch && { branch, isOpen: goesOnAfter(node, branch) };
+		});
+		let next = 0;
+		for (const [i, node] of nodes.entries()) {
+			if (i < next) {
 				continue;
 			}
-			for (const nodeBefore of movedByTable.get(node) ?? []) {
-				readNode(nodeBefore, place);
+			const { branch, isOpen } = branches[i] ?? {};
+			if (!branch) {
+				readNode(node, place);
+				continue;
 			}
-			readNode(node, place);
+			if (isOpen) {
+				// The branch has its start tag, and what comes after the branch is in it as well
+				paragraphs.cut();
+				readNode(node, place);
+				if (!node.is(node.ELEMENT_NODE) || categories.roleOf(node) !== 'block') {
+					paragraphs.cut();
+				}
+				continue;
+			}
+			next = branches.findIndex((other, j) => j > i && (other?.branch !== branch || other.isOpen));
+			next = next === -1 ? nodes.length : next;
+			const nodesOfBranch = nodes.slice(i, next);
+			branchesInReading.add(branch);
+			readApart(() => readBranches(nodesOfBranch, place));
+			branchesInReading.delete(branch);
 		}
 	};
 
@@ -287,6 +324,11 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 	// offset that is not the next one is that of content that HTML has moved
 	const isInCode = document.textReading === 'jsx';
 	let offset = 0;
+	let nodes: MarkupNode[] = [];
+	const readTopLevel = () => {
+		readNodes(nodes, TOP_LEVEL);
+		nodes = [];
+	};
 	for (const node of document.nodeList) {
 		if (node.syntacticalParentNode !== document || moved.has(node)) {
 			continue;
@@ -296,6 +338,7 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 			// makes an element of it (`</p>`, `</br>`), which is read where it is. Between two nodes of the top level, it
 			// can be the end tag of an element that another file starts
 			if (node.startOffset === offset) {
+				readTopLevel();
 				paragraphs.cut();
 				offset = node.endOffset;
 			}
@@ -306,11 +349,13 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 			continue;
 		}
 		if (node.startOffset !== offset) {
+			readTopLevel();
 			paragraphs.end();
 		}
-		readNodes([node], TOP_LEVEL);
+		nodes.push(node);
 		offset = endOf(node);
 	}
+	readTopLevel();
 	paragraphs.end();
 
 	return paragraphs.blocks;
@@ -319,6 +364,15 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 /** What a text is in an element that does not tell it, or whose text is not known to form a paragraph. */
 function toUnknown(place: Place): Place {
 	return { ...place, isParagraph: false, takesBlocks: false };
+}
+
+/** Whether a node that starts in a branch does not end in it: `<div>` in `<% if (a) { %><div><% } %>…</div>`. */
+function goesOnAfter(node: MarkupNode, branch: FlatBranch): boolean {
+	const lastChild = [...node.getPureChildNodes()].at(-1);
+	return (
+		!getFlatBranchesIn(node, node.ownerMLDocument).includes(branch) ||
+		(!!lastChild && goesOnAfter(lastChild, branch))
+	);
 }
 
 /**

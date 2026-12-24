@@ -5,6 +5,7 @@ import type { MLASTBlockBehaviorType } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 import type { RenderedWith } from '@markuplint/selector';
 
+import { areInOtherFlatBranches, getFlatBranchesIn } from './flat-branches.js';
 import { areInOneMarkupPiece } from './markup-piece.js';
 import { getSlotWrapper, isRenderedByComponent, isUnknownWrapper } from './slot-content.js';
 import { keepsLightChildren } from './tree-scope.js';
@@ -100,12 +101,15 @@ export function mayBeLeftOut<T extends RuleConfigValue, O extends PlainData>(
  *   - An expression that holds elements. It may render none of them (`{a && <b />}`), or one of a list
  *     (`{[a && <b />, <i />]}`). Two that are in one element or fragment of the expression are rendered together, and so
  *     are two of which the parser says it (`MLBlock#rendersChildNodes`).
- *   - Two pieces of code that `node` is between, and `other` is not, in a template engine that does not read the tags:
- *     they may be a condition around it (`<% if (a) { %>` … `<% } %>`).
+ *   - Two pieces of code that `node` is between, and `other` is not, in a template engine, when it is not understood what
+ *     they do: they may be a condition around it.
  *   - The code that the two are pieces of the markup of (`getMarkupPiece`): two components of one JSX file.
  *   - A component, which renders `other` by itself on a condition: what decides it is given where the component is used
  *     (`<Page noMain>`), so that there may be no render that has `other`.
  * - `always`: anything else. What is given to a component is taken as rendered, in the element that wraps it.
+ *
+ * A condition or a loop whose tags are beside its content (`<% if (a) { %>` … `<% } %>`) is read as one that holds it
+ * (`flat-branches.ts`): the nodes that are written in it, whatever the element that they are in is.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -160,6 +164,29 @@ export function areRenderedTogether<T extends RuleConfigValue, O extends PlainDa
  * code whose effect the markup does not tell or the condition of a component (`on-code`).
  */
 function relateToRendered<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	other: MLNode<T, O>,
+): 'always' | 'on-block' | 'on-code' | 'never' {
+	if (areInOtherFlatBranches(node, other)) {
+		return 'never';
+	}
+	const relation = relateInTree(node, other);
+	return relation === 'always' && getFlatBranchesIn(node, other).length > 0 ? 'on-block' : relation;
+}
+
+/**
+ * What {@link isRenderedWith} says by what holds the two nodes, without the branches that are read by the place in the
+ * source (`getFlatBranches`).
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - The node to ask about
+ * @param other - The node that is rendered
+ * @returns Whether a render that has `other` has `node`, and what may leave it out
+ */
+export function relateInTree<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLNode<T, O>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -258,7 +285,7 @@ export function mayBeAbsentWith<T extends RuleConfigValue, O extends PlainData>(
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
- * @param a - A node
+ * @param a - A node. It may be an attribute, which can be in a branch too (`<p <% if (a) { %>id="b"<% } %>>`)
  * @param b - Another node
  * @returns `false` if no render has both
  * @see https://svelte.dev/docs/svelte/if
@@ -291,6 +318,9 @@ export function mayBeRepeatedWith<T extends RuleConfigValue, O extends PlainData
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	rendered: MLNode<T, O>,
 ): boolean {
+	if (getFlatBranchesIn(repeated, rendered).some(({ type }) => type === 'each')) {
+		return true;
+	}
 	const renderedPath = getPathToRoot(rendered);
 	for (let current = repeated; !renderedPath.includes(current);) {
 		const parent = getParentInRender(current);

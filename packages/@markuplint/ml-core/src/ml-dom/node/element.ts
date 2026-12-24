@@ -111,6 +111,14 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	readonly closeTag: MLElementCloseTag<T, O> | null;
 
 	/**
+	 * The end tags of the element that other branches have than the one with {@link closeTag}: the first `</div>` of
+	 * `<% if (a) { %></div><% } else { %></div><% } %>`. A render has one of them.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 */
+	readonly otherCloseTags: readonly MLElementCloseTag<T, O>[];
+
+	/**
 	 * Element type
 	 *
 	 * - `html`: From native HTML Standard
@@ -322,6 +330,23 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * HTML). It can still have a {@link closeTag}, when the source writes the end tag (`</body>`).
 	 */
 	readonly isOmitted: boolean;
+
+	/**
+	 * Whether the source has the end tag of the element, but it is {@link closeTag} of the element that another branch has in its
+	 * place: the first `div` of `<% if (a) { %><div class="a"><% } else { %><div><% } %>…</div>`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 */
+	readonly sharesEndTag: boolean;
+
+	/**
+	 * Whether what is after the branch that the element is in is in an element of another branch in the syntax tree, though
+	 * the element is open at the end of its branch. Its children are those in its branch only: the first `div` of
+	 * `<% if (a) { %><div class="a"><% } else { %><div><% } %>…</div>` has none, and what else it has is not known.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 */
+	readonly isCutByBranch: boolean;
 	#foreignLocalName: string | null = null;
 
 	/**
@@ -507,11 +532,17 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			? (document.getAstNodeByUuid(astNode.pairNodeUuid) as MLASTElementCloseTag | undefined)
 			: null;
 		this.closeTag = pairAstNode ? new MLElementCloseTag(pairAstNode, document, this) : null;
+		this.otherCloseTags = document
+			.getAstCloseTags(astNode.uuid)
+			.filter(tag => tag !== pairAstNode)
+			.map(tag => new MLElementCloseTag(tag, document, this));
 		this.#namespaceURI = astNode.namespace;
 		this.elementType = astNode.elementType;
 		this.partialName = astNode.partialName;
 
 		this.isOmitted = astNode.isGhost;
+		this.sharesEndTag = astNode.sharesEndTag ?? false;
+		this.isCutByBranch = astNode.isCutByBranch ?? false;
 
 		this.tagOpenChar = astNode.tagOpenChar;
 		this.tagCloseChar = astNode.tagCloseChar;
@@ -4401,19 +4432,20 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 
 	/**
 	 * Checks whether this element has any mutable attributes, such as spread
-	 * attributes or attributes with dynamic values from template expressions.
+	 * attributes, attributes with dynamic values from template expressions, or attributes that only some renders have
+	 * ({@link MLAttr.isConditional}).
 	 * It is true as well for a component that its `as` attribute makes stand for an element, which may set
 	 * attributes of its own (`PretenderContextPretender#fromAsAttribute`).
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
-	 * @returns True if any attribute is dynamic or lacks a name node (spread)
+	 * @returns True if any attribute is dynamic, conditional, or lacks a name node (spread)
 	 */
 	hasMutableAttributes() {
 		if (this.#isMadeOfAsAttribute) {
 			return true;
 		}
 		for (const attr of this.attributes) {
-			if (!attr.nameNode) {
+			if (!attr.nameNode || attr.isConditional) {
 				return true;
 			}
 			// An attribute that is known not to be output does not change
@@ -4482,7 +4514,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * Checks whether code may set or override the attribute, so that what the markup tells of it is not what the
 	 * element has: a spread attribute (`{...props}`, `v-bind="obj"`) after the attribute, or when the element has none of
 	 * that name (a spread of a language where the object overrides the attributes wherever they are written,
-	 * `MLAttr#spreadOverridesWritten` of Alpine.js, counts wherever it is); and, for an attribute that is not written, the
+	 * `MLAttr#spreadOverridesWritten` of Alpine.js, counts wherever it is); the branch of a template language that the
+	 * attribute is written in (`MLAttr#isConditional`), as another render has no such attribute or another value of it; and,
+	 * for an attribute that is not written, the
 	 * element that a component stands for by its `as` attribute (`PretenderContextPretender#fromAsAttribute`), which
 	 * sets what the markup does not show. What is written on that element is what the markup tells.
 	 *
@@ -4500,7 +4534,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		const attrs = this.attributes;
 		// The selector engine asks this for every attribute selector that does not match, on every node: an element with
 		// no spread attribute and no `as` is answered before the attributes are read by name
-		if (!this.#isMadeOfAsAttribute && !attrs.some(attr => attr.isSpread === true)) {
+		if (!this.#isMadeOfAsAttribute && !attrs.some(attr => attr.isSpread === true || attr.isConditional)) {
 			return false;
 		}
 		let lastIndex = -1;
@@ -4509,6 +4543,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			if (attr.isSpread === true) {
 				hasSpread = true;
 			} else if (attr.nameKey === attr.keyOf(name) && !attr.isAbsent) {
+				if (attr.isConditional) {
+					return true;
+				}
 				lastIndex = index;
 			}
 		}
@@ -5882,7 +5919,7 @@ function isEditable(
 			}
 		}
 		if (attr) {
-			if (attr.isDynamicValue) {
+			if (attr.isDynamicValue || attr.isConditional) {
 				return false;
 			}
 			// An enumerated attribute: the keyword ASCII case-insensitively

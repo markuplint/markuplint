@@ -1131,7 +1131,7 @@ describe('Rows and cells of a template', () => {
 			svelte,
 		],
 	])(
-		'[consistent-table-row-length-041] the row has the columns of the rows that are rendered with it, or may have them: %s',
+		'[consistent-table-row-length-044] the row has the columns of the rows that are rendered with it, or may have them: %s',
 		async (source, options) => {
 			const { violations } = await mlRuleTest(rule, source, options);
 			expect(violations).toStrictEqual([]);
@@ -1190,7 +1190,7 @@ describe('Rows and cells of a template', () => {
 		],
 		['<Table><tr><td /><td /></tr><tr><td /></tr></Table>', jsx, 29, 'One missing column in a row', '<tr>'],
 	])(
-		'[consistent-table-row-length-042] the row has more or fewer columns than one that is rendered with it: %s',
+		'[consistent-table-row-length-045] the row has more or fewer columns than one that is rendered with it: %s',
 		async (source, options, col, message, raw) => {
 			const { violations } = await mlRuleTest(rule, source, options);
 			expect(violations).toStrictEqual([{ severity: 'warning', line: 1, col, message, raw }]);
@@ -1229,7 +1229,7 @@ describe('Rows and cells of a template', () => {
 			'<td class="b">',
 		],
 	])(
-		'[consistent-table-row-length-043] the row has more or fewer columns in every branch: %s',
+		'[consistent-table-row-length-046] the row has more or fewer columns in every branch: %s',
 		async (source, col, message, raw) => {
 			const { violations } = await mlRuleTest(rule, source, svelte);
 			expect(violations).toStrictEqual([{ severity: 'warning', line: 1, col, message, raw }]);
@@ -1268,7 +1268,7 @@ describe('Rows and cells of a template', () => {
 			'<tr>',
 		],
 	])(
-		'[consistent-table-row-length-044] a row that is written in the table itself is one of its rows: %s',
+		'[consistent-table-row-length-047] a row that is written in the table itself is one of its rows: %s',
 		async (source, options, col, message, raw) => {
 			const { violations } = await mlRuleTest(rule, source, options);
 			expect(violations).toStrictEqual([{ severity: 'warning', line: 1, col, message, raw }]);
@@ -1288,14 +1288,14 @@ describe('Rows and cells of a template', () => {
 			svelte,
 		],
 	])(
-		'[consistent-table-row-length-045] the rows that are written in the table itself have the same number of columns, or may have: %s',
+		'[consistent-table-row-length-048] the rows that are written in the table itself have the same number of columns, or may have: %s',
 		async (source, options) => {
 			const { violations } = await mlRuleTest(rule, source, options);
 			expect(violations).toStrictEqual([]);
 		},
 	);
 
-	test('[consistent-table-row-length-046] the rows before a tbody and those after it are of two groups, as in HTML', async () => {
+	test('[consistent-table-row-length-049] the rows before a tbody and those after it are of two groups, as in HTML', async () => {
 		const source =
 			'<table><tr><td></td></tr><tbody><tr><td></td></tr></tbody><tr><td></td><td></td></tr><tr><td></td><td></td></tr></table>';
 		const violations = [72, 99].map(col => ({
@@ -1310,7 +1310,7 @@ describe('Rows and cells of a template', () => {
 	});
 });
 
-test('[consistent-table-row-length-047] a row without a cell does not decide how many columns the others have', async () => {
+test('[consistent-table-row-length-050] a row without a cell does not decide how many columns the others have', async () => {
 	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
 	const source = '<table><tbody>{#if a}<tr><td></td></tr><tr></tr>{:else}<tr></tr>{/if}</tbody></table>';
 	expect((await mlRuleTest(rule, source, svelte)).violations).toStrictEqual([]);
@@ -1323,7 +1323,7 @@ test('[consistent-table-row-length-047] a row without a cell does not decide how
 describe('a cell in a condition that spans the rows below it', () => {
 	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
 
-	test('[consistent-table-row-length-048] a row that is too narrow below each branch is reported', async () => {
+	test('[consistent-table-row-length-051] a row that is too narrow below each branch is reported', async () => {
 		const source =
 			'<table><tbody><tr><td></td><td></td><td></td></tr><tr><td></td>{#if a}<td rowspan="2"></td>{:else}<td></td>{/if}<td></td></tr><tr><td></td></tr></tbody></table>';
 		expect((await mlRuleTest(rule, source, svelte)).violations).toStrictEqual([
@@ -1335,14 +1335,14 @@ describe('a cell in a condition that spans the rows below it', () => {
 		'<table><tbody><tr><td></td><td></td></tr><tr>{#if a}<td rowspan="2"></td>{:else}<td></td>{/if}<td></td></tr><tr><td></td></tr></tbody></table>',
 		'<table><tbody><tr><td></td><td></td></tr><tr>{#if a}<td rowspan="2"></td>{:else}<td></td>{/if}<td></td></tr><tr><td></td><td></td></tr></tbody></table>',
 	])(
-		'[consistent-table-row-length-049] a row that has the right number of columns below one of the branches is not: %s',
+		'[consistent-table-row-length-052] a row that has the right number of columns below one of the branches is not: %s',
 		async source => {
 			const { violations } = await mlRuleTest(rule, source, svelte);
 			expect(violations).toStrictEqual([]);
 		},
 	);
 
-	test('[consistent-table-row-length-050] a row is not judged below more renders than are told apart, which are 64', async () => {
+	test('[consistent-table-row-length-053] a row is not judged below more renders than are told apart, which are 64', async () => {
 		const cells = (count: number) =>
 			Array.from({ length: count }, (_, i) => `{#if a}<td rowspan="2" colspan="${2 ** i}"></td>{/if}`).join('');
 		const lines = async (count: number) => {
@@ -1356,4 +1356,42 @@ describe('a cell in a condition that spans the rows below it', () => {
 		]);
 		expect(await lines(6)).toStrictEqual([[3, '36 missing columns in a row']]);
 	});
+});
+
+describe('the branches of a template language', () => {
+	const lint = async (rows: string) =>
+		(
+			await mlRuleTest(rule, `<table><tbody>${rows}</tbody></table>`, {
+				parser: { '.*': '@markuplint/ejs-parser' },
+			})
+		).violations;
+	const two = '<tr><td>1</td><td>2</td></tr>';
+
+	test.each([
+		`<% if (a) { %>${two}<% } else { %><tr><td colspan="2">b</td></tr><% } %>${two}`,
+		`<tr><% if (a) { %><td>b</td><% } else { %><td>c</td><% } %><td>d</td></tr>${two}`,
+		`<tr><% if (a) { %><td class="b"><% } else { %><td><% } %>c</td><td>d</td></tr>${two}`,
+		`<tr><td>a</td><% if (a) { %><td>b</td><% } %></tr>${two}`,
+		`<tr><% for (const a of b) { %><td>c</td><% } %></tr>${two}`,
+	])('[consistent-table-row-length-041] each render may have rows of one length: %s', async rows => {
+		expect(await lint(rows)).toStrictEqual([]);
+	});
+
+	test('[consistent-table-row-length-042] a row that is shorter whichever branch is rendered', async () => {
+		expect(await lint(`${two}<tr><% if (a) { %><td>b</td><% } else { %><td>c</td><% } %></tr>`)).toStrictEqual([
+			{ severity: 'warning', message: 'One missing column in a row', line: 1, col: 44, raw: '<tr>' },
+		]);
+	});
+});
+
+test('[consistent-table-row-length-043] rows that are children of the table, and those of a `tbody` after them', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><tr><td>1</td><td>2</td></tr><tr><td>3</td></tr><tbody><tr><td>4</td></tr></tbody></table>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{ severity: 'warning', message: 'One missing column in a row', line: 1, col: 37, raw: '<tr>' },
+		{ severity: 'warning', message: 'One missing column in a row', line: 1, col: 63, raw: '<tr>' },
+	]);
 });

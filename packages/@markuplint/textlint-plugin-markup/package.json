@@ -72,6 +72,7 @@
 		"@markuplint/alpine-parser": "5.11.0",
 		"@markuplint/alpine-spec": "5.11.0",
 		"@markuplint/astro-parser": "5.11.0",
+		"@markuplint/ejs-parser": "5.11.0",
 		"@markuplint/html-parser": "5.11.0",
 		"@markuplint/jsx-parser": "5.11.0",
 		"@markuplint/mdx-parser": "5.11.0",

@@ -19,7 +19,7 @@ export default createRule<boolean>({
 			if (isVoidElement(el)) {
 				return;
 			}
-			if (el.closeTag != null) {
+			if (el.closeTag != null || el.sharesEndTag) {
 				return;
 			}
 			if (isSelfClosed(el, document)) {

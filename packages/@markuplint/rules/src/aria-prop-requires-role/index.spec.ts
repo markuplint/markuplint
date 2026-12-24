@@ -84,6 +84,15 @@ describe('an element in a template that Vue renders away', () => {
 	});
 });
 
+test.each([
+	['ejs', '<td <% if (a) { %>role="checkbox" aria-checked="true"<% } %>>b</td>'],
+	['jsx', '<td {...props} aria-checked="true">b</td>'],
+	['jsx', '<td role={a} aria-checked="true">b</td>'],
+])('[aria-prop-requires-role-009] a role that is not known may have the property: %s %s', async (parser, code) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
+	expect(violations).toStrictEqual([]);
+});
+
 describe('the table that a cell is in as it is rendered', () => {
 	test.each([
 		[
@@ -99,12 +108,12 @@ describe('the table that a cell is in as it is rendered', () => {
 			'vue',
 			'<template><table role="grid"><tbody><tr><template v-for="b in a" :key="b"><td aria-selected="true">a</td></template></tr></tbody></table></template>',
 		],
-	])('[aria-prop-requires-role-009] what is rendered away is passed through (%s: %s)', async (language, code) => {
+	])('[aria-prop-requires-role-010] what is rendered away is passed through (%s: %s)', async (language, code) => {
 		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } });
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[aria-prop-requires-role-010] a component renders the row given to it in its table', async () => {
+	test('[aria-prop-requires-role-011] a component renders the row given to it in its table', async () => {
 		const { violations } = await mlRuleTest(rule, '<Grid><tr><td aria-selected="true">a</td></tr></Grid>', {
 			parser: { '.*': '@markuplint/jsx-parser' },
 			pretenders: [
@@ -144,11 +153,11 @@ describe('an element whose parent is not known', () => {
 		// The role of the element is
 		'<td {...a} aria-selected="true">b</td>',
 		'<label role={a} aria-checked="true">b</label>',
-	])('[aria-prop-requires-role-011] is not judged as one that has no role: %s', async code => {
+	])('[aria-prop-requires-role-012] is not judged as one that has no role: %s', async code => {
 		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual([]);
 	});
 
-	test('[aria-prop-requires-role-012] an element whose parent is known is', async () => {
+	test('[aria-prop-requires-role-013] an element whose parent is known is', async () => {
 		const selected = (col: number) => [
 			{
 				severity: 'error',

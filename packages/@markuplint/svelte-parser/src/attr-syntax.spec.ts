@@ -133,3 +133,27 @@ describe('{@attach …} is not an attribute', () => {
 		expect(attrs[0].type).toBe('spread');
 	});
 });
+
+describe('a comment between the attributes is not one of them', () => {
+	test.each([
+		['<a /* b="c" */ d="e">f</a>', [[15, 'd="e"']]],
+		['<a // it\'s\n d="e">f</a>', [[12, 'd="e"']]],
+		[
+			'<a x/* > */d="e">f</a>',
+			[
+				[3, 'x'],
+				[11, 'd="e"'],
+			],
+		],
+		[
+			'<a {...x} /* b */ {y}>f</a>',
+			[
+				[3, '{...x}'],
+				[18, '{y}'],
+			],
+		],
+		['<br /* a */ />', []],
+	])('%j', (code, attrs) => {
+		expect(attrsOf(code).map(attr => [attr.offset, attr.raw])).toStrictEqual(attrs);
+	});
+});

@@ -2159,7 +2159,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@markuplint/ejs-parser@workspace:packages/@markuplint/ejs-parser":
+"@markuplint/ejs-parser@npm:5.11.0, @markuplint/ejs-parser@workspace:packages/@markuplint/ejs-parser":
   version: 0.0.0-use.local
   resolution: "@markuplint/ejs-parser@workspace:packages/@markuplint/ejs-parser"
   dependencies:
@@ -2606,6 +2606,7 @@ __metadata:
     "@markuplint/alpine-parser": "npm:5.11.0"
     "@markuplint/alpine-spec": "npm:5.11.0"
     "@markuplint/astro-parser": "npm:5.11.0"
+    "@markuplint/ejs-parser": "npm:5.11.0"
     "@markuplint/file-resolver": "npm:5.11.0"
     "@markuplint/html-parser": "npm:5.11.0"
     "@markuplint/jsx-parser": "npm:5.11.0"

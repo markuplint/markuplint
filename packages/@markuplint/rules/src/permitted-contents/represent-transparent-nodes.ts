@@ -7,7 +7,7 @@ import { resolveContentModel } from './content-model.js';
 import { cmLog } from './debug.js';
 import { order } from './order.js';
 import { expandChildren, getContentOwner, getSlotContent } from './slot-content.js';
-import { Collection, isComment, isTransparent, matches } from './utils.js';
+import { Collection, isNotRendered, isTransparent, matches } from './utils.js';
 
 /**
  * A map tracking child nodes that are currently being evaluated through
@@ -278,14 +278,15 @@ function transparentBranchGroups(
 		? childNode
 				.conditionalChildNodes()
 				.map(childNodes =>
-					[...expandChildren(childNode, [...childNodes], mode)].filter(child => !isComment(child)),
+					[...expandChildren(childNode, [...childNodes], mode)].filter(child => !isNotRendered(child)),
 				)
 		: childNode
 				.alternativeChildNodes()
 				.map(childNodes =>
 					[...expandChildren(childNode, [...childNodes], mode)].filter(
 						child =>
-							!isComment(child) && !(child.is(child.TEXT_NODE) && isInterElementWhitespace(child.data)),
+							!isNotRendered(child) &&
+							!(child.is(child.TEXT_NODE) && isInterElementWhitespace(child.data)),
 					),
 				);
 

@@ -5,10 +5,12 @@ import type { WritableDeep } from 'type-fest';
 
 import {
 	areRenderedTogether,
+	endsInAnotherFlatBranch,
 	getDOMValue,
 	hasUnknownContent,
 	isConditionalBlock,
 	mayBeAbsentWith,
+	mayBeRenderedTogether,
 } from '@markuplint/ml-core';
 import { isRoleUnknown as isRoleUnknownBySpecs, labelledbyMayReferToUnknownId } from '@markuplint/ml-spec';
 import { asciiLowerCase, regexParser, trimAsciiWhitespace } from '@markuplint/shared';
@@ -984,7 +986,8 @@ export function accnameMayComeFromUnknownContent(
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param el - The element whose text is asked for
- * @param except - An element whose text is left out: a `label` names a control in it by the rest of its text
+ * @param except - An element whose text is left out: a `label` names a control in it by the rest of its text. The text that
+ *   is never rendered with the element is left out as well
  * @returns The text of every branch, concatenated
  */
 export function textContentOfEveryBranch<T extends RuleConfigValue, O extends PlainData>(
@@ -995,6 +998,9 @@ export function textContentOfEveryBranch<T extends RuleConfigValue, O extends Pl
 ): string {
 	let text = '';
 	for (const child of getUnmovedChildrenOfEveryBranch(el)) {
+		if (except && !mayBeRenderedTogether(child, except)) {
+			continue;
+		}
 		if (child.is(child.ELEMENT_NODE)) {
 			text += child === except ? '' : textContentOfEveryBranch(child, except);
 		} else if (!child.is(child.COMMENT_NODE)) {
@@ -1128,19 +1134,46 @@ function tokenRange(tokens: readonly (FixToken | null | undefined)[]): readonly 
 	return [first.startOffset, last.startOffset + last.raw.length];
 }
 
+/**
+ * Whether what is at a place of a tag cannot go on with an attribute that ends there: it is white space or the end of the
+ * tag, or, in Pug, the comma or the parenthesis after the attribute (in HTML each of them is a part of another attribute).
+ *
+ * @param el - The element that has the attribute
+ * @param offset - The offset where the attribute ends
+ * @returns `true` if the attribute needs no space after it
+ */
+export function isEndOfAttr(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<any, any>,
+	offset: number,
+): boolean {
+	const char = el.ownerMLDocument.raw.charAt(offset);
+	return /^[\s>]?$/.test(char) || (/[),]/.test(char) && !isInAttr(el, offset));
+}
+
+function isInAttr(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<any, any>,
+	offset: number,
+) {
+	return el.getAttributeTokens().some(attr => attr.startOffset <= offset && offset < attr.endOffset);
+}
+
+/**
+ * Removes an attribute, with the white space before it. Where nothing would be left between what is before it and what is
+ * after it, a space is: `<p id="a"class="b">` without its `id` is `<p class="b">`, and the value of
+ * `<img src=a alt="b"/>` without its `alt` does not get the solidus. In Pug, a comma after it is removed with it when
+ * another attribute does not need the comma: `a(id="b", title="c")` without its `id` is `a(title="c")`.
+ *
+ * @param fixer - The fixer of the report
+ * @param attr - The attribute
+ * @returns The edit; none for an attribute that has no name in the source, or that holds a tag of a condition
+ */
 export function removeAttr(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	fixer: IRuleFixer,
-	attr: {
-		readonly spacesBeforeName: FixToken | null;
-		readonly nameNode: FixToken | null;
-		readonly spacesBeforeEqual: FixToken | null;
-		readonly equal: FixToken | null;
-		readonly spacesAfterEqual: FixToken | null;
-		readonly startQuote: FixToken | null;
-		readonly valueNode: FixToken | null;
-		readonly endQuote: FixToken | null;
-	},
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	attr: Attr<any, any>,
 ): TextEdit | TextEdit[] {
 	const range = tokenRange([
 		attr.spacesBeforeName,
@@ -1152,23 +1185,45 @@ export function removeAttr(
 		attr.valueNode,
 		attr.endQuote,
 	]);
-	if (!range) {
+	if (!range || endsInAnotherFlatBranch(attr)) {
 		return [];
 	}
-	return fixer.removeRange(range);
+	const [start, end] = range;
+	const el = attr.ownerElement;
+	const source = el.ownerMLDocument.raw;
+	const comma = /^\s*,\s*/.exec(source.slice(end))?.[0];
+	const before = source.slice(0, start).trimEnd().length - 1;
+	if (
+		comma &&
+		['(', ','].includes(source.charAt(before)) &&
+		!isInAttr(el, before) &&
+		!isInAttr(el, end + comma.indexOf(','))
+	) {
+		return fixer.removeRange([start, end + comma.length]);
+	}
+	const isApart =
+		isEndOfAttr(el, end) ||
+		(source.charAt(end) === '/'
+			? !el
+					.getAttributeTokens()
+					.some(other => other.endOffset === start && other.valueNode?.raw && !other.endQuote?.raw)
+			: /[\s"'`}>]/.test(source.charAt(start - 1)));
+	return isApart ? fixer.removeRange(range) : fixer.replaceRange(range, ' ');
 }
 
+/**
+ * Removes the value of an attribute, with the equals sign. A space is left in its place where the name would go on with
+ * what is after it (`<input disabled="disabled"class="a">`).
+ *
+ * @param fixer - The fixer of the report
+ * @param attr - The attribute
+ * @returns The edit; none for an attribute that has no value, or whose value holds a tag of a condition
+ */
 export function removeAttrValue(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	fixer: IRuleFixer,
-	attr: {
-		readonly spacesBeforeEqual: FixToken | null;
-		readonly equal: FixToken | null;
-		readonly spacesAfterEqual: FixToken | null;
-		readonly startQuote: FixToken | null;
-		readonly valueNode: FixToken | null;
-		readonly endQuote: FixToken | null;
-	},
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	attr: Attr<any, any>,
 ): TextEdit | TextEdit[] {
 	const range = tokenRange([
 		attr.spacesBeforeEqual,
@@ -1178,10 +1233,13 @@ export function removeAttrValue(
 		attr.valueNode,
 		attr.endQuote,
 	]);
-	if (!range) {
+	if (!range || endsInAnotherFlatBranch(attr)) {
 		return [];
 	}
-	return fixer.removeRange(range);
+	const el = attr.ownerElement;
+	return isEndOfAttr(el, range[1]) || el.ownerMLDocument.raw.charAt(range[1]) === '/'
+		? fixer.removeRange(range)
+		: fixer.replaceRange(range, ' ');
 }
 
 /**
@@ -1322,4 +1380,26 @@ export function createIgnoreFeaturesLookup(
 			);
 		},
 	};
+}
+
+/**
+ * Adds a value to the list that a map has for a key.
+ *
+ * @template V - The type of the values
+ * @param map - The map, which is changed
+ * @param key - The key
+ * @param value - The value
+ */
+export function append<V>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	map: Map<string, V[]>,
+	key: string,
+	value: V,
+) {
+	const values = map.get(key);
+	if (values) {
+		values.push(value);
+	} else {
+		map.set(key, [value]);
+	}
 }

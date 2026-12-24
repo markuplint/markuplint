@@ -39,6 +39,11 @@ export default createRule<boolean>({
 				return;
 			}
 
+			// It is written in a branch of a template language, so that some render does not have it
+			if (el.attributeMayBeSetByCode('type') || el.attributeMayBeSetByCode('media')) {
+				return;
+			}
+
 			if (isAlwaysMatchingSource(el)) {
 				report({ scope: el, message: ALWAYS_MATCHING_SOURCE_MESSAGE });
 			}

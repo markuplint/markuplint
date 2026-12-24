@@ -1,5 +1,7 @@
 import type { ChildNode, Element } from '@markuplint/ml-core';
 
+import { mayBeRenderedTogether } from '@markuplint/ml-core';
+
 import { hasSizesAuto } from './parse-srcset.js';
 import { isAttrUnknown, mayRenderUnknownElement } from '../helpers.js';
 import { getRenderedSiblings, tellsRenderedChildren } from '../rendered-children.js';
@@ -37,27 +39,34 @@ export function followingElementSiblings(
 }
 
 /**
- * Find the first following sibling `<img>` element.
- * Per the spec, the img does not have to be the immediately next sibling.
+ * Find the first following sibling `<img>` element: the one of each branch when it is written in the branches of a
+ * conditional. Per the spec, the img does not have to be the immediately next sibling.
  *
  * @param el - The starting element to search from
- * @returns The first following sibling `<img>` element, `null` if none found, or `undefined` if something that the
- *   markup does not tell may be it
+ * @returns The `<img>` elements, no two of which are rendered together; empty if there is none, or `undefined` if
+ *   something that the markup does not tell may be it
  */
-export function findFollowingImg(
+export function findFollowingImgs(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<boolean>,
-): Element<boolean> | null | undefined {
+): readonly Element<boolean>[] | undefined {
 	const siblings = getFollowingSiblings(el);
-	const img = siblings.find(
-		(sibling): sibling is Element<boolean> => sibling.is(sibling.ELEMENT_NODE) && sibling.localName === 'img',
-	);
-	if (img) {
-		return img;
+	const imgs: Element<boolean>[] = [];
+	for (const sibling of siblings) {
+		if (
+			sibling.is(sibling.ELEMENT_NODE) &&
+			sibling.localName === 'img' &&
+			!imgs.some(img => mayBeRenderedTogether(img, sibling))
+		) {
+			imgs.push(sibling);
+		}
+	}
+	if (imgs.length > 0) {
+		return imgs;
 	}
 	const parent = el.treeParentElement;
 	const isKnown = (!parent || tellsRenderedChildren(parent)) && !mayBeFollowedByUnknownElement(el, siblings);
-	return isKnown ? null : undefined;
+	return isKnown ? [] : undefined;
 }
 
 /** The expression that holds the element may render something after it as well (`{[<source />, img]}` of JSX). */

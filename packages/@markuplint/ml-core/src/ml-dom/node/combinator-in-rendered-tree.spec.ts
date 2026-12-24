@@ -91,12 +91,13 @@ describe('the sibling combinators read the siblings of the output', () => {
 		// Two branches of one condition are never rendered together
 		['svelte', '<ul>{#if a}<li n="1"/>{:else}<li n="2"/>{/if}</ul>', []],
 		['vue', '<ul><li n="1" v-if="a"/><li n="2" v-else/></ul>', []],
+		['erb', '<ul><% if a %><li n="1"></li><% else %><li n="2"></li><% end %></ul>', []],
 		['vue', '<ul><template v-if="a"><li n="1"/></template><li n="2" v-else/></ul>', []],
 		['svelte', '<ul><li n="1"/>{#if a}<li n="2"/>{:else}<li n="3"/>{/if}<li n="4"/></ul>', ['2', '3', '4']],
 		['jsx', '<ul>{a ? <li n="1"/> : <li n="2"/>}</ul>', []],
 		// Whether a render has the two is not told
 		['jsx', '<ul>{a && <li n="1"/>}{b && <li n="2"/>}</ul>', ['?2']],
-		['erb', '<ul><% if a %><li n="1"></li><% else %><li n="2"></li><% end %></ul>', ['?2']],
+		['erb', '<ul><% if a %><li n="1"></li><% b do %><li n="2"></li><% else %></ul>', ['?2']],
 		// Two components of one file are not in one tree
 		['jsx', 'const x = <li n="1"/>; const y = <li n="2"/>;', []],
 	])('%s: %s', (language, code, expected) => {

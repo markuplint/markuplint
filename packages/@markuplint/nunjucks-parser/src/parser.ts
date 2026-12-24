@@ -1,18 +1,17 @@
 import { HtmlParser } from '@markuplint/html-parser';
 
+import { readStatements } from './statements.js';
+
 /**
  * Parser for Nunjucks templates that extends the standard HTML parser.
  *
- * Configures the HTML parser to recognize Nunjucks tag variants as opaque blocks:
+ * Configures the HTML parser to recognize Nunjucks tag variants as blocks, whose code is
+ * not parsed, and reads which of them start and end a condition or a loop (`readStatements`):
  * - `{% ... %}` (block tags such as if, for, macro)
  * - `{{ ... }}` (output / variable interpolation)
  * - `{# ... #}` (comments)
  *
- * Known limitation: Nunjucks expressions inside unquoted attribute values are
- * not supported. This limitation is shared by all template engine parsers.
- *
- * @see https://github.com/markuplint/markuplint/issues/240
- * @see https://markuplint.dev/docs/guides/besides-html
+ * @see https://markuplint.dev/docs/guides/beyond-html
  */
 class NunjucksParser extends HtmlParser {
 	constructor() {
@@ -25,6 +24,7 @@ class NunjucksParser extends HtmlParser {
 					type: 'nunjucks-block',
 					start: '{%',
 					end: '%}',
+					readStatements,
 				},
 				{
 					type: 'nunjucks-output',

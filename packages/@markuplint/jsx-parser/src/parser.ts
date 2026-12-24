@@ -54,6 +54,7 @@ class JSXParser extends Parser<JSXNode, State> {
 		super(
 			{
 				endTagType: 'xml',
+				spaceInSelfClosing: true,
 				booleanish: true,
 				// A value in `{…}` is JavaScript
 				attrExpressionLanguage: 'javascript',

@@ -5,6 +5,7 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { isShadowRoot } from '@markuplint/ml-spec';
 
+import { getFlatBranchesIn } from './flat-branches.js';
 import { getSlotName } from './given-slot.js';
 import { placeGivenChildren } from './rendered-children.js';
 import { getSlotWrapper } from './slot-content.js';
@@ -43,10 +44,11 @@ import { rendersUnknownNode } from './unknown-content.js';
  *   either of them
  * - The host has a child that renders what the markup does not tell: a block of a template language that
  *   has no behavior, or a component that no pretender resolved, whose output may carry any `slot` attribute
- * - A `slot` of the shadow root is in a block of a template language, so that whether it is rendered, and
- *   so which slot is the first of its name, is not known
- * - The `template` that declares the shadow root is not written right in the host, so that whether the
- *   shadow root is attached is not known
+ * - A `slot` of the shadow root is in a block of a template language, or in a branch whose tags are beside it
+ *   (`<% if (a) { %><slot></slot><% } %>`), so that whether it is rendered, and so which slot is the first of its name, is
+ *   not known
+ * - The `template` that declares the shadow root is not written right in the host, or is in such a branch, so that
+ *   whether the shadow root is attached is not known
  *
  * An unknown assignment is `null`, never an empty list: a rule that must not report what it cannot know
  * asks `MLElement#getAssignedNodes` for it, and a slot with none assigned has its own children for what
@@ -103,6 +105,7 @@ function isHTMLSlot<T extends RuleConfigValue, O extends PlainData>(
  * @param slots - The slots found so far, which the walk appends to
  * @param inBlock - Whether the walk went through a node that the engine renders away (a block or a
  *   fragment), under which a slot may not be rendered
+ * @param root - What holds the shadow root: a slot in a branch that it is not in may not be rendered either
  * @returns `false` when which slot is the first of its name is not known: a slot in such a node, or
  *   one whose `name` is not known
  */
@@ -112,13 +115,15 @@ function collectSlots<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	slots: MLElement<T, O>[],
 	inBlock: boolean,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	root: MLNode<T, O>,
 ): boolean {
 	for (const child of parent.getPureChildNodes()) {
 		if (!child.is(child.ELEMENT_NODE) && !child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
 			continue;
 		}
 		if (isTransparent(child)) {
-			if (!collectSlots(child, slots, true)) {
+			if (!collectSlots(child, slots, true, root)) {
 				return false;
 			}
 			continue;
@@ -128,13 +133,13 @@ function collectSlots<T extends RuleConfigValue, O extends PlainData>(
 		}
 		if (isHTMLSlot(child)) {
 			// Whether it is rendered, and its `name`, are not known
-			if (inBlock || getSlotName(child, 'name') === null) {
+			if (inBlock || getFlatBranchesIn(child, root).length > 0 || getSlotName(child, 'name') === null) {
 				return false;
 			}
 			slots.push(child);
 		}
 		// The content of a `template` element is a tree of its own, which has its own slots
-		if (!child.isHTMLTemplateElement && !collectSlots(child, slots, inBlock)) {
+		if (!child.isHTMLTemplateElement && !collectSlots(child, slots, inBlock, root)) {
 			return false;
 		}
 	}
@@ -225,12 +230,12 @@ function compute<T extends RuleConfigValue, O extends PlainData>(
 		return null;
 	}
 	// A shadow root that a conditional wrapper may not render has no known slots
-	if (template.syntacticalParentNode !== host) {
+	if (template.syntacticalParentNode !== host || getFlatBranchesIn(template, host).length > 0) {
 		return null;
 	}
 
 	const slotList: MLElement<T, O>[] = [];
-	if (!collectSlots(root, slotList, false)) {
+	if (!collectSlots(root, slotList, false, template)) {
 		return null;
 	}
 	const slottables: MLChildNode<T, O>[] = [];

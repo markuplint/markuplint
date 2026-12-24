@@ -325,3 +325,12 @@ test('[no-boolean-attr-value-029] disabled and defaultchecked of the menu items 
 		},
 	]);
 });
+
+test.each([
+	['<input disabled="disabled"class="a">', '<input disabled class="a">'],
+	['<input disabled="disabled"/>', '<input disabled/>'],
+	['<input disabled="disabled",class="a">', '<input disabled ,class="a">'],
+])('[no-boolean-attr-value-030] a fix does not join the name and what is after the value: %s', async (code, fixed) => {
+	const { fixedCode } = await mlRuleTest(rule, code, undefined, true);
+	expect(fixedCode).toBe(fixed);
+});

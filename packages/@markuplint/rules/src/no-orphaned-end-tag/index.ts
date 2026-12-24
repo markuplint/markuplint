@@ -1,9 +1,10 @@
 import type { StrayTag } from '../stray-tags.js';
 
-import { createRule } from '@markuplint/ml-core';
+import { createRule, endsInAnotherFlatBranch } from '@markuplint/ml-core';
 import { getPosition } from '@markuplint/shared';
 
 import { END_TAG_OPEN, getStrayTags, isTextOfUnclosedEndTag } from '../stray-tags.js';
+import { getUnpairedTags } from '../unpaired-tags.js';
 import meta from './meta.js';
 
 /** The length of the longest name of a character reference (`&CounterClockwiseContourIntegral;`) */
@@ -13,10 +14,13 @@ const LONGEST_REFERENCE = 33;
  * An end tag that the file ends in (`</div`) closes nothing either, but it is no orphan: it lacks its `>`. To remove it
  * is no fix, as the start tag that it was written for may be there.
  *
- * An orphan has no fix either when its start tag is in the source, as the one without the other is worse, and when the
- * text around it would become markup without it ({@link becomesMarkup}).
+ * An orphan has no fix either when its start tag is in the source, as the one without the other is worse, when the
+ * text around it would become markup without it ({@link becomesMarkup}), and when it holds a tag of a statement
+ * (`</div<% } %>`), which would be removed with it.
  *
- * A `</` that the file ends in is a text for the parser, so it is not one of the stray tags.
+ * A `</` that the file ends in is a text for the parser, so it is not one of the stray tags. Nor is an end tag that closes an
+ * element in one render and nothing in another ({@link getUnpairedTags}), which has no fix either: the renders with
+ * the element need it.
  *
  * @see https://html.spec.whatwg.org/multipage/parsing.html#parse-error-eof-in-tag
  * @see https://html.spec.whatwg.org/multipage/parsing.html#parse-error-eof-before-tag-name
@@ -40,7 +44,7 @@ export default createRule<boolean, null>({
 					scope: node,
 					message: t('{0} detected', t('Orphaned end tag')),
 					fix:
-						hasStartTag || isJoined
+						hasStartTag || isJoined || endsInAnotherFlatBranch(node)
 							? undefined
 							: fixer => fixer.remove({ startOffset: node.startOffset, raw: node.raw }),
 				});
@@ -54,6 +58,16 @@ export default createRule<boolean, null>({
 				scope: unclosed.node,
 				message: t('{0} detected', t('an unclosed "{0*}" end tag', unclosed.name)),
 			});
+		}
+
+		for (const { el, endTag } of getUnpairedTags(document).endTags) {
+			if (!el.rule.disabled) {
+				const { startLine, startCol, raw } = endTag;
+				report({
+					scope: { rule: el.rule, startLine, startCol, raw },
+					message: t('{0} detected', t('Orphaned end tag')),
+				});
+			}
 		}
 
 		const text = document.nodeList.find(node => node.is(node.TEXT_NODE) && isTextOfUnclosedEndTag(node));

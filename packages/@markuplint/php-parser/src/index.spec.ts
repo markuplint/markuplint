@@ -219,9 +219,39 @@ describe('blocks in a start tag', () => {
 
 test.each([
 	['<?= $a ?>', [null]],
+	['<?php a(); ?>', [null]],
+	['<?php if ($a): ?><?php else: ?><?php endif; ?>', [], [], []],
+	['<?php if ($a): ?><?php a(); endif; ?>', [], [null]],
 	['<?php if ($a): ?>', undefined],
 	['<? if ($a): ?>', undefined],
-])('what a block renders, as far as its tag tells: %s', (code, renderedText) => {
+])('what the blocks render, as far as their code tells: %s', (code, ...renderedTexts) => {
 	const blocks = parse(code).nodeList.map(node => (node.type === 'psblock' ? node.renderedText : node.raw));
-	expect(blocks).toStrictEqual([renderedText]);
+	expect(blocks).toStrictEqual(renderedTexts);
+});
+
+test.each([
+	['<?php', [['psblock', 0, '<?php']]],
+	[
+		'a<?php',
+		[
+			['text', 0, 'a'],
+			['psblock', 1, '<?php'],
+		],
+	],
+	[
+		'<p><?php',
+		[
+			['starttag', 0, '<p>'],
+			['psblock', 3, '<?php'],
+		],
+	],
+	[
+		'<p><?= $a',
+		[
+			['starttag', 0, '<p>'],
+			['psblock', 3, '<?= $a'],
+		],
+	],
+])('a block that the file ends in: %s', (code, expected) => {
+	expect(parse(code).nodeList.map(({ type, offset, raw }) => [type, offset, raw])).toStrictEqual(expected);
 });

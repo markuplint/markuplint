@@ -698,6 +698,22 @@ test('[no-disallowed-ancestor-065] an aria-labelledby that is not written but a 
 	expect(violations).toStrictEqual([]);
 });
 
+test('[no-disallowed-ancestor-066] an element whose start tag is in each branch of a template language', async () => {
+	const lint = async (code: string) =>
+		(await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } })).violations;
+	const start = '<% if (a) { %><header class="b"><% } else { %><header><% } %>';
+	expect(await lint(`${start}c</header><main>d</main>`)).toStrictEqual([]);
+	expect(await lint(`${start}<main>d</main></header>`)).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 62,
+			message: 'The "main" element must not appear as a descendant of the "header" element',
+			raw: '<main>',
+		},
+	]);
+});
+
 describe('components', () => {
 	const options = {
 		parser: { '.*': '@markuplint/jsx-parser' },
@@ -720,19 +736,19 @@ describe('components', () => {
 		['<article><Layout /></article>', { col: 10, raw: '<Layout />' }],
 		['<Post><Layout /></Post>', { col: 7, raw: '<Layout />' }],
 	])(
-		'[no-disallowed-ancestor-066] the elements that a component renders are ancestors and descendants (%s)',
+		'[no-disallowed-ancestor-067] the elements that a component renders are ancestors and descendants (%s)',
 		async (source, expected) => {
 			const { violations } = await mlRuleTest(rule, source, options);
 			expect(violations).toStrictEqual([{ severity: 'error', line: 1, message, ...expected }]);
 		},
 	);
 
-	test('[no-disallowed-ancestor-067] two that one component renders are not judged where it is used', async () => {
+	test('[no-disallowed-ancestor-068] two that one component renders are not judged where it is used', async () => {
 		const { violations } = await mlRuleTest(rule, '<PostPage />', options);
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[no-disallowed-ancestor-068] what a component renders is not reported when the rule is disabled for the component', async () => {
+	test('[no-disallowed-ancestor-069] what a component renders is not reported when the rule is disabled for the component', async () => {
 		const { violations } = await mlRuleTest(rule, '<article><Layout /></article>', {
 			...options,
 			nodeRule: [{ selector: 'Layout', rule: false }],
@@ -740,7 +756,7 @@ describe('components', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[no-disallowed-ancestor-069] the content of a template that a component renders has no ancestor in the document', async () => {
+	test('[no-disallowed-ancestor-070] the content of a template that a component renders has no ancestor in the document', async () => {
 		const { violations } = await mlRuleTest(rule, '<article><x-list></x-list></article>', {
 			pretenders: [
 				{
@@ -753,7 +769,7 @@ describe('components', () => {
 	});
 });
 
-test('[no-disallowed-ancestor-070] a component that stands for a fragment is no ancestor', async () => {
+test('[no-disallowed-ancestor-071] a component that stands for a fragment is no ancestor', async () => {
 	const options = {
 		parser: { '.*': '@markuplint/jsx-parser' },
 		pretenders: [{ selector: 'Pass', as: '#fragment' }],
@@ -771,7 +787,7 @@ test('[no-disallowed-ancestor-070] a component that stands for a fragment is no 
 	]);
 });
 
-test('[no-disallowed-ancestor-071] an element that a component renders on a condition is judged when what is given to the component is rendered in it, and nowhere else', async () => {
+test('[no-disallowed-ancestor-072] an element that a component renders on a condition is judged when what is given to the component is rendered in it, and nowhere else', async () => {
 	const slot = { slot: true as const };
 	const main = { element: 'main', optional: true, contents: [slot] };
 	const options = {

@@ -4,7 +4,7 @@
  *
  * @module
  */
-import type { RuleConfigValue, Text } from '@markuplint/ml-core';
+import type { Element, RuleConfigValue, Text } from '@markuplint/ml-core';
 import type { PlainData } from '@markuplint/ml-config';
 
 import { hasNoCharacterReference } from '@markuplint/ml-spec';
@@ -24,21 +24,33 @@ const ESCAPABLE_RAW_TEXT_ELEMENTS: ReadonlySet<string> = new Set(['title', 'text
  * What the characters of a text are for the tokenizer.
  *
  * @param node - A text
- * @returns `raw` when a character reference is none in it, `escapable` when it has those but no tags, or `normal`. In SVG and
- *   MathML, `style`, `script` and `title` are ordinary elements, whose content is markup
+ * @returns What {@link getContentKind} answers for the element that the text is in
  */
 export function getTextKind<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: Text<T, O>,
 ): 'raw' | 'escapable' | 'normal' {
-	const parent = node.parentElement;
-	if (parent?.namespaceURI !== HTML_NAMESPACE) {
+	return node.parentElement ? getContentKind(node.parentElement) : 'normal';
+}
+
+/**
+ * What the characters in an element are for the tokenizer.
+ *
+ * @param el - An element
+ * @returns `raw` when a character reference is none in it, `escapable` when it has those but no tags, or `normal`. In SVG and
+ *   MathML, `style`, `script` and `title` are ordinary elements, whose content is markup
+ */
+export function getContentKind<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+): 'raw' | 'escapable' | 'normal' {
+	if (el.namespaceURI !== HTML_NAMESPACE) {
 		return 'normal';
 	}
-	if (hasNoCharacterReference(parent)) {
+	if (hasNoCharacterReference(el)) {
 		return 'raw';
 	}
-	return ESCAPABLE_RAW_TEXT_ELEMENTS.has(parent.localName) ? 'escapable' : 'normal';
+	return ESCAPABLE_RAW_TEXT_ELEMENTS.has(el.localName) ? 'escapable' : 'normal';
 }
 
 /**

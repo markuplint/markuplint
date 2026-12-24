@@ -1,15 +1,10 @@
-import type { Block, ChildNode, Element } from '@markuplint/ml-core';
+import type { ChildNode, Element, RenderedPart } from '@markuplint/ml-core';
 
-import { createRule, mayBeAbsentWith } from '@markuplint/ml-core';
+import { createRule, getRenderedParts, mayBeAbsentWith } from '@markuplint/ml-core';
 import { getSelectDisplaySize } from '@markuplint/ml-spec';
 
 import { getKnownTextContent, hasTextInEveryRender, isAttrUnknown, mayRenderUnknownElement } from '../helpers.js';
-import {
-	getUnmovedChildren,
-	getReportedNode,
-	selectContentOwners,
-	tellsRenderedChildren,
-} from '../rendered-children.js';
+import { getReportedNode, selectContentOwners, tellsRenderedChildren } from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -175,46 +170,30 @@ function firstOptionsOf(
 	if (!tellsRenderedChildren(parent)) {
 		return [insideOptgroup ? null : 'unknown'];
 	}
-	return firstOptionsAmong(getUnmovedChildren(parent), parent, insideOptgroup);
+	return firstOptionsAmong(getRenderedParts(parent), insideOptgroup);
 }
 
 /**
  * What comes after an option may have the first one when the option may not be rendered: it is in a condition, in a loop
- * (of a list that may be empty) or in an expression. A chain of branches (`if` with its `else`, whether they are blocks
- * or the directives of an element) has the first option when each of its branches has one and one of them is always
- * rendered.
+ * (of a list that may be empty) or in an expression. A conditional (`if` with its `else`, whether they are blocks, tags
+ * beside their content or the directives of an element) has the first option when each of its branches has one and one of
+ * them is always rendered.
  */
-function firstOptionsAmong(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	children: Iterable<ChildNode<boolean>>,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	parent: Element<boolean> | Block<boolean>,
-	insideOptgroup: boolean,
-): readonly FirstOption[] {
+function firstOptionsAmong(parts: readonly RenderedPart<boolean>[], insideOptgroup: boolean): readonly FirstOption[] {
 	const found: FirstOption[] = [];
-	let openChain = '';
-	let foundInChain: FirstOption[] = [];
-	for (const child of children) {
-		if (child.is(child.TEXT_NODE) || child.is(child.COMMENT_NODE)) {
-			continue;
-		}
-		const inChild = firstOptionsIn(child, insideOptgroup);
-		for (const first of inChild) {
+	for (const part of parts) {
+		const inPart = [
+			...('branches' in part
+				? part.branches.flatMap(branch => firstOptionsAmong(branch, insideOptgroup))
+				: firstOptionsIn(part.node, insideOptgroup)),
+			...(('branches' in part ? part.isExhaustive : part.isAlwaysRendered) ? [] : [null]),
+		];
+		for (const first of inPart) {
 			if (first !== null && !found.some(former => isAlwaysBefore(former, first))) {
 				found.push(first);
 			}
 		}
-
-		const [chain = '', clause] = getCondition(child)?.split(':') ?? [];
-		if (!clause || chain !== openChain) {
-			foundInChain = [];
-		}
-		openChain = chain;
-		foundInChain.push(...inChild);
-		const isRendered = chain
-			? clause === 'else' || clause === 'default' || clause === 'then'
-			: !mayBeAbsentWith(child, parent);
-		if (isRendered && !foundInChain.includes(null)) {
+		if (!inPart.includes(null)) {
 			return found;
 		}
 	}
@@ -232,17 +211,6 @@ function isAlwaysBefore(former: FirstOption, latter: FirstOption): boolean {
 	);
 }
 
-function getCondition(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	node: ChildNode<boolean>,
-): string | undefined {
-	const type =
-		node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) || node.is(node.ELEMENT_NODE)
-			? node.blockBehavior?.type
-			: undefined;
-	return type === 'each' || type === 'end' ? undefined : type;
-}
-
 function firstOptionsIn(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	child: ChildNode<boolean>,
@@ -253,7 +221,7 @@ function firstOptionsIn(
 		return [insideOptgroup ? null : 'unknown'];
 	}
 	if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-		return firstOptionsAmong(child.childNodes, child, insideOptgroup);
+		return firstOptionsAmong(getRenderedParts(child), insideOptgroup);
 	}
 	if (!child.is(child.ELEMENT_NODE)) {
 		return [null];

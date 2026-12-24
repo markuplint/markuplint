@@ -253,7 +253,7 @@ class Grid {
 			),
 		);
 
-		return [...new Set(spanning.map(({ cell }) => cell))];
+		return [...new Set(spanning.flatMap(({ cell, alternatives }) => [cell, ...alternatives]))];
 	}
 }
 
@@ -272,7 +272,9 @@ function mayHaveCellWith(
 	if (!mayBeRenderedTogether(element, el)) {
 		return false;
 	}
-	const own = renders.filter(({ anchors }) => anchors.some(({ cell }) => cell === el));
+	const own = renders.filter(({ anchors }) =>
+		anchors.some(({ cell, alternatives }) => cell === el || alternatives.includes(el)),
+	);
 	return (own.length > 0 ? own : renders).some(render => mayAnchorCell(render, x));
 }
 

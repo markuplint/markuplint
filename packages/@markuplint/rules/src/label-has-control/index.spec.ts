@@ -177,7 +177,23 @@ test('[label-has-control-020] a control that the pretender declares in the conte
 	expect(violations).toStrictEqual([]);
 });
 
-test('[label-has-control-021] the label that a component renders its children in is judged where the component is used', async () => {
+test('[label-has-control-021] the control is in the label that goes on after the branches', async () => {
+	const lint = async (code: string) =>
+		(await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } })).violations;
+	const start = '<% if (a) { %><label class="b"><% } else { %><label><% } %>';
+	expect(await lint(`${start}c <input></label>`)).toStrictEqual([]);
+	expect(await lint(`${start}c</label>`)).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 46,
+			message: 'The "label" element should associate with a control',
+			raw: '<label>',
+		},
+	]);
+});
+
+test('[label-has-control-022] the label that a component renders its children in is judged where the component is used', async () => {
 	const options = {
 		parser: { '.*': '@markuplint/jsx-parser' },
 		pretenders: [
@@ -198,7 +214,7 @@ test('[label-has-control-021] the label that a component renders its children in
 	expect((await mlRuleTest(rule, '<Field>Name</Field>', { ...options, nodeRule })).violations).toStrictEqual([]);
 });
 
-test('[label-has-control-022] a label that a component renders on a condition is judged only when it is given something', async () => {
+test('[label-has-control-023] a label that a component renders on a condition is judged only when it is given something', async () => {
 	const options = {
 		parser: { '.*': '@markuplint/jsx-parser' },
 		pretenders: [

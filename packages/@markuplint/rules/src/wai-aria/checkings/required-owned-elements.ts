@@ -2,7 +2,7 @@ import type { Options } from '../types.js';
 import type { Element, ElementChecker, Block, ChildNode } from '@markuplint/ml-core';
 import type { ARIARole, ARIAVersion } from '@markuplint/ml-spec';
 
-import { rendersUnknownNode } from '@markuplint/ml-core';
+import { getFlatBranchesIn, rendersUnknownNode } from '@markuplint/ml-core';
 import {
 	ARIA_RECOMMENDED_VERSION,
 	getComposedParentElement,
@@ -201,7 +201,8 @@ function mayBeBeforeCreated(childNodes: readonly ChildNode<boolean, Options>[]) 
  * whose owned elements are all in a loop is therefore satisfied, though it owns none when the loop has no
  * items. This is the limit of a static check, which reports only what is a problem whatever the loop renders,
  * as it reports nothing when a `{#if}` branch may hold the owned element. Reading the body as unknown would
- * not report more, and would stop reporting a body that is not the required role.
+ * not report more, and would stop reporting a body that is not the required role. A language whose tags are beside the
+ * content (`<% for (…) { %>…<% } %>`) is read in the same way.
  *
  * A role that is expected with what it owns (`rowgroup > row`) is there with a child that owns it as the parent does its
  * own (`mayOwnRequired`): in a component, a branch or an element that is transparent for ownership too.
@@ -224,7 +225,14 @@ function classifyChildren(
 	}
 	const result: OwnedElement[] = [];
 	for (const child of childNodes) {
+		if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && child.rendersNothing) {
+			continue;
+		}
 		if (child.is(child.ELEMENT_NODE)) {
+			if (getFlatBranchesIn(child, el).some(({ type }) => type !== 'each')) {
+				result.push([child, 'UNKNOWN']);
+				continue;
+			}
 			if (child.isRenderedAway) {
 				result.push(...classifyRenderedAway(child, el, expected, version));
 				continue;
@@ -516,7 +524,7 @@ function mayOwnUnknownNode(
  *
  * ml-core finds the `template` through what a template engine renders away (a block, a
  * `template` with a directive such as `v-if`), as the id lookups need a tree either way. Such
- * a wrapper, or a conditional branch that leaves the `template` out, may render it or not,
+ * a wrapper, or a conditional branch (also one whose tags are beside its content, `<% if (a) { %>`) that leaves the `template` out, may render it or not,
  * and the host owns the shadow root or its light children accordingly. So what the host owns
  * is unknown unless the `template` is written right in the host and in every branch of its
  * children (`conditionalChildNodes`), and no block among them has a range that the syntax
@@ -534,8 +542,8 @@ function getShadowRootTemplate(
 	if (!shadowRoot) {
 		return null;
 	}
-	// A block that is not read may be a marker of a language whose blocks the syntax tree does
-	// not nest (`{% if %}` … `{% endif %}`), so whether it encloses the `template` is not known.
+	// A block that is not read may be a tag of a statement whose content is beside it (`{% cache %}` … `{% endcache %}`), so
+	// whether it encloses the `template` is not known.
 	for (const child of host.getPureChildNodes()) {
 		if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && child.isUnread) {
 			return 'unknown';
@@ -543,7 +551,7 @@ function getShadowRootTemplate(
 	}
 	for (const child of host.childNodes) {
 		if (child.is(child.ELEMENT_NODE) && child.content === shadowRoot) {
-			if (child.syntacticalParentNode !== host) {
+			if (child.syntacticalParentNode !== host || getFlatBranchesIn(child, host).length > 0) {
 				return 'unknown';
 			}
 			const branches = host.conditionalChildNodes();

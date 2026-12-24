@@ -64,8 +64,19 @@ A file that is not a whole document may be placed anywhere. So a part of a table
 
 A template language decides what is rendered, which the source does not tell. So a tag is not reported, nor is its end tag by `no-orphaned-end-tag`, when one of these is there:
 
-- A block of the template language before the tag in the same parent. For a `form` in a `form`, it may be anywhere between the two. A comment of the language does not count, when the parser knows it as a comment.
+- A block of the template language before the tag in the same parent. For a `form` in a `form`, it may be anywhere between the two. A comment, and the tags of a condition or a loop that Markuplint [reads](/docs/guides/beyond-html#branches), do not count.
 - An element whose name HTML does not have (`<cfset>`), other than a custom element, before the tag in the same parent, or around the tag. It may be a tag of a template language.
+
+<!-- prettier-ignore -->
+```php
+<div>
+  <?php table_start(); ?>
+  <tr><td>text</td></tr>
+  <?php table_end(); ?>
+</div>
+```
+
+[The branches of a condition](/docs/guides/beyond-html#branches) are read one at a time, so a tag is not a stray one because of a tag in another branch:
 
 <!-- prettier-ignore -->
 ```php

@@ -1560,3 +1560,24 @@ describe('the end tag of html in a frameset document', () => {
 		return endTag ? (nodeListToDebugMaps([endTag])[0] ?? null) : null;
 	}
 });
+
+test.each([
+	['<svg / >a</svg>', '<svg / >', 'svg', '</svg>'],
+	['<div / >a</div>', '<div / >', 'div', '</div>'],
+])(
+	'a solidus that white space is after closes nothing, not even in a foreign element: %s',
+	(code, startTag, name, endTag) => {
+		const { nodeList } = parse(code);
+		expect(
+			nodeList.map(node => [
+				node.raw,
+				node.type === 'starttag' ? node.tagCloseChar : null,
+				nodeList.find(other => other.uuid === node.parentNodeUuid)?.nodeName,
+			]),
+		).toStrictEqual([
+			[startTag, '>', undefined],
+			['a', null, name],
+			[endTag, null, undefined],
+		]);
+	},
+);

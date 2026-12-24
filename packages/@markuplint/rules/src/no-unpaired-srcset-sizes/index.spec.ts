@@ -507,6 +507,41 @@ test('[no-unpaired-srcset-sizes-048] a sizes attribute of the following img that
 	expect(violations).toStrictEqual([]);
 });
 
+test('[no-unpaired-srcset-sizes-049] an attribute in a branch of a template language is not judged', async () => {
+	const lint = async (code: string) =>
+		(await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } })).violations;
+	expect(
+		await lint(
+			'<img src="a" alt="" <% if (a) { %> srcset="b 100w" sizes="100px" <% } else { %> srcset="c 2x" <% } %>>',
+		),
+	).toStrictEqual([]);
+	expect(await lint('<img src="a" alt="" srcset="b 100w" <% if (a) { %> sizes="100px" <% } %>>')).toStrictEqual([]);
+});
+
+test.each([
+	['<img src="b" alt="" loading="lazy" sizes="auto">', '<img src="c" alt="" loading="lazy" sizes="auto">', []],
+	[
+		'<img src="b" alt="" loading="lazy" sizes="auto">',
+		'<img src="c" alt="">',
+		[
+			{
+				severity: 'error',
+				line: 1,
+				col: 10,
+				message: 'The "sizes" attribute is required when the "srcset" attribute uses width descriptors',
+				raw: '<source srcset="a 100w">',
+			},
+		],
+	],
+])('[no-unpaired-srcset-sizes-050] the img of each branch: %s %s', async (inIf, inElse, expected) => {
+	const { violations } = await mlRuleTest(
+		rule,
+		`<picture><source srcset="a 100w"><% if (a) { %>${inIf}<% } else { %>${inElse}<% } %></picture>`,
+		{ parser: { '.*': '@markuplint/ejs-parser' } },
+	);
+	expect(violations).toStrictEqual(expected);
+});
+
 describe('the picture of the output', () => {
 	const img = (...attrs: readonly { readonly name: string; readonly value: string }[]) => ({
 		element: 'img',
@@ -555,7 +590,7 @@ describe('the picture of the output', () => {
 		['<picture><><source srcset="a.png 100w" /></><img src="a.png" /></picture>', 12, required],
 		['<picture><source srcset="a.png 100w" />{a && <img src="a.png" />}</picture>', 10, required],
 	])(
-		'[no-unpaired-srcset-sizes-049] has the source, and an img that needs its sizes: %s',
+		'[no-unpaired-srcset-sizes-051] has the source, and an img that needs its sizes: %s',
 		async (source, col, message) => {
 			const { violations } = await mlRuleTest(rule, source, options);
 			expect(violations).toStrictEqual([{ severity: 'error', line: 1, col, message, raw }]);
@@ -569,7 +604,7 @@ describe('the picture of the output', () => {
 		'<picture><source srcset="a.png 100w" />{img}</picture>',
 		'<picture><source srcset="a.png 100w" />{a ? <i /> : img}</picture>',
 		'<picture>{[<source key="a" srcset="a.png 100w" />, img]}</picture>',
-	])('[no-unpaired-srcset-sizes-050] has an img that does without, or one that is not told: %s', async source => {
+	])('[no-unpaired-srcset-sizes-052] has an img that does without, or one that is not told: %s', async source => {
 		const { violations } = await mlRuleTest(rule, source, options);
 		expect(violations).toStrictEqual([]);
 	});
@@ -579,7 +614,7 @@ test.each([
 	['vue', '<template><picture><source srcset="a.png 100w" /><slot></slot></picture></template>'],
 	['astro', '<picture><source srcset="a.png 100w" /><slot /></picture>'],
 	['svelte', '<picture><source srcset="a.png 100w" /><slot></slot></picture>'],
-])('[no-unpaired-srcset-sizes-051] the slot of a framework may render the img (%s: %s)', async (language, code) => {
+])('[no-unpaired-srcset-sizes-053] the slot of a framework may render the img (%s: %s)', async (language, code) => {
 	const parser = { '.*': `@markuplint/${language}-parser` };
 	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
 });

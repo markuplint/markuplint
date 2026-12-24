@@ -243,6 +243,36 @@ describe('content that HTML moves out of a table, to the place before it', () =>
 		]);
 	});
 
+	test.each([
+		[
+			'<div>前{{if}}<table class="a">{{else}}<table>{{end}}<tr><td>中</td></tr></table>後</div>',
+			[partial('前'), whole('中'), whole('後')],
+		],
+		[
+			'<div>前{{if}}<table class="a">{{else}}一<table>{{end}}<tr><td>中</td></tr></table>後</div>',
+			[partial('前'), partial('一'), whole('中'), whole('後')],
+		],
+		[
+			'<div>前{{if}}<table class="a"><tr><td>中</td></tr>{{else}}<section>{{end}}一</section>後</div>',
+			[partial('前'), whole('中'), partial('一'), whole('後')],
+		],
+	])('%s: with the start tag of the table in a branch', (source, blocks) => {
+		const parser = new HtmlParser({
+			ignoreTags: [
+				{
+					type: 'block',
+					start: '{{',
+					end: '}}',
+					readStatements: code =>
+						code === 'if'
+							? [{ kind: 'open', name: 'if', type: 'if', expression: 'a' }]
+							: [code === 'else' ? { kind: 'next', type: 'else' } : { kind: 'close', name: 'if' }],
+				},
+			],
+		});
+		expect(textOf(readProse(createTestDocument(source, { parser })))).toStrictEqual(blocks);
+	});
+
 	test('nothing is moved in JSX', () => {
 		const cell = '<Cell icon={<p>印</p>}>中</Cell>';
 		expect(
@@ -859,6 +889,37 @@ describe('a branch of a template', () => {
 		['{#if a}<p>一</p>{#if b}<p>二</p>{/if}<p>三</p>{/if}', [['一', '三'], ['二']]],
 	])('%s: it is a fragment', (source, texts) => {
 		expect(textsByFragment(readSvelte(source))).toStrictEqual(texts);
+	});
+
+	test.each([
+		['<p>一<% if (a) { %>ウ<b>エブ</b>。<% } else { %>二<% } %>三</p>', [['一', '三'], ['ウエブ。'], ['二']]],
+		['<p>一<% if (a) { %>二<% if (b) { %>三<% } %>四<% } %></p>', [['一'], ['二', '四'], ['三']]],
+		['<p><% for (const a of b) { %>一<b>二</b><% } %>三</p>', [['一二'], ['三']]],
+		['<% if (a) { %><p>一</p><p>二</p><% } else { %><p>三</p><% } %><p>四</p>', [['一', '二'], ['三'], ['四']]],
+		// The start tag of the element is in the branches, and what is in it is not
+		['<p>一<% if (a) { %><a href="b"><% } else { %><a><% } %>二</a>三</p>', [['一', '二', '三']]],
+		[
+			'<% if (a) { %><div class="b"><% } else { %><div><% } %><p>一</p><p>二</p></div><p>三</p>',
+			[['一', '二', '三']],
+		],
+		['<% if (a) { %><div><p>一</p><% } else { %><div><p>二</p><% } %><p>三</p></div>', [['一'], ['二'], ['三']]],
+	])('%s: so is one whose tags are beside its content', async (source, texts) => {
+		const { parser } = await import('@markuplint/ejs-parser');
+		expect(textsByFragment(readProse(createTestDocument(source, { parser })))).toStrictEqual(texts);
+	});
+
+	test.each([
+		['<p>一<% if (a) { %>二<% } %>三</p>', [partial('一'), partial('二'), partial('三')]],
+		['<div>一<% if (a) { %><p>二</p><% } %>三</div>', [partial('一'), whole('二'), partial('三')]],
+		['<p>一<% if (a) { %><b class="b"><% } else { %><b><% } %>二</b>三</p>', ['一', '二', '三'].map(partial)],
+		[
+			'<div>一<% if (a) { %><p class="b"><% } else { %><p><% } %>二</p>三</div>',
+			[partial('一'), partial('二'), whole('三')],
+		],
+		['<p>一<% const a = b %>二</p>', [partial('一'), partial('二')]],
+	])('%s: the text beside the tags of a template engine is cut', async (source, blocks) => {
+		const { parser } = await import('@markuplint/ejs-parser');
+		expect(textOf(readProse(createTestDocument(source, { parser })))).toStrictEqual(blocks);
 	});
 
 	test('what code stands between is not of one branch', () => {

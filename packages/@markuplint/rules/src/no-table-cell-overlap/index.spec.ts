@@ -279,6 +279,38 @@ test.each([
 	expect(violations).toStrictEqual(expected);
 });
 
+describe('the branches of a template language have cells of their own', () => {
+	const above = '<tr><td>1</td><td rowspan="2">2</td></tr>';
+	const lint = async (row: string) =>
+		(
+			await mlRuleTest(rule, `<table><tbody>${above}${row}</tbody></table>`, {
+				parser: { '.*': '@markuplint/ejs-parser' },
+			})
+		).violations;
+
+	test.each([
+		'<tr><% if (a) { %><td>3</td><% } else { %><td>4</td><% } %></tr>',
+		// Too many ways for the cells to be told apart
+		'<tr><% if (a) { %><td>3</td><% } else { %><td>4</td><% } %><td colspan="2">5</td></tr>'.repeat(7),
+	])('[no-table-cell-overlap-014] none overlaps: %s', async row => {
+		expect(await lint(row)).toStrictEqual([]);
+	});
+
+	test('[no-table-cell-overlap-015] one overlaps whichever branch is rendered', async () => {
+		expect(
+			await lint('<tr><% if (a) { %><td colspan="2">3</td><% } else { %><td colspan="3">4</td><% } %></tr>'),
+		).toStrictEqual([
+			{
+				severity: 'error',
+				message: '"rowspan" and "colspan" are causing cell overlap',
+				line: 1,
+				col: 1,
+				raw: '<table>',
+			},
+		]);
+	});
+});
+
 describe('Rows of a template', () => {
 	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
 	const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
@@ -307,7 +339,7 @@ describe('Rows of a template', () => {
 			vue,
 		],
 		['<table><tbody>{a ? <tr><td /><td rowSpan="2" /></tr> : <tr><td colSpan="2" /></tr>}</tbody></table>', jsx],
-	])('[no-table-cell-overlap-014] a cell does not span a row of another branch: %s', async (source, options) => {
+	])('[no-table-cell-overlap-016] a cell does not span a row of another branch: %s', async (source, options) => {
 		const { violations } = await mlRuleTest(rule, source, options);
 		expect(violations).toStrictEqual([]);
 	});
@@ -318,7 +350,7 @@ describe('Rows of a template', () => {
 		'<table><tbody>{#each a as b}<tr><td></td><td rowspan="2"></td></tr><tr><td colspan="2"></td></tr>{/each}</tbody></table>',
 		'<table><tbody><tr><td></td><td rowspan="2"></td></tr>{#if a}<tr><td colspan="2"></td></tr>{:else}<tr><td></td></tr>{/if}</tbody></table>',
 		'<table><tbody><tr><td></td><td rowspan="0"></td></tr>{#each a as b}<tr><td></td></tr>{/each}<tr><td colspan="2"></td></tr></tbody></table>',
-	])('[no-table-cell-overlap-015] a cell spans a row that is rendered with it: %s', async source => {
+	])('[no-table-cell-overlap-017] a cell spans a row that is rendered with it: %s', async source => {
 		const { violations } = await mlRuleTest(rule, source, svelte);
 		expect(violations).toStrictEqual([{ severity: 'error', line: 1, col: 1, message, raw: '<table>' }]);
 	});
@@ -327,12 +359,12 @@ describe('Rows of a template', () => {
 		'<table><tbody><tr><td></td><td rowspan="3"></td></tr>{#each a as b}<tr><td></td></tr>{/each}<tr><td colspan="2"></td></tr></tbody></table>',
 		'<table><tbody><tr><td></td><td rowspan="2"></td></tr>{#if a}{#if b}<tr><td></td></tr>{/if}{/if}{#if c}<tr><td colspan="2"></td></tr>{/if}</tbody></table>',
 		'<table><tbody><tr>{#if a}<td></td>{/if}<td rowspan="2"></td></tr><tr><td colspan="2"></td></tr></tbody></table>',
-	])('[no-table-cell-overlap-016] what a cell spans is not told: %s', async source => {
+	])('[no-table-cell-overlap-018] what a cell spans is not told: %s', async source => {
 		const { violations } = await mlRuleTest(rule, source, svelte);
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[no-table-cell-overlap-017] the rows that a component renders are rows of the table', async () => {
+	test('[no-table-cell-overlap-019] the rows that a component renders are rows of the table', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<table><tbody><tr><td /><td rowSpan="3" /></tr><Rows /><tr><td colSpan="2" /></tr></tbody></table>',
@@ -364,12 +396,12 @@ describe('Rows of a template', () => {
 			svelte,
 		],
 		['<table><tbody><tr><td /><td rowSpan="2" />{cells}</tr><tr><td colSpan="2" /></tr></tbody></table>', jsx],
-	])('[no-table-cell-overlap-018] the overlap does not depend on what is not told: %s', async (source, options) => {
+	])('[no-table-cell-overlap-020] the overlap does not depend on what is not told: %s', async (source, options) => {
 		const { violations } = await mlRuleTest(rule, source, options);
 		expect(violations).toStrictEqual([{ severity: 'error', line: 1, col: 1, message, raw: '<table>' }]);
 	});
 
-	test('[no-table-cell-overlap-019] the rows that are written in the table itself are in one row group, which ends at a tbody', async () => {
+	test('[no-table-cell-overlap-021] the rows that are written in the table itself are in one row group, which ends at a tbody', async () => {
 		const source = '<table><tr><td /><td rowSpan="2" /></tr><tr><td colSpan="2" /></tr></table>';
 		expect((await mlRuleTest(rule, source, jsx)).violations).toStrictEqual([
 			{ severity: 'error', line: 1, col: 1, message, raw: '<table>' },
@@ -379,7 +411,7 @@ describe('Rows of a template', () => {
 		expect((await mlRuleTest(rule, ended, jsx)).violations).toStrictEqual([]);
 	});
 
-	test('[no-table-cell-overlap-020] a cell that overlaps one of each branch above it overlaps in every render', async () => {
+	test('[no-table-cell-overlap-022] a cell that overlaps one of each branch above it overlaps in every render', async () => {
 		const below = (branch: string) =>
 			`<table><tbody><tr><td></td>{#if a}<td rowspan="2"></td>{:else}${branch}{/if}</tr><tr><td colspan="2"></td></tr></tbody></table>`;
 		expect((await mlRuleTest(rule, below('<td colspan="2" rowspan="2"></td>'), svelte)).violations).toStrictEqual([

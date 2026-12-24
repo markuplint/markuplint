@@ -88,7 +88,7 @@ describe('An element of HTML over several nodes of Pug', () => {
 	});
 
 	test('a block that an element starts in and does not end in has no content', () => {
-		expect(tree('ul\n  if a\n    <li class="b">\n  | c\n  | </li>')).toBe('ul({if} li("c"))');
+		expect(tree('ul\n  if a\n    <li class="b">\n  | c\n  | </li>')).toBe('ul({Conditional} li("c"))');
 	});
 
 	test('a tag that the text ends in is one of the text', () => {
@@ -147,7 +147,7 @@ describe('The HTML of a text is read as Pug outputs it', () => {
 		const code = '<section>\np\n  | <b\n  | a a>c</b>\n</section>';
 		const errors = parser.parse(code).parseErrors ?? [];
 		expect(errors.map(error => [error.code, error.startLine, error.startCol, error.raw])).toStrictEqual([
-			['duplicate-attribute', 4, 8, 'a'],
+			['duplicate-attribute', 4, 7, 'a'],
 		]);
 	});
 });

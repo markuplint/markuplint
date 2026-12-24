@@ -19,6 +19,7 @@ import type {
 	ExpressionLanguage,
 	LiteralValueDeclaration,
 	MLASTDocument,
+	MLASTElementCloseTag,
 	MLASTNodeTreeItem,
 	MLASTParseError,
 	TextReading,
@@ -47,6 +48,7 @@ import { searchNodeAtLocation } from '../../utils/search-node-at-location.js';
 import { isSettled } from '../helper/as-written.js';
 import { createNode } from '../helper/create-node.js';
 import { mayBeLeftOut } from '../helper/conditional-block.js';
+import { FlatBranchIndex } from '../helper/flat-branches.js';
 import { nodeListToDebugMaps } from '../helper/debug.js';
 import { getPretenderDeclaredElements } from '../helper/declared-elements.js';
 import { createPretenderFinder } from '../helper/pretender-finder.js';
@@ -129,6 +131,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	 */
 	readonly endTag: EndTagType;
 
+	#astCloseTags: Map<string, MLASTElementCloseTag[]> | undefined;
 	readonly #astNodeMap: ReadonlyMap<string, MLASTNodeTreeItem>;
 
 	readonly #filename?: string;
@@ -148,6 +151,14 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	 */
 	readonly nodeList: ReadonlyArray<MLNode<T, O>>;
 
+	/**
+	 * The branches of the statements that the syntax tree does not nest, by their place in the source, or `null` when the
+	 * document has none. A rule asks `mayBeRenderedTogether` and `mayBeAbsentWith`.
+	 *
+	 * @internal
+	 */
+	readonly flatBranches: FlatBranchIndex | null;
+
 	#hasConditionalNode: boolean | undefined;
 	#ruleset: Ruleset | undefined;
 	#undecidedRuleSelector = false;
@@ -155,7 +166,8 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 
 	/**
 	 * Whether the document has a node that a conditional render may leave out ({@link mayBeLeftOut}): a
-	 * conditional block, a loop, or an element that carries such a behavior (Vue's `v-if`). Without one, every
+	 * conditional block, a loop, or an element that carries such a behavior (Vue's `v-if`), or what is between the tags of
+	 * a conditional (`<% if (a) { %>`). Without one, every
 	 * node is rendered, and what depends on reading every branch (`MLElement#mayHaveAccessibleName`, apart
 	 * from its answer for an `aria-labelledby` that may refer to an element of unknown id) is what the
 	 * markup as written says. An element that a component renders by itself on a condition is such a node. The document
@@ -165,10 +177,12 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 		if (this.#hasConditionalNode !== undefined) {
 			return this.#hasConditionalNode;
 		}
-		const found = this.nodeList.some(node => {
-			const declared = node.is(node.ELEMENT_NODE) ? getPretenderDeclaredElements(node) : null;
-			return [node, ...(declared?.before ?? []), ...(declared?.after ?? [])].some(mayBeLeftOut);
-		});
+		const found =
+			this.flatBranches !== null ||
+			this.nodeList.some(node => {
+				const declared = node.is(node.ELEMENT_NODE) ? getPretenderDeclaredElements(node) : null;
+				return [node, ...(declared?.before ?? []), ...(declared?.after ?? [])].some(mayBeLeftOut);
+			});
 		if (isSettled(this)) {
 			this.#hasConditionalNode = found;
 		}
@@ -387,6 +401,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 		super(ast, null);
 
 		this.isFragment = ast.isFragment;
+		this.flatBranches = ast.flatStatements?.length ? new FlatBranchIndex(ast.flatStatements) : null;
 		this.specs = schemaToSpec(schemas);
 		this.booleanish = options?.booleanish ?? false;
 		this.attrExpressionLanguage = options?.attrExpressionLanguage;
@@ -465,6 +480,34 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	 */
 	getAstNodeByUuid(uuid: string): MLASTNodeTreeItem | undefined {
 		return this.#astNodeMap.get(uuid);
+	}
+
+	/**
+	 * Looks up the end tags of an element. There is more than one when branches whose tags are beside their content each have
+	 * one (`<% if (a) { %></div><% } else { %></div><% } %>`).
+	 *
+	 * @internal
+	 * @param uuid - The UUID of the AST node of the element
+	 * @returns The AST nodes, in the order of the source
+	 */
+	getAstCloseTags(uuid: string): readonly MLASTElementCloseTag[] {
+		if (!this.flatBranches) {
+			return [];
+		}
+		if (!this.#astCloseTags) {
+			this.#astCloseTags = new Map();
+			for (const node of this.#astNodeMap.values()) {
+				if (node.type === 'endtag' && node.pairNodeUuid) {
+					const tags = this.#astCloseTags.get(node.pairNodeUuid);
+					if (tags) {
+						tags.push(node);
+					} else {
+						this.#astCloseTags.set(node.pairNodeUuid, [node]);
+					}
+				}
+			}
+		}
+		return this.#astCloseTags.get(uuid) ?? [];
 	}
 
 	/**
@@ -3663,7 +3706,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 				return sequentialWalker([...node.attributes], attr => walker(attr));
 			}
 			if (type === 'ElementCloseTag' && node.is(node.ELEMENT_NODE) && node.closeTag) {
-				return walker(node.closeTag);
+				return sequentialWalker([...node.otherCloseTags, node.closeTag], tag => walker(tag));
 			}
 		});
 	}

@@ -5,6 +5,7 @@ import type { Part } from './compiled-html.js';
 import { findTags } from '@markuplint/html-parser';
 
 import { CompiledHtml, VOID_ELEMENTS, getHoleDelimiters, getMarkupChildren } from './compiled-html.js';
+import { findStatements } from './statements.js';
 
 /** The lists of nodes that have to be read as one HTML, as an element of the HTML is written in several of the nodes */
 export type SplitHtml = {
@@ -84,9 +85,12 @@ export function findSplitHtml(
 		return true;
 	};
 
+	/** The texts that have a start tag without its end tag, or the other way around */
+	const unpaired = new Set<ASTText>();
 	const opens: Open[] = [];
 	/** An element that nothing closes has the nodes after its start tag in it, up to the end of the list */
 	const leaveOpen = ({ text }: Open & { kind: 'tag' }) => {
+		unpaired.add(text);
 		const list = tree.listOf(text);
 		if (list.at(-1) !== text) {
 			lists.add(list);
@@ -106,7 +110,7 @@ export function findSplitHtml(
 			const open = opens[i]!;
 			if (open.kind === 'node') {
 				if (open.name === name || RENDERED_APART.has(open.node.type)) {
-					return;
+					break;
 				}
 				continue;
 			}
@@ -129,6 +133,7 @@ export function findSplitHtml(
 			}
 			return;
 		}
+		unpaired.add(text);
 	};
 
 	/** Opens and closes the nodes whose start or end is before an offset of the HTML */
@@ -194,7 +199,30 @@ export function findSplitHtml(
 		}
 	}
 
+	expandBranches(tree, expanded, unpaired);
 	return { lists, expanded, hasHtmlTag };
+}
+
+/**
+ * Adds the other branches of the statements that a tag of a split element is in, as each of the branches may start or end
+ * the same element. The one of another branch has no pair of its own, and it may be in a statement in the branch.
+ */
+function expandBranches(tree: PugTree, expanded: Set<ASTNode>, unpaired: ReadonlySet<ASTText>) {
+	// A node that is added to a set is visited by the loop that goes over the set
+	for (const node of expanded) {
+		for (const branch of findStatements(tree.listOf(node)).find(branches => branches.includes(node)) ?? []) {
+			expanded.add(branch);
+		}
+		for (const text of unpaired) {
+			const owners = [...tree.ownersOf(text)];
+			const blocks = owners.slice(0, Math.max(owners.indexOf(node), 0));
+			if (blocks.every(block => isRenderedInPlace(block))) {
+				for (const block of blocks) {
+					expanded.add(block);
+				}
+			}
+		}
+	}
 }
 
 /** Whether the content of the node is rendered in its place, with no element around it (`if`, `each`) */

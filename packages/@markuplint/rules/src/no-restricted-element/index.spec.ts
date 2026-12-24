@@ -648,7 +648,39 @@ test('[no-restricted-element-034] the scope of a selector is the element that ha
 	]);
 });
 
-test('[no-restricted-element-035] an element of another branch of a condition is no sibling', async () => {
+test.each([
+	['ejs', '<head><% if (a) { %><meta name="b"><% } else { %><meta name="b"><% } %></head>'],
+	['vue', '<template><div><meta v-if="a" name="b"><meta v-else name="b"></div></template>'],
+	['astro', '<head>{a ? <meta name="b"> : <meta name="b">}</head>'],
+])(
+	'[no-restricted-element-035] a sibling combinator does not reach an element of another branch: %s %s',
+	async (parser, code) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${parser}-parser` },
+			rule: ['meta[name="b"] ~ meta[name="b"]', 'meta + meta'],
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test('[no-restricted-element-036] a sibling combinator reaches the elements of a branch from what is after it', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<head><% if (a) { %><meta name="b"><% } else { %><link rel="c"><% } %><meta name="b"></head>',
+		{ parser: { '.*': '@markuplint/ejs-parser' }, rule: ['meta[name="b"] ~ meta[name="b"]'] },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 71,
+			message: 'The "meta[name="b"] ~ meta[name="b"]" element is disallowed',
+			raw: '<meta name="b">',
+		},
+	]);
+});
+
+test('[no-restricted-element-037] an element of another branch of a condition is no sibling', async () => {
 	const disallowed = ['meta[charset] ~ meta[charset]'];
 	const jsx = { rule: disallowed, parser: { '.*': '@markuplint/jsx-parser' } };
 	const branches = '<head>{a ? <meta charSet="utf-8" /> : <meta charSet="utf-8" />}</head>';
@@ -673,7 +705,7 @@ test.each([
 	['<title>a</title><Base />', undefined],
 	['<script src="a.js" /><Base />', 28],
 ])(
-	'[no-restricted-element-036] what a condition, a fragment or a component renders is a sibling of what is around it: %s',
+	'[no-restricted-element-038] what a condition, a fragment or a component renders is a sibling of what is around it: %s',
 	async (code, col) => {
 		const { violations } = await mlRuleTest(rule, `<head>${code}</head>`, {
 			rule: ['script ~ base'],
@@ -707,7 +739,7 @@ test.each([
 	['p:closest(Card)', true],
 	['Card + aside', false],
 ])(
-	'[no-restricted-element-037] a component is named by a selector as it is written, and as what it renders: %s',
+	'[no-restricted-element-039] a component is named by a selector as it is written, and as what it renders: %s',
 	async (selector, isRestricted) => {
 		const { violations } = await mlRuleTest(rule, '<Card><p>a</p></Card>', {
 			rule: [selector],
@@ -747,7 +779,7 @@ test.each([
 	['jsx', '<div><Fragment><i /></Fragment></div>', 'Fragment', 6, '<Fragment>'],
 	['astro', '<div><slot /></div>', 'slot', 6, '<slot />'],
 ])(
-	'[no-restricted-element-038] an element that the framework does not output is restricted where it is written: %s: %s',
+	'[no-restricted-element-040] an element that the framework does not output is restricted where it is written: %s: %s',
 	async (language, code, selector, col, raw) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		const violation = {

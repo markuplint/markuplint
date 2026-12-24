@@ -24,6 +24,7 @@ import type {
 	ParserAuthoredElementNameDistinguishing,
 	MLASTElement,
 	MLASTElementCloseTag,
+	MLASTFlatStatement,
 	MLASTToken,
 	MLASTNodeTreeItem,
 	MLASTTag,
@@ -57,7 +58,8 @@ import { AttrState, TagState } from './enums.js';
 import { getEndCol, getEndLine } from './get-location.js';
 import { CharQueue } from './char-queue.js';
 import { ChildList } from './child-list.js';
-import { ignoreBlock, restoreNode } from './ignore-block.js';
+import { BlockIndex, ignoreBlock, restoreNode } from './ignore-block.js';
+import { findFlatStatements } from './flat-statements.js';
 import { ignoreFrontMatter } from './ignore-front-matter.js';
 import { ParserError } from './parser-error.js';
 import { PositionFinder } from './position-finder.js';
@@ -134,6 +136,11 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	readonly #ignoreTags: readonly IgnoreTag[] = [];
 	readonly #maskChar?: string;
 	#tagNames: IgnoreBlock['tagNames'] | null = null;
+	#blocks: BlockIndex | null = null;
+	#flatStatements: readonly MLASTFlatStatement[] = [];
+	#tagsOfStatements: ReadonlySet<number> = new Set();
+	/** The offsets of the blocks whose code is read, and is no part of a statement that is not understood */
+	#understoodBlocks: ReadonlySet<number> = new Set();
 	readonly #tagNameCaseSensitive: boolean = false;
 	readonly #componentNameVariants: boolean = false;
 	readonly #attrNameCaseSensitive: boolean = false;
@@ -146,6 +153,8 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	readonly #integrationPoints: IntegrationPoints = 'html';
 	readonly #markupInCode: boolean = false;
 	readonly #selfCloseType: SelfCloseType = 'html';
+	readonly #spaceInSelfClosing: boolean = false;
+	readonly #commentsInTag: boolean = false;
 	readonly #spaceChars: readonly string[] = defaultSpaces;
 	readonly #rawTextElements: readonly string[] = ['style', 'script'];
 	readonly #leadingBom?: ParserOptions['leadingBom'];
@@ -215,6 +224,8 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		this.#integrationPoints = options?.integrationPoints ?? this.#integrationPoints;
 		this.#markupInCode = options?.markupInCode ?? this.#markupInCode;
 		this.#selfCloseType = options?.selfCloseType ?? this.#selfCloseType;
+		this.#spaceInSelfClosing = options?.spaceInSelfClosing ?? this.#spaceInSelfClosing;
+		this.#commentsInTag = options?.commentsInTag ?? this.#commentsInTag;
 		this.#spaceChars = options?.spaceChars ?? this.#spaceChars;
 		this.#rawTextElements = options?.rawTextElements ?? this.#rawTextElements;
 		this.#leadingBom = options?.leadingBom ?? this.#leadingBom;
@@ -303,6 +314,30 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 */
 	getTagNameWithBlock(offset: number): TagNameWithBlock | null {
 		return this.#tagNames?.get(offset) ?? null;
+	}
+
+	/**
+	 * Whether a block of a template language (`ignoreTags`), of which `rawCode` has a mask only, is in a range.
+	 *
+	 * @param startOffset - Where the range starts in `rawCode`
+	 * @param endOffset - Where the range ends in `rawCode`
+	 * @returns `true` if a part of a block, or all of it, is there
+	 */
+	hasBlockIn(startOffset: number, endOffset: number): boolean {
+		return (this.#blocks?.overlapping(startOffset, endOffset).length ?? 0) > 0;
+	}
+
+	/**
+	 * The statements of the template language whose content is beside their tags (`MLASTDocument#flatStatements`), as
+	 * `readStatements` of the `ignoreTags` reads them. A subclass can add to them the ones that it finds in its own tree,
+	 * while the document is being parsed.
+	 */
+	get flatStatements(): readonly MLASTFlatStatement[] {
+		return this.#flatStatements;
+	}
+
+	set flatStatements(statements: readonly MLASTFlatStatement[]) {
+		this.#flatStatements = statements;
 	}
 
 	/**
@@ -497,12 +532,40 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			const blocks = ignoreBlock(this.rawCode, this.#ignoreTags, this.#maskChar);
 			this.#setRawCode(blocks.replaced);
 			this.#tagNames = blocks.tagNames ?? null;
+			this.#blocks = new BlockIndex(blocks.stack);
+			const { statements, tagsOfStatements, undecidedBlocks } = findFlatStatements(
+				blocks.source,
+				blocks.stack.map(({ type, index, startTag, taggedCode, endTag }) => ({
+					startOffset: index,
+					endOffset: index + startTag.length + taggedCode.length + (endTag?.length ?? 0),
+					events: this.#ignoreTags.find(tag => tag.type === type)?.readStatements?.(taggedCode) ?? [],
+					isComment: type.endsWith('-comment'),
+				})),
+			);
+			this.#flatStatements = statements;
+			this.#tagsOfStatements = tagsOfStatements;
+			this.#understoodBlocks = new Set(
+				blocks.stack
+					.filter(
+						({ type, index }) =>
+							!undecidedBlocks.has(index) &&
+							this.#ignoreTags.find(tag => tag.type === type)?.readStatements,
+					)
+					.map(({ index }) => index),
+			);
 
 			timer.push('tokenize');
 			const tokenized = this.tokenize(options);
 			const ast = tokenized.ast;
 			const isFragment = tokenized.isFragment;
-			const parseErrors = tokenized.parseErrors;
+			// The mask of a block is not in the source
+			const parseErrors =
+				blocks.stack.length > 0
+					? tokenized.parseErrors?.map(error => ({
+							...error,
+							raw: blocks.source.slice(error.startOffset, error.endOffset),
+						}))
+					: tokenized.parseErrors;
 
 			this.#defaultDepth = options?.depth ?? this.#defaultDepth;
 
@@ -519,7 +582,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			nodeList = this.afterFlattenNodes(nodeList);
 
 			timer.push('restoreNode');
-			nodeList = restoreNode(this, nodeList, blocks, false);
+			nodeList = restoreNode(this, nodeList, { ...blocks, tagsOfStatements }, false);
 
 			timer.push('afterParse');
 			nodeList = this.afterParse(nodeList, options);
@@ -566,6 +629,13 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				const n = node as any;
 				delete n.parentNode;
 				delete n.pairNode;
+				if (node.type === 'psblock' && this.#understoodBlocks.has(node.offset)) {
+					const isTag = this.#tagsOfStatements.has(node.offset);
+					n.renderedText ??= isTag ? [] : [null];
+					if (isTag) {
+						n.rendersNothing = true;
+					}
+				}
 			}
 
 			timer.log();
@@ -581,6 +651,13 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			if (strippedBom) {
 				// Everything above counted from the character after the BOM
 				shiftPositions([nodeList, mergedParseErrors], BOM.length);
+				this.#flatStatements = this.#flatStatements.map(({ branches }) => ({
+					branches: branches.map(branch => ({
+						...branch,
+						startOffset: branch.startOffset + BOM.length,
+						endOffset: branch.endOffset + BOM.length,
+					})),
+				}));
 			}
 
 			return {
@@ -588,6 +665,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				nodeList,
 				isFragment,
 				...(mergedParseErrors && mergedParseErrors.length > 0 ? { parseErrors: mergedParseErrors } : {}),
+				...(this.#flatStatements.length > 0 ? { flatStatements: this.#flatStatements } : {}),
 			};
 		} catch (error) {
 			const parserError = this.parseError(error);
@@ -898,6 +976,29 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		}
 
 		return [node];
+	}
+
+	/**
+	 * Creates an end tag of an element that another end tag closes in another branch of a statement of a template language, or
+	 * that has none yet: `{if a}</div>{else}</div>{/if}`. A parser returns it from `visitText` as it does an invalid node.
+	 *
+	 * @param token - The end tag
+	 * @param startTag - The element
+	 * @returns An array containing the end tag
+	 */
+	visitEndTagOfBranch(token: Token, startTag: MLASTElement): readonly MLASTElementCloseTag[] {
+		const parentNode = startTag.parentNode ?? null;
+		const endTag = this.#parseEndTag({ ...token, depth: startTag.depth, parentNode }, false);
+		Object.assign(endTag, {
+			parentNode,
+			parentNodeUuid: parentNode?.uuid ?? null,
+			pairNode: startTag,
+			pairNodeUuid: startTag.uuid,
+		});
+		if (startTag.pairNodeUuid === null) {
+			Object.assign(startTag, { pairNode: endTag, pairNodeUuid: endTag.uuid });
+		}
+		return [endTag];
 	}
 
 	/**
@@ -1918,7 +2019,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			for (const node of remnantNodes) {
 				// A node that the parser knows to be invalid has the parent that it is written in, which is not that
 				// of the next node (`</b>` before the end tag of the `div` that it is in)
-				if (node.type === 'invalid') {
+				if (node.type === 'invalid' || (node.type === 'endtag' && node.pairNodeUuid)) {
 					if (exposeInvalidNode) {
 						this.#appendChildInPlace(node.parentNode ?? null, node);
 						exposed.push(node);
@@ -2141,11 +2242,20 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		const newNodeList: MLASTNodeTreeItem[] = [];
 		// The uuids of the end tags that the start tags so far are paired with
 		const ownedEndTags = new Set<string>();
+		// An end tag that is one of the element in another branch (`visitEndTagOfBranch`) is not what the element is paired with
+		const startTags = new Set<string>();
 		for (let node of nodeList) {
-			if (node.type === 'starttag' && node.pairNodeUuid) {
-				ownedEndTags.add(node.pairNodeUuid);
+			if (node.type === 'starttag') {
+				startTags.add(node.uuid);
+				if (node.pairNodeUuid) {
+					ownedEndTags.add(node.pairNodeUuid);
+				}
 			}
-			if (node.type === 'endtag' && !ownedEndTags.has(node.uuid)) {
+			if (
+				node.type === 'endtag' &&
+				!ownedEndTags.has(node.uuid) &&
+				!(node.pairNodeUuid && startTags.has(node.pairNodeUuid))
+			) {
 				node = this.#convertIntoInvalidNode(node);
 			}
 			newNodeList.push(node);
@@ -2359,13 +2469,21 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 					}
 
 					// A solidus is the start of `/>` only when `>` follows it at once: after any other character it is a
-					// parse error and is dropped (unexpected-solidus-in-tag)
+					// parse error and is dropped (unexpected-solidus-in-tag). See also `ParserOptions#spaceInSelfClosing`
 					if (this.#spaceChars.includes(char)) {
-						selfClosingSolidusChar = '';
+						selfClosingSolidusChar =
+							this.#spaceInSelfClosing && selfClosingSolidusChar ? selfClosingSolidusChar + char : '';
 						break;
 					}
 
 					if (char === '/') {
+						const rest = chars.rest();
+						const comment = this.#commentsInTag ? /^(?:\*.*?\*\/|\/[^\n]*\n)/s.exec(rest)?.[0] : undefined;
+						if (comment !== undefined) {
+							selfClosingSolidusChar = '';
+							chars.replaceRest(rest.slice(comment.length));
+							break;
+						}
 						selfClosingSolidusChar = char;
 						break;
 					}
@@ -2617,6 +2735,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		this.#embeddedParseErrors = [];
 		this.#walkMethodSequentailPrevNode = null;
 		this.#tagNames = null;
+		this.#blocks = null;
+		this.#flatStatements = [];
+		this.#tagsOfStatements = new Set();
+		this.#understoodBlocks = new Set();
 	}
 
 	/**

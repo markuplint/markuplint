@@ -228,6 +228,18 @@ describe('MLElement#getAssignedNodes', () => {
 		);
 		expect(must(slot).getAssignedNodes()).toBeNull();
 	});
+
+	test('a branch of a template language that a slot, a light child or the template is in', async () => {
+		const parser = (await import('@markuplint/ejs-parser')).parser;
+		const shadow = (content: string) => `<template shadowrootmode="open">${content}</template>`;
+		const inBranch = (content: string) => `<% if (a) { %>${content}<% } %>`;
+		const assigned = (code: string) =>
+			slots(code, parser).map(slot => slot.getAssignedNodes()?.map(node => describeNode(node)) ?? null);
+		expect(assigned(`<div>${shadow(inBranch('<slot></slot>'))}<p>b</p></div>`)).toStrictEqual([null]);
+		expect(assigned(`<div>${inBranch(shadow('<slot></slot>'))}<p>b</p></div>`)).toStrictEqual([null]);
+		// What is in the same branch as the host is rendered with it
+		expect(assigned(inBranch(`<div>${shadow('<slot></slot>')}<p>b</p></div>`))).toStrictEqual([['p']]);
+	});
 });
 
 describe('MLElement#assignedNodes', () => {

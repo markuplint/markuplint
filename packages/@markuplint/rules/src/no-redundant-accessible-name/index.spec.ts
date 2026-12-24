@@ -981,10 +981,45 @@ test('[no-redundant-accessible-name-088] `placeholder` is a source only for a co
 	]);
 });
 
+test.each([
+	['ejs', '<label><% if (a) { %>text<% } else { %><button type="submit">b</button><% } %></label>'],
+	[
+		'ejs',
+		'<label><% if (a) { %><button type="button">On</button><% } else { %><button type="button">Off</button><% } %></label>',
+	],
+	['ejs', '<label><% if (a) { %><img src="a" alt="b"><% } else { %><button type="button">c</button><% } %></label>'],
+	['svelte', '<label>{#if a}text{:else}<button type="submit">b</button>{/if}</label>'],
+	['vue', '<template><label><b v-if="a">text</b><button v-else type="submit">b</button></label></template>'],
+	['jsx', '<label>{a ? <b>text</b> : <button type="submit">b</button>}</label>'],
+])(
+	'[no-redundant-accessible-name-089] what is in another branch than the control does not name it: %s %s',
+	async (parser, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test('[no-redundant-accessible-name-090] what is in the branch of the control names it', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<label><% if (a) { %>text<button type="button">b</button><% } else { %>c<% } %></label>',
+		{ parser: { '.*': '@markuplint/ejs-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 26,
+			raw: '<button type="button">',
+			message: 'The accessible name from "label" overrides "content"',
+		},
+	]);
+});
+
 describe('a label is a source when it gives the element a text', () => {
 	const OVERRIDDEN = 'The accessible name from "aria-label" overrides "label"';
 
-	test('[no-redundant-accessible-name-089] a label whose text is hidden is not a source', async () => {
+	test('[no-redundant-accessible-name-091] a label whose text is hidden is not a source', async () => {
 		const code = '<label><span aria-hidden="true">*</span><input aria-label="n"></label>';
 		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
 	});
@@ -992,11 +1027,11 @@ describe('a label is a source when it gives the element a text', () => {
 	test.each([
 		'<input id="x"><label for="x">a<input aria-label="n"></label>',
 		'<label for="x">a</label><input id="x"><input id="x" aria-label="n">',
-	])('[no-redundant-accessible-name-090] a label that names another control is not a source: %s', async code => {
+	])('[no-redundant-accessible-name-092] a label that names another control is not a source: %s', async code => {
 		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
 	});
 
-	test('[no-redundant-accessible-name-091] a text that a branch of a conditional block gives the label is a source', async () => {
+	test('[no-redundant-accessible-name-093] a text that a branch of a conditional block gives the label is a source', async () => {
 		expect(
 			(
 				await mlRuleTest(rule, '<label>{#if a}Name{/if}<input aria-label="n"></label>', {
@@ -1008,7 +1043,7 @@ describe('a label is a source when it gives the element a text', () => {
 		]);
 	});
 
-	test('[no-redundant-accessible-name-092] a label names the control of each branch, and may not name one after a branch', async () => {
+	test('[no-redundant-accessible-name-094] a label names the control of each branch, and may not name one after a branch', async () => {
 		const parser = { '.*': '@markuplint/svelte-parser' };
 		const { violations } = await mlRuleTest(
 			rule,
@@ -1028,7 +1063,7 @@ describe('a label is a source when it gives the element a text', () => {
 		).toStrictEqual([]);
 	});
 
-	test('[no-redundant-accessible-name-093] the text of a label around the control is a source beside an empty label that refers to it', async () => {
+	test('[no-redundant-accessible-name-095] the text of a label around the control is a source beside an empty label that refers to it', async () => {
 		expect(
 			(await mlRuleTest(rule, '<label for="x"></label><label>a<input id="x" aria-label="n"></label>')).violations,
 		).toStrictEqual([
@@ -1040,7 +1075,7 @@ describe('a label is a source when it gives the element a text', () => {
 		['a', [{ severity: 'warning', line: 1, col: 52, message: OVERRIDDEN, raw: '<input id="x" aria-label="n">' }]],
 		['', []],
 	])(
-		'[no-redundant-accessible-name-094] of two labels, only the one that is known to name the control is a source, when it has a text: "%s"',
+		'[no-redundant-accessible-name-096] of two labels, only the one that is known to name the control is a source, when it has a text: "%s"',
 		async (text, expected) => {
 			const { violations } = await mlRuleTest(
 				rule,

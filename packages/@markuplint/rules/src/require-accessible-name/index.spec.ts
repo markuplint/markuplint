@@ -2484,34 +2484,69 @@ test.each([
 	expect(violations).toStrictEqual([]);
 });
 
+test.each([
+	'<label>a <% if (a) { %><input name="b"><% } else { %><input name="c"><% } %></label>',
+	'<label><% if (a) { %>b<% } else { %>c<% } %> <input></label>',
+	'<% if (a) { %><label class="b"><% } else { %><label><% } %>c <input></label>',
+	'<% if (a) { %><button class="b"><% } else { %><button><% } %>c</button>',
+	'<button <% if (a) { %> aria-label="b" <% } %>></button>',
+	'<button><% if (a) { %>b<% } %></button>',
+	'<button><% if (a) { b() } %></button>',
+])('[require-accessible-name-173] a name in the branches of a template language: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	['<button><% if (a) { %><% } else { %><% } %></button>', 1, '<button>'],
+	['<button><% if (a) { %><img src="b" alt=""><% } %></button>', 1, '<button>'],
+	['<% if (a) { %><button class="b"><% } else { %><button><% } %></button>', 47, '<button>'],
+])('[require-accessible-name-174] no branch has a name: %s', async (code, col, raw) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual([{ severity: 'error', line: 1, col, message: 'Require accessible name', raw }]);
+});
+
+test.each([
+	['ejs', '<label><% if (a) { %>b<% } else { %><input><% } %></label>', 37],
+	['svelte', '<label>{#if a}b{:else}<input>{/if}</label>', 23],
+])(
+	'[require-accessible-name-175] the text of the label in another branch does not name the control: %s %s',
+	async (parser, code, col) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
+		expect(violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message: 'Require accessible name', raw: '<input>' },
+		]);
+	},
+);
+
 describe('a label names one control', () => {
 	const NAMELESS = { severity: 'error', line: 1, message: 'Require accessible name' };
 
-	test('[require-accessible-name-173] of two controls in a label, the second has no name', async () => {
+	test('[require-accessible-name-176] of two controls in a label, the second has no name', async () => {
 		expect(
 			(await mlRuleTest(rule, '<label>a<input type="checkbox"><input type="radio"></label>')).violations,
 		).toStrictEqual([{ ...NAMELESS, col: 32, raw: '<input type="radio">' }]);
 	});
 
-	test('[require-accessible-name-174] a control in a label that refers to another element has no name', async () => {
+	test('[require-accessible-name-177] a control in a label that refers to another element has no name', async () => {
 		expect(
 			(await mlRuleTest(rule, '<input id="x"><label for="x">a<input type="checkbox"></label>')).violations,
 		).toStrictEqual([{ ...NAMELESS, col: 31, raw: '<input type="checkbox">' }]);
 	});
 
-	test('[require-accessible-name-175] of two elements that have the id that a label refers to, the second has no name', async () => {
+	test('[require-accessible-name-178] of two elements that have the id that a label refers to, the second has no name', async () => {
 		expect(
 			(await mlRuleTest(rule, '<label for="x">a</label><input id="x"><input id="x" type="text">')).violations,
 		).toStrictEqual([{ ...NAMELESS, col: 39, raw: '<input id="x" type="text">' }]);
 	});
 
-	test('[require-accessible-name-176] the label around a control names it when the label that refers to it has no text', async () => {
+	test('[require-accessible-name-179] the label around a control names it when the label that refers to it has no text', async () => {
 		expect(
 			(await mlRuleTest(rule, '<label for="x"></label><label>a<input id="x"></label>')).violations,
 		).toStrictEqual([]);
 	});
 
-	test('[require-accessible-name-177] a control with two labels may have the name that code gives one of them', async () => {
+	test('[require-accessible-name-180] a control with two labels may have the name that code gives one of them', async () => {
 		const parser = { '.*': '@markuplint/jsx-parser' };
 		const specs = { '.*': '@markuplint/react-spec' };
 		for (const code of [
@@ -2531,7 +2566,7 @@ describe('a label names one control', () => {
 		['astro', '<label>a{b ? <input type="checkbox" /> : <input type="text" />}</label>'],
 		['erb', '<label>a<% if b %><input type="checkbox"><% else %><input type="text"><% end %></label>'],
 	])(
-		'[require-accessible-name-178] a control that may be the first one that is rendered in a label (%s: %s)',
+		'[require-accessible-name-181] a control that may be the first one that is rendered in a label (%s: %s)',
 		async (language, code) => {
 			const parser = { '.*': `@markuplint/${language}-parser` };
 			expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
@@ -2548,7 +2583,7 @@ describe('a label names one control', () => {
 			'<input type="text">',
 		],
 	])(
-		'[require-accessible-name-179] a control after one that is always rendered in the label has no name (%s: %s)',
+		'[require-accessible-name-182] a control after one that is always rendered in the label has no name (%s: %s)',
 		async (language, code, col, raw) => {
 			const parser = { '.*': `@markuplint/${language}-parser` };
 			const { violations } = await mlRuleTest(rule, code, { parser });
@@ -2563,18 +2598,18 @@ describe('the components of one file', () => {
 	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
 	const message = 'Require accessible name';
 
-	test('[require-accessible-name-180] a label and a control with one id in each are pairs of their own', async () => {
+	test('[require-accessible-name-183] a label and a control with one id in each are pairs of their own', async () => {
 		const pair = '<p><label for="x">a</label><input id="x" /></p>';
 		const code = `const A = () => ${pair}; const B = () => ${pair};`;
 		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual([]);
 	});
 
-	test('[require-accessible-name-181] a label names a control of another component when its own has none with the id', async () => {
+	test('[require-accessible-name-184] a label names a control of another component when its own has none with the id', async () => {
 		const code = 'const A = () => <label for="x">a</label>; const B = () => <input id="x" />;';
 		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual([]);
 	});
 
-	test('[require-accessible-name-182] a label whose component has a control with the id does not name that of another', async () => {
+	test('[require-accessible-name-185] a label whose component has a control with the id does not name that of another', async () => {
 		const code =
 			'const A = () => <p><label for="x">a</label><input id="x" /></p>; const B = () => <input id="x" />;';
 		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual([
@@ -2585,7 +2620,7 @@ describe('the components of one file', () => {
 
 describe('a placeholder', () => {
 	test.each(['checkbox', 'radio', 'range'])(
-		'[require-accessible-name-183] does not name a control that is no text field: %s',
+		'[require-accessible-name-186] does not name a control that is no text field: %s',
 		async type => {
 			const raw = `<input type="${type}" placeholder="a">`;
 			expect((await mlRuleTest(rule, raw)).violations).toStrictEqual([
@@ -2599,12 +2634,12 @@ describe('a placeholder', () => {
 		'<input type="unknown" placeholder="a">',
 		'<textarea placeholder="a"></textarea>',
 		'<input type="text" aria-placeholder="a">',
-	])('[require-accessible-name-184] names a text field: %s', async code => {
+	])('[require-accessible-name-187] names a text field: %s', async code => {
 		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
 	});
 });
 
-test('[require-accessible-name-185] the label that a component renders a control in names it, one beside it does not', async () => {
+test('[require-accessible-name-188] the label that a component renders a control in names it, one beside it does not', async () => {
 	const violations = async (contents: readonly PretenderContent[]) =>
 		(
 			await mlRuleTest(rule, '<Field><input /></Field>', {
@@ -2621,7 +2656,7 @@ test('[require-accessible-name-185] the label that a component renders a control
 	).toStrictEqual([{ severity: 'error', line: 1, col: 8, message: 'Require accessible name', raw: '<input />' }]);
 });
 
-test('[require-accessible-name-186] the title of an SVG in a component that stands for a fragment names it', async () => {
+test('[require-accessible-name-189] the title of an SVG in a component that stands for a fragment names it', async () => {
 	const violations = async (code: string) =>
 		(
 			await mlRuleTest(rule, code, {

@@ -1,6 +1,6 @@
 import type { Element } from '@markuplint/ml-core';
 
-import { createRule, getPossiblePrecedingElements } from '@markuplint/ml-core';
+import { createRule, findPossiblePrecedingElements } from '@markuplint/ml-core';
 
 import { getHtmlHeadingLevelPairs, mayBeHeadingOfUnknownName } from '../heading-level.js';
 import { areRenderedTogether } from '../helpers.js';
@@ -51,15 +51,20 @@ export default createRule<boolean, null>({
 			if (heading.rule.disabled) {
 				continue;
 			}
-			// Which heading is the lead depends on the branch of a conditional block that is rendered.
-			const leads = getPossiblePrecedingElements(
+			// Which heading is the lead depends on the branch of a conditional that is rendered
+			let isSkipped = false;
+			let hasLead = false;
+			for (const lead of findPossiblePrecedingElements(
 				heading,
 				el => el.matches(HEADINGS) || mayBeHeadingOfUnknownName(el),
-			);
-			if (
-				leads.some(lead => areRenderedTogether(lead, heading)) &&
-				leads.every(lead => skipsLevel(lead, heading) && !areRenderedByOneComponent(lead, heading))
-			) {
+			)) {
+				isSkipped = skipsLevel(lead, heading) && !areRenderedByOneComponent(lead, heading);
+				if (!isSkipped) {
+					break;
+				}
+				hasLead ||= areRenderedTogether(lead, heading);
+			}
+			if (isSkipped && hasLead) {
 				report({
 					scope: getReportedNode(heading),
 					message: t('{0} must not be skipped', t('Heading levels')),

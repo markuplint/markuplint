@@ -349,6 +349,46 @@ test('[no-always-matching-source-026] a srcset that a spread may override is not
 	expect(violations).toStrictEqual([]);
 });
 
+test('[no-always-matching-source-027] a source whose attribute is in a branch of a template language is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<picture><source srcset="a" <% if (a) { %> media="print" <% } %>><source srcset="b"><img src="c" alt=""></picture>',
+		{ parser: { '.*': '@markuplint/ejs-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'ejs',
+		'<% if (a) { %><source srcset="b"><% } else { %><source srcset="c" type="image/webp"><% } %><img src="d" alt="">',
+	],
+	['vue', '<source v-if="a" srcset="b"><source v-else srcset="c" type="image/webp"><img src="d" alt="">'],
+])('[no-always-matching-source-028] a source of another branch does not follow it: %s %s', async (parser, code) => {
+	const { violations } = await mlRuleTest(rule, `<template><picture>${code}</picture></template>`, {
+		parser: { '.*': `@markuplint/${parser}-parser` },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-always-matching-source-029] an img after the branches follows the source of each of them', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<picture><% if (a) { %><source srcset="b"><% } else { %><source srcset="c" type="image/webp"><% } %><img src="d" srcset="e 2x" alt=""></picture>',
+		{ parser: { '.*': '@markuplint/ejs-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 24,
+			message:
+				'The "source" element must have a "media" or "type" attribute when it has a following sibling "source" or "img" element with a "srcset" attribute',
+			raw: '<source srcset="b">',
+		},
+	]);
+});
+
 describe('A source in the picture that the output has around it', () => {
 	const options = {
 		parser: { '.*': '@markuplint/jsx-parser' },
@@ -382,7 +422,7 @@ describe('A source in the picture that the output has around it', () => {
 			'<picture><><source srcset="a.png" /></><source srcset="b.png" media="print" /><img src="a.png" /></picture>',
 			12,
 		],
-	])('[no-always-matching-source-027] is judged with the sources after it: %s', async (source, col) => {
+	])('[no-always-matching-source-030] is judged with the sources after it: %s', async (source, col) => {
 		const { violations } = await mlRuleTest(rule, source, options);
 		expect(violations).toStrictEqual([
 			{
@@ -396,7 +436,7 @@ describe('A source in the picture that the output has around it', () => {
 		]);
 	});
 
-	test('[no-always-matching-source-028] is not judged by a source that is never rendered with it', async () => {
+	test('[no-always-matching-source-031] is not judged by a source that is never rendered with it', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<picture>{#if a}<source srcset="a.png">{:else}<source srcset="b.png" media="print">{/if}<img src="a.png"></picture>',

@@ -1,21 +1,25 @@
 import { HtmlParser } from '@markuplint/html-parser';
+import { readBraceStatements } from '@markuplint/parser-utils';
+
+/**
+ * @param code - The code between `<?php` and `?>`
+ * @returns What the code does to the statements of the template
+ */
+const readStatements = (code: string) => readBraceStatements(code, 'php');
 
 /**
  * Parser for PHP templates that extends the standard HTML parser.
  *
- * Configures the HTML parser to recognize PHP tag variants as opaque blocks:
+ * Configures the HTML parser to recognize PHP tag variants as blocks, whose code is
+ * not parsed, and reads which of them start and end a condition or a loop (`readStatements`):
  * - `<?php ... ?>` (standard PHP code blocks; also matches unclosed tags at EOF)
  * - `<?= ... ?>` (short echo / output tags)
  * - `<? ... ?>` (short open tags; also matches unclosed tags at EOF)
  *
- * PHP code is never analyzed; only the start/end delimiters are matched, so a
- * `?>` inside a PHP string literal or comment terminates the block early.
+ * Where a block ends is told by its delimiter alone, so a `?>` inside a PHP string literal or comment terminates
+ * the block early.
  *
- * Known limitation: PHP expressions inside unquoted attribute values are not
- * supported. This limitation is shared by all template engine parsers.
- *
- * @see https://github.com/markuplint/markuplint/issues/240
- * @see https://markuplint.dev/docs/guides/besides-html
+ * @see https://markuplint.dev/docs/guides/beyond-html
  */
 class PHPParser extends HtmlParser {
 	constructor() {
@@ -28,6 +32,7 @@ class PHPParser extends HtmlParser {
 					type: 'php-tag',
 					start: '<?php',
 					end: /\?>|$/,
+					readStatements,
 				},
 				{
 					type: 'php-echo',
@@ -41,6 +46,7 @@ class PHPParser extends HtmlParser {
 					type: 'php-short-tag',
 					start: '<?',
 					end: /\?>|$/,
+					readStatements,
 				},
 			],
 		});

@@ -549,6 +549,40 @@ test('[sizes-auto-requires-lazy-loading-049] a sizes attribute of the following 
 	expect(violations).toStrictEqual([]);
 });
 
+test('[sizes-auto-requires-lazy-loading-050] an attribute in a branch of a template language is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<img src="a" alt="" srcset="b 100w" <% if (a) { %> sizes="auto" loading="lazy" <% } else { %> sizes="100px" <% } %>>',
+		{ parser: { '.*': '@markuplint/ejs-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	['<img src="b" alt="" loading="lazy" sizes="auto">', '<img src="c" alt="" loading="lazy" sizes="auto">', []],
+	[
+		'<img src="b" alt="" loading="lazy" sizes="auto">',
+		'<img src="c" alt="" sizes="auto">',
+		[
+			{
+				severity: 'error',
+				line: 1,
+				col: 41,
+				message:
+					'The "source" element with sizes="auto" requires the following sibling "img" element to have loading="lazy"',
+				raw: 'auto',
+			},
+		],
+	],
+])('[sizes-auto-requires-lazy-loading-051] the img of each branch: %s %s', async (inIf, inElse, expected) => {
+	const { violations } = await mlRuleTest(
+		rule,
+		`<picture><source srcset="a 100w" sizes="auto"><% if (a) { %>${inIf}<% } else { %>${inElse}<% } %></picture>`,
+		{ parser: { '.*': '@markuplint/ejs-parser' } },
+	);
+	expect(violations).toStrictEqual(expected);
+});
+
 describe('the picture of the output', () => {
 	const options = {
 		parser: { '.*': '@markuplint/jsx-parser' },
@@ -576,7 +610,7 @@ describe('the picture of the output', () => {
 		['<Eager><source srcset="a.png 100w" sizes="auto" /></Eager>', 43],
 		['<picture><><source srcset="a.png 100w" sizes="auto" /></><img src="a.png" /></picture>', 47],
 	])(
-		'[sizes-auto-requires-lazy-loading-050] has the source, and an img that is not lazy: %s',
+		'[sizes-auto-requires-lazy-loading-052] has the source, and an img that is not lazy: %s',
 		async (source, col) => {
 			const { violations } = await mlRuleTest(rule, source, options);
 			expect(violations).toStrictEqual([
@@ -597,7 +631,7 @@ describe('the picture of the output', () => {
 		'<picture><source srcset="a.png 100w" sizes="auto" /><Unknown /></picture>',
 		'<picture><source srcset="a.png 100w" sizes="auto" />{img}</picture>',
 		'<picture>{[<source key="a" srcset="a.png 100w" sizes="auto" />, img]}</picture>',
-	])('[sizes-auto-requires-lazy-loading-051] has an img that is not told: %s', async source => {
+	])('[sizes-auto-requires-lazy-loading-053] has an img that is not told: %s', async source => {
 		const { violations } = await mlRuleTest(rule, source, options);
 		expect(violations).toStrictEqual([]);
 	});
@@ -608,7 +642,7 @@ test.each([
 	['astro', '<picture><source srcset="a.png 100w" sizes="auto" /><slot /></picture>'],
 	['svelte', '<picture><source srcset="a.png 100w" sizes="auto" /><slot></slot></picture>'],
 ])(
-	'[sizes-auto-requires-lazy-loading-052] the slot of a framework may render the img (%s: %s)',
+	'[sizes-auto-requires-lazy-loading-054] the slot of a framework may render the img (%s: %s)',
 	async (language, code) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);

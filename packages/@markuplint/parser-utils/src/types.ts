@@ -38,6 +38,18 @@ export type ParserOptions = {
 	readonly integrationPoints?: IntegrationPoints;
 	readonly markupInCode?: boolean;
 	readonly selfCloseType?: SelfCloseType;
+	/**
+	 * Whether white space can be between the solidus and the `>` that close a tag (`<a / >`), as in a language in which each
+	 * of the two is a token (JSX). In HTML such a solidus closes nothing.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#self-closing-start-tag-state
+	 */
+	readonly spaceInSelfClosing?: boolean;
+	/**
+	 * Whether a comment of JavaScript can be between the attributes of a tag (`/*` up to its end, or `// b` up to the end
+	 * of the line), as in Astro and Svelte. It is no attribute. In HTML each word of it is one.
+	 */
+	readonly commentsInTag?: boolean;
 	readonly spaceChars?: readonly string[];
 	readonly rawTextElements?: readonly string[];
 	/**
@@ -151,11 +163,62 @@ export type IgnoreTag = {
 	readonly end: Readonly<RegExp> | string;
 	/**
 	 * What every block of the tag renders, whatever its code is (`MLASTPreprocessorSpecificBlock#renderedText`): `[]`
-	 * for a comment, `[null]` for an output. Without it a block may be the start or the end of a condition around what
-	 * is beside it (`<% if (a) { %>` … `<% } %>`).
+	 * for a comment, `[null]` for an output. Without it, {@link readStatements} tells it, or else the block may be the
+	 * start or the end of a condition around what is beside it (`<% if (a) { %>` … `<% } %>`).
 	 */
 	readonly renderedText?: MLASTPreprocessorSpecificBlock['renderedText'];
+	/**
+	 * Reads what the code between the start and the end does to the statements of the language, for
+	 * `MLASTDocument#flatStatements`. Without it, the block has no part in one.
+	 */
+	readonly readStatements?: (code: string) => readonly StatementEvent[];
 };
+
+/**
+ * What a part of the code of a block does to the statements of a template language. One block may do several
+ * (`<?php endwhile; else: ?>`), in the order of its code. A code that has nothing to do with a statement gives none.
+ *
+ * - `open`: a statement starts, and with it its first branch. It ends at the `close` of the same `name`
+ *   - without a `type`, it is one whose branches are not read; it is there so that its end is not taken for the end of
+ *     another one
+ *   - `mayBranch`: one without a `type` whose branches are read when it has a next one, as it then renders one of them. What
+ *     is before the `else` may be repeated (`{{#list items}}…{{else}}…{{/list}}`)
+ *   - `mayHaveNoEnd`: the same tag is used with an end and without one (`{% set %}`)
+ *   - `isRaw`: what is in it is text
+ *   - `isInCode`: it starts nothing of the markup itself, and may be around what does: the `(` of `xs.forEach(x => {`
+ *   - `pair`: two statements with the same `pair`, an `each` and an `if`, one right after the other, are the two
+ *     branches of one (`{{#a}}…{{/a}}{{^a}}…{{/a}}`)
+ * - `next`: the next branch of the innermost statement starts. `else` is the one for when no other is rendered.
+ *   With a `name`, it is one of a statement of that name only
+ *   - `mayFallInto`: the branch before it goes on in it, unless it has a `leave`
+ * - `leave`: the code leaves the branch (`break`)
+ * - `close`: the innermost statement ends
+ * - `output`: the code may render something itself, beside what it does to the statements (`<?php the_title(); if ($a): ?>`)
+ * - `unknown`: the code may start, go on with or end a statement
+ */
+export type StatementEvent =
+	| {
+			readonly kind: 'open';
+			readonly name: string;
+			readonly type?: 'if' | 'each' | 'switch';
+			readonly expression?: string;
+			readonly mayBranch?: boolean;
+			readonly mayHaveNoEnd?: boolean;
+			readonly isRaw?: boolean;
+			readonly isInCode?: boolean;
+			readonly pair?: string;
+	  }
+	| {
+			readonly kind: 'next';
+			readonly type: 'if:elseif' | 'switch:case' | 'else';
+			readonly expression?: string;
+			readonly name?: string;
+			readonly mayFallInto?: boolean;
+	  }
+	| { readonly kind: 'leave' }
+	| { readonly kind: 'close'; readonly name: string }
+	| { readonly kind: 'output' }
+	| { readonly kind: 'unknown' };
 
 /** The name of a tag that has a block of a template language in it, or directly after it */
 export type TagNameWithBlock = {
@@ -185,6 +248,8 @@ export type IgnoreBlock = {
 	readonly maskChar: string;
 	/** The names of the tags that have a block in or directly after them, by the offset of the tag. Absent when no tag has */
 	readonly tagNames?: ReadonlyMap<number, TagNameWithBlock>;
+	/** The offsets of the blocks that have nothing but tags of `MLASTDocument#flatStatements`, which render nothing */
+	readonly tagsOfStatements?: ReadonlySet<number>;
 };
 
 /**

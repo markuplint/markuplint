@@ -442,19 +442,20 @@ describe('MLNode#isRenderedWith', () => {
 });
 
 describe('the parts that an element renders', () => {
+	/** The name of a node, with a question mark for one that may be left out, or a choice */
 	type Part = string | { readonly oneOf: readonly (readonly Part[])[]; readonly orNone: boolean };
 
 	function describeParts(parts: ReturnType<typeof getRenderedParts>): readonly Part[] {
 		return parts.map(part =>
 			'branches' in part
-				? { oneOf: part.branches.map(branch => describeParts(branch.parts)), orNone: !part.isExhaustive }
-				: nameOf(part),
+				? { oneOf: part.branches.map(branch => describeParts(branch)), orNone: !part.isExhaustive }
+				: `${nameOf(part.node)}${part.isAlwaysRendered ? '' : '?'}`,
 		);
 	}
 
 	function nodesOf(parts: ReturnType<typeof getRenderedParts>): readonly MLNode<any, any>[] {
 		return parts.flatMap(part =>
-			'branches' in part ? part.branches.flatMap(branch => nodesOf(branch.parts)) : [part],
+			'branches' in part ? part.branches.flatMap(branch => nodesOf(branch)) : [part.node],
 		);
 	}
 
@@ -476,11 +477,11 @@ describe('the parts that an element renders', () => {
 			[{ oneOf: [['u', { oneOf: [['i']], orNone: true }], ['b']], orNone: false }],
 		],
 		['svelte', '<p>{#if a}{:else}<b />{/if}</p>', [{ oneOf: [[], ['b']], orNone: false }]],
-		['svelte', '<p>{#each a as b}<i />{:else}<b />{/each}</p>', ['i', { oneOf: [['b']], orNone: true }]],
+		['svelte', '<p>{#each a as b}<i />{:else}<b />{/each}</p>', ['i?', { oneOf: [['b']], orNone: true }]],
 		[
 			'svelte',
 			'<p>{#await a}<i />{:then}<b />{:catch}<u />{/await}</p>',
-			[{ oneOf: [['i'], ['b'], ['u']], orNone: true }],
+			[{ oneOf: [['i'], ['b'], ['u']], orNone: false }],
 		],
 		['vue', '<p><i v-if="a" /><b v-else /><u /></p>', [{ oneOf: [['i'], ['b']], orNone: false }, 'u']],
 		['vue', '<p><i v-if="a" /> <!-- c --> <b v-else />d</p>', [{ oneOf: [['i'], ['b']], orNone: false }, '#text']],
@@ -490,9 +491,9 @@ describe('the parts that an element renders', () => {
 			'<p><template v-if="a"><i /><i v-if="c" /></template><b v-else-if="d" /></p>',
 			[{ oneOf: [['i', { oneOf: [['i']], orNone: true }], ['b']], orNone: true }],
 		],
-		['vue', '<p><i v-for="b in a" /><template v-for="b in a"><b /></template></p>', ['i', 'b']],
+		['vue', '<p><i v-for="b in a" /><template v-for="b in a"><b /></template></p>', ['i?', 'b?']],
 		// Which of the elements of an expression is rendered is not told
-		['jsx', '<p>{a ? <i /> : <b />}</p>', ['i', 'b']],
+		['jsx', '<p>{a ? <i /> : <b />}</p>', ['i?', 'b?']],
 		['jsx', '<p>{a}<b /></p>', ['#ml-block', 'b']],
 		['jsx', '<Nav><i /></Nav>', ['h2', 'ul']],
 		[
@@ -501,6 +502,26 @@ describe('the parts that an element renders', () => {
 			[{ oneOf: [['i', 'u', 'b'], ['b']], orNone: false }],
 		],
 		['svelte', '<p><Lead>{#if a}<u />{/if}</Lead></p>', ['i', { oneOf: [['u']], orNone: true }, 'b']],
+		// The tags of the conditional are beside its content
+		[
+			'erb',
+			'<p><s></s><% if a %><i></i>\n<% else %><b></b><% end %><u></u></p>',
+			['s', { oneOf: [['i', '#text'], ['b']], orNone: false }, 'u'],
+		],
+		[
+			'erb',
+			'<p><% if a %><% if b %><i></i><% end %><% elsif c %><b></b><% end %></p>',
+			[{ oneOf: [[{ oneOf: [['i']], orNone: true }], ['b']], orNone: true }],
+		],
+		[
+			'erb',
+			'<p><% a.each do |b| %><u></u><% if b %><i></i><% end %><% end %></p>',
+			['u?', { oneOf: [['i?']], orNone: true }],
+		],
+		// The element is in a branch itself
+		['erb', '<% if a %><p><i></i></p><% end %>', ['i']],
+		// It is not told where the condition ends
+		['erb', '<p><% if a %><i></i><% b %></p>', ['#ml-block', 'i', '#ml-block']],
 	])('group the branches of a chain: %s: %s', async (language, code, parts) => {
 		const document = await load(language, code);
 		const el = must([...document.querySelectorAll('*')].find(node => node.localName !== 'template'));

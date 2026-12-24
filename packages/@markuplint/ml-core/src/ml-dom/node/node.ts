@@ -13,7 +13,9 @@ import { branchesToPatterns, UnexpectedCallError } from '@markuplint/shared';
 
 import { isSettled } from '../helper/as-written.js';
 import { isFlattened } from '../helper/child-nodes.js';
+import { combineChoices } from '../helper/combine-choices.js';
 import { getValuesOfExpression, isRenderedWith, isUnreadExpression } from '../helper/conditional-block.js';
+import { getFlatBranches, getFlatPatterns } from '../helper/flat-branches.js';
 import { getHolder } from '../helper/rendered-children.js';
 import { getNodesOfComponent, isRenderedByComponent } from '../helper/slot-content.js';
 import { isRenderedAwayElement } from '../helper/tree-scope.js';
@@ -30,8 +32,9 @@ import { NodeStore } from './node-store.js';
  * markup written by hand has among the children of one element, and a rule that reads every pattern stays
  * fast. Past the limit the elements of the further chains are read as written, all rendered together, so a rule
  * may report the elements of a pair as if both were rendered: it can over-report there, where the cap of
- * `permitted-contents` for transparent elements under-reports. The values of the expressions of JSX and Astro have the
- * same limit, past which `getValuePatterns` under-reports instead.
+ * `permitted-contents` for transparent elements under-reports. The values of the expressions of JSX and Astro, and the
+ * statements whose tags are beside their content (`<% if (a) { %>`), have the same limit, past which `combineChoices`
+ * under-reports instead.
  */
 const MAX_ALTERNATIVE_PATTERNS = 64;
 
@@ -767,6 +770,9 @@ export abstract class MLNode<
 	 * The values of an expression whose code is not read (`{a ? <img /> : <img />}` of JSX) are a choice of one as well.
 	 * Whether it may give none of them is not known, so there is no pattern of that.
 	 *
+	 * So are the branches of a statement whose tags are beside its content (`<% if (a) { %>…<% } else { %>…<% } %>`), of
+	 * those that the node itself is in none of.
+	 *
 	 * @returns An array of NodeLists representing the conditional child nodes.
 	 *
 	 * @experemental
@@ -776,14 +782,15 @@ export abstract class MLNode<
 		this.#conditionalChildNodes ??=
 			this.#valuePatterns()?.map(nodes =>
 				toNodeList(nodes.filter(node => !(node.is(node.TEXT_NODE) && node.isWhitespace()))),
-			) ?? this.#childNodePatterns(true);
+			) ?? this.#flatPatterns(true).flatMap(nodes => this.#childNodePatterns(nodes, true));
 		return this.#conditionalChildNodes;
 	}
 
 	/**
 	 * Returns an array of NodeLists representing the child nodes in each way that the elements of a chain of
 	 * `v-if`, `v-else-if` and `v-else` can be rendered, a chain being a choice of one of its elements, and each way that
-	 * the values of an expression of JSX (`{a ? <img /> : <img />}`) can be.
+	 * the values of an expression of JSX (`{a ? <img /> : <img />}`) can be, and the branches of a statement whose tags are
+	 * beside its content (`<% if (a) { %>…<% } else { %>…<% } %>`).
 	 * Unlike {@link MLNode.conditionalChildNodes} it expands nothing else: a preprocessor block and a
 	 * `template` that is rendered away stay nodes, and there is no pattern in which none of a chain is rendered,
 	 * so that an element without `v-else` is as written.
@@ -809,11 +816,31 @@ export abstract class MLNode<
 					!isRenderedAwayElement(child) &&
 					['if', 'if:elseif', 'if:else'].includes(child.blockBehavior?.type ?? ''),
 			);
+			const flatPatterns = this.#flatPatterns(false);
 			this.#alternativeChildNodes = hasChain
-				? this.#childNodePatterns(false)
-				: (this.#valuePatterns()?.map(nodes => toNodeList(nodes)) ?? [childNodes]);
+				? flatPatterns.flatMap(nodes => this.#childNodePatterns(nodes, false))
+				: (this.#valuePatterns()?.map(nodes => toNodeList(nodes)) ??
+					flatPatterns.map(nodes => toNodeList(nodes)));
 		}
 		return this.#alternativeChildNodes;
+	}
+
+	/**
+	 * @param canRenderNone - Whether to add the way in which a conditional without an `else` renders nothing
+	 * @returns The child nodes in each way that the statements whose tags are beside their content are rendered, without the
+	 *   tags. With `canRenderNone`, white space is left out as well, so that a branch that has nothing else is the same as none
+	 */
+	#flatPatterns(canRenderNone: boolean): MLChildNode<T, O>[][] {
+		const childNodes = [...this.childNodes];
+		if (!this.ownerMLDocument.flatBranches) {
+			return [childNodes];
+		}
+		const nodes = childNodes.filter(
+			node =>
+				!(node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.rendersNothing) &&
+				!(canRenderNone && node.is(node.TEXT_NODE) && node.isWhitespace()),
+		);
+		return getFlatPatterns(nodes, getFlatBranches(this), MAX_ALTERNATIVE_PATTERNS, canRenderNone);
 	}
 
 	/**
@@ -830,10 +857,15 @@ export abstract class MLNode<
 	}
 
 	/**
+	 * @param childNodes - The child nodes, or some of them
 	 * @param expandBlocks - Whether to expand the preprocessor blocks and the templates that are rendered
 	 *   away into their branches, and to add the choice of none to a chain
 	 */
-	#childNodePatterns(expandBlocks: boolean): NodeListOf<MLChildNode<T, O>>[] {
+	#childNodePatterns(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		childNodes: readonly MLChildNode<T, O>[],
+		expandBlocks: boolean,
+	): NodeListOf<MLChildNode<T, O>>[] {
 		type Branch = { readonly nodes: readonly MLChildNode<T, O>[] };
 
 		const branches: (Branch | (Branch | null)[])[] = [];
@@ -882,7 +914,7 @@ export abstract class MLNode<
 			alternatives = [];
 		};
 
-		for (const child of this.childNodes) {
+		for (const child of childNodes) {
 			const behaviorType =
 				child.is(child.ELEMENT_NODE) || child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)
 					? child.blockBehavior?.type
@@ -1408,19 +1440,13 @@ export abstract class MLNode<
 
 /**
  * The nodes in each way that the expressions among them give their values, a fragment (`<>`) being replaced by its
- * children.
- *
- * The choices multiply. Past {@link MAX_ALTERNATIVE_PATTERNS} the patterns are only so many that each value is in one of
- * them: the first of every expression, the second of every expression, and so on. Each is a way that they can be
- * rendered, so what is wrong in one is wrong, but not every combination of the values is there.
+ * children. There are at most {@link MAX_ALTERNATIVE_PATTERNS} ({@link combineChoices}).
  */
 function getValuePatterns<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	nodes: Iterable<MLChildNode<T, O>>,
 ): MLChildNode<T, O>[][] {
 	const parts: MLChildNode<T, O>[][][] = [];
-	let combinations = 1;
-	let mostChoices = 1;
 	for (const node of nodes) {
 		if (!isFlattened(node)) {
 			parts.push([[node]]);
@@ -1430,26 +1456,7 @@ function getValuePatterns<T extends RuleConfigValue, O extends PlainData>(
 		const choices = values.flatMap(value => getValuePatterns(value));
 		if (choices.length > 0) {
 			parts.push(choices);
-			combinations = Math.min(combinations * choices.length, MAX_ALTERNATIVE_PATTERNS + 1);
-			mostChoices = Math.max(mostChoices, choices.length);
 		}
 	}
-
-	if (combinations > MAX_ALTERNATIVE_PATTERNS) {
-		return Array.from({ length: mostChoices }, (_, index) =>
-			parts.flatMap(choices => choices[index % choices.length]!),
-		);
-	}
-
-	let patterns: MLChildNode<T, O>[][] = [[]];
-	for (const choices of parts) {
-		if (choices.length === 1) {
-			for (const pattern of patterns) {
-				pattern.push(...choices[0]!);
-			}
-		} else {
-			patterns = patterns.flatMap(pattern => choices.map(choice => [...pattern, ...choice]));
-		}
-	}
-	return patterns;
+	return combineChoices(parts, MAX_ALTERNATIVE_PATTERNS);
 }

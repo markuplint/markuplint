@@ -43,6 +43,10 @@ export default createRule({
 			if (label.rule.disabled || isPretenderAttrsUnknown(label)) {
 				continue;
 			}
+			// What else it has is in the label of another branch
+			if (label.isCutByBranch) {
+				continue;
+			}
 
 			// `for` already associates the label, so the branch walk is wasted there.
 			if (label.hasAttribute('for') || label.attributeMayBeSetByCode('for')) {

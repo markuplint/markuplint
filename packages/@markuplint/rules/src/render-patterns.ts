@@ -1,7 +1,7 @@
-import type { ChildNode } from '@markuplint/ml-core';
+import type { ChildNode, Document, FlatBranch } from '@markuplint/ml-core';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
-import { isConditionalBlock, mayRepeat } from '@markuplint/ml-core';
+import { getFlatBranchesIn, isConditionalBlock, mayRepeat, rendersOneOf } from '@markuplint/ml-core';
 
 /**
  * How many conditional nodes the children are read with at most. The conditionals of a parent multiply (`n` blocks of
@@ -22,7 +22,7 @@ export function getRenderPatterns<T extends RuleConfigValue, O extends PlainData
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	parent: ChildNode<T, O>,
 ): (readonly ChildNode<T, O>[])[] | null {
-	return countConditionalNodes(parent.childNodes) > MAX_CONDITIONAL_NODES
+	return countConditionalNodes(parent) > MAX_CONDITIONAL_NODES
 		? null
 		: parent.conditionalChildNodes().map(children => [...children]);
 }
@@ -41,6 +41,119 @@ export function standsForBranch<T extends RuleConfigValue, O extends PlainData>(
 	node: ChildNode<T, O>,
 ): boolean {
 	return isConditionalBlock(node) || (node.is(node.ELEMENT_NODE) && node.isRenderedAway && !!node.blockBehavior);
+}
+
+/**
+ * Whether a child of the node is in a branch whose tags are beside its content (`<% if (a) { %>…<% } else { %>…<% } %>`),
+ * so that it may not be rendered with the node. A loop alone is not one: its content is read in its place.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param parent - The node whose children are read
+ * @returns `true` if a conditional is beside the children
+ */
+export function hasFlatConditional<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parent: ChildNode<T, O>,
+): boolean {
+	return getFlatConditionalBranches(parent).size > 0;
+}
+
+function getFlatConditionalBranches<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parent: ChildNode<T, O>,
+): ReadonlySet<object> {
+	return new Set(
+		[...parent.childNodes].flatMap(child =>
+			getFlatBranchesIn(child, parent).filter(branch => isConditionalBranch(branch)),
+		),
+	);
+}
+
+/** Whether the branch is one of a statement that may not render it, and no loop alone */
+function isConditionalBranch({ statement }: FlatBranch): boolean {
+	return statement.length > 1 || statement[0]!.type !== 'each';
+}
+
+/**
+ * The children that are known to be rendered together, for the conditionals that are too many to read
+ * ({@link getRenderPatterns}): those that no conditional has, alone and with what one of the branches has whose tags are
+ * beside its content. A render has each of them, among others that are not told.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param parent - The node whose children are read
+ * @returns The children of each part
+ */
+export function getKnownParts<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parent: ChildNode<T, O>,
+): (readonly ChildNode<T, O>[])[] {
+	const children = [...parent.childNodes]
+		.filter(node => !standsForBranch(node))
+		.map(node => ({
+			node,
+			branches: getFlatBranchesIn(node, parent).filter(branch => isConditionalBranch(branch)),
+		}));
+	const branches = new Set(children.map(child => child.branches.at(-1)));
+	return [undefined, ...branches].map(chosen => {
+		const around = children.find(child => child.branches.at(-1) === chosen)?.branches ?? [];
+		return children
+			.filter(child => child.branches.every(branch => around.includes(branch)))
+			.map(({ node }) => node);
+	});
+}
+
+type AnyNode<T extends RuleConfigValue, O extends PlainData> = Document<T, O>['nodeList'][number];
+
+/**
+ * Whether the source has a node in an element that it may not be in on the page, as each is in a branch that the other
+ * is not in: the `tr` of
+ * `<% if (a) { %><table><% } else { %><ul><% } %><% if (a) { %><tr><% } %>` is in the `ul` in the source, and in the `table`
+ * on the page. The conditions, which are not read, decide whether a render has both.
+ *
+ * It is not so when every branch of the statement has a start tag of the same name in the place of the element
+ * (`<% if (a) { %><ul class="a"><% } else { %><ul><% } %>`).
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - A node
+ * @param around - What the node is in in the source, or a tag before it that decides what it is in
+ * @returns `true` if nothing is to be told of the node being in it
+ */
+export function mayBeApart<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: AnyNode<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	around: AnyNode<T, O>,
+): boolean {
+	return (
+		getFlatBranchesIn(node, around).some(({ type }) => type !== 'each') &&
+		getFlatBranchesIn(around, node).some(branch => !isInEveryBranch(around, branch))
+	);
+}
+
+function isInEveryBranch<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: AnyNode<T, O>,
+	branch: FlatBranch,
+): boolean {
+	const document = el.ownerMLDocument;
+	return (
+		el.is(el.ELEMENT_NODE) &&
+		rendersOneOf(branch.statement.map(({ type }) => type)) &&
+		branch.statement.every(
+			other =>
+				other === branch ||
+				document.nodeList.some(
+					node =>
+						node.is(node.ELEMENT_NODE) &&
+						node.isCutByBranch &&
+						node.localName === el.localName &&
+						getFlatBranchesIn(node, document).includes(other),
+				),
+		)
+	);
 }
 
 /**
@@ -100,18 +213,18 @@ export function getNodesOfLoops<T extends RuleConfigValue, O extends PlainData>(
 		) {
 			return getNodesOfLoops(node, isInLoop || mayRepeat(node));
 		}
-		return isInLoop ? [node] : [];
+		return isInLoop || getFlatBranchesIn(node, parent).some(({ type }) => type === 'each') ? [node] : [];
 	});
 }
 
 function countConditionalNodes<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	nodes: Iterable<ChildNode<T, O>>,
+	parent: ChildNode<T, O>,
 ): number {
-	let count = 0;
-	for (const node of nodes) {
+	let count = getFlatConditionalBranches(parent).size;
+	for (const node of parent.childNodes) {
 		if (standsForBranch(node)) {
-			count += 1 + countConditionalNodes(node.childNodes);
+			count += 1 + countConditionalNodes(node);
 		} else if (node.is(node.ELEMENT_NODE) && node.blockBehavior && node.blockBehavior.type !== 'each') {
 			count++;
 		}

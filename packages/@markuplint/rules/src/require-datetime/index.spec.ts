@@ -423,6 +423,28 @@ test('[require-datetime-032] an element whose name has a prefix is not a time', 
 	expect(violations).toStrictEqual([]);
 });
 
+test.each([
+	['<time><% if (a) { %>2024-01-05<% } else { %>2024-01-06<% } %></time>', '@markuplint/ejs-parser'],
+	['<time><% if (a) { %>2024-01-05<% } %></time>', '@markuplint/ejs-parser'],
+	['<time><% if (a) { %>2024<% } else { %>2025<% } %>-01-05</time>', '@markuplint/ejs-parser'],
+	['<time><b><% if (a) { %>2024<% } else { %>2025<% } %></b>-01</time>', '@markuplint/ejs-parser'],
+	['<time>{#if a}2024-01-05{:else}2024-01-06{/if}</time>', '@markuplint/svelte-parser'],
+	['<time><% if (a) { %>2024-01-05 <% } %><b>10:00</b></time>', '@markuplint/ejs-parser'],
+])('[require-datetime-033] the text is a value in each branch: %s', async (code, parser) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	['<time><% if (a) { %>2024-01-05<% } else { %>Jan 6<% } %></time>', '@markuplint/ejs-parser'],
+	['<time>{#if a}2024-01-05{:else}Jan 6{/if}</time>', '@markuplint/svelte-parser'],
+])('[require-datetime-034] no value is suggested when the branches differ: %s', async (code, parser) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+	expect(violations).toStrictEqual([
+		{ severity: 'error', message: 'Need the "datetime" attribute', line: 1, col: 1, raw: '<time>' },
+	]);
+});
+
 const needsDatetime = (raw: string, message = 'Need the "datetime" attribute') => [
 	{ severity: 'error', line: 1, col: 1, message, raw },
 ];
@@ -430,7 +452,7 @@ const needsDatetime = (raw: string, message = 'Need the "datetime" attribute') =
 test.each([
 	['jsx', '<time>{"a"}</time>'],
 	['erb', '<time>a<%# b %></time>'],
-])('[require-datetime-033] code whose text is known is read (%s: %s)', async (language, code) => {
+])('[require-datetime-035] code whose text is known is read (%s: %s)', async (language, code) => {
 	const parser = { '.*': `@markuplint/${language}-parser` };
 	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(needsDatetime('<time>'));
 });
@@ -440,19 +462,19 @@ test.each([
 	['jsx', '<time>a{b}</time>'],
 	['jsx', '<time>{a ? "a" : "b"}</time>'],
 	['erb', '<time><%= b %></time>'],
-	['svelte', '<time>{#if a}2024-01-01{:else}b{/if}</time>'],
+	['svelte', '<time>{#if a}2024-01-01{:else}{b}{/if}</time>'],
 	['svelte', '<time>{#each as as a}b{/each}</time>'],
 	['svelte', '<time>{@html a}</time>'],
 	['vue', '<template><time><slot></slot></time></template>'],
 ])(
-	'[require-datetime-034] a text that the markup does not tell may be the date and time (%s: %s)',
+	'[require-datetime-036] a text that the markup does not tell may be the date and time (%s: %s)',
 	async (language, code) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
 	},
 );
 
-test('[require-datetime-035] the text that a component renders by itself, and what is given to it', async () => {
+test('[require-datetime-037] the text that a component renders by itself, and what is given to it', async () => {
 	const time = (contents: readonly PretenderContent[]) => ({ element: 'time', contents });
 	const violations = async (
 		code: string,

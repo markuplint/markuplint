@@ -30,7 +30,16 @@ export {
 	mayRepeat,
 } from './helper/conditional-block.js';
 
-export { getPossiblePrecedingElements } from './helper/preceding-elements.js';
+export type { FlatBranch, FlatPart } from './helper/flat-branches.js';
+export {
+	areWrittenInOtherFlatBranches,
+	endsInAnotherFlatBranch,
+	getFlatBranchesIn,
+	groupByFlatStatement,
+	rendersOneOf,
+} from './helper/flat-branches.js';
+export { closeByEndTag } from './helper/open-elements.js';
+export { findPossiblePrecedingElements, getPossiblePrecedingElements } from './helper/preceding-elements.js';
 export { getMarkupPiece } from './helper/markup-piece.js';
 export { isUnknownWrapper } from './helper/slot-content.js';
 export type { RenderedChoice, RenderedPart } from './helper/rendered-children.js';
@@ -42,3 +51,4 @@ export {
 } from './helper/rendered-children.js';
 
 export { MLDocument as Document } from './node/document.js';
+export { keepsLastDuplicateAttr } from './node/named-node-map.js';

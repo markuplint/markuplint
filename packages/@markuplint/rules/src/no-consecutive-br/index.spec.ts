@@ -320,6 +320,25 @@ test.each([
 	},
 );
 
+test.each([
+	['<p>a<% if (a) { %><br><% } else { %><br><% } %>b</p>', []],
+	['<p>a<br><% if (a) { %>b<% } %><br>c</p>', []],
+	['<p>a<br><% if (a) { %>b<% } else { %>c<% } %><br>d</p>', []],
+	['<p>a<br><% if (a) { %><br><% } else { %>b<% } %></p>', [23]],
+	['<p>a<% if (a) { %><br><% } %><br>b</p>', [30]],
+])('[no-consecutive-br-019] `br` elements in the branches of a template language: %s', async (code, cols) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual(
+		cols.map(col => ({
+			severity: 'warning',
+			message: 'Consecutive "br" elements detected',
+			line: 1,
+			col,
+			raw: '<br>',
+		})),
+	);
+});
+
 const consecutive = (col: number, raw = '<br />') => [
 	{ severity: 'warning', line: 1, col, message: 'Consecutive "br" elements detected', raw },
 ];
@@ -331,7 +350,7 @@ test.each([
 	['vue', '<template><p>a<br v-if="b"><br v-else></p></template>'],
 	['vue', '<template><p>a<template v-if="b"><br></template><template v-else><br></template></p></template>'],
 	['erb', '<p>a<% if b %><br><% else %><br><% end %></p>'],
-])('[no-consecutive-br-019] two of which a render has one or the other (%s: %s)', async (language, code) => {
+])('[no-consecutive-br-020] two of which a render has one or the other (%s: %s)', async (language, code) => {
 	const parser = { '.*': `@markuplint/${language}-parser` };
 	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
 });
@@ -346,7 +365,7 @@ test.each([
 	['vue', '<template><p>a<br><slot></slot><br></p></template>'],
 	['astro', '<p>a<br /><slot /><br /></p>'],
 	['erb', '<p>a<br><%= b %><br></p>'],
-])('[no-consecutive-br-020] code between two may render something (%s: %s)', async (language, code) => {
+])('[no-consecutive-br-021] code between two may render something (%s: %s)', async (language, code) => {
 	const parser = { '.*': `@markuplint/${language}-parser` };
 	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
 });
@@ -361,12 +380,12 @@ test.each([
 	['vue', '<template><p>a<br><br v-if="b"></p></template>', 19, '<br v-if="b">'],
 	['erb', '<p>a<br><%# b %><br></p>', 17, '<br>'],
 	['html', '<p>a<br><!-- b --><br></p>', 19, '<br>'],
-])('[no-consecutive-br-021] two that a render has one after the other (%s: %s)', async (language, code, col, raw) => {
+])('[no-consecutive-br-022] two that a render has one after the other (%s: %s)', async (language, code, col, raw) => {
 	const parser = { '.*': `@markuplint/${language}-parser` };
 	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(consecutive(col, raw));
 });
 
-test('[no-consecutive-br-022] a component is read as what it renders, and is left as it is', async () => {
+test('[no-consecutive-br-023] a component is read as what it renders, and is left as it is', async () => {
 	const br = { element: 'br' };
 	const config = {
 		parser: { '.*': '@markuplint/jsx-parser' },
@@ -408,7 +427,7 @@ test.each<[string, string, readonly (readonly [col: number, raw: string])[]]>([
 	['vue', '<template><p>a<br><i v-if="b" /><br v-else></p></template>', [[33, '<br v-else>']]],
 	['vue', '<template><p>a<br v-if="b"><i v-else /><br></p></template>', [[40, '<br>']]],
 ])(
-	'[no-consecutive-br-023] each branch of a condition has its own neighbors (%s: %s)',
+	'[no-consecutive-br-024] each branch of a condition has its own neighbors (%s: %s)',
 	async (language, code, expected) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		const { violations } = await mlRuleTest(rule, code, { parser });
@@ -422,7 +441,7 @@ test.each<[string, readonly (readonly [col: number, raw: string])[]]>([
 	['<p>a{b.map(c => (<br />))}<br />d</p>', [[27, '<br />']]],
 	['<p>a{b ? <br /> : c}<br />d</p>', []],
 ])(
-	'[no-consecutive-br-024] the end of an expression of Astro separates them when it may render something: %s',
+	'[no-consecutive-br-025] the end of an expression of Astro separates them when it may render something: %s',
 	async (code, expected) => {
 		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/astro-parser' } });
 		expect(violations).toStrictEqual(expected.flatMap(([col, raw]) => consecutive(col, raw)));

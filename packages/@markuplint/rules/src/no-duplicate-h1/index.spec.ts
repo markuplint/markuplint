@@ -213,11 +213,32 @@ test.each([
 });
 
 test.each([
+	['<% if (a) { %><h1>b</h1><% } else { %><h1>c</h1><% } %>', []],
+	['<% if (a) { %><h1 class="b"><% } else { %><h1><% } %>c</h1>', []],
+	['<% if (a) { %><h1>b</h1><% } else { %><h1>c</h1><% } %><h1>d</h1>', [56]],
+	['<% if (a) { %><h1>b</h1><% } %><% if (c) { %><h1>d</h1><% } %>', [46]],
+])('[no-duplicate-h1-019] headings in the branches of a template language: %s', async (code, cols) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		rule: { options: { 'in-document-fragment': true } },
+		parser: { '.*': '@markuplint/ejs-parser' },
+	});
+	expect(violations).toStrictEqual(
+		cols.map(col => ({
+			severity: 'warning',
+			message: 'A heading of level 1 is duplicated',
+			line: 1,
+			col,
+			raw: '<h1>',
+		})),
+	);
+});
+
+test.each([
 	['<x-hero></x-hero><h1>b</h1>', { col: 84, raw: '<h1>' }],
 	['<h1>b</h1><x-hero></x-hero>', { col: 77, raw: '<x-hero>' }],
 	['<x-hero></x-hero><x-hero></x-hero>', { col: 84, raw: '<x-hero>' }],
 ])(
-	'[no-duplicate-h1-019] an h1 that a component renders by itself is counted, and reported on the component (%s)',
+	'[no-duplicate-h1-020] an h1 that a component renders by itself is counted, and reported on the component (%s)',
 	async (body, expected) => {
 		const { violations } = await mlRuleTest(
 			rule,
@@ -230,7 +251,7 @@ test.each([
 	},
 );
 
-test('[no-duplicate-h1-020] two that one component renders are reported where it is used, unless its own file is judged', async () => {
+test('[no-duplicate-h1-021] two that one component renders are reported where it is used, unless its own file is judged', async () => {
 	const pretenders = [
 		{ selector: 'x-hero', as: { element: 'div', contents: [{ element: 'h1' }, { element: 'h1' }] } },
 	];
@@ -247,7 +268,7 @@ test('[no-duplicate-h1-020] two that one component renders are reported where it
 	]);
 });
 
-test('[no-duplicate-h1-021] the h1 of another branch is not counted', async () => {
+test('[no-duplicate-h1-022] the h1 of another branch is not counted', async () => {
 	const svelte = {
 		parser: { '.*': '@markuplint/svelte-parser' },
 		rule: { options: { 'in-document-fragment': true } },

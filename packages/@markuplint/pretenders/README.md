@@ -41,7 +41,7 @@ Install this package in the project first, so that `npx` runs it from there and 
 $ npx @markuplint/pretenders "./src/**/*.{jsx,tsx,vue,svelte,astro}" --out "./pretenders.json"
 ```
 
-The CLI accepts glob patterns covering any combination of the supported frameworks. It dispatches files to the appropriate scanner based on file extension, runs them in parallel, and writes the merged results as JSON.
+The CLI accepts glob patterns covering any combination of the supported frameworks. It dispatches files to the appropriate scanner based on file extension, runs them in parallel, and writes the merged results as JSON. It warns of an argument that no file is found for, on the standard error.
 
 The JSON tells what the scanners of the release that wrote it could read. When it is committed, run the command again after you update this package, as the rules take the old description for what the component renders.
 

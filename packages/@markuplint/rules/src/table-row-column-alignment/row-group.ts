@@ -18,6 +18,8 @@ export const ROW_GROUPS = 'thead, tbody, tfoot';
 export type Anchor = {
 	/** The cell element. */
 	readonly cell: Element<boolean>;
+	/** See {@link RowItem.alternatives} */
+	readonly alternatives: readonly Element<boolean>[];
 	/** The slot column the cell is anchored to (spec: xcurrent when the cell was placed). */
 	readonly x: number;
 	/** The clamped `colspan`. */
@@ -385,14 +387,14 @@ function fillSlots(items: readonly RowItem[], fromAbove: readonly Span[]) {
 	}
 	const anchors: Anchor[] = [];
 	let xcurrent = 0;
-	for (const { cell, colspan, rowspan } of items) {
+	for (const { cell, alternatives, colspan, rowspan } of items) {
 		if (!cell) {
 			continue;
 		}
 		while (slots[xcurrent]) {
 			xcurrent += 1;
 		}
-		anchors.push({ cell, x: xcurrent, colspan, rowspan });
+		anchors.push({ cell, alternatives, x: xcurrent, colspan, rowspan });
 		for (let column = xcurrent; column < xcurrent + colspan; column++) {
 			const type = column > xcurrent ? '→' : colspan > 1 || rowspan > 1 ? '◎' : '●';
 			slots[column] = slots[column] ? 'x' : type;

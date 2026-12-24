@@ -697,6 +697,23 @@ test.each([
 	},
 );
 
+test.each([
+	['<h1>a</h1><% if (a) { %><h2>b</h2><% } else { %><h2>c</h2><% } %><h3>d</h3>', []],
+	[
+		'<h1>a</h1><% if (a) { %><h2>b</h2><% } else { %><h3>c</h3><% } %>',
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 49, raw: '<h3>' }],
+	],
+	['<h1>a</h1><% if (a) { %><h2>b</h2><% } else { %><p>c</p><% } %><h3>d</h3>', []],
+	['<h1>a</h1><% if (a) { %><h2 class="b"><% } else { %><h2><% } %>c</h2><h3>d</h3>', []],
+	[
+		'<% if (a) { %><h1>b</h1><% } else { %><h2>c</h2><% } %><h4>d</h4>',
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 56, raw: '<h4>' }],
+	],
+])('[no-skipped-heading-level-045] headings in the branches of a template language: %s', async (code, expected) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual(expected);
+});
+
 describe('headings that a component renders by itself', () => {
 	const jsx = {
 		parser: { '.*': '@markuplint/jsx-parser' },
@@ -707,12 +724,12 @@ describe('headings that a component renders by itself', () => {
 		],
 	};
 
-	test('[no-skipped-heading-level-045] one before the children given to the component is their heading lead', async () => {
+	test('[no-skipped-heading-level-046] one before the children given to the component is their heading lead', async () => {
 		const { violations } = await mlRuleTest(rule, '<><h1>a</h1><Section><h3>b</h3></Section></>', jsx);
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[no-skipped-heading-level-046] one that skips a level is reported on the component', async () => {
+	test('[no-skipped-heading-level-047] one that skips a level is reported on the component', async () => {
 		const { violations } = await mlRuleTest(rule, '<><h1>a</h1><Aside /></>', jsx);
 		expect(violations).toStrictEqual([
 			{
@@ -725,7 +742,7 @@ describe('headings that a component renders by itself', () => {
 		]);
 	});
 
-	test('[no-skipped-heading-level-047] two that one component renders are not judged where it is used', async () => {
+	test('[no-skipped-heading-level-048] two that one component renders are not judged where it is used', async () => {
 		expect((await mlRuleTest(rule, '<Article />', jsx)).violations).toStrictEqual([]);
 		expect((await mlRuleTest(rule, '<><Article /><h5>a</h5></>', jsx)).violations).toStrictEqual([
 			{
@@ -749,28 +766,28 @@ describe('headings of which the markup does not tell whether a render has both',
 		'const A = () => <h2>a</h2>; const B = () => <h4>b</h4>;',
 		'const A = () => { if (a) { return <h2>a</h2>; } return <h4>b</h4>; };',
 		'<>{a ? <h2>a</h2> : <h4>b</h4>}</>',
-	])('[no-skipped-heading-level-048] the one is not the heading lead of the other (%s)', async code => {
+	])('[no-skipped-heading-level-049] the one is not the heading lead of the other (%s)', async code => {
 		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual([]);
 	});
 
-	test('[no-skipped-heading-level-049] the heading lead before both is that of each', async () => {
+	test('[no-skipped-heading-level-050] the heading lead before both is that of each', async () => {
 		const { violations } = await mlRuleTest(rule, '<><h1>a</h1>{a ? <h2>b</h2> : <h4>c</h4>}</>', jsx);
 		expect(violations).toStrictEqual(skipped(31, '<h4>'));
 	});
 
-	test('[no-skipped-heading-level-050] a heading that every render has after one in a condition follows it', async () => {
+	test('[no-skipped-heading-level-051] a heading that every render has after one in a condition follows it', async () => {
 		const { violations } = await mlRuleTest(rule, '<>{a && <h2>b</h2>}<h4>c</h4></>', jsx);
 		expect(violations).toStrictEqual(skipped(20, '<h4>'));
 	});
 
-	test('[no-skipped-heading-level-051] each component of a file is a sequence of its own', async () => {
+	test('[no-skipped-heading-level-052] each component of a file is a sequence of its own', async () => {
 		const code = 'const A = () => <h1>a</h1>; const B = () => <><h2>b</h2><h4>c</h4></>;';
 		const { violations } = await mlRuleTest(rule, code, jsx);
 		expect(violations).toStrictEqual(skipped(57, '<h4>'));
 	});
 });
 
-test('[no-skipped-heading-level-052] a heading that a component renders on a condition may be the heading lead, and is not reported', async () => {
+test('[no-skipped-heading-level-053] a heading that a component renders on a condition may be the heading lead, and is not reported', async () => {
 	const slot = { slot: true as const };
 	const options = {
 		parser: { '.*': '@markuplint/jsx-parser' },
@@ -798,14 +815,14 @@ test.each([
 	['svelte', '<h1>a</h1><svelte:element this={tag}>b</svelte:element><h3>c</h3>'],
 	['pug', 'h1 a\n#{tag} b\nh3 c'],
 ])(
-	'[no-skipped-heading-level-053] an element whose name code gives may be the heading between: %s %s',
+	'[no-skipped-heading-level-054] an element whose name code gives may be the heading between: %s %s',
 	async (language, code) => {
 		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } });
 		expect(violations).toStrictEqual([]);
 	},
 );
 
-test('[no-skipped-heading-level-054] a heading that a callback of `map` returns comes after those before the expression', async () => {
+test('[no-skipped-heading-level-055] a heading that a callback of `map` returns comes after those before the expression', async () => {
 	const parser = { '.*': '@markuplint/jsx-parser' };
 	const { violations } = await mlRuleTest(rule, '<><h1>a</h1>{b.map(c => { return <h3>{c}</h3>; })}</>', { parser });
 	expect(violations).toStrictEqual([
@@ -813,7 +830,7 @@ test('[no-skipped-heading-level-054] a heading that a callback of `map` returns 
 	]);
 });
 
-test('[no-skipped-heading-level-055] every branch of a `case` of Pug has a heading that comes before the next one', async () => {
+test('[no-skipped-heading-level-056] every branch of a `case` of Pug has a heading that comes before the next one', async () => {
 	const parser = { '.*': '@markuplint/pug-parser' };
 	const after = (other: string) => `h2 a\ncase b\n  when 1\n    h1 c\n  default\n    ${other} d\nh3 e`;
 	expect((await mlRuleTest(rule, after('h1'), { parser })).violations).toStrictEqual([

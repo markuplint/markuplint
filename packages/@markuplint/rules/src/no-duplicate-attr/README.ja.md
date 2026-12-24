@@ -16,6 +16,10 @@ description: 属性がひとつの要素の中で重複していたら警告し�
 
 <!-- textlint-enable ja-technical-writing/ja-no-mixed-period -->
 
+テンプレート言語の1つの[条件の別々の分岐](/docs/guides/beyond-html#branches)にある2つの属性（`<p <?php if ($a): ?> class="a" <?php else: ?> class="b" <?php endif; ?>>`）は、描画される1つのタグに並ばないので、重複ではありません。
+
+自動修正は、要素に反映されないほうの属性を取り除きます。HTMLとVueでは後の属性、JSXとMDX、Astroのコンポーネントでは前の属性です。もう一方が分岐の中にあるとき（`<p <?php if ($a): ?> class="a" <?php endif; ?> class="b">`）は、どちらも要素に反映されることがあるので、何も取り除きません。JSXで1つの属性を2つの名前（`className`と`class`）で書いたときも取り除きません。ブラウザーでの描画では後の属性が、サーバーが出力したHTMLでは前の属性が反映されるからです。
+
 フレームワークのディレクティブはDOMの属性ではないので、フレームワークが重複とみなす名前で比較します。
 
 - VueとSvelteは、修飾子を含めて書かれたとおりの名前で比較します。`@keydown.enter`と`@keydown.space`、`@keydown`と`@KEYDOWN`、`@click`と`v-on:click`は重複ではなく、`@keydown.enter`を2つ、または`:class`を2つ書くと重複です。`:class`と`class`もVueが統合するので重複ではありません。

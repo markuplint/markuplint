@@ -543,6 +543,99 @@ test.each([
 	},
 );
 
+test.each([
+	['<select required><% if (a) { %><option value="">b</option><% } %><option value="1">c</option></select>', []],
+	['<select required><% if (a) { %><option value="1">b</option><% } %><option value="">c</option></select>', []],
+	[
+		'<select required><% if (a) { %><option value="">b</option><% } else { %><option value="">c</option><% } %></select>',
+		[],
+	],
+	[
+		'<select required><% if (a) { %><option value="1">b</option><% } else { %><option value="2">c</option><% } %></select>',
+		[
+			{
+				severity: 'error',
+				message: 'Need the placeholder label option',
+				line: 1,
+				col: 1,
+				raw: '<select required>',
+			},
+		],
+	],
+])(
+	'[placeholder-label-option-031] the first option is in a branch of a template language: %s',
+	async (code, expected) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+const MISSING = {
+	severity: 'error',
+	message: 'Need the placeholder label option',
+	line: 1,
+	raw: '<select required>',
+};
+
+test.each([
+	[
+		'ejs',
+		'<select required><% if (c) { %><option value="b">b</option><option value="">a</option><% } %></select>',
+		[{ ...MISSING, col: 1 }],
+	],
+	[
+		'ejs',
+		'<select required><% if (c) { %><option value="b">b</option><% } else { %><option value="c">c</option><% } %><option value="">a</option></select>',
+		[{ ...MISSING, col: 1 }],
+	],
+	[
+		'ejs',
+		'<select required><% if (c) { %><option value="b">b</option><% } else if (d) { %><option value="c">c</option><% } %><option value="">a</option></select>',
+		[],
+	],
+	[
+		'ejs',
+		'<select required><% for (const a of b) { %><option value="b">b</option><% } %><option value="">a</option></select>',
+		[],
+	],
+	[
+		'svelte',
+		'<select required>{#if c}<option value="b">b</option><option value="">a</option>{/if}</select>',
+		[{ ...MISSING, col: 1 }],
+	],
+	[
+		'svelte',
+		'<select required>{#if c}<option value="b">b</option>{@render options()}{/if}</select>',
+		[{ ...MISSING, col: 1 }],
+	],
+	['svelte', '<select required>{#if c}<option value="b">b</option>{/if}{@render options()}</select>', []],
+	[
+		'svelte',
+		'<select required>{#if c}<option value="b">b</option>{/if}{#if d}<option value="">a</option>{/if}</select>',
+		[],
+	],
+	[
+		'vue',
+		'<template><select required><template v-if="a"><option value="b">b</option><option value="">a</option></template></select></template>',
+		[{ ...MISSING, col: 11 }],
+	],
+	['jsx', '<select required>{c ? <option value="b">b</option> : <option value="">a</option>}</select>', []],
+	['jsx', '<select required>{c && <option value="b">b</option>}<option value="">a</option></select>', []],
+	[
+		'jsx',
+		'<select required>{c && <><option value="b">b</option><option value="">a</option></>}</select>',
+		[{ ...MISSING, col: 1 }],
+	],
+])(
+	'[placeholder-label-option-032] an option that is always after another one is not the first: %s: %s',
+	async (language, code, expected) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${language}-parser` },
+		});
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
 const needsPlaceholder = (raw = '<select required>', col = 1) => [
 	{ severity: 'error', line: 1, col, message: 'Need the placeholder label option', raw },
 ];
@@ -555,7 +648,7 @@ test.each([
 	['vue', '<template><select required><slot></slot><option value="a">a</option></select></template>'],
 	['erb', '<select required><%= a %><option value="a">a</option></select>'],
 ])(
-	'[placeholder-label-option-031] what is given by code before the first option may be the placeholder (%s: %s)',
+	'[placeholder-label-option-033] what is given by code before the first option may be the placeholder (%s: %s)',
 	async (language, code) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
@@ -570,14 +663,14 @@ test.each([
 	['svelte', '<select required>{#if a}<option value="a">a</option>{:else}<option value="b">b</option>{/if}</select>'],
 	['svelte', '<select required>{#if a}<option value="a">a</option>{/if}<option value="b">b</option></select>'],
 ])(
-	'[placeholder-label-option-032] no render has a first option that is the placeholder (%s: %s)',
+	'[placeholder-label-option-034] no render has a first option that is the placeholder (%s: %s)',
 	async (language, code) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(needsPlaceholder());
 	},
 );
 
-test('[placeholder-label-option-033] a branch of v-if and v-else may be the placeholder', async () => {
+test('[placeholder-label-option-035] a branch of v-if and v-else may be the placeholder', async () => {
 	const code = (one: string, other: string) =>
 		`<template><select required><option v-if="a" value="${one}">a</option><option v-else value="${other}">b</option></select></template>`;
 	const parser = { '.*': '@markuplint/vue-parser' };
@@ -588,7 +681,7 @@ test('[placeholder-label-option-033] a branch of v-if and v-else may be the plac
 	);
 });
 
-test('[placeholder-label-option-034] the options that a component renders by itself, and those given to it', async () => {
+test('[placeholder-label-option-036] the options that a component renders by itself, and those given to it', async () => {
 	const placeholder = { element: 'option', attrs: [{ name: 'value', value: '' }], contents: [{ text: 'a' }] };
 	const select = (contents: readonly PretenderContent[]) => ({
 		element: 'select',
@@ -614,7 +707,7 @@ test('[placeholder-label-option-034] the options that a component renders by its
 	expect(await violations(wrapped, [{ selector: 'Sel', rule: false }])).toStrictEqual([]);
 });
 
-test('[placeholder-label-option-035] a component that stands for the placeholder is one', async () => {
+test('[placeholder-label-option-037] a component that stands for the placeholder is one', async () => {
 	const { violations } = await mlRuleTest(rule, '<select required><Opt /><option value="a">a</option></select>', {
 		parser: { '.*': '@markuplint/jsx-parser' },
 		pretenders: [
@@ -642,14 +735,14 @@ test.each([
 		'<template><select required><option v-for="b in a" value="b">b</option><option value="">a</option></select></template>',
 	],
 ])(
-	'[placeholder-label-option-036] an option that may not be rendered leaves the next one to be the first (%s: %s)',
+	'[placeholder-label-option-038] an option that may not be rendered leaves the next one to be the first (%s: %s)',
 	async (language, code) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
 	},
 );
 
-test('[placeholder-label-option-037] a block that always renders what is in it has the first option', async () => {
+test('[placeholder-label-option-039] a block that always renders what is in it has the first option', async () => {
 	const code = '<select required>{#key a}<option value="b">b</option>{/key}<option value="">a</option></select>';
 	const parser = { '.*': '@markuplint/svelte-parser' };
 	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(needsPlaceholder());
@@ -660,7 +753,7 @@ test.each([
 	['astro', '<select required>{a && <><option value="b">b</option><option value="">a</option></>}</select>'],
 	['svelte', '<select required>{#if a}<option value="b">b</option><option value="">a</option>{/if}</select>'],
 ])(
-	'[placeholder-label-option-038] an option after another of the same branch is never the first (%s: %s)',
+	'[placeholder-label-option-040] an option after another of the same branch is never the first (%s: %s)',
 	async (language, code) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(needsPlaceholder());
@@ -673,7 +766,7 @@ test.each([
 	['jsx', '<select required><option><b>Choose</b>{a}</option></select>'],
 	['svelte', '<select required><option>Choose {a}</option></select>'],
 ])(
-	'[placeholder-label-option-039] a text beside code makes the value one that is not empty (%s: %s)',
+	'[placeholder-label-option-041] a text beside code makes the value one that is not empty (%s: %s)',
 	async (language, code) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(needsPlaceholder());
@@ -688,7 +781,7 @@ test.each([
 	['jsx', '<select required><option {...a}>Choose {b}</option></select>'],
 	['svelte', '<select required><option>{#if a}b{/if}</option></select>'],
 ])(
-	'[placeholder-label-option-040] the value may be empty when no text is in every render (%s: %s)',
+	'[placeholder-label-option-042] the value may be empty when no text is in every render (%s: %s)',
 	async (language, code) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);

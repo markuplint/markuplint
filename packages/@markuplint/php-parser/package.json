@@ -28,9 +28,7 @@
 		"clean": "tsc --build --clean tsconfig.build.json"
 	},
 	"dependencies": {
-		"@markuplint/html-parser": "5.11.0"
-	},
-	"devDependencies": {
+		"@markuplint/html-parser": "5.11.0",
 		"@markuplint/parser-utils": "5.11.0"
 	}
 }

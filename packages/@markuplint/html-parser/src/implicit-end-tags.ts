@@ -1,10 +1,12 @@
 import type { SourceTag, UnknownName } from './source-tags.js';
 import type { Document, DocumentFragment, Node, SourceRange } from './types.js';
+import type { MLASTFlatStatement } from '@markuplint/ml-ast';
 import type { DefaultTreeAdapterMap, ParserOptions, Token, TreeAdapter, Parser } from 'parse5';
 
 import { defaultTreeAdapter, html } from 'parse5';
 
-import { SourceRecordingParser } from './source-tags.js';
+import { BranchParser } from './branches.js';
+import { reportAmbiguousAmpersandsInValues } from './parse-errors.js';
 
 /**
  * The elements whose start tag the HTML Standard lets the author omit, and which the parsing algorithm inserts when
@@ -139,10 +141,11 @@ function createImplicitEndTagAdapter(onText: (node: Node) => void): {
  * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-afterbody
  * @see https://html.spec.whatwg.org/multipage/parsing.html#the-after-after-body-insertion-mode
  *
- * It extends `SourceRecordingParser`, which records the tokens of the source, and which extends `ContentPatchingParser`,
- * which patches the content of `<template for>`: the parser has the three layers.
+ * It extends `BranchParser`, which reads each branch of a template language from the same place; that extends
+ * `SourceRecordingParser`, which records the tokens of the source; and that extends `ContentPatchingParser`, which patches
+ * the content of `<template for>`: the parser has the four layers.
  */
-class ImplicitEndTagParser extends SourceRecordingParser {
+class ImplicitEndTagParser extends BranchParser {
 	readonly #ended = new WeakSet<object>();
 
 	override _setEndLocation(
@@ -176,6 +179,16 @@ export type ParsedSource = {
 	readonly getIgnoredTags: (owned: ReadonlySet<number>) => readonly SourceTag[];
 	/** See {@link SourceRecordingParser.getTextRanges} */
 	readonly getTextRanges: (node: Node) => readonly SourceRange[];
+	/** See {@link BranchParser.getElementClosedBy} */
+	readonly getElementClosedBy: (offset: number) => Node | null;
+	/** See {@link BranchParser.sharesEndTag} */
+	readonly sharesEndTag: (node: Node) => boolean;
+	/** See {@link BranchParser.isCutByBranch} */
+	readonly isCutByBranch: (node: Node) => boolean;
+	/** See {@link BranchParser.isOrphanedInBranch} */
+	readonly isOrphanedInBranch: (offset: number) => boolean;
+	/** See {@link BranchParser.areAlternatives} */
+	readonly areAlternatives: (a: number, b: number) => boolean;
 };
 
 /**
@@ -193,14 +206,18 @@ export type ParsedSource = {
  * @param rawCode - The source
  * @param isFragment - Parses as a fragment, with no `html`, `head` and `body` of its own
  * @param options - The options of parse5; `treeAdapter` is taken by this function
- * @param getUnknownName - Tells whether the name of the tag at an offset is one that a template language gives
+ * @param template - What a template language does in the source: its statements, and whether the name of the tag at an
+ *   offset is one that it gives
  * @returns The root node and what is recorded
  */
 export function parseSource(
 	rawCode: string,
 	isFragment: boolean,
 	options: Omit<ParserOptions<DefaultTreeAdapterMap>, 'treeAdapter'>,
-	getUnknownName?: (offset: number) => UnknownName | null,
+	template?: {
+		readonly statements: readonly MLASTFlatStatement[];
+		readonly getUnknownName: (offset: number) => UnknownName | null;
+	},
 ): ParsedSource {
 	let parser: ImplicitEndTagParser | null = null;
 	const { adapter, getImplicitEndTag } = createImplicitEndTagAdapter(node => parser?.recordText(node));
@@ -219,8 +236,10 @@ export function parseSource(
 		: new ImplicitEndTagParser(opts);
 	parser = created;
 	created.setSource(rawCode);
-	if (getUnknownName) {
-		created.setUnknownNames(getUnknownName);
+	reportAmbiguousAmpersandsInValues(created.tokenizer);
+	if (template) {
+		created.setStatements(template.statements);
+		created.setUnknownNames(template.getUnknownName);
 	}
 	created.tokenizer.write(rawCode, true);
 	return {
@@ -228,5 +247,10 @@ export function parseSource(
 		getImplicitEndTag,
 		getIgnoredTags: owned => created.getIgnoredTags(owned),
 		getTextRanges: node => created.getTextRanges(node),
+		getElementClosedBy: offset => created.getElementClosedBy(offset),
+		sharesEndTag: node => created.sharesEndTag(node),
+		isCutByBranch: node => created.isCutByBranch(node),
+		isOrphanedInBranch: offset => created.isOrphanedInBranch(offset),
+		areAlternatives: (a, b) => created.areAlternatives(a, b),
 	};
 }

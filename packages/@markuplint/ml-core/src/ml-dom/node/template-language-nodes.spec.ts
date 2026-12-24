@@ -93,7 +93,14 @@ describe('MLBlock#isUnread', () => {
 		// It is an element, which has none
 		[pugParser, 'p\n  +a\n    b', '+a', undefined],
 		[jsxParser, '<p>{a && <b />}</p>', '{a && <b />}', true],
-		[ejsParser, '<p><% if (a) { %>b<% } %></p>', '<% if (a) { %>', true],
+		[ejsParser, '<p><% if (a) { %>b<% } %></p>', '<% if (a) { %>', false],
+		// The statement has no end
+		[ejsParser, '<p><% if (a) { %>b</p>', '<% if (a) { %>', true],
+		[ejsParser, '<p><% for (const a of b) { %>c<% } %></p>', '<% for (const a of b) { %>', false],
+		[ejsParser, '<p><% if (a) { %>b<% } else { %>c<% } %></p>', '<% } else { %>', false],
+		// It stands for what is after the statement, which is in the second `b`
+		[ejsParser, '<p><% if (a) { %><b id="a"><% } else { %><b><% } %>c</b></p>', '<% } else { %>', true],
+		[ejsParser, '<p><% if (a) { %><b id="a"><% } else { %><b><% } %>c</b></p>', '<% } %>', false],
 	])('%#: %j', (parser, code, raw, expected) => {
 		const doc = createTestDocument(code, { parser });
 		const block = doc.nodeList.find(node => node.raw === raw) as MLBlock<any, any>;

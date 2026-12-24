@@ -349,21 +349,42 @@ describe('isRenderedWith', () => {
 		});
 	});
 
-	describe('code that is beside the tags may be a condition around what is between two pieces of it', () => {
+	describe('a condition whose tags are beside its content', () => {
 		test.each<Case>([
-			['erb', '<p><% if a %><i></i><% else %><b></b><% end %></p>', 'maybe', 'maybe'],
+			['erb', '<p><% if a %><i></i><% else %><b></b><% end %></p>', 'never', 'never'],
 			['erb', '<p><% if a %><i></i><% end %><b></b></p>', 'maybe', 'always'],
 			['erb', '<p><i></i><% if a %><b></b><% end %></p>', 'always', 'maybe'],
 			['erb', '<p><% if a %><i></i><b></b><% end %></p>', 'always', 'always'],
+			['erb', '<p><% if a %><i></i><% end %><% if b %><b></b><% end %></p>', 'maybe', 'maybe'],
 			['erb', '<p><% if a %><s><i></i></s><% end %><b></b></p>', 'maybe', 'always'],
 			['erb', '<p><s><% if a %><i></i><% end %></s><b></b></p>', 'maybe', 'always'],
-			['erb', '<% if a %><i></i><% else %><b></b><% end %>', 'maybe', 'maybe'],
-			['ejs', '<p><% if (a) { %><i></i><% } else { %><b></b><% } %></p>', 'maybe', 'maybe'],
-			['liquid', '<p>{% if a %}<i></i>{% else %}<b></b>{% endif %}</p>', 'maybe', 'maybe'],
-			['mustache', '<p>{{#a}}<i></i>{{/a}}{{^a}}<b></b>{{/a}}</p>', 'maybe', 'maybe'],
-			['nunjucks', '<p>{% if a %}<i></i>{% else %}<b></b>{% endif %}</p>', 'maybe', 'maybe'],
-			['php', '<p><?php if ($a): ?><i></i><?php else: ?><b></b><?php endif; ?></p>', 'maybe', 'maybe'],
-			['smarty', '<p>{if $a}<i></i>{else}<b></b>{/if}</p>', 'maybe', 'maybe'],
+			['erb', '<% if a %><i></i><% else %><b></b><% end %>', 'never', 'never'],
+			['ejs', '<p><% if (a) { %><i></i><% } else { %><b></b><% } %></p>', 'never', 'never'],
+			['liquid', '<p>{% if a %}<i></i>{% else %}<b></b>{% endif %}</p>', 'never', 'never'],
+			['mustache', '<p>{{#a}}<i></i>{{/a}}{{^a}}<b></b>{{/a}}</p>', 'never', 'never'],
+			['nunjucks', '<p>{% if a %}<i></i>{% else %}<b></b>{% endif %}</p>', 'never', 'never'],
+			['php', '<p><?php if ($a): ?><i></i><?php else: ?><b></b><?php endif; ?></p>', 'never', 'never'],
+			['smarty', '<p>{if $a}<i></i>{else}<b></b>{/if}</p>', 'never', 'never'],
+			// What an element of a branch has in it may not be in the branch
+			['erb', '<% if a %><i><% end %><b></b><% if a %></i><% end %>', 'maybe', 'always'],
+			// Pug nests its blocks, except those that an element of HTML starts or ends in a branch of
+			['pug', 'if a\n  | <i>\nelse\n  | <b></b><i>\n| </i>', 'never', 'never'],
+		])('%s: %s', async (...args) => {
+			await check(args);
+		});
+	});
+
+	describe('code that is not understood may be a condition around what is between two pieces of it', () => {
+		test.each<Case>([
+			['erb', '<p><%= form_with do |f| %><i></i><% end %><b></b><% if a %></p>', 'always', 'maybe'],
+			['erb', '<p><% if a %><i></i><% b do %><b></b><% else %></p>', 'maybe', 'maybe'],
+			['erb', '<p><% if a %><i></i><% else %><b></b></p>', 'maybe', 'always'],
+			['ejs', '<p><% if (a) { %><i></i><% } else { %><b></b></p>', 'maybe', 'always'],
+			['liquid', '<p>{% section "a" %}<i></i>{% unknown %}<b></b>{% endunknown %}</p>', 'always', 'maybe'],
+			['mustache', '<p>{{#a}}<i></i>{{/b}}<b></b></p>', 'maybe', 'always'],
+			['nunjucks', '<p>{% call a() %}<i></i>{% endcall %}<b></b></p>', 'maybe', 'always'],
+			['php', '<p><?php if ($a): ?><i></i><?php else: ?><b></b><?php } ?></p>', 'maybe', 'maybe'],
+			['smarty', '<p>{unknown}<i></i>{/unknown}<b></b></p>', 'maybe', 'always'],
 		])('%s: %s', async (...args) => {
 			await check(args);
 		});
@@ -472,6 +493,9 @@ describe('mayBeRepeatedWith', () => {
 		['pug', 'p\n  each x in xs\n    i\n  b', true, false],
 		['erb', '<p><% xs.each do |x| %><i></i><% end %><b></b></p>', true, false],
 		['liquid', '<p>{% for x in xs %}<i></i>{% endfor %}<b></b></p>', true, false],
+		['erb', '<p><% xs.each do |x| %><i></i><b></b><% end %></p>', false, false],
+		['erb', '<p><% if a %><i></i><% end %><b></b></p>', false, false],
+		['erb', '<p><% a do %><i></i><% end %><b></b></p>', true, false],
 		['erb', '<p><%= a %><i></i><%= a %><b></b><%= a %></p>', false, false],
 		['astro', '<p>{xs.flatMap(x => <i /><b />)}</p>', false, false],
 		['pug', 'mixin a\n  i\n  b', false, false],
@@ -618,7 +642,10 @@ describe('areRenderedTogether', () => {
 		['jsx', '{a ? <i></i> : <b></b>}', false],
 		['jsx', '{a && <><i></i><b></b></>}', true],
 		['ejs', '<% if (a) { %><i></i><% } %><b></b>', true],
-		['ejs', '<% if (a) { %><i></i><% } %><% if (!a) { %><b></b><% } %>', false],
+		['ejs', '<% if (a) { %><i></i><% } else { %><b></b><% } %>', false],
+		['ejs', '<% if (a) { %><i></i><% } %><% if (b) { %><b></b><% } %>', true],
+		// The code is not understood
+		['ejs', '<% a(() => { %><i></i><% } b(() => { %><b></b><% }) %>', false],
 	])('%s: %s', async (name, code, expected) => {
 		const content = `<div>${code}</div>`;
 		const doc = createTestDocument(name === 'vue' ? `<template>${content}</template>` : content, {

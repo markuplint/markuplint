@@ -13,7 +13,7 @@ Checking whether the `select` element needs the **placeholder label option**.
 
 Cite: [HTML Living Standard 4.10.7 The select element](https://html.spec.whatwg.org/multipage/form-elements.html#the-select-element:~:text=If%20a%20select%20element%20has,a%20placeholder%20label%20option.)
 
-The rule does not report when the markup does not tell which `option` is the first one: when an expression (`{options}`), a `slot` or a component that no [pretender](/docs/guides/beyond-html#pretenders) resolves comes before it. When that depends on a condition (`{#if}`, `v-if`, `{a ? … : …}`), the rule reports only if none of the options that may be the first one is a placeholder label option. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
+The rule does not report when the markup does not tell which `option` is the first one: when an expression (`{options}`), a `slot` or a component that no [pretender](/docs/guides/beyond-html#pretenders) resolves comes before it. When that depends on a condition (`{#if}`, `v-if`, `{a ? … : …}`, `<% if %>` of a [template language](/docs/guides/beyond-html#branches)), the rule reports only if none of the options that may be the first one is a placeholder label option. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
 
 <!-- prettier-ignore-end -->
 

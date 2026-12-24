@@ -1,12 +1,16 @@
+import type { FlatBranch } from './flat-branches.js';
+import type { MLBlock } from '../node/block.js';
 import type { MLChildNode } from '../node/child-node.js';
 import type { MLElement } from '../node/element.js';
 import type { MLNode } from '../node/node.js';
 import type { PretenderSlotContent } from '../node/types.js';
+import type { MLASTBlockBehaviorType } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { isSettled } from './as-written.js';
 import { flattenChildNodes, getChildNodesWithUnknownOutput } from './child-nodes.js';
-import { expandConditionalBlocks, getBehaviorType } from './conditional-block.js';
+import { expandConditionalBlocks, getBehaviorType, relateInTree } from './conditional-block.js';
+import { getFlatBranches, groupByFlatStatement, rendersOneOf } from './flat-branches.js';
 import { getGivenNodes, getNodesOfSameSlot, passesItsContent } from './given-slot.js';
 import { areInOneMarkupPiece, getMarkupPiece } from './markup-piece.js';
 import { getSlotWrapper, getUnknownWrapper, isRenderedByComponent, isUnknownWrapper } from './slot-content.js';
@@ -102,18 +106,15 @@ export function getRenderedChildrenOfEveryBranch<T extends RuleConfigValue, O ex
 }
 
 /**
- * The branches of a conditional chain, of which a render has at most one.
+ * The branches of a conditional, of which a render has at most one.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
  */
 export type RenderedChoice<T extends RuleConfigValue, O extends PlainData = undefined> = {
-	readonly branches: readonly {
-		/** The block, or the element that carries the condition (`v-if` of Vue). */
-		readonly node: MLChildNode<T, O>;
-		readonly parts: readonly RenderedPart<T, O>[];
-	}[];
-	/** Whether a render has one of them in any case: the last is an `else`. */
+	/** What each of them has. */
+	readonly branches: readonly (readonly RenderedPart<T, O>[])[];
+	/** Whether a render has one of them in any case: one is an `else`, or there is one for each state of a promise. */
 	readonly isExhaustive: boolean;
 };
 
@@ -124,63 +125,141 @@ export type RenderedChoice<T extends RuleConfigValue, O extends PlainData = unde
  * @template O - The rule options type
  */
 export type RenderedPart<T extends RuleConfigValue, O extends PlainData = undefined> =
-	| MLChildNode<T, O>
+	| {
+			readonly node: MLChildNode<T, O>;
+			/**
+			 * Whether the node is rendered, once, whenever the element is and the branches of the choices that the part is in are
+			 * (`MLNode#isRenderedWith`). A loop or an expression may leave it out.
+			 */
+			readonly isAlwaysRendered: boolean;
+	  }
 	| RenderedChoice<T, O>;
 
 /**
- * The nodes of {@link getRenderedChildren}, with the branches of each conditional chain as one part, for a reader that
- * compares what they render. White space and comments between the branches are in none.
+ * The nodes of {@link getRenderedChildren}, with the branches of each conditional as one part, for a reader that
+ * compares what they render. White space and comments between the branches are in none, and neither are the tags of a
+ * conditional that are beside its content.
  *
  * A loop is no choice, as in `MLNode#childNodes`: what it holds is among the nodes, and so is what an expression holds
- * (`{a ? <b /> : <i />}` of JSX), as the markup does not tell its branches. Whether a node is rendered in any case is
- * `MLNode#isRenderedWith`, asked with the element, or with the `node` of the branch.
+ * (`{a ? <b /> : <i />}` of JSX), as the markup does not tell its branches.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
- * @param el - An element of the markup, or one that a pretender declares
+ * @param node - An element of the markup, or one that a pretender declares. For a block, they are what is written in it
  * @returns The parts, in the order that they are rendered in
  */
 export function getRenderedParts<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: MLElement<T, O>,
+	node: MLElement<T, O> | MLBlock<T, O>,
 ): readonly RenderedPart<T, O>[] {
-	return groupBranches(getRenderedChildren(el));
+	const nodes = node.is(node.ELEMENT_NODE)
+		? getRenderedChildren(node)
+		: expandFragments(getChildNodesWithUnknownOutput(node));
+	return groupStatements(nodes, { holder: node, chosen: getFlatBranches(node), passed: [] });
+}
+
+/** Where the nodes are that are read as parts */
+type PlaceOfParts<T extends RuleConfigValue, O extends PlainData> = {
+	/** The element, or the block that holds the branch */
+	readonly holder: MLNode<T, O>;
+	/** The branches with their tags beside their content that are known to be rendered */
+	readonly chosen: readonly FlatBranch[];
+	/** Those of loops, which are gone through and are no choice */
+	readonly passed: readonly FlatBranch[];
+};
+
+/** Reads the conditionals whose tags are beside their content (`<% if (a) { %>`), and what is around them */
+function groupStatements<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: readonly MLChildNode<T, O>[],
+	place: PlaceOfParts<T, O>,
+): readonly RenderedPart<T, O>[] {
+	const parts: RenderedPart<T, O>[] = [];
+	let beside: MLChildNode<T, O>[] = [];
+	for (const part of groupByFlatStatement(nodes, [...place.chosen, ...place.passed])) {
+		if (!part.statement) {
+			const { node } = part;
+			if (!node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) || !node.rendersNothing) {
+				beside.push(node);
+			}
+			continue;
+		}
+		parts.push(...groupBranches(beside, place));
+		beside = [];
+		const choice = { types: [] as MLASTBlockBehaviorType[], branches: [] as (readonly RenderedPart<T, O>[])[] };
+		for (const [index, branch] of part.statement.entries()) {
+			const nodesOfBranch = part.nodes[index]!;
+			if (branch.type === 'each') {
+				parts.push(...groupStatements(nodesOfBranch, { ...place, passed: [...place.passed, branch] }));
+			} else {
+				choice.types.push(branch.type);
+				choice.branches.push(groupStatements(nodesOfBranch, { ...place, chosen: [...place.chosen, branch] }));
+			}
+		}
+		if (choice.types.length > 0) {
+			parts.push(toChoice(choice));
+		}
+	}
+	return [...parts, ...groupBranches(beside, place)];
 }
 
 function groupBranches<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	nodes: readonly MLChildNode<T, O>[],
+	place: PlaceOfParts<T, O>,
 ): readonly RenderedPart<T, O>[] {
-	const parts: RenderedPart<T, O>[] = [];
-	let chain: { family: string; branches: RenderedChoice<T, O>['branches'][number][]; isExhaustive: boolean } | null =
-		null;
+	const parts: (RenderedPart<T, O> | BranchesOfChoice<T, O>)[] = [];
+	let chain: BranchesOfChoice<T, O> | null = null;
 	/** What is after the last branch: it is a part unless another branch follows */
-	let after: MLChildNode<T, O>[] = [];
+	let after: RenderedPart<T, O>[] = [];
 	for (const node of nodes) {
 		const type = getBehaviorType(node);
 		if (!type || type === 'each' || type === 'end') {
+			const part = { node, isAlwaysRendered: isAlwaysRenderedIn(node, place) };
 			if (chain && (node.is(node.COMMENT_NODE) || (node.is(node.TEXT_NODE) && node.isWhitespace()))) {
-				after.push(node);
+				after.push(part);
 			} else {
 				chain = null;
-				parts.push(...after, node);
+				parts.push(...after, part);
 				after = [];
 			}
 			continue;
 		}
-		if (!chain || !type.startsWith(`${chain.family}:`)) {
-			chain = { family: type.split(':')[0]!, branches: [], isExhaustive: false };
+		if (!chain || !type.startsWith(`${chain.types[0]!.split(':')[0]}:`)) {
+			chain = { types: [], branches: [] };
 			parts.push(...after, chain);
 		}
 		after = [];
 		const isElement = node.is(node.ELEMENT_NODE) && !node.isRenderedAway;
-		chain.branches.push({
-			node,
-			parts: isElement ? [node] : groupBranches(expandFragments(getChildNodesWithUnknownOutput(node))),
-		});
-		chain.isExhaustive ||= type === 'if:else' || type === 'switch:default';
+		chain.types.push(type);
+		chain.branches.push(
+			isElement
+				? [{ node, isAlwaysRendered: true }]
+				: groupStatements(expandFragments(getChildNodesWithUnknownOutput(node)), { ...place, holder: node }),
+		);
 	}
-	return [...parts, ...after];
+	return [...parts.map(part => ('types' in part ? toChoice(part) : part)), ...after];
+}
+
+type BranchesOfChoice<T extends RuleConfigValue, O extends PlainData> = {
+	readonly types: MLASTBlockBehaviorType[];
+	readonly branches: (readonly RenderedPart<T, O>[])[];
+};
+
+function toChoice<T extends RuleConfigValue, O extends PlainData>({
+	types,
+	branches,
+}: BranchesOfChoice<T, O>): RenderedChoice<T, O> {
+	// What a loop renders is not in the choice, so that of an empty list is alone in it
+	return { branches, isExhaustive: rendersOneOf(types.filter(type => type !== 'each:empty')) };
+}
+
+function isAlwaysRenderedIn<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLChildNode<T, O>,
+	{ holder, chosen }: PlaceOfParts<T, O>,
+): boolean {
+	return getFlatBranches(node).every(branch => chosen.includes(branch)) && relateInTree(node, holder) === 'always';
 }
 
 /**

@@ -731,13 +731,47 @@ test.each([
 	},
 );
 
+test('[head-element-order-046] children in the branches of a template language', async () => {
+	const lint = async (content: string, fix = false) =>
+		await mlRuleTest(
+			rule,
+			`<html><head>${content}</head><body></body></html>`,
+			{ parser: { '.*': '@markuplint/ejs-parser' } },
+			fix,
+		);
+	const title = '<title>a</title>';
+	const charset = '<meta charset="utf-8">';
+
+	// Those of two branches are in no order
+	expect((await lint(`<% if (a) { %>${title}<% } else { %>${charset}<% } %>`)).violations).toStrictEqual([]);
+	// No fix is given, as it would take the child out of its branch
+	const code = `${title}<% if (a) { %>${charset}<% } %>`;
+	expect((await lint(code)).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 13,
+			message: 'The "meta" element should be before the "title" element',
+			raw: '<title>',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 43,
+			message: 'The "meta" element should be before the "title" element',
+			raw: '<meta charset="utf-8">',
+		},
+	]);
+	expect((await lint(code, true)).fixedCode).toBe(`<html><head>${code}</head><body></body></html>`);
+});
+
 test.each([
 	['pug', 'html\n  head\n    +seo("a")\n    title a\n  body'],
 	['pug', 'html\n  head\n    #{tag}\n    title a\n  body'],
 	['svelte', '<html><head><svelte:component this={Seo} /><title>a</title></head><body></body></html>'],
 	['jsx', '<html><head><Seo /><title>a</title></head><body></body></html>'],
 ])(
-	'[head-element-order-046] an element or a component whose element is not told has no place of its own: %s %j',
+	'[head-element-order-047] an element or a component whose element is not told has no place of its own: %s %j',
 	async (language, code) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		const { violations, fixedCode } = await mlRuleTest(rule, code, { rule: true, parser }, true);
@@ -746,7 +780,7 @@ test.each([
 	},
 );
 
-test('[head-element-order-047] a component has the place of the entry that names it', async () => {
+test('[head-element-order-048] a component has the place of the entry that names it', async () => {
 	const { violations } = await mlRuleTest(rule, '<html><head><Seo /><title>a</title></head><body></body></html>', {
 		rule: { value: ['title', 'Seo'] },
 		parser: { '.*': '@markuplint/jsx-parser' },

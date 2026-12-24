@@ -2048,3 +2048,13 @@ test.each([
 		{ severity: 'error', line: 1, col, message: 'The "href" attribute is disallowed', raw: 'href' },
 	]);
 });
+
+test.each([
+	['astro', '<a /* b="c" */ href="d">e</a>'],
+	['astro', '<a // it\'s\n href="d">e</a>'],
+	['svelte', '<a /* b="c" */ href="d">e</a>'],
+	['svelte', '<a // it\'s\n href="d">e</a>'],
+])('[no-unknown-attr-112] a comment in a tag has no attribute: %s %j', async (parser, code) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
+	expect(violations).toStrictEqual([]);
+});
