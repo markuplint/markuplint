@@ -189,8 +189,8 @@ function isRowGroup(
  * Runs the spec's *algorithm for processing rows* over one row group.
  *
  * Two rows of different branches of a condition are never in one table, so what occupies a row is read in one of the
- * renders that have it ({@link findSpansFromAbove}). The cells of a row are read from the left as far as every render has
- * the same ({@link placeCells}).
+ * renders that have it ({@link findSpansFromAbove}). A row that every render has together with the one right above it is
+ * read below each render of that one ({@link placeCells}).
  *
  * What may render any number of rows is taken to hold the cells that begin in them.
  *
