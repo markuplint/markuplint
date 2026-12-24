@@ -121,7 +121,13 @@ describe('the specs of the package', () => {
 });
 
 describe('what is given to `parse`', () => {
-	const SOURCES = ['<a b="c">d{e}</a>', '<a /* b\r\nc */ d="e"/>', '<a b /* = */ = "c"/>', '<>\n<Ab.c/><d-e/></>'];
+	const SOURCES = [
+		'<a b="c">d{e}</a>',
+		'<a /* b\r\nc */ d="e"/>',
+		'<a b /* = */ = "c"/>',
+		'<a b="/" / /* c/ */\n>',
+		'<>\n<Ab.c/><d-e/></>',
+	];
 	const OPTIONS: readonly [options: Parameters<typeof exported.parse>[1], sources: readonly string[]][] = [
 		[{}, SOURCES],
 		[{ depth: 2 }, SOURCES],
