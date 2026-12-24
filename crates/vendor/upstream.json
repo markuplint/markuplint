@@ -1,0 +1,42 @@
+{
+	"sources": [
+		{
+			"name": "react-compiler",
+			"repository": "https://github.com/react/compiler",
+			"commit": "1b0219680d63876a5254cb44dea15bc566f69f43",
+			"paths": [
+				"LICENSE",
+				"crates/oxc_react_compiler/Cargo.toml",
+				"crates/oxc_react_compiler/LICENSE",
+				"crates/oxc_react_compiler/fixtures",
+				"crates/oxc_react_compiler/src/diagnostics.rs",
+				"crates/oxc_react_compiler/src/lib.rs",
+				"crates/oxc_react_compiler/src/options.rs",
+				"crates/oxc_react_compiler/src/react_compiler_hir/assert_consistent_identifiers.rs",
+				"crates/oxc_react_compiler/src/react_compiler_hir/assert_terminal_blocks_exist.rs",
+				"crates/oxc_react_compiler/src/react_compiler_hir/default_module_type_provider.rs",
+				"crates/oxc_react_compiler/src/react_compiler_hir/dominator.rs",
+				"crates/oxc_react_compiler/src/react_compiler_hir/environment.rs",
+				"crates/oxc_react_compiler/src/react_compiler_hir/environment_config.rs",
+				"crates/oxc_react_compiler/src/react_compiler_hir/globals.rs",
+				"crates/oxc_react_compiler/src/react_compiler_hir/mod.rs",
+				"crates/oxc_react_compiler/src/react_compiler_hir/object_shape.rs",
+				"crates/oxc_react_compiler/src/react_compiler_hir/raw.rs",
+				"crates/oxc_react_compiler/src/react_compiler_hir/type_config.rs",
+				"crates/oxc_react_compiler/src/react_compiler_hir/visitors.rs",
+				"crates/oxc_react_compiler/src/react_compiler_lowering",
+				"crates/oxc_react_compiler/src/react_compiler_optimization/constant_propagation.rs",
+				"crates/oxc_react_compiler/src/react_compiler_optimization/merge_consecutive_blocks.rs",
+				"crates/oxc_react_compiler/src/react_compiler_optimization/mod.rs",
+				"crates/oxc_react_compiler/src/react_compiler_optimization/prune_maybe_throws.rs",
+				"crates/oxc_react_compiler/src/react_compiler_ssa/eliminate_redundant_phi.rs",
+				"crates/oxc_react_compiler/src/react_compiler_ssa/enter_ssa.rs",
+				"crates/oxc_react_compiler/src/react_compiler_ssa/mod.rs",
+				"crates/oxc_react_compiler/src/react_compiler_utils/mod.rs",
+				"crates/oxc_react_compiler/src/react_compiler_utils/ordered_map.rs",
+				"crates/oxc_react_compiler/src/scope.rs"
+			]
+		}
+	],
+	"changed": {}
+}
