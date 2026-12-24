@@ -44,6 +44,11 @@ export type RowRender = {
 	 * their slots. `Infinity` when it tells everything of the row.
 	 */
 	readonly knownColumns: number;
+	/**
+	 * The cells that such a render does not have, of those that others have in their place: in the row, or in one above it
+	 * that every render has together with it.
+	 */
+	readonly without: ReadonlySet<Element<boolean>>;
 };
 
 /** One row of slots, paired with the `<tr>` that established it. */
@@ -106,6 +111,13 @@ type Span = {
 	readonly renderedWith?: Element<boolean>;
 };
 
+/** What spans a row in one of the ways that a render has the rows above it. */
+type WayAbove = Pick<RowRender, 'without'> & {
+	readonly spans: readonly Span[];
+};
+
+const NONE: ReadonlySet<Element<boolean>> = new Set();
+
 /**
  * Tells that what spans a row is that of the renders that have another row: a cell above it spans it in others. It is
  * one that occupies nothing.
@@ -133,7 +145,7 @@ type Placed = {
 		/** Those that begin above it, as far as every render has the same. */
 		readonly fromAbove: readonly Span[];
 		/** What spans the next row when every render that has one of the two has the other, in each way that one has it. */
-		readonly below: readonly (readonly Span[])[];
+		readonly below: readonly WayAbove[];
 	} | null;
 	/** Whether the node before is a row that every render has that has this one, and the other way around. */
 	readonly isWithPrevious: boolean;
@@ -230,7 +242,7 @@ export function processRowGroup(
 		const fromAbove = above ? passDown([...above.own, ...above.fromAbove]) : findSpansFromAbove(node, placed);
 		const items = readRowItems(node);
 		const isToldApart = !!above && above.below.length * items.length <= MAX_WAYS;
-		const row = placeCells(items, isToldApart ? above.below : [fromAbove]);
+		const row = placeCells(items, isToldApart ? above.below : [{ spans: fromAbove, without: NONE }]);
 
 		placed.push({
 			node,
@@ -267,8 +279,13 @@ export function processRowGroup(
  * @param items - The cells of the row, in each way that a render has them.
  * @param waysAbove - What spans the row, in each way that a render has it. One at least.
  */
-function placeCells(items: readonly (readonly RowItem[])[], waysAbove: readonly (readonly Span[])[]) {
-	const ways = waysAbove.flatMap(fromAbove => items.map(cells => new PlacedCells(cells, fromAbove)));
+function placeCells(items: readonly (readonly RowItem[])[], waysAbove: readonly WayAbove[]) {
+	const missing = findMissingCells(items);
+	const ways = waysAbove.flatMap(({ spans, without }) =>
+		items.map(
+			(cells, i) => new PlacedCells(cells, spans, missing[i]!.size > 0 ? without.union(missing[i]!) : without),
+		),
+	);
 	const [first] = ways;
 	const [narrowest] = ways.toSorted((one, other) => one.slots.length - other.slots.length);
 	const commonItems = countCommonItems(items);
@@ -285,9 +302,26 @@ function placeCells(items: readonly (readonly RowItem[])[], waysAbove: readonly 
 		),
 		isEmpty: items.length === 1 && items[0]!.length === 0,
 		own: joinSpans(ways.map(way => way.getSpans(ways.length === 1 ? way.known.length : common))),
-		below: distinguish(ways.map(way => passDown([...way.getSpans(way.known.length), ...way.fromAbove]))),
+		below: distinguish(
+			ways.map(way => ({
+				spans: passDown([...way.getSpans(way.known.length), ...way.fromAbove]),
+				without: way.without,
+			})),
+		),
 		hasOverlap: ways.every(way => way.hasOverlap()),
 	};
+}
+
+/** Finds for each render of a row the cells that only the others have. */
+function findMissingCells(items: readonly (readonly RowItem[])[]): readonly ReadonlySet<Element<boolean>>[] {
+	if (items.length === 1) {
+		return [NONE];
+	}
+	const written = items.map(
+		cells => new Set(cells.flatMap(({ cell, alternatives }) => (cell ? [cell, ...alternatives] : alternatives))),
+	);
+	const all = new Set(written.flatMap(cells => [...cells]));
+	return written.map(cells => all.difference(cells));
 }
 
 /**
@@ -303,13 +337,15 @@ class PlacedCells implements RowRender {
 	readonly known: readonly Anchor[];
 	readonly knownColumns: number;
 	readonly slots: readonly CellType[];
+	readonly without: ReadonlySet<Element<boolean>>;
 	readonly #items: readonly RowItem[];
 
-	constructor(items: readonly RowItem[], fromAbove: readonly Span[]) {
+	constructor(items: readonly RowItem[], fromAbove: readonly Span[], without: ReadonlySet<Element<boolean>>) {
 		const { anchors, slots } = fillSlots(items, fromAbove);
 		const place = items.findIndex(({ cell }) => !cell);
 		this.#items = items;
 		this.fromAbove = fromAbove;
+		this.without = without;
 		this.anchors = anchors;
 		this.slots = slots;
 		this.knownColumns = Math.min(
@@ -363,14 +399,17 @@ function joinSpans([first, ...others]: readonly (readonly Span[])[]): readonly S
 	];
 }
 
-/** Leaves out the ways in which the same slots are occupied for as many rows. */
-function distinguish(ways: readonly (readonly Span[])[]): readonly (readonly Span[])[] {
+/** Makes one of the ways in which the same slots are occupied for as many rows. It is without the cells that none has. */
+function distinguish(ways: readonly WayAbove[]): readonly WayAbove[] {
 	if (ways.length === 1) {
 		return ways;
 	}
-	const distinct = new Map(
-		ways.map(spans => [spans.map(({ x, colspan, rowspan }) => `${x} ${colspan} ${rowspan}`).join(','), spans]),
-	);
+	const distinct = new Map<string, WayAbove>();
+	for (const way of ways) {
+		const key = way.spans.map(({ x, colspan, rowspan }) => `${x} ${colspan} ${rowspan}`).join(',');
+		const same = distinct.get(key);
+		distinct.set(key, same ? { ...same, without: same.without.intersection(way.without) } : way);
+	}
 	return [...distinct.values()];
 }
 

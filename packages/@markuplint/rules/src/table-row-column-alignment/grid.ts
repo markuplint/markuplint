@@ -10,6 +10,12 @@ import { findChildren, hasKnownChildren, mayHaveUnknownChildren } from './find-c
 import { parseColspan } from './parse-span.js';
 import { processRowGroup, readRowGroups, ROW_GROUPS } from './row-group.js';
 
+/**
+ * For how many elements the rows are read once more, in the renders that have the element
+ * ({@link Grid.getColumnsWithoutAnchor}). Each reads the whole table.
+ */
+const MAX_GRIDS_OF_ELEMENTS = 64;
+
 /** Kept by the element, weakly, for the reason that `findChildren` tells. */
 const grids = new WeakMap<Element<boolean>, Grid>();
 
@@ -87,6 +93,9 @@ class Grid {
 
 	readonly #table: Element<boolean>;
 
+	/** The table without the rows that are never rendered with an element, by the element */
+	readonly #gridsOfElements = new Map<Element<boolean>, Grid>();
+
 	/** The number of columns that rows should have ({@link getExpectedColLength}), and the rows that decide it */
 	#base: { readonly colLength: number | null; readonly rows: readonly Row[] } | undefined;
 
@@ -94,10 +103,13 @@ class Grid {
 	 * Constructs a grid model from a `<table>` element.
 	 *
 	 * @param table - The table element to model.
+	 * @param element - An element in it, to model only what may be rendered together with that element.
 	 */
 	constructor(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		table: Element<boolean>,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		element?: Element<boolean>,
 	) {
 		this.#table = table;
 		this.columnMarkup = collectColumnMarkup(table);
@@ -108,7 +120,10 @@ class Grid {
 		const rowGroups: RowGroup[] = [];
 
 		for (const source of readRowGroups(table)) {
-			const group = processRowGroup(source, xwidth);
+			const nodes = element
+				? source.nodes.filter(node => node.isRenderedWith(element) !== 'never')
+				: source.nodes;
+			const group = processRowGroup({ ...source, nodes }, xwidth);
 			xwidth = group.xwidth;
 			rowGroups.push(group.rowGroup);
 		}
@@ -177,22 +192,22 @@ class Grid {
 
 		const ranges: ColumnRange[] = [];
 		const rows = this.getRows();
-		const known = getAnchoredColumns(rows.filter(row => row.element.isRenderedWith(this.#table) === 'always'));
+		const known = getAnchoredColumns(
+			rows.filter(
+				({ element, renderedWith }) =>
+					renderedWith === element && element.isRenderedWith(this.#table) === 'always',
+			),
+		);
 
 		for (let x = 0; x < this.xwidth; x++) {
 			if (known.has(x)) {
 				continue;
 			}
 
-			const anchoredRows = rows.filter(row => row.renders.some(render => mayAnchorCell(render, x)));
 			const sources: Element<boolean>[] = [];
 
 			for (const source of this.#getColumnSources(x)) {
-				if (
-					sources.some(other => mayBeRenderedTogether(other, source)) ||
-					this.#hasRowOfOtherRender(source) ||
-					anchoredRows.some(row => mayHaveCellWith(row, x, source))
-				) {
+				if (sources.some(other => mayBeRenderedTogether(other, source)) || this.#mayHaveCellWith(source, x)) {
 					continue;
 				}
 
@@ -224,14 +239,31 @@ class Grid {
 		return this.rowGroups.some(group => group.hasOverlap);
 	}
 
-	/** Whether the slots of a row are told in a render that does not have an element, while another one may have both. */
-	#hasRowOfOtherRender(
+	/**
+	 * Whether a render that has an element which covers a column may have a cell that begins in the column. The slots of a
+	 * row may be told in a render that does not have the element (the row after `<tr v-if>` and `<tr v-else>`), so the rows
+	 * are read below those that may be rendered with it, then.
+	 */
+	#mayHaveCellWith(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		el: Element<boolean>,
-	) {
-		return this.getRows().some(
+		x: number,
+	): boolean {
+		const isOfOtherRender = this.getRows().some(
 			({ element, renderedWith }) => renderedWith !== element && renderedWith.isRenderedWith(el) === 'never',
 		);
+		if (!isOfOtherRender) {
+			return this.getRows().some(row => mayHaveCellWith(row, x, el));
+		}
+		let grid = this.#gridsOfElements.get(el);
+		if (!grid) {
+			if (this.#gridsOfElements.size >= MAX_GRIDS_OF_ELEMENTS) {
+				return true;
+			}
+			grid = new Grid(this.#table, el);
+			this.#gridsOfElements.set(el, grid);
+		}
+		return !grid.#getColumnSources(x).includes(el) || grid.#mayHaveCellWith(el, x);
 	}
 
 	/**
@@ -269,13 +301,10 @@ function mayHaveCellWith(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<boolean>,
 ) {
-	if (!mayBeRenderedTogether(element, el)) {
-		return false;
-	}
-	const own = renders.filter(({ anchors }) =>
-		anchors.some(({ cell, alternatives }) => cell === el || alternatives.includes(el)),
+	return (
+		renders.some(render => !render.without.has(el) && mayAnchorCell(render, x)) &&
+		mayBeRenderedTogether(element, el)
 	);
-	return (own.length > 0 ? own : renders).some(render => mayAnchorCell(render, x));
 }
 
 /** The columns in which a cell of the rows begins in any case. */

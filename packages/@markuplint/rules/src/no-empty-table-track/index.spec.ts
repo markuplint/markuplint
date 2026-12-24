@@ -853,4 +853,71 @@ describe('Cells of a template', () => {
 			expect(violations).toStrictEqual([]);
 		},
 	);
+
+	test.each([
+		[
+			'<template><table><tbody><tr><td v-if="a" colspan="2"></td><td rowspan="2"></td></tr><tr><td></td></tr></tbody></table></template>',
+			vue,
+			42,
+		],
+		[
+			'<table><tbody><tr>{#if a}<td rowspan="2"></td>{:else}<td colspan="2"></td>{/if}<td></td></tr><tr><td></td></tr></tbody></table>',
+			svelte,
+			58,
+		],
+		[
+			'<table><tbody><tr>{#if a}<td colspan="2"></td>{/if}{#if b}<td rowspan="2"></td>{/if}</tr><tr><td></td></tr></tbody></table>',
+			svelte,
+			30,
+		],
+	])(
+		'[no-empty-table-track-039] a cell that a condition may leave out is judged by where the cells below begin in a render that has it: %s',
+		async (source, options, col) => {
+			const { violations } = await mlRuleTest(rule, source, options);
+			expect(violations).toStrictEqual([
+				{
+					severity: 'error',
+					line: 1,
+					col,
+					message: 'One column has no cells beginning in it',
+					raw: 'colspan="2"',
+				},
+			]);
+		},
+	);
+
+	test.each([
+		[
+			'<template><table><tbody><tr v-if="a"><td colspan="2"></td></tr><tr v-else><td rowspan="2"></td><td></td></tr><tr><td></td></tr></tbody></table></template>',
+			vue,
+			42,
+		],
+		[
+			'<table><tbody>{#if a}<tr><td rowspan="2"></td><td></td></tr>{:else}<tr><td colspan="2"></td></tr>{/if}<tr><td></td></tr></tbody></table>',
+			svelte,
+			76,
+		],
+	])(
+		'[no-empty-table-track-040] a row below the rows of two branches is read below the one that has the cell: %s',
+		async (source, options, col) => {
+			const { violations } = await mlRuleTest(rule, source, options);
+			expect(violations).toStrictEqual([
+				{
+					severity: 'error',
+					line: 1,
+					col,
+					message: 'One column has no cells beginning in it',
+					raw: 'colspan="2"',
+				},
+			]);
+		},
+	);
+
+	test.each([
+		'<table><tbody>{#if a}<tr><td colspan="2"></td></tr>{:else}<tr><td></td><td></td></tr>{/if}<tr><td></td><td></td></tr></tbody></table>',
+		'<table><tbody>{#if a}<tr><td rowspan="2"></td><td colspan="2"></td></tr>{:else}<tr><td colspan="3"></td></tr>{/if}<tr><td></td><td></td><td></td></tr></tbody></table>',
+	])('[no-empty-table-track-041] the row below begins a cell in the column with either branch: %s', async source => {
+		const { violations } = await mlRuleTest(rule, source, svelte);
+		expect(violations).toStrictEqual([]);
+	});
 });
