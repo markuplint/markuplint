@@ -2,6 +2,7 @@ import type { ChildNode, ContentModelResult, Element, Mode, Options, Specs, TagR
 import type { ContentModel } from '@markuplint/ml-spec';
 import type { ReadonlyDeep } from 'type-fest';
 
+import { isUnknownWrapper } from '@markuplint/ml-core';
 import { isInterElementWhitespace } from '@markuplint/selector';
 
 import { order } from './order.js';
@@ -26,6 +27,9 @@ import { isComment } from './utils.js';
  * whatever they render is kept ({@link holdsWhateverIsRendered}). Without it they are evaluated as
  * written, by the name of the component (`isTreatedAsCustom` of `matches-selector.ts`).
  *
+ * The element that stands for those that a pretender does not tell (`isUnknownWrapper` of `@markuplint/ml-core`) has no
+ * name, and is always left out so. What it holds is judged by `validateAroundGiven`.
+ *
  * @param contents - The content model definition: `false` for empty, `true` for any, or an array of patterns.
  * @param el - The parent element whose children are being validated.
  * @param specs - The resolved spec data for content model lookups.
@@ -49,7 +53,8 @@ export function start(
 	// A model that is `false` does not allow a component either: what it renders may be anything
 	const ignoresComponents = ignoreUnresolvedComponents && contents !== false && contents !== true;
 	const isIgnoredComponent = (child: ChildNode) =>
-		ignoresComponents && child.is(child.ELEMENT_NODE) && child.isUnresolvedComponent();
+		child.is(child.ELEMENT_NODE) &&
+		((ignoresComponents && child.isUnresolvedComponent()) || (contents !== false && isUnknownWrapper(child)));
 	const expandedPatterns = givenPatterns.map(given => expandChildren(el, given, mode));
 	// Per pattern: a conditional branch without a component is evaluated as it is written
 	const hasIgnoredComponents = expandedPatterns.map(expanded => expanded.some(child => isIgnoredComponent(child)));

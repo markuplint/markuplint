@@ -5,7 +5,7 @@ import { contentModelCategoryToTagNames } from '@markuplint/ml-spec';
 import { contentModelFirstChildBase, isContentModelFirstChild, isInterElementWhitespace } from '@markuplint/selector';
 
 import { depthLog } from './debug.js';
-import { cleanObject, matches } from './utils.js';
+import { cleanObject, matches, toModelSelector } from './utils.js';
 
 /**
  * Extended result type for selector matching that includes additional
@@ -175,7 +175,11 @@ export function matchesSelector(
 	}
 
 	if (childNode.is(childNode.ELEMENT_NODE)) {
-		if (hasCustom && isTreatedAsCustom(childNode, mode)) {
+		const isCustom = hasCustom && isTreatedAsCustom(childNode, mode);
+		// The category takes a custom element whatever its name is, but the rest of the query is asked of it as of any
+		// element: a `button` takes none that holds a link. What a component renders is not known
+		const customQuery = isCustom && isCustomElement(childNode, mode) ? toModelSelector(query) : null;
+		if (isCustom && customQuery == null) {
 			if (nodeEnabled) {
 				nodeLog('%s.matches(%s) => CustomElement', childNode.raw, query);
 			}
@@ -189,7 +193,7 @@ export function matchesSelector(
 			};
 		}
 
-		let result = matches(selector, childNode, specs, mode);
+		let result = matches(customQuery ?? selector, childNode, specs, mode);
 		// The siblings are looked at only for an element that the rest does not take.
 		// The first child is that of the element's own parent, also inside a transparent
 		// element, whose content model is derived from its parent's: `style` in
@@ -263,9 +267,9 @@ export function matchesSelector(
  * the chain of `pretenders.auto` stopped) is `'authored'`, and what that
  * component renders is not known, so it is accepted like one written directly.
  *
- * In `'origin'` mode the pretender context is suppressed while matching (see
- * {@link matches}) and the element is seen under its authored name, so it stays
- * accepted as a custom element.
+ * In `'origin'` mode the element is matched as it is written (see
+ * {@link matches}), under its authored name, so it stays accepted as a custom
+ * element.
  *
  * The `'pretended'` criterion is the one `MLElement.isCustomElement` gives a
  * `:model()` selector; change them together.
@@ -285,6 +289,18 @@ function isTreatedAsCustom(
 		return as.elementType === 'authored' || as.localName.includes('-');
 	}
 	return element.elementType !== 'html';
+}
+
+/**
+ * Whether an element that {@link isTreatedAsCustom} is one of the output, with the attributes and the children that are
+ * written, and no component.
+ */
+function isCustomElement(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	element: Element,
+	mode: Mode,
+): boolean {
+	return !element.rendersUnknownElement && (mode === 'pretended' || element.elementType === 'web-component');
 }
 
 /**

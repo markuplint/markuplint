@@ -1,3 +1,5 @@
+import type { PretenderContent } from '@markuplint/ml-config';
+
 import { mlRuleTest } from 'markuplint';
 import { describe, expect, test } from 'vitest';
 
@@ -5443,3 +5445,99 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test.each([
+	['<List><Item /></List>', 'List', 'Item:role(listitem)', []],
+	['<List><Item /></List>', 'List', 'Item:not(:role(listitem))', ['<List>']],
+	['<List><Item /></List>', 'List', 'Item:model(flow)', ['<List>']],
+	['<Box><Mark /></Box>', 'Box', 'Mark:model(flow)', []],
+	['<Box><Mark /></Box>', 'Box', 'Mark:not(:model(phrasing))', ['<Box>']],
+])(
+	'[permitted-contents-344] a model for a component asks the role and the categories of the element that a component in it stands for: %s of %s: %s',
+	async (code, tag, selector, expected) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/jsx-parser' },
+			pretenders: [
+				{ selector: 'List', as: 'ul' },
+				{ selector: 'Item', as: 'li' },
+				{ selector: 'Box', as: 'div' },
+				{ selector: 'Mark', as: 'b' },
+			],
+			rule: [{ tag, contents: [{ oneOrMore: selector }] }],
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	['<Link><a href="b">b</a></Link>', 'a', '<a href="b">'],
+	['<Link><button>b</button></Link>', 'button', '<button>'],
+])(
+	'[permitted-contents-345] what is given to a component is in the link that the component renders it in: %s',
+	async (code, name, raw) => {
+		const link = [{ name: 'href', value: 'a' }];
+		const violations = async (contents: readonly PretenderContent[]) =>
+			(
+				await mlRuleTest(rule, code, {
+					parser: { '.*': '@markuplint/jsx-parser' },
+					pretenders: [{ selector: 'Link', as: { element: 'div', contents } }],
+				})
+			).violations;
+		expect(await violations([{ element: 'a', attrs: link, contents: [{ slot: true }] }])).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 7,
+				message: `The "a" element is a transparent model but also disallows the "${name}" element in this context`,
+				raw,
+			},
+		]);
+		expect(
+			await violations([
+				{ element: 'a', attrs: link, contents: [] },
+				{ element: 'div', contents: [{ slot: true }] },
+			]),
+		).toStrictEqual([]);
+	},
+);
+
+test('[permitted-contents-346] an element that a component renders on a condition is judged when what is given to the component is in it', async () => {
+	const options = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{
+				selector: 'More',
+				as: {
+					element: 'div',
+					contents: [{ element: 'details', optional: true, contents: [{ slot: true as const }] }],
+				},
+			},
+		],
+	};
+	expect((await mlRuleTest(rule, '<More />', options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<More><summary>a</summary>b</More>', options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<More><p>a</p></More>', options)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require an element. (Need "summary")',
+			raw: '<More>',
+		},
+	]);
+});
+
+test('[permitted-contents-347] the elements next to each other in an expression of Astro are children of the element around it', async () => {
+	const parser = { '.*': '@markuplint/astro-parser' };
+	const list = '<dl>{terms.map(term => <dt>{term.a}</dt> <dd>{term.b}</dd>)}</dl>';
+	expect((await mlRuleTest(rule, list, { parser })).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<ul>{a && <li>b</li><p>c</p>}</ul>', { parser })).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 21,
+			message: 'The "p" element is not allowed in the "ul" element in this context',
+			raw: '<p>',
+		},
+	]);
+});

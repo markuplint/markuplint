@@ -1,4 +1,4 @@
-import type { ChildNode, Hints, MissingNodeReason, Mode, RepeatSign, Specs } from './types.js';
+import type { ChildNode, Element, Hints, MissingNodeReason, Mode, RepeatSign, Specs } from './types.js';
 import type {
 	PermittedContentPattern,
 	PermittedContentChoice,
@@ -66,13 +66,8 @@ export function isModel(model: ReadonlyDeep<Model | PermittedContentPattern[]>):
  * selector engine. Returns whether the node matched and, if not, the deepest
  * unmatched descendant node for diagnostic purposes.
  *
- * When `mode === 'origin'` and the node has an active pretender context, the
- * context is temporarily suppressed so that the selector engine reads the
- * element's original AST identity (`rawName` / original attrs) instead of the
- * pretender target. The mutation mirrors the pattern already used by
- * `MLElement.matchMLSelector` and is safe because the selector engine runs
- * synchronously — the original context is restored in `finally` before the
- * call returns.
+ * In the `'origin'` mode a pretended element is matched as it is written
+ * (`MLElement#asWritten`), by its `rawName` and its own attributes.
  *
  * @param selector - The CSS selector string to test against.
  * @param node - The child node to test.
@@ -87,77 +82,69 @@ export function matches(
 	specs: Specs,
 	mode: Mode,
 ) {
-	let savedPretenderContext: ReturnType<typeof suppressPretender> = null;
-	if (mode === 'origin') {
-		savedPretenderContext = suppressPretender(node);
-	}
-	try {
-		const selectorResult = createSelector(selector, specs as MLMLSpec).search(node);
+	const search = () => createSelector(selector, specs as MLMLSpec).search(node);
+	const selectorResult = mode === 'origin' && node.is(node.ELEMENT_NODE) ? node.asWritten(search) : search();
 
-		const matched = selectorResult.filter((r): r is SelectorMatchedResult => r.matched);
+	const matched = selectorResult.filter((r): r is SelectorMatchedResult => r.matched);
 
-		if (matched.length > 0) {
-			return {
-				matched: true,
-			};
-		}
-
-		// What the markup does not decide (a value known only when it is rendered, an attribute that a spread attribute
-		// may set) is not known to be disallowed: the child is taken as one that the model permits
-		if (selectorResult.some(r => !r.matched && r.unknown)) {
-			return {
-				matched: true,
-			};
-		}
-
-		const not = selectorResult
-			.flatMap(r => (r.matched ? [] : (r.not ?? [])))
-			.flatMap(descendants)
-			.shift();
-
+	if (matched.length > 0) {
 		return {
-			matched: false,
-			not,
+			matched: true,
 		};
-	} finally {
-		if (savedPretenderContext) {
-			restorePretender(node, savedPretenderContext);
-		}
 	}
+
+	// What the markup does not decide (a value known only when it is rendered, an attribute that a spread attribute
+	// may set) is not known to be disallowed: the child is taken as one that the model permits
+	if (selectorResult.some(r => !r.matched && r.unknown)) {
+		return {
+			matched: true,
+		};
+	}
+
+	const not = selectorResult
+		.flatMap(r => (r.matched ? [] : (r.not ?? [])))
+		.flatMap(descendants)
+		.shift();
+
+	return {
+		matched: false,
+		not,
+	};
 }
 
 /**
- * Temporarily hides the pretender context on an element so that selector
- * matching sees its original AST identity. Returns the saved context for
- * later restoration, or `null` if the node is not an element with an active
- * pretender.
+ * The nodes for which an element does not match a CSS selector: the element itself, when it is disallowed as it is, and
+ * every descendant that is (`:not(:has(a[href]))`). {@link matches} tells the first of them.
+ *
+ * @param selector - The CSS selector string to test against.
+ * @param node - The element to test.
+ * @param specs - The spec data passed to the selector engine.
+ * @returns The nodes, which are none when the element is not of the kind that the selector takes, or `null` when it
+ *   matches, or the markup does not decide it.
  */
-function suppressPretender(
+export function getDisallowedNodes(
+	selector: string,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	node: ChildNode,
-) {
-	if (!node.is(node.ELEMENT_NODE)) {
+	node: Element,
+	specs: Specs,
+): readonly ChildNode[] | null {
+	const results = createSelector(selector, specs as MLMLSpec).search(node);
+	if (results.some(result => result.matched || result.unknown)) {
 		return null;
 	}
-	const pretenderContext = node.pretenderContext;
-	if (pretenderContext?.type !== 'pretender') {
-		return null;
-	}
-	node.pretenderContext = null;
-	return pretenderContext;
+	const collect = (result: ReadonlyDeep<SelectorMatchedResult>): readonly ChildNode[] =>
+		(result.has.length === 0 ? result.nodes : result.has.flatMap(inner => collect(inner))) as readonly ChildNode[];
+	return results.flatMap(result => (result.matched ? [] : (result.not ?? []).flatMap(not => collect(not))));
 }
 
 /**
- * Restores a pretender context previously saved by {@link suppressPretender}.
+ * The CSS selector of a query of a content model, whose category may be written as `#phrasing`.
+ *
+ * @param query - The query
+ * @returns The selector, or `null` for a query that takes no element by its name (`#text`, `#custom`)
  */
-function restorePretender(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	node: ChildNode,
-	saved: NonNullable<ReturnType<typeof suppressPretender>>,
-) {
-	if (node.is(node.ELEMENT_NODE)) {
-		node.pretenderContext = saved;
-	}
+export function toModelSelector(query: string): string | null {
+	return /^#(?:text|nonEmptyText|custom)$/.test(query) ? null : query.replace(/^#([a-z-]+)/, ':model($1)');
 }
 
 /**

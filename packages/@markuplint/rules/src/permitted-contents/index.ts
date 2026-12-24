@@ -3,10 +3,13 @@ import type { Translator } from '@markuplint/i18n';
 
 import { createRule } from '@markuplint/ml-core';
 
+import { getReportScope } from '../rendered-children.js';
+
+import { validateAroundGiven } from './around-given.js';
 import { contentModel, hasTagRule } from './content-model.js';
 import meta from './meta.js';
 import { transparentMode } from './represent-transparent-nodes.js';
-import { getContentOwner, getReportScope, hasMutableChildNodes, isContentMutable } from './slot-content.js';
+import { getContentOwner, hasMutableChildNodes, isContentMutable } from './slot-content.js';
 
 export default createRule<TagRule[], Options>({
 	meta: meta,
@@ -28,7 +31,10 @@ export default createRule<TagRule[], Options>({
 			}
 
 			for (const mode of modes) {
-				const results = contentModel(el, el.rule.value, el.rule.options, mode);
+				const results = [
+					...contentModel(el, el.rule.value, el.rule.options, mode),
+					...(mode === 'pretended' ? validateAroundGiven(el, el.rule.value, el.rule.options) : []),
+				];
 				for (const { type, scope, query, hint } of results) {
 					let message = '';
 
@@ -94,19 +100,20 @@ export default createRule<TagRule[], Options>({
 						}
 						case 'UNEXPECTED_EXTRA_NODE': {
 							const not = hint.not ?? scope;
+							const owner = hint.owner ?? getContentOwner(el, mode);
 
 							message =
 								message ||
-								(transparentMode.has(scope)
+								(transparentMode.has(scope) && !hint.owner
 									? t(
 											'{0} is not allowed in {1} through the transparent model in this context',
 											name(not, t, mode),
-											name(getContentOwner(el, mode), t, mode),
+											name(owner, t, mode),
 										)
 									: t(
 											'{0} is not allowed in {1} in this context',
 											name(not, t, mode),
-											name(getContentOwner(el, mode), t, mode),
+											name(owner, t, mode),
 										));
 
 							report({

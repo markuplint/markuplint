@@ -4,6 +4,8 @@ import type { ReadonlyDeep } from 'type-fest';
 
 import { getAlternativeContentModels, getContentModel, getMatchState } from '@markuplint/ml-spec';
 
+import { isKnownToBeRendered } from '../rendered-children.js';
+
 import { getContentOwner, getSlotContent } from './slot-content.js';
 import { start } from './start.js';
 
@@ -29,8 +31,10 @@ export function contentModel(
 	mode: Mode,
 ): ContentModelResult[] {
 	const slotContent = getSlotContent(el, mode);
-	if (slotContent && !slotContent.wrapper) {
-		// Several slot wrappers: which one a given child belongs to is unknown.
+	const owner = getContentOwner(el, mode);
+	if ((slotContent && !slotContent.wrapper) || !isKnownToBeRendered(owner)) {
+		// Several slot wrappers: which one a given child belongs to is unknown. Or a slot wrapper that the component
+		// may not render, as nothing is given to it.
 		return [
 			{
 				type: 'MATCHED',
@@ -40,7 +44,6 @@ export function contentModel(
 			},
 		];
 	}
-	const owner = getContentOwner(el, mode);
 	const { model, specs } = createModel(owner, rules, mode);
 	if (model == null) {
 		return [
@@ -57,8 +60,8 @@ export function contentModel(
 
 	// A condition of the content model that the markup does not decide (a value known only when it is rendered, an
 	// attribute that a spread attribute may set) is read as not met above. What the element has if it were met is
-	// read as well, and only what both report is reported: the markup does not tell that the element has the one model
-	// and not the other.
+	// read as well, and a child is reported when both disallow it: the markup does not tell that the element has the one
+	// model and not the other. When the two disallow different children, something is wrong whichever the element has.
 	const alternatives = resolveAlternativeContentModels(owner, rules, specs, mode);
 	if (alternatives.length === 0 || result.every(r => !isViolation(r))) {
 		return result;
@@ -66,7 +69,11 @@ export function contentModel(
 	const others = alternatives.map(alternative =>
 		start(alternative, el, rules, specs, options, mode, ignoreUnresolvedComponents),
 	);
-	return result.filter(r => !isViolation(r) || others.every(other => other.some(o => isSameResult(r, o))));
+	if (others.some(other => !other.some(o => isViolation(o)))) {
+		return result.filter(r => !isViolation(r));
+	}
+	const common = result.filter(r => !isViolation(r) || others.every(other => other.some(o => isOnSameNode(r, o))));
+	return common.some(r => isViolation(r)) ? common : result;
 }
 
 /**
@@ -80,22 +87,14 @@ function isViolation(result: ContentModelResult) {
 }
 
 /**
- * Whether two results are the one report: the same kind, for the same node, of the same query, with the same
- * diagnostic hints.
+ * Whether two results are of the same kind for the same node, whatever the content model asks for in its place.
  *
  * @param a - A result
  * @param b - Another result
- * @returns `true` if the rule would report the same for both
+ * @returns `true` if both models have the same node for the problem
  */
-function isSameResult(a: ContentModelResult, b: ContentModelResult) {
-	return (
-		a.type === b.type &&
-		a.scope === b.scope &&
-		a.query === b.query &&
-		a.hint.max === b.hint.max &&
-		a.hint.not === b.hint.not &&
-		a.hint.transparent === b.hint.transparent
-	);
+function isOnSameNode(a: ContentModelResult, b: ContentModelResult) {
+	return a.type === b.type && a.scope === b.scope && a.hint.not === b.hint.not;
 }
 
 /**
@@ -108,7 +107,7 @@ function isSameResult(a: ContentModelResult, b: ContentModelResult) {
  * @param mode - Which identity to resolve against.
  * @returns An object containing the resolved content model and merged specs.
  */
-function createModel(
+export function createModel(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 	rules: readonly TagRule[],
@@ -169,7 +168,7 @@ export function resolveContentModel(
  * @param mode - Which identity to resolve against
  * @returns The other models; empty when every condition is decided
  */
-function resolveAlternativeContentModels(
+export function resolveAlternativeContentModels(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 	rules: readonly TagRule[],

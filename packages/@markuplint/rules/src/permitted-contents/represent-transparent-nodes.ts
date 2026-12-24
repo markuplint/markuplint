@@ -1,5 +1,6 @@
 import type { ChildNode, Element, Mode, Options, Result, Specs, TagRule } from './types.js';
 
+import { isUnknownWrapper } from '@markuplint/ml-core';
 import { isInterElementWhitespace } from '@markuplint/selector';
 
 import { resolveContentModel } from './content-model.js';
@@ -107,7 +108,10 @@ export function representTransparentNodes(
 	options: Options,
 	mode: Mode,
 ): TransparentNode[] {
-	const parentElement = childNodes[0]?.parentElement;
+	// The element that a component renders the children in, which has them in the tree; the content of a `template`,
+	// which is in no element there, is validated against the `template`
+	const [first] = childNodes;
+	const parentElement = (mode === 'pretended' ? first?.treeParentElement : null) ?? first?.parentElement;
 	const parentResults = parentElement
 		? representTransparentNodes([parentElement], rules, specs, options, mode)
 		: [{ nodes: [], errors: [] }];
@@ -288,7 +292,8 @@ function transparentBranchGroups(
 		for (const _child of unmatched) {
 			const child: ChildNode = _child;
 
-			if (transparentMode.has(child)) {
+			// It has no name to judge it by, and `validateAroundGiven` judges what it holds
+			if (transparentMode.has(child) || isUnknownWrapper(child)) {
 				continue;
 			}
 
