@@ -13,7 +13,10 @@ import Mocha from 'mocha';
  * asynchronously, and `process.exit()` loses the report of the tests that failed.
  */
 export async function run() {
-	const testFiles = await glob(path.resolve(__dirname, '*.spec.js'));
+	// Neither an absolute pattern nor `absolute: true`. On Windows, `glob` reads the backslashes of a pattern as escapes,
+	// and it returns the drive letter in upper case, while VS Code loads this file with a lower-case one: for the module
+	// cache of Node.js the two are different files, and the specs would get a second Mocha.
+	const testFiles = await glob('*.spec.js', { cwd: __dirname });
 
 	if (testFiles.length === 0) {
 		throw new Error(`No spec was found in ${__dirname}`);
@@ -26,8 +29,8 @@ export async function run() {
 		forbidOnly: true,
 	});
 
-	for (const file of testFiles) {
-		mocha.addFile(file);
+	for (const file of testFiles.toSorted()) {
+		mocha.addFile(path.join(__dirname, file));
 	}
 
 	return new Promise<void>((resolve, reject) => {
