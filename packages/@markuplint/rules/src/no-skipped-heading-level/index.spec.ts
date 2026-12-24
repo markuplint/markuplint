@@ -793,3 +793,14 @@ test('[no-skipped-heading-level-052] a heading that a component renders on a con
 		{ severity: 'error', line: 1, col: 19, message: 'Heading levels must not be skipped', raw: '<h3>' },
 	]);
 });
+
+test.each([
+	['svelte', '<h1>a</h1><svelte:element this={tag}>b</svelte:element><h3>c</h3>'],
+	['pug', 'h1 a\n#{tag} b\nh3 c'],
+])(
+	'[no-skipped-heading-level-053] an element whose name code gives may be the heading between: %s %s',
+	async (language, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } });
+		expect(violations).toStrictEqual([]);
+	},
+);

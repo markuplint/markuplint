@@ -5895,51 +5895,64 @@ describe('a block that renders what is written in it', () => {
 		[
 			'pug',
 			'head\n  block a\n    title b\n    title c',
-			{
-				line: 4,
-				col: 5,
-				message: 'The "title" element is not allowed in the "head" element in this context',
-				raw: 'title',
-			},
+			[
+				{
+					severity: 'error',
+					line: 4,
+					col: 5,
+					message: 'The "title" element is not allowed in the "head" element in this context',
+					raw: 'title',
+				},
+			],
 		],
 		[
 			'pug',
 			'figure\n  block a\n    figcaption b\n    p c\n    figcaption d',
-			{
-				line: 5,
-				col: 5,
-				message: 'The "figcaption" element is not allowed in the "figure" element in this context',
-				raw: 'figcaption',
-			},
+			[
+				{
+					severity: 'error',
+					line: 5,
+					col: 5,
+					message: 'The "figcaption" element is not allowed in the "figure" element in this context',
+					raw: 'figcaption',
+				},
+			],
 		],
 		[
 			'pug',
+			// What the mixin renders around them is not told
 			'fieldset\n  +a\n    legend b\n    p c\n    legend d',
-			{
-				line: 5,
-				col: 5,
-				message: 'The "legend" element is not allowed in the "fieldset" element in this context',
-				raw: 'legend',
-			},
+			[],
 		],
 		[
 			'svelte',
 			'<ul>{#key a}<p>b</p>{/key}</ul>',
-			{
-				line: 1,
-				col: 13,
-				message: 'The "p" element is not allowed in the "ul" element in this context',
-				raw: '<p>',
-			},
+			[
+				{
+					severity: 'error',
+					line: 1,
+					col: 13,
+					message: 'The "p" element is not allowed in the "ul" element in this context',
+					raw: '<p>',
+				},
+			],
 		],
 		[
 			'svelte',
 			'<picture>{#key a}<source srcset="b">{/key}</picture>',
-			{ line: 1, col: 1, message: 'Require an element. (Need "img")', raw: '<picture>' },
+			[
+				{
+					severity: 'error',
+					line: 1,
+					col: 1,
+					message: 'Require an element. (Need "img")',
+					raw: '<picture>',
+				},
+			],
 		],
-	])('[permitted-contents-365] its children are rendered together: %s %j', async (parser, code, violation) => {
+	])('[permitted-contents-365] its children are rendered together: %s %j', async (parser, code, expected) => {
 		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
-		expect(violations).toStrictEqual([{ severity: 'error', ...violation }]);
+		expect(violations).toStrictEqual(expected);
 	});
 });
 
@@ -6066,5 +6079,33 @@ test('[permitted-contents-373] the elements next to each other in an expression 
 			message: 'The "p" element is not allowed in the "ul" element in this context',
 			raw: '<p>',
 		},
+	]);
+});
+
+test.each([
+	['svelte', '<ul><svelte:element this={tag}><p>a</p></svelte:element></ul>'],
+	['svelte', '<ul><svelte:component this={Item}><p>a</p></svelte:component></ul>'],
+	['svelte', '<ul><svelte:self><p>a</p></svelte:self></ul>'],
+	['pug', 'ul\n  #{tag}\n    p a'],
+	['pug', 'ul\n  +item\n    p a'],
+])(
+	'[permitted-contents-389] what an element or a component of a name that is not known holds is no child of the element around it: %s %s',
+	async (language, code) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${language}-parser` },
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test('[permitted-contents-390] what an element of a name that is not known holds is judged by the elements that are around in any case', async () => {
+	const message = 'The "a" element is a transparent model but also disallows the "a" element in this context';
+	const svelte = '<a href="/"><svelte:element this={tag}><a href="/">b</a></svelte:element></a>';
+	const pug = 'a(href="/")\n  +item\n    a(href="/") b';
+	expect(
+		(await mlRuleTest(rule, svelte, { parser: { '.*': '@markuplint/svelte-parser' } })).violations,
+	).toStrictEqual([{ severity: 'error', line: 1, col: 40, message, raw: '<a href="/">' }]);
+	expect((await mlRuleTest(rule, pug, { parser: { '.*': '@markuplint/pug-parser' } })).violations).toStrictEqual([
+		{ severity: 'error', line: 3, col: 5, message, raw: 'a(href="/")' },
 	]);
 });

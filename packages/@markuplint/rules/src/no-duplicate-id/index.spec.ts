@@ -580,3 +580,18 @@ test.each<[string, string, readonly (readonly [line: number, col: number, raw: s
 		);
 	},
 );
+
+test.each([
+	['svelte', '<p id="a">b</p><svelte:element this={tag} id="a">c</svelte:element>', 1, 43, 'id="a"'],
+	['svelte', '<p id="a">b</p><svelte:component this={Item} id="a">c</svelte:component>', 1, 46, 'id="a"'],
+	['pug', 'p#a b\n#{tag}#a c', 2, 7, '#a'],
+	['pug', 'p#a b\n+item(id="a") c', 2, 7, 'id="a"'],
+])(
+	'[no-duplicate-id-041] the ID of an element or a component whose name code gives is one of the others (%s: %s)',
+	async (language, code, line, col, raw) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } });
+		expect(violations).toStrictEqual([
+			{ severity: 'error', line, col, message: 'The value of the "id" attribute is duplicated', raw },
+		]);
+	},
+);
