@@ -30,7 +30,7 @@ describe('The slot of a component that a node written in it is passed to', () =>
 		[
 			'svelte:element',
 			'<Card><svelte:element this={a} slot="footer">a</svelte:element></Card>',
-			[['#ps:SvelteElement', 'footer']],
+			[['svelte:element', 'footer']],
 		],
 		['a slot', '<Card><slot name="a" slot="footer" /></Card>', [['#ps:SlotElement', 'footer']]],
 		[
@@ -61,9 +61,9 @@ describe('The slot of a component that a node written in it is passed to', () =>
 		[
 			'svelte:component',
 			'<svelte:component this={A}><p slot="footer">a</p></svelte:component>',
-			'#ps:SvelteComponent',
+			'svelte:component',
 		],
-		['svelte:self', '<svelte:self><p slot="footer">a</p></svelte:self>', '#ps:SvelteSelf'],
+		['svelte:self', '<svelte:self><p slot="footer">a</p></svelte:self>', 'svelte:self'],
 	])('%s is a component', (_, template, name) => {
 		expect(targetsOf(template)).toStrictEqual([
 			[name, undefined],
@@ -74,6 +74,11 @@ describe('The slot of a component that a node written in it is passed to', () =>
 
 describe('A slot attribute or a snippet that passes nothing to a component', () => {
 	test.each([
+		[
+			'an element in one whose name is not known',
+			'<svelte:element this={a}><p slot="footer">a</p></svelte:element>',
+			[['svelte:element'], ['p']],
+		],
 		['a light child of a custom element', '<my-card><p slot="footer">a</p></my-card>', [['my-card'], ['p']]],
 		['an element in another one', '<Card><div><p slot="footer">a</p></div></Card>', [['Card'], ['div'], ['p']]],
 		[

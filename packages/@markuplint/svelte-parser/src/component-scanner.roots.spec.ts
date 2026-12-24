@@ -87,9 +87,20 @@ describe('slots and snippets', () => {
 		[
 			'a component that code names',
 			'<svelte:component this={x}><b /></svelte:component>',
-			[{ element: null, contents: [{ element: 'b' }] }],
+			[
+				{
+					element: null,
+					isComponent: true,
+					attrs: [{ name: 'this', dynamic: true, expression: 'x' }],
+					contents: [{ element: 'b' }],
+				},
+			],
 		],
-		['an element that code names', '<svelte:element this={x} />', [{ element: null }]],
+		[
+			'an element that code names',
+			'<svelte:element this={x} />',
+			[{ element: null, attrs: [{ name: 'this', dynamic: true, expression: 'x' }] }],
+		],
 	])('%s', (_, source, expected) => {
 		expect(contents(source)).toStrictEqual(expected);
 	});

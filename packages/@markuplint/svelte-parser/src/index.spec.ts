@@ -1565,10 +1565,16 @@ describe('a special element', () => {
 	});
 
 	test.each([
-		['<svelte:element this="b">a {b}</svelte:element>', ['a ', '{b}']],
-		['<svelte:element this="b"><i>a</i></svelte:element>', ['<i>', 'a', '</i>']],
-		['<svelte:fragment>a</svelte:fragment>', ['a']],
+		[
+			'<svelte:element this="b">a {b}</svelte:element>',
+			['<svelte:element this="b">', 'a ', '{b}', '</svelte:element>'],
+		],
+		[
+			'<svelte:element this="b"><i>a</i></svelte:element>',
+			['<svelte:element this="b">', '<i>', 'a', '</i>', '</svelte:element>'],
+		],
+		['<svelte:fragment>a</svelte:fragment>', ['<svelte:fragment>a</svelte:fragment>', 'a']],
 	])('has only its children in it: %s', (code, raws) => {
-		expect(rawsOf(`${code}\n<p>x</p>`)).toStrictEqual([code, ...raws, '\n', '<p>', 'x', '</p>']);
+		expect(rawsOf(`${code}\n<p>x</p>`)).toStrictEqual([...raws, '\n', '<p>', 'x', '</p>']);
 	});
 });

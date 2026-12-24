@@ -402,7 +402,8 @@ function createLanguage(doc: MLASTDocument): TemplateLanguage {
 	return {
 		getAttrs: extractAttrs,
 		getSpreads: extractSpreads,
-		isComponent: el => el.elementType === 'authored',
+		isComponent: el => el.elementType === 'authored' && el.nodeName !== 'svelte:element',
+		isNamedByCode: el => /^svelte:(?:component|element|self)$/.test(el.nodeName),
 		replacesContents: el =>
 			el.attributes.some(attr => attr.type === 'attr' && REPLACED_CONTENTS.test(attr.nodeName)),
 		readNode(node, _next, read) {
@@ -413,12 +414,6 @@ function createLanguage(doc: MLASTDocument): TemplateLanguage {
 				case '#ps:SlotElement': {
 					const name = SLOT_NAME.exec(node.raw)?.slice(1).find(Boolean);
 					return [toSlot(name ?? 'default', read(node.childNodes))];
-				}
-				case '#ps:SvelteElement':
-				case '#ps:SvelteComponent':
-				case '#ps:SvelteSelf': {
-					const contents = read(node.childNodes);
-					return [{ element: null, ...(contents.length > 0 ? { contents } : {}) }];
 				}
 				case '#ps:snippet': {
 					// One that is not given to a component is rendered where a render tag calls it

@@ -137,7 +137,10 @@ export class SvelteParser extends Parser<SvelteNode> {
 				});
 			}
 			case 'Component':
-			case 'RegularElement': {
+			case 'RegularElement':
+			case 'SvelteComponent':
+			case 'SvelteElement':
+			case 'SvelteSelf': {
 				const children = originNode.fragment.nodes ?? [];
 				const reEndTag = new RegExp(`</${originNode.name}\\s*>$`, 'i');
 				const startTagEndOffset =
@@ -155,7 +158,12 @@ export class SvelteParser extends Parser<SvelteNode> {
 					},
 					originNode.fragment.nodes,
 					{
-						overwriteProps: getSlotTarget(originNode, parentNode),
+						overwriteProps: {
+							...getSlotTarget(originNode, parentNode),
+							...(originNode.type.startsWith('Svelte') ? { elementType: 'authored' } : {}),
+							// It may be a heading (`<svelte:element this={`h${level}`}>`)
+							...(originNode.type === 'SvelteElement' ? { partialName: '' } : {}),
+						},
 						createEndTagToken: () => {
 							if (!reEndTag.test(token.raw)) {
 								return null;
@@ -403,8 +411,6 @@ export class SvelteParser extends Parser<SvelteNode> {
 	}
 }
 
-const COMPONENT_BLOCKS: ReadonlySet<string> = new Set(['#ps:SvelteComponent', '#ps:SvelteSelf']);
-
 /**
  * The slot that a node written directly in a component is passed to. The compiler reads the `slot` attribute of an
  * element only there (elsewhere but in a custom element it is a syntax error), and only a text in it. A snippet is
@@ -420,9 +426,9 @@ function getSlotTarget(
 	parentNode: MLASTParentNode | null,
 ): Pick<MLASTPreprocessorSpecificBlock, 'slotTarget'> {
 	const isInComponent =
-		parentNode?.type === 'psblock'
-			? COMPONENT_BLOCKS.has(parentNode.nodeName)
-			: parentNode?.elementType === 'authored';
+		parentNode?.type === 'starttag' &&
+		parentNode.elementType === 'authored' &&
+		parentNode.nodeName !== 'svelte:element';
 	if (!isInComponent) {
 		return {};
 	}
