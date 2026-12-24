@@ -107,6 +107,20 @@ const spec: ExtendedSpec = {
 			duplicateKey: '.innerHTML',
 		},
 		/**
+		 * A property binding of `textContent` or `innerText` replaces the children with a text, as `v-text` does
+		 * (`isTextContent`).
+		 *
+		 * @see https://vuejs.org/api/built-in-directives.html#v-text
+		 */
+		{
+			pattern: '^(?:(?:v-bind:|:)(textContent|innerText)\\.prop|\\.(textContent|innerText))$',
+			flags: '',
+			isDirective: true,
+			isDynamicValue: true,
+			isTextContent: true,
+			duplicateKey: '.$1$2',
+		},
+		/**
 		 * The `.name` shorthand binds the property of that name, which is the attribute of that name for a global
 		 * attribute whose IDL attribute reflects it under the same name (`REFLECTED_SAME_NAME`), as `:name.prop`
 		 * below does. Keyed as the shorthand pattern below.
@@ -286,7 +300,30 @@ const spec: ExtendedSpec = {
 			isDynamicValue: true,
 			isInnerHTML: true,
 		},
-		// Other v-* directives (v-show, v-if, v-for, v-text, etc.)
+		/**
+		 * `v-text` replaces the children of the element with the text that its value gives, which the template does
+		 * not show.
+		 *
+		 * @see https://vuejs.org/api/built-in-directives.html#v-text
+		 */
+		{
+			pattern: '^v-text$',
+			isDirective: true,
+			isDynamicValue: true,
+			isTextContent: true,
+		},
+		/**
+		 * `v-show` shows and hides the element with the `display` property.
+		 *
+		 * @see https://vuejs.org/api/built-in-directives.html#v-show
+		 */
+		{
+			pattern: '^v-show$',
+			isDirective: true,
+			isDynamicValue: true,
+			togglesDisplay: true,
+		},
+		// Other v-* directives (v-if, v-for, etc.)
 		{
 			pattern: '^v-',
 			isDirective: true,

@@ -143,6 +143,26 @@ describe('directivePatterns: the shorthand and innerHTML', () => {
 	test.each([':innerHTML', ':innerhtml.prop', '.innerhtml'])('%s does not set innerHTML', name => {
 		expect(resolveDirective(name, patterns)?.isInnerHTML).toBeUndefined();
 	});
+
+	test.each([
+		['v-text', undefined],
+		[':textContent.prop', '.textContent'],
+		['v-bind:innerText.prop', '.innerText'],
+		['.textContent', '.textContent'],
+		['.innerText', '.innerText'],
+	])('%s replaces the children with a text (its key: %s)', (name, key) => {
+		const resolution = resolveDirective(name, patterns);
+		expect(resolution?.isTextContent).toBe(true);
+		expect(resolution?.isInnerHTML).toBeUndefined();
+		expect(resolution?.duplicateKey).toBe(key);
+	});
+
+	test.each([':textContent', ':textcontent.prop', '.innertext', 'v-html', '.innerHTML'])(
+		'%s does not replace them with a text',
+		name => {
+			expect(resolveDirective(name, patterns)?.isTextContent).toBeUndefined();
+		},
+	);
 });
 
 describe('directivePatterns: a property binding binds the attribute of its name only where it reflects it', () => {
