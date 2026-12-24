@@ -1207,7 +1207,7 @@ const Card = ({ children }) => (
 - **`{ "slot": true }`**: コンポーネントに渡された子要素が置かれる位置です。
 - **`{ "dynamic": true }`**: その位置にレンダリングされるものの内容が分からない場合（式、条件分岐、別のコンポーネントなど）に指定します。必須の子要素が欠けていることの検査はスキップされます。
 
-`permitted-contents`などのコンテンツを検査するルールは、要素の子をこのリストとして評価し、`{ "slot": true }`の位置に渡された子要素を置きます。リストに`{ "slot": true }`がない場合、渡された子要素はリストの後ろに置かれます。省略した場合、渡された子要素がコンテンツのすべてです。
+`permitted-contents`などのコンテンツを検査するルールは、要素の子をこのリストとして評価し、`{ "slot": true }`の位置に渡された子要素を置きます。リストに`{ "slot": true }`がない場合、渡された子要素はリストの後ろに置かれます。ただし、`slots`が配列のときは別です。渡された子要素はその配列のいずれかの要素の中にあるので、`{ "slot": true }`を持つその要素がリストになければ、リストは読まれません。省略した場合、渡された子要素がコンテンツのすべてです。
 
 ```jsx
 const Picture = () => (
@@ -1308,6 +1308,8 @@ const Card = ({ title, children }) => (
 スキャン（`scan`、`auto`）は、この値を自動で書き込みます。手で書く相対パスの基準は、[パスの解決](#resolving-specified-paths)を参照してください。
 
 `filePath`のあるエントリ（手で書いたもの、スキャンが書いたもの、`files`や`imports`のデータにあるもの。`npx @markuplint/pretenders`が書き出すデータも含みます）は、`@markuplint/pretenders`が、リントするファイルがインポートしているファイルと照合します。`markuplint`はこれをインストールしません。[`scan`](#pretenders/scan)の手順でインストールしてください。ない場合、markuplintはその旨のメッセージで失敗します。
+
+`npx @markuplint/pretenders`が書き出すデータをコミットしている場合は、パッケージを更新したあとにコマンドをもう一度実行してください。データにあるのは、書き出したリリースのスキャナーが読み取れた内容です。ルールは、それをコンポーネントがレンダリングするものとして読みます。
 
 #### `scan` {#pretenders/scan}
 
@@ -1469,7 +1471,7 @@ type OriginalNode = {
   };
 };
 
-type Slot = Omit<OriginalNode, 'slots'>; // @experimental
+type Slot = Omit<OriginalNode, 'slots' | 'elementFromAttr' | 'omitInheritedAttrs'>; // @experimental
 
 type Content = // @experimental
   | {

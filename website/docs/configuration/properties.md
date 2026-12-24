@@ -1255,7 +1255,7 @@ It specifies what the component renders in the outermost element, in order. It's
 - **`{ "slot": true }`**: The position of the children given to the component.
 - **`{ "dynamic": true }`**: Something rendered there whose content is unknown, such as an expression, a conditional, or another component. The check that a required child is missing is skipped.
 
-Rules that check the content, such as `permitted-contents`, evaluate the children of the element as this list with the given children placed at the `{ "slot": true }` position. If the list has no `{ "slot": true }`, the given children are placed after the list. If it is omitted, the given children are the whole content.
+Rules that check the content, such as `permitted-contents`, evaluate the children of the element as this list with the given children placed at the `{ "slot": true }` position. If the list has no `{ "slot": true }`, the given children are placed after the list. The exception is an array in `slots`: the children are in one of its elements then, and a list that does not have that element with a `{ "slot": true }` in it is not read. If it is omitted, the given children are the whole content.
 
 ```jsx
 const Picture = () => (
@@ -1356,6 +1356,8 @@ Matching a pretender to an element is by [`selector`](#selector) alone. When sev
 A scan (`scan`, `auto`) writes it for you. The base of a relative path you write is described in [Resolving specified paths](#resolving-specified-paths).
 
 An entry that has a `filePath` — one you write, one a scan writes, or one in the data of `files` and `imports` (what `npx @markuplint/pretenders` writes) — is matched to the file that the linted file imports by `@markuplint/pretenders`, which `markuplint` does not install. Install it as described in [`scan`](#pretenders/scan); without it, markuplint fails with a message that says so.
+
+When you commit the data that `npx @markuplint/pretenders` writes, run the command again after you update the package. The data tells what the scanners of the release that wrote it could read, and the rules take it for what the component renders.
 
 #### `scan` {#pretenders/scan}
 
@@ -1517,7 +1519,7 @@ type OriginalNode = {
   };
 };
 
-type Slot = Omit<OriginalNode, 'slots'>; // @experimental
+type Slot = Omit<OriginalNode, 'slots' | 'elementFromAttr' | 'omitInheritedAttrs'>; // @experimental
 
 type Content = // @experimental
   | {

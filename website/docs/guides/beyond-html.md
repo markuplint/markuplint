@@ -235,7 +235,7 @@ The rules judge the page that a source renders, as far as the source tells it:
 - **What a component renders by itself** (an element or a text that its pretender [declares](/docs/configuration/properties#pretenders/as-contents)) is part of the page. It counts as a heading, a `<main>`, a cell of a table and so on. It is not written where the component is used, so a violation of it is reported on the component. What is wrong between two elements of one component is, in general, reported in the file of the component only.
 - **What is given to a component** is read in the element that the component renders it in. The children of `<Card>` are judged as those of the `<p>` when `Card` renders `<section><p>{children}</p></section>`. When the pretender does not tell the place, as for a slot other than the default one, they are not judged against a parent.
 - **The branches of a condition** are never rendered together. The two elements of `{a ? <main /> : <main />}`, or of `v-if` and `v-else`, are neither duplicates nor siblings. The same goes for two components in one file, as each is a part of a page of its own.
-- **An element in a condition** is taken as rendered: `{a && <main />}` counts beside another `<main />`. So are the elements of two blocks that have a condition each (`{#if a}…{/if}{#if b}…{/if}` of Svelte, two `v-if` of Vue). Those of two expressions of JSX or Astro (`{a && <main />}{b && <main />}`) may never be rendered together, so they are not reported as duplicates.
+- **An element in a condition** is taken as rendered: `{a && <main />}` counts beside another `<main />`. So are the elements of two blocks that have a condition each (`{#if a}…{/if}{#if b}…{/if}` of Svelte, two `v-if` of Vue). Those of two expressions of JSX or Astro (`{a && <main />}{b && <main />}`) may never be rendered together, so they are not reported as duplicates. This is how the rules count elements; whether two of them are siblings for a [selector](/docs/guides/selectors#what-a-template-renders) that you write is not decided when each has a condition.
 - **What is in a loop** is taken as rendered once.
 - **What the source does not tell** is not reported. An expression such as `{children}` and a component that no pretender resolves may render any element.
 
@@ -324,7 +324,7 @@ The scanner automatically discovers that `ProfileCard` renders as `<article>` an
 }
 ```
 
-What the component renders beside its children is recorded too: its elements, its texts, the place of the children among them, and which of them are in a condition or in a loop. See [`as.contents`](/docs/configuration/properties#pretenders/as-contents) for the form.
+What the component renders by itself is recorded in [`as.contents`](/docs/configuration/properties#pretenders/as-contents), as far as the code tells it.
 
 Now Markuplint can correctly validate that `<ProfileCard>` contains only [flow content](https://html.spec.whatwg.org/multipage/dom.html#flow-content-2) (as `<article>` does), and that nesting `<ProfileCard>` inside a `<p>` would be invalid.
 
