@@ -18,6 +18,10 @@ describe('The slot that a component passes its children to by its own v-slot', (
 		['v-slot:item', '<List v-slot:item></List>', 'item'],
 		['#item', '<List #item="{ a }"></List>', 'item'],
 		['#[name]', '<List #[name]></List>', null],
+		['#headerText, whose case is that of the slot', '<List #headerText></List>', 'headerText'],
+		['#item.fullName, as a slot has no modifiers', '<List #item.fullName="{ a }"></List>', 'item.fullName'],
+		['#[name].b', '<List #[name].b></List>', null],
+		['v-slot:header-text', '<List v-slot:header-text></List>', 'header-text'],
 	])('%s', (_, template, target) => {
 		expect(targetsOf(template)).toStrictEqual([['List', undefined, target]]);
 	});
@@ -31,6 +35,13 @@ describe('The slot that a component passes its children to by its own v-slot', (
 			['List', undefined, undefined],
 			['template', 'item', undefined],
 			['p', undefined, undefined],
+		]);
+	});
+
+	test('the name of the slot keeps its case on a template', () => {
+		expect(targetsOf('<List><template #headerText></template></List>')).toStrictEqual([
+			['List', undefined, undefined],
+			['template', 'headerText', undefined],
 		]);
 	});
 

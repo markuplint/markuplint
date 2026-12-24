@@ -104,10 +104,26 @@ function detectSlotTarget(element: VElement): { slotTarget?: string | null; chil
 	if (!directive) {
 		return {};
 	}
-	// `v-slot` without an argument is the default slot; a dynamic argument (`#[name]`) is not known
-	const { argument } = directive.key;
-	const target = argument === null ? 'default' : argument.type === 'VIdentifier' ? argument.name : null;
+	const target = getSlotName(directive);
 	return element.rawName === 'template' ? { slotTarget: target } : { childrenSlotTarget: target };
+}
+
+/**
+ * The slot that a `v-slot` names: the default one without an argument, and `null` for a dynamic argument (`#[name]`).
+ *
+ * The compiler of Vue compares the name as it is written, and takes what comes after a dot for a part of it
+ * (`#item.name`), as a slot has no modifiers. `VIdentifier#name` is in lower case, and the parser gives the rest as
+ * modifiers.
+ *
+ * @param directive - The `v-slot`
+ * @returns The name of the slot
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/parser.ts#tokenizer
+ */
+function getSlotName({ key: { argument, modifiers } }: VDirective): string | null {
+	if (argument === null) {
+		return 'default';
+	}
+	return argument.type === 'VIdentifier' ? [argument, ...modifiers].map(({ rawName }) => rawName).join('.') : null;
 }
 
 /**
