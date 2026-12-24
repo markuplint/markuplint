@@ -64,6 +64,35 @@ describe('the map', () => {
 	});
 });
 
+test('a text that the source does not have is in the text, and in the map as one of the block', () => {
+	const quoted = project([
+		{ chunks: [{ text: '「' }, { start: 6, raw: 'はい', text: 'はい' }, { text: '」' }], isPartial: false },
+	]);
+	expect(quoted.text).toBe('「はい」');
+	expect(quoted.map.originOf([0, 4])).toStrictEqual({ range: [6, 8], blocks: [{ isPartial: false }] });
+	expect(quoted.map.originOf([0, 1])).toBeNull();
+});
+
+describe('what the map has of a block', () => {
+	const chunks = [{ start: 0, raw: 'a', text: 'a' }];
+
+	test('the words of a label are partial, as a rule for a sentence cannot judge them', () => {
+		const label = project([{ chunks, isPartial: false, isLabel: true }]);
+		expect(label.map.originOf([0, 1])?.blocks).toStrictEqual([{ isPartial: true }]);
+	});
+
+	test('the fragment is that of the block', () => {
+		const fragments = project([
+			{ chunks, isPartial: false, fragment: 1 },
+			{ chunks, isPartial: false },
+		]);
+		expect(fragments.map.originOf([0, 4])?.blocks).toStrictEqual([
+			{ isPartial: false, fragment: 1 },
+			{ isPartial: false },
+		]);
+	});
+});
+
 test('two blocks alike are two', () => {
 	const chunks = [{ start: 0, raw: 'a', text: 'a' }];
 	const same = project([

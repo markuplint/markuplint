@@ -72,9 +72,20 @@ $ npx textlint "src/**/*.{html,jsx,tsx}"
   3:5  error  ウエブ => ウェブ  prh
 ```
 
+## How the text is read
+
+A rule gets the text as a reader sees it:
+
+- A paragraph is a `p`, or a run of text in an element that takes paragraphs (`div`, `li`, `td`).
+- An element that only styles its words (`span`, `b`, `small`) is left out, and so are `<wbr>`, a comment and the reading of a `ruby`.
+- White space becomes one space, as in a browser. In HTML, a line break between two Japanese or Chinese characters becomes nothing, as in Firefox. In JSX, it becomes a space, which the compiler puts there: `一、` and `二。` on two lines are `一、 二。`.
+- A string in an expression of JSX is read: `{' '}`, `{"text"}`, and each of the two in `{isNew ? 'Add' : 'Edit'}`.
+- `sub` and `sup` are read with the text around them (`CO<sub>2</sub>` is `CO2`). A `sup` that refers to a note is not, and the paragraph around it stays whole: one after the end of a sentence (`文です。<sup>1</sup>`), one with nothing but a link, and one that starts with `※` or `注`. Its own text is read apart, after the paragraph.
+- A `q` has the quotation marks that a browser puts there for the `lang` around it. When no `lang` tells the language, a text with kana is taken for Japanese (`「」`), and any other for one with `“”`.
+
 ## What is not known to be a whole paragraph
 
-A paragraph that has a link, an emphasis or a `<br>` in it is read in parts. A rule that judges a sentence or a paragraph would count a part as the whole, so **no diagnostic is given for a part, unless `partialTextRules` names the rule**.
+A paragraph that has a link, an emphasis or an expression in it is read in parts. A rule that judges a sentence or a paragraph would count a part as the whole, so **no diagnostic is given for a part, unless `partialTextRules` names the rule**.
 
 ### `partialTextRules`
 
@@ -88,20 +99,30 @@ A paragraph that has a link, an emphasis or a `<br>` in it is read in parts. A r
 }
 ```
 
-The ids of the rules, as textlint prints them after a message, whose diagnostics are kept in a text that is only a part of a paragraph, or that is not known to be a whole one:
+The ids of the rules, as textlint prints them after a message, whose diagnostics are kept in a text that is only a part of a paragraph, or that is not known to be a whole one. That is every text in a paragraph with one of these:
 
-- beside or in a link, `em`, `strong`, `code`, `del`, `ruby` or a custom element
-- beside a `<br>`, an image or a control
-- beside an element with nothing in it (`<span id="total"></span>`, `<i class="icon"></i>`), as a script, a style sheet or an attribute can put something there
-- beside an expression (`{name}さん、…`)
-- beside or in a component without a pretender, or with one that has `contents`, or `slots` other than `true`
-- in a heading, a button or a label
+- a link, `em`, `strong`, `code`, `s`, `del` or a custom element
+- a `<br>`, an image or a control
+- an element with nothing in it (`<span id="total"></span>`, `<i class="icon"></i>`), as a script, a style sheet or an attribute can put something there
+- an element that can be hidden (`hidden`, `popover`, `x-show`)
+- an expression whose value the code does not tell (`{name}さん、…`), or that has more than one (`{isNew ? 'Add' : 'Edit'}`)
+- a component that is not known to render its children alone (see [Components](#components))
 
-It is empty by default. Name the rules that judge a word by itself, such as `prh`.
+And it is a text that nothing says is a paragraph:
+
+- in a heading, a button, a `label`, an `option` or a `pre`
+- in an item of a list, a cell of a table or another element than `p`, when no sentence ends in it (`<li>項目</li>`)
+- in an element such as `span` at the root of an expression of JSX (`const label = <span>…</span>;`), as the code does not tell what it is put beside
+
+It is empty by default. Name the rules that judge a word by itself, such as `prh`: without its name there, `prh` reports nothing in `<li>ウエブ</li>`.
 
 ### Components
 
-[`pretenders`](https://markuplint.dev/docs/guides/beyond-html#pretenders) in the configuration of markuplint tell which element a component stands for. The text in a component that stands for a `p` is a paragraph. When the pretender has `contents`, or `slots` other than `true`, the component may render something beside the text, so the text is taken for a part.
+[`pretenders`](https://markuplint.dev/docs/guides/beyond-html#pretenders) in the configuration of markuplint tell which element a component stands for. The text in a component that stands for a `p` is a paragraph.
+
+What the component renders around its children (`slots`) and beside them (`contents`) counts as if it was written there. With a heading beside them, they are a paragraph of their own, and with an icon beside them, a part of one. In a component without a pretender, they are a part as well.
+
+A text that the component renders by itself is read together with its children, so a sentence that starts in the one and ends in the other is one sentence. The text is in the file of the component, so nothing is reported about it where the component is used. Children that the component does not render are read apart.
 
 ## It only lints
 
@@ -119,18 +140,12 @@ What is read:
 
 - Only `.html`, `.jsx` and `.tsx` files are read, and there is no option for another extension.
 - An attribute (`alt`, `title`) is not read.
+- A style sheet is not read. An element is taken for what it is in HTML, whatever its `display` and its `white-space` are.
 - `excludeFiles` of markuplint has no effect. Name the files in `.textlintignore`.
 - The comments of `textlint-filter-rule-comments` (`<!-- textlint-disable -->`) have no effect.
 - Do not use `textlint --cache`. It does not check a file again when only the configuration of markuplint, or a component, has changed.
 
-What is a paragraph:
-
-- `<wbr>`, and `{/* a comment */}`, `{' '}` and `{"a string"}` of JSX, stand between two parts of a paragraph as an expression does. The string is not read.
-- An element such as `span` at the root of a JSX expression (`const label = <span>…</span>;`) is taken for a whole paragraph.
-- The line breaks and the indents of the source are characters of the text, and a rule for the length of a sentence counts them.
-
 What is reported:
 
-- In a text with a character reference (`&amp;`), every diagnostic has the position of the start of the text, and those of one rule with one message are given as one.
 - A line in the message of a rule (`Line 5 sentence length(120) exceeds …`) is a line of the text without the markup.
 - An error of syntax is reported at 1:0, with a stack trace and a request to report it to the author of the plugin, which are of textlint. The message has the position and the reason: `The markup cannot be read (2:10): …`.

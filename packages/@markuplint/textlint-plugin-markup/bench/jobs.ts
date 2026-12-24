@@ -19,12 +19,14 @@ export type Job = {
 
 const ROUTES: readonly Route[] = ['dom', 'plugin', 'prh'];
 const PRETENDERS: readonly PretendersKind[] = ['none', 'data'];
-const SHAPES: readonly Shape[] = ['deeper', 'nested', 'siblings', 'fragmented', 'diagnostics'];
+const SHAPES: readonly Shape[] = ['deeper', 'siblings', 'fragmented', 'diagnostics'];
 
 // The names of the figures that the budgets are about have these numbers
 const FILES = 1000;
+const COMPONENTS = 200;
 const SIZES = [1, 2, 4];
-const EDITS = 300;
+// In the first hundreds, the heap grows by what the engine keeps of the code that it has compiled
+const EDITS = 1500;
 
 const filesOf = (count: number, samples: number, routes = ROUTES, kinds = PRETENDERS): readonly Job[] =>
 	kinds.flatMap(pretenders =>
@@ -36,24 +38,19 @@ export const JOBS: readonly Job[] = [
 	{ scenario: 'stages', options: {} },
 	...filesOf(1, 5),
 	...filesOf(100, 2),
-	// Two budgets compare these. A slow moment of the machine is not to decide them, so there is more than one sample
+	// Budgets compare the jobs with three samples, so that a slow moment of the machine does not decide them
 	...filesOf(FILES, 3, ['dom', 'plugin'], ['none']),
 	...filesOf(FILES, 1, ['prh'], ['none']),
 	...filesOf(FILES, 1, ROUTES, ['data']),
-	{ scenario: 'settings', options: { pretenders: 'none', components: 100 } },
-	{ scenario: 'settings', options: { pretenders: 'data', components: 100 } },
-	{ scenario: 'settings', options: { pretenders: 'scan', components: 100 } },
-	{ scenario: 'settings', options: { pretenders: 'scan', components: 200 } },
+	{ scenario: 'settings', options: { pretenders: 'none', components: COMPONENTS }, samples: 3 },
+	{ scenario: 'settings', options: { pretenders: 'data', components: COMPONENTS } },
+	{ scenario: 'settings', options: { pretenders: 'scan', components: COMPONENTS / 2 } },
+	{ scenario: 'settings', options: { pretenders: 'scan', components: COMPONENTS }, samples: 3 },
 	...SHAPES.map(shape => ({ scenario: 'scaling' as const, options: { shape, sizes: SIZES } })),
 	{ scenario: 'editing', options: { edits: EDITS } },
 ];
 
-/**
- * Each limit is above what was measured, by the room that a finer AST and a finer source map take.
- *
- * None is about the depth of a `div`. What the text in it is depends on what the `div` is in, so the time for it grows
- * with its depth, and a limit on that time would be a limit on how deep a page can be.
- */
+/** Each limit is above what was measured, by the room that a finer AST and a finer source map take. */
 export const BUDGETS: readonly Budget[] = [
 	{
 		name: 'what the plugin adds to the reading of a page',
@@ -68,6 +65,13 @@ export const BUDGETS: readonly Budget[] = [
 		base: `files: ${FILES}, pretenders none, dom, warm file`,
 		by: 'ratio',
 		limit: 1.5,
+	},
+	{
+		name: `the settings of a file, with ${COMPONENTS} components that another file has read, to none`,
+		figure: `settings: pretenders scan, ${COMPONENTS} components, file`,
+		base: `settings: pretenders none, ${COMPONENTS} components, file`,
+		by: 'ratio',
+		limit: 3,
 	},
 	...SHAPES.map((shape): Budget => ({
 		name: `four times the size (${shape})`,

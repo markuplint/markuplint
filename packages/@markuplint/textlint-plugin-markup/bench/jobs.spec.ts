@@ -45,6 +45,23 @@ describe('a budget that compares two processes', () => {
 	});
 });
 
+describe('a budget that compares two processes that find the settings', () => {
+	const names = BUDGETS.flatMap(({ figure, base }) => [figure, base]).filter(name => name.startsWith('settings: '));
+
+	test('is there', () => {
+		expect(names).not.toHaveLength(0);
+	});
+
+	test.each(names)('has three samples or more of "%s"', name => {
+		const samples = JOBS.filter(job => job.scenario === 'settings')
+			.filter(({ options: { pretenders, components } }) =>
+				name.startsWith(`settings: pretenders ${pretenders}, ${components} components, `),
+			)
+			.map(({ samples }) => samples);
+		expect(samples).toStrictEqual([expect.toSatisfy((count: number) => count >= 3)]);
+	});
+});
+
 describe('the jobs, each at its smallest', () => {
 	const measured: Measurement[] = [];
 

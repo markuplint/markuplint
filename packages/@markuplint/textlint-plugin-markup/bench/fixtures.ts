@@ -38,14 +38,9 @@ const nested = (tag: string, depth: number) => `<${tag}>文。`.repeat(depth) + 
 export const SHAPES = {
 	/**
 	 * It grows in depth. A recursive parser overflows the stack at some depth, so the deep part is repeated until the
-	 * time can be measured
+	 * time can be measured. What the text in a `div` is depends on all that the `div` is in
 	 */
-	deeper: (size: number) => nested('section', 50 * size).repeat(20),
-	/**
-	 * It grows in number, at one depth. What the text in a `div` is depends on what the `div` is in, so that the time
-	 * for one of them grows with the depth
-	 */
-	nested: (size: number) => nested('div', 20).repeat(50 * size),
+	deeper: (size: number) => nested('div', 50 * size).repeat(20),
 	siblings: (size: number) => '<p>一つの文。</p>'.repeat(2000 * size),
 	/** One paragraph of many small pieces */
 	fragmented: (size: number) => `<p>${'<span>字</span>'.repeat(2000 * size)}</p>`,

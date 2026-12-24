@@ -1,7 +1,9 @@
 import { parser as astroParser } from '@markuplint/astro-parser';
 import { HtmlParser } from '@markuplint/html-parser';
 import { parser as jsxParser } from '@markuplint/jsx-parser';
-import { createTestDocument } from '@markuplint/ml-core';
+import { createTestDocument, dummySchemas } from '@markuplint/ml-core';
+import { schemaToSpec } from '@markuplint/ml-spec';
+import { parser as svelteParser } from '@markuplint/svelte-parser';
 import { describe, expect, test } from 'vitest';
 
 import { readProse } from './prose.js';
@@ -12,17 +14,50 @@ const pretenders = [
 	{ selector: 'WithIcon', as: { element: 'span', contents: [{ element: 'i' }, { slot: true }] } },
 	{ selector: 'WithTitle', as: { element: 'p', contents: [{ element: 'strong' }, { slot: true }] } },
 	{ selector: 'WithoutChildren', as: { element: 'span', slots: null } },
+	{ selector: 'WithHeading', as: { element: 'div', contents: [{ element: 'h2' }, { slot: true }] } },
+	{ selector: 'WithNote', as: { element: 'div', contents: [{ slot: true }, { element: 'small' }] } },
+	{ selector: 'WithUnknown', as: { element: 'div', contents: [{ slot: true }, { dynamic: true }] } },
+	{ selector: 'Wrapped', as: { element: 'p', slots: [{ element: 'span' }] } },
+	{ selector: 'Card', as: { element: 'div', slots: [{ element: 'p' }] } },
+	{ selector: 'Badge', as: { element: 'span', slots: [{ element: 'b' }] } },
+	{
+		selector: 'WrappedWithIcon',
+		as: { element: 'p', slots: [{ element: 'span', contents: [{ element: 'i' }, { slot: true }] }] },
+	},
+	{ selector: 'TwoSlots', as: { element: 'div', slots: [{ element: 'p' }, { element: 'p' }] } },
 ] as const;
 
 const readHTML = (source: string) => readProse(createTestDocument(source));
 const readJSX = (source: string) => readProse(createTestDocument(source, { parser: jsxParser, pretenders }));
 const readAstro = (source: string) => readProse(createTestDocument(source, { parser: astroParser }));
+const readSvelte = (source: string) => readProse(createTestDocument(source, { parser: svelteParser }));
+
+/** With the directives of the language */
+async function readWithSpec(language: 'alpine' | 'vue', source: string) {
+	const { parser } = await import(`@markuplint/${language}-parser`);
+	const { default: extension } = await import(`@markuplint/${language}-spec`);
+	const [html] = dummySchemas();
+	return readProse(createTestDocument(source, { parser, specs: schemaToSpec([html, extension]) }));
+}
 
 const textOf = (blocks: ReturnType<typeof readProse>) =>
 	blocks.map(({ chunks, isPartial }) => ({ text: chunks.map(({ text }) => text).join(''), isPartial }));
 
 const whole = (text: string) => ({ text, isPartial: false });
 const partial = (text: string) => ({ text, isPartial: true });
+
+/** The text of each block, and a fact that the markup tells of it. */
+const factOf = <Fact extends 'headingLevel' | 'isLabel'>(blocks: ReturnType<typeof readProse>, fact: Fact) =>
+	blocks.map(block => [block.chunks.map(({ text }) => text).join(''), block[fact]]);
+
+/** The texts of the blocks, those of one fragment together. */
+function textsByFragment(blocks: ReturnType<typeof readProse>) {
+	const texts = new Map<number | undefined, string[]>();
+	for (const { chunks, fragment } of blocks) {
+		texts.set(fragment, [...(texts.get(fragment) ?? []), chunks.map(({ text }) => text).join('')]);
+	}
+	return [...texts.values()];
+}
 
 describe('paragraphs', () => {
 	test.each([
@@ -57,7 +92,10 @@ describe('the top level', () => {
 	});
 
 	test('the elements that code stands between are apart', () => {
-		expect(textOf(readJSX('const a = <b>ウ</b>, b = <b>エブ</b>;'))).toStrictEqual([whole('ウ'), whole('エブ')]);
+		expect(textOf(readJSX('const a = <b>ウ</b>, b = <b>エブ</b>;'))).toStrictEqual([
+			partial('ウ'),
+			partial('エブ'),
+		]);
 	});
 
 	test('an element in an attribute is apart from the element that has the attribute', () => {
@@ -121,7 +159,7 @@ describe('an element whose content its nodes do not tell', () => {
 	});
 
 	test.each([
-		['<p>一<WithIcon>二</WithIcon>三</p>', [partial('一'), partial('二'), partial('三')]],
+		['<p>一<WithIcon>二</WithIcon>三</p>', [partial('一'), partial('二三')]],
 		['<p>一<WithoutChildren>二</WithoutChildren>三</p>', [partial('一'), partial('二'), partial('三')]],
 		['<WithTitle>一</WithTitle>', [partial('一')]],
 	])('%s: the component has something else, or leaves them out', (source, blocks) => {
@@ -214,7 +252,7 @@ describe('a text that is not known to form a paragraph', () => {
 		['<button>登録</button>', [partial('登録')]],
 		['<label>名前 <input></label>', [partial('名前')]],
 		['<h2>見出し</h2>', [partial('見出し')]],
-		['<details><summary>要約</summary>本文</details>', [partial('要約'), whole('本文')]],
+		['<details><summary>要約</summary>本文</details>', [whole('要約'), whole('本文')]],
 		['<select><option>一つ目</option></select>', [partial('一つ目')]],
 		['<svg><text>図</text></svg>', [partial('図')]],
 		['<x-y>中</x-y>', [partial('中')]],
@@ -279,13 +317,13 @@ describe('a component', () => {
 	});
 
 	test('a fragment is not an element', () => {
-		expect(textOf(readJSX('const a = <>ウ<>エ</>ブ<p>二</p></>;'))).toStrictEqual([whole('ウエブ'), whole('二')]);
+		expect(textOf(readJSX('const a = <>ウ<>エ</>ブ<p>二</p></>;'))).toStrictEqual([partial('ウエブ'), whole('二')]);
 	});
 });
 
 describe('the characters', () => {
 	test.each([
-		['<p>\n\t一。\n\t二。\n</p>', '一。\n\t二。'],
+		['<p>\n\t一。\n\t二。\n</p>', '一。二。'],
 		// The indentation of a Japanese paragraph
 		['<p>\n\u3000一。\n</p>', '\u3000一。'],
 		['<p>\u00A0一。\u00A0</p>', '\u00A0一。\u00A0'],
@@ -297,18 +335,23 @@ describe('the characters', () => {
 	test('a long run of white space in the text', () => {
 		// The time for it grows with its length. With the square of it, this would take a minute
 		const text = `一${' '.repeat(200_000)}二`;
-		expect(textOf(readHTML(`<p>${text}</p>`))).toStrictEqual([whole(text)]);
+		expect(textOf(readHTML(`<p>${text}</p>`))).toStrictEqual([whole('一 二')]);
 	});
 
 	test('a character reference is the character it gives', () => {
 		expect(readHTML('<p>&#32;ウ&#12456;ブ<b> &amp; </b>x</p>')).toStrictEqual([
 			{
 				chunks: [
-					{ start: 3, raw: '&#32;ウ&#12456;ブ', text: 'ウエブ' },
-					{ start: 21, raw: ' &amp; ', text: ' & ' },
+					{ start: 8, raw: 'ウ', text: 'ウ' },
+					{ start: 9, raw: '&#12456;', text: 'エ' },
+					{ start: 17, raw: 'ブ', text: 'ブ' },
+					{ start: 21, raw: ' ', text: ' ' },
+					{ start: 22, raw: '&amp;', text: '&' },
+					{ start: 27, raw: ' ', text: ' ' },
 					{ start: 32, raw: 'x', text: 'x' },
 				],
 				isPartial: false,
+				fragment: 0,
 			},
 		]);
 	});
@@ -319,9 +362,600 @@ describe('the characters', () => {
 		['<p>👩‍👩‍👧と<b>𠮷野家</b></p>'],
 	])('%j: each chunk is where the source has it', source => {
 		const chunks = readHTML(source).flatMap(block => block.chunks);
-		expect(chunks.map(({ start, raw }) => source.slice(start, start + raw.length))).toStrictEqual(
-			chunks.map(({ raw }) => raw),
-		);
+		expect(
+			chunks.map(({ start, raw }) => start !== undefined && source.slice(start, start + raw.length)),
+		).toStrictEqual(chunks.map(({ raw }) => raw));
 		expect(chunks.length).toBeGreaterThan(1);
+	});
+});
+
+describe('an element that is seen through to find the paragraphs', () => {
+	test.each([
+		['<p>一<ins>二</ins>三。</p>', [whole('一二三。')]],
+		['<p>一<map name="a">二<area></map>三。</p>', [whole('一二三。')]],
+		['<ins>一つ目。<p>二つ目。</p>三つ</ins>目。', [whole('一つ目。'), whole('二つ目。'), whole('三つ目。')]],
+	])('%s: it is as if it was not there', (source, blocks) => {
+		expect(textOf(readHTML(source))).toStrictEqual(blocks);
+	});
+
+	test.each([
+		[
+			'<div>一つ目。<a href="/"><div>二つ目。</div></a>三つ目。</div>',
+			[whole('一つ目。'), whole('二つ目。'), whole('三つ目。')],
+		],
+		[
+			'<div>一つ目。<del><p>二つ目。</p>三</del>四</div>',
+			[whole('一つ目。'), whole('二つ目。'), partial('三'), partial('四')],
+		],
+		['<p><a href="/">一</a></p>', [partial('一')]],
+		['<div><b>一<a href="/"><div>二</div></a>三</b></div>', [partial('一'), whole('二'), partial('三')]],
+	])('%s: the text in a link, or in a deletion, is not the text around it', (source, blocks) => {
+		expect(textOf(readHTML(source))).toStrictEqual(blocks);
+	});
+
+	/** @see https://html.spec.whatwg.org/multipage/dom.html#paragraphs */
+	test('the paragraphs of the example in the HTML Standard', () => {
+		const source = `<header>
+ Welcome!
+ <a href="about.html">
+  This is home of...
+  <h1>The Falcons!</h1>
+  The Lockheed Martin multirole jet fighter aircraft!
+ </a>
+ This page discusses the F-16 Fighting Falcon's innermost secrets.
+</header>`;
+		expect(textOf(readHTML(source))).toStrictEqual([
+			partial('Welcome!'),
+			partial('This is home of...'),
+			partial('The Falcons!'),
+			partial('The Lockheed Martin multirole jet fighter aircraft!'),
+			partial("This page discusses the F-16 Fighting Falcon's innermost secrets."),
+		]);
+	});
+});
+
+describe('noscript, whose text is shown when no script runs', () => {
+	test.each([
+		['<noscript>一。</noscript>', [whole('一。')]],
+		['<p><noscript>一。</noscript></p>', [whole('一。')]],
+		['<div>前。<noscript>一。</noscript></div>', [partial('前。'), partial('一。')]],
+		// Without the element, the text goes on
+		['<div>前。<noscript><p>一。</p></noscript>後。</div>', [partial('前。'), whole('一。'), partial('後。')]],
+	])('%s', (source, blocks) => {
+		expect(textOf(readHTML(source))).toStrictEqual(blocks);
+	});
+});
+
+describe('an element that shows nothing', () => {
+	test.each([
+		['<wbr>'],
+		['<input type="hidden" name="a">'],
+		['<meta itemprop="a" content="b">'],
+		['<link rel="stylesheet" href="a.css">'],
+	])('%s: the text goes on through it', element => {
+		expect(textOf(readHTML(`<p>ウ${element}エブ。</p>`))).toStrictEqual([whole('ウエブ。')]);
+	});
+
+	test.each([
+		['<p>漢<ruby>字<rt>じ</rt></ruby>です。</p>'],
+		['<p><ruby>漢<rp>（</rp><rt>かん</rt><rp>）</rp>字<rp>（</rp><rt>じ</rt><rp>）</rp></ruby>です。</p>'],
+		['<p><ruby><rb>漢</rb><rb>字</rb><rt>かん</rt><rt>じ</rt></ruby>です。</p>'],
+		['<p><ruby>漢字<rt>かんじ</rt><rtc><rt>kanji</rt></rtc></ruby>です。</p>'],
+	])('%s: a ruby annotation is not of the text', source => {
+		expect(textOf(readHTML(source))).toStrictEqual([whole('漢字です。')]);
+	});
+
+	test.each([
+		['<p>ウ<span hidden>一</span>エブ</p>', [partial('ウ'), partial('一'), partial('エブ')]],
+		['<p>ウ<ins hidden>一</ins>エブ</p>', [partial('ウ'), partial('一'), partial('エブ')]],
+		['<p>ウ<span popover>一</span>エブ</p>', [partial('ウ'), partial('一'), partial('エブ')]],
+		['<div><p hidden>一。</p>二。</div>', [whole('一。'), whole('二。')]],
+	])('%s: something can show a hidden element, so it cuts the text', (source, blocks) => {
+		expect(textOf(readHTML(source))).toStrictEqual(blocks);
+	});
+
+	test.each([
+		['alpine', '<p>ウ<span x-show="a">一</span>エブ</p>'],
+		['vue', '<template><p>ウ<span v-show="a">一</span>エブ</p></template>'],
+		['vue', '<template><p>ウ<span :hidden="a">一</span>エブ</p></template>'],
+	] as const)('%s: %s: the value of an attribute can hide it', async (language, source) => {
+		expect(textOf(await readWithSpec(language, source))).toStrictEqual([
+			partial('ウ'),
+			partial('一'),
+			partial('エブ'),
+		]);
+	});
+});
+
+describe('sup and sub', () => {
+	test.each([
+		['<p>CO<sub>2</sub>の量</p>', [whole('CO2の量')]],
+		['<p>the 1<sup>st</sup> of May</p>', [whole('the 1st of May')]],
+		['<p>広さは10m<sup>2</sup>です。</p>', [whole('広さは10m2です。')]],
+		['<p>文です。<sub>2</sub></p>', [whole('文です。2')]],
+	])('%s: the text in it is of the text around it', (source, blocks) => {
+		expect(textOf(readHTML(source))).toStrictEqual(blocks);
+	});
+
+	test.each([
+		// Right after a sentence
+		['<p>これは文です。<sup>1</sup></p>', [whole('これは文です。'), partial('1')]],
+		['<p>「文です。」<sup>1</sup>次の文。</p>', [whole('「文です。」次の文。'), partial('1')]],
+		['<p>A sentence. <sup>1</sup> Another.</p>', [whole('A sentence. Another.'), partial('1')]],
+		['<p>文です。<sup>1</sup><sup>2</sup></p>', [whole('文です。'), partial('1'), partial('2')]],
+		['<p>文です。<sup></sup>次の文。</p>', [whole('文です。次の文。')]],
+		[
+			'<p><a href="/">文です。</a><sup>1</sup>次の文。</p>',
+			[partial('文です。'), partial('次の文。'), partial('1')],
+		],
+		// With nothing to read but a link
+		['<p>これは文<sup><a href="#a">1</a></sup>です。</p>', [whole('これは文です。'), partial('1')]],
+		[
+			'<p>文<sup>[<a href="#a">1</a>]</sup>です。</p>',
+			[whole('文です。'), partial('['), partial('1'), partial(']')],
+		],
+		[
+			'<p>文<sup><b><a href="#a">1</a>, <a href="#b">2</a></b></sup>です。</p>',
+			[whole('文です。'), partial('1'), partial(','), partial('2')],
+		],
+		// With the sign of a note
+		['<p>製品<sup>※1</sup>の箱</p>', [whole('製品の箱'), partial('※1')]],
+		['<p>製品<sup>（注1）</sup>の箱</p>', [whole('製品の箱'), partial('（注1）')]],
+		// In an element of the paragraph
+		['<p>一<b>二<sup>※</sup></b>三</p>', [whole('一二三'), partial('※')]],
+		// In a paragraph that is not told
+		['<p><b class="icon"></b>文です。<sup>1</sup></p>', [partial('文です。'), partial('1')]],
+	])('%s: the mark of a note is not', (source, blocks) => {
+		expect(textOf(readHTML(source))).toStrictEqual(blocks);
+	});
+
+	test.each([
+		['<p>x<sup>n<a href="/">1</a></sup>の和</p>', [partial('xn'), partial('1'), partial('の和')]],
+		['<p>大<sup>注目</sup>の箱</p>', [whole('大注目の箱')]],
+		['<p><sup>1</sup>注の本文。</p>', [whole('1注の本文。')]],
+		['<p>文です。</p><p><sup>1</sup>注の本文。</p>', [whole('文です。'), whole('1注の本文。')]],
+	])('%s: another one is no mark of a note', (source, blocks) => {
+		expect(textOf(readHTML(source))).toStrictEqual(blocks);
+	});
+
+	test('the mark is of the same fragment as the text', () => {
+		const source = 'const a = <p>文です。<sup>1</sup></p>, b = <p>別の文。</p>;';
+		expect(textsByFragment(readJSX(source))).toStrictEqual([['文です。', '1'], ['別の文。']]);
+	});
+});
+
+describe('q', () => {
+	test.each([
+		['<p lang="ja">彼は<q>はい</q>と言った。</p>', [whole('彼は「はい」と言った。')]],
+		['<p lang="en">He said <q>yes</q>.</p>', [whole('He said “yes”.')]],
+		['<p lang="en">He said <q>I said <q>yes</q></q>.</p>', [whole('He said “I said ‘yes’”.')]],
+		['<p lang="en">He said <q><b>yes, <q>no</q></b></q> <q>so</q>.</p>', [whole('He said “yes, ‘no’” “so”.')]],
+		['<div lang="de"><p>Er sagte <q>ja</q>.</p></div>', [whole('Er sagte „ja“.')]],
+		['<html lang="ja"><p>He said <q>yes</q>.</p></html>', [whole('He said 「yes」.')]],
+		// The language is that of the text around it
+		['<p lang="en">He said <q lang="fr">oui</q>.</p>', [whole('He said “oui”.')]],
+		['<p lang="en">He said <q lang="fr">oui, <q>non</q></q>.</p>', [whole('He said “oui, «non»”.')]],
+		// It is not told
+		['<p>彼は<q>OK</q>と言った。</p>', [whole('彼は「OK」と言った。')]],
+		['<p>He said <q>yes</q>.</p>', [whole('He said “yes”.')]],
+		['<p lang="">彼は<q>OK</q>と言った。</p>', [whole('彼は「OK」と言った。')]],
+	])('%s: it is in the marks that a browser shows', (source, blocks) => {
+		expect(textOf(readHTML(source))).toStrictEqual(blocks);
+	});
+
+	test('what the language is guessed from is the paragraph', () => {
+		const source = '<div><p>He said <q>yes</q>.</p><p>彼は<q>OK</q>と<q>はい</q>。</p></div>';
+		expect(textOf(readHTML(source))).toStrictEqual([whole('He said “yes”.'), whole('彼は「OK」と「はい」。')]);
+	});
+
+	test('a language that is written as code is not known', () => {
+		const source = 'const a = <div lang="en"><p lang={b}>彼は<q>はい</q>と言った。</p></div>;';
+		expect(textOf(readJSX(source))).toStrictEqual([whole('彼は「はい」と言った。')]);
+	});
+
+	test('the white space beside a mark is read as that beside a character of the text', () => {
+		expect(textOf(readHTML('<p>あ\n<q>\nい\n</q>\nう</p>'))).toStrictEqual([whole('あ「い」う')]);
+		expect(textOf(readHTML('<p>a\n<q>\nb\n</q>\nc</p>'))).toStrictEqual([whole('a “ b ” c')]);
+	});
+
+	test.each([
+		['<p>あ<q></q>い</p>', [partial('あ'), partial('い')]],
+		['<p>あ<q hidden>い</q>う</p>', [partial('あ'), partial('い'), partial('う')]],
+		['<p>あ<q>い<br>う</q>え</p>', [partial('あ「い'), partial('う」え')]],
+		['<p>あ<q>い<br></q></p>', [partial('あ「い')]],
+	])('%s: with something in it that is not told', (source, blocks) => {
+		expect(textOf(readHTML(source))).toStrictEqual(blocks);
+	});
+
+	test('the source does not have the marks', () => {
+		const [block] = readHTML('<p>彼は<q>はい</q>と言った。</p>');
+		expect(block?.chunks).toStrictEqual([
+			{ start: 3, raw: '彼は', text: '彼は' },
+			{ text: '「' },
+			{ start: 8, raw: 'はい', text: 'はい' },
+			{ text: '」' },
+			{ start: 14, raw: 'と言った。', text: 'と言った。' },
+		]);
+	});
+
+	test('in a pre', () => {
+		expect(textOf(readHTML('<pre>\nあ\n<q> い</q>\n</pre>'))).toStrictEqual([partial('あ\n「 い」')]);
+	});
+});
+
+describe('a paragraph that is cut', () => {
+	test.each([
+		['<p>一<wbr>二<img alt="">三</p>', [partial('一二'), partial('三')]],
+		['<p><img alt="">一</p>', [partial('一')]],
+		['<div>一<img alt=""><p>二</p>三</div>', [partial('一'), whole('二'), whole('三')]],
+	])('%s: every text of it is a part', (source, blocks) => {
+		expect(textOf(readHTML(source))).toStrictEqual(blocks);
+	});
+});
+
+describe('a string in braces', () => {
+	test.each([
+		['<p>ウ{/* comment */}エブ</p>', [whole('ウエブ')]],
+		['<p>ウ{null}{false}{undefined}エブ</p>', [whole('ウエブ')]],
+		["<p>一{' '}二</p>", [whole('一 二')]],
+		['<p>一{"二"}三</p>', [whole('一二三')]],
+		["<p>{'ウエブ'}</p>", [whole('ウエブ')]],
+		['<p>{`一`}{1}</p>', [whole('一1')]],
+		['<p>一<b>{"二"}</b>三</p>', [whole('一二三')]],
+	])('%s: what the code tells is of the text', (source, blocks) => {
+		expect(textOf(readJSX(`const a = ${source};`))).toStrictEqual(blocks);
+	});
+
+	test.each([
+		["<p>前{ok ? 'ウ' : 'エブ'}後</p>", ['前', 'ウ', 'エブ', '後']],
+		["<p>{name || '名無し'}さん</p>", ['名無し', 'さん']],
+		['<p>全{`${n}件の`}記事</p>', ['全', '件の記事']],
+		["<p>前{ok ? <b>一</b> : '二'}後</p>", ['前', '一', '二', '後']],
+		["<p>前{ok ? '一' : <b>二</b>}後</p>", ['前', '一', '二', '後']],
+		["<p>{t('一')}二</p>", ['二']],
+	])('%s: each text that it can give is a part', (source, texts) => {
+		expect(textOf(readJSX(`const a = ${source};`))).toStrictEqual(texts.map(text => partial(text)));
+	});
+
+	test.each([['<b>{/* comment */}</b>'], ['<b>{null}</b>'], ["<b>{''}</b>"], ['<b>{" "}</b>']])(
+		'%s: an element with nothing else in it has nothing in it',
+		element => {
+			expect(textOf(readJSX(`const a = <p>一${element}二</p>;`))).toStrictEqual([partial('一'), partial('二')]);
+		},
+	);
+});
+
+describe('the root of a JSX expression', () => {
+	test.each([
+		['const a = <span>一</span>;', [partial('一')]],
+		['const a = <>一{b}</>;', [partial('一')]],
+		['const a = <>一。</>;', [partial('一。')]],
+		[
+			'const a = <><p>一。</p>二。<p>三。</p>四。</>;',
+			[whole('一。'), whole('二。'), whole('三。'), partial('四。')],
+		],
+		['const a = <p>一</p>;', [whole('一')]],
+		['const a = <div>一</div>;', [whole('一')]],
+		['const a = <Field label={<span>一</span>} help={<p>二</p>} />;', [partial('一'), whole('二')]],
+		['const a = <Text>一</Text>;', [whole('一')]],
+		['const a = <Inline>一</Inline>;', [partial('一')]],
+	])('%s: what stands beside it is not told', (source, blocks) => {
+		expect(textOf(readJSX(source))).toStrictEqual(blocks);
+	});
+
+	test('that of HTML is not beside a code', () => {
+		expect(textOf(readHTML('<span>一</span>'))).toStrictEqual([whole('一')]);
+	});
+});
+
+describe('a component whose pretender tells what it renders', () => {
+	test.each([
+		// The element around the children
+		['<Wrapped>一</Wrapped>', [whole('一')]],
+		['<Card>一</Card>', [whole('一')]],
+		['<Card>一<p>二</p></Card>', [partial('一'), whole('二')]],
+		['<p>一<Badge>二</Badge>三</p>', [whole('一二三')]],
+		// What stands beside them
+		['<WithHeading>一</WithHeading>', [whole('一')]],
+		['<WithNote>一</WithNote>', [partial('一')]],
+		['<WithNote>一<p>二</p></WithNote>', [whole('一'), whole('二')]],
+		['<WithUnknown>一</WithUnknown>', [partial('一')]],
+		['<WithUnknown>一<p>二</p>三</WithUnknown>', [partial('一'), whole('二'), partial('三')]],
+		['<WrappedWithIcon>一</WrappedWithIcon>', [partial('一')]],
+		// Which of the two has them is not known
+		['<TwoSlots>一</TwoSlots>', [partial('一')]],
+		// With no children, what it renders there is not told
+		['<p>一<Badge />二</p>', [partial('一'), partial('二')]],
+		['<p>一<Inline>{/* comment */}</Inline>二</p>', [partial('一'), partial('二')]],
+	])('%s', (source, blocks) => {
+		expect(textOf(readJSX(`const a = <div>${source}</div>;`))).toStrictEqual(blocks);
+	});
+});
+
+describe('a component that has texts and elements of its own', () => {
+	const own = [
+		{ selector: 'Save', as: { element: 'span', contents: [{ text: '保存' }] } },
+		{ selector: 'Named', as: { element: 'span', contents: [{ text: '「' }, { slot: true }, { text: '」さん' }] } },
+		{
+			selector: 'Titled',
+			as: { element: 'div', contents: [{ element: 'h2', contents: [{ text: '題名' }] }, { slot: true }] },
+		},
+		{
+			selector: 'Lead',
+			as: {
+				element: 'p',
+				contents: [{ element: 'b', contents: [{ text: '重' }, { slot: true }] }, { text: 'です。' }],
+			},
+		},
+		{
+			selector: 'Mixed',
+			as: { element: 'span', contents: [{ text: 'ウ' }, { dynamic: true }, { slot: true }, { text: 'ブ' }] },
+		},
+		{
+			selector: 'Optional',
+			as: {
+				element: 'p',
+				contents: [{ slot: true }, { element: 'b', optional: true, contents: [{ text: '新' }] }],
+			},
+		},
+		{ selector: 'Fixed', as: { element: 'span', slots: null, contents: [{ text: '固定' }] } },
+		{ selector: 'Empty', as: { element: '#fragment', slots: null, contents: [] } },
+		{ selector: 'Group', as: { element: '#fragment', contents: [{ text: '第' }, { slot: true }, { text: '回' }] } },
+		{ selector: 'Anything', as: '#fragment' },
+		{ selector: 'Note', as: { element: 'sup', contents: [{ element: 'a', contents: [{ slot: true }] }] } },
+		{ selector: 'Unused', as: { element: 'span', slots: null, contents: [{ text: '固' }, { dynamic: true }] } },
+		{ selector: 'Icon', as: { element: 'span', contents: [{ element: 'b' }, { slot: true }] } },
+		{ selector: 'Nested', as: { element: 'span', contents: [{ element: '#fragment' }, { slot: true }] } },
+		{
+			selector: 'MixedBold',
+			as: {
+				element: 'span',
+				contents: [{ element: 'b', contents: [{ text: 'ウ' }] }, { dynamic: true }, { slot: true }],
+			},
+		},
+		{ selector: 'NoIcon', as: { element: 'span', contents: [{ element: 'b', contents: [] }, { slot: true }] } },
+	] satisfies NonNullable<Parameters<typeof createTestDocument>[1]>['pretenders'];
+	const read = (source: string) =>
+		readProse(createTestDocument(`const a = <div>${source}</div>;`, { parser: jsxParser, pretenders: own }));
+
+	test.each([
+		['<p>ここで<Save />する。</p>', [whole('ここで保存する。')]],
+		['<p>次は<Named>山田</Named>です。</p>', [whole('次は「山田」さんです。')]],
+		['<Titled>一つ目。</Titled>', [whole('一つ目。')]],
+		['<Lead>要</Lead>', [whole('重要です。')]],
+		['<p>これは<Group>三</Group>です。</p>', [whole('これは第三回です。')]],
+		['<p>一<Empty />二</p>', [whole('一二')]],
+		['<p>一<Note>1</Note>二</p>', [whole('一二'), partial('1')]],
+		['<p>一<Named>{ok && <b>山</b>}</Named>二</p>', [partial('一「'), partial('山'), partial('」さん二')]],
+	])('%s: they are read with the text that is given to it', (source, blocks) => {
+		expect(textOf(read(source))).toStrictEqual(blocks);
+	});
+
+	test.each([
+		// Where the expression of the component is among them is not known
+		['<p>前<Mixed>エ</Mixed>後</p>', [partial('前'), partial('エ'), partial('後')]],
+		['<Optional>一</Optional>', [partial('一')]],
+		['<p>一<Anything />二</p>', [partial('一'), partial('二')]],
+		['<p>一<Icon>二</Icon>三</p>', [partial('一'), partial('二三')]],
+		['<p>一<Nested>二</Nested>三</p>', [partial('一'), partial('二三')]],
+		['<p>前<MixedBold>エ</MixedBold>後</p>', [partial('前'), partial('エ'), partial('後')]],
+		['<p>一<NoIcon>二</NoIcon>三</p>', [partial('一'), partial('二三')]],
+	])('%s: what is not told cuts the text', (source, blocks) => {
+		expect(textOf(read(source))).toStrictEqual(blocks);
+	});
+
+	test('what is given to a component that does not render it is apart', () => {
+		const blocks = read('<p>一<Fixed>二</Fixed>三</p>');
+		expect(textOf(blocks)).toStrictEqual([whole('一固定三'), partial('二')]);
+		expect(textsByFragment(blocks)).toStrictEqual([['一固定三'], ['二']]);
+		// It may render it where the pretender does not tell what it renders
+		expect(textOf(read('<p>一<Unused>二</Unused>三</p>'))).toStrictEqual([
+			partial('一'),
+			partial('三'),
+			partial('二'),
+		]);
+	});
+
+	test('a text that is of the component alone is none of the file', () => {
+		expect(read('<Save /><p><Save /></p><p> <Save /> </p><Titled />')).toStrictEqual([]);
+		expect(textOf(read('<p>一<a href="/"><Save /></a></p>'))).toStrictEqual([partial('一')]);
+	});
+
+	test('the source does not have them', () => {
+		const [block] = read('<p>次は<Named>山田</Named>です。</p>');
+		expect(block?.chunks).toStrictEqual([
+			{ start: 18, raw: '次は', text: '次は' },
+			{ text: '「' },
+			{ start: 27, raw: '山田', text: '山田' },
+			{ text: '」さん' },
+			{ start: 37, raw: 'です。', text: 'です。' },
+		]);
+	});
+
+	test('what is given to a slot whose place is not told is apart', async () => {
+		const { parser } = await import('@markuplint/vue-parser');
+		const source = '<template><Card>一<template #head>二</template></Card></template>';
+		const pretenders = [{ selector: 'Card', as: 'p' }];
+		expect(textOf(readProse(createTestDocument(source, { parser, pretenders })))).toStrictEqual([
+			partial('一'),
+			partial('二'),
+		]);
+	});
+
+	test('what is given to a slot of another name may be before what is given to the default one', async () => {
+		const { parser } = await import('@markuplint/vue-parser');
+		const source = '<template><p>前<Tag>一<template #icon>二</template></Tag>後</p></template>';
+		const pretenders = [{ selector: 'Tag', as: { element: 'span', contents: [{ slot: true as const }] } }];
+		expect(textOf(readProse(createTestDocument(source, { parser, pretenders })))).toStrictEqual([
+			partial('前'),
+			partial('一'),
+			partial('二'),
+			partial('後'),
+		]);
+	});
+});
+
+describe('code that renders nothing', () => {
+	test.each([
+		['---\nconst a = 1;\n---\n一つの文。<p>二</p>', readAstro],
+		['<script>let a = 1;</script>\n一つの文。<p>二</p>\n<style>p {}</style>', readSvelte],
+		['<p>二</p>一つの文。\n<script>let a = 1;</script>', readSvelte],
+	])('%j: the text beside it is a whole paragraph', (source, read) => {
+		expect(textOf(read(source))).toContainEqual(whole('一つの文。'));
+	});
+
+	test('a comment of a template engine', () => {
+		const parser = new HtmlParser({
+			ignoreTags: [
+				{ type: 'comment', start: '<%#', end: '%>', renderedText: [] },
+				{ type: 'output', start: '<%=', end: '%>', renderedText: [null] },
+				{ type: 'code', start: '<%', end: '%>' },
+			],
+		});
+		const read = (source: string) => textOf(readProse(createTestDocument(source, { parser })));
+		expect(read('<p>ウ<%# a %><b>エブ</b>。</p>')).toStrictEqual([whole('ウエブ。')]);
+		expect(read('<p>一<%= a %>二</p>')).toStrictEqual([partial('一'), partial('二')]);
+		expect(read('<p>一<% a() %>二</p>')).toStrictEqual([partial('一'), partial('二')]);
+	});
+
+	test('a front matter of HTML', () => {
+		const source = '---\na: b\n---\n一つの文。<p>二</p>';
+		const document = createTestDocument(source, { config: { parserOptions: { ignoreFrontMatter: true } } });
+		expect(textOf(readProse(document))).toStrictEqual([whole('一つの文。'), whole('二')]);
+	});
+});
+
+describe('an attribute that replaces the text of an element', () => {
+	test.each([
+		['<p>一<b set:text={a}>二</b>三</p>', [partial('一'), partial('二'), partial('三')]],
+		['<p set:text={a}>一</p>', [partial('一')]],
+	])('%s', (source, blocks) => {
+		expect(textOf(readAstro(source))).toStrictEqual(blocks);
+	});
+
+	test.each([
+		['alpine', '<p x-text="a">一</p><p x-show="a">二</p>', [partial('一'), whole('二')]],
+		['vue', '<template><p v-text="a">一</p><p v-show="a">二</p></template>', [partial('一'), whole('二')]],
+	] as const)('%s: %s', async (language, source, blocks) => {
+		expect(textOf(await readWithSpec(language, source))).toStrictEqual(blocks);
+	});
+});
+
+describe('a branch of a template', () => {
+	test.each([
+		['<p>{#if a}ウ<b>エブ</b>。{:else}二{/if}</p>', ['ウエブ。', '二']],
+		['<p>{#if a}ウ{#if b}一{/if}エブ{/if}</p>', ['ウ', '一', 'エブ']],
+		['<p>{#each a as b}ウ<b>エブ</b>{/each}。</p>', ['ウエブ', '。']],
+	])('%s: the nodes in it are read as one', (source, texts) => {
+		expect(textOf(readSvelte(source))).toStrictEqual(texts.map(text => partial(text)));
+	});
+
+	test.each([
+		['{#if a}<p>一</p><p>二</p>{:else}<p>三</p>{/if}<p>四</p>', [['一', '二'], ['三'], ['四']]],
+		['{#if a}<p>一</p>{#if b}<p>二</p>{/if}<p>三</p>{/if}', [['一', '三'], ['二']]],
+	])('%s: it is a fragment', (source, texts) => {
+		expect(textsByFragment(readSvelte(source))).toStrictEqual(texts);
+	});
+
+	test('what code stands between is not of one branch', () => {
+		expect(textOf(readAstro('<p>{a ? <b>一</b> : <i>二</i>}</p>'))).toStrictEqual([partial('一'), partial('二')]);
+	});
+
+	test('an element with a condition is one', async () => {
+		const inline = '<template><p>値は<b v-if="a">有効</b><b v-else>無効</b>です。</p></template>';
+		expect(textOf(await readWithSpec('vue', inline))).toStrictEqual(
+			['値は', '有効', '無効', 'です。'].map(text => partial(text)),
+		);
+		const blocks = '<template><p v-if="a">一<b>二</b></p><p v-else>三</p><p>四</p><p>五</p></template>';
+		expect(textOf(await readWithSpec('vue', blocks))).toStrictEqual(
+			['一二', '三', '四', '五'].map(text => whole(text)),
+		);
+		expect(textsByFragment(await readWithSpec('vue', blocks))).toStrictEqual([['一二'], ['三'], ['四', '五']]);
+	});
+
+	test('an element that is repeated is one', async () => {
+		const source = '<template><p>一<b v-for="a in b">二</b></p></template>';
+		expect(textOf(await readWithSpec('vue', source))).toStrictEqual([partial('一'), partial('二')]);
+	});
+});
+
+describe('a text without a sentence', () => {
+	test.each([
+		['<table><caption>一覧</caption><tr><th>名前<td>りんご</table>', ['一覧', '名前', 'りんご']],
+		['<dl><dt>語<dd>意味</dl>', ['語', '意味']],
+		['<figure><img alt=""><figcaption>図1</figcaption></figure>', ['図1']],
+		['<ul><li>一つ目<li>二つ目</ul>', ['一つ目', '二つ目']],
+		['<details><summary>要約</summary></details>', ['要約']],
+		['<fieldset><legend>連絡先</legend></fieldset>', ['連絡先']],
+	])('%s: it is the words of a label', (source, texts) => {
+		expect(factOf(readHTML(source), 'isLabel')).toStrictEqual(texts.map(text => [text, true]));
+	});
+
+	test.each([
+		['<p>りんご</p>', ['りんご']],
+		['<li>これは文です。</li>', ['これは文です。']],
+		['<div>一つ目。<div>二つ目。</div></div>', ['一つ目。', '二つ目。']],
+	])('%s: a `p` says that it is a paragraph, and a sentence that it is a text', (source, texts) => {
+		expect(factOf(readHTML(source), 'isLabel')).toStrictEqual(texts.map(text => [text, undefined]));
+	});
+});
+
+describe('a heading', () => {
+	test.each([
+		['<h3>ウエブ</h3>', [['ウエブ', 3]]],
+		[
+			'<h2>一<br>二</h2><p>三</p>',
+			[
+				['一', 2],
+				['二', 2],
+				['三', undefined],
+			],
+		],
+		[
+			'<h2>一<b>二</b></h2><h6>三</h6>',
+			[
+				['一二', 2],
+				['三', 6],
+			],
+		],
+		[
+			'<hgroup><h1>一</h1><p>二</p></hgroup>',
+			[
+				['一', 1],
+				['二', undefined],
+			],
+		],
+	])('%s: it has the level that the markup gives', (source, levels) => {
+		expect(factOf(readHTML(source), 'headingLevel')).toStrictEqual(levels);
+	});
+
+	test('in a fragment, the level is not changed', () => {
+		const source = 'const a = <><h4>一</h4><h2>{ok ? <b>二</b> : <b>三</b>}</h2></>;';
+		expect(factOf(readJSX(source), 'headingLevel')).toStrictEqual([
+			['一', 4],
+			['二', 2],
+			['三', 2],
+		]);
+	});
+});
+
+describe('the fragment that a text is of', () => {
+	test.each([
+		['<!doctype html><p>一</p><p>二</p>', undefined],
+		['<html><body><p>一</p><p>二</p></body></html>', undefined],
+		// The `html` and the `body` that a parser adds make no document
+		['<p>一</p><p>二</p>', 0],
+	])('%s: HTML is one, or a whole document', (source, fragment) => {
+		expect(readHTML(source).map(block => block.fragment)).toStrictEqual([fragment, fragment]);
+	});
+
+	test.each([
+		['const a = <><p>一</p><p>二</p></>;', [['一', '二']]],
+		['const a = <p>一</p>, b = <p>二</p>;', [['一'], ['二']]],
+		['const a = <Foo icon={<p>一</p>}><p>二</p></Foo>;', [['二'], ['一']]],
+		['const a = <div>前{ok ? <p>一</p> : <p>二</p>}後</div>;', [['前', '後'], ['一'], ['二']]],
+		['const a = <ul>{b.map(c => <li>一<p>二</p></li>)}<li>三</li></ul>;', [['一', '二'], ['三']]],
+	])('%s: each root, and each branch of it, is one', (source, texts) => {
+		expect(textsByFragment(readJSX(source))).toStrictEqual(texts);
 	});
 });

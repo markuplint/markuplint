@@ -1,8 +1,9 @@
+import fs from 'node:fs';
 import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { ParserError } from '@markuplint/shared';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { createProject } from '../test/project.js';
 import { parseMarkup, resolveSettings } from './markup.js';
@@ -12,6 +13,8 @@ const JSX = { '\\.[jt]sx$': '@markuplint/jsx-parser' };
 let project = '';
 
 afterEach(async () => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
 	await rm(project, { recursive: true, force: true });
 });
 
@@ -73,6 +76,24 @@ describe('the configuration of markuplint', () => {
 		expect(await elementsOf(source, 'a.tsx')).toStrictEqual([['<T>', 'button']]);
 		await writeFile(path.join(project, 't.tsx'), component('p'));
 		expect(await elementsOf(source, 'a.tsx')).toStrictEqual([['<T>', 'p']]);
+	});
+
+	test.each([
+		['is imported', { auto: true }],
+		['is scanned', { scan: [{ files: './t.tsx' }] }],
+	])('a component that %s: the project config is read once for the files that have it', async (_, pretenders) => {
+		project = await createProject({
+			'.markuplintrc.json': JSON.stringify({ parser: JSX, pretenders }),
+			'tsconfig.json': '{}',
+			't.tsx': component('p'),
+		});
+		vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 10_000 });
+		const source = 'import { T } from "./t";\nconst a = <T>a</T>;';
+		const readFile = vi.spyOn(fs, 'readFileSync');
+		for (const name of ['a.tsx', 'b.tsx', 'c.tsx']) {
+			expect(await elementsOf(source, name)).toStrictEqual([['<T>', 'p']]);
+		}
+		expect(readFile.mock.calls.filter(([file]) => String(file).endsWith('/tsconfig.json'))).toHaveLength(1);
 	});
 
 	test('a name that several pretenders with a file have is resolved again for each file', async () => {

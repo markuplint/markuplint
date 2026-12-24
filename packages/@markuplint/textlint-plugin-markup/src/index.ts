@@ -7,6 +7,9 @@
  * - **textlint gets another text than the source.** A word that a tag stands in the middle of (`ウ<span>エブ</span>`)
  *   is a word for a reader, and a rule finds it only in a text that has it in one piece. The markup is therefore left
  *   out of the text, and every diagnostic is given back the place it has in the source.
+ * - **The text also has what the source does not.** The marks around a `q` and the texts of a component are there for the
+ *   sentence that they stand in. A diagnostic about one of them has no place in the source, and is dropped
+ *   (`restore.ts`).
  * - **The package is `private` until textlint can be trusted with it.** textlint gives the text of a plugin as the
  *   output of a fix, and writes it to the file, even when it has fixed nothing. The plugin refuses where it is asked
  *   again ({@link MarkupProcessor}), but with rules none of which can fix, it is not asked, and the file loses its

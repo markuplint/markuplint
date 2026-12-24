@@ -36,7 +36,8 @@
 		"@markuplint/ml-spec": "5.11.0",
 		"@markuplint/shared": "5.9.0",
 		"@textlint/ast-node-types": "16.1.4",
-		"@textlint/types": "16.1.4"
+		"@textlint/types": "16.1.4",
+		"get-east-asian-width": "^1.7.0"
 	},
 	"peerDependencies": {
 		"@markuplint/astro-parser": "^5.4.0",
@@ -68,6 +69,8 @@
 		}
 	},
 	"devDependencies": {
+		"@markuplint/alpine-parser": "5.11.0",
+		"@markuplint/alpine-spec": "5.11.0",
 		"@markuplint/astro-parser": "5.11.0",
 		"@markuplint/html-parser": "5.11.0",
 		"@markuplint/jsx-parser": "5.11.0",
@@ -76,6 +79,7 @@
 		"@markuplint/svelte-parser": "5.11.0",
 		"@markuplint/test-tools": "5.11.0",
 		"@markuplint/vue-parser": "5.11.0",
+		"@markuplint/vue-spec": "5.11.0",
 		"@textlint/ast-tester": "16.1.4",
 		"@textlint/kernel": "16.1.4",
 		"@textlint/textlint-plugin-markdown": "16.1.4",

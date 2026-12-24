@@ -82,6 +82,29 @@ describe('a partial block', () => {
 	});
 });
 
+describe('blocks of fragments', () => {
+	// `ab⏎⏎cd⏎⏎ef`
+	const inFragments = new SourceMap([
+		{ range: [0, 2], source: [0, 2], isExact: true, block: { isPartial: false, fragment: 1 } },
+		{ range: [4, 6], source: [2, 4], isExact: true, block: { isPartial: false, fragment: 1 } },
+		{ range: [8, 10], source: [4, 6], isExact: true, block: { isPartial: false, fragment: 2 } },
+	]);
+	const rangesOf = (range: TextRange, partialTextRules: readonly string[] = []) =>
+		restoreMessages([message(range)], inFragments, new LineIndex(source), new Set(partialTextRules)).map(
+			({ range }) => range,
+		);
+
+	test('a diagnostic about blocks that are shown together is kept', () => {
+		expect(rangesOf([0, 6])).toStrictEqual([[0, 4]]);
+		expect(rangesOf([8, 10])).toStrictEqual([[4, 6]]);
+	});
+
+	test('a diagnostic about blocks that are not known to be is left out, even when its rule is named', () => {
+		expect(rangesOf([0, 10])).toStrictEqual([]);
+		expect(rangesOf([4, 10], ['rule'])).toStrictEqual([]);
+	});
+});
+
 test('a fix and a suggestion are left out, as they are for the projected text', () => {
 	const fix = { range: [0, 3], text: 'ウェブ' } as const;
 	const [restored] = restore([message([0, 3], { fix, suggestions: [{ id: '1', message: 'message', fix }] })]);

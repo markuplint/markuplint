@@ -1,5 +1,5 @@
-import type { ProseBlock } from './prose.js';
-import type { Segment, TextRange } from './source-map.js';
+import type { ProseBlock } from './paragraph-writer.js';
+import type { Segment, SegmentBlock, TextRange } from './source-map.js';
 import type { TxtDocumentNode, TxtNodeLocation } from '@textlint/ast-node-types';
 
 import { ASTNodeTypes } from '@textlint/ast-node-types';
@@ -43,16 +43,19 @@ export function project(blocks: readonly ProseBlock[]): Projection {
 		return [start, offset];
 	};
 
-	for (const { chunks, isPartial } of blocks) {
+	for (const { chunks, isPartial, isLabel = false, fragment } of blocks) {
 		if (offset > 0) {
 			write(BETWEEN_BLOCKS);
 		}
 		const start = offset;
-		const block = { isPartial };
+		const block: SegmentBlock = {
+			isPartial: isPartial || isLabel,
+			...(fragment === undefined ? {} : { fragment }),
+		};
 		for (const { start: sourceStart, raw, text } of chunks) {
 			segments.push({
 				range: write(text),
-				source: [sourceStart, sourceStart + raw.length],
+				source: sourceStart === undefined ? null : [sourceStart, sourceStart + raw.length],
 				isExact: raw === text,
 				block,
 			});

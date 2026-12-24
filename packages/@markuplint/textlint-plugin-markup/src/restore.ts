@@ -1,5 +1,5 @@
 import type { LineIndex } from './line-index.js';
-import type { SourceMap, TextRange } from './source-map.js';
+import type { SegmentBlock, SourceMap, TextRange } from './source-map.js';
 import type { TextlintMessage } from '@textlint/types';
 
 /**
@@ -19,6 +19,8 @@ type IgnoreMessage = {
  * - One that a filter rule ignores is left out. textlint does this by itself, but after `postProcess`, and the range that
  *   is ignored can be a wider one in the source: it would have other diagnostics in it.
  * - One about nothing that the source has is left out.
+ * - One about blocks of more than one fragment is left out. They are not known to be shown together, so nothing that
+ *   they say as one text, such as the number of their characters or the order of their headings, is known.
  * - One about a partial block is left out, unless its rule is in `partialTextRules` and it is about no other block. The
  *   plugin cannot know which rule can judge a part of a paragraph, nor keep a rule from running on it. It chooses here,
  *   by the id that textlint reports the diagnostic with.
@@ -47,10 +49,7 @@ export function restoreMessages(
 			continue;
 		}
 		const { range, blocks } = origin;
-		if (
-			blocks.some(({ isPartial }) => isPartial) &&
-			!(blocks.length === 1 && partialTextRules.has(message.ruleId))
-		) {
+		if (!canJudge(message.ruleId, blocks, partialTextRules)) {
 			continue;
 		}
 		const start = positionOf(sourceLines, range[0]);
@@ -61,6 +60,14 @@ export function restoreMessages(
 		restored.push(diagnostic);
 	}
 	return restored;
+}
+
+/** Whether what a rule says of the blocks is right for the document that they are of. */
+function canJudge(ruleId: string, blocks: readonly SegmentBlock[], partialTextRules: ReadonlySet<string>): boolean {
+	if (blocks.some(({ isPartial }) => isPartial)) {
+		return blocks.length === 1 && partialTextRules.has(ruleId);
+	}
+	return blocks.every(({ fragment }) => fragment === blocks[0]?.fragment);
 }
 
 function isIgnoreMessage(message: TextlintMessage | IgnoreMessage): message is IgnoreMessage & TextlintMessage {
