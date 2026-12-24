@@ -1,11 +1,30 @@
-import type { Element } from '@markuplint/ml-core';
+import type { ChildNode, Element } from '@markuplint/ml-core';
 
 import { createRule } from '@markuplint/ml-core';
 import { getSelectDisplaySize } from '@markuplint/ml-spec';
 
-import { isAttrUnknown } from '../helpers.js';
+import { getKnownTextContent, isAttrUnknown, mayRenderUnknownElement } from '../helpers.js';
+import {
+	getRenderedChildren,
+	getReportScope,
+	selectContentOwners,
+	tellsRenderedChildren,
+} from '../rendered-children.js';
 
 import meta from './meta.js';
+
+/**
+ * What is the first option of a select's list of options in one of the ways that the select may be rendered: `null` when
+ * there is none, and `'unknown'` when the markup does not tell it.
+ */
+type FirstOption =
+	| {
+			readonly option: Element<boolean>;
+			/** Whether an `optgroup` lies between it and the select. */
+			readonly insideOptgroup: boolean;
+	  }
+	| 'unknown'
+	| null;
 
 /**
  * HTML LS §4.10.7 The select element:
@@ -23,7 +42,7 @@ import meta from './meta.js';
 export default createRule<boolean>({
 	meta: meta,
 	verify({ document, report, t }) {
-		for (const select of document.deepQuerySelectorAll('select')) {
+		for (const select of selectContentOwners(document, 'select')) {
 			if (!needPlaceholderLabelOption(select)) {
 				continue;
 			}
@@ -33,7 +52,7 @@ export default createRule<boolean>({
 			}
 
 			report({
-				scope: select,
+				scope: getReportScope(select),
 				message: t('need {0}', t('the {0}', 'placeholder label option')),
 			});
 		}
@@ -86,28 +105,35 @@ function needPlaceholderLabelOption(
  * placeholder label option to exist at all; an empty `<select>` therefore has
  * no placeholder label option and must be reported by `verify`.
  *
+ * A `<select>` whose first option depends on a condition of the template needs one in every branch.
+ *
  * @see https://html.spec.whatwg.org/multipage/form-elements.html#placeholder-label-option
  */
 function hasPlaceholderLabelOption(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	select: Element<boolean>,
 ) {
-	// > the first option element in the select element's list of options (if any)
-	// No first option → no placeholder label option exists.
-	const first = firstOption(select, false);
-	if (!first) {
-		return false;
-	}
+	return firstOptionsOf(select, false).every(first => {
+		if (first === 'unknown') {
+			return true;
+		}
 
-	// > does not have an ancestor optgroup in between itself and the select element
-	if (first.insideOptgroup) {
-		return false;
-	}
+		// > the first option element in the select element's list of options (if any)
+		// No first option → no placeholder label option exists.
+		if (!first) {
+			return false;
+		}
 
-	// > the value of [it] is the empty string
-	// An option whose value cannot be known (a template interpolation as its text) is not reported.
-	const value = optionValue(first.option);
-	return value === '' || value === null;
+		// > does not have an ancestor optgroup in between itself and the select element
+		if (first.insideOptgroup) {
+			return false;
+		}
+
+		// > the value of [it] is the empty string
+		// An option whose value cannot be known (a template interpolation as its text) is not reported.
+		const value = optionValue(first.option);
+		return value === '' || value === null;
+	});
 }
 
 /**
@@ -129,8 +155,7 @@ function displaySize(
 }
 
 /**
- * The first option of a select's list of options, and whether an optgroup lies
- * between it and the select.
+ * The first option of a select's list of options, in each way that the select may be rendered.
  *
  * Following the algorithm literally, an `option` found while descending is
  * appended and its subtree is skipped; so are the subtrees of a nested `select`,
@@ -140,44 +165,92 @@ function displaySize(
  *
  * @see https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-option-list
  */
-function firstOption(
+function firstOptionsOf(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	parent: Element<boolean>,
 	insideOptgroup: boolean,
-): { option: Element<boolean>; insideOptgroup: boolean } | null {
-	for (const child of parent.childNodes) {
-		if (!child.is(child.ELEMENT_NODE)) {
+): readonly FirstOption[] {
+	return tellsRenderedChildren(parent) ? firstOptionsAmong(getRenderedChildren(parent), insideOptgroup) : ['unknown'];
+}
+
+/**
+ * A chain of branches (`if` with its `else`, whether they are blocks or the directives of an element) has the first
+ * option when each of its branches has one and one of them is always rendered; what comes after it may have it otherwise.
+ * A loop is read as rendered, as `MLNode#childNodes` reads it.
+ */
+function firstOptionsAmong(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	children: Iterable<ChildNode<boolean>>,
+	insideOptgroup: boolean,
+): readonly FirstOption[] {
+	const found: FirstOption[] = [];
+	let openChain = '';
+	let foundInChain: FirstOption[] = [];
+	for (const child of children) {
+		if (child.is(child.TEXT_NODE) || child.is(child.COMMENT_NODE)) {
 			continue;
 		}
-		switch (child.localName) {
-			case 'option': {
-				return { option: child, insideOptgroup };
-			}
-			case 'select':
-			case 'hr':
-			case 'datalist':
-			case 'selectedcontent': {
-				continue;
-			}
-			case 'optgroup': {
-				if (insideOptgroup) {
-					continue;
-				}
-				const found = firstOption(child, true);
-				if (found) {
-					return found;
-				}
-				continue;
-			}
-			default: {
-				const found = firstOption(child, insideOptgroup);
-				if (found) {
-					return found;
-				}
-			}
+		const inChild = firstOptionsIn(child, insideOptgroup);
+		found.push(...inChild.filter(first => first !== null));
+
+		const [chain = '', clause] = getCondition(child)?.split(':') ?? [];
+		if (!clause || chain !== openChain) {
+			foundInChain = [];
+		}
+		openChain = chain;
+		foundInChain.push(...inChild);
+		if (
+			(!chain || clause === 'else' || clause === 'default' || clause === 'then') &&
+			!foundInChain.includes(null)
+		) {
+			return found;
 		}
 	}
-	return null;
+	return [...found, null];
+}
+
+function getCondition(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode<boolean>,
+): string | undefined {
+	const type =
+		node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) || node.is(node.ELEMENT_NODE)
+			? node.blockBehavior?.type
+			: undefined;
+	return type === 'each' || type === 'end' ? undefined : type;
+}
+
+function firstOptionsIn(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	child: ChildNode<boolean>,
+	insideOptgroup: boolean,
+): readonly FirstOption[] {
+	if (mayRenderUnknownElement(child)) {
+		return ['unknown'];
+	}
+	if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+		return firstOptionsAmong(child.childNodes, insideOptgroup);
+	}
+	if (!child.is(child.ELEMENT_NODE)) {
+		return [null];
+	}
+	switch (child.localName) {
+		case 'option': {
+			return [{ option: child, insideOptgroup }];
+		}
+		case 'select':
+		case 'hr':
+		case 'datalist':
+		case 'selectedcontent': {
+			return [null];
+		}
+		case 'optgroup': {
+			return insideOptgroup ? [null] : firstOptionsOf(child, true);
+		}
+		default: {
+			return firstOptionsOf(child, insideOptgroup);
+		}
+	}
 }
 
 /**
@@ -186,7 +259,12 @@ function firstOption(
  * > The value of an option element is the value of the value content attribute, if there is one, or, if there is not,
  * > the result of get HTML-aware text content given this and false.
  *
+ * That algorithm skips `script` and `img` subtrees; that
+ * changes nothing here, because the HTML parser's tree does not expose a
+ * script's source as a Text node and an `img` has no text descendants.
+ *
  * @see https://html.spec.whatwg.org/multipage/form-elements.html#attr-option-value
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#get-html-aware-text-content
  */
 function optionValue(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -203,39 +281,8 @@ function optionValue(
 	if (option.attributeMayBeSetByCode('value')) {
 		return null;
 	}
-	const text = htmlAwareTextContent(option);
+	const text = getKnownTextContent(option);
 	return text === null ? null : stripAndCollapseAsciiWhitespace(text);
-}
-
-/**
- * Get HTML-aware text content with `includeAltText` false: the data of the
- * Text descendants. The algorithm also skips `script` and `img` subtrees; that
- * changes nothing here, because the HTML parser's tree does not expose a
- * script's source as a Text node and an `img` has no text descendants.
- * `null` when a template construct stands where text would be.
- *
- * @see https://html.spec.whatwg.org/multipage/form-elements.html#get-html-aware-text-content
- */
-function htmlAwareTextContent(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	element: Element<boolean>,
-): string | null {
-	let text = '';
-	for (const child of element.childNodes) {
-		if (child.is(child.TEXT_NODE)) {
-			// The data of the node, with the character references (`&#32;`) decoded
-			text += child.textContent ?? '';
-		} else if (child.is(child.ELEMENT_NODE)) {
-			const inner = htmlAwareTextContent(child);
-			if (inner === null) {
-				return null;
-			}
-			text += inner;
-		} else if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-			return null;
-		}
-	}
-	return text;
 }
 
 /** ASCII whitespace only: `trim()` would also strip a no-break space, which is part of the text. */

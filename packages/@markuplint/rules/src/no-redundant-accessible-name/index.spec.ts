@@ -896,3 +896,97 @@ test('[no-redundant-accessible-name-084] a legend in the other branch of a condi
 		},
 	]);
 });
+
+describe('a label is a source when it gives the element a text', () => {
+	const OVERRIDDEN = 'The accessible name from "aria-label" overrides "label"';
+
+	test.each([
+		'<label><input aria-label="n"></label>',
+		'<label for="x"></label><input id="x" aria-label="n">',
+		'<label><span aria-hidden="true">*</span><input aria-label="n"></label>',
+	])('[no-redundant-accessible-name-085] a label with no text is not a source: %s', async code => {
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	});
+
+	test.each([
+		'<label>a<input type="checkbox"><input aria-label="n"></label>',
+		'<input id="x"><label for="x">a<input aria-label="n"></label>',
+		'<label for="x">a</label><input id="x"><input id="x" aria-label="n">',
+	])('[no-redundant-accessible-name-086] a label that names another control is not a source: %s', async code => {
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	});
+
+	test('[no-redundant-accessible-name-087] a text that a branch of a conditional block gives the label is a source', async () => {
+		expect(
+			(
+				await mlRuleTest(rule, '<label>{#if a}Name{/if}<input aria-label="n"></label>', {
+					parser: { '.*': '@markuplint/svelte-parser' },
+				})
+			).violations,
+		).toStrictEqual([
+			{ severity: 'warning', line: 1, col: 24, message: OVERRIDDEN, raw: '<input aria-label="n">' },
+		]);
+	});
+
+	test('[no-redundant-accessible-name-088] a label names the control of each branch, and may not name one after a branch', async () => {
+		const parser = { '.*': '@markuplint/svelte-parser' };
+		const { violations } = await mlRuleTest(
+			rule,
+			'<label>a{#if b}<input aria-label="x">{:else}<input aria-label="y">{/if}</label>',
+			{ parser },
+		);
+		expect(violations).toStrictEqual([
+			{ severity: 'warning', line: 1, col: 16, message: OVERRIDDEN, raw: '<input aria-label="x">' },
+			{ severity: 'warning', line: 1, col: 45, message: OVERRIDDEN, raw: '<input aria-label="y">' },
+		]);
+		expect(
+			(
+				await mlRuleTest(rule, '<label>a{#if b}<input type="checkbox">{/if}<input aria-label="y"></label>', {
+					parser,
+				})
+			).violations,
+		).toStrictEqual([]);
+	});
+
+	test('[no-redundant-accessible-name-089] the text of a label around the control is a source beside an empty label that refers to it', async () => {
+		expect(
+			(await mlRuleTest(rule, '<label for="x"></label><label>a<input id="x" aria-label="n"></label>')).violations,
+		).toStrictEqual([
+			{ severity: 'warning', line: 1, col: 32, message: OVERRIDDEN, raw: '<input id="x" aria-label="n">' },
+		]);
+	});
+});
+
+describe('What gives the element no name', () => {
+	test('[no-redundant-accessible-name-090] the children that a component does not render are not overridden', async () => {
+		const pretenders = (slots: null | true) => ({
+			pretenders: [{ selector: 'x-a', as: { element: 'button', inheritAttrs: true, slots } }],
+		});
+		const code = '<x-a aria-label="a">b</x-a>';
+		expect((await mlRuleTest(rule, code, pretenders(null))).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, code, pretenders(true))).violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 1,
+				message: 'The accessible name from "aria-label" overrides "content"',
+				raw: '<x-a aria-label="a">',
+			},
+		]);
+	});
+
+	test('[no-redundant-accessible-name-091] a placeholder of a control that is no text field is not overridden', async () => {
+		const options = { rule: { options: { checkPlaceholderFallback: true } } };
+		const code = '<input type="checkbox" aria-label="a" placeholder="b">';
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, code.replace('checkbox', 'search'), options)).violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 1,
+				message: 'The accessible name from "aria-label" overrides "placeholder"',
+				raw: '<input type="search" aria-label="a" placeholder="b">',
+			},
+		]);
+	});
+});

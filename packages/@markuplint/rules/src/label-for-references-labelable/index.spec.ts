@@ -441,3 +441,23 @@ test('[label-for-references-labelable-035] an attribute that a spread after it m
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test('[label-for-references-labelable-036] an id is looked for in the component of the label first, and in the others of the file when it has none', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const other = 'const A = () => <div id="d" />;';
+	expect(
+		(await mlRuleTest(rule, `${other} const B = () => <p><label for="d">a</label><input id="d" /></p>;`, jsx))
+			.violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, `${other} const B = () => <label for="d">a</label>;`, jsx)).violations,
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 61,
+			message: 'The "for" attribute of the "label" element must reference a labelable element',
+			raw: 'd',
+		},
+	]);
+});

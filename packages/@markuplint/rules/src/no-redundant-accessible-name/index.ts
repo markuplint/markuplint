@@ -3,17 +3,12 @@ import type { PlainData } from '@markuplint/ml-config';
 import type { Element, RuleConfigValue, Document } from '@markuplint/ml-core';
 import type { ComputedRole } from '@markuplint/ml-spec';
 
-import { createRule, expandConditionalBlocks, getComputedRole, mayBeAbsentWith } from '@markuplint/ml-core';
-import { ARIA_RECOMMENDED_VERSION, isExposed } from '@markuplint/ml-spec';
+import { createRule, getComputedRole, getLabels, mayBeAbsentWith } from '@markuplint/ml-core';
+import { ARIA_RECOMMENDED_VERSION, isExposed, isTextField } from '@markuplint/ml-spec';
 import { hasText, splitOnAsciiWhitespace } from '@markuplint/shared';
 
-import {
-	accnameMayBeMutable,
-	getElementByIdInTree,
-	getOwnedLabel,
-	labelledbyTargetGivesKnownText,
-	textContentOfEveryBranch,
-} from '../helpers.js';
+import { accnameMayBeMutable, labelledbyTargetGivesKnownText, textContentOfEveryBranch } from '../helpers.js';
+import { getRenderedChildrenOfEveryBranch } from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -114,12 +109,12 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	if (ariaLabelledbyAttr && ids.length > 0) {
 		// An IDREF resolves to the first element with that id, so with duplicate ids a
 		// reference only counts as self-referencing when this element is that first match.
-		const isSelfReferencing = ids.some(id => getElementByIdInTree(el, id) === el);
+		const isSelfReferencing = ids.some(id => el.getReferencedElement(id) === el);
 		// Step 2B goes on to the next step when the text of the references is empty, so a reference that gives
 		// no text is not a source; what a pretender declares, or any other element whose text is not known,
 		// is not counted either
 		const givesText = ids.some(id => {
-			const target = getElementByIdInTree(el, id);
+			const target = el.getReferencedElement(id);
 			return !!target && labelledbyTargetGivesKnownText(target, ARIA_RECOMMENDED_VERSION);
 		});
 		if (givesText && !isSelfReferencing) {
@@ -134,8 +129,11 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	}
 
 	// 3. label (explicit or implicit) — only for labelable elements
-	const ownedLabel = getOwnedLabel(el);
-	if (ownedLabel) {
+	// A label that may name another element is not counted, and one with no text in any branch gives no name.
+	if (
+		getLabels(el).every(({ isKnown }) => isKnown) &&
+		el.getHostLanguageLabelSource(ARIA_RECOMMENDED_VERSION, true) === 'label'
+	) {
 		sources.push({ label: 'label' });
 	}
 
@@ -189,7 +187,7 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	}
 
 	// 10. placeholder (optional)
-	if (options.checkPlaceholderFallback) {
+	if (options.checkPlaceholderFallback && isTextField(el)) {
 		const placeholder = el.getAttribute('placeholder');
 		if (hasText(placeholder)) {
 			sources.push({ label: 'placeholder' });
@@ -214,7 +212,7 @@ function hasFirstLegendWithText<V extends RuleConfigValue, O extends PlainData>(
 	el: Element<V, O>,
 ): boolean {
 	const earlier: Element<V, O>[] = [];
-	for (const child of expandConditionalBlocks(el.childNodes)) {
+	for (const child of getRenderedChildrenOfEveryBranch(el)) {
 		if (!child.is(child.ELEMENT_NODE) || child.localName !== 'legend') {
 			continue;
 		}
@@ -231,7 +229,7 @@ function hasChildWithText<V extends RuleConfigValue, O extends PlainData>(
 	el: Element<V, O>,
 	localName: string,
 ): boolean {
-	for (const child of expandConditionalBlocks(el.childNodes)) {
+	for (const child of getRenderedChildrenOfEveryBranch(el)) {
 		if (child.is(child.ELEMENT_NODE) && child.localName === localName && hasText(textContentOfEveryBranch(child))) {
 			return true;
 		}
