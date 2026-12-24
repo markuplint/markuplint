@@ -30,6 +30,9 @@ describe('touchedGates', () => {
 		{ files: ['crates-extra/a.rs', 'x/crates/a.rs'], rust: false, cargo_deny: false },
 		// The files are the workflows themselves, not the others of the directory.
 		{ files: ['.github/workflows/rust.yml.bak', '.github/workflows/test.yml'], rust: false, cargo_deny: false },
+		// What a test of a crate reads
+		{ files: ['scripts/jsx-baseline/fixtures/expected/jsx.parse.ndjson'], rust: true, cargo_deny: false },
+		{ files: ['scripts/jsx-baseline/record.ts'], rust: false, cargo_deny: false },
 		{ files: [], rust: false, cargo_deny: false },
 	])('$files gives rust=$rust cargo_deny=$cargo_deny', ({ files, rust, cargo_deny }) => {
 		expect(touchedGates(files)).toStrictEqual({ rust, cargo_deny });
