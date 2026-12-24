@@ -85,6 +85,39 @@ describe('expressions that contain elements', () => {
 	});
 
 	test.each([
+		['{a && (<b />)}'],
+		['{a ? <b /> : <i />}'],
+		['{a ? <b /> : null}'],
+		["{a ? <b /> : ''}"],
+		['{a ? <b /> : c ? <i /> : undefined}'],
+		['{[<b />, <i />,]}'],
+		['{a.map(c => (<b />))}'],
+		['{a.map(c => c && <b />)}'],
+		['{a.map(c => { return <b />; })}'],
+		['{a.map(function (c) { if (c) { return <b />; } return; })}'],
+		['{(() => <b />)()}'],
+	])('the closing MustacheTag of %s renders nothing', code => {
+		const closing = parser.parse(`<p>${code}</p>`).nodeList.findLast(node => node.type === 'psblock');
+		expect(closing?.renderedText).toStrictEqual([]);
+	});
+
+	test.each([
+		['{a ? <b /> : 0}'],
+		['{a ? <b /> : true}'],
+		["{a ? <b /> : 'c'}"],
+		['{a ? <b /> : c ? name : <i />}'],
+		['{[<b />, name]}'],
+		['{a.map(c => (c ? <b /> : c.name))}'],
+		['{a.map(c => { if (c) { return <b />; } return name; })}'],
+		['{a.map(async c => (<b />))}'],
+		['{render(<b />)}'],
+		['{a.filter(c => (<b />))}'],
+	])('the closing MustacheTag of %s may render something', code => {
+		const closing = parser.parse(`<p>${code}</p>`).nodeList.findLast(node => node.type === 'psblock');
+		expect(closing?.renderedText).toStrictEqual([null]);
+	});
+
+	test.each([
 		['<p>{a && (<b></b><i></i>)}</p>', ['p', '{a && (', 'b', '/b', 'i', '/i', ')}', '/p']],
 		['<p>{\n<b></b>\n<i></i>\n}</p>', ['p', '{\n', 'b', '/b', '\n', 'i', '/i', '\n}', '/p']],
 		['<p>{ <b></b> }</p>', ['p', '{ ', 'b', '/b', ' }', '/p']],

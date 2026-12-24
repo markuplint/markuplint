@@ -102,6 +102,7 @@ describe('toNodes', () => {
 							start: 4,
 							end: 34,
 							rendersChildNodes: 'together',
+							rendersOnlyElements: true,
 							children: [
 								{ type: 'text', start: 5, end: 20 },
 								{
@@ -130,6 +131,7 @@ describe('toNodes', () => {
 							start: 3,
 							end: 12,
 							rendersChildNodes: 'always',
+							rendersOnlyElements: true,
 							children: [{ type: 'element', start: 4, end: 11, children: [] }],
 						},
 					],
@@ -170,6 +172,7 @@ describe('toNodes', () => {
 							type: 'expression',
 							start: 3,
 							end: 26,
+							rendersOnlyElements: true,
 							children: [
 								{ type: 'text', start: 4, end: 8 },
 								{ type: 'element', start: 8, end: 15, children: [] },
@@ -193,6 +196,7 @@ describe('toNodes', () => {
 							type: 'expression',
 							start: 3,
 							end: 39,
+							rendersOnlyElements: true,
 							children: [
 								{ type: 'text', start: 4, end: 8 },
 								{ type: 'element', start: 8, end: 15, children: [] },
@@ -224,6 +228,7 @@ describe('toNodes', () => {
 						start: 3,
 						end: 19,
 						rendersChildNodes: 'always',
+						rendersOnlyElements: true,
 						children: [
 							{ type: 'element', start: 4, end: 11, children: [] },
 							{ type: 'element', start: 11, end: 18, children: [] },

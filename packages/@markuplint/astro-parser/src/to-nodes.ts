@@ -1,7 +1,7 @@
 import type { MLASTPreprocessorSpecificBlock } from '@markuplint/ml-ast';
 import type { ParseTemplateResult } from 'astro-eslint-parser';
 
-import { rendersChildNodes } from '@markuplint/parser-utils';
+import { rendersChildNodes, rendersOnlyElements } from '@markuplint/parser-utils';
 
 /**
  * The root `astro-eslint-parser` produces for a template.
@@ -31,6 +31,8 @@ export type Node =
 			SlotTarget & {
 				readonly type: 'expression';
 				readonly rendersChildNodes?: MLASTPreprocessorSpecificBlock['rendersChildNodes'];
+				/** Whether the code after the first element renders nothing but elements */
+				readonly rendersOnlyElements?: true;
 				readonly children: readonly Node[];
 			});
 
@@ -133,6 +135,7 @@ function convert(node: ConvertibleNode): readonly Node[] {
 					start,
 					end,
 					...(rendered ? { rendersChildNodes: rendered } : {}),
+					...(rendersOnlyElements(node.expression) ? { rendersOnlyElements: true } : {}),
 					...toSlotTarget(getSlotNameOfExpression(jsxNodes)),
 					children: expressionChildren(node, jsxNodes),
 				},

@@ -179,8 +179,8 @@ class AstroParser extends Parser<Node> {
 									parentNode,
 									nodeName: 'MustacheTag',
 									isFragment: false,
-									// What is after the last element of the expression may be a text (`{a ? <b /> : name}`)
-									renderedText: [null],
+									// What is after an element of the expression may be a text (`{a ? <b /> : name}`)
+									renderedText: originNode.rendersOnlyElements ? [] : [null],
 									...slotTarget,
 								},
 								[],
