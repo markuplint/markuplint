@@ -11248,7 +11248,7 @@ __metadata:
     npm-run-all2: "npm:9.1.0"
     oxfmt: "npm:0.83.0"
     oxlint: "npm:1.98.0"
-    renovate: "npm:45.39.1"
+    renovate: "npm:45.39.2"
     textlint: "npm:16.1.4"
     textlint-filter-rule-comments: "npm:1.3.0"
     textlint-rule-preset-ja-spacing: "npm:3.1.0"
@@ -14469,9 +14469,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"renovate@npm:45.39.1":
-  version: 45.39.1
-  resolution: "renovate@npm:45.39.1"
+"renovate@npm:45.39.2":
+  version: 45.39.2
+  resolution: "renovate@npm:45.39.2"
   dependencies:
     "@aws-sdk/client-codecommit": "npm:3.1176.0"
     "@aws-sdk/client-ec2": "npm:3.1176.0"
@@ -14588,7 +14588,7 @@ __metadata:
     slugify: "npm:1.6.9"
     source-map-support: "npm:0.5.21"
     strip-json-comments: "npm:5.1.0"
-    tar: "npm:8.1.5"
+    tar: "npm:8.1.6"
     toml-eslint-parser: "npm:1.0.3"
     upath: "npm:3.0.8"
     url-join: "npm:6.0.0"
@@ -14605,7 +14605,7 @@ __metadata:
   bin:
     renovate: dist/renovate.js
     renovate-config-validator: dist/config-validator.js
-  checksum: 10c0/d33687dffba56d25540e316d19b28ae8d9e427859daaed9050c381d43b6ca5a5244e76c1fa1804b55225237892bea6413dff824a9400e402e6001cff938928b1
+  checksum: 10c0/cd1d5bf1cdabc9a3d0ce92a6ec1dc75332e22bede42bb882d0d3197d36ebdb5d6b9c1543a28b3b955d92859feed518fb11f89eada248b250671550592864b719
   languageName: node
   linkType: hard
 
@@ -15705,10 +15705,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar@npm:8.1.5":
-  version: 8.1.5
-  resolution: "tar@npm:8.1.5"
-  checksum: 10c0/82bb85f64fbf0669313030750f86dc94a59810e8a2c29509e57662d20157aaa3b8bcda23d051ec6584ac6f2f1ee63c5ab90f9f7637c50cfaab2109a906197116
+"tar@npm:8.1.6":
+  version: 8.1.6
+  resolution: "tar@npm:8.1.6"
+  checksum: 10c0/847b303cc8c59c2f74372e46bbd4379b2742881a153c45c6b0ee23bc697f1e32803f1f90b04ecc3bc1216e9c16c826ee9839df9dbaff84b7ba69f3323ef2547e
   languageName: node
   linkType: hard
 
