@@ -276,6 +276,11 @@ describe('components in the template', () => {
 	test.each([
 		['vue', vue('<List><template #items><slot /></template></List>', "import List from './List.vue';"), vue(list)],
 		[
+			'vue',
+			vue('<List><template #listItems.all><slot /></template></List>', "import List from './List.vue';"),
+			vue(list.replace('items', 'listItems.all')),
+		],
+		[
 			'svelte',
 			svelte(
 				'<List><svelte:fragment slot="items"><slot /></svelte:fragment></List>',
