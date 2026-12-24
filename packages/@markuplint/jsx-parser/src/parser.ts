@@ -7,20 +7,14 @@ import type {
 	MLASTPreprocessorSpecificBlock,
 	MLASTTextPiece,
 } from '@markuplint/ml-ast';
-import type { ChildToken, Token } from '@markuplint/parser-utils';
+import type { ChildToken, Parser, Token } from '@markuplint/parser-utils';
 
-import {
-	Parser,
-	ParserError,
-	PositionFinder,
-	getNamespace,
-	isPotentialCustomElementName,
-	rendersChildNodes,
-} from '@markuplint/parser-utils';
+import { ParserError, PositionFinder, getNamespace, rendersChildNodes } from '@markuplint/parser-utils';
 import { readText } from '@markuplint/shared';
 
 import { jsxParser, attrParser, getName } from './jsx.js';
 import { extractJSXFromCall } from './extract-jsx-from-call.js';
+import { INTEGRATION_POINTS, JSXLanguageParser } from './jsx-language-parser.js';
 import { readRenderedText } from './rendered-text.js';
 import { rendersUnknownElement } from './unknown-element.js';
 
@@ -31,51 +25,12 @@ type State = {
 	blocks: Map<number | null, MLASTPreprocessorSpecificBlock[]>;
 };
 
-/** Which integration points React follows ({@link JSXParser}) */
-const INTEGRATION_POINTS = 'foreign-object';
-
-/**
- * ECMAScript `IdentifierStart`, as `JSXIdentifier` starts (https://react.github.io/jsx/#prod-JSXIdentifier).
- * `@markuplint/mdx-parser` has the same constant: keep the two in step.
- */
-const JSX_IDENTIFIER_START = /^[\p{ID_Start}$_]/u;
-
-/**
- * Unlike most framework parsers, this extends the base `Parser` class directly
- * rather than `HtmlParser`: tokenization is done by
- * `@typescript-eslint/typescript-estree` instead of parse5, so the HTML-specific
- * behaviors of `HtmlParser` (ghost elements, head/body optimization, fragment
- * detection) are not needed.
- */
-class JSXParser extends Parser<JSXNode, State> {
+/** The parser of JSX on `@typescript-eslint/typescript-estree`. */
+class JSXParser extends JSXLanguageParser<JSXNode, State> {
 	#parentIdMap = new WeakMap<MLASTNodeTreeItem, number | null>();
 
 	constructor() {
-		super(
-			{
-				endTagType: 'xml',
-				spaceInSelfClosing: true,
-				booleanish: true,
-				// A value in `{…}` is JavaScript
-				attrExpressionLanguage: 'javascript',
-				tagNameCaseSensitive: true,
-				attrNameCaseSensitive: true,
-				attrNameRoute: 'dom-api',
-				// The attributes are the props object of the element, where a later key replaces an earlier one
-				duplicateAttrPrecedence: 'last',
-				// A string attribute is decoded by the rules of JSX
-				attrValueDecoding: 'jsx',
-				textReading: 'jsx',
-				// React makes an element in the namespace of its parent, and one in `foreignObject` in the HTML namespace
-				// @see https://github.com/facebook/react/blob/main/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js#getChildHostContextProd
-				integrationPoints: INTEGRATION_POINTS,
-				markupInCode: true,
-			},
-			{
-				comments: [],
-				blocks: new Map(),
-			},
-		);
+		super({ comments: [], blocks: new Map() });
 	}
 
 	/**
@@ -263,7 +218,9 @@ class JSXParser extends Parser<JSXNode, State> {
 				// `afterTraverse()` puts the element in the block that it is written in, which is too late for what is
 				// read by its namespace
 				const block = parentNode ? null : this.#findBlockAround(originNode);
-				const nameOfElement = this.detectElementType(nodeName) === 'authored' ? null : nodeName;
+				// What a component renders is not known, so its name says nothing: `<Svg>`
+				const knownName =
+					block && !isFragment && this.detectElementType(nodeName) !== 'authored' ? nodeName : null;
 
 				const nodes = this.visitElement(
 					{
@@ -279,7 +236,7 @@ class JSXParser extends Parser<JSXNode, State> {
 							// `<React.Fragment>` and `<Fragment>` are the long forms of `<>`: React renders no element for them
 							// @see https://react.dev/reference/react/Fragment
 							...(/^(?:React\.)?Fragment$/.test(nodeName) ? { isFragment: true } : {}),
-							...(block ? { namespace: getNamespace(nameOfElement, block, INTEGRATION_POINTS) } : {}),
+							...(block ? { namespace: getNamespace(knownName, block, INTEGRATION_POINTS) } : {}),
 						},
 						createEndTagToken: () => {
 							const closeTag = isFragment ? originNode.closingFragment : originNode.closingElement;
@@ -463,52 +420,6 @@ class JSXParser extends Parser<JSXNode, State> {
 			...options,
 			namelessFragment: true,
 		});
-	}
-
-	/**
-	 * > We recommend naming components with a capital letter.
-	 * > If you do have a component that starts with a lowercase letter,
-	 * > assign it to a capitalized variable before using it in JSX.
-	 *
-	 * A name is a component's by `isComponentName` below, which also takes `$`, `_` and a non-ASCII
-	 * initial, and not a name with a `-`.
-	 *
-	 * @see https://reactjs.org/docs/jsx-in-depth.html#user-defined-components-must-be-capitalized
-	 */
-	detectElementType(nodeName: string) {
-		return super.detectElementType(nodeName, (name: string) => this.isComponentName(name));
-	}
-
-	/**
-	 * A JSX element name starts with an ECMAScript `IdentifierStart`: `$`, `_` and a letter of any
-	 * script, not only an ASCII letter. The tag scanner of `@markuplint/parser-utils` reads a tag
-	 * only after this says so, so `<$Ui>`, `<_Ui>` and `<Éa>` are elements named as written.
-	 *
-	 * @see https://react.github.io/jsx/#prod-JSXIdentifier
-	 */
-	isTagNameStart(char: string): boolean {
-		return JSX_IDENTIFIER_START.test(char);
-	}
-
-	/**
-	 * A JSX element name is a component, a reference to a variable, unless it starts with a lowercase
-	 * ASCII letter or has a `-`; a `.` makes it a member expression. That is what the JSX compilers
-	 * decide (`isIntrinsicJsxName` of TypeScript is `ch >= 'a' && ch <= 'z' || name.includes('-')`), so
-	 * `_Layout`, `$Ui` and `Ärger` are components, and `detectElementType` above asks this method, so
-	 * the element type of a tag and the binding of an import of the same name agree.
-	 *
-	 * A name of a custom element (`my-widget.v2`) and the name of a fragment (`#jsx-fragment`) are not.
-	 *
-	 * Kept in step with `@markuplint/mdx-parser`, which has the same rule.
-	 *
-	 * @see https://www.typescriptlang.org/docs/handbook/jsx.html#intrinsic-elements
-	 * @see https://react.github.io/jsx/#prod-JSXIdentifier
-	 */
-	isComponentName(name: string): boolean {
-		if (isPotentialCustomElementName(name)) {
-			return false;
-		}
-		return name.includes('.') || (JSX_IDENTIFIER_START.test(name) && !/^[a-z]/.test(name) && !name.includes('-'));
 	}
 }
 

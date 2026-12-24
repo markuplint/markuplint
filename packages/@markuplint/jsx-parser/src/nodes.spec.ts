@@ -1,0 +1,201 @@
+import type { ParseJsx } from './native-parser.js';
+
+import { nodeListToDebugMaps } from '@markuplint/parser-utils';
+import { describe, expect, test } from 'vitest';
+
+import { NativeJSXParser } from './native-parser.js';
+
+const SOURCE = '<A b c="d" e={f} g=<h/> {...i}/* j */>&lt;k{l.map(m => <n:o/>)}{...p}{`q\\n${r}`}</A>/**/';
+
+/** What the addon gives for the source: the test of `crates/markuplint-js-bindings/src/wire.rs` has the same numbers. */
+const NUMBERS: readonly (readonly number[])[] = [
+	// the comment in the start tag
+	[1, 30, 37],
+	// `<A>`, which has 5 attributes and ends at the node 9
+	[0, 0, 38, 0, 0, 0, 1, 2, 0, 0, 9, 1, 5],
+	// `b`
+	[1, 3, 4, 3, 4],
+	// `c="d"`
+	[2, 5, 10, 5, 6, 7, 10],
+	// `e={f}`
+	[3, 11, 16, 11, 12, 13, 16],
+	// `g=<h/>`
+	[4, 17, 23, 17, 18, 19, 23],
+	// `{...i}`
+	[0, 24, 30],
+	// `<h/>`, which is the root of a tree of its own
+	[0, 19, 23, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0],
+	// `/* j */`
+	[3, 30, 37, 0, 0],
+	// `&lt;k`
+	[2, 38, 43, 1, 1, 1, 38, 42, 60],
+	// `{l.map()}`, which renders all of its child nodes in each turn, or none
+	[4, 43, 63, 1, 1, 1, 0, 2, 0],
+	// `<n:o/>`, which is in the node 5
+	[0, 55, 61, 5, 2, 2, 5, 0, 0, 0, 0, 0, 0],
+	// `{...p}`
+	[5, 63, 69, 1, 1],
+	// `{`q\n${r}`}`, which renders `q`, a line break and something else
+	[4, 69, 80, 1, 1, 0, 0, 0, 1, 3, 1, 71, 72, 2, 72, 74, 5, 6, 0],
+	// `</A>`, of the node 1
+	[1, 80, 84, 0, 0, 1],
+	// `/**/`
+	[3, 84, 88, 0, 0],
+];
+const TEXT = 'Ahn:o\n';
+
+const parserOf = (parseJsx: ParseJsx) => new NativeJSXParser(parseJsx);
+const parse = (options?: Parameters<NativeJSXParser['parse']>[1]) =>
+	parserOf((_, elementTypeOf) => {
+		elementTypeOf('A');
+		return { numbers: new Uint32Array(NUMBERS.flat()), text: TEXT };
+	}).parse(SOURCE, options);
+
+describe('the nodes that are made of the numbers', () => {
+	test('are those of the source', () => {
+		expect(nodeListToDebugMaps(parse().nodeList, true)).toMatchInlineSnapshot(`
+			[
+			  "[1:1]>[1:39](0,38)A: <A␣b␣c="d"␣e={f}␣g=<h/>␣{...i}␣␣␣␣␣␣␣>",
+			  "[1:4]>[1:5](3,4)b: b",
+			  "  [1:3]>[1:4](2,3)bN: ␣",
+			  "  [1:4]>[1:5](3,4)name: b",
+			  "  [1:5]>[1:5](4,4)bE: ",
+			  "  [1:5]>[1:5](4,4)equal: ",
+			  "  [1:5]>[1:5](4,4)aE: ",
+			  "  [1:5]>[1:5](4,4)sQ: ",
+			  "  [1:5]>[1:5](4,4)value: ",
+			  "  [1:5]>[1:5](4,4)eQ: ",
+			  "  isDirective: false",
+			  "  isDynamicValue: false",
+			  "[1:6]>[1:11](5,10)c: c="d"",
+			  "  [1:5]>[1:6](4,5)bN: ␣",
+			  "  [1:6]>[1:7](5,6)name: c",
+			  "  [1:7]>[1:7](6,6)bE: ",
+			  "  [1:7]>[1:8](6,7)equal: =",
+			  "  [1:8]>[1:8](7,7)aE: ",
+			  "  [1:8]>[1:9](7,8)sQ: "",
+			  "  [1:9]>[1:10](8,9)value: d",
+			  "  [1:10]>[1:11](9,10)eQ: "",
+			  "  isDirective: false",
+			  "  isDynamicValue: false",
+			  "[1:12]>[1:17](11,16)e: e={f}",
+			  "  [1:11]>[1:12](10,11)bN: ␣",
+			  "  [1:12]>[1:13](11,12)name: e",
+			  "  [1:13]>[1:13](12,12)bE: ",
+			  "  [1:13]>[1:14](12,13)equal: =",
+			  "  [1:14]>[1:14](13,13)aE: ",
+			  "  [1:14]>[1:15](13,14)sQ: {",
+			  "  [1:15]>[1:16](14,15)value: f",
+			  "  [1:16]>[1:17](15,16)eQ: }",
+			  "  isDirective: false",
+			  "  isDynamicValue: true",
+			  "[1:18]>[1:24](17,23)g: g=<h/>",
+			  "  [1:17]>[1:18](16,17)bN: ␣",
+			  "  [1:18]>[1:19](17,18)name: g",
+			  "  [1:19]>[1:19](18,18)bE: ",
+			  "  [1:19]>[1:20](18,19)equal: =",
+			  "  [1:20]>[1:20](19,19)aE: ",
+			  "  [1:20]>[1:20](19,19)sQ: ",
+			  "  [1:20]>[1:24](19,23)value: <h/>",
+			  "  [1:24]>[1:24](23,23)eQ: ",
+			  "  isDirective: false",
+			  "  isDynamicValue: true",
+			  "[1:25]>[1:31](24,30)#spread: {...i}",
+			  "  #spread: {...i}",
+			  "[1:20]>[1:24](19,23)h: <h/>",
+			  "[1:31]>[1:38](30,37)#comment: /*␣j␣*/",
+			  "[1:39]>[1:44](38,43)#text: &lt;k",
+			  "[1:44]>[1:64](43,63)#ps:JSXExpressionContainer (each): {l.map(m␣=>␣<n:o/>)}",
+			  "[1:56]>[1:62](55,61)n:o: <n:o/>",
+			  "[1:64]>[1:70](63,69)#ps:JSXSpreadChild: {...p}",
+			  "[1:70]>[1:81](69,80)#ps:JSXExpressionContainer: {\`q\\n\${r}\`}",
+			  "[1:81]>[1:85](80,84)A: </A>",
+			  "[1:85]>[1:89](84,88)#comment: /**/",
+			]
+		`);
+	});
+
+	test('know each other', () => {
+		const { nodeList } = parse();
+		const placeOf = (uuid: string | null) => nodeList.findIndex(node => node.uuid === uuid);
+		expect(nodeList.map(node => [node.type, node.depth, placeOf(node.parentNodeUuid)])).toStrictEqual([
+			['starttag', 0, -1],
+			['starttag', 0, -1],
+			['comment', 0, -1],
+			['text', 1, 0],
+			['psblock', 1, 0],
+			['starttag', 2, 4],
+			['psblock', 1, 0],
+			['psblock', 1, 0],
+			['endtag', 0, -1],
+			['comment', 0, -1],
+		]);
+		const startTag = nodeList.at(0);
+		const endTag = nodeList.at(8);
+		expect(startTag).toHaveProperty('pairNodeUuid', endTag!.uuid);
+		expect(endTag).toHaveProperty('pairNodeUuid', startTag!.uuid);
+	});
+
+	test('say what an expression renders', () => {
+		const said = parse().nodeList.flatMap(node =>
+			node.type === 'psblock'
+				? [[node.rendersUnknownElement, node.rendersChildNodes, node.renderedText, node.blockBehavior?.type]]
+				: [],
+		);
+		expect(said).toStrictEqual([
+			[false, 'together', undefined, 'each'],
+			[true, undefined, undefined, undefined],
+			[false, undefined, [{ text: 'q', start: 2, end: 3 }, { text: '\n', start: 3, end: 5 }, null], undefined],
+		]);
+	});
+
+	test('are as deep as the source is', () => {
+		expect(parse({ depth: 2 }).nodeList.map(node => node.depth)).toStrictEqual([2, 2, 2, 3, 3, 4, 3, 3, 2, 2]);
+	});
+
+	test('are not made of an addon of another release', () => {
+		const parser = parserOf(() => ({ numbers: new Uint32Array([0, 6, 0, 1, 0, 0]), text: '' }));
+		expect(() => parser.parse('a')).toThrow('The addon gave a node of the kind 6: it is of another release');
+	});
+});
+
+describe('the parser', () => {
+	test('gives the syntax error of the addon at its place', () => {
+		const parser = parserOf(() => ({ message: 'a', offset: 4 }));
+		expect(() => parser.parse('b\r\nc<')).toThrow(
+			expect.objectContaining({ name: 'ParserError', message: 'a', line: 2, col: 2 }),
+		);
+	});
+
+	test('says what an element is, and asks for a fragment with an empty name', () => {
+		const names: string[] = [];
+		const types: number[] = [];
+		const parser = parserOf((_, elementTypeOf) => {
+			types.push(...['', 'a', 'b-c', 'D', 'e'].map(name => elementTypeOf(name)));
+			return { numbers: new Uint32Array([0]), text: '' };
+		});
+		parser.parse('', {
+			authoredElementName: (name: string) => {
+				names.push(name);
+				return name === 'e';
+			},
+		});
+		expect(types).toStrictEqual([0, 0, 1, 0, 2]);
+		expect(names).toStrictEqual(['', 'a', 'b-c', 'D', 'e']);
+	});
+
+	test('gives what `authoredElementName` throws, though the addon does not', () => {
+		const parser = parserOf((_, elementTypeOf) => {
+			try {
+				elementTypeOf('a');
+			} catch {
+				throw new Error('what the addon says');
+			}
+			return { numbers: new Uint32Array([0]), text: '' };
+		});
+		const authoredElementName = () => {
+			throw 'b';
+		};
+		expect(() => parser.parse('', { authoredElementName })).toThrow(expect.objectContaining({ message: 'b' }));
+	});
+});

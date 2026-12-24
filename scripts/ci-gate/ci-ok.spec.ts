@@ -216,27 +216,41 @@ describe('test.yml', () => {
 		expect(jobNeeds(source, 'ci-ok').toSorted()).toStrictEqual(others.toSorted());
 	});
 
-	test('calls rust.yml and cargo-deny.yml', () => {
+	test('calls the Rust workflows', () => {
 		expect(calledWorkflows(source).toSorted()).toStrictEqual([
 			'.github/workflows/cargo-deny.yml',
+			'.github/workflows/rust-jsx.yml',
 			'.github/workflows/rust.yml',
 		]);
 	});
 
-	test.each(['rust', 'cargo-deny'])('%s waits for changes and reads an output that changes declares', job => {
-		const lines = jobLines(source, job);
-		expect(lines).toContain('        needs: changes');
-		const read = lines.flatMap(line =>
-			[...line.matchAll(/needs\.changes\.outputs\.(\w+)/g)].map(([, name]) => name),
-		);
-		expect(read.length).toBeGreaterThan(0);
-		expect(changesOutputs(source)).toStrictEqual(expect.arrayContaining(read));
-	});
+	test.each(['rust', 'cargo-deny', 'rust-jsx'])(
+		'%s waits for changes and reads an output that changes declares',
+		job => {
+			const lines = jobLines(source, job);
+			expect(lines).toContain('        needs: changes');
+			const read = lines.flatMap(line =>
+				[...line.matchAll(/needs\.changes\.outputs\.(\w+)/g)].map(([, name]) => name),
+			);
+			expect(read.length).toBeGreaterThan(0);
+			expect(changesOutputs(source)).toStrictEqual(expect.arrayContaining(read));
+		},
+	);
 
 	test('gives changes.ts the paths as they are in the tree: without `-z`, git quotes one that is not ASCII', () => {
 		const diffs = jobLines(source, 'changes').filter(line => line.includes('scripts/ci-gate/index.ts'));
 		expect(diffs).toHaveLength(1);
 		expect(diffs[0]).toContain('git diff -z --name-only --no-renames ');
+	});
+
+	test('says yes to every gate when there is nothing to diff against', () => {
+		const fallback = jobLines(source, 'changes').filter(line => line.includes('=true'));
+		expect(fallback).toHaveLength(1);
+		expect(
+			[...(fallback[0] ?? '').matchAll(/(\w+)=true/g)]
+				.map(([, name = '']) => name.replace(/^n(?=rust|cargo)/, ''))
+				.toSorted(),
+		).toStrictEqual(Object.keys(RUST_GATES).toSorted());
 	});
 
 	test('declares the outputs that changes.ts prints', () => {

@@ -1,0 +1,57 @@
+lost: 15, added: 9, changed: 30, location: 2, ordering: 0, resolution: 0, error: 0, performance: 0
+[lost] <div a=<b/>/> — lint — attr-value-quotes "a=<b/" at 1:6
+[lost] <div a=<b/>/> — lint — no-unescaped-char "<" at 1:8
+[lost] <div a=<b/>/> — lint — require-end-tag "<div a=<b/>" at 1:1
+[lost] </div> — lint — parse-error "" at 1:1
+[lost] <div/><div/> — lint — parse-error "" at 1:1
+[lost] 08 — lint — parse-error "" at 1:1
+[lost] \"\\08\" — lint — parse-error "" at 1:2
+[lost] ({a = 1}) — lint — parse-error "" at 1:5
+[lost] \"\\u{110000}\" — lint — parse-error "" at 1:5
+[lost] <b/> --> x — lint — parse-error "" at 1:6
+[lost] <1a/> — lint — parse-error "" at 1:1
+[lost] <a.b-c/> — lint — parse-error "" at 1:5
+[lost] <A<string> b/> — lint — require-end-tag "<A<string>" at 1:1
+[lost] declare let a = 1 — lint — parse-error "" at 1:13
+[lost] import.source(\"a\") — lint — parse-error "" at 1:1
+[added] </div> — lint — parse-error "" at 1:2
+[added] <div/><div/> — lint — parse-error "" at 1:7
+[added] a?.b = 1 — lint — parse-error "" at 1:1
+[added] ({a = 1}) — lint — parse-error "" at 1:3
+[added] /a/gg — lint — parse-error "" at 1:1
+[added] \"\\u{110000}\" — lint — parse-error "" at 1:2
+[added] <b/> --> x — lint — parse-error "" at 1:5
+[added] <1a/> — lint — parse-error "" at 1:3
+[added] <a.b-c/> — lint — parse-error "" at 1:4
+[changed] <a:b.c/> — lint — parse-error "" at 1:5 — message: "Identifier expected." → "Unexpected token `.`"
+[changed] <div a=<b/>/> — lint — no-empty-palpable-content "<div a=<b/>" at 1:1 — raw: "<div a=<b/>" → "<div a=<b/>/>"
+[changed] <div a=<b/>/> — lint fix — fix — summary.passCount: 1 → 0
+[changed] <div — lint — parse-error "" at 1:5 — message: "'/' expected." → "Unexpected end of file"
+[changed] <div> — lint — parse-error "" at 1:2 — message: "JSX element 'div' has no corresponding closing tag." → "Expected corresponding JSX closing tag for 'div'."
+[changed] <string>foo — lint — parse-error "" at 1:2 — message: "JSX element 'string' has no corresponding closing tag." → "Expected corresponding JSX closing tag for 'string'."
+[changed] let a = <any>b; — lint — parse-error "" at 1:10 — message: "JSX element 'any' has no corresponding closing tag." → "Expected corresponding JSX closing tag for 'any'."
+[changed] -a ** b — lint — parse-error "" at 1:1 — message: "An unary expression with the '-' operator is not allowed in the left-hand side of an exponentiation expression. Consider enclosing the expression in parentheses." → "A unary expression with the '-' operator cannot be used as the left operand of an exponentiation expression"
+[changed] 08 — lint fix — fix — summary: null → {"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}
+[changed] \"\\08\" — lint fix — fix — summary: null → {"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}
+[changed] 0b12 — lint — parse-error "" at 1:4 — message: "';' expected." → "Invalid characters after number"
+[changed] 1_000_ — lint — parse-error "" at 1:6 — message: "Numeric separators are not allowed here." → "Numeric separators must appear between digits"
+[changed] a?.b = 1 — lint fix — fix — summary: {"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0} → null
+[changed] /[/ — lint — parse-error "" at 1:1 — message: "Unterminated regular expression literal." → "Unterminated regular expression"
+[changed] /a/gg — lint fix — fix — summary: {"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0} → null
+[changed] <!-- x\n<b/> — lint — parse-error "" at 1:1 — message: "Expression expected." → "HTML comments are not allowed"
+[changed] /* a — lint — parse-error "" at 1:5 — message: "'*/' expected." → "Unterminated multiline comment"
+[changed] `a — lint — parse-error "" at 1:3 — message: "Unterminated template literal." → "Unterminated string"
+[changed] \"a\n\" — lint — parse-error "" at 1:3 — message: "Unterminated string literal." → "Unterminated string"
+[changed] <a -b/> — lint — parse-error "" at 1:4 — message: "Identifier expected." → "Unexpected token `-`"
+[changed] <a b:c:d/> — lint — parse-error "" at 1:7 — message: "Identifier expected." → "Unexpected token `:`"
+[changed] <a {b}/> — lint — parse-error "" at 1:5 — message: "'...' expected." → "Expected `...` but found `Identifier`"
+[changed] <a>{a b}</a> — lint — parse-error "" at 1:7 — message: "'}' expected." → "Expected `}` but found `Identifier`"
+[changed] <a>{a;}</a> — lint — parse-error "" at 1:6 — message: "'}' expected." → "Expected `}` but found `;`"
+[changed] <a b={...c}/> — lint — parse-error "" at 1:7 — message: "Expression expected." → "Unexpected token `...`"
+[changed] <a.b:c/> — lint — parse-error "" at 1:5 — message: "Identifier expected." → "Unexpected token `:`"
+[changed] declare let a = 1 — lint fix — fix — summary: null → {"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}
+[changed] throw — lint — parse-error "" at 1:6 — message: "Expression expected." → "Unexpected end of file"
+[changed] try {} — lint — parse-error "" at 1:7 — message: "'catch' or 'finally' expected." → "Missing catch or finally clause"
+[changed] import.source(\"a\") — lint fix — fix — summary: null → {"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}
+[location] import type A, {B} from \"a\" — lint — parse-error "" at 1:8 — col: 8 → 13
+[location] switch(a){default: default:} — lint — parse-error "" at 1:1 — col: 1 → 11

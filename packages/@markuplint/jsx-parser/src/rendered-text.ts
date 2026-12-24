@@ -32,7 +32,8 @@ const ESCAPED: Readonly<Record<string, string>> = {
  * (`t('key')`, a callback of `map`) may never be rendered as it is. Nothing is evaluated.
  *
  * The scan of components reads the same of the syntax tree of TypeScript (`src/jsx/get-contents.ts` of
- * `@markuplint/pretenders`), so a change of what counts as rendered here is one there.
+ * `@markuplint/pretenders`), and the Rust parser of that of Oxc (`crates/markuplint-jsx-parser/src/braces.rs`), so a change
+ * of what counts as rendered here is one there.
  *
  * @see https://react.dev/learn/conditional-rendering
  * @param container - The expression in braces

@@ -8,7 +8,7 @@ type Expression = TSESTree.Expression | TSESTree.JSXEmptyExpression | TSESTree.P
  * Whether code in braces may render an element that is not written in it
  * (`MLASTPreprocessorSpecificBlock#rendersUnknownElement`). What a variable holds, and what a function that is not written
  * in place returns, are not told. The elements that are written in the code are its child nodes, whichever of them it
- * renders. The scan of components asks the same (see `readRenderedText`).
+ * renders. The scan of components and the Rust parser ask the same (see `readRenderedText`).
  *
  * @see https://react.dev/learn/conditional-rendering
  * @param code - The code in braces

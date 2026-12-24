@@ -4,23 +4,22 @@ use std::{fmt, mem};
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
-    ArrowFunctionBody, ArrowFunctionExpression, AssignmentTargetPattern, BinaryExpression, BindingPattern,
-    CallExpression, ChainElement, Class, ClassBody, Expression, ForStatementLeft, FormalParameters, Function,
-    FunctionBody, ImportExpression, JSXAttributeItem, JSXAttributeValue, JSXChild, JSXElement, JSXExpression,
-    JSXFragment, ObjectMethodProperty, ObjectProperty, Program, ReturnStatement, TSInterfaceDeclaration, TSType,
-    TemplateLiteral,
+    ArrowFunctionExpression, AssignmentTargetPattern, BindingPattern, CallExpression, Class, ClassBody,
+    ForStatementLeft, FormalParameters, Function, FunctionBody, ImportExpression, JSXAttributeItem, JSXAttributeValue,
+    JSXChild, JSXElement, JSXFragment, ObjectMethodProperty, ObjectProperty, Program, ReturnStatement,
+    TSInterfaceDeclaration, TSType,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::GetSpan;
-use oxc_syntax::{number::ToJsString, operator::BinaryOperator, scope::ScopeFlags};
+use oxc_syntax::scope::ScopeFlags;
 
 use crate::{
+    braces::{Braces, FunctionInPlace, callback_of_map, function_in_place},
     parse::{parse, with_stack_for},
     syntax_error::SyntaxError,
-    text::{collapse, decode},
 };
 
-/// A piece of the source, in bytes.
+/// A piece of the source: in bytes in a [`SourceTree`], in UTF-16 code units in [`mlast`](crate::mlast).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Span {
     pub start: usize,
@@ -133,17 +132,6 @@ pub enum AttributeValue {
     Element(Span),
 }
 
-/// What the expression between braces says without being run.
-#[derive(Debug, PartialEq, Eq)]
-pub struct Braces {
-    /// The text that it renders, in UTF-16 code units: that of a literal or of strings that are put together, which is
-    /// empty for `{null}` and for a comment. `None` when the code does not tell it, or not all of it.
-    pub text: Option<Vec<u16>>,
-    /// Whether it is a call of `map` that is given an arrow function which returns JSX and has no body. `a?.map()` is one
-    /// too, which `@markuplint/jsx-parser` misses: without `a` it renders what an empty array does.
-    pub is_map: bool,
-}
-
 impl SourceTree {
     /// Reads the JSX of a source.
     ///
@@ -151,14 +139,18 @@ impl SourceTree {
     ///
     /// When the source has a syntax error, the first one.
     pub fn read(source: &str) -> Result<Self, SyntaxError> {
-        with_stack_for(source, || {
-            let allocator = Allocator::default();
-            parse(&allocator, source).map(|program| Self::new(&program))
-        })
+        with_stack_for(source, || Self::read_here(source))
+    }
+
+    /// Reads a source on the stack of the caller, which has to be large enough ([`stack_for`](crate::parse::stack_for)).
+    pub(crate) fn read_here(source: &str) -> Result<Self, SyntaxError> {
+        let allocator = Allocator::default();
+        parse(&allocator, source).map(|program| Self::new(&program))
     }
 
     fn new(program: &Program<'_>) -> Self {
         let mut reader = Reader {
+            source: program.source_text,
             tree: Self {
                 nodes: Vec::new(),
                 comments: program.comments.iter().map(|comment| comment.span.into()).collect(),
@@ -172,23 +164,10 @@ impl SourceTree {
         reader.visit_program(program);
         reader.tree
     }
-
-    /// The text that a node renders as the child of an element whose content is text (`<title>`, `<style>`), in UTF-16
-    /// code units. `None` when the markup does not tell it. The specification of JSX does not say what anything renders, so
-    /// this is what React does.
-    ///
-    /// A surrogate without its other half in `source` is U+FFFD here.
-    pub fn rendered_text(&self, id: NodeId, source: &str) -> Option<Vec<u16>> {
-        let node = &self.nodes[id];
-        match &node.kind {
-            Kind::Text => Some(collapse(&decode(&source[node.span.start..node.span.end]))),
-            Kind::Expression(braces) => braces.text.clone(),
-            Kind::Element(_) | Kind::Spread => None,
-        }
-    }
 }
 
-struct Reader {
+struct Reader<'s> {
+    source: &'s str,
     tree: SourceTree,
     /// These three are of what is visited next, as in [`Node`].
     place: Place,
@@ -200,7 +179,7 @@ struct Reader {
     returned: Option<bool>,
 }
 
-impl Reader {
+impl Reader<'_> {
     fn add(&mut self, span: impl Into<Span>, kind: Kind) -> NodeId {
         self.tree.nodes.push(Node {
             span: span.into(),
@@ -240,7 +219,7 @@ impl Reader {
     }
 }
 
-impl<'a> Visit<'a> for Reader {
+impl<'a> Visit<'a> for Reader<'_> {
     fn visit_jsx_element(&mut self, it: &JSXElement<'a>) {
         let opening = &it.opening_element;
         let id = self.add(
@@ -284,7 +263,8 @@ impl<'a> Visit<'a> for Reader {
                 self.add(text.span, Kind::Text);
             }
             JSXChild::ExpressionContainer(container) => {
-                let id = self.add(container.span, Kind::Expression(braces(&container.expression)));
+                let braces = Braces::new(&container.expression, self.source);
+                let id = self.add(container.span, Kind::Expression(braces));
                 self.within(Place::Expression(id), |reader| {
                     reader.visit_jsx_expression(&container.expression);
                 });
@@ -337,7 +317,8 @@ impl<'a> Visit<'a> for Reader {
 
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
         let called = function_in_place(&it.callee);
-        let outer = mem::replace(&mut self.called, called.or_else(|| callback_of_map(it)));
+        let of_result = called.or_else(|| callback_of_map(it));
+        let outer = mem::replace(&mut self.called, of_result.map(FunctionInPlace::span));
         self.apart(self.is_apart || called.is_none(), |reader| {
             reader.visit_expression(&it.callee);
         });
@@ -408,145 +389,5 @@ fn attribute(item: &JSXAttributeItem<'_>) -> Attribute {
                 }),
             },
         },
-    }
-}
-
-fn braces(expression: &JSXExpression<'_>) -> Braces {
-    match expression.as_expression() {
-        Some(expression) => {
-            let expression = expression.without_parentheses();
-            Braces {
-                text: text_of(expression, false),
-                is_map: match expression {
-                    Expression::CallExpression(call) => is_map(call),
-                    Expression::ChainExpression(chain) => {
-                        matches!(&chain.expression, ChainElement::CallExpression(call) if is_map(call))
-                    }
-                    _ => false,
-                },
-            }
-        }
-        None => Braces {
-            text: Some(Vec::new()),
-            is_map: false,
-        },
-    }
-}
-
-/// The text that React renders for an expression, or that JavaScript puts in a string for it: a number is written as
-/// JavaScript writes it, and what is no text (`null`, `true`) is nothing for React and a word in a string. Nothing is
-/// computed but strings that are put together.
-fn text_of(expression: &Expression<'_>, is_in_string: bool) -> Option<Vec<u16>> {
-    let nothing = || (!is_in_string).then(Vec::new);
-    match expression.without_parentheses() {
-        Expression::StringLiteral(literal) => Some(literal.value.encode_utf16().collect()),
-        Expression::NumericLiteral(literal) => Some(literal.value.to_js_string().encode_utf16().collect()),
-        Expression::BooleanLiteral(_) | Expression::NullLiteral(_) => nothing(),
-        Expression::Identifier(name) if name.name == "undefined" => nothing(),
-        Expression::ArrayExpression(array) if array.elements.is_empty() => nothing(),
-        Expression::TemplateLiteral(template) => text_of_template(template),
-        Expression::BinaryExpression(binary) if is_concatenation(binary) => {
-            Some([text_of(&binary.left, true)?, text_of(&binary.right, true)?].concat())
-        }
-        Expression::SequenceExpression(sequence) => text_of(sequence.expressions.last()?, is_in_string),
-        Expression::TSAsExpression(typed) => text_of(&typed.expression, is_in_string),
-        Expression::TSSatisfiesExpression(typed) => text_of(&typed.expression, is_in_string),
-        Expression::TSNonNullExpression(typed) => text_of(&typed.expression, is_in_string),
-        _ => None,
-    }
-}
-
-fn text_of_template(template: &TemplateLiteral<'_>) -> Option<Vec<u16>> {
-    let mut text = Vec::new();
-    for (index, quasi) in template.quasis.iter().enumerate() {
-        text.extend(quasi.value.cooked?.encode_utf16());
-        if let Some(expression) = template.expressions.get(index) {
-            text.extend(text_of(expression, true)?);
-        }
-    }
-    Some(text)
-}
-
-/// Whether `+` puts a string together, and does not add numbers.
-fn is_concatenation(binary: &BinaryExpression<'_>) -> bool {
-    binary.operator == BinaryOperator::Addition && (is_string(&binary.right) || is_string(&binary.left))
-}
-
-fn is_string(expression: &Expression<'_>) -> bool {
-    match expression.without_parentheses() {
-        Expression::StringLiteral(_) | Expression::TemplateLiteral(_) => true,
-        Expression::BinaryExpression(binary) => is_concatenation(binary),
-        Expression::ConditionalExpression(condition) => {
-            is_string(&condition.consequent) && is_string(&condition.alternate)
-        }
-        Expression::TSAsExpression(typed) => is_string(&typed.expression),
-        Expression::TSSatisfiesExpression(typed) => is_string(&typed.expression),
-        Expression::TSNonNullExpression(typed) => is_string(&typed.expression),
-        _ => false,
-    }
-}
-
-/// The place of a function that is written there and gives its result itself. An `async` one gives a promise, and a
-/// generator an iterator.
-fn function_in_place(expression: &Expression<'_>) -> Option<oxc_span::Span> {
-    match expression.without_parentheses() {
-        Expression::ArrowFunctionExpression(function) if !function.r#async => Some(function.span),
-        Expression::FunctionExpression(function) if !function.r#async && !function.generator => Some(function.span),
-        _ => None,
-    }
-}
-
-/// The function whose results `map` or `flatMap` gives. `React.Children.map` takes it after the children.
-fn callback_of_map(call: &CallExpression<'_>) -> Option<oxc_span::Span> {
-    if !["map", "flatMap"].contains(&name_of_method(call)?) {
-        return None;
-    }
-    call.arguments
-        .iter()
-        .take(2)
-        .filter_map(|argument| argument.as_expression())
-        .find(|argument| {
-            matches!(
-                argument.without_parentheses(),
-                Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_)
-            )
-        })
-        .and_then(function_in_place)
-}
-
-/// The name of the method that is called. It is that of the variable in `a[map]()`, which `@markuplint/jsx-parser` does
-/// not tell from `a.map()`.
-fn name_of_method<'a>(call: &'a CallExpression<'_>) -> Option<&'a str> {
-    match call.callee.without_parentheses() {
-        Expression::StaticMemberExpression(member) => Some(member.property.name.as_str()),
-        Expression::ComputedMemberExpression(member) => match member.expression.without_parentheses() {
-            Expression::Identifier(name) => Some(name.name.as_str()),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-fn is_map(call: &CallExpression<'_>) -> bool {
-    let Some(Expression::ArrowFunctionExpression(callback)) = call
-        .arguments
-        .first()
-        .and_then(|argument| argument.as_expression())
-        .map(Expression::without_parentheses)
-    else {
-        return false;
-    };
-    name_of_method(call) == Some("map") && returns_jsx(callback)
-}
-
-fn returns_jsx(function: &ArrowFunctionExpression<'_>) -> bool {
-    match &function.body {
-        ArrowFunctionBody::FunctionBody(_) => false,
-        body => body.as_expression().is_some_and(|returned| {
-            matches!(
-                returned.without_parentheses(),
-                Expression::JSXElement(_) | Expression::JSXFragment(_)
-            )
-        }),
     }
 }

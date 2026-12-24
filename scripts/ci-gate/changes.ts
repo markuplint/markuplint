@@ -21,6 +21,22 @@ export const RUST_GATES = {
 		'test/fixture/jsx/',
 	],
 	cargo_deny: ['crates/', 'deny.toml', 'scripts/vendored-crates/', '.github/workflows/cargo-deny.yml'],
+	// It runs the specs of every package, so what they are and what they read
+	rust_jsx: [
+		'crates/',
+		'packages/',
+		'scripts/jsx-baseline/',
+		'scripts/rust-jsx/',
+		'scripts/spec-baseline/',
+		'scripts/vitest-bun-undici.ts',
+		'scripts/vitest-node-resolution.ts',
+		'test/fixture/',
+		'vitest.config.ts',
+		'vitest.rust-jsx.config.ts',
+		'package.json',
+		'yarn.lock',
+		'.github/workflows/rust-jsx.yml',
+	],
 } as const;
 
 /** The name of a workflow as an output of the `changes` job. */
@@ -48,5 +64,5 @@ export function touchedGates(files: readonly string[]): Record<RustGate, boolean
 		files.some(file =>
 			RUST_GATES[gate].some(entry => (entry.endsWith('/') ? file.startsWith(entry) : file === entry)),
 		);
-	return { rust: touches('rust'), cargo_deny: touches('cargo_deny') };
+	return { rust: touches('rust'), cargo_deny: touches('cargo_deny'), rust_jsx: touches('rust_jsx') };
 }
