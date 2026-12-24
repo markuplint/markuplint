@@ -263,7 +263,8 @@ export function createEventHandlers(
 					return;
 				}
 				// Recorded before the engine exists so change events arriving during the
-				// asynchronous engine setup are routed to the same version handler.
+				// asynchronous engine setup are routed to the same version handler. It has nothing to
+				// lint yet, and reads the text of the document again once the engine can be made.
 				documentModules.set(document.uri, mod);
 				options.reportStatus(mod);
 				try {
@@ -352,7 +353,7 @@ export function createEventHandlers(
 		},
 
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		onCodeAction(params: CodeActionParams): CodeAction[] {
+		onCodeAction(params: CodeActionParams): CodeAction[] | Promise<CodeAction[]> {
 			const uri = params.textDocument.uri;
 			const mod = activeModule(uri);
 			if (!mod) {
@@ -365,9 +366,13 @@ export function createEventHandlers(
 				options.log(`Code Actions skipped: markuplint ${mod.version} < 5.0.0`, 'debug');
 				return [];
 			}
-			const actions = v5.onCodeAction(params);
-			options.log(`Code Actions: ${actions.length} for ${uri}`, 'debug');
-			return actions;
+			return getCodeActions();
+
+			async function getCodeActions() {
+				const actions = await v5.onCodeAction(params);
+				options.log(`Code Actions: ${actions.length} for ${uri}`, 'debug');
+				return actions;
+			}
 		},
 
 		async onHover(

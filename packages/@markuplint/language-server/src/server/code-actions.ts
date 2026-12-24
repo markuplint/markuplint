@@ -11,6 +11,16 @@ import { CodeActionKind } from 'vscode-languageserver';
 export const SOURCE_FIX_ALL_MARKUPLINT = `${CodeActionKind.SourceFixAll}.markuplint`;
 
 /**
+ * Whether a request for Code Actions names a kind that "Fix all markuplint issues" is one of (`source`, `source.fixAll`
+ * or its own), as a client does when it fixes a document on save.
+ *
+ * @param only - The kinds that the request is for; none when it is for any
+ */
+export function isFixAllRequested(only: readonly CodeActionKind[] | undefined) {
+	return !!only?.some(kind => `${SOURCE_FIX_ALL_MARKUPLINT}.`.startsWith(`${kind}.`));
+}
+
+/**
  * Converts a 0-based character offset to an LSP Position using the source code.
  *
  * @param sourceCode - The full raw source text

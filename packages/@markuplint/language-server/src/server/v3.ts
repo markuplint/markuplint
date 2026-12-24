@@ -6,15 +6,14 @@ import type { MLEngine as _MLEngine } from 'markuplint';
 import type { Position, TextDocumentIdentifier } from 'vscode-languageserver';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
-import path from 'node:path';
-
 import { searchNodeAtLocation } from '@markuplint/ml-core';
 
 import { getFilePath } from '../utils/get-file-path.js';
 
 import { convertDiagnostics } from './convert-diagnostics.js';
+import { DocumentLint } from './document-lint.js';
 
-const engines = new Map<string, _MLEngine>();
+const lints = new Map<string, DocumentLint>();
 
 export async function onDidOpen(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -32,8 +31,7 @@ export async function onDidOpen(
 ) {
 	const key = document.uri;
 	log(`Opened: ${key}`, 'debug');
-	const currentEngine = engines.get(key);
-	if (currentEngine) {
+	if (lints.has(key)) {
 		return;
 	}
 
@@ -42,29 +40,22 @@ export async function onDidOpen(
 
 	const absoluteFilePath = `${filePath.dirname}/${filePath.basename}`;
 
-	const sourceCode = document.getText();
-	// `name` must be the workspace-relative path (not just the basename), or
-	// MLFile.path collapses subdirectory files to workspace-root + basename —
-	// which breaks pretender import resolution, nested config discovery, and
-	// excludeFiles/overrides glob matching for anything outside the workspace root.
-	const relativeFilePath = path.relative(workspace, absoluteFilePath);
-	const file = await MLEngine.toMLFile({ sourceCode, name: relativeFilePath, workspace });
-
-	if (!file) {
-		log(`File not found: ${filePath.basename}`, 'warn');
-		return;
-	}
-
-	const engine = new MLEngine(file, {
+	const lint = await DocumentLint.open(document, absoluteFilePath, workspace, MLEngine, {
 		locale,
 		debug: config.debug,
 		defaultConfig: config.defaultConfig,
 		watch: true,
 	});
 
-	let configSet: ConfigSet | null = null;
+	if (!lint) {
+		log(`File not found: ${filePath.basename}`, 'warn');
+		return;
+	}
 
-	engines.set(key, engine);
+	lints.set(key, lint);
+	const { engine } = lint;
+
+	let configSet: ConfigSet | null = null;
 
 	engine.on('config', (_, _configSet) => {
 		// @ts-ignore
@@ -87,13 +78,12 @@ export async function onDidOpen(
 	});
 
 	engine.on('lint', (filePath, sourceCode, violations, fixedCode, debug) => {
+		if (lint.isResultOutdated) {
+			return;
+		}
 		diagnosticsLog('', 'clear');
 
-		debounceTimer = setTimeout(() => {
-			// `onDidClose` cannot clear this timer: it is shared by every document.
-			if (engines.get(key) !== engine) {
-				return;
-			}
+		lint.publish(() => {
 			diagnosticsLog(`Lint: ${document.uri}`);
 			if (debug) {
 				diagnosticsLog('  Tracing AST Mapping:\n' + debug.map(line => `  ${line}`).join('\n'), 'trace');
@@ -137,19 +127,13 @@ export async function onDidOpen(
 			} else {
 				diagnosticsLog('  ✔ No violations');
 			}
-		}, 300);
+		});
 	});
 
 	log('Run `engine.exec()` in `onDidOpen`', 'debug');
 
-	engine.exec().catch((error: unknown) => {
-		log(String(error), 'error');
-		notFoundParserError(error);
-		throw error;
-	});
+	lint.start(log, notFoundParserError);
 }
-
-let debounceTimer: ReturnType<typeof setTimeout>;
 
 export function onDidChangeContent(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -157,30 +141,7 @@ export function onDidChangeContent(
 	log: Log,
 	notFoundParserError: (e: unknown) => void,
 ) {
-	clearTimeout(debounceTimer);
-
-	const key = document.uri;
-	const engine = engines.get(key);
-
-	debounceTimer = setTimeout(async () => {
-		// The document may have been closed within the debounce delay.
-		if (!engine || engines.get(key) !== engine) {
-			return;
-		}
-
-		const code = document.getText();
-		try {
-			await engine.setCode(code);
-			log('Run `engine.exec()` in `onDidChangeContent`', 'debug');
-			engine.exec().catch((error: unknown) => notFoundParserError(error));
-		} catch (error: unknown) {
-			if (error instanceof Error) {
-				log(error.message, 'error');
-				return;
-			}
-			log(`UnknownError: ${error}`, 'error');
-		}
-	}, 300);
+	lints.get(document.uri)?.lintLater(log, notFoundParserError);
 }
 
 /**
@@ -189,12 +150,9 @@ export function onDidChangeContent(
  * @param uri - The URI of the closed document
  */
 export async function onDidClose(uri: string) {
-	const engine = engines.get(uri);
-	if (!engine) {
-		return;
-	}
-	engines.delete(uri);
-	await engine.close();
+	const lint = lints.get(uri);
+	lints.delete(uri);
+	await lint?.close();
 }
 
 export function getNodeWithAccessibilityProps(
@@ -209,7 +167,7 @@ export function getNodeWithAccessibilityProps(
 	aria: Record<string, string>;
 } | null {
 	const key = textDocument.uri;
-	const engine = engines.get(key);
+	const engine = lints.get(key)?.engine;
 
 	if (!engine || !engine.document) {
 		return null;

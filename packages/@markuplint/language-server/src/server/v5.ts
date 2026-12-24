@@ -7,22 +7,21 @@ import type { FixSummary, MLEngine as _MLEngine } from 'markuplint';
 import type { CodeActionParams, Position, TextDocumentIdentifier, CodeAction } from 'vscode-languageserver';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
-import path from 'node:path';
-
 import { isFatalError } from 'markuplint/suppressions';
 
 import { t } from '../i18n.js';
 import { getFilePath } from '../utils/get-file-path.js';
 
-import { createQuickFixActions, createFixAllAction } from './code-actions.js';
+import { createQuickFixActions, createFixAllAction, isFixAllRequested } from './code-actions.js';
 import { convertDiagnostics } from './convert-diagnostics.js';
+import { DocumentLint } from './document-lint.js';
 import { ariaPropLabel } from './aria-prop-label.js';
 import { getAccessibilityByLocation } from './get-accessibility-by-location.js';
 import { isPretendersNotInstalled } from './parser-load-failure.js';
 import { applySuppressionsToViolations, loadSuppressions } from './suppression-support.js';
 
 /**
- * Snapshot of the latest lint result for a document, used to produce Code Actions.
+ * Snapshot of the lint result of the text that a document has now, used to produce Code Actions.
  */
 export type FixState = {
 	readonly sourceCode: string;
@@ -31,7 +30,7 @@ export type FixState = {
 	readonly fixSummary: FixSummary | null;
 };
 
-const engines = new Map<string, _MLEngine>();
+const lints = new Map<string, DocumentLint>();
 const fixStates = new Map<string, FixState>();
 let moduleLog: Log | undefined;
 
@@ -39,7 +38,8 @@ let moduleLog: Log | undefined;
  * Returns the latest fix state for a document.
  *
  * @param uri - The document URI
- * @returns The fix state, or `undefined` if the document has not been linted yet
+ * @returns The fix state, or `undefined` while there is no result of the text that the document has now: before the
+ *   first lint, and from an edit until its result is published
  */
 export function getFixState(uri: string): FixState | undefined {
 	return fixStates.get(uri);
@@ -78,8 +78,7 @@ export async function onDidOpen(
 	moduleLog = log;
 	const key = document.uri;
 	log(`Opened: ${key}`, 'debug');
-	const currentEngine = engines.get(key);
-	if (currentEngine) {
+	if (lints.has(key)) {
 		return;
 	}
 
@@ -88,31 +87,24 @@ export async function onDidOpen(
 
 	const absoluteFilePath = `${filePath.dirname}/${filePath.basename}`;
 
-	const sourceCode = document.getText();
-	// `name` must be the workspace-relative path (not just the basename), or
-	// MLFile.path collapses subdirectory files to workspace-root + basename —
-	// which breaks pretender import resolution, nested config discovery, and
-	// excludeFiles/overrides glob matching for anything outside the workspace root.
-	const relativeFilePath = path.relative(workspace, absoluteFilePath);
-	const file = await MLEngine.toMLFile({ sourceCode, name: relativeFilePath, workspace });
-
-	if (!file) {
-		log(`File not found: ${filePath.basename}`, 'warn');
-		return;
-	}
-
-	const engine = new MLEngine(file, {
+	const lint = await DocumentLint.open(document, absoluteFilePath, workspace, MLEngine, {
 		locale,
 		debug: config.debug,
 		defaultConfig: config.defaultConfig,
 		watch: true,
 		fix: true,
 	});
+
+	if (!lint) {
+		log(`File not found: ${filePath.basename}`, 'warn');
+		return;
+	}
+
+	lints.set(key, lint);
+	const { engine } = lint;
 	log(`Engine created: ${key}`);
 
 	let configSet: ConfigSet | null = null;
-
-	engines.set(key, engine);
 
 	engine.on('config', (_, _configSet) => {
 		configSet = _configSet;
@@ -145,20 +137,21 @@ export async function onDidOpen(
 	});
 
 	engine.on('lint', (lintFilePath, lintSourceCode, violations, fixedCode, debug, fixSummary) => {
-		clearTimeout(debounceTimers.get(key));
+		if (lint.isResultOutdated) {
+			return;
+		}
 		diagnosticsLog('', 'clear');
 
-		// Execute after 300ms from the last change.
-		debounceTimers.set(
-			key,
-			setTimeout(() => {
-				lint().catch((error: unknown) => {
-					log(String(error), 'error');
-				});
-			}, 300),
+		lint.publish(isLatest =>
+			publishResult(isLatest).catch((error: unknown) => {
+				if (isFatalError(error)) {
+					throw error;
+				}
+				log(String(error), 'error');
+			}),
 		);
 
-		async function lint() {
+		async function publishResult(isLatest: () => boolean) {
 			diagnosticsLog(`Lint: ${document.uri}`);
 
 			// Apply bulk suppression severity downgrade and prefix suppressed messages
@@ -166,7 +159,8 @@ export async function onDidOpen(
 			const downgraded = await applyBulkSuppressions(absoluteFilePath, violations, workspace, log);
 			// The document may have been closed while the suppressions were loading; publishing
 			// now would resurrect the diagnostics `onDidClose` cleared and re-add the fix state.
-			if (engines.get(key) !== engine) {
+			// It may also have been edited, or have a newer result.
+			if (!isLatest()) {
 				return;
 			}
 			const effectiveViolations = downgraded.map(v =>
@@ -240,20 +234,14 @@ export async function onDidOpen(
 
 	log('Run `engine.exec()` in `onDidOpen`', 'debug');
 
-	engine.exec().catch((error: unknown) => {
-		log(String(error), 'error');
-		notFoundParserError(error);
-		throw error;
-	});
+	lint.start(log, notFoundParserError);
 }
-
-const debounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 /**
  * Handles the `textDocument/didChangeContent` event by re-running the lint engine.
  *
  * Debounces execution so that rapid successive changes do not trigger
- * multiple lint passes.
+ * multiple lint passes. The fix state is dropped at once.
  *
  * @param document - The changed text document
  * @param log - Logger for messages
@@ -265,32 +253,9 @@ export function onDidChangeContent(
 	log: Log,
 	notFoundParserError: (e: unknown) => void,
 ) {
-	const key = document.uri;
-	clearTimeout(debounceTimers.get(key));
-
-	const engine = engines.get(key);
-
-	debounceTimers.set(
-		key,
-		setTimeout(async () => {
-			if (!engine) {
-				return;
-			}
-
-			const code = document.getText();
-			try {
-				await engine.setCode(code);
-				log('Run `engine.exec()` in `onDidChangeContent`', 'debug');
-				engine.exec().catch((error: unknown) => notFoundParserError(error));
-			} catch (error: unknown) {
-				if (error instanceof Error) {
-					log(error.message, 'error');
-					return;
-				}
-				log(`UnknownError: ${error}`, 'error');
-			}
-		}, 300),
-	);
+	// The positions in the fix state are those of the text before the edit
+	fixStates.delete(document.uri);
+	lints.get(document.uri)?.lintLater(log, notFoundParserError);
 }
 
 /**
@@ -302,16 +267,11 @@ export function onDidChangeContent(
  * @param uri - The URI of the closed document
  */
 export async function onDidClose(uri: string) {
-	clearTimeout(debounceTimers.get(uri));
-	debounceTimers.delete(uri);
 	fixStates.delete(uri);
 
-	const engine = engines.get(uri);
-	if (!engine) {
-		return;
-	}
-	engines.delete(uri);
-	await engine.close();
+	const lint = lints.get(uri);
+	lints.delete(uri);
+	await lint?.close();
 }
 
 /**
@@ -344,7 +304,7 @@ export async function getNodeWithAccessibilityProps(
 	| null
 > {
 	const key = textDocument.uri;
-	const engine = engines.get(key);
+	const engine = lints.get(key)?.engine;
 
 	if (!engine) {
 		return null;
@@ -410,12 +370,20 @@ export async function getNodeWithAccessibilityProps(
  * Returns per-violation QuickFix actions and a SourceFixAll action
  * (`source.fixAll.markuplint`) when fixable violations exist.
  *
+ * A request for the SourceFixAll action gets that of the text that the document has now: a client asks for it as it
+ * saves the document, often right after an edit, and asks once. Any other request is answered with the result that
+ * there is: a client asks for the QuickFix actions at every move of the cursor, and again when the diagnostics change.
+ *
  * @param params - The LSP Code Action request parameters
  * @returns An array of Code Actions (QuickFix and/or SourceFixAll)
  */
 // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-export function onCodeAction(params: CodeActionParams): CodeAction[] {
+export async function onCodeAction(params: CodeActionParams): Promise<CodeAction[]> {
 	const uri = params.textDocument.uri;
+	const fixStateOfRequest = getFixState(uri);
+	if (isFixAllRequested(params.context.only)) {
+		await lints.get(uri)?.flush();
+	}
 	const fixState = getFixState(uri);
 	if (!fixState) {
 		moduleLog?.(`onCodeAction: no fixState for ${uri}`, 'debug');
@@ -428,7 +396,9 @@ export function onCodeAction(params: CodeActionParams): CodeAction[] {
 		'debug',
 	);
 
-	const quickFixes = createQuickFixActions(uri, params.context.diagnostics, fixState);
+	// A diagnostic of the request tells its violation by the index in the result that the client had then
+	const quickFixes =
+		fixState === fixStateOfRequest ? createQuickFixActions(uri, params.context.diagnostics, fixState) : [];
 	const fixAll = createFixAllAction(uri, params.context.diagnostics, fixState);
 
 	return fixAll ? [...quickFixes, fixAll] : quickFixes;
