@@ -1,7 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 import { getLabelableState } from '@markuplint/ml-spec';
 
-import { getElementByIdInTree, isAttrUnknown, isPretenderAttrsUnknown, resolveForwardedReference } from '../helpers.js';
+import { isAttrUnknown, isPretenderAttrsUnknown, resolveForwardedReference } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -37,7 +37,7 @@ export default createRule<boolean, null>({
 			if (!forAttr) return;
 			if (isAttrUnknown(forAttr)) return;
 
-			const target = getElementByIdInTree(el, forAttr.value);
+			const target = el.getReferencedElement(forAttr.value);
 
 			// Existence is checked by `no-refer-to-non-existent-id`. If the ID does not resolve
 			// here, leave that diagnostic to the dedicated rule and stay silent.

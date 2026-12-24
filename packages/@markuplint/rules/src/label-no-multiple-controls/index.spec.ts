@@ -1,3 +1,5 @@
+import type { Pretender } from '@markuplint/ml-config';
+
 import { mlRuleTest } from 'markuplint';
 import { test, expect } from 'vitest';
 
@@ -420,4 +422,89 @@ test.each([
 ])('[label-no-multiple-controls-028] controls in the branches of a template language: %s', async (code, expected) => {
 	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
 	expect(violations).toStrictEqual(expected);
+});
+
+test('[label-no-multiple-controls-029] a hidden input is not a control that a label names', async () => {
+	for (const code of [
+		'<label>a<input type="hidden" name="a"><input type="checkbox" name="a"></label>',
+		'<label>a<input type="checkbox" name="a"><input type="HIDDEN" name="a"></label>',
+		'<input id="x"><label for="x">a<input type="hidden" name="a"></label>',
+	]) {
+		expect((await mlRuleTest(rule, code)).violations, code).toStrictEqual([]);
+	}
+});
+
+test.each([
+	['svelte', '<label>{#if a}<input>{:else}<select></select>{/if}</label>'],
+	['svelte', '<label>{#await a}<input>{:then b}<select></select>{/await}</label>'],
+	['vue', '<template><label><input v-if="a"><select v-else></select></label></template>'],
+	['jsx', '<label>{a ? <input /> : <select />}</label>'],
+	['jsx', '<label>{a && <input />}{!a && <select />}</label>'],
+	['astro', '<label>{a ? <input /> : <select />}</label>'],
+	['pug', 'label\n  if a\n    input\n  else\n    select'],
+	['erb', '<label><% if a %><input><% else %><select></select><% end %></label>'],
+	['php', '<label><?php if ($a): ?><input><?php else: ?><select></select><?php endif; ?></label>'],
+])(
+	'[label-no-multiple-controls-030] two controls of which one or the other may be rendered (%s: %s)',
+	async (language, code) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	['svelte', '<label>{#if a}<input>{/if}<select></select></label>', '<select>'],
+	['svelte', '<label>{#if a}<input>{/if}{#if b}<select></select>{/if}</label>', '<select>'],
+	['svelte', '<label><select></select>{#if a}<input>{/if}</label>', '<input>'],
+	['svelte', '<label>{#if a}<input><select></select>{/if}</label>', '<select>'],
+	['svelte', '<label>{#each as as a}<input><select></select>{/each}</label>', '<select>'],
+	['vue', '<template><label><input v-if="a"><select></select></label></template>', '<select>'],
+	['jsx', '<label>{a && <input />}<select></select></label>', '<select>'],
+	['jsx', '<label>{a && <><input /><select></select></>}</label>', '<select>'],
+	['erb', '<label><% if a %><input><% end %><select></select></label>', '<select>'],
+	['erb', '<label><%= a %><input><%= a %><select></select><%= a %></label>', '<select>'],
+])('[label-no-multiple-controls-031] two controls that a render has together (%s: %s)', async (language, code, raw) => {
+	const parser = { '.*': `@markuplint/${language}-parser` };
+	const { violations } = await mlRuleTest(rule, code, { parser });
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: code.indexOf(raw) + 1,
+			message:
+				'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)',
+			raw,
+		},
+	]);
+});
+
+test('[label-no-multiple-controls-032] the controls in the label that a component renders its children in are counted', async () => {
+	const options = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{ selector: 'Field', as: { element: 'div', contents: [{ element: 'label', contents: [{ slot: true }] }] } },
+			{
+				selector: 'Check',
+				as: {
+					element: 'label',
+					inheritAttrs: true,
+					contents: [{ element: 'input' }, { element: 'span', contents: [{ slot: true }] }],
+				},
+			},
+		] satisfies Pretender[],
+	};
+	const message =
+		'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)';
+	expect((await mlRuleTest(rule, '<Field><input /></Field>', options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<Field><input /><select /></Field>', options)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 17, message, raw: '<select />' },
+	]);
+	expect((await mlRuleTest(rule, '<Check>Name</Check>', options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<Check><select /></Check>', options)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 8, message, raw: '<select />' },
+	]);
+	const nodeRule = [{ selector: 'Check', rule: false }];
+	expect((await mlRuleTest(rule, '<Check><select /></Check>', { ...options, nodeRule })).violations).toStrictEqual(
+		[],
+	);
 });

@@ -10,15 +10,12 @@ import { XHTML_NAMESPACE } from '../../const/dom.js';
  * (a document fragment, such as the content of a `template` element or a shadow root) is `null`.
  * `@markuplint/ml-core` hands them its own elements, whose `parentElement` is the syntactical
  * parent: the syntax tree has no other place for the content of a `template` element than its
- * children, so the top of the content has the `template` element as its parent element. A walk
- * that reads `parentElement` there leaves the content and enters the tree that holds the
- * `template`. `getRootNode()` is where `@markuplint/ml-core` puts the boundary, and in a real DOM
- * a parent is always in the tree of its child, so comparing the two roots gives the DOM's answer
- * to both.
- *
- * This package cannot use `MLNode#treeParentElement` of `@markuplint/ml-core`, which depends on it,
- * so the helpers derive the same answer from `getRootNode()`. The two are pinned to agree by
- * `tree-scope.spec.ts` of `@markuplint/ml-core`: a change to the boundary in one belongs to both.
+ * children, so the top of the content has the `template` element as its parent element, a child
+ * given to a component has the component, whatever the component renders it in, and a child of an
+ * element that the framework renders away has that element. The parent that the
+ * DOM has is `MLNode#treeParentElement` there. An element that has none (an adapter that tells its
+ * tree by `getRootNode()`) is in one tree with its parent when the two roots are the same, as they are
+ * in a real DOM.
  *
  * Which helper a walk takes depends on what it follows:
  *
@@ -47,8 +44,7 @@ import { XHTML_NAMESPACE } from '../../const/dom.js';
  * assignment is not known (`undefined`: manual assignment, a name written as code, a slot of a
  * framework), the walk goes to the host as it does for any other child. The `slot` element itself
  * is an element that is not mapped to the accessibility tree, which the algorithms of this package
- * pass through (`isSlotElement`), as they do an element that the framework renders away (a fragment, Vue's
- * `<template v-if>` and `<template v-slot>`; `isRenderedAway`): its children are the children of what is above it.
+ * pass through (`isSlotElement`): its children are the children of what is above it.
  *
  * Known limitation: a walk from the top of the shadow root goes to the host and does not model where
  * the `slot` sits in the shadow root, so the elements of the shadow root that are above the `slot` are
@@ -72,6 +68,7 @@ const DOCUMENT_FRAGMENT_NODE = 11;
  */
 type TreeElement = {
 	readonly parentElement: unknown;
+	readonly treeParentElement?: unknown;
 	getRootNode?(): unknown;
 };
 
@@ -84,6 +81,7 @@ type TreeElement = {
  */
 type FlatTreeElement<P extends TreeElement> = {
 	readonly parentElement: P | null;
+	readonly treeParentElement?: P | null;
 	getRootNode?(): unknown;
 	getFlatTreeSlot?(): P | null | undefined;
 };
@@ -91,7 +89,9 @@ type FlatTreeElement<P extends TreeElement> = {
 /**
  * The parent element of an element in its own tree, which is what the DOM calls `parentElement`:
  * `null` at the top of the content of a `template` element or of a shadow root, even where the
- * `parentElement` of the element implementation is the `template` element.
+ * `parentElement` of the element implementation is the `template` element, the element that a
+ * component renders a child given to it in, and the one around an element that is rendered away
+ * ({@link isRenderedAway}).
  *
  * @template P - The type of the parent element the element reads
  * @param el - The element to start from
@@ -99,8 +99,12 @@ type FlatTreeElement<P extends TreeElement> = {
  */
 export function getTreeParentElement<P extends TreeElement>(el: {
 	readonly parentElement: P | null;
+	readonly treeParentElement?: P | null;
 	getRootNode?(): unknown;
 }): P | null {
+	if (el.treeParentElement !== undefined) {
+		return el.treeParentElement;
+	}
 	const parent = el.parentElement;
 	if (!parent) {
 		return null;
@@ -110,6 +114,22 @@ export function getTreeParentElement<P extends TreeElement>(el: {
 		return parent;
 	}
 	return parent.getRootNode() === el.getRootNode() ? parent : null;
+}
+
+/**
+ * The child elements of an element in its tree, the other direction of {@link getTreeParentElement}: those that
+ * `@markuplint/ml-core` tells to be there as the element is rendered (`MLElement#treeChildren`), where `children` are the
+ * ones that are written in it. The elements in every branch of a condition are among them.
+ *
+ * @template E - The type of the element
+ * @param el - The parent element
+ * @returns The child elements
+ */
+export function getTreeChildElements<E extends object>(el: {
+	readonly children: Iterable<E>;
+	readonly treeChildren?: Iterable<E>;
+}): readonly E[] {
+	return [...(el.treeChildren ?? el.children)];
 }
 
 /**
@@ -196,10 +216,10 @@ export function isNotRendered(el: object): boolean {
 
 /**
  * Whether the framework or the template engine renders an element away and renders its children in its
- * place (`MLElement#isRenderedAway` of `@markuplint/ml-core`): a fragment such as JSX's `<>`, and Vue's
- * `<template>` that has `v-if`, `v-else-if`, `v-else`, `v-for` or `v-slot`. It is no element of the
- * output, so it is no element of the accessibility tree either: a walk up the ancestors that reads roles
- * passes through it as it does a `slot` ({@link isSlotElement}).
+ * place (`MLElement#isRenderedAway` of `@markuplint/ml-core`): a fragment such as JSX's `<>`, Vue's
+ * `<template>` that has `v-if`, `v-else-if`, `v-else`, `v-for` or `v-slot`, and a component that a pretender
+ * resolves to a fragment. It is no element of the output, so it is no element of the accessibility tree either: a
+ * walk up the ancestors that reads roles passes through it as it does a `slot` ({@link isSlotElement}).
  *
  * The DOM `Element` has no such notion: only the element of `@markuplint/ml-core` knows it, as with
  * {@link isNotRendered}.
@@ -215,11 +235,30 @@ export function isRenderedAway(el: object): boolean {
 }
 
 /**
+ * Whether an element is a component that renders an element that the markup does not tell
+ * (`MLElement#rendersUnknownElement` of `@markuplint/ml-core`), or more than one: what it is given has parents that
+ * are not known, up to the component itself. Any chain of roles may be there, so an algorithm that asks the ancestors for
+ * a role cannot decide past it (`mayMatchContextRole`).
+ *
+ * The DOM `Element` has no such notion: only the element of `@markuplint/ml-core` knows it, as with
+ * {@link isNotRendered}.
+ *
+ * @param el - An element
+ * @returns `true` for a component whose output is not known
+ */
+export function rendersUnknownElement(el: object): boolean {
+	return (el as { rendersUnknownElement?: unknown }).rendersUnknownElement === true;
+}
+
+/**
  * The parent element of an element in the accessibility tree: the composed parent element
- * ({@link getComposedParentElement}) with the `slot` elements ({@link isSlotElement}) and the elements the
- * framework renders away ({@link isRenderedAway}) passed through. The walks
+ * ({@link getComposedParentElement}) with the `slot` elements ({@link isSlotElement}), the elements the
+ * framework renders away ({@link isRenderedAway}), and the components that the language says render what they are
+ * given (`MLElement#isPassThroughComponent` of `@markuplint/ml-core`: `Transition` of Vue) passed through. The walks
  * that read the roles of the ancestors take it; the walks that read an attribute of the ancestors take
  * {@link getComposedParentElement}, as what a `slot` that has `hidden` renders is hidden.
+ *
+ * It may be a component whose output is not known: see {@link rendersUnknownElement}.
  *
  * @template E - The type of the element
  * @param el - The element to start from
@@ -228,15 +267,17 @@ export function isRenderedAway(el: object): boolean {
 export function getAccessibilityParentElement<
 	E extends {
 		readonly parentElement: E | null;
+		readonly treeParentElement?: E | null;
 		readonly localName: string;
 		readonly namespaceURI?: string | null;
 		readonly isRenderedAway?: boolean;
+		readonly isPassThroughComponent?: boolean;
 		getRootNode?(): unknown;
 		getFlatTreeSlot?(): E | null | undefined;
 	},
 >(el: E): E | null {
 	let parent = getComposedParentElement(el);
-	while (parent && (isSlotElement(parent) || isRenderedAway(parent))) {
+	while (parent && (isSlotElement(parent) || isRenderedAway(parent) || parent.isPassThroughComponent)) {
 		parent = getComposedParentElement(parent);
 	}
 	return parent;

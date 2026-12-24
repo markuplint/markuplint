@@ -1,3 +1,5 @@
+import type { PretenderContent } from '@markuplint/ml-config';
+
 import { mlRuleTest } from 'markuplint';
 import { describe, test, expect } from 'vitest';
 
@@ -842,4 +844,49 @@ test('[no-aria-on-presentational-children-062] a prop of a component that its `a
 		(await mlRuleTest(rule, '<div role="button"><Box aria-describedby="d" as="span"></Box></div>', config))
 			.violations,
 	).toStrictEqual([]);
+});
+
+describe('the name reader and the button that an element is in', () => {
+	const jsx = { '.*': '@markuplint/jsx-parser' };
+	const ineffective = (col: number, raw: string) => [
+		{
+			severity: 'warning',
+			line: 1,
+			col,
+			message:
+				'It may be ineffective because it has the "button" role as an ancestor that doesn\'t expose its descendants to the accessibility tree',
+			raw,
+		},
+	];
+
+	test('[no-aria-on-presentational-children-063] JSX: an id is looked for in the component that refers to it first', async () => {
+		const button = 'const A = () => <button aria-label="n"><span id="x" aria-label="m">a</span></button>;';
+		const reader = '<b role="img" aria-labelledby="x" />';
+		expect(
+			(await mlRuleTest(rule, `${button} const B = () => ${reader};`, { parser: jsx })).violations,
+		).toStrictEqual([]);
+		expect(
+			(await mlRuleTest(rule, `${button} const B = () => <p><i id="x">b</i>${reader}</p>;`, { parser: jsx }))
+				.violations,
+		).toStrictEqual(ineffective(53, 'aria-label="m"'));
+	});
+
+	test('[no-aria-on-presentational-children-064] an element given to a component is in the button that the component renders it in', async () => {
+		const violations = async (contents: readonly PretenderContent[]) =>
+			(
+				await mlRuleTest(rule, '<Box><span aria-describedby="a">b</span></Box>', {
+					parser: jsx,
+					pretenders: [{ selector: 'Box', as: { element: 'div', contents } }],
+				})
+			).violations;
+		expect(await violations([{ element: 'button', contents: [{ slot: true }] }])).toStrictEqual(
+			ineffective(12, 'aria-describedby="a"'),
+		);
+		expect(
+			await violations([
+				{ element: 'button', contents: [] },
+				{ element: 'div', contents: [{ slot: true }] },
+			]),
+		).toStrictEqual([]);
+	});
 });

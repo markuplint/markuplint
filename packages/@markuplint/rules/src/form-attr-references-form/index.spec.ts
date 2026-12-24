@@ -164,3 +164,34 @@ test('[form-attr-references-form-015] an attribute that a spread after it may ov
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test('[form-attr-references-form-016] an id is looked for in the component of the element first, and in the others of the file when it has none', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const other = 'const A = () => <div id="d" />;';
+	expect(
+		(await mlRuleTest(rule, `${other} const B = () => <p><input form="d" /><form id="d" /></p>;`, jsx)).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, `${other} const B = () => <input form="d" />;`, jsx)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 62,
+			message: 'The "form" attribute on a form-associated element must reference a "form" element',
+			raw: 'd',
+		},
+	]);
+});
+
+test.each([
+	['svelte', '<svelte:element this={tag} id="x"></svelte:element><input form="x" />'],
+	['pug', '+form(id="x")\ninput(form="x")'],
+	['jsx', '<><Form id="x" /><input form="x" /></>'],
+])(
+	'[form-attr-references-form-017] an element or a component whose element is not told may be a form: %s: %s',
+	async (language, code) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${language}-parser` },
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);

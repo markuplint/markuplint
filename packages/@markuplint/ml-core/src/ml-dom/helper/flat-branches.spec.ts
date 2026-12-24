@@ -278,18 +278,18 @@ describe('the children in each way that they are rendered', () => {
 
 describe('the elements that may be the last one before an element', () => {
 	test.each([
-		['<h1 id="a"></h1>{if x}<h2 id="b"></h2>{else}<h3 id="c"></h3>{/}<h4></h4>', ['b', 'c']],
+		['<h1 id="a"></h1>{if x}<h2 id="b"></h2>{else}<h3 id="c"></h3>{/}<h4></h4>', ['c', 'b']],
 		['<h1 id="a"></h1>{if x}<h2 id="b"></h2>{/}<h4></h4>', ['b', 'a']],
 		['<h1 id="a"></h1>{if x}<h2 id="b"></h2>{else}<h4></h4>{/}', ['a']],
 		['<h1 id="a"></h1>{for}<h2 id="b"></h2>{/}<h4></h4>', ['b', 'a']],
-		['<h1 id="a"></h1>{if x}<h2 id="b"></h2>{else}{if y}<h3 id="c"></h3>{/}{/}<h4></h4>', ['b', 'c', 'a']],
-		['<h1 id="a"></h1>{if x}<h2 id="b"></h2><h3 id="c"></h3>{else}<h2 id="d"></h2>{/}<p></p><h4></h4>', ['c', 'd']],
+		['<h1 id="a"></h1>{if x}<h2 id="b"></h2>{else}{if y}<h3 id="c"></h3>{/}{/}<h4></h4>', ['c', 'b', 'a']],
+		['<h1 id="a"></h1>{if x}<h2 id="b"></h2><h3 id="c"></h3>{else}<h2 id="d"></h2>{/}<p></p><h4></h4>', ['d', 'c']],
 		['{if x}<h1 id="a"></h1><h2 id="b"></h2><h4></h4>{else}<h1 id="c"></h1>{/}', ['b']],
 		['{if x}<h1 id="a"></h1>{else}{if y}<h2 id="b"></h2>{/}<h4></h4>{/}', ['b']],
 		// The `tbody` that is not written has a row of each branch
 		[
 			'<table>{if x}<caption><h1 id="a"></h1></caption><tr><td><h2 id="b"></h2></td></tr>{else}<tr><td><h2 id="c"></h2></td></tr><tfoot><tr><td><h3 id="d"></h3></td></tr></tfoot>{/}</table><h4></h4>',
-			['b', 'd'],
+			['d', 'b'],
 		],
 		// The start tag of what the element is in is in a branch
 		['<h1 id="a"></h1>{if x}<div class="a">{else}<div><h2 id="b"></h2>{/}<h4></h4></div>', ['b', 'a']],

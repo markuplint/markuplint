@@ -11,7 +11,6 @@
 {"input":"001.jsx","of":"lint fix"}
 [{"name":"fix","fixedCode":"const Component = () => {\n\treturn (\n\t\t<>\n\t\t\t<div aria-label=\"accname\" className=\"foo\" tabIndex=\"-1\" tabindex=\"-1\"></div>\n\t\t\t<img aria-label=\"accname\" className=\"foo\" tabIndex=\"-1\" tabindex=\"-1\" />\n\t\t</>\n\t);\n};\n\nmodule.exports = Component;\n","summary":{"finalPassViolations":[{"ruleId":"no-duplicate-attr","raw":"tabindex","line":4,"col":60,"message":"The attribute name is duplicated","severity":"error"},{"ruleId":"no-duplicate-attr","raw":"tabindex","line":5,"col":60,"message":"The attribute name is duplicated","severity":"error"},{"ruleId":"no-empty-palpable-content","raw":"<div aria-label=\"accname\" className=\"foo\" tabIndex=\"-1\" tabindex=\"-1\">","line":4,"col":4,"message":"The element should not empty","severity":"warning"},{"ruleId":"no-unknown-attr","raw":"tabindex","line":4,"col":60,"message":"The \"tabindex\" attribute is disallowed. Did you mean \"tabIndex\"?","severity":"error"},{"ruleId":"no-unknown-attr","raw":"tabindex","line":5,"col":60,"message":"The \"tabindex\" attribute is disallowed. Did you mean \"tabIndex\"?","severity":"error"},{"ruleId":"require-attr","raw":"<img aria-label=\"accname\" className=\"foo\" tabIndex=\"-1\" tabindex=\"-1\" />","line":5,"col":4,"message":"The \"img\" element expects the \"src\" or the \"srcset\" attribute","severity":"error"},{"ruleId":"role-supports-aria-prop","raw":"aria-label=\"accname\"","line":4,"col":9,"message":"The \"aria-label\" ARIA property is disallowed on the \"generic\" role","severity":"error"}],"firstPassEdits":[{"range":[49,113],"text":"aria-label=\"accname\" className=\"foo\" tabIndex=\"-1\" tabindex=\"-1\""},{"range":[129,193],"text":"aria-label=\"accname\" className=\"foo\" tabIndex=\"-1\" tabindex=\"-1\""}],"passCount":1,"reachedMaxPasses":false,"totalApplied":2,"totalSkipped":0}}]
 {"input":"002.jsx","of":"lint"}
-[{"ruleId":"no-empty-palpable-content","raw":"<li key={item}>","line":5,"col":5,"message":"The element should not empty","severity":"warning"}]
 {"input":"002.jsx","of":"lint fix"}
 [{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
 {"input":"003.jsx","of":"lint"}
@@ -29,7 +28,6 @@
 [{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
 {"input":"005.jsx","of":"lint"}
 [{"ruleId":"no-empty-palpable-content","raw":"<p id={id}>","line":5,"col":4,"message":"The element should not empty","severity":"warning"}]
-[{"ruleId":"no-empty-palpable-content","raw":"<li key={item.key}>","line":12,"col":6,"message":"The element should not empty","severity":"warning"}]
 [{"ruleId":"no-hardcoded-id","raw":"id=\"hard-coded\"","line":8,"col":5,"message":"It is hard-coded","severity":"warning"}]
 {"input":"005.jsx","of":"lint fix"}
 [{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]

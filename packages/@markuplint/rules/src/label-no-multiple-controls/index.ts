@@ -2,7 +2,6 @@ import { createRule } from '@markuplint/ml-core';
 import { getLabelableState, LABELABLE_ELEMENTS } from '@markuplint/ml-spec';
 
 import {
-	getElementByIdInTree,
 	getRepeatedElements,
 	getReportScope,
 	isAttrUnknown,
@@ -10,11 +9,11 @@ import {
 	isTurnedOff,
 	resolveForwardedReference,
 } from '../helpers.js';
-import { getDeclaredContent, querySelectorAllOf } from '../permitted-contents/slot-content.js';
+import { getReportedNode, selectContentOwners } from '../rendered-children.js';
 
 import meta from './meta.js';
 
-const FORM_CONTROL_SELECTOR = [...LABELABLE_ELEMENTS].join(',');
+const LABELABLE_SELECTOR = [...LABELABLE_ELEMENTS].join(',');
 
 /**
  * Enforce the descendant-control constraints on a `<label>` element.
@@ -32,7 +31,10 @@ const FORM_CONTROL_SELECTOR = [...LABELABLE_ELEMENTS].join(',');
  *   form control may appear inside the label (the labeled control is
  *   outside).
  * - Otherwise → at most one descendant form control; the first in tree
- *   order is the labeled control, any subsequent ones are excess.
+ *   order is the labeled control, any subsequent ones are excess. Controls
+ *   of which the markup may render one or the other, such as those in the
+ *   branches of a condition, are not counted together (`areRenderedTogether` of
+ *   `@markuplint/ml-core`).
  *
  * ID existence itself is delegated to `no-refer-to-non-existent-id`;
  * `for` referencing a non-labelable element is delegated to
@@ -42,36 +44,32 @@ const FORM_CONTROL_SELECTOR = [...LABELABLE_ELEMENTS].join(',');
  * The `for` target is resolved as `label-for-references-labelable` does it: in the tree of the
  * label, so an id in the content of a `template` element is not the target of a label outside of
  * it. The controls under the label are the ones of its own tree as well: what is in the content of
- * a `template` element under the label is not a descendant of it.
+ * a `template` element under the label is not a descendant of it, and what a component renders itself is
+ * (`MLElement#elementsInTreeOrder`).
  */
 export default createRule<boolean, null>({
 	meta: meta,
 	defaultValue: true,
 	defaultOptions: null,
 	verify({ document, report, t }) {
-		for (const el of document.deepQuerySelectorAll('label')) {
-			if (el.localName !== 'label') continue;
+		for (const label of selectContentOwners(document, 'label')) {
+			if (isPretenderAttrsUnknown(label)) continue;
 
-			if (isPretenderAttrsUnknown(el)) continue;
-
-			// What the pretender declares that the component renders around the children (`contents`) is content too
-			const declared = getDeclaredContent(el);
-			const controls = (
-				declared
-					? querySelectorAllOf(declared, FORM_CONTROL_SELECTOR)
-					: [...el.querySelectorAll(FORM_CONTROL_SELECTOR)]
-			).filter(control => getLabelableState(control) === 'matched');
+			const descendants = label.elementsInTreeOrder();
+			const controls = descendants.filter(
+				descendant => descendant.matches(LABELABLE_SELECTOR) && getLabelableState(descendant) === 'matched',
+			);
 			if (controls.length === 0) continue;
 
-			const forAttr = el.getAttributeNode('for');
+			const forAttr = label.getAttributeNode('for');
 			const hasExternalLabeledControl = (() => {
 				if (!forAttr || isAttrUnknown(forAttr)) return false;
-				const target = getElementByIdInTree(el, forAttr.value);
+				const target = label.getReferencedElement(forAttr.value);
 				if (!target) return false;
 				// A descendant with a matching id is still the label's labeled control
 				// per the same-tree resolution rule; treat only truly external targets
 				// as the external-labeled-control case.
-				if (el.contains(target)) return false;
+				if (descendants.includes(target)) return false;
 				// A shadow root with a reference target forwards the reference to an element in it (whatwg/html#10995)
 				const resolved = resolveForwardedReference(target);
 				// Where it is not known, the external control is not either, and only what holds with or without it is reported
@@ -81,7 +79,7 @@ export default createRule<boolean, null>({
 
 			if (hasExternalLabeledControl) {
 				for (const control of controls) {
-					const scope = getReportScope(control, el);
+					const scope = getReportScope(getReportedNode(control), label);
 					if (!scope) continue;
 					report({
 						...scope,
@@ -95,8 +93,11 @@ export default createRule<boolean, null>({
 				continue;
 			}
 
-			for (const control of getRepeatedElements(controls.filter(control => !isTurnedOff(control)))) {
-				const scope = getReportScope(control, el);
+			for (const control of getRepeatedElements(
+				controls.filter(control => !isTurnedOff(control)),
+				true,
+			)) {
+				const scope = getReportScope(getReportedNode(control), label);
 				if (!scope) continue;
 				report({
 					...scope,

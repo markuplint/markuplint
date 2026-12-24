@@ -23,6 +23,11 @@ export type FlatStatements = {
 	 * The offsets of the blocks that have nothing but tags of the statements, so that they render nothing themselves
 	 */
 	readonly tagsOfStatements: ReadonlySet<number>;
+	/**
+	 * The offsets of the blocks that may be a tag of a statement which is not understood: what is beside them may be on a
+	 * condition
+	 */
+	readonly undecidedBlocks: ReadonlySet<number>;
 };
 
 type OpenEvent = Extract<StatementEvent, { readonly kind: 'open' }>;
@@ -65,7 +70,8 @@ type ClosedStatement = {
  *
  * @param source - The source
  * @param blocks - The blocks, in the order of the source
- * @returns The statements that are understood, and the blocks that are nothing but tags of them
+ * @returns The statements that are understood, the blocks that are nothing but tags of them, and those that may be tags of
+ *   other ones
  */
 export function findFlatStatements(source: string, blocks: readonly StatementBlock[]): FlatStatements {
 	const statements: (MLASTFlatStatement | null)[] = [];
@@ -84,7 +90,8 @@ export function findFlatStatements(source: string, blocks: readonly StatementBlo
 		}
 	};
 
-	for (const { event, blockIndex } of dropWhatIsNoStatement(blocks)) {
+	const { events: eventsOfStatements, rawBlocks } = dropWhatIsNoStatement(blocks);
+	for (const { event, blockIndex } of eventsOfStatements) {
 		const block = blocks[blockIndex]!;
 		const statement = open.at(-1);
 		if (statement && event.kind !== 'open' && event.kind !== 'output') {
@@ -198,7 +205,29 @@ export function findFlatStatements(source: string, blocks: readonly StatementBlo
 			? [startOffset]
 			: [];
 	});
-	return { statements: found, tagsOfStatements: new Set(tagsOfStatements) };
+
+	const statementEventCounts = new Map<number, number>();
+	for (const { event, blockIndex } of eventsOfStatements) {
+		if (event.kind !== 'output') {
+			statementEventCounts.set(blockIndex, (statementEventCounts.get(blockIndex) ?? 0) + 1);
+		}
+	}
+	const undecidedBlocks = blocks.flatMap(({ startOffset }, blockIndex) => {
+		const count = statementEventCounts.get(blockIndex) ?? 0;
+		const all = branchesOf.get(blockIndex) ?? [];
+		const ofStatements = all.filter(branches => branches !== null);
+		const isUnderstood =
+			count === 0 ||
+			(all.length === count &&
+				ofStatements.length > 0 &&
+				ofStatements.every(branches => branchesOfFound.has(branches)));
+		return isUnderstood && !rawBlocks.has(blockIndex) ? [] : [startOffset];
+	});
+	return {
+		statements: found,
+		tagsOfStatements: new Set(tagsOfStatements),
+		undecidedBlocks: new Set(undecidedBlocks),
+	};
 }
 
 function append<K, V>(
@@ -282,8 +311,14 @@ function isBlankBetween(
 /**
  * Takes away what is in a raw block, as it is text, and the start of a tag that has its content in itself here
  * (`{% set a = 1 %}`, as against `{% set a %}…{% endset %}`): only the end tells.
+ *
+ * @returns What is left, and the indexes of the blocks from the start of a raw block to its end
  */
-function dropWhatIsNoStatement(blocks: readonly StatementBlock[]): readonly EventInBlock[] {
+function dropWhatIsNoStatement(blocks: readonly StatementBlock[]): {
+	readonly events: readonly EventInBlock[];
+	readonly rawBlocks: ReadonlySet<number>;
+} {
+	const rawBlocks = new Set<number>();
 	const all = blocks.flatMap(({ events }, blockIndex) => events.map(event => ({ event, blockIndex })));
 	const events: EventInBlock[] = [];
 	const withoutEnd = new Set<string>();
@@ -298,6 +333,9 @@ function dropWhatIsNoStatement(blocks: readonly StatementBlock[]): readonly Even
 			if (end === -1) {
 				withoutEnd.add(event.name);
 			} else {
+				for (const { blockIndex } of all.slice(index, end + 1)) {
+					rawBlocks.add(blockIndex);
+				}
 				index = end;
 			}
 			continue;
@@ -319,5 +357,5 @@ function dropWhatIsNoStatement(blocks: readonly StatementBlock[]): readonly Even
 			}
 		}
 	}
-	return events.filter(item => !noStarts.has(item));
+	return { events: events.filter(item => !noStarts.has(item)), rawBlocks };
 }

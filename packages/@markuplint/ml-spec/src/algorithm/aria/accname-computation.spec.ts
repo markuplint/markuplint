@@ -214,6 +214,14 @@ describe('the labels of a control', () => {
 		expect(nameOf(html, 'b')).toBe('B A');
 	});
 
+	test('of two elements that have the ID, the first is the one that a `for` refers to', () => {
+		const tree = c('<div><label for="a">Name</label><input id="a"><input id="a"></div>');
+		expect([...tree.querySelectorAll('input')].map(el => getAccname(el, specs, version))).toStrictEqual([
+			'Name',
+			'',
+		]);
+	});
+
 	test('a label in a cycle of three', () => {
 		const html =
 			'<label for="a">A <button id="b"></button></label>' +

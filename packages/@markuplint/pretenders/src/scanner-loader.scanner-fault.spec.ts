@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { getScanner } from './scanner-loader.js';
+import { startDiskRecord } from './disk-record.js';
+import { clearScannerLoaderCaches, getScanner } from './scanner-loader.js';
 
 /**
  * The Astro parser is installed, but a module its scanner needs is not: Node reports `ERR_MODULE_NOT_FOUND`
@@ -35,5 +36,13 @@ describe('getScanner of an extension whose scanner fails to load for a missing d
 			'Failed to load component scanner for .astro:',
 			"Cannot find package 'some-dependency' imported from /project/node_modules/@markuplint/astro-parser/lib/component-scanner.js",
 		);
+	});
+
+	test('the record of the disk ends, as the fault may pass', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		clearScannerLoaderCaches();
+		const record = startDiskRecord();
+		await getScanner('.astro');
+		expect(record.isCurrent()).toBe(false);
 	});
 });

@@ -149,3 +149,38 @@ describe('The candidates are split on ASCII white space only', () => {
 		expect((await mlRuleTest(rule, `<img srcset="a${nbsp}b 2x, c 1x" alt="photo">`)).violations).toStrictEqual([]);
 	});
 });
+
+describe('A source in the picture that the output has around it', () => {
+	const options = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{ selector: 'Wrap', as: { element: 'div', slots: [{ element: 'picture' }] } },
+			{ selector: 'Video', as: { element: 'picture', slots: [{ element: 'video' }] } },
+		],
+	};
+
+	test.each([
+		['<Wrap><source srcset="a.png 100w, b.png 2x" /></Wrap>', 23],
+		['<picture><><source srcset="a.png 100w, b.png 2x" /></></picture>', 28],
+	])('[no-mixed-srcset-descriptors-020] is judged: %s', async (source, col) => {
+		const { violations } = await mlRuleTest(rule, source, options);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message: 'The "srcset" attribute must not mix width and pixel density descriptors',
+				raw: 'a.png 100w, b.png 2x',
+			},
+		]);
+	});
+
+	test('[no-mixed-srcset-descriptors-021] is not judged when that is another element', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<Video><source srcset="a.png 100w, b.png 2x" /></Video>',
+			options,
+		);
+		expect(violations).toStrictEqual([]);
+	});
+});

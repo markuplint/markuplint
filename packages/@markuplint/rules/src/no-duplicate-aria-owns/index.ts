@@ -3,7 +3,7 @@ import type { Element } from '@markuplint/ml-core';
 import { createRule, getSpec } from '@markuplint/ml-core';
 import { getAriaOwnsTarget, getFirstKnownAriaOwnsReferrer } from '@markuplint/ml-spec';
 
-import { isAttrUnknown, isTurnedOff } from '../helpers.js';
+import { areRenderedTogether, isAttrUnknown, isTurnedOff } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -27,7 +27,8 @@ import meta from './meta.js';
  * a prop that a component may take for itself, or one that a spread may override), is not judged. Such an
  * `aria-owns` is not known to make its element an owner either, so the first one that the markup tells, in tree
  * order, is taken as the first referrer. An element whose `id` the markup does not tell is not known to be the one
- * that the IDs refer to.
+ * that the IDs refer to. Two of which a render may have only one (`v-if` and `v-else`, two components of one file) are
+ * not known to refer to the element at the same time.
  *
  * @see https://w3c.github.io/aria/#aria-owns
  */
@@ -41,16 +42,9 @@ export default createRule<boolean>({
 
 		// The elements in tree order, to find the first referrer that the markup tells
 		const elements: Element<boolean, any>[] = [];
-		await document.walkOn(
-			'Element',
-			el => {
-				if (!isTurnedOff(el)) {
-					elements.push(el);
-				}
-			},
-			false,
-		);
-		const referrers = new Map<Element<boolean, any>, Element<boolean, any>>();
+		await document.walkOn('Element', el => {
+			elements.push(el);
+		});
 
 		for (const el of elements) {
 			const attr = el.getAttributeNode('aria-owns');
@@ -76,13 +70,13 @@ export default createRule<boolean>({
 				if (!idAttr || isAttrUnknown(idAttr)) {
 					continue;
 				}
-				const referrer = getFirstKnownAriaOwnsReferrer(target) as Element<boolean, any> | null;
-				// One that the rule is turned off for does not count: the first is the next one
-				const first = referrer && isTurnedOff(referrer) ? referrers.get(target) : referrer;
-				if (!referrers.has(target)) {
-					referrers.set(target, el);
-				}
-				if (!first || first === el || el.rule.disabled) {
+				const first = getFirstKnownAriaOwnsReferrer(
+					target,
+					referrer =>
+						!isTurnedOff(referrer as Element<boolean, any>) &&
+						areRenderedTogether(referrer as Element<boolean, any>, el),
+				);
+				if (!first || first === el) {
 					continue;
 				}
 				reported.add(id);

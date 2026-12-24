@@ -44,7 +44,10 @@ export interface AccnameElement extends AccnameNode {
  * - **ml-core**: MLElement-based resolver using the parsed MLDOM tree.
  */
 export interface AccnameResolver {
-	getElementById(id: string): AccnameElement | null;
+	/**
+	 * The element that an id refers to when it is written on `referrer`.
+	 */
+	getElementById(id: string, referrer: AccnameElement): AccnameElement | null;
 	getLabelsForId(id: string): readonly AccnameElement[];
 	/**
 	 * The `label` elements that name the element, or may name it as far as the markup tells, in tree order. Used by
@@ -158,6 +161,7 @@ export type AccnameSource =
 	| 'content'
 	| 'title'
 	| 'placeholder'
+	| 'aria-placeholder'
 	| 'value'
 	| 'legend'
 	| 'caption'

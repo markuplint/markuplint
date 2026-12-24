@@ -1,7 +1,7 @@
 import type { MLASTChildNode, MLASTDocument, MLASTElement, NamespaceURI } from '@markuplint/ml-ast';
 
-import type { NamespaceSubject } from '@markuplint/parser-utils';
-import { getEncoding, getNamespaceBelow } from '@markuplint/parser-utils';
+import type { NamespaceSubject, TemplateLanguage, TemplateNode } from '@markuplint/parser-utils';
+import { getEncoding, getNamespaceBelow, hasNamedRoot, readTemplate } from '@markuplint/parser-utils';
 
 import { parser } from './parser.js';
 
@@ -14,6 +14,7 @@ export interface ComponentScanResult {
 	readonly hasSlots: boolean;
 	readonly slotWrappers?: readonly ComponentScanSlotWrapper[];
 	readonly rootContents?: readonly ComponentScanContent[];
+	readonly roots?: readonly TemplateNode[];
 	readonly scriptSource?: ComponentScanScriptSource;
 	readonly spreads?: readonly string[];
 	readonly hasSiblingRoots?: true;
@@ -358,6 +359,54 @@ function scanSlotContent(doc: MLASTDocument): Pick<ComponentScanResult, 'slotWra
 	};
 }
 
+/**
+ * What a component is whose first root is in a block, or is one that code gives the name of: `roots` tell it, and there
+ * is no `rootElement` for a reader that does not know them.
+ */
+function toUnnamedInfo(doc: MLASTDocument, roots: readonly TemplateNode[]): ReturnType<typeof extractComponentInfo> {
+	const first = doc.nodeList.find(n => n.type === 'starttag' && !n.isFragment);
+	return first && hasNamedRoot(roots) ? { rootElement: null, attrs: [], line: first.line, col: first.col } : null;
+}
+
+const REPLACED_CONTENTS = /^(?:v-html|v-text|(?:v-bind:|[:.])?(?:inner-?html|inner-?text|text-?content)(?:\.\w+)*)$/i;
+const LOOP = 'v-for';
+const SLOT_PROPS = /^(?:v-slot(?:$|:)|#)/;
+
+/**
+ * How Vue writes what a component renders.
+ */
+const language: TemplateLanguage = {
+	getAttrs: extractAttrs,
+	getSpreads: extractSpreads,
+	// A tag that is not one of HTML, SVG or MathML is resolved to a component (`<card />`, `<router-link>`)
+	isComponent: el =>
+		el.elementType !== 'html' ||
+		!parser.isNativeTag(el.nodeName) ||
+		!!getAttrValue(el, name => name === 'is')?.startsWith('vue:'),
+	isNamedByCode: el => el.nodeName === 'component',
+	replacesContents: el => getAttrValue(el, name => REPLACED_CONTENTS.test(name)) !== undefined,
+	readNode: node =>
+		node.nodeName === '#ps:vue-expression-container' ? [{ code: [node.raw.slice(2, -2)], nodes: [] }] : undefined,
+	isRepeated: el => getAttrValue(el, name => name === LOOP) !== undefined,
+	getScope(node) {
+		if (node.type !== 'starttag') {
+			return;
+		}
+		const [alias] = getAttrValue(node, name => name === LOOP)?.split(/\s(?:in|of)\s/) ?? [];
+		return [alias, getAttrValue(node, name => SLOT_PROPS.test(name))].filter(Boolean).join(' ') || undefined;
+	},
+	removesWhiteSpace(raw, previous, next) {
+		const isBesideComment = previous.type === 'comment' || next.type === 'comment';
+		const isBetweenTags = [previous, next].every(n => n.type === 'comment' || n.type === 'starttag');
+		return isBetweenTags && (isBesideComment || /[\n\r]/.test(raw));
+	},
+};
+
+function getAttrValue(el: MLASTElement, matches: (name: string) => boolean): string | undefined {
+	const attr = el.attributes.find(attr => attr.type === 'attr' && matches(attr.nodeName));
+	return attr?.type === 'attr' ? attr.value.raw : undefined;
+}
+
 function extractVueScriptSetup(source: string): ComponentScanScriptSource | null {
 	const re = /<script\s[^>]*?\bsetup\b[^>]*>/i;
 	const match = re.exec(source);
@@ -422,7 +471,8 @@ export const componentScanner = {
 			throw error;
 		}
 
-		const info = extractComponentInfo(doc);
+		const roots = readTemplate(doc, language);
+		const info = extractComponentInfo(doc) ?? toUnnamedInfo(doc, roots);
 		if (!info) {
 			return null;
 		}
@@ -430,7 +480,7 @@ export const componentScanner = {
 		const hasSlots = detectSlots(doc);
 		const scriptSource = extractVueScriptSetup(sourceCode) ?? undefined;
 
-		return { ...info, hasSlots, ...scanSlotContent(doc), scriptSource };
+		return { ...info, hasSlots, ...scanSlotContent(doc), roots, scriptSource };
 	},
 
 	extractScriptSource(sourceCode: string): ComponentScanScriptSource | null {

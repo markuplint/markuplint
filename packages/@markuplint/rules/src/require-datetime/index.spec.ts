@@ -1,3 +1,5 @@
+import type { Pretender, PretenderContent } from '@markuplint/ml-config';
+
 import { mlRuleTest } from 'markuplint';
 import { describe, expect, test } from 'vitest';
 
@@ -441,4 +443,60 @@ test.each([
 	expect(violations).toStrictEqual([
 		{ severity: 'error', message: 'Need the "datetime" attribute', line: 1, col: 1, raw: '<time>' },
 	]);
+});
+
+const needsDatetime = (raw: string, message = 'Need the "datetime" attribute') => [
+	{ severity: 'error', line: 1, col: 1, message, raw },
+];
+
+test.each([
+	['jsx', '<time>{"a"}</time>'],
+	['erb', '<time>a<%# b %></time>'],
+])('[require-datetime-035] code whose text is known is read (%s: %s)', async (language, code) => {
+	const parser = { '.*': `@markuplint/${language}-parser` };
+	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(needsDatetime('<time>'));
+});
+
+test.each([
+	['jsx', '<time>{"2024-01-01"}</time>'],
+	['jsx', '<time>a{b}</time>'],
+	['jsx', '<time>{a ? "a" : "b"}</time>'],
+	['erb', '<time><%= b %></time>'],
+	['svelte', '<time>{#if a}2024-01-01{:else}{b}{/if}</time>'],
+	['svelte', '<time>{#each as as a}b{/each}</time>'],
+	['svelte', '<time>{@html a}</time>'],
+	['vue', '<template><time><slot></slot></time></template>'],
+])(
+	'[require-datetime-036] a text that the markup does not tell may be the date and time (%s: %s)',
+	async (language, code) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
+	},
+);
+
+test('[require-datetime-037] the text that a component renders by itself, and what is given to it', async () => {
+	const time = (contents: readonly PretenderContent[]) => ({ element: 'time', contents });
+	const violations = async (
+		code: string,
+		as: Exclude<Pretender['as'], string>,
+		nodeRule?: { readonly selector: string; readonly rule: boolean }[],
+	) =>
+		(
+			await mlRuleTest(rule, code, {
+				parser: { '.*': '@markuplint/jsx-parser' },
+				pretenders: [{ selector: 'Time', as }],
+				nodeRule,
+			})
+		).violations;
+	const date = { element: 'span', contents: [{ text: '2024-01-01' }] };
+	expect(await violations('<Time />', time([date]))).toStrictEqual([]);
+	expect(await violations('<Time />', time([{ dynamic: true }]))).toStrictEqual([]);
+	expect(await violations('<Time />', time([{ text: 'a' }]))).toStrictEqual(needsDatetime('<Time />'));
+	expect(await violations('<Time />', time([{ text: 'a' }]), [{ selector: 'Time', rule: false }])).toStrictEqual([]);
+	expect(await violations('<Time>2024-01-01</Time>', time([{ slot: true }, { text: ' ago' }]))).toStrictEqual(
+		needsDatetime('<Time>', 'Need datetime="2024-01-01"'),
+	);
+	const wrapped = { element: 'div', contents: [time([{ slot: true }])] };
+	expect(await violations('<Time>2024-01-01</Time>', wrapped)).toStrictEqual([]);
+	expect(await violations('<Time>a</Time>', wrapped)).toStrictEqual(needsDatetime('<Time>'));
 });

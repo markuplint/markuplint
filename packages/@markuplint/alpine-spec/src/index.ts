@@ -82,12 +82,33 @@ const spec: ExtendedSpec = {
 	},
 	directivePatterns: [
 		/**
-		 * Static directives: x-data, x-init, x-show, x-text,
+		 * Static directives: x-data, x-init,
 		 * x-modelable, x-effect, x-ref, x-id, x-for, x-if, x-teleport
 		 */
 		{
-			pattern: '^x-(?:data|init|show|text|modelable|effect|ref|id|for|if|teleport)$',
+			pattern: '^x-(?:data|init|modelable|effect|ref|id|for|if|teleport)$',
 			isDirective: true,
+		},
+		/**
+		 * `x-show` shows and hides the element with the `display` property.
+		 *
+		 * @see https://alpinejs.dev/directives/show
+		 */
+		{
+			pattern: '^x-show$',
+			isDirective: true,
+			togglesDisplay: true,
+		},
+		/**
+		 * `x-text` replaces the children of the element with the text that its value gives, which the template
+		 * does not show.
+		 *
+		 * @see https://alpinejs.dev/directives/text
+		 */
+		{
+			pattern: '^x-text$',
+			isDirective: true,
+			isTextContent: true,
 		},
 		/**
 		 * `x-html` replaces the children of the element with the markup that its value gives, which the

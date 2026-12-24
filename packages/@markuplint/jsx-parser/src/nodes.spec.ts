@@ -5,14 +5,14 @@ import { describe, expect, test } from 'vitest';
 
 import { NativeJSXParser } from './native-parser.js';
 
-const SOURCE = '<A b c="d" e={f} g=<h/> {...i}/* j */>&lt;k{l.map(m => <n:o/>)}{...p}</A>/**/';
+const SOURCE = '<A b c="d" e={f} g=<h/> {...i}/* j */>&lt;k{l.map(m => <n:o/>)}{...p}{`q\\n${r}`}</A>/**/';
 
 /** What the addon gives for the source: the test of `crates/markuplint-js-bindings/src/wire.rs` has the same numbers. */
 const NUMBERS: readonly (readonly number[])[] = [
 	// the comment in the start tag
 	[1, 30, 37],
-	// `<A>`, which has 5 attributes and ends at the node 8
-	[0, 0, 38, 0, 0, 0, 1, 2, 0, 0, 8, 1, 5],
+	// `<A>`, which has 5 attributes and ends at the node 9
+	[0, 0, 38, 0, 0, 0, 1, 2, 0, 0, 9, 1, 5],
 	// `b`
 	[1, 3, 4, 3, 4],
 	// `c="d"`
@@ -29,18 +29,20 @@ const NUMBERS: readonly (readonly number[])[] = [
 	[3, 30, 37, 0, 0],
 	// `&lt;k`
 	[2, 38, 43, 1, 1, 1, 38, 42, 60],
-	// `{l.map()}`
-	[4, 43, 63, 1, 1, 1],
+	// `{l.map()}`, which renders all of its child nodes in each turn, or none
+	[4, 43, 63, 1, 1, 1, 0, 2, 0],
 	// `<n:o/>`, which is in the node 5
 	[0, 55, 61, 5, 2, 2, 5, 0, 0, 0, 0, 0, 0],
 	// `{...p}`
 	[5, 63, 69, 1, 1],
+	// `{`q\n${r}`}`, which renders `q`, a line break and something else
+	[4, 69, 80, 1, 1, 0, 0, 0, 1, 3, 1, 71, 72, 2, 72, 74, 5, 6, 0],
 	// `</A>`, of the node 1
-	[1, 69, 73, 0, 0, 1],
+	[1, 80, 84, 0, 0, 1],
 	// `/**/`
-	[3, 73, 77, 0, 0],
+	[3, 84, 88, 0, 0],
 ];
-const TEXT = 'Ahn:o';
+const TEXT = 'Ahn:o\n';
 
 const parserOf = (parseJsx: ParseJsx) => new NativeJSXParser(parseJsx);
 const parse = (options?: Parameters<NativeJSXParser['parse']>[1]) =>
@@ -106,8 +108,9 @@ describe('the nodes that are made of the numbers', () => {
 			  "[1:44]>[1:64](43,63)#ps:JSXExpressionContainer (each): {l.map(m␣=>␣<n:o/>)}",
 			  "[1:56]>[1:62](55,61)n:o: <n:o/>",
 			  "[1:64]>[1:70](63,69)#ps:JSXSpreadChild: {...p}",
-			  "[1:70]>[1:74](69,73)A: </A>",
-			  "[1:74]>[1:78](73,77)#comment: /**/",
+			  "[1:70]>[1:81](69,80)#ps:JSXExpressionContainer: {\`q\\n\${r}\`}",
+			  "[1:81]>[1:85](80,84)A: </A>",
+			  "[1:85]>[1:89](84,88)#comment: /**/",
 			]
 		`);
 	});
@@ -123,17 +126,31 @@ describe('the nodes that are made of the numbers', () => {
 			['psblock', 1, 0],
 			['starttag', 2, 4],
 			['psblock', 1, 0],
+			['psblock', 1, 0],
 			['endtag', 0, -1],
 			['comment', 0, -1],
 		]);
 		const startTag = nodeList.at(0);
-		const endTag = nodeList.at(7);
+		const endTag = nodeList.at(8);
 		expect(startTag).toHaveProperty('pairNodeUuid', endTag!.uuid);
 		expect(endTag).toHaveProperty('pairNodeUuid', startTag!.uuid);
 	});
 
+	test('say what an expression renders', () => {
+		const said = parse().nodeList.flatMap(node =>
+			node.type === 'psblock'
+				? [[node.rendersUnknownElement, node.rendersChildNodes, node.renderedText, node.blockBehavior?.type]]
+				: [],
+		);
+		expect(said).toStrictEqual([
+			[false, 'together', undefined, 'each'],
+			[true, undefined, undefined, undefined],
+			[false, undefined, [{ text: 'q', start: 2, end: 3 }, { text: '\n', start: 3, end: 5 }, null], undefined],
+		]);
+	});
+
 	test('are as deep as the source is', () => {
-		expect(parse({ depth: 2 }).nodeList.map(node => node.depth)).toStrictEqual([2, 2, 2, 3, 3, 4, 3, 2, 2]);
+		expect(parse({ depth: 2 }).nodeList.map(node => node.depth)).toStrictEqual([2, 2, 2, 3, 3, 4, 3, 3, 2, 2]);
 	});
 
 	test('are not made of an addon of another release', () => {

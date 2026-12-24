@@ -22,7 +22,7 @@ describe('scan', () => {
 			expect(result).toStrictEqual([
 				{
 					selector: 'FooBar',
-					as: { element: 'div', slots: null },
+					as: { element: 'div', slots: null, contents: [{ text: 'foo' }] },
 					filePath: _('packages/@markuplint/pretenders/test/fixtures/002.tsx:1:6'),
 					localName: 'FooBar',
 				},
@@ -116,7 +116,10 @@ describe('scan', () => {
 		test('.js files are dispatched to the JSX scanner', async () => {
 			const result = await scan([jsxFixture('006.js')]);
 			expect(result).toStrictEqual([
-				expect.objectContaining({ selector: 'JsButton', as: { element: 'button', slots: null } }),
+				expect.objectContaining({
+					selector: 'JsButton',
+					as: { element: 'button', slots: null, contents: [{ text: 'click' }] },
+				}),
 			]);
 		});
 
@@ -136,7 +139,10 @@ describe('scan', () => {
 		test('.jsx files are dispatched to the JSX scanner', async () => {
 			const result = await scan([jsxFixture('008.jsx')]);
 			expect(result).toStrictEqual([
-				expect.objectContaining({ selector: 'JsxCard', as: { element: 'article', slots: null } }),
+				expect.objectContaining({
+					selector: 'JsxCard',
+					as: { element: 'article', slots: null, contents: [{ text: 'content' }] },
+				}),
 			]);
 		});
 

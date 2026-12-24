@@ -1,9 +1,9 @@
 import specs from '@markuplint/html-spec';
 import { createSelector } from '@markuplint/selector';
-import { createJSDOMElement } from '@markuplint/test-tools';
+import { createJSDOMElement, markAttrAsDynamic, markElementAsComponent } from '@markuplint/test-tools';
 import { describe, test, expect } from 'vitest';
 
-import { matchesContextRole } from './matches-context-role.js';
+import { matchesContextRole, mayMatchContextRole } from './matches-context-role.js';
 
 function _(html: string, selector?: string) {
 	return createJSDOMElement(html, selector, function (selector) {
@@ -120,5 +120,61 @@ describe('slot', () => {
 	test('a slot does not satisfy a required parent role', () => {
 		const el = _('<div><slot><div role="listitem"></div></slot></div>', '[role="listitem"]');
 		expect(matchesContextRole(['list'], el, specs, '1.3')).toBe(false);
+	});
+});
+
+describe('mayMatchContextRole', () => {
+	const unknown = (el: Element) => markElementAsComponent(el, 'unknown');
+	const dynamicRole = (el: Element) => markAttrAsDynamic(el, 'role');
+
+	test.each([
+		['the required parent is there', '<div role="list"><li></li></div>', ['list'], true],
+		['another parent is there', '<div role="group"><li></li></div>', ['list'], false],
+		['nothing is above the element', '<li></li>', ['list'], false],
+	])('%s', (_name, html, conditions, expected) => {
+		expect(mayMatchContextRole(conditions, _(html, 'li'), specs, '1.3')).toBe(expected);
+	});
+
+	test.each([
+		['the role may be the required one', '<span role="x"><li></li></span>', ['list'], true],
+		[
+			'the role may let what is above through',
+			'<div role="list"><span role="x"><li></li></span></div>',
+			['list'],
+			true,
+		],
+		[
+			'the one above the required role',
+			'<span role="x"><div role="group"><li></li></div></span>',
+			['menu > group'],
+			true,
+		],
+		['one role for one entry of the chain', '<span role="x"><li></li></span>', ['menu > group'], false],
+		['a known role between', '<span role="x"><div role="group"><li></li></div></span>', ['list'], false],
+	])('an ancestor whose role is written as code: %s', (_name, html, conditions, expected) => {
+		const el = _(html, 'li');
+		dynamicRole(el.closest('span')!);
+		expect(mayMatchContextRole(conditions, el, specs, '1.3')).toBe(expected);
+	});
+
+	test.each([
+		['any chain may be in it', '<span><li></li></span>', ['menu > group'], true],
+		['a role that is written on it is its prop', '<span role="group"><li></li></span>', ['list'], true],
+		['what is above it does not decide', '<div role="group"><span><li></li></span></div>', ['list'], true],
+		['a known role between', '<span><div role="group"><li></li></div></span>', ['list'], false],
+		['the rest of a chain', '<span><div role="group"><li></li></div></span>', ['menu > group'], true],
+	])('a component whose output is not known: %s', (_name, html, conditions, expected) => {
+		const el = _(html, 'li');
+		unknown(el.closest('span')!);
+		expect(mayMatchContextRole(conditions, el, specs, '1.3')).toBe(expected);
+	});
+
+	test('a component that renders what it is given is passed through', () => {
+		const matchIn = (role: string) => {
+			const el = _(`<div role="${role}"><span><li></li></span></div>`, 'li');
+			markElementAsComponent(el.closest('span')!, 'pass-through');
+			return mayMatchContextRole(['list'], el, specs, '1.3');
+		};
+		expect([matchIn('list'), matchIn('group')]).toStrictEqual([true, false]);
 	});
 });

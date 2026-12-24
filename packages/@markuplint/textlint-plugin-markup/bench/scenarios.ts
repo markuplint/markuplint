@@ -16,6 +16,7 @@ import type { TextlintMessage } from '@textlint/types';
 
 import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 
 import { TextlintKernel } from '@textlint/kernel';
 
@@ -244,7 +245,10 @@ function files({
 	});
 }
 
-/** What it takes to find the settings for a file, in a project with that many files of components. */
+/**
+ * What it takes to find the settings for a file, in a project with that many files of components. The files before it
+ * have read the components.
+ */
 function settings({
 	pretenders,
 	components,
@@ -258,6 +262,11 @@ function settings({
 	return withProject(pretenders, components, async directory => {
 		const file = path.join(directory, 'page.tsx');
 		const clock = new Clock();
+		if (pretenders === 'scan') {
+			// Components that have just been written are read again for each file (see `DiskRecord` of
+			// `@markuplint/pretenders`)
+			await setTimeout(2100);
+		}
 		for (let i = 0; i < warmups + iterations; i++) {
 			await clock.time('file', () => resolveSettings(page(1, i), file));
 		}
@@ -299,7 +308,7 @@ function scaling({
  * One file that is linted again after each edit, as an editor does. The configuration changes on the way, and the
  * diagnostics have to change with it.
  */
-function editing({ edits = 300, sections = 4 }: { edits?: number; sections?: number }) {
+function editing({ edits = 1500, sections = 4 }: { edits?: number; sections?: number }) {
 	return withProject('none', 0, async directory => {
 		const file = path.join(directory, 'page.tsx');
 		const clock = new Clock();

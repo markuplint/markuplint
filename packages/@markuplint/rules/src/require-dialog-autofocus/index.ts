@@ -1,6 +1,7 @@
-import { createRule, isPretenderDeclaredElement } from '@markuplint/ml-core';
+import { createRule } from '@markuplint/ml-core';
 
-import { getElementByIdInTree, getReportScope, isAttrUnknown, someDescendantMayMatch } from '../helpers.js';
+import { getReportScope, isAttrUnknown, mayHoldUnknownElement, someDescendantMayMatch } from '../helpers.js';
+import { getReportedNode } from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -10,8 +11,8 @@ import meta from './meta.js';
  * reader users may miss the dialog content, and keyboard users may need
  * extra tab presses to reach interactive elements.
  *
- * A `dialog` that a pretender declares (`isPretenderDeclaredElement` of `@markuplint/ml-core`) is not
- * judged: its content is not declared, so an element with `autofocus` may be in it.
+ * A `dialog` that holds something that the markup does not tell ({@link mayHoldUnknownElement}) is not judged, as an
+ * element with `autofocus` may be in it.
  *
  * @see https://html.spec.whatwg.org/multipage/interactive-elements.html#dialog-focusing-steps
  * @see https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element
@@ -44,9 +45,8 @@ export default createRule({
 				continue;
 			}
 
-			const target = getElementByIdInTree(trigger, targetId);
-			// What a pretender declares has no content declared, so an element with `autofocus` may be in it
-			if (!target || isPretenderDeclaredElement(target)) {
+			const target = trigger.getReferencedElement(targetId);
+			if (!target) {
 				continue;
 			}
 
@@ -68,11 +68,11 @@ export default createRule({
 				continue;
 			}
 
-			if (someDescendantMayMatch(target, '[autofocus]')) {
+			if (someDescendantMayMatch(target, '[autofocus]') || mayHoldUnknownElement(target)) {
 				continue;
 			}
 
-			const scope = getReportScope(target, trigger);
+			const scope = getReportScope(getReportedNode(target), trigger);
 			if (!scope) {
 				continue;
 			}

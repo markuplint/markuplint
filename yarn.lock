@@ -2091,7 +2091,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@markuplint/alpine-parser@workspace:packages/@markuplint/alpine-parser":
+"@markuplint/alpine-parser@npm:5.11.0, @markuplint/alpine-parser@workspace:packages/@markuplint/alpine-parser":
   version: 0.0.0-use.local
   resolution: "@markuplint/alpine-parser@workspace:packages/@markuplint/alpine-parser"
   dependencies:
@@ -2100,7 +2100,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@markuplint/alpine-spec@workspace:packages/@markuplint/alpine-spec":
+"@markuplint/alpine-spec@npm:5.11.0, @markuplint/alpine-spec@workspace:packages/@markuplint/alpine-spec":
   version: 0.0.0-use.local
   resolution: "@markuplint/alpine-spec@workspace:packages/@markuplint/alpine-spec"
   dependencies:
@@ -2159,7 +2159,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@markuplint/ejs-parser@workspace:packages/@markuplint/ejs-parser":
+"@markuplint/ejs-parser@npm:5.11.0, @markuplint/ejs-parser@workspace:packages/@markuplint/ejs-parser":
   version: 0.0.0-use.local
   resolution: "@markuplint/ejs-parser@workspace:packages/@markuplint/ejs-parser"
   dependencies:
@@ -2190,6 +2190,7 @@ __metadata:
     "@markuplint/pretenders": "npm:5.11.0"
     "@markuplint/selector": "npm:5.11.0"
     "@markuplint/shared": "npm:5.9.0"
+    "@markuplint/test-tools": "npm:5.11.0"
     "@types/node": "npm:26.6.12"
     cosmiconfig: "npm:^10.0.1"
     debug: "npm:^4.4.3"
@@ -2254,6 +2255,7 @@ __metadata:
     "@markuplint/html-parser": "npm:5.11.0"
     "@markuplint/ml-ast": "npm:5.10.0"
     "@markuplint/parser-utils": "npm:5.11.0"
+    "@markuplint/shared": "npm:5.9.0"
     "@typescript-eslint/types": "npm:8.76.0"
     "@typescript-eslint/typescript-estree": "npm:8.76.0"
   languageName: unknown
@@ -2429,9 +2431,11 @@ __metadata:
     "@markuplint/mdx-parser": "npm:5.11.0"
     "@markuplint/ml-ast": "npm:5.10.0"
     "@markuplint/ml-config": "npm:5.11.0"
+    "@markuplint/ml-spec": "npm:5.11.0"
     "@markuplint/parser-utils": "npm:5.11.0"
     "@markuplint/shared": "npm:5.9.0"
     "@markuplint/svelte-parser": "npm:5.11.0"
+    "@markuplint/test-tools": "npm:5.11.0"
     "@markuplint/vue-parser": "npm:5.11.0"
     es-module-lexer: "npm:^3.0.6"
     glob: "npm:^15.0.5"
@@ -2599,7 +2603,10 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@markuplint/textlint-plugin-markup@workspace:packages/@markuplint/textlint-plugin-markup"
   dependencies:
+    "@markuplint/alpine-parser": "npm:5.11.0"
+    "@markuplint/alpine-spec": "npm:5.11.0"
     "@markuplint/astro-parser": "npm:5.11.0"
+    "@markuplint/ejs-parser": "npm:5.11.0"
     "@markuplint/file-resolver": "npm:5.11.0"
     "@markuplint/html-parser": "npm:5.11.0"
     "@markuplint/jsx-parser": "npm:5.11.0"
@@ -2611,12 +2618,14 @@ __metadata:
     "@markuplint/svelte-parser": "npm:5.11.0"
     "@markuplint/test-tools": "npm:5.11.0"
     "@markuplint/vue-parser": "npm:5.11.0"
+    "@markuplint/vue-spec": "npm:5.11.0"
     "@textlint/ast-node-types": "npm:16.1.4"
     "@textlint/ast-tester": "npm:16.1.4"
     "@textlint/kernel": "npm:16.1.4"
     "@textlint/textlint-plugin-markdown": "npm:16.1.4"
     "@textlint/types": "npm:16.1.4"
     "@types/node": "npm:26.6.12"
+    get-east-asian-width: "npm:^1.7.0"
     sentence-splitter: "npm:5.1.0"
     textlint: "npm:16.1.4"
     textlint-rule-no-doubled-conjunction: "npm:3.0.2"
@@ -2676,7 +2685,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@markuplint/vue-spec@workspace:packages/@markuplint/vue-spec":
+"@markuplint/vue-spec@npm:5.11.0, @markuplint/vue-spec@workspace:packages/@markuplint/vue-spec":
   version: 0.0.0-use.local
   resolution: "@markuplint/vue-spec@workspace:packages/@markuplint/vue-spec"
   dependencies:
@@ -8762,7 +8771,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"get-east-asian-width@npm:^1.0.0, get-east-asian-width@npm:^1.5.0":
+"get-east-asian-width@npm:^1.0.0, get-east-asian-width@npm:^1.5.0, get-east-asian-width@npm:^1.7.0":
   version: 1.7.0
   resolution: "get-east-asian-width@npm:1.7.0"
   checksum: 10c0/680a5f611a186e4a065291f31821f7e4ad7742625be814e05b8ab5535c6fa53562bc0333a83138fca5f2e1030ed960a561b2fd4629e0cff0dc68b19cf46d7c53

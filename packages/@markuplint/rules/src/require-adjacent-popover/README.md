@@ -16,7 +16,7 @@ This rule detects popover triggers using both:
 - The `popovertarget` attribute
 - The [Invoker Commands API](https://open-ui.org/components/invokers.explainer/) (`commandfor` attribute with a popover-related `command` value: `toggle-popover`, `show-popover`, or `hide-popover`)
 
-A popover that a pretender declares in `contents` (or in a slot wrapper) is not judged: where the component renders it among the nodes after the trigger is not known.
+A popover that a component renders by itself (one that a [pretender](/docs/guides/beyond-html#pretenders) declares in `contents` or as a slot wrapper) is not judged, as the rule looks for the target among the nodes that are written after the trigger. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
 
 ❌ Examples of **incorrect** code for this rule
 

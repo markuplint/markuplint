@@ -7,6 +7,12 @@ import { parser } from './parser.js';
 
 const parse = parser.parse.bind(parser);
 
+test('The front matter renders nothing', () => {
+	expect(parse('---\nconst a = 1;\n---').nodeList).toStrictEqual([
+		expect.objectContaining({ nodeName: '#ps:Frontmatter', renderedText: [] }),
+	]);
+});
+
 test('Basic', () => {
 	const ast = parse(`---
 const name = "World";

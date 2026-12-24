@@ -218,6 +218,18 @@ describe('blocks in a start tag', () => {
 });
 
 test.each([
+	['<?= $a ?>', [null]],
+	['<?php a(); ?>', [null]],
+	['<?php if ($a): ?><?php else: ?><?php endif; ?>', [], [], []],
+	['<?php if ($a): ?><?php a(); endif; ?>', [], [null]],
+	['<?php if ($a): ?>', undefined],
+	['<? if ($a): ?>', undefined],
+])('what the blocks render, as far as their code tells: %s', (code, ...renderedTexts) => {
+	const blocks = parse(code).nodeList.map(node => (node.type === 'psblock' ? node.renderedText : node.raw));
+	expect(blocks).toStrictEqual(renderedTexts);
+});
+
+test.each([
 	['<?php', [['psblock', 0, '<?php']]],
 	[
 		'a<?php',

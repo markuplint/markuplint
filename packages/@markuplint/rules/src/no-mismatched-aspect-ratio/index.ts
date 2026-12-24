@@ -30,7 +30,7 @@ export default createRule<boolean, Options>({
 			}
 
 			// source is only relevant inside <picture>
-			if (localName === 'source' && el.parentElement?.localName !== 'picture') {
+			if (localName === 'source' && el.treeParentElement?.localName !== 'picture') {
 				return;
 			}
 

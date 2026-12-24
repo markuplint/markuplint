@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import { recordMissingPackage } from './disk-record.js';
 import { isComponentBinding } from './import-resolver/index.js';
-import { getLoadedComponentNameRule, loadComponentNameRule } from './scanner-loader.js';
+import { clearScannerLoaderCaches, getLoadedComponentNameRule, loadComponentNameRule } from './scanner-loader.js';
 
 /**
  * The JSX parser is made to be missing, as Node reports a package that is not installed: the code
@@ -22,6 +23,8 @@ vi.mock('@markuplint/jsx-parser', () => ({
 	},
 }));
 
+vi.mock('./disk-record.js', { spy: true });
+
 afterEach(() => {
 	vi.restoreAllMocks();
 });
@@ -39,5 +42,12 @@ describe('loadComponentNameRule of an extension whose parser package is not inst
 		expect(isComponentBinding({ ...layout, localName: 'Layout' }, 'page.tsx')).toBe(true);
 		expect(isComponentBinding({ ...layout, localName: 'layout' }, 'page.tsx')).toBe(false);
 		expect(warn).not.toHaveBeenCalled();
+	});
+
+	test('the record of the disk tells when it is installed', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		clearScannerLoaderCaches();
+		await loadComponentNameRule('.tsx');
+		expect(recordMissingPackage).toHaveBeenCalledWith('@markuplint/jsx-parser', import.meta.dirname);
 	});
 });

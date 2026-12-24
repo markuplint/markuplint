@@ -87,6 +87,10 @@ The below is selectors that are extended by markuplint:
 
 An argument that the pseudo-class does not accept (`:aria(foo)`, `:role(button|9.9)`, `:display-size(> a)`, a `:model()` category the specification does not define, or, created with `specs`, a `:role()` role that the version of WAI-ARIA does not define or that is abstract) throws `InvalidSelectorError` when the selector is created, not when it meets an element. Created without `specs`, a selector checks the arguments that need none, and throws `InvalidSelectorError` when it is matched.
 
+These pseudo-classes and `:heading` ask what an element is in the page. An element that the host matches as it is written instead, such as a component of `@markuplint/ml-core` that stands for an element, is asked through `SelectorElement#readAsRendered`.
+
+A combinator goes by the elements around an element in the page as well. A host whose markup is a template of a framework tells them by the optional members of `SelectorElement` (`treeParentElement`, `treeChildren`, `treeSiblings`, `isRenderedAway`, `isRenderedWith`, `rendersUnknownElement`); a plain DOM needs none of them. Under an element that has `rendersUnknownElement` (a component whose output the markup does not tell), the parent is not known: `div > p` is not decided for what the element holds, unless the left side names the element itself.
+
 | Selector Type              | Code Example          |
 | -------------------------- | --------------------- |
 | ARIA pseudo-class          | `:aria(has name)`     |

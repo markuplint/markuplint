@@ -3,29 +3,38 @@ import type { MLElement } from '../node/element.js';
 import type { MLNode } from '../node/node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
-import { getBehaviorType, mayBeRenderedTogether } from './conditional-block.js';
-import { getFlatBranches, haveOtherBranches, rendersOneOf } from './flat-branches.js';
+import {
+	getBehaviorType,
+	getParentInRender,
+	getWrittenChildren,
+	isRenderedWith,
+	mayBeLeftOut,
+	relateInTree,
+} from './conditional-block.js';
+import { getFlatBranches, rendersOneOf } from './flat-branches.js';
+import { getMarkupPiece } from './markup-piece.js';
 
 /**
  * The elements that may be the last one before an element, of those that are looked for: which one it is depends on
  * the branch of a conditional that is rendered. For the `h3` of `<h1 />{#if a}<h2 />{/if}<h3 />` they are the `h2` and
- * the `h1`. An element in another branch than the element itself is never before it (`mayBeRenderedTogether`), and one
- * that is always rendered hides those before it.
+ * the `h1`. An element in another branch than the element itself is never before it (`isRenderedWith`), and those that
+ * every render has one of hide the ones before them.
  *
- * It looks within the tree of the element: the content of an HTML `template` element is another tree.
+ * It looks within the tree of the element (`getMarkupPiece`): the content of an HTML `template` element is another tree.
+ * What a component renders by itself is in it, where the component renders it.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
- * @param node - The element, or another node
+ * @param el - The element
  * @param target - The elements to look for: a selector, or a function that tells whether an element is one
  * @returns The elements, the nearest first; empty if there is none
  */
 export function getPossiblePrecedingElements<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	node: MLNode<T, O>,
+	el: MLElement<T, O>,
 	target: string | ((el: MLElement<T, O>) => boolean),
 ): MLElement<T, O>[] {
-	return [...findPossiblePrecedingElements(node, target)];
+	return [...findPossiblePrecedingElements(el, target)];
 }
 
 /**
@@ -35,202 +44,226 @@ export function getPossiblePrecedingElements<T extends RuleConfigValue, O extend
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
- * @param node - The element, or another node
+ * @param el - The element
  * @param target - The elements to look for: a selector, or a function that tells whether an element is one
  * @yields Each element, the nearest first
  */
 export function* findPossiblePrecedingElements<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	node: MLNode<T, O>,
+	el: MLElement<T, O>,
 	target: string | ((el: MLElement<T, O>) => boolean),
 ): Generator<MLElement<T, O>, void> {
 	const isTarget = typeof target === 'string' ? (el: MLElement<T, O>) => el.matches(target) : target;
-	// Those of the element, and not of what holds it: the start tag of its parent may be in a branch that it is not in
-	const around = getFlatBranches(node);
-	let current = node;
-	while (!current.is(current.DOCUMENT_NODE)) {
-		const parent: MLNode<T, O> | null = current.syntacticalParentNode;
-		if (!parent) {
+	const root = el.getRootNode();
+	if (!root.is(root.DOCUMENT_NODE) && !root.is(root.DOCUMENT_FRAGMENT_NODE)) {
+		return;
+	}
+	const piece = getMarkupPiece(el);
+	const elements = root.elementsInTreeOrder();
+	const renders = new RendersThatHaveOne(el);
+	for (let index = elements.indexOf(el) - 1; index >= 0; index--) {
+		const candidate = elements[index]!;
+		if (
+			!isTarget(candidate) ||
+			getMarkupPiece(candidate) !== piece ||
+			isRenderedWith(candidate, el) === 'never' ||
+			renders.haveOneWith(candidate)
+		) {
+			continue;
+		}
+		yield candidate;
+		renders.add(candidate);
+		if (renders.haveOneWithTheElement) {
 			break;
 		}
-		const siblings: readonly MLNode<T, O>[] = [...parent.getPureChildNodes()];
-		const before = siblings.slice(0, siblings.indexOf(current));
-		const child = current;
-		const isAlternative = getBehaviorType(child) !== undefined || isUnknownBlock(parent);
-		const isFound = yield* findLast(
-			isAlternative ? before.filter(sibling => mayBeRenderedTogether(sibling, child)) : before,
-			parent,
-			isTarget,
-			around,
-		);
-		if (isFound) {
-			break;
-		}
-		if (parent.is(parent.ELEMENT_NODE)) {
-			if (parent.isHTMLTemplateElement) {
-				break;
-			}
-			if (isTarget(parent)) {
-				yield parent;
-				break;
-			}
-		}
-		current = parent;
 	}
 }
 
+/** What is rendered whenever one of the elements that are found is, as far as it is told */
+type Rendered<T extends RuleConfigValue, O extends PlainData> = {
+	/** The node that is rendered, as what holds it tells */
+	readonly inside: MLNode<T, O>;
+	/** The branches whose tags are beside their content (`<% if (a) { %>`) that have to be rendered for it, from the outermost */
+	readonly branches: readonly FlatBranch[];
+};
+
 /**
- * Finds the elements that may be the last one of the siblings.
+ * The renders that have one of the elements that are found: one of them is rendered wherever a node is, or each branch of
+ * a conditional that always renders one has one of them.
  *
- * @param around - The branches with their tags beside the content (`<% if (a) { %>`) that are known to be rendered
- * @yields Each element, the nearest first
- * @returns Whether every render of the siblings has one of them, so that what is before the siblings is not looked at
+ * It keeps what the elements before told, as a document may have a lot of headings in conditions, each of which has all
+ * those before it to look at.
  */
-function* findLast<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	siblings: readonly MLNode<T, O>[],
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	parent: MLNode<T, O>,
-	isTarget: (el: MLElement<T, O>) => boolean,
-	around: readonly FlatBranch[],
-): Generator<MLElement<T, O>, boolean> {
-	if (isUnknownBlock(parent)) {
-		// Its nodes may be values of one expression (`a ? <h1 /> : <h2 />`), and it may render none of them
-		const last: MLNode<T, O>[] = [];
-		for (const node of siblings.toReversed()) {
-			if (
-				!last.some(after => mayBeRenderedTogether(node, after)) &&
-				(yield* findLastIn(node, isTarget, around))
-			) {
-				last.push(node);
+class RendersThatHaveOne<T extends RuleConfigValue, O extends PlainData> {
+	/** Whether every render that has the element that is asked about has one of those that are added */
+	haveOneWithTheElement = false;
+	readonly #el: MLElement<T, O>;
+	/** The nodes and the branches that have one of the elements, or are one, whenever they are rendered */
+	readonly #having = new Set<MLNode<T, O> | FlatBranch>();
+	/**
+	 * Those that code may leave out of what holds them, by what holds them, in the order they are added. What is
+	 * rendered with one of them is told by what is between the two. One that a block leaves out is not here: nothing
+	 * outside the block is known to be rendered with it.
+	 */
+	readonly #onCode = new Map<MLNode<T, O>, Rendered<T, O>[]>();
+
+	constructor(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		el: MLElement<T, O>,
+	) {
+		this.#el = el;
+	}
+
+	/**
+	 * It goes up from the element, as far as each condition that is passed always renders one of the elements that are
+	 * added. The branches with their tags beside the content are between a node and its parent when the parent is not in
+	 * them. Those that the parent is in and the element is not have no part in it: `text` is always rendered in
+	 * `<% if (a) { %><b><% } %>text<% if (a) { %></b><% } %>`.
+	 *
+	 * @param found - An element that is before all those that are added
+	 */
+	add(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		found: MLElement<T, O>,
+	) {
+		let inside: MLNode<T, O> = found;
+		const branches = [...getFlatBranches(found)];
+		this.#ask({ inside, branches });
+		for (let current: MLNode<T, O> = found; !this.#having.has(current);) {
+			this.#having.add(current);
+			const parent: MLNode<T, O> | null = getParentInRender(current);
+			if (!parent) {
+				return;
+			}
+			if (relateInTree(inside, parent) !== 'always') {
+				if (!isEveryBranchIn(current, parent, this.#having)) {
+					if (!mayBeLeftOut(current)) {
+						const others = this.#onCode.get(parent) ?? [];
+						others.push({ inside, branches });
+						this.#onCode.set(parent, others);
+					}
+					return;
+				}
+				inside = parent;
+				this.#ask({ inside, branches });
+			}
+			const branchesOfParent = getFlatBranches(parent);
+			for (let branch = branches.at(-1); branch && !branchesOfParent.includes(branch); branch = branches.at(-1)) {
+				this.#having.add(branch);
+				if (
+					!rendersOneOf(branch.statement.map(({ type }) => type)) ||
+					!branch.statement.every(other => this.#having.has(other))
+				) {
+					return;
+				}
+				branches.pop();
+				this.#ask({ inside, branches });
+			}
+			current = parent;
+		}
+	}
+
+	#ask(rendered: Rendered<T, O>) {
+		this.haveOneWithTheElement ||= isAlwaysRenderedWith(rendered, this.#el);
+	}
+
+	/**
+	 * @param candidate - An element that is before all those that are added
+	 * @returns Whether every render that has the candidate has one of those that are added
+	 */
+	haveOneWith(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		candidate: MLElement<T, O>,
+	): boolean {
+		if (getFlatBranches(candidate).some(branch => this.#having.has(branch))) {
+			return true;
+		}
+		for (let current: MLNode<T, O> | null = candidate; current; current = getParentInRender(current)) {
+			if (this.#having.has(current)) {
+				return true;
+			}
+			const others = this.#onCode.get(current) ?? [];
+			// In an expression each value is on its own. Of the nodes between the code of a template engine, the nearest
+			// one tells for all: the code that is before it is before the others too
+			const told = current.is(current.MARKUPLINT_PREPROCESSOR_BLOCK) ? others : others.slice(-1);
+			if (told.some(other => isAlwaysRenderedWith(other, candidate))) {
+				return true;
 			}
 		}
 		return false;
 	}
-	// From the last one, and no further than needed: this is asked for each of the headings of a document
-	for (let index = siblings.length - 1; index >= 0; index--) {
-		const node = siblings[index]!;
-		const branchesOfNode = getFlatBranches(node);
-		if (haveOtherBranches(branchesOfNode, around)) {
-			continue;
-		}
-		const statement = branchesOfNode.find(branch => !around.includes(branch))?.statement;
-		if (statement) {
-			const last = index;
-			while (index > 0 && siblings[index - 1]!.startOffset >= statement[0]!.startOffset) {
-				index--;
-			}
-			if (yield* findLastOfStatement(siblings.slice(index, last + 1), statement, parent, isTarget, around)) {
-				return true;
-			}
-			continue;
-		}
-		const branches = getBranchesUpTo(siblings, index);
-		if (branches.length === 0) {
-			if (yield* findLastIn(node, isTarget, around)) {
-				return true;
-			}
-			continue;
-		}
-		let everyBranchHasOne = true;
-		for (const branch of branches) {
-			everyBranchHasOne = (yield* findLastIn(branch, isTarget, around)) && everyBranchHasOne;
-		}
-		if (everyBranchHasOne && rendersOneOf(branches.map(branch => getBehaviorType(branch)))) {
-			return true;
-		}
-		index = siblings.indexOf(branches.at(-1)!);
-	}
-	return false;
+}
+
+function isAlwaysRenderedWith<T extends RuleConfigValue, O extends PlainData>(
+	{ inside, branches }: Rendered<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	other: MLNode<T, O>,
+): boolean {
+	const branchesOfOther = getFlatBranches(other);
+	return branches.every(branch => branchesOfOther.includes(branch)) && relateInTree(inside, other) === 'always';
 }
 
 /**
- * {@link findLast} of the siblings from the first to the last one that are in a statement whose tags are beside its
- * content. An element among them whose start tag is omitted (`tbody`) may have what is in several of the branches, so its
- * children are read in its place.
+ * Whether the conditional that a node is a branch of always renders one of its branches, and all of them are in a set.
  */
-function* findLastOfStatement<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	siblings: readonly MLNode<T, O>[],
-	statement: readonly FlatBranch[],
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	parent: MLNode<T, O>,
-	isTarget: (el: MLElement<T, O>) => boolean,
-	around: readonly FlatBranch[],
-): Generator<MLElement<T, O>, boolean> {
-	const nodes = siblings.flatMap(node =>
-		node.is(node.ELEMENT_NODE) && node.isOmitted ? [...node.getPureChildNodes()] : [node],
-	);
-	let everyBranchHasOne = true;
-	for (const branch of statement) {
-		const nodesInBranch = nodes.filter(node => getFlatBranches(node).includes(branch));
-		const isFound = yield* findLast(nodesInBranch, parent, isTarget, [...around, branch]);
-		everyBranchHasOne = isFound && everyBranchHasOne;
-	}
-	return everyBranchHasOne && rendersOneOf(statement.map(({ type }) => type));
-}
-
-/**
- * Finds the elements that may be the last one of the node and what it holds.
- */
-function* findLastIn<T extends RuleConfigValue, O extends PlainData>(
+function isEveryBranchIn<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLNode<T, O>,
-	isTarget: (el: MLElement<T, O>) => boolean,
-	around: readonly FlatBranch[],
-): Generator<MLElement<T, O>, boolean> {
-	const isElement = node.is(node.ELEMENT_NODE);
-	const holdsOtherTree = isElement && node.isHTMLTemplateElement;
-	if (
-		!holdsOtherTree &&
-		(yield* findLast([...node.getPureChildNodes()], node, isTarget, [...around, ...getFlatBranches(node)]))
-	) {
-		return true;
-	}
-	if (isElement && isTarget(node)) {
-		yield node;
-		return true;
-	}
-	return false;
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parent: MLNode<T, O>,
+	having: ReadonlySet<object>,
+): boolean {
+	const branches = getBranches(node, parent);
+	return (
+		rendersOneOf(branches.map(branch => getBehaviorType(branch))) && branches.every(branch => having.has(branch))
+	);
 }
 
 /**
- * The branches of the conditional whose last branch is at the index, the last first. It is empty when the node there is
- * no branch.
+ * The branches of the conditional that a node is a branch of, in the order they are written. It is empty when the node
+ * is no branch.
  */
-function getBranchesUpTo<T extends RuleConfigValue, O extends PlainData>(
+function getBranches<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	siblings: readonly MLNode<T, O>[],
-	index: number,
-): MLNode<T, O>[] {
-	const branches: MLNode<T, O>[] = [];
-	const family = getBehaviorType(siblings[index]!)?.split(':')[0];
-	if (!family || family === 'end') {
-		return branches;
+	node: MLNode<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parent: MLNode<T, O>,
+): readonly MLNode<T, O>[] {
+	const family = getBehaviorType(node)?.split(':')[0];
+	const { nodes, indexes } = getWrittenChildren(parent);
+	const at = indexes.get(node);
+	if (!family || family === 'end' || at === undefined) {
+		return [];
 	}
-	for (const node of siblings.slice(0, index + 1).toReversed()) {
-		const type = getBehaviorType(node);
-		if (type === undefined && !node.is(node.ELEMENT_NODE)) {
-			// White space and comments between `v-if` and `v-else`
-			continue;
-		}
-		if (type?.split(':')[0] !== family) {
-			break;
-		}
-		branches.push(node);
-		if (type === family) {
-			break;
+	const isFirst = (index: number) => getBehaviorType(nodes[index]!) === family;
+	let start = at;
+	while (!isFirst(start) && nodes[start - 1] && (isFirst(start - 1) || mayContinue(nodes[start - 1]!, family))) {
+		start--;
+	}
+	// No branch of a `switch` is one that the others have to follow
+	if (family !== 'switch' && !isFirst(start)) {
+		return [];
+	}
+	const branches: MLNode<T, O>[] = [];
+	for (let index = start; nodes[index] && (index === start || mayContinue(nodes[index]!, family)); index++) {
+		if (getBehaviorType(nodes[index]!)) {
+			branches.push(nodes[index]!);
 		}
 	}
 	return branches;
 }
 
 /**
- * Whether the node is a block whose code the parser does not read (`{a && <h1 />}` of JSX).
+ * Whether the conditional of a family goes on at a node: it is another branch, or white space or a comment between
+ * `v-if` and `v-else`. Another block ends it: that of `case` in Pug is before its branches, and has no family.
  */
-function isUnknownBlock(
+function mayContinue(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLNode<any, any>,
+	family: string,
 ): boolean {
-	return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.isUnread;
+	return (
+		getBehaviorType(node)?.startsWith(`${family}:`) ??
+		(node.is(node.COMMENT_NODE) || (node.is(node.TEXT_NODE) && node.isWhitespace()))
+	);
 }

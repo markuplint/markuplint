@@ -1,4 +1,4 @@
-import type { SvelteAwaitBlock, SvelteEachBlock, SvelteIfBlock, SvelteNode } from './svelte-parser/index.js';
+import type { SvelteNode } from './svelte-parser/index.js';
 import type {
 	MLASTNodeTreeItem,
 	MLASTParentNode,
@@ -9,7 +9,7 @@ import type { ChildToken, ParseOptions, Token } from '@markuplint/parser-utils';
 
 import { ParserError, Parser, AttrState, isBracedExpression } from '@markuplint/parser-utils';
 
-import { parseBlock } from './parse-block.js';
+import { readBlockTags } from './block-tags.js';
 import { svelteParseComponent } from './svelte-parser/index.js';
 
 /**
@@ -119,6 +119,7 @@ export class SvelteParser extends Parser<SvelteNode> {
 						parentNode,
 						nodeName: 'Style',
 						isFragment: false,
+						renderedText: [],
 					});
 				}
 				return this.visitComment({
@@ -137,7 +138,10 @@ export class SvelteParser extends Parser<SvelteNode> {
 				});
 			}
 			case 'Component':
-			case 'RegularElement': {
+			case 'RegularElement':
+			case 'SvelteComponent':
+			case 'SvelteElement':
+			case 'SvelteSelf': {
 				const children = originNode.fragment.nodes ?? [];
 				const reEndTag = new RegExp(`</${originNode.name}\\s*>$`, 'i');
 				const startTagEndOffset =
@@ -155,6 +159,12 @@ export class SvelteParser extends Parser<SvelteNode> {
 					},
 					originNode.fragment.nodes,
 					{
+						overwriteProps: {
+							...getSlotTarget(originNode, parentNode),
+							...(originNode.type.startsWith('Svelte') ? { elementType: 'authored' } : {}),
+							// It may be a heading (`<svelte:element this={`h${level}`}>`)
+							...(originNode.type === 'SvelteElement' ? { partialName: '' } : {}),
+						},
 						createEndTagToken: () => {
 							if (!reEndTag.test(token.raw)) {
 								return null;
@@ -177,116 +187,30 @@ export class SvelteParser extends Parser<SvelteNode> {
 					},
 				);
 			}
-			case 'IfBlock': {
-				const expressions: MLASTPreprocessorSpecificBlock[] = [];
-				const ifElseBlocks = this.#traverseIfBlock(originNode, token.offset);
-				for (const ifElseBlock of ifElseBlocks) {
-					const expression = this.visitPsBlock(
-						{
-							...ifElseBlock,
-							depth,
-							parentNode,
-							nodeName: ifElseBlock.type,
-							isFragment: false,
-						},
-						ifElseBlock.children,
-						{
-							type: (
-								{
-									if: 'if',
-									elseif: 'if:elseif',
-									else: 'if:else',
-									'/if': 'end',
-								} as const
-							)[ifElseBlock.type],
-							expression: ifElseBlock.raw,
-						},
-					)[0];
-					expressions.push(expression);
-				}
-				return expressions;
-			}
-			case 'EachBlock': {
-				return this.#parseEachBlock(
-					{
-						...token,
-						depth,
-						parentNode,
-					},
-					originNode,
-				);
-			}
-			case 'AwaitBlock': {
-				return this.#parseAwaitBlock(
-					{
-						...token,
-						depth,
-						parentNode,
-					},
-					originNode,
-				);
-			}
-			case 'KeyBlock': {
-				const { openToken, closeToken } = parseBlock(
-					this,
-					{
-						...token,
-						depth,
-						parentNode,
-					},
-					originNode,
-				);
-
-				return [
-					this.visitPsBlock(
-						{
-							...openToken,
-							depth,
-							parentNode,
-							nodeName: 'key',
-							isFragment: true,
-						},
-						originNode.fragment.nodes,
-					)[0],
-					this.visitPsBlock({
-						...closeToken,
-						depth,
-						parentNode,
-						nodeName: '/key',
-						isFragment: true,
-					})[0],
-				];
-			}
+			case 'IfBlock':
+			case 'EachBlock':
+			case 'AwaitBlock':
+			case 'KeyBlock':
 			case 'SnippetBlock': {
-				const { openToken, closeToken } = parseBlock(
-					this,
-					{
-						...token,
-						depth,
-						parentNode,
-					},
-					originNode,
-				);
-
-				return [
-					this.visitPsBlock(
+				const slotTarget = getSlotTarget(originNode, parentNode);
+				return readBlockTags(this.rawCode, originNode).map(tag => {
+					const tagToken = this.sliceFragment(tag.start, tag.end);
+					return this.visitPsBlock(
 						{
-							...openToken,
+							...tagToken,
 							depth,
 							parentNode,
-							nodeName: 'snippet',
-							isFragment: false,
+							nodeName: tag.nodeName,
+							isFragment: originNode.type === 'KeyBlock',
+							...(originNode.type === 'KeyBlock' ? { rendersChildNodes: 'always' } : {}),
+							// `{@render}` renders it, which may be in another component
+							...(originNode.type === 'SnippetBlock' ? { rendersChildNodes: 'together' } : {}),
+							...slotTarget,
 						},
-						originNode.body.nodes,
-					)[0],
-					this.visitPsBlock({
-						...closeToken,
-						depth,
-						parentNode,
-						nodeName: '/snippet',
-						isFragment: false,
-					})[0],
-				];
+						tag.nodes,
+						tag.behavior && { type: tag.behavior, expression: tagToken.raw },
+					)[0];
+				});
 			}
 			default: {
 				const childNodes = 'fragment' in originNode ? originNode.fragment.nodes : [];
@@ -298,6 +222,9 @@ export class SvelteParser extends Parser<SvelteNode> {
 						parentNode,
 						nodeName: originNode.type,
 						isFragment: true,
+						// What is in a `slot` is rendered when nothing is passed to it
+						rendersChildNodes: originNode.type === 'SlotElement' ? 'together' : 'always',
+						...getSlotTarget(originNode, parentNode),
 					},
 					childNodes,
 				);
@@ -312,12 +239,15 @@ export class SvelteParser extends Parser<SvelteNode> {
 		});
 
 		return nodes.flatMap(node => {
-			if (node.nodeName === '#text' && /^<script[\s>]/i.test(node.raw)) {
+			// What the syntax tree of Svelte has apart from the nodes: it is left as a text of its own
+			const [, name] = node.nodeName === '#text' ? (/^<(script|svelte:options)[\s/>]/i.exec(node.raw) ?? []) : [];
+			if (name) {
 				return this.visitPsBlock({
 					...node,
 					parentNode: node.parentNode ?? null,
-					nodeName: 'Script',
+					nodeName: name.toLowerCase() === 'script' ? 'Script' : 'SvelteOptions',
 					isFragment: false,
+					renderedText: [],
 				});
 			}
 			return node;
@@ -332,6 +262,9 @@ export class SvelteParser extends Parser<SvelteNode> {
 		token: ChildToken & {
 			readonly nodeName: string;
 			readonly isFragment: boolean;
+			readonly renderedText?: MLASTPreprocessorSpecificBlock['renderedText'];
+			readonly rendersChildNodes?: MLASTPreprocessorSpecificBlock['rendersChildNodes'];
+			readonly slotTarget?: MLASTPreprocessorSpecificBlock['slotTarget'];
 		},
 		childNodes: readonly SvelteNode[] = [],
 		blockBehavior: MLASTBlockBehavior | null = null,
@@ -477,349 +410,45 @@ export class SvelteParser extends Parser<SvelteNode> {
 	detectElementType(nodeName: string) {
 		return super.detectElementType(nodeName, /^[A-Z]|\./);
 	}
+}
 
-	#parseAwaitBlock(
-		token: ChildToken,
-		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		originBlockNode: SvelteAwaitBlock,
-	) {
-		const { closeToken } = parseBlock(this, token, originBlockNode);
-
-		const pendingNodes = originBlockNode.pending?.nodes ?? [];
-		const thenNodes = originBlockNode.then?.nodes ?? [];
-
-		const pendingEnd = pendingNodes.at(-1)?.end;
-		const thenEnd = thenNodes.at(-1)?.end;
-
-		// @ts-ignore - new Svelte Compiler Type doesn't support `start` and `end` yet.
-		const awaitConditionEnd: number = originBlockNode.expression.end;
-
-		/**
-		 * `{#await expression}...{:then name}...{:catch name}...{/await}`
-		 *            find___^ and cut
-		 *
-		 * `}...{:then name}...{:catch name}...{/await}`
-		 */
-		const rawAwaitConditionBelow = this.rawCode.slice(awaitConditionEnd, originBlockNode.end);
-
-		/**
-		 * `}...{:then name}...{:catch name}...{/await}`
-		 *  ^___find
-		 */
-		const awaitExpEnd = awaitConditionEnd + rawAwaitConditionBelow.indexOf('}') + 1;
-
-		/**
-		 * `{#await expression}`
-		 */
-		const awaitExpToken = this.sliceFragment(token.offset, awaitExpEnd);
-
-		let thenToken: Token | null = null;
-
-		/**
-		 * `{#await expression}...{:then name}...{:catch name}...{/await}`
-		 *                 find___^
-		 */
-		const thenExpStart = pendingEnd ?? awaitExpEnd;
-
-		/**
-		 * `{:then name}...{:catch name}...{/await}`
-		 */
-		const rawPendingNodesBelow = this.rawCode.slice(thenExpStart, originBlockNode.end);
-		if (
-			// eslint-disable-next-line regexp/strict
-			/^{\s*:then[\s|}]/.test(rawPendingNodesBelow)
-		) {
-			let thenExpEndCharOffset: number;
-			if (originBlockNode.value) {
-				const thenIdentifierEnd =
-					// @ts-ignore - new Svelte Compiler Type doesn't support `start` and `end` yet.
-					originBlockNode.value.end;
-				const rawThenExpCloseCharAndBelow = this.rawCode.slice(thenIdentifierEnd, originBlockNode.end);
-				const thenExpEndCharIndex = rawThenExpCloseCharAndBelow.indexOf('}') + 1;
-				thenExpEndCharOffset = thenIdentifierEnd + thenExpEndCharIndex;
-			} else {
-				thenExpEndCharOffset = thenExpStart + rawPendingNodesBelow.indexOf('}') + 1;
-			}
-			// `thenExpStart` is a position in the whole source, as `thenExpEndCharOffset` is
-			thenToken = this.sliceFragment(thenExpStart, thenExpEndCharOffset);
-		}
-
-		/**
-		 * `{#await expression then name}...{:catch name}...{/await}`
-		 *
-		 * The `then` is in the head of the block (the shorthand), so no `{:then}` marks it: Svelte
-		 * reads what follows the head as the `then` fragment, which then belongs to the head.
-		 */
-		const hasThenInHead = !thenToken && !!originBlockNode.then;
-
-		let catchToken: Token | null = null;
-
-		/**
-		 * `{#await expression}...{:then name}...{:catch name}...{/await}`
-		 *                                find___^
-		 *
-		 * If `then` block is not found:
-		 *
-		 * `{#await expression}...{:catch name}...{/await}`
-		 *                 find___^
-		 *
-		 * If `then` is in the head of the block:
-		 *
-		 * `{#await expression then name}...{:catch name}...{/await}`
-		 *                           find___^
-		 */
-		const catchExpStart = thenToken
-			? (thenEnd ?? thenToken.offset + thenToken.raw.length)
-			: hasThenInHead
-				? (thenEnd ?? awaitExpEnd)
-				: (pendingEnd ?? awaitExpEnd);
-
-		/**
-		 * `{:catch name}...{/await}`
-		 */
-		const rawThenNodesBelow = this.rawCode.slice(catchExpStart, originBlockNode.end);
-		if (
-			// eslint-disable-next-line regexp/strict
-			/^{\s*:catch[\s|}]/.test(rawThenNodesBelow)
-		) {
-			let catchExpEndCharOffset: number;
-			if (originBlockNode.error) {
-				const catchIdentifierEnd =
-					// @ts-ignore - new Svelte Compiler Type doesn't support `start` and `end` yet.
-					originBlockNode.error.end;
-				const rawCatchExpCloseCharAndBelow = this.rawCode.slice(catchIdentifierEnd, originBlockNode.end);
-				const catchExpEndCharIndex = rawCatchExpCloseCharAndBelow.indexOf('}') + 1;
-				catchExpEndCharOffset = catchIdentifierEnd + catchExpEndCharIndex;
-			} else {
-				catchExpEndCharOffset = catchExpStart + rawThenNodesBelow.indexOf('}') + 1;
-			}
-			// `catchExpStart` is a position in the whole source, as `catchExpEndCharOffset` is
-			catchToken = this.sliceFragment(catchExpStart, catchExpEndCharOffset);
-		}
-
-		/**
-		 * What follows the head of the block when no `{:then}` or `{:catch}` marks it: the `then` or the
-		 * `catch` of the shorthand (`{#await expression then name}`, `{#await expression catch name}`).
-		 */
-		const headContent = hasThenInHead
-			? originBlockNode.then?.nodes
-			: !thenToken && !catchToken
-				? originBlockNode.catch?.nodes
-				: undefined;
-
-		const expressions: MLASTPreprocessorSpecificBlock[] = [
-			this.visitPsBlock(
-				{
-					...awaitExpToken,
-					depth: token.depth,
-					parentNode: token.parentNode,
-					nodeName: 'await',
-					isFragment: false,
-				},
-				originBlockNode.pending?.nodes ?? headContent,
-				{
-					type: 'await',
-					expression: awaitExpToken.raw,
-				},
-			)[0],
-		];
-
-		if (thenToken) {
-			expressions.push(
-				this.visitPsBlock(
-					{
-						...thenToken,
-						depth: token.depth,
-						parentNode: token.parentNode,
-						nodeName: 'await:then',
-						isFragment: false,
-					},
-					originBlockNode.then?.nodes,
-					{
-						type: 'await:then',
-						expression: thenToken.raw,
-					},
-				)[0],
-			);
-		}
-
-		if (catchToken) {
-			expressions.push(
-				this.visitPsBlock(
-					{
-						...catchToken,
-						depth: token.depth,
-						parentNode: token.parentNode,
-						nodeName: 'await:catch',
-						isFragment: false,
-					},
-					originBlockNode.catch?.nodes,
-					{
-						type: 'await:catch',
-						expression: catchToken.raw,
-					},
-				)[0],
-			);
-		}
-
-		expressions.push(
-			this.visitPsBlock(
-				{
-					...closeToken,
-					depth: token.depth,
-					parentNode: token.parentNode,
-					nodeName: '/await',
-					isFragment: false,
-				},
-				undefined,
-				{
-					type: 'end',
-					expression: closeToken.raw,
-				},
-			)[0],
-		);
-
-		return expressions;
+/**
+ * The slot that a node written directly in a component is passed to. The compiler reads the `slot` attribute of an
+ * element only there (elsewhere but in a custom element it is a syntax error), and only a text in it. A snippet is
+ * passed as a prop of its name, and `children` is the prop of what the component holds beside the snippets and the
+ * elements with a `slot`, which a `<slot>` without a name renders as well.
+ *
+ * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/compiler/utils/slot.js#determine_slot
+ * @see https://svelte.dev/docs/svelte/snippet#Passing-snippets-to-components-Implicit-children-snippet
+ */
+function getSlotTarget(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	originNode: SvelteNode,
+	parentNode: MLASTParentNode | null,
+): Pick<MLASTPreprocessorSpecificBlock, 'slotTarget'> {
+	const isInComponent =
+		parentNode?.type === 'starttag' &&
+		parentNode.elementType === 'authored' &&
+		parentNode.nodeName !== 'svelte:element';
+	if (!isInComponent) {
+		return {};
 	}
-
-	#parseEachBlock(
-		token: ChildToken,
-		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		originBlockNode: SvelteEachBlock,
-	) {
-		const expressions: MLASTPreprocessorSpecificBlock[] = [];
-
-		/**
-		 * `{/each}`
-		 */
-		const { closeToken } = parseBlock(this, token, originBlockNode);
-
-		/**
-		 * `{#each expression as name}...{:else}...{/each}`
-		 *                     find___^
-		 */
-		const bodyStart = originBlockNode.body.nodes.at(0)?.start ?? closeToken.offset;
-
-		/**
-		 * `{#each expression as name}...{:else}...{/each}`
-		 *                               find___^
-		 */
-		const fallbackScopeStart = originBlockNode.fallback?.nodes.at(0)?.start ?? closeToken.offset;
-
-		/**
-		 * `{#each expression as name}...{:else}`
-		 */
-		const rawUntilFallbackScope = this.rawCode.slice(token.offset, fallbackScopeStart);
-
-		let elseToken: Token | null = null;
-
-		/**
-		 * `{#each expression as name}...{:else}`
-		 *                        find___^
-		 */
-		// eslint-disable-next-line regexp/strict
-		const elseTokenStart = rawUntilFallbackScope.match(/{\s*:else\s*}$/)?.index;
-		if (elseTokenStart != null) {
-			elseToken = this.sliceFragment(token.offset + elseTokenStart, fallbackScopeStart);
-		}
-
-		const eachToken = this.sliceFragment(token.offset, bodyStart);
-
-		expressions.push(
-			this.visitPsBlock(
-				{
-					...eachToken,
-					depth: token.depth,
-					parentNode: token.parentNode,
-					nodeName: 'each',
-					isFragment: false,
-				},
-				originBlockNode.body.nodes,
-				{ type: 'each', expression: eachToken.raw },
-			)[0],
-		);
-
-		if (elseToken) {
-			expressions.push(
-				this.visitPsBlock(
-					{
-						...elseToken,
-						depth: token.depth,
-						parentNode: token.parentNode,
-						nodeName: 'each:empty',
-						isFragment: false,
-					},
-					originBlockNode.fallback?.nodes,
-					{ type: 'each:empty', expression: elseToken.raw },
-				)[0],
-			);
-		}
-
-		expressions.push(
-			this.visitPsBlock(
-				{
-					...closeToken,
-					depth: token.depth,
-					parentNode: token.parentNode,
-					nodeName: '/each',
-					isFragment: false,
-				},
-				undefined,
-				{ type: 'end', expression: closeToken.raw },
-			)[0],
-		);
-
-		return expressions;
+	if (originNode.type === 'SnippetBlock') {
+		const { name } = originNode.expression;
+		return { slotTarget: name === 'children' ? 'default' : name };
 	}
-
-	#traverseIfBlock(
-		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		originBlockNode: SvelteIfBlock,
-		start: number,
-		type: 'if' | 'elseif' | 'else' = 'if',
-	) {
-		const result: (Token & { children: SvelteNode[]; type: 'if' | 'elseif' | 'else' | '/if' })[] = [];
-
-		const end = originBlockNode.consequent.nodes?.[0]?.start ?? originBlockNode.end;
-		const tag = this.sliceFragment(start, end);
-		const children = originBlockNode.consequent.nodes;
-
-		result.push({ ...tag, children, type });
-
-		if (originBlockNode.alternate) {
-			if (originBlockNode.alternate.nodes?.[0]?.type === 'IfBlock') {
-				const elseif = this.#traverseIfBlock(
-					originBlockNode.alternate.nodes[0],
-					children.at(-1)?.end ?? start,
-					'elseif',
-				);
-				result.push(...elseif);
-			} else {
-				const start = children.at(-1)?.end ?? originBlockNode.end;
-				const end = originBlockNode.alternate.nodes?.[0]?.start;
-				const tag = this.sliceFragment(start, end);
-				result.push({
-					...tag,
-					children: originBlockNode.alternate.nodes,
-					type: 'else',
-				});
+	if (!('attributes' in originNode)) {
+		return {};
+	}
+	for (const attr of originNode.attributes) {
+		if (attr.type === 'Attribute' && attr.name === 'slot' && Array.isArray(attr.value)) {
+			const [value] = attr.value;
+			if (attr.value.length === 1 && value?.type === 'Text') {
+				return { slotTarget: value.data };
 			}
 		}
-
-		{
-			const start = result.at(-1)?.children.at(-1)?.end ?? originBlockNode.end;
-			const end = originBlockNode.end;
-			const tag = this.sliceFragment(start, end);
-			// The raw content is empty in recursive `elseif` calls because the
-			// outermost call emits the single `{/if}` closer; pushing only
-			// non-empty tags avoids duplicating the closer.
-			if (tag.raw) {
-				result.push({ ...tag, children: [], type: '/if' });
-			}
-		}
-
-		return result;
 	}
+	return {};
 }
 
 export const parser = new SvelteParser();

@@ -141,3 +141,25 @@ test('[usemap-references-map-014] a component that a pretender with `inheritAttr
 		},
 	]);
 });
+
+test('[usemap-references-map-015] a map that a component renders by itself is one of the document', async () => {
+	const pretenders = [
+		{
+			selector: 'x-map',
+			as: { element: 'div', contents: [{ element: 'map', attrs: [{ name: 'name', value: 'm' }] }] },
+		},
+	];
+	const page = (usemap: string) =>
+		`<!doctype html><html lang="en"><body><x-map></x-map><img src="a.png" alt="" usemap="${usemap}"></body></html>`;
+	expect((await mlRuleTest(rule, page('#m'), { pretenders })).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, page('#n'), { pretenders })).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 85,
+			message:
+				'The "usemap" attribute of the "img" element must be a valid hash-name reference to a "map" element',
+			raw: '#n',
+		},
+	]);
+});

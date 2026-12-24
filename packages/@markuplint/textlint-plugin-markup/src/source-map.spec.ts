@@ -88,3 +88,75 @@ describe('a point', () => {
 		expect(new SourceMap([]).originOf([0, 0])).toBeNull();
 	});
 });
+
+/**
+ * ```
+ * source:    <p>彼は<q>はい</q>と<q>言う</q></p><p><Foo />。</p>
+ * projected: 彼は「はい」と「言う」⏎⏎甲乙。
+ * ```
+ */
+describe('a text that the source does not have', () => {
+	const map = new SourceMap([
+		{ range: [0, 2], source: [3, 5], isExact: true, block: first },
+		{ range: [2, 3], source: null, isExact: false, block: first },
+		{ range: [3, 5], source: [8, 10], isExact: true, block: first },
+		{ range: [5, 6], source: null, isExact: false, block: first },
+		{ range: [6, 7], source: [14, 15], isExact: true, block: first },
+		{ range: [7, 8], source: null, isExact: false, block: first },
+		{ range: [8, 10], source: [18, 20], isExact: true, block: first },
+		{ range: [10, 11], source: null, isExact: false, block: first },
+		{ range: [13, 15], source: null, isExact: false, block: second },
+		{ range: [15, 16], source: [38, 39], isExact: true, block: second },
+	]);
+
+	test.each<[string, TextRange, TextRange]>([
+		['before the text', [2, 5], [8, 10]],
+		['after it', [3, 6], [8, 10]],
+		['in the middle of it', [1, 4], [4, 9]],
+	])('%s: the range is that of the text beside it', (_, range, source) => {
+		expect(map.originOf(range)).toStrictEqual({ range: source, blocks: [first] });
+	});
+
+	test('the block that it is of counts', () => {
+		expect(map.originOf([9, 14])).toStrictEqual({ range: [19, 20], blocks: [first, second] });
+	});
+
+	test.each<[string, TextRange]>([
+		['one of its characters', [2, 3]],
+		['a point before it', [2, 2]],
+		['one of its characters, after a text', [5, 6]],
+		['more than one', [13, 15]],
+		['one of its characters, at the start of a block', [13, 14]],
+	])('%s: nothing in the source is wrong', (_, range) => {
+		expect(map.originOf(range)).toBeNull();
+	});
+
+	test.each<[string, TextRange, TextRange]>([
+		['at its last character', [10, 11], [20, 21]],
+		['at its last character, without a length', [10, 10], [20, 20]],
+		['after its last character', [11, 12], [20, 21]],
+		['after its last character, without a length', [11, 11], [20, 20]],
+	])('the end of the block, %s: it is after the last character that the source has', (_, range, source) => {
+		expect(map.originOf(range)).toStrictEqual({ range: source, blocks: [first] });
+	});
+
+	test('the end of a block, at the last of several characters', () => {
+		const map = new SourceMap([
+			{ range: [0, 2], source: [3, 5], isExact: true, block: first },
+			{ range: [2, 4], source: null, isExact: false, block: first },
+		]);
+		expect(map.originOf([3, 4])).toStrictEqual({ range: [5, 6], blocks: [first] });
+		expect(map.originOf([2, 3])).toBeNull();
+		expect(map.originOf([2, 4])).toBeNull();
+	});
+
+	test('a block that has nothing of the source', () => {
+		const block = { isPartial: false };
+		const map = new SourceMap([
+			{ range: [0, 1], source: [3, 4], isExact: true, block: first },
+			{ range: [3, 4], source: null, isExact: false, block },
+		]);
+		expect(map.originOf([3, 4])).toBeNull();
+		expect(map.originOf([4, 5])).toBeNull();
+	});
+});

@@ -48,6 +48,42 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 	readonly isTransparent: boolean;
 
 	/**
+	 * The text that the block renders, as far as its code tells: nothing, a text, or parts of one with a `null` for
+	 * what is not told. `undefined` when no text is told. See `MLASTPreprocessorSpecificBlock#renderedText`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	get renderedText(): MLASTPreprocessorSpecificBlock['renderedText'] {
+		return this.#isInCutElement ? [null] : this.#renderedText;
+	}
+
+	/**
+	 * Whether the block may render an element that is not one of its child nodes. `undefined` when the parser does not
+	 * say. See `MLASTPreprocessorSpecificBlock#rendersUnknownElement`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	get rendersUnknownElement(): boolean | undefined {
+		return this.#isInCutElement || this.#rendersUnknownElement;
+	}
+
+	/**
+	 * Which of its child nodes the block renders: all of them, all of them or none, or `undefined` when the parser does
+	 * not say. See `MLASTPreprocessorSpecificBlock#rendersChildNodes`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	readonly rendersChildNodes: MLASTPreprocessorSpecificBlock['rendersChildNodes'];
+
+	/**
+	 * The slot of the component that the block is written in, to which what the block renders is passed; `null` when its
+	 * name is not known, and `undefined` when the block tells none. See `MLASTPreprocessorSpecificBlock#slotTarget`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	readonly slotTarget: string | null | undefined;
+
+	/**
 	 * Whether it is known that the block renders nothing and has no part in what is around it: a comment of the
 	 * template language (its parser names it `…-comment`), an expression that has nothing but comments, the front matter,
 	 * the end of a block that {@link MLBlock.isUnread} names, or a tag of a statement whose branches are read by their place
@@ -76,6 +112,8 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 		return this.#isUnread || this.#isInCutElement;
 	}
 
+	readonly #renderedText: MLASTPreprocessorSpecificBlock['renderedText'];
+	readonly #rendersUnknownElement: boolean | undefined;
 	readonly #rendersNothing: boolean;
 	readonly #isUnread: boolean;
 
@@ -95,6 +133,10 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 		// `each` and `end`; see the class comment.
 		this.isTransparent = true;
 		this.blockBehavior = astNode.blockBehavior;
+		this.#renderedText = astNode.renderedText;
+		this.#rendersUnknownElement = astNode.rendersUnknownElement;
+		this.rendersChildNodes = astNode.rendersChildNodes;
+		this.slotTarget = astNode.slotTarget;
 		this.#rendersNothing =
 			!!astNode.rendersNothing ||
 			['#ps:front-matter', '#ps:/key'].includes(astNode.nodeName) ||

@@ -89,6 +89,20 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	readonly isInnerHTML?: true;
 
 	/**
+	 * Whether this attribute replaces the children of the element with a text that the template does not show
+	 * (`v-text`, `x-text`: `DirectivePattern#isTextContent`; `set:text` of Astro: `MLASTHTMLAttr#isTextContent`, as
+	 * the parser declares it). What the markup holds in the element is not what the element has, but no element of
+	 * an unknown `id` can be among it.
+	 */
+	readonly isTextContent?: true;
+
+	/**
+	 * Whether this attribute shows and hides the element with a style, by its value (`v-show`, `x-show`:
+	 * `DirectivePattern#togglesDisplay`). The element is in the document either way.
+	 */
+	readonly togglesDisplay?: true;
+
+	/**
 	 * Whether this attribute is not a repeat of an attribute of the same name on the same element (`:class`
 	 * beside `class`, which Vue merges): it is not compared by {@link MLAttr.nameKey}. Whether the same one
 	 * written twice is a repeat is told by {@link MLAttr.duplicateKey}.
@@ -228,6 +242,8 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 				this.isSpread = resolution.isSpread;
 				this.spreadOverridesWritten = resolution.spreadOverridesWritten;
 				this.isInnerHTML = resolution.isInnerHTML;
+				this.isTextContent = resolution.isTextContent;
+				this.togglesDisplay = resolution.togglesDisplay;
 				this.isDuplicatable = resolution.isDuplicatable ?? this._astToken.isDuplicatable;
 				if (resolution.valueType) {
 					this.#valueType = resolution.valueType;
@@ -239,6 +255,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 				this.isDirective = this._astToken.isDirective;
 				this.isDuplicatable = this._astToken.isDuplicatable;
 				this.isInnerHTML = this._astToken.isInnerHTML;
+				this.isTextContent = this._astToken.isTextContent;
 				language = ownElement.ownerMLDocument.attrExpressionLanguage;
 			}
 
@@ -263,6 +280,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 			this.isDirective = this._astToken.isDirective;
 			this.isDuplicatable = this._astToken.isDuplicatable;
 			this.isInnerHTML = this._astToken.isInnerHTML;
+			this.isTextContent = this._astToken.isTextContent;
 			if (this._astToken.isValueOfPotentialName) {
 				language = ownElement.ownerMLDocument.attrExpressionLanguage;
 				// The name is the attribute's own, only written in another way (`xlink : href` of JSX), so it is resolved as

@@ -1651,3 +1651,18 @@ test('[no-disallowed-attr-120] imagesizes without imagesrcset is disallowed, bes
 		{ severity: 'error', line: 1, col: 45, message: 'The "imagesizes" attribute is disallowed', raw: 'imagesizes' },
 	]);
 });
+
+test.each([
+	['<Unknown><li value={2}>a</li></Unknown>', '<div><li value={2}>a</li></div>', 10, 'value', 'value'],
+	['<Unknown><source srcSet="a.png" /></Unknown>', '<b><source srcSet="a.png" /></b>', 12, 'srcset', 'srcSet'],
+	['<Unknown><source src="a.mp4" /></Unknown>', '<b><source src="a.mp4" /></b>', 12, 'src', 'src'],
+])(
+	'[no-disallowed-attr-121] an attribute that a parent allows is not reported in a component that nothing resolves: %s',
+	async (code, inKnown, col, name, raw) => {
+		const options = { parser: { '.*': '@markuplint/jsx-parser' }, specs: { '.*': '@markuplint/react-spec' } };
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, inKnown, options)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message: `The "${name}" attribute is disallowed`, raw },
+		]);
+	},
+);

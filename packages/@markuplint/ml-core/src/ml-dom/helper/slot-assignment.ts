@@ -6,7 +6,17 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 import { isShadowRoot } from '@markuplint/ml-spec';
 
 import { getFlatBranchesIn } from './flat-branches.js';
-import { getDOMValue, getShadowHost, getShadowRootTemplate, HTML_NAMESPACE, isTransparent } from './tree-scope.js';
+import { getSlotName } from './given-slot.js';
+import { placeGivenChildren } from './rendered-children.js';
+import { getSlotWrapper } from './slot-content.js';
+import {
+	getShadowHost,
+	getShadowRootTemplate,
+	HTML_NAMESPACE,
+	isTransparent,
+	keepsLightChildren,
+} from './tree-scope.js';
+import { rendersUnknownNode } from './unknown-content.js';
 
 /**
  * @module
@@ -88,30 +98,6 @@ function isHTMLSlot<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
- * The string that the DOM has for an attribute that names a slot: `''` when it is missing, `null`
- * when it is written as code.
- *
- * @param el - The element
- * @param name - The attribute name (`name` of a `slot`, `slot` of a slottable)
- * @returns The name, or `null` when it is not known
- */
-function getSlotName<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: MLElement<T, O>,
-	name: 'name' | 'slot',
-): string | null {
-	// An attribute that has no name node is a spread (`{...props}`), which may set it
-	if (el.attributes.some(attr => !attr.nameNode)) {
-		return null;
-	}
-	const attr = el.getAttributeNode(name);
-	if (!attr || attr.isAbsent) {
-		return '';
-	}
-	return getDOMValue(attr);
-}
-
-/**
  * Collects the HTML `slot` elements of the shadow root in tree order, without entering the content of a
  * `template` element, which is a tree of its own.
  *
@@ -164,33 +150,32 @@ function collectSlots<T extends RuleConfigValue, O extends PlainData>(
  * The nodes that are the children of the host in the output, seen through what the engine renders away,
  * the nodes in every branch of a conditional block included.
  *
- * @param parent - The host, or a node that the engine renders away in it
+ * @param children - The child nodes of the host, or those of a node that is rendered away in it
  * @param nodes - The nodes found so far
  * @param declaring - The `template` element that declares the shadow root, which is not a child of the host in the tree
  * @returns `false` when the nodes are not known
  */
 function collectSlottables<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	parent: MLNode<T, O>,
+	children: Iterable<MLChildNode<T, O>>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	nodes: MLChildNode<T, O>[],
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	declaring: MLElement<T, O>,
 ): boolean {
-	for (const child of parent.getPureChildNodes()) {
+	for (const child of children) {
 		if (child === declaring) {
 			continue;
 		}
 		if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
 			// A block that is not read may be a marker of a language whose blocks the syntax tree does not nest
-			if (child.isUnread || !collectSlottables(child, nodes, declaring)) {
+			if (child.isUnread || !collectSlottables(child.getPureChildNodes(), nodes, declaring)) {
 				return false;
 			}
 			continue;
 		}
 		if (child.is(child.ELEMENT_NODE)) {
-			if (isTransparent(child)) {
-				if (!collectSlottables(child, nodes, declaring)) {
+			if (child.isRenderedAway) {
+				if (rendersUnknownNode(child) || !collectSlottables(getNodesInPlaceOf(child), nodes, declaring)) {
 					return false;
 				}
 				continue;
@@ -207,6 +192,22 @@ function collectSlottables<T extends RuleConfigValue, O extends PlainData>(
 		}
 	}
 	return true;
+}
+
+/**
+ * The nodes that are rendered in the place of an element that is rendered away: those written in it, and for a component
+ * that stands for a fragment, what its pretender says that it renders.
+ */
+function getNodesInPlaceOf<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+): Iterable<MLChildNode<T, O>> {
+	const context = el.pretenderContext;
+	if (context?.type !== 'pretender') {
+		return el.getPureChildNodes();
+	}
+	const given = [...context.as.getPureChildNodes()];
+	return context.slotContent ? placeGivenChildren(context.slotContent, context.as, given) : given;
 }
 
 /**
@@ -238,7 +239,7 @@ function compute<T extends RuleConfigValue, O extends PlainData>(
 		return null;
 	}
 	const slottables: MLChildNode<T, O>[] = [];
-	if (!collectSlottables(host, slottables, template)) {
+	if (!collectSlottables(host.getPureChildNodes(), slottables, template)) {
 		return null;
 	}
 
@@ -325,7 +326,8 @@ export function getAssignedNodes<T extends RuleConfigValue, O extends PlainData>
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param node - An element or a text node
- * @returns The slot; `null` when the node is a child of a shadow host that no slot of its shadow root
+ * @returns The slot, or the element that a pretender says a custom element renders the node in, as it does in its
+ *   shadow root; `null` when the node is a child of a shadow host that no slot of its shadow root
  *   takes, so that it is not rendered; `undefined` when the node is not a child of a shadow host, or the
  *   assignment is not known
  * @see https://dom.spec.whatwg.org/#find-a-slot
@@ -336,8 +338,11 @@ export function getFlatTreeSlot<T extends RuleConfigValue, O extends PlainData>(
 ): MLElement<T, O> | null | undefined {
 	// The parent in the output: a block or a fragment that the engine renders away is not the parent
 	const host = getShadowHost(node);
-	if (!host?.declarativeShadowRoot) {
+	if (!host) {
 		return undefined;
+	}
+	if (!host.declarativeShadowRoot) {
+		return (keepsLightChildren(host) ? getSlotWrapper(node, host) : null) ?? undefined;
 	}
 	return getSlotAssignment(host)?.assigned.get(node);
 }

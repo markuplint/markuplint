@@ -1,11 +1,22 @@
+import type { ElementContent, NamedPlace, PassedContents } from './contents.js';
 import type { Identity } from './types.js';
+import type { IntegrationPoints } from '@markuplint/ml-ast';
 import type { PretenderAttr, PretenderContent, Slot } from '@markuplint/ml-config';
 
 import { vuePropKey } from '@markuplint/shared';
 
-import { isTrivialContents } from './contents.js';
+import { findSlots, holdsSlot, isTrivialContents, joinTexts } from './contents.js';
 
-type DetailedIdentity = Exclude<Identity, string>;
+/**
+ * What a scanner says of a component before it is put together with the component that it renders. What it passes to the
+ * named slots of that component, and where its own are ({@link NamedPlace}), has no place in a pretender
+ * ({@link toPretended}).
+ */
+export type ScannedIdentity = Exclude<Identity, string> & {
+	readonly passed?: PassedContents;
+};
+
+type DetailedIdentity = ScannedIdentity;
 
 /**
  * What the composition needs to know of the files the identities are from.
@@ -16,24 +27,27 @@ export type ComposeOptions = {
 	 * inner component by the camelCase of its name.
 	 */
 	readonly vue?: boolean;
+	/**
+	 * Which integration points the language of the outer component follows (those of the HTML parser when omitted), for
+	 * the namespace of the elements that wrap its children.
+	 */
+	readonly integrationPoints?: IntegrationPoints;
 };
 
 /**
  * Describes a component (`outer`) whose root is another component (`inner`) as the
- * element that `inner` finally renders, keeping what `outer` puts around the children.
+ * element that `inner` finally renders, keeping what both put around the children.
  *
- * `outer.contents` are the children `outer` hands to `inner`, so they take the place
- * of `inner`'s `{ slot: true }` entries. Where `outer` puts its own children depends
- * on `outer.slots`:
+ * `outer.contents` are the children `outer` hands to `inner`, so they take the place of the `{ slot: true }` entries
+ * of `inner`, wherever these are in the tree that `inner` renders. The position of the children of `outer` comes with
+ * them, and the slots of the result are where it is. What `outer` passes to a named slot of `inner` takes the place of
+ * that slot in the same way.
  *
- * - `null`: nowhere. The result never renders children either.
- * - `true` or omitted: among the children it hands to `inner`, so they end up in
- *   whatever wraps `inner`'s slot. The result keeps `inner`'s `slots`.
- * - An array: inside the wrapper of `outer`, which lives inside `inner`'s slot.
- *   The result keeps that wrapper. Known limitation: what `inner` renders around it
- *   (its own `contents`, or its own slot wrapper) is dropped, because a pretender cannot
- *   nest one wrapper in another. The children are still evaluated against the wrapper
- *   of `outer`; only the placement of that wrapper inside `inner` goes unchecked.
+ * Known limitation: a component whose `slots` name the wrappers, with no `contents` that say where they are
+ * (a template scanned by a parser package that does not report what an element holds), does not tell its tree:
+ *
+ * - The wrappers of such an `outer` are the wrappers of the result, and what `inner` renders around them is dropped.
+ * - The wrapper of such an `inner` takes what `outer` hands over, and what surrounds that wrapper is not known.
  *
  * When `inner` does not render its children (`slots: null`), nothing `outer` hands over
  * is rendered, so `inner` is the result as it is. So is it when `outer` is only an element
@@ -43,12 +57,12 @@ export type ComposeOptions = {
  * `inner` passes on, and a scanner cannot see how `inner` handles its props, so
  * they are composed conservatively (see {@link composeAttrs}):
  *
- * - They are added to the attributes of the result only when `inner` spreads its props
- *   (`inheritAttrs`), and are dropped otherwise (`variant="primary"` is consumed by `inner`
+ * - They are added to the attributes of an element only when `inner` spreads its props
+ *   on it (`inheritAttrs`), and are dropped otherwise (`variant="primary"` is consumed by `inner`
  *   and is not an attribute of the element). A name both write is kept when the values
  *   agree and is `{ dynamic: true }` otherwise, because which one wins depends on the position
  *   of the spread, which a scanner does not record.
- * - The result spreads its props (`inheritAttrs`) only when both `outer` and `inner` do:
+ * - The result spreads its props on it (`inheritAttrs`) only when both `outer` and `inner` do:
  *   the attributes written at the usage site of `outer` reach the element only through both.
  * - An attribute of `inner` that takes the value of one of its props (`{ fromAttr }`)
  *   takes what `outer` writes for that prop instead, because the usage site of `inner` is
@@ -65,31 +79,40 @@ export type ComposeOptions = {
 export function composeIdentity(outer: Identity, inner: Identity, options?: ComposeOptions): Identity {
 	const composedInner = typeof inner === 'string' ? inner : composeAttrs(outer, inner, options);
 	if (typeof outer === 'string') {
-		return composedInner;
+		return typeof composedInner === 'string' ? composedInner : toPretendedContents(composedInner);
 	}
 
 	const innerDetail: DetailedIdentity =
 		typeof composedInner === 'string' ? { element: composedInner } : composedInner;
 	// `null` means no slot, and omitting `slots` means `true`; `??` would fold the former into the latter.
 	const innerSlots = innerDetail.slots === undefined ? true : innerDetail.slots;
-	if (innerSlots === null) {
-		return composedInner;
+	const { passed }: ScannedIdentity = outer;
+	if (innerSlots === null && !passed && !innerDetail.passed) {
+		return toPretendedContents(innerDetail);
 	}
 
 	const outerSlots = outer.slots === undefined ? true : outer.slots;
-	const handed = outerSlots === null ? (outer.contents ?? []) : (outer.contents ?? [{ slot: true }]);
-	const rest = omit(innerDetail, ['slots', 'contents']);
+	const rest = omit(innerDetail, ['slots', 'contents', 'passed']);
+	const isSlotsImplicit = innerDetail.slots === undefined;
+	const tree = toTree(innerSlots, innerDetail.contents);
+	const handed = toTree(outerSlots, outer.contents) ?? (innerSlots === null ? [] : undefined);
 
-	if (Array.isArray(outerSlots)) {
-		return build(rest, outerSlots, undefined, innerDetail.slots === undefined);
+	if (tree && handed) {
+		const contents = substitute(tree, handed, passed);
+		const slots = findSlots(
+			{ element: rest.element, attrs: rest.attrs ?? [], contents },
+			options?.integrationPoints ?? 'html',
+		);
+		const passedOn =
+			innerDetail.passed && mapPassed(innerDetail.passed, given => substitute(given, handed, passed));
+		return build({ ...rest, ...(passedOn ? { passed: passedOn } : {}) }, slots, contents, isSlotsImplicit);
 	}
 
-	if (innerSlots === true) {
-		const contents = substitute(innerDetail.contents, handed);
-		return build(rest, outerSlots === null ? null : true, contents, innerDetail.slots === undefined);
+	if (!handed) {
+		return build(rest, outerSlots, undefined, isSlotsImplicit);
 	}
 
-	if (outerSlots === null) {
+	if (outerSlots === null || innerSlots === null || innerSlots === true) {
 		// The wrapper of `inner` takes what `outer` hands over, but what surrounds that
 		// wrapper inside the root is not known.
 		return build(rest, null, [{ dynamic: true }], false);
@@ -98,7 +121,7 @@ export function composeIdentity(outer: Identity, inner: Identity, options?: Comp
 	return build(
 		rest,
 		innerSlots.map(slot => {
-			const contents = substitute(slot.contents, handed);
+			const contents = substitute(slot.contents ?? [{ slot: true }], handed, passed);
 			const slotRest = omit(slot, ['contents']);
 			return isTrivialContents(contents) ? slotRest : { ...slotRest, contents };
 		}),
@@ -108,14 +131,130 @@ export function composeIdentity(outer: Identity, inner: Identity, options?: Comp
 }
 
 /**
- * Replaces each `{ slot: true }` of `contents` (the whole content when omitted)
- * with `handed`.
+ * What a component renders in its outermost element, with the position of its children, or `undefined` when it has
+ * wrappers whose places are not told.
+ */
+function toTree(
+	slots: null | true | readonly Slot[],
+	contents: readonly PretenderContent[] | undefined,
+): readonly PretenderContent[] | undefined {
+	if (slots === null) {
+		return contents ?? [];
+	}
+	if (slots === true) {
+		return contents ?? [{ slot: true }];
+	}
+	return contents && holdsSlot(contents) ? contents : undefined;
+}
+
+/**
+ * How many entries {@link substitute} adds at most, but for `handed` in its first place. A component that renders its
+ * children in two places gives another one that does twice as many of them, and so on for each component in the chain.
+ */
+const MAX_ADDED = 1000;
+
+/**
+ * Replaces each `{ slot: true }` in `contents`, at any depth, with `handed`, and each named slot with what is `passed` to
+ * it. Of one that nothing is passed to, it is not known what is there: what the slot holds then, or nothing. Neither is
+ * it told of one that there is no room for ({@link MAX_ADDED}).
  */
 function substitute(
-	contents: readonly PretenderContent[] | undefined,
+	contents: readonly PretenderContent[],
 	handed: readonly PretenderContent[],
-): PretenderContent[] {
-	return (contents ?? [{ slot: true }]).flatMap(entry => ('slot' in entry ? handed : [entry]));
+	passed?: PassedContents,
+): readonly PretenderContent[] {
+	let isHandedPlaced = false;
+	let room = MAX_ADDED;
+
+	const place = (given: readonly PretenderContent[]) => {
+		const added = countEntries(given) - 1;
+		if (added > room) {
+			return UNKNOWN;
+		}
+		room -= Math.max(added, 0);
+		return given;
+	};
+	const replace = (entries: readonly PretenderContent[]): readonly PretenderContent[] =>
+		joinTexts(
+			entries.flatMap(entry => {
+				if ('slot' in entry) {
+					if (isHandedPlaced) {
+						return place(handed);
+					}
+					isHandedPlaced = true;
+					return handed;
+				}
+				if (isNamedPlace(entry)) {
+					return place(passed?.get(entry.slotName) ?? UNKNOWN);
+				}
+				return 'element' in entry && entry.contents
+					? [{ ...entry, contents: replace(entry.contents) }]
+					: [entry];
+			}),
+		);
+	return replace(contents);
+}
+
+function countEntries(contents: readonly PretenderContent[]): number {
+	let count = contents.length;
+	for (const entry of contents) {
+		count += 'element' in entry && entry.contents ? countEntries(entry.contents) : 0;
+	}
+	return count;
+}
+
+const UNKNOWN: readonly PretenderContent[] = [{ dynamic: true }];
+const SLOT: readonly PretenderContent[] = [{ slot: true }];
+
+function isNamedPlace(entry: PretenderContent): entry is NamedPlace {
+	return 'slotName' in entry;
+}
+
+function mapPassed(
+	passed: PassedContents,
+	map: (contents: readonly PretenderContent[]) => readonly PretenderContent[],
+): PassedContents {
+	return new Map([...passed].map(([name, contents]) => [name, map(contents)]));
+}
+
+/**
+ * What a pretender says of a component: without what only the composition reads.
+ *
+ * What the component passes to a named slot of its root is still there when nothing describes the component that the
+ * root is. The children given to the component that are in it are rendered somewhere in that root, then.
+ *
+ * @param identity - The description of the component, after the components that it renders are put together with it
+ * @param integrationPoints - Which integration points the language of the component follows
+ * @returns The value for `as` of the pretender
+ */
+export function toPretended(identity: Identity, integrationPoints: IntegrationPoints): Identity {
+	if (typeof identity === 'string') {
+		return identity;
+	}
+	const { passed, ...rest } = toPretendedContents(identity);
+	const given = [...(passed?.values() ?? [])].flat();
+	if (!holdsSlot(given)) {
+		return rest;
+	}
+	const contents = [...UNKNOWN, ...(rest.contents ?? (rest.slots === null ? [] : SLOT)), ...given];
+	return { ...rest, slots: findSlots({ element: rest.element, contents }, integrationPoints), contents };
+}
+
+/** Takes the names off the places of the named slots, as nothing that is known is passed to them. */
+function toPretendedContents(identity: ScannedIdentity): ScannedIdentity {
+	const { slots, contents, passed } = identity;
+	return {
+		...identity,
+		...(Array.isArray(slots)
+			? {
+					slots: slots.map(slot =>
+						slot.contents ? { ...slot, contents: substitute(slot.contents, SLOT) } : slot,
+					),
+				}
+			: {}),
+		...(contents ? { contents: substitute(contents, SLOT) } : {}),
+		...(passed ? { passed: mapPassed(passed, given => substitute(given, SLOT)) } : {}),
+	};
 }
 
 /**
@@ -144,31 +283,21 @@ function build(
 
 /**
  * Composes the attributes that `outer` writes on `inner` into what `inner` says about
- * its element: the attributes of the root, those of the wrappers of its slots and of
- * its contents, and `inheritAttrs`. The rules are in {@link composeIdentity}.
+ * the elements that it renders: the root, the wrappers of its slots, and its contents at any
+ * depth. The rules are in {@link composeIdentity}.
  */
 function composeAttrs(outer: Identity, inner: DetailedIdentity, options?: ComposeOptions): DetailedIdentity {
-	const outerAttrs = typeof outer === 'string' ? [] : (outer.attrs ?? []);
-	const isOuterSpread = typeof outer !== 'string' && outer.inheritAttrs === true;
-	const isInnerSpread = inner.inheritAttrs === true;
 	const isVue = options?.vue === true;
-	const resolve = (attrs: readonly PretenderAttr[] | undefined) =>
-		(attrs ?? []).flatMap(attr => resolveAttr(attr, outerAttrs, isOuterSpread, isVue));
-
-	// What `outer` writes on `inner` that `inner` takes for itself (`omitInheritedAttrs`, the prop that tells
-	// the element) is not an attribute of the element
-	const innerConsumed = [
-		...(inner.omitInheritedAttrs ?? []),
-		...(inner.elementFromAttr ? [inner.elementFromAttr] : []),
-	];
-	const passedOn = outerAttrs.filter(attr => !innerConsumed.some(name => isSameAttrName(attr.name, name, isVue)));
-	const rootAttrs = isInnerSpread ? addAttrs(resolve(inner.attrs), passedOn) : resolve(inner.attrs);
-	const { slots, contents } = inner;
-	const element = composeElement(outer, inner, isVue);
-	const omitted =
-		isOuterSpread && isInnerSpread
-			? [...new Set([...(outer.omitInheritedAttrs ?? []), ...(inner.omitInheritedAttrs ?? [])])]
-			: [];
+	const written: WrittenAttrs =
+		typeof outer === 'string'
+			? { attrs: [], isSpread: false, omitted: [], isVue }
+			: {
+					attrs: outer.attrs ?? [],
+					isSpread: outer.inheritAttrs === true,
+					omitted: outer.omitInheritedAttrs ?? [],
+					isVue,
+				};
+	const { slots, contents, passed } = inner;
 
 	return {
 		...omit(inner, [
@@ -179,16 +308,82 @@ function composeAttrs(outer: Identity, inner: DetailedIdentity, options?: Compos
 			'omitInheritedAttrs',
 			'slots',
 			'contents',
+			'passed',
 		]),
-		...element,
-		...(rootAttrs.length > 0 ? { attrs: rootAttrs } : {}),
-		...(isOuterSpread && isInnerSpread ? { inheritAttrs: true } : {}),
-		...(omitted.length > 0 ? { omitInheritedAttrs: omitted } : {}),
+		...composeElement(outer, inner, isVue),
+		...composeAttrsOfElement(inner, written),
 		...(slots === undefined
 			? {}
-			: { slots: Array.isArray(slots) ? slots.map(slot => resolveSlot(slot, resolve)) : slots }),
-		...(contents ? { contents: resolveContents(contents, resolve) } : {}),
+			: { slots: Array.isArray(slots) ? slots.map(slot => composeAttrsOfSlot(slot, written)) : slots }),
+		...(contents ? { contents: composeAttrsOfContents(contents, written) } : {}),
+		...(passed ? { passed: mapPassed(passed, given => composeAttrsOfContents(given, written)) } : {}),
 	};
+}
+
+/** What the outer component writes on the inner one. */
+type WrittenAttrs = {
+	readonly attrs: readonly PretenderAttr[];
+	/** Whether the outer component spreads its props too */
+	readonly isSpread: boolean;
+	/** The props that the outer component takes for itself, which the spread does not pass on */
+	readonly omitted: readonly string[];
+	readonly isVue: boolean;
+};
+
+type AttrsOfElement = Pick<DetailedIdentity, 'attrs' | 'inheritAttrs' | 'omitInheritedAttrs' | 'elementFromAttr'>;
+
+/**
+ * The attributes of an element that `inner` renders, once `outer` writes the props of `inner`.
+ */
+function composeAttrsOfElement(
+	{ attrs, inheritAttrs, omitInheritedAttrs = [], elementFromAttr }: AttrsOfElement,
+	written: WrittenAttrs,
+): Omit<AttrsOfElement, 'elementFromAttr'> {
+	const own = (attrs ?? []).flatMap(attr => resolveAttr(attr, written));
+	// What `inner` takes for itself (`omitInheritedAttrs`, the prop that tells the element) is not an attribute of
+	// the element
+	const consumed = [...omitInheritedAttrs, ...(elementFromAttr ? [elementFromAttr] : [])];
+	const passedOn = written.attrs.filter(
+		attr => !consumed.some(name => isSameAttrName(attr.name, name, written.isVue)),
+	);
+	const composed = inheritAttrs ? addAttrs(own, passedOn) : own;
+	const isSpread = inheritAttrs === true && written.isSpread;
+	const omitted = isSpread ? [...new Set([...written.omitted, ...omitInheritedAttrs])] : [];
+
+	return {
+		...(composed.length > 0 ? { attrs: composed } : {}),
+		...(isSpread ? { inheritAttrs: true } : {}),
+		...(omitted.length > 0 ? { omitInheritedAttrs: omitted } : {}),
+	};
+}
+
+function composeAttrsOfSlot(slot: Slot, written: WrittenAttrs): Slot {
+	const { attrs, inheritAttrs, omitInheritedAttrs } = composeAttrsOfElement(slot, written);
+	const { contents } = slot;
+	return {
+		...omit(slot, ['attrs', 'inheritAttrs', 'contents']),
+		...(attrs ? { attrs } : {}),
+		// A slot cannot tell what is left out, so that all of the attributes would be taken to be on it
+		...(inheritAttrs && !omitInheritedAttrs ? { inheritAttrs } : {}),
+		...(contents ? { contents: composeAttrsOfContents(contents, written) } : {}),
+	};
+}
+
+function composeAttrsOfContents(
+	contents: readonly PretenderContent[],
+	written: WrittenAttrs,
+): readonly PretenderContent[] {
+	return contents.map(entry => {
+		if (!('element' in entry)) {
+			return entry;
+		}
+		const composed: ElementContent = {
+			...omit(entry, ['attrs', 'inheritAttrs', 'omitInheritedAttrs', 'contents']),
+			...composeAttrsOfElement(entry, written),
+			...(entry.contents ? { contents: composeAttrsOfContents(entry.contents, written) } : {}),
+		};
+		return composed;
+	});
 }
 
 /**
@@ -272,30 +467,6 @@ function isSameAttrName(a: string, b: string, isVue: boolean) {
 	return isVue ? vuePropKey(a) === vuePropKey(b) : isSameName(a, b);
 }
 
-function resolveSlot(slot: Slot, resolve: (attrs: readonly PretenderAttr[] | undefined) => PretenderAttr[]): Slot {
-	const { attrs, contents, ...rest } = slot;
-	const resolvedAttrs = resolve(attrs);
-	return {
-		...rest,
-		...(resolvedAttrs.length > 0 ? { attrs: resolvedAttrs } : {}),
-		...(contents ? { contents: resolveContents(contents, resolve) } : {}),
-	};
-}
-
-function resolveContents(
-	contents: readonly PretenderContent[],
-	resolve: (attrs: readonly PretenderAttr[] | undefined) => PretenderAttr[],
-): PretenderContent[] {
-	return contents.map((entry): PretenderContent => {
-		if (!('element' in entry)) {
-			return entry;
-		}
-		const { attrs, ...rest } = entry;
-		const resolvedAttrs = resolve(attrs);
-		return { ...rest, ...(resolvedAttrs.length > 0 ? { attrs: resolvedAttrs } : {}) };
-	});
-}
-
 /**
  * Re-expresses an attribute of `inner` that takes the value of a prop (`{ fromAttr }`)
  * in terms of what `outer` writes. The other attributes are returned as they are.
@@ -309,12 +480,7 @@ function resolveContents(
  * - Neither: the prop is `undefined`. The attribute is omitted if `inner` says that it is
  *   omitted then (`omitIfMissing`), and is empty otherwise.
  */
-function resolveAttr(
-	attr: PretenderAttr,
-	outerAttrs: readonly PretenderAttr[],
-	isOuterSpread: boolean,
-	isVue: boolean,
-): PretenderAttr[] {
+function resolveAttr(attr: PretenderAttr, { attrs, isSpread, isVue }: WrittenAttrs): PretenderAttr[] {
 	const { value } = attr;
 	if (typeof value !== 'object' || !('fromAttr' in value)) {
 		return [attr];
@@ -323,22 +489,18 @@ function resolveAttr(
 	// In a Vue template an attribute reaches a prop by the camelCase of its name (`my-label` is `myLabel`, and
 	// the prop declared as `'my-label'` is the same one), so both sides are read so.
 	const propName = isVue ? vuePropKey(value.fromAttr) : value.fromAttr.toLowerCase();
-	const written = outerAttrs.find(outerAttr =>
+	const written = attrs.find(outerAttr =>
 		isVue ? vuePropKey(outerAttr.name) === propName : isSameName(outerAttr.name, propName),
 	);
 	if (written) {
 		const writtenValue = written.value;
-		if (
-			isOuterSpread ||
-			writtenValue === undefined ||
-			(typeof writtenValue === 'object' && 'dynamic' in writtenValue)
-		) {
+		if (isSpread || writtenValue === undefined || (typeof writtenValue === 'object' && 'dynamic' in writtenValue)) {
 			return [{ name: attr.name, value: { dynamic: true } }];
 		}
 		return [{ name: attr.name, value: writtenValue }];
 	}
 
-	if (isOuterSpread) {
+	if (isSpread) {
 		return [attr];
 	}
 

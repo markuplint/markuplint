@@ -69,8 +69,10 @@ function createDomResolver(
 			return [...labels];
 		},
 		getLabels(target: AccnameElement): readonly AccnameElement[] {
+			// Of two elements that have the ID, a `for` refers to the first
+			const isReferred = target.id !== '' && this.getElementById(target.id, target) === target;
 			const labels = new Set([
-				...(target.id ? this.getLabelsForId(target.id) : []),
+				...(isReferred ? this.getLabelsForId(target.id) : []),
 				...findAncestorLabels(target),
 			]);
 			if (labels.size < 2) {

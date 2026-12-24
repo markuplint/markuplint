@@ -17,6 +17,9 @@ async function options(language: string): Promise<{ parser?: MLParser; specs?: M
 				specs: schemaToSpec([htmlSpec as unknown as MLMLSpec, spec]),
 			};
 		}
+		case 'ttl': {
+			return { parser: (await import('@markuplint/tagged-template-literal-parser')).parser };
+		}
 		case 'svelte': {
 			return { parser: (await import('@markuplint/svelte-parser')).parser };
 		}
@@ -91,7 +94,7 @@ describe('a label around the control', () => {
 		['in a component', '<label><A><input className="c" /></A></label>', ['?<label>']],
 		['after children that are not known', '<label>{children}<input className="c" /></label>', ['?<label>']],
 		['after one that may not be rendered', '<label>{a && <input />}<input className="c" /></label>', ['?<label>']],
-		['the other value of one expression', '<label>{a ? <input /> : <input className="c" />}</label>', ['?<label>']],
+		['the other value of one expression', '<label>{a ? <input /> : <input className="c" />}</label>', ['<label>']],
 		['the second in one value', '<label>{a && <p><input /><input className="c" /></p>}</label>', []],
 		['after an input whose type is code', '<label><input type={t} /><input className="c" /></label>', ['?<label>']],
 	])('JSX, %s: %s', async (_, code, expected) => {
@@ -167,5 +170,97 @@ describe('a label that refers to the control', () => {
 		const code =
 			'const A = () => <input id="i" />; const B = () => <p><label htmlFor="i">a</label><input className="c" id="i" /></p>;';
 		expect(await labelsOf('jsx', code)).toStrictEqual(['?<label htmlFor="i">']);
+	});
+});
+
+/**
+ * The labels of each `input` element that is written or that a component renders, as {@link labelsOf} shows them.
+ */
+async function labelsOfInputs(language: string, code: string, pretenders?: readonly Pretender[]) {
+	const doc = createTestDocument(code, { ...(await options(language)), ...(pretenders ? { pretenders } : {}) });
+	const shadowTrees = doc.nodeList.map(node => (node.is(node.ELEMENT_NODE) ? node.content : null));
+	return [doc, ...shadowTrees]
+		.flatMap(tree => tree?.elementsInTreeOrder() ?? [])
+		.filter(el => el.localName === 'input')
+		.map(control => control.getLabels().map(({ label, isKnown }) => `${isKnown ? '' : '?'}${label.raw}`));
+}
+
+describe('the labels of several controls', () => {
+	test.each<readonly [string, string, readonly (readonly string[])[]]>([
+		['html', '<label for="a">1</label><input id="a"><input id="a">', [['<label for="a">'], []]],
+		// Each of the two is in a branch, and labels the control of its branch
+		[
+			'svelte',
+			'{#if a}<label for="a" class="b">1</label><input id="a">{:else}<label for="a">1</label><input id="a">{/if}',
+			[['<label for="a" class="b">'], ['<label for="a">']],
+		],
+		['svelte', '{#if a}<label for="a">1</label>{:else}<input id="a">{/if}', [[]]],
+		// Which of them has the ID is not known
+		[
+			'svelte',
+			'<label for="a">1</label>{#if b}<input id="a">{/if}<input id="a">',
+			[['<label for="a">'], ['?<label for="a">']],
+		],
+		// Two components of one file: a label refers to the control of its own. Another one may be before it in the page
+		[
+			'jsx',
+			'const A = () => <p><label htmlFor="a" class="b">1</label><input id="a" /></p>; const B = () => <p><label htmlFor="a">1</label><input id="a" /></p>;',
+			[['<label htmlFor="a" class="b">'], ['?<label htmlFor="a">']],
+		],
+		[
+			'jsx',
+			'const A = () => <label htmlFor="a">1</label>; const B = () => <input id="a" />;',
+			[['<label htmlFor="a">']],
+		],
+		[
+			'jsx',
+			'const A = () => <p><label htmlFor="a">1</label><input id="a" /></p>; const B = () => <input id="a" />;',
+			[['<label htmlFor="a">'], []],
+		],
+	])('%s: %s', async (language, code, expected) => {
+		expect(await labelsOfInputs(language, code)).toStrictEqual(expected);
+	});
+});
+
+describe('a label of a shadow host that forwards the reference to the control', () => {
+	test.each<readonly [string, string, readonly (readonly string[])[]]>([
+		[
+			'html',
+			'<label for="h">1</label><x-a id="h"><template shadowrootmode="open" shadowrootreferencetarget="a"><label><input id="a"></label></template></x-a>',
+			[['<label for="h">', '<label>']],
+		],
+		[
+			'html',
+			'<label for="h">1</label><b id="h"></b><x-a id="h"><template shadowrootmode="open" shadowrootreferencetarget="a"><input id="a"></template></x-a>',
+			[[]],
+		],
+		[
+			'ttl',
+			'const a = html`<b id="h"></b>`, b = html`<label for="h">1</label><x-a id="h"><template shadowrootmode="open" shadowrootreferencetarget="a"><input id="a"></template></x-a>`;',
+			[['?<label for="h">']],
+		],
+	])('%s: %s', async (language, code, expected) => {
+		expect(await labelsOfInputs(language, code)).toStrictEqual(expected);
+	});
+});
+
+describe('a component that stands for a label or a control', () => {
+	const pretenders: readonly Pretender[] = [
+		{ selector: 'Label', as: { element: 'label', inheritAttrs: true, slots: true } },
+		{ selector: 'Check', as: { element: 'input', inheritAttrs: true } },
+		{ selector: 'Hidden', as: { element: 'input', attrs: [{ name: 'type', value: 'hidden' }] } },
+		{ selector: 'Field', as: { element: 'span', contents: [{ element: 'input' }] } },
+	];
+
+	test.each<readonly [string, readonly (readonly string[])[]]>([
+		['<><Label htmlFor="a">1</Label><Check id="a" /></>', [['<Label htmlFor="a">']]],
+		['<Label>1<Check /><input /></Label>', [['<Label>'], []]],
+		['<Label>1<Hidden /><input /></Label>', [[], ['<Label>']]],
+		// The control that `Field` renders is the first one
+		['<label>1<Field /><input /></label>', [['<label>'], []]],
+		['<label>1{a ? <Field /> : <input />}</label>', [['<label>'], ['<label>']]],
+		['<label>1{a && <Field />}<input /></label>', [['<label>'], ['?<label>']]],
+	])('%s', async (code, expected) => {
+		expect(await labelsOfInputs('jsx', code, pretenders)).toStrictEqual(expected);
 	});
 });

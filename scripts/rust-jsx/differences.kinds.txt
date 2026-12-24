@@ -105,15 +105,6 @@ lost: 0, added: 0, changed: 2, location: 0, ordering: 0, resolution: 0, error: 0
 [changed] <a>{b?.map(c => <d/>)}</a> — mlast — psblock #ps:JSXExpressionContainer "{b?.map(c => <d/>)}" at 1:4 — blockBehavior: null → {"type":"each","expression":"{b?.map(c => <d/>)}"}
 [changed] <a>{b.map?.(c => <d/>)}</a> — mlast — psblock #ps:JSXExpressionContainer "{b.map?.(c => <d/>)}" at 1:4 — blockBehavior: null → {"type":"each","expression":"{b.map?.(c => <d/>)}"}
 
-# An element in an expression is in the namespace that the element around it gives
-
-lost: 0, added: 0, changed: 5, location: 0, ordering: 0, resolution: 0, error: 0, performance: 0
-[changed] <svg>{a && <path/>}</svg> — mlast — starttag path "<path/>" at 1:12 — namespace: "http://www.w3.org/1999/xhtml" → "http://www.w3.org/2000/svg"
-[changed] <svg>{a ? <><g/></> : <b/>}</svg> — mlast — starttag #jsx-fragment "<>" at 1:11 — namespace: "http://www.w3.org/1999/xhtml" → "http://www.w3.org/2000/svg"
-[changed] <svg>{a ? <><g/></> : <b/>}</svg> — mlast — starttag g "<g/>" at 1:13 — namespace: "http://www.w3.org/1999/xhtml" → "http://www.w3.org/2000/svg"
-[changed] <svg>{a ? <><g/></> : <b/>}</svg> — mlast — starttag b "<b/>" at 1:23 — namespace: "http://www.w3.org/1999/xhtml" → "http://www.w3.org/2000/svg"
-[changed] <math>{a || <mi/>}</math> — mlast — starttag mi "<mi/>" at 1:13 — namespace: "http://www.w3.org/1999/xhtml" → "http://www.w3.org/1998/Math/MathML"
-
 # One refuses what the other reads
 
 lost: 0, added: 0, changed: 0, location: 0, ordering: 0, resolution: 0, error: 3, performance: 0
@@ -137,8 +128,6 @@ lost: 2, added: 2, changed: 0, location: 0, ordering: 0, resolution: 0, error: 0
 
 # A name that every JavaScript object has is no character reference
 
-lost: 0, added: 0, changed: 4, location: 0, ordering: 0, resolution: 0, error: 0, performance: 0
-[changed] <a>&constructor;</a> — mlast — starttag a "<a>" at 1:1 — renderedRawText: "function Object() { [native code] }" → "&constructor;"
+lost: 0, added: 0, changed: 2, location: 0, ordering: 0, resolution: 0, error: 0, performance: 0
 [changed] <a>&constructor;</a> — mlast — text #text "&constructor;" at 1:4 — data: "function Object() { [native code] }" → "&constructor;"
-[changed] <a>&valueOf;</a> — mlast — starttag a "<a>" at 1:1 — renderedRawText: "function valueOf() { [native code] }" → "&valueOf;"
 [changed] <a>&valueOf;</a> — mlast — text #text "&valueOf;" at 1:4 — data: "function valueOf() { [native code] }" → "&valueOf;"

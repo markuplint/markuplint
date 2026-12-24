@@ -7,7 +7,8 @@
  *
  * The reader of the messages that a source file passes to the translator (the locale guards of
  * `@markuplint/rules` and `@markuplint/language-server`) is the subpath export `./translator-templates`,
- * kept out of this entry point because it loads the TypeScript compiler.
+ * kept out of this entry point because it loads the TypeScript compiler. So is `./disk-clock`, for the specs that write
+ * files and need none of what this one loads.
  */
 
 export * from './count-tokenized-characters.js';
@@ -195,6 +196,22 @@ export function markElementAsMayHaveUnknownAttribute(
 		value: (name: string) => !names || names.includes(name),
 		configurable: true,
 	});
+}
+
+/**
+ * Makes a DOM element answer as `MLElement` of `@markuplint/ml-core` does for a component: one that renders an element
+ * that the markup does not tell (`MLElement#rendersUnknownElement`), or one that the language says renders what it is
+ * given (`MLElement#isPassThroughComponent`). A DOM `Element` has no such property.
+ *
+ * @param el - The element
+ * @param kind - What the component renders
+ */
+export function markElementAsComponent(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	kind: 'unknown' | 'pass-through',
+): void {
+	Object.defineProperty(el, kind === 'unknown' ? 'rendersUnknownElement' : 'isPassThroughComponent', { value: true });
 }
 
 /**

@@ -53,7 +53,7 @@ type State = {
 	afterNode: MLASTNodeTreeItem | null;
 };
 
-type ExtendsOptions = Pick<ParserOptions, 'ignoreTags' | 'maskChar'>;
+type ExtendsOptions = Pick<ParserOptions, 'ignoreTags' | 'markupInCode' | 'maskChar'>;
 
 /**
  * Parser implementation for standard HTML, built on top of parse5.

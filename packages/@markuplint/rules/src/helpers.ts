@@ -1,27 +1,29 @@
 import type { FixToken, IRuleFixer, PlainData, RuleInfo, Scope, TextEdit } from '@markuplint/ml-config';
-import type { Attr, ChildNode, Document, Element, RuleConfigValue } from '@markuplint/ml-core';
-import type { ARIAVersion, Attribute, MLMLSpec } from '@markuplint/ml-spec';
+import type { Attr, Block, ChildNode, Document, Element, RuleConfigValue } from '@markuplint/ml-core';
+import type { ARIAVersion, Attribute } from '@markuplint/ml-spec';
 import type { WritableDeep } from 'type-fest';
 
 import {
+	areRenderedTogether,
 	endsInAnotherFlatBranch,
-	expandConditionalBlocks,
 	getDOMValue,
-	getRenderedChildNodes,
 	hasUnknownContent,
 	isConditionalBlock,
+	mayBeAbsentWith,
 	mayBeRenderedTogether,
 } from '@markuplint/ml-core';
-import {
-	getComputedRole,
-	getOwningParentElement,
-	hasUnknownARIACondition,
-	isTransparentForOwnership,
-	labelledbyMayReferToUnknownId,
-} from '@markuplint/ml-spec';
+import { isRoleUnknown as isRoleUnknownBySpecs, labelledbyMayReferToUnknownId } from '@markuplint/ml-spec';
 import { asciiLowerCase, regexParser, trimAsciiWhitespace } from '@markuplint/shared';
 
-export { getDOMValue };
+import {
+	areRenderedByOneComponent,
+	getUnmovedChildren,
+	getUnmovedChildrenOfEveryBranch,
+	tellsRenderedChildren,
+} from './rendered-children.js';
+
+export { areRenderedTogether, getDOMValue };
+export { mayMatchContextRole } from '@markuplint/ml-spec';
 
 /**
  * What a rule reports on, with the setting that it has there.
@@ -89,86 +91,29 @@ export function scopeAt<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
- * The elements that come after another one of the list that may be rendered with them. Two elements in different branches
- * of a conditional are not: one of them is rendered (`mayBeRenderedTogether`).
+ * The elements that come after another one of the list that is rendered with them, as far as the markup tells
+ * ({@link areRenderedTogether}). Two that one component renders by itself are wrong in the file of the component, which
+ * is judged on its own, so they are not compared with each other.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param elements - Elements of which a document may have one, in tree order
+ * @param withinComponent - Whether two that one component renders are compared too
  * @returns The elements but the first one of each render
  */
 export function getRepeatedElements<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	elements: readonly Element<T, O>[],
+	withinComponent = false,
 ): Element<T, O>[] {
 	return elements.filter((el, index) =>
-		elements.slice(0, index).some(previous => mayBeRenderedTogether(previous, el)),
+		elements
+			.slice(0, index)
+			.some(
+				previous =>
+					areRenderedTogether(previous, el) && (withinComponent || !areRenderedByOneComponent(previous, el)),
+			),
 	);
-}
-
-/**
- * The child elements of a node in the rendered document, those of every branch of a conditional block. What is rendered
- * away (a fragment, a `template` with `v-if`) is replaced by its children.
- *
- * @template T - The rule configuration value type
- * @template O - The rule options type
- * @param parent - The node
- * @returns The elements, in tree order
- */
-export function getChildElementsOfEveryBranch<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	parent: Element<T, O> | Document<T, O>,
-): Element<T, O>[] {
-	return expandConditionalBlocks(parent.childNodes).filter(node => node.is(node.ELEMENT_NODE));
-}
-
-/**
- * The element that has the element as its child in the rendered document: what is rendered away between the two (a
- * fragment, a `template` with `v-if`) is passed through. A `<template v-slot>` for a slot that is not the default one is
- * where it ends: the component renders the content of each slot in a place of its own, so that the content of two slots
- * has no parent in common that the markup tells.
- *
- * @template T - The rule configuration value type
- * @template O - The rule options type
- * @param el - The element
- * @returns The parent element, or `null` if there is none
- */
-export function getRenderedParentElement<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: Element<T, O>,
-): Element<T, O> | null {
-	let parent = el.parentElement;
-	while (parent?.isRenderedAway && !isSlotTemplateOfOtherSlot(parent)) {
-		parent = parent.parentElement;
-	}
-	return parent;
-}
-
-/**
- * The element that an id reference written in an attribute of `el` resolves to: the first element
- * of the tree `el` is in whose id is the reference. The content of a `template` element and a
- * declarative shadow root are trees of their own, so a reference there does not reach an id of the
- * document, nor the other way around.
- *
- * The reference and the id are the values the DOM has (`MLAttr#value`, whose character references are decoded).
- *
- * @template T - The rule configuration value type
- * @template O - The rule options type
- * @param el - The element that has the attribute
- * @param reference - The value of the attribute, or one token of it
- * @returns The element, or `null` when the tree has none, or `el` is in no tree
- * @see https://html.spec.whatwg.org/multipage/dom.html#the-id-attribute
- */
-export function getElementByIdInTree<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: Element<T, O>,
-	reference: string,
-): Element<T, O> | null {
-	const root = el.getRootNode();
-	if (root.is(root.DOCUMENT_NODE) || root.is(root.DOCUMENT_FRAGMENT_NODE)) {
-		return root.getElementById(reference);
-	}
-	return null;
 }
 
 /**
@@ -184,9 +129,10 @@ export function getElementByIdInTree<T extends RuleConfigValue, O extends PlainD
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param el - The referenced element
- * @returns `el` when its shadow root has no reference target; the element it is forwarded to; or `null` when it is
- *   forwarded and the markup does not tell where (a dynamic value, an ID that no element of the shadow root has, a
- *   `template` that may attach the shadow root)
+ * @returns `el` when its shadow root has no reference target; the element it is forwarded to; or `null` when the markup
+ *   does not tell which element that is: it is forwarded and where to is not told (a dynamic value, an ID that no element
+ *   of the shadow root has, a `template` that may attach the shadow root), or it is what renders an element that is not
+ *   known (`MLElement#rendersUnknownElement`: a component, `<svelte:element this={tag}>`)
  * @see https://github.com/whatwg/html/pull/10995
  */
 export function resolveForwardedReference<T extends RuleConfigValue, O extends PlainData>(
@@ -196,6 +142,9 @@ export function resolveForwardedReference<T extends RuleConfigValue, O extends P
 	let current = el;
 	// A chain ends at the first element without a reference target; a bound keeps a cycle of IDs from looping
 	for (let depth = 0; depth < 32; depth++) {
+		if (current.rendersUnknownElement) {
+			return null;
+		}
 		const shadowRoot = current.declarativeShadowRoot;
 		if (!shadowRoot) {
 			// A `template` that asks for a reference target but whose shadow root is not known to attach (its
@@ -222,24 +171,6 @@ export function resolveForwardedReference<T extends RuleConfigValue, O extends P
 }
 
 /**
- * Whether the element is a component whose output is not known, so that it may render an element that
- * a rule looks for among the ancestors (`MLElement#isUnresolvedComponent`). What the parser sees as a
- * component but renders its children in place is not one: what `MLElement#isRenderedAway` says (a
- * fragment such as `React.Fragment` or Astro's `Fragment`, a `template` that Vue renders away).
- *
- * @template T - The rule configuration value type
- * @template O - The rule options type
- * @param el - An ancestor of the element
- * @returns `true` if the element may render what is not known
- */
-export function isUnknownOutput<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: Element<T, O>,
-): boolean {
-	return !el.isRenderedAway && el.isUnresolvedComponent();
-}
-
-/**
  * Whether the start tag closes the element: `<Footer />`, and `<path />` in an `svg`.
  *
  * The HTML parser takes the `/` for the end of an element of SVG and MathML, and ignores it on an element of HTML,
@@ -259,9 +190,9 @@ export function isSelfClosed<T extends RuleConfigValue, O extends PlainData>(
  * The text of a raw-text element (`script`, `style`) as it is rendered, or `null` when the markup does not tell it.
  * The parser drops the content of a raw-text element: it is the source between the tags, or the text that the
  * language renders when it writes it otherwise (`MLElement#renderedRawText`: JSX renders its children, and gives
- * `null` for code whose value is not known). What a pretender declares that the component renders around the
- * children it is given (`PretenderContextPretender#slotContent`) has no text that is known. An element without a close
- * tag has no content in the source.
+ * `null` for code whose value is not known). It is not known either for a component whose pretender declares what it
+ * renders besides the children it is given (`PretenderContextPretender#slotContent`): the file of the component has the
+ * text. An element without a close tag has no content in the source.
  *
  * A component that a pretender makes a raw-text element is not one to the parser: its children are the nodes of
  * the language, not the source between the tags. Its text is theirs when every child is text; an element or an
@@ -303,7 +234,10 @@ export function getRawTextContent<T extends RuleConfigValue, O extends PlainData
  * A component that its `as` attribute names with no pretender given for it is not one: its props are the attributes
  * of the element, and what of them is not known is told by `MLAttr#mayBeConsumed` and
  * `MLElement#attributeMayBeSetByCode`. The content of a pretended component is the children given at the usage site,
- * or what the pretender declares around them (`PretenderContextPretender#slotContent`, `getDeclaredContent`).
+ * or what the pretender declares around them (`PretenderContextPretender#slotContent`, `getUnmovedChildren`).
+ *
+ * An element that the component renders the children in is one when the pretender only names it
+ * (`slots: [{ element: 'label' }]`, `PretenderContextPretended#knownChildren`), for the same reason.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -314,7 +248,10 @@ export function isPretenderAttrsUnknown<T extends RuleConfigValue, O extends Pla
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 ): boolean {
-	return el.pretenderContext?.type === 'pretender' && el.pretenderContext.inheritAttrs !== true;
+	const context = el.pretenderContext;
+	return context?.type === 'pretender'
+		? context.inheritAttrs !== true
+		: context?.declared === true && !context.knownChildren;
 }
 
 /**
@@ -339,10 +276,10 @@ export function isAttrUnknown<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
- * Whether an element in the subtree of a node (not the node itself) may match the selector: one matches, or the
- * markup does not decide it (`MLElement#mayMatch`). A rule that reports an element for which nothing matches asks
- * this, so that what the markup does not tell (an attribute that code may set, a value known only when it is
- * rendered) is not reported.
+ * Whether an element in the subtree of a node (not the node itself), one that a component renders by itself included,
+ * may match the selector: one matches, or the markup does not decide it (`MLElement#mayMatch`). A rule that reports an
+ * element for which nothing matches asks this, so that what the markup does not tell (an attribute that code may set, a
+ * value known only when it is rendered) is not reported.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -353,12 +290,12 @@ export function isAttrUnknown<T extends RuleConfigValue, O extends PlainData>(
  */
 export function someDescendantMayMatch<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	root: { querySelectorAll(selectors: string): Iterable<Element<T, O>> },
+	root: { elementsInTreeOrder(): readonly Element<T, O>[] },
 	selector: string,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	filter?: (el: Element<T, O>) => boolean,
 ): boolean {
-	for (const el of root.querySelectorAll('*')) {
+	for (const el of root.elementsInTreeOrder()) {
 		if ((!filter || filter(el)) && el.mayMatch(selector)) {
 			return true;
 		}
@@ -391,7 +328,8 @@ export function closestMayMatch<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
- * The elements that match the selector in the tree `el` is in (see {@link getElementByIdInTree}).
+ * The elements that match the selector in the tree `el` is in (`MLNode#getRootNode`), those that components render by
+ * themselves included.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -406,7 +344,7 @@ export function querySelectorAllInTree<T extends RuleConfigValue, O extends Plai
 ): readonly Element<T, O>[] {
 	const root = el.getRootNode();
 	if (root.is(root.DOCUMENT_NODE) || root.is(root.DOCUMENT_FRAGMENT_NODE)) {
-		return [...root.querySelectorAll(selectors)] as Element<T, O>[];
+		return root.elementsInTreeOrder().filter(candidate => candidate.matches(selectors));
 	}
 	return [];
 }
@@ -621,36 +559,8 @@ export function isAriaAttr<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
- * Whether the role of the element is not known until it is rendered: its `role` attribute has a value
- * that code gives (`role={props.role}`), a spread attribute (`{...props}`) comes after its `role`
- * attribute, or it has no `role` attribute but a spread attribute: the spread may carry or override one.
- *
- * `getComputedRole` takes the code of such a value for a role that does not exist and falls back to
- * the implicit role, so a rule that judges what the role supports, deprecates or allows would judge
- * the element by a role that it may not have. That the role is not known is a decision of markuplint,
- * as it does not decide what it cannot know, and not text of a specification: the specification's
- * "Handling Author Errors" is about the tokens that the attribute has when it is rendered. The same
- * premise is at `hasElementOfUnknownId` of `@markuplint/ml-spec`, which lists the code that follows it:
- * a change to the criterion belongs to all of them.
- *
- * An element that has a `role` attribute written in the markup is judged by it when no spread attribute
- * comes after it: an attribute that a spread brings overrides the one written before it, as the later
- * one wins for every language that has a spread attribute (`MLAttr#isSpread`: the order is assumed, and is
- * not checked for each language), so `<div role="button" {...props}>` may have another role, while in
- * `<div {...props} role="button">` the written role is what the element has. The exception is a spread that
- * declares `MLAttr#spreadOverridesWritten` (`x-bind="obj"` of Alpine.js): it overrides the attributes
- * before it and after it, so it makes the role unknown wherever it is. A `role` that the framework
- * does not output (`role={undefined}`, `MLAttr#isAbsent`) is not returned by `getAttributeNode`, so the
- * element has no role attribute and is judged by its implicit role. Of two `role` attributes,
- * `getAttributeNode` returns the one that decides the role, the one that `getAttribute` (and so
- * `getComputedRole`) reads: the first in the HTML syntax and in Vue, the last in JSX and MDX
- * (`MLDocument#duplicateAttrPrecedence` of `@markuplint/ml-core`).
- *
- * The spread is read by `MLElement#attributeMayBeSetByCode`, which reads `el.attributes` as the role is read by
- * `getAttributeNode`, so that both follow a pretender: `MLElement#hasSpreadAttr` reads the attributes that are
- * written on the element itself and does not, which is why it is not used here. The same method says that the
- * element that a component's bare `as` attribute names may have a role that is not written, and a written role of
- * it is a prop that the component may take for itself (`MLAttr#mayBeConsumed`): neither is known.
+ * Whether the role of the element is not known until it is rendered (`isRoleUnknown` of `@markuplint/ml-spec`): a rule
+ * that judges what the role supports, deprecates or allows does not judge such an element.
  *
  * @param el - The element
  * @returns `true` if the role of the element is not known
@@ -659,88 +569,7 @@ export function isRoleUnknown<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 ): boolean {
-	const roleAttr = el.getAttributeNode('role');
-	// The spread that may override a written role, or set one that is not written, is read by
-	// `MLElement#attributeMayBeSetByCode`; a role that the component may take for itself is not known either
-	if (roleAttr ? isAttrUnknown(roleAttr) : el.attributeMayBeSetByCode('role')) {
-		return true;
-	}
-	// The implicit role of an element is decided by conditions on its attributes (`input[type=checkbox]`)
-	return !roleAttr && hasUnknownARIACondition(el.ownerMLDocument.specs, el);
-}
-
-/**
- * Whether the ancestors of the element may satisfy a "Required Accessibility Parent Role" when the
- * role of an ancestor is not known ({@link isRoleUnknown}): that ancestor may be an element that
- * only passes the context through (`presentation`, `none`, and `generic` in ARIA 1.3), or the role
- * that the condition asks for next, and both are tried. An ancestor whose role the markup tells is
- * compared as `matchesContextRole` of `@markuplint/ml-spec` compares it, and a condition is a chain
- * (`"menu > group"`), so an unknown ancestor above a `group` may still be the `menu`.
- *
- * It mirrors `matchesContextRole` (the chain and the owner that `aria-owns` resolves, else the parent
- * of the accessibility tree), which cannot take an element that is not known: a change to one belongs
- * to the other. With no ancestor of an unknown role it returns what `matchesContextRole` returns.
- *
- * @param el - The element that has a role that requires a parent
- * @param conditions - The required parent roles, each a chain separated by ` > ` (`requiredContextRole`)
- * @param specs - The full markup language specification
- * @param version - The ARIA specification version
- * @returns `true` if the ancestors may satisfy any of the conditions
- */
-export function mayMatchContextRole<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: Element<T, O>,
-	conditions: readonly string[],
-	specs: MLMLSpec,
-	version: ARIAVersion,
-): boolean {
-	const parent = getOwningParentElement(el, specs, version) as Element<T, O> | null;
-	return conditions.some(condition => mayMatchChain(condition.split(/\s+>\s+/).toReversed(), parent, specs, version));
-}
-
-function mayMatchChain<T extends RuleConfigValue, O extends PlainData>(
-	chain: readonly string[],
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	parent: Element<T, O> | null,
-	specs: MLMLSpec,
-	version: ARIAVersion,
-): boolean {
-	// An unknown ancestor branches in two (it passes the context through, or it is the next role of the
-	// chain), and branches that meet at the same element with the same entries left give the same answer:
-	// each pair is answered once, so a run of unknown ancestors costs the length of the run times the chain.
-	const branched = new Map<Element<T, O>, Map<number, boolean>>();
-	const walk = (next: number, from: Element<T, O> | null): boolean => {
-		let index = next;
-		let current = from;
-		while (index < chain.length) {
-			if (!current) {
-				return false;
-			}
-			const above = getOwningParentElement(current, specs, version) as Element<T, O> | null;
-			if (isRoleUnknown(current)) {
-				const answers = branched.get(current) ?? new Map<number, boolean>();
-				branched.set(current, answers);
-				const known = answers.get(index);
-				if (known !== undefined) {
-					return known;
-				}
-				const answer = walk(index, above) || walk(index + 1, above);
-				answers.set(index, answer);
-				return answer;
-			}
-			// `matchesContextRole` computes the role of an ancestor as a single node, in every version
-			const role = getComputedRole(specs, current, version, true).role;
-			if (!isTransparentForOwnership(role?.name, version)) {
-				if (chain[index] !== role?.name) {
-					return false;
-				}
-				index++;
-			}
-			current = above;
-		}
-		return true;
-	};
-	return walk(0, parent);
+	return isRoleUnknownBySpecs(el.ownerMLDocument.specs, el);
 }
 
 /**
@@ -993,6 +822,55 @@ function someChildMayRenderUnknown<T extends RuleConfigValue, O extends PlainDat
 }
 
 /**
+ * Whether a child of an element may render an element that the markup does not tell: what
+ * {@link mayRenderUnknownChildren} says, but not of code that is known to render no other element than those that it
+ * holds (`MLBlock#rendersUnknownElement`: `{a && <b />}`), or a text or nothing (`MLBlock#renderedText`: a comment of a
+ * template engine).
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - A child node of the element
+ * @returns `true` if an element may be there
+ */
+export function mayRenderUnknownElement<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode<T, O>,
+): boolean {
+	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.rendersUnknownElement !== undefined) {
+		return node.rendersUnknownElement;
+	}
+	const rendersKnownText =
+		node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && !!node.renderedText?.every(piece => piece !== null);
+	return !rendersKnownText && mayRenderUnknownChildren(node);
+}
+
+/**
+ * Whether an element may hold, at any depth, an element that the markup does not tell: what a component, an expression
+ * or a `slot` renders, or what a pretender does not tell of an element.
+ *
+ * What it holds is what is rendered in it ({@link getUnmovedChildrenOfEveryBranch}). The content of a `template` is a
+ * tree of its own, which it does not hold.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - An element of the markup, or one that a pretender declares
+ * @returns `true` if the markup does not tell that an element is not in it
+ */
+export function mayHoldUnknownElement<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+): boolean {
+	return (
+		!tellsRenderedChildren(el) ||
+		getUnmovedChildrenOfEveryBranch(el).some(
+			child =>
+				mayRenderUnknownElement(child) ||
+				(child.is(child.ELEMENT_NODE) && !child.isHTMLTemplateElement && mayHoldUnknownElement(child)),
+		)
+	);
+}
+
+/**
  * Whether the element is a `<template v-slot>` for a slot other than the default one, or for one whose name is
  * written as code. The component renders it where it places that slot, which is not known from the markup.
  *
@@ -1026,8 +904,7 @@ export function accnameMayBeMutable(
  * > Return the accumulated text if it is not the empty string ("").
  *
  * It returns `false` for an element whose text is not known until it is rendered (a mutable attribute or
- * child, unknown content of a component, an element that a pretender declares, which has no content
- * declared), and for one whose computation of the text failed: markuplint does not decide what it cannot
+ * child, unknown content of a component, an element that a pretender declares without what it holds), and for one whose computation of the text failed: markuplint does not decide what it cannot
  * know, so the caller counts neither a name nor an empty one. `labelledbyGivesText` of
  * `wai-aria/checkings/presentational-children.ts` asks the same question of the text alone, with no such
  * guard.
@@ -1071,7 +948,7 @@ function isSlotOfUnknownAssignment(
  *
  * A reference to an element whose `id` the markup does not tell (`aria-labelledby={id}`, or a token that
  * refers to no element in a tree that has `<p id={id}>`), or to an element whose text the markup does not tell
- * (an element that a pretender declares, which declares no content, or one with unknown content), is
+ * (an element that a pretender declares without what it holds, or one with unknown content), is
  * `labelledbyMayReferToUnknownId` of `@markuplint/ml-spec`, which `MLElement#mayHaveAccessibleName` reads too.
  * It is asked here as well, so that the answer does not depend on the caller having asked
  * `mayHaveAccessibleName` first.
@@ -1101,10 +978,10 @@ export function accnameMayComeFromUnknownContent(
 }
 
 /**
- * The text that an element renders, with the branches of the conditional blocks read as one
- * (`getRenderedChildNodes` of `@markuplint/ml-core`): which branch is rendered is not
- * known from the markup, so a rule that must not report on what it cannot know reads every one of them.
- * What a component that does not render its children is given (`slots: null` of a pretender) is no text of it.
+ * The text of an element as `Element#textContent` has it when it is rendered: with what a component renders itself
+ * and with the branches of the conditional blocks read as one ({@link getUnmovedChildrenOfEveryBranch}): which branch
+ * is rendered is not known from the markup, so a rule that must not report on what it cannot know reads every one of
+ * them.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -1120,7 +997,7 @@ export function textContentOfEveryBranch<T extends RuleConfigValue, O extends Pl
 	except?: Element<T, O>,
 ): string {
 	let text = '';
-	for (const child of getRenderedChildNodes(el, { everyBranch: true })) {
+	for (const child of getUnmovedChildrenOfEveryBranch(el)) {
 		if (except && !mayBeRenderedTogether(child, except)) {
 			continue;
 		}
@@ -1131,6 +1008,89 @@ export function textContentOfEveryBranch<T extends RuleConfigValue, O extends Pl
 		}
 	}
 	return text;
+}
+
+/**
+ * The text of an element as `Element#textContent` has it when it is rendered, or `null` when the markup does not tell
+ * all of it: code that gives a text that is not known, a condition or a loop, something that renders what is not known
+ * ({@link mayRenderUnknownChildren}), or something that a pretender does not tell (`tellsRenderedChildren`) is among what
+ * it holds. A rule that judges the text itself reads it.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - The element whose text is asked for
+ * @returns The text, with its character references decoded
+ */
+export function getKnownTextContent<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+): string | null {
+	if (!tellsRenderedChildren(el)) {
+		return null;
+	}
+	let text = '';
+	for (const child of getUnmovedChildren(el)) {
+		const inner = mayBeAbsentWith(child, el) ? null : getKnownTextOfChild(child);
+		if (inner === null) {
+			return null;
+		}
+		text += inner;
+	}
+	return text;
+}
+
+function getKnownTextOfChild<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	child: ChildNode<T, O>,
+): string | null {
+	if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+		return getKnownTextOfCode(child);
+	}
+	if (child.is(child.ELEMENT_NODE)) {
+		return mayRenderUnknownChildren(child) ? null : getKnownTextContent(child);
+	}
+	return child.is(child.TEXT_NODE) ? child.data : '';
+}
+
+/**
+ * Whether the element has a text in every render that has the element, whatever else it holds that the markup does not
+ * tell ({@link getKnownTextContent} is `null` then): `Choose {name}`. ASCII white space alone is not one.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - The element whose text is asked for
+ * @returns `true` if the text is known not to be empty
+ */
+export function hasTextInEveryRender<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+): boolean {
+	return getUnmovedChildren(el).some(child => {
+		if (mayBeAbsentWith(child, el)) {
+			return false;
+		}
+		if (child.is(child.ELEMENT_NODE)) {
+			return !child.rendersUnknownElement && child.localName !== 'slot' && hasTextInEveryRender(child);
+		}
+		return /[^\t\n\f\r ]/.test(getKnownTextOfChild(child) ?? '');
+	});
+}
+
+/**
+ * The text that code renders and nothing else (`MLBlock#renderedText`: `{'a'}` of JSX, a comment of a template engine), or
+ * `null` when the markup does not tell what it renders.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param code - A block of template syntax
+ * @returns The text, which is empty for code that renders nothing
+ */
+export function getKnownTextOfCode<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	code: Block<T, O>,
+): string | null {
+	const pieces = code.renderedText;
+	return pieces?.every(piece => piece !== null) ? pieces.map(({ text }) => text).join('') : null;
 }
 
 /** `null`/`undefined` items are silently dropped on add. */

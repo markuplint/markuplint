@@ -10,6 +10,8 @@ Whether an element is hidden is judged along the accessibility tree, and the `la
 
 Which branch of a conditional block (`{#if}` of Svelte, `<template x-if>` of Alpine.js, and the element that has `v-if`, `v-else-if`, `v-else` or `v-for` of Vue) is rendered is not known from the markup, so the text, the `legend` or the `caption` in any branch is a source that a higher-priority source overrides.
 
+A `label` is a source for its [labeled control](https://html.spec.whatwg.org/multipage/forms.html#labeled-control) only, and only when it has a text. A second control in a `label`, a control in a `label` whose `for` names another element, and a control whose `label` is empty do not have that source.
+
 The text of an element whose name the user agent gives (`install`, whose content is fallback content) is not a source.
 
 > [!WARNING]
@@ -191,7 +193,7 @@ The accessible name of the button is "Save", so nothing is reported.
 - **CSS generated content**: Content from `::before` / `::after` pseudo-elements is not detectable by static analysis and is not included in the naming source check.
 - **SVG `<title>`**: The `<title>` child element of SVG provides an accessible name for SVG elements, but this is distinct from the HTML `title` attribute and is not currently covered by this rule.
 - **Self-referencing embedded controls**: [Step 2C (Embedded Control)](https://w3c.github.io/accname/#comp_embedded_control) is not modeled, so a self-referencing `aria-labelledby` on a `textbox`, `combobox`, `listbox` or range widget is treated like any other element.
-- **Elements whose text is not known**: An element that a pretender declares in `contents`, and a slot wrapper, has no declared content, so whether an `aria-labelledby` that refers to it gives a name is not known. The same holds for an element whose text is rendered later (for example, `<span id="t">{x}</span>` in JSX). Such a reference is not counted as a naming source.
+- **Elements whose text is not known**: When a pretender does not tell what an element that the component renders by itself holds, whether an `aria-labelledby` that refers to the element gives a name is not known. The same holds for an element whose text is rendered later (for example, `<span id="t">{x}</span>` in JSX). Such a reference is not counted as a naming source.
 - **`aria-describedby`**: This rule only checks accessible _name_ sources. The accessible _description_ (`aria-describedby`) is a separate concept and is not in scope.
 
 ## See Also

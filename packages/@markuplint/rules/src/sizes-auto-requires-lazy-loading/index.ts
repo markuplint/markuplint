@@ -53,7 +53,7 @@ export default createRule<boolean>({
 			}
 
 			// source is only relevant inside <picture>
-			if (localName === 'source' && el.parentElement?.localName !== 'picture') {
+			if (localName === 'source' && el.treeParentElement?.localName !== 'picture') {
 				return;
 			}
 
@@ -102,7 +102,8 @@ export default createRule<boolean>({
 
 			// source[sizes=auto] → the following sibling img must allow
 			// auto-sizes: loading=lazy and sizes=auto (HTML LS §
-			// allows-auto-sizes, see `allowsAutoSizes`). A dynamic loading / sizes on the img is not known.
+			// allows-auto-sizes, see `allowsAutoSizes`). An img that the markup does not tell, and a dynamic
+			// loading / sizes on the img, are not known.
 			if (
 				localName === 'source' &&
 				sizesValue != null &&
@@ -110,8 +111,8 @@ export default createRule<boolean>({
 				specifiesSourceSizeAuto(sizesValue)
 			) {
 				const imgs = findFollowingImgs(el);
-				const img = imgs.find(img => allowsAutoSizes(img) === false);
-				if (imgs.length === 0 || img) {
+				const img = imgs?.find(img => allowsAutoSizes(img) === false);
+				if (imgs?.length === 0 || img) {
 					const lazy = img ? isLazyLoading(img) : false;
 					const auto = img ? isAutoSizes(img) : false;
 					// Say everything that is missing at once, so that fixing

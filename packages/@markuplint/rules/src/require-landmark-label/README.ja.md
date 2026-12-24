@@ -9,7 +9,7 @@ description: ページ内で複数回使用されるランドマークロール�
 
 ドキュメントは1つのツリーで、`template`要素の内容と宣言的シャドウルートは独立したツリーです。どこに挿入されるかはマークアップからはわからないため、ランドマークはツリーごとに数えます。ReactとVueでは、ディレクティブのない`template`要素の子要素はドキュメントのツリーにあります。
 
-条件の別々の分岐（Svelteの`{#if}`と`{:else}`、Vueの`v-if`と`v-else`、JSXとAstroの`a ? … : …`、[テンプレート言語](/docs/guides/beyond-html#branches)の`<% if %>`と`<% else %>`）にあるランドマークは、同時に描画されないため、合わせて数えません。
+条件の別々の分岐（Svelteの`{#if}`と`{:else}`、Vueの`v-if`と`v-else`、JSXとAstroの`a ? … : …`、[テンプレート言語](/docs/guides/beyond-html#branches)の`<% if %>`と`<% else %>`）にあるランドマークは、同時に描画されないため、合わせて数えません。コンポーネント自身が描画するランドマークも数え、コンポーネントの位置に報告します。[ルールが読むもの](/docs/guides/beyond-html#what-the-rules-read)も参照してください。
 
 旧`landmark-roles`ルールから、[`no-nested-top-level-landmark`](/docs/rules/no-nested-top-level-landmark)とともに分割されました。
 

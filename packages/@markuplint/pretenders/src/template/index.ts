@@ -1,21 +1,23 @@
 import type { Framework, ScriptProps } from './analyze-script.js';
 import type { PretenderScanTemplateOptions } from './types.js';
 import type { ComponentScanResult } from '../component-scanner.js';
-import type { OriginalNode, PretenderAttr } from '@markuplint/ml-config';
+import type { ScannedIdentity } from '../compose-identity.js';
 
 import fs from 'node:fs';
 import path from 'node:path';
 
 import { isTrivialContents } from '../contents.js';
 import { createScanner } from '../create-scanner.js';
+import { recordRead } from '../disk-record.js';
 import { scriptKindForJsxLang } from '../import-resolver/analyze-jsx-imports.js';
-import { analyzeImports } from '../import-resolver/index.js';
+import { analyzeImports, integrationPointsOf } from '../import-resolver/index.js';
 import { normalizePath, recordDependency } from '../import-resolver/resolve-module-file.js';
 import { PretenderDirector } from '../pretender-director.js';
 import { getScanner, loadComponentNameRule } from '../scanner-loader.js';
 
 import { analyzeScript, createTemplatePropResolver } from './analyze-script.js';
 import { componentNameOfFile, toPascalCase } from './derive-name.js';
+import { describeTemplate } from './read-template.js';
 import { deriveSlotInfo, toAttrs } from './slot-info.js';
 
 const FRAMEWORKS: Readonly<Record<string, Framework>> = {
@@ -37,15 +39,14 @@ function scriptsOf(sourceCode: string) {
 }
 
 /**
- * Whether the attributes written at the usage site reach the root element.
+ * Whether the attributes written at the usage site reach the root element, for a scanner that does not report `roots`.
  *
  * - Vue falls them through to the root of a template that has one root, unless the
  *   component says `inheritAttrs: false` (any `inheritAttrs: false` in the file counts, so
  *   a component that may disable it is not taken to inherit). A prop the component declares
- *   is not an attribute (`<Alert type="error">` does not give its `div` a `type`), and
- *   the template scanners do not write `omitInheritedAttrs` (only the JSX scanner does),
- *   so a component that declares props is not taken to inherit: it would validate the
- *   props as attributes of the root.
+ *   is not an attribute (`<Alert type="error">` does not give its `div` a `type`), so a
+ *   component that declares props is not taken to inherit: it would validate the props as
+ *   attributes of the root.
  *   `v-bind="$attrs"` on the root hands the attributes over whatever the component says.
  * - Svelte and Astro: when the root spreads the props (`{...$$restProps}`, `{...rest}`
  *   of a destructuring, `{...Astro.props}`).
@@ -65,6 +66,44 @@ function isInheritingAttrs(
 		);
 	}
 	return spreads.some(spread => props.rests.has(spread));
+}
+
+function readScript(framework: Framework, { scriptSource }: ComponentScanResult, sourceCode: string): ScriptProps {
+	const props = analyzeScript(
+		framework,
+		scriptSource?.content,
+		scriptKindForJsxLang(scriptSource?.lang) ?? undefined,
+	);
+	// Those that the script declares in a way that is not read
+	const isUnread = props.declared?.length === 0 && VUE_DECLARES_PROPS.test(scriptsOf(sourceCode));
+	return isUnread ? { ...props, declared: null } : props;
+}
+
+/**
+ * Describes a component by what a scanner tells that does not report `roots`: the first root of the template, and what is
+ * around the slots.
+ */
+function describeRoot(
+	framework: Framework,
+	scan: ComponentScanResult,
+	props: ScriptProps,
+	sourceCode: string,
+): ScannedIdentity | undefined {
+	if (!scan.rootElement) {
+		return undefined;
+	}
+	const resolveProp = createTemplatePropResolver(framework, props);
+	const attrs = toAttrs(scan.attrs, resolveProp);
+	const { slots, contents } = deriveSlotInfo(scan, resolveProp);
+	// Never just the element name: a bare name reads as an element that renders
+	// the children written at the usage site, so it would lose `slots: null`.
+	return {
+		element: scan.rootElement,
+		...(attrs.length > 0 ? { attrs } : {}),
+		slots,
+		...(isTrivialContents(contents) ? {} : { contents }),
+		...(isInheritingAttrs(framework, scan, props, sourceCode) ? { inheritAttrs: true } : {}),
+	};
 }
 
 /**
@@ -117,6 +156,7 @@ export const templateScanner = createScanner<PretenderScanTemplateOptions>(async
 		const overrideSource = options?.sources?.get(normalizePath(filePath));
 		let sourceCode: string;
 		if (overrideSource === undefined) {
+			recordRead(filePath);
 			try {
 				sourceCode = fs.readFileSync(filePath, 'utf8');
 			} catch (error: unknown) {
@@ -132,34 +172,24 @@ export const templateScanner = createScanner<PretenderScanTemplateOptions>(async
 		}
 
 		const scan = scanner.scanComponent(sourceCode);
-		if (!scan?.rootElement) {
+		if (!scan) {
+			continue;
+		}
+
+		const props = readScript(framework, scan, sourceCode);
+		const identity = scan.roots
+			? describeTemplate(scan.roots, {
+					framework,
+					props,
+					fallsThrough: framework === 'vue' && !VUE_DISABLES_FALLTHROUGH.test(scriptsOf(sourceCode)),
+					integrationPoints: integrationPointsOf(filePath),
+				})
+			: describeRoot(framework, scan, props, sourceCode);
+		if (!identity) {
 			continue;
 		}
 
 		const relFilePath = normalizePath(path.relative(cwd, filePath));
-
-		const props = analyzeScript(
-			framework,
-			scan.scriptSource?.content,
-			scriptKindForJsxLang(scan.scriptSource?.lang) ?? undefined,
-		);
-		const resolveProp = createTemplatePropResolver(framework, props);
-		const isInherit = isInheritingAttrs(framework, scan, props, sourceCode);
-
-		const attrs: readonly PretenderAttr[] = toAttrs(scan.attrs, resolveProp);
-
-		const { slots, contents } = deriveSlotInfo(scan, resolveProp);
-		const hasContents = !isTrivialContents(contents);
-
-		// Never just the element name: a bare name reads as an element that renders
-		// the children written at the usage site, so it would lose `slots: null`.
-		const identity: OriginalNode = {
-			element: scan.rootElement,
-			...(attrs.length > 0 ? { attrs } : {}),
-			slots,
-			...(hasContents ? { contents } : {}),
-			...(isInherit ? { inheritAttrs: true } : {}),
-		};
 
 		director.add(componentName, identity, relFilePath, scan.line ?? 1, scan.col ?? 1, relFilePath);
 

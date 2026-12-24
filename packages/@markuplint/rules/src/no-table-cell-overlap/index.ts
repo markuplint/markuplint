@@ -1,7 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { checkGrids } from '../table-row-column-alignment/check-grids.js';
-import { readCells } from '../table-row-column-alignment/unknown-cells.js';
+import { getReportedNode, selectContentOwners } from '../rendered-children.js';
+import { getGrid } from '../table-row-column-alignment/grid.js';
 import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
 import { noTranslate } from '../no-translate.js';
 
@@ -20,30 +20,21 @@ import meta from './meta.js';
 export default createRule<boolean>({
 	meta,
 	verify({ document, report, t }) {
-		const tables = document.deepQuerySelectorAll('table');
-
-		for (const table of tables) {
+		for (const table of selectContentOwners(document, 'table')) {
 			if (table.rule.disabled) {
 				continue;
 			}
 
-			const overlappedRows = checkGrids(table, grid =>
-				// The grid reads every span as it is written, and the cells of every branch when there are too many ways
-				grid.getAnchors().some(anchor => hasUnknownSpan(anchor.cell)) ||
-				grid.getRows().some(row => {
-					const { written, max } = readCells(row);
-					return written > max;
-				})
-					? []
-					: grid
-							.getRows()
-							.filter(row => row.slots.includes('x'))
-							.map(({ element }) => ({ of: element, violation: element })),
-			);
+			const grid = getGrid(table);
 
-			if (overlappedRows.length > 0) {
+			// The grid reads every span as it is written
+			if (grid.getCells().some(cell => hasUnknownSpan(cell))) {
+				continue;
+			}
+
+			if (grid.hasOverlapped()) {
 				report({
-					scope: table,
+					scope: getReportedNode(table),
 					message: t(
 						//
 						'{0} are causing {1}',

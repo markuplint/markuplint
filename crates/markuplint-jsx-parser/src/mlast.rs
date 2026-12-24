@@ -8,9 +8,10 @@ use std::collections::HashMap;
 use markuplint_utf16::Utf16Index;
 
 use crate::{
+    braces::{Braces, PieceText, RendersChildNodes},
     reader::Reader,
     syntax_error::SyntaxError,
-    text::{Reference, collapse, decode, references, restore_surrogates},
+    text::{Reference, collapse, decode, references},
     tree::{Attribute, AttributeKind, AttributeValue, Kind, NodeId, Place, SourceTree, Span},
 };
 
@@ -58,10 +59,7 @@ pub enum NodeKind {
         is_in_tag: bool,
     },
     /// `{a}` between the tags of an element.
-    Expression {
-        /// Whether what is in it is rendered for each item of a list.
-        is_each: bool,
-    },
+    Expression(Expression),
     /// `{...a}` between the tags of an element.
     Spread,
 }
@@ -79,6 +77,24 @@ pub struct StartTag {
     pub attributes: Vec<Attribute>,
     /// `None` when the element has no children.
     pub rendered_text: Option<RenderedText>,
+}
+
+/// What is known of `{a}` without running it: the fields are those of [`Braces`].
+#[derive(Debug)]
+pub struct Expression {
+    /// Whether what is in it is rendered for each item of a list.
+    pub is_each: bool,
+    pub renders_unknown_element: bool,
+    pub renders_child_nodes: Option<RendersChildNodes>,
+    pub text: Option<Vec<Option<TextPiece>>>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct TextPiece {
+    /// The part of the source that gives it.
+    pub span: Span,
+    /// `None` when it is what the source has there.
+    pub text: Option<Vec<u16>>,
 }
 
 /// What the children of an element render when its content is text (`<style>`, `<title>`). The specification of JSX does
@@ -217,10 +233,10 @@ impl Parsed<'_> {
                 Kind::Element(element) => Some(element),
                 _ => None,
             };
-            // A node in the body of a function or in an attribute is the root of a tree of its own, and so is an element in
-            // one whose content is text
+            // A node that is apart from its place or in an attribute is the root of a tree of its own, and so is an element
+            // in one whose content is text
             let parent = match node.place {
-                Place::Child(outer) | Place::Expression(outer) if !node.in_body => {
+                Place::Child(outer) | Place::Expression(outer) if !node.is_apart => {
                     Some(outer).filter(|outer| !placed[*outer].is_raw_text && !placed[*outer].is_left_out)
                 }
                 _ => None,
@@ -276,14 +292,7 @@ impl Parsed<'_> {
                 self.units(node.span),
                 &self.references(node.span),
             ))),
-            Kind::Expression(braces) => braces.text.clone().map(|mut text| {
-                if let Some(quoted) = braces.quoted {
-                    let units = self.units(quoted);
-                    let source = &self.source[units.start..units.end];
-                    restore_surrogates(&mut text, &self.text[quoted.start..quoted.end], source);
-                }
-                text
-            }),
+            Kind::Expression(braces) => self.rendered_text(braces),
             Kind::Element(_) | Kind::Spread => None,
         };
         match (text, rendered) {
@@ -291,6 +300,25 @@ impl Parsed<'_> {
             (None, rendered) => *rendered = Some(RenderedText::Unknown),
             (Some(text), Some(RenderedText::Known(before))) => before.extend(text),
             (Some(text), rendered) => *rendered = Some(RenderedText::Known(text)),
+        }
+    }
+
+    /// The text of an expression that renders nothing but a text.
+    fn rendered_text(&self, braces: &Braces) -> Option<Vec<u16>> {
+        let mut text = Vec::new();
+        for piece in braces.text.as_ref()? {
+            text.extend_from_slice(self.units_of(&piece.as_ref()?.text));
+        }
+        Some(text)
+    }
+
+    fn units_of<'b>(&'b self, text: &'b PieceText) -> &'b [u16] {
+        match text {
+            PieceText::Source(span) => {
+                let Span { start, end } = self.units(*span);
+                &self.source[start..end]
+            }
+            PieceText::Other(text) => text,
         }
     }
 
@@ -344,8 +372,28 @@ impl Parsed<'_> {
             Kind::Text => NodeKind::Text {
                 references: self.references(node.span),
             },
-            Kind::Expression(braces) => NodeKind::Expression { is_each: braces.is_map },
+            Kind::Expression(braces) => NodeKind::Expression(self.expression(braces)),
             Kind::Spread => NodeKind::Spread,
+        }
+    }
+
+    fn expression(&self, braces: &Braces) -> Expression {
+        Expression {
+            is_each: braces.is_map,
+            renders_unknown_element: braces.renders_unknown_element,
+            renders_child_nodes: braces.renders_child_nodes,
+            text: braces.text.as_ref().map(|pieces| {
+                pieces
+                    .iter()
+                    .map(|piece| {
+                        piece.as_ref().map(|piece| TextPiece {
+                            span: self.units(piece.span),
+                            text: (piece.text != PieceText::Source(piece.span))
+                                .then(|| self.units_of(&piece.text).to_vec()),
+                        })
+                    })
+                    .collect()
+            }),
         }
     }
 

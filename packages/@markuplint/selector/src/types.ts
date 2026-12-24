@@ -45,7 +45,19 @@ export interface SelectorAttr {
 	 * Absent means that the value is known.
 	 */
 	readonly dynamicValue?: boolean;
+	/**
+	 * Whether the attribute is a directive of the framework (`v-if`, `v-else`), which the output does not have. A selector
+	 * that names one is about what is written: `[v-if] + [v-else]` matches the second of two elements that are never
+	 * rendered together. Absent means that it is not.
+	 */
+	readonly isDirective?: boolean;
 }
+
+/**
+ * Whether a node is there when another one is: in every render, in some of them as far as the markup tells, or in none
+ * (they are in different branches of one condition).
+ */
+export type RenderedWith = 'always' | 'maybe' | 'never';
 
 /**
  * Minimal node representation for selector matching.
@@ -68,6 +80,24 @@ export interface SelectorNode {
 	 * seen (`isContentModelFirstChild`).
 	 */
 	readonly previousSibling?: SelectorNode | null;
+	/**
+	 * The DOM `Node` method: the root of the tree of the node. An element that has no parent and whose root is the
+	 * scope is at the top of the scope (`:scope > p` in a document that is a fragment, where a block of a template
+	 * language may be between the two). Absent means the host does not give it, and the scope is asked for its children.
+	 */
+	readonly getRootNode?: () => SelectorNode;
+	/**
+	 * Whether this node is there when `other` is, for a host whose markup has conditions: two elements in different
+	 * branches of one are no siblings. Absent means that every node is always there (a plain DOM).
+	 *
+	 * @param other - A node that is there
+	 */
+	isRenderedWith?(other: SelectorNode): RenderedWith;
+	/**
+	 * Whether what the host says of the node and of its tree stays so, so that the engine may keep what it finds of them
+	 * for the next match. Absent, or `false` for the moment, means that nothing is kept (a plain DOM changes).
+	 */
+	readonly isSettled?: boolean;
 }
 
 /**
@@ -125,10 +155,23 @@ export interface SelectorElement extends SelectorNode {
 	 */
 	readonly tagNameKind?: 'component' | 'native' | 'unknown-html';
 	/**
+	 * Whether the element is a component that stands for another element (a pretender), so that it is matched as both:
+	 * `Card > p` and `section > p` match a `p` in a `Card` that renders a `section`. Absent means that it is not.
+	 */
+	readonly isPretending?: boolean;
+	/**
+	 * Reads the element as it is written, with the name and the attributes of the component, when it is one that
+	 * {@link SelectorElement#isPretending}.
+	 *
+	 * @param read - Reads the element
+	 * @returns What `read` returns
+	 */
+	readonly readAsWritten?: <R>(read: () => R) => R;
+	/**
 	 * Reads the element as it is rendered while a selector is matched with it as it is written: a component that is
-	 * rendered as another element (a pretender) is matched as both. What the role and the name of an element are is a
-	 * question about the rendered one, so `:role()` and `:aria()` read through it. Absent means the host has no such
-	 * element (a plain DOM).
+	 * rendered as another element (a pretender) is matched as both. A pseudo-class that asks what an element is (its
+	 * role, its name, its content model category …) reads through it, as that does not depend on which name the rest of
+	 * the selector has: `Button:role(button)`. Absent means the host has no such element (a plain DOM).
 	 *
 	 * @param read - Reads the element
 	 * @returns What `read` returns
@@ -139,15 +182,25 @@ export interface SelectorElement extends SelectorNode {
 	 * The parent element in the tree of the element, where `parentElement` is the one of the syntax tree.
 	 * They differ for an element at the top of the content of an `<template>`, which has none in the
 	 * tree (`null`) though its `parentElement` is the `<template>`: `section p` does not match a `p`
-	 * in the content of a `<template>` in a `<section>`. Absent means the host has no such tree (a plain
-	 * DOM, whose `parentElement` is already what the tree says), and `parentElement` is read.
+	 * in the content of a `<template>` in a `<section>`. They differ as well for a child given to a component
+	 * that renders it in an element of its own, which is the parent in the tree, and for a child of an element that is
+	 * rendered away ({@link SelectorElement#isRenderedAway}), which is never one. Absent means the host has no such
+	 * tree (a plain DOM, whose `parentElement` is already what the tree says), and `parentElement` is read.
 	 */
 	readonly treeParentElement?: SelectorElement | null;
 	/**
-	 * Whether the element is not in the rendered document, which has its children in its place: a fragment of JSX, a
-	 * `<template v-if>` of Vue. The child combinator reaches the element around it as well. Absent means it is not.
+	 * Whether the element is written but is no element of the output, which has its children in its place: a fragment, a
+	 * `<template v-if>` of Vue, a component that renders nothing around its children. No combinator reaches it in the
+	 * tree, but a compound selector that names it does where it is written (`template > li`). Absent means that it is
+	 * not.
 	 */
 	readonly isRenderedAway?: boolean;
+	/**
+	 * Whether the element is a component whose output the markup does not tell. What it holds has a parent in the output,
+	 * so a condition on that one (`dl > div`) is neither known to hold nor known to fail
+	 * ({@link SelectorUnmatchedResult#unknown}), but one that names the component. Absent means that it is not.
+	 */
+	readonly rendersUnknownElement?: boolean;
 	/**
 	 * Whether the children of the element are in a tree of their own (the content of an HTML `<template>`),
 	 * so that `:has()` does not look into them. Absent means they are not.
@@ -155,20 +208,29 @@ export interface SelectorElement extends SelectorNode {
 	readonly isHTMLTemplateElement?: boolean;
 	readonly previousElementSibling: SelectorElement | null;
 	readonly nextElementSibling: SelectorElement | null;
-	/**
-	 * Whether some render has both the element and a sibling of it: not when they are in two branches of one conditional
-	 * (`v-if` and `v-else` of Vue, `<% if (a) { %>` and `<% } else { %>` of EJS), which the siblings above do not tell. A
-	 * sibling that is never rendered with the element is passed over by `+`, `~` and `:first-child`. Absent means that
-	 * the host has no conditional (a plain DOM), and every sibling is.
-	 *
-	 * @param sibling - An element or a text node that has the same parent
-	 */
-	mayBeRenderedWith?(sibling: SelectorNode): boolean;
 	readonly children: Iterable<SelectorElement>;
+	/**
+	 * The child elements in the tree of the element, those of every branch of a condition included, where `children` are
+	 * the ones of the syntax tree. They differ for a component that renders elements of its own around the children that
+	 * it is given, so that `:has(h2)` holds for a component that renders an `h2`, and for what is in an element that is
+	 * rendered away. Absent means that they do not (a plain DOM), and `children` is read.
+	 */
+	readonly treeChildren?: Iterable<SelectorElement>;
+	/**
+	 * The nodes that have the parent of the element in its tree, itself included, in the order of the tree, for the
+	 * sibling combinators and `:first-child`. Those of every branch of a condition are among them: which ones a render has
+	 * with the element is {@link SelectorNode#isRenderedWith}. An element among them that is rendered away
+	 * ({@link isRenderedAway}: the `slot` of a framework) is there for what it may render, and is passed over. They differ
+	 * from the siblings of the syntax tree for a child given to a component that renders something next to it, and for what
+	 * is in an element that is rendered away. Absent means that they do not, or that the output does not have the element,
+	 * and `previousElementSibling`, `nextElementSibling` and `previousSibling` are read.
+	 */
+	readonly treeSiblings?: Iterable<SelectorNode>;
 	/**
 	 * The elements whose `parentElement` is this one, in tree order, where `children` leaves some of them out: those in a
 	 * conditional block of a template language, of every branch. `:has()` looks into them, as `section b` matches a `b`
-	 * in a block of the `section`. Absent means that `children` has them all (a plain DOM).
+	 * in a block of the `section`: for an element that is rendered away among them, and for all of them when the host does
+	 * not give {@link treeChildren}. Absent means that `children` has them all (a plain DOM).
 	 */
 	readonly childElementsOfEveryBranch?: Iterable<SelectorElement>;
 }
@@ -203,8 +265,10 @@ export type SelectorMatchedResult = {
  *
  * A selector has three outcomes. `matched: false` with no `unknown` is a selector that does not hold; with
  * `unknown: true` it is a selector that the markup does not decide: a condition on the value of an attribute
- * that is known only when it is rendered (`SelectorAttr#dynamicValue`), or on an attribute that code may set
- * (`SelectorElement#attributeMayBeSetByCode`). `matched` stays a boolean so that a reader that tests only it
+ * that is known only when it is rendered (`SelectorAttr#dynamicValue`), on an attribute that code may set
+ * (`SelectorElement#attributeMayBeSetByCode`), on a sibling that may not be there with the element
+ * (`SelectorNode#isRenderedWith`), or on the parent of what a component is given that nothing resolves
+ * (`SelectorElement#rendersUnknownElement`). `matched` stays a boolean so that a reader that tests only it
  * reads an unknown result as not matched; a reader that must not report on it reads `unknown`. The outcomes
  * combine as the three-valued logic of Kleene does: a compound selector fails when any of its parts fails,
  * whatever the others are; `:not()` of an unknown selector is unknown; a list or `:is()` holds when any item holds.

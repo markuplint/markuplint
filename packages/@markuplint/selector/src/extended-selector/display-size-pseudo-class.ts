@@ -115,8 +115,9 @@ function readDisplaySize(
 	let hasMultiple = false;
 	let unknown = false;
 	for (const attr of el.attributes) {
-		// An attribute that the framework does not output is not an attribute of the DOM
-		if (attr.absent) {
+		// An attribute that the framework does not output, or that another of its name overrides, is not an attribute of
+		// the DOM
+		if (attr.absent || attr.overridden) {
 			continue;
 		}
 		const name = foldAttrName(attr, el, attr.domName ?? attr.localName);

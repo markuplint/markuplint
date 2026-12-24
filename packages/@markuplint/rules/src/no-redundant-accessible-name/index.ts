@@ -3,16 +3,12 @@ import type { PlainData } from '@markuplint/ml-config';
 import type { Element, RuleConfigValue, Document } from '@markuplint/ml-core';
 import type { ComputedRole } from '@markuplint/ml-spec';
 
-import { createRule, getComputedRole, getRenderedChildNodes, mayBeAbsentWith } from '@markuplint/ml-core';
+import { createRule, getComputedRole, mayBeAbsentWith } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION, isExposed, matchesSpecSelector, takesPlaceholder } from '@markuplint/ml-spec';
 import { hasText, splitOnAsciiWhitespace } from '@markuplint/shared';
 
-import {
-	accnameMayBeMutable,
-	getElementByIdInTree,
-	labelledbyTargetGivesKnownText,
-	textContentOfEveryBranch,
-} from '../helpers.js';
+import { accnameMayBeMutable, labelledbyTargetGivesKnownText, textContentOfEveryBranch } from '../helpers.js';
+import { getUnmovedChildrenOfEveryBranch } from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -113,12 +109,12 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	if (ariaLabelledbyAttr && ids.length > 0) {
 		// An IDREF resolves to the first element with that id, so with duplicate ids a
 		// reference only counts as self-referencing when this element is that first match.
-		const isSelfReferencing = ids.some(id => getElementByIdInTree(el, id) === el);
+		const isSelfReferencing = ids.some(id => el.getReferencedElement(id) === el);
 		// Step 2B goes on to the next step when the text of the references is empty, so a reference that gives
 		// no text is not a source; what a pretender declares, or any other element whose text is not known,
 		// is not counted either
 		const givesText = ids.some(id => {
-			const target = getElementByIdInTree(el, id);
+			const target = el.getReferencedElement(id);
 			return !!target && labelledbyTargetGivesKnownText(target, ARIA_RECOMMENDED_VERSION);
 		});
 		if (givesText && !isSelfReferencing) {
@@ -198,24 +194,20 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
- * Whether a `label` is known to label the element, and to have a text for its name. A `label` that has none but the
- * control in it (`<label><input aria-label="a"></label>`) names nothing, so nothing overrides it. One that the markup does
- * not tell to label the element (`<label htmlFor={id}>`) is not counted.
+ * Whether a `label` is known to label the element, and to have a text for its name, in any branch of a conditional
+ * block. A `label` that has none but the control in it (`<label><input aria-label="a"></label>`) names nothing, so nothing
+ * overrides it. One that the markup does not tell to label the element (`<label htmlFor={id}>`) is not counted.
  */
 function hasLabelWithText<V extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<V, O>,
 ): boolean {
 	const labels = el.getLabels();
-	if (labels.some(({ label, isKnown }) => isKnown && hasText(textContentOfEveryBranch(label, el)))) {
-		return true;
+	if (labels.every(({ isKnown }) => isKnown)) {
+		return labels.length > 0 && el.getHostLanguageLabelSource(ARIA_RECOMMENDED_VERSION, true) === 'label';
 	}
-	// A text that is not a text node (the `alt` of an `img`) is read by the computation of the name, which reads every label
-	return (
-		labels.length > 0 &&
-		labels.every(({ isKnown }) => isKnown) &&
-		el.getHostLanguageLabelSource(ARIA_RECOMMENDED_VERSION) === 'label'
-	);
+	// The computation of the name reads every label, and one of them may not label the element
+	return labels.some(({ label, isKnown }) => isKnown && hasText(textContentOfEveryBranch(label, el)));
 }
 
 /**
@@ -233,7 +225,7 @@ function hasFirstLegendWithText<V extends RuleConfigValue, O extends PlainData>(
 	el: Element<V, O>,
 ): boolean {
 	const earlier: Element<V, O>[] = [];
-	for (const child of getRenderedChildNodes(el, { everyBranch: true })) {
+	for (const child of getUnmovedChildrenOfEveryBranch(el)) {
 		if (!child.is(child.ELEMENT_NODE) || child.localName !== 'legend') {
 			continue;
 		}
@@ -250,7 +242,7 @@ function hasChildWithText<V extends RuleConfigValue, O extends PlainData>(
 	el: Element<V, O>,
 	localName: string,
 ): boolean {
-	for (const child of getRenderedChildNodes(el, { everyBranch: true })) {
+	for (const child of getUnmovedChildrenOfEveryBranch(el)) {
 		if (child.is(child.ELEMENT_NODE) && child.localName === localName && hasText(textContentOfEveryBranch(child))) {
 			return true;
 		}

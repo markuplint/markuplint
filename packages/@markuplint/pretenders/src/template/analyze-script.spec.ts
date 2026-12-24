@@ -133,6 +133,68 @@ describe('analyzeScript: Astro', () => {
 	});
 });
 
+describe('analyzeScript: the props that a component declares and takes', () => {
+	test.each([
+		['nothing', 'const a = 1;', []],
+		['an array', "defineProps(['a', 'b'])", ['a', 'b']],
+		['an object, a prop with a default included', 'defineProps({ a: String, b: { default: 1 } })', ['a', 'b']],
+		[
+			'a type literal',
+			'const props = withDefaults(defineProps<{ a: string; b?: string }>(), { b: 1 })',
+			['a', 'b'],
+		],
+		['a type that is declared elsewhere', 'defineProps<Props>()', null],
+		['a variable', 'defineProps(a)', null],
+		['a spread in an array', "defineProps([...a, 'b'])", null],
+		['a spread in an object', 'defineProps({ ...a, b: String })', null],
+		['a model', 'const model = defineModel()', ['modelValue']],
+		['a model with options', 'defineModel({ required: true })', ['modelValue']],
+		[
+			'a model with a name, beside props',
+			"defineProps(['a']); const b = defineModel('b', { type: String })",
+			['a', 'b'],
+		],
+		['a model that code names', 'defineModel(a)', null],
+	])('Vue: %s', (_, source, declared) => {
+		expect(analyzeScript('vue', source).declared).toStrictEqual(declared);
+	});
+
+	test('Vue: the name that a model is bound to is not the prop', () => {
+		const { locals, names, others } = analyzeScript('vue', "const title = defineModel('title')");
+		expect([[...locals.keys()], [...names.keys()], [...others]]).toStrictEqual([[], [], ['title']]);
+	});
+
+	test.each([
+		['svelte', 'let { a, b: c = 1, ...rest } = $props()', 'rest', ['a', 'b']],
+		['svelte', 'let { ...rest } = $props()', 'rest', []],
+		['svelte', "let { 'data-a': a, ...rest } = $props()", 'rest', ['data-a']],
+		['svelte', 'let { [a]: b, ...rest } = $props()', 'rest', null],
+		['svelte', 'let rest = $props()', 'rest', undefined],
+		['svelte', 'export let a; export let b = 1; let c; export { c as class };', '$$restProps', ['a', 'b', 'class']],
+		['svelte', 'let a;', '$$restProps', []],
+		['svelte', 'export let a;', '$$props', undefined],
+		['astro', 'const { a, class: b, ...rest } = Astro.props', 'rest', ['a', 'class']],
+		['astro', 'const { a } = Astro.props', 'Astro.props', undefined],
+	] as const)('%s: %s leaves out of %s %j', (framework, source, rest, expected) => {
+		const { rests, omitted } = analyzeScript(framework, source);
+		expect(rests.has(rest)).toBe(true);
+		expect(omitted.get(rest)).toStrictEqual(expected);
+	});
+
+	test('each name of a prop is told, with whether it has a default', () => {
+		const { names } = analyzeScript('svelte', 'let { children, header: top = a } = $props();');
+		expect([...names]).toStrictEqual([
+			['children', { prop: 'children', hasDefault: false }],
+			['top', { prop: 'header', hasDefault: true }],
+		]);
+	});
+
+	test('a name that the script declares otherwise is no name of a prop', () => {
+		const { names, others } = analyzeScript('svelte', 'let { a } = $props(); function a() {}');
+		expect([[...names], [...others]]).toStrictEqual([[], ['a']]);
+	});
+});
+
 describe('createTemplatePropResolver (template)', () => {
 	const vue = createTemplatePropResolver(
 		'vue',

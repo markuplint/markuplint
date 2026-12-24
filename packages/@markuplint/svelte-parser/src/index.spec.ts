@@ -1356,6 +1356,24 @@ describe('Issues', () => {
 	});
 });
 
+describe('<svelte:options>', () => {
+	test.each([
+		['before a script', '<svelte:options runes />\n<script>let a;</script>\n<p></p>', '<svelte:options runes />'],
+		[
+			'after a script',
+			'<script>let a;</script>\n<svelte:options runes={true} />\n<p></p>',
+			'<svelte:options runes={true} />',
+		],
+		['with an end tag', '<p></p><svelte:options></svelte:options>', '<svelte:options></svelte:options>'],
+	])('%s is a block that renders nothing', (_, code, raw) => {
+		const { nodeList } = parse(code);
+		expect(nodeList.filter(node => node.nodeName === '#ps:SvelteOptions')).toStrictEqual([
+			expect.objectContaining({ raw, renderedText: [] }),
+		]);
+		expect(nodeList.filter(node => node.type === 'text').every(node => node.raw.trim() === '')).toBe(true);
+	});
+});
+
 // The top-level `<style>` is the CSS of the component: Svelte compiles it, so it is not markup.
 // "There can only be one top-level <style> tag per component. However, it is possible to have a <style> tag
 // nested inside other elements or logic blocks. In that case, the <style> tag will be inserted as-is into the
@@ -1369,6 +1387,14 @@ describe('a <style> in the component', () => {
 		const { nodeList } = parse(code);
 		expect(nodeList.map(node => node.nodeName)).toStrictEqual(['#ps:Style', '#text', 'div', 'div']);
 		expect(nodeList[0].raw).toBe('<style lang="scss">// c\n$c: red;</style>');
+	});
+
+	test('the top-level one renders nothing, as a top-level <script> does not', () => {
+		const { nodeList } = parse('<script>let a = 1;</script><style>p{}</style>');
+		expect(nodeList).toStrictEqual([
+			expect.objectContaining({ nodeName: '#ps:Script', renderedText: [] }),
+			expect.objectContaining({ nodeName: '#ps:Style', renderedText: [] }),
+		]);
 	});
 
 	test('the top-level one after an element is a code block too', () => {
@@ -1539,10 +1565,16 @@ describe('a special element', () => {
 	});
 
 	test.each([
-		['<svelte:element this="b">a {b}</svelte:element>', ['a ', '{b}']],
-		['<svelte:element this="b"><i>a</i></svelte:element>', ['<i>', 'a', '</i>']],
-		['<svelte:fragment>a</svelte:fragment>', ['a']],
+		[
+			'<svelte:element this="b">a {b}</svelte:element>',
+			['<svelte:element this="b">', 'a ', '{b}', '</svelte:element>'],
+		],
+		[
+			'<svelte:element this="b"><i>a</i></svelte:element>',
+			['<svelte:element this="b">', '<i>', 'a', '</i>', '</svelte:element>'],
+		],
+		['<svelte:fragment>a</svelte:fragment>', ['<svelte:fragment>a</svelte:fragment>', 'a']],
 	])('has only its children in it: %s', (code, raws) => {
-		expect(rawsOf(`${code}\n<p>x</p>`)).toStrictEqual([code, ...raws, '\n', '<p>', 'x', '</p>']);
+		expect(rawsOf(`${code}\n<p>x</p>`)).toStrictEqual([...raws, '\n', '<p>', 'x', '</p>']);
 	});
 });

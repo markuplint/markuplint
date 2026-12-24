@@ -6,6 +6,7 @@ import { isFatalError } from '@markuplint/shared';
 
 import { memoizeAnswer } from '../../utils/answer-memo.js';
 import { getSpecByTagName } from '../../utils/get-spec-by-tag-name.js';
+import { getTreeParentElement, rendersUnknownElement } from '../dom/tree-boundary.js';
 import { getMatchState } from '../../utils/match-state.js';
 import { selectorAttrNames } from '../../utils/selector-attr-names.js';
 import { resolveVersion } from '../../utils/resolve-version.js';
@@ -105,6 +106,21 @@ function namesConsumedAttr(
 	);
 }
 
+/**
+ * Whether an element is in a component whose output is not known, at any depth.
+ */
+function isInUnknownElement(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): boolean {
+	for (let parent = getTreeParentElement(el); parent; parent = getTreeParentElement(parent)) {
+		if (rendersUnknownElement(parent)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 const unknownConditionCache = new WeakMap<Element, Map<string, readonly string[]>>();
 
 const ARIA_VERSIONS = ['1.1', '1.2', '1.3'] as const;
@@ -120,6 +136,11 @@ const ARIA_VERSIONS = ['1.1', '1.2', '1.3'] as const;
  * its role is not known. The conditions of every version of ARIA are asked: which version a rule judges by does not
  * change which attribute decides the role. Only a condition that gives a role (`implicitRole` or `permittedRoles`) is
  * asked: one that gives properties alone (`button[commandfor]` with a popover command) leaves the role as it is.
+ *
+ * What an element is in is not told either when it is in a component that nothing resolves. An element that has no role
+ * but in some element (`td`, `option`) has one that is not known there. One that has a role of its own keeps it, though a
+ * condition may take it away (`select > button:first-child`): every element in such a component would have none
+ * otherwise, for a parent that few of them have.
  *
  * The answer is kept per element: it holds as long as the element and its attributes are the ones it was asked of (a
  * verification parses its document anew, so a fix pass asks new elements).
@@ -150,15 +171,22 @@ function findUnknownARIAConditions(
 	const unknown: string[] = [];
 	if (aria) {
 		const selectors = new Set<string>();
-		for (const conditions of [aria.conditions, ...ARIA_VERSIONS.map(version => aria[version]?.conditions)]) {
+		const selectorsThatGiveRole = new Set<string>();
+		for (const { implicitRole, conditions } of [aria, ...ARIA_VERSIONS.map(version => aria[version] ?? {})]) {
 			for (const [selector, condition] of Object.entries(conditions || {})) {
 				// The fields of a condition that `getARIA` reads into the role; the others give properties
 				if (condition.implicitRole !== undefined || condition.permittedRoles !== undefined) {
 					selectors.add(selector);
 				}
+				if (!(implicitRole ?? aria.implicitRole) && condition.implicitRole) {
+					selectorsThatGiveRole.add(selector);
+				}
 			}
 		}
 		for (const selector of selectors) {
+			if (selector.includes('>') && !selectorsThatGiveRole.has(selector) && isInUnknownElement(el)) {
+				continue;
+			}
 			try {
 				if (getMatchState(el, selector) === 'unknown' || namesConsumedAttr(el, selector)) {
 					unknown.push(selector);

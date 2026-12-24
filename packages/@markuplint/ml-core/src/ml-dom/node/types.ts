@@ -1,5 +1,6 @@
 import type { MLAttr } from './attr.js';
 import type { MLBlock } from './block.js';
+import type { MLChildNode } from './child-node.js';
 import type { MLComment } from './comment.js';
 import type { MLDocumentFragment } from './document-fragment.js';
 import type { MLDocumentType } from './document-type.js';
@@ -182,24 +183,55 @@ export type PretenderSlotContent<
 	 * the pretender itself, or the virtual element for the single slot wrapper.
 	 * `null` when the wrapper is unknown (several slot wrappers), in which case
 	 * the children must not be validated.
+	 *
+	 * It is the one of the default slot. What is given to another one is in {@link unknownWrappers}.
 	 */
 	readonly wrapper: N | null;
 
 	/**
-	 * `true` when `contents` (of any slot when there are several) has an entry
-	 * whose content is unknown at scan time, so a required child, or a name,
-	 * may be rendered there.
+	 * Every element that has a place for the children given at the usage site, in the order of the tree: {@link wrapper}
+	 * alone when it is known.
+	 */
+	readonly wrappers: readonly N[];
+
+	/**
+	 * For what is given to the component and whose place in it the pretender does not tell, a virtual element that stands
+	 * for those that are around it there (`isUnknownWrapper`): one for each slot, by the nodes that the slot renders
+	 * (`getNodesOfSameSlot`). It holds these nodes, and is itself in the innermost element that is known to hold them. It is
+	 * a component that no pretender resolves to every reader (`MLElement#isUnresolvedComponent`), and is not one of
+	 * {@link declared}.
+	 */
+	readonly unknownWrappers: ReadonlyMap<readonly MLChildNode<T, O>[], N>;
+
+	/**
+	 * `true` when what the component renders in {@link wrapper} (in any of them when there
+	 * are several) has an entry whose content is unknown at scan time, so a required child
+	 * may be rendered there: one that the pretender says it of, or one of {@link unknownWrappers}.
 	 */
 	readonly mutable: boolean;
 
 	/**
-	 * The elements the pretender declares: the slot wrappers and the static entries of `contents`,
-	 * as virtual elements, in the order they are rendered. They are in no `nodeList`, so a lookup of
+	 * The children of the outermost element as the component renders them: its own elements
+	 * and texts as virtual nodes, with the children given at the usage site in {@link wrapper}, or in one of
+	 * {@link unknownWrappers}, whose `childNodes` they are then. An element of the second kind comes after every other
+	 * node of its parent. Those that the component is not known to render are in none (`slots: null`).
+	 */
+	readonly childNodes: readonly (N | MLChildNode<T, O>)[];
+
+	/**
+	 * How much of {@link childNodes} is told. Absent when only the slot wrappers are declared:
+	 * what the component renders beside them is not.
+	 */
+	readonly knownChildren?: KnownChildren;
+
+	/**
+	 * The elements the pretender declares, at any depth: the slot wrappers and the static entries of
+	 * `contents`, as virtual elements, in the order they are rendered. They are in no `nodeList`, so a lookup of
 	 * the tree reads them through this (`getPretenderDeclaredElements`).
 	 *
-	 * `before` is what comes before the children given at the usage site, and `after` what comes
+	 * `before` is what starts before the children given at the usage site, and `after` what comes
 	 * after them. The children are placed at the first `{ slot: true }` entry, or after every entry
-	 * when there is none; with several slots, where they go is not known and every element is in
+	 * when there is none; with several wrappers, where they go is not known and every element is in
 	 * `before`.
 	 */
 	readonly declared: {
@@ -209,12 +241,19 @@ export type PretenderSlotContent<
 
 	/**
 	 * Builds the children of {@link wrapper} from the nodes given at the usage
-	 * site: the static entries of `contents` as virtual elements, with the given
+	 * site: what the component renders in it as virtual nodes, those of
+	 * {@link unknownWrappers} included, with the given
 	 * nodes placed at the slot position (appended when there is no slot entry).
-	 * Virtual elements are created once and reused on each call.
+	 * Virtual nodes are created once and reused on each call.
 	 */
-	readonly fill: <C>(given: readonly C[]) => readonly (C | N)[];
+	readonly fill: <C>(given: readonly C[]) => readonly (C | N | MLText<T, O>)[];
 };
+
+/**
+ * How much of the children of an element the pretender that renders it tells: `'all'` of them, or `'some'`, when it
+ * renders something else among them that is not known until it is rendered (`{ dynamic: true }`).
+ */
+export type KnownChildren = 'all' | 'some';
 
 /**
  * Context for the original element that has been pretended by another element.
@@ -242,6 +281,12 @@ export type PretenderContextPretended<
 	 * (`PretenderSlotContent#declared`), and not for the element `as` that stands for the pretended element.
 	 */
 	readonly declared?: true;
+
+	/**
+	 * How much of the children of a declared element is told. Absent when they are not, so that the lack of a child,
+	 * or of a text, says nothing of the element.
+	 */
+	readonly knownChildren?: KnownChildren;
 };
 
 /**

@@ -1,5 +1,8 @@
+import type { MLChildNode } from '../node/child-node.js';
 import type { MLNode } from '../node/node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
+
+import { isFlattened } from './child-nodes.js';
 
 export type Walker<T extends RuleConfigValue, O extends PlainData = undefined, N = MLNode<T, O>> = (
 	node: N,
@@ -56,6 +59,37 @@ export function walkTree<T extends RuleConfigValue, O extends PlainData = undefi
 		walker(node);
 		if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
 			walkTree([...node.childNodes], walker, across);
+		}
+	}
+}
+
+/**
+ * Walks the nodes of {@link walkTree}, and those that are not among them as `MLNode#childNodes` lists what they hold in
+ * their place (a fragment, the `slot` of Vue), each before what it holds.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param nodes - The nodes to start with, as they are written (`MLNode#getPureChildNodes`)
+ * @param walker - Called with each node, and whether it is not one of {@link walkTree}
+ * @param across - Whether to go into the trees that other trees hold
+ */
+export function walkWrittenTree<T extends RuleConfigValue, O extends PlainData = undefined>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: Iterable<MLChildNode<T, O>>,
+	walker: (
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		node: MLChildNode<T, O>,
+		flattened: boolean,
+	) => void,
+	across: boolean,
+) {
+	for (const node of nodes) {
+		const isElement = node.is(node.ELEMENT_NODE);
+		if (across || !isElement || !node.isInNoTree) {
+			walker(node, isFlattened(node));
+		}
+		if (isElement ? across || !node.isHTMLTemplateElement : node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+			walkWrittenTree(node.getPureChildNodes(), walker, across);
 		}
 	}
 }

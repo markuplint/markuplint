@@ -26,6 +26,7 @@ class ERubyParser extends HtmlParser {
 					type: 'erb-ruby-expression',
 					start: '<%=',
 					end: '%>',
+					renderedText: [null],
 					// A helper of Rails takes a block: `<%= form_with do |f| %>`
 					readStatements,
 				},
@@ -33,6 +34,7 @@ class ERubyParser extends HtmlParser {
 					type: 'erb-comment',
 					start: '<%#',
 					end: '%>',
+					renderedText: [],
 				},
 				{
 					type: 'erb-ruby-code',

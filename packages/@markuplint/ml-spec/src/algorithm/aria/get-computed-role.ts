@@ -13,7 +13,7 @@ import { getExplicitRole } from './get-explicit-role.js';
 import { getImplicitRole } from './get-implicit-role.js';
 import { getNonPresentationalAncestor } from './get-non-presentational-ancestor.js';
 import { isRequiredOwnedElement } from './has-required-owned-elements.js';
-import { matchesContextRole } from './matches-context-role.js';
+import { matchesContextRole, mayMatchContextRole } from './matches-context-role.js';
 import { mayBeFocusable } from '../html/may-be-focusable.js';
 
 /**
@@ -140,12 +140,20 @@ function computeRole(
 		 * An element fragment that serves as the root without a parent element
 		 * (or the top of the content of an ordinary `template` element, whose
 		 * placement is not known) cannot satisfy the "Required Accessibility
-		 * Parent Role" condition.
+		 * Parent Role" condition, unless an `aria-owns` gives it a parent.
 		 * Therefore, under normal circumstances, the `role` will disappear.
 		 * However, in this specific case, it will fall back to both explicit
 		 * and implicit roles. Note that the explicit role takes precedence.
+		 *
+		 * So it does where the role of an ancestor is not known until it is
+		 * rendered, and the condition may be satisfied with it.
 		 */
-		if (getComposedParentElement(el) === null) {
+		const conditions = computedRole.role.requiredAccessibilityParentRole;
+		const isMatched = matchesContextRole(conditions, el, specs, version);
+		if (
+			getOwningParentElement(el, specs, version) === null ||
+			(!isMatched && mayMatchContextRole(conditions, el, specs, version))
+		) {
 			return {
 				...computedRole,
 				errorType: 'NO_OWNER',
@@ -160,7 +168,7 @@ function computeRole(
 				errorType: 'NO_OWNER',
 			};
 		}
-		if (!matchesContextRole(computedRole.role.requiredAccessibilityParentRole, el, specs, version)) {
+		if (!isMatched) {
 			return {
 				el,
 				role: null,

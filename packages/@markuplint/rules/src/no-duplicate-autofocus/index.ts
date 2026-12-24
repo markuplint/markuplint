@@ -1,8 +1,9 @@
 import type { Element } from '@markuplint/ml-core';
 
-import { createRule } from '@markuplint/ml-core';
+import { createRule, getMarkupPiece } from '@markuplint/ml-core';
 
 import { getRepeatedElements, isAttrUnknown, isTurnedOff } from '../helpers.js';
+import { getReportedNode, selectRenderedElements } from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -14,59 +15,58 @@ import meta from './meta.js';
  * the same scoping root; two `dialog`/`popover` elements can each carry their
  * own `autofocus` target without conflict.
  *
+ * The content of a `template` element and a shadow root are not in the document, and each component of a file that has
+ * two is taken as a document of its own (`getMarkupPiece` of `@markuplint/ml-core`): the tree of the element stands for
+ * the document.
+ *
  * A `popover` attribute that the markup does not tell (a spread may set it, a component whose `as` attribute names
- * the element may set it or take it for itself) leaves the scoping root not known: `'unknown'`.
+ * the element may set it or take it for itself) leaves the scoping root not known: `null`.
  *
  * @see https://html.spec.whatwg.org/multipage/interaction.html#the-autofocus-attribute
  */
-function getAutofocusScopingRoot(el: Element<boolean, null>): Element<boolean, null> | null | 'unknown' {
+function getAutofocusScopingRoot(el: Element<boolean, null>): object | null {
 	// The walk of `closest`: the element itself, then its ancestors in its tree
 	let current: Element<boolean, null> | null = el;
 	while (current?.is(current.ELEMENT_NODE)) {
 		const state = current.matchState('dialog, [popover]');
 		if (state === 'unknown') {
-			return 'unknown';
+			return null;
 		}
 		if (state === 'matched') {
 			const popover = current.getAttributeNode('popover');
 			// A popover that the markup does not tell (`isAttrUnknown`: a value known only when it is rendered, a prop
 			// that the component may take for itself, one that a spread may override) may make it a popover
 			if (current.localName !== 'dialog' && popover && isAttrUnknown(popover)) {
-				return 'unknown';
+				return null;
 			}
 			return current;
 		}
 		current = current.treeParentElement;
 	}
-	return null;
+	return getMarkupPiece(el);
 }
 
+/**
+ * An element that a component renders by itself is one of the document, and is reported on the component; two that one
+ * component renders are judged in the file of the component. Two of which a render may have only one (the branches of a
+ * condition) do not conflict.
+ */
 export default createRule<boolean, null>({
 	meta: meta,
 	defaultValue: true,
 	defaultOptions: null,
-	async verify({ document, report, t }) {
-		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		const autofocusElements: Element<boolean, null>[] = [];
+	verify({ document, report, t }) {
+		const elementsOfScopingRoot = new Map<object, Element<boolean, null>[]>();
 
-		await document.walkOn(
-			'Element',
-			el => {
-				const autofocus = el.getAttributeNode('autofocus');
-				// An autofocus that the markup does not tell is not known to be there
-				if (autofocus && el.hasAttribute('autofocus') && !isAttrUnknown(autofocus) && !isTurnedOff(el)) {
-					autofocusElements.push(el);
-				}
-			},
-			false,
-		);
-
-		const elementsOfScopingRoot = new Map<Element<boolean, null> | null, Element<boolean, null>[]>();
-
-		for (const el of autofocusElements) {
+		for (const el of selectRenderedElements(document, '*')) {
+			const autofocus = el.getAttributeNode('autofocus');
+			// An autofocus that the markup does not tell is not known to be there
+			if (!autofocus || !el.hasAttribute('autofocus') || isAttrUnknown(autofocus) || isTurnedOff(el)) {
+				continue;
+			}
 			const scopingRoot = getAutofocusScopingRoot(el);
 			// Which autofocus it conflicts with is not known
-			if (scopingRoot === 'unknown') {
+			if (!scopingRoot) {
 				continue;
 			}
 
@@ -78,7 +78,7 @@ export default createRule<boolean, null>({
 				continue;
 			}
 			report({
-				scope: el,
+				scope: getReportedNode(el),
 				message: t('The "{0*}" attribute must be unique in the document', 'autofocus'),
 			});
 		}

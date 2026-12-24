@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { writeFile, mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -298,6 +298,70 @@ describe('module resolution cache invalidation (long-running processes)', () => 
 		expect(resolveModuleFile(importer, '@/components/Button')).toBe(
 			normalizePath(path.join(tmpDir, 'src', 'components', 'Button.tsx')),
 		);
+	});
+});
+
+describe('a project that has been listed (long-running processes)', () => {
+	let tmpDir: string;
+
+	const write = async (relPath: string, content: string) => {
+		const filePath = path.join(tmpDir, relPath);
+		await mkdir(path.dirname(filePath), { recursive: true });
+		await writeFile(filePath, content);
+		return filePath;
+	};
+
+	beforeEach(async () => {
+		tmpDir = await mkdtemp(path.join(os.tmpdir(), 'resolve-module-file-listing-'));
+		clearModuleResolutionCaches();
+		await write('tsconfig.json', JSON.stringify({ files: [], references: [{ path: './tsconfig.app.json' }] }));
+		await write(
+			'tsconfig.app.json',
+			JSON.stringify({
+				compilerOptions: { composite: true, paths: { '@/*': ['./src/*'] } },
+				include: ['src'],
+			}),
+		);
+		await write('src/Button.tsx', 'export const Button = () => null;');
+	});
+
+	afterEach(async () => {
+		vi.restoreAllMocks();
+		await rm(tmpDir, { recursive: true, force: true });
+		clearModuleResolutionCaches();
+	});
+
+	const button = () => normalizePath(path.join(tmpDir, 'src', 'Button.tsx'));
+
+	test('has the files that are made later', async () => {
+		expect(resolveModuleFile(await write('src/Page.tsx', ''), '@/Button')).toBe(button());
+		expect(resolveModuleFile(await write('src/pages/Later.tsx', ''), '@/Button')).toBe(button());
+	});
+
+	test('has the files of a directory that is moved there later', async () => {
+		await write('outside/deep/a.tsx', '');
+		expect(resolveModuleFile(await write('src/Page.tsx', ''), '@/Button')).toBe(button());
+		await rename(path.join(tmpDir, 'outside'), path.join(tmpDir, 'src', 'inside'));
+		// What is moved keeps its time stamps, which are of long ago
+		const statSync = fs.statSync.bind(fs);
+		vi.spyOn(fs, 'statSync').mockImplementation(((...args: Parameters<typeof fs.statSync>) => {
+			const stats = statSync(...args);
+			return stats && String(args[0]).includes('inside') ? Object.assign(stats, { ctimeMs: 0 }) : stats;
+		}) as typeof fs.statSync);
+		expect(resolveModuleFile(path.join(tmpDir, 'src', 'inside', 'deep', 'a.tsx'), '@/Button')).toBe(button());
+	});
+
+	test('is not listed again for a file that was there and is not in it', async () => {
+		const page = await write('src/Page.tsx', '');
+		const outside = [await write('test/a.tsx', ''), await write('test/b.tsx', '')];
+		const now = Date.now();
+		vi.spyOn(Date, 'now').mockReturnValue(now + 10_000);
+		expect(resolveModuleFile(page, '@/Button')).toBe(button());
+		const readDirectory = vi.spyOn(fs, 'readdirSync');
+		for (const filePath of outside) {
+			expect(resolveModuleFile(filePath, '@/Button')).toBeNull();
+		}
+		expect(readDirectory).not.toHaveBeenCalled();
 	});
 });
 

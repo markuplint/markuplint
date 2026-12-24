@@ -444,3 +444,36 @@ test('[no-mismatched-aspect-ratio-038] a percentage is not a length, which maps 
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+describe('A source in the picture that the output has around it', () => {
+	const options = {
+		rule: { value: true, options: { documentRoot: fixturesDir } },
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{ selector: 'Wrap', as: { element: 'div', slots: [{ element: 'picture' }] } },
+			{ selector: 'Video', as: { element: 'picture', slots: [{ element: 'video' }] } },
+		],
+	};
+	const source = '<source srcset="/50x50.png" width="100" height="50" />';
+
+	test.each([
+		[`<Wrap>${source}</Wrap>`, 7],
+		[`<picture><>${source}</></picture>`, 12],
+	])('[no-mismatched-aspect-ratio-039] is judged: %s', async (code, col) => {
+		const { violations } = await mlRuleTest(rule, code, options);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message: 'The aspect ratio of the image (50:50) does not match the width/height attributes (100:50)',
+				raw: source,
+			},
+		]);
+	});
+
+	test('[no-mismatched-aspect-ratio-040] is not judged when that is another element', async () => {
+		const { violations } = await mlRuleTest(rule, `<Video>${source}</Video>`, options);
+		expect(violations).toStrictEqual([]);
+	});
+});

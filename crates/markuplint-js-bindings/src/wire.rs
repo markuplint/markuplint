@@ -20,15 +20,20 @@
 //!   1 end tag     index of the start tag
 //!   2 text        references: list of (start, end, code point)
 //!   3 comment
-//!   4 `{a}`       whether it is a loop
+//!   4 `{a}`       whether it is a loop, whether it may render an element that is not in it,
+//!                 which of its child nodes it renders: 0 when it is not told | 1 always | 2 together,
+//!                 the text that it renders: 0 when none is told | 1, list of (kind, then by the kind:
+//!                   0 something that is not told
+//!                   1 what the source has there   start and end
+//!                   2 another text                start and end, string)
 //!   5 `{...a}`
 //! ```
 
 use std::collections::HashMap;
 
 use markuplint_jsx_parser::{
-    Attribute, AttributeKind, AttributeValue, Span,
-    mlast::{ElementType, Namespace, Node, NodeKind, RenderedText, StartTag},
+    Attribute, AttributeKind, AttributeValue, RendersChildNodes, Span,
+    mlast::{ElementType, Expression, Namespace, Node, NodeKind, RenderedText, StartTag},
 };
 
 #[derive(Default)]
@@ -55,7 +60,7 @@ impl Wire {
                 NodeKind::EndTag { .. } => 1,
                 NodeKind::Text { .. } => 2,
                 NodeKind::Comment { .. } => 3,
-                NodeKind::Expression { .. } => 4,
+                NodeKind::Expression(_) => 4,
                 NodeKind::Spread => 5,
             });
             wire.span(node.span);
@@ -72,7 +77,7 @@ impl Wire {
                         wire.numbers.push(reference.value);
                     }
                 }
-                NodeKind::Expression { is_each } => wire.number(usize::from(*is_each)),
+                NodeKind::Expression(expression) => wire.expression(expression),
                 NodeKind::Comment { .. } | NodeKind::Spread => {}
             }
         }
@@ -107,6 +112,34 @@ impl Wire {
         self.number(tag.attributes.len());
         for attribute in &tag.attributes {
             self.attribute(attribute);
+        }
+    }
+
+    fn expression(&mut self, expression: &Expression) {
+        self.number(usize::from(expression.is_each));
+        self.number(usize::from(expression.renders_unknown_element));
+        self.number(match expression.renders_child_nodes {
+            None => 0,
+            Some(RendersChildNodes::Always) => 1,
+            Some(RendersChildNodes::Together) => 2,
+        });
+        let Some(pieces) = &expression.text else {
+            self.number(0);
+            return;
+        };
+        self.number(1);
+        self.number(pieces.len());
+        for piece in pieces {
+            let Some(piece) = piece else {
+                self.number(0);
+                continue;
+            };
+            self.number(if piece.text.is_none() { 1 } else { 2 });
+            self.span(piece.span);
+            if let Some(text) = &piece.text {
+                let text = self.string(text.iter().copied());
+                self.span(text);
+            }
         }
     }
 
@@ -166,7 +199,7 @@ mod tests {
     #[test]
     #[rustfmt::skip]
     fn the_numbers_of_each_kind_of_node() {
-        let source: Vec<u16> = r#"<A b c="d" e={f} g=<h/> {...i}/* j */>&lt;k{l.map(m => <n:o/>)}{...p}</A>/**/"#.encode_utf16().collect();
+        let source: Vec<u16> = r#"<A b c="d" e={f} g=<h/> {...i}/* j */>&lt;k{l.map(m => <n:o/>)}{...p}{`q\n${r}`}</A>/**/"#.encode_utf16().collect();
         let nodes = mlast::read(&Reader::new(), &source).unwrap().nodes(|name| match name {
             "A" => ElementType::Authored,
             _ => ElementType::Html,
@@ -175,8 +208,8 @@ mod tests {
         assert_eq!(wire.numbers, [
             // the comment in the start tag
             1, 30, 37,
-            // `<A>`, which has 5 attributes and ends at the node 8
-            0, 0, 38, 0, 0, 0, 1, 2, 0, 0, 8, 1, 5,
+            // `<A>`, which has 5 attributes and ends at the node 9
+            0, 0, 38, 0, 0, 0, 1, 2, 0, 0, 9, 1, 5,
             // `b`
             1, 3, 4, 3, 4,
             // `c="d"`
@@ -193,18 +226,20 @@ mod tests {
             3, 30, 37, 0, 0,
             // `&lt;k`
             2, 38, 43, 1, 1, 1, 38, 42, 60,
-            // `{l.map()}`
-            4, 43, 63, 1, 1, 1,
+            // `{l.map()}`, which renders all of its child nodes in each turn, or none
+            4, 43, 63, 1, 1, 1, 0, 2, 0,
             // `<n:o/>`, which is in the node 5
             0, 55, 61, 5, 2, 2, 5, 0, 0, 0, 0, 0, 0,
             // `{...p}`
             5, 63, 69, 1, 1,
+            // `{`q\n${r}`}`, which renders `q`, a line break and something else
+            4, 69, 80, 1, 1, 0, 0, 0, 1, 3, 1, 71, 72, 2, 72, 74, 5, 6, 0,
             // `</A>`, of the node 1
-            1, 69, 73, 0, 0, 1,
+            1, 80, 84, 0, 0, 1,
             // `/**/`
-            3, 73, 77, 0, 0,
+            3, 84, 88, 0, 0,
         ]);
-        assert_eq!(String::from_utf16(&wire.text).unwrap(), "Ahn:o");
+        assert_eq!(String::from_utf16(&wire.text).unwrap(), "Ahn:o\n");
     }
 
     #[test]

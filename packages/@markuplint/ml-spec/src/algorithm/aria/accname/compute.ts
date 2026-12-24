@@ -71,7 +71,7 @@ export function computeReferencedTextAlternative(el: AccnameElement, resolver: A
  *
  * Tells what an explicit `none` or `presentation` role drops from the name:
  * every source the HTML-AAM rules of Step 2E give (`label`, `alt`, `value`,
- * `placeholder`, `legend`, `caption`, `svg-title`, and the `default` label of a
+ * `placeholder`, `aria-placeholder`, `legend`, `caption`, `svg-title`, and the `default` label of a
  * submit, reset or image button or of `install`). The sources that Step 2E shares with other
  * steps (`content`, the `title` attribute) are not dropped by the role, and give
  * `null`.

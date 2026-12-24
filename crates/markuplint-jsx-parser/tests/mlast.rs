@@ -76,7 +76,7 @@ fn the_content_of_a_raw_text_element_is_no_node_but_for_its_elements() {
                     NodeKind::EndTag { .. } => "end",
                     NodeKind::Text { .. } => "text",
                     NodeKind::Comment { .. } => "comment",
-                    NodeKind::Expression { .. } | NodeKind::Spread => "block",
+                    NodeKind::Expression(_) | NodeKind::Spread => "block",
                 };
                 (kind, node.parent, node.depth)
             })
@@ -126,13 +126,43 @@ fn an_element_renders_the_text_of_its_children() {
         ("{'a\\n&lt;'}", Some("a\n&lt;")),
         ("{(\"a\")}", Some("a")),
         ("{`a\\`b`}", Some("a`b")),
+        (
+            "{'\\u{1F600}\\u4e8C\\x41\\b\\t\\v\\f\\r'}",
+            Some("\u{1f600}二A\u{8}\t\u{b}\u{c}\r"),
+        ),
+        ("{'a\\\r\nb\\\rc\\\nd\\\u{2028}e'}", Some("abcde")),
+        ("{`a\r\nb\rc`}", Some("a\nb\nc")),
+        // Only the lower case makes an escape of a code
+        ("{'\\U4E8C\\X41'}", Some("U4E8CX41")),
+        // An octal escape goes up to `\377`
+        ("{'\\0\\08\\101\\477\\8'}", Some("\0\08A'78")),
         ("{1e21}", Some("1e+21")),
         ("{0x10}", Some("16")),
         ("{.50}", Some("0.5")),
         ("{true}{null}{}{/* a */}", Some("")),
         ("a{'b'}{1}", Some("ab1")),
-        ("{undefined}", None),
+        ("{undefined}{[]}", Some("")),
+        ("{(1, 'a')}{2, 'b'}", Some("ab")),
+        ("{'a' as string}{'b'!}{'c' satisfies string}", Some("abc")),
+        ("{'a' + ('b' + 1)}{1 + `c`}", Some("ab11c")),
+        ("{`a${'b'}${1}`}", Some("ab1")),
         ("{`a${b}`}", None),
+        // They are words in a string
+        ("{`a${null}`}", None),
+        ("{'a' + true}", None),
+        ("{`${undefined}`}", None),
+        ("{'a' + []}", None),
+        // Nothing is computed
+        ("{1 + 2}", None),
+        ("{1 + 2 + 'a'}", None),
+        ("{'a' - 1}", None),
+        ("{'a' + b}", None),
+        ("{a ? 'b' : 'b'}", None),
+        ("{a && 'b'}", None),
+        ("{['a']}", None),
+        ("{[,]}", None),
+        ("{t('a')}", None),
+        ("{a}", None),
         ("{-1}", None),
         ("{1n}", None),
         ("{/a/}", None),

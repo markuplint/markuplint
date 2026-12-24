@@ -48,6 +48,16 @@ export type DirectiveResolution = {
 	 */
 	readonly isInnerHTML?: true;
 	/**
+	 * Whether the matched pattern says that the attribute replaces the children with a text that the
+	 * template does not show ({@link DirectivePattern.isTextContent}).
+	 */
+	readonly isTextContent?: true;
+	/**
+	 * Whether the matched pattern says that the attribute shows and hides the element
+	 * ({@link DirectivePattern.togglesDisplay}).
+	 */
+	readonly togglesDisplay?: true;
+	/**
 	 * Present only when the matched pattern declares it.
 	 */
 	readonly expressionLanguage?: ExpressionLanguage;
@@ -141,6 +151,8 @@ export function resolveDirective(
 			...(pattern.isSpread ? { isSpread: true as const } : {}),
 			...(pattern.spreadOverridesWritten ? { spreadOverridesWritten: true as const } : {}),
 			...(pattern.isInnerHTML ? { isInnerHTML: true as const } : {}),
+			...(pattern.isTextContent ? { isTextContent: true as const } : {}),
+			...(pattern.togglesDisplay ? { togglesDisplay: true as const } : {}),
 			valueType: pattern.valueType,
 			isDuplicatable,
 			...(pattern.expressionLanguage ? { expressionLanguage: pattern.expressionLanguage } : {}),

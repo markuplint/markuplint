@@ -554,15 +554,14 @@ test('[require-parent-role-041] an element that a component renders may own thro
 			},
 		},
 	] as const;
-	const code = '<><List /><div id="i" role="listitem">a</div></>';
+	const code = '<section><List /><div id="i" role="listitem">a</div></section>';
 	expect((await mlRuleTest(rule, code, { parser, pretenders })).violations).toStrictEqual([]);
 
-	// Control: without the component the listitem has no list
 	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([
 		{
 			severity: 'error',
 			line: 1,
-			col: 29,
+			col: 36,
 			message: 'The "listitem" role requires an accessibility parent with one of the roles: "directory", "list"',
 			raw: 'listitem',
 		},
@@ -601,4 +600,123 @@ test('[require-parent-role-044] an ancestor whose role prop a component that its
 		parser: { '.*': '@markuplint/jsx-parser' },
 	});
 	expect(violations).toStrictEqual([]);
+});
+
+describe('the parent is the element that a child is rendered in', () => {
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	const slot = { slot: true } as const;
+	const listitem = (col: number) => [
+		{
+			severity: 'error',
+			line: 1,
+			col,
+			message: 'The "listitem" role requires an accessibility parent with one of the roles: "directory", "list"',
+			raw: 'listitem',
+		},
+	];
+
+	test('[require-parent-role-045] of a component, the one that wraps the children given to it', async () => {
+		const pretender = (role: string) => [
+			{
+				selector: 'Box',
+				as: {
+					element: 'div',
+					contents: [{ element: 'div', attrs: [{ name: 'role', value: role }], contents: [slot] }],
+				},
+			},
+		];
+		const code = '<div role="list"><Box><div role="listitem">a</div></Box></div>';
+		expect((await mlRuleTest(rule, code, { parser, pretenders: pretender('list') })).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, code, { parser, pretenders: pretender('group') })).violations).toStrictEqual(
+			listitem(34),
+		);
+	});
+
+	test('[require-parent-role-046] not a component that stands for a fragment', async () => {
+		const pretenders = [
+			{ selector: 'Pass', as: { element: '#fragment', contents: [{ element: 'i' }, slot] } },
+			{
+				selector: 'Item',
+				as: {
+					element: '#fragment',
+					contents: [{ element: 'div', attrs: [{ name: 'role', value: 'list' }], contents: [slot] }],
+				},
+			},
+		];
+		const list = '<div role="list"><Pass><div role="listitem">a</div></Pass></div>';
+		expect((await mlRuleTest(rule, list, { parser, pretenders })).violations).toStrictEqual([]);
+		const wrapped = '<div role="group"><Item><Pass><div role="listitem">a</div></Pass></Item></div>';
+		expect((await mlRuleTest(rule, wrapped, { parser, pretenders })).violations).toStrictEqual([]);
+		const group = '<div role="group"><Pass><div role="listitem">a</div></Pass></div>';
+		expect((await mlRuleTest(rule, group, { parser, pretenders })).violations).toStrictEqual(listitem(36));
+	});
+
+	test('[require-parent-role-047] what is above the top of a file is not known, unless aria-owns tells the parent', async () => {
+		const pretenders = [{ selector: 'Pass', as: '#fragment' }];
+		expect((await mlRuleTest(rule, '<><div role="listitem">a</div></>', { parser })).violations).toStrictEqual([]);
+		expect(
+			(await mlRuleTest(rule, '<Pass><div role="listitem">a</div></Pass>', { parser, pretenders })).violations,
+		).toStrictEqual([]);
+		const owned = (role: string) => `<div role="${role}" aria-owns="i"></div><div id="i" role="listitem">a</div>`;
+		expect((await mlRuleTest(rule, owned('list'))).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, owned('group'))).violations).toStrictEqual(listitem(57));
+	});
+});
+
+describe('a parent that is not known', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+	const listitem = (col: number) => [
+		{
+			severity: 'error',
+			line: 1,
+			col,
+			message: 'The "listitem" role requires an accessibility parent with one of the roles: "directory", "list"',
+			raw: 'listitem',
+		},
+	];
+
+	test.each([
+		'<Unknown><div role="listitem">a</div></Unknown>',
+		'<div role="group"><Unknown><div role="listitem">a</div></Unknown></div>',
+		// Between the component and the element is nothing but what a role passes through
+		'<Unknown><div role="none"><div role="listitem">a</div></div></Unknown>',
+		// The rest of what the role asks for may be in the component
+		'<Unknown><div role="group"><div role="menuitem">a</div></div></Unknown>',
+		// The role of the parent is written as code
+		'<div role="group"><div role={a}><div role="listitem">b</div></div></div>',
+		'<div role="list"><div {...a}><div role="listitem">b</div></div></div>',
+	])('[require-parent-role-048] is not reported: %s', async code => {
+		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual([]);
+	});
+
+	test('[require-parent-role-049] an element with another role between the two is reported', async () => {
+		const code = '<Unknown><div role="group"><div role="listitem">a</div></div></Unknown>';
+		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual(listitem(39));
+	});
+
+	test('[require-parent-role-050] is the place of what is given to a slot that the pretender does not tell', async () => {
+		const item = '<div role="listitem" slot="a">b</div>';
+		const pretenders = (contents: object[]) => [{ selector: 'X', as: { element: 'section', contents } as never }];
+		const violations = async (code: string, contents: object[]) =>
+			(await mlRuleTest(rule, code, { ...svelte, pretenders: pretenders(contents) })).violations;
+		expect(await violations(`<X>${item}</X>`, [{ slot: true }, { dynamic: true }])).toStrictEqual([]);
+		// Several elements have a place for the children
+		const both = ['ul', 'ol'].map(element => ({ element, optional: true, contents: [{ slot: true }] }));
+		expect(await violations('<X><div role="listitem">b</div></X>', both)).toStrictEqual([]);
+		expect(await violations('<X><div role="listitem">b</div></X>', [{ slot: true }])).toStrictEqual(listitem(15));
+	});
+
+	test('[require-parent-role-051] a component of Vue that renders what it is given is passed through', async () => {
+		const code = (role: string) =>
+			`<template><div role="${role}"><Transition><div role="listitem">a</div></Transition></div></template>`;
+		expect((await mlRuleTest(rule, code('list'), vue)).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, code('group'), vue)).violations).toStrictEqual(listitem(52));
+	});
+
+	test('[require-parent-role-052] a custom element is known', async () => {
+		const code = '<my-el><div role="listitem">a</div></my-el>';
+		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual(listitem(19));
+	});
 });

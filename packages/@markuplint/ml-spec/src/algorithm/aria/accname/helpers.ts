@@ -13,7 +13,7 @@ import {
 	TEXT_NODE,
 	XHTML_NAMESPACE,
 } from '../../../const/index.js';
-import { getTreeParentElement } from '../../dom/tree-boundary.js';
+import { getTreeParentElement, isRenderedAway } from '../../dom/tree-boundary.js';
 import { resolveAriaLabelledby } from './aria-steps.js';
 
 export { EMBEDDED_CONTROL_ROLES } from '../../../const/index.js';
@@ -309,8 +309,14 @@ export function getTextContent(el: AccnameElement, resolver: AccnameResolver): s
 	return text;
 }
 
+/**
+ * The child elements that `el` renders. What is rendered away ({@link isRenderedAway}: a component that stands for a
+ * fragment, `<template v-slot>` of Vue) is none of them, but what it holds is.
+ */
 function getChildElements(el: AccnameElement, resolver: AccnameResolver): AccnameElement[] {
-	return [...getChildNodes(el, resolver)].filter((child): child is AccnameElement => child.nodeType === ELEMENT_NODE);
+	return [...getChildNodes(el, resolver)]
+		.filter((child): child is AccnameElement => child.nodeType === ELEMENT_NODE)
+		.flatMap(child => (isRenderedAway(child) ? getChildElements(child, resolver) : [child]));
 }
 
 /**
@@ -330,13 +336,12 @@ export function findChildrenByLocalName(
 ): AccnameElement[] {
 	const found: AccnameElement[] = [];
 	const matched: AccnameElement[] = [];
-	const children: Iterable<AccnameNode> = resolver?.getChildNodes ? resolver.getChildNodes(el) : el.children;
+	const children = resolver ? getChildElements(el, resolver) : el.children;
 	const mayBeAbsentWith = resolver?.mayBeAbsentWith?.bind(resolver);
-	for (const child of children) {
-		if (child.nodeType !== ELEMENT_NODE || (child as AccnameElement).localName !== localName) {
+	for (const candidate of children) {
+		if (candidate.localName !== localName) {
 			continue;
 		}
-		const candidate = child as AccnameElement;
 		// Invariant: `matched` holds the children with the name before `candidate`. `every` of an empty
 		// list is true, so the first one always is a candidate; with no `mayBeAbsentWith` the loop ends after it.
 		if (matched.every(earlier => mayBeAbsentWith?.(earlier, candidate))) {

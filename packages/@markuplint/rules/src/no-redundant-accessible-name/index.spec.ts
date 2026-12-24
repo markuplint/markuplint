@@ -1015,3 +1015,74 @@ test('[no-redundant-accessible-name-090] what is in the branch of the control na
 		},
 	]);
 });
+
+describe('a label is a source when it gives the element a text', () => {
+	const OVERRIDDEN = 'The accessible name from "aria-label" overrides "label"';
+
+	test('[no-redundant-accessible-name-091] a label whose text is hidden is not a source', async () => {
+		const code = '<label><span aria-hidden="true">*</span><input aria-label="n"></label>';
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	});
+
+	test.each([
+		'<input id="x"><label for="x">a<input aria-label="n"></label>',
+		'<label for="x">a</label><input id="x"><input id="x" aria-label="n">',
+	])('[no-redundant-accessible-name-092] a label that names another control is not a source: %s', async code => {
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	});
+
+	test('[no-redundant-accessible-name-093] a text that a branch of a conditional block gives the label is a source', async () => {
+		expect(
+			(
+				await mlRuleTest(rule, '<label>{#if a}Name{/if}<input aria-label="n"></label>', {
+					parser: { '.*': '@markuplint/svelte-parser' },
+				})
+			).violations,
+		).toStrictEqual([
+			{ severity: 'warning', line: 1, col: 24, message: OVERRIDDEN, raw: '<input aria-label="n">' },
+		]);
+	});
+
+	test('[no-redundant-accessible-name-094] a label names the control of each branch, and may not name one after a branch', async () => {
+		const parser = { '.*': '@markuplint/svelte-parser' };
+		const { violations } = await mlRuleTest(
+			rule,
+			'<label>a{#if b}<input aria-label="x">{:else}<input aria-label="y">{/if}</label>',
+			{ parser },
+		);
+		expect(violations).toStrictEqual([
+			{ severity: 'warning', line: 1, col: 16, message: OVERRIDDEN, raw: '<input aria-label="x">' },
+			{ severity: 'warning', line: 1, col: 45, message: OVERRIDDEN, raw: '<input aria-label="y">' },
+		]);
+		expect(
+			(
+				await mlRuleTest(rule, '<label>a{#if b}<input type="checkbox">{/if}<input aria-label="y"></label>', {
+					parser,
+				})
+			).violations,
+		).toStrictEqual([]);
+	});
+
+	test('[no-redundant-accessible-name-095] the text of a label around the control is a source beside an empty label that refers to it', async () => {
+		expect(
+			(await mlRuleTest(rule, '<label for="x"></label><label>a<input id="x" aria-label="n"></label>')).violations,
+		).toStrictEqual([
+			{ severity: 'warning', line: 1, col: 32, message: OVERRIDDEN, raw: '<input id="x" aria-label="n">' },
+		]);
+	});
+
+	test.each([
+		['a', [{ severity: 'warning', line: 1, col: 52, message: OVERRIDDEN, raw: '<input id="x" aria-label="n">' }]],
+		['', []],
+	])(
+		'[no-redundant-accessible-name-096] of two labels, only the one that is known to name the control is a source, when it has a text: "%s"',
+		async (text, expected) => {
+			const { violations } = await mlRuleTest(
+				rule,
+				`<label for="x">${text}</label><label>b{#if c}<input>{/if}<input id="x" aria-label="n"></label>`,
+				{ parser: { '.*': '@markuplint/svelte-parser' } },
+			);
+			expect(violations).toStrictEqual(expected);
+		},
+	);
+});

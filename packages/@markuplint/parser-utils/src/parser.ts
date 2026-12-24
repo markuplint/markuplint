@@ -43,6 +43,7 @@ import type {
 	MLASTParseError,
 	NamespaceURI,
 	LiteralValueDeclaration,
+	TextReading,
 } from '@markuplint/ml-ast';
 
 import { randomUUID } from 'node:crypto';
@@ -65,7 +66,7 @@ import { PositionFinder } from './position-finder.js';
 import { shiftPositions } from './shift-leading-bom.js';
 import { sortNodes } from './sort-nodes.js';
 import { getChildNamespace, getEncoding, getNamespace } from './get-namespace.js';
-import { decodeEntities, isFatalError, UnexpectedCallError } from '@markuplint/shared';
+import { decodeEntities, hasText, isFatalError, UnexpectedCallError } from '@markuplint/shared';
 
 const timer = new PerformanceTimer();
 
@@ -138,6 +139,8 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	#blocks: BlockIndex | null = null;
 	#flatStatements: readonly MLASTFlatStatement[] = [];
 	#tagsOfStatements: ReadonlySet<number> = new Set();
+	/** The offsets of the blocks whose code is read, and is no part of a statement that is not understood */
+	#understoodBlocks: ReadonlySet<number> = new Set();
 	readonly #tagNameCaseSensitive: boolean = false;
 	readonly #componentNameVariants: boolean = false;
 	readonly #attrNameCaseSensitive: boolean = false;
@@ -146,7 +149,9 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	readonly #componentDuplicateAttrPrecedence: DuplicateAttrPrecedence | undefined;
 	readonly #attrValueDecoding: AttrValueDecoding = 'html';
 	readonly #componentAttrValueDecoding: AttrValueDecoding | undefined;
+	readonly #textReading: TextReading = 'html';
 	readonly #integrationPoints: IntegrationPoints = 'html';
+	readonly #markupInCode: boolean = false;
 	readonly #selfCloseType: SelfCloseType = 'html';
 	readonly #spaceInSelfClosing: boolean = false;
 	readonly #commentsInTag: boolean = false;
@@ -215,7 +220,9 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		this.#componentDuplicateAttrPrecedence = options?.componentDuplicateAttrPrecedence;
 		this.#attrValueDecoding = options?.attrValueDecoding ?? this.#attrValueDecoding;
 		this.#componentAttrValueDecoding = options?.componentAttrValueDecoding;
+		this.#textReading = options?.textReading ?? this.#textReading;
 		this.#integrationPoints = options?.integrationPoints ?? this.#integrationPoints;
+		this.#markupInCode = options?.markupInCode ?? this.#markupInCode;
 		this.#selfCloseType = options?.selfCloseType ?? this.#selfCloseType;
 		this.#spaceInSelfClosing = options?.spaceInSelfClosing ?? this.#spaceInSelfClosing;
 		this.#commentsInTag = options?.commentsInTag ?? this.#commentsInTag;
@@ -404,11 +411,26 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	}
 
 	/**
+	 * How the text between the tags is read (see `TextReading`). As the HTML tokenizer reads it by default.
+	 */
+	get textReading(): TextReading {
+		return this.#textReading;
+	}
+
+	/**
 	 * Which integration points of SVG and MathML the language follows (see `IntegrationPoints`). Those of the HTML
 	 * parser by default.
 	 */
 	get integrationPoints(): IntegrationPoints {
 		return this.#integrationPoints;
+	}
+
+	/**
+	 * Whether a file of the language is code that holds its markup in pieces (see `MLParser#markupInCode`). It is not by
+	 * default.
+	 */
+	get markupInCode(): boolean {
+		return this.#markupInCode;
 	}
 
 	/**
@@ -511,7 +533,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			this.#setRawCode(blocks.replaced);
 			this.#tagNames = blocks.tagNames ?? null;
 			this.#blocks = new BlockIndex(blocks.stack);
-			const { statements, tagsOfStatements } = findFlatStatements(
+			const { statements, tagsOfStatements, undecidedBlocks } = findFlatStatements(
 				blocks.source,
 				blocks.stack.map(({ type, index, startTag, taggedCode, endTag }) => ({
 					startOffset: index,
@@ -522,6 +544,15 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			);
 			this.#flatStatements = statements;
 			this.#tagsOfStatements = tagsOfStatements;
+			this.#understoodBlocks = new Set(
+				blocks.stack
+					.filter(
+						({ type, index }) =>
+							!undecidedBlocks.has(index) &&
+							this.#ignoreTags.find(tag => tag.type === type)?.readStatements,
+					)
+					.map(({ index }) => index),
+			);
 
 			timer.push('tokenize');
 			const tokenized = this.tokenize(options);
@@ -569,7 +600,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				const index = newNodeList.findIndex(node => node.raw !== '');
 				const firstNode = newNodeList[index];
 				// White space alone between it and the first tag is no text of the document
-				if (firstNode?.type === 'text' && firstNode.raw.trim() === '') {
+				if (firstNode?.type === 'text' && !hasText(firstNode.raw)) {
 					raw += firstNode.raw;
 					if (firstNode.parentNode) {
 						this.#removeChildren(firstNode.parentNode, new Set([firstNode]));
@@ -584,6 +615,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 					raw,
 					nodeName: 'front-matter',
 					isFragment: false,
+					renderedText: [],
 				})[0];
 				if (!fmNode) {
 					throw new ParserError('Unexpected front matter', firstNode ?? token);
@@ -597,8 +629,12 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				const n = node as any;
 				delete n.parentNode;
 				delete n.pairNode;
-				if (node.type === 'psblock' && this.#tagsOfStatements.has(node.offset)) {
-					n.rendersNothing = true;
+				if (node.type === 'psblock' && this.#understoodBlocks.has(node.offset)) {
+					const isTag = this.#tagsOfStatements.has(node.offset);
+					n.renderedText ??= isTag ? [] : [null];
+					if (isTag) {
+						n.rendersNothing = true;
+					}
 				}
 			}
 
@@ -1111,6 +1147,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		token: ChildToken & {
 			readonly nodeName: string;
 			readonly isFragment: boolean;
+			readonly renderedText?: MLASTPreprocessorSpecificBlock['renderedText'];
+			readonly rendersUnknownElement?: MLASTPreprocessorSpecificBlock['rendersUnknownElement'];
+			readonly rendersChildNodes?: MLASTPreprocessorSpecificBlock['rendersChildNodes'];
+			readonly slotTarget?: MLASTPreprocessorSpecificBlock['slotTarget'];
 		},
 		childNodes: readonly Node[] = [],
 		blockBehavior: MLASTBlockBehavior | null = null,
@@ -2698,6 +2738,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		this.#blocks = null;
 		this.#flatStatements = [];
 		this.#tagsOfStatements = new Set();
+		this.#understoodBlocks = new Set();
 	}
 
 	/**

@@ -60,49 +60,6 @@ pub(crate) fn decode(source: &[u16], text: Span, references: &[Reference]) -> Ve
     decoded
 }
 
-/// Puts back the surrogates without their other half that U+FFFD stands for in the text of a string or a template: Rust
-/// reads the source with that in their place.
-///
-/// `written` is the literal as Rust reads it, and `source` the same place of the source in UTF-16 code units.
-pub(crate) fn restore_surrogates(text: &mut [u16], written: &str, source: &[u16]) {
-    let mut replaced = text.iter_mut().filter(|unit| **unit == REPLACEMENT);
-    let mut at = 0;
-    let mut rest = written.chars();
-    while let Some(ch) = rest.next() {
-        let unit = source.get(at).copied();
-        at += ch.len_utf16();
-        match ch {
-            char::REPLACEMENT_CHARACTER => {
-                if let (Some(place), Some(unit)) = (replaced.next(), unit) {
-                    *place = unit;
-                }
-            }
-            '\\' => {
-                // What is escaped is itself but for `u`, and one that is replaced is read above
-                let escaped = rest.as_str();
-                if escaped.starts_with(char::REPLACEMENT_CHARACTER) {
-                    continue;
-                }
-                at += rest.next().map_or(0, char::len_utf16);
-                if escaped.strip_prefix('u').is_some_and(is_escaped_replacement) {
-                    replaced.next();
-                }
-            }
-            _ => {}
-        }
-    }
-}
-
-/// Whether what follows the `\u` is U+FFFD: `FFFD` or `{FFFD}`.
-fn is_escaped_replacement(digits: &str) -> bool {
-    let digits = match digits.strip_prefix('{') {
-        Some(rest) => rest.split('}').next(),
-        None => digits.get(..4),
-    };
-    digits.is_some_and(|digits| u32::from_str_radix(digits, 16) == Ok(u32::from(REPLACEMENT)))
-}
-
-const REPLACEMENT: u16 = 0xFFFD;
 const TAB: u16 = b'\t' as u16;
 const SPACE: u16 = b' ' as u16;
 const LF: u16 = b'\n' as u16;

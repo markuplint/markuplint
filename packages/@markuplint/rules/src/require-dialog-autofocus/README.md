@@ -21,7 +21,7 @@ This rule uses the [Invoker Commands API](https://open-ui.org/components/invoker
 > [!NOTE]
 > This rule relies on the [Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API) (`command`/`commandfor` attributes). If your project does not use this API (e.g., you open dialogs via `dialog.showModal()` in JavaScript), this rule will not detect any violations. The Invoker Commands API reached [Baseline support](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API) in early 2026.
 
-A `<dialog>` that a pretender declares in `contents` (or in a slot wrapper) is not judged: what it holds is not declared, so an element with `autofocus` may be in it.
+A `<dialog>` that holds something the markup does not tell is not judged, as an element with `autofocus` may be there: an expression such as `{children}`, a component that no [pretender](/docs/guides/beyond-html#pretenders) resolves, or, for a `<dialog>` that a component renders by itself, an element whose content its pretender does not tell. An `autofocus` that a component renders in the `<dialog>` counts.
 
 ## Rule Details
 

@@ -12,18 +12,21 @@ export type { DeclarativeShadowRootAttachment } from './helper/tree-scope.js';
 export type { LabelOfControl } from './helper/labels.js';
 export { getDOMValue, getReferenceForwardingHosts } from './helper/tree-scope.js';
 export { getRenderedChildNodes } from './helper/accname.js';
-export { hasUnknownContent } from './helper/unknown-content.js';
+export { rendersSomething } from './helper/child-nodes.js';
+export { hasUnknownContent, rendersUnknownNode, tellsChildren } from './helper/unknown-content.js';
 export {
 	getPretenderDeclaredElements,
 	isPretenderDeclaredElement,
 	withPretenderDeclaredElements,
 } from './helper/declared-elements.js';
 export {
+	areRenderedTogether,
 	expandConditionalBlocks,
 	isConditionalBlock,
 	mayBeAbsentWith,
 	mayBeLeftOut,
 	mayBeRenderedTogether,
+	mayBeRepeatedWith,
 	mayRepeat,
 } from './helper/conditional-block.js';
 
@@ -37,5 +40,15 @@ export {
 } from './helper/flat-branches.js';
 export { closeByEndTag } from './helper/open-elements.js';
 export { findPossiblePrecedingElements, getPossiblePrecedingElements } from './helper/preceding-elements.js';
+export { getMarkupPiece } from './helper/markup-piece.js';
+export { isUnknownWrapper } from './helper/slot-content.js';
+export type { RenderedChoice, RenderedPart } from './helper/rendered-children.js';
+export {
+	getRenderedChildren,
+	getRenderedChildrenOfEveryBranch,
+	getRenderedParts,
+	wrapGivenChildren,
+} from './helper/rendered-children.js';
+
 export { MLDocument as Document } from './node/document.js';
 export { keepsLastDuplicateAttr } from './node/named-node-map.js';

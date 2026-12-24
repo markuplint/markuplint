@@ -1,3 +1,5 @@
+import type { PretenderContent } from '@markuplint/ml-config';
+
 import { mlRuleTest } from 'markuplint';
 import { describe, test, expect } from 'vitest';
 
@@ -295,4 +297,30 @@ test('[no-focusable-in-aria-hidden-018] a component that has `aria-hidden` itsel
 			raw: '<x-b aria-hidden="true" tabindex="0">',
 		},
 	]);
+});
+
+test('[no-focusable-in-aria-hidden-019] an element given to a component is in the elements that the component renders it in', async () => {
+	const hidden = [{ name: 'aria-hidden', value: 'true' }];
+	const violations = async (contents: readonly PretenderContent[]) =>
+		(
+			await mlRuleTest(rule, '<Box><button>a</button></Box>', {
+				parser: { '.*': '@markuplint/jsx-parser' },
+				pretenders: [{ selector: 'Box', as: { element: 'div', contents } }],
+			})
+		).violations;
+	expect(await violations([{ element: 'div', attrs: hidden, contents: [{ slot: true }] }])).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 6,
+			message: 'It may be focusable in spite of it has the ancestor that has aria-hidden=true',
+			raw: '<button>',
+		},
+	]);
+	expect(
+		await violations([
+			{ element: 'div', attrs: hidden, contents: [] },
+			{ element: 'div', contents: [{ slot: true }] },
+		]),
+	).toStrictEqual([]);
 });

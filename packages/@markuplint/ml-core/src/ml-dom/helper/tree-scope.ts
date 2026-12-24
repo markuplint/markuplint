@@ -20,7 +20,7 @@ import { isPotentialCustomElementName } from '@markuplint/parser-utils';
  * engine and `contains()` stop at it. `parentNode` / `parentElement` do not: the content
  * model of a `template` element is validated against the elements that the syntax tree puts
  * in it, so they go on to the `template` element. The algorithms of `@markuplint/ml-spec` walk up
- * with `getTreeParentElement` / `getComposedParentElement`, which read `getRootNode()`, so the
+ * with `getTreeParentElement` / `getComposedParentElement`, which read `treeParentElement`, so the
  * boundary made here is the boundary they stop at.
  *
  * @see https://dom.spec.whatwg.org/#concept-tree
@@ -73,10 +73,11 @@ const SHADOW_HOST_NAMES: ReadonlySet<string> = new Set([
  * Whether `node` is skipped when the parent of a `template` element is looked for: what the
  * template engine or the framework renders away (a block of a template language, a fragment of
  * JSX, a `template` that Vue renders away for `v-if`) leaves its children to the next element
- * above.
+ * above. So does a component that stands for a fragment, unless it renders them in an element of its
+ * own: that one is their parent.
  *
- * {@link isRenderedAwayElement} decides it of an element, for the walks up the ancestors of
- * `@markuplint/ml-spec` and the rules as well (`MLElement#isRenderedAway`): there is one definition.
+ * `MLElement#isRenderedAway` decides it of an element, for the walks up the ancestors of
+ * `@markuplint/ml-spec` and the rules as well: there is one definition.
  *
  * @param node - A node of the syntax tree
  * @returns `true` if the node is not an element of the output
@@ -91,12 +92,12 @@ export function isTransparent<T extends RuleConfigValue, O extends PlainData>(
 	if (node.isFragment) {
 		return true;
 	}
-	return node.is(node.ELEMENT_NODE) && isRenderedAwayElement(node);
+	return node.is(node.ELEMENT_NODE) && node.isRenderedAway && rendersChildrenInItself(node);
 }
 
 /**
- * Whether the framework or the template engine renders an element away and renders its children in its
- * place (`MLElement#isRenderedAway`): a fragment, and a `template` that the parser says is rendered away
+ * Whether the framework or the template engine renders an element of the syntax tree away and renders its
+ * children in its place: a fragment, and a `template` that the parser says is rendered away
  * (`MLASTElement#renderedAway`, which holds without the spec of the framework), or, for a parser that does
  * not say, one with a directive that the spec resolves ({@link hasDirectiveTemplate}).
  *
@@ -263,6 +264,23 @@ function canBeShadowHost<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
+ * Whether an element keeps the children written in it as its own children (its light DOM), wherever its pretender says
+ * that it renders them: a custom element. In a language that resolves its name to a component (Vue,
+ * `MLDocument#componentNameVariants`), it is taken for one, as it is what a pretender is for.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - An element
+ * @returns `true` if the children written in the element are its children in the DOM
+ */
+export function keepsLightChildren<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+): boolean {
+	return el.elementType === 'web-component' && !el.ownerMLDocument.componentNameVariants;
+}
+
+/**
  * Whether the children written in `host` are its children in the output, so that a `template`
  * among them is parsed in it. A pretended component renders them in the element it pretends to
  * be only when it neither drops them (`slots: null`) nor puts them in a slot wrapper; a custom
@@ -277,7 +295,7 @@ function rendersChildrenInItself<T extends RuleConfigValue, O extends PlainData>
 	host: MLElement<T, O>,
 ): boolean {
 	const context = host.pretenderContext;
-	if (context?.type !== 'pretender' || host.elementType === 'web-component') {
+	if (context?.type !== 'pretender' || keepsLightChildren(host)) {
 		return true;
 	}
 	if (context.as.childNodes.length === 0) {

@@ -24,21 +24,16 @@
  * `resolve.alias` without `paths`) are not read.
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
 
-import { isFatalError } from '@markuplint/shared';
 import ts from 'typescript';
+
+import { TIME_STAMP_PRECISION, recordAbsence, recordLookups, recordRead } from '../disk-record.js';
+import { statOf } from '../stat-of.js';
 
 const TEMPLATE_EXTENSIONS = ['.vue', '.svelte', '.astro'];
 const FALLBACK_EXTENSIONS = ['', '.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs', ...TEMPLATE_EXTENSIONS];
 const FALLBACK_INDEX_NAMES = ['index.tsx', 'index.ts', 'index.jsx', 'index.js', 'index.mjs', 'index.cjs'];
-
-/**
- * What of a file system the parsing of a config needs when nobody asks for the files of the project: all but the walk
- * through the directories of `include`, which takes a second in a large project.
- */
-const HOST_WITHOUT_LISTING: ts.ParseConfigHost = { ...ts.sys, readDirectory: () => [] };
 
 /**
  * So `parseJsonConfigFileContent`'s `fileNames` lists `.vue`/`.svelte`/`.astro`
@@ -58,8 +53,21 @@ const DEFAULT_COMPILER_OPTIONS: ts.CompilerOptions = {
 	module: ts.ModuleKind.ESNext,
 };
 
+/** What the caches below are made from, which it records. */
+const host: ts.ModuleResolutionHost & ts.ParseConfigHost = {
+	...ts.sys,
+	...recordLookups(ts.sys),
+	readDirectory: (...args) => ts.sys.readDirectory(...args),
+};
+
+/**
+ * What of a file system the parsing of a config needs when nobody asks for the files of the project: all but the walk
+ * through the directories of `include`, which takes a second in a large project.
+ */
+const HOST_WITHOUT_LISTING: ts.ParseConfigHost = { ...host, readDirectory: () => [] };
+
 type ParsedConfig = {
-	/** Without the files of the project: see {@link getProjectFiles}. */
+	/** Without the files of the project: see {@link listProjectFiles}. */
 	readonly parsed: Pick<ts.ParsedCommandLine, 'options' | 'projectReferences'> | null;
 	/**
 	 * The config file and everything it `extends`, kept with the parsed result
@@ -68,8 +76,15 @@ type ParsedConfig = {
 	readonly files: readonly string[];
 };
 
+type ProjectFiles = {
+	/** When the files were listed. One that is made or moved there later is not among them */
+	readonly listedAt: number;
+	/** The {@link pathKey} of each file */
+	readonly members: ReadonlySet<string>;
+};
+
 const parsedConfigCache = new Map<string, ParsedConfig>();
-const projectFilesCache = new Map<string, ReadonlySet<string>>();
+const projectFilesCache = new Map<string, ProjectFiles>();
 const moduleResolutionCacheByConfig = new Map<string, ts.ModuleResolutionCache>();
 
 /**
@@ -154,30 +169,42 @@ function getParsedConfig(configPath: string): ParsedConfig {
 }
 
 /**
- * The files that the `files`, `include` and `exclude` of a config stand for, as {@link pathKey}s. Only a config that
- * is referenced needs them, to tell whether it governs an importer; the nearest config governs without a look at them.
+ * Lists the files that the `files`, `include` and `exclude` of a config stand for. Only a config that is referenced
+ * needs them, to tell whether it governs an importer; the nearest config governs without a look at them.
  */
-function getProjectFiles(configPath: string): ReadonlySet<string> {
-	let files = projectFilesCache.get(configPath);
-	if (!files) {
-		files = new Set(parseConfig(configPath, ts.sys)?.fileNames.map(fileName => pathKey(fileName)));
-		projectFilesCache.set(configPath, files);
-	}
+function listProjectFiles(configPath: string): ProjectFiles {
+	const listedAt = Date.now();
+	const members = new Set(parseConfig(configPath, host)?.fileNames.map(fileName => pathKey(fileName)));
+	const files = { listedAt, members };
+	projectFilesCache.set(configPath, files);
 	return files;
+}
+
+/**
+ * Whether a file is one of a project (template extensions included via {@link TEMPLATE_EXTRA_FILE_EXTENSIONS}). The
+ * project is listed again for a file that may have come to its path after it was listed.
+ */
+function isInProject(configPath: string, filePath: string): boolean {
+	const key = pathKey(filePath);
+	const files = projectFilesCache.get(configPath) ?? listProjectFiles(configPath);
+	return (
+		files.members.has(key) ||
+		(mayBePlacedSince(filePath, configPath, files.listedAt) && listProjectFiles(configPath).members.has(key))
+	);
 }
 
 function parseConfig(
 	configPath: string,
-	host: ts.ParseConfigHost,
+	parseHost: ts.ParseConfigHost,
 	extendedConfigCache?: Map<string, ts.ExtendedConfigCacheEntry>,
 ): ts.ParsedCommandLine | null {
-	const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
+	const configFile = ts.readConfigFile(configPath, filePath => parseHost.readFile(filePath));
 	if (configFile.error) {
 		return null;
 	}
 	return ts.parseJsonConfigFileContent(
 		configFile.config as unknown,
-		host,
+		parseHost,
 		path.dirname(configPath),
 		undefined,
 		configPath,
@@ -205,11 +232,11 @@ function findProjectConfigFile(importerDir: string): string | undefined {
 	let dir = path.resolve(importerDir);
 	for (;;) {
 		const tsconfig = path.join(dir, 'tsconfig.json');
-		if (ts.sys.fileExists(tsconfig)) {
+		if (host.fileExists(tsconfig)) {
 			return tsconfig;
 		}
 		const jsconfig = path.join(dir, 'jsconfig.json');
-		if (ts.sys.fileExists(jsconfig)) {
+		if (host.fileExists(jsconfig)) {
 			return jsconfig;
 		}
 		const parent = path.dirname(dir);
@@ -265,7 +292,7 @@ function loadCompilerOptions(importerAbsPath: string, dependencies: Set<string> 
 			for (const file of refEntry.files) {
 				recordDependency(dependencies, file);
 			}
-			if (!refEntry.parsed || !getProjectFiles(absoluteRef).has(pathKey(importerAbsPath))) {
+			if (!refEntry.parsed || !isInProject(absoluteRef, importerAbsPath)) {
 				continue;
 			}
 			const score = specificityScore(absoluteRef, importerAbsPath);
@@ -295,6 +322,25 @@ function loadCompilerOptions(importerAbsPath: string, dependencies: Set<string> 
 		unresolvedProjectReferences: false,
 		projectReferences: undefined,
 	};
+}
+
+/**
+ * Whether a file may have come to its path after a time. One that was changed after it is not told from one that was
+ * made. When a directory is moved, what is in it keeps its time stamps, but the directory that it is moved to has a new
+ * one, so the directories of the file are asked too, up to the one that has the config.
+ */
+function mayBePlacedSince(filePath: string, configPath: string, time: number): boolean {
+	const config = pathKey(configPath);
+	for (let target = filePath; ; target = path.dirname(target)) {
+		const stats = statOf(target);
+		if (stats && stats.ctimeMs >= time - TIME_STAMP_PRECISION) {
+			return true;
+		}
+		const key = pathKey(target);
+		if (config.startsWith(key.endsWith('/') ? key : `${key}/`)) {
+			return false;
+		}
+	}
 }
 
 /**
@@ -333,7 +379,7 @@ export function resolveModuleFile(
 	const { configPath, compilerOptions } = loadCompilerOptions(importerAbsPath, dependencies);
 	const cache = getModuleResolutionCache(configPath ?? '__default__', compilerOptions);
 
-	const result = ts.resolveModuleName(specifier, importerAbsPath, compilerOptions, ts.sys, cache);
+	const result = ts.resolveModuleName(specifier, importerAbsPath, compilerOptions, host, cache);
 	if (result.resolvedModule) {
 		return normalizePath(result.resolvedModule.resolvedFileName);
 	}
@@ -504,12 +550,11 @@ function resolveFilesystemFallback(absoluteBase: string): string | null {
 }
 
 function isFile(candidate: string): boolean {
-	try {
-		return fs.statSync(candidate).isFile();
-	} catch (error) {
-		if (isFatalError(error)) {
-			throw error;
-		}
-		return false;
+	const isThere = statOf(candidate)?.isFile() ?? false;
+	if (isThere) {
+		recordRead(candidate);
+	} else {
+		recordAbsence(candidate, 'file');
 	}
+	return isThere;
 }

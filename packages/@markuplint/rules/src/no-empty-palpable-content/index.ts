@@ -1,5 +1,14 @@
 import { createRule } from '@markuplint/ml-core';
 import { isAriaTrue, isNothingContentModel, isPalpableElement } from '@markuplint/ml-spec';
+import { hasText } from '@markuplint/shared';
+
+import { getKnownTextOfCode } from '../helpers.js';
+import {
+	getUnmovedChildren,
+	getReportedNode,
+	selectContentOwners,
+	tellsRenderedChildren,
+} from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -66,47 +75,56 @@ export default createRule<boolean, Options>({
 		extendsExposableElements: true,
 		ignoreIfAriaBusy: true,
 	},
-	async verify({ document, report, t }) {
-		await document.walkOn('Element', el => {
-			if (allowedElements.has(el.localName)) {
-				return;
+	verify({ document, report, t }) {
+		for (const el of selectContentOwners(document, '*')) {
+			if (el.rule.disabled || allowedElements.has(el.localName)) {
+				continue;
 			}
 
+			const { extendsExposableElements, ignoreIfAriaBusy } = el.rule.options;
 			if (
 				!isPalpableElement(el, el.ownerMLDocument.specs, {
 					extendsSvg: false,
-					extendsExposableElements: el.rule.options.extendsExposableElements,
+					extendsExposableElements,
 				})
 			) {
-				return;
+				continue;
 			}
 
 			if (isNothingContentModel(el)) {
-				return;
+				continue;
 			}
 
-			if (el.rule.options.ignoreIfAriaBusy) {
+			if (ignoreIfAriaBusy) {
 				// The value that code gives (`aria-busy={loading}`) is not the code, and a spread attribute may set it:
 				// the element may be busy when it is rendered
 				if (
 					el.getAttributeNode('aria-busy')?.isDynamicValue === true ||
 					el.attributeMayBeSetByCode('aria-busy')
 				) {
-					return;
+					continue;
 				}
 				if (isAriaTrue(el.getAttribute('aria-busy'))) {
-					return;
+					continue;
 				}
 			}
 
-			const isEmpty = [...el.childNodes].every(node => node.is(node.TEXT_NODE) && node.isWhitespace());
+			const isEmpty =
+				tellsRenderedChildren(el) &&
+				getUnmovedChildren(el).every(node => {
+					if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+						const text = getKnownTextOfCode(node);
+						return text !== null && !hasText(text);
+					}
+					return node.is(node.TEXT_NODE) && node.isWhitespace();
+				});
 
 			if (isEmpty) {
 				report({
-					scope: el,
+					scope: getReportedNode(el),
 					message: t('{0} should not {1}', t('the {0}', 'element'), 'empty'),
 				});
 			}
-		});
+		}
 	},
 });

@@ -713,3 +713,109 @@ test('[no-disallowed-ancestor-066] an element whose start tag is in each branch 
 		},
 	]);
 });
+
+describe('components', () => {
+	const options = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{
+				selector: 'Layout',
+				as: { element: 'div', contents: [{ element: 'main', contents: [{ slot: true as const }] }] },
+			},
+			{
+				selector: 'Post',
+				as: { element: 'div', contents: [{ element: 'article', contents: [{ slot: true as const }] }] },
+			},
+			{ selector: 'PostPage', as: { element: 'article', contents: [{ element: 'main' }] } },
+		],
+	};
+	const message = 'The "main" element must not appear as a descendant of the "article" element';
+
+	test.each([
+		['<Post><main /></Post>', { col: 7, raw: '<main />' }],
+		['<article><Layout /></article>', { col: 10, raw: '<Layout />' }],
+		['<Post><Layout /></Post>', { col: 7, raw: '<Layout />' }],
+	])(
+		'[no-disallowed-ancestor-067] the elements that a component renders are ancestors and descendants (%s)',
+		async (source, expected) => {
+			const { violations } = await mlRuleTest(rule, source, options);
+			expect(violations).toStrictEqual([{ severity: 'error', line: 1, message, ...expected }]);
+		},
+	);
+
+	test('[no-disallowed-ancestor-068] two that one component renders are not judged where it is used', async () => {
+		const { violations } = await mlRuleTest(rule, '<PostPage />', options);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-disallowed-ancestor-069] what a component renders is not reported when the rule is disabled for the component', async () => {
+		const { violations } = await mlRuleTest(rule, '<article><Layout /></article>', {
+			...options,
+			nodeRule: [{ selector: 'Layout', rule: false }],
+		});
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-disallowed-ancestor-070] the content of a template that a component renders has no ancestor in the document', async () => {
+		const { violations } = await mlRuleTest(rule, '<article><x-list></x-list></article>', {
+			pretenders: [
+				{
+					selector: 'x-list',
+					as: { element: 'div', contents: [{ element: 'template', contents: [{ element: 'main' }] }] },
+				},
+			],
+		});
+		expect(violations).toStrictEqual([]);
+	});
+});
+
+test('[no-disallowed-ancestor-071] a component that stands for a fragment is no ancestor', async () => {
+	const options = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [{ selector: 'Pass', as: '#fragment' }],
+	};
+	expect((await mlRuleTest(rule, '<div><Pass><main /></Pass></div>', options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<Pass><main /></Pass>', options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<article><Pass><main /></Pass></article>', options)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 16,
+			message: 'The "main" element must not appear as a descendant of the "article" element',
+			raw: '<main />',
+		},
+	]);
+});
+
+test('[no-disallowed-ancestor-072] an element that a component renders on a condition is judged when what is given to the component is rendered in it, and nowhere else', async () => {
+	const slot = { slot: true as const };
+	const main = { element: 'main', optional: true, contents: [slot] };
+	const options = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{ selector: 'Page', as: { element: 'div', contents: [slot, main] } },
+			{ selector: 'Panel', as: { element: 'div', contents: [main] } },
+			{
+				selector: 'Post',
+				as: { element: 'div', contents: [{ element: 'article', optional: true, contents: [slot] }] },
+			},
+		],
+	};
+	const disallowed = (col: number, raw: string) => [
+		{
+			severity: 'error',
+			line: 1,
+			col,
+			message: 'The "main" element must not appear as a descendant of the "article" element',
+			raw,
+		},
+	];
+	expect((await mlRuleTest(rule, '<article><Page noMain>a</Page></article>', options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<article><Panel /></article>', options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<article><Panel>a</Panel></article>', options)).violations).toStrictEqual(
+		disallowed(10, '<Panel>'),
+	);
+	expect((await mlRuleTest(rule, '<Post><main>a</main></Post>', options)).violations).toStrictEqual(
+		disallowed(7, '<main>'),
+	);
+});

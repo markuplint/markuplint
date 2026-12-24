@@ -51,12 +51,6 @@ const KINDS: Readonly<Record<string, readonly string[]>> = {
 	],
 	'An attribute after a spread is one of the element': ['<a {...b}\n\tc={d}/>', '<a {...b}\n\tc="d"\n\te={f}/>'],
 	'A call of `map` with `?.` is a loop': ['<a>{b?.map(c => <d/>)}</a>', '<a>{b.map?.(c => <d/>)}</a>'],
-	'An element in an expression is in the namespace that the element around it gives': [
-		'<svg>{a && <path/>}</svg>',
-		'<svg>{a ? <><g/></> : <b/>}</svg>',
-		'<math>{a || <mi/>}</math>',
-		'<svg><foreignObject>{a && <b/>}</foreignObject></svg>',
-	],
 	'One refuses what the other reads': ['<a><//*b*/a>', 'await <a/>', '"use strict"; 010; <a/>'],
 	'White space that ECMAScript does not have is refused': ['a\u{200B};<b/>', '<a\u{85}b/>'],
 	'A line comment in a tag ends at each line terminator of ECMAScript': ['<a // b\u{2028}c/>', '<a // b\u{2029}c/>'],

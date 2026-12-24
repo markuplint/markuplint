@@ -1,8 +1,11 @@
 {"input":"const a=(()=><x-a/>)()","of":"mlast"}
+[{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":13,"line":1,"col":14,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"x(<x-a/>).y()","of":"mlast"}
+[{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":2,"line":1,"col":3,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"f(<x-a/>)(1)","of":"mlast"}
+[{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":2,"line":1,"col":3,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"function f(a=<x-a/>){}","of":"mlast"}
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]

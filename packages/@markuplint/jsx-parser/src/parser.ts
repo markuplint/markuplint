@@ -1,16 +1,28 @@
 import type { JSXComment, JSXNode } from './jsx.js';
-import type { MLASTBlockBehavior, MLASTChildNode, MLASTNodeTreeItem, MLASTParentNode } from '@markuplint/ml-ast';
+import type {
+	MLASTBlockBehavior,
+	MLASTChildNode,
+	MLASTNodeTreeItem,
+	MLASTParentNode,
+	MLASTPreprocessorSpecificBlock,
+	MLASTTextPiece,
+} from '@markuplint/ml-ast';
 import type { ChildToken, Parser, Token } from '@markuplint/parser-utils';
 
-import { ParserError, PositionFinder } from '@markuplint/parser-utils';
+import { ParserError, PositionFinder, getNamespace, rendersChildNodes } from '@markuplint/parser-utils';
+import { readText } from '@markuplint/shared';
 
 import { jsxParser, attrParser, getName } from './jsx.js';
 import { extractJSXFromCall } from './extract-jsx-from-call.js';
-import { JSXLanguageParser } from './jsx-language-parser.js';
+import { INTEGRATION_POINTS, JSXLanguageParser } from './jsx-language-parser.js';
+import { readRenderedText } from './rendered-text.js';
+import { rendersUnknownElement } from './unknown-element.js';
 
 type State = {
 	/** In the order of the code */
 	comments: readonly JSXComment[];
+	/** The psblocks by the id of the element that they are in, each list in the order of the code */
+	blocks: Map<number | null, MLASTPreprocessorSpecificBlock[]>;
 };
 
 /** The parser of JSX on `@typescript-eslint/typescript-estree`. */
@@ -18,7 +30,7 @@ class JSXParser extends JSXLanguageParser<JSXNode, State> {
 	#parentIdMap = new WeakMap<MLASTNodeTreeItem, number | null>();
 
 	constructor() {
-		super({ comments: [] });
+		super({ comments: [], blocks: new Map() });
 	}
 
 	/**
@@ -33,11 +45,24 @@ class JSXParser extends JSXLanguageParser<JSXNode, State> {
 	renderRawText(children: readonly JSXNode[]): string | null {
 		let text = '';
 		for (const child of children) {
-			const part = renderJSXChildText(child);
-			if (part === null) {
-				return null;
+			switch (child.type) {
+				case 'JSXText': {
+					// Babel makes a space of a tab, wherever it is
+					text += textOf(readText(child.raw, 'jsx')).replaceAll('\t', ' ');
+					break;
+				}
+				case 'JSXExpressionContainer': {
+					const pieces = readRenderedText(child, this.rawCode);
+					if (!pieces || !isKnown(pieces)) {
+						return null;
+					}
+					text += textOf(pieces);
+					break;
+				}
+				default: {
+					return null;
+				}
 			}
-			text += part;
 		}
 		return text;
 	}
@@ -190,6 +215,13 @@ class JSXParser extends JSXLanguageParser<JSXNode, State> {
 					};
 				}
 
+				// `afterTraverse()` puts the element in the block that it is written in, which is too late for what is
+				// read by its namespace
+				const block = parentNode ? null : this.#findBlockAround(originNode);
+				// What a component renders is not known, so its name says nothing: `<Svg>`
+				const knownName =
+					block && !isFragment && this.detectElementType(nodeName) !== 'authored' ? nodeName : null;
+
 				const nodes = this.visitElement(
 					{
 						...token,
@@ -200,9 +232,12 @@ class JSXParser extends JSXLanguageParser<JSXNode, State> {
 					originNode.children,
 					{
 						namelessFragment: true,
-						// `<React.Fragment>` and `<Fragment>` are the long forms of `<>`: React renders no element for them
-						// @see https://react.dev/reference/react/Fragment
-						overwriteProps: /^(?:React\.)?Fragment$/.test(nodeName) ? { isFragment: true } : undefined,
+						overwriteProps: {
+							// `<React.Fragment>` and `<Fragment>` are the long forms of `<>`: React renders no element for them
+							// @see https://react.dev/reference/react/Fragment
+							...(/^(?:React\.)?Fragment$/.test(nodeName) ? { isFragment: true } : {}),
+							...(block ? { namespace: getNamespace(knownName, block, INTEGRATION_POINTS) } : {}),
+						},
 						createEndTagToken: () => {
 							const closeTag = isFragment ? originNode.closingFragment : originNode.closingElement;
 
@@ -232,6 +267,11 @@ class JSXParser extends JSXLanguageParser<JSXNode, State> {
 				const childNodes: JSXNode[] = [];
 				let blockBehavior: MLASTBlockBehavior | null = null;
 
+				const renderedText =
+					originNode.type === 'JSXExpressionContainer'
+						? readRenderedText(originNode, this.rawCode)
+						: undefined;
+
 				const mapReturn = extractJSXFromCall(originNode, 'map');
 
 				if (mapReturn) {
@@ -249,6 +289,12 @@ class JSXParser extends JSXLanguageParser<JSXNode, State> {
 						parentNode,
 						nodeName: originNode.type,
 						isFragment: true,
+						...(renderedText ? { renderedText } : {}),
+						rendersUnknownElement: rendersUnknownElement(originNode),
+						rendersChildNodes:
+							originNode.type === 'JSXExpressionContainer'
+								? rendersChildNodes(originNode.expression)
+								: undefined,
 					},
 					childNodes,
 					blockBehavior,
@@ -259,9 +305,37 @@ class JSXParser extends JSXLanguageParser<JSXNode, State> {
 					this.#parentIdMap.set(node, originNode.__parentId ?? null);
 				}
 
+				const [block] = nodes;
+				if (block?.type === 'psblock') {
+					const parentId = originNode.__parentId ?? null;
+					const blocks = this.state.blocks.get(parentId) ?? [];
+					blocks.push(block);
+					this.state.blocks.set(parentId, blocks);
+				}
+
 				return nodes;
 			}
 		}
+	}
+
+	/**
+	 * The psblock that an element is written in, when that is not another element: the last of those of the element
+	 * around it that starts before it, when it does not end before it too (an element in an attribute is in none).
+	 */
+	#findBlockAround({ range, __parentId }: JSXNode): MLASTPreprocessorSpecificBlock | null {
+		const blocks = this.state.blocks.get(__parentId ?? null) ?? [];
+		let low = 0;
+		let high = blocks.length;
+		while (low < high) {
+			const middle = Math.floor((low + high) / 2);
+			if (blocks[middle]!.offset < range[0]) {
+				low = middle + 1;
+			} else {
+				high = middle;
+			}
+		}
+		const block = blocks[low - 1];
+		return block && range[0] < block.offset + block.raw.length ? block : null;
 	}
 
 	afterFlattenNodes(nodeList: readonly MLASTNodeTreeItem[]) {
@@ -351,75 +425,10 @@ class JSXParser extends JSXLanguageParser<JSXNode, State> {
 
 export const parser = new JSXParser();
 
-/**
- * The text that a child of JSX renders, or `null` when the markup does not tell it.
- *
- * @param child - A child of a JSX element
- * @returns The text
- */
-function renderJSXChildText(child: JSXNode): string | null {
-	switch (child.type) {
-		case 'JSXText': {
-			return collapseJSXText(child.value);
-		}
-		case 'JSXExpressionContainer': {
-			const expression = child.expression;
-			switch (expression.type) {
-				// `{/* comment */}` renders nothing
-				case 'JSXEmptyExpression': {
-					return '';
-				}
-				case 'Literal': {
-					const value: unknown = expression.value;
-					if (typeof value === 'string' || typeof value === 'number') {
-						return String(value);
-					}
-					// `true`, `false` and `null` render nothing; a regular expression or a bigint is code
-					return typeof value === 'boolean' || value === null ? '' : null;
-				}
-				case 'TemplateLiteral': {
-					return expression.expressions.length === 0 ? (expression.quasis[0]?.value.cooked ?? null) : null;
-				}
-				default: {
-					return null;
-				}
-			}
-		}
-		default: {
-			return null;
-		}
-	}
+function isKnown(pieces: readonly (MLASTTextPiece | null)[]): pieces is readonly MLASTTextPiece[] {
+	return !pieces.includes(null);
 }
 
-/**
- * The white space of `JSXText` as JSX collapses it: the lines are trimmed of the spaces and tabs at their joins, the
- * lines that are left empty are dropped, and the others are joined by a space. The value of the node has its
- * character references decoded already.
- *
- * @param value - The value of the `JSXText`
- * @returns The text that it renders
- * @see https://github.com/babel/babel/blob/main/packages/babel-types/src/utils/react/cleanJSXElementLiteralChild.ts#cleanJSXElementLiteralChild
- */
-function collapseJSXText(value: string): string {
-	const lines = value.split(/\r\n|\n|\r/);
-	let lastNonEmptyLine = 0;
-	for (const [i, line] of lines.entries()) {
-		if (/[^\t ]/.test(line)) {
-			lastNonEmptyLine = i;
-		}
-	}
-	let text = '';
-	for (const [i, line] of lines.entries()) {
-		let trimmed = line.replaceAll('\t', ' ');
-		if (i !== 0) {
-			trimmed = trimmed.replace(/^ +/, '');
-		}
-		if (i !== lines.length - 1) {
-			trimmed = trimmed.replace(/ +$/, '');
-		}
-		if (trimmed) {
-			text += i === lastNonEmptyLine ? trimmed : `${trimmed} `;
-		}
-	}
-	return text;
+function textOf(pieces: readonly { readonly text: string }[]): string {
+	return pieces.map(({ text }) => text).join('');
 }

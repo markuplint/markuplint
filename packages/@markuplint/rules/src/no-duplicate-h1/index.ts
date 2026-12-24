@@ -5,6 +5,7 @@ import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
 
 import { isTopHeading } from '../heading-level.js';
 import { getRepeatedElements, isTurnedOff } from '../helpers.js';
+import { getReportedNode, selectRenderedElements } from '../rendered-children.js';
 import meta from './meta.js';
 
 /**
@@ -27,6 +28,11 @@ export interface Options {
  * own (`fragmentAsDocument` of `getPossibleHeadingLevels`), as `require-h1` reads it: with the offset of its usage
  * site unknown, no `h1` of it could be counted.
  *
+ * A top heading that a component renders by itself is counted, and is reported on the component. Two that one component
+ * renders are judged in the file of the component when such a file is judged (`in-document-fragment`), and where the
+ * component is used otherwise. Two of which a render may have only one (the branches of a condition) are not counted
+ * together.
+ *
  * @see https://www.w3.org/WAI/WCAG22/Techniques/html/H42
  * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level
  */
@@ -41,7 +47,7 @@ export default createRule<boolean, Options>({
 		// Top headings are counted by tree: the content of a `template` element and a declarative
 		// shadow root are trees of their own
 		const topsOfTree = new Map<object, Element<boolean, Options>[]>();
-		for (const el of document.deepQuerySelectorAll('h1, h2, h3, h4, h5, h6, [role]')) {
+		for (const el of selectRenderedElements(document, 'h1, h2, h3, h4, h5, h6, [role]')) {
 			if (isTurnedOff(el) || (document.isFragment && !el.rule.options['in-document-fragment'])) {
 				continue;
 			}
@@ -56,11 +62,12 @@ export default createRule<boolean, Options>({
 			const root = el.getRootNode();
 			topsOfTree.set(root, [...(topsOfTree.get(root) ?? []), el]);
 		}
-		for (const stack of topsOfTree.values()) {
-			const duplicated = getRepeatedElements(stack).find(el => !el.rule.disabled);
+		const isFileOfComponentJudged = document.rule.options['in-document-fragment'];
+		for (const tops of topsOfTree.values()) {
+			const duplicated = getRepeatedElements(tops, !isFileOfComponentJudged).find(el => !el.rule.disabled);
 			if (duplicated) {
 				report({
-					scope: duplicated,
+					scope: getReportedNode(duplicated),
 					message: t('{0} is {1:c}', t('a heading of level {0*}', '1'), 'duplicated'),
 				});
 			}

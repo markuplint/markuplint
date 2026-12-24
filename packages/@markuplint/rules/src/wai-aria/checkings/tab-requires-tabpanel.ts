@@ -4,7 +4,7 @@ import type { ARIARole } from '@markuplint/ml-spec';
 
 import { ARIA_RECOMMENDED_VERSION, getComputedRole, isAriaTrue } from '@markuplint/ml-spec';
 import { splitOnAsciiWhitespace } from '@markuplint/shared';
-import { getDOMValue, getElementByIdInTree, querySelectorAllInTree } from '../../helpers.js';
+import { getDOMValue, querySelectorAllInTree } from '../../helpers.js';
 
 /**
  * Checks that an active `tab` role element has a corresponding `tabpanel` role element.
@@ -48,7 +48,7 @@ export const checkingTabRequiresTabpanel: ElementChecker<
 		const controlsAttr = el.getAttributeNode('aria-controls');
 		if (controlsAttr && !controlsAttr.isDynamicValue) {
 			const hasControlledTabpanel = splitOnAsciiWhitespace(controlsAttr.value).some(id => {
-				const target = getElementByIdInTree(el, id);
+				const target = el.getReferencedElement(id);
 				return !!target && isTabpanel(target);
 			});
 			if (hasControlledTabpanel) {
@@ -65,7 +65,9 @@ export const checkingTabRequiresTabpanel: ElementChecker<
 				return (
 					splitOnAsciiWhitespace(labelledbyAttr.value)
 						.map(id => getDOMValue(labelledbyAttr, id))
-						.includes(tabId) && isTabpanel(candidate)
+						.includes(tabId) &&
+					candidate.getReferencedElement(tabId) === el &&
+					isTabpanel(candidate)
 				);
 			});
 			if (hasLabellingTabpanel) {

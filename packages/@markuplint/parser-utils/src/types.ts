@@ -8,7 +8,9 @@ import type {
 	LiteralValueDeclaration,
 	MLASTParentNode,
 	MLASTParseError,
+	MLASTPreprocessorSpecificBlock,
 	ParserOptions as ConfigParserOptions,
+	TextReading,
 } from '@markuplint/ml-ast';
 
 /**
@@ -32,7 +34,9 @@ export type ParserOptions = {
 	readonly componentDuplicateAttrPrecedence?: DuplicateAttrPrecedence;
 	readonly attrValueDecoding?: AttrValueDecoding;
 	readonly componentAttrValueDecoding?: AttrValueDecoding;
+	readonly textReading?: TextReading;
 	readonly integrationPoints?: IntegrationPoints;
+	readonly markupInCode?: boolean;
 	readonly selfCloseType?: SelfCloseType;
 	/**
 	 * Whether white space can be between the solidus and the `>` that close a tag (`<a / >`), as in a language in which each
@@ -135,6 +139,7 @@ export type SelfCloseType = 'html' | 'xml' | 'html+xml';
  */
 export type Code = {
 	readonly type: string;
+	readonly renderedText?: IgnoreTag['renderedText'];
 	readonly index: number;
 	readonly startTag: string;
 	readonly taggedCode: string;
@@ -156,6 +161,12 @@ export type IgnoreTag = {
 	readonly type: string;
 	readonly start: Readonly<RegExp> | string;
 	readonly end: Readonly<RegExp> | string;
+	/**
+	 * What every block of the tag renders, whatever its code is (`MLASTPreprocessorSpecificBlock#renderedText`): `[]`
+	 * for a comment, `[null]` for an output. Without it, {@link readStatements} tells it, or else the block may be the
+	 * start or the end of a condition around what is beside it (`<% if (a) { %>` … `<% } %>`).
+	 */
+	readonly renderedText?: MLASTPreprocessorSpecificBlock['renderedText'];
 	/**
 	 * Reads what the code between the start and the end does to the statements of the language, for
 	 * `MLASTDocument#flatStatements`. Without it, the block has no part in one.

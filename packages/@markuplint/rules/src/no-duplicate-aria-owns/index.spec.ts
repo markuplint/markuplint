@@ -244,3 +244,35 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test.each([
+	['vue', '<template><p><i v-if="a" aria-owns="x"></i><b v-else aria-owns="x"></b><i id="x"></i></p></template>'],
+	['jsx', 'const A = () => <i aria-owns="x" />; const B = () => <b aria-owns="x" />; const C = () => <i id="x" />;'],
+	[
+		'jsx',
+		'const A = () => <p><i aria-owns="x" /><i id="x" /></p>; const B = () => <p><i aria-owns="x" /><i id="x" /></p>;',
+	],
+])(
+	'[no-duplicate-aria-owns-020] two of which a render may have only one do not refer to an element at the same time (%s: %s)',
+	async (language, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } });
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test('[no-duplicate-aria-owns-021] the first one that is rendered with another is the first referrer', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<template><p><i v-if="a" aria-owns="x"></i><b v-else aria-owns="x"></b><i aria-owns="x"></i><i id="x"></i></p></template>',
+		{ parser: { '.*': '@markuplint/vue-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 86,
+			message: 'The "x" ID is already referred to by the "aria-owns" of another element',
+			raw: 'x',
+		},
+	]);
+});

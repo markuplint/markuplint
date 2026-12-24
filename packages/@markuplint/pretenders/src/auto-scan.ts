@@ -35,6 +35,7 @@ import path from 'node:path';
 
 import { isFatalError } from '@markuplint/shared';
 
+import { recordRead } from './disk-record.js';
 import { analyzeImports, collectReferencedModules } from './import-resolver/index.js';
 import { normalizePath, recordDependency, resolveModuleFile } from './import-resolver/resolve-module-file.js';
 import { scan } from './scan.js';
@@ -216,6 +217,7 @@ function isDeclarationFile(filePath: string): boolean {
 }
 
 function readFileSafe(filePath: string): string | null {
+	recordRead(filePath);
 	try {
 		return fs.readFileSync(filePath, 'utf8');
 	} catch (error) {

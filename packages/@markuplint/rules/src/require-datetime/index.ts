@@ -1,10 +1,11 @@
 import type { Lang } from './types.js';
-import type { ChildNode, Element } from '@markuplint/ml-core';
+import type { ChildNode, Element, RenderedPart } from '@markuplint/ml-core';
 
-import { createRule, mayBeRenderedTogether } from '@markuplint/ml-core';
+import { createRule, getRenderedParts } from '@markuplint/ml-core';
 import { check } from '@markuplint/types';
 
-import { getRenderPatterns } from '../render-patterns.js';
+import { getKnownTextOfCode, mayRenderUnknownChildren } from '../helpers.js';
+import { getReportedNode, selectContentOwners, tellsRenderedChildren } from '../rendered-children.js';
 
 import meta from './meta.js';
 import { getCandidateDatetimeString } from './utils.js';
@@ -27,13 +28,8 @@ export default createRule<boolean, Options>({
 		langs: undefined,
 	},
 	verify({ document, report, t }) {
-		for (const time of document.deepQuerySelectorAll('time:not([datetime])')) {
+		for (const time of selectContentOwners(document, 'time:not([datetime])')) {
 			if (time.rule.disabled) {
-				continue;
-			}
-
-			// The text of the element is the text of its descendants, which a component may render
-			if (time.hasMutableChildren() || [...time.querySelectorAll('*')].some(el => el.isUnresolvedComponent())) {
 				continue;
 			}
 
@@ -48,14 +44,14 @@ export default createRule<boolean, Options>({
 
 			if (candidate) {
 				report({
-					scope: time,
+					scope: getReportedNode(time),
 					message: t('need {0*}', `datetime="${candidate}"`),
 				});
 				continue;
 			}
 
 			report({
-				scope: time,
+				scope: getReportedNode(time),
 				message: t('need {0}', t('the "{0*}" {1}', 'datetime', 'attribute')),
 			});
 		}
@@ -64,16 +60,17 @@ export default createRule<boolean, Options>({
 
 /**
  * The text of a `time` in each way that the conditionals in it are rendered. One in which none of them renders anything
- * (`<time>{#if date}{date}{/if}</time>`) is not among them, unless there is no other.
+ * (`<time>{#if a}2024-01-05{/if}</time>`) is not among them, unless there is no other.
  *
  * @param time - The element
- * @returns The texts, or `null` when the conditionals are too many to read
+ * @returns The texts, or `null` when the markup does not tell them all (it is the text of the descendants, which a
+ *   component or an expression may render), or when they are too many to read
  */
 function getContents(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	time: Element<boolean, Options>,
 ): readonly string[] | null {
-	const texts = getTexts(time)?.map(text => trimAsciiWhitespace(text));
+	const texts = getTextsOfNode(time)?.map(text => trimAsciiWhitespace(text));
 	if (!texts) {
 		return null;
 	}
@@ -81,51 +78,45 @@ function getContents(
 	return written.size > 0 ? [...written] : [''];
 }
 
-function getTexts(
+function getTextsOfNode(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	parent: ChildNode<boolean, Options>,
+	node: ChildNode<boolean, Options>,
 ): readonly string[] | null {
-	const texts: string[] = [];
-	for (const nodes of getRenderPatterns(parent) ?? [null]) {
-		if (!nodes) {
+	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+		const text = getKnownTextOfCode(node);
+		return text === null ? null : [text];
+	}
+	if (node.is(node.ELEMENT_NODE)) {
+		return mayRenderUnknownChildren(node) || !tellsRenderedChildren(node)
+			? null
+			: getTextsOfParts(getRenderedParts(node));
+	}
+	return [node.is(node.TEXT_NODE) ? node.data : ''];
+}
+
+function getTextsOfParts(parts: readonly RenderedPart<boolean, Options>[]): readonly string[] | null {
+	let texts: readonly string[] = [''];
+	for (const part of parts) {
+		const textsOfPart = getTextsOfPart(part);
+		if (!textsOfPart || texts.length * textsOfPart.length > MAX_TEXTS) {
 			return null;
 		}
-		let textsOfPattern = [''];
-		for (const [index, node] of nodes.entries()) {
-			const textsOfNode = node.is(node.TEXT_NODE)
-				? [node.data]
-				: node.is(node.ELEMENT_NODE)
-					? getTexts(node)
-					: [''];
-			if (!textsOfNode) {
-				return null;
-			}
-			const space = index > 0 && isSpaceBetween(nodes[index - 1]!, node) ? ' ' : '';
-			textsOfPattern = textsOfPattern.flatMap(before => textsOfNode.map(text => before + space + text));
-			if (textsOfPattern.length > MAX_TEXTS) {
-				return null;
-			}
-		}
-		texts.push(...textsOfPattern);
+		texts = texts.flatMap(before => textsOfPart.map(text => before + text));
 	}
 	return texts;
 }
 
-/** Whether a white space that `MLNode#conditionalChildNodes` leaves out is between two nodes of a pattern */
-function isSpaceBetween(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	before: ChildNode<boolean, Options>,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	after: ChildNode<boolean, Options>,
-): boolean {
-	const end = (before.is(before.ELEMENT_NODE) && before.closeTag?.endOffset) || before.endOffset;
-	return after.ownerMLDocument.nodeList.some(
-		node =>
-			node.is(node.TEXT_NODE) &&
-			node.isWhitespace() &&
-			end <= node.startOffset &&
-			node.startOffset < after.startOffset &&
-			mayBeRenderedTogether(node, before) &&
-			mayBeRenderedTogether(node, after),
-	);
+function getTextsOfPart(part: RenderedPart<boolean, Options>): readonly string[] | null {
+	if ('node' in part) {
+		return part.isAlwaysRendered ? getTextsOfNode(part.node) : null;
+	}
+	const texts = part.isExhaustive ? [] : [''];
+	for (const branch of part.branches) {
+		const textsOfBranch = getTextsOfParts(branch);
+		if (!textsOfBranch) {
+			return null;
+		}
+		texts.push(...textsOfBranch);
+	}
+	return texts;
 }

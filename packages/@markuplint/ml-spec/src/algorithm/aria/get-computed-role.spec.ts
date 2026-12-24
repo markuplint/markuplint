@@ -2,7 +2,7 @@ import type { ARIAVersion } from '../../types/index.js';
 
 import specs from '@markuplint/html-spec';
 import { createSelector } from '@markuplint/selector';
-import { createJSDOMElement } from '@markuplint/test-tools';
+import { createJSDOMElement, markAttrAsDynamic, markElementAsComponent } from '@markuplint/test-tools';
 import { describe, test, expect } from 'vitest';
 
 import { getComputedRole } from './get-computed-role.js';
@@ -462,6 +462,16 @@ describe('aria-owns', () => {
 		expect([computed.role, computed.errorType]).toStrictEqual([null, 'INVALID_REQUIRED_CONTEXT_ROLE']);
 	});
 
+	test('an element at the top of a fragment has the parent that owns it, though what is above the fragment is not known', () => {
+		const owned = (owner: string) => {
+			const computed = c(`<div>${owner}</div><div id="x" role="listitem"></div>`, '1.3', '#x');
+			return [computed.role?.name ?? null, computed.errorType];
+		};
+		expect(owned('<div role="group" aria-owns="x"></div>')).toStrictEqual([null, 'INVALID_REQUIRED_CONTEXT_ROLE']);
+		expect(owned('<div role="list" aria-owns="x"></div>')).toStrictEqual(['listitem', undefined]);
+		expect(owned('<div role="group"></div>')).toStrictEqual(['listitem', 'NO_OWNER']);
+	});
+
 	test('an explicit role owned through aria-owns by its required parent keeps its role', () => {
 		const computed = c(
 			'<div><div role="listbox" aria-owns="x"></div><div id="x" role="option"></div></div>',
@@ -469,5 +479,35 @@ describe('aria-owns', () => {
 			'#x',
 		);
 		expect(computed.role?.name).toBe('option');
+	});
+});
+
+describe('a role that requires a parent that the markup does not tell', () => {
+	const roleIn = (version: ARIAVersion, html: string, mark: (parent: Element) => void) => {
+		const el = _(html, '#x');
+		mark(el.closest('x-x')!);
+		const computed = getComputedRole(specs, el, version);
+		return [computed.role?.name ?? null, computed.errorType];
+	};
+
+	test.each(['1.2', '1.3'] as const)('is kept in a component whose output is not known (%s)', version => {
+		const mark = (parent: Element) => markElementAsComponent(parent, 'unknown');
+		expect(roleIn(version, '<x-x><div id="x" role="listitem"></div></x-x>', mark)).toStrictEqual([
+			'listitem',
+			'NO_OWNER',
+		]);
+		expect(roleIn(version, '<x-x><li id="x"></li></x-x>', mark)).toStrictEqual(['listitem', 'NO_OWNER']);
+		expect(roleIn(version, '<x-x><i role="group"><b id="x" role="listitem"></b></i></x-x>', mark)).toStrictEqual([
+			null,
+			'INVALID_REQUIRED_CONTEXT_ROLE',
+		]);
+	});
+
+	test.each(['1.2', '1.3'] as const)('is kept in an element whose role is written as code (%s)', version => {
+		const mark = (parent: Element) => markAttrAsDynamic(parent, 'role');
+		expect(roleIn(version, '<x-x role="x"><b id="x" role="option"></b></x-x>', mark)).toStrictEqual([
+			'option',
+			'NO_OWNER',
+		]);
 	});
 });

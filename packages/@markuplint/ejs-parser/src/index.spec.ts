@@ -246,6 +246,20 @@ describe('parserOptions.documentMode propagation (#3844)', () => {
 });
 
 test.each([
+	['<%= a %>', [null]],
+	['<%- a %>', [null]],
+	['<%# a %>', []],
+	['<% a %>', [null]],
+	['<%_ a _%>', [null]],
+	['<% if (a) { %><% } else { %><% } %>', [], [], []],
+	['<% if (a) { %><% a %>', undefined, [null]],
+	['<% } %>', undefined],
+])('what the blocks render, as far as their code tells: %s', (code, ...renderedTexts) => {
+	const blocks = parse(code).nodeList.map(node => (node.type === 'psblock' ? node.renderedText : node.raw));
+	expect(blocks).toStrictEqual(renderedTexts);
+});
+
+test.each([
 	['<%', [['psblock', 0, '<%']]],
 	[
 		'a<%',

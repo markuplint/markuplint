@@ -29,16 +29,19 @@ class MustacheParser extends HtmlParser {
 					type: 'mustache-comment',
 					start: /\{\{~?!--(?=[\s\S]*?--~?\}\})/,
 					end: /--~?\}\}/,
+					renderedText: [],
 				},
 				{
 					type: 'mustache-comment',
 					start: /\{\{~?!/,
 					end: '}}',
+					renderedText: [],
 				},
 				{
 					type: 'mustache-unescaped',
 					start: '{{{',
 					end: '}}}',
+					renderedText: [null],
 				},
 				{
 					type: 'mustache-tag',

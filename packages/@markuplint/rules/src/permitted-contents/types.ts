@@ -64,6 +64,8 @@ export type Result<T extends string = MatchedReason> = {
 export type Hints = {
 	max?: number;
 	not?: ChildNode;
+	/** The element that does not take the node, when it is not the one whose children are validated */
+	owner?: Element;
 	transparent?: Element;
 	missing?: {
 		barelyMatchedElements?: number;
@@ -121,9 +123,9 @@ export type TagRule = {
  * content-model check. `'pretended'` is the default view: the element is
  * validated against the HTML spec for the pretender target name (e.g. a
  * `<Breadcrumbs>` pretending to `<nav>` is validated as `<nav>`).
- * `'origin'` re-runs the validation with the pretender context suppressed,
- * so the element is validated against any user-defined tag rule keyed on
- * the original AST name (e.g. `Breadcrumbs`).
+ * `'origin'` re-runs the validation with the element as it is written, so it
+ * is validated against any user-defined tag rule keyed on the original AST
+ * name (e.g. `Breadcrumbs`).
  *
  * The mode is threaded through every helper so that selector matching,
  * transparent-model resolution, and content-model lookups all agree on the

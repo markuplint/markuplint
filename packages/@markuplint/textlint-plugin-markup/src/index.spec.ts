@@ -19,6 +19,16 @@ beforeAll(async () => {
 	project = await createProject({
 		'.markuplintrc.json': JSON.stringify({
 			parser: { '\\.html$': '@markuplint/html-parser', '\\.[jt]sx$': '@markuplint/jsx-parser' },
+			pretenders: {
+				data: [
+					{
+						selector: 'Note',
+						as: { element: 'sup', contents: [{ element: 'a', contents: [{ slot: true }] }] },
+					},
+					{ selector: 'Middle', as: { element: 'b', contents: [{ text: 'エ' }] } },
+					{ selector: 'Wrong', as: { element: 'b', contents: [{ text: 'ウエブ' }] } },
+				],
+			},
 		}),
 		'prh.yml': DICTIONARY,
 	});
@@ -150,6 +160,124 @@ describe('the text of a paragraph', () => {
 	});
 });
 
+describe('the text as it is shown', () => {
+	const sentence = '一二三四五、六七八九十、六七。';
+
+	test.each([
+		['.html', '<p>\n\t一二三四五、\n\t六七八九十、\n\t六七。\n</p>'],
+		['.html', '<p>\r\n  一二三四五、\r\n  六七八九十、\r\n  六七。\r\n</p>'],
+	])('%s: %j: the fold of the source is not counted in the length of a sentence', async (extension, source) => {
+		const withMax = (max: number) => ({ rules: [{ ...SENTENCE_LENGTH, options: { max } }] });
+		expect((await toAST(source, extension)).text).toBe(sentence);
+		expect(await lint(source, extension, withMax(sentence.length))).toStrictEqual([]);
+		expect(await lint(source, extension, withMax(sentence.length - 1))).toHaveLength(1);
+	});
+
+	test.each([
+		['.html', '<p>ウ<wbr>エブ。</p>'],
+		['.html', '<p>ウ\n\tエブ。</p>'],
+		['.html', '<p>ウ<!-- c -->エブ。</p>'],
+		['.html', '<p>ウ<ruby>エ<rt>え</rt></ruby>ブ。</p>'],
+		['.tsx', 'const a = <p>ウ{/* c */}エブ。</p>;'],
+		['.tsx', 'const a = <p>ウ\n\t<b>エブ</b>。</p>;'],
+		['.tsx', "const a = <p>ウ{'エブ'}。</p>;"],
+		['.tsx', 'const a = <p>ウ{null}エブ。</p>;'],
+	])('%s: %s: a word is one when it is shown as one', async (extension, source) => {
+		expect(describeMessages(source, await lint(source, extension))).toStrictEqual([
+			{ ruleId: 'prh', message: 'ウエブ => ウェブ', text: 'ウ' },
+		]);
+	});
+
+	test.each([
+		['.html', '<p>ウ<sup><a href="#a">1</a></sup>エブ。</p><div id="a">注</div>'],
+		['.html', '<p>文。<q>ウエブ</q>と言う。</p>'],
+		['.tsx', 'const a = <p>ウ<Note>1</Note>エブ。</p>;'],
+		['.tsx', 'const a = <p>ウ<Middle />ブ。</p>;'],
+		['.tsx', 'const a = <p><Middle />、ウエブ。</p>;'],
+	])(
+		'%s: %s: what a browser or a component adds is there, and the mark of a note is not',
+		async (extension, source) => {
+			expect(describeMessages(source, await lint(source, extension))).toStrictEqual([
+				{ ruleId: 'prh', message: 'ウエブ => ウェブ', text: 'ウ' },
+			]);
+		},
+	);
+
+	test('a diagnostic about a text that the source does not have is left out', async () => {
+		const source = 'const a = <p>一、<Wrong />。<q>二</q></p>;';
+		expect((await toAST(source, '.tsx')).text).toBe('一、ウエブ。“二”');
+		expect(await lint(source, '.tsx', { partialTextRules: ['prh'] })).toStrictEqual([]);
+	});
+
+	test('a diagnostic about the paragraph goes from its first character to its last one', async () => {
+		const aboutParagraph: TextlintRuleModule = context => ({
+			[context.Syntax.Paragraph](node) {
+				context.report(node, new context.RuleError(context.getSource(node)));
+			},
+		});
+		const source = '<p>\n\t一\n\t<b>二</b>\n\t三&amp;\n</p>';
+		const rules = [{ ruleId: 'paragraph', rule: aboutParagraph }];
+		expect(describeMessages(source, await lint(source, '.html', { rules }))).toStrictEqual([
+			{ ruleId: 'paragraph', message: '一二三&', text: '一\n\t<b>二</b>\n\t三&amp;' },
+		]);
+	});
+});
+
+/** The rule is written for this spec, as those that are published differ in what they take for the end of a sentence. */
+describe('a rule that wants a full stop at the end of a paragraph', () => {
+	const fullStop: TextlintRuleModule = context => ({
+		[context.Syntax.Paragraph](node) {
+			const text = context.getSource(node);
+			if (!text.endsWith('。')) {
+				context.report(node, new context.RuleError(text));
+			}
+		},
+	});
+	const reported = async (source: string, extension = '.html') =>
+		(await lint(source, extension, { rules: [{ ruleId: 'full-stop', rule: fullStop }] })).map(
+			({ message }) => message,
+		);
+
+	test('has nothing to say about the words of a table, of a list or of a caption', async () => {
+		const table = '<table><caption>料金</caption><tr><th>品名</th><td>りんご</td></tr></table>';
+		const lists = '<ul><li>りんご</li></ul><dl><dt>品名</dt><dd>りんご</dd></dl>';
+		const others = '<figure><figcaption>図１</figcaption></figure><h1>見出し</h1><div>もっと見る…</div>';
+		expect(await reported(table + lists + others)).toStrictEqual([]);
+	});
+
+	test.each([
+		['<p>りんご</p>', 'りんご'],
+		['<table><tr><td>一つ目の文です。二つ目の文です</td></tr></table>', '一つ目の文です。二つ目の文です'],
+		['<ul><li>一つ目の文です。二つ目の文です</li></ul>', '一つ目の文です。二つ目の文です'],
+	])('%s: reports a paragraph', async (source, text) => {
+		expect(await reported(source)).toStrictEqual([text]);
+	});
+
+	test('points at the end of the text when a mark that the source does not have is the last character', async () => {
+		const source = '<p>彼が言ったのは<q>はい</q></p>';
+		const messages = await lint(source, '.html', {
+			rules: [
+				{
+					ruleId: 'last',
+					rule: context => ({
+						[context.Syntax.Paragraph](node) {
+							const index = context.getSource(node).length - 1;
+							context.report(node, new context.RuleError('last', { index }));
+						},
+					}),
+				},
+			],
+		});
+		expect(messages.map(({ index }) => index)).toStrictEqual([source.indexOf('</q>')]);
+	});
+
+	test('has nothing to say about a text whose paragraph is in another place', async () => {
+		const source = `const label = <span>一つ目の文です。必須</span>;
+const field = <Field label={<b>一つ目の文です。名前</b>}><p>文です。</p></Field>;`;
+		expect(await reported(source, '.tsx')).toStrictEqual([]);
+	});
+});
+
 describe('the position', () => {
 	test.each([
 		['LF', '一。\n二、ウエブ。\n三。\nウエブ'],
@@ -193,6 +321,7 @@ describe('the AST', () => {
 		['.html', '<p>一\n二</p>\n<p>三\r\n四</p>\r<p>五\r六</p>'],
 		['.html', '<p>👩‍👩‍👧と𠮷野家</p>'],
 		['.html', '<p>ウ&#12456;ブ &amp; x</p>'],
+		['.html', '<p>文。<sup>1</sup><q>ウ<q>エ</q>ブ</q></p>'],
 		['.html', '\uFEFF<p>ウエブ。</p>'],
 		['.tsx', 'const a = 1;'],
 		['.tsx', 'const a = <div>\n\t一つ目。\n\t<div>二つ目。</div>\n\t三つ目。\n</div>;'],
@@ -290,6 +419,20 @@ describe('partialTextRules', () => {
 		expect(describeMessages(complete, await lint(complete, '.tsx', options))).toStrictEqual([
 			{ ruleId: 'whole', message: 'about the document', text: '一。</p><p>二。' },
 		]);
+	});
+
+	test('a diagnostic about the texts of two expressions is left out, as they are not known to be shown together', async () => {
+		const wholeDocument: TextlintRuleModule = context => ({
+			[context.Syntax.Document](node) {
+				context.report(node, new context.RuleError('about the document'));
+			},
+		});
+		const rules = [{ ruleId: 'whole', rule: wholeDocument }];
+		const roots = 'const a = <p>一。</p>;\nconst b = <p>二。</p>;';
+		expect(await lint(roots, '.tsx', { rules })).toStrictEqual([]);
+		const branches = 'const a = <div>{b ? <p>一。</p> : <p>二。</p>}</div>;';
+		expect(await lint(branches, '.tsx', { rules })).toStrictEqual([]);
+		expect(await lint('<p>一。</p><p>二。</p>', '.html', { rules })).toHaveLength(1);
 	});
 
 	test.each([

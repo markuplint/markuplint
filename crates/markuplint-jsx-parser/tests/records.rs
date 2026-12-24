@@ -5,8 +5,8 @@
 use std::{fs, path::PathBuf};
 
 use markuplint_jsx_parser::{
-    Attribute, AttributeKind, AttributeValue, Reader, Reference, Span,
-    mlast::{self, ElementType, Namespace, Node, NodeKind, RenderedText},
+    Attribute, AttributeKind, AttributeValue, Reader, Reference, RendersChildNodes, Span,
+    mlast::{self, ElementType, Expression, Namespace, Node, NodeKind, RenderedText},
 };
 use serde_json::{Value, json};
 
@@ -137,15 +137,24 @@ fn given(nodes: &[Node], source: &[u16]) -> Vec<Value> {
                     "data": data(source, node.span, references),
                 }),
                 NodeKind::Comment { .. } => json!({ "type": "comment", "nodeName": "#comment" }),
-                NodeKind::Expression { is_each } => json!({
+                NodeKind::Expression(expression) => json!({
                     "type": "psblock",
                     "nodeName": "#ps:JSXExpressionContainer",
-                    "isEach": is_each,
+                    "isEach": expression.is_each,
+                    "rendersUnknownElement": expression.renders_unknown_element,
+                    "rendersChildNodes": expression.renders_child_nodes.map(|rendered| match rendered {
+                        RendersChildNodes::Always => "always",
+                        RendersChildNodes::Together => "together",
+                    }),
+                    "renderedText": rendered_text(expression, node.span.start, source),
                 }),
                 NodeKind::Spread => json!({
                     "type": "psblock",
                     "nodeName": "#ps:JSXSpreadChild",
                     "isEach": false,
+                    "rendersUnknownElement": true,
+                    "rendersChildNodes": null,
+                    "renderedText": null,
                 }),
             };
             fields["range"] = range(node.span);
@@ -161,6 +170,27 @@ fn given(nodes: &[Node], source: &[u16]) -> Vec<Value> {
             fields
         })
         .collect()
+}
+
+/// The pieces of the text, whose offsets are from the start of the expression.
+fn rendered_text(expression: &Expression, start: usize, source: &[u16]) -> Value {
+    let pieces = expression.text.as_ref().map(|pieces| {
+        let pieces = pieces.iter().map(|piece| {
+            piece.as_ref().map(|piece| {
+                let text = piece
+                    .text
+                    .as_deref()
+                    .unwrap_or(&source[piece.span.start..piece.span.end]);
+                json!({
+                    "text": String::from_utf16_lossy(text),
+                    "start": piece.span.start - start,
+                    "end": piece.span.end - start,
+                })
+            })
+        });
+        pieces.collect::<Vec<_>>()
+    });
+    json!(pieces)
 }
 
 fn attribute(attribute: &Attribute) -> Value {
@@ -206,7 +236,13 @@ fn recorded(node: &Value) -> Value {
     }
     match kind {
         "text" => fields["data"] = node["data"].clone(),
-        "psblock" => fields["isEach"] = json!(node["blockBehavior"]["type"] == "each"),
+        "psblock" => {
+            fields["isEach"] = json!(node["blockBehavior"]["type"] == "each");
+            // One that is not there is `null` here
+            for name in ["rendersUnknownElement", "rendersChildNodes", "renderedText"] {
+                fields[name] = node[name].clone();
+            }
+        }
         "starttag" => {
             let attributes = node["attributes"].as_array().unwrap().iter();
             fields["attributes"] = attributes.map(recorded_attribute).collect();

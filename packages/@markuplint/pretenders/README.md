@@ -43,6 +43,8 @@ $ npx @markuplint/pretenders "./src/**/*.{jsx,tsx,vue,svelte,astro}" --out "./pr
 
 The CLI accepts glob patterns covering any combination of the supported frameworks. It dispatches files to the appropriate scanner based on file extension, runs them in parallel, and writes the merged results as JSON. It warns of an argument that no file is found for, on the standard error.
 
+The JSON tells what the scanners of the release that wrote it could read. When it is committed, run the command again after you update this package, as the rules take the old description for what the component renders.
+
 | Flag          | Description                                                                                                                                    |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `-O`, `--out` | Output file path (required)                                                                                                                    |
@@ -145,7 +147,34 @@ const Bar = styled(Foo)`
 ]
 ```
 
-The JSX scanner detects **slots** (children). If a component accepts `children` props, the resulting pretender includes `slots: true` in its `as` field. When an inner element directly wraps the children (`<div><p>{children}</p></div>`), that element is recorded instead (`slots: [{ "element": "p" }]`), and the static children around the slot are recorded as `contents`.
+The JSX scanner detects **slots** (children). If a component accepts `children` props, the resulting pretender includes `slots: true` in its `as` field. When an inner element directly wraps the children (`<div><p>{children}</p></div>`), that element is recorded instead (`slots: [{ "element": "p" }]`).
+
+What the component renders beside the children is recorded as `contents`: its elements with what they hold, its texts, and the place of the children. What only some of the renders have (an element in a condition or in a loop), and what the code does not tell, is `{ "dynamic": true }`. Only an element that holds the place of the children stays when it is in a condition or in a loop: it is `optional`, so that the children are still read in it. The rules read them as if they were written where the component is used (see [`as.contents`](https://markuplint.dev/docs/configuration/properties#pretenders/as-contents)).
+
+```jsx
+const Field = ({ label, children }) => (
+  <p>
+    <b>{label}</b> <span>{children}</span>
+  </p>
+);
+```
+
+```json
+[
+  {
+    "selector": "Field",
+    "as": {
+      "element": "p",
+      "slots": [{ "element": "span" }],
+      "contents": [
+        { "element": "b", "contents": [{ "dynamic": true }] },
+        { "text": " " },
+        { "element": "span", "contents": [{ "slot": true }] }
+      ]
+    }
+  }
+]
+```
 
 Which element a component is decided by what its own `return` statements can produce. A function nested in the returned element (`items.map(...)`) is not a return point of the component.
 
@@ -155,7 +184,7 @@ Which element a component is decided by what its own `return` statements can pro
 - A fragment with several roots (`<><label /><input /></>`) is `element: "#fragment"`.
 - An attribute whose value is an expression is `{ "expression": "code" }`, the code as it is written (`aria-busy={true}` is `{ "expression": "true" }`, `title={'x'}` is `{ "expression": "'x'" }`, `tabIndex={selected ? 0 : -1}` is `{ "expression": "selected ? 0 : -1" }`). The scanner does not tell whether it is a literal: `@markuplint/ml-core` reads the code as it reads an element written directly, so a literal is rendered as the framework renders it (`aria-busy={true}` is `aria-busy="true"` and `disabled={false}` is no attribute) and any other code is a dynamic value. A string literal attribute (`title="x"`) is a static value.
 - An attribute whose value is just a prop of the component (`aria-label={label}`, or `aria-label={props.label}`) is `{ "fromAttr": "label", "omitIfMissing": true }`: it takes the value the usage site writes, and is omitted when the usage site does not write it. A prop with a default value (`({ type = 'button' })`), the rest of the props, and an expression that does more than name the prop (`label ?? 'x'`) are `{ "expression": "code" }`, which is dynamic. It is decided by syntax alone, so a name that the component declares again inside is not trusted to be the prop.
-- Only the JSX scanner writes `omitInheritedAttrs` and `elementFromAttr`; the template scanners do not.
+- Only the JSX scanner writes `elementFromAttr`; the template scanners do not.
 - The spread of the rest of the props (`({ align, ...rest }) => <p {...rest} />`) is `inheritAttrs`, and the props that the pattern takes beside the rest are `omitInheritedAttrs` (`["align"]`): the rest does not hold them. A pattern that the body gives the props to (`const { align, ...rest } = props`) is read as well, and a spread of anything else (`{...props}`) passes every prop on.
 - A tag that is a prop with a default string (`({ as: Tag = 'p', ...rest }) => <Tag {...rest} />`) is `element: "p"` and `elementFromAttr: "as"`: the element is the value that the usage site writes for the prop, and `p` when it writes none. Without a default, `element` stays the name of the tag, a component that is not resolved until the usage site writes one.
 - The scanners write `aria-label` and the like as attributes, never `aria`: `aria.name` would take precedence over `aria-labelledby`, which no component source says, while the accessible name algorithm computes the name from the attributes.
@@ -163,7 +192,7 @@ Which element a component is decided by what its own `return` statements can pro
 Known limitations:
 
 - When a component renders another component (`<Base><span /></Base>`), it takes the mapping of `Base`. Its own `slots` and `contents` are composed into it (the `span` above is placed where `Base` renders its children). The attributes it writes on `Base` (`<Base type="submit">`) are added only when `Base` spreads its props (`inheritAttrs`), because they reach the element only through them; a name both write is kept when the values agree and is dynamic otherwise. The result spreads its props only when both do. An attribute of `Base` that takes a prop of `Base` (`{ "fromAttr" }`) takes what the outer component writes for it instead, and is omitted when the outer component does not pass the prop on. ARIA properties are not merged.
-- `permitted-contents`, `require-owned-elements` and the accessible name computation (for example `require-accessible-name`) read `contents` as the children of the element. The ids of the elements it declares, and of the slot wrappers, are ids of the tree the component is in: a reference to one is not reported by `no-refer-to-non-existent-id`, a landmark that refers to one has its name, and `no-duplicate-id` counts them (a repeat is reported on the component). What those elements hold is not declared, so `require-accessible-name` does not report a name that comes from a reference to one, and `require-adjacent-popover`, `require-dialog-autofocus` and `no-redundant-accessible-name` do not judge against one. In the name computation, `{ "dynamic": true }` is not a source of a name (a component whose only possible name is such an entry is not reported by `require-accessible-name`, because the entry may be the name), an attribute that is `{ "expression": "code" }` is a name when the code is a literal that the framework renders (`aria-label={'x'}`) and is dynamic, so that the name may be there, for any other code, and children given to a component with `slots: null` are not used. Other rules that look at the children of the element see only the children given at the usage site.
+- What is given to a slot other than the default one (`<template #head>` of Vue, `slot="head"` of Astro) has no place in `contents`. The place of such a slot is recorded as `{ "dynamic": true }`.
 
 ### Template Scanner
 
@@ -173,7 +202,7 @@ A template component is named after its file in PascalCase (`button-group.vue` i
 
 In a Vue template an attribute reaches a prop by the camelCase of its name, so the prop `myLabel` takes `my-label` and `myLabel` at the usage site alike (and the prop declared as `'my-label'` is the same one); the same holds for an attribute that a Vue component writes on the component it renders.
 
-The scanner reads the script (`<script setup>` of Vue, the instance script of Svelte, the frontmatter of Astro) for the props the component declares, and an attribute whose expression is just one of them (`:aria-label="label"` after `defineProps(['label'])`, `aria-label={label}` after `let { label } = $props()`, `export let label`, or `const { label } = Astro.props`) is `{ "fromAttr": "label", "omitIfMissing": true }`. Not read: the Options API `props`, a type that is not a literal (`defineProps<Props>()`), and a prop with a default value. A Boolean-typed Vue prop that the usage site omits is `false`, not `undefined`, so the attribute it is passed to is rendered with `"false"`; the scanner omits it, as no type is resolved. `inheritAttrs` is set when the root spreads the props (`{...rest}` of a destructuring, `{...$$restProps}`, `{...Astro.props}`). Vue falls the attributes through to the root of a template that has one root, so it is set for such a component unless it says `inheritAttrs: false` or declares props (the props are not attributes, and `inheritAttrs` cannot say which ones are); `v-bind="$attrs"` on the root sets it as well.
+The scanner reads the script (`<script setup>` of Vue, the instance script of Svelte, the frontmatter of Astro) for the props the component declares, and an attribute whose expression is just one of them (`:aria-label="label"` after `defineProps(['label'])`, `aria-label={label}` after `let { label } = $props()`, `export let label`, or `const { label } = Astro.props`) is `{ "fromAttr": "label", "omitIfMissing": true }`. Not read: the Options API `props`, a type that is not a literal (`defineProps<Props>()`), and a prop with a default value. A Boolean-typed Vue prop that the usage site omits is `false`, not `undefined`, so the attribute it is passed to is rendered with `"false"`; the scanner omits it, as no type is resolved. `inheritAttrs` is set when the root spreads the props (`{...rest}` of a destructuring, `{...$$restProps}`, `{...Astro.props}`). Vue falls the attributes through to the root of a template that has one root, so it is set for such a component unless it says `inheritAttrs: false`; `v-bind="$attrs"` on the root sets it as well. The props that the component declares are no attributes that it passes on, so they are `omitInheritedAttrs`.
 
 ```vue
 <template>
@@ -187,8 +216,9 @@ The scanner reads the script (`<script setup>` of Vue, the instance script of Sv
     "selector": "SubmitButton",
     "as": {
       "element": "button",
+      "slots": true,
       "attrs": [{ "name": "type", "value": "submit" }],
-      "slots": true
+      "inheritAttrs": true
     }
   }
 ]
@@ -199,7 +229,7 @@ Slot detection covers:
 - `<slot>` elements in Vue, Svelte, and Astro
 - `{@render children()}` snippets in Svelte 5
 
-The element that directly wraps a slot and the static children around it are recorded in the same way as the JSX scanner (`slots` and `contents`).
+The element that directly wraps a slot, and what the component renders beside it, are recorded in the same way as the JSX scanner (`slots` and `contents`).
 
 ### Import Resolver
 

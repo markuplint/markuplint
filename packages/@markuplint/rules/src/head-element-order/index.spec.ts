@@ -764,3 +764,41 @@ test('[head-element-order-046] children in the branches of a template language',
 	]);
 	expect((await lint(code, true)).fixedCode).toBe(`<html><head>${code}</head><body></body></html>`);
 });
+
+test.each([
+	['pug', 'html\n  head\n    +seo("a")\n    title a\n  body'],
+	['pug', 'html\n  head\n    #{tag}\n    title a\n  body'],
+	['svelte', '<html><head><svelte:component this={Seo} /><title>a</title></head><body></body></html>'],
+	['jsx', '<html><head><Seo /><title>a</title></head><body></body></html>'],
+])(
+	'[head-element-order-047] an element or a component whose element is not told has no place of its own: %s %j',
+	async (language, code) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		const { violations, fixedCode } = await mlRuleTest(rule, code, { rule: true, parser }, true);
+		expect(violations).toStrictEqual([]);
+		expect(fixedCode).toBe(code);
+	},
+);
+
+test('[head-element-order-048] a component has the place of the entry that names it', async () => {
+	const { violations } = await mlRuleTest(rule, '<html><head><Seo /><title>a</title></head><body></body></html>', {
+		rule: { value: ['title', 'Seo'] },
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'The "title" element should be before the "Seo" element',
+			line: 1,
+			col: 13,
+			raw: '<Seo />',
+		},
+		{
+			severity: 'warning',
+			message: 'The "title" element should be before the "Seo" element',
+			line: 1,
+			col: 20,
+			raw: '<title>',
+		},
+	]);
+});

@@ -32,6 +32,7 @@ describe('jsxScanner', () => {
 						},
 					],
 					slots: null,
+					contents: [{ text: 'foo' }],
 				},
 				filePath: _('packages/@markuplint/pretenders/test/fixtures/001.tsx:1:6'),
 				localName: 'NodeA',
@@ -42,6 +43,7 @@ describe('jsxScanner', () => {
 					element: 'BReturns',
 					inheritAttrs: true,
 					slots: null,
+					contents: [{ dynamic: true }],
 				},
 				filePath: _('packages/@markuplint/pretenders/test/fixtures/001.tsx:11:6'),
 				localName: 'NodeB',
@@ -51,7 +53,7 @@ describe('jsxScanner', () => {
 				as: {
 					element: 'CReturns',
 					slots: null,
-					contents: [{ element: 'span' }],
+					contents: [{ element: 'span', contents: [{ text: 'text' }] }],
 				},
 				filePath: _('packages/@markuplint/pretenders/test/fixtures/001.tsx:15:6'),
 				localName: 'NodeC',
@@ -88,7 +90,11 @@ describe('jsxScanner', () => {
 			},
 			{
 				selector: 'NodeI',
-				as: { element: 'IReturns', slots: null },
+				as: {
+					element: '#fragment',
+					slots: null,
+					contents: [{ dynamic: true }, { text: ';' }],
+				},
 				filePath: _('packages/@markuplint/pretenders/test/fixtures/001.tsx:46:9'),
 				localName: 'NodeI',
 			},
@@ -209,6 +215,7 @@ describe('jsxScanner', () => {
 					element: 'div',
 					attrs: [{ name: 'data-ref', value: { expression: 'children' } }],
 					slots: null,
+					contents: [{ text: 'static text' }],
 				},
 				filePath: _('packages/@markuplint/pretenders/test/fixtures/005.tsx:32:6'),
 				localName: 'AttrOnlyChildren',
@@ -218,13 +225,17 @@ describe('jsxScanner', () => {
 				as: {
 					element: 'div',
 					slots: [{ element: 'main' }],
+					contents: [
+						{ element: 'header', contents: [{ text: 'Title' }] },
+						{ element: 'main', contents: [{ slot: true }] },
+					],
 				},
 				filePath: _('packages/@markuplint/pretenders/test/fixtures/005.tsx:22:6'),
 				localName: 'NestedChildren',
 			},
 			{
 				selector: 'StaticContent',
-				as: { element: 'p', slots: null },
+				as: { element: 'p', slots: null, contents: [{ text: 'Hello World' }] },
 				filePath: _('packages/@markuplint/pretenders/test/fixtures/005.tsx:17:6'),
 				localName: 'StaticContent',
 			},
@@ -233,6 +244,7 @@ describe('jsxScanner', () => {
 				as: {
 					element: 'div',
 					slots: true,
+					contents: [{ dynamic: true }, { slot: true }],
 				},
 				filePath: _('packages/@markuplint/pretenders/test/fixtures/005.tsx:37:6'),
 				localName: 'TernaryChildren',

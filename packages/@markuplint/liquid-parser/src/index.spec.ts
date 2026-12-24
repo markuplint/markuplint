@@ -15,6 +15,18 @@ describe('Tags', () => {
 });
 
 test.each([
+	['{{ a }}', [null]],
+	['{% assign a = 1 %}', [null]],
+	['{% if a %}{% else %}{% endif %}', [], [], []],
+	['{% form a %}{% endform %}', undefined, undefined],
+	['{% raw %}{% if a %}{% endraw %}', undefined, undefined, undefined],
+	['{% if a %}', undefined],
+])('what the blocks render, as far as their code tells: %s', (code, ...renderedTexts) => {
+	const blocks = parse(code).nodeList.map(node => (node.type === 'psblock' ? node.renderedText : node.raw));
+	expect(blocks).toStrictEqual(renderedTexts);
+});
+
+test.each([
 	['{%', [['psblock', 0, '{%']]],
 	[
 		'a{%',

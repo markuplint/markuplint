@@ -23,6 +23,8 @@ describe('templateScanner: an attribute that forwards a prop of the component', 
 			element: 'button',
 			attrs: [forward('aria-label', 'label'), { name: 'data-size', value: { expression: "size ?? 'm'" } }],
 			slots: true,
+			inheritAttrs: true,
+			omitInheritedAttrs: ['label', 'size'],
 		});
 	});
 
@@ -31,6 +33,8 @@ describe('templateScanner: an attribute that forwards a prop of the component', 
 			element: 'button',
 			attrs: [forward('aria-label', 'label'), { name: 'data-size', value: { expression: "size ?? 'm'" } }],
 			slots: true,
+			inheritAttrs: true,
+			omitInheritedAttrs: ['label', 'size'],
 		});
 	});
 
@@ -39,6 +43,8 @@ describe('templateScanner: an attribute that forwards a prop of the component', 
 			element: 'button',
 			attrs: [forward('aria-label', 'label'), { name: 'data-size', value: { expression: "size ?? 'm'" } }],
 			slots: true,
+			inheritAttrs: true,
+			omitInheritedAttrs: ['label', 'size'],
 		});
 	});
 
@@ -46,6 +52,9 @@ describe('templateScanner: an attribute that forwards a prop of the component', 
 		expect(await scan('PropsWrapper.vue')).toStrictEqual({
 			element: 'div',
 			slots: [{ element: 'span', attrs: [forward('title', 'label')] }],
+			contents: [{ element: 'span', attrs: [forward('title', 'label')], contents: [{ slot: true }] }],
+			inheritAttrs: true,
+			omitInheritedAttrs: ['label'],
 		});
 	});
 
@@ -53,7 +62,9 @@ describe('templateScanner: an attribute that forwards a prop of the component', 
 		expect(await scan('PropsContents.vue')).toStrictEqual({
 			element: 'div',
 			slots: true,
-			contents: [{ element: 'i', attrs: [forward('aria-label', 'label')] }, { slot: true }],
+			contents: [{ element: 'i', attrs: [forward('aria-label', 'label')], contents: [] }, { slot: true }],
+			inheritAttrs: true,
+			omitInheritedAttrs: ['label'],
 		});
 	});
 
@@ -63,6 +74,7 @@ describe('templateScanner: an attribute that forwards a prop of the component', 
 			attrs: [forward('aria-label', 'label'), { name: 'data-size', value: { expression: 'size' } }],
 			slots: true,
 			inheritAttrs: true,
+			omitInheritedAttrs: ['label', 'size'],
 		});
 	});
 
@@ -72,6 +84,7 @@ describe('templateScanner: an attribute that forwards a prop of the component', 
 			attrs: [forward('aria-label', 'label'), { name: 'data-size', value: { expression: 'size' } }],
 			slots: true,
 			inheritAttrs: true,
+			omitInheritedAttrs: ['label', 'size'],
 		});
 	});
 
@@ -81,6 +94,7 @@ describe('templateScanner: an attribute that forwards a prop of the component', 
 			attrs: [forward('aria-label', 'label'), { name: 'data-size', value: { expression: 'size' } }],
 			slots: true,
 			inheritAttrs: true,
+			omitInheritedAttrs: ['label', 'size'],
 		});
 	});
 
@@ -101,11 +115,15 @@ describe('templateScanner: inheritAttrs', () => {
 			attrs: [forward('aria-label', 'label')],
 			slots: true,
 			inheritAttrs: true,
+			omitInheritedAttrs: ['label'],
 		});
 	});
 
-	test('[vue] a component that declares props is not taken to inherit, as they would be validated as attributes', async () => {
-		expect(await scan('PropsLabel.vue')).not.toHaveProperty('inheritAttrs');
+	test('[vue] a component that declares props inherits the other attributes', async () => {
+		expect(await scan('PropsLabel.vue')).toMatchObject({
+			inheritAttrs: true,
+			omitInheritedAttrs: ['label', 'size'],
+		});
 	});
 
 	test('[vue] inheritAttrs: false turns the fallthrough off', async () => {
@@ -130,9 +148,16 @@ describe('templateScanner: inheritAttrs', () => {
 
 	test('[vue] a template with several roots falls nothing through', async () => {
 		expect(await scan('SiblingRoots.vue')).toStrictEqual({
-			element: 'button',
-			attrs: [{ name: 'type', value: 'button' }],
-			slots: true,
+			element: '#fragment',
+			slots: [{ element: 'button', attrs: [{ name: 'type', value: 'button' }] }],
+			contents: [
+				{
+					element: 'button',
+					attrs: [{ name: 'type', value: 'button' }],
+					contents: [{ slot: true }],
+				},
+				{ element: 'p', contents: [{ text: 'Hint' }] },
+			],
 		});
 	});
 

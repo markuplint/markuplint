@@ -65,11 +65,43 @@ function getFlatConditionalBranches<T extends RuleConfigValue, O extends PlainDa
 ): ReadonlySet<object> {
 	return new Set(
 		[...parent.childNodes].flatMap(child =>
-			getFlatBranchesIn(child, parent).filter(
-				({ statement }) => statement.length > 1 || statement[0]!.type !== 'each',
-			),
+			getFlatBranchesIn(child, parent).filter(branch => isConditionalBranch(branch)),
 		),
 	);
+}
+
+/** Whether the branch is one of a statement that may not render it, and no loop alone */
+function isConditionalBranch({ statement }: FlatBranch): boolean {
+	return statement.length > 1 || statement[0]!.type !== 'each';
+}
+
+/**
+ * The children that are known to be rendered together, for the conditionals that are too many to read
+ * ({@link getRenderPatterns}): those that no conditional has, alone and with what one of the branches has whose tags are
+ * beside its content. A render has each of them, among others that are not told.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param parent - The node whose children are read
+ * @returns The children of each part
+ */
+export function getKnownParts<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parent: ChildNode<T, O>,
+): (readonly ChildNode<T, O>[])[] {
+	const children = [...parent.childNodes]
+		.filter(node => !standsForBranch(node))
+		.map(node => ({
+			node,
+			branches: getFlatBranchesIn(node, parent).filter(branch => isConditionalBranch(branch)),
+		}));
+	const branches = new Set(children.map(child => child.branches.at(-1)));
+	return [undefined, ...branches].map(chosen => {
+		const around = children.find(child => child.branches.at(-1) === chosen)?.branches ?? [];
+		return children
+			.filter(child => child.branches.every(branch => around.includes(branch)))
+			.map(({ node }) => node);
+	});
 }
 
 type AnyNode<T extends RuleConfigValue, O extends PlainData> = Document<T, O>['nodeList'][number];

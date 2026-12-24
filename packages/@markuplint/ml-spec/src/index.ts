@@ -44,6 +44,8 @@ export * from './algorithm/aria/has-required-owned-elements.js';
 export * from './algorithm/aria/implicit-value.js';
 export * from './algorithm/aria/is-aria-true.js';
 export * from './algorithm/aria/is-exposed.js';
+export * from './algorithm/aria/is-role-unknown.js';
+export { mayMatchContextRole } from './algorithm/aria/matches-context-role.js';
 export * from './algorithm/aria/aria-owns.js';
 export * from './algorithm/aria/aria-specs.js';
 export * from './algorithm/aria/get-aria.js';

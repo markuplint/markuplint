@@ -1,3 +1,5 @@
+import type { Pretender } from '@markuplint/ml-config';
+
 import { mlRuleTest } from 'markuplint';
 import { describe, test, expect } from 'vitest';
 
@@ -187,6 +189,53 @@ test('[label-has-control-021] the control is in the label that goes on after the
 			col: 46,
 			message: 'The "label" element should associate with a control',
 			raw: '<label>',
+		},
+	]);
+});
+
+test('[label-has-control-022] the label that a component renders its children in is judged where the component is used', async () => {
+	const options = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{ selector: 'Field', as: { element: 'div', contents: [{ element: 'label', contents: [{ slot: true }] }] } },
+		] satisfies Pretender[],
+	};
+	expect((await mlRuleTest(rule, '<Field><input /></Field>', options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<Field>Name</Field>', options)).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			raw: '<Field>',
+			message: 'The "label" element should associate with a control',
+		},
+	]);
+	const nodeRule = [{ selector: 'Field', rule: false }];
+	expect((await mlRuleTest(rule, '<Field>Name</Field>', { ...options, nodeRule })).violations).toStrictEqual([]);
+});
+
+test('[label-has-control-023] a label that a component renders on a condition is judged only when it is given something', async () => {
+	const options = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{
+				selector: 'Field',
+				as: {
+					element: 'div',
+					contents: [{ element: 'label', optional: true, contents: [{ slot: true as const }] }],
+				},
+			},
+		],
+	};
+	expect((await mlRuleTest(rule, '<Field />', options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<Field>{/* a */}</Field>', options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<Field>Name</Field>', options)).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			raw: '<Field>',
+			message: 'The "label" element should associate with a control',
 		},
 	]);
 });

@@ -4,6 +4,8 @@ import type { AccnameElement } from './types.js';
 
 import { hasText } from '@markuplint/shared';
 
+import { getTreeChildElements } from '../../dom/tree-boundary.js';
+
 /**
  * Checks whether an SVG element has any accessible name source, without performing
  * the full name computation.
@@ -15,12 +17,9 @@ import { hasText } from '@markuplint/shared';
  *
  * Checks (in order): `aria-label`, `aria-labelledby`, `<title>` child, `<desc>` child.
  *
- * Known limitation: this reads `el.children`, not `AccnameResolver.getChildNodes`,
- * because `getComputedRole` has no resolver to pass. For a pretended component it
- * therefore answers from the children written at the usage site, while the name
- * computation reads the ones the component renders. A `<title>` that comes only
- * from the `contents` of a pretender names nothing in either: those entries are
- * childless, so it has no text.
+ * The children are the ones that the element has as it is rendered ({@link getTreeChildElements}),
+ * as in the name computation, whose `AccnameResolver.getChildNodes` is not there to
+ * be asked: `getComputedRole` has no resolver to pass.
  *
  * @param el - The SVG element to check for accessible name sources
  * @returns True if the element has aria-label, aria-labelledby, or a title/desc child
@@ -33,7 +32,7 @@ export function hasSvgAccessibleNameSource(el: AccnameElement): boolean {
 	if (hasText(el.getAttribute('aria-labelledby'))) {
 		return true;
 	}
-	for (const child of el.children) {
+	for (const child of getTreeChildElements(el)) {
 		if ((child.localName === 'title' || child.localName === 'desc') && hasText(child.textContent)) {
 			return true;
 		}

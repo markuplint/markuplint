@@ -18,10 +18,13 @@ const {
 	isBindingElement,
 	isCallExpression,
 	isClassDeclaration,
+	isExportDeclaration,
 	isExpressionStatement,
 	isFunctionDeclaration,
 	isIdentifier,
 	isImportDeclaration,
+	isMethodSignature,
+	isNamedExports,
 	isNonNullExpression,
 	isObjectBindingPattern,
 	isObjectLiteralExpression,
@@ -61,6 +64,20 @@ export type ScriptProps = {
 	 * of a destructuring, and the objects of all the props.
 	 */
 	readonly rests: ReadonlySet<string>;
+	/**
+	 * What each of the {@link ScriptProps.rests} leaves out of the props: the ones that the destructuring takes, and those
+	 * that `$$restProps` does not have. `null` when the script does not tell (`{ [name]: value, ...rest }`).
+	 */
+	readonly omitted: ReadonlyMap<string, readonly string[] | null>;
+	/** Each name that the script gives to a prop, one with a default value included */
+	readonly names: ReadonlyMap<string, { readonly prop: string; readonly hasDefault: boolean }>;
+	/** The names that the script gives to anything else at the top level */
+	readonly others: ReadonlySet<string>;
+	/**
+	 * The props that a Vue component declares (`defineProps`, `defineModel`), or `null` when it declares some that the
+	 * script does not tell (`defineProps<Props>()`)
+	 */
+	readonly declared: readonly string[] | null;
 };
 
 /**
@@ -95,24 +112,37 @@ export function analyzeScript(
 	const objects = new Set<string>(BUILTIN_OBJECTS[framework]);
 	const rests = new Set<string>(BUILTIN_REST[framework]);
 	const declaredElsewhere = new Set<string>();
+	const omitted = new Map<string, readonly string[] | null>();
+	const names = new Map<string, { readonly prop: string; readonly hasDefault: boolean }>();
+	const declared: (readonly string[] | null)[] = [];
+	const collected: Collected = { locals, objects, rests, declaredElsewhere, omitted, names, declared };
+	const toResult = (): ScriptProps => ({
+		locals,
+		objects,
+		rests,
+		omitted,
+		names,
+		others: declaredElsewhere,
+		declared: declared.includes(null) ? null : declared.flatMap(declaration => declaration ?? []),
+	});
 
 	if (!source) {
-		return { locals, objects, rests };
+		return toResult();
 	}
 
 	const sourceFile = createSourceFile('component-script', source, ScriptTarget.Latest, false, scriptKind);
 
 	for (const statement of sourceFile.statements) {
 		if (isExpressionStatement(statement)) {
-			const declared = readProps(framework, statement.expression);
-			if (declared) {
-				addNames(locals, declared.names, declared.defaults);
+			const props = readProps(framework, statement.expression);
+			if (props) {
+				addNames(collected, props);
 			}
 			continue;
 		}
 
 		if (isVariableStatement(statement)) {
-			readVariableStatement(framework, statement, { locals, objects, rests, declaredElsewhere });
+			readVariableStatement(framework, statement, collected);
 			continue;
 		}
 
@@ -123,9 +153,40 @@ export function analyzeScript(
 
 	for (const name of declaredElsewhere) {
 		locals.delete(name);
+		names.delete(name);
 	}
 
-	return { locals, objects, rests };
+	if (framework === 'svelte') {
+		omitted.set('$$restProps', getExportedNames(sourceFile.statements));
+	}
+
+	return toResult();
+}
+
+/**
+ * The props of a component of Svelte 4: what it exports (`export let label`, `export { className as class }`).
+ */
+function getExportedNames(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	statements: readonly Statement[],
+): string[] {
+	return statements.flatMap(statement => {
+		if (isVariableStatement(statement)) {
+			return isExported(statement)
+				? statement.declarationList.declarations.flatMap(({ name }) => getBindingNames(name))
+				: [];
+		}
+		return isExportDeclaration(statement) && statement.exportClause && isNamedExports(statement.exportClause)
+			? statement.exportClause.elements.map(({ name }) => name.text)
+			: [];
+	});
+}
+
+function isExported(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	statement: VariableStatement,
+): boolean {
+	return statement.modifiers?.some(modifier => modifier.kind === SyntaxKind.ExportKeyword) ?? false;
 }
 
 const BUILTIN_OBJECTS: Readonly<Record<Framework, readonly string[]>> = {
@@ -186,13 +247,17 @@ export function createTemplatePropResolver(_framework: Framework, props: ScriptP
 	};
 }
 
-const PATH = /^[$A-Z_][\w$]*(?:\.[$A-Z_][\w$]*)*$/i;
+const PATH = /^[$_\p{ID_Start}][$\p{ID_Continue}\u200C\u200D]*(?:\.[$_\p{ID_Start}][$\p{ID_Continue}\u200C\u200D]*)*$/u;
 
 type Collected = {
 	readonly locals: Map<string, string>;
 	readonly objects: Set<string>;
 	readonly rests: Set<string>;
 	readonly declaredElsewhere: Set<string>;
+	readonly omitted: Map<string, readonly string[] | null>;
+	readonly names: Map<string, { readonly prop: string; readonly hasDefault: boolean }>;
+	/** What each of the declarations declares */
+	readonly declared: (readonly string[] | null)[];
 };
 
 function readVariableStatement(
@@ -201,17 +266,17 @@ function readVariableStatement(
 	statement: VariableStatement,
 	collected: Collected,
 ) {
-	const { locals, objects, rests, declaredElsewhere } = collected;
-	const isExported = statement.modifiers?.some(modifier => modifier.kind === SyntaxKind.ExportKeyword) ?? false;
+	const { locals, objects, rests, declaredElsewhere, names } = collected;
 
 	for (const declaration of statement.declarationList.declarations) {
 		const { name, initializer } = declaration;
 
 		// Svelte 4: `export let label;` is a prop; with an initial value it is not trusted
-		if (framework === 'svelte' && isExported && isIdentifier(name)) {
+		if (framework === 'svelte' && isExported(statement) && isIdentifier(name)) {
 			if (!initializer) {
 				locals.set(name.text, name.text);
 			}
+			names.set(name.text, { prop: name.text, hasDefault: !!initializer });
 			continue;
 		}
 
@@ -223,13 +288,18 @@ function readVariableStatement(
 			continue;
 		}
 
-		addNames(locals, declared.names, declared.defaults);
+		addNames(collected, declared);
 
-		if (isIdentifier(name)) {
+		if (declared.isModel) {
+			// The name is the value of the prop, in a ref that the template reads the value of
+			for (const bound of getBindingNames(name)) {
+				declaredElsewhere.add(bound);
+			}
+		} else if (isIdentifier(name)) {
 			objects.add(name.text);
 			rests.add(name.text);
 		} else if (isObjectBindingPattern(name)) {
-			readDestructuring(name, locals, rests);
+			readDestructuring(name, collected);
 		}
 	}
 }
@@ -240,21 +310,26 @@ function readVariableStatement(
 function readDestructuring(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	pattern: ObjectBindingPattern,
-	locals: Map<string, string>,
-	rests: Set<string>,
+	{ locals, rests, names, omitted }: Collected,
 ) {
+	const taken: (string | undefined)[] = [];
 	for (const element of pattern.elements) {
-		if (!isIdentifier(element.name)) {
-			continue;
-		}
-		if (element.dotDotDotToken) {
+		const prop = element.propertyName
+			? getPropertyName(element.propertyName)
+			: isIdentifier(element.name)
+				? element.name.text
+				: undefined;
+		if (element.dotDotDotToken && isIdentifier(element.name)) {
 			rests.add(element.name.text);
+			const known = taken.filter(name => name !== undefined);
+			omitted.set(element.name.text, known.length === taken.length ? known : null);
 			continue;
 		}
-		const prop = element.propertyName ? getPropertyName(element.propertyName) : element.name.text;
-		if (prop === undefined) {
+		taken.push(prop);
+		if (prop === undefined || !isIdentifier(element.name)) {
 			continue;
 		}
+		names.set(element.name.text, { prop, hasDefault: !!element.initializer });
 		if (element.initializer) {
 			// A default value is rendered when the usage site omits the prop
 			locals.delete(prop);
@@ -270,18 +345,27 @@ type DeclaredProps = {
 	readonly names: readonly string[];
 	/** The names that have a default value. */
 	readonly defaults: readonly string[];
+	/** Whether the names are all of them */
+	readonly isTold: boolean;
+	readonly isModel?: true;
 };
 
-function addNames(locals: Map<string, string>, names: readonly string[], defaults: readonly string[]) {
-	for (const name of names) {
-		if (!defaults.includes(name)) {
+function addNames({ locals, names, declared }: Collected, props: DeclaredProps) {
+	declared.push(props.isTold ? props.names : null);
+	if (props.isModel) {
+		return;
+	}
+	for (const name of props.names) {
+		const hasDefault = props.defaults.includes(name);
+		names.set(name, { prop: name, hasDefault });
+		if (!hasDefault) {
 			locals.set(name, name);
 		}
 	}
 }
 
 /**
- * What an expression that declares the props is: `defineProps(...)` (with `withDefaults`),
+ * What an expression that declares the props is: `defineProps(...)` (with `withDefaults`), `defineModel(...)`,
  * `$props()`, or `Astro.props`.
  */
 function readProps(
@@ -299,7 +383,7 @@ function readProps(
 			isIdentifier(target.expression) &&
 			target.expression.text === 'Astro' &&
 			target.name.text === 'props'
-			? { names: [], defaults: [] }
+			? { names: [], defaults: [], isTold: false }
 			: undefined;
 	}
 
@@ -309,7 +393,7 @@ function readProps(
 
 	if (framework === 'svelte') {
 		return isIdentifier(target.expression) && target.expression.text === '$props'
-			? { names: [], defaults: [] }
+			? { names: [], defaults: [], isTold: false }
 			: undefined;
 	}
 
@@ -321,6 +405,14 @@ function readProps(
 		return readDefineProps(target);
 	}
 
+	if (target.expression.text === 'defineModel') {
+		// @see https://vuejs.org/guide/components/v-model.html#v-model-arguments
+		const [argument] = target.arguments;
+		const isNamed = !!argument && !isObjectLiteralExpression(argument);
+		const name = isNamed && isStringLiteral(argument) ? argument.text : 'modelValue';
+		return { names: [name], defaults: [], isTold: !isNamed || isStringLiteral(argument), isModel: true };
+	}
+
 	if (target.expression.text === 'withDefaults') {
 		const [props, defaults] = target.arguments;
 		const inner = props ? readProps(framework, props) : undefined;
@@ -329,6 +421,7 @@ function readProps(
 		}
 		return {
 			names: inner.names,
+			isTold: inner.isTold,
 			defaults: [
 				...inner.defaults,
 				...(defaults && isObjectLiteralExpression(defaults) ? getKeys(defaults) : []),
@@ -350,6 +443,7 @@ function readDefineProps(
 		return {
 			names: argument.elements.flatMap(element => (isStringLiteral(element) ? [element.text] : [])),
 			defaults: [],
+			isTold: argument.elements.every(element => isStringLiteral(element)),
 		};
 	}
 
@@ -361,20 +455,20 @@ function readDefineProps(
 				? [getPropertyName(property.name)].filter((name): name is string => name !== undefined)
 				: [],
 		);
-		return { names: getKeys(argument), defaults };
+		const names = getKeys(argument);
+		return { names, defaults, isTold: names.length === argument.properties.length };
 	}
 
 	if (typeArgument && isTypeLiteralNode(typeArgument)) {
-		return {
-			names: typeArgument.members.flatMap(member => {
-				const name = isPropertySignature(member) ? getPropertyName(member.name) : undefined;
-				return name === undefined ? [] : [name];
-			}),
-			defaults: [],
-		};
+		const names = typeArgument.members.flatMap(member => {
+			const name =
+				isPropertySignature(member) || isMethodSignature(member) ? getPropertyName(member.name) : undefined;
+			return name === undefined ? [] : [name];
+		});
+		return { names, defaults: [], isTold: names.length === typeArgument.members.length };
 	}
 
-	return { names: [], defaults: [] };
+	return { names: [], defaults: [], isTold: false };
 }
 
 function getKeys(

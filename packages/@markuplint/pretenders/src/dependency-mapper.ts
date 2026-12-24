@@ -9,10 +9,12 @@ import path from 'node:path';
 import { isFatalError } from '@markuplint/shared';
 import ts from 'typescript';
 
-import { composeIdentity, isElementUnknown } from './compose-identity.js';
+import { composeIdentity, isElementUnknown, toPretended } from './compose-identity.js';
+import { recordRead } from './disk-record.js';
 import { DEFAULT_LOCAL_NAME, getExportTable } from './export-table.js';
 import { scriptKindForPath } from './import-resolver/analyze-jsx-imports.js';
 import {
+	integrationPointsOf,
 	isComponentBinding,
 	isVueFile,
 	registeredName,
@@ -202,12 +204,13 @@ export function dependencyMapper(
 			}
 			// What the outer component writes on the inner one is written in its own file, `currentFile`:
 			// in a Vue template an attribute reaches a prop by the camelCase of its name.
+			const options = { vue: isVueFile(currentFile), integrationPoints: integrationPointsOf(currentFile) };
 			// The element that the component renders is the one that the usage site writes, and what the outer
 			// component writes does not tell it: the chain stops here, as it does at a component that no scan describes.
-			if (isElementUnknown(identity, mappedPretender[1], { vue: isVueFile(currentFile) })) {
+			if (isElementUnknown(identity, mappedPretender[1], options)) {
 				break;
 			}
-			identity = composeIdentity(identity, mappedPretender[1], { vue: isVueFile(currentFile) });
+			identity = composeIdentity(identity, mappedPretender[1], options);
 			visited.add(lookupKey);
 			via.push(elName);
 			elName = getElName(identity);
@@ -221,7 +224,7 @@ export function dependencyMapper(
 
 		const pretender: Pretender = {
 			selector: identifier,
-			as: identity,
+			as: toPretended(identity, integrationPointsOf(_sourceFile)),
 			...(filePath ? { filePath } : {}),
 			...(localName == null ? {} : { localName }),
 		};
@@ -1156,6 +1159,7 @@ function getExportTableForFile(fileAbs: string, env: DeclarationEnv) {
 
 	let text: string;
 	if (overrideText === undefined) {
+		recordRead(fileAbs);
 		try {
 			text = fs.readFileSync(fileAbs, 'utf8');
 		} catch (error) {

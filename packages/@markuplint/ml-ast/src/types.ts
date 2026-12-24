@@ -149,9 +149,10 @@ export interface MLASTElement extends MLASTAbstractNode {
 	/** Whether the element is native HTML, a Web Component, or an authored component */
 	readonly elementType: ElementType;
 	/**
-	 * What the name of the element starts with, in lower case, when a template language gives the rest of it: `h` of
-	 * `<h<%= level %>>`, and an empty string of `<<%= tag %>>`. `nodeName` is the source of the name, and `elementType` is
-	 * `'authored'`, as what the element is is not known. `undefined` when the source has the name.
+	 * What the name of the element starts with, in lower case, when code gives the rest of it: `h` of
+	 * `<h<%= level %>>`, and an empty string of `<<%= tag %>>`, `#{tag}` of Pug and `<svelte:element this={tag}>`.
+	 * `nodeName` is what the source has in the place of the name, and `elementType` is `'authored'`, as what the element
+	 * is is not known. `undefined` when the source has the name.
 	 */
 	readonly partialName?: string;
 	/** Whether this element acts as a fragment (no actual DOM node, e.g. a JSX fragment `<>` or a Vue `<template>` wrapper) */
@@ -195,17 +196,33 @@ export interface MLASTElement extends MLASTAbstractNode {
 	 */
 	readonly renderedRawText?: string | null;
 	/**
-	 * The slot of the parent component that the children of a `v-slot` template are passed to:
-	 * `'default'`, the name of the slot, or `null` for a dynamic name (`#[name]`). `undefined` for an
-	 * element that is not a `v-slot` template.
+	 * The slot of the component that this element is written in, when the element names it: `'default'`, the name of the
+	 * slot, or `null` for a name that is written as code (`#[name]` of Vue, `slot={name}` of Astro).
+	 *
+	 * The element is passed to that slot (`<p slot="footer">` of Svelte and Astro). Of one that is rendered away, its
+	 * children are (a `v-slot` template of Vue, `<Fragment slot="footer">` of Astro).
 	 *
 	 * What is passed to the default slot is what the component renders for its children, so a rule that reads
 	 * the children of a component reads it in place of the template. A named or dynamic slot is placed where the
 	 * component says, which is not known from the markup.
 	 *
+	 * `undefined` when the element names none, or is not written directly in a component. It is not for the light children
+	 * of a custom element, whose `slot` is an attribute of HTML.
+	 *
 	 * @see https://vuejs.org/guide/components/slots.html#named-slots
+	 * @see https://svelte.dev/docs/svelte/legacy-slots
+	 * @see https://docs.astro.build/en/basics/astro-components/#named-slots
 	 */
 	readonly slotTarget?: string | null;
+	/**
+	 * The slot of this component that its children are passed to, when the component names it itself
+	 * (`<List #item="{ a }">` of Vue): `'default'`, the name of the slot, or `null` for a name that is written as code.
+	 * `undefined` when it names none, so that they are passed to the default slot or to those that they name
+	 * ({@link MLASTElement.slotTarget}).
+	 *
+	 * @see https://vuejs.org/guide/components/slots.html#scoped-slots
+	 */
+	readonly childrenSlotTarget?: string | null;
 	/** UUID of the matching closing tag, or `null` for void / self-closing elements */
 	readonly pairNodeUuid: string | null;
 	/**
@@ -305,10 +322,65 @@ export interface MLASTPreprocessorSpecificBlock extends MLASTAbstractNode {
 	/** Whether this block is bogus (unparsable or malformed) */
 	readonly isBogus: boolean;
 	/**
+	 * The text that the block renders, as far as its code tells without being run, in the order it is rendered:
+	 *
+	 * - An empty list: the block renders nothing (`{/* comment *\/}`, `{null}` of JSX, a front matter).
+	 * - Pieces alone: it renders that text and nothing else (`{' '}`, `{'text'}`).
+	 * - `null` among the pieces: something that the code does not tell can be between the two, or the two are not
+	 *   rendered together (`{ok ? 'a' : 'b'}`, `` {`${n} items`} ``). A piece at an end of the list, with no `null`
+	 *   beside it there, touches what is beside the block.
+	 * - `undefined`: the parser does not say, or the code tells no text. In a template engine that gives a text, the
+	 *   block may be the start or the end of a condition around what is beside it, which is not among
+	 *   {@link MLASTDocument.flatStatements} as its code is not understood (`<% if (a) { %>` without an end).
+	 *
+	 * The elements in the block are its {@link MLASTPreprocessorSpecificBlock.childNodes}. For the text, each of them
+	 * is a `null`.
+	 */
+	readonly renderedText?: readonly (MLASTTextPiece | null)[];
+	/**
+	 * Whether the block may render an element that is not one of its {@link MLASTPreprocessorSpecificBlock.childNodes}:
+	 * `{items}`, `{ok ? <li /> : rest}` of JSX. It is `false` when every element that it may render is one of them, or when
+	 * it renders none (`{ok && <li />}`, `{' '}`). Absent means that the parser does not say.
+	 */
+	readonly rendersUnknownElement?: boolean;
+	/**
+	 * Which of its {@link MLASTPreprocessorSpecificBlock.childNodes} the block renders, as far as its code tells:
+	 *
+	 * - `'always'`: all of them, where the block is (`{#key}` and `<svelte:boundary>` of Svelte,
+	 *   `{[<b />, <i />]}` of JSX). A loop renders all of them in each of its turns.
+	 * - `'together'`: all of them or none (`{ok && [<b />, <i />]}` of JSX), or all of them where other code asks for the
+	 *   block, any number of times (`{#snippet}` of Svelte, a mixin of Pug).
+	 * - `undefined`: the parser does not say. The block may render one without another (`{ok ? <b /> : <i />}` of JSX).
+	 */
+	readonly rendersChildNodes?: 'always' | 'together';
+	/**
+	 * The slot of the component that this block is written in, to which what the block renders is passed: the one that
+	 * the block names (`{#snippet footer()}` and `<svelte:fragment slot="footer">` of Svelte), or that the elements in it
+	 * name (`{ok && <p slot="footer" />}` of Astro), and `null` when they do not name the same one. The values are those
+	 * of {@link MLASTElement.slotTarget}.
+	 */
+	readonly slotTarget?: string | null;
+	/**
 	 * Whether the code of the block renders nothing itself: it has nothing but tags of {@link MLASTDocument.flatStatements}
 	 * (`<% } else { %>`), or it only holds the branches that do (`case` of Pug).
 	 */
 	readonly rendersNothing?: boolean;
+}
+
+/**
+ * A part of the text that a node renders, and the part of its source that gives it.
+ *
+ * When the two are the same characters (`raw.slice(start, end) === text`), each character is where it is written. When
+ * they are not (a character reference, an escape in a string literal, a line break that the language joins two lines
+ * at), the whole of the one gives the whole of the other.
+ */
+export interface MLASTTextPiece {
+	/** The characters that are rendered */
+	readonly text: string;
+	/** The offset in the `raw` of the node where their source starts */
+	readonly start: number;
+	/** The offset in the `raw` of the node where their source ends (exclusive) */
+	readonly end: number;
 }
 
 /**
@@ -489,6 +561,12 @@ export interface MLASTHTMLAttr extends MLASTToken {
 	 * `DirectivePattern` of a spec resolves the attribute.
 	 */
 	readonly isInnerHTML?: true;
+	/**
+	 * Whether the attribute replaces the children of the element with a text that the template does not show, as the
+	 * parser of a language declares it (Astro's `set:text`). It is the source of `MLAttr#isTextContent` where no
+	 * `DirectivePattern` of a spec resolves the attribute.
+	 */
+	readonly isTextContent?: true;
 }
 
 /**
@@ -886,10 +964,25 @@ export interface MLParser {
 	componentAttrValueDecoding?: AttrValueDecoding;
 
 	/**
+	 * How the text between the tags is read (see {@link TextReading}). Absent means as the HTML tokenizer reads it.
+	 */
+	textReading?: TextReading;
+
+	/**
 	 * Which integration points of SVG and MathML the language follows (see {@link IntegrationPoints}). Absent means
 	 * those of the HTML parser.
 	 */
 	integrationPoints?: IntegrationPoints;
+
+	/**
+	 * Whether a file of the language is code that holds its markup in pieces (a JSX expression, a tagged template
+	 * literal), as against a file that is the markup itself. Absent means it is not.
+	 *
+	 * The markup does not tell where the code puts each piece, nor whether a render has two of them: two components of
+	 * one file, two `return`s of one function, an element in the value of an attribute (`icon={<i />}`). Two nodes at the
+	 * top of such a file are of one piece only when nothing is between them in the source.
+	 */
+	markupInCode?: boolean;
 }
 
 /**
@@ -911,6 +1004,21 @@ export interface MLParser {
  * @see https://github.com/syntax-tree/mdast-util-mdx-jsx/blob/main/lib/index.js#exitMdxJsxTagAttributeValueLiteral
  */
 export type AttrValueDecoding = 'html' | 'jsx' | 'mdx' | 'none';
+
+/**
+ * What a language makes of the text between the tags, before a style sheet collapses the white space in it.
+ *
+ * - `"html"`: As the tokenizer of HTML in the data state: the character references are decoded, and nothing else is
+ *   changed. A language that decodes them otherwise says what it gives with {@link MLASTText.data}.
+ * - `"jsx"`: As JSX: the references of the XHTML set are decoded, and the lines are put together. The white space at a
+ *   line break is dropped, and one space is put between two lines that have something else.
+ *
+ * `TextReading` of `@markuplint/shared`, which reads, has the same values.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#data-state
+ * @see https://react.github.io/jsx/#prod-JSXText
+ */
+export type TextReading = 'html' | 'jsx';
 
 /**
  * Which elements of SVG and MathML put what is in them in the HTML namespace.

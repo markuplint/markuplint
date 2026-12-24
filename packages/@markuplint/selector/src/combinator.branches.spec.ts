@@ -1,4 +1,4 @@
-import type { RegexSelector, SelectorElement } from './types.js';
+import type { RegexSelector, RenderedWith, SelectorElement } from './types.js';
 
 import specs from '@markuplint/html-spec';
 import { JSDOM } from 'jsdom';
@@ -12,13 +12,16 @@ import { matchSelector } from './match-selector.js';
  */
 function parse(html: string): Element[] {
 	const elements = [...JSDOM.fragment(html).querySelectorAll('*')];
+	const branchOf = (node: Node) => ('dataset' in node ? (node as HTMLElement).dataset.if : undefined);
 	for (const el of elements) {
-		Object.defineProperty(el, 'mayBeRenderedWith', {
-			value(sibling: Node) {
-				const branches = [el, sibling].map(node =>
-					'dataset' in node ? (node as HTMLElement).dataset.if : undefined,
-				);
-				return branches.includes(undefined) || branches[0] === branches[1];
+		Object.defineProperty(el, 'isRenderedWith', {
+			value(other: Node): RenderedWith {
+				const branch = branchOf(el);
+				const branchOfOther = branchOf(other);
+				if (!branch || branch === branchOfOther) {
+					return 'always';
+				}
+				return branchOfOther ? 'never' : 'maybe';
 			},
 		});
 	}

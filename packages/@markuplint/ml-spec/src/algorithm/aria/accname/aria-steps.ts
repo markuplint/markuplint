@@ -62,7 +62,7 @@ export function resolveAriaLabelledby(
 			continue;
 		}
 
-		const referenced = resolver.getElementById(id);
+		const referenced = resolver.getElementById(id, el);
 		if (!referenced) {
 			continue;
 		}

@@ -15,15 +15,15 @@
  * @see https://html.spec.whatwg.org/multipage/forms.html#the-label-element
  */
 
-import type { MLDocumentFragment } from '../node/document-fragment.js';
-import type { MLDocument } from '../node/document.js';
+import type { MLChildNode } from '../node/child-node.js';
 import type { MLElement } from '../node/element.js';
-import type { MLNode } from '../node/node.js';
 
 import { getLabelableState } from '@markuplint/ml-spec';
 
-import { mayBeAbsentWith, mayBeRenderedTogether } from './conditional-block.js';
+import { getLabelsForId, getPrecedingElementsOfId } from './id-reference.js';
+import { getRenderedChildrenOfEveryBranch } from './rendered-children.js';
 import { getDOMValue, getReferenceForwardingHosts } from './tree-scope.js';
+import { rendersUnknownNode } from './unknown-content.js';
 
 /**
  * A `label` element of a control.
@@ -37,8 +37,6 @@ export type LabelOfControl<E> = {
 };
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
-
-type Tree = MLDocument<any, any> | MLDocumentFragment<any, any>;
 
 type Association = 'known' | 'unknown' | 'none';
 
@@ -79,16 +77,13 @@ function getExplicitLabels(
 ): Map<MLElement<any, any>, boolean> {
 	const labels = new Map<MLElement<any, any>, boolean>();
 	for (const target of [el, ...getReferenceForwardingHosts(el)]) {
-		const tree = getTree(target);
 		const id = getDOMValue(target.getAttributeNode('id'));
-		const association = tree && id ? getAssociationById(tree, id, target) : 'none';
-		if (!tree || association === 'none') {
+		const association = id ? getAssociationById(target, id) : 'none';
+		if (!id || association === 'none') {
 			continue;
 		}
-		for (const label of tree.querySelectorAll('label[for]')) {
-			if (getDOMValue(label.getAttributeNode('for')) === id) {
-				labels.set(label, association === 'known');
-			}
+		for (const label of getLabelsForId(target, id)) {
+			labels.set(label, association === 'known');
 		}
 	}
 	return labels;
@@ -96,8 +91,8 @@ function getExplicitLabels(
 
 /**
  * Whether a reference to the ID resolves to the element. Of two elements that have the ID, it is the first. The markup
- * does not tell it when the first may not be rendered (`{#if a}<input id="x">{/if}`), nor when the two have no element
- * around them: two pieces of JSX in a file may be two components.
+ * does not tell it when the first may not be rendered (`{#if a}<input id="x">{/if}`), nor when the two are in different
+ * pieces of the markup of a file: two pieces of JSX may be two components.
  *
  * > If the attribute is specified and there is an element in the tree whose ID is equal to the value of the for attribute, and the first such element in tree order is a labelable element, then that element is the label element's labeled control.
  *
@@ -105,54 +100,14 @@ function getExplicitLabels(
  */
 function getAssociationById(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	tree: Tree,
+	el: MLElement<any, any>,
 	id: string,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: MLElement<any, any>,
 ): Association {
-	if (tree.getElementById(id) === el) {
-		return 'known';
+	const rendered = new Set(getPrecedingElementsOfId(el, id).map(other => other.isRenderedWith(el)));
+	if (rendered.has('always')) {
+		return 'none';
 	}
-	let association: Association = 'known';
-	for (const other of tree.querySelectorAll('[id]')) {
-		if (other === el) {
-			break;
-		}
-		if (getDOMValue(other.getAttributeNode('id')) !== id || !mayBeRenderedTogether(other, el)) {
-			continue;
-		}
-		if (haveCommonAncestorElement(other, el) && !mayBeAbsentWith(other, el)) {
-			return 'none';
-		}
-		association = 'unknown';
-	}
-	return association;
-}
-
-function haveCommonAncestorElement(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	a: MLElement<any, any>,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	b: MLElement<any, any>,
-): boolean {
-	for (let ancestor = a.parentElement; ancestor; ancestor = ancestor.parentElement) {
-		if (ancestor.contains(b)) {
-			return true;
-		}
-	}
-	return false;
-}
-
-/**
- * The tree that the element is in. An element that is in no tree (a `template` that a declarative shadow root is attached
- * to) is its own root.
- */
-function getTree(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: MLElement<any, any>,
-): Tree | null {
-	const root = el.getRootNode();
-	return root.is(root.DOCUMENT_NODE) || root.is(root.DOCUMENT_FRAGMENT_NODE) ? root : null;
+	return rendered.has('maybe') ? 'unknown' : 'known';
 }
 
 /**
@@ -175,7 +130,7 @@ function getAssociationWithAncestor(
 			control.mayHaveUnknownAttribute('id');
 		return isUnknown ? 'unknown' : 'none';
 	}
-	const walk = walkToControl(getRenderedDescendantNodes(label), control);
+	const walk = walkToControl(label, control);
 	if (walk.end === 'other-control') {
 		return 'none';
 	}
@@ -196,58 +151,36 @@ type Walk = {
 
 function walkToControl(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	nodes: Iterable<MLNode<any, any>>,
+	label: MLElement<any, any>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	control: MLElement<any, any>,
 ): Walk {
 	let isKnown = true;
-	for (const node of nodes) {
+	for (const node of getRenderedDescendants(label)) {
 		if (node === control) {
 			return { end: 'control', isKnown };
 		}
-		if (!mayBeRenderedTogether(node, control)) {
+		const rendered = node.isRenderedWith(control);
+		if (rendered === 'never') {
 			continue;
 		}
 		if (node.is(node.ELEMENT_NODE)) {
 			const labelable = getLabelableState(node);
-			if (labelable === 'matched' && !mayBeAbsentWith(node, control)) {
+			if (labelable === 'matched' && rendered === 'always') {
 				return { end: 'other-control', isKnown };
 			}
 			isKnown &&= labelable === 'unmatched' && !mayRenderControl(node);
-		} else if (!node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-			continue;
-		} else if (node.isUnread) {
-			// What code renders is not known (`{children}`), and neither is whether it renders what is written in it
-			// (`{a && <input />}`): only what has the control in it is rendered whenever the control is
-			isKnown = false;
-			const holder = [...node.getPureChildNodes()].find(child => holds(child, control));
-			const inside = holder ? walkToControl([holder], control) : null;
-			if (inside?.end) {
-				return { end: inside.end, isKnown };
-			}
-			continue;
-		}
-		const inside = walkToControl(getRenderedDescendantNodes(node), control);
-		isKnown &&= inside.isKnown;
-		if (inside.end) {
-			return { end: inside.end, isKnown };
+		} else if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+			// What is written in the block is a node of its own
+			isKnown &&= !node.isUnread || node.rendersUnknownElement === false;
 		}
 	}
 	return { end: null, isKnown };
 }
 
-function holds(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	node: MLNode<any, any>,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	control: MLElement<any, any>,
-): boolean {
-	return node === control || [...getRenderedDescendantNodes(node)].some(child => holds(child, control));
-}
-
 /**
  * Whether the element may be labelable, or render a labelable element, without the markup telling it: a component that no
- * pretender resolved, a custom element (a form-associated one is labelable), and a slot.
+ * pretender resolved, or whose pretender says so, a custom element (a form-associated one is labelable), and a slot.
  */
 function mayRenderControl(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -255,31 +188,27 @@ function mayRenderControl(
 ): boolean {
 	return (
 		el.isUnresolvedComponent() ||
+		rendersUnknownNode(el) ||
 		(el.elementType === 'web-component' && el.pretenderContext?.type !== 'pretender') ||
 		el.localName === 'slot'
 	);
 }
 
 /**
- * The children in the tree that the element is rendered in: for a component that a pretender stands for, what it renders
- * around the children given to it. A shadow root and the content of a `template` element are trees of their own, whose
- * elements are no descendants.
+ * What the element holds as it is rendered, in tree order: of a component that a pretender stands for, what it renders
+ * around the children given to it. The content of a `template` element is a tree of its own.
  */
-function getRenderedDescendantNodes(
+function* getRenderedDescendants(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	node: MLNode<any, any>,
-): Iterable<MLNode<any, any>> {
-	if (!node.is(node.ELEMENT_NODE)) {
-		return node.getPureChildNodes();
+	el: MLElement<any, any>,
+): Iterable<MLChildNode<any, any>> {
+	if (el.isHTMLTemplateElement) {
+		return;
 	}
-	if (node.isHTMLTemplateElement) {
-		return [];
+	for (const node of getRenderedChildrenOfEveryBranch(el)) {
+		yield node;
+		if (node.is(node.ELEMENT_NODE) && !node.isRenderedAway) {
+			yield* getRenderedDescendants(node);
+		}
 	}
-	const context = node.pretenderContext;
-	if (context?.type === 'pretender') {
-		const given = [...context.as.childNodes];
-		return context.slotContent ? context.slotContent.fill(given) : given;
-	}
-	// An element that a pretender declares has the children that the pretender gives it, not those of the source
-	return context ? node.childNodes : node.getPureChildNodes();
 }

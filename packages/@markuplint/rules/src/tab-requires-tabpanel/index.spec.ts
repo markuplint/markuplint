@@ -155,3 +155,43 @@ test('[tab-requires-tabpanel-014] aria-selected is true ASCII case-insensitively
 		},
 	]);
 });
+
+test.each([
+	['labels', '<div role="tablist"><div role="tab" aria-selected="true" id="tab">a</div></div>'],
+	['controls', '<div role="tablist"><div role="tab" aria-selected="true" aria-controls="panel">a</div></div>'],
+])(
+	'[tab-requires-tabpanel-015] a tabpanel that a component renders by itself is the one that the tab %s',
+	async (_, tab) => {
+		const panel = (role: string) => ({
+			pretenders: [
+				{
+					selector: 'x-panel',
+					as: {
+						element: 'div',
+						contents: [
+							{
+								element: 'div',
+								attrs: [
+									{ name: 'role', value: role },
+									{ name: 'id', value: 'panel' },
+									{ name: 'aria-labelledby', value: 'tab' },
+								],
+							},
+						],
+					},
+				},
+			],
+		});
+		const source = `${tab}<x-panel></x-panel>`;
+		expect((await mlRuleTest(rule, source, panel('tabpanel'))).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, source, panel('group'))).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 21,
+				message: 'An active "tab" role requires a corresponding "tabpanel" role',
+				raw: tab.slice(20, tab.indexOf('>', 20) + 1),
+			},
+		]);
+	},
+);

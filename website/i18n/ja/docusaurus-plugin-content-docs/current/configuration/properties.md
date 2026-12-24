@@ -1196,13 +1196,18 @@ const Card = ({ children }) => (
 このプロパティは**実験的**であり、将来のリリースで変更される可能性があります。
 :::
 
-コンポーネントが、スロットを包む要素の直下にレンダリングするものを順番に指定します。省略可能です。スロットを包む要素とは、最も外側の要素、または`slots`配列の各仕様の要素です。
+コンポーネントが、最も外側の要素の中にレンダリングするものを順番に指定します。省略可能です。`slots`配列の仕様の中では、その要素の中にレンダリングするものを指定します。
 
-- **`{ "element": "img", "attrs": [...] }`**: コンポーネントが常にその位置にレンダリングするネイティブ要素です。
+- **`{ "element": "img", "attrs": [...] }`**: コンポーネントがその位置にレンダリングする要素です。次のプロパティも指定できます。
+  - **`contents`**: その要素の中身を、同じ形式のリストで指定します。空のリストは、中身が何もないことを表します。省略した場合、中身は分からないものとして扱います。
+  - **`optional`**: 条件やループの中にあり、レンダリングされないことがある要素の場合に`true`を指定します。
+  - **`inheritAttrs`**と**`omitInheritedAttrs`**: [`as.inheritAttrs`](#asinheritattrs)と同じく、使用側で書かれた属性をその要素が持つことを表します。
+  - **`dynamicAttrs`**: 宣言していない属性を持つ可能性がある場合に`true`を指定します。
+- **`{ "text": "Save" }`**: コンポーネントが常にその位置にレンダリングするテキストです。
 - **`{ "slot": true }`**: コンポーネントに渡された子要素が置かれる位置です。
 - **`{ "dynamic": true }`**: その位置にレンダリングされるものの内容が分からない場合（式、条件分岐、別のコンポーネントなど）に指定します。必須の子要素が欠けていることの検査はスキップされます。
 
-`permitted-contents`などのコンテンツを検査するルールは、ラッパー要素の子をこのリストとして評価し、`{ "slot": true }`の位置に渡された子要素を置きます。リストに`{ "slot": true }`がない場合、渡された子要素はリストの後ろに置かれます。省略した場合、渡された子要素がコンテンツのすべてです。
+`permitted-contents`などのコンテンツを検査するルールは、要素の子をこのリストとして評価し、`{ "slot": true }`の位置に渡された子要素を置きます。リストに`{ "slot": true }`がない場合、渡された子要素はリストの後ろに置かれます。ただし、`slots`が配列のときは別です。渡された子要素はその配列のいずれかの要素の中にあるので、`{ "slot": true }`を持つその要素がリストになければ、リストは読まれません。省略した場合、渡された子要素がコンテンツのすべてです。
 
 ```jsx
 const Picture = () => (
@@ -1247,7 +1252,46 @@ const Details = ({ children }) => <details>{children}</details>;
 
 `<Picture />`は、コンポーネント自身が`img`要素をレンダリングするため、`img`要素の欠如は報告されません。`<Details></Details>`は、`summary`要素を用意できるのは使用側だけなので、`summary`要素の欠如が報告されます。
 
-`permitted-contents`、`require-owned-elements`、`label-has-control`、`label-no-multiple-controls`、`no-extra-selected-options`と、アクセシブルな名前の算出（`require-accessible-name`などが利用）は、`contents`を要素の子として利用します。`contents`で宣言した要素とスロットのラッパー要素のidは、コンポーネントが置かれたツリーのidとして扱われます。そのidへの参照は`no-refer-to-non-existent-id`が報告せず、それを参照するランドマークは名前を持つものとして扱われ、`no-duplicate-id`はそのidを重複の判定に数えます（重複はコンポーネントの位置に報告されます）。また、それを参照する`aria-owns`はその要素を所有し、それらの要素がもつ`aria-owns`も参照先を所有します（`require-owned-elements`・`require-parent-role`・`no-duplicate-aria-owns`・`no-circular-aria-owns`）。これらの要素の中身は宣言できないため、それらへの参照は参照元の要素に名前を与えうるものとして扱われ（`:aria(has name)`、つまり`element-supports-aria-prop`、ランドマーク、`require-accessible-name`）、`require-adjacent-popover`・`require-dialog-autofocus`・`no-redundant-accessible-name`はそれらを相手に判定しません。名前の算出では、`{ "dynamic": true }`は名前の出どころになりません（ただし、それ以外に名前の出どころがないコンポーネントは、その内容が名前かもしれないため`require-accessible-name`は報告しません）。属性が`{ "expression": "code" }`のとき、コードがフレームワークの描画するリテラル（`aria-label={'x'}`）ならその値が名前になり、それ以外のコードは動的な値です。また`slots`が`null`のコンポーネントに渡された子要素は使われません。要素の子を参照するほかのルールには、コンポーネントに渡された子要素だけが見えます。
+子要素を内側の要素が包む場合は、その要素の`contents`に`{ "slot": true }`を置きます。`slots`だけではその要素の隣にレンダリングされるものを表せませんが、`contents`なら表せます。
+
+```jsx
+const Card = ({ title, children }) => (
+  <section>
+    <h2>{title}</h2>
+    <p>
+      <b>Note:</b> {children}
+    </p>
+  </section>
+);
+```
+
+```json class=config
+{
+  "pretenders": [
+    {
+      "selector": "Card",
+      "as": {
+        "element": "section",
+        "slots": [{ "element": "p" }],
+        "contents": [
+          { "element": "h2", "contents": [{ "dynamic": true }] },
+          {
+            "element": "p",
+            "contents": [{ "element": "b", "contents": [{ "text": "Note:" }] }, { "text": " " }, { "slot": true }]
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+ルールは、`contents`の要素とテキストを、コンポーネントに渡された子要素と合わせて、ページにあるとおりに読みます。
+
+- 要素のコンテンツ、ロール、アクセシブルな名前の判定に使います。`slots`が`null`のコンポーネントに渡された子要素は、名前になりません。
+- リストの要素とスロットのラッパー要素のidは、コンポーネントが置かれたツリーのidとして扱います。`no-refer-to-non-existent-id`はそのidへの参照を報告せず、`no-duplicate-id`はそのidを数えて、重複をコンポーネントの位置に報告します。
+- リストから分からないことは報告しません。`contents`のない要素の中身と、`{ "dynamic": true }`の内容がそうです。例えば、名前になりうるものがそのような項目だけのコンポーネントを、`require-accessible-name`は報告しません。
+- デフォルト以外のスロットを表す項目はありません。そこに渡されたもの（Vueの`<template #head>`、Astroの`slot="head"`）は、レンダリングされるものがリストから分からない位置にあるとみなします。リストがすべてを示している場合は、コンポーネントのどこにでもありうるとみなします。
 
 コンポーネントがルートに複数の要素をレンダリングする場合は、`element`に`"#fragment"`を指定します。コンポーネント自身は要素ではなく、その`contents`が親の中でコンポーネントの位置に置かれます。
 
@@ -1264,6 +1308,8 @@ const Details = ({ children }) => <details>{children}</details>;
 スキャン（`scan`、`auto`）は、この値を自動で書き込みます。手で書く相対パスの基準は、[パスの解決](#resolving-specified-paths)を参照してください。
 
 `filePath`のあるエントリ（手で書いたもの、スキャンが書いたもの、`files`や`imports`のデータにあるもの。`npx @markuplint/pretenders`が書き出すデータも含みます）は、`@markuplint/pretenders`が、リントするファイルがインポートしているファイルと照合します。`markuplint`はこれをインストールしません。[`scan`](#pretenders/scan)の手順でインストールしてください。ない場合、markuplintはその旨のメッセージで失敗します。
+
+`npx @markuplint/pretenders`が書き出すデータをコミットしている場合は、パッケージを更新したあとにコマンドをもう一度実行してください。データにあるのは、書き出したリリースのスキャナーが読み取れた内容です。ルールは、それをコンポーネントがレンダリングするものとして読みます。
 
 #### `scan` {#pretenders/scan}
 
@@ -1425,10 +1471,21 @@ type OriginalNode = {
   };
 };
 
-type Slot = Omit<OriginalNode, 'slots'>; // @experimental
+type Slot = Omit<OriginalNode, 'slots' | 'elementFromAttr' | 'omitInheritedAttrs'>; // @experimental
 
 type Content = // @experimental
-  { element: string; attrs?: OriginalNode['attrs'] } | { slot: true } | { dynamic: true };
+  | {
+      element: string;
+      contents?: Content[];
+      optional?: boolean;
+      attrs?: OriginalNode['attrs'];
+      inheritAttrs?: boolean;
+      omitInheritedAttrs?: string[];
+      dynamicAttrs?: boolean;
+    }
+  | { text: string }
+  | { slot: true }
+  | { dynamic: true };
 
 type PretenderScanConfig = {
   files: string | string[];

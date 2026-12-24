@@ -14,6 +14,7 @@ import type ts from 'typescript';
 
 import tsModule from 'typescript';
 
+import { recordLookups } from '../disk-record.js';
 import { normalizePath } from '../import-resolver/resolve-module-file.js';
 
 const sourceFileCache = new Map<string, { text: string; sourceFile: ts.SourceFile }>();
@@ -41,12 +42,13 @@ export function createCachingCompilerHost(
 	options: ts.CompilerOptions,
 	sources?: ReadonlyMap<string, string>,
 ): ts.CompilerHost {
-	const host = tsModule.createCompilerHost(options, /* setParentNodes */ true);
-	const baseReadFile = host.readFile.bind(host);
+	const base = tsModule.createCompilerHost(options, /* setParentNodes */ true);
+	const host: ts.CompilerHost = { ...base, ...recordLookups(base) };
+	const { readFile } = host;
 
 	host.getSourceFile = (fileName, languageVersionOrOptions, onError, shouldCreateNewSourceFile) => {
 		const key = normalizePath(fileName);
-		const text = sources?.get(key) ?? baseReadFile(fileName);
+		const text = sources?.get(key) ?? readFile(fileName);
 		if (text === undefined) {
 			onError?.(`File not found: ${fileName}`);
 			return;
@@ -68,7 +70,7 @@ export function createCachingCompilerHost(
 	};
 
 	if (sources) {
-		host.readFile = fileName => sources.get(normalizePath(fileName)) ?? baseReadFile(fileName);
+		host.readFile = fileName => sources.get(normalizePath(fileName)) ?? readFile(fileName);
 	}
 
 	return host;

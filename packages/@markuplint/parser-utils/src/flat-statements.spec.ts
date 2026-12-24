@@ -202,11 +202,12 @@ describe('two sections, one of which is rendered', () => {
 	});
 });
 
-describe('the blocks that have nothing but tags of statements', () => {
-	/** The code of each of the blocks */
-	const tagsOf = (source: string) =>
-		[...find(source).tagsOfStatements].map(offset => source.slice(offset + 1, source.indexOf(']', offset)));
+/** The code of the block at each of the offsets */
+function codesAt(source: string, offsets: ReadonlySet<number>) {
+	return [...offsets].map(offset => source.slice(offset + 1, source.indexOf(']', offset)));
+}
 
+describe('the blocks that have nothing but tags of statements', () => {
 	test.each([
 		['[if a]1[elseif b]2[else]3[/if]', ['if a', 'elseif b', 'else', '/if']],
 		['[switch a][case 1]1[break][else]2[/switch]', ['switch a', 'case 1', 'break', 'else', '/switch']],
@@ -230,6 +231,31 @@ describe('the blocks that have nothing but tags of statements', () => {
 		['[helper a]1[/helper]', []],
 		['[helper a]1[else]2[/helper]', ['helper a', 'else', '/helper']],
 	])('%s', (source, expected) => {
-		expect(tagsOf(source)).toStrictEqual(expected);
+		expect(codesAt(source, find(source).tagsOfStatements)).toStrictEqual(expected);
+	});
+});
+
+describe('the blocks that may be tags of a statement that is not understood', () => {
+	test.each([
+		['[value][if a]1[else]2[/if][value]', []],
+		// The code gives a value beside the statement, which is read
+		['[output if b]1[/if]', []],
+		['[( each a]1[/each )]', []],
+		['[(][if a]1[/if][)]', ['(', ')']],
+		['[#a]1[/a][^a]2[/a]', []],
+		['[if a]1', ['if a']],
+		['1[/if]', ['/if']],
+		['[if a]1[?]2[/if][value]', ['if a', '?', '/if']],
+		['[if a][if a]1[/if][?][/if]', ['if a', '?', '/if']],
+		['[block]1[/block]', ['block', '/block']],
+		['[helper a]1[/helper]', ['helper a', '/helper']],
+		// It is a tag without content
+		['[set]1[value]', []],
+		['[set]1[/set]', ['set', '/set']],
+		// What is in it may not be rendered
+		['[raw]1[if a]2[/raw][value]', ['raw', 'if a', '/raw']],
+		['[raw]1', []],
+	])('%s', (source, expected) => {
+		expect(codesAt(source, find(source).undecidedBlocks)).toStrictEqual(expected);
 	});
 });

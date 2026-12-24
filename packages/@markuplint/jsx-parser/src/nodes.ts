@@ -14,6 +14,7 @@ import type {
 	MLASTElementCloseTag,
 	MLASTHTMLAttr,
 	MLASTPreprocessorSpecificBlock,
+	MLASTTextPiece,
 	MLASTToken,
 	NamespaceURI,
 } from '@markuplint/ml-ast';
@@ -56,6 +57,17 @@ const SPREAD_ATTRIBUTE = 0;
 const NO_VALUE = 1;
 const QUOTED = 2;
 const IN_BRACES = 3;
+
+/** The kinds of pieces of the text that an expression renders. */
+const NOT_TOLD = 0;
+const AS_IN_THE_SOURCE = 1;
+
+/** What each number for which of its child nodes an expression renders is. */
+const RENDERS_CHILD_NODES = [
+	undefined,
+	'always',
+	'together',
+] as const satisfies readonly MLASTPreprocessorSpecificBlock['rendersChildNodes'][];
 
 type Writable<T> = { -readonly [Key in keyof T]: T[Key] };
 
@@ -155,6 +167,35 @@ export function toNodeList(
 		return attribute;
 	};
 
+	/** The offsets of a piece are those in the block. */
+	const readTextPiece = (blockStart: number): MLASTTextPiece | null => {
+		const kind = read();
+		if (kind === NOT_TOLD) {
+			return null;
+		}
+		const start = read();
+		const end = read();
+		return {
+			text: kind === AS_IN_THE_SOURCE ? source.slice(start, end) : readString(),
+			start: start - blockStart,
+			end: end - blockStart,
+		};
+	};
+
+	/** What is known of the code of an expression without running it. */
+	const readExpression = (blockStart: number) => {
+		const isEach = read() === 1;
+		const rendersUnknownElement = read() === 1;
+		const rendersChildNodes = RENDERS_CHILD_NODES[read()];
+		const isTextTold = read() === 1;
+		return {
+			isEach,
+			rendersUnknownElement,
+			...(rendersChildNodes ? { rendersChildNodes } : {}),
+			...(isTextTold ? { renderedText: Array.from({ length: read() }, () => readTextPiece(blockStart)) } : {}),
+		};
+	};
+
 	const nodeList: MLASTChildNode[] = [];
 	const add = (node: MLASTChildNode, parent: MLASTElement | MLASTPreprocessorSpecificBlock | undefined) => {
 		nodeList.push(node);
@@ -239,7 +280,8 @@ export function toNodeList(
 			case EXPRESSION:
 			case SPREAD_CHILD: {
 				const whole = token(source, start, end);
-				const isEach = kind === EXPRESSION && read() === 1;
+				const { isEach, ...rendered } =
+					kind === EXPRESSION ? readExpression(start) : { isEach: false, rendersUnknownElement: true };
 				add(
 					{
 						...whole,
@@ -250,6 +292,7 @@ export function toNodeList(
 						childNodes: [],
 						isBogus: false,
 						isFragment: true,
+						...rendered,
 					},
 					parent,
 				);

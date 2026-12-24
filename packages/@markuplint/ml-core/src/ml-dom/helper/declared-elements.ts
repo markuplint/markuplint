@@ -4,18 +4,18 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 /**
  * @module
  *
- * The elements that a pretender declares (the slot wrappers and the static entries of `contents`)
- * are rendered by the component, so they are elements of the tree the component is in. They are
- * virtual: `MLElement` makes them, and they are in no `nodeList`, so a walk of the syntax tree does
- * not meet them. What looks the tree up by an element reads them here (`MLParentNode#elementsInTreeOrder`, which
- * `getElementById` and the ownership of `aria-owns` of `@markuplint/ml-spec` read), in the order the
- * component renders them: right after the pretended element, and for what comes after the
- * children given at the usage site (`PretenderSlotContent#declared`), after the last descendant
- * of the pretended element.
+ * The elements that a pretender declares (the slot wrappers and the static entries of `contents`, at any
+ * depth) are rendered by the component, so they are elements of the tree the component is in. They are
+ * virtual: `MLElement` makes them (`createSlotContent`), and they are in no `nodeList`, so a walk of the
+ * syntax tree does not meet them. What looks the tree up by an element reads them here
+ * (`MLParentNode#elementsInTreeOrder`, which `getElementById`, the labels of a control and the ownership of
+ * `aria-owns` of `@markuplint/ml-spec` read), in the order the component renders them: right after the pretended
+ * element, and for what comes after the children given at the usage site (`PretenderSlotContent#declared`), after
+ * the last descendant of the pretended element.
  *
- * The parent of a virtual element is the pretended element, or the virtual slot wrapper that it is in,
- * whose parent is the pretended element; so the syntactical parents of it lead to the pretended
- * element, and `getRootNode()` of it is the tree of the pretended element.
+ * The parent of a virtual element is the pretended element, or the virtual element that it is in; so the
+ * syntactical parents of it lead to the pretended element, and `getRootNode()` of it is the tree of the pretended
+ * element.
  */
 
 /**
@@ -41,8 +41,9 @@ export function getPretenderDeclaredElements<T extends RuleConfigValue, O extend
 
 /**
  * Whether the element is one that a pretender declares: a slot wrapper or an entry of `contents`, which
- * `MLElement` made and which is in no `nodeList`. What it holds is not declared, so its children and its
- * text are not known: it is childless as made. The pretender element `as` of the pretended element is not one.
+ * `MLElement` made and which is in no `nodeList`. Whether the pretender tells what it holds is
+ * `PretenderContextPretended#knownChildren`: without it the element is childless as made, which says nothing of it.
+ * The pretender element `as` of the pretended element is not one.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type

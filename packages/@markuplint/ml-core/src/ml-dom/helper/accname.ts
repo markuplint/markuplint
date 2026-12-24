@@ -1,7 +1,5 @@
-import type { MLDocumentFragment } from '../node/document-fragment.js';
-import type { MLDocument } from '../node/document.js';
+import type { MLChildNode } from '../node/child-node.js';
 import type { MLElement } from '../node/element.js';
-import type { MLNode } from '../node/node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 import type {
 	AccnameElement,
@@ -26,6 +24,7 @@ import {
 import { log } from '../../debug.js';
 
 import { expandConditionalBlocks, mayBeAbsentWith, mayBeRenderedTogether } from './conditional-block.js';
+import { getReferencedElement } from './id-reference.js';
 
 const accnameLog = log.extend('accname');
 
@@ -149,14 +148,19 @@ export function getReferencedTextAlternative(
  * The source of the host language text alternative of the element (AccName
  * Step 2E), whether or not the element is exposed as presentational. Errors are
  * handled as in {@link getAccname}: the element is taken to have none.
+ *
+ * @param el - The element
+ * @param version - The ARIA version
+ * @param everyBranch - Reads the branches of the conditional blocks as one (see {@link getAccnameOfEveryBranch})
  */
 export function getHostLanguageLabelSource(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<any, any>,
 	version: ARIAVersion,
+	everyBranch = false,
 ): AccnameSource | null {
 	try {
-		return computeHostLanguageLabel(el, createMLCoreResolver(el, version))?.source ?? null;
+		return computeHostLanguageLabel(el, createMLCoreResolver(el, version, everyBranch))?.source ?? null;
 	} catch (error) {
 		logFailure(el, error);
 		return null;
@@ -187,9 +191,10 @@ function logFailure(
  * The shadow root comes first, for a pretended component too: it is attached to a
  * pretended host only when the component renders the children written in it in
  * itself, and then it is rendered in place of what the component renders.
- * Otherwise a pretended component is unchanged: `as.childNodes` is empty when it never
- * renders its children (`slots: null`), so text written inside `<Img>Save</Img>`
- * does not become its name. `contents` may wrap the children given at the usage site.
+ * Otherwise a pretended component has the nodes that its pretender declares, with the children
+ * given at the usage site where it renders them (`PretenderSlotContent#childNodes`). `as.childNodes`
+ * is empty when it never renders its children (`slots: null`), so text written inside
+ * `<Img>Save</Img>` does not become its name.
  *
  * > The template contents of a template element are not children of the element itself.
  *
@@ -211,7 +216,7 @@ export function getRenderedChildNodes<T extends RuleConfigValue, O extends Plain
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<T, O>,
 	options?: RenderedChildNodesOptions,
-): Iterable<MLNode<T, O>> {
+): Iterable<MLChildNode<T, O>> {
 	const nodes = getRenderedChildNodesAsWritten(el);
 	return options?.everyBranch ? expandConditionalBlocks(nodes) : nodes;
 }
@@ -219,7 +224,7 @@ export function getRenderedChildNodes<T extends RuleConfigValue, O extends Plain
 function getRenderedChildNodesAsWritten<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<T, O>,
-): Iterable<MLNode<T, O>> {
+): Iterable<MLChildNode<T, O>> {
 	const shadowRoot = el.declarativeShadowRoot;
 	if (shadowRoot) {
 		return shadowRoot.childNodes;
@@ -230,8 +235,7 @@ function getRenderedChildNodesAsWritten<T extends RuleConfigValue, O extends Pla
 	}
 	const context = el.pretenderContext;
 	if (context?.type === 'pretender') {
-		const given = [...context.as.childNodes];
-		return context.slotContent ? context.slotContent.fill(given) : given;
+		return context.slotContent?.childNodes ?? context.as.childNodes;
 	}
 	if (el.isHTMLTemplateElement) {
 		return [];
@@ -253,6 +257,20 @@ export type RenderedChildNodesOptions = {
 	readonly everyBranch?: boolean;
 };
 
+/**
+ * The ids the algorithm hands over are the values the DOM has (`MLElement#id` and a token of `aria-labelledby`, read
+ * through `MLAttr#value`, which decodes the character references).
+ */
+const lookups: Pick<AccnameResolver, 'getElementById' | 'getLabelsForId' | 'getLabels'> = {
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	getElementById: (id: string, referrer: AccnameElement) => getReferencedElement(referrer as MLElement<any, any>, id),
+	// The interface requires it, and `getLabels`, which tells all labels in tree order, is read in its place
+	getLabelsForId: () => [],
+	// A `label` that may label the element may name it, so the element is not taken as one without a name.
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	getLabels: (target: AccnameElement) => (target as MLElement<any, any>).getLabels().map(({ label }) => label),
+};
+
 function createMLCoreResolver(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<any, any>,
@@ -260,15 +278,8 @@ function createMLCoreResolver(
 	everyBranch = false,
 ): AccnameResolver {
 	const doc = el.ownerMLDocument;
-	// An id is resolved in the tree of the element: not in the content of a `template` outside of it.
-	// An element that is in no tree (a `template` that a declarative shadow root is attached to) is its
-	// own root and resolves nothing.
-	const node = el.getRootNode();
-	const root: MLDocument<any, any> | MLDocumentFragment<any, any> | null =
-		node.is(node.DOCUMENT_NODE) || node.is(node.DOCUMENT_FRAGMENT_NODE) ? node : null;
-	// The ids the algorithm hands over are the values the DOM has (`MLElement#id` and a token of `aria-labelledby`,
-	// read through `MLAttr#value`, which decodes the character references)
 	return {
+		...lookups,
 		...(everyBranch
 			? {
 					// A branch that renders the other candidate may leave this one out
@@ -276,18 +287,6 @@ function createMLCoreResolver(
 						mayBeAbsentWith(candidate as MLElement<any, any>, other as MLElement<any, any>),
 				}
 			: {}),
-		getElementById(id: string): AccnameElement | null {
-			return root?.getElementById(id) ?? null;
-		},
-		// The interface requires it, and `getLabels`, which tells all labels in tree order, is read in its place
-		getLabelsForId(): readonly AccnameElement[] {
-			return [];
-		},
-		getLabels(target: AccnameElement): readonly AccnameElement[] {
-			// A `label` that may label the element may name it, so the element is not taken as one without a name.
-			// The cast stands for what the interface does not say: the elements are those of this DOM (#3178)
-			return (target as MLElement<any, any>).getLabels().map(({ label }) => label);
-		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		allowsNameFromContent(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)

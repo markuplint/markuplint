@@ -101,6 +101,8 @@ describe('toNodes', () => {
 							type: 'expression',
 							start: 4,
 							end: 34,
+							rendersChildNodes: 'together',
+							rendersOnlyElements: true,
 							children: [
 								{ type: 'text', start: 5, end: 20 },
 								{
@@ -128,6 +130,8 @@ describe('toNodes', () => {
 							type: 'expression',
 							start: 3,
 							end: 12,
+							rendersChildNodes: 'always',
+							rendersOnlyElements: true,
 							children: [{ type: 'element', start: 4, end: 11, children: [] }],
 						},
 					],
@@ -168,6 +172,7 @@ describe('toNodes', () => {
 							type: 'expression',
 							start: 3,
 							end: 26,
+							rendersOnlyElements: true,
 							children: [
 								{ type: 'text', start: 4, end: 8 },
 								{ type: 'element', start: 8, end: 15, children: [] },
@@ -178,6 +183,59 @@ describe('toNodes', () => {
 					],
 				},
 			]);
+		});
+
+		test('elements next to each other are children of the expression with the code between them, and one in a fragment is not', () => {
+			expect(nodes('<p>{a ? <b></b> <i></i> : <><u></u></>}</p>')).toStrictEqual([
+				{
+					type: 'element',
+					start: 0,
+					end: 43,
+					children: [
+						{
+							type: 'expression',
+							start: 3,
+							end: 39,
+							rendersOnlyElements: true,
+							children: [
+								{ type: 'text', start: 4, end: 8 },
+								{ type: 'element', start: 8, end: 15, children: [] },
+								{ type: 'text', start: 15, end: 16 },
+								{ type: 'element', start: 16, end: 23, children: [] },
+								{ type: 'text', start: 23, end: 26 },
+								{
+									type: 'element',
+									start: 26,
+									end: 38,
+									children: [{ type: 'element', start: 28, end: 35, children: [] }],
+								},
+							],
+						},
+					],
+				},
+			]);
+		});
+
+		test('the last of the elements next to each other has no code after it before the closing brace', () => {
+			const [p] = nodes('<p>{<b></b><i></i>}</p>');
+			expect(p).toStrictEqual({
+				type: 'element',
+				start: 0,
+				end: 23,
+				children: [
+					{
+						type: 'expression',
+						start: 3,
+						end: 19,
+						rendersChildNodes: 'always',
+						rendersOnlyElements: true,
+						children: [
+							{ type: 'element', start: 4, end: 11, children: [] },
+							{ type: 'element', start: 11, end: 18, children: [] },
+						],
+					},
+				],
+			});
 		});
 	});
 });

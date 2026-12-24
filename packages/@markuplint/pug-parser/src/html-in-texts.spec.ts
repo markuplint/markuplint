@@ -47,7 +47,7 @@ describe('An element of HTML over several nodes of Pug', () => {
 		['branches in it', '<ul>\nif a\n  li b\nelse\n  li c\n</ul>', 'ul({if li("b")} {if:else li("c")})'],
 		['one that starts in a branch in it', '<div>\nif a\n  <b>\n  p c\n</div>', 'div({if b(p("c"))})'],
 		['in a block', 'if a\n  <div>\n  p b\n  </div>\np c', '{if div(p("b"))} p("c")'],
-		['in the content of a mixin', '+foo\n  <div>\n  p a\n  </div>', '{Mixin div(p("a"))}'],
+		['in the content of a mixin', '+foo\n  <div>\n  p a\n  </div>', '+foo(div(p("a")))'],
 		['a comment of Pug in it', '<div>\n//- c\np a\n</div>', 'div(comment://- c p("a"))'],
 		[
 			'a comment over them',
@@ -77,9 +77,9 @@ describe('An element of HTML over several nodes of Pug', () => {
 	});
 
 	test('an element does not go from what a mixin or a block of a template has to what is around it', () => {
-		expect(tree('+foo\n  <div>\np a\n</div>')).toBe('{Mixin div()} p("a") invalid:</div>');
+		expect(tree('+foo\n  <div>\np a\n</div>')).toBe('+foo(div()) p("a") invalid:</div>');
 		expect(tree('block foo\n  <div>\np a\n</div>')).toBe('{NamedBlock div()} p("a") invalid:</div>');
-		expect(tree('<div>\n+foo\n  </div>\np a')).toBe('div({Mixin invalid:</div>} p("a"))');
+		expect(tree('<div>\n+foo\n  </div>\np a')).toBe('div(+foo(invalid:</div>) p("a"))');
 		expect(tree('<!--\nblock c\n  | -->\np a')).toBe('comment:<!-- {NamedBlock "-->"} p("a")');
 	});
 

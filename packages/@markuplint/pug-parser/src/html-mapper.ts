@@ -20,8 +20,11 @@ export type MappedNode = {
 /** Gives the source of a range, with its line and column */
 type SliceSource = (offset: number, endOffset: number) => Token;
 
-/** The links between the nodes, which are made again */
-const LINKS: ReadonlySet<string> = new Set(['parentNode', 'childNodes', 'pairNode']);
+/**
+ * What is no token with a place of its own: the links between the nodes, which are made again, and what a hole renders,
+ * which the node of Pug in its place tells
+ */
+const NO_TOKENS: ReadonlySet<string> = new Set(['parentNode', 'childNodes', 'pairNode', 'renderedText']);
 
 /**
  * Gives the nodes that the parser of HTML made of {@link CompiledHtml} their places in the source.
@@ -114,7 +117,7 @@ function mapTokens(token: object, compiled: CompiledHtml, sliceSource: SliceSour
 	const record = token as Record<string, unknown>;
 	const { offset, raw } = record;
 	for (const [key, value] of Object.entries(record)) {
-		if (LINKS.has(key)) {
+		if (NO_TOKENS.has(key)) {
 			continue;
 		}
 		if (typeof value === 'string' && key !== 'raw') {

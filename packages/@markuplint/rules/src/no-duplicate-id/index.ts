@@ -2,20 +2,22 @@ import type { Element } from '@markuplint/ml-core';
 
 import {
 	createRule,
+	getMarkupPiece,
 	isPretenderDeclaredElement,
-	mayBeRenderedTogether,
 	withPretenderDeclaredElements,
 } from '@markuplint/ml-core';
 
-import { getDOMValue, isAttrUnknown, isTurnedOff } from '../helpers.js';
+import { areRenderedTogether, getDOMValue, isAttrUnknown, isTurnedOff } from '../helpers.js';
 
 import meta from './meta.js';
 
 /**
  * An id is unique in its tree, not in the file: the content of a `template` element and a
- * declarative shadow root are trees of their own, where an id may repeat one of another tree.
- * The ids are grouped by `getRootNode()`, and compared after the character references are
- * resolved (`a&#x62;` is `ab`), as the DOM has them.
+ * declarative shadow root are trees of their own, where an id may repeat one of another tree, and
+ * so is each component of a file that has two (`getMarkupPiece` of `@markuplint/ml-core`).
+ * The ids are compared after the character references are resolved (`a&#x62;` is `ab`), as the DOM
+ * has them. Two elements of which a render may have only one (the branches of a condition) may
+ * share one.
  *
  * What a pretender declares (the slot wrappers and the static entries of `contents`) is rendered by the
  * component, so its ids count in the tree of the pretended element, in the order the component renders
@@ -59,14 +61,12 @@ export default createRule({
 			if (id == null) {
 				continue;
 			}
-			const root = node.getRootNode();
-			let elementsOfId = elementsOfTree.get(root);
-			if (!elementsOfId) {
-				elementsOfId = new Map();
-				elementsOfTree.set(root, elementsOfId);
-			}
-			const previous = elementsOfId.get(id) ?? [];
-			if (!(origin ?? node).rule.disabled && previous.some(element => mayBeRenderedTogether(element, node))) {
+			const tree = getMarkupPiece(node);
+			const elementsOfId = elementsOfTree.get(tree) ?? new Map<string, Element<any, any>[]>();
+			elementsOfTree.set(tree, elementsOfId);
+			const others = elementsOfId.get(id) ?? [];
+			elementsOfId.set(id, others);
+			if (!node.rule.disabled && others.some(other => areRenderedTogether(other, node))) {
 				report(
 					origin
 						? { scope: origin, message }
@@ -79,7 +79,7 @@ export default createRule({
 							},
 				);
 			}
-			elementsOfId.set(id, [...previous, node]);
+			others.push(node);
 		}
 	},
 });

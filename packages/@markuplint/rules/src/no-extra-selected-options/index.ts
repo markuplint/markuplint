@@ -1,20 +1,24 @@
-import { createRule, expandConditionalBlocks } from '@markuplint/ml-core';
+import { createRule } from '@markuplint/ml-core';
 
-import meta from './meta.js';
 import {
-	getChildElementsOfEveryBranch,
 	getRepeatedElements,
 	getReportScope,
+	isAttrUnknown,
 	isPretenderAttrsUnknown,
 	isTurnedOff,
 } from '../helpers.js';
-import { getDeclaredContent } from '../permitted-contents/slot-content.js';
+import { getReportedNode, selectContentOwners } from '../rendered-children.js';
+
+import meta from './meta.js';
 
 /**
  * Forbid more than one `selected` option in a `<select>` that does not
  * carry the `multiple` attribute. Mirrors HTML LS §4.10.7's "list of
  * options" rule (direct `<option>` children, plus `<option>` children
- * of `<optgroup>` children).
+ * of `<optgroup>` children), those that a component renders itself included.
+ * Options of which the markup may render one or the other, such as those in the
+ * branches of a condition, are not counted together (`areRenderedTogether` of
+ * `@markuplint/ml-core`).
  *
  * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-select-element
  */
@@ -23,22 +27,23 @@ export default createRule<boolean, null>({
 	defaultValue: true,
 	defaultOptions: null,
 	verify({ document, report, t }) {
-		for (const el of document.deepQuerySelectorAll('select')) {
-			if (el.localName !== 'select') continue;
-			if (isPretenderAttrsUnknown(el)) continue;
-			if (el.hasAttribute('multiple') || el.attributeMayBeSetByCode('multiple')) continue;
+		for (const select of selectContentOwners(document, 'select')) {
+			if (isPretenderAttrsUnknown(select)) continue;
+			if (select.hasAttribute('multiple') || select.attributeMayBeSetByCode('multiple')) continue;
 
-			// What the pretender declares that the component renders around the children (`contents`) is content too
-			const declared = getDeclaredContent(el);
-			const children = declared
-				? expandConditionalBlocks(declared).filter(node => node.is(node.ELEMENT_NODE))
-				: getChildElementsOfEveryBranch(el);
-			const selected = children
-				.flatMap(child => (child.localName === 'optgroup' ? getChildElementsOfEveryBranch(child) : [child]))
-				.filter(child => child.localName === 'option' && child.hasAttribute('selected') && !isTurnedOff(child));
+			const selected = select.elementsInTreeOrder().filter(option => {
+				const attr = option.getAttributeNode('selected');
+				// Which of the options is selected when code gives it (`selected={value === 'a'}`) is not known
+				return (
+					attr &&
+					!isAttrUnknown(attr) &&
+					!isTurnedOff(option) &&
+					option.matches(':scope > option[selected], :scope > optgroup > option[selected]', select)
+				);
+			});
 
-			for (const opt of getRepeatedElements(selected)) {
-				const scope = getReportScope(opt, el);
+			for (const option of getRepeatedElements(selected, true)) {
+				const scope = getReportScope(getReportedNode(option), select);
 				if (!scope) continue;
 				report({
 					...scope,

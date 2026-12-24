@@ -496,6 +496,26 @@ describe('ignoreBlock: a code of many blocks', () => {
 	});
 });
 
+describe('restoreNode: what a block renders', () => {
+	const base = { line: 1, col: 1, depth: 0, offset: 0, parentNode: null, parentNodeUuid: null } as const;
+	class TestParser extends Parser<never> {}
+
+	test.each([
+		['a part of a text', 'a<%b%>', { type: 'text', nodeName: '#text' }],
+		['a node by itself', '<%b%>', { type: 'comment', nodeName: '#comment', isBogus: true }],
+	] as const)('is what its tag declares, when it does (%s)', (_, source, node) => {
+		const restore = (tag: object) => {
+			const blocks = ignoreBlock(source, [{ type: 'tag', start: '<%', end: '%>', ...tag }]);
+			return restoreNode(new TestParser(), [{ ...base, ...node, uuid: 'n', raw: blocks.replaced }], blocks).at(
+				-1,
+			);
+		};
+		expect(restore({ renderedText: [null] })).toHaveProperty('renderedText', [null]);
+		expect(restore({ renderedText: [] })).toHaveProperty('renderedText', []);
+		expect(restore({})).not.toHaveProperty('renderedText');
+	});
+});
+
 describe('restoreNode: a block in a node that is neither a text nor a tag', () => {
 	test.each([
 		['comment', '<!--<%a%><%\nb%>-->'],

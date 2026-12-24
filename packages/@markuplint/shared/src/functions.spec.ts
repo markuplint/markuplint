@@ -15,6 +15,7 @@ import {
 	isValidFloatingPointNumber,
 	parseDimensionValue,
 	parseFloatingPointNumberValue,
+	readText,
 } from './functions.js';
 
 test('toArrayFromStringOrArray', () => {
@@ -352,6 +353,84 @@ describe('decodeAttrValue', () => {
 
 	test('maps a value without a reference to itself', () => {
 		expect(decodeAttrValue('ab')).toStrictEqual({ value: 'ab', offsets: [0, 1, 2] });
+	});
+});
+
+describe('readText', () => {
+	const textOf = (pieces: ReturnType<typeof readText>) => pieces.map(({ text }) => text).join('');
+
+	test('a text without a reference is one piece, and an empty one is none', () => {
+		expect(readText('ab')).toStrictEqual([{ text: 'ab', start: 0, end: 2 }]);
+		expect(readText('')).toStrictEqual([]);
+		expect(readText('', 'jsx')).toStrictEqual([]);
+	});
+
+	test('each reference is a piece of its own', () => {
+		expect(readText('a&amp;&lt;b')).toStrictEqual([
+			{ text: 'a', start: 0, end: 1 },
+			{ text: '&', start: 1, end: 6 },
+			{ text: '<', start: 6, end: 10 },
+			{ text: 'b', start: 10, end: 11 },
+		]);
+	});
+
+	// What the tokenizer of HTML does with a reference in a text differs from what it does in an attribute value
+	test.each([
+		['&notit', '\u00ACit'],
+		['&not=', '\u00AC='],
+		['&notin;', '\u2209'],
+		['&amp', '&'],
+		['&unknown;', '&unknown;'],
+		['&#xD800;', '\uFFFD'],
+		['&#128;', '\u20AC'],
+		['&NotEqualTilde;', '\u2242\u0338'],
+		['a & b && c', 'a & b && c'],
+		['\n a\r\n b\t', '\n a\r\n b\t'],
+	])('reads %j as HTML does', (raw, text) => {
+		expect(textOf(readText(raw))).toBe(text);
+		expect(textOf(readText(raw))).toBe(decodeEntities(raw));
+	});
+
+	test.each([
+		// The set of names of XHTML, and a semicolon is needed
+		['&amp; &hellip; &apos;', "& \u2026 '"],
+		['&amp &check;', '&amp &check;'],
+		// The spaces and the tabs beside a line break are dropped with it, and the lines are joined by a space
+		['\n\t\ta\n\n\t\tb \t\n\t', 'a b'],
+		['a\r\n b\rc', 'a b c'],
+		// Those that stand beside none are kept
+		[' a\tb ', ' a\tb '],
+		[' a\n', ' a'],
+		['\n a ', 'a '],
+		[' \t', ' \t'],
+		['\n \t', ''],
+		[' \n ', ''],
+		// The compilers do not agree on these at the end of a line. None that one of them keeps is dropped
+		['\u3000a\n\u3000b\u00A0\nc', '\u3000a \u3000b\u00A0 c'],
+		['a&#32;\n&#9;b', 'a  \tb'],
+		// A reference to a line break ends no line
+		['a&#10; b', 'a\n b'],
+	])('reads %j as JSX does', (raw, text) => {
+		expect(textOf(readText(raw, 'jsx'))).toBe(text);
+	});
+
+	test('the space that joins two lines of JSX is that of the line break and of the white space beside it', () => {
+		expect(readText('\n\ta&lt; \n\n\tb\n', 'jsx')).toStrictEqual([
+			{ text: 'a', start: 2, end: 3 },
+			{ text: '<', start: 3, end: 7 },
+			{ text: ' ', start: 7, end: 11 },
+			{ text: 'b', start: 11, end: 12 },
+		]);
+	});
+
+	// The time for each grows with its length. With the square of it, this would take a minute
+	test('a long text', () => {
+		const spaces = ' '.repeat(200_000);
+		expect(textOf(readText(`a${spaces}b${spaces}\n${spaces}c`, 'jsx'))).toBe(`a${spaces}b c`);
+		const lines = 'a\n'.repeat(100_000);
+		expect(textOf(readText(lines, 'jsx'))).toHaveLength(199_999);
+		const letters = `&${'a'.repeat(200_000)}`;
+		expect(textOf(readText(letters))).toBe(letters);
 	});
 });
 

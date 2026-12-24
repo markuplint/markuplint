@@ -1,38 +1,16 @@
-import type { MarkupDocument, MarkupElement, MarkupNode, MarkupText } from './markup.js';
+import type { MarkupBlock, MarkupDocument, MarkupElement, MarkupNode } from './markup.js';
+import type { Place, ProseBlock } from './paragraph-writer.js';
+import type { ShownContent } from './shown-content.js';
+import type { FlatBranch } from '@markuplint/ml-core';
+
+import { getFlatBranchesIn, mayBeLeftOut } from '@markuplint/ml-core';
 
 import { ContentCategories } from './content-categories.js';
 import { findFosterParented } from './foster-parenting.js';
-
-/** Characters of a text, and the characters of the source that give them. */
-export type ProseChunk = {
-	/** The offset of `raw` in the source */
-	readonly start: number;
-	/** As the source writes it */
-	readonly raw: string;
-	/** As it is read, with the character references decoded */
-	readonly text: string;
-};
-
-/** Text that is read without a break, in the order it is read. */
-export type ProseBlock = {
-	readonly chunks: readonly ProseChunk[];
-	/**
-	 * Whether the block is known not to be a whole paragraph, or not known to be one: something that is not told
-	 * stands beside it (a link, an expression, a component), or it is not in an element whose text forms paragraphs
-	 * (the label of a button). A word in it can be judged, but not how long its sentence is or whether it ends with a
-	 * full stop.
-	 */
-	readonly isPartial: boolean;
-};
-
-/**
- * What the text directly in an element is:
- *
- * - `flow`: paragraphs, which other content can stand between
- * - `phrasing`: a paragraph, or a part of one, that only an error of the markup can break
- * - `unknown`: text that is not known to form a paragraph
- */
-type TextContext = 'flow' | 'phrasing' | 'unknown';
+import { ParagraphWriter } from './paragraph-writer.js';
+import { guessLanguage, quotationMarksOf } from './quotation-marks.js';
+import { hasWord } from './sentence.js';
+import { getShownContent, isOfComponent } from './shown-content.js';
 
 /**
  * The elements whose text no reader sees: it is code, or it is the markup for a browser that does not know the element,
@@ -41,18 +19,23 @@ type TextContext = 'flow' | 'phrasing' | 'unknown';
 const NOT_SHOWN: ReadonlySet<string> = new Set(['iframe', 'noembed', 'noframes', 'script', 'style']);
 
 /**
- * A value that is computed when it is first asked for: the context of a text can need a walk over every ancestor, and
- * most elements have no text of their own but the indentation.
+ * The elements that the style sheet of the HTML Standard gives a `white-space` that keeps the line breaks.
+ *
+ * @see https://html.spec.whatwg.org/multipage/rendering.html#flow-content-3
+ * @see https://html.spec.whatwg.org/multipage/rendering.html#form-controls
  */
-type Lazy<T> = () => T;
+const PREFORMATTED: ReadonlySet<string> = new Set(['listing', 'plaintext', 'pre', 'textarea', 'xmp']);
 
-function lazy<T extends string | boolean>(find: () => T): Lazy<T> {
-	let found: T | undefined;
-	return () => (found ??= find());
-}
-
-const always: Lazy<true> = () => true;
-const never: Lazy<false> = () => false;
+/** The top level is read as an element that takes flow content. */
+const TOP_LEVEL: Place = {
+	isParagraph: true,
+	takesBlocks: true,
+	isInP: false,
+	headingLevel: undefined,
+	isPreformatted: false,
+	language: undefined,
+	quoteDepth: 0,
+};
 
 /**
  * Reads the text of a document as the blocks that a reader reads without a break. It knows nothing of textlint.
@@ -62,119 +45,290 @@ const never: Lazy<false> = () => false;
  * reads the parts apart ({@link ProseBlock.isPartial}).
  *
  * The text in an element such as a `span` goes together with the text around it, but only if the nodes in the element
- * tell what stands there ({@link tellsItsContent}).
+ * tell what stands there ({@link ShownContent.isTold}). A component is read as what it renders, with its own texts: they
+ * are not in the source, and are there for the text around them.
  *
- * The top level of the source is read as an element that takes flow content. In JSX each element at the top level is
- * on its own, as code stands between two of them, so two nodes there go together only if the source has nothing
- * between them.
- *
- * The line breaks and the indentation of the source are kept as characters. `<wbr>`, and a comment or a literal in
- * braces, cut a block as an expression does. A phrasing element at the root of a JSX expression is read as a whole
- * paragraph.
+ * The top level of the source is read as an element that takes flow content. In JSX, code stands between two elements
+ * there, and between one of them and the ends of the file. What the element is put beside is not told, so a text at the
+ * root of an expression is a part of a paragraph, unless it is in an element that is one, or that takes paragraphs.
  *
  * The text of an element is read once, and never collected again for its ancestors.
  *
  * @see https://html.spec.whatwg.org/multipage/dom.html#paragraphs
  * @param document - The document
  * @returns The blocks that have text, in the order of the DOM. It is that of the source but for the content that HTML
- *   moves out of a table, which comes before the table, and an element in an attribute, which comes after the element
- *   that has the attribute
+ *   moves out of a table, which comes before the table, an element in an attribute, which comes after the element that
+ *   has the attribute, and what is read aside of a paragraph (a reference to a note, what a component does not render),
+ *   which comes after the paragraph
  */
 export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 	const categories = new ContentCategories(document);
 	const movedByTable = findFosterParented(document);
 	const moved = new Set([...movedByTable.values()].flat());
-	const blocks: ProseBlock[] = [];
-	let chunks: ProseChunk[] = [];
-	let isOfUnknown = false;
-	let isCutBefore: Lazy<boolean> = never;
+	const paragraphs = new ParagraphWriter(document.isFragment ? 0 : undefined);
+	const guessedLanguages = new Map<MarkupNode, string | undefined>();
+	/** The branches that are read now, of those whose tags are beside their content (`<% if (a) { %>`) */
+	const branchesInReading = new Set<FlatBranch>();
+	let lastFragment = 0;
 
-	/**
-	 * Ends the block that is being read. Nothing cuts the next one before it, unless the caller says so.
-	 *
-	 * @param isCutAfter - Whether the paragraph goes on after what ends the block
-	 */
-	const endBlock = (isCutAfter: Lazy<boolean> = never) => {
-		const trimmed = trim(chunks);
-		if (trimmed.length > 0) {
-			blocks.push({ chunks: trimmed, isPartial: isOfUnknown || isCutBefore() || isCutAfter() });
-		}
-		chunks = [];
-		isOfUnknown = false;
-		isCutBefore = never;
+	/** Reads what is not known to be shown along with what is around it in the source. On both sides, that is not told. */
+	const readApart = (read: () => void) => {
+		const { fragment } = paragraphs;
+		paragraphs.cut();
+		paragraphs.end();
+		paragraphs.fragment = ++lastFragment;
+		paragraphs.cut();
+		read();
+		paragraphs.cut();
+		paragraphs.end();
+		paragraphs.fragment = fragment;
+		paragraphs.cut();
 	};
 
-	const readText = (text: MarkupText, context: Lazy<TextContext>) => {
-		chunks.push({ start: text.startOffset, raw: text.raw, text: text.data });
-		if (!text.isWhitespace()) {
-			isOfUnknown ||= context() === 'unknown';
+	/** Reads an expression, or a block of a template engine: the text it renders, and the nodes that are written in it. */
+	const readBlock = (block: MarkupBlock, place: Place) => {
+		const { syntacticalParentNode: parent } = block;
+		if (parent && getFlatBranchesIn(parent, block).length > 0) {
+			// The tag at the end of the branch that has the start tag. What another branch has there is not told
+			paragraphs.cut();
 		}
+		const branches = branchesOf(block).values();
+		let branch = branches.next();
+		const readBranchesBefore = (offset: number) => {
+			while (!branch.done && branch.value[0]!.startOffset < offset) {
+				const nodes = branch.value;
+				readApart(() => readNodes(nodes, place));
+				branch = branches.next();
+			}
+		};
+		for (const piece of block.renderedText ?? [null]) {
+			if (piece) {
+				readBranchesBefore(block.startOffset + piece.start);
+				paragraphs.write({ node: block, ...piece }, place);
+			} else {
+				paragraphs.cut();
+			}
+		}
+		readBranchesBefore(Number.POSITIVE_INFINITY);
 	};
 
-	const readElement = (element: MarkupElement, context: Lazy<TextContext>) => {
-		if (element.isFragment) {
-			readNodes(element.getPureChildNodes(), context);
+	/** Reads an element for what it is to the text around it. */
+	const readElement = (element: MarkupElement, outer: Place) => {
+		const content = getShownContent(element);
+		const { localName } = element;
+		if (element.isFragment || localName === '#fragment') {
+			readContent(content, outer);
 			return;
 		}
 		const role = categories.roleOf(element);
-		if (role === 'inline' && tellsItsContent(element)) {
-			readNodes(
-				element.getPureChildNodes(),
-				lazy(() => (context() === 'flow' ? 'phrasing' : context())),
-			);
+		if (role === 'none') {
 			return;
 		}
-		// The element cuts the text around it, unless a paragraph can end before it. The text in it is on its own: an
-		// item of a list is the same wherever the list is
-		const isCut = role === 'block' ? lazy(() => context() !== 'flow') : always;
-		endBlock(isCut);
-		if (!NOT_SHOWN.has(element.localName)) {
-			readNodes(
-				element.getPureChildNodes(),
-				lazy(() => (role === 'block' && tellsItsContent(element) ? contextInBlock(element) : 'unknown')),
-			);
-		}
-		endBlock();
-		// The last thing in an element that is cut by a branch is the tag of the next branch
-		isCutBefore = element.isCutByBranch ? always : isCut;
-	};
-
-	const contextInBlock = (element: MarkupElement): TextContext => {
-		if (element.localName === 'p') {
-			return 'phrasing';
-		}
-		return categories.takesFlowContent(element) ? 'flow' : 'unknown';
-	};
-
-	const readNode = (node: MarkupNode, context: Lazy<TextContext>) => {
-		if (node.is(node.TEXT_NODE)) {
-			readText(node, context);
-		} else if (node.is(node.ELEMENT_NODE)) {
-			readElement(node, context);
-		} else if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-			// What the expression renders is not told, and the branches of it are not rendered together
-			endBlock(always);
-			for (const child of node.getPureChildNodes()) {
-				readNodes([child], () => 'unknown');
-				endBlock();
+		const place = {
+			...outer,
+			isPreformatted: outer.isPreformatted || PREFORMATTED.has(localName),
+			language: languageOf(element, outer),
+		};
+		const read = (inner: Place) => {
+			if (!NOT_SHOWN.has(localName)) {
+				readContent(content, inner);
 			}
-			isCutBefore = always;
+		};
+		if (role === 'block') {
+			// What a paragraph makes of an element that it cannot have is not known
+			if (!place.takesBlocks) {
+				paragraphs.cut();
+			}
+			paragraphs.end();
+			read(content.isTold ? toBlock(element, place) : toUnknown(place));
+			paragraphs.end();
+			if (!place.takesBlocks) {
+				paragraphs.cut();
+			}
+			return;
+		}
+		if (localName === 'sup' && (paragraphs.endsWithSentence() || refersToNote(content))) {
+			paragraphs.setAside(() => read(toUnknown(place)));
+			return;
+		}
+		if (role === 'opaque' || !content.isTold || mayBeHidden(element)) {
+			paragraphs.cut();
+			read(toUnknown(place));
+			paragraphs.cut();
+			return;
+		}
+		switch (role) {
+			case 'inline': {
+				const inner = { ...place, takesBlocks: false };
+				if (localName === 'q') {
+					readQuotation(element, outer, () => read({ ...inner, quoteDepth: place.quoteDepth + 1 }));
+				} else {
+					read(inner);
+				}
+				return;
+			}
+			case 'transparent': {
+				read(place);
+				return;
+			}
+			case 'marked': {
+				paragraphs.split();
+				read({ ...place, isParagraph: false });
+				paragraphs.split();
+				return;
+			}
+			case 'alternative': {
+				paragraphs.split();
+				read({ ...place, takesBlocks: false });
+				paragraphs.split();
+				return;
+			}
 		}
 	};
 
-	const readNodes = (nodes: Iterable<MarkupNode>, context: Lazy<TextContext>) => {
-		for (const node of nodes) {
-			if (moved.has(node)) {
+	const readContent = ({ nodes, hasMore, leftOut }: ShownContent, place: Place) => {
+		if (hasMore) {
+			paragraphs.cut();
+			for (const node of nodes) {
+				// What is given to a component is in one place
+				const isApart = isOfComponent(node);
+				if (isApart) {
+					paragraphs.cut();
+				}
+				readNodes([node], place);
+				if (isApart) {
+					paragraphs.cut();
+				}
+			}
+			paragraphs.cut();
+		} else {
+			readNodes(nodes, place);
+		}
+		if (leftOut.length > 0) {
+			const { fragment } = paragraphs;
+			paragraphs.fragment = ++lastFragment;
+			paragraphs.setAside(() => readNodes(leftOut, toUnknown(place)));
+			paragraphs.fragment = fragment;
+		}
+	};
+
+	/** Each node is asked once: a paragraph can have many quotations, and one can be in another */
+	const guessLanguageOf = (node: MarkupNode): string | undefined => {
+		if (!guessedLanguages.has(node)) {
+			let language: string | undefined;
+			if (node.is(node.ELEMENT_NODE)) {
+				for (const child of node.childNodes) {
+					language ??= child.is(child.COMMENT_NODE) ? undefined : guessLanguageOf(child);
+				}
+			} else {
+				language = guessLanguage(node.textContent ?? '');
+			}
+			guessedLanguages.set(node, language);
+		}
+		return guessedLanguages.get(node);
+	};
+
+	/**
+	 * Reads a `q`, with the marks that the style sheet of a browser puts around it.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/rendering.html#phrasing-content-3
+	 */
+	const readQuotation = (element: MarkupElement, place: Place, read: () => void) => {
+		const [open, close] = quotationMarksOf(
+			place.language || guessLanguageOf(element.parentElement ?? element),
+			place.quoteDepth,
+		);
+		paragraphs.write({ node: element, text: open }, place);
+		read();
+		paragraphs.write({ node: element, text: close }, place);
+	};
+
+	const toBlock = (element: MarkupElement, place: Place): Place => {
+		const { localName } = element;
+		const isInP = localName === 'p';
+		const takesBlocks = categories.formsParagraphs(element);
+		const headingLevel = /^h([1-6])$/.exec(localName)?.[1];
+		return {
+			isParagraph: isInP || takesBlocks,
+			takesBlocks,
+			isInP,
+			headingLevel: headingLevel === undefined ? place.headingLevel : Number(headingLevel),
+			isPreformatted: place.isPreformatted,
+			language: place.language,
+			quoteDepth: place.quoteDepth,
+		};
+	};
+
+	const readNode = (node: MarkupNode, place: Place) => {
+		if (node.is(node.TEXT_NODE)) {
+			if (isOfComponent(node)) {
+				paragraphs.write({ node, text: node.data }, place);
+				return;
+			}
+			for (const piece of node.renderedText) {
+				paragraphs.write({ node, ...piece }, place);
+			}
+		} else if (node.is(node.ELEMENT_NODE)) {
+			if (mayBeLeftOut(node)) {
+				readApart(() => readElement(node, place));
+			} else {
+				readElement(node, place);
+			}
+		} else if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+			readBlock(node, place);
+		}
+	};
+
+	const readNodes = (nodes: Iterable<MarkupNode>, place: Place) => {
+		readBranches(
+			[...nodes].flatMap(node => (moved.has(node) ? [] : [...(movedByTable.get(node) ?? []), node])),
+			place,
+		);
+	};
+
+	/** Reads the nodes in the order that they are given in, what a branch has apart from the others. */
+	const readBranches = (nodes: readonly MarkupNode[], place: Place) => {
+		const branches = nodes.map(node => {
+			const branch = getFlatBranchesIn(node, document).find(branch => !branchesInReading.has(branch));
+			return branch && { branch, isOpen: goesOnAfter(node, branch) };
+		});
+		let next = 0;
+		for (const [i, node] of nodes.entries()) {
+			if (i < next) {
 				continue;
 			}
-			for (const nodeBefore of movedByTable.get(node) ?? []) {
-				readNode(nodeBefore, context);
+			const { branch, isOpen } = branches[i] ?? {};
+			if (!branch) {
+				readNode(node, place);
+				continue;
 			}
-			readNode(node, context);
+			if (isOpen) {
+				// The branch has its start tag, and what comes after the branch is in it as well
+				paragraphs.cut();
+				readNode(node, place);
+				if (!node.is(node.ELEMENT_NODE) || categories.roleOf(node) !== 'block') {
+					paragraphs.cut();
+				}
+				continue;
+			}
+			next = branches.findIndex((other, j) => j > i && (other?.branch !== branch || other.isOpen));
+			next = next === -1 ? nodes.length : next;
+			const nodesOfBranch = nodes.slice(i, next);
+			branchesInReading.add(branch);
+			readApart(() => readBranches(nodesOfBranch, place));
+			branchesInReading.delete(branch);
 		}
 	};
 
+	// JSX is written in a script, so that code stands beside every element of the top level. In HTML nothing does, and an
+	// offset that is not the next one is that of content that HTML has moved
+	const isInCode = document.textReading === 'jsx';
 	let offset = 0;
+	let nodes: MarkupNode[] = [];
+	const readTopLevel = () => {
+		readNodes(nodes, TOP_LEVEL);
+		nodes = [];
+	};
 	for (const node of document.nodeList) {
 		if (node.syntacticalParentNode !== document || moved.has(node)) {
 			continue;
@@ -184,105 +338,129 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 			// makes an element of it (`</p>`, `</br>`), which is read where it is. Between two nodes of the top level, it
 			// can be the end tag of an element that another file starts
 			if (node.startOffset === offset) {
-				endBlock(always);
-				isCutBefore = always;
+				readTopLevel();
+				paragraphs.cut();
 				offset = node.endOffset;
 			}
 			continue;
 		}
-		if (node.startOffset !== offset) {
-			endBlock();
+		if (isInCode) {
+			readApart(() => readNodes([node], TOP_LEVEL));
+			continue;
 		}
-		readNodes([node], () => 'flow');
+		if (node.startOffset !== offset) {
+			readTopLevel();
+			paragraphs.end();
+		}
+		nodes.push(node);
 		offset = endOf(node);
 	}
-	endBlock();
+	readTopLevel();
+	paragraphs.end();
 
-	return blocks;
+	return paragraphs.blocks;
+}
+
+/** What a text is in an element that does not tell it, or whose text is not known to form a paragraph. */
+function toUnknown(place: Place): Place {
+	return { ...place, isParagraph: false, takesBlocks: false };
+}
+
+/** Whether a node that starts in a branch does not end in it: `<div>` in `<% if (a) { %><div><% } %>…</div>`. */
+function goesOnAfter(node: MarkupNode, branch: FlatBranch): boolean {
+	const lastChild = [...node.getPureChildNodes()].at(-1);
+	return (
+		!getFlatBranchesIn(node, node.ownerMLDocument).includes(branch) ||
+		(!!lastChild && goesOnAfter(lastChild, branch))
+	);
 }
 
 /**
- * Whether the nodes in an element tell what stands there. They do not:
- *
- * - When there is none but white space. An author who writes `<span id="total"></span>` or `<i class="icon"></i>` in a
- *   text has something put there: by a script, by a style sheet, or by an attribute (`dangerouslySetInnerHTML` of
- *   React).
- * - When an attribute replaces them (`x-html` of Alpine.js).
- * - When the element is a component that renders something else beside them, or that does not render them. Every
- *   pretender with `contents`, or with `slots` other than `true`, is taken for one, though it may only put an element
- *   around them.
+ * The nodes in an expression, or in a block of a template engine, by the branch that they are in. The nodes of one
+ * follow each other in the source, and what stands between two branches is code.
  */
-function tellsItsContent(element: MarkupElement): boolean {
-	const context = element.pretenderContext;
-	if (
-		context?.type === 'pretender' &&
-		(context.slotContent || context.as.childNodes.length < element.childNodes.length)
-	) {
-		return false;
-	}
-	if (element.attributes.some(({ isInnerHTML }) => isInnerHTML)) {
-		return false;
-	}
-	for (const node of element.getPureChildNodes()) {
-		const isNothing = node.is(node.TEXT_NODE)
-			? node.data.replace(LEADING_WHITESPACE, '') === ''
-			: node.is(node.COMMENT_NODE);
-		if (!isNothing) {
-			return true;
+function branchesOf(block: MarkupBlock): readonly (readonly MarkupNode[])[] {
+	const branches: MarkupNode[][] = [];
+	let end: number | undefined;
+	for (const node of block.getPureChildNodes()) {
+		if (node.startOffset === end) {
+			branches.at(-1)!.push(node);
+		} else {
+			branches.push([node]);
 		}
+		end = endOf(node);
 	}
-	return false;
+	return branches;
 }
 
 /**
- * Where the source of a node ends, its content and its end tag included. The offset of an element is that of its start
- * tag alone.
+ * Whether an element is one that something shows and hides, so that the text around it can be read without the text
+ * in it: an action of the reader, or the value of an attribute. When it is shown, a `popover` is not even where it
+ * stands.
+ *
+ * @see https://html.spec.whatwg.org/multipage/interaction.html#the-hidden-attribute
+ * @see https://html.spec.whatwg.org/multipage/popover.html#the-popover-attribute
+ */
+function mayBeHidden(element: MarkupElement): boolean {
+	return (
+		element.hasAttribute('hidden') ||
+		element.hasAttribute('popover') ||
+		element.attributes.some(({ togglesDisplay }) => togglesDisplay)
+	);
+}
+
+/**
+ * The language of the text in an element. One that is written as code is not known.
+ *
+ * @see https://html.spec.whatwg.org/multipage/dom.html#language
+ */
+function languageOf(element: MarkupElement, outer: Place): string | undefined {
+	const attribute = element.getAttributeNode('lang');
+	if (!attribute) {
+		return outer.language;
+	}
+	return attribute.isDynamicValue ? undefined : attribute.value;
+}
+
+/** The sign of a note in Japanese: that of Unicode for a reference, and the word for a note. */
+const NOTE_SIGN = /^[\s\p{Open_Punctuation}]*(?:※|注(?!\p{Letter}))/u;
+
+/**
+ * Whether a `sup` refers to a note, which is no part of the sentence that it stands in: it has a link and nothing to read
+ * beside it, or it starts with the sign of a note. Another one is read with the text around it (`1<sup>st</sup>`).
+ *
+ * The HTML Standard has no element for such a reference, and suggests a link in a `sup`.
+ *
+ * @see https://html.spec.whatwg.org/multipage/semantics-other.html#footnotes
+ */
+function refersToNote(content: ShownContent): boolean {
+	let hasLink = false;
+	let text = '';
+	const read = (nodes: readonly MarkupNode[]) => {
+		for (const node of nodes) {
+			if (node.is(node.TEXT_NODE)) {
+				text += node.data;
+			} else if (node.is(node.ELEMENT_NODE)) {
+				if (node.localName === 'a') {
+					hasLink = true;
+				} else {
+					read(getShownContent(node).nodes);
+				}
+			}
+		}
+	};
+	read(content.nodes);
+	return (hasLink && !hasWord(text)) || NOTE_SIGN.test(text);
+}
+
+/**
+ * Where the source of a node ends, its content and its end tag included. The offset of an element, and that of a block
+ * of a template engine, is that of its start tag alone.
  */
 function endOf(node: MarkupNode): number {
-	if (!node.is(node.ELEMENT_NODE)) {
-		return node.endOffset;
-	}
-	if (node.closeTag) {
+	if (node.is(node.ELEMENT_NODE) && node.closeTag) {
 		return node.closeTag.endOffset;
 	}
 	const lastChild = [...node.getPureChildNodes()].at(-1);
-	return lastChild ? endOf(lastChild) : node.endOffset;
-}
-
-/** The ASCII white space, which HTML collapses: U+3000 at the start of a Japanese paragraph is a character of it. */
-const LEADING_WHITESPACE = /^[\t\n\f\r ]+/;
-// Without the lookbehind, each character of a run in the middle of the text would be tried as the first one of the end
-const TRAILING_WHITESPACE = /(?<![\t\n\f\r ])[\t\n\f\r ]+$/;
-
-/**
- * Removes the white space at both ends of the text, which is that of the indentation of the source.
- */
-function trim(chunks: readonly ProseChunk[]): readonly ProseChunk[] {
-	let first = 0;
-	let last = chunks.length;
-	while (first < last && chunks[first]!.text.replace(LEADING_WHITESPACE, '') === '') {
-		first++;
-	}
-	while (last > first && chunks[last - 1]!.text.replace(TRAILING_WHITESPACE, '') === '') {
-		last--;
-	}
-	const trimmed = chunks.slice(first, last);
-	const start = trimmed.at(0);
-	if (start) {
-		const raw = start.raw.replace(LEADING_WHITESPACE, '');
-		trimmed[0] = {
-			start: start.start + start.raw.length - raw.length,
-			raw,
-			text: start.text.replace(LEADING_WHITESPACE, ''),
-		};
-	}
-	const end = trimmed.at(-1);
-	if (end) {
-		trimmed[trimmed.length - 1] = {
-			...end,
-			raw: end.raw.replace(TRAILING_WHITESPACE, ''),
-			text: end.text.replace(TRAILING_WHITESPACE, ''),
-		};
-	}
-	return trimmed;
+	return lastChild ? Math.max(node.endOffset, endOf(lastChild)) : node.endOffset;
 }

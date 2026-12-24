@@ -6,9 +6,10 @@
  *
  * An ID is looked up in the tree of the element that has the property (`getRootNode()`): a reference
  * does not reach across the boundary of a shadow root or of the content of a `template` element, and
- * the first element in tree order with the ID is the one it refers to. The tree order of the root of
- * `@markuplint/ml-core` holds the elements that a pretender declares as well, where the component renders them
- * ({@link getElementsInTreeOrder}). The values are read with `getAttribute()` and split on ASCII whitespace.
+ * the first element in tree order with the ID is the one it refers to ({@link getReferencedElement}). The tree order
+ * of the root of `@markuplint/ml-core` holds the elements that a pretender declares as well, where the component
+ * renders them ({@link getElementsInTreeOrder}). The values are read with `getAttribute()` and split on ASCII
+ * whitespace.
  *
  * @see https://html.spec.whatwg.org/multipage/dom.html#the-id-attribute
  */
@@ -35,6 +36,34 @@ export function getElementsInTreeOrder(root: QueryableRoot): Iterable<Element> {
 	return typeof root.elementsInTreeOrder === 'function'
 		? root.elementsInTreeOrder.call(root)
 		: root.querySelectorAll('*');
+}
+
+/**
+ * The element that an ID refers to when it is written on `referrer`: the first element in tree order with the ID in the
+ * tree of `referrer`. `@markuplint/ml-core` answers for its own tree (`MLElement#getReferencedElement`), where a render
+ * may not have every element that the markup writes.
+ *
+ * @param referrer - The element that has the reference
+ * @param id - The ID
+ * @returns The element, or `null` when the ID refers to none, or the tree of `referrer` cannot be searched
+ */
+export function getReferencedElement(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	referrer: Element & { readonly getReferencedElement?: (id: string) => Element | null },
+	id: string,
+): Element | null {
+	if (typeof referrer.getReferencedElement === 'function') {
+		return referrer.getReferencedElement(id);
+	}
+	const root = getQueryableRoot(referrer);
+	if (!root) {
+		return null;
+	}
+	if ('getElementById' in root && typeof root.getElementById === 'function') {
+		return root.getElementById(id);
+	}
+	// The root of a tree that is in no document is an element
+	return [...getElementsInTreeOrder(root)].find(el => el.getAttribute('id') === id) ?? null;
 }
 
 /**

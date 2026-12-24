@@ -1,9 +1,15 @@
-import type { MLASTChildNode, MLASTDocument, MLASTElement, NamespaceURI } from '@markuplint/ml-ast';
+import type {
+	MLASTChildNode,
+	MLASTDocument,
+	MLASTElement,
+	MLASTPreprocessorSpecificBlock,
+	NamespaceURI,
+} from '@markuplint/ml-ast';
 
 import type { SvelteAwaitBlock } from './svelte-parser/index.js';
 
-import type { NamespaceSubject } from '@markuplint/parser-utils';
-import { getEncoding, getNamespaceBelow } from '@markuplint/parser-utils';
+import type { NamespaceSubject, TemplateLanguage, TemplateNode } from '@markuplint/parser-utils';
+import { getEncoding, getNamespaceBelow, hasNamedRoot, readTemplate, toSlot } from '@markuplint/parser-utils';
 import { isFatalError } from '@markuplint/shared';
 
 import { parser } from './parser.js';
@@ -18,6 +24,7 @@ export interface ComponentScanResult {
 	readonly hasSlots: boolean;
 	readonly slotWrappers?: readonly ComponentScanSlotWrapper[];
 	readonly rootContents?: readonly ComponentScanContent[];
+	readonly roots?: readonly TemplateNode[];
 	readonly scriptSource?: ComponentScanScriptSource;
 	readonly spreads?: readonly string[];
 	readonly namespace?: 'svg';
@@ -373,6 +380,136 @@ function scanSlotContent(doc: MLASTDocument): Pick<ComponentScanResult, 'slotWra
 }
 
 /**
+ * What a component is whose first root is in a block, or is one that code gives the name of: `roots` tell it, and there
+ * is no `rootElement` for a reader that does not know them.
+ */
+function toUnnamedInfo(doc: MLASTDocument, roots: readonly TemplateNode[]): ReturnType<typeof extractComponentInfo> {
+	const first = doc.nodeList.find(n => n.type === 'starttag' && !n.isFragment);
+	return first && hasNamedRoot(roots) ? { rootElement: null, attrs: [], line: first.line, col: first.col } : null;
+}
+
+/** Svelte sets a property for these, and the content of the element with it */
+const REPLACED_CONTENTS = /^(?:bind:)?(?:innerhtml|innertext|textcontent)$/i;
+
+/**
+ * How Svelte writes what a component renders.
+ */
+function createLanguage(doc: MLASTDocument): TemplateLanguage {
+	const snippets = getSnippets(doc);
+	/** The names that a render tag does not find a snippet of the file by: those of the parameters, and of what is read */
+	const hidden: ReadonlySet<string>[] = [];
+	let expansions = 0;
+
+	return {
+		getAttrs: extractAttrs,
+		getSpreads: extractSpreads,
+		isComponent: el => el.elementType === 'authored' && el.nodeName !== 'svelte:element',
+		isNamedByCode: el => /^svelte:(?:component|element|self)$/.test(el.nodeName),
+		replacesContents: el =>
+			el.attributes.some(attr => attr.type === 'attr' && REPLACED_CONTENTS.test(attr.nodeName)),
+		readNode(node, _next, read) {
+			switch (node.nodeName) {
+				case '#ps:ExpressionTag': {
+					return [{ code: [node.raw.slice(1, -1)], nodes: [] }];
+				}
+				case '#ps:SlotElement': {
+					const name = SLOT_NAME.exec(node.raw)?.slice(1).find(Boolean);
+					return [toSlot(name ?? 'default', read(node.childNodes))];
+				}
+				case '#ps:snippet': {
+					// One that is not given to a component is rendered where a render tag calls it
+					return node.slotTarget === undefined
+						? []
+						: withParameters(getSnippetHead(node.raw)?.parameters, read(node.childNodes));
+				}
+				case '#ps:/snippet':
+				case '#ps:ConstTag':
+				case '#ps:DebugTag':
+				case '#ps:DeclarationTag':
+				case '#ps:SvelteBody':
+				case '#ps:SvelteDocument':
+				case '#ps:SvelteHead':
+				case '#ps:SvelteWindow':
+				case '#ps:TitleElement': {
+					return [];
+				}
+				case '#ps:HtmlTag': {
+					return [{ dynamic: true }];
+				}
+				case '#ps:RenderTag': {
+					const code = RENDER.exec(node.raw)?.[1]?.trim() ?? '';
+					const name = CALLED_NAME.exec(code)?.[1] ?? '';
+					if (hidden.some(names => names.has(name))) {
+						return [{ dynamic: true }];
+					}
+					const snippet = snippets.get(name);
+					if (!snippet) {
+						return [{ render: code }];
+					}
+					if (++expansions > MAX_EXPANSIONS) {
+						return [{ dynamic: true }];
+					}
+					hidden.push(new Set([name, ...snippet.parameters.split(NO_IDENTIFIER)]));
+					const contents = read(snippet.node.childNodes);
+					hidden.pop();
+					return withParameters(snippet.parameters, contents);
+				}
+			}
+			return;
+		},
+		getScope(node) {
+			const own = node.type === 'psblock' && node.blockBehavior ? BLOCK_NAMES.exec(node.raw)?.[1] : undefined;
+			const constants = node.childNodes.map(child =>
+				child.nodeName === '#ps:ConstTag' ? CONSTANT_NAMES.exec(child.raw)?.[1] : undefined,
+			);
+			return [own, ...constants].filter(Boolean).join(' ') || undefined;
+		},
+		trimsTexts: true,
+	};
+}
+
+/**
+ * How many render tags are read as the snippet that they call. A snippet that calls another one twice renders twice as
+ * much, and so on for each snippet that calls the one before.
+ */
+const MAX_EXPANSIONS = 1000;
+
+const SLOT_NAME = /^<slot\b[^>]*?\sname\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>/]+))/;
+const RENDER = /^\{\s*@render\b([\s\S]*)\}$/;
+const NO_IDENTIFIER = /[^$\p{ID_Continue}\u200C\u200D]+/u;
+const CALLED_NAME = /^([$\p{ID_Continue}\u200C\u200D]+)\s*(?:\?\.\s*)?\(/u;
+const SNIPPET = /^\{\s*#snippet\s+([$\p{ID_Continue}\u200C\u200D]+)\s*(?:<[^(]*>\s*)?\(([\s\S]*)\)\s*\}/u;
+/** What a block names: each item (`{#each items as item, i}`), or what a promise gives (`{#await p then v}`, `{:catch e}`) */
+const BLOCK_NAMES = /^\{\s*(?:#each\b[\s\S]*\sas|(?:#await\b[\s\S]*\s|:)(?:then|catch))\s([\s\S]*)\}$/;
+const CONSTANT_NAMES = /^\{\s*@const\s([^=]*)=/;
+
+function withParameters(parameters: string | undefined, contents: readonly TemplateNode[]): readonly TemplateNode[] {
+	return parameters && contents.length > 0 ? [{ scope: parameters, contents }] : contents;
+}
+
+type Snippet = { readonly node: MLASTPreprocessorSpecificBlock; readonly parameters: string };
+
+/**
+ * The snippets of the file that are not given to a component, by their name. A name that several of them have is not
+ * here, as where each of them is seen is not read.
+ */
+function getSnippets(doc: MLASTDocument): ReadonlyMap<string, Snippet> {
+	const snippets = new Map<string, Snippet | null>();
+	for (const node of doc.nodeList) {
+		const head = node.type === 'psblock' && node.nodeName === '#ps:snippet' ? getSnippetHead(node.raw) : undefined;
+		if (head && node.type === 'psblock' && node.slotTarget === undefined) {
+			snippets.set(head.name, snippets.has(head.name) ? null : { node, parameters: head.parameters });
+		}
+	}
+	return new Map([...snippets].flatMap(([name, snippet]) => (snippet ? [[name, snippet] as const] : [])));
+}
+
+function getSnippetHead(raw: string): { readonly name: string; readonly parameters: string } | undefined {
+	const [, name, parameters] = SNIPPET.exec(raw) ?? [];
+	return name === undefined || parameters === undefined ? undefined : { name, parameters };
+}
+
+/**
  * Prefers the instance script over `<script context="module">`.
  */
 function extractSvelteScript(source: string): ComponentScanScriptSource | null {
@@ -507,7 +644,8 @@ export const componentScanner = {
 			throw error;
 		}
 
-		const info = extractComponentInfo(doc);
+		const roots = readTemplate(doc, createLanguage(doc));
+		const info = extractComponentInfo(doc) ?? toUnnamedInfo(doc, roots);
 		if (!info) {
 			return null;
 		}
@@ -515,7 +653,7 @@ export const componentScanner = {
 		const hasSlots = detectSlots(doc);
 		const scriptSource = extractSvelteScript(sourceCode) ?? undefined;
 
-		return { ...info, hasSlots, ...scanSlotContent(doc), scriptSource };
+		return { ...info, hasSlots, ...scanSlotContent(doc), roots, scriptSource };
 	},
 
 	extractScriptSource(sourceCode: string): ComponentScanScriptSource | null {

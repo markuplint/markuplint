@@ -1,5 +1,5 @@
 import { mlRuleTest } from 'markuplint';
-import { test, expect } from 'vitest';
+import { describe, test, expect } from 'vitest';
 
 import rule from './index.js';
 
@@ -192,3 +192,42 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+describe('Elements that are rendered', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const message = 'The "autofocus" attribute must be unique in the document';
+	const input = { element: 'input', attrs: [{ name: 'autofocus' }] };
+
+	test.each([
+		['svelte', '{#if a}<input autofocus>{:else}<button autofocus>b</button>{/if}'],
+		['vue', '<template><p><input v-if="a" autofocus><button v-else autofocus>b</button></p></template>'],
+		['jsx', '<p>{a ? <input autoFocus /> : <button autoFocus>b</button>}</p>'],
+		['jsx', 'const A = () => <input autoFocus />; const B = () => <button autoFocus>b</button>;'],
+	])(
+		'[no-duplicate-autofocus-017] two of which a render may have only one do not conflict (%s: %s)',
+		async (language, code) => {
+			const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } });
+			expect(violations).toStrictEqual([]);
+		},
+	);
+
+	test('[no-duplicate-autofocus-018] one that a component renders by itself is reported on the component', async () => {
+		const pretenders = [{ selector: 'Field', as: { element: 'div', contents: [input] } }];
+		const { violations } = await mlRuleTest(rule, '<><input autoFocus /><Field /></>', { ...jsx, pretenders });
+		expect(violations).toStrictEqual([{ severity: 'error', line: 1, col: 22, message, raw: '<Field />' }]);
+	});
+
+	test('[no-duplicate-autofocus-019] two that one component renders are judged in its file', async () => {
+		const pretenders = [{ selector: 'Fields', as: { element: 'div', contents: [input, input] } }];
+		const { violations } = await mlRuleTest(rule, '<Fields />', { ...jsx, pretenders });
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-duplicate-autofocus-020] a dialog that a component renders by itself is a scoping root', async () => {
+		const pretenders = [
+			{ selector: 'Dialog', as: { element: 'div', contents: [{ element: 'dialog', contents: [input] }] } },
+		];
+		const { violations } = await mlRuleTest(rule, '<><input autoFocus /><Dialog /></>', { ...jsx, pretenders });
+		expect(violations).toStrictEqual([]);
+	});
+});

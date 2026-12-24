@@ -474,3 +474,18 @@ test('[element-supports-aria-prop-039] popovertarget forbids aria-expanded besid
 		},
 	]);
 });
+
+test('[element-supports-aria-prop-040] an option in a component that nothing resolves may be in a select', async () => {
+	const violations = async (code: string) =>
+		(await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } })).violations;
+	expect(await violations('<Unknown><option aria-checked="true">a</option></Unknown>')).toStrictEqual([]);
+	expect(await violations('<Unknown><div><option aria-checked="true">a</option></div></Unknown>')).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 23,
+			message: 'The "aria-checked" ARIA state is disallowed on the "option" element',
+			raw: 'aria-checked="true"',
+		},
+	]);
+});

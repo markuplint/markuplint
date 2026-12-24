@@ -669,3 +669,24 @@ describe('an element in a template that Vue renders away', () => {
 		});
 	});
 });
+
+test('[require-ancestor-068] a component that stands for a fragment is no ancestor, and what is above the top of a file is not known', async () => {
+	const violations = async (code: string) =>
+		(
+			await mlRuleTest(rule, code, {
+				parser: { '.*': '@markuplint/jsx-parser' },
+				pretenders: [{ selector: 'Pass', as: '#fragment' }],
+			})
+		).violations;
+	expect(await violations('<Pass><area /></Pass>')).toStrictEqual([]);
+	expect(await violations('<map><Pass><area /></Pass></map>')).toStrictEqual([]);
+	expect(await violations('<div><Pass><area /></Pass></div>')).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 12,
+			message: 'The "area" element must appear as a descendant of the "map" element',
+			raw: '<area />',
+		},
+	]);
+});

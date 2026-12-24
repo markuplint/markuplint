@@ -3,7 +3,7 @@ import type { Options } from '../types.js';
 import type { AttrChecker } from '@markuplint/ml-core';
 import type { ARIAProperty, ARIARole } from '@markuplint/ml-spec';
 
-import { ARIA_RECOMMENDED_VERSION, getARIA, matchesSpecSelector } from '@markuplint/ml-spec';
+import { ARIA_RECOMMENDED_VERSION, getARIA, hasUnknownARIACondition, matchesSpecSelector } from '@markuplint/ml-spec';
 
 /**
  * Checks the ARIA in HTML element-specific `aria-*` restrictions: spec data
@@ -53,7 +53,12 @@ export const checkingElementSupportsAriaProp: AttrChecker<
 		// branch is skipped — but `permitted-roles` already rejects the
 		// explicit role for elements whose spec says `permittedRoles: false`,
 		// so the user sees a violation either way.
-		if (!role && elAriaSpec?.properties === false) {
+		// An element that has a role where it is known to be in some parent (`option`) may be there.
+		if (
+			!role &&
+			elAriaSpec?.properties === false &&
+			!hasUnknownARIACondition(attr.ownerMLDocument.specs, attr.ownerElement)
+		) {
 			return {
 				scope: attr,
 				message: t(

@@ -1,13 +1,11 @@
 import type { MLFile } from '@markuplint/file-resolver';
-import type { Element, Text } from '@markuplint/ml-core';
+import type { Block, Element, PretenderSlotContent, Text } from '@markuplint/ml-core';
 
 import path from 'node:path';
 
 import {
 	ConfigProvider,
-	createPretenderResolver,
-	disambiguatePretendersForFile,
-	invalidatePretenderResolutionCaches,
+	createPretenderStore,
 	resolveFiles,
 	resolveParser,
 	resolveSpecs,
@@ -18,8 +16,6 @@ import { ConfigLoadError, ConfigParserError, ParserError } from '@markuplint/sha
 import { LineIndex } from './line-index.js';
 
 type MLCoreParams = ConstructorParameters<typeof MLCore>[0];
-
-type PretendersConfig = NonNullable<Parameters<typeof createPretenderResolver>[0]>;
 
 /** What markuplint reads a file into. No rule is set to a node of it. */
 export type MarkupDocument = Exclude<MLCore['document'], Error>;
@@ -33,8 +29,17 @@ export type MarkupElement = Element<any, any>;
 /** The type parameters are those of {@link MarkupElement}. */
 export type MarkupText = Text<any, any>;
 
+/** An expression, or a block of a template engine. The type parameters are those of {@link MarkupElement}. */
+export type MarkupBlock = Block<any, any>;
+
+/** What a component renders around its children. The type parameters are those of {@link MarkupElement}. */
+export type MarkupSlotContent = PretenderSlotContent<MarkupElement, any, any>;
+
 /** What the configuration of markuplint says that a file is read with. */
 export type MarkupSettings = Pick<MLCoreParams, 'filename' | 'parser' | 'parserOptions' | 'pretenders' | 'schemas'>;
+
+/** All that is kept from one file to the next. Nothing of a file is: neither its document nor its text */
+const components = createPretenderStore();
 
 /**
  * Finds what markuplint reads a file with: the parser, the specifications and the pretenders of the configuration that
@@ -44,9 +49,10 @@ export type MarkupSettings = Pick<MLCoreParams, 'filename' | 'parser' | 'parserO
  * exist) are for markuplint to report, and `excludeFiles` says which files markuplint does not check, not which ones
  * textlint does not.
  *
- * A configuration written in JSON, and the components that `pretenders.auto` and `pretenders.scan` find, are read again
- * each time, so that a process that lives long (an editor) sees a change to them. What is loaded with `import()` is
- * not: a configuration that is a module, the files of `pretenders.files` and of `specs`, a parser.
+ * A process that lives long (an editor) sees a change to a configuration written in JSON, as it is read again each time,
+ * and to the components that `pretenders.auto` and `pretenders.scan` find, as they are read again when one of them has
+ * changed ({@link createPretenderStore}). It does not see one to what is loaded with `import()`: a configuration that is
+ * a module, the files of `pretenders.files` and of `specs`, a parser.
  *
  * @param source - The content of the file, which tells which component a name is
  * @param filePath - The path of the file, which need not exist
@@ -85,28 +91,8 @@ export async function resolveSettings(source: string, filePath: string): Promise
 	}
 
 	const { schemas } = await resolveSpecs(file.path, config.specs);
-	if (config.pretenders && readsComponents(config.pretenders)) {
-		await invalidatePretenderResolutionCaches();
-	}
-	const pretenders = await createPretenderResolver(config.pretenders).resolve({
-		filePath: file.path,
-		sourceCode: source,
-	});
-	return {
-		filename: file.path,
-		parser,
-		parserOptions,
-		schemas,
-		pretenders: await disambiguatePretendersForFile(file.path, source, pretenders),
-	};
-}
-
-/**
- * Whether the files of components are read for the pretenders: to find them, or to tell those of one name apart. For
- * others, `@markuplint/pretenders` is not needed, and it is not loaded to clear its caches, as it loads TypeScript.
- */
-function readsComponents({ data = [], ...sources }: PretendersConfig): boolean {
-	return Object.values(sources).some(Boolean) || data.some(({ filePath }) => filePath !== undefined);
+	const pretenders = await components.resolve(config.pretenders, { filePath: file.path, sourceCode: source });
+	return { filename: file.path, parser, parserOptions, schemas, pretenders };
 }
 
 /**

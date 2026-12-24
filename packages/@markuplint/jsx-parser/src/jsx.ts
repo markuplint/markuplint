@@ -2,6 +2,8 @@ import type { TSESTree } from '@typescript-eslint/types';
 
 import { AST_NODE_TYPES, parse } from '@typescript-eslint/typescript-estree';
 
+import { getFunctionOfResult, getReturnStatements } from './function-result.js';
+
 type JSXChild = TSESTree.JSXChild;
 type JSXElement = TSESTree.JSXElement;
 type JSXFragment = TSESTree.JSXFragment;
@@ -91,6 +93,9 @@ export function getName(
 		}
 	}
 }
+
+/** The element that holds what a function that is called in it returns, for each of its `return` statements */
+const parentIdsOfReturned = new WeakMap<Node, number | null>();
 
 function recursiveSearchJSXElements(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -243,12 +248,24 @@ function recursiveSearchJSXElements(
 				continue;
 			}
 			case AST_NODE_TYPES.CallExpression: {
-				jsxList.push(...recursiveSearchJSXElements(node.arguments, parentId));
+				// What the function returns is rendered in the place of the call. Of the elements in any other code that is
+				// called (`[<b />].map(…)`), it is not told where they are rendered.
+				const fn = getFunctionOfResult(node);
+				for (const statement of fn ? getReturnStatements(fn) : []) {
+					parentIdsOfReturned.set(statement, parentId);
+				}
+				jsxList.push(
+					...recursiveSearchJSXElements([node.callee], fn === node.callee ? parentId : null),
+					...recursiveSearchJSXElements(node.arguments, parentId),
+				);
+				continue;
+			}
+			case AST_NODE_TYPES.ReturnStatement: {
+				jsxList.push(...recursiveSearchJSXElements([node.argument], parentIdsOfReturned.get(node) ?? parentId));
 				continue;
 			}
 			case AST_NODE_TYPES.UpdateExpression:
 			case AST_NODE_TYPES.UnaryExpression:
-			case AST_NODE_TYPES.ReturnStatement:
 			case AST_NODE_TYPES.AwaitExpression:
 			case AST_NODE_TYPES.JSXSpreadAttribute:
 			case AST_NODE_TYPES.SpreadElement:

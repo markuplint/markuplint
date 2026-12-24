@@ -1,11 +1,10 @@
-import type { Row } from '../table-row-column-alignment/grid.js';
+import type { Row } from '../table-row-column-alignment/row-group.js';
 
 import { createRule } from '@markuplint/ml-core';
 
 import { getReportScope } from '../helpers.js';
-import { checkGrids } from '../table-row-column-alignment/check-grids.js';
-import { getIndexes } from '../table-row-column-alignment/grid.js';
-import { readCells } from '../table-row-column-alignment/unknown-cells.js';
+import { getReportedNode, getReportedAttr, selectContentOwners } from '../rendered-children.js';
+import { getGrid, getIndexes } from '../table-row-column-alignment/grid.js';
 import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
 
 import meta from './meta.js';
@@ -27,60 +26,42 @@ import { parseNonNegativeInteger } from '@markuplint/ml-spec';
  * when it is rendered, is a prop that a component may take for itself, or may be set or overridden by a spread
  * (`hasUnknownSpan`) makes the width of every row it reaches unknown.
  *
- * A row may have cells that the markup does not tell: cells in a branch of a conditional (`{#if}`, `v-if`), in a loop, or
- * that a component or an expression renders (`readCells`). Such a row does not declare how many columns the others need,
- * and is reported only when it has too few or too many whatever is rendered.
+ * A row whose width depends on the render (a condition or a loop may leave out or repeat a cell of it, or a component or
+ * an expression renders cells that the markup does not tell) does not decide the base. It is reported when it is too wide
+ * with the fewest columns that it may have, or too narrow with the most. So are the rows that such a cell may span. A row
+ * is not compared with one of another branch of a condition.
  */
 export default createRule<boolean>({
 	meta,
 	defaultSeverity: 'warning',
 	verify({ document, report, t }) {
-		const tables = document.deepQuerySelectorAll('table');
+		for (const table of selectContentOwners(document, 'table')) {
+			const grid = getGrid(table);
 
-		for (const table of tables) {
-			const violations = checkGrids(table, grid => {
-				if (grid.hasOverlapped() || grid.getAnchors().some(anchor => hasUnknownSpan(anchor.cell))) {
-					return [];
-				}
+			if (grid.hasOverlapped()) {
+				continue;
+			}
 
-				const cellsOf = new Map(grid.getRows().map(row => [row, readCells(row)]));
-				if ([...cellsOf.values()].some(cells => cells.mayReachBelow)) {
-					return [];
-				}
+			if (grid.getCells().some(cell => hasUnknownSpan(cell))) {
+				continue;
+			}
 
-				/** The least and the greatest width of a row: its own cells, and those of the rows above that reach into it */
-				const widthOf = (row: Row) => {
-					const { written, min, max } = cellsOf.get(row)!;
-					const fromAbove = row.slots.length - written;
-					return { min: fromAbove + min, max: fromAbove + max };
-				};
-
-				const baseColLength = grid.getBaseColLength(row => {
-					const { min, max } = widthOf(row);
-					return min === max ? min : null;
-				});
+			for (const row of grid.getRows()) {
+				const baseColLength = row.isEmpty ? null : grid.getExpectedColLength(row);
 
 				if (baseColLength === null) {
-					return [];
+					continue;
 				}
 
-				return grid
-					.getRows()
-					.filter(row => cellsOf.get(row)!.max > 0)
-					.flatMap(row => {
-						const { min, max } = widthOf(row);
-						const violation =
-							min > baseColLength
-								? getExtraColumns(row, min, baseColLength)
-								: max < baseColLength
-									? { at: row.element, missing: baseColLength - max }
-									: null;
-						return violation ? [{ of: row.element, violation }] : [];
-					});
-			});
+				const colLength = row.narrowest.slots.length;
+				const violation =
+					colLength > baseColLength
+						? getExtraColumns(row, baseColLength)
+						: row.mostSlots < baseColLength
+							? { at: getReportedNode(row.element), missing: baseColLength - row.mostSlots }
+							: null;
+				const scope = violation && getReportScope(violation.at, table);
 
-			for (const violation of violations) {
-				const scope = getReportScope(violation.at, table);
 				if (!scope) {
 					continue;
 				}
@@ -115,24 +96,28 @@ export default createRule<boolean>({
 
 /**
  * What a row that is too wide is reported for: the cell that the first extra column begins with, or the `colspan` that
- * goes past the last column.
+ * goes past the last column. It is the row when that is a cell that a render may leave out: the row is too wide in every
+ * render, whichever cells it has.
  *
  * @param row - The row
- * @param width - The least number of columns that it has
  * @param baseColLength - The number of columns that it should have
  */
-function getExtraColumns(row: Row, width: number, baseColLength: number) {
-	const { cells } = row;
-	const index = getIndexes(row.slots).slice(baseColLength)[0];
-	// The cells of a conditional block are not among those that are read
-	const unexpected = row.slots.length <= baseColLength ? row.element : index == null ? null : cells[index];
+function getExtraColumns({ element, narrowest: { anchors, slots } }: Row, baseColLength: number) {
+	const cells = anchors.map(({ cell }) => cell);
+	const index = getIndexes(slots).slice(baseColLength)[0];
+	const extra = slots.length - baseColLength;
+	// Where no cell begins in the first extra column, it is in a spanned cell, so the `colspan` is the culprit
+	const culprit =
+		index == null
+			? cells.findLast(cell => (parseNonNegativeInteger(cell.getAttribute('colspan')) ?? 1) > 1)
+			: cells[index];
 
-	if (unexpected) {
-		return { at: unexpected, extra: width - baseColLength };
+	if (!culprit) {
+		return null;
 	}
-
-	// The overshoot starts inside a spanned cell, so the `colspan` is the culprit.
-	const spanStart = cells.findLast(cell => (parseNonNegativeInteger(cell.getAttribute('colspan')) ?? 1) > 1);
-	const colSpan = spanStart?.getAttributeNode('colspan');
-	return colSpan ? { at: colSpan } : null;
+	if (culprit.isRenderedWith(element) !== 'always') {
+		return { at: getReportedNode(element), extra };
+	}
+	const colspan = index == null ? culprit.getAttributeNode('colspan') : null;
+	return colspan ? { at: getReportedAttr(colspan) } : { at: getReportedNode(culprit), extra };
 }

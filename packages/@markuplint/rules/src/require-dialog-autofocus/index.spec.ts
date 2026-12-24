@@ -437,3 +437,101 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+describe('a component in the dialog, or one that renders it', () => {
+	const options = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{
+				selector: 'Search',
+				as: { element: 'div', contents: [{ element: 'input', attrs: [{ name: 'autofocus' }] }] },
+			},
+			{ selector: 'Any', as: { element: 'div', contents: [{ dynamic: true as const }] } },
+			{ selector: 'Text', as: { element: 'p', contents: [{ text: 'a' }] } },
+			{
+				selector: 'SearchDialog',
+				as: {
+					element: 'dialog',
+					inheritAttrs: true,
+					contents: [{ element: 'input', attrs: [{ name: 'autofocus' }] }, { slot: true as const }],
+				},
+			},
+			{
+				selector: 'TextDialog',
+				as: {
+					element: 'dialog',
+					inheritAttrs: true,
+					contents: [{ element: 'p', contents: [{ text: 'a' }] }, { slot: true as const }],
+				},
+			},
+		],
+	};
+	const trigger = '<button command="show-modal" commandfor="d">Open</button>';
+
+	test.each([
+		'<dialog id="d"><Search /></dialog>',
+		'<dialog id="d"><Any /></dialog>',
+		'<SearchDialog id="d" />',
+		'<TextDialog id="d"><input autofocus /></TextDialog>',
+	])('[require-dialog-autofocus-032] has or may have the element with autofocus (%s)', async source => {
+		const { violations } = await mlRuleTest(rule, `<>${trigger}${source}</>`, options);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		'<dialog id="d"><Text /></dialog>',
+		'<TextDialog id="d" />',
+		'<TextDialog id="d"><input /></TextDialog>',
+	])('[require-dialog-autofocus-033] is known to have none (%s)', async source => {
+		const { violations } = await mlRuleTest(rule, `<>${trigger}${source}</>`, options);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 60,
+				message:
+					'The "dialog" element referenced by a "show-modal" command requires an element with the "autofocus" attribute',
+				raw: source.slice(0, source.indexOf('>') + 1),
+			},
+		]);
+	});
+
+	test.each([
+		'<dialog id="d">{children}</dialog>',
+		'<dialog id="d"><p>{children}</p></dialog>',
+		'<dialog id="d">{items.map(item => render(item))}</dialog>',
+		'<dialog id="d"><Unknown /></dialog>',
+		'<dialog id="d"><p><Unknown /></p></dialog>',
+		'<PanelDialog id="d" />',
+	])('[require-dialog-autofocus-034] what it holds is not told (%s)', async source => {
+		const { violations } = await mlRuleTest(rule, `<>${trigger}${source}</>`, {
+			...options,
+			pretenders: [
+				{
+					selector: 'PanelDialog',
+					as: { element: 'dialog', inheritAttrs: true, contents: [{ element: 'div' }] },
+				},
+			],
+		});
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		'<dialog id="d">{/* comment */}</dialog>',
+		'<dialog id="d">{\'text\'}</dialog>',
+		'<dialog id="d">{ok && <p>a</p>}</dialog>',
+		'<dialog id="d">{items.map(item => <p>a</p>)}</dialog>',
+	])('[require-dialog-autofocus-035] what the code gives is known to have none (%s)', async source => {
+		const { violations } = await mlRuleTest(rule, `<>${trigger}${source}</>`, options);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 60,
+				message:
+					'The "dialog" element referenced by a "show-modal" command requires an element with the "autofocus" attribute',
+				raw: '<dialog id="d">',
+			},
+		]);
+	});
+});

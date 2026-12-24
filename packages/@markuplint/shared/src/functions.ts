@@ -195,7 +195,7 @@ export function decodeAttrValue(raw: string, decoding: AttrValueDecoding = 'html
 	};
 	let index = 0;
 	while (index < raw.length) {
-		const reference = raw[index] === '&' ? readReference(raw, index, decoding) : null;
+		const reference = raw[index] === '&' ? readReference(raw, index, decoding, true) : null;
 		if (reference) {
 			append(reference.chars, index);
 			index += reference.length;
@@ -209,15 +209,133 @@ export function decodeAttrValue(raw: string, decoding: AttrValueDecoding = 'html
 }
 
 /**
- * @param raw - The value as written
+ * How a text between the tags is read (`TextReading` of `@markuplint/ml-ast`, which this package does not depend on,
+ * says which language does which): `html` as the HTML tokenizer reads one in the data state, and `jsx` as JSX reads a
+ * `JSXText`.
+ */
+export type TextReading = 'html' | 'jsx';
+
+/**
+ * A part of a text, and the part of its source that gives it (`MLASTTextPiece` of `@markuplint/ml-ast` has the same
+ * shape).
+ *
+ * The two are the same characters, and each of them is where it is written, or the whole of the one gives the whole of
+ * the other: a character reference, a line break of JSX.
+ */
+export interface TextPiece {
+	readonly text: string;
+	/** The offset in the source where the part starts */
+	readonly start: number;
+	/** The offset in the source where the part ends (exclusive) */
+	readonly end: number;
+}
+
+/**
+ * Reads a text between the tags piece by piece, so that each character can be found again in the source.
+ *
+ * JSX puts the lines of a text together: the spaces and the tabs beside a line break are dropped with it, an empty line
+ * is dropped, and the others are joined by a space. The compilers do not agree on the other white space beside a line
+ * break: TypeScript and esbuild drop U+3000 and U+00A0, which Babel keeps, and Babel drops the space of `&#32;`, which
+ * they keep. Only what all of them drop is dropped here.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#data-state
+ * @see https://github.com/babel/babel/blob/main/packages/babel-types/src/utils/react/cleanJSXElementLiteralChild.ts#cleanJSXElementLiteralChild
+ * @see https://github.com/microsoft/TypeScript/blob/main/src/compiler/transformers/jsx.ts#fixupWhitespaceAndDecodeEntities
+ * @param raw - The text as written
+ * @param reading - How the language reads it
+ * @returns The pieces that have a character, in the order of the source. Two of them have a gap between them in the
+ *   source only where the language drops something
+ */
+export function readText(raw: string, reading: TextReading = 'html'): readonly TextPiece[] {
+	const pieces: TextPiece[] = [];
+	if (reading === 'html') {
+		readCharacters(raw, 0, reading, pieces);
+		return pieces;
+	}
+	let previousEnd: number | null = null;
+	for (const [start, end] of linesOfJSXText(raw)) {
+		if (previousEnd !== null) {
+			pieces.push({ text: ' ', start: previousEnd, end: start });
+		}
+		readCharacters(raw.slice(start, end), start, reading, pieces);
+		previousEnd = end;
+	}
+	return pieces;
+}
+
+/**
+ * The lines of a `JSXText` that JSX leaves something of, without what it drops at their ends.
+ */
+function* linesOfJSXText(raw: string): Generator<readonly [start: number, end: number]> {
+	const lineBreak = /\r\n?|\n/g;
+	const isSpaceOrTab = (index: number) => raw[index] === ' ' || raw[index] === '\t';
+	let lineStart = 0;
+	let found: RegExpExecArray | null;
+	do {
+		found = lineBreak.exec(raw);
+		let start = lineStart;
+		let end = found?.index ?? raw.length;
+		while (lineStart > 0 && start < end && isSpaceOrTab(start)) {
+			start++;
+		}
+		while (found && start < end && isSpaceOrTab(end - 1)) {
+			end--;
+		}
+		if (start < end) {
+			yield [start, end];
+		}
+		lineStart = lineBreak.lastIndex;
+	} while (found);
+}
+
+/**
+ * Appends the pieces of a text that no line break is joined in: a run of characters, or a character reference.
+ *
+ * @param raw - The text as written
+ * @param offset - Where it starts in the source
+ * @param decoding - How its references are decoded
+ * @param pieces - What the pieces are appended to
+ */
+function readCharacters(
+	raw: string,
+	offset: number,
+	decoding: TextReading,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	pieces: TextPiece[],
+) {
+	const append = (text: string, start: number, end: number) => {
+		if (start < end) {
+			pieces.push({ text, start: offset + start, end: offset + end });
+		}
+	};
+	let runStart = 0;
+	let index = raw.indexOf('&');
+	while (index !== -1) {
+		const reference = readReference(raw, index, decoding, false);
+		if (!reference) {
+			index = raw.indexOf('&', index + 1);
+			continue;
+		}
+		append(raw.slice(runStart, index), runStart, index);
+		runStart = index + reference.length;
+		append(reference.chars, index, runStart);
+		index = raw.indexOf('&', runStart);
+	}
+	append(raw.slice(runStart), runStart, raw.length);
+}
+
+/**
+ * @param raw - The value, or the text, as written
  * @param index - The offset of a `&` in it
  * @param decoding - How the language decodes it
+ * @param isInAttribute - Whether it is in an attribute value, where HTML does not decode every reference
  * @returns The characters of the reference that starts there and its length in `raw`, or null if none starts there
  */
 function readReference(
 	raw: string,
 	index: number,
 	decoding: AttrValueDecoding,
+	isInAttribute: boolean,
 ): { readonly chars: string; readonly length: number } | null {
 	const rest = raw.slice(index);
 	if (decoding === 'jsx') {
@@ -251,7 +369,9 @@ function readReference(
 		}
 		return { chars: decodeEntities(numeric[0]), length: numeric[0].length };
 	}
-	const run = /^&[A-Z][\dA-Z]*;?/i.exec(rest)?.[0];
+	// The longest name (`CounterClockwiseContourIntegral;`) has 32 characters, and the list of the names does not change
+	// @see https://html.spec.whatwg.org/multipage/named-characters.html
+	const run = /^&[A-Z][\dA-Z]{0,31};?/i.exec(rest)?.[0];
 	if (!run) {
 		return null;
 	}
@@ -271,7 +391,7 @@ function readReference(
 			continue;
 		}
 		const next = raw[index + length] ?? '';
-		if (decoding === 'html' && !candidate.endsWith(';') && /^[\d=A-Z]$/i.test(next)) {
+		if (isInAttribute && decoding === 'html' && !candidate.endsWith(';') && /^[\d=A-Z]$/i.test(next)) {
 			return null;
 		}
 		return { chars, length };

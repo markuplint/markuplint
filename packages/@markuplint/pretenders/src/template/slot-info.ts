@@ -8,7 +8,7 @@ import { uriToPretenderNamespace } from '@markuplint/ml-config';
 import { isTrivialContents } from '../contents.js';
 
 /**
- * Derives the slot information from a scan result.
+ * Derives the slot information from the result of a scanner that has no `roots` (a parser older than this package).
  *
  * - Every slot is directly in the root (or there is no wrapper information):
  *   the root wraps the slot, and the direct children of the root are the contents.

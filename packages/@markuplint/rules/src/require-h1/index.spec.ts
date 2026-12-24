@@ -191,3 +191,14 @@ test('[require-h1-017] a heading in a `template` is of another tree, whatever it
 		{ severity: 'warning', message: 'Require a heading of level 1', line: 1, col: 1, raw: '<' },
 	]);
 });
+
+test('[require-h1-018] an h1 that a component renders by itself satisfies the document', async () => {
+	const page = '<!doctype html><html lang="en"><body><x-hero></x-hero></body></html>';
+	const hero = (level: 'h1' | 'h2') => ({
+		pretenders: [{ selector: 'x-hero', as: { element: 'header', contents: [{ element: level }] } }],
+	});
+	expect((await mlRuleTest(rule, page, hero('h1'))).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, page, hero('h2'))).violations).toStrictEqual([
+		{ severity: 'warning', message: 'Require a heading of level 1', line: 1, col: 1, raw: '<' },
+	]);
+});

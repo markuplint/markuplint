@@ -1,6 +1,6 @@
 //! What the records of `@markuplint/jsx-parser` (`records.rs`) do not say of the tree.
 
-use markuplint_jsx_parser::{AttributeKind, AttributeValue, Kind, Place, SourceTree, Span};
+use markuplint_jsx_parser::{AttributeKind, AttributeValue, Kind, PieceText, Place, SourceTree, Span, TextPiece};
 
 fn read(source: &str) -> SourceTree {
     SourceTree::read(source).unwrap()
@@ -15,7 +15,7 @@ fn elements(source: &str) -> Vec<(String, Place, bool, bool)> {
             Kind::Element(element) => Some((
                 element.name.unwrap_or_default(),
                 node.place,
-                node.in_body,
+                node.is_apart,
                 node.is_overlooked,
             )),
             _ => None,
@@ -34,7 +34,7 @@ fn a_node_knows_what_it_is_written_in() {
             (name("f"), Place::Attribute(0, 2), false, false),
             (name("g"), Place::Expression(3), false, false),
             (name("h"), Place::Expression(5), true, false),
-            // What it is written in starts again with each node, so it is in no body of its own
+            // What it is written in starts again with each node, so nothing sets it apart
             (name("i"), Place::Expression(7), false, false),
         ]
     );
@@ -52,6 +52,66 @@ fn a_node_knows_what_it_is_written_in() {
         elements("<c><b<{ [<a/>]: 1 }>/></c>")[2],
         (name("a"), Place::Root, false, true)
     );
+}
+
+#[test]
+fn what_a_function_returns_that_is_called_in_place_is_not_apart() {
+    for (code, is_apart) in [
+        ("(() => <b/>)()", false),
+        ("(() => { return <b/> })()", false),
+        ("(function () { if (c) { return <b/> } })()", false),
+        (
+            "(() => { try { switch (c) { case 1: return <b/> } } finally {} })?.()",
+            false,
+        ),
+        ("c.map(() => { return <b/> })", false),
+        ("c?.flatMap(function () { return [<b/>] })", false),
+        ("c[map](() => { return <b/> })", false),
+        // `React.Children.map`
+        ("c.map(d, () => { return <b/> })", false),
+        ("c.map(d => { return d.map(() => { return <b/> }) })", false),
+        ("c.map(d.map(() => {}), () => { return <b/> })", false),
+        // Of the first function only
+        ("c.map(() => {}, () => { return <b/> })", true),
+        ("c.map(d, e, () => { return <b/> })", true),
+        // What else is in the body
+        ("(() => { const c = <b/>; return c })()", true),
+        ("(() => { return () => { return <b/> } })()", true),
+        ("c.map(() => { d(() => { return <b/> }) })", true),
+        // It gives a promise or an iterator
+        ("(async () => { return <b/> })()", true),
+        ("(function* () { return <b/> })()", true),
+        // What becomes of the result is not told
+        ("c(() => { return <b/> })", true),
+        ("c.filter(() => { return <b/> })", true),
+        ("c['map'](() => { return <b/> })", true),
+        ("new (function () { return <b/> })()", true),
+    ] {
+        let found = elements(&format!("<a>{{{code}}}</a>"));
+        assert_eq!(
+            found[1..],
+            [("b".to_owned(), Place::Expression(1), is_apart, false)],
+            "{code}"
+        );
+    }
+}
+
+#[test]
+fn what_is_called_is_apart() {
+    for code in [
+        "(<b/>)()",
+        "c(<b/>)(1)",
+        "[<b/>].map(c)",
+        "[() => <b/>].map(c => c())",
+        "c(<b/>).d()",
+    ] {
+        let found = elements(&format!("<a>{{{code}}}</a>"));
+        assert_eq!(
+            found[1..],
+            [("b".to_owned(), Place::Expression(1), true, false)],
+            "{code}"
+        );
+    }
 }
 
 /// `@markuplint/jsx-parser` finds another name, other attributes or another end in each of these.
@@ -95,7 +155,6 @@ fn a_start_tag_is_whole() {
 #[test]
 fn a_node_in_a_place_that_is_overlooked_is_there_with_a_mark() {
     for source in [
-        "(<a/>)()",
         "import(<a/>)",
         "function f(b = <a/>) {}",
         "(@b(<a/>) class {})",
@@ -120,7 +179,7 @@ fn a_node_in_a_place_that_is_overlooked_is_there_with_a_mark() {
     }
     // So is all that is in it
     assert!(
-        elements("(<a b={<c/>}>{<d/>}</a>)()")
+        elements("import(<a b={<c/>}>{<d/>}</a>)")
             .iter()
             .all(|(.., is_overlooked)| *is_overlooked)
     );
@@ -143,14 +202,14 @@ fn what_looks_like_the_start_of_a_comment_of_html_is_read_as_operators() {
     // One can be in what another one is given, and other operators stay what they are
     assert_eq!(elements("a <!-- b[c <!-- d]; void 0; <e/>").len(), 1);
     // It stays what it is in a string
-    let source = "a <!-- b; <c>{'<!--'}{`<!--`}</c>";
-    let tree = read(source);
-    let written: Vec<u16> = "<!--".encode_utf16().collect();
-    for id in [1, 2] {
+    let tree = read("a <!-- b; <c>{'<!--'}{`<!--`}</c>");
+    for (id, start) in [(1, 15), (2, 23)] {
         let Kind::Expression(braces) = &tree.nodes[id].kind else {
             panic!("{id}")
         };
-        assert_eq!(braces.text.as_ref(), Some(&written));
+        let span = Span { start, end: start + 4 };
+        let text = PieceText::Source(span);
+        assert_eq!(braces.text, Some(vec![Some(TextPiece { span, text })]));
     }
 }
 

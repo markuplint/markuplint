@@ -25,11 +25,13 @@ class SmartyParser extends HtmlParser {
 					type: 'smarty-literal',
 					start: '{literal}',
 					end: '{/literal}',
+					renderedText: [null],
 				},
 				{
 					type: 'smarty-comment',
 					start: '{*',
 					end: '*}',
+					renderedText: [],
 				},
 				{
 					type: 'smarty-scriptlet',

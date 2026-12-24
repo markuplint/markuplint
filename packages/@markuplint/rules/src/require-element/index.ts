@@ -1,9 +1,7 @@
-import type { ChildNode } from '@markuplint/ml-core';
+import { createRule } from '@markuplint/ml-core';
 
-import { createRule, expandConditionalBlocks } from '@markuplint/ml-core';
-
-import { mayRenderUnknownChildren, someDescendantMayMatch } from '../helpers.js';
-import { getPureNodesOfBranches } from '../render-patterns.js';
+import { mayRenderUnknownElement, someDescendantMayMatch } from '../helpers.js';
+import { getUnmovedChildrenOfEveryBranch, tellsRenderedChildren } from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -29,7 +27,10 @@ export default createRule<string[], Options>({
 		// descendant renders may be it
 		const hasMutableContent =
 			document.rule.options.ignoreHasMutableContents &&
-			document.nodeList.some(n => n.is(n.ELEMENT_NODE) && (n.hasMutableChildren() || n.isUnresolvedComponent()));
+			(document.nodeList.some(
+				n => n.is(n.ELEMENT_NODE) && (n.hasMutableChildren() || n.isUnresolvedComponent()),
+			) ||
+				document.elementsInTreeOrder().some(el => !tellsRenderedChildren(el)));
 		if (!hasMutableContent) {
 			for (const query of document.rule.value) {
 				const matched = document.querySelectorAll(query);
@@ -60,17 +61,16 @@ export default createRule<string[], Options>({
 			if (el.rule.value === document.rule.value) {
 				return;
 			}
-			// Which branch of a conditional is rendered is not known, so the child in any of them may be the required one
-			const children = expandConditionalBlocks(el.childNodes) as ChildNode<string[], Options>[];
+			const children = getUnmovedChildrenOfEveryBranch(el);
 			// What a descendant renders is not a child of the element that has to have the required one
 			if (
 				el.rule.options.ignoreHasMutableContents &&
-				getPureNodesOfBranches(el).some(child => mayRenderUnknownChildren(child))
+				(!tellsRenderedChildren(el) || children.some(child => mayRenderUnknownElement(child)))
 			) {
 				return;
 			}
 			for (const query of el.rule.value) {
-				const exists = children.find(
+				const exists = children.some(
 					child =>
 						child.is(child.ELEMENT_NODE) &&
 						!(el.rule.options.ignoreOmittedElements && child.isOmitted) &&

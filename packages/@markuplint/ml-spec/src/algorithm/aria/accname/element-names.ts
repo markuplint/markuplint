@@ -9,7 +9,6 @@ import {
 	DEFAULT_INSTALL_LABEL,
 	DEFAULT_RESET_LABEL,
 	DEFAULT_SUBMIT_LABEL,
-	TEXT_INPUT_TYPES,
 } from '../../../const/index.js';
 import {
 	findChildrenByLocalName,
@@ -51,12 +50,14 @@ export function getElementSpecificName(
 		case 'input': {
 			return handleInput(el, resolver, visited, computeFn, inLabelledbyTraversal);
 		}
-		case 'textarea':
+		case 'textarea': {
+			return handleTextField(el, resolver, visited, computeFn, inLabelledbyTraversal);
+		}
 		case 'select':
 		case 'meter':
 		case 'progress':
 		case 'output': {
-			return handleLabelableWithTitle(el, resolver, visited, computeFn, inLabelledbyTraversal);
+			return handleLabelable(el, resolver, visited, computeFn, inLabelledbyTraversal);
 		}
 		case 'button': {
 			return handleButton(el, resolver, visited, computeFn, inLabelledbyTraversal);
@@ -105,11 +106,36 @@ export function getElementSpecificName(
 }
 
 /**
- * HTML-AAM §3.5.76 (input[text-like], textarea, select, meter, progress, output).
- * Name sources: label → title → placeholder, the last one only where it applies ({@link takesPlaceholder}).
+ * HTML-AAM §3.5.76 (textarea, and the `input` that takes a `placeholder`, {@link takesPlaceholder}).
+ * Name sources: label → title → placeholder → aria-placeholder.
  * @see https://www.w3.org/TR/html-aam/#el-input-text
  */
-function handleLabelableWithTitle(
+function handleTextField(
+	el: AccnameElement,
+	resolver: AccnameResolver,
+	visited: AccnameVisited,
+	computeFn: AccnameComputeFn,
+	inLabelledbyTraversal: boolean,
+): AccnameResult | null {
+	const result = handleLabelable(el, resolver, visited, computeFn, inLabelledbyTraversal);
+	if (result) {
+		return result;
+	}
+	for (const source of ['placeholder', 'aria-placeholder'] as const) {
+		const placeholder = el.getAttribute(source);
+		if (placeholder != null && hasText(placeholder)) {
+			return makeResult(placeholder, source);
+		}
+	}
+	return null;
+}
+
+/**
+ * HTML-AAM §4.1.7 (select, meter, progress, output, and the `input` that is neither a text field nor a button).
+ * Name sources: label → title.
+ * @see https://www.w3.org/TR/html-aam/#other-form-elements-accessible-name-computation
+ */
+function handleLabelable(
 	el: AccnameElement,
 	resolver: AccnameResolver,
 	visited: AccnameVisited,
@@ -126,21 +152,16 @@ function handleLabelableWithTitle(
 		return makeResult(title, 'title');
 	}
 
-	const placeholder = takesPlaceholder(el) ? el.getAttribute('placeholder') : null;
-	if (placeholder != null && hasText(placeholder)) {
-		return makeResult(placeholder, 'placeholder');
-	}
-
 	return null;
 }
 
 /**
  * HTML-AAM §3.5.76 (input — dispatches by type).
- * Text-like types: label → title → placeholder.
+ * Text fields: label → title → placeholder → aria-placeholder.
  * Button/submit/reset: label → value → default label.
  * Image: label → alt → title → default label.
  * Hidden: always empty.
- * Checkbox/radio: label → title.
+ * The others (checkbox, date, file …): label → title.
  * @see https://www.w3.org/TR/html-aam/#el-input-text
  */
 function handleInput(
@@ -151,10 +172,6 @@ function handleInput(
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
 	const type = getInputType(el);
-
-	if (TEXT_INPUT_TYPES.has(type)) {
-		return handleLabelableWithTitle(el, resolver, visited, computeFn, inLabelledbyTraversal);
-	}
 
 	if (type === 'button' || type === 'submit' || type === 'reset') {
 		return handleInputButton(el, type, resolver, visited, computeFn, inLabelledbyTraversal);
@@ -168,8 +185,9 @@ function handleInput(
 		return makeResult('', null);
 	}
 
-	// checkbox, radio: label -> title
-	return handleLabelableWithTitle(el, resolver, visited, computeFn, inLabelledbyTraversal);
+	return takesPlaceholder(el)
+		? handleTextField(el, resolver, visited, computeFn, inLabelledbyTraversal)
+		: handleLabelable(el, resolver, visited, computeFn, inLabelledbyTraversal);
 }
 
 /**

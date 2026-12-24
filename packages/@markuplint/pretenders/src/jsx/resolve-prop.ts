@@ -322,18 +322,39 @@ function collectDeclaredNames(
 }
 
 /**
- * What a component that destructures its props says about the props it takes for itself:
- *
- * - `rest`: the names that the rest element of a destructuring binds (`...rest`), with the names of the
- *   props that the same pattern takes, which the rest does not hold. `<p {...rest} />` passes on every
- *   prop but those.
- * - `tags`: the names that the pattern binds to a prop that is rendered as the tag (`{ as: Tag = 'p' }`),
- *   with the prop and the element the component renders when the usage site does not write it. A name
- *   with no default is rendered as whatever the usage site writes, which is no element.
+ * What an object that is the props of the component, or the rest of them, has of the attributes that the usage site
+ * writes, when it is spread on an element.
+ */
+type PassedProps = {
+	/**
+	 * The names of the props that the pattern of a rest binding takes, which it does not hold
+	 * (`{ align, ...rest }`: `align`). `children` is not among them, as it is no attribute.
+	 */
+	readonly omitted: readonly string[];
+	/** Whether the children given to the component are in it, which React gives to the element that has no other */
+	readonly hasChildren: boolean;
+};
+
+/**
+ * What a component function says of its props by the way it binds them.
  */
 export type PropsBindings = {
-	readonly rest: ReadonlyMap<string, readonly string[]>;
+	/**
+	 * The names that a pattern binds to a prop that is rendered as the tag (`{ as: Tag = 'p' }`),
+	 * with the prop and the element the component renders when the usage site does not write it. A name
+	 * with no default is rendered as whatever the usage site writes, which is no element.
+	 */
 	readonly tags: ReadonlyMap<string, { readonly prop: string; readonly defaultElement: string | undefined }>;
+	/**
+	 * The names of the children given to the component, with the expression that stands for them when none are given
+	 * (`{ children = 'a' }`). `children` is always one, wherever it is declared.
+	 */
+	readonly children: ReadonlyMap<string, Expression | undefined>;
+	/**
+	 * What an expression has of the props, or `undefined` for one that is not the props of the component (`props`,
+	 * `this.props`), nor the rest element of a pattern that they are given to (`...rest`).
+	 */
+	readonly getPassedProps: (expression: Expression) => PassedProps | undefined;
 };
 
 /**
@@ -353,51 +374,76 @@ export function findPropsBindings(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	fn: SignatureDeclaration,
 ): PropsBindings {
-	const rest = new Map<string, readonly string[]>();
+	const rest = new Map<string, PassedProps>();
 	const tags = new Map<string, { readonly prop: string; readonly defaultElement: string | undefined }>();
+	const children = new Map<string, Expression | undefined>([['children', undefined]]);
 	const body = (fn as { readonly body?: Node }).body;
-	if (!body) {
-		return { rest, tags };
-	}
+	const isClass = isClassRender(fn);
+	const declared = body ? collectDeclaredNames(body) : new Map<string, number>();
 
-	const declared = collectDeclaredNames(body);
+	const [first, second] = fn.parameters;
+	const parameter = first && isIdentifier(first.name) && first.name.text === 'this' ? second : first;
+	const propsName =
+		!isClass && parameter && isIdentifier(parameter.name) && !declared.has(parameter.name.text)
+			? parameter.name.text
+			: undefined;
+
+	const isProps = (
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		expression: Expression,
+	) => {
+		if (isClass) {
+			return isThisProps(expression, fn);
+		}
+		const target = skipWrappers(expression);
+		return propsName !== undefined && isIdentifier(target) && target.text === propsName;
+	};
+
 	const read = (
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		pattern: ObjectBindingPattern,
 		declaredTimes: number,
 	) => {
-		const consumed: string[] = [];
+		const omitted: string[] = [];
+		let hasChildren = true;
 		for (const element of pattern.elements) {
+			const { initializer, name, propertyName } = element;
+			const isTrusted = isIdentifier(name) && (declared.get(name.text) ?? 0) === declaredTimes;
 			if (element.dotDotDotToken) {
-				if (isIdentifier(element.name) && (declared.get(element.name.text) ?? 0) === declaredTimes) {
-					rest.set(element.name.text, consumed);
+				if (isTrusted) {
+					rest.set(name.text, { omitted, hasChildren });
 				}
 				continue;
 			}
-			const { propertyName } = element;
 			if (propertyName && !isIdentifier(propertyName) && !isStringLiteral(propertyName)) {
 				continue;
 			}
-			const prop = propertyName ? propertyName.text : isIdentifier(element.name) ? element.name.text : undefined;
+			const prop = propertyName ? propertyName.text : isIdentifier(name) ? name.text : undefined;
 			if (prop === undefined) {
 				continue;
 			}
 			// `children` is the content of the element, not an attribute
-			if (prop !== 'children') {
-				consumed.push(prop);
+			if (prop === 'children') {
+				hasChildren = false;
+				if (isTrusted) {
+					children.set(name.text, initializer);
+				}
+				continue;
 			}
-			const { initializer } = element;
+			omitted.push(prop);
 			if (
-				isIdentifier(element.name) &&
-				(declared.get(element.name.text) ?? 0) === declaredTimes &&
+				isTrusted &&
 				(!initializer || isStringLiteral(initializer) || isNoSubstitutionTemplateLiteral(initializer))
 			) {
-				tags.set(element.name.text, { prop, defaultElement: initializer?.text });
+				tags.set(name.text, { prop, defaultElement: initializer?.text });
 			}
 		}
 	};
 
-	if (isClassRender(fn)) {
+	if (parameter && isObjectBindingPattern(parameter.name) && !isClass) {
+		read(parameter.name, 0);
+	}
+	if (body && (isClass || propsName !== undefined)) {
 		const walk = (
 			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 			node: Node,
@@ -406,40 +452,24 @@ export function findPropsBindings(
 				isVariableDeclaration(node) &&
 				isObjectBindingPattern(node.name) &&
 				node.initializer &&
-				isThisProps(node.initializer, fn)
+				isProps(node.initializer)
 			) {
 				read(node.name, 1);
 			}
 			forEachChild(node, walk);
 		};
 		walk(body);
-		return { rest, tags };
 	}
 
-	const [first, second] = fn.parameters;
-	const props = first && isIdentifier(first.name) && first.name.text === 'this' ? second : first;
-	if (!props) {
-		return { rest, tags };
-	}
-	if (isObjectBindingPattern(props.name)) {
-		read(props.name, 0);
-		return { rest, tags };
-	}
-	if (isIdentifier(props.name) && !declared.has(props.name.text)) {
-		const propsName = props.name.text;
-		const walk = (
-			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			node: Node,
-		) => {
-			if (isVariableDeclaration(node) && isObjectBindingPattern(node.name) && node.initializer) {
-				const target = unwrap(node.initializer);
-				if (target && isIdentifier(target) && target.text === propsName) {
-					read(node.name, 1);
-				}
+	return {
+		tags,
+		children,
+		getPassedProps: expression => {
+			if (isProps(expression)) {
+				return { omitted: [], hasChildren: true };
 			}
-			forEachChild(node, walk);
-		};
-		walk(body);
-	}
-	return { rest, tags };
+			const target = skipWrappers(expression);
+			return isIdentifier(target) ? rest.get(target.text) : undefined;
+		},
+	};
 }

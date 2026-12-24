@@ -69,19 +69,29 @@
  *   watches those, and calls this when one of them changes. Edits to the entry file itself need
  *   no watching — {@link autoScan} keys its cache on that file's text.
  *
+ *   A host that cannot watch, as it is called for one file after another, would have to clear the
+ *   caches before each file. Instead it asks the {@link DiskRecord} that {@link clearPretenderCaches}
+ *   gives: whether the disk still answers as it did when the caches were made. That covers a file that
+ *   is made later, which no list of the files that were read can. The caches grow with the files that
+ *   are linted (an entry file, its syntax tree included), so such a host clears them now and then too.
+ *
  *   Content that has no on-disk representation yet (an editor's unsaved buffer) is handled
  *   separately, by passing it as `sources` to {@link scan} / {@link autoScan} rather than
  *   by invalidating caches.
  */
 
+import type { DiskRecord } from './disk-record.js';
+
 import { clearAutoScanCache } from './auto-scan.js';
 import { clearExportTableCache } from './dependency-mapper.js';
+import { startDiskRecord } from './disk-record.js';
 import { clearModuleResolutionCaches } from './import-resolver/resolve-module-file.js';
 import { clearSourceFileCache } from './jsx/compiler-host.js';
 import { clearScannerLoaderCaches } from './scanner-loader.js';
 
 export type { AutoScanOptions } from './auto-scan.js';
 export { autoScan } from './auto-scan.js';
+export type { DiskRecord } from './disk-record.js';
 export type { DisambiguateOptions } from './disambiguate.js';
 export { disambiguatePretenders } from './disambiguate.js';
 export { jsxScanner } from './jsx/index.js';
@@ -95,13 +105,17 @@ export type * from './types.js';
 /**
  * Clears the module-level caches that back import/export resolution (see the
  * module-level "Caching" section above for why a long-running host must call this).
+ *
+ * @returns The record of what is read from the disk from here on. A host that cannot watch
+ *   the files asks it whether the caches still hold, and calls this again when they do not
  */
-export function clearPretenderCaches() {
+export function clearPretenderCaches(): DiskRecord {
 	clearExportTableCache();
 	clearModuleResolutionCaches();
 	clearSourceFileCache();
 	clearAutoScanCache();
 	clearScannerLoaderCaches();
+	return startDiskRecord();
 }
 
 // Companion Module pattern types

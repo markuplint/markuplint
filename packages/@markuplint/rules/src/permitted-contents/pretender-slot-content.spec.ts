@@ -409,3 +409,291 @@ describe('Pretender slot content: evaluation on the side of the parent', () => {
 		]);
 	});
 });
+
+describe('Pretender slot content: what the elements around the given children disallow of their descendants', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const slot = { slot: true } as const;
+	const notAllowed = (col: number, raw: string, child: string, parent: string) => ({
+		severity: 'error',
+		line: 1,
+		col,
+		raw,
+		message: `The "${child}" element is not allowed in the "${parent}" element in this context`,
+	});
+	const lint = async (code: string, as: unknown, config: object = jsx) =>
+		(await mlRuleTest(rule, code, { ...config, pretenders: [{ selector: 'X', as: as as never }] })).violations;
+
+	test.each([
+		['the wrapper', { element: 'button', contents: [{ element: 'span', contents: [slot] }] }],
+		[
+			'two elements, one of which holds the other',
+			{ element: 'button', contents: [{ element: 'span', contents: [{ element: 'b', contents: [slot] }] }] },
+		],
+		[
+			'an element in the component',
+			{
+				element: 'div',
+				contents: [{ element: 'button', contents: [{ element: 'span', contents: [slot] }] }],
+			},
+		],
+		[
+			'one of several wrappers',
+			{
+				element: 'button',
+				contents: [
+					{ element: 'span', optional: true, contents: [slot] },
+					{ element: 'b', optional: true, contents: [slot] },
+				],
+			},
+		],
+		['the wrappers of `slots` alone', { element: 'button', slots: [{ element: 'span' }, { element: 'b' }] }],
+		['code that is given the children', { element: 'button', slots: null, contents: [{ dynamic: true }] }],
+	])('[permitted-contents-381] an interactive element is reported in a button around %s', async (_, as) => {
+		expect(await lint('<X><a href="/">b</a></X>', as)).toStrictEqual([
+			notAllowed(4, '<a href="/">', 'a', 'button'),
+		]);
+		expect(await lint('<X>c<i><a href="/">b</a></i></X>', as)).toStrictEqual([
+			notAllowed(8, '<a href="/">', 'a', 'button'),
+		]);
+		expect(await lint('<X>c<i><a>b</a></i></X>', as)).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-382] what the component renders itself is not reported, and does not hide what is given to it', async () => {
+		const as = {
+			element: 'button',
+			contents: [{ element: 'span', contents: [{ element: 'input' }, { element: 'b', contents: [slot] }] }],
+		};
+		expect(await lint('<X>c</X>', as)).toStrictEqual([]);
+		expect(await lint('<X><a href="/">b</a></X>', as)).toStrictEqual([
+			notAllowed(4, '<a href="/">', 'a', 'button'),
+		]);
+	});
+
+	test('[permitted-contents-383] what the markup does not decide is not reported', async () => {
+		const as = { element: 'button', contents: [{ element: 'span', contents: [slot] }] };
+		expect(await lint('<X><i tabIndex={a}>b</i></X>', as)).toStrictEqual([
+			notAllowed(4, '<i tabIndex={a}>', 'i', 'button'),
+		]);
+		expect(await lint('<X><a {...b}>c</a></X>', as)).toStrictEqual([]);
+		expect(await lint('<X><Unknown /></X>', as)).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-384] an element whose content model a condition decides is read with every model that it may have', async () => {
+		// A `th` takes no heading at any depth, a `div` does
+		const as = { element: 'th', contents: [{ element: 'div', contents: [slot] }] };
+		expect(await lint('<X><h2>a</h2></X>', as)).toStrictEqual([notAllowed(4, '<h2>', 'h2', 'th')]);
+	});
+
+	test('[permitted-contents-385] a transparent element around the wrapper disallows too', async () => {
+		const as = {
+			element: 'a',
+			attrs: [{ name: 'href', value: '/' }],
+			contents: [{ element: 'span', contents: [slot] }],
+		};
+		expect(await lint('<X><b><button type="button">c</button></b></X>', as)).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 7,
+				raw: '<button type="button">',
+				message:
+					'The "a" element is a transparent model but also disallows the "button" element in this context',
+			},
+		]);
+	});
+
+	test('[permitted-contents-386] an element that another component renders is reported on that component', async () => {
+		const { violations } = await mlRuleTest(rule, '<X><Y /></X>', {
+			...jsx,
+			pretenders: [
+				{ selector: 'X', as: { element: 'button', contents: [{ element: 'span', contents: [slot] }] } },
+				{ selector: 'Y', as: { element: 'span', contents: [{ element: 'input' }] } },
+			],
+		});
+		expect(violations).toStrictEqual([notAllowed(4, '<Y />', 'input', 'button')]);
+	});
+
+	describe('what is given to a slot that the pretender does not tell the place of', () => {
+		const vue = { parser: { '.*': '@markuplint/vue-parser' } };
+		const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+
+		test.each([
+			['a name', 'button'],
+			['an element with a place that is not told', { element: 'button', contents: [slot, { dynamic: true }] }],
+			[
+				'elements around a place that is not told',
+				{ element: 'button', contents: [{ element: 'span', contents: [slot, { dynamic: true }] }] },
+			],
+		])(
+			'[permitted-contents-387] an interactive element is reported in a component of a button: %s',
+			async (_, as) => {
+				const link = '<a href="/">b</a>';
+				expect(
+					await lint(`<template><X>a<template #icon>${link}</template></X></template>`, as, vue),
+				).toStrictEqual([notAllowed(31, '<a href="/">', 'a', 'button')]);
+				expect(await lint(`<X>a<i slot="icon">${link}</i></X>`, as, svelte)).toStrictEqual([
+					notAllowed(20, '<a href="/">', 'a', 'button'),
+				]);
+				expect(await lint(`<X>a{#snippet icon()}${link}{/snippet}</X>`, as, svelte)).toStrictEqual([
+					notAllowed(22, '<a href="/">', 'a', 'button'),
+				]);
+			},
+		);
+
+		test('[permitted-contents-388] it is not taken for a child of the elements that the component renders', async () => {
+			const list = { element: 'section', contents: [{ element: 'ul', contents: [slot] }, { dynamic: true }] };
+			expect(await lint('<X><li>a</li><p slot="b">c</p></X>', list, svelte)).toStrictEqual([]);
+			expect(await lint('<X><li>a</li><p slot="b">c</p></X>', 'ul', svelte)).toStrictEqual([]);
+			expect(await lint('<X><li>a</li><p>c</p></X>', 'ul', svelte)).toStrictEqual([
+				notAllowed(14, '<p>', 'p', 'ul'),
+			]);
+			// A place that is not told is not in the button
+			const button = { element: 'div', contents: [{ element: 'button', contents: [slot] }, { dynamic: true }] };
+			expect(await lint('<X>a<a href="/" slot="b">c</a></X>', button, svelte)).toStrictEqual([]);
+		});
+
+		test('[permitted-contents-389] a child that the content model requires may be in it', async () => {
+			// A `div` in a `dl`, or in an element that is not told
+			const list = { element: 'dl', contents: [{ dynamic: true }] };
+			expect(await lint('<X><div slot="b"><dt>a</dt><dd>c</dd></div></X>', list, svelte)).toStrictEqual([]);
+			expect(await lint('<X><rt slot="b">a</rt></X>', 'ruby', svelte)).toStrictEqual([]);
+			expect(await lint('<X><b>a</b></X>', 'ruby', svelte)).toStrictEqual([
+				{
+					severity: 'error',
+					line: 1,
+					col: 1,
+					raw: '<X>',
+					message: 'Require one or more elements. (Need "rt")',
+				},
+			]);
+		});
+
+		test('[permitted-contents-390] an element that disallows any content disallows it', async () => {
+			expect(await lint('<X><b slot="a">c</b></X>', 'iframe', svelte)).toStrictEqual([
+				{ severity: 'error', line: 1, col: 1, raw: '<X>', message: 'The element disallows contents' },
+			]);
+		});
+
+		test('[permitted-contents-391] a component that stands for a fragment renders it in the element around the component', async () => {
+			const as = { element: '#fragment', contents: [{ element: 'b', contents: [slot] }, { dynamic: true }] };
+			const inside = (parent: string) => `<${parent}><X>a<a href="/" slot="b">c</a></X></${parent}>`;
+			expect(await lint(inside('button'), as, svelte)).toStrictEqual([
+				notAllowed(13, '<a href="/" slot="b">', 'a', 'button'),
+			]);
+			expect(await lint(inside('div'), as, svelte)).toStrictEqual([]);
+			expect(await lint('<ul><X><li slot="b">c</li></X></ul>', as, svelte)).toStrictEqual([
+				notAllowed(5, '<X>', 'b', 'ul'),
+			]);
+		});
+	});
+});
+
+describe('A tag rule for the element that a component stands for', () => {
+	test('[permitted-contents-395] what every content model that the element may have disallows is reported before the others', async () => {
+		const { violations } = await mlRuleTest(rule, '<X><i>a</i><b>c</b></X>', {
+			parser: { '.*': '@markuplint/jsx-parser' },
+			pretenders: [
+				{
+					selector: 'X',
+					as: {
+						element: 'x-box',
+						attrs: [{ name: 'data-a', value: { dynamic: true } }],
+						contents: [{ element: 'p', contents: [{ slot: true }] }],
+					},
+				},
+			],
+			rule: [
+				{
+					tag: 'x-box',
+					contents: [{ zeroOrMore: ':not(:has(b))' }],
+					conditional: [{ condition: '[data-a="1"]', contents: [{ zeroOrMore: ':not(:has(i, b))' }] }],
+				},
+			],
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 12,
+				raw: '<b>',
+				message: 'The "b" element is not allowed in the "x-box" element in this context',
+			},
+		]);
+	});
+});
+
+describe('A condition on the parent of an element', () => {
+	test('[permitted-contents-394] is met or not in a component that nothing resolves', async () => {
+		const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+		const violations = async (code: string) => (await mlRuleTest(rule, code, jsx)).violations;
+		// `dl > div`
+		expect(await violations('<Unknown><div><dt>a</dt><dd>b</dd></div></Unknown>')).toStrictEqual([]);
+		expect(await violations('<Unknown><div><p>a</p></div></Unknown>')).toStrictEqual([]);
+		const disallowed = (col: number, name: string, parent = 'div') => ({
+			severity: 'error',
+			line: 1,
+			col,
+			raw: `<${name}>`,
+			message: `The "${name}" element is not allowed in the "${parent}" element in this context`,
+		});
+		expect(await violations('<b><div><dt>a</dt><dd>b</dd></div></b>')).toStrictEqual([
+			disallowed(4, 'div', 'b'),
+			disallowed(9, 'dt'),
+		]);
+		// Both content models disallow something: the same child, or not
+		expect(await violations('<Unknown><div><li>a</li></div></Unknown>')).toStrictEqual([disallowed(15, 'li')]);
+		expect(await violations('<Unknown><div><p>a</p><li>b</li></div></Unknown>')).toStrictEqual([
+			disallowed(23, 'li'),
+		]);
+	});
+});
+
+describe('A custom element in an element that disallows a descendant', () => {
+	test('[permitted-contents-392] the children of a custom element are its descendants too', async () => {
+		const { violations } = await mlRuleTest(rule, '<button><my-el><a href="/">b</a></my-el></button>');
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 16,
+				raw: '<a href="/">',
+				message: 'The "a" element is not allowed in the "button" element in this context',
+			},
+		]);
+		expect((await mlRuleTest(rule, '<label>a<my-el><label>b</label></my-el></label>')).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 16,
+				raw: '<label>',
+				message: 'The "label" element is not allowed in the "label" element in this context',
+			},
+		]);
+		expect((await mlRuleTest(rule, '<button><my-el><b>b</b></my-el></button>')).violations).toStrictEqual([]);
+		expect(
+			(await mlRuleTest(rule, '<div><audio><my-el><video></video></my-el></audio></div>')).violations,
+		).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 20,
+				raw: '<video>',
+				message:
+					'The "audio" element is a transparent model but also disallows the "video" element in this context',
+			},
+		]);
+	});
+
+	test('[permitted-contents-393] a custom element with `tabindex` is no phrasing content that a button takes', async () => {
+		const { violations } = await mlRuleTest(rule, '<button><my-el tabindex="0"></my-el></button>');
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 9,
+				raw: '<my-el tabindex="0">',
+				message: 'The "my-el" element is not allowed in the "button" element in this context',
+			},
+		]);
+	});
+});

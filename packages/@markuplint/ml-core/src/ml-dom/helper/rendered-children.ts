@@ -1,0 +1,552 @@
+import type { FlatBranch } from './flat-branches.js';
+import type { MLBlock } from '../node/block.js';
+import type { MLChildNode } from '../node/child-node.js';
+import type { MLElement } from '../node/element.js';
+import type { MLNode } from '../node/node.js';
+import type { PretenderSlotContent } from '../node/types.js';
+import type { MLASTBlockBehaviorType } from '@markuplint/ml-ast';
+import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
+
+import { isSettled } from './as-written.js';
+import { flattenChildNodes, getChildNodesWithUnknownOutput } from './child-nodes.js';
+import { expandConditionalBlocks, getBehaviorType, relateInTree } from './conditional-block.js';
+import { getFlatBranches, groupByFlatStatement, rendersOneOf } from './flat-branches.js';
+import { getGivenNodes, getNodesOfSameSlot, passesItsContent } from './given-slot.js';
+import { areInOneMarkupPiece, getMarkupPiece } from './markup-piece.js';
+import { getSlotWrapper, getUnknownWrapper, isRenderedByComponent, isUnknownWrapper } from './slot-content.js';
+import { keepsLightChildren } from './tree-scope.js';
+
+/**
+ * @module
+ *
+ * The tree as it is rendered, where `parentElement`, `childNodes` and `previousSibling` are the one that is written.
+ * They differ in what the output has no element for (`MLElement#isRenderedAway`), whose children are those of the element
+ * around it, and in a component, which renders the children given to it in an element of its own, next to other ones.
+ *
+ * The selector engine, `@markuplint/ml-spec` and the rules read the parent (`MLNode#treeParentElement`), the children and
+ * the siblings that this module gives, so that they agree on one tree.
+ */
+
+/**
+ * The element that a node is rendered in, which may be one that is rendered away itself. For a child given to a
+ * component, it is the one that wraps it there, or one that stands for it when the pretender does not tell which one does
+ * (`isUnknownWrapper`).
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - A node
+ * @returns The element, or `null` for a node that has no parent element
+ */
+export function getHolder<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+): MLElement<T, O> | null {
+	const parent = node.parentElement;
+	if (!parent || keepsLightChildren(parent)) {
+		return parent;
+	}
+	return getSlotWrapper(node, parent) ?? parent;
+}
+
+/**
+ * The child nodes of the element that `el` stands for, as they are rendered: for a pretended component, what its
+ * pretender declares that it renders itself, with the children given at the usage site in the place where it renders
+ * them, and none of them when it does not. The children of a component that stands for a fragment are in its place.
+ *
+ * What may render something that the markup does not tell, an expression or a `slot`, is one of them in every language
+ * ({@link getChildNodesWithUnknownOutput}). Whether they are all of the children is another question (`tellsChildren`).
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - An element of the markup, or one that a pretender declares
+ * @returns The child nodes
+ */
+export function getRenderedChildren<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+): readonly MLChildNode<T, O>[] {
+	return expandFragments(readRenderedChildren(el));
+}
+
+/** The nodes of {@link getRenderedChildren}, with a fragment among them as a node. */
+function readRenderedChildren<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+): readonly MLChildNode<T, O>[] {
+	const context = el.pretenderContext;
+	if (!context) {
+		// A component that no pretender resolves renders what it is given, in elements that are not known
+		return getChildNodesWithUnknownOutput(el).flatMap(child =>
+			passesItsContent(child) ? getChildNodesWithUnknownOutput(child) : [child],
+		);
+	}
+	const given = expandDefaultSlot(
+		getChildNodesWithUnknownOutput(context.type === 'pretender' ? context.as : el),
+		getChildNodesWithUnknownOutput,
+	);
+	return context.type === 'pretender' && context.slotContent
+		? placeGivenChildren(context.slotContent, context.as, given)
+		: given;
+}
+
+/**
+ * The nodes of {@link getRenderedChildren}, with those of every branch of a conditional block in the place of the
+ * block, as if every branch were rendered at once ({@link expandConditionalBlocks}).
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - An element of the markup, or one that a pretender declares
+ * @returns The nodes, none of which is a conditional block
+ */
+export function getRenderedChildrenOfEveryBranch<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+): readonly MLChildNode<T, O>[] {
+	return expandBranches(getRenderedChildren(el));
+}
+
+/**
+ * The branches of a conditional, of which a render has at most one.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ */
+export type RenderedChoice<T extends RuleConfigValue, O extends PlainData = undefined> = {
+	/** What each of them has. */
+	readonly branches: readonly (readonly RenderedPart<T, O>[])[];
+	/** Whether a render has one of them in any case: one is an `else`, or there is one for each state of a promise. */
+	readonly isExhaustive: boolean;
+};
+
+/**
+ * A part of what an element renders ({@link getRenderedParts}): a node, or a choice between branches.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ */
+export type RenderedPart<T extends RuleConfigValue, O extends PlainData = undefined> =
+	| {
+			readonly node: MLChildNode<T, O>;
+			/**
+			 * Whether the node is rendered, once, whenever the element is and the branches of the choices that the part is in are
+			 * (`MLNode#isRenderedWith`). A loop or an expression may leave it out.
+			 */
+			readonly isAlwaysRendered: boolean;
+	  }
+	| RenderedChoice<T, O>;
+
+/**
+ * The nodes of {@link getRenderedChildren}, with the branches of each conditional as one part, for a reader that
+ * compares what they render. White space and comments between the branches are in none, and neither are the tags of a
+ * conditional that are beside its content.
+ *
+ * A loop is no choice, as in `MLNode#childNodes`: what it holds is among the nodes, and so is what an expression holds
+ * (`{a ? <b /> : <i />}` of JSX), as the markup does not tell its branches.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - An element of the markup, or one that a pretender declares. For a block, they are what is written in it
+ * @returns The parts, in the order that they are rendered in
+ */
+export function getRenderedParts<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLElement<T, O> | MLBlock<T, O>,
+): readonly RenderedPart<T, O>[] {
+	const nodes = node.is(node.ELEMENT_NODE)
+		? getRenderedChildren(node)
+		: expandFragments(getChildNodesWithUnknownOutput(node));
+	return groupStatements(nodes, { holder: node, chosen: getFlatBranches(node), passed: [] });
+}
+
+/** Where the nodes are that are read as parts */
+type PlaceOfParts<T extends RuleConfigValue, O extends PlainData> = {
+	/** The element, or the block that holds the branch */
+	readonly holder: MLNode<T, O>;
+	/** The branches with their tags beside their content that are known to be rendered */
+	readonly chosen: readonly FlatBranch[];
+	/** Those of loops, which are gone through and are no choice */
+	readonly passed: readonly FlatBranch[];
+};
+
+/** Reads the conditionals whose tags are beside their content (`<% if (a) { %>`), and what is around them */
+function groupStatements<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: readonly MLChildNode<T, O>[],
+	place: PlaceOfParts<T, O>,
+): readonly RenderedPart<T, O>[] {
+	const parts: RenderedPart<T, O>[] = [];
+	let beside: MLChildNode<T, O>[] = [];
+	for (const part of groupByFlatStatement(nodes, [...place.chosen, ...place.passed])) {
+		if (!part.statement) {
+			const { node } = part;
+			if (!node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) || !node.rendersNothing) {
+				beside.push(node);
+			}
+			continue;
+		}
+		parts.push(...groupBranches(beside, place));
+		beside = [];
+		const choice = { types: [] as MLASTBlockBehaviorType[], branches: [] as (readonly RenderedPart<T, O>[])[] };
+		for (const [index, branch] of part.statement.entries()) {
+			const nodesOfBranch = part.nodes[index]!;
+			if (branch.type === 'each') {
+				parts.push(...groupStatements(nodesOfBranch, { ...place, passed: [...place.passed, branch] }));
+			} else {
+				choice.types.push(branch.type);
+				choice.branches.push(groupStatements(nodesOfBranch, { ...place, chosen: [...place.chosen, branch] }));
+			}
+		}
+		if (choice.types.length > 0) {
+			parts.push(toChoice(choice));
+		}
+	}
+	return [...parts, ...groupBranches(beside, place)];
+}
+
+function groupBranches<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: readonly MLChildNode<T, O>[],
+	place: PlaceOfParts<T, O>,
+): readonly RenderedPart<T, O>[] {
+	const parts: (RenderedPart<T, O> | BranchesOfChoice<T, O>)[] = [];
+	let chain: BranchesOfChoice<T, O> | null = null;
+	/** What is after the last branch: it is a part unless another branch follows */
+	let after: RenderedPart<T, O>[] = [];
+	for (const node of nodes) {
+		const type = getBehaviorType(node);
+		if (!type || type === 'each' || type === 'end') {
+			const part = { node, isAlwaysRendered: isAlwaysRenderedIn(node, place) };
+			if (chain && (node.is(node.COMMENT_NODE) || (node.is(node.TEXT_NODE) && node.isWhitespace()))) {
+				after.push(part);
+			} else {
+				chain = null;
+				parts.push(...after, part);
+				after = [];
+			}
+			continue;
+		}
+		if (!chain || !type.startsWith(`${chain.types[0]!.split(':')[0]}:`)) {
+			chain = { types: [], branches: [] };
+			parts.push(...after, chain);
+		}
+		after = [];
+		const isElement = node.is(node.ELEMENT_NODE) && !node.isRenderedAway;
+		chain.types.push(type);
+		chain.branches.push(
+			isElement
+				? [{ node, isAlwaysRendered: true }]
+				: groupStatements(expandFragments(getChildNodesWithUnknownOutput(node)), { ...place, holder: node }),
+		);
+	}
+	return [...parts.map(part => ('types' in part ? toChoice(part) : part)), ...after];
+}
+
+type BranchesOfChoice<T extends RuleConfigValue, O extends PlainData> = {
+	readonly types: MLASTBlockBehaviorType[];
+	readonly branches: (readonly RenderedPart<T, O>[])[];
+};
+
+function toChoice<T extends RuleConfigValue, O extends PlainData>({
+	types,
+	branches,
+}: BranchesOfChoice<T, O>): RenderedChoice<T, O> {
+	// What a loop renders is not in the choice, so that of an empty list is alone in it
+	return { branches, isExhaustive: rendersOneOf(types.filter(type => type !== 'each:empty')) };
+}
+
+function isAlwaysRenderedIn<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLChildNode<T, O>,
+	{ holder, chosen }: PlaceOfParts<T, O>,
+): boolean {
+	return getFlatBranches(node).every(branch => chosen.includes(branch)) && relateInTree(node, holder) === 'always';
+}
+
+/**
+ * The children that a component renders in the element that wraps those given at the usage site: the given ones, with
+ * what the pretender declares around them there, and with the components that stand for a fragment expanded in place.
+ *
+ * Those that the component renders in an element that the pretender does not tell are not among them, but the element that
+ * stands for that one is, when it is there (`isUnknownWrapper`). Those given to a component that does not render any
+ * (`slots: null`) are after the others: they are written where they are judged as its children.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - An element of the markup
+ * @param given - The children of the element, or those of one conditional branch of them
+ * @returns The children
+ */
+export function wrapGivenChildren<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+	given: readonly MLChildNode<T, O>[],
+): readonly MLChildNode<T, O>[] {
+	const context = el.pretenderContext;
+	if (!context) {
+		return expandFragments(given, true);
+	}
+	const slotContent = context.type === 'pretender' ? context.slotContent : undefined;
+	const passed = expandDefaultSlot(
+		given.filter(node => !getUnknownWrapper(node, el)),
+		node => node.childNodes,
+	);
+	return expandFragments(slotContent ? slotContent.fill(passed) : passed, true);
+}
+
+/**
+ * The child elements in the tree of an element, those of every branch of a condition included. A custom element has its
+ * light children, whatever its component renders.
+ *
+ * What is given to a component, and is rendered in an element of it that its pretender does not tell, is in an element that
+ * stands for that one (`isUnknownWrapper`): a reader that goes down the tree meets every element once.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - An element
+ * @returns The elements, none of which is rendered away
+ */
+export function getTreeChildren<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+): readonly MLElement<T, O>[] {
+	return readTree(el, keepsLightChildren(el) ? 'written' : 'rendered').filter(
+		(node): node is MLElement<T, O> => node.is(node.ELEMENT_NODE) && !node.isRenderedAway,
+	);
+}
+
+/**
+ * The nodes that have the parent of an element in its tree, itself included, in the order that they are rendered in,
+ * those of every branch of a condition included: which of them a render has with the element is
+ * `MLNode#isRenderedWith`.
+ *
+ * What may render something that the markup does not tell is among them, as in {@link getRenderedChildren}: a block of
+ * code, or a `slot` that the language renders away.
+ *
+ * At the top of a tree they are the nodes at the top: of the document, of the content of a `template` element, or of the
+ * piece of markup in a file that is code (`getMarkupPiece`).
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - An element
+ * @returns The nodes, or `undefined` for an element that the output does not have: it is rendered away, no tree has it,
+ *   or its component does not render it
+ */
+export function getTreeSiblings<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+): readonly MLChildNode<T, O>[] | undefined {
+	if (el.isRenderedAway) {
+		return undefined;
+	}
+	const siblings = getNodesInPlaceOf(el);
+	return siblings.includes(el) ? siblings : undefined;
+}
+
+function getNodesInPlaceOf<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+): readonly MLChildNode<T, O>[] {
+	let node: MLElement<T, O> = el;
+	for (let holder = getHolder(node); holder; holder = getHolder(node)) {
+		if (
+			isUnknownWrapper(holder) &&
+			holder.pretenderContext?.type === 'origin' &&
+			!holder.pretenderContext.knownChildren
+		) {
+			// The component is not known to render it, nor to render it next to the others that it is given
+			return [];
+		}
+		if (!holder.isRenderedAway) {
+			if (isRenderedByComponent(node)) {
+				return readTree(holder, 'rendered');
+			}
+			return keepsLightChildren(holder) ? readTree(holder, 'written') : readSlot(node, holder);
+		}
+		node = holder;
+	}
+	return readTree(getMarkupPiece(node), 'top');
+}
+
+/**
+ * The children of the holder of a node that is written in it. Of a component that no pretender resolves, they are those
+ * passed to the slot that the node is passed to: the component renders each of its slots in a place of its own.
+ */
+function readSlot<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLElement<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	holder: MLElement<T, O>,
+): readonly MLChildNode<T, O>[] {
+	const mayBeComponent = holder.elementType !== 'html' || holder.ownerMLDocument.componentNameVariants;
+	if (!mayBeComponent || holder.pretenderContext || getGivenNodes(holder).toOtherSlots.length === 0) {
+		return readTree(holder, 'rendered');
+	}
+	const nodes = getNodesOfSameSlot(node, holder);
+	return keep(treesOfSlots, nodes, holder, () => expandBranches(expandFragments(flattenChildNodes(nodes))));
+}
+
+/** What is read of a node: the children that it renders, those that are written in it, or the nodes at the top of its tree. */
+type Reading = 'rendered' | 'written' | 'top';
+
+type Trees = WeakMap<object, readonly MLChildNode<any, any>[]>;
+
+const treesOfNodes: Record<Reading, Trees> = {
+	rendered: new WeakMap(),
+	written: new WeakMap(),
+	top: new WeakMap(),
+};
+
+/** By the nodes that are passed to the slot ({@link getNodesOfSameSlot}). */
+const treesOfSlots: Trees = new WeakMap();
+
+function readTree<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+	reading: Reading,
+): readonly MLChildNode<T, O>[] {
+	return keep(treesOfNodes[reading], node, node, () => readChildNodes(node, reading));
+}
+
+/**
+ * What is read is kept, as a selector asks for the siblings of every node, if it stays so.
+ *
+ * @param trees - Where it is kept
+ * @param key - What it is read of
+ * @param node - A node of the document
+ * @param read - Reads the nodes
+ */
+function keep<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	trees: Trees,
+	key: object,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+	read: () => readonly MLChildNode<T, O>[],
+): readonly MLChildNode<T, O>[] {
+	const settled = isSettled(node.ownerMLDocument);
+	const kept = settled ? trees.get(key) : undefined;
+	if (kept) {
+		return kept;
+	}
+	// A `template` element that a declarative shadow root is made of is in no tree
+	const nodes = read().filter(child => !child.is(child.ELEMENT_NODE) || !child.isInNoTree);
+	if (settled) {
+		trees.set(key, nodes);
+	}
+	return nodes;
+}
+
+function readChildNodes<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+	reading: Reading,
+): readonly MLChildNode<T, O>[] {
+	if (reading === 'rendered' && node.is(node.ELEMENT_NODE)) {
+		return getRenderedChildrenOfEveryBranch(node);
+	}
+	const written =
+		reading === 'top' && !node.is(node.DOCUMENT_NODE)
+			? [...node.ownerMLDocument.getPureChildNodes()].filter(other => areInOneMarkupPiece(node, other))
+			: node.getPureChildNodes();
+	return expandBranches(expandFragments(flattenChildNodes(written)));
+}
+
+function expandBranches<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: readonly MLChildNode<T, O>[],
+): readonly MLChildNode<T, O>[] {
+	return expandConditionalBlocks(nodes, getChildNodesWithUnknownOutput).flatMap(node =>
+		standsForFragment(node) ? expandBranches(expandFragments([node])) : [node],
+	);
+}
+
+/**
+ * The children of the outermost element (`PretenderSlotContent#childNodes`) with other nodes for the ones given at the
+ * usage site.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param slotContent - What the component renders
+ * @param outermost - The element that the component stands for
+ * @param given - The children of that element, read in another way than `childNodes`
+ * @returns The nodes: those given are not among them when the component renders them in an element of its own
+ */
+export function placeGivenChildren<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	slotContent: PretenderSlotContent<MLElement<T, O>, T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	outermost: MLElement<T, O>,
+	given: readonly MLChildNode<T, O>[],
+): readonly MLChildNode<T, O>[] {
+	return slotContent.wrapper === outermost ? slotContent.fill(given) : slotContent.childNodes;
+}
+
+/**
+ * Replaces what passes its content to the default slot of a component with that content: a `<template v-slot>` of Vue
+ * (`#default`, `v-slot`), and `{#snippet children()}` of Svelte. The component renders the children that it is given, and
+ * neither is one of them. A `template` that also has `v-if` stays: it is a conditional branch.
+ *
+ * @see https://vuejs.org/guide/components/slots.html#named-slots
+ * @see https://svelte.dev/docs/svelte/snippet#Passing-snippets-to-components
+ */
+function expandDefaultSlot<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	given: readonly MLChildNode<T, O>[],
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	childNodesOf: (node: MLChildNode<T, O>) => Iterable<MLChildNode<T, O>>,
+): readonly MLChildNode<T, O>[] {
+	return given.flatMap(child => {
+		const isPassed = child.is(child.ELEMENT_NODE)
+			? child.slotTarget === 'default' && child.isRenderedAway && !child.blockBehavior
+			: child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) &&
+				child.slotTarget === 'default' &&
+				passesItsContent(child);
+		return isPassed ? expandDefaultSlot([...childNodesOf(child)], childNodesOf) : [child];
+	});
+}
+
+/**
+ * Replaces each component that stands for a fragment (`element: '#fragment'`), and a fragment that a pretender declares,
+ * with the nodes that it renders. The children given to it are not among them when it renders them in an element of its
+ * own.
+ *
+ * @param nodes - The nodes
+ * @param withDropped - Whether the children given to a component that does not render any are after those that it renders
+ *   (see {@link wrapGivenChildren})
+ */
+function expandFragments<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: readonly MLChildNode<T, O>[],
+	withDropped = false,
+): readonly MLChildNode<T, O>[] {
+	return nodes.flatMap(node =>
+		standsForFragment(node)
+			? expandFragments(
+					[...readRenderedChildren(node), ...(withDropped ? getDroppedChildren(node) : [])],
+					withDropped,
+				)
+			: [node],
+	);
+}
+
+/**
+ * The children given to a component whose pretender says that it does not render any (`slots: null`), and tells all that it
+ * renders.
+ */
+function getDroppedChildren<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+): readonly MLChildNode<T, O>[] {
+	const context = el.pretenderContext;
+	if (context?.type !== 'pretender' || context.as.getPureChildNodes().length > 0) {
+		return [];
+	}
+	return getChildNodesWithUnknownOutput(el).filter(node => !getUnknownWrapper(node, el));
+}
+
+function standsForFragment<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLChildNode<T, O>,
+): node is MLElement<T, O> {
+	return node.is(node.ELEMENT_NODE) && node.localName === '#fragment';
+}

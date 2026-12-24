@@ -7,6 +7,14 @@ import { Parser, isPotentialCustomElementName } from '@markuplint/parser-utils';
 const JSX_IDENTIFIER_START = /^[\p{ID_Start}$_]/u;
 
 /**
+ * Which integration points React follows: it makes an element in the namespace of its parent, and one in `foreignObject` in
+ * the HTML namespace.
+ *
+ * @see https://github.com/facebook/react/blob/main/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js#getChildHostContextProd
+ */
+export const INTEGRATION_POINTS = 'foreign-object';
+
+/**
  * What JSX is to the parser, whichever implementation reads the source: the properties of the language, and what the name
  * of an element says of it.
  *
@@ -39,9 +47,9 @@ export abstract class JSXLanguageParser<Node extends {} = {}, State extends unkn
 				duplicateAttrPrecedence: 'last',
 				// A string attribute is decoded by the rules of JSX
 				attrValueDecoding: 'jsx',
-				// React makes an element in the namespace of its parent, and one in `foreignObject` in the HTML namespace
-				// @see https://github.com/facebook/react/blob/main/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js#getChildHostContextProd
-				integrationPoints: 'foreign-object',
+				textReading: 'jsx',
+				integrationPoints: INTEGRATION_POINTS,
+				markupInCode: true,
 			},
 			defaultState,
 		);

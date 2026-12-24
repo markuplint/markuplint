@@ -117,7 +117,7 @@ In PHP, Smarty, eRuby, EJS, Mustache, Handlebars, Nunjucks and Liquid, the tags 
 What is not read:
 
 - Apart from that, the conditions are not compared with each other. `<?php if ($a): ?>…<?php endif; ?><?php if (!$a): ?>…<?php endif; ?>` are two statements that may both be rendered. Write one with `else` instead. The two sections `{{#a}}…{{/a}}{{^a}}…{{/a}}` of Mustache are the exception, as they are the `else` of the language.
-- A statement is read only when all of its tags are in the file and Markuplint knows each of them. The content of any other (a tag or a helper of your project, a function that a template is given to) is read as if there were no statement. A helper of Handlebars is one with branches when it has an `{{else}}`.
+- A statement is read only when all of its tags are in the file and Markuplint knows each of them. The content of any other (a tag or a helper of your project, a function that a template is given to) may be rendered or not for all that Markuplint knows: it is read like [the content of an expression](#what-the-rules-read) of JSX. A helper of Handlebars is one with branches when it has an `{{else}}`.
 
 ## Applying plugins
 
@@ -253,6 +253,19 @@ See the details of [`pretenders`](/docs/configuration/properties#pretenders) pro
 
 To enforce structural relationships between components (e.g., a `<Breadcrumbs>` must contain a `<BreadcrumbList>`), combine pretenders with the [`permitted-contents`](/docs/rules/permitted-contents) rule. Its tag-rule entries are evaluated against the component's source-level name in addition to the pretended HTML content model, so component-level structure can be validated alongside the underlying HTML.
 
+### What the rules read {#what-the-rules-read}
+
+The rules judge the page that a source renders, as far as the source tells it:
+
+- **What a component renders by itself** (an element or a text that its pretender [declares](/docs/configuration/properties#pretenders/as-contents)) is part of the page. It counts as a heading, a `<main>`, a cell of a table and so on. It is not written where the component is used, so a violation of it is reported on the component. What is wrong between two elements of one component is, in general, reported in the file of the component only.
+- **What is given to a component** is read in the element that the component renders it in. The children of `<Card>` are judged as those of the `<p>` when `Card` renders `<section><p>{children}</p></section>`. When the pretender does not tell the place, as for a slot other than the default one, they are not judged against a parent.
+- **The branches of a condition** are never rendered together. The two elements of `{a ? <main /> : <main />}`, of `v-if` and `v-else`, or of `<% if %>` and `<% else %>` of a [template language](#branches), are neither duplicates nor siblings. The same goes for two components in one file, as each is a part of a page of its own.
+- **An element in a condition** is taken as rendered: `{a && <main />}` counts beside another `<main />`. So are the elements of two blocks that have a condition each (`{#if a}…{/if}{#if b}…{/if}` of Svelte, two `v-if` of Vue, two `<% if %>` of EJS). Those of two expressions of JSX or Astro (`{a && <main />}{b && <main />}`) may never be rendered together, so they are not reported as duplicates. This is how the rules count elements; whether two of them are siblings for a [selector](/docs/guides/selectors#what-a-template-renders) that you write is not decided when each has a condition.
+- **What is in a loop** is taken as rendered once.
+- **What the source does not tell** is not reported. An expression such as `{children}` and a component that no pretender resolves may render any element.
+
+Not every rule follows all of these. The page of a rule tells what is particular to it.
+
 ### Dynamic scanning {#pretenders-scan}
 
 :::caution[Experimental]
@@ -335,6 +348,8 @@ The scanner automatically discovers that `ProfileCard` renders as `<article>` an
   }
 }
 ```
+
+What the component renders by itself is recorded in [`as.contents`](/docs/configuration/properties#pretenders/as-contents), as far as the code tells it.
 
 Now Markuplint can correctly validate that `<ProfileCard>` contains only [flow content](https://html.spec.whatwg.org/multipage/dom.html#flow-content-2) (as `<article>` does), and that nesting `<ProfileCard>` inside a `<p>` would be invalid.
 

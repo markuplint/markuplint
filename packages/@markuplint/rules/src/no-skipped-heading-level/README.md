@@ -17,6 +17,8 @@ When a `headingoffset` or `headingreset` is known only at run time (`headingoffs
 
 When the heading before it depends on which branch of a condition is rendered, a heading is reported only when it skips a level after each of the headings that may come before it.
 
+A heading that a component renders by itself is one of the sequence, where the component renders it: the `h3` of `<h1>…</h1><Section><h3>…</h3></Section>` skips no level when `Section` renders an `h2` before its children. Such a heading is reported on the component. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
+
 The level of an element whose name a template language gives (`<h<%= level %>>`) is not known, so the heading that follows it is not compared with it, nor with the headings before it.
 
 <!-- prettier-ignore-end -->
