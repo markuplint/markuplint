@@ -4,7 +4,7 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { InitializeResult, PublishDiagnosticsParams } from 'vscode-languageserver';
 
 import { spawn } from 'node:child_process';
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -104,4 +104,90 @@ test('--stdio answers initialize, publishes diagnostics, and writes nothing but 
 
 	const frames = parseFrames(Buffer.concat(rawStdout));
 	expect(frames.length).toBeGreaterThanOrEqual(2);
+}, 20_000);
+
+/** Starts the server on a document in a workspace with the files, and gives what tells how it goes on */
+async function openInWorkspace(files: Readonly<Record<string, string>>) {
+	const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'markuplint-language-server-stdio-')));
+	cleanups.push(() => rmSync(root, { recursive: true, force: true }));
+	for (const [name, content] of Object.entries(files)) {
+		mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+		writeFileSync(path.join(root, name), content);
+	}
+
+	const child: ChildProcessWithoutNullStreams = spawn(process.execPath, [binPath, '--stdio'], { cwd: root });
+	cleanups.push(() => child.kill());
+	const rawStderr: Buffer[] = [];
+	child.stderr.on('data', (chunk: Buffer) => rawStderr.push(chunk));
+	const closed = new Promise<number | null>(resolve => child.on('close', resolve));
+
+	const client = createMessageConnection(new StreamMessageReader(child.stdout), new StreamMessageWriter(child.stdin));
+	const popups: string[] = [];
+	const popup = new Promise<string>(resolve => {
+		client.onNotification('window/showMessage', ({ message }: { readonly message: string }) => {
+			popups.push(message);
+			resolve(message);
+		});
+	});
+	client.listen();
+	cleanups.push(() => client.dispose());
+
+	await client.sendRequest('initialize', {
+		processId: process.pid,
+		rootUri: pathToFileURL(root).href,
+		capabilities: {},
+	});
+	await client.sendNotification('initialized', {});
+	await client.sendNotification('textDocument/didOpen', {
+		textDocument: {
+			uri: pathToFileURL(path.join(root, 'index.html')).href,
+			languageId: 'html',
+			version: 1,
+			text: '<p>a</p>\n',
+		},
+	});
+
+	return { client, closed, popup, popups, getStderr: () => Buffer.concat(rawStderr).toString('utf8') };
+}
+
+test('--stdio goes on after a lint that needs a parser which is not installed', async () => {
+	const { client, closed, popup, getStderr } = await openInWorkspace({
+		'.markuplintrc': JSON.stringify({ parser: { '.html$': '@markuplint/none-parser' } }),
+	});
+
+	// The end of the server is told at once, not as a timeout
+	expect(await Promise.race([popup, closed.then(code => `closed with ${code}: ${getStderr()}`)])).toContain(
+		'Install markuplint and @markuplint/none-parser',
+	);
+	await client.sendRequest('shutdown');
+	await client.sendNotification('exit');
+	expect(await closed).toBe(0);
+	expect(getStderr()).not.toContain('Error');
+}, 20_000);
+
+test('--stdio ends with a failure after a lint that throws a fatal error', async () => {
+	const { closed, popups, getStderr } = await openInWorkspace({
+		'node_modules/markuplint/package.json': JSON.stringify({
+			name: 'markuplint',
+			version: '5.0.0',
+			type: 'module',
+			main: 'lib/index.js',
+		}),
+		'node_modules/markuplint/lib/index.js': `
+export class MLEngine {
+	static async toMLFile() {
+		return { setCode() {} };
+	}
+	on() {}
+	async exec() {
+		throw new TypeError('A defect of the engine');
+	}
+	async close() {}
+}
+`,
+	});
+
+	expect(await closed).toBe(1);
+	expect(getStderr()).toContain('TypeError: A defect of the engine');
+	expect(popups).toStrictEqual([]);
 }, 20_000);

@@ -9,6 +9,7 @@ import {
 	createQuickFixActions,
 	createFixAllAction,
 	SOURCE_FIX_ALL_MARKUPLINT,
+	isFixAllRequested,
 } from './code-actions.js';
 
 describe('offsetToPosition', () => {
@@ -223,5 +224,23 @@ describe('createFixAllAction', () => {
 		const result = createFixAllAction('file:///test.html', diags, fixState)!;
 
 		expect(result.diagnostics).toHaveLength(2);
+	});
+});
+
+describe('isFixAllRequested', () => {
+	test.each([
+		[undefined, false],
+		[[], false],
+		[['quickfix'], false],
+		[['source'], true],
+		[['source.fixAll'], true],
+		[['source.fixAll.markuplint'], true],
+		[['quickfix', 'source.fixAll'], true],
+		[['source.fixAll.other'], false],
+		[['source.organizeImports'], false],
+		[['source.fix'], false],
+		[['source.fixAll.markuplint.other'], false],
+	])('%j: %s', (only, expected) => {
+		expect(isFixAllRequested(only)).toBe(expected);
 	});
 });

@@ -89,7 +89,7 @@ describe('describeParserLoadFailure', () => {
 
 	test('asks to install the parser when the local module is in use', () => {
 		expect(describeParserLoadFailure(error, local)).toBe(
-			'Parser not found. You probably need to install @markuplint/jsx-parser for documents of language typescriptreact.',
+			'Parser not found. You probably need to install @markuplint/jsx-parser for documents of language typescriptreact, then restart the language server.',
 		);
 	});
 

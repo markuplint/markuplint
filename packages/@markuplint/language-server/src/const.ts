@@ -27,10 +27,11 @@ export const IMPORT_ASSERTION_COMPAT_WARNING =
 
 /**
  * Error message shown when the parser a config requires cannot be loaded by a local markuplint.
+ * `generalImport()` keeps a failed import until the server ends, hence the restart instruction.
  * Displayed as a popup via `errorToPopup`. `{0*}` is the parser package name, `{1*}` the language identifier.
  */
 export const PARSER_NOT_FOUND_ERROR =
-	'Parser not found. You probably need to install {0*} for documents of language {1*}.';
+	'Parser not found. You probably need to install {0*} for documents of language {1*}, then restart the language server.';
 
 /**
  * Error message shown when the bundled markuplint cannot load a parser that lives in the user's workspace.

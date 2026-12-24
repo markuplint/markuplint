@@ -1854,3 +1854,86 @@ describe('a relative filePath of an inline pretender is resolved from the config
 		expect(violations).toStrictEqual([]);
 	});
 });
+
+describe('the code that setCode() leaves in the file', () => {
+	it.each([0, 1, 2, 3, 5, 10])(
+		'is that of the lint, when the call is superseded with a lint in between (%i ticks after the call)',
+		async ticks => {
+			const engine = await MLEngine.fromCode('<p id="a" id="b"></p>', {
+				name: 'a.html',
+				noSearchConfig: true,
+				config: { extends: ['markuplint:html-standard'] },
+			});
+			try {
+				await engine.exec();
+
+				const superseded = engine.setCode('<p></p>');
+				for (let i = 0; i < ticks; i++) {
+					await Promise.resolve();
+				}
+				const lint = engine.exec();
+				const latest = engine.setCode('<div></div>');
+				const result = await lint;
+				await Promise.all([superseded, latest]);
+
+				expect([result?.sourceCode, result?.violations.map(v => v.raw)]).toBeOneOf([
+					['<p id="a" id="b"></p>', ['id']],
+					['<p></p>', []],
+					['<div></div>', []],
+				]);
+			} finally {
+				await engine.close();
+			}
+		},
+	);
+
+	it.each([
+		['the config cannot be loaded', '{ "rules": '],
+		['the config excludes the file', JSON.stringify({ excludeFiles: ['./a.html'] })],
+		['the parser is not installed', JSON.stringify({ parser: { '.html$': '@markuplint/none-parser' } })],
+	])('is linted once there is something to lint with, when the call came while %s', async (_, config) => {
+		const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ml-engine-set-code-'));
+		let engine: MLEngine | undefined;
+		try {
+			const configFile = path.join(tmpDir, '.markuplintrc');
+			await fs.writeFile(configFile, config);
+			const file = await MLEngine.toMLFile({
+				sourceCode: '<p id="a" id="b"></p>',
+				name: 'a.html',
+				workspace: tmpDir,
+			});
+			engine = new MLEngine(file!, { watch: true });
+			await engine.exec().catch(() => {});
+			await engine.setCode('<p></p>').catch(() => {});
+
+			const linted = new Promise<string>(resolve => {
+				engine!.on('lint', (_path, sourceCode, violations) => {
+					if (violations.every(v => v.ruleId !== 'config-error')) {
+						resolve(sourceCode);
+					}
+				});
+			});
+			await fs.writeFile(configFile, JSON.stringify({ extends: ['markuplint:html-standard'] }));
+
+			expect(await linted).toBe('<p></p>');
+		} finally {
+			await engine?.close();
+			await fs.rm(tmpDir, { recursive: true, force: true });
+		}
+	});
+
+	it('is that of the disk for a file that the config excludes, and the call resolves', async () => {
+		const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ml-engine-set-code-'));
+		try {
+			await fs.writeFile(path.join(tmpDir, '.markuplintrc'), JSON.stringify({ excludeFiles: ['./a.html'] }));
+			await fs.writeFile(path.join(tmpDir, 'a.html'), '<p></p>');
+			const file = await MLEngine.toMLFile(path.join(tmpDir, 'a.html'));
+			const engine = new MLEngine(file!);
+			await expect(engine.setCode('<div></div>')).resolves.toBeUndefined();
+			expect(await file!.getCode()).toBe('<p></p>');
+			await engine.close();
+		} finally {
+			await fs.rm(tmpDir, { recursive: true, force: true });
+		}
+	});
+});
