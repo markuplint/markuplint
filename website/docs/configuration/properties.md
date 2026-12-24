@@ -1244,13 +1244,18 @@ const Card = ({ children }) => (
 This property is **experimental** and may change in future releases.
 :::
 
-It specifies what the component renders directly inside the element that wraps the slot, in order. It's optional. The element that wraps the slot is the outermost element, or each specification of the `slots` array.
+It specifies what the component renders in the outermost element, in order. It's optional. In a specification of the `slots` array, it is what the component renders in that element.
 
-- **`{ "element": "img", "attrs": [...] }`**: A native element that the component always renders there.
+- **`{ "element": "img", "attrs": [...] }`**: An element that the component renders there. It can also have:
+  - **`contents`**: What the element holds, as a list of the same kind. An empty list declares that it holds nothing. When it is omitted, what the element holds is unknown.
+  - **`optional`**: `true` when the component renders the element only in some of its renders, because it is in a condition or in a loop.
+  - **`inheritAttrs`** and **`omitInheritedAttrs`**: As [`as.inheritAttrs`](#asinheritattrs): the element has the attributes written at the usage site.
+  - **`dynamicAttrs`**: `true` when the element may have attributes that are not declared.
+- **`{ "text": "Save" }`**: A text that the component always renders there.
 - **`{ "slot": true }`**: The position of the children given to the component.
 - **`{ "dynamic": true }`**: Something rendered there whose content is unknown, such as an expression, a conditional, or another component. The check that a required child is missing is skipped.
 
-Rules that check the content, such as `permitted-contents`, evaluate the children of the wrapper element as this list with the given children placed at the `{ "slot": true }` position. If the list has no `{ "slot": true }`, the given children are placed after the list. If it is omitted, the given children are the whole content.
+Rules that check the content, such as `permitted-contents`, evaluate the children of the element as this list with the given children placed at the `{ "slot": true }` position. If the list has no `{ "slot": true }`, the given children are placed after the list. If it is omitted, the given children are the whole content.
 
 ```jsx
 const Picture = () => (
@@ -1295,7 +1300,46 @@ const Details = ({ children }) => <details>{children}</details>;
 
 `<Picture />` is not reported for the missing `img` element because the component renders it. `<Details></Details>` is reported for the missing `summary` element because only the usage can provide it.
 
-`permitted-contents`, `require-owned-elements`, `label-has-control`, `label-no-multiple-controls`, `no-extra-selected-options` and the accessible name computation (used by rules such as `require-accessible-name`) use `contents` as the children of the element. The ids of the elements it declares, and of the slot wrappers, are ids of the tree the component is in: a reference to one is not reported by `no-refer-to-non-existent-id`, a landmark that refers to one has its name, `no-duplicate-id` counts them (a repeat is reported on the component), and an `aria-owns` that refers to one owns it, as one that such an element has owns what it refers to (`require-owned-elements`, `require-parent-role`, `no-duplicate-aria-owns`, `no-circular-aria-owns`). What those elements hold is not declared, so a reference to one is taken to possibly name the element that refers to it (`:aria(has name)`, so `element-supports-aria-prop`, landmarks and `require-accessible-name`), and `require-adjacent-popover`, `require-dialog-autofocus` and `no-redundant-accessible-name` do not judge against one. In the name computation, `{ "dynamic": true }` is not a source of a name (a component whose only possible name is such an entry is not reported by `require-accessible-name`, because the entry may be the name), an attribute of `{ "expression": "code" }` is a name when the code is a literal that the framework renders (`aria-label={'x'}`) and is dynamic for any other code, and children given to a component whose `slots` is `null` are not used. Other rules that look at the children of the element see only the children given to the component.
+When an inner element wraps the children, put `{ "slot": true }` in the `contents` of that element. It says more than `slots` alone, which does not tell what the component renders beside that element:
+
+```jsx
+const Card = ({ title, children }) => (
+  <section>
+    <h2>{title}</h2>
+    <p>
+      <b>Note:</b> {children}
+    </p>
+  </section>
+);
+```
+
+```json class=config
+{
+  "pretenders": [
+    {
+      "selector": "Card",
+      "as": {
+        "element": "section",
+        "slots": [{ "element": "p" }],
+        "contents": [
+          { "element": "h2", "contents": [{ "dynamic": true }] },
+          {
+            "element": "p",
+            "contents": [{ "element": "b", "contents": [{ "text": "Note:" }] }, { "text": " " }, { "slot": true }]
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+The rules read the elements and the texts of `contents` as the page has them, together with the children given to the component:
+
+- They count for the content of an element, for its role and for its accessible name. The children given to a component whose `slots` is `null` give it no name.
+- The id of an element in the list, or of a slot wrapper, is an id of the tree the component is in. `no-refer-to-non-existent-id` does not report a reference to it, and `no-duplicate-id` counts it and reports a repeat on the component.
+- What the list does not tell is not reported: what an element without `contents` holds, and what `{ "dynamic": true }` is. For example, `require-accessible-name` does not report a component whose only possible name is such an entry.
+- A slot other than the default one has no entry. What is given to it (`<template #head>` of Vue, `slot="head"` of Astro) is taken to be where the list does not tell what is rendered, or anywhere in the component when the list tells everything.
 
 If the component renders several elements at its root, set `element` to `"#fragment"`. The component is not an element itself; its `contents` stand in its place in the parent.
 
@@ -1476,7 +1520,18 @@ type OriginalNode = {
 type Slot = Omit<OriginalNode, 'slots'>; // @experimental
 
 type Content = // @experimental
-  { element: string; attrs?: OriginalNode['attrs'] } | { slot: true } | { dynamic: true };
+  | {
+      element: string;
+      contents?: Content[];
+      optional?: boolean;
+      attrs?: OriginalNode['attrs'];
+      inheritAttrs?: boolean;
+      omitInheritedAttrs?: string[];
+      dynamicAttrs?: boolean;
+    }
+  | { text: string }
+  | { slot: true }
+  | { dynamic: true };
 
 type PretenderScanConfig = {
   files: string | string[];
