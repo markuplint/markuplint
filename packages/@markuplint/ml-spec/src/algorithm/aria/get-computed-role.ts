@@ -5,6 +5,7 @@ import { isPresentational } from './is-presentational.js';
 
 import { SVG_NAMESPACE } from '../../const/index.js';
 import { hasSvgAccessibleNameSource } from './accname/svg-helpers.js';
+import { hasUnknownARIACondition } from './get-aria.js';
 import { getAttrSpecs } from '../../utils/get-attr-specs.js';
 import { getComposedParentElement } from '../dom/tree-boundary.js';
 import { getOwningParentElement } from './aria-owns.js';
@@ -12,14 +13,15 @@ import { getExplicitRole } from './get-explicit-role.js';
 import { getImplicitRole } from './get-implicit-role.js';
 import { getNonPresentationalAncestor } from './get-non-presentational-ancestor.js';
 import { isRequiredOwnedElement } from './has-required-owned-elements.js';
-import { matchesContextRole } from './matches-context-role.js';
+import { matchesContextRole, mayMatchContextRole } from './matches-context-role.js';
+import { areNamesUndecided, withNamesUndecided } from './undecided-names.js';
 import { mayBeFocusable } from '../html/may-be-focusable.js';
 
 /**
  * Module-level cache for computed role results.
  *
  * Uses WeakMap so entries are automatically garbage-collected
- * when the Element is released. Cache key format: `${version}:${assumeSingleNode}`.
+ * when the Element is released. Cache key format: `${version}:${assumeSingleNode}:${areNamesUndecided()}`.
  *
  * Invariants:
  * - `specs` is always the same `MLMLSpec` instance within a document traversal,
@@ -57,7 +59,7 @@ export function getComputedRole(
 	version: ARIAVersion,
 	assumeSingleNode = false,
 ): ComputedRole {
-	const cacheKey = `${version}:${assumeSingleNode}`;
+	const cacheKey = `${version}:${assumeSingleNode}:${areNamesUndecided()}`;
 	const elCache = computedRoleCache.get(el);
 	if (elCache) {
 		const cached = elCache.get(cacheKey);
@@ -74,6 +76,24 @@ export function getComputedRole(
 		computedRoleCache.set(el, cache);
 	}
 	return result;
+}
+
+/**
+ * The role of an element as the computation of an accessible name asks for it: a condition of the spec data on the
+ * name of an element is not decided (the module comment of `undecided-names.ts` says why).
+ *
+ * @param specs - The full markup language specification
+ * @param el - The DOM element to compute the role for
+ * @param version - The ARIA specification version to use
+ * @returns The computed role result, as {@link getComputedRole} gives it
+ */
+export function getComputedRoleForName(
+	specs: MLMLSpec,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	version: ARIAVersion,
+): ComputedRole {
+	return withNamesUndecided(() => getComputedRole(specs, el, version));
 }
 
 function computeRole(
@@ -145,12 +165,20 @@ function computeRole(
 		 * An element fragment that serves as the root without a parent element
 		 * (or the top of the content of an ordinary `template` element, whose
 		 * placement is not known) cannot satisfy the "Required Accessibility
-		 * Parent Role" condition.
+		 * Parent Role" condition, unless an `aria-owns` gives it a parent.
 		 * Therefore, under normal circumstances, the `role` will disappear.
 		 * However, in this specific case, it will fall back to both explicit
 		 * and implicit roles. Note that the explicit role takes precedence.
+		 *
+		 * So it does where the role of an ancestor is not known until it is
+		 * rendered, and the condition may be satisfied with it.
 		 */
-		if (getComposedParentElement(el) === null) {
+		const conditions = computedRole.role.requiredAccessibilityParentRole;
+		const isMatched = matchesContextRole(conditions, el, specs, version);
+		if (
+			getOwningParentElement(el, specs, version) === null ||
+			(!isMatched && mayMatchContextRole(el, conditions, specs, version))
+		) {
 			return {
 				...computedRole,
 				errorType: 'NO_OWNER',
@@ -165,7 +193,7 @@ function computeRole(
 				errorType: 'NO_OWNER',
 			};
 		}
-		if (!matchesContextRole(computedRole.role.requiredAccessibilityParentRole, el, specs, version)) {
+		if (!isMatched) {
 			return {
 				el,
 				role: null,
@@ -365,6 +393,8 @@ function someAncestors(
  * When the parent has an explicit role (e.g., `<table role="none">`) or
  * its computed role is `null` (cascaded from an ancestor override), the
  * context is NOT considered intact and the check should proceed.
+ *
+ * A parent that has a role only with a name (a `form`) may have it while the names are not decided.
  */
 function isNativeContextIntact(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -386,5 +416,5 @@ function isNativeContextIntact(
 		return false;
 	}
 	const parentComputed = getComputedRole(specs, parent, version);
-	return parentComputed.role !== null;
+	return parentComputed.role !== null || (areNamesUndecided() && hasUnknownARIACondition(specs, parent));
 }

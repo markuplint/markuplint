@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/prefer-readonly-parameter-types -- AccnameElement wraps mutable DOM types */
 
-import type { AccnameComputeFn, AccnameElement, AccnameResolver, AccnameResult } from './types.js';
+import type { AccnameComputeFn, AccnameElement, AccnameResolver, AccnameResult, AccnameVisited } from './types.js';
 
 import { hasText } from '@markuplint/shared';
 
@@ -9,13 +9,13 @@ import {
 	DEFAULT_INSTALL_LABEL,
 	DEFAULT_RESET_LABEL,
 	DEFAULT_SUBMIT_LABEL,
-	TEXT_INPUT_TYPES,
 } from '../../../const/index.js';
 import {
 	findChildrenByLocalName,
 	getInputType,
 	getTextContent,
 	isSvgElement,
+	isTextField,
 	resolveNameFromContent,
 } from './helpers.js';
 import { resolveLabelText } from './label-steps.js';
@@ -36,7 +36,7 @@ import { makeResult } from './result.js';
 export function getElementSpecificName(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -50,12 +50,14 @@ export function getElementSpecificName(
 		case 'input': {
 			return handleInput(el, resolver, visited, computeFn, inLabelledbyTraversal);
 		}
-		case 'textarea':
+		case 'textarea': {
+			return handleTextField(el, resolver, visited, computeFn, inLabelledbyTraversal);
+		}
 		case 'select':
 		case 'meter':
 		case 'progress':
 		case 'output': {
-			return handleLabelableWithTitle(el, resolver, visited, computeFn, inLabelledbyTraversal);
+			return handleLabelable(el, resolver, visited, computeFn, inLabelledbyTraversal);
 		}
 		case 'button': {
 			return handleButton(el, resolver, visited, computeFn, inLabelledbyTraversal);
@@ -104,14 +106,39 @@ export function getElementSpecificName(
 }
 
 /**
- * HTML-AAM §3.5.76 (input[text-like], textarea, select, meter, progress, output).
- * Name sources: label → title → placeholder.
+ * HTML-AAM §3.5.76 (textarea, and the `input` that is a text field).
+ * Name sources: label → title → placeholder → aria-placeholder.
  * @see https://www.w3.org/TR/html-aam/#el-input-text
  */
-function handleLabelableWithTitle(
+function handleTextField(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
+	computeFn: AccnameComputeFn,
+	inLabelledbyTraversal: boolean,
+): AccnameResult | null {
+	const result = handleLabelable(el, resolver, visited, computeFn, inLabelledbyTraversal);
+	if (result) {
+		return result;
+	}
+	for (const source of ['placeholder', 'aria-placeholder'] as const) {
+		const placeholder = el.getAttribute(source);
+		if (placeholder != null && hasText(placeholder)) {
+			return makeResult(placeholder, source);
+		}
+	}
+	return null;
+}
+
+/**
+ * HTML-AAM §4.1.7 (select, meter, progress, output, and the `input` that is neither a text field nor a button).
+ * Name sources: label → title.
+ * @see https://www.w3.org/TR/html-aam/#other-form-elements-accessible-name-computation
+ */
+function handleLabelable(
+	el: AccnameElement,
+	resolver: AccnameResolver,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -125,35 +152,26 @@ function handleLabelableWithTitle(
 		return makeResult(title, 'title');
 	}
 
-	const placeholder = el.getAttribute('placeholder');
-	if (placeholder != null && hasText(placeholder)) {
-		return makeResult(placeholder, 'placeholder');
-	}
-
 	return null;
 }
 
 /**
  * HTML-AAM §3.5.76 (input — dispatches by type).
- * Text-like types: label → title → placeholder.
+ * Text fields: label → title → placeholder → aria-placeholder.
  * Button/submit/reset: label → value → default label.
  * Image: label → alt → title → default label.
  * Hidden: always empty.
- * Checkbox/radio: label → title.
+ * The others (checkbox, date, file …): label → title.
  * @see https://www.w3.org/TR/html-aam/#el-input-text
  */
 function handleInput(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
 	const type = getInputType(el);
-
-	if (TEXT_INPUT_TYPES.has(type)) {
-		return handleLabelableWithTitle(el, resolver, visited, computeFn, inLabelledbyTraversal);
-	}
 
 	if (type === 'button' || type === 'submit' || type === 'reset') {
 		return handleInputButton(el, type, resolver, visited, computeFn, inLabelledbyTraversal);
@@ -167,8 +185,9 @@ function handleInput(
 		return makeResult('', null);
 	}
 
-	// checkbox, radio: label -> title
-	return handleLabelableWithTitle(el, resolver, visited, computeFn, inLabelledbyTraversal);
+	return isTextField(el)
+		? handleTextField(el, resolver, visited, computeFn, inLabelledbyTraversal)
+		: handleLabelable(el, resolver, visited, computeFn, inLabelledbyTraversal);
 }
 
 /**
@@ -180,7 +199,7 @@ function handleInputButton(
 	el: AccnameElement,
 	type: string,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -218,7 +237,7 @@ function handleInputButton(
 function handleInputImage(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -248,7 +267,7 @@ function handleInputImage(
 function handleButton(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -282,7 +301,7 @@ function handleButton(
 function handleFieldset(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -309,7 +328,7 @@ function handleFieldset(
 function handleTable(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -390,7 +409,7 @@ function handleFigure(el: AccnameElement): AccnameResult | null {
 function handleSummary(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
@@ -415,7 +434,7 @@ function handleSummary(
 function handleAnchor(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {

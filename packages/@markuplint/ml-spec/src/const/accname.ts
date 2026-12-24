@@ -16,16 +16,12 @@ export const EMBEDDED_CONTROL_ROLES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Input types using label → title → placeholder name computation (HTML-AAM §4.1).
+ * The keywords of `type` for an `input` that is neither a button nor a text field. An unknown keyword is not one: its
+ * state is Text.
+ *
+ * @see https://html.spec.whatwg.org/multipage/input.html#attr-input-type
  */
-export const TEXT_INPUT_TYPES: ReadonlySet<string> = new Set([
-	'text',
-	'password',
-	'search',
-	'tel',
-	'url',
-	'email',
-	'number',
+export const NON_TEXT_INPUT_TYPES: ReadonlySet<string> = new Set([
 	'date',
 	'month',
 	'week',
@@ -34,11 +30,13 @@ export const TEXT_INPUT_TYPES: ReadonlySet<string> = new Set([
 	'color',
 	'range',
 	'file',
+	'checkbox',
+	'radio',
 ]);
 
 /**
- * Input types that behave as text-like controls (value attr → textContent).
- * Subset of TEXT_INPUT_TYPES used for embedded control value extraction.
+ * Input types that behave as text-like controls (value attr → textContent),
+ * used for embedded control value extraction.
  */
 export const TEXT_LIKE_INPUT_TYPES: ReadonlySet<string> = new Set([
 	'text',

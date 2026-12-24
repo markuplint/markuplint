@@ -5,12 +5,18 @@ import { splitOnAsciiWhitespace } from '@markuplint/shared';
 
 import { isWrittenAttrUnknown, mayAttrBeSetByCode } from '../dom/has-unknown-id.js';
 import { hasDisplayNoneOrVisibilityHiddenStyle } from '../dom/inline-style.js';
-import { getAccessibilityParentElement, getComposedParentElement, isNotRendered } from '../dom/tree-boundary.js';
+import {
+	getAccessibilityParentElement,
+	getComposedParentElement,
+	getTreeChildElements,
+	isNotRendered,
+} from '../dom/tree-boundary.js';
 import { getExplicitRole } from './get-explicit-role.js';
 import { getImplicitRole } from './get-implicit-role.js';
-import { getElementsInTreeOrder, getQueryableRoot } from './id-reference.js';
+import { getElementsInTreeOrder, getQueryableRoot, getReferencedElement } from './id-reference.js';
 import { isPresentational } from './is-presentational.js';
 import { isAriaTrue } from './is-aria-true.js';
+import { withNamesUndecided } from './undecided-names.js';
 
 /**
  * @module
@@ -43,6 +49,10 @@ import { isAriaTrue } from './is-aria-true.js';
  * first. Ignoring them gives the elements of the cycle their DOM parents, which can close another
  * cycle through the references left, so the references are removed until no cycle is left.
  *
+ * Elements of which a render may leave one out, such as those of a `v-if` and its `v-else`, do not own one element at
+ * the same time. `@markuplint/ml-core` tells them (`MLElement#isRenderedWith`), and a later one owns the element as well
+ * unless one before it is in every render that has it. The parent of the element is the first of its owners.
+ *
  * An ID is looked up as `id-reference.ts` describes, among the elements of the tree and the ones that a
  * component renders there, which the root of `@markuplint/ml-core` tells (`getElementsInTreeOrder`); an
  * element that a component renders may own and be owned as well. Being hidden from all users is read from the
@@ -67,8 +77,6 @@ import { isAriaTrue } from './is-aria-true.js';
  * The references of one tree as the markup writes them.
  */
 type WrittenReferences = {
-	/** The first element in tree order with each ID */
-	readonly elementById: ReadonlyMap<string, Element>;
 	/** The elements with `aria-owns`, in tree order */
 	readonly referrers: readonly Element[];
 	/** The first element in tree order whose `aria-owns` lists each element, hidden or not */
@@ -78,8 +86,10 @@ type WrittenReferences = {
 	 * tells (`isWrittenAttrUnknown`): the references that are known to be there
 	 */
 	readonly knownOwnerOf: ReadonlyMap<Element, Element>;
+	/** Every element whose reference {@link WrittenReferences.knownOwnerOf} chooses the first one of, in tree order */
+	readonly knownReferrersOf: ReadonlyMap<Element, readonly Element[]>;
 	/** {@link WrittenReferences.knownOwnerOf} without the references that are part of a cycle */
-	readonly acyclicWrittenOwnerOf: ReadonlyMap<Element, Element>;
+	readonly acyclicWrittenOwnersOf: OwnersOf;
 	/** The elements whose reference in {@link WrittenReferences.knownOwnerOf} is part of a cycle */
 	readonly circularTargets: ReadonlySet<Element>;
 	/** The targets of the references that the markup does not tell: an `aria-owns` or an `id` that is not known */
@@ -97,11 +107,15 @@ type WrittenReferences = {
  * The ownership a user agent resolves in one tree.
  */
 type Ownership = {
-	/** The owner of each owned element */
-	readonly ownerOf: ReadonlyMap<Element, Element>;
+	readonly ownersOf: OwnersOf;
 	/** The elements each owner owns, in the order its `aria-owns` lists them */
 	readonly ownedBy: ReadonlyMap<Element, readonly Element[]>;
 };
+
+/**
+ * The owners of each owned element, in tree order: more than one only when no render has to have them all
+ */
+type OwnersOf = ReadonlyMap<Element, readonly Element[]>;
 
 const writtenOfRoot = new WeakMap<QueryableRoot, WrittenReferences>();
 const ownershipOfRoot = new WeakMap<QueryableRoot, WeakMap<MLMLSpec, Map<ARIAVersion, Ownership>>>();
@@ -121,12 +135,13 @@ export function getAriaOwner(
 	specs: MLMLSpec,
 	version: ARIAVersion,
 ): Element | null {
-	return getOwnership(el, specs, version)?.ownerOf.get(el) ?? null;
+	return getOwnership(el, specs, version)?.ownersOf.get(el)?.[0] ?? null;
 }
 
 /**
  * The elements that the `aria-owns` of `el` makes its accessibility children, in the order the
- * attribute lists them: the ones whose owner ({@link getAriaOwner}) is `el`.
+ * attribute lists them: the ones whose owner ({@link getAriaOwner}) is `el`, and those of which `el` is the owner in a
+ * render that leaves that one out.
  *
  * @param el - The element that may own elements
  * @param specs - The full markup language specification
@@ -189,7 +204,7 @@ export function getOwnedChildElements(
 	specs: MLMLSpec,
 	version: ARIAVersion,
 ): Element[] {
-	return resolveAriaOwnsChildren(el, [...el.children], specs, version) as Element[];
+	return resolveAriaOwnsChildren(el, getTreeChildElements<Element>(el), specs, version) as Element[];
 }
 
 /**
@@ -224,7 +239,7 @@ export function getAriaOwnsTarget(
 	referrer: Element,
 	id: string,
 ): Element | null {
-	return getWrittenReferences(referrer)?.elementById.get(id) ?? null;
+	return getReferencedElement(referrer, id);
 }
 
 /**
@@ -277,7 +292,7 @@ export function isCircularAriaOwnsReference(
 			return false;
 		}
 		visited.add(ancestor);
-		ancestor = written?.acyclicWrittenOwnerOf.get(ancestor) ?? getAccessibilityParentElement(ancestor);
+		ancestor = written?.acyclicWrittenOwnersOf.get(ancestor)?.[0] ?? getAccessibilityParentElement(ancestor);
 	}
 	return false;
 }
@@ -306,14 +321,22 @@ export function getFirstAriaOwnsReferrer(
  * is passed over. {@link getFirstAriaOwnsReferrer} counts it.
  *
  * @param target - The element that may be referred to
+ * @param counts - Which elements are asked: one that a render may leave out where another one is does not refer to the
+ * target at the same time
  * @returns The element, or `null` when no `aria-owns` that the markup tells lists it
  * @see https://w3c.github.io/aria/#aria-owns
  */
 export function getFirstKnownAriaOwnsReferrer(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	target: Element,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	counts: (referrer: Element) => boolean = () => true,
 ): Element | null {
-	return getWrittenReferences(target)?.knownOwnerOf.get(target) ?? null;
+	return (
+		getWrittenReferences(target)
+			?.knownReferrersOf.get(target)
+			?.find(referrer => counts(referrer)) ?? null
+	);
 }
 
 /**
@@ -378,7 +401,8 @@ function getOwnership(
 	}
 	let ownership = ofVersion.get(version);
 	if (!ownership) {
-		ownership = computeOwnership(written, specs, version);
+		// The computation of a name may be what asks first, and the answer is kept for everyone
+		ownership = withNamesUndecided(() => computeOwnership(written, specs, version));
 		ofVersion.set(version, ownership);
 	}
 	return ownership;
@@ -388,18 +412,10 @@ function computeWrittenReferences(root: QueryableRoot): WrittenReferences {
 	// The elements that a component renders are elements of the tree as well, in the order it renders them
 	const elements = [...getElementsInTreeOrder(root)].filter(el => el.getRootNode() === root);
 
-	const elementById = new Map<string, Element>();
-	for (const el of elements) {
-		const id = el.getAttribute('id');
-		if (id && !elementById.has(id)) {
-			elementById.set(id, el);
-		}
-	}
-
 	const referrers = elements.filter(el => el.hasAttribute('aria-owns'));
 
 	const writtenOwnerOf = new Map<Element, Element>();
-	const knownOwnerOf = new Map<Element, Element>();
+	const knownReferrersOf = new Map<Element, Element[]>();
 	const mayBeOwnedByUnknown = new Set<Element>();
 	let unknownIdsMayBeOwned = false;
 	for (const referrer of referrers) {
@@ -410,7 +426,7 @@ function computeWrittenReferences(root: QueryableRoot): WrittenReferences {
 			unknownIdsMayBeOwned = true;
 		}
 		for (const id of splitOnAsciiWhitespace(referrer.getAttribute('aria-owns') ?? '')) {
-			const target = elementById.get(id);
+			const target = getReferencedElement(referrer, id);
 			if (!target || target === referrer) {
 				continue;
 			}
@@ -419,8 +435,8 @@ function computeWrittenReferences(root: QueryableRoot): WrittenReferences {
 			}
 			if (ownsUnknown || isWrittenAttrUnknown(target, 'id')) {
 				mayBeOwnedByUnknown.add(target);
-			} else if (!knownOwnerOf.has(target)) {
-				knownOwnerOf.set(target, referrer);
+			} else {
+				knownReferrersOf.set(target, [...(knownReferrersOf.get(target) ?? []), referrer]);
 			}
 		}
 	}
@@ -428,17 +444,20 @@ function computeWrittenReferences(root: QueryableRoot): WrittenReferences {
 		unknownIdsMayBeOwned = true;
 	}
 
-	const acyclicWrittenOwnerOf = new Map(knownOwnerOf);
-	const circularTargets = removeCycles(acyclicWrittenOwnerOf, el =>
+	const knownOwnerOf = new Map(
+		[...knownReferrersOf].flatMap(([target, [first]]) => (first ? [[target, first] as const] : [])),
+	);
+	const acyclicWrittenOwnersOf = new Map([...knownOwnerOf].map(([target, owner]) => [target, [owner]] as const));
+	const circularTargets = removeCycles(acyclicWrittenOwnersOf, el =>
 		mayBeOwnedByUnknownReference({ mayBeOwnedByUnknown, unknownIdsMayBeOwned }, el),
 	);
 
 	return {
-		elementById,
 		referrers,
 		writtenOwnerOf,
 		knownOwnerOf,
-		acyclicWrittenOwnerOf,
+		knownReferrersOf,
+		acyclicWrittenOwnersOf,
 		circularTargets,
 		mayBeOwnedByUnknown,
 		unknownIdsMayBeOwned,
@@ -446,28 +465,31 @@ function computeWrittenReferences(root: QueryableRoot): WrittenReferences {
 }
 
 function computeOwnership(written: WrittenReferences, specs: MLMLSpec, version: ARIAVersion): Ownership {
-	const ownerOf = new Map<Element, Element>();
+	const ownersOf = new Map<Element, readonly Element[]>();
 	for (const referrer of written.referrers) {
 		// The `aria-owns` of an excluded element is not resolved, so it takes no part in the order
 		if (isExcludedOwner(referrer, specs, version)) {
 			continue;
 		}
 		for (const id of splitOnAsciiWhitespace(referrer.getAttribute('aria-owns') ?? '')) {
-			const target = written.elementById.get(id);
-			if (!target || target === referrer || ownerOf.has(target) || isHiddenFromAllUsers(target)) {
+			const target = getReferencedElement(referrer, id);
+			if (!target || target === referrer || isHiddenFromAllUsers(target)) {
 				continue;
 			}
-			ownerOf.set(target, referrer);
+			const owners = ownersOf.get(target) ?? [];
+			if (!owners.some(owner => owner === referrer || isInEveryRenderWith(owner, referrer))) {
+				ownersOf.set(target, [...owners, referrer]);
+			}
 		}
 	}
 
-	removeCycles(ownerOf);
+	removeCycles(ownersOf);
 
 	const ownedBy = new Map<Element, Element[]>();
 	for (const referrer of written.referrers) {
 		for (const id of splitOnAsciiWhitespace(referrer.getAttribute('aria-owns') ?? '')) {
-			const target = written.elementById.get(id);
-			if (!target || ownerOf.get(target) !== referrer) {
+			const target = getReferencedElement(referrer, id);
+			if (!target || !ownersOf.get(target)?.includes(referrer)) {
 				continue;
 			}
 			const owned = ownedBy.get(referrer) ?? [];
@@ -478,48 +500,82 @@ function computeOwnership(written: WrittenReferences, specs: MLMLSpec, version: 
 		}
 	}
 
-	return { ownerOf, ownedBy };
+	return { ownersOf, ownedBy };
+}
+
+/**
+ * Whether every render that has `other` has the element, as `@markuplint/ml-core` tells it. A DOM has both.
+ */
+function isInEveryRenderWith(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element & { readonly isRenderedWith?: (other: Element) => string },
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	other: Element,
+): boolean {
+	return typeof el.isRenderedWith !== 'function' || el.isRenderedWith(other) === 'always';
 }
 
 /**
  * Removes the references that are part of a cycle, until none is.
  *
- * @param ownerOf - The owner of each owned element, which loses the references that are removed
+ * @param ownersOf - The owners of each owned element, which loses the references that are removed
  * @param parentIsUnknown - Whether the parent of an element is not known (a reference that the markup does not tell
  * may own it): no cycle is decided through it
  * @returns The owned elements whose references were removed
  */
 function removeCycles(
-	ownerOf: Map<Element, Element>,
+	ownersOf: Map<Element, readonly Element[]>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	parentIsUnknown: (el: Element) => boolean = () => false,
 ): Set<Element> {
 	const removed = new Set<Element>();
 	for (;;) {
-		const inCycle: Element[] = [];
-		for (const [target, owner] of ownerOf) {
-			const visited = new Set<Element>();
-			let ancestor: Element | null = owner;
-			while (ancestor && !visited.has(ancestor)) {
-				if (ancestor === target) {
-					inCycle.push(target);
-					break;
-				}
-				if (parentIsUnknown(ancestor)) {
-					break;
-				}
-				visited.add(ancestor);
-				ancestor = ownerOf.get(ancestor) ?? getAccessibilityParentElement(ancestor);
-			}
-		}
+		const inCycle = [...ownersOf].flatMap(([target, owners]) =>
+			owners
+				.filter(owner => isSelfOrAncestor(target, owner, ownersOf, parentIsUnknown))
+				.map(owner => ({ target, owner })),
+		);
 		if (inCycle.length === 0) {
 			return removed;
 		}
-		for (const target of inCycle) {
-			ownerOf.delete(target);
+		for (const { target, owner } of inCycle) {
+			const rest = (ownersOf.get(target) ?? []).filter(other => other !== owner);
+			if (rest.length > 0) {
+				ownersOf.set(target, rest);
+			} else {
+				ownersOf.delete(target);
+			}
 			removed.add(target);
 		}
 	}
+}
+
+/**
+ * Whether `ancestor` is `el`, or above it through the owner of each element, or the parent of one that has none.
+ */
+function isSelfOrAncestor(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	ancestor: Element,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	ownersOf: OwnersOf,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parentIsUnknown: (el: Element) => boolean,
+): boolean {
+	const visited = new Set<Element>();
+	const queue = [el];
+	for (const current of queue) {
+		if (current === ancestor) {
+			return true;
+		}
+		if (visited.has(current) || parentIsUnknown(current)) {
+			continue;
+		}
+		visited.add(current);
+		const parent = getAccessibilityParentElement(current);
+		queue.push(...(ownersOf.get(current) ?? (parent ? [parent] : [])));
+	}
+	return false;
 }
 
 function isHiddenFromAllUsers(

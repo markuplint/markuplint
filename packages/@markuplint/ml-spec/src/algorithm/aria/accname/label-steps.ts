@@ -1,33 +1,39 @@
 /* eslint-disable @typescript-eslint/prefer-readonly-parameter-types -- AccnameElement wraps mutable DOM types */
 
-import type { AccnameComputeFn, AccnameElement, AccnameResolver, AccnameResult } from './types.js';
+import type { AccnameComputeFn, AccnameElement, AccnameResolver, AccnameResult, AccnameVisited } from './types.js';
 
 import { ELEMENT_NODE, TEXT_NODE } from '../../../const/index.js';
-import { embeddedControlText, getChildNodes, isSvgDescriptiveElement, resolveLabel } from './helpers.js';
+import { getLabels } from '../../html/labeled-control.js';
+import { embeddedControlText, getChildNodes, isSvgDescriptiveElement } from './helpers.js';
 import { flattenText, makeResult } from './result.js';
 
 /**
  * Part of AccName 1.2 §4.3.2 Step 2E — for labelable elements, the HTML label
  * association is checked before other element-specific rules.
  *
+ * > if more than one label is associated; concatenate their subtrees by DOM order, delimited by spaces.
+ *
  * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2 Step 2E
- * @see https://www.w3.org/TR/html-aam/#el-input-text — HTML-AAM label association
+ * @see https://www.w3.org/TR/html-aam/#button-element-accessible-name-computation
  */
 export function resolveLabelText(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
-	const labels = resolveLabel(el, resolver);
+	const labels = getLabels(el, resolver)
+		.map(({ label }) => label)
+		.filter(label => !visited.has(label));
 	if (labels.length === 0) {
 		return null;
 	}
 
 	const parts: string[] = [];
 	for (const label of labels) {
-		const text = collectLabelText(label, el, resolver, visited, computeFn, inLabelledbyTraversal);
+		const inLabel = new Set([...visited, label]);
+		const text = collectLabelText(label, el, resolver, inLabel, computeFn, inLabelledbyTraversal);
 		if (text) {
 			parts.push(text);
 		}
@@ -53,7 +59,7 @@ function collectLabelText(
 	label: AccnameElement,
 	labeledElement: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): string {

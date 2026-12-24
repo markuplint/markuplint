@@ -22,6 +22,21 @@ function _(html: string, selector: string) {
 	return createJSDOMElement(html, selector);
 }
 
+/**
+ * Makes the elements tell what those of the branches of a condition do in the tree of `@markuplint/ml-core`
+ * (`MLElement#isRenderedWith`)
+ */
+function markAsBranches(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	...branches: readonly Element[]
+) {
+	for (const branch of branches) {
+		Object.assign(branch, {
+			isRenderedWith: (other: Element) => (other !== branch && branches.includes(other) ? 'never' : 'always'),
+		});
+	}
+}
+
 // `createJSDOMElement` puts the markup in a document fragment, which is the root of the elements
 function byId(el: Element, id: string) {
 	return (el.getRootNode() as DocumentFragment).getElementById(id)!;
@@ -189,6 +204,42 @@ describe('getAriaOwnedElements', () => {
 	});
 });
 
+describe('the elements of two branches of a condition own one element, each in a render of its own', () => {
+	const code =
+		'<div id="a" aria-owns="y"></div><div id="b" aria-owns="y"></div><div id="c" aria-owns="y"></div><div id="y"></div>';
+
+	test('each of them owns it, and one that is rendered with an earlier one does not', () => {
+		const el = _(code, '#y');
+		markAsBranches(byId(el, 'a'), byId(el, 'b'));
+		expect(['a', 'b', 'c'].map(id => getAriaOwnedElements(byId(el, id)))).toStrictEqual([[el], [el], []]);
+	});
+
+	test('the owner of the element is the first of them', () => {
+		const el = _(code, '#y');
+		markAsBranches(byId(el, 'a'), byId(el, 'b'));
+		expect(getAriaOwner(el)).toBe(byId(el, 'a'));
+	});
+
+	test('a reference of a later branch that closes a cycle is ignored', () => {
+		const el = _(
+			'<div id="a" aria-owns="x y"></div><div id="x"><p id="b" aria-owns="y"></p></div><div id="y"><p id="c" aria-owns="x"></p></div>',
+			'#a',
+		);
+		markAsBranches(el, byId(el, 'b'), byId(el, 'c'));
+		expect(['a', 'b', 'c'].map(id => getAriaOwnedElements(byId(el, id)))).toStrictEqual([
+			[byId(el, 'x'), byId(el, 'y')],
+			[],
+			[],
+		]);
+	});
+
+	test('a later branch still owns the element when the reference of the first closes a cycle', () => {
+		const el = _('<div id="y"><p id="a" aria-owns="y"></p></div><div id="b" aria-owns="y"></div>', '#y');
+		markAsBranches(byId(el, 'a'), byId(el, 'b'));
+		expect([getAriaOwner(el), getAriaOwnedElements(byId(el, 'a'))]).toStrictEqual([byId(el, 'b'), []]);
+	});
+});
+
 describe('getOwnedChildElements', () => {
 	test('the child elements first, then the owned elements', () => {
 		const el = _('<div id="owner" aria-owns="z"><span id="a"></span></div><p id="z"></p>', '#owner');
@@ -293,6 +344,11 @@ describe('getFirstKnownAriaOwnsReferrer', () => {
 			byId(el, 'a'),
 			byId(el, 'b'),
 		]);
+	});
+
+	test('an aria-owns that does not count is passed over', () => {
+		const el = _('<div id="a" aria-owns="t"></div><div id="b" aria-owns="t"></div><div id="t"></div>', '#t');
+		expect(getFirstKnownAriaOwnsReferrer(el, referrer => referrer.id !== 'a')).toBe(byId(el, 'b'));
 	});
 
 	test('an element whose id the markup does not tell has no known referrer', () => {

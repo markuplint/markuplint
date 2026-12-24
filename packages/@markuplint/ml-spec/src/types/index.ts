@@ -175,7 +175,7 @@ export type DirectivePattern = {
 	 * not the name that `MLAttr` gives a spread attribute of the syntax tree.
 	 *
 	 * What a rule makes of it is that the attributes of the object come at the place where the spread is
-	 * written, and the later of two of a name wins (`isRoleUnknown` of `@markuplint/rules`). That holds for
+	 * written, and the later of two of a name wins (`isRoleUnknown` of this package). That holds for
 	 * the framework that a spec describes (Vue 3), not for one where an explicit attribute always wins
 	 * (Vue 2): do not declare it for such a framework without telling the rules.
 	 */
@@ -185,7 +185,7 @@ export type DirectivePattern = {
 	 * Whether the attributes of the object of a spread ({@link DirectivePattern.isSpread}) override an
 	 * attribute of the same name wherever that one is written, as `x-bind="obj"` of Alpine.js does: a binding
 	 * is applied after the attributes of the markup. A rule that reads what a spread overrides by its place
-	 * (`isRoleUnknown` of `@markuplint/rules`, `helper/unknown-id.ts` of `@markuplint/ml-core`) takes such a
+	 * (`isRoleUnknown` of this package, `helper/unknown-id.ts` of `@markuplint/ml-core`) takes such a
 	 * spread to override the attributes before it and after it. It is the source of
 	 * `MLAttr#spreadOverridesWritten`.
 	 */
@@ -198,6 +198,20 @@ export type DirectivePattern = {
 	 * that a reference refers to may be one of them (`hasElementOfUnknownId`).
 	 */
 	readonly isInnerHTML?: true;
+
+	/**
+	 * Whether this attribute replaces the children of the element with a text that the template does not show (`v-text`
+	 * of Vue, `x-text` of Alpine.js). It is the source of `MLAttr#isTextContent`. Unlike
+	 * {@link DirectivePattern.isInnerHTML}, it never brings an element.
+	 */
+	readonly isTextContent?: true;
+
+	/**
+	 * Whether this attribute shows and hides the element with a style, by its value (`v-show` of Vue, `x-show` of
+	 * Alpine.js). It is the source of `MLAttr#togglesDisplay`. The element is in the document either way, so its
+	 * presence is known, unlike that of an element with `v-if`: what is not known is whether a reader sees it.
+	 */
+	readonly togglesDisplay?: true;
 
 	/**
 	 * The language of the code that the value is written in. A value that is nothing but a literal is

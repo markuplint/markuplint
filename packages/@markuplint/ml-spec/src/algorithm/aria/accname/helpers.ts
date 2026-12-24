@@ -1,11 +1,17 @@
 /* eslint-disable @typescript-eslint/prefer-readonly-parameter-types -- AccnameElement wraps mutable DOM types */
 
-import type { AccnameComputeFn, AccnameElement, AccnameNode, AccnameResolver } from './types.js';
+import type { AccnameComputeFn, AccnameElement, AccnameNode, AccnameResolver, AccnameVisited } from './types.js';
 
 import { asciiLowerCase, hasText, splitOnAsciiWhitespace, trimAsciiWhitespace } from '@markuplint/shared';
 
-import { ELEMENT_NODE, SVG_NAMESPACE, TEXT_NODE, TEXT_LIKE_INPUT_TYPES } from '../../../const/index.js';
-import { getTreeParentElement } from '../../dom/tree-boundary.js';
+import {
+	ELEMENT_NODE,
+	NON_TEXT_INPUT_TYPES,
+	SVG_NAMESPACE,
+	TEXT_LIKE_INPUT_TYPES,
+	TEXT_NODE,
+} from '../../../const/index.js';
+import { isRenderedAway } from '../../dom/tree-boundary.js';
 import { resolveAriaLabelledby } from './aria-steps.js';
 
 export { EMBEDDED_CONTROL_ROLES } from '../../../const/index.js';
@@ -42,7 +48,7 @@ export { EMBEDDED_CONTROL_ROLES } from '../../../const/index.js';
 export function resolveNameFromContent(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): string {
@@ -92,7 +98,7 @@ export function resolveNameFromContent(
 function collectTextContent(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): string {
@@ -137,7 +143,7 @@ function collectTextContent(
 export function embeddedControlText(
 	el: AccnameElement,
 	resolver: AccnameResolver,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): string {
@@ -301,8 +307,14 @@ export function getTextContent(el: AccnameElement, resolver: AccnameResolver): s
 	return text;
 }
 
+/**
+ * The child elements that `el` renders. What is rendered away ({@link isRenderedAway}: a component that stands for a
+ * fragment, `<template v-slot>` of Vue) is none of them, but what it holds is.
+ */
 function getChildElements(el: AccnameElement, resolver: AccnameResolver): AccnameElement[] {
-	return [...getChildNodes(el, resolver)].filter((child): child is AccnameElement => child.nodeType === ELEMENT_NODE);
+	return [...getChildNodes(el, resolver)]
+		.filter((child): child is AccnameElement => child.nodeType === ELEMENT_NODE)
+		.flatMap(child => (isRenderedAway(child) ? getChildElements(child, resolver) : [child]));
 }
 
 /**
@@ -322,13 +334,12 @@ export function findChildrenByLocalName(
 ): AccnameElement[] {
 	const found: AccnameElement[] = [];
 	const matched: AccnameElement[] = [];
-	const children: Iterable<AccnameNode> = resolver?.getChildNodes ? resolver.getChildNodes(el) : el.children;
+	const children = resolver ? getChildElements(el, resolver) : el.children;
 	const mayBeAbsentWith = resolver?.mayBeAbsentWith?.bind(resolver);
-	for (const child of children) {
-		if (child.nodeType !== ELEMENT_NODE || (child as AccnameElement).localName !== localName) {
+	for (const candidate of children) {
+		if (candidate.localName !== localName) {
 			continue;
 		}
-		const candidate = child as AccnameElement;
 		// Invariant: `matched` holds the children with the name before `candidate`. `every` of an empty
 		// list is true, so the first one always is a candidate; with no `mayBeAbsentWith` the loop ends after it.
 		if (matched.every(earlier => mayBeAbsentWith?.(earlier, candidate))) {
@@ -342,48 +353,27 @@ export function findChildrenByLocalName(
 	return found;
 }
 
-/**
- * The closest `label` element among the ancestors of the element, which names the element when it is
- * its labeled control. The ancestors are those of its own tree, as the HTML Standard defines the
- * relation between a `label` and its labeled control by ancestors in the tree, so a `label` that
- * wraps a `template` element does not label a control in its content.
- *
- * @see https://html.spec.whatwg.org/multipage/forms.html#labeled-control
- *
- * @param el - The element to start from
- * @returns The closest `label` ancestor, or `null`
- */
-export function findAncestorLabel(el: AccnameElement): AccnameElement | null {
-	let current = getTreeParentElement(el);
-	while (current) {
-		if (current.localName === 'label') {
-			return current;
-		}
-		current = getTreeParentElement(current);
-	}
-	return null;
-}
-
-export function resolveLabel(el: AccnameElement, resolver: AccnameResolver): readonly AccnameElement[] {
-	const id = el.id;
-	if (id) {
-		const explicitLabels = resolver.getLabelsForId(id);
-		if (explicitLabels.length > 0) {
-			return explicitLabels;
-		}
-	}
-	const implicitLabel = findAncestorLabel(el);
-	if (implicitLabel) {
-		return [implicitLabel];
-	}
-	return [];
-}
-
 export function getInputType(el: AccnameElement): string {
 	if (el.localName !== 'input') {
 		return '';
 	}
 	return asciiLowerCase(el.getAttribute('type') ?? 'text');
+}
+
+/**
+ * Whether an element is a control that `placeholder` applies to: a `textarea`, or an `input` that is edited as a text. A
+ * placeholder of any other control names nothing.
+ *
+ * @param el - An element
+ * @returns `true` if it is one. An `input` of an unknown type is, as its state is Text
+ * @see https://html.spec.whatwg.org/multipage/input.html#attr-input-placeholder
+ */
+export function isTextField(el: AccnameElement): boolean {
+	if (el.localName !== 'input') {
+		return el.localName === 'textarea';
+	}
+	const type = getInputType(el);
+	return !NON_TEXT_INPUT_TYPES.has(type) && !['button', 'submit', 'reset', 'image', 'hidden'].includes(type);
 }
 
 export function isSvgElement(el: AccnameElement): boolean {

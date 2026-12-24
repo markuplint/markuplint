@@ -44,8 +44,15 @@ export interface AccnameElement extends AccnameNode {
  * - **ml-core**: MLElement-based resolver using the parsed MLDOM tree.
  */
 export interface AccnameResolver {
-	getElementById(id: string): AccnameElement | null;
-	getLabelsForId(id: string): readonly AccnameElement[];
+	/**
+	 * The element that an id refers to when it is written on `referrer`.
+	 */
+	getElementById(id: string, referrer: AccnameElement): AccnameElement | null;
+	/**
+	 * The `label` elements whose `for` is the id of `target`, in tree order. Whether `target` is the first element that
+	 * has the id is not asked.
+	 */
+	getLabelsForId(id: string, target: AccnameElement): readonly AccnameElement[];
 	allowsNameFromContent(el: AccnameElement): boolean;
 	isHidden(el: AccnameElement): boolean;
 	/**
@@ -99,6 +106,16 @@ export interface AccnameResolver {
 }
 
 /**
+ * What the computation is in, and does not go into again: an element that an `aria-labelledby` refers to, by its `id`,
+ * and a `label` element. Two labels can each have the control of the other.
+ *
+ * > Each node in the subtree is consulted only once.
+ *
+ * @see https://w3c.github.io/accname/#computation-steps
+ */
+export type AccnameVisited = ReadonlySet<AccnameElement | string>;
+
+/**
  * The recursive entry of the computation (`computeAccessibleNameInternal`),
  * handed to the steps that compute the text alternative of another node.
  */
@@ -106,7 +123,7 @@ export type AccnameComputeFn = (
 	el: AccnameElement,
 	resolver: AccnameResolver,
 	inLabelledbyTraversal: boolean,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 ) => AccnameResult;
 
 /**
@@ -143,6 +160,7 @@ export type AccnameSource =
 	| 'content'
 	| 'title'
 	| 'placeholder'
+	| 'aria-placeholder'
 	| 'value'
 	| 'legend'
 	| 'caption'
@@ -159,5 +177,5 @@ export interface AccnameResult {
 
 export interface AccnameOptions {
 	readonly inLabelledbyTraversal?: boolean;
-	readonly visited?: ReadonlySet<string>;
+	readonly visited?: AccnameVisited;
 }

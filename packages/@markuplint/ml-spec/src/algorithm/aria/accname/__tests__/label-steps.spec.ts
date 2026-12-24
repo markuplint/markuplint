@@ -120,7 +120,7 @@ describe('label association', () => {
 		expect(result.source).toBeNull();
 	});
 
-	test('T4-3: explicit label takes precedence over implicit label', () => {
+	test('T4-3: explicit label and implicit label both name the element', () => {
 		const input = element('input', {
 			attrs: { id: 'name', type: 'text' },
 		});
@@ -136,9 +136,37 @@ describe('label association', () => {
 			labels: new Map([['name', [explicitLabel]]]),
 		});
 		const result = computeAccessibleName(input, resolver);
-		// When both explicit (for=id) and implicit (ancestor) labels exist,
-		// explicit label wins and implicit is ignored
-		expect(result.name).toBe('Explicit');
+		// Both explicit (for=id) and implicit (ancestor) labels are labels of the element,
+		// and the name is the text of each of them
+		expect(result.name).toBe('Explicit Implicit:');
 		expect(result.source).toBe('label');
+	});
+
+	test('of two controls in a label, the label names the first one', () => {
+		const first = element('input', { attrs: { type: 'checkbox' } });
+		const second = element('input', { attrs: { type: 'checkbox' } });
+		const label = element('label', { children: [textNode('a'), first, second] });
+		Object.defineProperty(first, 'parentElement', { value: label });
+		Object.defineProperty(second, 'parentElement', { value: label });
+
+		const resolver = createTestResolver();
+		expect(computeAccessibleName(first, resolver)).toStrictEqual({ name: 'a', source: 'label' });
+		expect(computeAccessibleName(second, resolver)).toStrictEqual({ name: '', source: null });
+	});
+
+	test('two controls that each stand in the label of the other: a label is read once', () => {
+		const a = element('input', { attrs: { id: 'a', type: 'checkbox' } });
+		const b = element('input', { attrs: { id: 'b', type: 'checkbox' } });
+		const labelOfA = element('label', { attrs: { for: 'a' }, children: [textNode('one'), b] });
+		const labelOfB = element('label', { attrs: { for: 'b' }, children: [textNode('two'), a] });
+
+		const resolver = createTestResolver({
+			labels: new Map([
+				['a', [labelOfA]],
+				['b', [labelOfB]],
+			]),
+		});
+		expect(computeAccessibleName(a, resolver)).toStrictEqual({ name: 'one two', source: 'label' });
+		expect(computeAccessibleName(b, resolver)).toStrictEqual({ name: 'two one', source: 'label' });
 	});
 });

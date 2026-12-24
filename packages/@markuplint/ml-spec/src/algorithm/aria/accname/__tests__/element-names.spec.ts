@@ -78,6 +78,52 @@ describe('element-specific name computation (HTML-AAM §4.1, and the specificati
 			expect(result.source).toBe('title');
 		});
 
+		test.each([
+			['input', 'text'],
+			['input', 'search'],
+			['input', 'url'],
+			['input', 'tel'],
+			['input', 'email'],
+			['input', 'password'],
+			['input', 'NUMBER'],
+			// The state of an unknown keyword is Text
+			['input', 'unknown'],
+			['textarea', null],
+		])('placeholder names a text field: %s type=%s', (name, type) => {
+			const el = element(name, { attrs: { ...(type && { type }), placeholder: 'a', 'aria-placeholder': 'b' } });
+			expect(computeAccessibleName(el, createTestResolver())).toStrictEqual({ name: 'a', source: 'placeholder' });
+		});
+
+		test.each([
+			['input', 'checkbox'],
+			['input', 'radio'],
+			['input', 'date'],
+			['input', 'month'],
+			['input', 'week'],
+			['input', 'time'],
+			['input', 'datetime-local'],
+			['input', 'range'],
+			['input', 'color'],
+			['input', 'file'],
+			['meter', null],
+			['progress', null],
+			['output', null],
+		])('placeholder does not name any other control: %s type=%s', (name, type) => {
+			const el = element(name, { attrs: { ...(type && { type }), placeholder: 'a', 'aria-placeholder': 'b' } });
+			expect(computeAccessibleName(el, createTestResolver())).toStrictEqual({ name: '', source: null });
+		});
+
+		test.each<Record<string, string>>([{}, { placeholder: '' }, { placeholder: ' ' }])(
+			'aria-placeholder names a text field without a placeholder: %j',
+			attrs => {
+				const el = element('input', { attrs: { ...attrs, 'aria-placeholder': 'b' } });
+				expect(computeAccessibleName(el, createTestResolver())).toStrictEqual({
+					name: 'b',
+					source: 'aria-placeholder',
+				});
+			},
+		);
+
 		test('input without type defaults to text', () => {
 			const input = element('input', {
 				attrs: { placeholder: 'Default text' },
@@ -482,14 +528,14 @@ describe('element-specific name computation (HTML-AAM §4.1, and the specificati
 			expect(result.source).toBe('label');
 		});
 
-		test('select with placeholder fallback', () => {
+		test('select has no name from placeholder', () => {
 			const el = element('select', {
 				attrs: { placeholder: 'Choose...' },
 			});
 			const resolver = createTestResolver();
 			const result = computeAccessibleName(el, resolver);
-			expect(result.name).toBe('Choose...');
-			expect(result.source).toBe('placeholder');
+			expect(result.name).toBe('');
+			expect(result.source).toBeNull();
 		});
 
 		test('textarea title takes precedence over placeholder', () => {

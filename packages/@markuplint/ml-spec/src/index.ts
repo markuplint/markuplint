@@ -44,6 +44,8 @@ export * from './algorithm/aria/has-required-owned-elements.js';
 export * from './algorithm/aria/implicit-value.js';
 export * from './algorithm/aria/is-aria-true.js';
 export * from './algorithm/aria/is-exposed.js';
+export * from './algorithm/aria/is-role-unknown.js';
+export { mayMatchContextRole } from './algorithm/aria/matches-context-role.js';
 export * from './algorithm/aria/aria-owns.js';
 export * from './algorithm/aria/aria-specs.js';
 export * from './algorithm/aria/get-aria.js';
@@ -51,6 +53,7 @@ export * from './algorithm/aria/get-role-spec.js';
 export * from './algorithm/aria/is-presentational.js';
 export * from './algorithm/aria/is-valid-aria-value.js';
 export * from './algorithm/aria/required-state.js';
+export { areNamesUndecided } from './algorithm/aria/undecided-names.js';
 
 // DOM algorithms
 export { hasElementOfUnknownId, labelledbyMayReferToUnknownId } from './algorithm/dom/has-unknown-id.js';
@@ -64,6 +67,8 @@ export * from './algorithm/html/get-selectors-by-content-model-category.js';
 export * from './algorithm/html/is-nothing-content-model.js';
 export * from './algorithm/html/is-palpable-elements.js';
 export * from './algorithm/html/is-void-element.js';
+export { getLabels } from './algorithm/html/labeled-control.js';
+export type { LabelOfElement } from './algorithm/html/labeled-control.js';
 export { getSelectDisplaySize, parseNonNegativeInteger } from './algorithm/html/select-display-size.js';
 export {
 	getComputedHeadingLevel,

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/prefer-readonly-parameter-types -- AccnameElement wraps mutable DOM types */
 
-import type { AccnameElement, AccnameResolver, AccnameResult } from './types.js';
+import type { AccnameElement, AccnameResolver, AccnameResult, AccnameVisited } from './types.js';
 
 import { hasText } from '@markuplint/shared';
 
@@ -71,7 +71,7 @@ export function computeReferencedTextAlternative(el: AccnameElement, resolver: A
  *
  * Tells what an explicit `none` or `presentation` role drops from the name:
  * every source the HTML-AAM rules of Step 2E give (`label`, `alt`, `value`,
- * `placeholder`, `legend`, `caption`, `svg-title`, and the `default` label of a
+ * `placeholder`, `aria-placeholder`, `legend`, `caption`, `svg-title`, and the `default` label of a
  * submit, reset or image button or of `install`). The sources that Step 2E shares with other
  * steps (`content`, the `title` attribute) are not dropped by the role, and give
  * `null`.
@@ -99,7 +99,7 @@ export function computeAccessibleNameInternal(
 	el: AccnameElement,
 	resolver: AccnameResolver,
 	inLabelledbyTraversal: boolean,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 ): AccnameResult {
 	// AccName 1.2 §4.3.2 Step 2A: Hidden elements return empty. In an aria-labelledby
 	// traversal whose referenced node is hidden, `computeReferenced` passes a

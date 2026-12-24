@@ -4,6 +4,7 @@ import type { ReadonlyDeep } from 'type-fest';
 
 import { getSpec } from '../../utils/get-spec.js';
 import { getMatchState } from '../../utils/match-state.js';
+import { getTreeParentElement, rendersUnknownElement } from '../dom/tree-boundary.js';
 
 type Specs = readonly Pick<ElementSpec, 'name' | 'contentModel'>[];
 
@@ -13,6 +14,11 @@ const contentModelCache = new WeakMap<
 	Element,
 	{ readonly model: ContentModelValue; readonly alternatives: readonly ContentModelValue[] }
 >();
+
+/** A condition that is met only in an element of one of some names: `dl > div`, `:is(select, option) div` */
+const IN_NAMED_ELEMENT = /^(?:([a-z\d]+)|:is\(([a-z\d]+(?:, [a-z\d]+)*)\)) [^+,~]+$/;
+
+const ancestorNamesCache = new WeakMap<Element, ReadonlySet<string>>();
 
 /**
  * Retrieves the permitted content model for an element. Evaluates any conditional
@@ -73,6 +79,9 @@ function resolve(
 	const alternatives: ContentModelValue[] = [];
 	let model: ContentModelValue = spec.contentModel.contents;
 	for (const cond of spec.contentModel.conditional ?? []) {
+		if (!mayBeInNamedElement(el, cond.condition)) {
+			continue;
+		}
 		const state = getMatchState(el, cond.condition);
 		if (state === 'matched') {
 			model = cond.contents;
@@ -86,4 +95,48 @@ function resolve(
 	const resolved = { model, alternatives: alternatives.filter(alt => alt !== model) };
 	contentModelCache.set(el, resolved);
 	return resolved;
+}
+
+/**
+ * Whether the names of the ancestors of an element let it meet a condition on what it is in.
+ *
+ * A selector is tried on every ancestor before it is known not to match, and most `div` elements are in no `select`, so
+ * that the time for a document would grow with the square of its depth. The names are found once for each element. The
+ * parent may have any name when it is a component whose output is not known.
+ */
+function mayBeInNamedElement(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	condition: string,
+): boolean {
+	const [, name, names = name] = IN_NAMED_ELEMENT.exec(condition) ?? [];
+	if (names === undefined) {
+		return true;
+	}
+	const parent = getTreeParentElement(el);
+	if (parent && rendersUnknownElement(parent)) {
+		return true;
+	}
+	const ancestorNames = getAncestorNames(el);
+	return names.split(', ').some(name => ancestorNames.has(name));
+}
+
+/**
+ * The names of the elements that an element is in, in lower case. The elements that are in the same ones share a set.
+ */
+function getAncestorNames(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): ReadonlySet<string> {
+	let names = ancestorNamesCache.get(el);
+	if (!names) {
+		const parent = getTreeParentElement(el);
+		names = parent ? getAncestorNames(parent) : new Set();
+		const parentName = parent?.localName.toLowerCase();
+		if (parentName !== undefined && !names.has(parentName)) {
+			names = new Set([...names, parentName]);
+		}
+		ancestorNamesCache.set(el, names);
+	}
+	return names;
 }

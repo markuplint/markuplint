@@ -1,14 +1,16 @@
-import { createJSDOMElement } from '@markuplint/test-tools';
+import { createJSDOMElement, markElementAsComponent } from '@markuplint/test-tools';
 import { describe, test, expect } from 'vitest';
 
 import {
 	getAccessibilityParentElement,
 	getComposedParentElement,
+	getTreeChildElements,
 	getTreeParentElement,
 	isNotRendered,
 	isRenderedAway,
 	isShadowRoot,
 	isSlotElement,
+	rendersUnknownElement,
 } from './tree-boundary.js';
 
 function must<T>(value: T | null | undefined): T {
@@ -56,6 +58,19 @@ describe('getTreeParentElement', () => {
 		section.append(p);
 		shadowRoot.append(section);
 		expect(getTreeParentElement(p)).toBe(section);
+	});
+});
+
+describe('getTreeChildElements', () => {
+	test('are the child elements of an element that does not tell its tree', () => {
+		const div = createJSDOMElement('<div>a<p></p><!-- b --><ul><li></li></ul></div>');
+		expect(getTreeChildElements(div).map(el => el.localName)).toStrictEqual(['p', 'ul']);
+	});
+
+	test('are the ones that an element tells, where they are not those written in it', () => {
+		const div = createJSDOMElement('<div><p></p></div>');
+		const li = createJSDOMElement('<li></li>');
+		expect(getTreeChildElements(Object.assign(div, { treeChildren: [li] }))).toStrictEqual([li]);
 	});
 });
 
@@ -207,6 +222,15 @@ describe('isRenderedAway', () => {
 	});
 });
 
+describe('rendersUnknownElement', () => {
+	test('is true only for a component whose output is not known', () => {
+		const div = createJSDOMElement('<div></div>');
+		expect(rendersUnknownElement(div)).toBe(false);
+		markElementAsComponent(div, 'unknown');
+		expect(rendersUnknownElement(div)).toBe(true);
+	});
+});
+
 describe('getAccessibilityParentElement', () => {
 	const HTML = 'http://www.w3.org/1999/xhtml';
 	type Node = {
@@ -236,6 +260,15 @@ describe('getAccessibilityParentElement', () => {
 		const inner = node('template', slot, true);
 		const item = node('button', inner);
 		expect(getAccessibilityParentElement(item)).toBe(menu);
+	});
+
+	test('passes through a component that renders what it is given, and stops at one whose output is not known', () => {
+		const p = createJSDOMElement('<ul><div><i><p></p></i></div></ul>', 'p');
+		const [i, div] = [must(p.parentElement), must(p.parentElement?.parentElement)];
+		markElementAsComponent(i, 'pass-through');
+		expect(getAccessibilityParentElement(p)).toBe(div);
+		markElementAsComponent(div, 'unknown');
+		expect(getAccessibilityParentElement(p)).toBe(div);
 	});
 
 	test('does not pass through an element that stays', () => {

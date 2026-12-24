@@ -17,15 +17,15 @@
  * `accnameMayComeFromUnknownContent` of `@markuplint/rules` ask it, so a change to the criterion belongs
  * here.
  *
- * `isRoleUnknown` of `@markuplint/rules` rests on the same premise for a `role` that code gives, with a
+ * `isRoleUnknown` of this package rests on the same premise for a `role` that code gives, with a
  * criterion of its own. `MLElement#mayHaveUnknownAttribute` of `@markuplint/ml-core` asks it of any attribute (the
  * spread attribute, the component that no pretender resolved) for the heading offset: a change to what counts as
  * a spread or a component belongs to both. What counts here, and why, is in the module comment of
  * `helper/unknown-id.ts` of `@markuplint/ml-core`, which `MLElement#treeMayHoldUnknownId` answers from.
  *
  * An `aria-labelledby` token that does find an element is undecidable too when the text of that element is not
- * known (`MLElement#referencedTextMayBeUnknown` of `@markuplint/ml-core`: an element that a pretender declares,
- * or one whose content is not known); {@link labelledbyMayReferToUnknownId} reads both.
+ * known (`MLElement#referencedTextMayBeUnknown` of `@markuplint/ml-core`: an element that a pretender declares
+ * without what it holds, or one whose content is not known); {@link labelledbyMayReferToUnknownId} reads both.
  *
  * That is a decision of markuplint, as it does not decide what it cannot know, and not text of a
  * specification: the specifications define an id and an id reference, and not an id that is not
@@ -44,6 +44,8 @@
  */
 
 import { splitOnAsciiWhitespace } from '@markuplint/shared';
+
+import { getReferencedElement } from '../aria/id-reference.js';
 
 /**
  * The attribute as `@markuplint/ml-core` hands it over: `isDynamicValue` is true for a value that is not
@@ -189,13 +191,12 @@ function resolveLabelledby(
 	if (ids.length === 0) {
 		return null;
 	}
-	const tree = root as Document;
-	return ids.map(id => tree.getElementById(id));
+	return ids.map(id => getReferencedElement(el, id));
 }
 
 /**
  * The answer for each tree. A tree does not change while a document is verified, as the map of ids that
- * `getElementById` of `@markuplint/ml-core` builds once does not.
+ * `MLElement#getReferencedElement` of `@markuplint/ml-core` builds once does not.
  */
 const cache = new WeakMap<object, boolean>();
 
