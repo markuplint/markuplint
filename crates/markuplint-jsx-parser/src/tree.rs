@@ -1,17 +1,18 @@
 //! The JSX of a file as it is written.
 
-use std::fmt;
+use std::{fmt, mem};
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
-    ArrowFunctionBody, ArrowFunctionExpression, AssignmentTargetPattern, BindingPattern, CallExpression, ChainElement,
-    Class, ClassBody, Expression, ForStatementLeft, FormalParameters, FunctionBody, ImportExpression, JSXAttributeItem,
-    JSXAttributeValue, JSXChild, JSXElement, JSXExpression, JSXFragment, ObjectMethodProperty, ObjectProperty, Program,
-    TSInterfaceDeclaration, TSType,
+    ArrowFunctionBody, ArrowFunctionExpression, AssignmentTargetPattern, BinaryExpression, BindingPattern,
+    CallExpression, ChainElement, Class, ClassBody, Expression, ForStatementLeft, FormalParameters, Function,
+    FunctionBody, ImportExpression, JSXAttributeItem, JSXAttributeValue, JSXChild, JSXElement, JSXExpression,
+    JSXFragment, ObjectMethodProperty, ObjectProperty, Program, ReturnStatement, TSInterfaceDeclaration, TSType,
+    TemplateLiteral,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::GetSpan;
-use oxc_syntax::{number::ToJsString, scope::ScopeFlags};
+use oxc_syntax::{number::ToJsString, operator::BinaryOperator, scope::ScopeFlags};
 
 use crate::{
     parse::{parse, with_stack_for},
@@ -57,14 +58,19 @@ pub struct SourceTree {
 pub struct Node {
     pub span: Span,
     pub place: Place,
-    /// Whether the body of a function or of a class is between the node and its [`Place`], as in
-    /// `{() => { return <b/> }}` and not in `{() => <b/>}`. `recursiveSearchJSXElements` of `@markuplint/jsx-parser` takes
-    /// such a node for the root of a tree of its own.
-    pub in_body: bool,
+    /// Whether the code between the node and its [`Place`] leaves open where the node is rendered:
+    ///
+    /// - The body of a function or of a class, as in `{() => { return <b/> }}` and not in `{() => <b/>}`. What a function
+    ///   returns is not apart when its result is rendered where it is called: `{(() => { return <b/> })()}` and
+    ///   `{a.map(() => { return <b/> })}`.
+    /// - What is called, when it is no such function: `{[<b/>].map(a)}`.
+    ///
+    /// `recursiveSearchJSXElements` of `@markuplint/jsx-parser` takes such a node for the root of a tree of its own.
+    pub is_apart: bool,
     /// Whether `recursiveSearchJSXElements` does not find the node, for it does not look into every place of the grammar
-    /// that an expression can be in: what is called, the default of a parameter or of a pattern, the computed key of an
-    /// object, what a class extends, the decorators of the class itself, the argument of `import()`, the left side of
-    /// `for`-`in` and `for`-`of`, and every type.
+    /// that an expression can be in: the default of a parameter or of a pattern, the computed key of an object, what a
+    /// class extends, the decorators of the class itself, the argument of `import()`, the left side of `for`-`in` and
+    /// `for`-`of`, and every type.
     pub is_overlooked: bool,
     pub kind: Kind,
 }
@@ -130,8 +136,8 @@ pub enum AttributeValue {
 /// What the expression between braces says without being run.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Braces {
-    /// The text that it renders, in UTF-16 code units: that of a literal, which is empty for `{null}` and for a comment.
-    /// `None` when it is code.
+    /// The text that it renders, in UTF-16 code units: that of a literal or of strings that are put together, which is
+    /// empty for `{null}` and for a comment. `None` when the code does not tell it, or not all of it.
     pub text: Option<Vec<u16>>,
     /// Whether it is a call of `map` that is given an arrow function which returns JSX and has no body. `a?.map()` is one
     /// too, which `@markuplint/jsx-parser` misses: without `a` it renders what an empty array does.
@@ -158,8 +164,10 @@ impl SourceTree {
                 comments: program.comments.iter().map(|comment| comment.span.into()).collect(),
             },
             place: Place::Root,
-            in_body: false,
+            is_apart: false,
             is_overlooked: false,
+            called: None,
+            returned: None,
         };
         reader.visit_program(program);
         reader.tree
@@ -184,8 +192,12 @@ struct Reader {
     tree: SourceTree,
     /// These three are of what is visited next, as in [`Node`].
     place: Place,
-    in_body: bool,
+    is_apart: bool,
     is_overlooked: bool,
+    /// The function whose result the innermost call around renders where it is.
+    called: Option<oxc_span::Span>,
+    /// `is_apart` of what the innermost function around returns, when a call renders it.
+    returned: Option<bool>,
 }
 
 impl Reader {
@@ -193,7 +205,7 @@ impl Reader {
         self.tree.nodes.push(Node {
             span: span.into(),
             place: self.place,
-            in_body: self.in_body,
+            is_apart: self.is_apart,
             is_overlooked: self.is_overlooked,
             kind,
         });
@@ -201,17 +213,23 @@ impl Reader {
     }
 
     fn within(&mut self, place: Place, visit: impl FnOnce(&mut Self)) {
-        let outer = (self.place, self.in_body);
-        (self.place, self.in_body) = (place, false);
+        let outer = (self.place, self.is_apart);
+        (self.place, self.is_apart) = (place, false);
         visit(self);
-        (self.place, self.in_body) = outer;
+        (self.place, self.is_apart) = outer;
     }
 
-    fn body(&mut self, visit: impl FnOnce(&mut Self)) {
-        let outer = self.in_body;
-        self.in_body = true;
+    fn apart(&mut self, is_apart: bool, visit: impl FnOnce(&mut Self)) {
+        let outer = mem::replace(&mut self.is_apart, is_apart);
         visit(self);
-        self.in_body = outer;
+        self.is_apart = outer;
+    }
+
+    fn function(&mut self, span: oxc_span::Span, visit: impl FnOnce(&mut Self)) {
+        let returned = (self.called == Some(span)).then_some(self.is_apart);
+        let outer = mem::replace(&mut self.returned, returned);
+        visit(self);
+        self.returned = outer;
     }
 
     fn overlooked(&mut self, visit: impl FnOnce(&mut Self)) {
@@ -281,12 +299,26 @@ impl<'a> Visit<'a> for Reader {
         }
     }
 
+    fn visit_function(&mut self, it: &Function<'a>, flags: ScopeFlags) {
+        self.function(it.span, |reader| walk::walk_function(reader, it, flags));
+    }
+
+    fn visit_arrow_function_expression(&mut self, it: &ArrowFunctionExpression<'a>) {
+        self.function(it.span, |reader| walk::walk_arrow_function_expression(reader, it));
+    }
+
     fn visit_function_body(&mut self, it: &FunctionBody<'a>) {
-        self.body(|reader| walk::walk_function_body(reader, it));
+        self.apart(true, |reader| walk::walk_function_body(reader, it));
+    }
+
+    fn visit_return_statement(&mut self, it: &ReturnStatement<'a>) {
+        self.apart(self.returned.unwrap_or(self.is_apart), |reader| {
+            walk::walk_return_statement(reader, it);
+        });
     }
 
     fn visit_class_body(&mut self, it: &ClassBody<'a>) {
-        self.body(|reader| walk::walk_class_body(reader, it));
+        self.apart(true, |reader| walk::walk_class_body(reader, it));
     }
 
     fn visit_class(&mut self, it: &Class<'a>) {
@@ -304,13 +336,16 @@ impl<'a> Visit<'a> for Reader {
     }
 
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
-        self.overlooked(|reader| {
+        let called = function_in_place(&it.callee);
+        let outer = mem::replace(&mut self.called, called.or_else(|| callback_of_map(it)));
+        self.apart(self.is_apart || called.is_none(), |reader| {
             reader.visit_expression(&it.callee);
-            if let Some(arguments) = &it.type_arguments {
-                reader.visit_ts_type_parameter_instantiation(arguments);
-            }
         });
+        if let Some(arguments) = &it.type_arguments {
+            self.overlooked(|reader| reader.visit_ts_type_parameter_instantiation(arguments));
+        }
         self.visit_arguments(&it.arguments);
+        self.called = outer;
     }
 
     fn visit_import_expression(&mut self, it: &ImportExpression<'a>) {
@@ -381,7 +416,7 @@ fn braces(expression: &JSXExpression<'_>) -> Braces {
         Some(expression) => {
             let expression = expression.without_parentheses();
             Braces {
-                text: literal_text(expression),
+                text: text_of(expression, false),
                 is_map: match expression {
                     Expression::CallExpression(call) => is_map(call),
                     Expression::ChainExpression(chain) => {
@@ -398,29 +433,101 @@ fn braces(expression: &JSXExpression<'_>) -> Braces {
     }
 }
 
-/// The text that React renders for a literal: a number is written as JavaScript writes it, and nothing for the others
-/// that are no text.
-fn literal_text(expression: &Expression<'_>) -> Option<Vec<u16>> {
-    match expression {
+/// The text that React renders for an expression, or that JavaScript puts in a string for it: a number is written as
+/// JavaScript writes it, and what is no text (`null`, `true`) is nothing for React and a word in a string. Nothing is
+/// computed but strings that are put together.
+fn text_of(expression: &Expression<'_>, is_in_string: bool) -> Option<Vec<u16>> {
+    let nothing = || (!is_in_string).then(Vec::new);
+    match expression.without_parentheses() {
         Expression::StringLiteral(literal) => Some(literal.value.encode_utf16().collect()),
         Expression::NumericLiteral(literal) => Some(literal.value.to_js_string().encode_utf16().collect()),
-        Expression::BooleanLiteral(_) | Expression::NullLiteral(_) => Some(Vec::new()),
-        Expression::TemplateLiteral(template) if template.expressions.is_empty() => {
-            Some(template.quasis.first()?.value.cooked?.encode_utf16().collect())
+        Expression::BooleanLiteral(_) | Expression::NullLiteral(_) => nothing(),
+        Expression::Identifier(name) if name.name == "undefined" => nothing(),
+        Expression::ArrayExpression(array) if array.elements.is_empty() => nothing(),
+        Expression::TemplateLiteral(template) => text_of_template(template),
+        Expression::BinaryExpression(binary) if is_concatenation(binary) => {
+            Some([text_of(&binary.left, true)?, text_of(&binary.right, true)?].concat())
         }
+        Expression::SequenceExpression(sequence) => text_of(sequence.expressions.last()?, is_in_string),
+        Expression::TSAsExpression(typed) => text_of(&typed.expression, is_in_string),
+        Expression::TSSatisfiesExpression(typed) => text_of(&typed.expression, is_in_string),
+        Expression::TSNonNullExpression(typed) => text_of(&typed.expression, is_in_string),
+        _ => None,
+    }
+}
+
+fn text_of_template(template: &TemplateLiteral<'_>) -> Option<Vec<u16>> {
+    let mut text = Vec::new();
+    for (index, quasi) in template.quasis.iter().enumerate() {
+        text.extend(quasi.value.cooked?.encode_utf16());
+        if let Some(expression) = template.expressions.get(index) {
+            text.extend(text_of(expression, true)?);
+        }
+    }
+    Some(text)
+}
+
+/// Whether `+` puts a string together, and does not add numbers.
+fn is_concatenation(binary: &BinaryExpression<'_>) -> bool {
+    binary.operator == BinaryOperator::Addition && (is_string(&binary.right) || is_string(&binary.left))
+}
+
+fn is_string(expression: &Expression<'_>) -> bool {
+    match expression.without_parentheses() {
+        Expression::StringLiteral(_) | Expression::TemplateLiteral(_) => true,
+        Expression::BinaryExpression(binary) => is_concatenation(binary),
+        Expression::ConditionalExpression(condition) => {
+            is_string(&condition.consequent) && is_string(&condition.alternate)
+        }
+        Expression::TSAsExpression(typed) => is_string(&typed.expression),
+        Expression::TSSatisfiesExpression(typed) => is_string(&typed.expression),
+        Expression::TSNonNullExpression(typed) => is_string(&typed.expression),
+        _ => false,
+    }
+}
+
+/// The place of a function that is written there and gives its result itself. An `async` one gives a promise, and a
+/// generator an iterator.
+fn function_in_place(expression: &Expression<'_>) -> Option<oxc_span::Span> {
+    match expression.without_parentheses() {
+        Expression::ArrowFunctionExpression(function) if !function.r#async => Some(function.span),
+        Expression::FunctionExpression(function) if !function.r#async && !function.generator => Some(function.span),
+        _ => None,
+    }
+}
+
+/// The function whose results `map` or `flatMap` gives. `React.Children.map` takes it after the children.
+fn callback_of_map(call: &CallExpression<'_>) -> Option<oxc_span::Span> {
+    if !["map", "flatMap"].contains(&name_of_method(call)?) {
+        return None;
+    }
+    call.arguments
+        .iter()
+        .take(2)
+        .filter_map(|argument| argument.as_expression())
+        .find(|argument| {
+            matches!(
+                argument.without_parentheses(),
+                Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_)
+            )
+        })
+        .and_then(function_in_place)
+}
+
+/// The name of the method that is called. It is that of the variable in `a[map]()`, which `@markuplint/jsx-parser` does
+/// not tell from `a.map()`.
+fn name_of_method<'a>(call: &'a CallExpression<'_>) -> Option<&'a str> {
+    match call.callee.without_parentheses() {
+        Expression::StaticMemberExpression(member) => Some(member.property.name.as_str()),
+        Expression::ComputedMemberExpression(member) => match member.expression.without_parentheses() {
+            Expression::Identifier(name) => Some(name.name.as_str()),
+            _ => None,
+        },
         _ => None,
     }
 }
 
 fn is_map(call: &CallExpression<'_>) -> bool {
-    let is_named = match call.callee.without_parentheses() {
-        Expression::StaticMemberExpression(member) => member.property.name == "map",
-        // `a[map]()`, which `@markuplint/jsx-parser` does not tell from `a.map()`
-        Expression::ComputedMemberExpression(member) => {
-            matches!(member.expression.without_parentheses(), Expression::Identifier(name) if name.name == "map")
-        }
-        _ => false,
-    };
     let Some(Expression::ArrowFunctionExpression(callback)) = call
         .arguments
         .first()
@@ -429,7 +536,7 @@ fn is_map(call: &CallExpression<'_>) -> bool {
     else {
         return false;
     };
-    is_named && returns_jsx(callback)
+    name_of_method(call) == Some("map") && returns_jsx(callback)
 }
 
 fn returns_jsx(function: &ArrowFunctionExpression<'_>) -> bool {

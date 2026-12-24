@@ -86,12 +86,12 @@ impl Projection<'_> {
         json!([start, self.index.get(span.end) - start])
     }
 
-    /// The parent in the MLAST: a node in the body of a function, or in an attribute, starts a tree of its own there, and
-    /// so does an element in one whose content is raw text.
+    /// The parent in the MLAST: a node that is apart from its place, or in an attribute, starts a tree of its own there,
+    /// and so does an element in one whose content is raw text.
     fn parent(&self, id: NodeId) -> Option<NodeId> {
         let node = &self.tree.nodes[id];
         match node.place {
-            Place::Child(parent) | Place::Expression(parent) if !node.in_body => {
+            Place::Child(parent) | Place::Expression(parent) if !node.is_apart => {
                 (!self.is_raw_text(parent) && !self.is_left_out(parent)).then_some(parent)
             }
             _ => None,

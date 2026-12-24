@@ -15,7 +15,7 @@ fn elements(source: &str) -> Vec<(String, Place, bool, bool)> {
             Kind::Element(element) => Some((
                 element.name.unwrap_or_default(),
                 node.place,
-                node.in_body,
+                node.is_apart,
                 node.is_overlooked,
             )),
             _ => None,
@@ -34,7 +34,7 @@ fn a_node_knows_what_it_is_written_in() {
             (name("f"), Place::Attribute(0, 2), false, false),
             (name("g"), Place::Expression(3), false, false),
             (name("h"), Place::Expression(5), true, false),
-            // What it is written in starts again with each node, so it is in no body of its own
+            // What it is written in starts again with each node, so nothing sets it apart
             (name("i"), Place::Expression(7), false, false),
         ]
     );
@@ -52,6 +52,66 @@ fn a_node_knows_what_it_is_written_in() {
         elements("<c><b<{ [<a/>]: 1 }>/></c>")[2],
         (name("a"), Place::Root, false, true)
     );
+}
+
+#[test]
+fn what_a_function_returns_that_is_called_in_place_is_not_apart() {
+    for (code, is_apart) in [
+        ("(() => <b/>)()", false),
+        ("(() => { return <b/> })()", false),
+        ("(function () { if (c) { return <b/> } })()", false),
+        (
+            "(() => { try { switch (c) { case 1: return <b/> } } finally {} })?.()",
+            false,
+        ),
+        ("c.map(() => { return <b/> })", false),
+        ("c?.flatMap(function () { return [<b/>] })", false),
+        ("c[map](() => { return <b/> })", false),
+        // `React.Children.map`
+        ("c.map(d, () => { return <b/> })", false),
+        ("c.map(d => { return d.map(() => { return <b/> }) })", false),
+        ("c.map(d.map(() => {}), () => { return <b/> })", false),
+        // Of the first function only
+        ("c.map(() => {}, () => { return <b/> })", true),
+        ("c.map(d, e, () => { return <b/> })", true),
+        // What else is in the body
+        ("(() => { const c = <b/>; return c })()", true),
+        ("(() => { return () => { return <b/> } })()", true),
+        ("c.map(() => { d(() => { return <b/> }) })", true),
+        // It gives a promise or an iterator
+        ("(async () => { return <b/> })()", true),
+        ("(function* () { return <b/> })()", true),
+        // What becomes of the result is not told
+        ("c(() => { return <b/> })", true),
+        ("c.filter(() => { return <b/> })", true),
+        ("c['map'](() => { return <b/> })", true),
+        ("new (function () { return <b/> })()", true),
+    ] {
+        let found = elements(&format!("<a>{{{code}}}</a>"));
+        assert_eq!(
+            found[1..],
+            [("b".to_owned(), Place::Expression(1), is_apart, false)],
+            "{code}"
+        );
+    }
+}
+
+#[test]
+fn what_is_called_is_apart() {
+    for code in [
+        "(<b/>)()",
+        "c(<b/>)(1)",
+        "[<b/>].map(c)",
+        "[() => <b/>].map(c => c())",
+        "c(<b/>).d()",
+    ] {
+        let found = elements(&format!("<a>{{{code}}}</a>"));
+        assert_eq!(
+            found[1..],
+            [("b".to_owned(), Place::Expression(1), true, false)],
+            "{code}"
+        );
+    }
 }
 
 /// `@markuplint/jsx-parser` finds another name, other attributes or another end in each of these.
@@ -95,7 +155,6 @@ fn a_start_tag_is_whole() {
 #[test]
 fn a_node_in_a_place_that_is_overlooked_is_there_with_a_mark() {
     for source in [
-        "(<a/>)()",
         "import(<a/>)",
         "function f(b = <a/>) {}",
         "(@b(<a/>) class {})",
@@ -120,7 +179,7 @@ fn a_node_in_a_place_that_is_overlooked_is_there_with_a_mark() {
     }
     // So is all that is in it
     assert!(
-        elements("(<a b={<c/>}>{<d/>}</a>)()")
+        elements("import(<a b={<c/>}>{<d/>}</a>)")
             .iter()
             .all(|(.., is_overlooked)| *is_overlooked)
     );
@@ -191,7 +250,7 @@ fn an_attribute_has_its_quotes_or_braces_and_no_space() {
 }
 
 #[test]
-fn a_literal_renders_its_value() {
+fn what_the_code_tells_is_rendered() {
     for (child, text) in [
         // White space that is written as a reference is kept
         ("a&#10;b&#32;\n c", Some("a b c")),
@@ -203,8 +262,28 @@ fn a_literal_renders_its_value() {
         ("{0x10}", Some("16")),
         ("{.50}", Some("0.5")),
         ("{true}{null}{}{/* a */}", Some("")),
-        ("{undefined}", None),
+        ("{undefined}{[]}", Some("")),
+        ("{(1, 'a')}{2, 'b'}", Some("ab")),
+        ("{'a' as string}{'b'!}{'c' satisfies string}", Some("abc")),
+        ("{'a' + ('b' + 1)}{1 + `c`}", Some("ab11c")),
+        ("{`a${'b'}${1}`}", Some("ab1")),
         ("{`a${b}`}", None),
+        // They are words in a string
+        ("{`a${null}`}", None),
+        ("{'a' + true}", None),
+        ("{`${undefined}`}", None),
+        ("{'a' + []}", None),
+        // Nothing is computed
+        ("{1 + 2}", None),
+        ("{1 + 2 + 'a'}", None),
+        ("{'a' - 1}", None),
+        ("{'a' + b}", None),
+        ("{a ? 'b' : 'b'}", None),
+        ("{a && 'b'}", None),
+        ("{['a']}", None),
+        ("{[,]}", None),
+        ("{t('a')}", None),
+        ("{a}", None),
         ("{-1}", None),
         ("{1n}", None),
         ("{/a/}", None),

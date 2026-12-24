@@ -5,7 +5,7 @@
 //!   its checks. What Oxc finds wrong and reads all the same is no error when `typescript-estree` reads it too, because a
 //!   file with an error is not linted at all.
 //! - The tree has all the JSX. `@markuplint/jsx-parser` misses some, and takes some for the root of a tree of its own.
-//!   [`Node::is_overlooked`] and [`Node::in_body`] are for a caller that has to give the same tree. That it cuts off a
+//!   [`Node::is_overlooked`] and [`Node::is_apart`] are for a caller that has to give the same tree. That it cuts off a
 //!   start tag at the first `>` (`<A<string> b/>`, `<a b=<c/> d/>`) is not marked: the tag is whole here.
 
 mod parse;
