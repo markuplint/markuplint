@@ -14,7 +14,7 @@ name: Test
 #
 # The Rust gate, `rust.yml`, `cargo-deny.yml` and `rust-jsx.yml`, is part of a pull request and of the
 # queue: the jobs below of the same names call them as reusable workflows when the change touches what they gate
-# (`changes`, which decides for these two), and `ci-ok` needs them.
+# (`changes`, which decides for each of them), and `ci-ok` needs them.
 #
 # There is no `paths:` filter: a workflow that a filter skips leaves its checks pending, which
 # blocks a required check, and `merge_group` does not take one. What a change touches is decided
@@ -145,7 +145,7 @@ jobs:
                   if [ -n "$base" ]; then
                       git diff -z --name-only --no-renames "$base" HEAD | node --experimental-strip-types scripts/ci-gate/index.ts >> "$GITHUB_OUTPUT"
                   else
-                      echo "Nothing to diff against ($EVENT_NAME): running both."
+                      echo "Nothing to diff against ($EVENT_NAME): running all of them."
                       printf 'rust=true\ncargo_deny=true\nrust_jsx=true\n' >> "$GITHUB_OUTPUT"
                   fi
                   cat "$GITHUB_OUTPUT"
