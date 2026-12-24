@@ -734,4 +734,48 @@ describe('Cells of a template', () => {
 			},
 		]);
 	});
+
+	test.each([
+		[
+			'<template><table><tbody><tr><td v-if="a" rowspan="2"></td><td colspan="2"></td></tr><tr><td></td></tr></tbody></table></template>',
+			vue,
+			63,
+		],
+		[
+			'<table><tbody><tr>{#if a}<td rowspan="3"></td>{/if}<td colspan="2"></td></tr><tr><td></td></tr><tr><td></td></tr></tbody></table>',
+			svelte,
+			56,
+		],
+		[
+			'<table><tbody><tr>{#if a}<td rowspan="2"></td>{:else}<td></td>{/if}<td colspan="2"></td></tr><tr><td></td></tr></tbody></table>',
+			svelte,
+			72,
+		],
+	])(
+		'[no-empty-table-track-033] a row is read below a cell that a condition may leave out, and without it: %s',
+		async (source, options, col) => {
+			const { violations } = await mlRuleTest(rule, source, options);
+			expect(violations).toStrictEqual([
+				{
+					severity: 'error',
+					line: 1,
+					col,
+					message: 'One column has no cells beginning in it',
+					raw: 'colspan="2"',
+				},
+			]);
+		},
+	);
+
+	test.each([
+		'<table><tbody><tr>{#if a}<td rowspan="2"></td>{/if}<td colspan="2"></td></tr><tr><td></td><td></td></tr></tbody></table>',
+		'<table><tbody><tr>{#if a}<td rowspan="3"></td>{/if}<td colspan="2"></td></tr><tr><td></td></tr><tr><td></td><td></td></tr></tbody></table>',
+		'<table><tbody><tr>{#each a as b}<td rowspan="2"></td>{/each}<td colspan="2"></td></tr><tr><td></td></tr></tbody></table>',
+	])(
+		'[no-empty-table-track-034] a cell of a row below begins in the column in every render, or may begin in it: %s',
+		async source => {
+			const { violations } = await mlRuleTest(rule, source, svelte);
+			expect(violations).toStrictEqual([]);
+		},
+	);
 });

@@ -378,4 +378,13 @@ describe('Rows of a template', () => {
 			'<table><tr><td /><td rowSpan="2" /></tr><tbody><tr><td /></tr></tbody><tr><td colSpan="2" /></tr></table>';
 		expect((await mlRuleTest(rule, ended, jsx)).violations).toStrictEqual([]);
 	});
+
+	test('[no-table-cell-overlap-020] a cell that overlaps one of each branch above it overlaps in every render', async () => {
+		const below = (branch: string) =>
+			`<table><tbody><tr><td></td>{#if a}<td rowspan="2"></td>{:else}${branch}{/if}</tr><tr><td colspan="2"></td></tr></tbody></table>`;
+		expect((await mlRuleTest(rule, below('<td colspan="2" rowspan="2"></td>'), svelte)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col: 1, message, raw: '<table>' },
+		]);
+		expect((await mlRuleTest(rule, below('<td colspan="2"></td>'), svelte)).violations).toStrictEqual([]);
+	});
 });

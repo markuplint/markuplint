@@ -115,11 +115,24 @@ const onlyWith = (renderedWith: Element<boolean>, rowspan: number): Span => ({
 	renderedWith,
 });
 
+/**
+ * In how many ways a row is read: with the cells of each render of it, below those of each render of the rows above it. A
+ * row reaches it only below or with many conditions whose cells have other spans. What every render has is read then.
+ */
+const MAX_WAYS = 64;
+
 /** What a row group renders: a row whose cells are placed, or something that may render any number of rows (`{rows}`). */
 type Placed = {
 	readonly node: ChildNode<boolean>;
-	/** The spans that begin in the row, and those that begin above it. `null` for what is not told to be a row. */
-	readonly spans: { readonly own: readonly Span[]; readonly fromAbove: readonly Span[] } | null;
+	/** `null` for what is not told to be a row. */
+	readonly spans: {
+		/** The spans that begin in the row, as far as every render has the same. */
+		readonly own: readonly Span[];
+		/** Those that begin above it, as far as every render has the same. */
+		readonly fromAbove: readonly Span[];
+		/** What spans the next row when every render that has one of the two has the other, in each way that one has it. */
+		readonly below: readonly (readonly Span[])[];
+	} | null;
 	/** Whether the node before is a row that every render has that has this one, and the other way around. */
 	readonly isWithPrevious: boolean;
 	/** The largest `rowspan` that begins in the node or above it. */
@@ -211,18 +224,17 @@ export function processRowGroup(
 			!!previous?.spans &&
 			previous.node.isRenderedWith(node) === 'always' &&
 			node.isRenderedWith(previous.node) === 'always';
-		const fromAbove = isWithPrevious ? passDown(previous.spans!) : findSpansFromAbove(node, placed);
-		const row = placeCells(node, fromAbove);
-		const own = [
-			...row.common.filter(({ rowspan }) => rowspan > 1),
-			...(row.unknownReach > 1 ? [{ x: row.commonColumns, colspan: null, rowspan: row.unknownReach }] : []),
-		];
+		const above = isWithPrevious ? previous.spans! : null;
+		const fromAbove = above ? passDown([...above.own, ...above.fromAbove]) : findSpansFromAbove(node, placed);
+		const items = readRowItems(node);
+		const isToldApart = !!above && above.below.length * items.length <= MAX_WAYS;
+		const row = placeCells(items, isToldApart ? above.below : [fromAbove]);
 
 		placed.push({
 			node,
-			spans: { own, fromAbove },
+			spans: { own: row.own, fromAbove, below: row.below },
 			isWithPrevious,
-			reach: Math.max(reach, ...own.map(({ rowspan }) => rowspan)),
+			reach: Math.max(reach, ...row.own.map(({ rowspan }) => rowspan)),
 		});
 		rows.push({
 			element: node,
@@ -246,56 +258,118 @@ export function processRowGroup(
 /**
  * Places the cells of a row in the slots that the cells of the rows above leave free (Steps 6 to 14).
  *
- * In which slot a cell is depends on the cells before it, so it is told up to the first place where any number of cells may
- * be, and up to the first slot of which it is not told whether a cell of a row above covers it. What the rows below are
- * read with is what every render of the row has: the cells before the first that is in another slot, or that has other
- * spans, in another branch.
+ * The next row is read below each way that the cells are placed in, when the two are always rendered together. Any other
+ * row below is read with what every render of this one has: the cells before the first that is in another slot, or that
+ * has other spans, in another branch.
+ *
+ * @param items - The cells of the row, in each way that a render has them.
+ * @param waysAbove - What spans the row, in each way that a render has it. One at least.
  */
-function placeCells(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	row: Element<boolean>,
-	fromAbove: readonly Span[],
-) {
-	const items = readRowItems(row);
-	const [first] = items;
+function placeCells(items: readonly (readonly RowItem[])[], waysAbove: readonly (readonly Span[])[]) {
+	const ways = waysAbove.flatMap(fromAbove => items.map(cells => new PlacedCells(cells, fromAbove)));
+	const [first] = ways;
+	const [narrowest] = ways.toSorted((one, other) => one.slots.length - other.slots.length);
 	const commonItems = countCommonItems(items);
-	const isKnown = items.length === 1 && commonItems === first!.length;
-	const limit = Math.min(
-		Number.POSITIVE_INFINITY,
-		...fromAbove.flatMap(({ x, colspan }) => (colspan === null ? [x] : [])),
-	);
-
-	const renders = items.map<RowRender>(cells => {
-		const place = cells.findIndex(({ cell }) => !cell);
-		return {
-			...fillSlots(cells, fromAbove),
-			knownColumns:
-				place === -1 ? limit : Math.min(limit, fillSlots(cells.slice(0, place), fromAbove).slots.length),
-		};
-	});
-	const [narrowest] = renders.toSorted((one, other) => one.slots.length - other.slots.length);
-	const common = renders[0]!.anchors.slice(0, commonItems).filter(({ x }) => x < limit);
+	const end = first!.known.findIndex(({ x }, i) => i >= commonItems || ways.some(({ known }) => known[i]?.x !== x));
+	const common = end === -1 ? first!.known.length : end;
 
 	return {
-		renders,
+		renders: ways,
 		narrowest: narrowest!,
 		mostSlots: Math.max(
-			...renders.map(({ slots, knownColumns }) =>
+			...ways.map(({ slots, knownColumns }) =>
 				knownColumns === Number.POSITIVE_INFINITY ? slots.length : Number.POSITIVE_INFINITY,
 			),
 		),
-		isEmpty: isKnown && commonItems === 0,
-		common,
-		/** How many columns, from the left, are the same in every render. */
-		commonColumns: isKnown
-			? limit
-			: Math.min(limit, fillSlots(first!.slice(0, commonItems), fromAbove).slots.length),
-		/** The largest `rowspan` of the cells of which it is not told in which slots they are. */
-		unknownReach: Math.max(1, ...items.flatMap(cells => cells.slice(common.length).map(({ rowspan }) => rowspan))),
-		hasOverlap: common.some(({ x, colspan }) =>
-			fromAbove.some(span => span.colspan !== null && x < span.x + span.colspan && span.x < x + colspan),
-		),
+		isEmpty: items.length === 1 && items[0]!.length === 0,
+		own: joinSpans(ways.map(way => way.getSpans(ways.length === 1 ? way.known.length : common))),
+		below: distinguish(ways.map(way => passDown([...way.getSpans(way.known.length), ...way.fromAbove]))),
+		hasOverlap: ways.every(way => way.hasOverlap()),
 	};
+}
+
+/**
+ * The cells of one render of a row, placed below what spans it in one render.
+ *
+ * In which slot a cell is depends on the cells before it, so it is told up to the first place where any number of cells may
+ * be, and up to the first slot of which it is not told whether a cell of a row above covers it.
+ */
+class PlacedCells implements RowRender {
+	readonly anchors: readonly Anchor[];
+	readonly fromAbove: readonly Span[];
+	/** The anchors of which it is told in which slots they are: the first ones */
+	readonly known: readonly Anchor[];
+	readonly knownColumns: number;
+	readonly slots: readonly CellType[];
+	readonly #items: readonly RowItem[];
+
+	constructor(items: readonly RowItem[], fromAbove: readonly Span[]) {
+		const { anchors, slots } = fillSlots(items, fromAbove);
+		const place = items.findIndex(({ cell }) => !cell);
+		this.#items = items;
+		this.fromAbove = fromAbove;
+		this.anchors = anchors;
+		this.slots = slots;
+		this.knownColumns = Math.min(
+			place === -1 ? Number.POSITIVE_INFINITY : this.#countColumns(place),
+			...fromAbove.flatMap(({ x, colspan }) => (colspan === null ? [x] : [])),
+		);
+		this.known = anchors.filter(({ x }) => x < this.knownColumns);
+	}
+
+	/**
+	 * @param count - The number of cells that are told, from the left
+	 * @returns The spans that begin in the row: those of these cells, and what is not told of the others
+	 */
+	getSpans(count: number): readonly Span[] {
+		const reach = Math.max(1, ...this.#items.slice(count).map(({ rowspan }) => rowspan));
+		const spans: Span[] = this.known.slice(0, count).filter(({ rowspan }) => rowspan > 1);
+		return reach === 1
+			? spans
+			: [...spans, { x: Math.min(this.knownColumns, this.#countColumns(count)), colspan: null, rowspan: reach }];
+	}
+
+	hasOverlap() {
+		return this.known.some(({ x, colspan }) =>
+			this.fromAbove.some(span => span.colspan !== null && x < span.x + span.colspan && span.x < x + colspan),
+		);
+	}
+
+	/** The number of columns that the first cells and what spans the row occupy, from the left */
+	#countColumns(count: number) {
+		return fillSlots(this.#items.slice(0, count), this.fromAbove).slots.length;
+	}
+}
+
+/**
+ * What begins in a row in every render of it, given what does in each. What is told of the cells is the same in each: it is
+ * of those before the first that differs.
+ */
+function joinSpans([first, ...others]: readonly (readonly Span[])[]): readonly Span[] {
+	const unknown = [first!, ...others].flatMap(spans => spans.filter(({ colspan }) => colspan === null));
+	return [
+		...first!.filter(({ colspan }) => colspan !== null),
+		...(unknown.length > 0
+			? [
+					{
+						x: Math.min(...unknown.map(({ x }) => x)),
+						colspan: null,
+						rowspan: Math.max(...unknown.map(({ rowspan }) => rowspan)),
+					},
+				]
+			: []),
+	];
+}
+
+/** Leaves out the ways in which the same slots are occupied for as many rows. */
+function distinguish(ways: readonly (readonly Span[])[]): readonly (readonly Span[])[] {
+	if (ways.length === 1) {
+		return ways;
+	}
+	const distinct = new Map(
+		ways.map(spans => [spans.map(({ x, colspan, rowspan }) => `${x} ${colspan} ${rowspan}`).join(','), spans]),
+	);
+	return [...distinct.values()];
 }
 
 /**
@@ -331,13 +405,23 @@ function fillSlots(items: readonly RowItem[], fromAbove: readonly Span[]) {
 }
 
 /**
- * What spans a row, given the spans of the row right above it, which is rendered with it in any case.
+ * What spans a row, given what begins in or spans the row right above it, which is rendered with it in any case.
  *
  * It is what {@link findSpansFromAbove} finds, without a walk through the rows above: a table is not written with many
- * rows in conditions, but a rendered one may have thousands.
+ * rows in conditions, but a rendered one may have thousands. So what one row does not tell takes the place of what those
+ * above it do not, where it reaches as far.
  */
-function passDown({ own, fromAbove }: NonNullable<Placed['spans']>): readonly Span[] {
-	return [...own, ...fromAbove].flatMap(span => (span.rowspan > 1 ? [{ ...span, rowspan: span.rowspan - 1 }] : []));
+function passDown(spans: readonly Span[]): readonly Span[] {
+	const below: Span[] = [];
+	for (const { rowspan, ...span } of spans) {
+		const isTold =
+			span.colspan === null &&
+			below.some(other => other.colspan === null && other.x <= span.x && other.rowspan >= rowspan - 1);
+		if (rowspan > 1 && !isTold) {
+			below.push({ ...span, rowspan: rowspan - 1 });
+		}
+	}
+	return below;
 }
 
 /**

@@ -1319,3 +1319,41 @@ test('[consistent-table-row-length-047] a row without a cell does not decide how
 		{ severity: 'warning', line: 1, col: 62, message: 'One missing column in a row', raw: '<tr>' },
 	]);
 });
+
+describe('a cell in a condition that spans the rows below it', () => {
+	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+
+	test('[consistent-table-row-length-048] a row that is too narrow below each branch is reported', async () => {
+		const source =
+			'<table><tbody><tr><td></td><td></td><td></td></tr><tr><td></td>{#if a}<td rowspan="2"></td>{:else}<td></td>{/if}<td></td></tr><tr><td></td></tr></tbody></table>';
+		expect((await mlRuleTest(rule, source, svelte)).violations).toStrictEqual([
+			{ severity: 'warning', line: 1, col: 127, message: 'One missing column in a row', raw: '<tr>' },
+		]);
+	});
+
+	test.each([
+		'<table><tbody><tr><td></td><td></td></tr><tr>{#if a}<td rowspan="2"></td>{:else}<td></td>{/if}<td></td></tr><tr><td></td></tr></tbody></table>',
+		'<table><tbody><tr><td></td><td></td></tr><tr>{#if a}<td rowspan="2"></td>{:else}<td></td>{/if}<td></td></tr><tr><td></td><td></td></tr></tbody></table>',
+	])(
+		'[consistent-table-row-length-049] a row that has the right number of columns below one of the branches is not: %s',
+		async source => {
+			const { violations } = await mlRuleTest(rule, source, svelte);
+			expect(violations).toStrictEqual([]);
+		},
+	);
+
+	test('[consistent-table-row-length-050] a row is not judged below more renders than are told apart, which are 64', async () => {
+		const cells = (count: number) =>
+			Array.from({ length: count }, (_, i) => `{#if a}<td rowspan="2" colspan="${2 ** i}"></td>{/if}`).join('');
+		const lines = async (count: number) => {
+			const source = `<table>\n<thead><tr><th colspan="99"></th></tr></thead>\n<tr>${cells(count)}</tr>\n<tr><td></td>{#if b}<td></td>{/if}</tr>\n</table>`;
+			const { violations } = await mlRuleTest(rule, source, svelte);
+			return violations.map(({ line, message }) => [line, message]);
+		};
+		expect(await lines(5)).toStrictEqual([
+			[3, '68 missing columns in a row'],
+			[4, '66 missing columns in a row'],
+		]);
+		expect(await lines(6)).toStrictEqual([[3, '36 missing columns in a row']]);
+	});
+});
