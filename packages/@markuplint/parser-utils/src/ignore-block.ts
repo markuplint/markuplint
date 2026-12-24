@@ -414,7 +414,7 @@ function restoreTagName(
 	parser: Parser<any, any>,
 	node: MLASTElement | MLASTElementCloseTag,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	{ source, tagNames }: IgnoreBlock,
+	{ source, tagNames, tagsOfStatements }: IgnoreBlock,
 	blocks: BlockIndex,
 ) {
 	const name = tagNames?.get(node.offset);
@@ -437,7 +437,7 @@ function restoreTagName(
 	if (after && !attributes.some(attr => attr.offset < blockEnd(after))) {
 		// The mask of the block is what ends a tag that the source does not close, and it is read as a part of the name
 		after.resolved = true;
-		if (!isComment(after)) {
+		if (!rendersNothing(after, tagsOfStatements)) {
 			const raw = source.slice(after.index, blockEnd(after));
 			const { line, column } = getPosition(source, after.index);
 			const spread: MLASTSpreadAttr = {
@@ -453,8 +453,8 @@ function restoreTagName(
 
 /**
  * The attributes with the blocks of the template language in the place of a name restored: a block that gives
- * the element attributes, or a name, that the markup does not show is a spread attribute, and a comment of the
- * template language, which renders nothing, is no attribute. The attributes that one block covers (a block that has
+ * the element attributes, or a name, that the markup does not show is a spread attribute, and one that renders nothing
+ * ({@link rendersNothing}) is no attribute. The attributes that one block covers (a block that has
  * a line break in it is two names to the tokenizer) are one. The blocks are resolved.
  *
  * @param parser - The parser
@@ -532,7 +532,11 @@ function restoreBlocksInNames(
 		for (const tag of blocks) {
 			rest = rest.replace(tag.startTag + tag.taggedCode + (tag.endTag ?? ''), '');
 		}
-		if (blocks.length > 0 && blocks.every(tag => isComment(tag)) && rest.trim() === '') {
+		if (
+			blocks.length > 0 &&
+			blocks.every(tag => rendersNothing(tag, ignoreBlock.tagsOfStatements)) &&
+			rest.trim() === ''
+		) {
 			continue;
 		}
 		const { line, column } =
@@ -549,9 +553,12 @@ function restoreBlocksInNames(
 	return result;
 }
 
-/** A comment of the template language renders nothing. */
-function isComment(block: Code) {
-	return block.type.endsWith('-comment');
+/**
+ * Whether the block is a comment of the template language or the tag of a statement that is read. Neither of them renders
+ * anything, so in a tag it is no attribute.
+ */
+function rendersNothing(block: Code, tagsOfStatements: IgnoreBlock['tagsOfStatements']) {
+	return block.type.endsWith('-comment') || (tagsOfStatements?.has(block.index) ?? false);
 }
 
 /**
@@ -750,7 +757,7 @@ class StartTagScanner {
 }
 
 /** The blocks of a code, found by a range without a look at each of them. No block overlaps another one. */
-class BlockIndex {
+export class BlockIndex {
 	readonly #blocks: readonly Code[];
 
 	/**
