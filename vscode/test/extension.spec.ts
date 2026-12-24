@@ -27,6 +27,37 @@ async function waitForExtension(timeout = 5000): Promise<vscode.Extension<unknow
 	throw new Error(`Extension ${EXTENSION_ID} not found within ${timeout}ms`);
 }
 
+async function openDuplicateId() {
+	const doc = await vscode.workspace.openTextDocument({
+		language: 'html',
+		content: '<div id="a" id="a"></div>\n',
+	});
+	await vscode.window.showTextDocument(doc);
+	return doc;
+}
+
+/**
+ * Waits until the server has reported the duplicate attribute of the document on the line.
+ */
+async function waitForDuplication(doc: vscode.TextDocument, line = 0, timeout = 15_000) {
+	const deadline = Date.now() + timeout;
+	for (;;) {
+		const diagnostics = vscode.languages.getDiagnostics(doc.uri);
+		const duplication = diagnostics.find(
+			d => codeOf(d) === 'html-standard/attr-duplication' && d.range.start.line === line,
+		);
+		if (duplication) {
+			return duplication;
+		}
+		if (Date.now() >= deadline) {
+			throw new Error(
+				`html-standard/attr-duplication was not published on line ${line}; got ${JSON.stringify(diagnostics)}`,
+			);
+		}
+		await new Promise(resolve => setTimeout(resolve, 200));
+	}
+}
+
 suite('Extension Tests', () => {
 	suiteSetup(async function () {
 		this.timeout(10_000);
@@ -46,41 +77,39 @@ suite('Extension Tests', () => {
 	});
 
 	suite('Restart Server Command', () => {
+		// The command catches what stopping and starting the server throws, so only what the server does afterwards tells
+		// whether it restarted.
 		test('should execute without throwing error', async function () {
-			this.timeout(10_000);
+			this.timeout(60_000);
 
-			const doc = await vscode.workspace.openTextDocument({
-				language: 'html',
-				content: '<html><body><h1>Test</h1></body></html>',
-			});
-			await vscode.window.showTextDocument(doc);
-
-			await new Promise(resolve => setTimeout(resolve, 1000));
+			const doc = await openDuplicateId();
+			await waitForDuplication(doc);
 
 			await vscode.commands.executeCommand('markuplint.restartServer');
+
+			// Stopping the client removes its diagnostics, so these are of the new server, which reads the document that
+			// was open. The line break moves what it reports.
+			await waitForDuplication(doc);
+			const edit = new vscode.WorkspaceEdit();
+			edit.insert(doc.uri, new vscode.Position(0, 0), '\n');
+			assert.ok(await vscode.workspace.applyEdit(edit), 'The document should be edited');
+			await waitForDuplication(doc, 1);
 
 			await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
 		});
 
 		test('should work after restart', async function () {
-			this.timeout(10_000);
+			this.timeout(60_000);
 
-			const doc = await vscode.workspace.openTextDocument({
-				language: 'html',
-				content: '<html><body><h1>Test</h1></body></html>',
-			});
-			await vscode.window.showTextDocument(doc);
-
-			await new Promise(resolve => setTimeout(resolve, 1000));
+			const before = await openDuplicateId();
+			await waitForDuplication(before);
 
 			await vscode.commands.executeCommand('markuplint.restartServer');
 
-			await new Promise(resolve => setTimeout(resolve, 3000));
+			const after = await openDuplicateId();
+			await waitForDuplication(after);
 
-			const diagnostics = vscode.languages.getDiagnostics(doc.uri);
-			assert.ok(Array.isArray(diagnostics), 'Diagnostics should be available after restart');
-
-			await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+			await vscode.commands.executeCommand('workbench.action.closeAllEditors');
 		});
 	});
 
@@ -88,24 +117,9 @@ suite('Extension Tests', () => {
 		test('the server publishes markuplint diagnostics to the client', async function () {
 			this.timeout(20_000);
 
-			const doc = await vscode.workspace.openTextDocument({
-				language: 'html',
-				content: '<div id="a" id="a"></div>\n',
-			});
-			await vscode.window.showTextDocument(doc);
+			const doc = await openDuplicateId();
+			const duplication = await waitForDuplication(doc);
 
-			const deadline = Date.now() + 15_000;
-			let diagnostics = vscode.languages.getDiagnostics(doc.uri);
-			while (!diagnostics.some(d => codeOf(d) === 'html-standard/attr-duplication') && Date.now() < deadline) {
-				await new Promise(resolve => setTimeout(resolve, 200));
-				diagnostics = vscode.languages.getDiagnostics(doc.uri);
-			}
-
-			const duplication = diagnostics.find(d => codeOf(d) === 'html-standard/attr-duplication');
-			assert.ok(
-				duplication,
-				`html-standard/attr-duplication was not published; got ${JSON.stringify(diagnostics)}`,
-			);
 			assert.deepStrictEqual(
 				{
 					source: duplication.source,
