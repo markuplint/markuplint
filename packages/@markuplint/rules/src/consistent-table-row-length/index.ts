@@ -3,7 +3,6 @@ import type { Row } from '../table-row-column-alignment/grid.js';
 import { createRule } from '@markuplint/ml-core';
 
 import { getReportScope } from '../helpers.js';
-import { findChildren } from '../table-row-column-alignment/find-children.js';
 import { checkGrids } from '../table-row-column-alignment/check-grids.js';
 import { getIndexes } from '../table-row-column-alignment/grid.js';
 import { readCells } from '../table-row-column-alignment/unknown-cells.js';
@@ -44,7 +43,7 @@ export default createRule<boolean>({
 					return [];
 				}
 
-				const cellsOf = new Map(grid.getRows().map(row => [row, readCells(row.element)]));
+				const cellsOf = new Map(grid.getRows().map(row => [row, readCells(row)]));
 				if ([...cellsOf.values()].some(cells => cells.mayReachBelow)) {
 					return [];
 				}
@@ -123,7 +122,7 @@ export default createRule<boolean>({
  * @param baseColLength - The number of columns that it should have
  */
 function getExtraColumns(row: Row, width: number, baseColLength: number) {
-	const cells = findChildren(row.element, 'th, td');
+	const { cells } = row;
 	const index = getIndexes(row.slots).slice(baseColLength)[0];
 	// The cells of a conditional block are not among those that are read
 	const unexpected = row.slots.length <= baseColLength ? row.element : index == null ? null : cells[index];

@@ -1,5 +1,8 @@
 import type { ParsedPug } from './pug-parser/index.js';
 import type { ASTNode } from './types.js';
+import type { StatementEvent } from '@markuplint/parser-utils';
+
+import { findStatements, getEndOfStatement, getEventsOfBranch } from './statements.js';
 
 /**
  * The elements that Pug outputs without an end tag
@@ -55,6 +58,16 @@ export type Part = {
 /** What a hole starts and ends with */
 export type HoleDelimiters = readonly [start: string, end: string];
 
+/** A branch of a statement of Pug whose content is a part of the HTML */
+export type CompiledBranch = {
+	readonly node: ASTNode;
+	/** Whether it has no content in the HTML */
+	readonly isEmpty: boolean;
+	/** The range of its content in the source */
+	readonly startOffset: number;
+	readonly endOffset: number;
+};
+
 export type CompileOptions = {
 	/** The ones of the source ({@link getHoleDelimiters}) */
 	readonly delimiters: HoleDelimiters;
@@ -78,6 +91,10 @@ export type CompileOptions = {
 export class CompiledHtml {
 	readonly html: string;
 	readonly parts: readonly Part[];
+	/** The branches of the statements, in the order of the source */
+	readonly statements: readonly (readonly CompiledBranch[])[];
+	/** What the holes do to the statements, by the number of the hole */
+	readonly #events: ReadonlyMap<number, readonly StatementEvent[]>;
 	readonly #code: string;
 	readonly #delimiters: HoleDelimiters;
 
@@ -99,6 +116,8 @@ export class CompiledHtml {
 		const pieces: string[] = [];
 		const parts: Part[] = [];
 		const holes = new Map<string, number>();
+		const statements: CompiledBranch[][] = [];
+		const events = new Map<number, StatementEvent[]>();
 		let length = 0;
 		let lastEndOffset = nodes[0]?.offset ?? 0;
 
@@ -117,9 +136,51 @@ export class CompiledHtml {
 			const id = holes.get(key) ?? holes.size;
 			holes.set(key, id);
 			add(kind, node, `${this.#delimiters[0]}${id}${this.#delimiters[1]}`, offset, endOffset);
+			return id;
+		};
+		/**
+		 * The last hole that a branch has is the one that goes to the next branch, so that the next block is not in what the
+		 * branch leaves open.
+		 */
+		const addBranch = (
+			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+			branches: readonly ASTNode[],
+			index: number,
+			id: number,
+			endId: number | null,
+			compiled: CompiledBranch[],
+		) => {
+			if (index === 0) {
+				events.set(id, [...getEventsOfBranch(branches, 0)]);
+			}
+			const last = endId ?? id;
+			events.set(last, [
+				...(events.get(last) ?? []),
+				...(index === branches.length - 1
+					? [getEndOfStatement(branches)]
+					: getEventsOfBranch(branches, index + 1)),
+			]);
+			const node = branches[index]!;
+			compiled.push({
+				node,
+				isEmpty: endId === null,
+				startOffset: node.endOffset,
+				endOffset: getEndOfContent(node),
+			});
 		};
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		const addNodes = (nodes: readonly ASTNode[]) => {
+			const branchOf = new Map<ASTNode, Parameters<typeof addBranch>>();
+			const { expanded } = options;
+			for (const branches of findStatements(nodes)) {
+				if (expanded !== 'all' && branches.some(node => expanded.has(node))) {
+					const compiled: CompiledBranch[] = [];
+					statements.push(compiled);
+					for (const [index, node] of branches.entries()) {
+						branchOf.set(node, [branches, index, 0, null, compiled]);
+					}
+				}
+			}
 			for (const [index, node] of nodes.entries()) {
 				// What is before the first one is at the edge of the content of the element that they are in
 				for (const { text, offset, endOffset } of (index > 0 && whiteSpaces.get(node)) || []) {
@@ -149,10 +210,15 @@ export class CompiledHtml {
 					}
 					continue;
 				}
-				addHole('hole', node, node.offset, node.endOffset);
+				const id = addHole('hole', node, node.offset, node.endOffset);
+				let endId: number | null = null;
 				if (children && children.length > 0) {
 					addNodes(children);
-					addHole('hole-end', node, lastEndOffset, lastEndOffset);
+					endId = addHole('hole-end', node, lastEndOffset, lastEndOffset);
+				}
+				const branch = branchOf.get(node);
+				if (branch) {
+					addBranch(branch[0], branch[1], id, endId, branch[4]);
 				}
 			}
 		};
@@ -164,6 +230,16 @@ export class CompiledHtml {
 
 		this.html = pieces.join('');
 		this.parts = parts;
+		this.statements = statements;
+		this.#events = events;
+	}
+
+	/**
+	 * @param id - The number of a hole
+	 * @returns What the hole does to the statements that the HTML is written in the branches of
+	 */
+	eventsOf(id: number): readonly StatementEvent[] {
+		return this.#events.get(id) ?? [];
 	}
 
 	/**
@@ -240,6 +316,14 @@ export class CompiledHtml {
 		);
 		return value.replaceAll(new RegExp(`${start}\\d+${end}`, 'g'), hole => sources.get(hole) ?? '');
 	}
+}
+
+/** Where the last node that is in the node ends in the source */
+function getEndOfContent(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ASTNode,
+): number {
+	return Math.max(node.endOffset, ...(getMarkupChildren(node) ?? []).map(child => getEndOfContent(child)));
 }
 
 /** Whether each character of a part is at its own place in the source */

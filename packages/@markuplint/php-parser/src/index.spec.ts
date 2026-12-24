@@ -216,3 +216,30 @@ describe('blocks in a start tag', () => {
 		expect(performance.now() - start).toBeLessThan(5000);
 	});
 });
+
+test.each([
+	['<?php', [['psblock', 0, '<?php']]],
+	[
+		'a<?php',
+		[
+			['text', 0, 'a'],
+			['psblock', 1, '<?php'],
+		],
+	],
+	[
+		'<p><?php',
+		[
+			['starttag', 0, '<p>'],
+			['psblock', 3, '<?php'],
+		],
+	],
+	[
+		'<p><?= $a',
+		[
+			['starttag', 0, '<p>'],
+			['psblock', 3, '<?= $a'],
+		],
+	],
+])('a block that the file ends in: %s', (code, expected) => {
+	expect(parse(code).nodeList.map(({ type, offset, raw }) => [type, offset, raw])).toStrictEqual(expected);
+});

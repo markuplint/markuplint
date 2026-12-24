@@ -132,3 +132,30 @@ describe('blocks in a start tag', () => {
 		expect(attrs.map(attr => [attr.type, attr.raw])).toStrictEqual([['attr', 'class="a"']]);
 	});
 });
+
+test.each([
+	['<%', [['psblock', 0, '<%']]],
+	[
+		'a<%',
+		[
+			['text', 0, 'a'],
+			['psblock', 1, '<%'],
+		],
+	],
+	[
+		'<p><%',
+		[
+			['starttag', 0, '<p>'],
+			['psblock', 3, '<%'],
+		],
+	],
+	[
+		'<p><%= a',
+		[
+			['starttag', 0, '<p>'],
+			['psblock', 3, '<%= a'],
+		],
+	],
+])('a block that the file ends in: %s', (code, expected) => {
+	expect(parse(code).nodeList.map(({ type, offset, raw }) => [type, offset, raw])).toStrictEqual(expected);
+});

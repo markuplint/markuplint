@@ -1,6 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
 import { checkGrids } from '../table-row-column-alignment/check-grids.js';
+import { readCells } from '../table-row-column-alignment/unknown-cells.js';
 import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
 import { noTranslate } from '../no-translate.js';
 
@@ -27,8 +28,12 @@ export default createRule<boolean>({
 			}
 
 			const overlappedRows = checkGrids(table, grid =>
-				// The grid reads every span as it is written
-				grid.getAnchors().some(anchor => hasUnknownSpan(anchor.cell))
+				// The grid reads every span as it is written, and the cells of every branch when there are too many ways
+				grid.getAnchors().some(anchor => hasUnknownSpan(anchor.cell)) ||
+				grid.getRows().some(row => {
+					const { written, max } = readCells(row);
+					return written > max;
+				})
 					? []
 					: grid
 							.getRows()

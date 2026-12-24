@@ -4,6 +4,8 @@ import type { MLNode } from '../node/node.js';
 import type { MLASTBlockBehaviorType } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
+import { areInOtherFlatBranches, getFlatBranches } from './flat-branches.js';
+
 /**
  * Whether the node is a conditional block: a preprocessor block that has a `blockBehavior` other than
  * `each` and `end`. `MLNode#childNodes` keeps such a block as a node, of which at most one branch is
@@ -80,7 +82,8 @@ export function mayBeLeftOut<T extends RuleConfigValue, O extends PlainData>(
 
 /**
  * Whether `absent` may not be rendered while `rendered` is: it may be left out itself, or something it is
- * in may be left out and does not hold `rendered` (they are in different branches, or `rendered` is outside of it).
+ * in may be left out and does not hold `rendered` (they are in different branches, or `rendered` is outside of it). A
+ * branch whose tags are beside its content (`<% if (a) { %>`) is one of these as well.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -97,8 +100,10 @@ export function mayBeAbsentWith<T extends RuleConfigValue, O extends PlainData>(
 	if (absent !== rendered && mayBeLeftOut(absent)) {
 		return true;
 	}
-	const leftOutAboveRendered = new Set(leftOutAncestors(rendered));
-	return leftOutAncestors(absent).some(ancestor => !leftOutAboveRendered.has(ancestor));
+	const leftOutAboveRendered = new Set<object>([...leftOutAncestors(rendered), ...getFlatBranches(rendered)]);
+	return [...leftOutAncestors(absent), ...getFlatBranches(absent)].some(
+		ancestor => !leftOutAboveRendered.has(ancestor),
+	);
 }
 
 function leftOutAncestors<T extends RuleConfigValue, O extends PlainData>(
@@ -124,7 +129,8 @@ function leftOutAncestors<T extends RuleConfigValue, O extends PlainData>(
  * Whether some render may have both nodes, as far as the markup tells. It is `false` for two nodes that are never
  * rendered together:
  *
- * - they are in different branches of one conditional (`{#if}` and `{:else}` of Svelte, `v-if` and `v-else` of Vue), or
+ * - they are in different branches of one conditional (`{#if}` and `{:else}` of Svelte, `v-if` and `v-else` of Vue,
+ *   `<% if (a) { %>` and `<% } else { %>` of EJS), or
  * - they are different values of one expression whose code the parser does not read (`{a ? <h1 /> : <h1 />}` of JSX).
  *   Which of them it gives is not known, so they are not taken as rendered together. The items of an array are, as it is
  *   rendered as a whole.
@@ -137,7 +143,7 @@ function leftOutAncestors<T extends RuleConfigValue, O extends PlainData>(
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
- * @param a - A node
+ * @param a - A node. It may be an attribute, which can be in a branch too (`<p <% if (a) { %>id="b"<% } %>>`)
  * @param b - Another node
  * @returns `false` if no render has both
  * @see https://svelte.dev/docs/svelte/if
@@ -149,6 +155,9 @@ export function mayBeRenderedTogether<T extends RuleConfigValue, O extends Plain
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	b: MLNode<T, O>,
 ): boolean {
+	if (areInOtherFlatBranches(a, b)) {
+		return false;
+	}
 	const pathOfA = pathFromTop(a);
 	const pathOfB = pathFromTop(b);
 	const depth = pathOfA.findIndex((node, index) => node !== pathOfB[index]);

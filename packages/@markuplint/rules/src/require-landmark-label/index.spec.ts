@@ -220,3 +220,24 @@ test('[require-landmark-label-012] the heading that names the landmark has a nam
 		},
 	]);
 });
+
+test.each([
+	['ejs', '<!doctype html><body><% if (a) { %><main>b</main><% } else { %><main>c</main><% } %></body>'],
+	['ejs', '<!doctype html><body><% if (a) { %><header class="b"><% } else { %><header><% } %>c</header></body>'],
+	['liquid', '<!doctype html><body>{% if a %}<nav>b</nav>{% else %}<nav>c</nav>{% endif %}</body>'],
+])('[require-landmark-label-013] the landmarks of two branches are never in one page: %s %s', async (parser, code) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-landmark-label-014] a landmark after the branches is in the page of each of them', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<!doctype html><html><body><% if (a) { %><nav class="a">b</nav><% } else { %><main>c</main><% } %><nav>d</nav></body></html>',
+		{ parser: { '.*': '@markuplint/ejs-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 42, message: 'Require unique accessible name', raw: '<nav class="a">' },
+		{ severity: 'warning', line: 1, col: 99, message: 'Require unique accessible name', raw: '<nav>' },
+	]);
+});

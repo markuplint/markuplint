@@ -1,10 +1,12 @@
-import type { RowGroupSource } from './grid.js';
+import type { RowGroupSource, RowSource } from './grid.js';
 import type { ChildNode, Element } from '@markuplint/ml-core';
 
+import { filterElements } from './find-children.js';
 import { Grid } from './grid.js';
 
 /**
- * How many ways to render the rows a table is read in at most. The choices of the row groups multiply.
+ * How many ways to render the rows and the cells a table is read in at most. The choices of the row groups and of the rows
+ * multiply.
  */
 const MAX_GRIDS = 64;
 
@@ -18,11 +20,13 @@ export type Finding<V> = {
 
 /**
  * Checks a table in each way that its rows are rendered: `<tr v-if>` and `<tr v-else>` are never in one table, and
- * neither are the two of `{a ? <tr /> : <tr />}`, so the spans of one do not reach the other.
+ * neither are the two of `{a ? <tr /> : <tr />}`, so the spans of one do not reach the other. The same goes for the cells
+ * of a row.
  *
  * The same condition may be written twice (`v-if="a"` on two rows), and the markup does not tell it, so that a grid may
  * be one that is never rendered. What is found is given only when it is found in every grid that has the row or the
- * cell. A table with more ways than {@link MAX_GRIDS} is not checked.
+ * cell. A table with more ways than {@link MAX_GRIDS} for its rows is not checked. When it is the cells that make them too
+ * many, the ones of every branch are in the grid, side by side, and `readCells` tells of such a row.
  *
  * @template V - What the rule makes of a finding
  * @param table - A `table` element
@@ -64,22 +68,73 @@ function readRowGroups(
 	const all: RowGroupSource[][] = [];
 	for (const nodes of table.alternativeChildNodes()) {
 		let patterns: RowGroupSource[][] = [[]];
-		for (const element of filterElements(nodes, 'thead, tbody, tfoot')) {
-			const choices = element.alternativeChildNodes().map(children => filterElements(children, 'tr'));
-			patterns = patterns.flatMap(pattern => choices.map(rows => [...pattern, { element, rows }]));
+		const children = filterElements(nodes, 'thead, tbody, tfoot, tr');
+		for (const [index, element] of children.entries()) {
+			if (!element.matches('tr')) {
+				const choices = element.alternativeChildNodes().map(childNodes => readRows(childNodes));
+				patterns = patterns.flatMap(pattern => choices.map(rows => [...pattern, { element, rows }]));
+			} else if (!children[index - 1]?.matches('tr')) {
+				const end = children.findIndex((child, i) => i > index && !child.matches('tr'));
+				const rows = readRows(children.slice(index, end === -1 ? undefined : end));
+				patterns = patterns.map(pattern => [...pattern, { element: table, rows }]);
+			}
 			if (patterns.length > MAX_GRIDS) {
 				return [];
 			}
 		}
 		all.push(...patterns);
 	}
-	return all.length > MAX_GRIDS ? [] : all;
+	return all.length > MAX_GRIDS ? [] : (readCellChoices(all) ?? all);
 }
 
-function filterElements(
+function readRows(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	nodes: Iterable<ChildNode<boolean>>,
-	selector: string,
-): Element<boolean>[] {
-	return [...nodes].filter((node): node is Element<boolean> => node.is(node.ELEMENT_NODE) && node.matches(selector));
+): RowSource[] {
+	return filterElements(nodes, 'tr').map(element => ({ element, nodes: [...element.childNodes] }));
+}
+
+/**
+ * @param patterns - The row groups, in each way that their rows are rendered
+ * @returns The same in each way that the cells of the rows are rendered as well, or `null` when they are too many
+ */
+function readCellChoices(patterns: readonly (readonly RowGroupSource[])[]): RowGroupSource[][] | null {
+	const all: RowGroupSource[][] = [];
+	for (const groups of patterns) {
+		const choices = groups.map(({ element, rows }) => ({
+			element,
+			rows: rows.map(row =>
+				row.element
+					.alternativeChildNodes()
+					.map((nodes): RowSource => ({ element: row.element, nodes: [...nodes] })),
+			),
+		}));
+		if (all.length + countCombinations(choices.flatMap(({ rows }) => rows)) > MAX_GRIDS) {
+			return null;
+		}
+		all.push(
+			...combine(choices.map(({ element, rows }) => combine(rows).map(chosen => ({ element, rows: chosen })))),
+		);
+	}
+	return all;
+}
+
+function countCombinations(lists: readonly (readonly unknown[])[]) {
+	return lists.reduce((count, { length }) => count * length, 1);
+}
+
+/**
+ * @template T - What is chosen
+ * @param lists - The choices for each place
+ * @returns Each combination of one of each list
+ */
+function combine<T>(lists: readonly (readonly T[])[]): T[][] {
+	return Array.from({ length: countCombinations(lists) }, (_, index) => {
+		let rest = index;
+		return lists.map(list => {
+			const chosen = list[rest % list.length]!;
+			rest = Math.floor(rest / list.length);
+			return chosen;
+		});
+	});
 }

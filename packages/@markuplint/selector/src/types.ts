@@ -155,6 +155,15 @@ export interface SelectorElement extends SelectorNode {
 	readonly isHTMLTemplateElement?: boolean;
 	readonly previousElementSibling: SelectorElement | null;
 	readonly nextElementSibling: SelectorElement | null;
+	/**
+	 * Whether some render has both the element and a sibling of it: not when they are in two branches of one conditional
+	 * (`v-if` and `v-else` of Vue, `<% if (a) { %>` and `<% } else { %>` of EJS), which the siblings above do not tell. A
+	 * sibling that is never rendered with the element is passed over by `+`, `~` and `:first-child`. Absent means that
+	 * the host has no conditional (a plain DOM), and every sibling is.
+	 *
+	 * @param sibling - An element or a text node that has the same parent
+	 */
+	mayBeRenderedWith?(sibling: SelectorNode): boolean;
 	readonly children: Iterable<SelectorElement>;
 	/**
 	 * The elements whose `parentElement` is this one, in tree order, where `children` leaves some of them out: those in a

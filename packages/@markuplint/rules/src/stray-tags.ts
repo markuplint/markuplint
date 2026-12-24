@@ -5,11 +5,19 @@
  *
  * @module
  */
-import type { Document, Element, RuleConfigValue, Text } from '@markuplint/ml-core';
+import type { Document, Element, FlatBranch, RuleConfigValue, Text } from '@markuplint/ml-core';
 import type { PlainData } from '@markuplint/ml-config';
 
+import {
+	areWrittenInOtherFlatBranches,
+	getFlatBranchesIn,
+	groupByFlatStatement,
+	rendersOneOf,
+} from '@markuplint/ml-core';
 import { isVoidElement } from '@markuplint/ml-spec';
 
+import { append } from './helpers.js';
+import { mayBeApart } from './render-patterns.js';
 import { getTextKind, HTML_NAMESPACE } from './text-content-elements.js';
 
 type AnyNode<T extends RuleConfigValue, O extends PlainData> = Document<T, O>['nodeList'][number];
@@ -29,7 +37,7 @@ export interface StrayTag<T extends RuleConfigValue, O extends PlainData = undef
 	readonly isUncertain: boolean;
 	/**
 	 * Whether the start tag that an end tag was written for is in the source, so that it is not the end tag that is wrong:
-	 * the start tag is ignored as well, or its element has no end tag
+	 * the start tag is ignored as well, its element has no end tag, or its element has only one that may not be rendered
 	 */
 	readonly hasStartTag: boolean;
 }
@@ -37,7 +45,9 @@ export interface StrayTag<T extends RuleConfigValue, O extends PlainData = undef
 /**
  * The stray tags of a document, in the order of the source.
  *
- * An end tag is uncertain when the start tag that it would close is: nothing tells which of the two is wrong.
+ * An end tag is uncertain when the start tag that it would close is: nothing tells which of the two is wrong. So is one that
+ * a condition renders, when the end tags before it that close the element are in other conditions
+ * (`<% if (a) { %></div><% } %><% if (!a) { %></div><% } %>`).
  *
  * @param document - The document
  * @returns The tags; an end tag in a tag that the source ends in is not one, as it is only characters of that tag
@@ -51,10 +61,23 @@ export function getStrayTags<T extends RuleConfigValue, O extends PlainData = un
 	const starts = new Map<string, StrayTag<T, O>[]>();
 	/** The elements before, by name, that have no end tag */
 	const unclosed = new Map<string, Element<T, O>[]>();
-	const firstOffsets: FirstOffsets<T, O> = new Map();
+	const closedInBranches: ClosedElements<T, O> = new Map();
+	const factsOfParents: FactsOfParents<T, O> = new Map();
+	/** The tags before that the document has one of, by name */
+	const documentTags: { readonly name: string; readonly node: AnyNode<T, O> }[] = [];
 	for (const node of document.nodeList) {
+		const documentTagName = getDocumentTagName(node);
+		if (documentTagName !== null) {
+			documentTags.push({ name: documentTagName, node });
+		}
 		if (node.is(node.ELEMENT_NODE) && lacksEndTag(node)) {
 			append(unclosed, node.localName.toLowerCase(), node);
+		}
+		if (node.is(node.ELEMENT_NODE) && node.closeTag && document.hasConditionalNode) {
+			const endTags = getEndTags(node);
+			if (endTags.some(tag => getFlatBranchesIn(tag, node).length > 0)) {
+				append(closedInBranches, node.localName.toLowerCase(), { el: node, endTags });
+			}
 		}
 		if (!node.is(node.TEXT_NODE) || !node.isBogus) {
 			continue;
@@ -66,6 +89,19 @@ export function getStrayTags<T extends RuleConfigValue, O extends PlainData = un
 		}
 		const name = kind === 'doctype' ? '' : (/^<\/?([^\s/>]+)/.exec(node.raw)?.[1]?.toLowerCase() ?? '');
 		const start = kind === 'endtag' ? starts.get(name)?.pop() : undefined;
+		const elements = (kind === 'endtag' && !start && !node.isUnclosedTag && closedInBranches.get(name)) || [];
+		const openInCondition = elements.findLast(
+			element =>
+				getFlatBranchesIn(node, element.el).some(({ type }) => type !== 'each') && mayBeOpenAt(node, element),
+		);
+		const open = openInCondition ?? elements.findLast(element => mayBeOpenAt(node, element));
+		if (open) {
+			open.endTags.push(node);
+			if (getFlatBranchesIn(node, open.el).length === 0) {
+				// It is closed in every render now. Looking at it for each end tag after this would take long
+				elements.splice(elements.indexOf(open), 1);
+			}
+		}
 		const tag = {
 			node,
 			kind,
@@ -73,35 +109,74 @@ export function getStrayTags<T extends RuleConfigValue, O extends PlainData = un
 			isUnclosed: node.isUnclosedTag,
 			isUncertain:
 				kind === 'endtag'
-					? (start?.isUncertain ?? false)
-					: !node.isUnclosedTag && mayBeInPage(node, name, document, firstOffsets),
+					? (start?.isUncertain ?? openInCondition !== undefined)
+					: !node.isUnclosedTag &&
+						(mayBeInPage(node, name, document, factsOfParents) ||
+							(DOCUMENT_TAGS.has(name) && isFirstInItsBranch(node, name, documentTags))),
 			hasStartTag:
-				start !== undefined || (kind === 'endtag' && isOfUnclosedElement(node, unclosed.get(name) ?? [])),
+				start !== undefined ||
+				open !== undefined ||
+				(kind === 'endtag' && isOfUnclosedElement(node, unclosed.get(name) ?? [])),
 		};
 		tags.push(tag);
 		if (kind === 'starttag') {
 			append(starts, name, tag);
 		}
+		if (kind !== 'endtag' && DOCUMENT_TAGS.has(name)) {
+			documentTags.push({ name, node });
+		}
 	}
 	return tags;
 }
 
-/** Where the first child of a node is that a template language may render something for, as asked for each tag in the node */
-type FirstOffsets<T extends RuleConfigValue, O extends PlainData> = Map<AnyNode<T, O>, number>;
+/** The names of the tags that a document has one of, a doctype being an empty string */
+const DOCUMENT_TAGS: ReadonlySet<string> = new Set(['', 'html', 'head', 'body']);
 
-function append<V>(
+/** The name of the tag or the doctype that the document has from the node, or `null` when it is not one of {@link DOCUMENT_TAGS} */
+function getDocumentTagName<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	map: Map<string, V[]>,
-	name: string,
-	value: V,
-) {
-	const values = map.get(name);
-	if (values) {
-		values.push(value);
-	} else {
-		map.set(name, [value]);
+	node: AnyNode<T, O>,
+): string | null {
+	if (node.is(node.DOCUMENT_TYPE_NODE)) {
+		return '';
 	}
+	return node.is(node.ELEMENT_NODE) &&
+		!node.isOmitted &&
+		node.namespaceURI === HTML_NAMESPACE &&
+		DOCUMENT_TAGS.has(node.localName)
+		? node.localName
+		: null;
 }
+
+/**
+ * Whether the tag is ignored for one of another branch, so that it is the one of the document when its own branch is rendered:
+ * the second one of `<% if (a) { %><body class="a"><% } else { %><body class="b"><% } %>`.
+ *
+ * @param node - The tag
+ * @param name - Its name
+ * @param tagsBefore - The tags before it that a document has one of
+ */
+function isFirstInItsBranch<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: Text<T, O>,
+	name: string,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	tagsBefore: readonly { readonly name: string; readonly node: AnyNode<T, O> }[],
+): boolean {
+	const isInOtherBranch = (tag: (typeof tagsBefore)[number]) => areWrittenInOtherFlatBranches(tag.node, node);
+	return tagsBefore.every(tag => tag.name !== name || isInOtherBranch(tag)) && tagsBefore.some(isInOtherBranch);
+}
+
+/** What is asked of a node for each tag in it */
+type FactsOfParents<T extends RuleConfigValue, O extends PlainData> = Map<
+	AnyNode<T, O>,
+	{
+		/** Where the first child is that a template language may render something for */
+		readonly firstOfTemplate: number;
+		/** The end tags of the elements in it that are in a branch */
+		readonly endTagsInBranches: readonly AnyNode<T, O>[];
+	}
+>;
 
 /**
  * Whether the start tag of an element is one that an end tag could be missing of in the source: it is written, and the
@@ -111,8 +186,8 @@ function lacksEndTag<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 ): boolean {
-	const isSelfClosing = el.namespaceURI !== HTML_NAMESPACE && el.raw.endsWith('/>');
-	return !el.isOmitted && !el.closeTag && !isVoidElement(el) && !isSelfClosing;
+	const isSelfClosing = el.namespaceURI !== HTML_NAMESPACE && el.tagCloseChar.startsWith('/');
+	return !el.isOmitted && !el.closeTag && !el.sharesEndTag && !isVoidElement(el) && !isSelfClosing;
 }
 
 /**
@@ -132,25 +207,109 @@ function isOfUnclosedElement<T extends RuleConfigValue, O extends PlainData>(
 	if (elements.length === 0) {
 		return false;
 	}
+	const around = getNodesAround(node);
+	// What is around an element that is around the tag is around the tag, too
+	return elements.some(el => around.has(el.syntacticalParentNode));
+}
+
+function getNodesAround<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: Text<T, O>,
+): ReadonlySet<AnyNode<T, O> | null> {
 	const around = new Set<AnyNode<T, O> | null>();
 	let parent: AnyNode<T, O> | null = node.syntacticalParentNode;
 	while (parent && !around.has(parent)) {
 		around.add(parent);
 		parent = parent.is(parent.DOCUMENT_NODE) ? null : parent.syntacticalParentNode;
 	}
-	// What is around an element that is around the tag is around the tag, too
-	return elements.some(el => around.has(el.syntacticalParentNode));
+	return around;
+}
+
+/** An element, and the end tags that close it: each in a branch of its own, or one that is ignored as another is before it */
+type ClosedElement<T extends RuleConfigValue, O extends PlainData> = {
+	readonly el: Element<T, O>;
+	readonly endTags: AnyNode<T, O>[];
+};
+
+/** The elements before, by name, with an end tag in a branch that the start tag is not in */
+type ClosedElements<T extends RuleConfigValue, O extends PlainData> = Map<string, ClosedElement<T, O>[]>;
+
+function getEndTags<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+): AnyNode<T, O>[] {
+	return el.closeTag ? [...el.otherCloseTags, el.closeTag] : [];
+}
+
+/**
+ * Whether an element may still be open where an ignored end tag is, as no end tag before it is sure to be rendered with the
+ * two: the `div` of `<div><% if (a) { %></div><% } %>…</div>` is closed by the last tag when the condition is not met.
+ *
+ * @param node - The end tag
+ * @param element - An element of its name before it
+ */
+function mayBeOpenAt<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: Text<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	{ el, endTags }: ClosedElement<T, O>,
+): boolean {
+	if (areWrittenInOtherFlatBranches(node, el) || isOneRenderedWith(endTags, node, el)) {
+		return false;
+	}
+	// What the same branch closes with it is open as well: the `table` of `</td></tr></table>`
+	const around = getNodesAround(node);
+	let parent: AnyNode<T, O> | null = el.syntacticalParentNode;
+	while (parent && !around.has(parent)) {
+		if (!parent.is(parent.ELEMENT_NODE) || isOneRenderedWith(getEndTags(parent), node, parent)) {
+			return false;
+		}
+		parent = parent.syntacticalParentNode;
+	}
+	return true;
+}
+
+/** Whether every render that has the two nodes has one of the tags */
+function isOneRenderedWith<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	tags: readonly AnyNode<T, O>[],
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: AnyNode<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+): boolean {
+	const document = el.ownerMLDocument;
+	return isOneRendered(
+		tags.filter(tag => !areWrittenInOtherFlatBranches(tag, node)),
+		[...getFlatBranchesIn(node, document), ...getFlatBranchesIn(el, document)],
+	);
+}
+
+function isOneRendered<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	tags: readonly AnyNode<T, O>[],
+	around: readonly FlatBranch[],
+): boolean {
+	return groupByFlatStatement(tags, around).some(
+		part =>
+			!part.statement ||
+			(rendersOneOf(part.statement.map(({ type }) => type)) &&
+				part.nodes.every((tagsInBranch, index) =>
+					isOneRendered(tagsInBranch, [...around, part.statement[index]!]),
+				)),
+	);
 }
 
 /**
  * Whether a tag that is ignored in the source may be one of the page that is rendered.
  *
- * The parser reads every branch of a template language one after the other, and does not know what a block renders. The
- * second `form` of `<% if (a) { %><form class="a"><% } else { %><form class="b"><% } %>` is in the first one in the source
- * only, and `<?php table_start(); ?><tr>` may be in a `table`. So it may be when a block is before the tag in its parent, or
- * when an element whose name HTML does not have (`<cfset>`, `<c:if>`: a tag of a template language, which the HTML
- * parser takes for an element) is before it there or is around it. A comment of the template language and the front
- * matter render nothing, so they do not count.
+ * The parser does not know what a block renders: `<?php table_start(); ?><tr>` may be in a `table`. Nor does it know which
+ * branches are rendered together: `<tr>` is in the `ul` of
+ * `<% if (a) { %><table><% } else { %><ul><% } %><% if (a) { %><tr><% } %>`, though the page has it in the `table`. So it may
+ * be when a block is before the tag in its parent, when what is around the tag, or the end tag of an element before it, is in a
+ * branch that the tag is not in, or when an element whose name HTML does not have (`<cfset>`, `<c:if>`: a tag of a template language, which the HTML
+ * parser takes for an element) is before it there or is around it. A comment, the front matter, and the tags of a
+ * condition or a loop that the parser reads render nothing, so they do not count.
  *
  * What is around the parent tells nothing of most tags: `<td>` in a `div` is ignored wherever the `div` is. A `form` is
  * ignored for the `form` that it is in, however deep, so the blocks between the two count.
@@ -162,23 +321,33 @@ function mayBeInPage<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	document: Document<T, O>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	firstOffsets: FirstOffsets<T, O>,
+	factsOfParents: FactsOfParents<T, O>,
 ): boolean {
 	let areBlocksRead = true;
 	let parent: AnyNode<T, O> | null = node.syntacticalParentNode;
 	while (parent) {
-		if (isOfTemplate(parent, document)) {
+		if (isOfTemplate(parent, document) || mayBeApart(node, parent)) {
 			return true;
 		}
 		if (areBlocksRead) {
-			let first = firstOffsets.get(parent);
-			if (first === undefined) {
-				first =
-					[...parent.getPureChildNodes()].find(child => isOfTemplate(child, document, true))?.startOffset ??
-					Infinity;
-				firstOffsets.set(parent, first);
+			let facts = factsOfParents.get(parent);
+			if (!facts) {
+				const children = [...parent.getPureChildNodes()];
+				facts = {
+					firstOfTemplate:
+						children.find(child => isOfTemplate(child, document, true))?.startOffset ?? Infinity,
+					endTagsInBranches: children.flatMap(child =>
+						child.is(child.ELEMENT_NODE)
+							? getEndTags(child).filter(tag => getFlatBranchesIn(tag, document).length > 0)
+							: [],
+					),
+				};
+				factsOfParents.set(parent, facts);
 			}
-			if (first < node.startOffset) {
+			if (
+				facts.firstOfTemplate < node.startOffset ||
+				isAfterEndTagOfAnotherBranch(node, facts.endTagsInBranches)
+			) {
 				return true;
 			}
 		}
@@ -192,6 +361,19 @@ function mayBeInPage<T extends RuleConfigValue, O extends PlainData>(
 		parent = parent.syntacticalParentNode;
 	}
 	return false;
+}
+
+/**
+ * Whether an element before the tag may still be open at it, as the branch that ends the element is not the one that the
+ * tag is in: `<table><% if (a) { %></table><% } %><% if (!a) { %><tr><% } %>`.
+ */
+function isAfterEndTagOfAnotherBranch<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: Text<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	endTags: readonly AnyNode<T, O>[],
+): boolean {
+	return endTags.some(tag => tag.startOffset < node.startOffset && mayBeApart(node, tag));
 }
 
 /**

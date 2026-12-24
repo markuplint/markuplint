@@ -201,6 +201,36 @@ describe('content that HTML moves out of a table, to the place before it', () =>
 		]);
 	});
 
+	test.each([
+		[
+			'<div>前{{if}}<table class="a">{{else}}<table>{{end}}<tr><td>中</td></tr></table>後</div>',
+			[partial('前'), whole('中'), whole('後')],
+		],
+		[
+			'<div>前{{if}}<table class="a">{{else}}一<table>{{end}}<tr><td>中</td></tr></table>後</div>',
+			[partial('前'), partial('一'), whole('中'), whole('後')],
+		],
+		[
+			'<div>前{{if}}<table class="a"><tr><td>中</td></tr>{{else}}<section>{{end}}一</section>後</div>',
+			[partial('前'), whole('中'), partial('一'), whole('後')],
+		],
+	])('%s: with the start tag of the table in a branch', (source, blocks) => {
+		const parser = new HtmlParser({
+			ignoreTags: [
+				{
+					type: 'block',
+					start: '{{',
+					end: '}}',
+					readStatements: code =>
+						code === 'if'
+							? [{ kind: 'open', name: 'if', type: 'if', expression: 'a' }]
+							: [code === 'else' ? { kind: 'next', type: 'else' } : { kind: 'close', name: 'if' }],
+				},
+			],
+		});
+		expect(textOf(readProse(createTestDocument(source, { parser })))).toStrictEqual(blocks);
+	});
+
 	test('nothing is moved in JSX', () => {
 		const cell = '<Cell icon={<p>印</p>}>中</Cell>';
 		expect(

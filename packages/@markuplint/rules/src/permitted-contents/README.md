@@ -242,6 +242,8 @@ When a tag rule is written for the element, the components are checked by the na
 
 The branches of a block of a template language (`{#if}` of Svelte, `if` and `case` of Pug) and the content of a `<template v-if>` are read as one unknown child unless `evaluateConditionalChildNodes` is `true`; with it, each way that they can be rendered is checked: the nodes of a branch are rendered together, a chain that ends with `else` (or `default`) renders one of its branches, and the next `if` starts another chain. Vue's `<template v-for>` is not a branch: its body is a child of the element above, as the body of an `{#each}` block is.
 
+The option is not about a template language whose tags are beside the content (`<% if (a) { %>` of EJS, `<?php if ($a): ?>`): [the branches of its conditions](/docs/guides/beyond-html#branches) are always read, and a child that is not allowed in one of them is reported.
+
 With the option off, a required child that is missing is reported only when it is missing whichever branch is rendered (with more than six conditions among the children, only when no branch has it). With the option on, it is reported when one of the ways that they can be rendered lacks it. A loop may render another branch each time it repeats, so what is in any of its branches is not missing: `{xs.map(x => (x.a ? <dt /> : <dd />))}` has both.
 
 What a template language writes in an element that takes only text (`title`, `textarea`) is text, so it is one content with the text beside it: `<title>{page} - Site</title>`.

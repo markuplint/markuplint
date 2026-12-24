@@ -568,3 +568,85 @@ test.each([
 	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
 	expect(violations).toStrictEqual(expected);
 });
+
+test.each([
+	'<tr><td colspan="2">1</td></tr><tr><% if (a) { %><td>1</td><td>2</td><% } %></tr>',
+	'<% if (a) { %><tr><td>1</td><td>2</td></tr><% } %><tr><td colspan="2">1</td></tr>',
+])('[no-empty-table-track-025] cells in a branch of a template language begin the column: %s', async rows => {
+	const { violations } = await mlRuleTest(rule, `<table><tbody>${rows}</tbody></table>`, {
+		parser: { '.*': '@markuplint/ejs-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	// A row with nothing to list
+	[
+		'@markuplint/ejs-parser',
+		'<table><thead><tr><th>1</th><th>2</th></tr></thead><tbody><tr><% if (a) { %><td>x</td><td>y</td><% } else { %><td colspan="2">none</td><% } %></tr></tbody></table>',
+	],
+	[
+		'@markuplint/ejs-parser',
+		'<table><tr><% if (a) { %><th>1</th><th>2</th><% } else { %><th colspan="2">1</th><% } %></tr><tr><td>x</td><td>y</td></tr></table>',
+	],
+	[
+		'@markuplint/vue-parser',
+		'<template><table><tr><th>1</th><th>2</th></tr><tr><template v-if="a"><td>x</td><td>y</td></template><td v-else colspan="2">none</td></tr></table></template>',
+	],
+	[
+		'@markuplint/vue-parser',
+		'<template><table><tr><th>1</th></tr><tr><td v-if="a">x</td><td v-else>y</td></tr></table></template>',
+	],
+	// More rows of this kind than the ways that are read
+	[
+		'@markuplint/ejs-parser',
+		`<table><tr><th>1</th><th>2</th></tr>${'<tr><% if (a) { %><td>x</td><td>y</td><% } else { %><td colspan="2">none</td><% } %></tr>'.repeat(7)}</table>`,
+	],
+])('[no-empty-table-track-026] each branch has cells for all the columns: %s %s', async (parser, code) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'@markuplint/ejs-parser',
+		'<table><tr><% if (a) { %><td colspan="2">x</td><% } else { %><td colspan="2">y</td><% } %></tr><tr><td colspan="2">z</td></tr></table>',
+		[30, 66],
+	],
+	[
+		'@markuplint/vue-parser',
+		'<template><table><tbody><tr><td v-if="a" colspan="2">x</td><td v-else colspan="2">y</td></tr></tbody></table></template>',
+		[42, 71],
+	],
+])(
+	'[no-empty-table-track-027] no cell begins in the column whichever branch is rendered: %s %s',
+	async (parser, code, [first, second]) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+		const violation = {
+			severity: 'error',
+			message: 'One column has no cells beginning in it',
+			line: 1,
+			raw: 'colspan="2"',
+		};
+		expect(violations).toStrictEqual([
+			{ ...violation, col: first },
+			{ ...violation, col: second },
+		]);
+	},
+);
+
+test.each([
+	['@markuplint/vue-parser', '<template><table><tr><td colspan="2">x</td></tr></table></template>', 26],
+	['@markuplint/jsx-parser', '<table><tr><td colspan="2">x</td></tr></table>', 16],
+])('[no-empty-table-track-028] rows that are children of the table: %s', async (parser, code, col) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			message: 'One column has no cells beginning in it',
+			line: 1,
+			col,
+			raw: 'colspan="2"',
+		},
+	]);
+});

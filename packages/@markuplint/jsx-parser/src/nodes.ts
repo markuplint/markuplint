@@ -211,9 +211,10 @@ export function toNodeList(
 				const rendered = read();
 				const renderedRawText = rendered === 2 ? readString() : rendered === 1 ? null : undefined;
 				const attributes = Array.from({ length: read() }, readAttribute);
+				const whole = token(tags, start, end);
 				add(
 					{
-						...token(tags, start, end),
+						...whole,
 						...common,
 						type: 'starttag',
 						nodeName,
@@ -225,7 +226,8 @@ export function toNodeList(
 						// The end tag sets it
 						pairNodeUuid: null,
 						tagOpenChar: '<',
-						tagCloseChar: isClosed ? '>' : '/>',
+						// White space can be in it: `<a / >`
+						tagCloseChar: isClosed ? '>' : whole.raw.slice(whole.raw.lastIndexOf('/')),
 						isGhost: false,
 						isFragment,
 						...(renderedRawText === undefined ? {} : { renderedRawText }),

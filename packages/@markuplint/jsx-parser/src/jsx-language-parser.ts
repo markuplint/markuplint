@@ -28,6 +28,7 @@ export abstract class JSXLanguageParser<Node extends {} = {}, State extends unkn
 		super(
 			{
 				endTagType: 'xml',
+				spaceInSelfClosing: true,
 				booleanish: true,
 				// A value in `{…}` is JavaScript
 				attrExpressionLanguage: 'javascript',

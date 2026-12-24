@@ -1,5 +1,7 @@
 import type { SelectorElement } from './types.js';
 
+import { getElementSibling } from './siblings.js';
+
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
 
@@ -33,7 +35,8 @@ export function isInterElementWhitespace(data: string): boolean {
  * expression such as `{{ msg }}`) does not: what it outputs is known only at run
  * time, and the content model check accepts a block for the same reason. Text and
  * elements inside a conditional block count wherever the parser leaves them among
- * the siblings, as the content of the block is taken as present. A host that does
+ * the siblings, as the content of the block is taken as present, apart from what
+ * is never rendered with the element (`SelectorElement#mayBeRenderedWith`). A host that does
  * not give `previousSibling` (optional in {@link SelectorElement}) is judged by the
  * elements alone.
  *
@@ -58,14 +61,15 @@ export function isContentModelFirstChild(
 	el: SelectorElement,
 ): boolean {
 	if (el.previousSibling === undefined) {
-		return el.previousElementSibling == null;
+		return getElementSibling(el, 'previousElementSibling') == null;
 	}
 	let prev = el.previousSibling;
 	while (prev) {
-		if (prev.nodeType === ELEMENT_NODE) {
-			return false;
-		}
-		if (prev.nodeType === TEXT_NODE && !isInterElementWhitespace(prev.nodeValue ?? '')) {
+		if (
+			(prev.nodeType === ELEMENT_NODE ||
+				(prev.nodeType === TEXT_NODE && !isInterElementWhitespace(prev.nodeValue ?? ''))) &&
+			(el.mayBeRenderedWith?.(prev) ?? true)
+		) {
 			return false;
 		}
 		prev = prev.previousSibling ?? null;

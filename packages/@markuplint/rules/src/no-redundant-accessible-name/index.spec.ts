@@ -980,3 +980,38 @@ test('[no-redundant-accessible-name-088] `placeholder` is a source only for a co
 		},
 	]);
 });
+
+test.each([
+	['ejs', '<label><% if (a) { %>text<% } else { %><button type="submit">b</button><% } %></label>'],
+	[
+		'ejs',
+		'<label><% if (a) { %><button type="button">On</button><% } else { %><button type="button">Off</button><% } %></label>',
+	],
+	['ejs', '<label><% if (a) { %><img src="a" alt="b"><% } else { %><button type="button">c</button><% } %></label>'],
+	['svelte', '<label>{#if a}text{:else}<button type="submit">b</button>{/if}</label>'],
+	['vue', '<template><label><b v-if="a">text</b><button v-else type="submit">b</button></label></template>'],
+	['jsx', '<label>{a ? <b>text</b> : <button type="submit">b</button>}</label>'],
+])(
+	'[no-redundant-accessible-name-089] what is in another branch than the control does not name it: %s %s',
+	async (parser, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test('[no-redundant-accessible-name-090] what is in the branch of the control names it', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<label><% if (a) { %>text<button type="button">b</button><% } else { %>c<% } %></label>',
+		{ parser: { '.*': '@markuplint/ejs-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 26,
+			raw: '<button type="button">',
+			message: 'The accessible name from "label" overrides "content"',
+		},
+	]);
+});

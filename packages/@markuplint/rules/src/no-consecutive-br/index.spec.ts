@@ -317,3 +317,22 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test.each([
+	['<p>a<% if (a) { %><br><% } else { %><br><% } %>b</p>', []],
+	['<p>a<br><% if (a) { %>b<% } %><br>c</p>', []],
+	['<p>a<br><% if (a) { %>b<% } else { %>c<% } %><br>d</p>', []],
+	['<p>a<br><% if (a) { %><br><% } else { %>b<% } %></p>', [23]],
+	['<p>a<% if (a) { %><br><% } %><br>b</p>', [30]],
+])('[no-consecutive-br-019] `br` elements in the branches of a template language: %s', async (code, cols) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual(
+		cols.map(col => ({
+			severity: 'warning',
+			message: 'Consecutive "br" elements detected',
+			line: 1,
+			col,
+			raw: '<br>',
+		})),
+	);
+});

@@ -528,3 +528,18 @@ describe('the required child of an element and the branches of a conditional blo
 		]);
 	});
 });
+
+test.each([
+	['<main><% if (a) { %><h1>b</h1><% } else { %><p>c</p><% } %></main>', []],
+	['<main><% if (a) { %><p>b</p><% } else { %><p>c</p><% } %></main>', [[1, '<main>']]],
+	['<% if (a) { %><main class="b"><% } else { %><main><% } %><h1>c</h1></main>', []],
+	['<% if (a) { %><main class="b"><% } else { %><main><% } %><p>c</p></main>', [[45, '<main>']]],
+] as const)('[require-element-034] the branches of a template language: %s', async (code, reports) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		nodeRule: [{ selector: 'main', rule: ['h1'] }],
+		parser: { '.*': '@markuplint/ejs-parser' },
+	});
+	expect(violations).toStrictEqual(
+		reports.map(([col, raw]) => ({ severity: 'error', message: 'Require the "h1" element', line: 1, col, raw })),
+	);
+});

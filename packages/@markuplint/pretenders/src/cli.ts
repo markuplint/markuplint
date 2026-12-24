@@ -25,7 +25,11 @@ if (commands.input.length === 0) {
 }
 
 async function main() {
-	const files = await getFileList(commands.input);
+	const { files, notFound } = await getFileList(commands.input);
+
+	for (const pattern of notFound) {
+		process.stderr.write(`No file is found for "${pattern}"\n`);
+	}
 
 	const pretenders = await scan(files, {
 		ignoreComponentNames: commands.flags.ignore?.split(',').map(s => s.trim()),

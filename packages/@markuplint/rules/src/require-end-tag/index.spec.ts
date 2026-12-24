@@ -203,3 +203,15 @@ test('[require-end-tag-011] `body` that `</html>` closed before its end tag has 
 		},
 	]);
 });
+
+test.each([
+	['<% if (a) { %><div class="b"><% } else { %><div><% } %>c</div>', []],
+	['<div>a<% if (a) { %></div><% } else { %></div><% } %>', []],
+	['<% if (a) { %><p class="b"><% } else { %><p><% } %>c<p>d</p>', [[15, '<p class="b">'], [42, '<p>']]], // prettier-ignore
+	['<% if (a) { %><p class="b"><% } else { %><p><% } %>c<div>d</div></p>', [[15, '<p class="b">'], [42, '<p>']]], // prettier-ignore
+] as const)('[require-end-tag-012] the branches of a template language: %s', async (code, reports) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual(
+		reports.map(([col, raw]) => ({ severity: 'warning', line: 1, col, message: 'Missing the end tag', raw })),
+	);
+});

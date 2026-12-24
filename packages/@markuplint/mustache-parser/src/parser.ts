@@ -1,21 +1,20 @@
 import { HtmlParser } from '@markuplint/html-parser';
 
+import { readStatements } from './statements.js';
+
 /**
  * Parser for Mustache and Handlebars templates that extends the standard HTML parser.
  *
- * Configures the HTML parser to recognize Mustache/Handlebars tag variants as opaque blocks:
- * - `{{! ... }}` (comments)
+ * Configures the HTML parser to recognize Mustache/Handlebars tag variants as blocks, whose code is
+ * not parsed, and reads which of them start and end a condition or a loop (`readStatements`):
+ * - `{{! ... }}` and `{{!-- ... --}}` (comments)
  * - `{{{ ... }}}` (unescaped / triple-stache output)
  * - `{{ ... }}` (standard interpolation and block helpers)
  *
  * Handlebars is supported by the same configuration because it is a superset of Mustache
  * and uses the same delimiter syntax.
  *
- * Known limitation: template expressions inside unquoted attribute values are not
- * supported. This limitation is shared by all template engine parsers.
- *
- * @see https://github.com/markuplint/markuplint/issues/240
- * @see https://markuplint.dev/docs/guides/besides-html
+ * @see https://markuplint.dev/docs/guides/beyond-html
  */
 class MustacheParser extends HtmlParser {
 	constructor() {
@@ -26,8 +25,14 @@ class MustacheParser extends HtmlParser {
 			// would be misclassified as `mustache-tag`.
 			ignoreTags: [
 				{
+					// The comment of Handlebars that may have a `}}` in it. Without its own end, it is one of Mustache
 					type: 'mustache-comment',
-					start: '{{!',
+					start: /\{\{~?!--(?=[\s\S]*?--~?\}\})/,
+					end: /--~?\}\}/,
+				},
+				{
+					type: 'mustache-comment',
+					start: /\{\{~?!/,
 					end: '}}',
 				},
 				{
@@ -39,6 +44,7 @@ class MustacheParser extends HtmlParser {
 					type: 'mustache-tag',
 					start: '{{',
 					end: '}}',
+					readStatements,
 				},
 			],
 		});

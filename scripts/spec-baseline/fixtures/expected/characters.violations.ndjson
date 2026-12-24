@@ -1,5 +1,5 @@
 {"col":8,"line":9,"message":"Illegal characters must escape in character reference","raw":"<","ruleId":"no-unescaped-char","severity":"error"}
 {"col":15,"line":10,"message":"Illegal characters must escape in character reference","raw":"<","ruleId":"no-unescaped-char","severity":"error"}
-{"col":10,"line":11,"message":"The character reference is missing-semicolon-after-character-reference","raw":"notAReference;","ruleId":"no-malformed-character-reference","severity":"error"}
-{"col":27,"line":11,"message":"The character reference is missing-semicolon-after-character-reference","raw":"copy","ruleId":"no-malformed-character-reference","severity":"error"}
+{"col":6,"line":11,"message":"The character reference is missing-semicolon-after-character-reference","raw":"&not","ruleId":"no-malformed-character-reference","severity":"error"}
+{"col":22,"line":11,"message":"The character reference is missing-semicolon-after-character-reference","raw":"&copy","ruleId":"no-malformed-character-reference","severity":"error"}
 {"col":27,"line":12,"message":"Illegal characters must escape in character reference","raw":"<","ruleId":"no-unescaped-char","severity":"error"}

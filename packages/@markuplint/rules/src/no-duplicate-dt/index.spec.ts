@@ -238,3 +238,12 @@ test('[no-duplicate-dt-012] the branches of a condition of Pug are not rendered 
 		{ severity: 'warning', message: 'The name duplicated', line: 4, col: 5, raw: 'dt' },
 	]);
 });
+
+test('[no-duplicate-dt-013] the branches of a template language are not rendered together', async () => {
+	const config = { rule: true, parser: { '.*': '@markuplint/ejs-parser' } };
+	const branches = '<% if (a) { %><dt>b</dt><% } else { %><dt>b</dt><% } %>';
+	expect((await mlRuleTest(rule, `<dl>${branches}<dd>c</dd></dl>`, config)).violations).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, `<dl><dt>b</dt><% if (a) { %><dt>b</dt><% } %><dd>c</dd></dl>`, config)).violations,
+	).toStrictEqual([{ severity: 'warning', message: 'The name duplicated', line: 1, col: 29, raw: '<dt>' }]);
+});

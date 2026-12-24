@@ -131,7 +131,7 @@ export function findDecidingAttr<T extends RuleConfigValue, O extends PlainData>
 		if (!isOfName(attr)) {
 			continue;
 		}
-		keepsLast ??= keepsLastOf(attr.ownerElement);
+		keepsLast ??= keepsLastDuplicateAttr(attr.ownerElement);
 		if (attr.isSetThroughDOMAPI && !attr.isDirective && !attr.isDuplicatable) {
 			byKey ??= new Map();
 			if (keepsLast || !byKey.has(attr.name)) {
@@ -163,10 +163,13 @@ export function findDecidingAttr<T extends RuleConfigValue, O extends PlainData>
 }
 
 /**
+ * Whether an element gets the last of two attributes of one name (`MLDocument#duplicateAttrPrecedence`), and not the
+ * first. The other one says nothing.
+ *
  * @param el - The element of the attributes
- * @returns Whether it gets the last of two attributes of one name
+ * @returns `true` if the last one decides
  */
-function keepsLastOf(
+export function keepsLastDuplicateAttr(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLAttr<any, any>['ownerElement'],
 ): boolean {

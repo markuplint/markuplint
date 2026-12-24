@@ -10,6 +10,7 @@ import type { LiteralExpression } from '@markuplint/parser-utils';
 import { resolveNamespace, compileDirectivePatterns, resolveDirective } from '@markuplint/ml-spec';
 import { parseLiteralExpression, searchIDLAttribute, suggestIDLAttribute } from '@markuplint/parser-utils';
 
+import { getFlatBranchesIn } from '../helper/flat-branches.js';
 import { adjustForeignAttrName } from '../helper/foreign-attr-names.js';
 import { getBooleanAttrNames, literalToString, renderLiteral } from '../helper/literal-values.js';
 import { isPretendedAttr } from '../helper/pretended-attrs.js';
@@ -64,6 +65,20 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	 * (`DirectivePattern#spreadOverridesWritten`: `x-bind="obj"` of Alpine.js), not only the ones before it.
 	 */
 	readonly spreadOverridesWritten?: true;
+
+	/**
+	 * Whether some render of the element does not have this attribute, as it is written in a branch of a statement of a
+	 * template language that is in the tag (`MLASTDocument#flatStatements`):
+	 * `<input <% if (a) { %> type="checkbox" <% } else { %> type="radio" <% } %>>`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLAttr`
+	 */
+	get isConditional(): boolean {
+		this.#isConditional ??= getFlatBranchesIn(this, this.ownerElement).length > 0;
+		return this.#isConditional;
+	}
+
+	#isConditional: boolean | undefined;
 
 	/**
 	 * Whether this attribute replaces the children of the element with markup that the template does not

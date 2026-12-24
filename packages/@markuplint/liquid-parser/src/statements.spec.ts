@@ -1,0 +1,62 @@
+import { describe, expect, test } from 'vitest';
+
+import { parser } from './parser.js';
+
+/** The branches of each statement, with their content in the place of the range */
+function read(source: string) {
+	return (parser.parse(source).flatStatements ?? []).map(({ branches }) =>
+		branches.map(
+			({ type, expression, startOffset, endOffset }) =>
+				`${type}(${expression}) ${source.slice(startOffset, endOffset)}`,
+		),
+	);
+}
+
+describe('a statement', () => {
+	test.each([
+		['{% if a %}1{% elsif b %}2{% else %}3{% endif %}', [['if(a) 1', 'if:elseif(b) 2', 'if:else() 3']]],
+		['{%- unless a -%}1{%- else -%}2{%- endunless -%}', [['if(!(a)) 1', 'if:else() 2']]],
+		['{% for a in b limit: 2 %}1{% else %}2{% endfor %}', [['each(a in b limit: 2) 1', 'each:empty() 2']]],
+		[
+			'{% case a %}\n{% when 1 %}1{% when 2, 3 %}2{% else %}3{% endcase %}',
+			[['switch:case(1) 1', 'switch:case(2, 3) 2', 'switch:default() 3']],
+		],
+	])('%s', (source, expected) => {
+		expect(read(source)).toStrictEqual(expected);
+	});
+});
+
+describe('a tag that is not known', () => {
+	test.each([
+		[
+			'{% if a %}{% assign b = 1 %}{% render "c" %}1{% else %}2{% endif %}',
+			[['if(a) {% assign b = 1 %}{% render "c" %}1', 'if:else() 2']],
+		],
+		['{% form "a" %}{% if a %}1{% endif %}{% endform %}', [['if(a) 1']]],
+		['{% tablerow a in b %}1{% endtablerow %}', []],
+	])('%s', (source, expected) => {
+		expect(read(source)).toStrictEqual(expected);
+	});
+});
+
+describe('a tag in a comment or a text', () => {
+	test.each([
+		[
+			'{% if a %}{% comment %}{% else %}{% endcomment %}1{% else %}2{% endif %}',
+			[['if(a) {% comment %}{% else %}{% endcomment %}1', 'if:else() 2']],
+		],
+		[
+			'{% if a %}{% raw %}{% endif %}{% endraw %}1{% else %}2{% endif %}',
+			[['if(a) {% raw %}{% endif %}{% endraw %}1', 'if:else() 2']],
+		],
+		['{% if a %}{% # else %}1{% else %}2{% endif %}', [['if(a) {% # else %}1', 'if:else() 2']]],
+	])('%s', (source, expected) => {
+		expect(read(source)).toStrictEqual(expected);
+	});
+});
+
+describe('what is not read', () => {
+	test.each([['{% if a %}1{% endunless %}2{% else %}3{% endif %}', []]])('%s', (source, expected) => {
+		expect(read(source)).toStrictEqual(expected);
+	});
+});

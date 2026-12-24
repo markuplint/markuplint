@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { extractRawForParseError } from './parser.js';
+import { extractRawForParseError } from './parse-errors.js';
 
 describe('extractRawForParseError', () => {
 	test('returns slice() result for non-empty spans', () => {

@@ -24,7 +24,7 @@ lost: 3, added: 3, changed: 13, location: 1, ordering: 0, resolution: 0, error: 
 
 # A tag is read by the tokens of JSX, whatever is between them
 
-lost: 8, added: 3, changed: 36, location: 18, ordering: 0, resolution: 0, error: 0, performance: 0
+lost: 8, added: 3, changed: 35, location: 18, ordering: 0, resolution: 0, error: 0, performance: 0
 [lost] <a . b/> — mlast — starttag a "<a . b/>" at 1:1 — attributes: {"type":"attr","nodeName":".","name":[".",3,1,4],"raw":".","offset":3,"line":1,"col":4,"endQuote":["",4,1,5],"equal":["",4,1,5],"isDuplicatable":false,"spacesAfterEqual":["",4,1,5],"spacesBeforeEqual":["",4,1,5],"spacesBeforeName":[" ",2,1,3],"startQuote":["",4,1,5],"value":["",4,1,5]} → none
 [lost] <a . b/> — mlast — starttag a "<a . b/>" at 1:1 — attributes: {"type":"attr","nodeName":"b","name":["b",5,1,6],"raw":"b","offset":5,"line":1,"col":6,"endQuote":["",6,1,7],"equal":["",6,1,7],"isDuplicatable":false,"spacesAfterEqual":["",6,1,7],"spacesBeforeEqual":["",6,1,7],"spacesBeforeName":[" ",4,1,5],"startQuote":["",6,1,7],"value":["",6,1,7]} → none
 [lost] <a : b/> — mlast — starttag a "<a : b/>" at 1:1 — attributes: {"type":"attr","nodeName":":","name":[":",3,1,4],"raw":":","offset":3,"line":1,"col":4,"endQuote":["",4,1,5],"equal":["",4,1,5],"isDuplicatable":false,"spacesAfterEqual":["",4,1,5],"spacesBeforeEqual":["",4,1,5],"spacesBeforeName":[" ",2,1,3],"startQuote":["",4,1,5],"value":["",4,1,5]} → none
@@ -64,7 +64,6 @@ lost: 8, added: 3, changed: 36, location: 18, ordering: 0, resolution: 0, error:
 [changed] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.isValueOfPotentialName: none → true
 [changed] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.potentialName: none → "b:d"
 [changed] <a b/> — mlast — starttag a b "<a b/>" at 1:1 — nodeName: "a b" → "a"
-[changed] <a / > — mlast — starttag a "<a / >" at 1:1 — tagCloseChar: ">" → "/>"
 [changed] <a></ a> — mlast — endtag #jsx-fragment "</" at 1:4 — nodeName: "#jsx-fragment" → "a"
 [changed] <a></ a> — mlast — endtag #jsx-fragment "</" at 1:4 — raw: "</" → "</ a>"
 [changed] <a{...b}/> — mlast — starttag a{...b} "<a{...b}/>" at 1:1 — nodeName: "a{...b}" → "a"

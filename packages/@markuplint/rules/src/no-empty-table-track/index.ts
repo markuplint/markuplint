@@ -44,10 +44,10 @@ export default createRule<boolean>({
 					return [];
 				}
 
-				const rows = grid.getRows().map(({ element }) => ({ element, cells: readCells(element) }));
+				const rows = grid.getRows().map(row => ({ element: row.element, cells: readCells(row) }));
 
 				const columnsAreKnown =
-					!rows.some(({ cells }) => cells.max > cells.written) &&
+					rows.every(({ cells }) => cells.max === cells.written) &&
 					!rowsMayBeUnread &&
 					!grid.getAnchors().some(anchor => hasUnknownSpan(anchor.cell)) &&
 					!grid.columnMarkup.some(range => {

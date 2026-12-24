@@ -50,14 +50,20 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 	/**
 	 * Whether it is known that the block renders nothing and has no part in what is around it: a comment of the
 	 * template language (its parser names it `…-comment`), an expression that has nothing but comments, the front matter,
-	 * or the end of a block that {@link MLBlock.isUnread} names.
+	 * the end of a block that {@link MLBlock.isUnread} names, or a tag of a statement whose branches are read by their place
+	 * in the source (`<% } else { %>`, `MLASTDocument#flatStatements`).
 	 */
-	readonly rendersNothing: boolean;
+	get rendersNothing(): boolean {
+		return this.#rendersNothing && !this.#isInCutElement;
+	}
 
 	/**
 	 * Whether what the block renders is not known from the markup: a value (`{name}`), an `include`, an expression that
 	 * may give what is written in it or not (`{a && <br />}`), or a marker of a language whose blocks the syntax tree does
-	 * not nest (`<% if (a) { %>`).
+	 * not nest and whose statement is not understood (`<% if (a) { %>` without an end).
+	 *
+	 * A block in an element that a branch cuts ({@link MLElement.isCutByBranch}) is one: it stands for the content that the syntax
+	 * tree has in the element of the other branch.
 	 *
 	 * It is `false` for a block with a {@link MLBlock.blockBehavior}, for one that {@link MLBlock.rendersNothing}, and for
 	 * one that renders what is written in it and nothing else: `{#key}` of Svelte, which renders it anew when a value
@@ -66,7 +72,12 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 	 * @see https://svelte.dev/docs/svelte/key
 	 * @see https://pugjs.org/language/case.html
 	 */
-	readonly isUnread: boolean;
+	get isUnread(): boolean {
+		return this.#isUnread || this.#isInCutElement;
+	}
+
+	readonly #rendersNothing: boolean;
+	readonly #isUnread: boolean;
 
 	/**
 	 * Creates a new MLBlock instance.
@@ -84,12 +95,18 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 		// `each` and `end`; see the class comment.
 		this.isTransparent = true;
 		this.blockBehavior = astNode.blockBehavior;
-		this.rendersNothing =
+		this.#rendersNothing =
+			!!astNode.rendersNothing ||
 			['#ps:front-matter', '#ps:/key'].includes(astNode.nodeName) ||
 			astNode.nodeName.endsWith('-comment') ||
 			hasOnlyComments(astNode.raw);
-		this.isUnread =
-			!astNode.blockBehavior && !this.rendersNothing && !['#ps:key', '#ps:Case'].includes(astNode.nodeName);
+		this.#isUnread =
+			!astNode.blockBehavior && !this.#rendersNothing && !['#ps:key', '#ps:Case'].includes(astNode.nodeName);
+	}
+
+	get #isInCutElement(): boolean {
+		const parent = this.syntacticalParentNode;
+		return !!parent?.is(parent.ELEMENT_NODE) && parent.isCutByBranch;
 	}
 
 	/**

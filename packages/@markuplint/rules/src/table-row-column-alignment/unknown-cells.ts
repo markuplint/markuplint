@@ -1,22 +1,31 @@
-import type { ChildNode, Element } from '@markuplint/ml-core';
+import type { RowSource } from './grid.js';
+import type { ChildNode, Element, FlatBranch } from '@markuplint/ml-core';
 
-import { expandConditionalBlocks, mayBeRenderedTogether } from '@markuplint/ml-core';
+import {
+	expandConditionalBlocks,
+	getFlatBranchesIn,
+	groupByFlatStatement,
+	mayBeRenderedTogether,
+} from '@markuplint/ml-core';
 
 import { mayRenderUnknownChildren } from '../helpers.js';
 import { getPureNodesOfBranches, getRenderPatterns, standsForBranch } from '../render-patterns.js';
 
-import { findChildren } from './find-children.js';
+import { filterElements, findChildren } from './find-children.js';
 import { getColspan, getRowspan } from './grid.js';
 import { hasUnknownSpan } from './unknown-span.js';
 
 /**
  * What the markup tells about the cells of a row.
  *
- * `Grid` reads the cells that are children of the `tr` as they are written: a cell in a branch of a conditional block
- * is not one of them, both the cell of a `v-if` and the one of its `v-else` are, and the cell of a loop counts once.
+ * `Grid` reads the cells that are children of the `tr` in one way that they are rendered: a cell in a branch of a conditional
+ * block is not one of them, and the cell of a loop counts once.
  */
 export type CellsOfRow = {
-	/** The number of columns that the cells that `Grid` reads take. */
+	/**
+	 * The number of columns that the cells that `Grid` reads take. It is not {@link max} when the row may have others, or not all
+	 * of them: the ones of every branch are read when a table has too many ways to render them (`checkGrids`).
+	 */
 	readonly written: number;
 	/** The least number of columns that the cells take, whatever is rendered. */
 	readonly min: number;
@@ -31,28 +40,25 @@ type Node = ChildNode<boolean>;
 /**
  * Reads how many columns the cells of a row may take.
  *
- * @param row - A `tr` element
- * @returns The range
+ * @param source - A `tr` element, and the children of it that `Grid` reads
+ * @returns The range, of the renders that have no other child than these
  */
-export function readCells(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	row: Element<boolean>,
-): CellsOfRow {
-	const writtenCells = findChildren(row, 'th, td');
-	const written = sum(writtenCells.map(cell => getColspan(cell)));
+export function readCells({ element: row, nodes: children }: RowSource): CellsOfRow {
+	const written = sum(filterElements(children, 'th, td').map(cell => getColspan(cell)));
 
-	const nodes = expandConditionalBlocks(row.childNodes) as Node[];
+	const nodes = expandConditionalBlocks(children) as Node[];
 	const cells = nodes.filter(node => mayBeCell(node));
 	const mayReachBelow = cells.some(cell => getRowspan(cell) !== 1 && !isAlwaysOneCell(cell, row));
 
 	const unknownNodes = getPureNodesOfBranches(row).filter(node => mayRenderUnknownChildren(node));
-	// `<% if (a) { %>` is a block of its own: which of the nodes after it are rendered is not known. An expression of
-	// JSX holds what it renders.
+	// A block whose code is not read may start something that the nodes after it are in, or render cells itself
+	// (`<?php cells(); ?>`). An expression of JSX holds what it renders.
 	if (unknownNodes.some(node => node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && !node.isFragment)) {
 		return { written, min: 0, max: Infinity, mayReachBelow: cells.some(cell => getRowspan(cell) !== 1) };
 	}
 
-	const patterns = getRenderPatterns(row);
+	const others = new Set<Node>(row.childNodes).difference(new Set(children));
+	const patterns = getRenderPatterns(row)?.filter(pattern => !pattern.some(node => others.has(node)));
 	const ranges = patterns
 		? patterns.map(pattern => getRange(pattern, row))
 		: [
@@ -108,22 +114,40 @@ export function getMostRowsAfter(
 	for (const step of pathTo(row, row.parentElement)) {
 		const siblings: Node[] = [...(step.syntacticalParentNode as Node).getPureChildNodes()];
 		const followings = siblings.slice(siblings.indexOf(step) + 1);
-		count += countMostRows(followings.filter(node => mayBeRenderedTogether(row, node)));
+		count += countMostRows(
+			followings.filter(node => mayBeRenderedTogether(row, node)),
+			getFlatBranchesIn(row, row.ownerMLDocument),
+		);
 	}
 	return count;
 }
 
 /**
  * The most rows that the nodes render. Of the branches of one conditional, the one with the most rows counts.
+ *
+ * @param nodes - Siblings
+ * @param around - The branches with their tags beside the content (`<% if (a) { %>`) that are known to be rendered
  */
 function countMostRows(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	nodes: readonly Node[],
+	around: readonly FlatBranch[],
 ): number {
 	let count = 0;
 	let previous: { readonly node: Node; readonly rows: number } | null = null;
-	for (const node of nodes) {
-		const rows = countMostRowsOf(node);
+	for (const part of groupByFlatStatement(nodes, around)) {
+		if (part.statement) {
+			const { statement } = part;
+			const rows = part.nodes.map((inBranch, index) => {
+				const branch = statement[index]!;
+				const rowsOfBranch = countMostRows(inBranch, [...around, branch]);
+				return rowsOfBranch > 0 && branch.type === 'each' ? Infinity : rowsOfBranch;
+			});
+			count += Math.max(...rows);
+			continue;
+		}
+		const { node } = part;
+		const rows = countMostRowsOf(node, around);
 		if (rows === 0) {
 			continue;
 		}
@@ -141,6 +165,7 @@ function countMostRows(
 function countMostRowsOf(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: Node,
+	around: readonly FlatBranch[],
 ): number {
 	if (mayRenderUnknownChildren(node)) {
 		return Infinity;
@@ -150,7 +175,7 @@ function countMostRowsOf(
 		node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) ||
 		node.isFragment ||
 		(node.is(node.ELEMENT_NODE) && node.isRenderedAway);
-	const rows = isRow ? 1 : isReplacedByChildren ? countMostRows([...node.getPureChildNodes()]) : 0;
+	const rows = isRow ? 1 : isReplacedByChildren ? countMostRows([...node.getPureChildNodes()], around) : 0;
 	return rows > 0 && isLoop(node) ? Infinity : rows;
 }
 
@@ -253,10 +278,13 @@ function isAlwaysOneCell(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	container: Element<boolean> | null,
 ): boolean {
-	return pathTo(el, container).every(
-		node =>
-			!(node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.isUnread) &&
-			!((node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) || node.is(node.ELEMENT_NODE)) && node.blockBehavior),
+	return (
+		getBranchTypes(el, container).length === 0 &&
+		pathTo(el, container).every(
+			node =>
+				!(node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.isUnread) &&
+				!((node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) || node.is(node.ELEMENT_NODE)) && node.blockBehavior),
+		)
 	);
 }
 
@@ -267,9 +295,22 @@ function isRepeated(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	container: Element<boolean> | null,
 ): boolean {
-	return pathTo(node, container).some(
-		step => isLoop(step) || (step.is(step.MARKUPLINT_PREPROCESSOR_BLOCK) && step.isUnread),
+	return (
+		getBranchTypes(node, container).includes('each') ||
+		pathTo(node, container).some(
+			step => isLoop(step) || (step.is(step.MARKUPLINT_PREPROCESSOR_BLOCK) && step.isUnread),
+		)
 	);
+}
+
+/** The branches with their tags beside the content (`<% if (a) { %>`) that the node is in, and its container is not */
+function getBranchTypes(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: Node,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	container: Element<boolean> | null,
+) {
+	return getFlatBranchesIn(node, container ?? node.ownerMLDocument).map(({ type }) => type);
 }
 
 function isLoop(

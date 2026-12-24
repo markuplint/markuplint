@@ -29,7 +29,7 @@ description: srcsetの幅ディスクリプタとsizes属性の相互必須関�
 ## 動作
 
 - `<img>`、`<picture>` 内の `<source>`、`<link>` 要素のみチェックします。`<link>` は `imagesrcset` を指定できる場合（`rel` が `preload` を含み、`as` が `image`）だけチェックします。それ以外では [`no-disallowed-attr`](/docs/rules/no-disallowed-attr) が `imagesrcset` を指摘します。`<link>` の `imagesizes` は `auto` にできないため、`<source>` のような例外はありません。
-- 動的な属性値（Vue の `:srcset="x"`、JSX の `srcset={x}` など）やスプレッド属性(JSXの`{...props}`、Vueの`v-bind="obj"`と`:[key]`、Pugの`&attributes`、`<?= $attrs ?>`のように属性の位置にあるテンプレート言語のブロック)を持つ要素はスキップされます。コードとして書かれたリテラル（`srcset={"a.png 1x"}`）は、フレームワークが描画する値として評価されます。フレームワークが出力しないリテラル（`null`、`false`）や、描画結果が分からないリテラルは、動的な値と同じくスキップされます。
+- 動的な属性値（Vue の `:srcset="x"`、JSX の `srcset={x}` など）やスプレッド属性(JSXの`{...props}`、Vueの`v-bind="obj"`と`:[key]`、Pugの`&attributes`、`<?= $attrs ?>`のように属性の位置にあるテンプレート言語のブロック)を持つ要素と、これらの属性が[条件の分岐](/docs/guides/beyond-html#branches)にある要素(`<img <?php if ($a): ?> sizes="…" <?php endif; ?>>`)はスキップされます。コードとして書かれたリテラル（`srcset={"a.png 1x"}`）は、フレームワークが描画する値として評価されます。フレームワークが出力しないリテラル（`null`、`false`）や、描画結果が分からないリテラルは、動的な値と同じくスキップされます。
 - ディスクリプタなしの画像候補（例: `480w` や `2x` のない `image.png`）は幅ディスクリプタとしてカウントされません。
 - 後続兄弟 `<img>` の `sizes` が auto と扱われるのは、値が `auto` であるか `auto,` で始まる場合のみです（大文字小文字不区別、前後の空白は除去しません）。`auto 100vw` は auto ではありません。
 

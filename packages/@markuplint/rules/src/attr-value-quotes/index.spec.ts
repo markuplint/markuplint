@@ -281,3 +281,17 @@ describe('a tag that has a block of a template language in it', () => {
 		},
 	);
 });
+
+test.each(['<a title=`a`>b</a>', '<a title=`a "b" ${c}` class="d">b</a>', '<a class:list=`a ${b}`>b</a>'])(
+	'[attr-value-quotes-019] a template literal of Astro is code, and has no quotes: %s',
+	async code => {
+		const { violations, fixedCode } = await mlRuleTest(
+			rule,
+			code,
+			{ parser: { '.*': '@markuplint/astro-parser' } },
+			true,
+		);
+		expect(violations).toStrictEqual([]);
+		expect(fixedCode).toBe(code);
+	},
+);
