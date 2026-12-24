@@ -216,7 +216,7 @@ function walkToControl(
 			isKnown &&= labelable === 'unmatched' && !mayRenderControl(node);
 		} else if (!node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
 			continue;
-		} else if (!node.blockBehavior) {
+		} else if (node.isUnread) {
 			// What code renders is not known (`{children}`), and neither is whether it renders what is written in it
 			// (`{a && <input />}`): only what has the control in it is rendered whenever the control is
 			isKnown = false;

@@ -5,7 +5,7 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 import { getBehaviorType, mayBeRenderedTogether } from './conditional-block.js';
 
 /**
- * The elements that may be the last one before an element, of those that a selector matches: which one it is depends on
+ * The elements that may be the last one before an element, of those that are looked for: which one it is depends on
  * the branch of a conditional that is rendered. For the `h3` of `<h1 />{#if a}<h2 />{/if}<h3 />` they are the `h2` and
  * the `h1`. An element in another branch than the element itself is never before it (`mayBeRenderedTogether`), and one
  * that is always rendered hides those before it.
@@ -15,14 +15,15 @@ import { getBehaviorType, mayBeRenderedTogether } from './conditional-block.js';
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param el - The element
- * @param selector - The selector of the elements to look for
+ * @param target - The elements to look for: a selector, or a function that tells whether an element is one
  * @returns The elements, the nearest first; empty if there is none
  */
 export function getPossiblePrecedingElements<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<T, O>,
-	selector: string,
+	target: string | ((el: MLElement<T, O>) => boolean),
 ): MLElement<T, O>[] {
+	const isTarget = typeof target === 'string' ? (el: MLElement<T, O>) => el.matches(target) : target;
 	const found: MLElement<T, O>[] = [];
 	let current: MLNode<T, O> = el;
 	while (!current.is(current.DOCUMENT_NODE)) {
@@ -38,7 +39,7 @@ export function getPossiblePrecedingElements<T extends RuleConfigValue, O extend
 			collectLast(
 				isAlternative ? before.filter(sibling => mayBeRenderedTogether(sibling, node)) : before,
 				parent,
-				selector,
+				isTarget,
 				found,
 			)
 		) {
@@ -48,7 +49,7 @@ export function getPossiblePrecedingElements<T extends RuleConfigValue, O extend
 			if (parent.isHTMLTemplateElement) {
 				break;
 			}
-			if (parent.matches(selector)) {
+			if (isTarget(parent)) {
 				found.push(parent);
 				break;
 			}
@@ -68,7 +69,7 @@ function collectLast<T extends RuleConfigValue, O extends PlainData>(
 	siblings: readonly MLNode<T, O>[],
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	parent: MLNode<T, O>,
-	selector: string,
+	isTarget: (el: MLElement<T, O>) => boolean,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	found: MLElement<T, O>[],
 ): boolean {
@@ -76,7 +77,7 @@ function collectLast<T extends RuleConfigValue, O extends PlainData>(
 		// Its nodes may be values of one expression (`a ? <h1 /> : <h2 />`), and it may render none of them
 		const last: MLNode<T, O>[] = [];
 		for (const node of siblings.toReversed()) {
-			if (!last.some(after => mayBeRenderedTogether(node, after)) && collectLastIn(node, selector, found)) {
+			if (!last.some(after => mayBeRenderedTogether(node, after)) && collectLastIn(node, isTarget, found)) {
 				last.push(node);
 			}
 		}
@@ -85,12 +86,12 @@ function collectLast<T extends RuleConfigValue, O extends PlainData>(
 	for (let index = siblings.length - 1; index >= 0; index--) {
 		const branches = getBranchesUpTo(siblings, index);
 		if (branches.length === 0) {
-			if (collectLastIn(siblings[index]!, selector, found)) {
+			if (collectLastIn(siblings[index]!, isTarget, found)) {
 				return true;
 			}
 			continue;
 		}
-		const everyBranchHasOne = branches.map(branch => collectLastIn(branch, selector, found)).every(Boolean);
+		const everyBranchHasOne = branches.map(branch => collectLastIn(branch, isTarget, found)).every(Boolean);
 		if (everyBranchHasOne && rendersOneOf(branches)) {
 			return true;
 		}
@@ -105,16 +106,16 @@ function collectLast<T extends RuleConfigValue, O extends PlainData>(
 function collectLastIn<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLNode<T, O>,
-	selector: string,
+	isTarget: (el: MLElement<T, O>) => boolean,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	found: MLElement<T, O>[],
 ): boolean {
 	const isElement = node.is(node.ELEMENT_NODE);
 	const holdsOtherTree = isElement && node.isHTMLTemplateElement;
-	if (!holdsOtherTree && collectLast([...node.getPureChildNodes()], node, selector, found)) {
+	if (!holdsOtherTree && collectLast([...node.getPureChildNodes()], node, isTarget, found)) {
 		return true;
 	}
-	if (isElement && node.matches(selector)) {
+	if (isElement && isTarget(node)) {
 		found.push(node);
 		return true;
 	}
@@ -176,5 +177,5 @@ function isUnknownBlock(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLNode<any, any>,
 ): boolean {
-	return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && !node.blockBehavior;
+	return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.isUnread;
 }

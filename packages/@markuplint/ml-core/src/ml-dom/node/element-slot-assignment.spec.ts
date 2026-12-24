@@ -188,9 +188,17 @@ describe('MLElement#getAssignedNodes', () => {
 		expect(must(must(slot).getAssignedNodes()).map(n => describeNode(n))).toStrictEqual(['p', 'i']);
 	});
 
-	test('a block that has no behavior leaves the assignment unknown', async () => {
+	test('the nodes of a branch of Pug are candidates', async () => {
 		const [slot] = slots(
 			['div', '  template(shadowrootmode="open")', '    slot', '  if a', '    p a'].join('\n'),
+			await pugParser(),
+		);
+		expect(must(must(slot).getAssignedNodes()).map(n => describeNode(n))).toStrictEqual(['p']);
+	});
+
+	test('a block that has no behavior leaves the assignment unknown', async () => {
+		const [slot] = slots(
+			['div', '  template(shadowrootmode="open")', '    slot', '  +a', '    p a'].join('\n'),
 			await pugParser(),
 		);
 		expect(must(slot).getAssignedNodes()).toBeNull();

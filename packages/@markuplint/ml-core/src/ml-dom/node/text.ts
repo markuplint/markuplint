@@ -1,11 +1,12 @@
 import type { MLElement } from './element.js';
 import type { TextNodeType } from './types.js';
-import type { MLASTText } from '@markuplint/ml-ast';
+import type { MLASTInvalid, MLASTText } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { getAssignedSlot, getFlatTreeSlot } from '../helper/slot-assignment.js';
 
 import { MLCharacterData } from './character-data.js';
+import { hasNoCharacterReference } from '@markuplint/ml-spec';
 import { UnexpectedCallError, decodeEntities, hasText } from '@markuplint/shared';
 
 /**
@@ -14,35 +15,6 @@ import { UnexpectedCallError, decodeEntities, hasText } from '@markuplint/shared
  * @see https://html.spec.whatwg.org/multipage/syntax.html#raw-text-elements
  */
 const rawTextElements = new Set(['script', 'style']);
-
-/**
- * The elements of the HTML namespace whose content the tokenizer reads without a character reference (a wider
- * set than `rawTextElements`, which is what `isRawTextElementContent` asks about): the
- * RAWTEXT state (`style`, `xmp`, `iframe`, `noembed`, `noframes`), the script data state (`script`) and the
- * PLAINTEXT state (`plaintext`). `noscript` is RAWTEXT only where scripting is enabled, which markuplint does not
- * assume (`@markuplint/html-parser` parses with scripting disabled), so its content is markup. The content of
- * `title` and `textarea` is RCDATA, which decodes them.
- *
- * Which element takes which state is said by the tree construction: the generic raw text and RCDATA element
- * parsing algorithms that the in head and in body insertion modes run for these start tags.
- *
- * @see https://html.spec.whatwg.org/multipage/parsing.html#generic-raw-text-element-parsing-algorithm
- * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inhead
- * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody
- * @see https://html.spec.whatwg.org/multipage/parsing.html#rawtext-state
- * @see https://html.spec.whatwg.org/multipage/parsing.html#script-data-state
- * @see https://html.spec.whatwg.org/multipage/parsing.html#plaintext-state
- * @see https://html.spec.whatwg.org/multipage/parsing.html#rcdata-state
- */
-const NO_CHARACTER_REFERENCE_ELEMENTS: ReadonlySet<string> = new Set([
-	'script',
-	'style',
-	'xmp',
-	'iframe',
-	'noembed',
-	'noframes',
-	'plaintext',
-]);
 
 /**
  * Represents a DOM Text node wrapper in the markuplint DOM tree.
@@ -98,10 +70,7 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 			return this._astToken.data;
 		}
 		const parent = this.parentElement;
-		if (
-			parent?.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
-			NO_CHARACTER_REFERENCE_ELEMENTS.has(parent.localName)
-		) {
+		if (parent && hasNoCharacterReference(parent)) {
 			return this.raw;
 		}
 		if (parent && parent.namespaceURI !== 'http://www.w3.org/1999/xhtml' && this.raw.includes(CDATA_OPEN)) {
@@ -122,12 +91,40 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 
 	/**
 	 * Returns `true` if this text node originated from an invalid (bogus) AST
-	 * node, such as an orphaned end tag.
+	 * node: source that no node of the document is made from, such as an orphaned end tag, a start tag that the
+	 * parser ignores where it is (`<td>` in a `div`), and a tag that the source ends in.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLText`
 	 */
 	get isBogus(): boolean {
-		return (this._astToken as MLASTText & { readonly isBogus?: boolean }).isBogus ?? false;
+		return this.#bogusToken !== null;
+	}
+
+	/**
+	 * What the source of a bogus text is written as (`MLASTInvalid#kind`): `'starttag'`, `'endtag'`, `'doctype'`, or
+	 * `'text'` for a tag that nothing tells to be wrong. `null` for a text that is not bogus, and for one whose
+	 * parser does not say.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLText`
+	 */
+	get bogusKind(): NonNullable<MLASTInvalid['kind']> | null {
+		return this.#bogusToken?.kind ?? null;
+	}
+
+	/**
+	 * Whether this text is a tag that the source ends in (`<b class="c`), which is bogus.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLText`
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#parse-error-eof-in-tag
+	 */
+	get isUnclosedTag(): boolean {
+		return this.#bogusToken?.isUnclosed ?? false;
+	}
+
+	/** `createNode` makes a text of an `MLASTInvalid`, with what only that has */
+	get #bogusToken(): Partial<Pick<MLASTInvalid, 'isBogus' | 'kind' | 'isUnclosed'>> | null {
+		const token = this._astToken as MLASTText & Partial<Pick<MLASTInvalid, 'isBogus' | 'kind' | 'isUnclosed'>>;
+		return token.isBogus ? token : null;
 	}
 
 	/**

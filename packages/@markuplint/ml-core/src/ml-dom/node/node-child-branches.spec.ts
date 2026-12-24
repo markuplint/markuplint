@@ -305,3 +305,80 @@ describe('The role of an element below what the framework renders away', () => {
 		expect(roleOf(doc, 'p')).toBe('menuitem');
 	});
 });
+
+describe('the values of an expression are a choice of one', () => {
+	const parsers = { jsx, astro };
+
+	async function astro(code: string) {
+		return createTestDocument(code, { parser: await import('@markuplint/astro-parser') });
+	}
+
+	test.each([
+		['jsx', '<ul>{a ? <li>1</li> : <li>2</li>}</ul>', [['li:1'], ['li:2']]],
+		// The end of the expression is a block of its own
+		[
+			'astro',
+			'<ul>{a ? <li>1</li> : <li>2</li>}</ul>',
+			[
+				['li:1', '}'],
+				['li:2', '}'],
+			],
+		],
+		['astro', '<ul>{xs.map(x => (x ? <li>1</li> : <li>2</li>))}</ul>', [['li:1'], ['li:2']]],
+		['jsx', '<ul>{a ? <li>1</li> : [<li>2</li>, <li>3</li>]}</ul>', [['li:1'], ['li:2', 'li:3']]],
+		['jsx', '<ul>{a ? <><li>1</li><li>2</li></> : <li>3</li>}</ul>', [['li:1', 'li:2'], ['li:3']]],
+		['jsx', '<ul>{a ? <>{b ? <li>1</li> : <li>2</li>}</> : <li>3</li>}</ul>', [['li:1'], ['li:2'], ['li:3']]],
+		[
+			'jsx',
+			'<ul>{a ? <li>1</li> : <li>2</li>}<li>3</li>{b ? <li>4</li> : <li>5</li>}</ul>',
+			[
+				['li:1', 'li:3', 'li:4'],
+				['li:1', 'li:3', 'li:5'],
+				['li:2', 'li:3', 'li:4'],
+				['li:2', 'li:3', 'li:5'],
+			],
+		],
+		['jsx', '<ul>{[<li>1</li>, <li>2</li>]}</ul>', [['li:1', 'li:2']]],
+		['jsx', '<ul>{a && <li>1</li>}{b && <li>2</li>}</ul>', [['li:1', 'li:2']]],
+		['jsx', '<ul>{a}</ul>', [[]]],
+	] as const)('%s: %s', async (parser, code, expected) => {
+		const ul = must((await parsers[parser](code)).querySelector('ul'));
+		expect(shape(ul.alternativeChildNodes())).toStrictEqual(expected);
+		expect(shape(ul.conditionalChildNodes())).toStrictEqual(expected);
+	});
+
+	test('past the limit of the patterns each value is in one', async () => {
+		const code = `<ul>${'{a ? <li>1</li> : <li>2</li>}'.repeat(7)}<li>3</li>{a ? <li>4</li> : b ? <li>5</li> : <li>6</li>}</ul>`;
+		const ul = must((await jsx(code)).querySelector('ul'));
+		const patterns = [
+			[...Array.from({ length: 7 }, () => 'li:1'), 'li:3', 'li:4'],
+			[...Array.from({ length: 7 }, () => 'li:2'), 'li:3', 'li:5'],
+			[...Array.from({ length: 7 }, () => 'li:1'), 'li:3', 'li:6'],
+		];
+		expect(shape(ul.alternativeChildNodes())).toStrictEqual(patterns);
+		expect(shape(ul.conditionalChildNodes())).toStrictEqual(patterns);
+	});
+});
+
+describe('a block that has no behavior and is no expression renders all that is written in it', () => {
+	async function pug(code: string) {
+		return createTestDocument(code, { parser: await import('@markuplint/pug-parser') });
+	}
+
+	async function svelte(code: string) {
+		return createTestDocument(code, { parser: await import('@markuplint/svelte-parser') });
+	}
+
+	const parsers = { pug, svelte };
+
+	test.each([
+		['pug', 'ul\n  block a\n    li b\n    li c', [['li:b', 'li:c']]],
+		['pug', 'ul\n  +a\n    li b\n    li c', [['li:b', 'li:c']]],
+		['svelte', '<ul>{#key a}<li>b</li><li>c</li>{/key}</ul>', [['li:b', 'li:c']]],
+		['pug', 'ul\n  case a\n    when 1\n      li b\n    default\n      li c', [['li:b'], ['li:c']]],
+		['pug', 'ul\n  case a\n    when 1\n      li b\n    when 2\n      li c', [['li:b'], ['li:c'], []]],
+	] as const)('%s: %j', async (parser, code, expected) => {
+		const ul = must((await parsers[parser](code)).querySelector('ul'));
+		expect(shape(ul.conditionalChildNodes())).toStrictEqual(expected);
+	});
+});

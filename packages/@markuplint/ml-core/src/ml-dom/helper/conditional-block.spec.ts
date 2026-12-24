@@ -11,6 +11,7 @@ import {
 	mayBeAbsentWith,
 	mayBeLeftOut,
 	mayBeRenderedTogether,
+	mayRepeat,
 } from './conditional-block.js';
 
 async function svelte(code: string) {
@@ -244,5 +245,40 @@ describe('mayBeRenderedTogether', () => {
 		expect(mayBeRenderedTogether(i, i)).toBe(true);
 		expect(mayBeRenderedTogether(div, i)).toBe(true);
 		expect(mayBeRenderedTogether(i, div)).toBe(true);
+	});
+});
+
+describe('mayRepeat', () => {
+	const parsers = {
+		svelte: () => import('@markuplint/svelte-parser'),
+		vue: () => import('@markuplint/vue-parser'),
+		jsx: () => import('@markuplint/jsx-parser'),
+		astro: () => import('@markuplint/astro-parser'),
+	};
+
+	test.each<[keyof typeof parsers, string, boolean]>([
+		['svelte', '{#each xs as x}<i></i>{/each}', true],
+		['svelte', '{#if xs.some(x => x)}<i></i>{/if}', false],
+		['svelte', '<b><i></i></b>', false],
+		['vue', '<template v-for="x in xs"><i></i></template>', true],
+		['vue', '<template v-if="x"><i></i></template>', false],
+		['jsx', '{xs.map(x => <i></i>)}', true],
+		['jsx', '{a ? <b></b> : xs.map(x => <i></i>)}', true],
+		['jsx', '{a ? <i></i> : <u></u>}', false],
+		['jsx', '{a && <i title="=>" onClick={() => b}><u></u></i>}', false],
+		['jsx', '{a === "=>" /* function */ ? <i></i> : null}', false],
+		['jsx', '{functions[0] ? <i></i> : null}', false],
+		['jsx', '<><i></i></>', false],
+		['astro', '{xs.map(x => <i></i>)}', true],
+		['astro', '{Array.from(xs, x => <i></i>)}', true],
+		['astro', '{f(xs, function (x) { return <i></i> })}', true],
+		['astro', '{a ? <i></i> : <u></u>}', false],
+	])('%s: %s', async (name, code, expected) => {
+		const content = `<div>${code}</div>`;
+		const doc = createTestDocument(name === 'vue' ? `<template>${content}</template>` : content, {
+			parser: await parsers[name](),
+		});
+		const node = must(doc.querySelector('div')).getPureChildNodes()[0];
+		expect(mayRepeat(must(node))).toBe(expected);
 	});
 });
