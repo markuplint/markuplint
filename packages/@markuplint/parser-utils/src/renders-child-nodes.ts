@@ -175,12 +175,16 @@ function isArrowFunction(node: unknown): node is ESTreeNode {
 	);
 }
 
-/** `items.map`, `items.flatMap` or `React.Children.map`, whose callback is after the children */
+/**
+ * `items.map`, `items.flatMap` or `React.Children.map`, whose callback is after the children. What a private method of the
+ * name (`this.#map`) does with a callback is not told.
+ */
 function isMap(callee: unknown): boolean {
 	return (
 		isNode(callee) &&
 		callee.type === 'MemberExpression' &&
 		isNode(callee.property) &&
+		callee.property.type === 'Identifier' &&
 		(callee.property.name === 'map' || callee.property.name === 'flatMap')
 	);
 }

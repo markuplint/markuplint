@@ -100,6 +100,16 @@ test.each([
 	expect(read(expression)).toBeUndefined();
 });
 
+test('a private method whose name is `map` is not the one of an array', () => {
+	const [statement] = parse('class A { #map() {} b() { this.#map(c => <i />); } }', { jsx: true }).body;
+	const method = statement?.type === 'ClassDeclaration' ? statement.body.body[1] : undefined;
+	const call = method?.type === 'MethodDefinition' ? method.value.body?.body[0] : undefined;
+	const expression = call?.type === 'ExpressionStatement' ? call.expression : undefined;
+	expect(expression?.type).toBe('CallExpression');
+	expect(rendersChildNodes(expression)).toBeUndefined();
+	expect(rendersOnlyElements(expression)).toBe(false);
+});
+
 describe('whether something else than the elements is rendered after one of them', () => {
 	test.each([
 		['{<i />}'],
