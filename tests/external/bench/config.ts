@@ -114,6 +114,10 @@ export const benchmarkConfig: Config = {
 		// §13.2.6.4.7, "in body" insertion mode: "Any other end tag" / "A start tag
 		// whose tag name is 'body'").
 		'no-stray-head-or-body-tag': true,
+		// HTML LS §13.2.6.4 (the tree construction of the insertion modes): a start tag
+		// that is ignored where it is written (`<td>` outside a table, a `form` in a
+		// `form`) and a doctype after the start of the document are parse errors.
+		'no-stray-start-tag-or-doctype': true,
 		// HTML LS §4.2.5.4: the element containing the character encoding declaration
 		// must be serialized completely within the first 1024 bytes of the document.
 		'meta-charset-position': true,

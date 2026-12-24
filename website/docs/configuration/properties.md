@@ -206,7 +206,7 @@ interface Config {
 
 #### `ignoreFrontMatter`
 
-When set `true` the parser ignores the [Front Matter](https://jekyllrb.com/docs/front-matter/) format part of the source code. Default is `false`.
+When set `true` the parser ignores the [Front Matter](https://jekyllrb.com/docs/front-matter/) format part of the source code. Default is `false`: a front matter in HTML is a text then, so rules report what must not come after text, such as the doctype and `<head>`.
 
 ```html
 ---

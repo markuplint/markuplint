@@ -110,6 +110,13 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * - `authored`:  Authored element (JSX Element etc.) through the view framework or the template engine.
 	 */
 	readonly elementType: ElementType;
+
+	/**
+	 * What the name of the element starts with, in lower case, when a template language gives the rest of it: `h` of
+	 * `<h<%= level %>>`, and an empty string of `<<%= tag %>>`. What the element is is not known (`elementType` is `'authored'`), but a rule can tell what it
+	 * cannot be. `undefined` when the source has the name.
+	 */
+	readonly partialName: string | undefined;
 	#getChildElementsAndTextNodeWithoutWhitespacesCache: (MLElement<T, O> | MLText<T, O>)[] | null = null;
 	/**
 	 * Whether this element belongs to a non-HTML namespace (e.g., SVG or MathML).
@@ -449,6 +456,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		this.closeTag = pairAstNode ? new MLElementCloseTag(pairAstNode, document, this) : null;
 		this.#namespaceURI = astNode.namespace;
 		this.elementType = astNode.elementType;
+		this.partialName = astNode.partialName;
 
 		this.isOmitted = astNode.isGhost;
 
@@ -4461,8 +4469,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * A block that carries a `blockBehavior` is not mutable itself, as its branches are enumerable via
 	 * `conditionalChildNodes()`, but what is written in a branch is as unknown as what is written
 	 * outside of it: the walk goes into the branches (`{#if a}{label}{/if}` and `{#if a}<Comp />{/if}`
-	 * are mutable as `{label}` and `<Comp />` are). A block without one (e.g. expression output
-	 * like `{value}`) can produce arbitrary content, so the children are considered mutable.
+	 * are mutable as `{label}` and `<Comp />` are). A block that is not read (`MLBlock#isUnread`, e.g. expression
+	 * output like `{value}`) can produce arbitrary content, so the children are considered mutable.
 	 *
 	 * A component that no pretender resolved renders something that is not known, however its
 	 * attributes are written (`size={size}`, `size={16}` and `size="16"` tell the same): a rule that
@@ -5687,7 +5695,7 @@ let readingAsWritten: readonly {
 }[] = [];
 
 /**
- * The walk of {@link MLElement.hasMutableChildren}. A block that carries a `blockBehavior` is not
+ * The walk of {@link MLElement.hasMutableChildren}. A block that is read (`MLBlock#isUnread`) is not
  * mutable itself, but what is written in its branches is as unknown as what is written outside
  * of it, so the walk goes into it.
  */
@@ -5700,7 +5708,7 @@ function hasMutableNodes<T extends RuleConfigValue, O extends PlainData>(
 ): boolean {
 	for (const child of nodes) {
 		if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-			if (!child.blockBehavior || hasMutableNodes(child.getPureChildNodes(), attr, isMutableSlot)) {
+			if (child.isUnread || hasMutableNodes(child.getPureChildNodes(), attr, isMutableSlot)) {
 				return true;
 			}
 			continue;

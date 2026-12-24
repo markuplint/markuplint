@@ -184,7 +184,7 @@ interface Config {
 
 #### `ignoreFrontMatter`
 
-`true`を設定すると、パーサはソースコードの[Front Matter](https://jekyllrb.com/docs/front-matter/)フォーマット部分を無視します。デフォルトは`false`です。
+`true`を設定すると、パーサはソースコードの[Front Matter](https://jekyllrb.com/docs/front-matter/)フォーマット部分を無視します。デフォルトは`false`です。そのときHTMLのフロントマターはテキストとして読まれるので、DOCTYPEや`<head>`など、テキストの後ろに置けないものをルールが報告します。
 
 ```html
 ---

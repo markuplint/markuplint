@@ -1,5 +1,6 @@
 import type { ChildNode, Hints, MissingNodeReason, Mode, RepeatSign, Specs } from './types.js';
 import type {
+	ContentModel,
 	PermittedContentPattern,
 	PermittedContentChoice,
 	PermittedContentOneOrMore,
@@ -566,4 +567,24 @@ function patternLog(pattern: ReadonlyDeep<PermittedContentPattern>): string {
  */
 function markRepeat(pattern: string, repeat: RepeatSign) {
 	return repeat ? `(${pattern})${repeat}` : pattern;
+}
+
+/**
+ * Whether a content model takes nothing but text (`title`, `textarea`, `style`).
+ *
+ * @param contents - The content model
+ * @returns `true` if each of its entries is a text
+ */
+export function isTextOnly(contents: ReadonlyDeep<ContentModel['contents']>): boolean {
+	return (
+		Array.isArray(contents) &&
+		contents.length > 0 &&
+		contents.every(pattern => {
+			if (isChoice(pattern) || isTransparent(pattern)) {
+				return false;
+			}
+			const { model } = normalizeModel(pattern);
+			return isModel(model) && [model].flat().every(query => query === '#text' || query === '#nonEmptyText');
+		})
+	);
 }

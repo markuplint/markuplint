@@ -431,3 +431,140 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+describe('cells, rows and columns that the markup does not tell', () => {
+	const jsx = '@markuplint/jsx-parser';
+	const svelte = '@markuplint/svelte-parser';
+	const vue = '@markuplint/vue-parser';
+	const ejs = '@markuplint/ejs-parser';
+
+	test.each([
+		[jsx, '<table><tbody><tr>{cells}</tr></tbody></table>'],
+		[jsx, '<table><tbody><tr><Cells /></tr></tbody></table>'],
+		[svelte, '<table><tbody><tr>{#if a}<td>a</td>{:else}<td>b</td>{/if}</tr></tbody></table>'],
+		[svelte, '<table><tbody><tr>{@render cells()}</tr></tbody></table>'],
+		[svelte, '<table><tbody><tr>{#if a}{@render cells()}{/if}</tr></tbody></table>'],
+		[vue, '<template><table><tbody><tr><slot /></tr></tbody></table></template>'],
+		[vue, '<template><table><tbody><tr><template v-if="a"><td>a</td></template></tr></tbody></table></template>'],
+		[ejs, '<table><tr><%- cells %></tr></table>'],
+		[ejs, '<table><tr><td>a</td></tr><tr><<%= cell %>>a</<%= cell %>></tr></table>'],
+		[ejs, '<table><tr><td>a</td></tr><tr><t<%= h %>>a</t<%= h %>></tr></table>'],
+	])('[no-empty-table-track-021] a row may have a cell: %s %s', async (parser, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		// Cells
+		[jsx, '<table><tbody><tr><th colSpan="2">a</th></tr><tr>{xs.map(x => <td>{x}</td>)}</tr></tbody></table>'],
+		[
+			svelte,
+			'<table><tbody><tr><th colspan="2">a</th></tr><tr>{#each a as b}<td>a</td>{/each}</tr></tbody></table>',
+		],
+		[
+			vue,
+			'<template><table><tbody><tr><th colspan="2">a</th></tr><tr><td v-for="a in b">a</td></tr></tbody></table></template>',
+		],
+		[
+			svelte,
+			'<table><tbody><tr><th colspan="2">a</th></tr><tr><td>a</td>{#if a}<td>a</td>{/if}</tr></tbody></table>',
+		],
+		// Rows
+		[jsx, '<table><tbody><tr><th colSpan="2">a</th></tr>{rows}</tbody></table>'],
+		[jsx, '<table><tbody><tr><th colSpan="2">a</th></tr><Row /></tbody></table>'],
+		[
+			svelte,
+			'<table><tbody><tr><th colspan="2">a</th></tr>{#if a}<tr><td>a</td><td>b</td></tr>{/if}</tbody></table>',
+		],
+		[svelte, '<table><thead><tr><th colspan="2">a</th></tr></thead>{@render body()}</table>'],
+		[svelte, '<table><thead><tr><th colspan="2">a</th></tr></thead>{#if a}{@render body()}{/if}</table>'],
+		[ejs, '<table><tr><th colspan="2">a</th></tr><%- rows %></table>'],
+		// Columns
+		[
+			vue,
+			'<template><table><colgroup><col v-for="a in b"><col></colgroup><tbody><tr><td>a</td></tr></tbody></table></template>',
+		],
+		[
+			svelte,
+			'<table><colgroup><col>{#if a}<col>{/if}<col></colgroup><tbody><tr><td>a</td><td>b</td></tr></tbody></table>',
+		],
+		[
+			vue,
+			'<template><table><colgroup><col><col v-if="a"></colgroup><tbody><tr><td>a</td></tr></tbody></table></template>',
+		],
+	])('[no-empty-table-track-022] a cell may begin in a column: %s %s', async (parser, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		[jsx, '<table><tbody><tr>{/* a */}</tr></tbody></table>', 'One row has no cells beginning in it', 15, '<tr>'],
+		[
+			svelte,
+			'<table><tbody><tr>{#if a}{/if}</tr></tbody></table>',
+			'One row has no cells beginning in it',
+			15,
+			'<tr>',
+		],
+		[
+			svelte,
+			'<table><tbody>{#each a as b}<tr><td colspan="2">a</td></tr>{/each}</tbody></table>',
+			'One column has no cells beginning in it',
+			37,
+			'colspan="2"',
+		],
+		[
+			vue,
+			'<template><table><tbody><tr><td colspan="2">a</td></tr><tr><td v-if="a">a</td></tr></tbody></table></template>',
+			'One column has no cells beginning in it',
+			33,
+			'colspan="2"',
+		],
+	])('[no-empty-table-track-023] no render has a cell in it: %s %s', async (parser, code, message, col, raw) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+		expect(violations).toStrictEqual([{ severity: 'error', message, line: 1, col, raw }]);
+	});
+});
+
+test.each([
+	// A cell of the row that is rendered begins in the column
+	[
+		'@markuplint/pug-parser',
+		'table\n  tbody\n    tr\n      case a\n        when 1\n          td b\n        default\n          td c',
+		[],
+	],
+	[
+		'@markuplint/vue-parser',
+		'<template><table><tbody><tr v-if="a"><td colspan="2">1</td></tr><tr v-else><td>1</td><td>2</td></tr></tbody></table></template>',
+		[
+			{
+				severity: 'error',
+				message: 'One column has no cells beginning in it',
+				line: 1,
+				col: 42,
+				raw: 'colspan="2"',
+			},
+		],
+	],
+	[
+		'@markuplint/svelte-parser',
+		'<table><tbody><tr><td colspan="2">1</td></tr><tr>{#key a}<td>1</td><td>2</td>{/key}</tr></tbody></table>',
+		[],
+	],
+	[
+		'@markuplint/svelte-parser',
+		'<table><tbody><tr>{#key a}<td colspan="2">1</td>{/key}</tr></tbody></table>',
+		[
+			{
+				severity: 'error',
+				message: 'One column has no cells beginning in it',
+				line: 1,
+				col: 31,
+				raw: 'colspan="2"',
+			},
+		],
+	],
+])('[no-empty-table-track-024] each render has cells of its own: %s %j', async (parser, code, expected) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+	expect(violations).toStrictEqual(expected);
+});

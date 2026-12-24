@@ -238,11 +238,11 @@ else
 		// console.log(doc.nodeList);
 		// console.log(map);
 		expect(map).toStrictEqual([
-			'[1:1]>[1:8](0,7)#ps:Conditional: if␣bool',
+			'[1:1]>[1:8](0,7)#ps:Conditional (if): if␣bool',
 			'[2:4]>[2:5](11,12)#text: 1',
-			'[3:1]>[3:14](13,26)#ps:Conditional: else␣if␣bool2',
+			'[3:1]>[3:14](13,26)#ps:Conditional (if:elseif): else␣if␣bool2',
 			'[4:4]>[4:5](30,31)#text: 2',
-			'[5:1]>[5:5](32,36)#ps:Conditional: else',
+			'[5:1]>[5:5](32,36)#ps:Conditional (if:else): else',
 			'[6:4]>[6:5](40,41)#text: 3',
 		]);
 	});
@@ -560,7 +560,7 @@ body(class=authenticated ? 'authed' : 'anon')
 		);
 		const map = nodeListToDebugMaps(doc.nodeList, true);
 		expect(map).toStrictEqual([
-			'[2:1]>[2:1](1,1)#ps:Code: ',
+			'[2:1]>[2:27](1,27)#ps:Code: -␣var␣authenticated␣=␣true',
 			"[3:1]>[3:46](28,73)body: body(class=authenticated␣?␣'authed'␣:␣'anon')",
 			"[3:6]>[3:45](33,72)class: class=authenticated␣?␣'authed'␣:␣'anon'",
 			'  [3:6]>[3:6](33,33)bN: ',
@@ -747,7 +747,7 @@ a(href=url) Another link
 		);
 		const map = nodeListToDebugMaps(doc.nodeList, true);
 		expect(map).toStrictEqual([
-			'[2:1]>[2:1](1,1)#ps:Code: ',
+			"[2:1]>[2:29](1,29)#ps:Code: -␣var␣url␣=␣'pug-test.html';",
 			"[3:1]>[3:18](30,47)a: a(href='/'␣+␣url)",
 			"[3:3]>[3:17](32,46)href: href='/'␣+␣url",
 			'  [3:3]>[3:3](32,32)bN: ',
@@ -762,7 +762,7 @@ a(href=url) Another link
 			'  isDynamicValue: true',
 			'  valueType: code',
 			'[3:19]>[3:23](48,52)#text: Link',
-			'[4:1]>[4:1](53,53)#ps:Code: ',
+			"[4:1]>[4:31](53,83)#ps:Code: -␣url␣=␣'https://example.com/'",
 			'[5:1]>[5:12](84,95)a: a(href=url)',
 			'[5:3]>[5:11](86,94)href: href=url',
 			'  [5:3]>[5:3](86,86)bN: ',
@@ -791,8 +791,8 @@ button(type='button' class=\`btn btn-\${btnType} btn-\${btnSize}\`)
 		);
 		const map = nodeListToDebugMaps(doc.nodeList, true);
 		expect(map).toStrictEqual([
-			'[2:1]>[2:1](1,1)#ps:Code: ',
-			'[3:1]>[3:1](24,24)#ps:Code: ',
+			"[2:1]>[2:23](1,23)#ps:Code: -␣var␣btnType␣=␣'info'",
+			"[3:1]>[3:21](24,44)#ps:Code: -␣var␣btnSize␣=␣'lg'",
 			"[4:1]>[4:69](45,113)button: button(type='button'␣class='btn␣btn-'␣+␣btnType␣+␣'␣btn-'␣+␣btnSize)",
 			"[4:8]>[4:21](52,65)type: type='button'",
 			'  [4:8]>[4:8](52,52)bN: ',
@@ -1042,7 +1042,7 @@ a(class={active: currentUrl === '/about'} href='/about') About
 		);
 		const map = nodeListToDebugMaps(doc.nodeList, true);
 		expect(map).toStrictEqual([
-			'[2:1]>[2:1](1,1)#ps:Code: ',
+			"[2:1]>[2:38](1,38)#ps:Code: -␣var␣classes␣=␣['foo',␣'bar',␣'baz']",
 			'[3:1]>[3:17](39,55)a: a(class=classes)',
 			'[3:3]>[3:16](41,54)class: class=classes',
 			'  [3:3]>[3:3](41,41)bN: ',
@@ -1056,7 +1056,7 @@ a(class={active: currentUrl === '/about'} href='/about') About
 			'  isDirective: false',
 			'  isDynamicValue: true',
 			'  valueType: code',
-			'[4:1]>[4:1](56,56)#comment: ',
+			'[4:1]>[4:61](56,116)#comment: //-␣the␣class␣attribute␣may␣also␣be␣repeated␣to␣merge␣arrays',
 			"[5:1]>[5:37](117,153)a: a.bang(class=classes␣class=['bing'])",
 			'[5:2]>[5:7](118,123)class: .bang',
 			'  [5:2]>[5:2](118,118)bN: ',
@@ -1095,7 +1095,7 @@ a(class={active: currentUrl === '/about'} href='/about') About
 			'  isDirective: false',
 			'  isDynamicValue: true',
 			'  valueType: code',
-			'[6:1]>[6:1](154,154)#ps:Code: ',
+			"[6:1]>[6:28](154,181)#ps:Code: -␣var␣currentUrl␣=␣'/about'",
 			"[7:1]>[7:47](182,228)a: a(class={active:␣currentUrl␣===␣'/'}␣href='/')",
 			"[7:3]>[7:37](184,218)class: class={active:␣currentUrl␣===␣'/'}",
 			'  [7:3]>[7:3](184,184)bN: ',
@@ -1273,8 +1273,8 @@ div#foo(data-bar="foo")&attributes(attributes)
 			'  valueType: code',
 			"[2:36]>[2:55](36,55)#spread: {'data-foo':␣'bar'}",
 			"  #spread: {'data-foo':␣'bar'}",
-			'[3:1]>[3:1](57,57)#ps:Code: ',
-			'[4:1]>[4:1](80,80)#ps:Code: ',
+			'[3:1]>[3:23](57,79)#ps:Code: -␣var␣attributes␣=␣{};',
+			"[4:1]>[4:28](80,107)#ps:Code: -␣attributes.class␣=␣'baz';",
 			'[5:1]>[5:24](108,131)div: div#foo(data-bar="foo")',
 			'[5:4]>[5:8](111,115)id: #foo',
 			'  [5:4]>[5:4](111,111)bN: ',
@@ -1522,7 +1522,7 @@ a(href="http://example.biz/kitteh.png") this picture
 		]);
 	});
 
-	test("Complex code (Doesn't support it)", () => {
+	test('Complex code', () => {
 		// https://github.com/markuplint/markuplint/issues/2184
 		const doc = parse(
 			`
@@ -1560,7 +1560,8 @@ div.
 			'[7:3]>[7:11](96,104)strong: <strong>',
 			'[8:3]>[8:14](107,118)this-is-tag: this-is-tag',
 			'[8:15]>[8:16](119,120)#text: 8',
-			'[8:16]>[8:25](120,129)#invalid(👿): </strong>',
+			'[8:16]>[8:25](120,129)strong: </strong>',
+			'[9:1]>[9:7](130,136)div: </div>',
 		]);
 		expect(tree).toStrictEqual([
 			'000: [0000] div(0000) => 💀',
@@ -1580,25 +1581,32 @@ div.
 			'                        ┗━ #text(0008)',
 			'007: [0008]         #text(0008)',
 			'008: [0007]       /span(0007)',
-			'009: [0009] div(0009) => 💀',
-			'010: [000a] span(000a) => 💀',
-			'                  ┗━ #text(000b)',
-			'                  ┗━ em(000c)',
-			'011: [000b]   #text(000b)',
-			'012: [000c]   em(000c) => 💀',
-			'                    ┗━ #text(000d)',
-			'013: [000d]     #text(000d)',
-			'014: [000e] strong(000e) => /strong(000f)',
-			'                  ┗━ #text(0010)',
-			'015: [0010]   #text(0010)',
-			'016: [000f] /strong(000f)',
-			'017: [0011] #text(0011)',
-			'018: [0012] strong(0012) => 💀',
-			'019: [0013] this-is-tag(0013) => 💀',
-			'                  ┗━ #text(0014)',
-			'                  ┗━ #invalid(0015)',
-			'020: [0014]   #text(0014)',
-			'021: [0015]   #invalid(0015)',
+			'009: [0009] div(0009) => /div(000a)',
+			'                  ┗━ span(000b)',
+			'                  ┗━ strong(000c)',
+			'                  ┗━ /strong(000d)',
+			'                  ┗━ #text(000e)',
+			'                  ┗━ strong(000f)',
+			'                  ┗━ /strong(0010)',
+			'010: [000b]   span(000b) => 💀',
+			'                    ┗━ #text(0011)',
+			'                    ┗━ em(0012)',
+			'011: [0011]     #text(0011)',
+			'012: [0012]     em(0012) => 💀',
+			'                      ┗━ #text(0013)',
+			'013: [0013]       #text(0013)',
+			'014: [000c]   strong(000c) => /strong(000d)',
+			'                    ┗━ #text(0014)',
+			'015: [0014]     #text(0014)',
+			'016: [000d]   /strong(000d)',
+			'017: [000e]   #text(000e)',
+			'018: [000f]   strong(000f) => /strong(0010)',
+			'                    ┗━ this-is-tag(0015)',
+			'019: [0015]     this-is-tag(0015) => 💀',
+			'                      ┗━ #text(0016)',
+			'020: [0016]       #text(0016)',
+			'021: [0010]   /strong(0010)',
+			'022: [000a] /div(000a)',
 		]);
 	});
 });
@@ -1693,9 +1701,9 @@ html
 		const map = nodeListToDebugMaps(doc.nodeList);
 		expect(map).toStrictEqual([
 			'[1:1]>[1:10](0,9)#ps:Mixin: mixin␣foo',
-			'[2:2]>[2:8](11,17)#ps:Conditional: if␣bar',
+			'[2:2]>[2:8](11,17)#ps:Conditional (if): if␣bar',
 			'[3:3]>[3:9](20,26)meta: <meta>',
-			'[4:2]>[4:6](28,32)#ps:Conditional: else',
+			'[4:2]>[4:6](28,32)#ps:Conditional (if:else): else',
 			'[5:3]>[5:9](35,41)meta: <meta>',
 			'[6:2]>[6:8](43,49)meta: <meta>',
 			'[6:8]>[7:2](49,51)#text: ⏎→',
@@ -1724,21 +1732,21 @@ html
 
 		const tree = nodeTreeDebugView(doc.nodeList, true);
 		expect(tree).toStrictEqual([
-			'000: [0016] div(0016) => 💀',
-			'                  ┗━ div(0017)',
+			'000: [0017] div(0017) => 💀',
 			'                  ┗━ div(0018)',
-			'001: [0017]   div(0017) => 💀',
-			'                    ┗━ #ps:InterpolatedTag(0019)',
-			'002: [0019]     #ps:InterpolatedTag(0019)',
-			'                      ┗━ #ps:Code(001a)',
-			'003: [001a]       #ps:Code(001a)',
-			'004: [0018]   div(0018) => 💀',
-			'                    ┗━ #ps:InterpolatedTag(001b)',
-			'005: [001b]     #ps:InterpolatedTag(001b)',
-			'                      ┗━ span(001c)',
-			'006: [001c]       span(001c) => 💀',
-			'                        ┗━ #text(001d)',
-			'007: [001d]         #text(001d)',
+			'                  ┗━ div(0019)',
+			'001: [0018]   div(0018) => 💀',
+			'                    ┗━ #ps:InterpolatedTag(001a)',
+			'002: [001a]     #ps:InterpolatedTag(001a)',
+			'                      ┗━ #ps:Code(001b)',
+			'003: [001b]       #ps:Code(001b)',
+			'004: [0019]   div(0019) => 💀',
+			'                    ┗━ #ps:InterpolatedTag(001c)',
+			'005: [001c]     #ps:InterpolatedTag(001c)',
+			'                      ┗━ span(001d)',
+			'006: [001d]       span(001d) => 💀',
+			'                        ┗━ #text(001e)',
+			'007: [001e]         #text(001e)',
 		]);
 	});
 });

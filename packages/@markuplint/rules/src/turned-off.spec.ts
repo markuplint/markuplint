@@ -101,6 +101,7 @@ const inputs: Readonly<
 	'no-restricted-element': ['<div><p>a</p></div>', { value: ['p'] }],
 	'no-skipped-heading-level': ['<h1>a</h1><h3>b</h3>'],
 	'no-stray-head-or-body-tag': ['<div>a</head>b</div>'],
+	'no-stray-start-tag-or-doctype': ['<div>a<td>b</div>'],
 	'no-table-cell-overlap': ['<table><tr><td></td><td rowspan="2"></td></tr><tr><td colspan="2"></td></tr></table>'],
 	'no-table-span-overflow': ['<table><tr><td rowspan="3">a</td></tr></table>'],
 	'no-unclosed-element-at-eof': ['<div><time>'],

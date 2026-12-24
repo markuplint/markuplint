@@ -205,8 +205,8 @@ describe('blocks in a start tag', () => {
 		expect(attrsOf(code)).toStrictEqual(attributes);
 	});
 
-	test('a block that the name of the tag goes on into is a bogus comment, as before', () => {
-		expect(parse('<div<?= $a ?>>x</div>').nodeList[0]?.raw.startsWith('<div<!')).toBe(true);
+	test('a block that the name of the tag goes on into is not a bogus comment', () => {
+		expect(parse('<div<?= $a ?>>x</div>').nodeList[0]?.raw.startsWith('<div<!')).toBe(false);
 	});
 
 	test('masks a large file in time that grows as the code does, not as its square of squares', () => {

@@ -217,6 +217,10 @@ test('default-rules', () => {
 			category: 'syntax',
 			defaultValue: true,
 		},
+		'no-stray-start-tag-or-doctype': {
+			category: 'syntax',
+			defaultValue: true,
+		},
 		'no-unclosed-element-at-eof': {
 			category: 'syntax',
 			defaultValue: true,

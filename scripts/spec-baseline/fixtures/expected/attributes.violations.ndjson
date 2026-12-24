@@ -180,8 +180,8 @@
 {"col":33,"line":67,"message":"The \"rowspan\" attribute expects integer greater than 0 less than or equal to 65,534","raw":"70000","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":16,"line":68,"message":"The \"scope\" attribute expects either \"row\", \"col\", \"rowgroup\", \"colgroup\"","raw":"bogus","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":35,"line":68,"message":"\"abbr\" should be before \"scope\"","raw":"abbr","ruleId":"attr-order","severity":"warning"}
-{"col":3,"line":71,"message":"Illegal characters must escape in character reference","raw":"<","ruleId":"no-unescaped-char","severity":"error"}
-{"col":22,"line":71,"message":"Illegal characters must escape in character reference","raw":"<","ruleId":"no-unescaped-char","severity":"error"}
+{"col":3,"line":71,"message":"A stray \"colgroup\" start tag detected","raw":"<colgroup span=\"2\">","ruleId":"no-stray-start-tag-or-doctype","severity":"error"}
+{"col":22,"line":71,"message":"Orphaned end tag detected","raw":"</colgroup>","ruleId":"no-orphaned-end-tag","severity":"error"}
 {"col":14,"line":74,"message":"It includes unexpected characters. The \"start\" attribute expects integer","raw":"x","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":34,"line":74,"message":"The \"reversed\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"reversed\"","ruleId":"no-boolean-attr-value","severity":"warning"}
 {"col":46,"line":74,"message":"\"compact\" should be before \"start\"","raw":"compact","ruleId":"attr-order","severity":"warning"}

@@ -8,6 +8,7 @@ import {
 	getDOMValue,
 	getRenderedChildNodes,
 	hasUnknownContent,
+	isConditionalBlock,
 	mayBeRenderedTogether,
 } from '@markuplint/ml-core';
 import {
@@ -909,10 +910,25 @@ function matchesExactly(type: Attribute['type']): boolean {
 }
 
 /**
+ * Whether the code of a block in braces gives nothing but white space: a comment, and `{' '}`, which JSX needs at the end
+ * of a line.
+ *
+ * @param raw - The source of the block
+ * @returns `true` if it renders no node but a text of white space
+ */
+export function isBlankCode(raw: string): boolean {
+	const code = raw.replace(/^\{/, '').replace(/\}$/, '').trim();
+	return /^(["'`])\s*\1$/.test(code) || code.replaceAll(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').trim() === '';
+}
+
+/**
  * Whether a child of an element may stand for children that are not known: a block of a preprocessor
- * that has no `blockBehavior` (an output such as `{value}` or an `include`), a `slot`, a `<template v-slot>`
+ * that is not read (`MLBlock#isUnread`: an output such as `{value}` or an `include`), a `slot`, a `<template v-slot>`
  * for a slot other than the default one, or a component whose output is not known
- * (`MLElement#isUnresolvedComponent`).
+ * (`MLElement#isUnresolvedComponent`). An expression that gives white space alone is none ({@link isBlankCode}). A
+ * fragment (`<>`), the body of a loop (`{#each}`, `<template v-for>`) and a `{#key}` of Svelte stand for the children
+ * that are written in them. The branches of a conditional block, those in a `case` of Pug included, are not looked into:
+ * the caller reads them (`getPureNodesOfBranches`).
  *
  * It is for a rule that asks which children an element has (the required children, the elements that
  * satisfy a query). It looks at the child alone: a descendant of the child is not a child of the
@@ -935,12 +951,28 @@ export function mayRenderUnknownChildren<T extends RuleConfigValue, O extends Pl
 	components = true,
 ): boolean {
 	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-		return !node.blockBehavior;
+		return node.isUnread
+			? !isBlankCode(node.raw)
+			: !isConditionalBlock(node) && someChildMayRenderUnknown(node, components);
+	}
+	if (!node.is(node.ELEMENT_NODE)) {
+		return false;
+	}
+	if (node.localName === 'slot' || isSlotTemplateOfOtherSlot(node) || (components && node.isUnresolvedComponent())) {
+		return true;
 	}
 	return (
-		node.is(node.ELEMENT_NODE) &&
-		(node.localName === 'slot' || isSlotTemplateOfOtherSlot(node) || (components && node.isUnresolvedComponent()))
+		(node.isFragment || (node.isRenderedAway && node.blockBehavior?.type === 'each')) &&
+		someChildMayRenderUnknown(node, components)
 	);
+}
+
+function someChildMayRenderUnknown<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode<T, O>,
+	components: boolean,
+): boolean {
+	return [...node.getPureChildNodes()].some(child => mayRenderUnknownChildren(child, components));
 }
 
 /**

@@ -1,3 +1,5 @@
+import type { MLBlock } from '../node/block.js';
+import type { MLChildNode } from '../node/child-node.js';
 import type { MLNode } from '../node/node.js';
 import type { MLASTBlockBehaviorType } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
@@ -158,8 +160,7 @@ export function mayBeRenderedTogether<T extends RuleConfigValue, O extends Plain
 		return true;
 	}
 	// Only branches and the values of an expression are read further, which spares the others a look at every sibling
-	const mayBeValues =
-		parent.is(parent.MARKUPLINT_PREPROCESSOR_BLOCK) && (!parent.blockBehavior || isExpression(parent.raw));
+	const mayBeValues = isUnreadExpression(parent);
 	if (!mayBeValues && !(getBehaviorType(inA) && getBehaviorType(inB))) {
 		return true;
 	}
@@ -194,6 +195,23 @@ function areBranchesOfOneConditional(
 }
 
 /**
+ * Whether the node is an expression in braces, which may give one of several nodes that are written in it, as its code
+ * decides. A block of another syntax that has no behavior (`{#key}` of Svelte, `block` and `case` of Pug) gives all that is
+ * written in it.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - The node to ask about
+ * @returns `true` for an expression of JSX or Astro
+ */
+export function isUnreadExpression<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+): node is MLBlock<T, O> {
+	return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && isExpression(node.raw);
+}
+
+/**
  * Whether the code of a block is an expression in braces (`{xs.map(x => <a />)}` of JSX and Astro, which is a loop), as
  * against a block with a syntax of its own (`{#each}` of Svelte).
  */
@@ -215,15 +233,11 @@ function areValuesOfOneExpression(
 	siblings: readonly MLNode<any, any>[],
 ): boolean {
 	const source = siblings[0]?.ownerMLDocument.raw ?? '';
-	const code = siblings
-		.slice(1)
-		.map((node, index) => source.slice(getEndOffsetWithCloseTag(siblings[index]!), node.startOffset))
-		// Another node between the two is an operand as any other
-		.join('_')
-		// In one pass, as each may have the mark of the other in it (`"https://example.com/"`)
-		.replaceAll(/(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (_, quote) =>
-			quote ? '_' : '',
-		);
+	const code = joinCode(
+		siblings
+			.slice(1)
+			.map((node, index) => source.slice(getEndOffsetWithCloseTag(siblings[index]!), node.startOffset)),
+	);
 	let level = 0;
 	let lowest = 0;
 	let shared = '';
@@ -241,6 +255,78 @@ function areValuesOfOneExpression(
 		}
 	}
 	return shared.trim() !== '' && (!shared.includes(',') || /;|(?<![\w$.])return\b(?!\s*:)/.test(shared));
+}
+
+/**
+ * @param parts - The code around the nodes in an expression
+ * @returns The code as one, in which each node and each string is an operand (`_`), without the comments
+ */
+function joinCode(parts: readonly string[]): string {
+	return (
+		parts
+			.join('_')
+			// In one pass, as each may have the mark of the other in it (`"https://example.com/"`)
+			.replaceAll(/(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (_, quote) =>
+				quote ? '_' : '',
+			)
+	);
+}
+
+/**
+ * Whether what is in the node may be rendered more than once: a loop (`{#each}`, `<template v-for>`), or an expression
+ * that has a function around the nodes in it, which may be called any number of times (`{xs.map(x => <a />)}`). Each time,
+ * another branch of a conditional in it may be rendered.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - The node to ask about
+ * @returns `true` if the node may repeat what is in it
+ */
+export function mayRepeat<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+): boolean {
+	if (getBehaviorType(node) === 'each') {
+		return true;
+	}
+	if (!isUnreadExpression(node)) {
+		return false;
+	}
+	const source = node.ownerMLDocument.raw;
+	const parts: string[] = [];
+	let offset = node.startOffset;
+	for (const child of node.getPureChildNodes()) {
+		parts.push(source.slice(offset, child.startOffset));
+		offset = getEndOffsetWithCloseTag(child);
+	}
+	return /=>|\bfunction\b/.test(joinCode(parts));
+}
+
+/**
+ * What is written in an expression whose code the parser does not read, in groups of what it gives together: `[a]` and
+ * `[b, c]` of `{x ? <a /> : [<b />, <c />]}`. It is one group when the expression has one value, and there is none for a
+ * block that has nothing in it (`{@render a()}`).
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param block - The block of the expression
+ * @returns The groups, in the order they are written
+ */
+export function getValuesOfExpression<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	block: MLBlock<T, O>,
+): MLChildNode<T, O>[][] {
+	const groups: MLChildNode<T, O>[][] = [];
+	let previous: MLChildNode<T, O> | null = null;
+	for (const node of block.getPureChildNodes()) {
+		if (previous && !areValuesOfOneExpression([previous, node])) {
+			groups.at(-1)!.push(node);
+		} else {
+			groups.push([node]);
+		}
+		previous = node;
+	}
+	return groups;
 }
 
 /**

@@ -10,6 +10,8 @@ description: headの暗黙的な終了によって取り残された、迷子の
 - [§13.2.6.4.7 ("in body" 挿入モード、"Any other end tag")](https://momdo.github.io/html/parsing.html#parsing-main-inbody) により、現在開いている要素と一致しない終了タグはパースエラーです。
 - 同じ節の "A start tag whose tag name is 'body'" により、2つ目の `<body>` 開始タグもパースエラーです。
 
+同じ親の中でテンプレート言語のブロックが前にある2つ目の `<body>` は、どちらが描画されるかがソースからわからないため、報告しません。パーサーが無視するほかの開始タグは [`no-stray-start-tag-or-doctype`](/docs/rules/no-stray-start-tag-or-doctype) が報告します。
+
 ❌ このルールに適合しない**誤った**コードの例
 
 ```html

@@ -1198,3 +1198,37 @@ test('[require-owned-elements-103] a submenu between a menu and its items does n
 		).violations,
 	).toStrictEqual([]);
 });
+
+test.each([
+	'<ul><<%= li %>>a</<%= li %>></ul>',
+	'<ul><l<%= li %>>a</l<%= li %>></ul>',
+	'<div role="list"><<%= t %>>a</<%= t %>></div>',
+])('[require-owned-elements-104] an element whose name a block gives may be the owned one: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	['svelte', '<div role="list">{#key a}<div>b</div>{/key}</div>', true],
+	['svelte', '<div role="list">{#key a}<div role="listitem">b</div>{/key}</div>', false],
+	['jsx', '<div role="list">{/* a */}<p>b</p></div>', true],
+	['jsx', '<div role="list">{a}<p>b</p></div>', false],
+])(
+	'[require-owned-elements-105] a block that renders what is written in it: %s %s',
+	async (parser, code, isReported) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
+		expect(violations).toStrictEqual(
+			isReported
+				? [
+						{
+							severity: 'error',
+							line: 1,
+							col: 1,
+							message: 'The "list" role expects the "listitem" role',
+							raw: '<div role="list">',
+						},
+					]
+				: [],
+		);
+	},
+);

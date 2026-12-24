@@ -445,3 +445,39 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test.each([
+	['div\n  if a\n    p#x a\n  else\n    p#x b', []],
+	['div\n  unless a\n    p#x a\n  else if b\n    p#x a\n\n  else\n\n    p#x b', []],
+	['div\n  case a\n    when 1\n      p#x a\n    when 2\n      p#x b\n    default\n      p#x c', []],
+	['div\n  each a in b\n    p= a\n  else\n    p#x a\n  p b', []],
+	['div\n  if a\n    p#x a\n    p#x b', [[4, 6]]],
+	['div\n  p#x a\n  if a\n    p#x b\n  else\n    p#x c', [[4, 6], [6, 6]]], // prettier-ignore
+	['div\n  if a\n    p#x a\n  if b\n    p#x b', [[5, 6]]],
+])('[no-duplicate-id-034] the branches of a condition of Pug are not rendered together: %j', async (code, places) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/pug-parser' } });
+	expect(violations).toStrictEqual(
+		places.map(([line, col]) => ({
+			severity: 'error',
+			message: 'The value of the "id" attribute is duplicated',
+			line,
+			col,
+			raw: '#x',
+		})),
+	);
+});
+
+test('[no-duplicate-id-035] the elements in a `block` of Pug are rendered together', async () => {
+	const { violations } = await mlRuleTest(rule, 'block a\n  p#x b\n  p#x c', {
+		parser: { '.*': '@markuplint/pug-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 3,
+			col: 4,
+			message: 'The value of the "id" attribute is duplicated',
+			raw: '#x',
+		},
+	]);
+});

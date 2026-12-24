@@ -17,6 +17,8 @@ When a `headingoffset` or `headingreset` is known only at run time (`headingoffs
 
 When the heading before it depends on which branch of a condition is rendered, a heading is reported only when it skips a level after each of the headings that may come before it.
 
+The level of an element whose name a template language gives (`<h<%= level %>>`) is not known, so the heading that follows it is not compared with it, nor with the headings before it.
+
 <!-- prettier-ignore-end -->
 
 ❌ Examples of **incorrect** code for this rule

@@ -248,10 +248,12 @@ describe('parser', () => {
 		expect(doc.nodeList[1]?.nodeName).toBe('head');
 		expect(doc.nodeList[2]?.nodeName).toBe('body');
 		expect(doc.nodeList[3]?.nodeName).toBe('#text');
-		expect(doc.nodeList[4]?.nodeName).toBe('body');
+		expect(doc.nodeList[4]?.nodeName).toBe('#invalid');
 		expect(doc.nodeList[5]?.nodeName).toBe('#text');
-		expect(doc.nodeList[6]?.nodeName).toBe('html');
-		expect(doc.nodeList.length).toBe(7);
+		expect(doc.nodeList[6]?.nodeName).toBe('body');
+		expect(doc.nodeList[7]?.nodeName).toBe('#text');
+		expect(doc.nodeList[8]?.nodeName).toBe('html');
+		expect(doc.nodeList.length).toBe(9);
 	});
 
 	test('a element', () => {
@@ -536,7 +538,13 @@ describe('parser', () => {
 			'[36:3]>[37:31](580,629)#comment(👿): <?template␣engine;⏎→→→$var␣=␣\'<html␣attr="value">',
 			'[37:31]>[37:35](629,633)#text: text',
 			'[37:35]>[37:42](633,640)html: </html>',
-			"[37:42]>[45:3](640,734)#text: '⏎→→?>⏎⏎→→<%template␣engine;⏎→→→$var␣=␣'<html␣attr=\"value\">text</html>'⏎→→%>⏎⏎→→</expected>⏎→→",
+			"[37:42]>[41:12](640,680)#text: '⏎→→?>⏎⏎→→<%template␣engine;⏎→→→$var␣=␣'",
+			'[41:12]>[41:31](680,699)#invalid(👿): <html␣attr="value">',
+			'[41:31]>[41:35](699,703)#text: text',
+			'[41:35]>[41:42](703,710)#invalid(👿): </html>',
+			"[41:42]>[44:3](710,720)#text: '⏎→→%>⏎⏎→→",
+			'[44:3]>[44:14](720,731)#invalid(👿): </expected>',
+			'[44:14]>[45:3](731,734)#text: ⏎→→',
 			'[45:3]>[45:8](734,739)div: <div>',
 			'[45:8]>[47:2](739,752)#text: ⏎→text-node⏎→',
 			'[47:2]>[47:9](752,759)#invalid(👿): </body>',
@@ -643,7 +651,15 @@ describe('parser', () => {
 			'[25:3]>[25:24](308,329)img: <img␣src="path/to"␣/>',
 			'[25:24]>[28:3](329,352)#text: ⏎→→→→invalid-indent⏎⏎→→',
 			'[28:3]>[29:31](352,401)#comment(👿): <?template␣engine;⏎→→→$var␣=␣\'<html␣attr="value">',
-			"[29:31]>[37:3](401,506)#text: text</html>'⏎→→?>⏎⏎→→<%template␣engine;⏎→→→$var␣=␣'<html␣attr=\"value\">text</html>'⏎→→%>⏎⏎→→</expected>⏎→→",
+			'[29:31]>[29:35](401,405)#text: text',
+			'[29:35]>[29:42](405,412)#invalid(👿): </html>',
+			"[29:42]>[33:12](412,452)#text: '⏎→→?>⏎⏎→→<%template␣engine;⏎→→→$var␣=␣'",
+			'[33:12]>[33:31](452,471)#invalid(👿): <html␣attr="value">',
+			'[33:31]>[33:35](471,475)#text: text',
+			'[33:35]>[33:42](475,482)#invalid(👿): </html>',
+			"[33:42]>[36:3](482,492)#text: '⏎→→%>⏎⏎→→",
+			'[36:3]>[36:14](492,503)#invalid(👿): </expected>',
+			'[36:14]>[37:3](503,506)#text: ⏎→→',
 			'[37:3]>[37:8](506,511)div: <div>',
 			'[37:8]>[39:2](511,524)#text: ⏎→text-node⏎→',
 			'[39:2]>[39:13](524,535)template: </template>',
@@ -758,7 +774,9 @@ describe('parser', () => {
 		expect(map).toStrictEqual([
 			'[1:1]>[2:2](0,2)#text: ⏎→',
 			'[2:2]>[2:8](2,8)form: <form>',
-			'[2:8]>[4:4](8,32)#text: ⏎→→<form␣novalidate>⏎→→→',
+			'[2:8]>[3:3](8,11)#text: ⏎→→',
+			'[3:3]>[3:20](11,28)#invalid(👿): <form␣novalidate>',
+			'[3:20]>[4:4](28,32)#text: ⏎→→→',
 			'[4:4]>[4:34](32,62)input: <input␣type="text"␣name="foo">',
 			'[4:34]>[5:4](62,66)#text: ⏎→→→',
 			'[5:4]>[5:38](66,100)input: <input␣type="checkbox"␣name="bar">',
@@ -1205,6 +1223,7 @@ describe('Issues', () => {
 	test('<xmp> content is RAWTEXT and is not re-tokenized as tags (#4180)', () => {
 		expect(nodeListToDebugMaps(parse('<xmp></head><body></xmp>').nodeList)).toStrictEqual([
 			'[1:1]>[1:6](0,5)xmp: <xmp>',
+			'[1:6]>[1:19](5,18)#text: </head><body>',
 			'[1:19]>[1:25](18,24)xmp: </xmp>',
 		]);
 	});

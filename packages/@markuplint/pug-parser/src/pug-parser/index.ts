@@ -4,8 +4,11 @@ import { Parser } from 'pug-parser';
 
 import { getOffsetFromLineAndCol } from '../utils/get-offset-from-line-and-col.js';
 import { PugSource } from './pug-source.js';
+import { getTextPieces } from './text-pieces.js';
 import { TokenQueue } from './token-queue.js';
+import type { TextPiece } from './text-pieces.js';
 import type {
+	AdditionalASTData,
 	ASTAttr,
 	ASTBlock,
 	ASTBlockComment,
@@ -15,6 +18,8 @@ import type {
 	ASTConditional,
 	ASTDoctype,
 	ASTEach,
+	ASTEachElse,
+	ASTEachOf,
 	ASTExtends,
 	ASTFileReference,
 	ASTFilter,
@@ -34,7 +39,27 @@ import type {
 	PugAST,
 } from '../types.js';
 
+/** The AST of a Pug code, and what the AST does not have */
+export type ParsedPug = {
+	readonly ast: ASTBlock;
+	/** What Pug outputs for each text of the AST */
+	readonly texts: ReadonlyMap<ASTText, readonly TextPiece[]>;
+	/** The white space that Pug outputs before a node and that is no text of the AST: the one in `#{a} #{b}` */
+	readonly whiteSpaces: ReadonlyMap<ASTNode, readonly TextPiece[]>;
+};
+
 export function pugParse(pug: string, useOffset = false) {
+	return parsePug(pug, useOffset).ast;
+}
+
+/**
+ * Reads a Pug code into the AST that the parser makes the nodes from, with what Pug outputs for the texts.
+ *
+ * @param pug - The code
+ * @param useOffset - Whether the code is a part of another one, whose indentation it is written with
+ * @returns The AST and the texts
+ */
+export function parsePug(pug: string, useOffset = false): ParsedPug {
 	let lexOrigin = lexer(pug);
 
 	/**
@@ -58,15 +83,16 @@ export function pugParse(pug: string, useOffset = false) {
 	// an independent reference for correlating AST nodes with lexer tokens afterwards.
 	const lex: lexer.Token[] = structuredClone(lexOrigin);
 	const originAst = parseTokens(lexOrigin);
-	const ast = optimizeAST(originAst, new PugSource(pug, lex));
-	return ast;
+	const source = new PugSource(pug, lex);
+	const ast = optimizeAST(originAst, source);
+	return { ast, texts: source.texts, whiteSpaces: source.whiteSpaces };
 }
 
 /**
  * What the default function of pug-parser does, with a `TokenQueue` as the stream of the tokens. `tokens` is a property
  * that pug-parser does not document: `token-queue.spec.ts` compares the result with the one of the default function.
  *
- * @see https://github.com/pugjs/pug/blob/master/packages/pug-parser/index.js
+ * @see https://github.com/pugjs/pug/blob/master/packages/pug-parser/index.js#parse
  */
 function parseTokens(tokens: readonly lexer.Token[]): PugAST.Block {
 	const parser = new Parser(tokens);
@@ -76,24 +102,99 @@ function parseTokens(tokens: readonly lexer.Token[]): PugAST.Block {
 	return JSON.parse(JSON.stringify(parser.parse()));
 }
 
-function mergeTextNode(
+/**
+ * Joins the texts that follow one another. White space at the start and at the end of a text is a part of it in a block of
+ * text (`p.`) only: elsewhere it is what `|` alone on a line, or the space between two interpolations, gives.
+ */
+function mergeTextNodes(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	nodes: readonly ASTNode[],
-	pug: string,
+	source: PugSource,
 ): readonly ASTNode[] {
-	const baseNodes: ASTNode[] = [];
+	const mergedNodes: ASTNode[] = [];
+	let texts: ASTText[] = [];
+	let whiteSpace: readonly TextPiece[] = [];
+	const push = (node: ASTNode) => {
+		if (whiteSpace.length > 0) {
+			source.whiteSpaces.set(node, whiteSpace);
+			whiteSpace = [];
+		}
+		mergedNodes.push(node);
+	};
+	const flush = () => {
+		const piecesOf = (parts: readonly ASTText[]) => parts.flatMap(text => source.texts.get(text)!);
+		const isContent = (text: ASTText) =>
+			source.texts.get(text)!.some(piece => (piece.inTextBlock ? piece.text : piece.text.trim()) !== '');
+		const start = texts.findIndex(isContent);
+		if (start === -1) {
+			whiteSpace = piecesOf(texts);
+		} else {
+			const end = texts.findLastIndex(isContent) + 1;
+			whiteSpace = piecesOf(texts.slice(0, start));
+			push(
+				end - start === 1
+					? texts[start]!
+					: createTextNode({ val: texts[start]!.val }, piecesOf(texts.slice(start, end)), source),
+			);
+			whiteSpace = piecesOf(texts.slice(end));
+		}
+		texts = [];
+	};
 	for (const node of nodes) {
-		const prevNode: ASTNode | null = baseNodes.at(-1) ?? null;
-		if (prevNode && prevNode.type === 'Text' && node.type === 'Text') {
-			prevNode.raw = pug.slice(prevNode.offset, node.endOffset);
-			prevNode.endColumn = node.endColumn;
-			prevNode.endLine = node.endLine;
-			prevNode.endOffset = node.endOffset;
+		if (node.type === 'Text') {
+			texts.push(node);
 			continue;
 		}
-		baseNodes.push(node);
+		flush();
+		push(node);
 	}
-	return baseNodes;
+	flush();
+	return mergedNodes;
+}
+
+function createTextNode(
+	props: Pick<ASTText, 'val' | 'filename'>,
+	pieces: readonly TextPiece[],
+	source: PugSource,
+): ASTText {
+	const { offset } = pieces[0]!;
+	const { endOffset } = pieces.at(-1)!;
+	const { line: endLine, column: endColumn } = source.placeOf(endOffset);
+	const node: ASTText = {
+		type: 'Text',
+		raw: source.code.slice(offset, endOffset),
+		...props,
+		offset,
+		endOffset,
+		...source.placeOf(offset),
+		endLine,
+		endColumn,
+	};
+	source.texts.set(node, pieces);
+	return node;
+}
+
+/**
+ * The text of the last block of text of the code (`p.`) has the line break before it, when the block has two lines or
+ * more. Pug does not output it.
+ */
+function getLineBreakBeforeTextBlock(first: TextPiece, source: PugSource): TextPiece | null {
+	if (!source.pipelessText || !first.inTextBlock) {
+		return null;
+	}
+	const { start, end } = source.pipelessText;
+	const { line } = source.placeOf(first.offset);
+	const token = source.nextOf(start);
+	if (
+		!token ||
+		source.rangeOf(token).offset !== first.offset ||
+		line <= start.loc.start.line ||
+		end.loc.start.line <= line
+	) {
+		return null;
+	}
+	const offset = getOffsetFromLineAndCol(source.code, start.loc.start.line, start.loc.start.column);
+	return { text: source.code.slice(offset, first.offset), offset, endOffset: first.offset, inTextBlock: true };
 }
 
 function optimizeAST(
@@ -161,31 +262,10 @@ function optimizeAST(
 				continue;
 			}
 			case 'Conditional': {
-				const block = optimizeAST(node.consequent, source);
-
-				const condNode: ASTConditional = {
-					type: node.type,
-					raw,
-					test: node.test,
-					offset,
-					endOffset,
-					line,
-					endLine,
-					column,
-					endColumn,
-					block,
-					filename: node.filename ?? null,
-				};
-
-				nodes.push(condNode);
-
-				const altNodes = optimizeASTOfConditionalNode(node, source, 0);
-				nodes.push(...altNodes);
+				nodes.push(...getBranches(node, source));
 				continue;
 			}
 			case 'Each': {
-				const block = optimizeAST(node.block, source);
-
 				const eachNode: ASTEach = {
 					type: node.type,
 					val: node.val,
@@ -198,10 +278,38 @@ function optimizeAST(
 					endLine,
 					column,
 					endColumn,
-					block,
+					block: optimizeAST(node.block, source),
 					filename: node.filename ?? null,
 				};
 				nodes.push(eachNode);
+
+				const elseToken = node.alternate && findElse(node.alternate, source);
+				if (node.alternate && elseToken) {
+					const elseNode: ASTEachElse = {
+						type: 'EachElse',
+						...getPlaceOfToken(elseToken, source),
+						block: optimizeAST(node.alternate, source),
+						filename: node.filename ?? null,
+					};
+					nodes.push(elseNode);
+				}
+				continue;
+			}
+			case 'EachOf':
+			case 'While': {
+				const loopNode: ASTEachOf | ASTWhile = {
+					...node,
+					raw,
+					offset,
+					endOffset,
+					line,
+					endLine,
+					column,
+					endColumn,
+					block: optimizeAST(node.block, source),
+					filename: node.filename ?? null,
+				};
+				nodes.push(loopNode);
 				continue;
 			}
 			case 'Include': {
@@ -376,19 +484,15 @@ function optimizeAST(
 				continue;
 			}
 			case 'Text': {
-				const pipelessText = getPipelessText(node, source);
-				if (pipelessText) {
-					const textNode: ASTText = {
-						...node,
-						...pipelessText,
-					};
-					nodes.push(textNode);
-					break;
-				}
-
-				const textNodes = getRawTextAndLocationEnd(node.val, offset, line, column, source);
-
-				nodes.push(...textNodes);
+				const pieces = getTextPieces(node, source);
+				const lineBreak = getLineBreakBeforeTextBlock(pieces[0]!, source);
+				nodes.push(
+					createTextNode(
+						{ val: pieces[0]!.text, filename: null },
+						lineBreak ? [lineBreak, ...pieces] : pieces,
+						source,
+					),
+				);
 				continue;
 			}
 			case 'Doctype': {
@@ -520,21 +624,6 @@ function optimizeAST(
 				nodes.push(optimizedNode);
 				continue;
 			}
-			case 'While': {
-				const optimizedNode: ASTWhile = {
-					...node,
-					raw,
-					offset,
-					endOffset,
-					line,
-					endLine,
-					column,
-					endColumn,
-				};
-
-				nodes.push(optimizedNode);
-				continue;
-			}
 			case 'YieldBlock': {
 				const optimizedNode: ASTYieldBlock = {
 					...node,
@@ -557,7 +646,7 @@ function optimizeAST(
 		}
 	}
 
-	const mergedNodes = mergeTextNode(nodes, source.code);
+	const mergedNodes = mergeTextNodes(nodes, source);
 
 	return {
 		type: 'Block',
@@ -566,79 +655,67 @@ function optimizeAST(
 	};
 }
 
-function optimizeASTOfConditionalNode(
+/**
+ * The branches of a condition (`if` … `else if` … `else`), each as a node. pug-parser has each branch in the one before it.
+ */
+function getBranches(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: PugAST.CodeHelpers.Conditional,
 	source: PugSource,
-	depth: number,
-) {
-	const altNodes: ASTNode[] = [];
-
-	const tokenOfCurrentNode = source.tokenOnLine('else-if', node.consequent.line - 1);
-
-	if (tokenOfCurrentNode) {
-		// console.log(JSON.stringify(node, null, 2));
-		const offset = source.offsetOf(node.line, node.column ?? 0);
-
-		const length = tokenOfCurrentNode.loc.end.column - tokenOfCurrentNode.loc.start.column;
-		const endOffset = offset + length;
-		const raw = source.code.slice(offset, endOffset);
-		const block = optimizeAST(node.consequent, source);
-
-		altNodes.push({
+): readonly ASTConditional[] {
+	const branches: ASTConditional[] = [];
+	const push = (token: lexer.Token | null, test: string, block: PugAST.Block) => {
+		if (!token) {
+			throw new Error('Parse error: Not found pair of token and AST node.');
+		}
+		branches.push({
 			type: 'Conditional',
-			raw,
-			test: node.test,
-			offset,
-			endOffset,
-			line: tokenOfCurrentNode.loc.start.line,
-			endLine: tokenOfCurrentNode.loc.end.line,
-			column: tokenOfCurrentNode.loc.start.column,
-			endColumn: tokenOfCurrentNode.loc.end.column,
-			block,
+			...getPlaceOfToken(token, source),
+			test,
+			block: optimizeAST(block, source),
 			filename: node.filename ?? null,
 		});
+	};
+	let current = node;
+	push(source.tokenAt(current.line, current.column ?? 0), current.test, current.consequent);
+	while (current.alternate?.type === 'Conditional') {
+		current = current.alternate;
+		push(source.tokenAt(current.line, current.column ?? 0), current.test, current.consequent);
 	}
-
-	if ('alternate' in node && node.alternate) {
-		switch (node.alternate.type) {
-			case 'Block': {
-				const tokenOfCurrentNode = source.tokenOnLine('else', node.alternate.line - 1);
-
-				if (!tokenOfCurrentNode) {
-					return [];
-				}
-
-				const { line, column } = tokenOfCurrentNode.loc.start;
-				const offset = source.offsetOf(line, column);
-				const length = tokenOfCurrentNode.loc.end.column - tokenOfCurrentNode.loc.start.column;
-				const endOffset = offset + length;
-				const raw = source.code.slice(offset, endOffset);
-				const block = optimizeAST(node.alternate, source);
-
-				altNodes.push({
-					type: 'Conditional',
-					raw,
-					test: node.test,
-					offset,
-					endOffset,
-					line: tokenOfCurrentNode.loc.start.line,
-					endLine: tokenOfCurrentNode.loc.end.line,
-					column: tokenOfCurrentNode.loc.start.column,
-					endColumn: tokenOfCurrentNode.loc.end.column,
-					block,
-					filename: node.filename ?? null,
-				});
-				break;
-			}
-			case 'Conditional': {
-				const nodes = optimizeASTOfConditionalNode(node.alternate, source, depth + 1);
-				altNodes.push(...nodes);
-			}
-		}
+	if (current.alternate) {
+		push(findElse(current.alternate, source), current.test, current.alternate);
 	}
+	return branches;
+}
 
-	return altNodes;
+/**
+ * Finds the `else` that a block belongs to, which pug-parser does not tell. The block starts at the indentation after it,
+ * which may be some blank lines below.
+ */
+function findElse(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	block: PugAST.Block,
+	source: PugSource,
+): lexer.Token | null {
+	const indent = source.tokenOnLine('indent', block.line);
+	return indent && source.previousOf(indent);
+}
+
+function getPlaceOfToken(
+	token: lexer.Token,
+	source: PugSource,
+): AdditionalASTData & { readonly line: number; readonly column: number } {
+	const { offset, endOffset } = source.rangeOf(token);
+	const { start, end } = token.loc;
+	return {
+		raw: source.code.slice(offset, endOffset),
+		offset,
+		endOffset,
+		line: start.line,
+		endLine: end.line,
+		column: start.column,
+		endColumn: end.column,
+	};
 }
 
 function getLocationFromToken(
@@ -654,13 +731,10 @@ function getLocationFromToken(
 		throw new Error('Parse error: Not found pair of token and AST node.');
 	}
 
-	const length = tokenOfCurrentNode.loc.end.column - tokenOfCurrentNode.loc.start.column;
-
 	return {
 		endLine: tokenOfCurrentNode.loc.end.line,
 		endColumn: tokenOfCurrentNode.loc.end.column,
-		endOffset: offset + length,
-		length,
+		endOffset: source.rangeOf(tokenOfCurrentNode).endOffset,
 	};
 }
 
@@ -724,116 +798,4 @@ function getEndAttributeLocation(nodeName: string, offset: number, line: number,
 		endLine: line,
 		endColumn: column + nodeName.length,
 	};
-}
-
-function getPipelessText(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	node: PugAST.Text,
-	source: PugSource,
-) {
-	if (!source.pipelessText) {
-		return null;
-	}
-
-	const { start: startPipelessText, end: endPipelessText } = source.pipelessText;
-
-	if (startPipelessText.loc.start.line < node.line && node.line < endPipelessText.loc.start.line) {
-		const { line, column } = startPipelessText.loc.start;
-		const { line: endLine, column: endColumn } = endPipelessText.loc.end;
-		const offset = getOffsetFromLineAndCol(source.code, line, column);
-		const endOffset = getOffsetFromLineAndCol(source.code, endLine, endColumn);
-		const raw = source.code.slice(offset, endOffset);
-		return {
-			raw,
-			offset,
-			endOffset,
-			line,
-			endLine,
-			column,
-			endColumn,
-		};
-	}
-
-	return null;
-}
-
-function getRawTextAndLocationEnd(
-	val: string,
-	offset: number,
-	line: number,
-	column: number,
-	source: PugSource,
-): ASTText[] {
-	if (val.trim() === '') {
-		return [];
-	}
-
-	let depth = 0;
-	let endLine = line;
-	let endColumn = column;
-
-	const result: ASTText[] = [];
-
-	for (const { token } of source.tokensFrom(line, column)) {
-		if (token.loc.start.line < line || (token.loc.start.line === line && token.loc.start.column < column)) {
-			continue;
-		}
-
-		switch (token.type) {
-			case 'text':
-			case 'text-html': {
-				endLine = token.loc.end.line;
-				endColumn = token.loc.end.column;
-				break;
-			}
-			case 'indent': {
-				depth++;
-				break;
-			}
-			case 'outdent': {
-				depth--;
-				break;
-			}
-			case 'newline': {
-				break;
-			}
-			default: {
-				depth = -1;
-				break;
-			}
-		}
-
-		const endOffset = source.offsetOf(endLine, endColumn);
-		const raw = source.code.slice(offset, endOffset);
-
-		if (raw.trim().startsWith('|')) {
-			// It is a piped text
-			break;
-		}
-
-		if (raw !== '') {
-			result.push({
-				type: 'Text',
-				raw,
-				val: raw,
-				offset,
-				endOffset,
-				line,
-				endLine,
-				column,
-				endColumn,
-				filename: null,
-			});
-		}
-
-		offset = endOffset;
-		line = endLine;
-		column = endColumn;
-
-		if (depth <= -1) {
-			break;
-		}
-	}
-
-	return result;
 }

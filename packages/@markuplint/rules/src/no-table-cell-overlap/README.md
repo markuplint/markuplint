@@ -9,6 +9,8 @@ Warns when a `<table>`'s `rowspan` / `colspan` attributes cause two cells to be 
 
 Split out of the former `table-row-column-alignment` rule, alongside [`no-table-span-overflow`](/docs/rules/no-table-span-overflow), [`no-empty-table-track`](/docs/rules/no-empty-table-track), and [`consistent-table-row-length`](/docs/rules/consistent-table-row-length). Once a table has an overlap, the grid those three siblings derive from it is speculative, so they report nothing on a table this rule reports on.
 
+Of rows that are never rendered together (`<tr v-if>` and `<tr v-else>`, `{a ? <tr>…</tr> : <tr>…</tr>}`), one is read at a time: what is reported is wrong in every way to render the table that has the cell. A table with more than 64 ways is not judged.
+
 ❌ Examples of **incorrect** code for this rule
 
 ```html

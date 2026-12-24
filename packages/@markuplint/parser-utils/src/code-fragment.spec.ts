@@ -138,6 +138,17 @@ describe('Parser#isOwnedEndTag', () => {
 	});
 });
 
+describe('Parser#parseCodeFragment: an end tag without a name', () => {
+	test('is one tag, and not a part of the text around it', () => {
+		const nodes = new DefaultParser().parseCodeFragment(fragment('a</>b'));
+		expect(nodes.map(node => `${node.type} ${node.raw}@${node.offset}`)).toStrictEqual([
+			'text a@0',
+			'endtag </>@1',
+			'text b@4',
+		]);
+	});
+});
+
 describe('Parser#parseCodeFragment: a solidus in a tag', () => {
 	test.each(['<a/b>', '<a / b>'])('%s is the element `a` with the attribute `b`', raw => {
 		const nodes = new DefaultParser().parseCodeFragment(fragment(raw));

@@ -158,3 +158,36 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test.each([
+	['<h<%= level %>>a</h<%= level %>>', []],
+	['<<%= tag %>>a</<%= tag %>>', []],
+	['<div><h1<%= a %>>a</h1<%= a %>></div>', []],
+	[
+		'<h2<%= a %>>a</h2<%= a %>>',
+		[{ severity: 'warning', message: 'Require a heading of level 1', line: 1, col: 1, raw: '<' }],
+	],
+	[
+		'<x-<%= a %>>a</x-<%= a %>>',
+		[{ severity: 'warning', message: 'Require a heading of level 1', line: 1, col: 1, raw: '<' }],
+	],
+])(
+	'[require-h1-016] an element that may be `h1` by the name that a template language gives it: %s',
+	async (body, expected) => {
+		const { violations } = await mlRuleTest(rule, `<!doctype html><html><head></head><body>${body}</body></html>`, {
+			parser: { '.*': '@markuplint/ejs-parser' },
+		});
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test('[require-h1-017] a heading in a `template` is of another tree, whatever its name is', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<!doctype html><html><head></head><body><template><h<%= a %>>b</h<%= a %>></template></body></html>',
+		{ parser: { '.*': '@markuplint/ejs-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{ severity: 'warning', message: 'Require a heading of level 1', line: 1, col: 1, raw: '<' },
+	]);
+});

@@ -31,38 +31,16 @@ export function createNode<N extends MLASTNode, T extends RuleConfigValue, O ext
 			return new MLText<T, O>(astNode, document) as MappedNode<N, T, O>;
 		}
 		case 'invalid': {
-			switch (astNode.kind) {
-				case 'starttag': {
-					return new MLElement<T, O>(
-						{
-							...astNode,
-							type: 'starttag',
-							nodeName: 'x-invalid',
-							namespace: 'http://www.w3.org/1999/xhtml',
-							elementType: 'web-component',
-							attributes: [],
-							childNodes: [],
-							blockBehavior: null,
-							pairNodeUuid: null,
-							tagOpenChar: '',
-							tagCloseChar: '',
-							isGhost: false,
-							isFragment: false,
-						},
-						document,
-					) as MappedNode<N, T, O>;
-				}
-				default: {
-					return new MLText<T, O>(
-						{
-							...astNode,
-							type: 'text',
-							nodeName: '#text',
-						},
-						document,
-					) as MappedNode<N, T, O>;
-				}
-			}
+			// Whatever it is written as, no node of the document is made from it, so it is no element, which the
+			// selectors and the content models would find
+			return new MLText<T, O>(
+				{
+					...astNode,
+					type: 'text',
+					nodeName: '#text',
+				},
+				document,
+			) as MappedNode<N, T, O>;
 		}
 	}
 	throw new TypeError(`Invalid AST node types "${astNode.type}"`);

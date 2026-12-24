@@ -24,6 +24,7 @@ export {
 	mayBeAbsentWith,
 	mayBeLeftOut,
 	mayBeRenderedTogether,
+	mayRepeat,
 } from './helper/conditional-block.js';
 
 export { getPossiblePrecedingElements } from './helper/preceding-elements.js';

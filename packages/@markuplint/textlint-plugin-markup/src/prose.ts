@@ -179,9 +179,9 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 			continue;
 		}
 		if (node.is(node.TEXT_NODE) && node.isBogus) {
-			// An end tag without its start tag. In an element there is nothing left to do: HTML drops it, or makes an
-			// element of it (`</p>`, `</br>`), which is read where it is. Between two nodes of the top level, it can be
-			// of an element that another file starts
+			// A tag or a doctype that the parser ignores. In an element there is nothing left to do: HTML drops it, or
+			// makes an element of it (`</p>`, `</br>`), which is read where it is. Between two nodes of the top level, it
+			// can be the end tag of an element that another file starts
 			if (node.startOffset === offset) {
 				endBlock(always);
 				isCutBefore = always;

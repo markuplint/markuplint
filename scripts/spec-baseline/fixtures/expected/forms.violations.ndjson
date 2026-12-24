@@ -161,5 +161,5 @@
 {"col":18,"line":118,"message":"It is the default value","raw":"text","ruleId":"no-default-value","severity":"warning"}
 {"col":24,"line":118,"message":"\"name\" should be before \"type\"","raw":"name","ruleId":"attr-order","severity":"warning"}
 {"col":9,"line":121,"message":"The value of the \"id\" attribute is duplicated","raw":"id=\"f1\"","ruleId":"no-duplicate-id","severity":"error"}
-{"col":4,"line":123,"message":"Illegal characters must escape in character reference","raw":"<","ruleId":"no-unescaped-char","severity":"error"}
+{"col":4,"line":123,"message":"A stray \"form\" start tag detected","raw":"<form>","ruleId":"no-stray-start-tag-or-doctype","severity":"error"}
 {"col":3,"line":124,"message":"Orphaned end tag detected","raw":"</form>","ruleId":"no-orphaned-end-tag","severity":"error"}

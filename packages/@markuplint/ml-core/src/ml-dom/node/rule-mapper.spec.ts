@@ -171,6 +171,25 @@ describe('RuleMapper: the setting of what a selector cannot select is the one of
 		expect(await ruleOfText('<p>{#each a as b}c{/each}</p>', config, 'svelte')).toStrictEqual({ c: 'child of p' });
 	});
 
+	test.each([
+		['jsx', '<main><><b>a</b></></main>'],
+		['vue', '<template><main><template v-if="a">b</template></main></template>'],
+		['vue', '<template><main><template v-for="a in b"><b>c</b></template></main></template>'],
+		['vue', '<template><main><slot>b</slot></main></template>'],
+	])(
+		'a fragment and an element that is rendered away do not have the setting of their parent: %s %s',
+		async (parser, code) => {
+			const document = createTestDocument(code, {
+				config: { nodeRules: [{ selector: 'main', rules: { 'rule-a': 'main' } }] },
+				parser: await import(`@markuplint/${parser}-parser`),
+			});
+			const names = document.nodeList
+				.filter(node => node.is(node.ELEMENT_NODE) && node.rules['rule-a'] === 'main')
+				.map(node => node.nodeName.toLowerCase());
+			expect(names).toStrictEqual(['main']);
+		},
+	);
+
 	test('an element that is rendered away can be selected itself', async () => {
 		expect(
 			await ruleOfText(

@@ -1,6 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { Grid } from '../table-row-column-alignment/grid.js';
+import { checkGrids } from '../table-row-column-alignment/check-grids.js';
 import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
 import { noTranslate } from '../no-translate.js';
 
@@ -26,14 +26,17 @@ export default createRule<boolean>({
 				continue;
 			}
 
-			const grid = new Grid(table);
+			const overlappedRows = checkGrids(table, grid =>
+				// The grid reads every span as it is written
+				grid.getAnchors().some(anchor => hasUnknownSpan(anchor.cell))
+					? []
+					: grid
+							.getRows()
+							.filter(row => row.slots.includes('x'))
+							.map(({ element }) => ({ of: element, violation: element })),
+			);
 
-			// The grid reads every span as it is written
-			if (grid.getAnchors().some(anchor => hasUnknownSpan(anchor.cell))) {
-				continue;
-			}
-
-			if (grid.hasOverlapped()) {
+			if (overlappedRows.length > 0) {
 				report({
 					scope: table,
 					message: t(

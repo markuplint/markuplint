@@ -36,7 +36,7 @@ ReactとVueに関してはスペックプラグインにより、各構文固有
 
 <!-- textlint-disable ja-technical-writing/ja-no-weak-phrase -->
 
-[`no-unescaped-char`](/docs/rules/no-unescaped-char)は、デフォルトではリテラルの`<`(HTMLが常にエスケープを要求する唯一の文字)のみを検出します。[`strict`](/docs/rules/no-unescaped-char#setting-strict-option)オプションを有効にすると、`>`、`"`、素の`&`も検出対象になりますが、これらは技術的には未エスケープでも仕様に準拠しており、テンプレートエンジンによっては不都合が起きることがあります。その場合は、ルールを[無効化](/docs/guides/ignoring-code)するか、[Issueで報告](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Bug&template=bug_repot.md&title=Fix)してください。
+[`no-unescaped-char`](/docs/rules/no-unescaped-char)は、デフォルトではリテラルの`<`(通常のテキストでHTMLがエスケープを要求する文字)のみを検出します。[`strict`](/docs/rules/no-unescaped-char#setting-strict-option)オプションを有効にすると、`>`、`"`、素の`&`も検出対象になりますが、これらは技術的には未エスケープでも仕様に準拠しており、テンプレートエンジンによっては不都合が起きることがあります。その場合は、ルールを[無効化](/docs/guides/ignoring-code)するか、[Issueで報告](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Bug&template=bug_repot.md&title=Fix)してください。
 
 <!-- textlint-enable ja-technical-writing/ja-no-weak-phrase -->
 

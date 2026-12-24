@@ -10,11 +10,15 @@ const nodesOf = (code: string) =>
 
 // The tree construction drops these, but they are written in the source, so the node list has them
 describe('what the tree has no node for', () => {
-	test.each(['script', 'style', 'xmp'])('is a node before `%s`', name => {
+	test.each([
+		['script', 'endtag </script>'],
+		['style', 'endtag </style>'],
+		['xmp', 'text x'],
+	])('is a node before `%s`', (name, content) => {
 		expect(nodesOf(`</i><${name}>x</${name}>\n<html>`).slice(0, 3)).toStrictEqual([
 			'invalid </i>',
 			`starttag <${name}>`,
-			`endtag </${name}>`,
+			content,
 		]);
 		expect(nodesOf(`<html>  <${name}></${name}>`).slice(0, 3)).toStrictEqual([
 			'starttag <html>',
@@ -28,13 +32,15 @@ describe('what the tree has no node for', () => {
 		expect(nodesOf('</i></b>')).toStrictEqual(['invalid </i>', 'invalid </b>']);
 	});
 
-	// It would be a text, in which each `<` is reported as a character to escape
-	test.each(['<frame>', '<html/>', '</i><frame>', '<frameset></frameset>'])(
-		'is no node when a start tag is in a source that the tree has no node for: %s',
-		code => {
-			expect(nodesOf(code)).toStrictEqual([]);
-		},
-	);
+	// They are elements of the page that has the fragment in a `frameset`, or in the place of its `body`
+	test.each([
+		['<frame>', []],
+		['<html/>', ['starttag <html/>']],
+		['</i><frame>', ['invalid </i>']],
+		['<frameset></frameset>', []],
+	])('is no node when it is a `frame` or a `frameset` at the top of a fragment: %s', (code, nodes) => {
+		expect(nodesOf(code)).toStrictEqual(nodes);
+	});
 
 	test('is not a node when it is the content of `script`', () => {
 		expect(nodesOf('<script></i> </script>')).toStrictEqual(['starttag <script>', 'endtag </script>']);

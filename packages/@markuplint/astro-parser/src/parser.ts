@@ -135,14 +135,18 @@ class AstroParser extends Parser<Node> {
 				let closeExpressionLocation: Token | null = null;
 
 				if (firstChild && lastChild && firstChild !== lastChild) {
-					const startExpressionEndOffset = firstChild.end;
+					// The code before the first element is a text, unless it is `{` alone. So is the code after the last one.
+					const startExpressionEndOffset = firstChild.type === 'text' ? firstChild.end : firstChild.start;
 					const startExpressionLocation = this.sliceFragment(offset, startExpressionEndOffset);
 
 					startExpressionRaw = startExpressionLocation.raw;
 					startExpressionStartLine = startExpressionLocation.line;
 					startExpressionStartCol = startExpressionLocation.col;
 
-					closeExpressionLocation = this.sliceFragment(lastChild.start, endOffset);
+					closeExpressionLocation = this.sliceFragment(
+						lastChild.type === 'text' ? lastChild.start : lastChild.end,
+						endOffset,
+					);
 				}
 
 				const blockBehavior = detectBlockBehavior(startExpressionRaw);

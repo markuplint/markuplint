@@ -1,3 +1,4 @@
+import * as htmlParser from '@markuplint/html-parser';
 import { describe, expect, test } from 'vitest';
 
 import { createTestDocument } from '../../test/index.js';
@@ -59,5 +60,11 @@ describe('getPossiblePrecedingElements', () => {
 		['jsx', '<p><b /><><i /></><u /></p>', ['i']],
 	])('%s: %s', async (name, code, expected) => {
 		expect(await precedingOfU(name, code)).toStrictEqual(expected);
+	});
+
+	test('a function tells which elements to look for', () => {
+		const doc = createTestDocument('<b></b><i></i><u></u>', { parser: htmlParser });
+		const found = getPossiblePrecedingElements(doc.querySelector('u')!, el => el.localName === 'b');
+		expect(found.map(el => el.localName)).toStrictEqual(['b']);
 	});
 });

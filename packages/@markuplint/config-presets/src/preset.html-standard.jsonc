@@ -196,6 +196,17 @@
 		},
 
 		/**
+		 * No **stray start tag or doctype**
+		 *
+		 */
+		"html-standard/no-stray-start-tag-or-doctype": {
+			"specConformance": "normative",
+			"rules": {
+				"no-stray-start-tag-or-doctype": true
+			}
+		},
+
+		/**
 		 * No **content after body**
 		 *
 		 */

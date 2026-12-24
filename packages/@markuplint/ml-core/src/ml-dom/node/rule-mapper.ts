@@ -38,9 +38,13 @@ type Layers = Readonly<Record<string, MappingLayer>>;
  * one of the specificity (0,0,0) (`*`, `:where()`): the document maps the
  * `childNodeRules` of a parent before it reaches the child and maps `rules` to it.
  *
- * What no selector selects (a text, a comment, a block, a fragment) has the setting of the node that has it: to turn a
+ * What no selector selects (a text, a comment, a block) has the setting of the node that has it: to turn a
  * rule off for a `p` is to turn it off for the text of the `p`. Only the `childNodeRules` of that very parent, which are
  * about its children, come before the setting of the parent.
+ *
+ * A fragment, and an element that is not rendered (`template` with `v-if`), hands the setting of its parent on to its own
+ * texts, but does not have it: a setting may ask something of the very element that the selector selects (that a `main`
+ * has an `h1`, an `id` or a class), which such an element is not.
  */
 export class RuleMapper {
 	#nodeList: ReadonlyArray<MLNode<any, any>>;
@@ -63,8 +67,9 @@ export class RuleMapper {
 		// A node comes after the one that has it, so the setting that it takes over is resolved
 		const resolved = new Map<MLNode<any, any>, Layers>();
 		for (const node of this.#nodeList) {
-			const rules = this.#resolve(node, resolved);
-			resolved.set(node, rules);
+			const handedOn = this.#resolve(node, resolved);
+			resolved.set(node, handedOn);
+			const rules = node.nodeType === node.ELEMENT_NODE ? (this.#ruleMap.get(node.uuid) ?? {}) : handedOn;
 			const names = Object.keys(rules);
 			if (names.length === 0) {
 				continue;
@@ -92,7 +97,8 @@ export class RuleMapper {
 	/**
 	 * @param node - The node
 	 * @param resolved - The settings of the nodes before it
-	 * @returns The settings of the node: its own, over those of the node that has it when no selector selects it
+	 * @returns The settings that the texts of the node take over, and those of the node itself unless it is an element: its
+	 *   own, over those of the node that has it when it is not an element of the document
 	 */
 	#resolve(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -155,8 +161,9 @@ export class RuleMapper {
 }
 
 /**
- * Whether the settings of the node are its own alone. A fragment, and an element that is not rendered (`template` with
- * `v-if`), is an element that a selector may select (`*`, `template`), and has the setting of its parent when none does.
+ * Whether the node is where the settings of its texts begin. A fragment, and an element that is not rendered (`template`
+ * with `v-if`), is an element that a selector may select (`*`, `template`), and hands the setting of its parent on when
+ * none does.
  */
 function isSelectable(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types

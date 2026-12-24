@@ -84,15 +84,15 @@ export default createRule<boolean>({
 			return;
 		}
 
-		// An end tag that closes nothing. The parser ignores it, so what is open before it is still open after it
-		const orphanedEndTags = document.nodeList.filter(node => node.is(node.TEXT_NODE) && node.isBogus);
+		// A tag or a doctype that the parser ignores: what is open before it is still open after it
+		const ignoredTags = document.nodeList.filter(node => node.is(node.TEXT_NODE) && node.isBogus);
 
 		/**
-		 * What is written from the offset to the end of the file, without the orphaned end tags.
+		 * What is written from the offset to the end of the file, without the tags that the parser ignores.
 		 */
 		function getRest(offset: number) {
 			let rest = '';
-			for (const tag of orphanedEndTags) {
+			for (const tag of ignoredTags) {
 				if (offset <= tag.startOffset) {
 					rest += document.raw.slice(offset, tag.startOffset);
 					offset = tag.endOffset;

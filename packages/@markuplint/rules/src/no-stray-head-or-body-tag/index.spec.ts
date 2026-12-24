@@ -16,16 +16,16 @@ test('[no-stray-head-or-body-tag-001] disallowed head content leaves a stray end
 	expect((await mlRuleTest(rule, MATH_IN_HEAD)).violations).toStrictEqual([
 		{
 			severity: 'error',
-			line: 5,
-			col: 24,
-			raw: '\n</head>\n<body>',
+			line: 6,
+			col: 1,
+			raw: '</head>',
 			message: 'A stray "head" end tag detected',
 		},
 		{
 			severity: 'error',
-			line: 5,
-			col: 24,
-			raw: '\n</head>\n<body>',
+			line: 7,
+			col: 1,
+			raw: '<body>',
 			message: 'A duplicate "body" start tag detected',
 		},
 	]);
@@ -77,4 +77,57 @@ test('[no-stray-head-or-body-tag-007] the message is in Japanese with locale ja'
 test('[no-stray-head-or-body-tag-008] tag-shaped text inside plaintext is not flagged', async () => {
 	const code = '<!doctype html><head><title>t</title></head><body><plaintext><body></head>';
 	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+});
+
+test('[no-stray-head-or-body-tag-009] every duplicate `body` start tag is reported at its place', async () => {
+	const code = '<html><body><p>a</p><body class="b">c<BODY\nid="d"></body></html>';
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 21,
+			message: 'A duplicate "body" start tag detected',
+			raw: '<body class="b">',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 38,
+			message: 'A duplicate "body" start tag detected',
+			raw: '<BODY\nid="d">',
+		},
+	]);
+});
+
+test('[no-stray-head-or-body-tag-010] a `body` start tag that the file ends in is no duplicate', async () => {
+	expect((await mlRuleTest(rule, '<head><title>a</title></head><body class="b')).violations).toStrictEqual([]);
+});
+
+test('[no-stray-head-or-body-tag-011] in the branches of a template language', async () => {
+	const lint = async (code: string) =>
+		(await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } })).violations;
+	expect(
+		await lint(
+			'<html><head></head><% if (a) { %><body class="a"><% } else { %><body class="b"><% } %></body></html>',
+		),
+	).toStrictEqual([]);
+	expect(await lint('<html><head></head><body><p>a</p><body class="b"><% c %></body></html>')).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 34,
+			message: 'A duplicate "body" start tag detected',
+			raw: '<body class="b">',
+		},
+	]);
+});
+
+test('[no-stray-head-or-body-tag-012] the setting of the element that the tag is written in', async () => {
+	const { violations } = await mlRuleTest(rule, '<div>a<body></div><section>a<body></section>', {
+		rule: true,
+		nodeRule: [{ selector: 'div', rule: false }],
+	});
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 29, message: 'A duplicate "body" start tag detected', raw: '<body>' },
+	]);
 });

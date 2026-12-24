@@ -214,6 +214,19 @@ describe('A tag in a comment of HTML', () => {
 	});
 });
 
+describe('A tag of three characters', () => {
+	test('is the value of an attribute', () => {
+		const [p] = parse('<p class="{a}" id="b{c}">').nodeList;
+		expect(
+			p?.type === 'starttag' &&
+				p.attributes.map(attr => attr.type === 'attr' && [attr.value.raw, attr.isDynamicValue]),
+		).toStrictEqual([
+			['{a}', true],
+			['b{c}', true],
+		]);
+	});
+});
+
 describe('Issues', () => {
 	test('#470', () => {
 		const ast = parse("<script>{literal}const obj = { foo: 'bar' };{/literal}</script>");

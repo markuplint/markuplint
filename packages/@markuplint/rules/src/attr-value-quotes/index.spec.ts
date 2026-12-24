@@ -241,3 +241,43 @@ test.each([
 		expect(fixedCode).toBe(`${block}<p id="a"></p><p id="b"></p>`);
 	},
 );
+
+describe('a tag that has a block of a template language in it', () => {
+	const ejs = { parser: { '.*': '@markuplint/ejs-parser' } };
+	const mustache = { parser: { '.*': '@markuplint/mustache-parser' } };
+
+	test.each([
+		[
+			ejs,
+			"<div><h<%= n %> class='a'>x</h<%= n %>></div>",
+			'<div><h<%= n %> class="a">x</h<%= n %>></div>',
+			17,
+			"class='a'",
+		],
+		[ejs, '<<%= t %> class=a>x</<%= t %>>', '<<%= t %> class="a">x</<%= t %>>', 11, 'class=a'],
+		[mustache, "<h{{ n }} class='a'>x</h{{ n }}>", '<h{{ n }} class="a">x</h{{ n }}>', 11, "class='a'"],
+	])('[attr-value-quotes-017] in its name: %j %s', async (config, code, expected, col, raw) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col,
+				message: 'Attribute value must be quoted with double quotation marks',
+				raw,
+			},
+		]);
+		expect((await mlRuleTest(rule, code, config, true)).fixedCode).toBe(expected);
+	});
+
+	test.each([
+		['<p>a<a href=x<%= a %></p>', '<p>a<a href=x<%= a %></p>'],
+		['<p>a<b class=x <%= a %></p>', '<p>a<b class="x" <%= a %></p>'],
+		['<div title="<%= a %>>b</div>', '<div title="<%= a %>>b</div>'],
+	])(
+		'[attr-value-quotes-018] a fix does not change a block in a tag that is not closed: %s',
+		async (code, expected) => {
+			expect((await mlRuleTest(rule, code, ejs, true)).fixedCode).toBe(expected);
+		},
+	);
+});

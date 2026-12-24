@@ -1,7 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
 
-import { isTopHeading } from '../heading-level.js';
+import { isTopHeading, mayBeHeadingOfUnknownName } from '../heading-level.js';
 import meta from './meta.js';
 
 /**
@@ -21,7 +21,8 @@ export interface Options {
  * A document is satisfied by a **top heading**: accessibility heading level 1, or
  * HTML computed heading level 1 while the computed role is still `heading`. Under
  * current HTML-AAM an offset `h1` still exposes level 1, so it still satisfies
- * this rule (the HTML↔a11y mismatch is `heading-levels-match-aria`).
+ * this rule (the HTML↔a11y mismatch is `heading-levels-match-aria`). So does an element that may be an `h1` by the name that
+ * a template language gives it (`<h<%= level %>>`).
  *
  * @see https://www.w3.org/WAI/WCAG22/Techniques/html/H42
  * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level
@@ -46,7 +47,9 @@ export default createRule<boolean, Options>({
 		// its own, and where it is inserted is not known from the markup
 		const candidates = document.querySelectorAll('h1, h2, h3, h4, h5, h6, [role]');
 		// A heading that may be a top heading (`null`) is taken for one: the markup does not tell that there is none
-		const hasTop = [...candidates].some(el => isTopHeading(el, document.specs, ariaVersion) !== false);
+		const hasTop =
+			[...candidates].some(el => isTopHeading(el, document.specs, ariaVersion) !== false) ||
+			[...document.querySelectorAll('*')].some(el => mayBeHeadingOfUnknownName(el, 1));
 		if (!hasTop) {
 			const message = t('Require {0}', t('a heading of level {0*}', '1'));
 			report({

@@ -93,7 +93,6 @@ test('the elements that the source omits before the tag keep their names', () =>
 	expect(nodeList.map(node => `${node.nodeName} ${node.raw}`)).toStrictEqual([
 		'html ',
 		'head ',
-		'body ',
 		'body <body>',
 		'body </body>',
 	]);

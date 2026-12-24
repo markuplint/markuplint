@@ -90,6 +90,7 @@ import NoRestrictedAttr from './no-restricted-attr/index.js';
 import NoRestrictedElement from './no-restricted-element/index.js';
 import NoSkippedHeadingLevel from './no-skipped-heading-level/index.js';
 import NoStrayHeadOrBodyTag from './no-stray-head-or-body-tag/index.js';
+import NoStrayStartTagOrDoctype from './no-stray-start-tag-or-doctype/index.js';
 import NoTableCellOverlap from './no-table-cell-overlap/index.js';
 import NoTableSpanOverflow from './no-table-span-overflow/index.js';
 import NoUnclosedElementAtEof from './no-unclosed-element-at-eof/index.js';
@@ -207,6 +208,7 @@ const rules = {
 	'no-restricted-element': NoRestrictedElement,
 	'no-skipped-heading-level': NoSkippedHeadingLevel,
 	'no-stray-head-or-body-tag': NoStrayHeadOrBodyTag,
+	'no-stray-start-tag-or-doctype': NoStrayStartTagOrDoctype,
 	'no-table-cell-overlap': NoTableCellOverlap,
 	'no-table-span-overflow': NoTableSpanOverflow,
 	'no-unclosed-element-at-eof': NoUnclosedElementAtEof,

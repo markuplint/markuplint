@@ -1,7 +1,8 @@
 import { createRule } from '@markuplint/ml-core';
 
 import { getReportScope, isAttrUnknown } from '../helpers.js';
-import { Grid } from '../table-row-column-alignment/grid.js';
+import { checkGrids } from '../table-row-column-alignment/check-grids.js';
+import { getMostRowsAfter } from '../table-row-column-alignment/unknown-cells.js';
 
 import meta from './meta.js';
 
@@ -13,7 +14,8 @@ import meta from './meta.js';
  *
  * Split from the original `table-row-column-alignment` rule. Skips a table that
  * `no-table-cell-overlap` already reports on — once two cells claim the same slot, the grid
- * model's row groups are no longer reliable.
+ * model's row groups are no longer reliable. A cell may cover the rows that the markup shows in the branches after it, and
+ * is not judged when code may render any number of rows there (`getMostRowsAfter`).
  */
 export default createRule<boolean>({
 	meta,
@@ -21,24 +23,28 @@ export default createRule<boolean>({
 		const tables = document.deepQuerySelectorAll('table');
 
 		for (const table of tables) {
-			const grid = new Grid(table);
-
-			if (grid.hasOverlapped()) {
-				continue;
-			}
-
-			for (const rowGroup of grid.rowGroups) {
-				for (const overflow of rowGroup.overflows) {
-					const rowSpan = overflow.cell.getAttributeNode('rowspan');
-					// A value that is not known (a prop that the component may take for itself, one that a spread
-					// after it may override) may not reach past the row group
-					if (!rowSpan || isAttrUnknown(rowSpan)) {
-						continue;
-					}
-					const scope = getReportScope(rowSpan, table);
-					if (scope) {
-						report({ ...scope, message: t('Exceeds the number of available {0}', 'rows') });
-					}
+			const violations = checkGrids(table, grid =>
+				grid.hasOverlapped()
+					? []
+					: grid.rowGroups.flatMap(({ overflows, rows }) =>
+							overflows.flatMap(({ cell, y, rowspan }) => {
+								const attr = cell.getAttributeNode('rowspan');
+								// A value that is not known (a prop that the component may take for itself, one that a
+								// spread after it may override) may not reach past the row group
+								if (
+									!attr ||
+									isAttrUnknown(attr) ||
+									rowspan <= 1 + getMostRowsAfter(cell, rows[y]!.element)
+								) {
+									return [];
+								}
+								return [{ of: cell, violation: getReportScope(attr, table) }];
+							}),
+						),
+			);
+			for (const scope of violations) {
+				if (scope) {
+					report({ ...scope, message: t('Exceeds the number of available {0}', 'rows') });
 				}
 			}
 		}

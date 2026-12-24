@@ -3,26 +3,11 @@
 	"definitions": {
 		"value": {
 			"type": "boolean",
-			"description": "__VALUE_DESCRIPTION__",
-			"description:ja": "__VALUE_DESCRIPTION_IN_JAPANESE__"
-		},
-		"options": {
-			"type": "object",
-			"additionalProperties": false,
-			"properties": {
-				"__OPTIONS_PROP_NAME__": {
-					"type": "boolean",
-					"default": "true",
-					"description": "__OPTIONS_PROP_DESCRIPTION__",
-					"description:ja": "__OPTIONS_PROP_DESCRIPTION_IN_JAPANESE__"
-				}
-			}
+			"description": "The element that declares the character encoding must be serialized within the first 1024 bytes of the document.",
+			"description:ja": "文字エンコーディングを宣言する要素は、ドキュメントの先頭1024バイト以内にシリアライズされていなければなりません。"
 		}
 	},
 	"oneOf": [
-		{
-			"type": "boolean"
-		},
 		{
 			"$ref": "#/definitions/value"
 		},
@@ -31,8 +16,6 @@
 			"additionalProperties": false,
 			"properties": {
 				"value": { "$ref": "#/definitions/value" },
-				"options": { "$ref": "#/definitions/options" },
-				"option": { "$ref": "#/definitions/options", "deprecated": true },
 				"severity": {
 					"$ref": "https://raw.githubusercontent.com/markuplint/markuplint/main/packages/%40markuplint/ml-config/schema.json#/definitions/severity",
 					"default": "error"

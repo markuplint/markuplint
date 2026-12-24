@@ -26,10 +26,10 @@ describe('parser', () => {
 		expect(doc.nodeList.length).toBe(0);
 	});
 
-	test('syntax error', () => {
+	test('no syntax error', () => {
 		expect(() => {
 			parse('"');
-		}).toThrow('Unterminated string constant');
+		}).not.toThrow();
 	});
 
 	test('silent syntax error', () => {

@@ -494,3 +494,37 @@ test('[require-element-031] a sibling of a child of the document', async () => {
 		{ severity: 'error', line: 1, col: 1, raw: '<', message: 'Require the ":scope > p + h1" element' },
 	]);
 });
+
+describe('the required child of an element and the branches of a conditional block', () => {
+	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+	const vue = { parser: { '.*': '@markuplint/vue-parser' } };
+	const pug = { parser: { '.*': '@markuplint/pug-parser' } };
+	const nodeRule = [{ selector: 'main', rule: ['h1'] }];
+
+	test.each([
+		['<main>{#if a}<h1>a</h1>{:else}<h1>b</h1>{/if}</main>', svelte],
+		['<main>{#if a}{#if b}<h1>a</h1>{/if}{/if}</main>', svelte],
+		['<main>{#if a}{content}{/if}</main>', svelte],
+		['<main>{#each a as b}<h1>a</h1>{/each}</main>', svelte],
+		['<main>{#each a as b}{#if b}{@render c()}{/if}{/each}</main>', svelte],
+		['main\n  case a\n    when 1\n      p a\n    default\n      h1 b', pug],
+		['main\n  case a\n    when 1\n      p a\n    default\n      include b', pug],
+		['<template><main><template v-if="a"><h1>a</h1></template></main></template>', vue],
+	])('[require-element-032] a branch may render it: %s', async (code, config) => {
+		const { violations } = await mlRuleTest(rule, code, { ...config, nodeRule });
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		['<main>{#if a}<p>a</p>{/if}</main>', svelte, 1, '<main>'],
+		['<main>{#if a}<div><h1>a</h1></div>{/if}</main>', svelte, 1, '<main>'],
+		['<main>{#each a as b}{#if b}<p>a</p>{/if}{/each}</main>', svelte, 1, '<main>'],
+		['<template><main><template v-if="a"><p>a</p></template></main></template>', vue, 11, '<main>'],
+		['main\n  case a\n    when 1\n      p a\n    default\n      p b', pug, 1, 'main'],
+	])('[require-element-033] no branch renders it: %s', async (code, config, col, raw) => {
+		const { violations } = await mlRuleTest(rule, code, { ...config, nodeRule });
+		expect(violations).toStrictEqual([
+			{ severity: 'error', message: 'Require the "h1" element', line: 1, col, raw },
+		]);
+	});
+});

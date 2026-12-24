@@ -8,6 +8,8 @@ import type {
 	ParserOptions,
 	Tokenized,
 	ValueType,
+	IgnoreBlock,
+	TagNameWithBlock,
 } from './types.js';
 import type {
 	AttrNameRoute,
@@ -130,6 +132,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	readonly #endTagType: EndTagType = 'omittable';
 	readonly #ignoreTags: readonly IgnoreTag[] = [];
 	readonly #maskChar?: string;
+	#tagNames: IgnoreBlock['tagNames'] | null = null;
 	readonly #tagNameCaseSensitive: boolean = false;
 	readonly #componentNameVariants: boolean = false;
 	readonly #attrNameCaseSensitive: boolean = false;
@@ -284,6 +287,17 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 */
 	get rawCode() {
 		return this.#rawCode;
+	}
+
+	/**
+	 * What the source has for the name of a tag that a block of a template language (`ignoreTags`) is in or directly
+	 * after: `rawCode` has a mask there, from which the names of two tags cannot be told apart.
+	 *
+	 * @param offset - The offset of the tag in `rawCode`
+	 * @returns The name, or `null` when the name of the tag has no block in it or directly after it
+	 */
+	getTagNameWithBlock(offset: number): TagNameWithBlock | null {
+		return this.#tagNames?.get(offset) ?? null;
 	}
 
 	/**
@@ -462,6 +476,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			timer.push('ignoreBlock');
 			const blocks = ignoreBlock(this.rawCode, this.#ignoreTags, this.#maskChar);
 			this.#setRawCode(blocks.replaced);
+			this.#tagNames = blocks.tagNames ?? null;
 
 			timer.push('tokenize');
 			const tokenized = this.tokenize(options);
@@ -491,15 +506,24 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 
 			if (frontMatter) {
 				timer.push('frontMatter');
-				const newNodeList = [...nodeList];
-				let firstText = '';
-				const firstTextNode = newNodeList.shift();
-				if (firstTextNode && firstTextNode.type === 'text') {
-					firstText = firstTextNode.raw;
-				} else if (firstTextNode) {
-					newNodeList.unshift(firstTextNode);
+				// It is white space in the text that the document starts with
+				const { offset, line, col } = this.sliceFragment(frontMatter.length);
+				let newNodeList = this.#removeOffsetSpaces(nodeList, {
+					offsetOffset: offset,
+					offsetLine: line,
+					offsetColumn: col,
+				});
+				let raw = frontMatter;
+				const index = newNodeList.findIndex(node => node.raw !== '');
+				const firstNode = newNodeList[index];
+				// White space alone between it and the first tag is no text of the document
+				if (firstNode?.type === 'text' && firstNode.raw.trim() === '') {
+					raw += firstNode.raw;
+					if (firstNode.parentNode) {
+						this.#removeChildren(firstNode.parentNode, new Set([firstNode]));
+					}
+					newNodeList = newNodeList.toSpliced(index, 1);
 				}
-				const raw = frontMatter + firstText.slice(frontMatter.length);
 				const token = this.sliceFragment(0, raw.length);
 				const fmNode = this.visitPsBlock({
 					...token,
@@ -510,7 +534,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 					isFragment: false,
 				})[0];
 				if (!fmNode) {
-					throw new ParserError('Unexpected front matter', firstTextNode ?? token);
+					throw new ParserError('Unexpected front matter', firstNode ?? token);
 				}
 				nodeList = [fmNode, ...newNodeList];
 			}
@@ -856,6 +880,35 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	}
 
 	/**
+	 * Creates a node of source that the language makes nothing of (`MLASTInvalid`). A parser that knows where such
+	 * source is returns it from `visitText` when it is asked what is between two nodes (`researchTags`), with the element
+	 * that the source is written in as its parent.
+	 *
+	 * @param token - The source and its parent
+	 * @param kind - The kind of node that the source is written as
+	 * @param options - Whether the source ends in the tag (`MLASTInvalid#isUnclosed`)
+	 * @returns An array containing the single node
+	 */
+	visitInvalid(
+		token: ChildToken,
+		kind: NonNullable<MLASTInvalid['kind']>,
+		options?: Pick<MLASTInvalid, 'isUnclosed'>,
+	): readonly MLASTInvalid[] {
+		timer.push('visitInvalid');
+		const node: MLASTInvalid = {
+			...token,
+			...this.createToken(token),
+			type: 'invalid',
+			nodeName: '#invalid',
+			isBogus: true,
+			kind,
+			...(options?.isUnclosed ? { isUnclosed: true } : {}),
+			parentNodeUuid: token.parentNode?.uuid ?? null,
+		};
+		return [node];
+	}
+
+	/**
 	 * Creates AST element node(s) from a token, including the start tag, optional end tag,
 	 * and recursively traversed child nodes. Handles ghost elements (empty raw),
 	 * self-closing tags, and nameless fragments (e.g., JSX `<>`).
@@ -1004,7 +1057,8 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * so it gets no text node and the element reads as empty downstream
 	 * (`textContent === ''`, no `childNodes`, no `Text` visit). A rule that needs the
 	 * body reads it from the document source between the element's `endOffset` and
-	 * its `closeTag.startOffset`, when a close tag is present.
+	 * its `closeTag.startOffset`, when a close tag is present. The body of an element that the source ends in, without
+	 * a close tag, is a text node of it.
 	 *
 	 * @param children - The language-specific child AST nodes to traverse
 	 * @param parentNode - The parent markuplint AST node to which children will be appended
@@ -1835,26 +1889,33 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				(node: MLASTNodeTreeItem): node is MLASTChildNode => 'parentNode' in node,
 			);
 
-			if (remnantNodes.length > 1) {
-				this.#appendChildInPlace(parentNode, ...remnantNodes);
-				return remnantNodes;
+			const exposed: MLASTChildNode[] = [];
+			for (const node of remnantNodes) {
+				// A node that the parser knows to be invalid has the parent that it is written in, which is not that
+				// of the next node (`</b>` before the end tag of the `div` that it is in)
+				if (node.type === 'invalid') {
+					if (exposeInvalidNode) {
+						this.#appendChildInPlace(node.parentNode ?? null, node);
+						exposed.push(node);
+					}
+					continue;
+				}
+				if (remnantNodes.length > 1) {
+					this.#appendChildInPlace(parentNode, node);
+					exposed.push(node);
+					continue;
+				}
+				if (exposeInvalidNode && node.raw.trim() !== '') {
+					this.#appendChildInPlace(parentNode, this.#convertIntoInvalidNode(node));
+					exposed.push(node);
+					continue;
+				}
+				if (exposeWhitespace && node.type === 'text' && node.raw.trim() === '') {
+					this.#appendChildInPlace(parentNode, node);
+					exposed.push(node);
+				}
 			}
-
-			const remnantNode = remnantNodes[0];
-			if (!remnantNode) {
-				return null;
-			}
-
-			if (exposeInvalidNode && remnantNode.raw.trim() !== '') {
-				const invalidNode = this.#convertIntoInvalidNode(remnantNode);
-				this.#appendChildInPlace(parentNode, invalidNode);
-				return [remnantNode];
-			}
-
-			if (exposeWhitespace && remnantNode.type === 'text' && remnantNode.raw.trim() === '') {
-				this.#appendChildInPlace(parentNode, remnantNode);
-				return [remnantNode];
-			}
+			return exposed.length > 0 ? exposed : null;
 		}
 		return null;
 	}
@@ -1887,14 +1948,16 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 
 			// What is before the end tag of a raw text element is its content, not a remnant
 			if (node.type !== 'endtag' || !this.#isRawTextElement(node)) {
-				const remnantNodes = this.#createRemnantNode(
-					prevEndOffset,
-					node.offset,
-					node.depth,
-					node.parentNode ?? null,
-					invalidNode,
-					whitespace,
-				);
+				const remnantNodes =
+					this.#createContentOfUnclosedRawText(newNodeList, prevEndOffset, node.offset) ??
+					this.#createRemnantNode(
+						prevEndOffset,
+						node.offset,
+						node.depth,
+						node.parentNode ?? null,
+						invalidNode,
+						whitespace,
+					);
 
 				if (remnantNodes) {
 					newNodeList.push(...remnantNodes);
@@ -1909,14 +1972,17 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			return newNodeList;
 		}
 
-		const remnantNodes = this.#createRemnantNode(
-			skipBlockEnds(lastNode.offset + lastNode.raw.length, Number.POSITIVE_INFINITY),
-			undefined,
-			lastNode.depth,
-			lastNode.parentNode ?? null,
-			invalidNode,
-			whitespace,
-		);
+		const remnantStart = skipBlockEnds(lastNode.offset + lastNode.raw.length, Number.POSITIVE_INFINITY);
+		const remnantNodes =
+			this.#createContentOfUnclosedRawText(newNodeList, remnantStart) ??
+			this.#createRemnantNode(
+				remnantStart,
+				undefined,
+				lastNode.depth,
+				lastNode.parentNode ?? null,
+				invalidNode,
+				whitespace,
+			);
 
 		if (!remnantNodes) {
 			return newNodeList;
@@ -1925,6 +1991,42 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		newNodeList.push(...remnantNodes);
 
 		return newNodeList;
+	}
+
+	/**
+	 * The content of a raw text element that the source ends in, as a text of the element. The content of one that has
+	 * an end tag is no node (see `visitChildren`): what is before the end tag tells where it is. Without an end tag,
+	 * the source after the start tag would be a remnant, and a `<` in it a character that the author forgot to escape.
+	 *
+	 * @param nodeList - The nodes before the content
+	 * @param start - Where the content starts
+	 * @param end - Where the content ends. The end of the source by default
+	 * @returns The text, or `null` when the last of the nodes is not a raw text element without an end tag
+	 */
+	#createContentOfUnclosedRawText(
+		nodeList: readonly MLASTNodeTreeItem[],
+		start: number,
+		end?: number,
+	): readonly MLASTChildNode[] | null {
+		// The elements that the source omits (the `body` after a `style` in `head`) are in the list as well
+		const element = nodeList.findLast(node => node.raw !== '');
+		if (
+			element?.type !== 'starttag' ||
+			element.pairNodeUuid !== null ||
+			!this.#isRawTextElement(element) ||
+			(this.#selfCloseType !== 'html' && element.tagCloseChar.startsWith('/'))
+		) {
+			return null;
+		}
+		const content = this.sliceFragment(start, end);
+		if (!content.raw) {
+			return null;
+		}
+		const nodes = this.visitText({ ...content, depth: element.depth + 1, parentNode: element }).filter(
+			(node): node is MLASTChildNode => 'parentNode' in node,
+		);
+		this.#appendChildInPlace(element, ...nodes);
+		return nodes;
 	}
 
 	/**
@@ -1946,8 +2048,8 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	/**
 	 * Whether an end tag found in the content of a text is one that an element of the language's tree already owns.
 	 * A language may merge the text on both sides of an end tag into one text node (parse5 does for `a</html>b` in
-	 * `body`); searching that text for tags must not make a second copy of the end tag. A parser that knows the end
-	 * tags of its tree says so by their offsets (`HtmlParser`); the default takes the `</html>` in a text of `body`.
+	 * `body`); searching that text for tags must not make a second copy of the end tag. The default takes the `</html>`
+	 * in a text of `body`; a parser that knows the end tags of its tree can tell it by the offset of the tag.
 	 *
 	 * @param tag - An end tag found in the content of a text
 	 * @param textParent - The parent of the text
@@ -2127,7 +2229,8 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 						isOpenTag = false;
 						break;
 					}
-					if (namelessFragment && char === '>') {
+					// `</>` is one tag for the tokenizer, which drops it (missing-end-tag-name)
+					if (char === '>' && (namelessFragment || !isOpenTag)) {
 						state = TagState.AfterOpenTag;
 						break;
 					}
@@ -2413,6 +2516,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		return sorted.filter((_, index) => !dropped.has(index));
 	}
 
+	/** Removes the white space that stands for what is before the code (an embedded parse, a masked front matter) */
 	#removeOffsetSpaces(nodeList: readonly MLASTNodeTreeItem[], options?: ParseOptions): readonly MLASTNodeTreeItem[] {
 		const offsetOffset = options?.offsetOffset ?? 0;
 		const offsetLine = options?.offsetLine ?? 1;
@@ -2487,6 +2591,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		this.#defaultDepth = 0;
 		this.#embeddedParseErrors = [];
 		this.#walkMethodSequentailPrevNode = null;
+		this.#tagNames = null;
 	}
 
 	/**

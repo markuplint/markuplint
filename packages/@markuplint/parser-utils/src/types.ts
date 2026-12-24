@@ -136,9 +136,31 @@ export type Code = {
  * language expressions or preprocessor directives.
  */
 export type IgnoreTag = {
+	/**
+	 * What the block is called in the tree (`#ps:<type>`). A type that ends in `-comment` is a comment of the language,
+	 * which renders nothing: the rules do not take it for something that may change what is around it
+	 * (`MLBlock#rendersNothing` of `@markuplint/ml-core`), and in a tag it is no attribute.
+	 */
 	readonly type: string;
 	readonly start: Readonly<RegExp> | string;
 	readonly end: Readonly<RegExp> | string;
+};
+
+/** The name of a tag that has a block of a template language in it, or directly after it */
+export type TagNameWithBlock = {
+	/** The offset of the `<` */
+	readonly tagStart: number;
+	readonly isEndTag: boolean;
+	/** The offset of the first character of the name */
+	readonly start: number;
+	/** The offset after the name. A block that starts there stands for attributes */
+	readonly end: number;
+	/** Whether the name has a block in it, so that what element it is is not known */
+	readonly hasBlock: boolean;
+	/** What the name starts with before the block, in lower case (`h` of `<h<%= level %>>`) */
+	readonly literal: string;
+	/** What two names are compared by: how a block is spaced and the case of the letters make no difference */
+	readonly key: string;
 };
 
 /**
@@ -150,6 +172,8 @@ export type IgnoreBlock = {
 	readonly replaced: string;
 	readonly stack: readonly Code[];
 	readonly maskChar: string;
+	/** The names of the tags that have a block in or directly after them, by the offset of the tag. Absent when no tag has */
+	readonly tagNames?: ReadonlyMap<number, TagNameWithBlock>;
 };
 
 /**

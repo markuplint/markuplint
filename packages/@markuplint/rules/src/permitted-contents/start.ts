@@ -4,10 +4,14 @@ import type { ReadonlyDeep } from 'type-fest';
 
 import { isInterElementWhitespace } from '@markuplint/selector';
 
+import { mayRenderUnknownChildren } from '../helpers.js';
+import { getNodesOfLoops, getPureNodesOfBranches, getRenderPatterns, standsForBranch } from '../render-patterns.js';
+
+import { matchesSelector } from './matches-selector.js';
 import { order } from './order.js';
-import { representTransparentNodes } from './represent-transparent-nodes.js';
+import { representTransparentNodes, withoutTransparentMode } from './represent-transparent-nodes.js';
 import { expandChildren } from './slot-content.js';
-import { isComment } from './utils.js';
+import { isComment, isTextOnly } from './utils.js';
 
 /**
  * Entry point for validating an element's child nodes against a content model definition.
@@ -18,12 +22,15 @@ import { isComment } from './utils.js';
  * When `options.evaluateConditionalChildNodes` is enabled, all conditional branches
  * (e.g., from template directives) are evaluated independently. Otherwise the elements of a chain of
  * `v-if`, `v-else-if` and `v-else` are still a choice of one (`MLNode#alternativeChildNodes`), as the
- * elements of the chain are not siblings that are rendered together; the blocks stay opaque.
+ * elements of the chain are not siblings that are rendered together; the blocks stay opaque. An opaque block is
+ * taken for one node that any entry of the model accepts, so a missing child may be in it: a missing child is kept only
+ * when it is missing whichever branch is rendered. A loop may render another branch each time it repeats, so what one of
+ * its branches has is not missing.
  *
  * A component that no pretender resolved (`MLElement#isUnresolvedComponent`) renders something that is
  * not known: it may be the element that the content model asks for, or stand for several. With
  * `ignoreUnresolvedComponents` the children are evaluated without such components, and only what holds
- * whatever they render is kept ({@link holdsWhateverIsRendered}). Without it they are evaluated as
+ * whatever they render is kept: not a missing child ({@link isMissing}). Without it they are evaluated as
  * written, by the name of the component (`isTreatedAsCustom` of `matches-selector.ts`).
  *
  * @param contents - The content model definition: `false` for empty, `true` for any, or an array of patterns.
@@ -46,26 +53,106 @@ export function start(
 	const givenPatterns = (
 		options.evaluateConditionalChildNodes ? el.conditionalChildNodes() : el.alternativeChildNodes()
 	).map(childNodes => [...childNodes]);
+	const hasOpaqueBranches =
+		!options.evaluateConditionalChildNodes && [...el.childNodes].some(child => standsForBranch(child));
 	// A model that is `false` does not allow a component either: what it renders may be anything
 	const ignoresComponents = ignoreUnresolvedComponents && contents !== false && contents !== true;
 	const isIgnoredComponent = (child: ChildNode) =>
 		ignoresComponents && child.is(child.ELEMENT_NODE) && child.isUnresolvedComponent();
-	const expandedPatterns = givenPatterns.map(given => expandChildren(el, given, mode));
-	// Per pattern: a conditional branch without a component is evaluated as it is written
-	const hasIgnoredComponents = expandedPatterns.map(expanded => expanded.some(child => isIgnoredComponent(child)));
-	const childNodesPatterns = expandedPatterns.map(expanded => {
-		const children = expanded.filter(child => !isComment(child) && !isIgnoredComponent(child));
-		return options.evaluateConditionalChildNodes
-			? [...children]
-			: children.filter(child => !(child.is(child.TEXT_NODE) && isInterElementWhitespace(child.data)));
-	});
 
-	return childNodesPatterns.flatMap<ContentModelResult>((childNodes, index) => {
-		const results = evaluate(childNodes);
-		return hasIgnoredComponents[index] ? results.filter(result => holdsWhateverIsRendered(result)) : results;
-	});
+	const hasTextOnly = isTextOnly(contents);
+	let nodesOfLoops: readonly ChildNode[] | null = null;
 
-	function evaluate(childNodes: readonly ChildNode[]): ContentModelResult[] {
+	const found = evaluatePatterns(givenPatterns, options);
+	if (!hasOpaqueBranches || !found.some(result => isMissing(result))) {
+		return found;
+	}
+	const isMissingInEveryBranch = readEveryBranch();
+	return found.filter(result => !isMissing(result) || isMissingInEveryBranch(result));
+
+	/**
+	 * Reads the branches of the opaque blocks for the children that are missing.
+	 *
+	 * @returns Whether a missing child is missing whichever branch is rendered. With more branches than can be read in
+	 *   each way that they are rendered, it is only when no branch has the child, in an element either
+	 */
+	function readEveryBranch(): (result: ContentModelResult) => boolean {
+		const nodes = getPureNodesOfBranches(el);
+		if (nodes.some(child => mayRenderUnknownChildren(child))) {
+			return () => false;
+		}
+		const patterns = getRenderPatterns(el);
+		if (!patterns) {
+			return result => !nodes.some(node => mayHaveMissingChild(node, result));
+		}
+		const isMissingInAll = withoutTransparentMode(() =>
+			patterns.every(pattern =>
+				evaluatePatterns([[...pattern]], { ...options, evaluateConditionalChildNodes: true }).some(result =>
+					isMissing(result),
+				),
+			),
+		);
+		return () => isMissingInAll;
+	}
+
+	/** Whether the node, or one in it, is the missing child or may render it */
+	function mayHaveMissingChild(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		node: ChildNode,
+		result: ContentModelResult,
+	): boolean {
+		if (mayRenderUnknownChildren(node)) {
+			return true;
+		}
+		return (
+			!node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) &&
+			(matchesSelector(result.query, node, specs, 0, mode).matched.includes(node) ||
+				(node.is(node.ELEMENT_NODE) &&
+					getPureNodesOfBranches(node).some(child => mayHaveMissingChild(child, result))))
+		);
+	}
+
+	function evaluatePatterns(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		given: readonly ChildNode[][],
+		options: Options,
+	): ContentModelResult[] {
+		const expandedPatterns = given.map(children => expandChildren(el, children, mode));
+		// Per pattern: a conditional branch without a component is evaluated as it is written
+		const hasIgnoredComponents = expandedPatterns.map(expanded =>
+			expanded.some(child => isIgnoredComponent(child)),
+		);
+		const childNodesPatterns = expandedPatterns.map(expanded => {
+			const written = expanded.filter(child => !isComment(child) && !isIgnoredComponent(child));
+			const children = hasTextOnly ? joinTexts(written) : written;
+			return options.evaluateConditionalChildNodes
+				? [...children]
+				: children.filter(child => !(child.is(child.TEXT_NODE) && isInterElementWhitespace(child.data)));
+		});
+
+		return childNodesPatterns.flatMap<ContentModelResult>((childNodes, index) => {
+			const results = evaluate(childNodes, options).filter(
+				result => !isMissing(result) || !mayBeInAnotherRepetition(result, given[index] ?? []),
+			);
+			// The components that are left out may render the child that is missing
+			return hasIgnoredComponents[index] ? results.filter(result => !isMissing(result)) : results;
+		});
+	}
+
+	/** Whether a loop has the missing child in a branch that the pattern does not have */
+	function mayBeInAnotherRepetition(
+		result: ContentModelResult,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		pattern: readonly ChildNode[],
+	): boolean {
+		nodesOfLoops ??= getNodesOfLoops(el);
+		return nodesOfLoops.some(
+			node =>
+				!pattern.includes(node) && matchesSelector(result.query, node, specs, 0, mode).matched.includes(node),
+		);
+	}
+
+	function evaluate(childNodes: readonly ChildNode[], options: Options): ContentModelResult[] {
 		if (contents === false) {
 			if (childNodes.length > 0) {
 				return [
@@ -125,16 +212,39 @@ export function start(
 }
 
 /**
- * Whether a violation found without the components that no pretender resolved holds whatever
- * they render.
+ * Whether the violation is a child that is missing. It does not hold when something among the children may render that
+ * child: a component that no pretender resolved, or a branch of a conditional block.
  *
- * A component may render the child that is missing, so a missing child is not one. An element
- * that the content model does not take is (`<div>` in `<ul><Item /><div></div></ul>`, the second
- * `<title>` in `<head><Meta /><title /><title /></head>`): `order` reports it only after it has
- * consumed every entry that it can, and a component adds nodes without moving or removing the ones
+ * An element that the content model does not take holds whatever a component renders (`<div>` in
+ * `<ul><Item /><div></div></ul>`, the second `<title>` in `<head><Meta /><title /><title /></head>`): `order` reports it
+ * only after it has consumed every entry that it can, and a component adds nodes without moving or removing the ones
  * that are written. The order is not reported either: when the elements are out of order the
  * entry that comes first is missing, which a component may render (`<dl><Term /><dd></dd></dl>`).
  */
-function holdsWhateverIsRendered(result: ContentModelResult): boolean {
-	return result.type !== 'MISSING_NODE_REQUIRED' && result.type !== 'MISSING_NODE_ONE_OR_MORE';
+function isMissing(result: ContentModelResult): boolean {
+	return result.type === 'MISSING_NODE_REQUIRED' || result.type === 'MISSING_NODE_ONE_OR_MORE';
+}
+
+/**
+ * The children of an element that has text only, with each run of texts and code taken for one of them: what the code
+ * renders there is text, which the DOM makes one text of with the text beside it. The code stands for the run, as its
+ * text is not known.
+ *
+ * @see https://html.spec.whatwg.org/multipage/dom.html#text-content
+ * > Text, in the context of content models, means either nothing, or Text nodes.
+ */
+function joinTexts(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	children: readonly ChildNode[],
+): ChildNode[] {
+	const joined: ChildNode[] = [];
+	for (const child of children) {
+		const previous = joined.at(-1);
+		if (!previous || previous.is(previous.ELEMENT_NODE) || child.is(child.ELEMENT_NODE)) {
+			joined.push(child);
+		} else if (previous.is(previous.TEXT_NODE) && !child.is(child.TEXT_NODE)) {
+			joined[joined.length - 1] = child;
+		}
+	}
+	return joined;
 }

@@ -2,10 +2,9 @@
 {"col":36,"line":6,"message":"\"href\" should be before \"rel\"","raw":"href","ruleId":"attr-order","severity":"warning"}
 {"col":3,"line":7,"message":"Missing the end tag","raw":"<noscript>","ruleId":"require-end-tag","severity":"warning"}
 {"col":50,"line":7,"message":"Orphaned end tag detected","raw":"</noscript>","ruleId":"no-orphaned-end-tag","severity":"error"}
-{"col":61,"line":7,"message":"A duplicate \"body\" start tag detected","raw":"\n\t</head>\n\t<body>\n\t\t","ruleId":"no-stray-head-or-body-tag","severity":"error"}
-{"col":61,"line":7,"message":"A stray \"head\" end tag detected","raw":"\n\t</head>\n\t<body>\n\t\t","ruleId":"no-stray-head-or-body-tag","severity":"error"}
-{"col":2,"line":8,"message":"Illegal characters must escape in character reference","raw":"<","ruleId":"no-unescaped-char","severity":"error"}
-{"col":2,"line":9,"message":"Illegal characters must escape in character reference","raw":"<","ruleId":"no-unescaped-char","severity":"error"}
+{"col":2,"line":8,"message":"Orphaned end tag detected","raw":"</head>","ruleId":"no-orphaned-end-tag","severity":"error"}
+{"col":2,"line":8,"message":"A stray \"head\" end tag detected","raw":"</head>","ruleId":"no-stray-head-or-body-tag","severity":"error"}
+{"col":2,"line":9,"message":"A duplicate \"body\" start tag detected","raw":"<body>","ruleId":"no-stray-head-or-body-tag","severity":"error"}
 {"col":15,"line":13,"message":"Missing \"x\" ID","raw":"#x","ruleId":"no-broken-fragment-link","severity":"warning"}
 {"col":18,"line":14,"message":"Missing \"x\" ID","raw":"#x","ruleId":"no-broken-fragment-link","severity":"warning"}
 {"col":22,"line":14,"message":"The \"div\" element is not allowed in the \"span\" element through the transparent model in this context","raw":"<div>","ruleId":"permitted-contents","severity":"error"}

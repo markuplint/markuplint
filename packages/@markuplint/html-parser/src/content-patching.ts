@@ -50,7 +50,8 @@ const CONTENT_NAMESPACES = new WeakMap<object, html.NS>();
  *   Standard. The definition is in the script, which a linter does not run, so it is not known here and `is` is not
  *   read.
  * - A start tag that breaks out of foreign content (`<div>`, `<p>`, `<i>`…) in the content of a `template` that
- *   patches into SVG or MathML is ignored, as the Standard says, so it is not in the syntax tree and no rule sees it.
+ *   patches into SVG or MathML is ignored, as the Standard says, so it makes no element. It is in the syntax tree as
+ *   any other ignored tag (`source-tags.ts`), and `no-stray-start-tag-or-doctype` reports it.
  *
  * It overrides `_insertTemplate`, `_setContextModes`, `_startTagOutsideForeignContent`, `_processStartTag` and
  * `onEndTag` of `Parser`, which is an `@internal` export of parse5 that its semver does not cover; that is why
