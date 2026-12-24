@@ -2127,7 +2127,7 @@ __metadata:
     enquirer: "npm:^2.4.1"
     has-yarn: "npm:^4.0.0"
     picocolors: "npm:^1.1.1"
-    strip-ansi: "npm:^7.2.0"
+    strip-ansi: "npm:^8.0.0"
   languageName: unknown
   linkType: soft
 
@@ -5905,7 +5905,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ansi-regex@npm:^6.2.2":
+"ansi-regex@npm:^6.2.2, ansi-regex@npm:^6.6.0":
   version: 6.6.0
   resolution: "ansi-regex@npm:6.6.0"
   checksum: 10c0/a151a7bee21f74765c1bbc50cb778ca8d5138e01683b123aa63a5e5f4ae02cb9cff50598bd2ace4429917be7d312ec70a6d140e53030da76597202a018ce9899
@@ -11326,7 +11326,7 @@ __metadata:
     meow: "npm:^14.1.0"
     os-locale: "npm:^8.0.0"
     strict-event-emitter: "npm:^0.5.1"
-    strip-ansi: "npm:^7.2.0"
+    strip-ansi: "npm:^8.0.0"
     type-fest: "npm:^6.0.3"
   peerDependencies:
     "@markuplint/astro-parser": ^5.4.0
@@ -15571,12 +15571,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"strip-ansi@npm:^7.0.1, strip-ansi@npm:^7.1.0, strip-ansi@npm:^7.1.2, strip-ansi@npm:^7.2.0":
+"strip-ansi@npm:^7.0.1, strip-ansi@npm:^7.1.0, strip-ansi@npm:^7.1.2":
   version: 7.2.0
   resolution: "strip-ansi@npm:7.2.0"
   dependencies:
     ansi-regex: "npm:^6.2.2"
   checksum: 10c0/544d13b7582f8254811ea97db202f519e189e59d35740c46095897e254e4f1aa9fe1524a83ad6bc5ad67d4dd6c0281d2e0219ed62b880a6238a16a17d375f221
+  languageName: node
+  linkType: hard
+
+"strip-ansi@npm:^8.0.0":
+  version: 8.0.0
+  resolution: "strip-ansi@npm:8.0.0"
+  dependencies:
+    ansi-regex: "npm:^6.6.0"
+  checksum: 10c0/ec439ec8a53d88697fa092e7bdab8e045f7856886319a06bbb742b77a6186181e0b2763484664a7efa930e4dba7b489aef8e251e0140989f275bc058aa1b1613
   languageName: node
   linkType: hard
 
