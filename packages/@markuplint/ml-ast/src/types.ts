@@ -836,8 +836,8 @@ export interface MLParser {
  * - `"html"`: As the tokenizer of HTML decodes an attribute value, where a named reference without a semicolon
  *   before `=` or an ASCII alphanumeric is kept as written. The HTML syntax, and the templates of Vue (its tokenizer
  *   decodes an attribute value in the attribute mode of the HTML decoder), Svelte and Astro.
- * - `"jsx"`: As JSX decodes a string attribute: the XHTML set of names, with a semicolon.
- * - `"mdx"`: As MDX decodes a string attribute: the HTML set of names, with a semicolon.
+ * - `"jsx"`: As JSX decodes a string attribute: the names of XHTML with their characters, with a semicolon.
+ * - `"mdx"`: As MDX decodes a string attribute: the names of HTML with their characters, with a semicolon.
  * - `"none"`: Not at all: Astro passes a string attribute of a component and of a custom element to the component as
  *   it is written.
  *

@@ -11,6 +11,8 @@ description: 終了タグを必要とする要素が、ファイル末尾まで�
 
 何も閉じない終了タグは、HTMLパーサーと同じく無視します。`<picture><img></span>`では、`picture`がファイル末尾まで開いたままです。
 
+自己終了タグは、SVGとMathMLの要素（`<svg />`）を閉じます。JSX・Vue・Svelte・Astro・MDXでは、どの要素やコンポーネントも閉じます（`<Footer />`）。HTMLパーサーはHTML要素の`/`を無視するため、HTMLファイルの`<div />`は開いたままです。
+
 ❌ このルールに適合しない**誤った**コードの例
 
 <!-- prettier-ignore -->

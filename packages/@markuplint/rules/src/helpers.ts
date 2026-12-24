@@ -239,6 +239,22 @@ export function isUnknownOutput<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
+ * Whether the start tag closes the element: `<Footer />`, and `<path />` in an `svg`.
+ *
+ * The HTML parser takes the `/` for the end of an element of SVG and MathML, and ignores it on an element of HTML,
+ * so that `<div />` stays open. A language whose tags are those of XML (JSX, Vue, Svelte, Astro and MDX) ends any
+ * element with it.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
+ */
+export function isSelfClosed<T extends RuleConfigValue, O extends PlainData>(
+	el: Element<T, O>,
+	document: Document<T, O>,
+): boolean {
+	return (document.endTag === 'xml' || el.isForeignElement) && el.tagCloseChar.startsWith('/');
+}
+
+/**
  * The text of a raw-text element (`script`, `style`) as it is rendered, or `null` when the markup does not tell it.
  * The parser drops the content of a raw-text element: it is the source between the tags, or the text that the
  * language renders when it writes it otherwise (`MLElement#renderedRawText`: JSX renders its children, and gives

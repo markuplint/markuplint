@@ -11,6 +11,8 @@ Every name in that exception list has its own optional-tag-omission rule elsewhe
 
 An end tag that closes nothing is ignored, as the HTML parser ignores it: in `<picture><img></span>`, the `picture` is still open at the end of the file.
 
+A self-closing tag closes an SVG or MathML element (`<svg />`), and any element or component in JSX, Vue, Svelte, Astro, and MDX (`<Footer />`). The HTML parser ignores the `/` on an HTML element, so in an HTML file `<div />` is still open.
+
 ❌ Examples of **incorrect** code for this rule
 
 <!-- prettier-ignore -->

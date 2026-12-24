@@ -101,7 +101,7 @@ export default createRule<boolean, Option>({
 				message: createDisallowMessage(t, name, disallowValue),
 				line: valueNode?.startLine,
 				col: valueNode?.startCol,
-				raw: value,
+				raw: valueNode?.raw,
 			});
 		});
 	},

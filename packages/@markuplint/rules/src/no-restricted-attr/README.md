@@ -73,6 +73,8 @@ For strings, you can specify disallowed attribute names outright. In the case of
 
 You can use the types defined in [The types API](/docs/api/types) for the `value` property. Additionally, you can specify an `enum` property to limit the disallowed values or use the `pattern` property to define a pattern for the values using regular expressions.
 
+The value of the attribute is compared with its character references decoded, as the language decodes them: `"enum": ["a&b"]` matches `title="a&amp;b"`.
+
 :::caution
 In case of duplicate attribute names within the array, the one specified later will take precedence.
 :::
