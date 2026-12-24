@@ -87,3 +87,12 @@ describe('a tag in a comment', () => {
 		]);
 	});
 });
+
+test.each([
+	['{{ a }}', [null]],
+	['{# a #}', []],
+	['{% if a %}', undefined],
+])('what a block renders, as far as its tag tells: %s', (code, renderedText) => {
+	const blocks = parse(code).nodeList.map(node => (node.type === 'psblock' ? node.renderedText : node.raw));
+	expect(blocks).toStrictEqual([renderedText]);
+});

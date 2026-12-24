@@ -30,11 +30,13 @@ class NunjucksParser extends HtmlParser {
 					type: 'nunjucks-output',
 					start: '{{',
 					end: '}}',
+					renderedText: [null],
 				},
 				{
 					type: 'nunjucks-comment',
 					start: '{#',
 					end: '#}',
+					renderedText: [],
 				},
 			],
 		});
