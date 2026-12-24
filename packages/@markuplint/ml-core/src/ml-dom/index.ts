@@ -35,6 +35,7 @@ export {
 	groupByFlatStatement,
 	rendersOneOf,
 } from './helper/flat-branches.js';
+export { closeByEndTag } from './helper/open-elements.js';
 export { findPossiblePrecedingElements, getPossiblePrecedingElements } from './helper/preceding-elements.js';
 export { MLDocument as Document } from './node/document.js';
 export { keepsLastDuplicateAttr } from './node/named-node-map.js';
