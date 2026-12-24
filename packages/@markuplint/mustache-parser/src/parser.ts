@@ -29,11 +29,13 @@ class MustacheParser extends HtmlParser {
 					type: 'mustache-comment',
 					start: '{{!',
 					end: '}}',
+					renderedText: [],
 				},
 				{
 					type: 'mustache-unescaped',
 					start: '{{{',
 					end: '}}}',
+					renderedText: [null],
 				},
 				{
 					type: 'mustache-tag',
