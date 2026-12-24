@@ -59,10 +59,10 @@
 	},
 	"lint-staged": {
 		"./{{packages,website,vscode,scripts}/**/*,*}.{ts,tsx,mts,js,cjs,mjs,json,jsonc,md,mdx,css}": [
-			"oxfmt --write"
+			"oxfmt --write --no-error-on-unmatched-pattern"
 		],
 		"./{packages,vscode,scripts}/**/*.{ts,mjs,cjs,spec.js}": [
-			"oxlint --fix -c .oxlintrc.json"
+			"oxlint --fix -c .oxlintrc.json --no-error-on-unmatched-pattern"
 		],
 		"./test/**/*.{pug,html}": [
 			"yarn cli"
