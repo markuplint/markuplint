@@ -282,3 +282,15 @@ describe('a `main` that a component renders on a condition', () => {
 		expect(violations).toStrictEqual([duplicated(28)]);
 	});
 });
+
+test.each([
+	['jsx', '<div>{a ? [b ? <main>c</main> : <main>d</main>] : <p>e</p>}</div>'],
+	['jsx', '<div>{[[b ? <main>c</main> : <main>d</main>], <p key="e">e</p>]}</div>'],
+	['astro', '<div>{a ? [b ? <main>c</main> : <main>d</main>] : <p>e</p>}</div>'],
+])(
+	'[no-duplicate-visible-main-021] the branches of a condition in an array are not rendered together (%s: %s)',
+	async (language, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } });
+		expect(violations).toStrictEqual([]);
+	},
+);
