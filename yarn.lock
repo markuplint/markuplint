@@ -2240,6 +2240,7 @@ __metadata:
     "@markuplint/html-parser": "npm:5.11.0"
     "@markuplint/ml-ast": "npm:5.10.0"
     "@markuplint/parser-utils": "npm:5.11.0"
+    "@markuplint/shared": "npm:5.9.0"
     "@typescript-eslint/types": "npm:8.76.0"
     "@typescript-eslint/typescript-estree": "npm:8.76.0"
   languageName: unknown

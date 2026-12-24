@@ -1,11 +1,26 @@
 import type { JSXComment, JSXNode } from './jsx.js';
-import type { MLASTBlockBehavior, MLASTChildNode, MLASTNodeTreeItem, MLASTParentNode } from '@markuplint/ml-ast';
+import type {
+	MLASTBlockBehavior,
+	MLASTChildNode,
+	MLASTNodeTreeItem,
+	MLASTParentNode,
+	MLASTTextPiece,
+} from '@markuplint/ml-ast';
 import type { ChildToken, Token } from '@markuplint/parser-utils';
 
-import { Parser, ParserError, PositionFinder, isPotentialCustomElementName } from '@markuplint/parser-utils';
+import {
+	Parser,
+	ParserError,
+	PositionFinder,
+	isPotentialCustomElementName,
+	rendersChildNodes,
+} from '@markuplint/parser-utils';
+import { readText } from '@markuplint/shared';
 
 import { jsxParser, attrParser, getName } from './jsx.js';
 import { extractJSXFromCall } from './extract-jsx-from-call.js';
+import { readRenderedText } from './rendered-text.js';
+import { rendersUnknownElement } from './unknown-element.js';
 
 type State = {
 	/** In the order of the code */
@@ -42,9 +57,11 @@ class JSXParser extends Parser<JSXNode, State> {
 				duplicateAttrPrecedence: 'last',
 				// A string attribute is decoded by the rules of JSX
 				attrValueDecoding: 'jsx',
+				textReading: 'jsx',
 				// React makes an element in the namespace of its parent, and one in `foreignObject` in the HTML namespace
 				// @see https://github.com/facebook/react/blob/main/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js#getChildHostContextProd
 				integrationPoints: 'foreign-object',
+				markupInCode: true,
 			},
 			{
 				comments: [],
@@ -64,11 +81,24 @@ class JSXParser extends Parser<JSXNode, State> {
 	renderRawText(children: readonly JSXNode[]): string | null {
 		let text = '';
 		for (const child of children) {
-			const part = renderJSXChildText(child);
-			if (part === null) {
-				return null;
+			switch (child.type) {
+				case 'JSXText': {
+					// Babel makes a space of a tab, wherever it is
+					text += textOf(readText(child.raw, 'jsx')).replaceAll('\t', ' ');
+					break;
+				}
+				case 'JSXExpressionContainer': {
+					const pieces = readRenderedText(child, this.rawCode);
+					if (!pieces || !isKnown(pieces)) {
+						return null;
+					}
+					text += textOf(pieces);
+					break;
+				}
+				default: {
+					return null;
+				}
 			}
-			text += part;
 		}
 		return text;
 	}
@@ -263,6 +293,11 @@ class JSXParser extends Parser<JSXNode, State> {
 				const childNodes: JSXNode[] = [];
 				let blockBehavior: MLASTBlockBehavior | null = null;
 
+				const renderedText =
+					originNode.type === 'JSXExpressionContainer'
+						? readRenderedText(originNode, this.rawCode)
+						: undefined;
+
 				const mapReturn = extractJSXFromCall(originNode, 'map');
 
 				if (mapReturn) {
@@ -280,6 +315,12 @@ class JSXParser extends Parser<JSXNode, State> {
 						parentNode,
 						nodeName: originNode.type,
 						isFragment: true,
+						...(renderedText ? { renderedText } : {}),
+						rendersUnknownElement: rendersUnknownElement(originNode),
+						rendersChildNodes:
+							originNode.type === 'JSXExpressionContainer'
+								? rendersChildNodes(originNode.expression)
+								: undefined,
 					},
 					childNodes,
 					blockBehavior,
@@ -428,75 +469,10 @@ class JSXParser extends Parser<JSXNode, State> {
 
 export const parser = new JSXParser();
 
-/**
- * The text that a child of JSX renders, or `null` when the markup does not tell it.
- *
- * @param child - A child of a JSX element
- * @returns The text
- */
-function renderJSXChildText(child: JSXNode): string | null {
-	switch (child.type) {
-		case 'JSXText': {
-			return collapseJSXText(child.value);
-		}
-		case 'JSXExpressionContainer': {
-			const expression = child.expression;
-			switch (expression.type) {
-				// `{/* comment */}` renders nothing
-				case 'JSXEmptyExpression': {
-					return '';
-				}
-				case 'Literal': {
-					const value: unknown = expression.value;
-					if (typeof value === 'string' || typeof value === 'number') {
-						return String(value);
-					}
-					// `true`, `false` and `null` render nothing; a regular expression or a bigint is code
-					return typeof value === 'boolean' || value === null ? '' : null;
-				}
-				case 'TemplateLiteral': {
-					return expression.expressions.length === 0 ? (expression.quasis[0]?.value.cooked ?? null) : null;
-				}
-				default: {
-					return null;
-				}
-			}
-		}
-		default: {
-			return null;
-		}
-	}
+function isKnown(pieces: readonly (MLASTTextPiece | null)[]): pieces is readonly MLASTTextPiece[] {
+	return !pieces.includes(null);
 }
 
-/**
- * The white space of `JSXText` as JSX collapses it: the lines are trimmed of the spaces and tabs at their joins, the
- * lines that are left empty are dropped, and the others are joined by a space. The value of the node has its
- * character references decoded already.
- *
- * @param value - The value of the `JSXText`
- * @returns The text that it renders
- * @see https://github.com/babel/babel/blob/main/packages/babel-types/src/utils/react/cleanJSXElementLiteralChild.ts#cleanJSXElementLiteralChild
- */
-function collapseJSXText(value: string): string {
-	const lines = value.split(/\r\n|\n|\r/);
-	let lastNonEmptyLine = 0;
-	for (const [i, line] of lines.entries()) {
-		if (/[^\t ]/.test(line)) {
-			lastNonEmptyLine = i;
-		}
-	}
-	let text = '';
-	for (const [i, line] of lines.entries()) {
-		let trimmed = line.replaceAll('\t', ' ');
-		if (i !== 0) {
-			trimmed = trimmed.replace(/^ +/, '');
-		}
-		if (i !== lines.length - 1) {
-			trimmed = trimmed.replace(/ +$/, '');
-		}
-		if (trimmed) {
-			text += i === lastNonEmptyLine ? trimmed : `${trimmed} `;
-		}
-	}
-	return text;
+function textOf(pieces: readonly { readonly text: string }[]): string {
+	return pieces.map(({ text }) => text).join('');
 }
