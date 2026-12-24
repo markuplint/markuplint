@@ -24,10 +24,12 @@ import { parseNonNegativeInteger } from '@markuplint/ml-spec';
  *
  * Skips a table whose width the markup does not tell, too: a cell whose `colspan` or `rowspan` is known only
  * when it is rendered, is a prop that a component may take for itself, or may be set or overridden by a spread
- * (`hasUnknownSpan`) makes the width of every row it reaches unknown. A row with a cell that a component or an
- * expression renders and the markup does not tell, or that a condition or a loop may leave out or repeat, may be wider than
- * the cells that it has in any case, and so may the rows that such a cell may span: only an extra column of such a row is
- * reported. A row is not compared with one of another branch of a condition.
+ * (`hasUnknownSpan`) makes the width of every row it reaches unknown.
+ *
+ * A row whose width depends on the render (a condition or a loop may leave out or repeat a cell of it, or a component or
+ * an expression renders cells that the markup does not tell) does not decide the base. It is reported when it is too wide
+ * with the fewest columns that it may have, or too narrow with the most. So are the rows that such a cell may span. A row
+ * is not compared with one of another branch of a condition.
  */
 export default createRule<boolean>({
 	meta,

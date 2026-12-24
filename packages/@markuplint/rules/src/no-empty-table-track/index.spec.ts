@@ -692,4 +692,46 @@ describe('Cells of a template', () => {
 			expect(violations).toStrictEqual([{ severity: 'error', line: 1, col, message, raw }]);
 		},
 	);
+
+	test.each([
+		[
+			'<table><tbody><tr>{#if a}<td></td><td></td>{:else}<td colspan="2"></td>{/if}</tr></tbody></table>',
+			55,
+			'colspan="2"',
+		],
+		[
+			'<table><tbody><tr>{#if a}<td colspan="2"></td>{:else}<td></td><td></td>{/if}</tr></tbody></table>',
+			30,
+			'colspan="2"',
+		],
+		[
+			'<table><tbody><tr>{#if a}<td colspan="2"></td>{:else}{@render cells()}{/if}</tr></tbody></table>',
+			30,
+			'colspan="2"',
+		],
+	])(
+		'[no-empty-table-track-031] a cell of another branch does not begin in the column of the one that spans it: %s',
+		async (source, col, raw) => {
+			const { violations } = await mlRuleTest(rule, source, svelte);
+			expect(violations).toStrictEqual([
+				{ severity: 'error', line: 1, col, message: 'One column has no cells beginning in it', raw },
+			]);
+		},
+	);
+
+	test('[no-empty-table-track-032] a column that several cells of one render span is reported on the first of them', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<table><tbody><tr><td colspan="2"></td></tr><tr><td colspan="2" class="b"></td></tr></tbody></table>',
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 23,
+				message: 'One column has no cells beginning in it',
+				raw: 'colspan="2"',
+			},
+		]);
+	});
 });

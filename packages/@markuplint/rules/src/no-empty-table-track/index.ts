@@ -27,8 +27,8 @@ import meta from './meta.js';
  * none away. A row with no cell anchored in it stays one whatever the spans are, so the rows are judged.
  *
  * What a component or an expression renders and the markup does not tell may be a cell: neither the row that has it nor
- * the columns from its place on are judged. Nor are the columns from a cell on that a render may leave out or repeat, or
- * that has other spans in another branch of a condition.
+ * the columns from its place on are judged. The cells of a condition are read in each of its branches, and a column is
+ * reported when no render that has the element that it is reported on has a cell that begins in it.
  */
 export default createRule<boolean>({
 	meta,
