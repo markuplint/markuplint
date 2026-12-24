@@ -96,19 +96,24 @@ export function start(
 		const patterns = hasOpaqueBranches
 			? (getRenderPatterns(el) ?? [children.filter(child => !standsForBranch(child))])
 			: givenPatterns;
-		return withoutTransparentMode(() =>
-			patterns.some(pattern => {
-				const nodes = expandChildren(el, [...pattern], mode).filter(
-					child =>
-						!isComment(child) &&
-						!isIgnoredComponent(child) &&
-						!child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) &&
-						!(child.is(child.TEXT_NODE) && isInterElementWhitespace(child.data)),
-				);
-				return representTransparentNodes(nodes, rules, specs, options, mode).some(
-					represented => !fits(contents, represented.nodes, specs, mode),
-				);
-			}),
+		return withoutTransparentMode(() => patterns.some(pattern => !hasPlaceForAll(contents, pattern)));
+	}
+
+	/** Whether the content model has a place for every child that the markup tells of a render */
+	function hasPlaceForAll(
+		contents: Exclude<ReadonlyDeep<ContentModel['contents']>, boolean>,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		pattern: readonly ChildNode[],
+	): boolean {
+		const nodes = expandChildren(el, [...pattern], mode).filter(
+			child =>
+				!isComment(child) &&
+				!isIgnoredComponent(child) &&
+				!child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) &&
+				!(child.is(child.TEXT_NODE) && isInterElementWhitespace(child.data)),
+		);
+		return representTransparentNodes(nodes, rules, specs, options, mode).every(represented =>
+			fits(contents, represented.nodes, specs, mode),
 		);
 	}
 
@@ -130,7 +135,10 @@ export function start(
 		return () => isMissingInAll;
 	}
 
-	/** The child that the first of the ways lacks in which the branches are rendered, when each of them lacks one */
+	/**
+	 * What the first of the ways lacks in which the branches are rendered, when each of them lacks a child. A child that has
+	 * a place, but that is not allowed, lacks what has to be with it: the text in `<ruby>a<rt>b</rt>c</ruby>` an `rt`.
+	 */
 	function findMissingInEveryBranch(): ContentModelResult | null {
 		const patterns = getRenderPatterns(el);
 		if (!patterns || getPureNodesOfBranches(el).some(child => mayRenderUnknownChildren(child))) {
@@ -139,10 +147,14 @@ export function start(
 		return withoutTransparentMode(() => {
 			let first: ContentModelResult | null = null;
 			for (const pattern of patterns) {
-				const missing = evaluatePatterns([[...pattern]], {
-					...options,
-					evaluateConditionalChildNodes: true,
-				}).find(result => isMissing(result));
+				const results = evaluatePatterns([[...pattern]], { ...options, evaluateConditionalChildNodes: true });
+				const missing =
+					results.find(result => isMissing(result)) ??
+					(typeof contents !== 'boolean' &&
+					results.some(result => isExtra(result)) &&
+					hasPlaceForAll(contents, pattern)
+						? results.find(result => isExtra(result))
+						: undefined);
 				if (!missing) {
 					return null;
 				}

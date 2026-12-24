@@ -812,3 +812,12 @@ test('[no-skipped-heading-level-054] a heading that a callback of `map` returns 
 		{ severity: 'error', line: 1, col: 34, message: 'Heading levels must not be skipped', raw: '<h3>' },
 	]);
 });
+
+test('[no-skipped-heading-level-055] every branch of a `case` of Pug has a heading that comes before the next one', async () => {
+	const parser = { '.*': '@markuplint/pug-parser' };
+	const after = (other: string) => `h2 a\ncase b\n  when 1\n    h1 c\n  default\n    ${other} d\nh3 e`;
+	expect((await mlRuleTest(rule, after('h1'), { parser })).violations).toStrictEqual([
+		{ severity: 'error', line: 7, col: 1, message: 'Heading levels must not be skipped', raw: 'h3' },
+	]);
+	expect((await mlRuleTest(rule, after('p'), { parser })).violations).toStrictEqual([]);
+});

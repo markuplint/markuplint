@@ -6262,3 +6262,35 @@ test.each([
 		]);
 	},
 );
+
+test.each([
+	['svelte', '<ruby>a<rt>b</rt>{#if a}c{:else}d{/if}</ruby>', 1, 25, 'c'],
+	['svelte', '<ruby>a<rt>b</rt>{#if a}c{/if}d</ruby>', 1, 25, 'c'],
+	['pug', 'ruby\n  | a\n  rt b\n  if a\n    | c\n  else\n    | d', 5, 7, 'c'],
+])(
+	'[permitted-contents-398] a text that no branch has an rt after is not allowed (%s: %s)',
+	async (language, code, line, col, raw) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line,
+				col,
+				message: 'The text node is not allowed in the "ruby" element in this context',
+				raw,
+			},
+		]);
+	},
+);
+
+test.each([
+	['svelte', '<ruby>a<rt>b</rt>{#if a}c<rt>d</rt>{:else}e{/if}</ruby>'],
+	['svelte', '<ruby>a<rt>b</rt>{#if a}c{/if}</ruby>'],
+	['svelte', '<ruby>a<rt>b</rt>{#if a}c{:else}d{/if}{@render e()}</ruby>'],
+])(
+	'[permitted-contents-399] a text that one of the branches has an rt after, or may have, is allowed (%s: %s)',
+	async (language, code) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
+	},
+);
