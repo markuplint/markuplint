@@ -5,8 +5,9 @@ permissions:
 
 # A pull request gets this workflow through `test.yml`, whose `ci-ok` is the one required check:
 # a `pull_request` trigger of its own would be a check outside `ci-ok`, whose red result blocks
-# nothing. Whether the pull request touches `crates/` is decided by the `changes` job of
+# nothing. Whether the pull request touches one of these paths is decided by the `changes` job of
 # `test.yml`. A push runs it here, with the `paths:` filter, because no `changes` job runs on a push.
+# The fixtures are what `crates/markuplint-jsx-parser/tests/records.rs` reads.
 on:
     workflow_call:
     push:
@@ -15,6 +16,9 @@ on:
         paths:
             - '.github/workflows/rust.yml'
             - 'crates/**'
+            - 'packages/@markuplint/pretenders/test/fixtures/**'
+            - 'scripts/jsx-baseline/fixtures/**'
+            - 'test/fixture/jsx/**'
 
 env:
     # Nothing is built twice in a run, and what it would keep for the next build doubles the cache
@@ -26,6 +30,8 @@ jobs:
         # transformation) with no platform-dependent I/O, path handling, or
         # system calls. Cross-platform concerns (file paths, line endings,
         # Unicode normalization) are handled by the Node.js/TS layer.
+        # One thing is the system's: how large a stack a thread can have (`with_stack_for` of
+        # `markuplint-jsx-parser`). Nothing that is published runs it yet.
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
