@@ -44,6 +44,6 @@
 	"optionalDependencies": {
 		"@esbuild/linux-x64": "0.28.2",
 		"@esbuild/win32-x64": "0.28.2",
-		"@rollup/rollup-linux-x64-gnu": "5.0.1"
+		"@rollup/rollup-linux-x64-gnu": "5.0.2"
 	}
 }
