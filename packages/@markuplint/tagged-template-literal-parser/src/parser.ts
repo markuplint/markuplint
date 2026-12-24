@@ -41,6 +41,7 @@ export class TaggedTemplateLiteralParser extends HtmlParser {
 					end: '}',
 				},
 			],
+			markupInCode: true,
 		});
 		this.#tagNames = tagNames;
 	}
