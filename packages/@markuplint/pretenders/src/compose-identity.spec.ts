@@ -1,6 +1,9 @@
+import type { ScannedIdentity } from './compose-identity.js';
+import type { NamedPlace } from './contents.js';
+
 import { describe, test, expect } from 'vitest';
 
-import { composeIdentity, isElementUnknown } from './compose-identity.js';
+import { composeIdentity, isElementUnknown, toPretended } from './compose-identity.js';
 import { dependencyMapper } from './dependency-mapper.js';
 
 describe('composeIdentity', () => {
@@ -472,6 +475,325 @@ describe('composeIdentity', () => {
 				slots: true,
 				contents: [{ element: 'i' }, { slot: true }],
 			});
+		});
+	});
+
+	describe('both components tell the position of their slot in the tree of what they render', () => {
+		const slot = { slot: true } as const;
+		const heading = { element: 'h2', contents: [{ text: 'Title' }] } as const;
+		const card = {
+			element: 'Box',
+			slots: [{ element: 'p' }],
+			contents: [heading, { element: 'p', contents: [slot] }],
+		} as const;
+		const box = {
+			element: 'div',
+			slots: [{ element: 'section', contents: [{ element: 'i', contents: [] }, slot] }],
+			contents: [{ element: 'section', contents: [{ element: 'i', contents: [] }, slot] }],
+		} as const;
+
+		test('what the outer one renders is in the element that wraps the slot of the inner one', () => {
+			expect(composeIdentity(card, box)).toStrictEqual({
+				element: 'div',
+				slots: [{ element: 'p' }],
+				contents: [
+					{
+						element: 'section',
+						contents: [{ element: 'i', contents: [] }, heading, { element: 'p', contents: [slot] }],
+					},
+				],
+			});
+		});
+
+		test('the inner one that renders its children in the outermost element has what it renders around them', () => {
+			expect(
+				composeIdentity(card, {
+					element: 'div',
+					slots: true,
+					contents: [{ element: 'i', contents: [] }, slot],
+				}),
+			).toStrictEqual({
+				element: 'div',
+				slots: [{ element: 'p' }],
+				contents: [{ element: 'i', contents: [] }, heading, { element: 'p', contents: [slot] }],
+			});
+			expect(composeIdentity(card, 'div')).toStrictEqual({ ...card, element: 'div' });
+		});
+
+		test('the outer one that never renders its children gives the inner one its own', () => {
+			expect(composeIdentity({ element: 'Box', slots: null, contents: [heading] }, box)).toStrictEqual({
+				element: 'div',
+				slots: null,
+				contents: [{ element: 'section', contents: [{ element: 'i', contents: [] }, heading] }],
+			});
+			expect(composeIdentity({ element: 'Box', slots: null }, box)).toStrictEqual({
+				element: 'div',
+				slots: null,
+				contents: [{ element: 'section', contents: [{ element: 'i', contents: [] }] }],
+			});
+		});
+
+		test('the outer one that gives its children to the inner one has the slot of the inner one', () => {
+			expect(composeIdentity({ element: 'Box', slots: true }, box)).toStrictEqual(box);
+			expect(composeIdentity({ element: 'Box' }, box)).toStrictEqual(box);
+			expect(
+				composeIdentity({ element: 'Box', slots: true, contents: [{ text: 'a' }, slot] }, box),
+			).toStrictEqual({
+				element: 'div',
+				slots: [{ element: 'section', contents: [{ element: 'i', contents: [] }, { text: 'a' }, slot] }],
+				contents: [{ element: 'section', contents: [{ element: 'i', contents: [] }, { text: 'a' }, slot] }],
+			});
+		});
+
+		test('the texts of the two that are next to each other are one', () => {
+			expect(
+				composeIdentity(
+					{ element: 'Box', slots: null, contents: [{ text: 'b' }] },
+					{ element: 'p', slots: true, contents: [{ text: 'a' }, slot, { text: 'c' }] },
+				),
+			).toStrictEqual({ element: 'p', slots: null, contents: [{ text: 'abc' }] });
+		});
+
+		test('every position of the slot of the inner one has what the outer one gives it', () => {
+			expect(
+				composeIdentity(
+					{ element: 'Box', slots: true, contents: [{ text: 'a' }, slot] },
+					{
+						element: 'div',
+						slots: [
+							{ element: 'div', contents: [slot, { element: 'p', optional: true, contents: [slot] }] },
+							{ element: 'p' },
+						],
+						contents: [slot, { element: 'p', optional: true, contents: [slot] }],
+					},
+				),
+			).toStrictEqual({
+				element: 'div',
+				slots: [
+					{
+						element: 'div',
+						contents: [
+							{ text: 'a' },
+							slot,
+							{ element: 'p', optional: true, contents: [{ text: 'a' }, slot] },
+						],
+					},
+					{ element: 'p', contents: [{ text: 'a' }, slot] },
+				],
+				contents: [{ text: 'a' }, slot, { element: 'p', optional: true, contents: [{ text: 'a' }, slot] }],
+			});
+		});
+
+		test('a prop that an element at any depth takes is what the outer one writes', () => {
+			expect(
+				composeIdentity(
+					{ element: 'Box', attrs: [{ name: 'label', value: 'Save' }], slots: null },
+					{
+						element: 'button',
+						slots: null,
+						contents: [
+							{
+								element: 'span',
+								contents: [
+									{
+										element: 'img',
+										attrs: [{ name: 'alt', value: { fromAttr: 'label', omitIfMissing: true } }],
+									},
+								],
+							},
+						],
+					},
+				),
+			).toStrictEqual({
+				element: 'button',
+				slots: null,
+				contents: [
+					{ element: 'span', contents: [{ element: 'img', attrs: [{ name: 'alt', value: 'Save' }] }] },
+				],
+			});
+		});
+
+		test('an element that the inner one spreads its props on has the attributes that the outer one writes', () => {
+			const field = {
+				element: 'div',
+				slots: null,
+				contents: [
+					{
+						element: 'input',
+						attrs: [{ name: 'type', value: 'text' }],
+						inheritAttrs: true,
+						omitInheritedAttrs: ['label'],
+					},
+				],
+			} as const;
+			const attrs = [
+				{ name: 'type', value: 'checkbox' },
+				{ name: 'label', value: 'a' },
+				{ name: 'id', value: 'b' },
+			];
+			const composed = {
+				element: 'input',
+				attrs: [
+					{ name: 'type', value: { dynamic: true } },
+					{ name: 'id', value: 'b' },
+				],
+			};
+
+			expect(composeIdentity({ element: 'Field', attrs, slots: null }, field)).toStrictEqual({
+				element: 'div',
+				slots: null,
+				contents: [composed],
+			});
+			expect(
+				composeIdentity(
+					{ element: 'Field', attrs, slots: null, inheritAttrs: true, omitInheritedAttrs: ['a'] },
+					field,
+				),
+			).toStrictEqual({
+				element: 'div',
+				slots: null,
+				contents: [{ ...composed, inheritAttrs: true, omitInheritedAttrs: ['a', 'label'] }],
+			});
+		});
+
+		test('an element whose attributes are not all known stays so', () => {
+			const inner = { element: 'p', slots: null, contents: [{ element: 'img', dynamicAttrs: true }] } as const;
+			expect(composeIdentity({ element: 'Box', slots: null }, inner)).toStrictEqual(inner);
+		});
+
+		test('the namespace of the wrapper is by the integration points of the language', () => {
+			const outer = {
+				element: 'Icon',
+				slots: [{ element: 'b' }],
+				contents: [{ element: 'b', contents: [slot] }],
+			};
+			const inner = {
+				element: 'svg',
+				slots: [{ element: 'desc', namespace: 'svg' }],
+				contents: [{ element: 'desc', contents: [slot] }],
+			} as const;
+			const contents = [{ element: 'desc', contents: [{ element: 'b', contents: [slot] }] }];
+
+			expect(composeIdentity(outer, inner)).toStrictEqual({
+				element: 'svg',
+				slots: [{ element: 'b', namespace: 'html' }],
+				contents,
+			});
+			expect(composeIdentity(outer, inner, { integrationPoints: 'foreign-object' })).toStrictEqual({
+				element: 'svg',
+				slots: [{ element: 'b', namespace: 'svg' }],
+				contents,
+			});
+		});
+	});
+
+	describe('the named slots of the inner component', () => {
+		const items: NamedPlace = { dynamic: true, slotName: 'items' };
+		const inner: ScannedIdentity = {
+			element: 'div',
+			slots: true,
+			contents: [{ element: 'ul', contents: [items] }, { slot: true }],
+		};
+
+		test('what the outer one passes to one is where that slot is', () => {
+			const outer: ScannedIdentity = {
+				element: 'List',
+				slots: null,
+				passed: new Map([['items', [{ element: 'li', contents: [{ slot: true }] }]]]),
+			};
+			expect(composeIdentity(outer, inner)).toStrictEqual({
+				element: 'div',
+				slots: [{ element: 'li' }],
+				contents: [{ element: 'ul', contents: [{ element: 'li', contents: [{ slot: true }] }] }],
+			});
+		});
+
+		test('one that nothing is passed to is not known', () => {
+			const outer: ScannedIdentity = {
+				element: 'List',
+				slots: true,
+				passed: new Map([['other', [{ text: 'a' }]]]),
+			};
+			expect(composeIdentity(outer, inner)).toStrictEqual({
+				element: 'div',
+				slots: true,
+				contents: [{ element: 'ul', contents: [{ dynamic: true }] }, { slot: true }],
+			});
+		});
+
+		test('what is passed to one is rendered though the inner one does not render its children', () => {
+			const outer: ScannedIdentity = {
+				element: 'List',
+				slots: true,
+				passed: new Map([['items', [{ text: 'a' }]]]),
+			};
+			expect(
+				composeIdentity(outer, { element: 'ul', slots: null, contents: [items] } as ScannedIdentity),
+			).toStrictEqual({ element: 'ul', slots: null, contents: [{ text: 'a' }] });
+		});
+
+		test('a slot of the outer one that is passed to one of the inner one stays a named slot', () => {
+			const outer: ScannedIdentity = { element: 'List', slots: null, passed: new Map([['items', [items]]]) };
+			expect(composeIdentity(outer, inner)).toStrictEqual({
+				element: 'div',
+				slots: null,
+				contents: [{ element: 'ul', contents: [items] }],
+			});
+		});
+
+		test('what the inner one passes to its own root takes what the outer one gives it', () => {
+			const outer: ScannedIdentity = { element: 'List', slots: true, contents: [{ text: 'a' }, { slot: true }] };
+			const passing: ScannedIdentity = {
+				element: 'Base',
+				slots: null,
+				passed: new Map([['items', [{ element: 'li', contents: [{ slot: true }] }]]]),
+			};
+			expect(composeIdentity(outer, passing)).toStrictEqual({
+				element: 'Base',
+				slots: null,
+				passed: new Map([['items', [{ element: 'li', contents: [{ text: 'a' }, { slot: true }] }]]]),
+			});
+		});
+	});
+
+	describe('toPretended: what a pretender has no place for', () => {
+		test('the place of a named slot has no name', () => {
+			const identity: ScannedIdentity = {
+				element: 'ul',
+				slots: null,
+				contents: [{ element: 'li', contents: [{ dynamic: true, slotName: 'a' } as NamedPlace] }],
+			};
+			expect(toPretended(identity, 'html')).toStrictEqual({
+				element: 'ul',
+				slots: null,
+				contents: [{ element: 'li', contents: [{ dynamic: true }] }],
+			});
+		});
+
+		test('what is passed to a slot of a root that is not described is left out when it does not hold the children', () => {
+			const identity: ScannedIdentity = {
+				element: 'List',
+				slots: true,
+				passed: new Map([['a', [{ text: 'b' }]]]),
+			};
+			expect(toPretended(identity, 'html')).toStrictEqual({ element: 'List', slots: true });
+		});
+
+		test('one that holds the children is somewhere in the root, beside the children of the root itself', () => {
+			const identity: ScannedIdentity = {
+				element: 'List',
+				slots: true,
+				passed: new Map([['a', [{ element: 'li', contents: [{ slot: true }] }]]]),
+			};
+			expect(toPretended(identity, 'html')).toStrictEqual({
+				element: 'List',
+				slots: [{ element: 'List' }, { element: 'li' }],
+				contents: [{ dynamic: true }, { slot: true }, { element: 'li', contents: [{ slot: true }] }],
+			});
+		});
+
+		test('a bare name is as it is', () => {
+			expect(toPretended('ul', 'html')).toBe('ul');
 		});
 	});
 

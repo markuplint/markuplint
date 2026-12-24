@@ -8,6 +8,7 @@
  */
 
 import type { NamespaceURI } from '@markuplint/ml-ast';
+import type { TemplateNode } from '@markuplint/parser-utils';
 
 /**
  * Result of scanning a single component file for its root element information.
@@ -26,6 +27,13 @@ export interface ComponentScanResult {
 	readonly slotWrappers?: readonly ComponentScanSlotWrapper[];
 	/** The direct children of the root element (see {@link ComponentScanContent}) */
 	readonly rootContents?: readonly ComponentScanContent[];
+	/**
+	 * What the template renders, as a tree of all that it writes (`readTemplate` of `@markuplint/parser-utils`), which
+	 * tells more than the members above: every root, in whichever branch, and what the elements hold at any depth. Absent
+	 * for a scanner that does not report it, of which the members above are read. They are of the first root that is an
+	 * element in every render, and `rootElement` is `null` when there is none, though the component has roots.
+	 */
+	readonly roots?: readonly TemplateNode[];
 	/** Extracted script/ESM source block for import analysis */
 	readonly scriptSource?: ComponentScanScriptSource;
 	/**

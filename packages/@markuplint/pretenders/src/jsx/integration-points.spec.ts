@@ -24,10 +24,24 @@ describe('the namespace of a slot wrapper in what the HTML parser takes for an i
 		expect(asOf('AnnotationHtmlSlot')).toStrictEqual({
 			element: 'math',
 			slots: [{ element: 'div', namespace: 'math' }],
+			contents: [
+				{
+					element: 'annotation-xml',
+					attrs: [{ name: 'encoding', value: 'text/html' }],
+					contents: [{ element: 'div', contents: [{ slot: true }] }],
+				},
+			],
 		});
 		expect(asOf('AnnotationExpressionSlot')).toStrictEqual({
 			element: 'math',
 			slots: [{ element: 'div', namespace: 'math' }],
+			contents: [
+				{
+					element: 'annotation-xml',
+					attrs: [{ name: 'encoding', value: { expression: "'text/html'" } }],
+					contents: [{ element: 'div', contents: [{ slot: true }] }],
+				},
+			],
 		});
 	});
 
@@ -35,6 +49,13 @@ describe('the namespace of a slot wrapper in what the HTML parser takes for an i
 		expect(asOf('AnnotationTexSlot')).toStrictEqual({
 			element: 'math',
 			slots: [{ element: 'mrow', namespace: 'math' }],
+			contents: [
+				{
+					element: 'annotation-xml',
+					attrs: [{ name: 'encoding', value: 'application/x-tex' }],
+					contents: [{ element: 'mrow', contents: [{ slot: true }] }],
+				},
+			],
 		});
 	});
 
@@ -42,6 +63,7 @@ describe('the namespace of a slot wrapper in what the HTML parser takes for an i
 		expect(asOf('TextIntegrationSlot')).toStrictEqual({
 			element: 'math',
 			slots: [{ element: 'span', namespace: 'math' }],
+			contents: [{ element: 'mi', contents: [{ element: 'span', contents: [{ slot: true }] }] }],
 		});
 	});
 
@@ -49,6 +71,7 @@ describe('the namespace of a slot wrapper in what the HTML parser takes for an i
 		expect(asOf('DescSlot')).toStrictEqual({
 			element: 'svg',
 			slots: [{ element: 'span', namespace: 'svg' }],
+			contents: [{ element: 'desc', contents: [{ element: 'span', contents: [{ slot: true }] }] }],
 		});
 	});
 });

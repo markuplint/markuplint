@@ -31,6 +31,7 @@
 	"dependencies": {
 		"@markuplint/ml-ast": "5.10.0",
 		"@markuplint/ml-config": "5.11.0",
+		"@markuplint/ml-spec": "5.11.0",
 		"@markuplint/parser-utils": "5.11.0",
 		"@markuplint/shared": "5.9.0",
 		"es-module-lexer": "^3.0.6",

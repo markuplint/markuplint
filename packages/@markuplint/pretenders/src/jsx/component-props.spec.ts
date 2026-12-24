@@ -19,7 +19,7 @@ describe('the props that a component takes for itself', () => {
 	test('the rest binding does not hold the props that the pattern takes', () => {
 		expect(asOf('TakesAlign')).toStrictEqual({
 			element: 'p',
-			slots: null,
+			slots: true,
 			inheritAttrs: true,
 			omitInheritedAttrs: ['align'],
 		});
@@ -35,13 +35,13 @@ describe('the props that a component takes for itself', () => {
 	});
 
 	test('the props as they are, spread, pass every prop on', () => {
-		expect(asOf('SpreadsAll')).toStrictEqual({ element: 'p', slots: null, inheritAttrs: true });
+		expect(asOf('SpreadsAll')).toStrictEqual({ element: 'p', slots: true, inheritAttrs: true });
 	});
 
 	test('a pattern that the body gives the props to is read as the pattern of the parameter is', () => {
 		expect(asOf('LateRest')).toStrictEqual({
 			element: 'p',
-			slots: null,
+			slots: true,
 			inheritAttrs: true,
 			omitInheritedAttrs: ['align'],
 		});
@@ -50,24 +50,34 @@ describe('the props that a component takes for itself', () => {
 	test('the `render` of a class component reads `this.props`', () => {
 		expect(asOf('ClassTakesAlign')).toStrictEqual({
 			element: 'p',
-			slots: null,
+			slots: true,
 			inheritAttrs: true,
 			omitInheritedAttrs: ['align'],
 		});
 	});
 
 	test('a name that the body declares again is not trusted to be the rest binding', () => {
-		expect(asOf('Shadowed')).toStrictEqual({ element: 'p', slots: null, inheritAttrs: true });
+		expect(asOf('Shadowed')).toStrictEqual({
+			element: 'p',
+			slots: null,
+			contents: [{ dynamic: true }],
+			inheritAttrs: true,
+		});
 	});
 
 	test('a spread of anything but the rest binding may pass the props on', () => {
-		expect(asOf('Mixed')).toStrictEqual({ element: 'p', slots: null, inheritAttrs: true });
+		expect(asOf('Mixed')).toStrictEqual({
+			element: 'p',
+			slots: true,
+			contents: [{ dynamic: true }, { slot: true }],
+			inheritAttrs: true,
+		});
 	});
 
 	test('the spread of the rest binding twice leaves out the same props', () => {
 		expect(asOf('TwoRests')).toStrictEqual({
 			element: 'p',
-			slots: null,
+			slots: true,
 			inheritAttrs: true,
 			omitInheritedAttrs: ['align'],
 		});
@@ -77,7 +87,7 @@ describe('the props that a component takes for itself', () => {
 		expect(asOf('ForwardsProp')).toStrictEqual({
 			element: 'button',
 			attrs: [{ name: 'aria-label', value: { fromAttr: 'label', omitIfMissing: true } }],
-			slots: null,
+			slots: true,
 			inheritAttrs: true,
 			omitInheritedAttrs: ['label'],
 		});
@@ -95,7 +105,7 @@ describe('the prop that tells the element a component renders', () => {
 	test('the default of the prop is the element, and the prop is not passed on', () => {
 		expect(asOf('Polymorphic')).toStrictEqual({
 			element: 'p',
-			slots: null,
+			slots: true,
 			elementFromAttr: 'as',
 			inheritAttrs: true,
 			omitInheritedAttrs: ['as', 'align'],
@@ -105,7 +115,7 @@ describe('the prop that tells the element a component renders', () => {
 	test('the prop has any name', () => {
 		expect(asOf('PolymorphicAlias')).toStrictEqual({
 			element: 'section',
-			slots: null,
+			slots: true,
 			elementFromAttr: 'component',
 			inheritAttrs: true,
 			omitInheritedAttrs: ['component'],
@@ -115,7 +125,7 @@ describe('the prop that tells the element a component renders', () => {
 	test('a prop with no default renders no element until the usage site writes one', () => {
 		expect(asOf('NoDefault')).toStrictEqual({
 			element: 'Tag',
-			slots: null,
+			slots: true,
 			elementFromAttr: 'as',
 			inheritAttrs: true,
 			omitInheritedAttrs: ['as'],
@@ -125,7 +135,7 @@ describe('the prop that tells the element a component renders', () => {
 	test('a default that is not a string is not the element', () => {
 		expect(asOf('ComputedDefault')).toStrictEqual({
 			element: 'Tag',
-			slots: null,
+			slots: true,
 			inheritAttrs: true,
 			omitInheritedAttrs: ['as'],
 		});
@@ -134,7 +144,7 @@ describe('the prop that tells the element a component renders', () => {
 	test('a name that the body declares again is not trusted to be the prop', () => {
 		expect(asOf('Redeclared')).toStrictEqual({
 			element: 'Tag',
-			slots: null,
+			slots: true,
 			inheritAttrs: true,
 			omitInheritedAttrs: ['as'],
 		});
@@ -151,7 +161,7 @@ describe('the prop that tells the element a component renders', () => {
 	test('a tag that begins with a lower-case letter is an intrinsic element, not the prop of the same name', () => {
 		expect(asOf('IntrinsicTagBesideProp')).toStrictEqual({
 			element: 'label',
-			slots: null,
+			slots: true,
 			inheritAttrs: true,
 			omitInheritedAttrs: ['label'],
 		});
@@ -160,7 +170,7 @@ describe('the prop that tells the element a component renders', () => {
 	test('the key of the prop is a string literal, and the default is a template literal without substitutions', () => {
 		const expected = {
 			element: 'p',
-			slots: null,
+			slots: true,
 			elementFromAttr: 'as',
 			inheritAttrs: true,
 			omitInheritedAttrs: ['as'],
@@ -172,7 +182,7 @@ describe('the prop that tells the element a component renders', () => {
 	test('the tag prop is read from a pattern that the body gives the props to', () => {
 		expect(asOf('LateTag')).toStrictEqual({
 			element: 'p',
-			slots: null,
+			slots: true,
 			elementFromAttr: 'as',
 			inheritAttrs: true,
 			omitInheritedAttrs: ['as'],
@@ -190,7 +200,7 @@ describe('the prop that tells the element a component renders', () => {
 	});
 
 	test('a prop that is read as a member (`props.as`) is not the tag prop: the tag is the name in the source', () => {
-		expect(asOf('PropsDotAs')).toStrictEqual({ element: 'Tag', slots: null, inheritAttrs: true });
+		expect(asOf('PropsDotAs')).toStrictEqual({ element: 'Tag', slots: true, inheritAttrs: true });
 	});
 });
 
@@ -205,7 +215,7 @@ describe('the patterns that a component takes its props in', () => {
 	test('a prop whose name is computed is not known, so the rest may hold it', () => {
 		expect(asOf('ComputedKey')).toStrictEqual({
 			element: 'p',
-			slots: null,
+			slots: true,
 			inheritAttrs: true,
 			omitInheritedAttrs: ['align'],
 		});
@@ -214,7 +224,7 @@ describe('the patterns that a component takes its props in', () => {
 	test('a nested pattern takes the prop that it destructures', () => {
 		expect(asOf('NestedPattern')).toStrictEqual({
 			element: 'p',
-			slots: null,
+			slots: true,
 			inheritAttrs: true,
 			omitInheritedAttrs: ['style'],
 		});
@@ -223,7 +233,7 @@ describe('the patterns that a component takes its props in', () => {
 	test('a `this` parameter is not the props', () => {
 		expect(asOf('ThisParameter')).toStrictEqual({
 			element: 'p',
-			slots: null,
+			slots: true,
 			inheritAttrs: true,
 			omitInheritedAttrs: ['align'],
 		});

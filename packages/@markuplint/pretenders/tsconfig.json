@@ -8,6 +8,9 @@
 			"path": "../ml-config"
 		},
 		{
+			"path": "../ml-spec"
+		},
+		{
 			"path": "../parser-utils"
 		}
 	]

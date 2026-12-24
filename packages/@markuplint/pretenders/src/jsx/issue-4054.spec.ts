@@ -26,6 +26,7 @@ describe('jsxScanner: issue #4054', () => {
 					},
 				],
 				slots: null,
+				contents: [{ text: 'Save' }],
 			});
 		});
 
@@ -39,6 +40,7 @@ describe('jsxScanner: issue #4054', () => {
 					{ name: 'tabIndex', value: { expression: 'selected ? 0 : -1' } },
 				],
 				slots: null,
+				contents: [{ text: 'Example' }],
 			});
 		});
 
@@ -92,11 +94,16 @@ describe('jsxScanner: issue #4054', () => {
 				element: 'button',
 				attrs: [{ name: 'type', value: 'button' }],
 				slots: null,
+				contents: [{ dynamic: true }],
 			});
 		});
 
 		test('a branch returning null is ignored', () => {
-			expect(asOf('NullBranch')).toStrictEqual({ element: 'section', slots: null });
+			expect(asOf('NullBranch')).toStrictEqual({
+				element: 'section',
+				slots: null,
+				contents: [{ text: 'content' }],
+			});
 		});
 
 		test('a branch whose result is not statically known is ignored', () => {
@@ -111,16 +118,27 @@ describe('jsxScanner: issue #4054', () => {
 			});
 		});
 
-		test('branches that disagree on the slot wrapper produce no pretender', () => {
-			expect(asOf('DivergingWrappers')).toBeUndefined();
+		test('the slot wrapper that only some of the branches have is optional', () => {
+			expect(asOf('DivergingWrappers')).toStrictEqual({
+				element: 'div',
+				slots: [
+					{
+						element: 'div',
+						contents: [{ slot: true }, { element: 'p', optional: true, contents: [{ slot: true }] }],
+					},
+					{ element: 'p' },
+				],
+				contents: [{ slot: true }, { element: 'p', optional: true, contents: [{ slot: true }] }],
+			});
 		});
 
 		test('memo() and forwardRef() wrappers are looked through', () => {
-			expect(asOf('Memo')).toStrictEqual({ element: 'aside', slots: null });
+			expect(asOf('Memo')).toStrictEqual({ element: 'aside', slots: null, contents: [{ text: 'x' }] });
 			expect(asOf('Fwd')).toStrictEqual({
 				element: 'nav',
 				attrs: [{ name: 'ref', value: { expression: 'ref' } }],
 				slots: null,
+				contents: [{ text: 'y' }],
 			});
 		});
 	});
@@ -130,7 +148,7 @@ describe('jsxScanner: issue #4054', () => {
 			expect(asOf('Fields')).toStrictEqual({
 				element: '#fragment',
 				slots: null,
-				contents: [{ element: 'label' }, { element: 'input' }],
+				contents: [{ element: 'label', contents: [{ text: 'Name' }] }, { element: 'input' }],
 			});
 		});
 
@@ -138,12 +156,19 @@ describe('jsxScanner: issue #4054', () => {
 			expect(asOf('FragmentWithSlot')).toStrictEqual({
 				element: '#fragment',
 				slots: true,
-				contents: [{ element: 'legend' }, { slot: true }],
+				contents: [{ element: 'legend', contents: [{ text: 'Title' }] }, { slot: true }],
 			});
 		});
 
-		test('a slot nested in an element of a multi-root fragment produces no pretender', () => {
-			expect(asOf('FragmentNestedSlot')).toBeUndefined();
+		test('a slot nested in an element of a multi-root fragment is wrapped by that element', () => {
+			expect(asOf('FragmentNestedSlot')).toStrictEqual({
+				element: '#fragment',
+				slots: [{ element: 'div' }],
+				contents: [
+					{ element: 'h2', contents: [{ text: 'Title' }] },
+					{ element: 'div', contents: [{ slot: true }] },
+				],
+			});
 		});
 	});
 
@@ -159,11 +184,11 @@ describe('jsxScanner: issue #4054', () => {
 			});
 		});
 
-		test('text beside an element is an unknown content', () => {
+		test('text beside an element is a content', () => {
 			expect(asOf('Kan')).toStrictEqual({
 				element: 'ruby',
 				slots: null,
-				contents: [{ dynamic: true }, { element: 'rt' }],
+				contents: [{ text: '漢' }, { element: 'rt', contents: [{ text: 'kan' }] }],
 			});
 		});
 
@@ -220,6 +245,10 @@ describe('jsxScanner: issue #4054', () => {
 			expect(asOf('Card')).toStrictEqual({
 				element: 'div',
 				slots: [{ element: 'p', attrs: [{ name: 'className', value: 'body' }] }],
+				contents: [
+					{ element: 'h2', contents: [{ text: 'Title' }] },
+					{ element: 'p', attrs: [{ name: 'className', value: 'body' }], contents: [{ slot: true }] },
+				],
 			});
 		});
 
@@ -227,6 +256,7 @@ describe('jsxScanner: issue #4054', () => {
 			expect(asOf('WrappedByComponent')).toStrictEqual({
 				element: 'div',
 				slots: [{ element: 'Tooltip' }],
+				contents: [{ element: 'Tooltip', contents: [{ dynamic: true }, { slot: true }] }],
 			});
 		});
 
@@ -238,6 +268,10 @@ describe('jsxScanner: issue #4054', () => {
 			expect(asOf('TwoWrappers')).toStrictEqual({
 				element: 'div',
 				slots: [{ element: 'p' }, { element: 'ul' }],
+				contents: [
+					{ element: 'p', contents: [{ slot: true }] },
+					{ element: 'ul', contents: [{ slot: true }] },
+				],
 			});
 		});
 

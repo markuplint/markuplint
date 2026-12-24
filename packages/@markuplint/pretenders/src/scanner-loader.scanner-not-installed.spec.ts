@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { getScanner } from './scanner-loader.js';
+import { recordMissingPackage } from './disk-record.js';
+import { clearScannerLoaderCaches, getScanner } from './scanner-loader.js';
 
 /**
  * The Astro parser is made to be missing, as Node reports a package that is not installed: the code
@@ -20,6 +21,8 @@ vi.mock('@markuplint/astro-parser/component-scanner', () => ({
 	},
 }));
 
+vi.mock('./disk-record.js', { spy: true });
+
 afterEach(() => {
 	vi.restoreAllMocks();
 });
@@ -34,5 +37,12 @@ describe('getScanner of an extension whose parser package is not installed', () 
 		expect(warn).toHaveBeenCalledWith(
 			'Parser package "@markuplint/astro-parser" is not installed. Skipping .astro files.',
 		);
+	});
+
+	test('the record of the disk tells when it is installed', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		clearScannerLoaderCaches();
+		await getScanner('.astro');
+		expect(recordMissingPackage).toHaveBeenCalledWith('@markuplint/astro-parser', import.meta.dirname);
 	});
 });

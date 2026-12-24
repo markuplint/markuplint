@@ -26,6 +26,7 @@ describe('templateScanner dynamic attributes (issue #4058)', () => {
 				{ name: 'tabindex', value: { expression: 'selected ? 0 : -1' } },
 			],
 			slots: null,
+			contents: [{ text: 'x' }],
 			inheritAttrs: true,
 		});
 	});
@@ -65,6 +66,7 @@ describe('templateScanner dynamic attributes (issue #4058)', () => {
 				{ name: 'type', value: { dynamic: true } },
 			],
 			slots: null,
+			contents: [{ text: 'x' }],
 			inheritAttrs: true,
 		});
 	});

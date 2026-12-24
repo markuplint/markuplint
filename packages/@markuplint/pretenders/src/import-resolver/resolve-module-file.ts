@@ -24,11 +24,12 @@
  * `resolve.alias` without `paths`) are not read.
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
 
-import { isFatalError } from '@markuplint/shared';
 import ts from 'typescript';
+
+import { recordAbsence, recordLookups, recordRead } from '../disk-record.js';
+import { statOf } from '../stat-of.js';
 
 const TEMPLATE_EXTENSIONS = ['.vue', '.svelte', '.astro'];
 const FALLBACK_EXTENSIONS = ['', '.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs', ...TEMPLATE_EXTENSIONS];
@@ -52,13 +53,20 @@ const DEFAULT_COMPILER_OPTIONS: ts.CompilerOptions = {
 	module: ts.ModuleKind.ESNext,
 };
 
+/** What the caches below are made from, which it records. */
+const host: ts.ModuleResolutionHost & ts.ParseConfigHost = { ...ts.sys, ...recordLookups(ts.sys) };
+
 type ParsedConfig = {
+	/** When the files of the project were listed. One that is made later is not in the list */
+	readonly listedAt: number;
 	readonly parsed: ts.ParsedCommandLine | null;
 	/**
 	 * The config file and everything it `extends`, kept with the parsed result
 	 * so a cache hit can still report them (see {@link resolveModuleFile}).
 	 */
 	readonly files: readonly string[];
+	/** The {@link pathKey} of each file of the project, made when it is first asked whether a file is one of them */
+	members?: ReadonlySet<string>;
 };
 
 const parsedConfigCache = new Map<string, ParsedConfig>();
@@ -131,10 +139,11 @@ function getParsedConfig(configPath: string): ParsedConfig {
 		return cached;
 	}
 
-	const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
+	const listedAt = Date.now();
+	const configFile = ts.readConfigFile(configPath, filePath => host.readFile(filePath));
 	let entry: ParsedConfig;
 	if (configFile.error) {
-		entry = { parsed: null, files: [configPath] };
+		entry = { listedAt, parsed: null, files: [configPath] };
 	} else {
 		// `parseJsonConfigFileContent` is given no source file here, so it does not
 		// report `extendedSourceFiles`; the extended-config cache lists every file of
@@ -143,7 +152,7 @@ function getParsedConfig(configPath: string): ParsedConfig {
 		const extendedConfigCache = new Map<string, ts.ExtendedConfigCacheEntry>();
 		const parsed = ts.parseJsonConfigFileContent(
 			configFile.config as unknown,
-			ts.sys,
+			host,
 			path.dirname(configPath),
 			undefined,
 			configPath,
@@ -152,6 +161,7 @@ function getParsedConfig(configPath: string): ParsedConfig {
 			extendedConfigCache,
 		);
 		entry = {
+			listedAt,
 			parsed,
 			files: [configPath, ...[...extendedConfigCache.values()].map(extended => extended.extendedResult.fileName)],
 		};
@@ -178,11 +188,11 @@ function findProjectConfigFile(importerDir: string): string | undefined {
 	let dir = path.resolve(importerDir);
 	for (;;) {
 		const tsconfig = path.join(dir, 'tsconfig.json');
-		if (ts.sys.fileExists(tsconfig)) {
+		if (host.fileExists(tsconfig)) {
 			return tsconfig;
 		}
 		const jsconfig = path.join(dir, 'jsconfig.json');
-		if (ts.sys.fileExists(jsconfig)) {
+		if (host.fileExists(jsconfig)) {
 			return jsconfig;
 		}
 		const parent = path.dirname(dir);
@@ -234,11 +244,18 @@ function loadCompilerOptions(importerAbsPath: string, dependencies: Set<string> 
 			null;
 		for (const reference of references) {
 			const absoluteRef = ts.resolveProjectReferencePath(reference);
-			const refEntry = getParsedConfig(absoluteRef);
+			let refEntry = getParsedConfig(absoluteRef);
+			if (
+				!projectContainsImporter(refEntry, importerAbsPath) &&
+				isMadeSince(importerAbsPath, refEntry.listedAt)
+			) {
+				parsedConfigCache.delete(absoluteRef);
+				refEntry = getParsedConfig(absoluteRef);
+			}
 			for (const file of refEntry.files) {
 				recordDependency(dependencies, file);
 			}
-			if (!refEntry.parsed || !projectContainsImporter(refEntry.parsed, importerAbsPath)) {
+			if (!refEntry.parsed || !projectContainsImporter(refEntry, importerAbsPath)) {
 				continue;
 			}
 			const score = specificityScore(absoluteRef, importerAbsPath);
@@ -274,9 +291,17 @@ function loadCompilerOptions(importerAbsPath: string, dependencies: Set<string> 
  * Whether `importerAbsPath` is among the project's expanded `fileNames`
  * (template extensions included via {@link TEMPLATE_EXTRA_FILE_EXTENSIONS}).
  */
-function projectContainsImporter(parsed: ts.ParsedCommandLine, importerAbsPath: string): boolean {
-	const importer = pathKey(importerAbsPath);
-	return parsed.fileNames.some(fileName => pathKey(fileName) === importer);
+function projectContainsImporter(config: ParsedConfig, importerAbsPath: string): boolean {
+	config.members ??= new Set(config.parsed?.fileNames.map(fileName => pathKey(fileName)));
+	return config.members.has(pathKey(importerAbsPath));
+}
+
+/**
+ * Whether a file may have been made after a time. One that was changed after it is not told from one that was made.
+ */
+function isMadeSince(filePath: string, time: number): boolean {
+	const stats = statOf(filePath);
+	return stats !== undefined && stats.ctimeMs >= time;
 }
 
 /**
@@ -315,7 +340,7 @@ export function resolveModuleFile(
 	const { configPath, compilerOptions } = loadCompilerOptions(importerAbsPath, dependencies);
 	const cache = getModuleResolutionCache(configPath ?? '__default__', compilerOptions);
 
-	const result = ts.resolveModuleName(specifier, importerAbsPath, compilerOptions, ts.sys, cache);
+	const result = ts.resolveModuleName(specifier, importerAbsPath, compilerOptions, host, cache);
 	if (result.resolvedModule) {
 		return normalizePath(result.resolvedModule.resolvedFileName);
 	}
@@ -486,12 +511,11 @@ function resolveFilesystemFallback(absoluteBase: string): string | null {
 }
 
 function isFile(candidate: string): boolean {
-	try {
-		return fs.statSync(candidate).isFile();
-	} catch (error) {
-		if (isFatalError(error)) {
-			throw error;
-		}
-		return false;
+	const isThere = statOf(candidate)?.isFile() ?? false;
+	if (isThere) {
+		recordRead(candidate);
+	} else {
+		recordAbsence(candidate, 'file');
 	}
+	return isThere;
 }

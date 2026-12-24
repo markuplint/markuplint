@@ -18,6 +18,8 @@ const { isJsxAttribute, isJsxExpression, isJsxSpreadAttribute, isStringLiteral }
  * Whether an expression is a literal (`{true}`, `{'x'}`, `{0}`) and what it renders
  * as is not decided here: `@markuplint/ml-core` reads the code as the document it
  * is used in does.
+ *
+ * `children` is the content of the element, not an attribute, so it is left out.
  */
 export function getAttributes(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -44,6 +46,10 @@ export function getAttributes(
 
 		const name = attr.name.getText(sourceFile);
 		const { initializer } = attr;
+
+		if (name === 'children') {
+			continue;
+		}
 
 		if (!initializer) {
 			attrs.push({ nodeType: 'boolean', name, value: '' });

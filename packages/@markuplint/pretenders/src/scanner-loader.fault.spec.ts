@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import { startDiskRecord } from './disk-record.js';
 import { getLoadedComponentNameRule, loadComponentNameRule } from './scanner-loader.js';
 
 const reads = vi.hoisted(() => ({ count: 0 }));
@@ -44,5 +45,12 @@ describe('loadComponentNameRule of an extension whose parser fails to load', () 
 
 		expect(reads.count).toBe(2);
 		expect(warn).toHaveBeenCalledTimes(1);
+	});
+
+	test('the record of the disk ends, as the fault may pass', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const record = startDiskRecord();
+		await loadComponentNameRule('.astro');
+		expect(record.isCurrent()).toBe(false);
 	});
 });

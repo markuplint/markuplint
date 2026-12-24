@@ -2,6 +2,8 @@ import type { ComponentScanner } from './component-scanner.js';
 
 import { isFatalError, missingPackageOf } from '@markuplint/shared';
 
+import { closeDiskRecord, recordMissingPackage } from './disk-record.js';
+
 const SCANNER_PACKAGES: Record<string, string> = {
 	'.vue': '@markuplint/vue-parser/component-scanner',
 	'.svelte': '@markuplint/svelte-parser/component-scanner',
@@ -79,11 +81,13 @@ async function importParser(ext: string): Promise<LoadedParser | null> {
 		// has said so (`getScanner`), and a language with no scanner has no parser the user meant to use.
 		// Only the parser package itself missing is that: a module the parser needs that is missing is a fault.
 		if (missingPackageOf(error) === pkg) {
+			recordMissingPackage(pkg, import.meta.dirname);
 			return null;
 		}
 		// A fault may pass (a build that was not done yet), so it is not kept: the next call tries again, and
 		// the warning is given once.
 		parserLoads.delete(ext);
+		closeDiskRecord();
 		if (!warnedFaults.has(ext)) {
 			warnedFaults.add(ext);
 			// eslint-disable-next-line no-console
@@ -191,9 +195,11 @@ export async function getScanner(ext: string): Promise<ComponentScanner | null> 
 		// missing is a fault, as in `importParser`.
 		const parserPkg = pkg.replace('/component-scanner', '');
 		if (missingPackageOf(error) === parserPkg) {
+			recordMissingPackage(parserPkg, import.meta.dirname);
 			// eslint-disable-next-line no-console
 			console.warn(`Parser package "${parserPkg}" is not installed. Skipping ${ext} files.`);
 		} else {
+			closeDiskRecord();
 			// eslint-disable-next-line no-console
 			console.warn(
 				`Failed to load component scanner for ${ext}:`,

@@ -9,7 +9,7 @@
 
 import type { Root } from './collect-roots.js';
 import type { Draft } from './create-identify.js';
-import type { PropResolver, PropsBindings } from './resolve-prop.js';
+import type { ContentReader } from './get-contents.js';
 import type { PretenderScanJSXOptions } from './types.js';
 import type { Pretender } from '@markuplint/ml-config';
 import type {
@@ -28,6 +28,7 @@ import { getPosition } from '@markuplint/parser-utils/location';
 import { regexParser } from '@markuplint/shared';
 import ts from 'typescript';
 
+import { intersect, isIntrinsicName } from '../contents.js';
 import { createScanner } from '../create-scanner.js';
 import { DEFAULT_LOCAL_NAME, wrappedIdentifier } from '../export-table.js';
 import { collectImportBindings } from '../import-resolver/analyze-jsx-imports.js';
@@ -40,7 +41,7 @@ import { createCachingCompilerHost } from './compiler-host.js';
 import { createIdentity, mergeDrafts } from './create-identify.js';
 import { finder } from './finder.js';
 import { getAttributes, toPretenderAttrs } from './get-attributes.js';
-import { getSlotInfo } from './get-contents.js';
+import { readRootContents } from './get-contents.js';
 import { createPropResolver, findPropsBindings } from './resolve-prop.js';
 
 const {
@@ -50,6 +51,7 @@ const {
 	isClassDeclaration,
 	isExportAssignment,
 	isFunctionDeclaration,
+	isJsxSpreadAttribute,
 	isTaggedTemplateExpression,
 	isVariableDeclaration,
 	JsxEmit,
@@ -63,6 +65,9 @@ const COMPILER_OPTIONS: ts.CompilerOptions = {
 	noLib: true,
 	types: [],
 };
+
+// The names that `@markuplint/jsx-parser` takes for a fragment
+const REACT_FRAGMENT = /^(?:React\.)?Fragment$/;
 
 // `sources`, `dependencies` and `entry` have no meaningful default (they are per-call
 // inputs / sinks), so they're excluded from the Required<> defaults and read
@@ -93,8 +98,8 @@ const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'sources' | 'depend
  * single choice would be a false positive for the other branch. Branches rendering the
  * same element keep only what all of them agree on.
  *
- * What surrounds the children is recorded as `slots` (the element that directly wraps
- * `{children}`) and `contents` (the static children of that element), so that the children
+ * What the component renders is recorded as `contents` (its elements, its texts and the place of
+ * `{children}`) and `slots` (the element that directly wraps `{children}`), so that the children
  * given at the usage site are evaluated as the component renders them. A component that
  * renders another component is described by the element the latter renders, with its own
  * `slots` / `contents` and attributes composed in (see `composeIdentity`).
@@ -183,27 +188,21 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 		}
 
 		function isFragmentTag(tag: string) {
-			return fragmentPatterns.some(pattern => {
-				pattern.lastIndex = 0;
-				return pattern.test(tag);
-			});
+			return (
+				REACT_FRAGMENT.test(tag) ||
+				fragmentPatterns.some(pattern => {
+					pattern.lastIndex = 0;
+					return pattern.test(tag);
+				})
+			);
 		}
 
 		/**
-		 * Describes what a component renders in one branch, or `undefined` when a
-		 * pretender cannot express it.
+		 * Describes what a component renders in one branch.
 		 */
-		function toDraft(
-			root: Root,
-			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			sourceFile: SourceFile,
-			resolveProp: PropResolver,
-			bindings: PropsBindings,
-		): Draft | undefined {
-			const info = getSlotInfo(root, sourceFile, isFragmentTag, resolveProp);
-			if (!info) {
-				return undefined;
-			}
+		function toDraft(root: Root, reader: ContentReader): Draft {
+			const { sourceFile, resolveProp, bindings } = reader;
+			const contents = readRootContents(root, reader);
 
 			/**
 			 * ```
@@ -212,34 +211,28 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 			 * ```
 			 */
 			if (root.type === 'fragment') {
-				return { element: '#fragment', attrs: [], hasSpread: false, ...info };
+				return { element: '#fragment', attrs: [], hasSpread: false, contents };
 			}
 
-			const attrs = getAttributes(root.element, sourceFile, resolveProp);
-			const spreads = attrs.filter(attr => attr.nodeType === 'spread');
 			const tag = root.element.tagName.getText(sourceFile);
 			// The tag that the component takes from a prop (`<Tag>` of `{ as: Tag = 'p' }`) is the element that the
 			// usage site writes, and the default when it does not. Without a default the component renders no element
 			// then, and stays the name of the tag (a component that is not resolved) until the usage site writes one.
 			// A tag that begins with a lower-case letter is an intrinsic element, never a variable (`<label>` is not the `label` prop)
-			const tagBinding = /^[a-z]/.test(tag) ? undefined : bindings.tags.get(tag);
+			const tagBinding = isIntrinsicName(tag) ? undefined : bindings.tags.get(tag);
 			// What a spread passes on is the props but those that the component takes for itself, and that holds
 			// for the spread of the rest binding only: any other spread (`{...props}`) passes on all of them.
-			const consumedBySpreads = spreads.map(spread => bindings.rest.get(spread.value));
-			let omitInheritedAttrs: readonly string[] = [];
-			if (consumedBySpreads.every(consumed => consumed !== undefined)) {
-				omitInheritedAttrs = consumedBySpreads[0] ?? [];
-				for (const consumed of consumedBySpreads) {
-					omitInheritedAttrs = omitInheritedAttrs.filter(name => consumed?.includes(name));
-				}
-			}
+			const spreads = root.element.attributes.properties.filter(attr => isJsxSpreadAttribute(attr));
+			const omitted = intersect(
+				spreads.map(({ expression }) => bindings.getPassedProps(expression)?.omitted ?? []),
+			);
 			return {
 				element: tagBinding?.defaultElement || tag,
-				attrs: toPretenderAttrs(attrs),
+				attrs: toPretenderAttrs(getAttributes(root.element, sourceFile, resolveProp)),
 				hasSpread: spreads.length > 0,
 				...(tagBinding ? { elementFromAttr: tagBinding.prop } : {}),
-				...(spreads.length > 0 && omitInheritedAttrs.length > 0 ? { omitInheritedAttrs } : {}),
-				...info,
+				...(omitted.length > 0 ? { omitInheritedAttrs: omitted } : {}),
+				contents,
 			};
 		}
 
@@ -377,25 +370,19 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 				isVariableDeclaration(root) ? root.initializer : isExportAssignment(root) ? root.expression : root,
 			);
 			if (fn) {
-				const drafts: Draft[] = [];
-				let representable = true;
-				const resolveProp = createPropResolver(fn);
-				const bindings = findPropsBindings(fn);
-
-				for (const expression of collectReturnExpressions(fn)) {
-					for (const branch of resolveRoots(expression, sourceFile, isFragmentTag)) {
-						const draft = toDraft(branch, sourceFile, resolveProp, bindings);
-						if (draft) {
-							drafts.push(draft);
-						} else {
-							representable = false;
-						}
-					}
-				}
-
-				const merged = representable ? mergeDrafts(drafts) : undefined;
+				const reader: ContentReader = {
+					sourceFile,
+					isFragmentTag,
+					resolveProp: createPropResolver(fn),
+					bindings: findPropsBindings(fn),
+				};
+				const merged = mergeDrafts(
+					collectReturnExpressions(fn)
+						.flatMap(expression => resolveRoots(expression, sourceFile, isFragmentTag))
+						.map(root => toDraft(root, reader)),
+				);
 				if (merged) {
-					director.add(name, createIdentity(merged), filePath, line, col, key, localName);
+					director.add(name, createIdentity(merged, 'foreign-object'), filePath, line, col, key, localName);
 				}
 			}
 

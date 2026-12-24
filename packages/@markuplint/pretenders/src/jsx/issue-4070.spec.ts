@@ -116,6 +116,7 @@ describe('an attribute that forwards a prop of the component', () => {
 		expect(asOf('SlotWrapper')).toStrictEqual({
 			element: 'div',
 			slots: [{ element: 'span', attrs: [forward('title', 'label')] }],
+			contents: [{ element: 'span', attrs: [forward('title', 'label')], contents: [{ slot: true }] }],
 		});
 	});
 
@@ -123,7 +124,7 @@ describe('an attribute that forwards a prop of the component', () => {
 		expect(asOf('RootContents')).toStrictEqual({
 			element: 'div',
 			slots: true,
-			contents: [{ element: 'i', attrs: [forward('aria-label', 'label')] }, { slot: true }],
+			contents: [{ element: 'i', attrs: [forward('aria-label', 'label')], contents: [] }, { slot: true }],
 		});
 	});
 
@@ -163,8 +164,7 @@ describe('an attribute that forwards a prop of the component', () => {
 		expect(asOf('ChildrenAlias')).toStrictEqual({
 			element: 'button',
 			attrs: [{ name: 'data-content', value: { expression: 'kids' } }],
-			slots: null,
-			contents: [{ dynamic: true }],
+			slots: true,
 		});
 	});
 
@@ -181,6 +181,7 @@ describe('an attribute that forwards a prop of the component', () => {
 			element: 'button',
 			attrs: [{ name: 'data-content', value: { expression: 'children' } }],
 			slots: null,
+			contents: [{ text: 'x' }],
 		});
 	});
 });

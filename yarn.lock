@@ -2416,6 +2416,7 @@ __metadata:
     "@markuplint/mdx-parser": "npm:5.11.0"
     "@markuplint/ml-ast": "npm:5.10.0"
     "@markuplint/ml-config": "npm:5.11.0"
+    "@markuplint/ml-spec": "npm:5.11.0"
     "@markuplint/parser-utils": "npm:5.11.0"
     "@markuplint/shared": "npm:5.9.0"
     "@markuplint/svelte-parser": "npm:5.11.0"

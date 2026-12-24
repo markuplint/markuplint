@@ -222,6 +222,57 @@ describe('module resolution cache invalidation (long-running processes)', () => 
 	});
 });
 
+describe('a project that has been listed (long-running processes)', () => {
+	let tmpDir: string;
+
+	const write = async (relPath: string, content: string) => {
+		const filePath = path.join(tmpDir, relPath);
+		await mkdir(path.dirname(filePath), { recursive: true });
+		await writeFile(filePath, content);
+		return filePath;
+	};
+
+	beforeEach(async () => {
+		tmpDir = await mkdtemp(path.join(os.tmpdir(), 'resolve-module-file-listing-'));
+		clearModuleResolutionCaches();
+		await write('tsconfig.json', JSON.stringify({ files: [], references: [{ path: './tsconfig.app.json' }] }));
+		await write(
+			'tsconfig.app.json',
+			JSON.stringify({
+				compilerOptions: { composite: true, paths: { '@/*': ['./src/*'] } },
+				include: ['src'],
+			}),
+		);
+		await write('src/Button.tsx', 'export const Button = () => null;');
+	});
+
+	afterEach(async () => {
+		vi.restoreAllMocks();
+		await rm(tmpDir, { recursive: true, force: true });
+		clearModuleResolutionCaches();
+	});
+
+	const button = () => normalizePath(path.join(tmpDir, 'src', 'Button.tsx'));
+
+	test('has the files that are made later', async () => {
+		expect(resolveModuleFile(await write('src/Page.tsx', ''), '@/Button')).toBe(button());
+		expect(resolveModuleFile(await write('src/pages/Later.tsx', ''), '@/Button')).toBe(button());
+	});
+
+	test('is not listed again for a file that was there and is not in it', async () => {
+		const page = await write('src/Page.tsx', '');
+		const outside = [await write('test/a.tsx', ''), await write('test/b.tsx', '')];
+		const now = Date.now();
+		vi.spyOn(Date, 'now').mockReturnValue(now + 10_000);
+		expect(resolveModuleFile(page, '@/Button')).toBe(button());
+		const readDirectory = vi.spyOn(fs, 'readdirSync');
+		for (const filePath of outside) {
+			expect(resolveModuleFile(filePath, '@/Button')).toBeNull();
+		}
+		expect(readDirectory).not.toHaveBeenCalled();
+	});
+});
+
 describe('Tier 1 (fatal) errors during the relative fallback file search', () => {
 	test('rethrows instead of swallowing a fatal error as "file not found"', () => {
 		const importer = path.resolve(fixtureDir, 'vue-relative', 'importer.tsx');

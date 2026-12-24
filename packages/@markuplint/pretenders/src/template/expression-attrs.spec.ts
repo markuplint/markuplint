@@ -29,6 +29,7 @@ describe('templateScanner expression attributes', () => {
 				{ name: 'hidden', value: { expression: 'kind' } },
 			],
 			slots: null,
+			contents: [{ text: 'x' }],
 			inheritAttrs: true,
 		});
 	});
@@ -47,6 +48,7 @@ describe('templateScanner expression attributes', () => {
 				{ name: 'data-id', value: { dynamic: true } },
 			],
 			slots: null,
+			contents: [{ text: 'x' }],
 		});
 	});
 
@@ -55,6 +57,7 @@ describe('templateScanner expression attributes', () => {
 			element: 'button',
 			attrs: [{ name: 'class', value: 'a' }],
 			slots: null,
+			contents: [{ text: 'x' }],
 		});
 	});
 
@@ -72,6 +75,7 @@ describe('templateScanner expression attributes', () => {
 				{ name: 'data-id', value: { dynamic: true } },
 			],
 			slots: null,
+			contents: [{ text: 'x' }],
 		});
 	});
 });

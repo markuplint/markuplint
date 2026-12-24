@@ -56,6 +56,7 @@
 
 import type { ComponentScanScriptSource } from '../component-scanner.js';
 import type { ImportBinding, ImportAnalysisResult } from './types.js';
+import type { IntegrationPoints } from '@markuplint/ml-ast';
 
 import path from 'node:path';
 
@@ -310,6 +311,19 @@ async function analyzeVueOptionsApi(source: string): Promise<ImportAnalysisResul
  */
 export function isVueFile(filePath: string | undefined): boolean {
 	return filePath !== undefined && getImportFrameworkType(filePath) === 'vue';
+}
+
+/**
+ * Which integration points of SVG and MathML the language of the file follows, as the parser of it does
+ * (`Parser#integrationPoints` of `@markuplint/parser-utils`).
+ *
+ * @param filePath - The path of the file, of which the extension tells the language
+ * @returns Only `foreignObject` for what React makes the elements of (JSX and MDX), and those of the HTML parser for
+ *   any other
+ */
+export function integrationPointsOf(filePath: string | undefined): IntegrationPoints {
+	const framework = filePath === undefined ? null : getImportFrameworkType(filePath);
+	return framework === 'jsx' || framework === 'mdx' ? 'foreign-object' : 'html';
 }
 
 /**

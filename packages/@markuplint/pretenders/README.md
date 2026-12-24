@@ -145,7 +145,34 @@ const Bar = styled(Foo)`
 ]
 ```
 
-The JSX scanner detects **slots** (children). If a component accepts `children` props, the resulting pretender includes `slots: true` in its `as` field. When an inner element directly wraps the children (`<div><p>{children}</p></div>`), that element is recorded instead (`slots: [{ "element": "p" }]`), and the static children around the slot are recorded as `contents`.
+The JSX scanner detects **slots** (children). If a component accepts `children` props, the resulting pretender includes `slots: true` in its `as` field. When an inner element directly wraps the children (`<div><p>{children}</p></div>`), that element is recorded instead (`slots: [{ "element": "p" }]`).
+
+What the component renders beside the children is recorded as `contents`: its elements with what they hold, its texts, and the place of the children. An element in a condition or in a loop is `optional`, and what the code does not tell is `{ "dynamic": true }`. The rules read them as if they were written where the component is used (see [`as.contents`](https://markuplint.dev/docs/configuration/properties#pretenders/as-contents)).
+
+```jsx
+const Field = ({ label, children }) => (
+  <p>
+    <b>{label}</b> <span>{children}</span>
+  </p>
+);
+```
+
+```json
+[
+  {
+    "selector": "Field",
+    "as": {
+      "element": "p",
+      "slots": [{ "element": "span" }],
+      "contents": [
+        { "element": "b", "contents": [{ "dynamic": true }] },
+        { "text": " " },
+        { "element": "span", "contents": [{ "slot": true }] }
+      ]
+    }
+  }
+]
+```
 
 Which element a component is decided by what its own `return` statements can produce. A function nested in the returned element (`items.map(...)`) is not a return point of the component.
 
@@ -163,7 +190,7 @@ Which element a component is decided by what its own `return` statements can pro
 Known limitations:
 
 - When a component renders another component (`<Base><span /></Base>`), it takes the mapping of `Base`. Its own `slots` and `contents` are composed into it (the `span` above is placed where `Base` renders its children). The attributes it writes on `Base` (`<Base type="submit">`) are added only when `Base` spreads its props (`inheritAttrs`), because they reach the element only through them; a name both write is kept when the values agree and is dynamic otherwise. The result spreads its props only when both do. An attribute of `Base` that takes a prop of `Base` (`{ "fromAttr" }`) takes what the outer component writes for it instead, and is omitted when the outer component does not pass the prop on. ARIA properties are not merged.
-- `permitted-contents`, `require-owned-elements` and the accessible name computation (for example `require-accessible-name`) read `contents` as the children of the element. The ids of the elements it declares, and of the slot wrappers, are ids of the tree the component is in: a reference to one is not reported by `no-refer-to-non-existent-id`, a landmark that refers to one has its name, and `no-duplicate-id` counts them (a repeat is reported on the component). What those elements hold is not declared, so `require-accessible-name` does not report a name that comes from a reference to one, and `require-adjacent-popover`, `require-dialog-autofocus` and `no-redundant-accessible-name` do not judge against one. In the name computation, `{ "dynamic": true }` is not a source of a name (a component whose only possible name is such an entry is not reported by `require-accessible-name`, because the entry may be the name), an attribute that is `{ "expression": "code" }` is a name when the code is a literal that the framework renders (`aria-label={'x'}`) and is dynamic, so that the name may be there, for any other code, and children given to a component with `slots: null` are not used. Other rules that look at the children of the element see only the children given at the usage site.
+- What is given to a slot other than the default one (`<template #head>` of Vue, `slot="head"` of Astro) has no place in `contents`. The place of such a slot is recorded as `{ "dynamic": true }`.
 
 ### Template Scanner
 
@@ -199,7 +226,7 @@ Slot detection covers:
 - `<slot>` elements in Vue, Svelte, and Astro
 - `{@render children()}` snippets in Svelte 5
 
-The element that directly wraps a slot and the static children around it are recorded in the same way as the JSX scanner (`slots` and `contents`).
+The element that directly wraps a slot, and what the component renders beside it, are recorded in the same way as the JSX scanner (`slots` and `contents`).
 
 ### Import Resolver
 

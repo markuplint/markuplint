@@ -8,6 +8,7 @@ import type {
 	SourceFile,
 } from 'typescript';
 
+import { hasText } from '@markuplint/shared';
 import ts from 'typescript';
 
 const {
@@ -46,7 +47,7 @@ const {
  * A place a component can render its root from.
  *
  * - `element`: a single root element.
- * - `fragment`: several roots (a fragment that has more than one significant child).
+ * - `fragment`: several roots, or a text (a fragment that has more than one significant child, or no element).
  */
 export type Root =
 	| {
@@ -234,7 +235,7 @@ export function collectReturnExpressions(
  * `null`, `false`, ...) resolve to nothing: they are not a branch that decides
  * which element the component is.
  *
- * @param isFragmentTag - Whether a tag is transparent (`asFragment` providers)
+ * @param isFragmentTag - Whether a tag is transparent (`<React.Fragment>`, and the `asFragment` providers)
  */
 export function resolveRoots(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -294,34 +295,22 @@ export function resolveRoots(
 }
 
 /**
- * The children of a fragment that matter: text and empty expressions such as
- * `{/* comment *\/}` are not roots. One child is the root itself; several
- * children are a `fragment` root.
+ * A fragment is what it holds: the one child of it is the root itself, and several children, or a text, are a
+ * `fragment` root. White space and an empty expression such as `{/* comment *\/}` are not counted.
  */
-export function getSignificantChildren(children: readonly JsxChild[]): JsxChild[] {
-	return children.filter(child => {
-		if (isJsxText(child)) {
-			return false;
-		}
-		if (isJsxExpression(child) && !child.expression) {
-			return false;
-		}
-		return true;
-	});
-}
-
 function resolveFragmentChildren(
 	children: readonly JsxChild[],
 	sourceFile: SourceFile,
 	isFragmentTag: (tag: string) => boolean,
 ): Root[] {
-	const significant = getSignificantChildren(children);
-	const [only] = significant;
-	if (significant.length === 0 || !only) {
+	const [only, ...others] = children.filter(child =>
+		isJsxText(child) ? hasText(child.text) : !isJsxExpression(child) || !!child.expression,
+	);
+	if (!only) {
 		return [];
 	}
-	if (significant.length > 1) {
-		return [{ type: 'fragment', children: significant }];
+	if (others.length > 0 || isJsxText(only)) {
+		return [{ type: 'fragment', children }];
 	}
 	return isJsxExpression(only) && only.expression
 		? resolveRoots(only.expression, sourceFile, isFragmentTag)
