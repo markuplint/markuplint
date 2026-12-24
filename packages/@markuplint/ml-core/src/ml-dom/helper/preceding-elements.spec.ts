@@ -11,6 +11,7 @@ const parsers = {
 	vue: () => import('@markuplint/vue-parser'),
 	jsx: () => import('@markuplint/jsx-parser'),
 	erb: () => import('@markuplint/erb-parser'),
+	pug: () => import('@markuplint/pug-parser'),
 };
 
 /**
@@ -70,6 +71,15 @@ describe('getPossiblePrecedingElements', () => {
 		// Values of one expression, each by what is between it and another one
 		['jsx', '<p><b />{[<i />, <><s /></>]}<u /></p>', ['s']],
 		['jsx', '<p><b />{a ? <><i /><s /></> : <b />}<u /></p>', ['b', 's', 'b']],
+		// Branches none of which is one that the others follow
+		['pug', 'b\ncase a\n  when 1\n    i\n  default\n    s\nu', ['s', 'i']],
+		['pug', 'b\ncase a\n  when 1\n    i\n  when 2\n    s\nu', ['s', 'i', 'b']],
+		['pug', 'b\ncase a\n  when 1\n    i\n  default\n    p\nu', ['i', 'b']],
+		[
+			'pug',
+			'b\ncase a\n  when 1\n    i\n  default\n    s\ncase c\n  when 1\n    i\n  default\n    p\nu',
+			['i', 's', 'i'],
+		],
 		// Code between which a condition may be
 		['erb', '<b></b><% if a %><i></i><% end %><u></u>', ['i', 'b']],
 		['erb', '<b></b><% if a %><i></i><s></s><% end %><u></u>', ['s', 'b']],

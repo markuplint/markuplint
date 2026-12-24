@@ -172,12 +172,14 @@ function getBranches<T extends RuleConfigValue, O extends PlainData>(
 	if (!family || family === 'end' || at === undefined) {
 		return [];
 	}
+	const isFirst = (index: number) => getBehaviorType(nodes[index]!) === family;
 	let start = at;
-	while (nodes[start] && getBehaviorType(nodes[start]!) !== family) {
-		if (!mayContinue(nodes[start]!, family)) {
-			return [];
-		}
+	while (!isFirst(start) && nodes[start - 1] && (isFirst(start - 1) || mayContinue(nodes[start - 1]!, family))) {
 		start--;
+	}
+	// No branch of a `switch` is one that the others have to follow
+	if (family !== 'switch' && !isFirst(start)) {
+		return [];
 	}
 	const branches: MLNode<T, O>[] = [];
 	for (let index = start; nodes[index] && (index === start || mayContinue(nodes[index]!, family)); index++) {
@@ -190,14 +192,17 @@ function getBranches<T extends RuleConfigValue, O extends PlainData>(
 
 /**
  * Whether the conditional of a family goes on at a node: it is another branch, or white space or a comment between
- * `v-if` and `v-else`.
+ * `v-if` and `v-else`. Another block ends it: that of `case` in Pug is before its branches, and has no family.
  */
 function mayContinue(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLNode<any, any>,
 	family: string,
 ): boolean {
-	return getBehaviorType(node)?.startsWith(`${family}:`) ?? !node.is(node.ELEMENT_NODE);
+	return (
+		getBehaviorType(node)?.startsWith(`${family}:`) ??
+		(node.is(node.COMMENT_NODE) || (node.is(node.TEXT_NODE) && node.isWhitespace()))
+	);
 }
 
 /**
