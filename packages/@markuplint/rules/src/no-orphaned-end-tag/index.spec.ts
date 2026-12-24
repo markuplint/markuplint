@@ -497,6 +497,21 @@ test.each([
 	['<% if (a) { %><div><% } else { %><section><div><% } %>b</div></section>', 62, '</section>'],
 	['<div><% if (a) { %></div><% } else { %><b>c</b><% } %></div>', 55, '</div>'],
 	['<div><div><% if (a) { %><div><% } %>b</div></div></div>', 50, '</div>'],
+	// The end tag can be omitted
+	['<ul><% if (a) { %><li><% } %>c</li></ul>', 31, '</li>'],
+	['<% if (a) { %><p><% } %>c</p>', 26, '</p>'],
+	// It does not close an element around the `ul`, the cell or the `div`
+	['<ul><li><ul><% if (a) { %><li><% } %>c</li></ul></li></ul>', 39, '</li>'],
+	['<div><table><tr><td><% if (a) { %><div><% } %>c</div></td></tr></table></div>', 48, '</div>'],
+	['<span><div><% if (a) { %><span><% } %>c</span></div></span>', 40, '</span>'],
+	['<table><tr><% if (a) { %><div><% } %>c</div></tr></table>', 39, '</div>'],
+	['<ul><li>b</li><% if (a) { %><li><% } %>c</li></ul>', 41, '</li>'],
+	['<p>b<% if (a) { %><div><% } %>c</div>', 32, '</div>'],
+	['<p>b<hr><% if (a) { %><p><% } %>c</p>', 34, '</p>'],
+	// An element that is open for want of its end tag keeps the one of the `li` from closing it
+	['<ul><li><ul><% if (a) { %></ul><% } %></li></ul>', 39, '</li>'],
+	// The parser makes the `tbody` of a row alone
+	['<table><% if (a) { %><tbody><% } %></tbody></table>', 36, '</tbody>'],
 	// The parser ends the first one at the `</section>`
 	['<section><div></section><% if (a) { %><div><% } %>b</div>', 52, '</div>'],
 	// Another element with that name is in a condition of its own
@@ -524,8 +539,15 @@ test.each([
 	'<div><% if (a) { %></div><% } %><% if (b) { %><div><% } %>c</div>',
 	// The element around the statement has no other end tag
 	'<div><% if (a) { %><div><% } %>c</div>',
-	// The end tag can be omitted
-	'<ul><% if (a) { %><li><% } %>c</li></ul>',
+	// The start tag closes the element that the end tag is for without it
+	'<ul><li>b<% if (a) { %><li><% } %>c</li></ul>',
+	'<p>b<% if (a) { %><p><% } %>c</p>',
+	'<button>b<% if (a) { %><button><% } %>c</button>',
+	'<p>b<% if (d) { %><hr><% } %><% if (a) { %><p><% } %>c</p>',
+	// The parser makes the element when it has no start tag
+	'<html><% if (a) { %><body class="b"><% } %>c</body></html>',
+	'<table><% if (a) { %><tbody><% } %><tr><td>c</td></tr></tbody></table>',
+	'<table><% if (a) { %><colgroup><% } %><col></colgroup></table>',
 	// The start tag of the other branch is text for the parser
 	'<% if (a) { %><script type="module" src="a.js"><% } else { %><script src="b.js"><% } %></script>',
 	'<% if (a) { %><style media="print"><% } else { %><style><% } %>b {}</style>',
@@ -534,6 +556,15 @@ test.each([
 ])('[no-orphaned-end-tag-037] an end tag that may have a start tag in every render: %s', async code => {
 	const config = { rule: true, parser: { '.*': '@markuplint/ejs-parser' } };
 	expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([]);
+});
+
+test('[no-orphaned-end-tag-044] an end tag for each element that the one before it has closed', async () => {
+	const code = '<section><div><% if (a) { %><section><% } %>c</section></div></section>';
+	const config = { rule: true, parser: { '.*': '@markuplint/ejs-parser' } };
+	expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([
+		orphan(1, 56, '</div>'),
+		orphan(1, 62, '</section>'),
+	]);
 });
 
 test('[no-orphaned-end-tag-038] the setting of the element is the one of its end tag', async () => {

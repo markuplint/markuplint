@@ -11,16 +11,22 @@
 import type { Document, Element, FlatBranch, RuleConfigValue } from '@markuplint/ml-core';
 import type { PlainData } from '@markuplint/ml-config';
 
-import { getFlatBranchesIn, rendersOneOf } from '@markuplint/ml-core';
+import { closeByEndTag, getFlatBranchesIn, rendersOneOf } from '@markuplint/ml-core';
 
 import { append } from './helpers.js';
 import { getContentKind, HTML_NAMESPACE } from './text-content-elements.js';
 
 type EndTag<T extends RuleConfigValue, O extends PlainData> = NonNullable<Element<T, O>['closeTag']>;
 
+/** One of the end tags of an element */
+type TagOfElement<T extends RuleConfigValue, O extends PlainData> = {
+	readonly el: Element<T, O>;
+	readonly endTag: EndTag<T, O>;
+};
+
 export type UnpairedTags<T extends RuleConfigValue, O extends PlainData = undefined> = {
 	/** The end tags that close nothing in some render, each with the element that it closes in the others */
-	readonly endTags: readonly { readonly el: Element<T, O>; readonly endTag: EndTag<T, O> }[];
+	readonly endTags: readonly TagOfElement<T, O>[];
 	/** The elements that have an end tag in some renders only, and are open at the end of the file in the others */
 	readonly elements: readonly Element<T, O>[];
 };
@@ -53,27 +59,33 @@ const ELEMENTS_WITH_OPTIONAL_END_TAG: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The elements that a start tag may close without an end tag, those of {@link ELEMENTS_WITH_OPTIONAL_END_TAG} aside.
+ * The elements that the parser makes when the source has no start tag for them, by what they have in them then. Their end
+ * tag closes the element that is made. `html`, `head` and `body` are in no branch ({@link getFlatBranchesIn}).
+ *
+ * @see https://html.spec.whatwg.org/multipage/syntax.html#optional-tags
+ */
+const ELEMENTS_WITH_OPTIONAL_START_TAG: ReadonlyMap<string, readonly string[]> = new Map([
+	['colgroup', ['col']],
+	['tbody', ['td', 'th', 'tr']],
+]);
+
+const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
+
+/**
+ * The start tags that may close an element without an end tag, for those that need one.
  *
  * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody
  */
-const ELEMENTS_CLOSED_BY_START_TAG: ReadonlySet<string> = new Set([
-	'a',
-	'button',
-	'h1',
-	'h2',
-	'h3',
-	'h4',
-	'h5',
-	'h6',
-	'nobr',
-	'select',
+const START_TAGS_THAT_CLOSE: ReadonlyMap<string, readonly string[]> = new Map<string, readonly string[]>([
+	['a', ['a']],
+	['button', ['button']],
+	['nobr', ['nobr']],
+	['select', ['input', 'keygen', 'select', 'textarea']],
+	...HEADINGS.map(name => [name, HEADINGS] as const),
 ]);
 
 /** An element whose tags are not both in the same branches */
-type SplitElement<T extends RuleConfigValue, O extends PlainData> = {
-	readonly el: Element<T, O>;
-	readonly endTag: EndTag<T, O>;
+type SplitElement<T extends RuleConfigValue, O extends PlainData> = TagOfElement<T, O> & {
 	/** The branches that only the start tag is in */
 	readonly ofStart: readonly FlatBranch[];
 	/** The branches that only the end tag is in */
@@ -90,7 +102,7 @@ export function getUnpairedTags<T extends RuleConfigValue, O extends PlainData =
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	document: Document<T, O>,
 ): UnpairedTags<T, O> {
-	const endTags = new Map<number, UnpairedTags<T, O>['endTags'][number]>();
+	const endTags = new Map<number, TagOfElement<T, O>>();
 	const elements: Element<T, O>[] = [];
 	if (!document.flatBranches) {
 		return { endTags: [], elements };
@@ -139,20 +151,30 @@ export function getUnpairedTags<T extends RuleConfigValue, O extends PlainData =
 				statement.some(other => !branches.includes(other) && !branchesWithOutput.has(other)),
 		);
 
-	for (const [name, [only, ...others]] of split) {
-		if (!only || others.length > 0 || ELEMENTS_WITH_OPTIONAL_END_TAG.has(name)) {
+	for (const [only, ...others] of split.values()) {
+		if (!only || others.length > 0) {
 			continue;
 		}
-		// Without one of the two tags, each end tag after it closes the element around the one that it is written for
-		const outermost = getOutermostOfName(only);
-		if (!outermost) {
+		const { el, endTag, ofStart, ofEnd } = only;
+		const around = getElementsAround(el);
+		const lacksStartTag = ofEnd.length === 0 && mayBeAbsent(ofStart) && !mayTakeEndTag(el, document);
+		const lacksEndTag = ofStart.length === 0 && mayBeAbsent(ofEnd) && !isMovedByParser(only, around, document);
+		if (!lacksStartTag && !lacksEndTag) {
 			continue;
 		}
-		if (only.ofEnd.length === 0 && mayBeAbsent(only.ofStart)) {
-			endTags.set(outermost.endTag.startOffset, outermost);
+		const { openElements, ignored } = lacksStartTag
+			? closeAll(around, [{ el, endTag }, ...getEndTagsOf(around)])
+			: closeAll([...around, el], getEndTagsOf(around));
+		for (const tag of ignored) {
+			endTags.set(tag.endTag.startOffset, tag);
 		}
-		if (only.ofStart.length === 0 && mayBeAbsent(only.ofEnd) && isOpenAtEndWithoutEndTag(outermost, document)) {
-			elements.push(outermost.el);
+		if (lacksEndTag) {
+			const needEndTag = openElements.filter(open => !ELEMENTS_WITH_OPTIONAL_END_TAG.has(open.localName));
+			elements.push(
+				...getEndTagsOf(needEndTag)
+					.filter(tag => isOpenAtEndWithoutEndTag(tag, ignored, document))
+					.map(tag => tag.el),
+			);
 		}
 	}
 	return { endTags: [...endTags.values()], elements };
@@ -175,25 +197,97 @@ function hasOwnStartTagInText<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
- * @returns The outermost of the elements of the same name that the element is in, or the element itself. `null` when one of them
- *   has no end tag, as it takes the one that is left over.
+ * Whether the end tag of an element may be for another one in a render without the start tag: one that the start tag closes
+ * (`<li>a<% if (b) { %><li><% } %>c</li>`), or one that the parser makes where its start tag is omitted.
  */
-function getOutermostOfName<T extends RuleConfigValue, O extends PlainData>(
+function mayTakeEndTag<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	{ el, endTag }: SplitElement<T, O>,
-): UnpairedTags<T, O>['endTags'][number] | null {
-	let outermost = { el, endTag };
+	el: Element<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	document: Document<T, O>,
+): boolean {
+	const contents = ELEMENTS_WITH_OPTIONAL_START_TAG.get(el.localName);
+	if (contents?.some(name => [...el.children].some(child => child.localName === name))) {
+		return true;
+	}
+	for (let before = el.previousElementSibling; before; before = before.previousElementSibling) {
+		if (before.localName === el.localName && !before.closeTag) {
+			return true;
+		}
+		if (getFlatBranchesIn(before, el).length === 0) {
+			// It would be in an element that is still open
+			return false;
+		}
+	}
+	return false;
+}
+
+/** The elements that an element is in, from the outermost */
+function getElementsAround<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+): readonly Element<T, O>[] {
+	const around: Element<T, O>[] = [];
 	let parent: Document<T, O>['nodeList'][number] | null = el.syntacticalParentNode;
 	while (parent && !parent.is(parent.DOCUMENT_NODE)) {
-		if (parent.is(parent.ELEMENT_NODE) && parent.localName === el.localName) {
-			if (!parent.closeTag) {
-				return null;
-			}
-			outermost = { el: parent, endTag: parent.closeTag };
+		if (parent.is(parent.ELEMENT_NODE)) {
+			around.unshift(parent);
 		}
 		parent = parent.syntacticalParentNode;
 	}
-	return outermost;
+	return around;
+}
+
+/**
+ * Whether the element is in another one for the source alone: what is directly in a `table` is put before the table, and the
+ * end tag of the table closes it all the same.
+ */
+function isMovedByParser<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	{ el, endTag }: SplitElement<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	around: readonly Element<T, O>[],
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	document: Document<T, O>,
+): boolean {
+	return document.nodeList.some(
+		node =>
+			node.is(node.ELEMENT_NODE) &&
+			node.startOffset < el.startOffset &&
+			(node.closeTag?.startOffset ?? -1) > endTag.startOffset &&
+			!around.includes(node),
+	);
+}
+
+/** The end tags of the elements, from that of the innermost, which is the first in the source */
+function getEndTagsOf<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	elements: readonly Element<T, O>[],
+): readonly TagOfElement<T, O>[] {
+	return elements.toReversed().flatMap(el => (el.closeTag ? [{ el, endTag: el.closeTag }] : []));
+}
+
+/**
+ * @param openElements - The elements that are open, from the outermost
+ * @param tags - The end tags that follow, in the order of the source
+ * @returns The elements that are still open after them, and the end tags that the parser ignores
+ */
+function closeAll<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	openElements: readonly Element<T, O>[],
+	tags: readonly TagOfElement<T, O>[],
+): { readonly openElements: readonly Element<T, O>[]; readonly ignored: readonly TagOfElement<T, O>[] } {
+	const ignored: TagOfElement<T, O>[] = [];
+	let rest = openElements;
+	for (const tag of tags) {
+		const closed = closeByEndTag(rest, tag.el.localName);
+		if (closed) {
+			rest = closed;
+		} else {
+			ignored.push(tag);
+		}
+	}
+	return { openElements: rest, ignored };
 }
 
 /**
@@ -203,25 +297,24 @@ function getOutermostOfName<T extends RuleConfigValue, O extends PlainData>(
  */
 function isOpenAtEndWithoutEndTag<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	{ el, endTag }: UnpairedTags<T, O>['endTags'][number],
+	{ el, endTag }: TagOfElement<T, O>,
+	ignored: readonly TagOfElement<T, O>[],
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	document: Document<T, O>,
 ): boolean {
-	const around = new Set<object | null>([document]);
-	let parent: Document<T, O>['nodeList'][number] | null = el.syntacticalParentNode;
-	while (parent && !parent.is(parent.DOCUMENT_NODE)) {
-		if (parent.is(parent.ELEMENT_NODE) && parent.closeTag) {
-			return false;
-		}
-		around.add(parent);
-		parent = parent.syntacticalParentNode;
+	const elementsAround = getElementsAround(el);
+	// The end tag of a `b` leaves the `div` in it open, but is not nothing
+	if (getEndTagsOf(elementsAround).some(tag => ignored.every(other => other.el !== tag.el))) {
+		return false;
 	}
-	const mayHoldAnyElement = el.namespaceURI === HTML_NAMESPACE && !ELEMENTS_CLOSED_BY_START_TAG.has(el.localName);
+	const around = new Set<object | null>([document, ...elementsAround]);
+	// What leaves SVG or MathML is not told
+	const closing = el.namespaceURI === HTML_NAMESPACE ? (START_TAGS_THAT_CLOSE.get(el.localName) ?? []) : 'any';
 	return document.nodeList.every(
 		node =>
 			node.startOffset < endTag.endOffset ||
 			(node.is(node.ELEMENT_NODE)
-				? mayHoldAnyElement
+				? closing !== 'any' && !closing.includes(node.localName)
 				: !node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) ||
 					node.rendersNothing ||
 					!around.has(node.syntacticalParentNode)),

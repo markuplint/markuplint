@@ -325,6 +325,15 @@ describe('the branches of a template language', () => {
 		'<section><div><% if (a) { %></div><% } %></section>',
 		'<svg><% if (a) { %></svg><% } %><p>b</p>',
 		'<p><b><% if (a) { %></b><% } %><%- c %>',
+		'<div><dl><div><% if (a) { %></div><% } %></dl></div>',
+		'<b><section><section><% if (a) { %></section><% } %></section></b>',
+		'<ul><li><b><% if (a) { %></b><% } %></li></ul>',
+		// The parser puts the second one before the table, and the end tag of the table closes it
+		'<div><table><div><% if (a) { %></div><% } %></table></div>',
+		'<button><% if (a) { %></button><% } %><button>b</button>',
+		'<a href="b"><% if (a) { %></a><% } %><a href="c">c</a>',
+		'<nobr><% if (a) { %></nobr><% } %><nobr>b</nobr>',
+		'<select><% if (a) { %></select><% } %><input>',
 	])('[no-unclosed-element-at-eof-019] an element that may be closed in every render: %s', async code => {
 		expect(await lint(code)).toStrictEqual([]);
 	});
@@ -348,6 +357,16 @@ describe('the branches of a template language', () => {
 		],
 		['<% if (a) { %><b><% } else { %><i><% } %>c</b>', [['i', 32, '<i>']]],
 		['<p><b><% if (a) { %></b><% } %>c', [['b', 4, '<b>']]],
+		['<br><div>b<% if (a) { %></div><% } %>', [['div', 5, '<div>']]],
+		['<button>b<% if (a) { %></button><% } %><p>c</p>', [['button', 1, '<button>']]],
+		// The parser ignores the `</span>` in the `div`
+		[
+			'<span><div>b<% if (a) { %></div><% } %></span>',
+			[
+				['span', 1, '<span>'],
+				['div', 7, '<div>'],
+			],
+		],
 	] as const)(
 		'[no-unclosed-element-at-eof-020] an element that is open in one of the branches: %s',
 		async (code, reports) => {
