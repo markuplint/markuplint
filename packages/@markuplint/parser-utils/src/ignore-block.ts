@@ -1,8 +1,10 @@
 import type { Parser } from './parser.js';
-import type { Code, IgnoreBlock, IgnoreTag } from './types.js';
+import type { Code, IgnoreBlock, IgnoreTag, TagNameWithBlock } from './types.js';
 import type {
 	MLASTAttr,
 	MLASTChildNode,
+	MLASTElement,
+	MLASTElementCloseTag,
 	MLASTNodeTreeItem,
 	MLASTParentNode,
 	MLASTPreprocessorSpecificBlock,
@@ -13,6 +15,7 @@ import type {
 import { MASK_CHAR } from './const.js';
 import { getPosition } from './get-location.js';
 import { ParserError } from './parser-error.js';
+import { findTagNamesWithBlocks } from './tag-names-with-blocks.js';
 
 /**
  * Masks the source regions that match the given tag patterns so that
@@ -21,14 +24,17 @@ import { ParserError } from './parser-error.js';
  * A block is masked in one of four forms:
  *
  * - In content it is wrapped as a bogus comment (`<!…>`), which the HTML tokenizer takes as one node
- * - In a start tag, outside a quoted value, it is the characters of a name or of an unquoted value, as the `>` of a
- *   bogus comment would end the tag there and leave the attributes after it as text; `restoreNode` makes such a name
- *   a spread attribute
+ * - In a tag, outside a quoted value, it is the characters of a name or of an unquoted value, as the `>` of a
+ *   bogus comment would end the tag there and leave the attributes after it as text; `restoreNode` makes the name of an
+ *   attribute that it is in a spread attribute. One that is directly after the name of the tag and is not a part of it
+ *   (see `findTagNamesWithBlocks`) has a space for its first character, which ends the name;
+ *   one that the name starts with has an `x`, as the name of a tag starts with a letter
  * - In content, when it has no room for the `<!` and the `>` (`{}` of Smarty, a `<%` at the end of the code, a `{`
  *   before a line break, which has to stay), it is white space: the characters for which the tree construction opens
  *   and closes no element where text is not allowed (`<head>{}<title>`, `<table>{}<tr>`)
- * - In what only looks like a start tag (`a <b {}</p>`), when it has no room either, its last character is a `>`: that
- *   ends the tag there, as the `>` of a bogus comment does, and the tags after it are not taken for attributes
+ * - In the place of an attribute in what only looks like a start tag (`a <b {}</p>`), when it has no room either, its last
+ *   character is a `>`: that ends the tag there, as the `>` of a bogus comment does, and the tags after it are not taken
+ *   for attributes
  *
  * A block in another one (a tag in a comment of the template language, `{# {% a %} #}`) is a part of the code of the
  * outer one, and no block of its own.
@@ -62,6 +68,9 @@ export function ignoreBlock(source: string, tags: readonly IgnoreTag[], maskChar
 		stack.push({ ...block, taggedCode });
 	}
 
+	const names = findTagNamesWithBlocks(source, stack);
+	const tagNames = new Map<number, TagNameWithBlock>();
+
 	// Then one scan of the code tells where each block is. In a start tag, outside a quoted value, a block stands
 	// for attributes (`<div <?= $attrs ?>>`) or a part of one (`<div id=<?= $id ?>>`) and stays the characters of
 	// a name or an unquoted value; `restoreNode` makes a name that it is in a spread attribute. Anywhere else it is
@@ -70,22 +79,58 @@ export function ignoreBlock(source: string, tags: readonly IgnoreTag[], maskChar
 	// compensate for the three wrapper characters, preserving the total length; a block where they would drop a line
 	// break, or that is shorter, takes one of the two other forms.
 	// The scan reads the code as it was before this step: a block that becomes a bogus comment is no tag either way
-	const scanner = new StartTagScanner();
+	const scanner = new StartTagScanner(maskChar);
 	const pieces: string[] = [];
 	let copied = 0;
+	// Where the name of the tag that the scan is in ends, when it has a block in it
+	let nameEnd = 0;
 	for (const block of stack) {
 		const end = blockEnd(block);
 		const mask = replaced.slice(block.index, end);
 		const hasRoom = /^[^\n]{2}[\s\S]*[^\n]$/.test(mask);
-		const place = scanner.placeAt(replaced, block.index);
-		const isInTag = place === 'tag' || (place === 'tag-name' && !hasRoom);
-		if (isInTag ? scanner.closesTag(replaced, end) : !hasRoom && place !== 'data') {
+		let place = scanner.placeAt(replaced, block.index);
+		let wrapped: string | null = null;
+
+		const name = names.get(block.index);
+		if (name && (place === 'tag-name' || (place === 'data' && name.start === block.index))) {
+			tagNames.set(name.tagStart, name);
+			nameEnd = name.end;
+			if (name.start === block.index) {
+				// A tag starts with a letter
+				wrapped = 'x' + mask.slice(1);
+			}
+			if (name.hasBlock) {
+				scanner.enterTagName();
+			}
+		}
+		if (block.index < nameEnd) {
+			if (wrapped) {
+				pieces.push(replaced.slice(copied, block.index), wrapped);
+				copied = end;
+			}
 			continue;
 		}
-		let wrapped: string;
+		const isAfterName = place === 'tag-name';
+		if (isAfterName) {
+			scanner.leaveTagName();
+			place = 'tag';
+		}
+
+		if (place === 'tag') {
+			if (scanner.closesTag(replaced, end) || scanner.isInUnquotedValue) {
+				if (isAfterName) {
+					pieces.push(replaced.slice(copied, block.index), ' ' + mask.slice(1));
+					copied = end;
+				}
+				continue;
+			}
+		} else if (place !== 'data' && !(hasRoom && mask.length > 3)) {
+			// In a quoted value: `restoreNode` finds the block by the characters of its mask, and `<!>` has none
+			continue;
+		}
 		if (hasRoom) {
 			wrapped = `<!${mask.slice(2, -1)}>`;
-		} else if (isInTag) {
+		} else if (place === 'tag') {
 			// One character of the mask has to be left, by which `restoreNode` finds the block
 			wrapped = mask.replace(/(?<=[^\n]\n*)[^\n](?=\n*$)/, '>');
 		} else {
@@ -102,6 +147,7 @@ export function ignoreBlock(source: string, tags: readonly IgnoreTag[], maskChar
 		replaced,
 		stack,
 		maskChar,
+		...(tagNames.size > 0 ? { tagNames } : {}),
 	};
 }
 
@@ -256,10 +302,13 @@ export function restoreNode(
 
 				replacementChildNodes.push(aboveNode);
 			}
-		} else if (node.type === 'comment' || node.type === 'doctype') {
+		} else if (node.type === 'comment' || node.type === 'doctype' || node.type === 'invalid') {
 			// `<!-- {$a} -->`: the block is a part of the node
 			parser.updateRaw(node, source.slice(node.offset, endOf(node)));
 			tag.resolved = true;
+			if (node.type === 'invalid' && ignoreBlock.tagNames?.get(node.offset)?.hasBlock) {
+				Object.assign(node, { kind: 'text' });
+			}
 		}
 
 		if (replacementChildNodes.length > 0) {
@@ -281,18 +330,18 @@ export function restoreNode(
 	const newNodeList = nodes.toArray();
 
 	for (const node of newNodeList) {
+		if (node.type !== 'starttag' && node.type !== 'endtag') {
+			continue;
+		}
+		const blocksInTag = blocks.overlapping(node.offset, endOf(node));
+		if (blocksInTag.length === 0) {
+			continue;
+		}
+		restoreTagName(parser, node, ignoreBlock, blocks);
 		if (node.type === 'starttag') {
 			// A block in the place of a name stands for attributes that the markup does not show, as a spread does
 			const attributes = restoreBlocksInNames(parser, node.attributes, ignoreBlock, blocks);
 			if (attributes !== node.attributes) {
-				// The code of the blocks in the place of a name, a comment too, is put back in the raw of the tag
-				for (const attr of node.attributes) {
-					if (attr.type !== 'spread' && hasIgnoreBlock(attr.name.raw, maskChar)) {
-						const offset = attr.offset - node.offset;
-						const code = source.slice(attr.offset, attr.offset + attr.raw.length);
-						parser.updateRaw(node, node.raw.slice(0, offset) + code + node.raw.slice(offset + code.length));
-					}
-				}
 				Object.assign(node, { attributes });
 			}
 			for (const attr of node.attributes) {
@@ -323,14 +372,18 @@ export function restoreNode(
 						attr.value.raw +
 						attr.endQuote.raw,
 				);
-
-				const length = attr.raw.length;
-				const offset = attr.offset - node.offset;
-				const above = node.raw.slice(0, offset);
-				const below = node.raw.slice(offset + length);
-				parser.updateRaw(node, above + attr.raw + below);
+			}
+			// What ends the tag is the last character of the mask of a block, when the source does not close the tag
+			if (blockEnd(blocksInTag.at(-1)!) === endOf(node)) {
+				Object.assign(node, { tagCloseChar: '' });
+			}
+		} else {
+			// What an end tag has after its name is dropped
+			for (const tag of blocksInTag) {
+				tag.resolved = true;
 			}
 		}
+		parser.updateRaw(node, source.slice(node.offset, endOf(node)));
 	}
 
 	if (throwErrorWhenTagHasUnresolved) {
@@ -347,6 +400,57 @@ export function restoreNode(
 	}
 
 	return newNodeList;
+}
+
+/**
+ * Puts the source back in the name of a tag that a block is in or directly after. A block that is directly after it stands
+ * for attributes. An element whose name has a block in it is one that the markup does not tell, as a component is.
+ *
+ * @param parser - The parser
+ * @param node - A tag that has a block in it
+ * @param ignoreBlock - The masked blocks
+ * @param blocks - The same blocks, found by the range that they are in
+ */
+function restoreTagName(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parser: Parser<any, any>,
+	node: MLASTElement | MLASTElementCloseTag,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	{ source, tagNames }: IgnoreBlock,
+	blocks: BlockIndex,
+) {
+	const name = tagNames?.get(node.offset);
+	if (!name) {
+		return;
+	}
+	Object.assign(node, { nodeName: source.slice(name.start, name.end) });
+	for (const tag of blocks.overlapping(name.start, name.end)) {
+		tag.resolved = true;
+	}
+	if (node.type === 'endtag') {
+		return;
+	}
+	if (name.hasBlock) {
+		Object.assign(node, { elementType: 'authored', partialName: name.literal });
+	}
+	// A line break in the block of a name ends the name for the tokenizer, which takes what is after it for attributes
+	const attributes = node.attributes.filter(attr => attr.offset >= name.end);
+	const after = blocks.overlapping(name.end, name.end + 1)[0];
+	if (after && !attributes.some(attr => attr.offset < blockEnd(after))) {
+		// The mask of the block is what ends a tag that the source does not close, and it is read as a part of the name
+		after.resolved = true;
+		if (!isComment(after)) {
+			const raw = source.slice(after.index, blockEnd(after));
+			const { line, column } = getPosition(source, after.index);
+			const spread: MLASTSpreadAttr = {
+				...parser.createToken(raw, after.index, line, column),
+				type: 'spread',
+				nodeName: '#spread',
+			};
+			attributes.unshift(spread);
+		}
+	}
+	Object.assign(node, { attributes });
 }
 
 /**
@@ -423,17 +527,22 @@ function restoreBlocksInNames(
 		for (const tag of blocks) {
 			tag.resolved = true;
 		}
-		const raw = ignoreBlock.source.slice(attr.offset, groupEnd);
-		// A comment of the template language renders nothing
+		// A block that is directly after the name of the tag has a space for the first character of its mask
+		const groupStart = Math.min(attr.offset, ...blocks.map(tag => tag.index));
+		const raw = ignoreBlock.source.slice(groupStart, groupEnd);
 		let rest = raw;
 		for (const tag of blocks) {
 			rest = rest.replace(tag.startTag + tag.taggedCode + (tag.endTag ?? ''), '');
 		}
-		if (blocks.length > 0 && blocks.every(tag => tag.type.endsWith('-comment')) && rest.trim() === '') {
+		if (blocks.length > 0 && blocks.every(tag => isComment(tag)) && rest.trim() === '') {
 			continue;
 		}
+		const { line, column } =
+			groupStart === attr.offset
+				? { line: attr.line, column: attr.col }
+				: getPosition(ignoreBlock.source, groupStart);
 		const spread: MLASTSpreadAttr = {
-			...parser.createToken(raw, attr.offset, attr.line, attr.col),
+			...parser.createToken(raw, groupStart, line, column),
 			type: 'spread',
 			nodeName: '#spread',
 		};
@@ -442,13 +551,19 @@ function restoreBlocksInNames(
 	return result;
 }
 
+/** A comment of the template language renders nothing. */
+function isComment(block: Code) {
+	return block.type.endsWith('-comment');
+}
+
 /**
- * Tells whether a position of a code is in content, in a start tag or in a quoted value of an attribute, read as the
- * tokenizer of HTML reads tags: a `<` and a letter open a tag, which a `>` closes outside quotes. A comment, a bogus comment
+ * Tells whether a position of a code is in content, in a tag or in a quoted value of an attribute, read as the
+ * tokenizer of HTML reads tags: a `<` or a `</`, and a letter, open a tag, which a `>` closes outside quotes. A comment, a bogus comment
  * (`<!…>`, `<?…>`) and the content of `script` and `style` are skipped. The content of the other elements of raw text
  * and of escapable raw text (`textarea`, `title`, `xmp`, `iframe`, `noembed`, `noframes`) is not: a `<` and a letter
  * in it are taken for a tag (see {@link StartTagScanner.closesTag}, which keeps a block there a bogus comment when no `>` closes it).
- * A position in the name of a tag (`<div<?= $a ?>>`) is not in a place of an attribute.
+ * What a block in the name of a tag is (`<h<?= $a ?>>`, `<div<?= $a ?>>`) is told to it, as the source around the tag
+ * tells it (see `findTagNamesWithBlocks`).
  *
  * It scans a code once: each call goes on from where the one before stopped, as the blocks are asked about in the
  * order of the code, and what is before the position does not change after it is asked about.
@@ -458,16 +573,47 @@ function restoreBlocksInNames(
 class StartTagScanner {
 	#pos = 0;
 	#state: 'data' | 'tag-name' | 'tag' | 'dq' | 'sq' | 'comment' | 'bogus' | 'raw-text' = 'data';
+	readonly #maskChar: string;
 	#rawTextEnd = '';
 	#lastInTag = '';
+	#isInUnquotedValue = false;
 	/** The last answer of {@link StartTagScanner.closesTag}, and the offset of the character that gave it */
 	#closing = { until: -1, closes: false };
 
 	/**
+	 * @param maskChar - The character that the blocks are masked with
+	 */
+	constructor(maskChar: string) {
+		this.#maskChar = maskChar;
+	}
+
+	/** Whether the position that `placeAt` was asked about last is in an unquoted value of an attribute, or where one starts */
+	get isInUnquotedValue() {
+		return this.#state === 'tag' && (this.#isInUnquotedValue || this.#lastInTag === '=');
+	}
+
+	/** The block at the position starts a tag, or goes on with the name of one. */
+	enterTagName() {
+		this.#rawTextEnd = '';
+		this.#state = 'tag-name';
+	}
+
+	/** The block at the position is not a part of the name before it. */
+	leaveTagName() {
+		this.#enterTag();
+	}
+
+	#enterTag() {
+		this.#state = 'tag';
+		this.#lastInTag = '';
+		this.#isInUnquotedValue = false;
+	}
+
+	/**
 	 * @param code - The code; the part before the position the call before was given does not change
 	 * @param position - The offset of a block, not before the one of the call before
-	 * @returns Where the position is: `data` is content, `tag` is the place of an attribute, and `dq` and `sq` are a
-	 *   quoted value
+	 * @returns Where the position is: `data` is content, `tag-name` is the name of a tag, `tag` is the place of an
+	 *   attribute, and `dq` and `sq` are a quoted value
 	 */
 	placeAt(code: string, position: number) {
 		let i = this.#pos;
@@ -486,18 +632,25 @@ class StartTagScanner {
 						continue;
 					}
 					if (char === '<' && /[A-Z]/i.test(code[i + 1] ?? '')) {
-						const name = /^[A-Z][^\t\n\f\r />]*/i.exec(code.slice(i + 1, i + 65))?.[0].toLowerCase() ?? '';
+						const written =
+							/^[A-Z][^\t\n\f\r />]*/i.exec(code.slice(i + 1, i + 65))?.[0].toLowerCase() ?? '';
+						const name = written.split(this.#maskChar, 1)[0];
 						this.#rawTextEnd = name === 'script' || name === 'style' ? `</${name}` : '';
 						this.#state = 'tag-name';
-						this.#lastInTag = '';
 						i++;
+						continue;
+					}
+					if (char === '<' && code[i + 1] === '/' && /[A-Z]/i.test(code[i + 2] ?? '')) {
+						this.#rawTextEnd = '';
+						this.#state = 'tag-name';
+						i += 2;
 						continue;
 					}
 					break;
 				}
 				case 'tag-name': {
 					if (/[\t\n\f\r /]/.test(char)) {
-						this.#state = 'tag';
+						this.#enterTag();
 					} else if (char === '>') {
 						this.#state = this.#rawTextEnd ? 'raw-text' : 'data';
 					}
@@ -508,6 +661,10 @@ class StartTagScanner {
 						this.#state = this.#rawTextEnd ? 'raw-text' : 'data';
 					} else if ((char === '"' || char === "'") && this.#lastInTag === '=') {
 						this.#state = char === '"' ? 'dq' : 'sq';
+					} else if (/[\t\n\f\r ]/.test(char)) {
+						this.#isInUnquotedValue = false;
+					} else if (this.#lastInTag === '=') {
+						this.#isInUnquotedValue = true;
 					}
 					if (!/[\t\n\f\r ]/.test(char)) {
 						this.#lastInTag = char;

@@ -295,7 +295,7 @@ describe('isPretending', () => {
 				if (name === 'isPretending') {
 					return true;
 				}
-				if (name === 'asWritten') {
+				if (name === 'readAsWritten') {
 					return (read: () => unknown) => {
 						shown = written;
 						try {

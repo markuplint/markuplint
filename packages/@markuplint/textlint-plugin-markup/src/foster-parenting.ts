@@ -76,7 +76,7 @@ function isMoved(node: MarkupNode, isOutside: boolean): boolean {
 		return false;
 	}
 	if (node.is(node.TEXT_NODE)) {
-		// An end tag without its start tag is dropped, and white space alone is what a table can have
+		// A tag that the parser ignores is dropped, and white space alone is what a table can have
 		return !node.isBogus && (isOutside || !node.isWhitespace());
 	}
 	return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK);

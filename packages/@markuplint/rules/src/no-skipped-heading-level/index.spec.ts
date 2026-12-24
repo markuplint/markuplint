@@ -617,6 +617,86 @@ describe('an offset that the markup does not tell', () => {
 	});
 });
 
+test.each([
+	[
+		'<h1>a</h1><h3 class="x">b</h3><h5>c</h5>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 31, raw: '<h5>' }],
+	],
+	['<h1>a</h1><h2 class="x">b</h2><h3>c</h3>', { rule: true, nodeRule: [{ selector: '.x', rule: false }] }, []],
+	[
+		'<h1>a</h1><h3>b</h3>',
+		{ rule: false, nodeRule: [{ selector: 'h3', rule: { severity: 'info' as const } }] },
+		[{ severity: 'info', message: 'Heading levels must not be skipped', line: 1, col: 11, raw: '<h3>' }],
+	],
+])(
+	'[no-skipped-heading-level-042] nodeRules turn the rule off for a heading, which is still a lead: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	['{#if a}<h1>a</h1>{:else}<h3>b</h3>{/if}', { rule: true, parser: { '.*': '@markuplint/svelte-parser' } }, []],
+	[
+		'<h1>a</h1>{#if a}<h2>b</h2>{:else}<h3>c</h3>{/if}',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 35, raw: '<h3>' }],
+	],
+	['<h1>a</h1>{#if a}<h2>b</h2>{/if}<h3>c</h3>', { rule: true, parser: { '.*': '@markuplint/svelte-parser' } }, []],
+	[
+		'{#if a}<h1>a</h1>{:else}<h2>b</h2>{/if}<h4>c</h4>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 40, raw: '<h4>' }],
+	],
+	[
+		'{#if a}<h2>a</h2>{:else}<h1>b</h1>{/if}<h3>c</h3>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[],
+	],
+	[
+		'<h3>a</h3>{#if a}<h1>a</h1>{:else}<h1>b</h1>{/if}<h3>c</h3>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 50, raw: '<h3>' }],
+	],
+	[
+		'<template><h1>a</h1><h2 v-if="a">b</h2><h3 v-else>c</h3></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 40, raw: '<h3 v-else>' }],
+	],
+	[
+		'<div><h1>a</h1>{a ? <h2>b</h2> : <h3>c</h3>}</div>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 34, raw: '<h3>' }],
+	],
+])(
+	'[no-skipped-heading-level-043] the lead of each branch of a conditional block: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	['<h1>a</h1><h<%= n %>>b</h<%= n %>><h4>c</h4>', []],
+	['<h1>a</h1><<%= tag %>>b</<%= tag %>><h4>c</h4>', []],
+	[
+		'<h1>a</h1><div<%= attrs %>>b</div><h4>c</h4>',
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 35, raw: '<h4>' }],
+	],
+	[
+		'<h1>a</h1><h<%= n %>>b</h<%= n %>><h2>c</h2><h4>d</h4>',
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 45, raw: '<h4>' }],
+	],
+])(
+	'[no-skipped-heading-level-044] a heading after an element that may be one by the name that a template language gives it: %s',
+	async (code, reports) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+		expect(violations).toStrictEqual(reports);
+	},
+);
+
 describe('headings that a component renders by itself', () => {
 	const jsx = {
 		parser: { '.*': '@markuplint/jsx-parser' },
@@ -627,12 +707,12 @@ describe('headings that a component renders by itself', () => {
 		],
 	};
 
-	test('[no-skipped-heading-level-042] one before the children given to the component is their heading lead', async () => {
+	test('[no-skipped-heading-level-045] one before the children given to the component is their heading lead', async () => {
 		const { violations } = await mlRuleTest(rule, '<><h1>a</h1><Section><h3>b</h3></Section></>', jsx);
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[no-skipped-heading-level-043] one that skips a level is reported on the component', async () => {
+	test('[no-skipped-heading-level-046] one that skips a level is reported on the component', async () => {
 		const { violations } = await mlRuleTest(rule, '<><h1>a</h1><Aside /></>', jsx);
 		expect(violations).toStrictEqual([
 			{
@@ -645,7 +725,7 @@ describe('headings that a component renders by itself', () => {
 		]);
 	});
 
-	test('[no-skipped-heading-level-044] two that one component renders are not judged where it is used', async () => {
+	test('[no-skipped-heading-level-047] two that one component renders are not judged where it is used', async () => {
 		expect((await mlRuleTest(rule, '<Article />', jsx)).violations).toStrictEqual([]);
 		expect((await mlRuleTest(rule, '<><Article /><h5>a</h5></>', jsx)).violations).toStrictEqual([
 			{
@@ -662,12 +742,12 @@ describe('headings that a component renders by itself', () => {
 describe('headings in the branches of a condition', () => {
 	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
 
-	test('[no-skipped-heading-level-045] a heading of another branch is not the heading lead', async () => {
+	test('[no-skipped-heading-level-048] a heading of another branch is not the heading lead', async () => {
 		const { violations } = await mlRuleTest(rule, '{#if a}<h1>a</h1>{:else}<h3>b</h3>{/if}', svelte);
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[no-skipped-heading-level-046] a heading of a branch skips a level after the one before the condition', async () => {
+	test('[no-skipped-heading-level-049] a heading of a branch skips a level after the one before the condition', async () => {
 		const { violations } = await mlRuleTest(rule, '<h1>a</h1>{#if a}<h2>b</h2>{:else}<h3>c</h3>{/if}', svelte);
 		expect(violations).toStrictEqual([
 			{
@@ -680,7 +760,7 @@ describe('headings in the branches of a condition', () => {
 		]);
 	});
 
-	test('[no-skipped-heading-level-047] a heading after a condition is compared with the one that may be rendered', async () => {
+	test('[no-skipped-heading-level-050] a heading after a condition is compared with the one that may be rendered', async () => {
 		const { violations } = await mlRuleTest(rule, '<h1>a</h1>{#if a}<h2>b</h2>{/if}<h3>c</h3>', svelte);
 		expect(violations).toStrictEqual([]);
 	});
@@ -696,28 +776,28 @@ describe('headings of which the markup does not tell whether a render has both',
 		'const A = () => <h2>a</h2>; const B = () => <h4>b</h4>;',
 		'const A = () => { if (a) { return <h2>a</h2>; } return <h4>b</h4>; };',
 		'<>{a ? <h2>a</h2> : <h4>b</h4>}</>',
-	])('[no-skipped-heading-level-048] the one is not the heading lead of the other (%s)', async code => {
+	])('[no-skipped-heading-level-051] the one is not the heading lead of the other (%s)', async code => {
 		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual([]);
 	});
 
-	test('[no-skipped-heading-level-049] the heading lead before both is that of each', async () => {
+	test('[no-skipped-heading-level-052] the heading lead before both is that of each', async () => {
 		const { violations } = await mlRuleTest(rule, '<><h1>a</h1>{a ? <h2>b</h2> : <h4>c</h4>}</>', jsx);
 		expect(violations).toStrictEqual(skipped(31, '<h4>'));
 	});
 
-	test('[no-skipped-heading-level-050] a heading that every render has after one in a condition follows it', async () => {
+	test('[no-skipped-heading-level-053] a heading that every render has after one in a condition follows it', async () => {
 		const { violations } = await mlRuleTest(rule, '<>{a && <h2>b</h2>}<h4>c</h4></>', jsx);
 		expect(violations).toStrictEqual(skipped(20, '<h4>'));
 	});
 
-	test('[no-skipped-heading-level-051] each component of a file is a sequence of its own', async () => {
+	test('[no-skipped-heading-level-054] each component of a file is a sequence of its own', async () => {
 		const code = 'const A = () => <h1>a</h1>; const B = () => <><h2>b</h2><h4>c</h4></>;';
 		const { violations } = await mlRuleTest(rule, code, jsx);
 		expect(violations).toStrictEqual(skipped(57, '<h4>'));
 	});
 });
 
-test('[no-skipped-heading-level-052] a heading that a component renders on a condition is not one of the sequence', async () => {
+test('[no-skipped-heading-level-055] a heading that a component renders on a condition may be the heading lead, and is not reported', async () => {
 	const slot = { slot: true as const };
 	const options = {
 		parser: { '.*': '@markuplint/jsx-parser' },
@@ -726,10 +806,17 @@ test('[no-skipped-heading-level-052] a heading that a component renders on a con
 				selector: 'Section',
 				as: { element: 'div', contents: [{ element: 'h3', optional: true, contents: [{ text: 'a' }] }, slot] },
 			},
+			{
+				selector: 'Page',
+				as: { element: 'div', contents: [{ element: 'h1', optional: true, contents: [{ text: 'a' }] }, slot] },
+			},
 		],
 	};
 	expect((await mlRuleTest(rule, '<><h1>a</h1><Section>b</Section></>', options)).violations).toStrictEqual([]);
-	expect((await mlRuleTest(rule, '<><h1>a</h1><Section><h3>b</h3></Section></>', options)).violations).toStrictEqual([
-		{ severity: 'error', line: 1, col: 22, message: 'Heading levels must not be skipped', raw: '<h3>' },
+	expect((await mlRuleTest(rule, '<><h1>a</h1><Section><h3>b</h3></Section></>', options)).violations).toStrictEqual(
+		[],
+	);
+	expect((await mlRuleTest(rule, '<><h1>a</h1><Page><h3>b</h3></Page></>', options)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 19, message: 'Heading levels must not be skipped', raw: '<h3>' },
 	]);
 });

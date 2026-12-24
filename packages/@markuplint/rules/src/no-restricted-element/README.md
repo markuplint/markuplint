@@ -45,6 +45,8 @@ If specified to `rules`, It searches the element from a document, including the 
 
 If specified to `nodeRules` or `childNodeRules`, It searches the element from child elements of the target element, including the content of a `template` element and a declarative shadow root under it.
 
+An element is reported once for each selector. When more than one setting disallows it, the severity and the reason are those of the innermost element that has such a setting. `false` for the element that is found (`{ "selector": "small.legal", "rules": { "no-restricted-element": false } }`) stops the report on it.
+
 ```json class=config
 {
   "nodeRules": [

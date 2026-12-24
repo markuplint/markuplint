@@ -162,8 +162,8 @@ function collectSlottables<T extends RuleConfigValue, O extends PlainData>(
 			continue;
 		}
 		if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-			// A block that has no behavior may be a marker of a language whose blocks the syntax tree does not nest
-			if (!child.blockBehavior || !collectSlottables(child.getPureChildNodes(), nodes, declaring)) {
+			// A block that is not read may be a marker of a language whose blocks the syntax tree does not nest
+			if (child.isUnread || !collectSlottables(child.getPureChildNodes(), nodes, declaring)) {
 				return false;
 			}
 			continue;

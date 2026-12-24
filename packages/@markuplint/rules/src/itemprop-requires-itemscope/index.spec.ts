@@ -348,3 +348,19 @@ test('[itemprop-requires-itemscope-028] an element with an itemref whose itemsco
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test('[itemprop-requires-itemscope-029] nodeRules turn the rule off for a property', async () => {
+	const { violations } = await mlRuleTest(rule, '<p itemprop="a" class="x"></p><p itemprop="b"></p>', {
+		rule: true,
+		nodeRule: [{ selector: '.x', rule: false }],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			message: 'The element must belong to an item via an ancestor `itemscope` or be referenced by an `itemref`',
+			line: 1,
+			col: 31,
+			raw: '<p itemprop="b">',
+		},
+	]);
+});

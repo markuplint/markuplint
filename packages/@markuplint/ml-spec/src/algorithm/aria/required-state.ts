@@ -2,7 +2,7 @@ import type { ARIARoleOwnedProperties, ARIAVersion, MLMLSpec } from '../../types
 
 import { mayBeFocusable } from '../html/may-be-focusable.js';
 
-import { getMatchState } from '../../utils/match-state.js';
+import { getMatchState, matchesSpecSelector } from '../../utils/match-state.js';
 
 import { ariaSpecs } from './aria-specs.js';
 import { getARIA } from './get-aria.js';
@@ -82,7 +82,9 @@ export function getARIARequiredStates(
 			continue;
 		}
 		if (elAriaSpec === undefined) {
-			elAriaSpec = getARIA(specs, el.localName, el.namespaceURI, version, el.matches.bind(el));
+			elAriaSpec = getARIA(specs, el.localName, el.namespaceURI, version, selector =>
+				matchesSpecSelector(el, selector),
+			);
 		}
 		const propSpec = ariaSpecs(specs, version).props.find(spec => spec.name === ownedProp.name);
 		let satisfiedByElement =
@@ -126,7 +128,7 @@ function ariaSpecsIfUnknownHolds(
 			el.localName,
 			el.namespaceURI,
 			version,
-			selector => selector === condition || getMatchState(el, selector) === 'matched',
+			selector => selector === condition || matchesSpecSelector(el, selector),
 		),
 	);
 }

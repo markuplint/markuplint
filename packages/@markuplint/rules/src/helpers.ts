@@ -1,16 +1,118 @@
-import type { FixToken, IRuleFixer, PlainData, TextEdit } from '@markuplint/ml-config';
-import type { Attr, Block, ChildNode, Element, RuleConfigValue } from '@markuplint/ml-core';
+import type { FixToken, IRuleFixer, PlainData, RuleInfo, Scope, TextEdit } from '@markuplint/ml-config';
+import type { Attr, Block, ChildNode, Document, Element, RuleConfigValue } from '@markuplint/ml-core';
 import type { ARIAVersion, Attribute } from '@markuplint/ml-spec';
 import type { WritableDeep } from 'type-fest';
 
-import { getDOMValue, getLabels, hasUnknownContent, mayBeAbsentWith } from '@markuplint/ml-core';
+import {
+	areRenderedTogether,
+	getDOMValue,
+	hasUnknownContent,
+	isConditionalBlock,
+	mayBeAbsentWith,
+} from '@markuplint/ml-core';
 import { isRoleUnknown as isRoleUnknownBySpecs, labelledbyMayReferToUnknownId } from '@markuplint/ml-spec';
 import { asciiLowerCase, regexParser, trimAsciiWhitespace } from '@markuplint/shared';
 
-import { getRenderedChildren, getRenderedChildrenOfEveryBranch, tellsRenderedChildren } from './rendered-children.js';
+import {
+	areRenderedByOneComponent,
+	getRenderedChildren,
+	getRenderedChildrenOfEveryBranch,
+	tellsRenderedChildren,
+} from './rendered-children.js';
 
-export { getDOMValue };
+export { areRenderedTogether, getDOMValue };
 export { mayMatchContextRole } from '@markuplint/ml-spec';
+
+/**
+ * What a rule reports on, with the setting that it has there.
+ */
+type ConfiguredNode<T extends RuleConfigValue, O extends PlainData> = Scope<T, O> & {
+	readonly selectedRule: RuleInfo<T, O> | null;
+};
+
+/**
+ * Whether a selector of the configuration (`nodeRules`, `childNodeRules`) turns the rule off for the node. A rule that is
+ * off in `rules` alone is not: it says nothing about the node, which another setting may turn on.
+ *
+ * @param node - The node
+ * @returns `true` if the rule is turned off for the node by name
+ */
+export function isTurnedOff(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: { readonly selectedRule: { readonly disabled: boolean } | null },
+): boolean {
+	return !!node.selectedRule?.disabled;
+}
+
+/**
+ * The scope of a violation that a rule finds in a node while it examines another one: a `tr` while it examines the
+ * `table`. The user may have a setting for either (`nodeRules` with `tr`, with `table`), so both are asked:
+ *
+ * - Neither of the two is turned off by a selector, and the rule is on for one of them.
+ * - The severity and the reason are those that a selector gives to what is reported, then those that one gives to what is
+ *   examined, then those of `rules`.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param reported - The node that is reported
+ * @param examined - The node that the rule examines
+ * @returns The members of the report that say where it is and which setting it has, or `null` if it is not to be reported
+ */
+export function getReportScope<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	reported: ConfiguredNode<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	examined: ConfiguredNode<T, O>,
+) {
+	if (isTurnedOff(reported) || isTurnedOff(examined) || (reported.rule.disabled && examined.rule.disabled)) {
+		return null;
+	}
+	return reported.selectedRule || !examined.selectedRule ? { scope: reported } : scopeAt(reported, examined);
+}
+
+/**
+ * The scope of a violation in a node that has the setting of another one.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param reported - The node that is reported
+ * @param configured - The node whose setting the violation has
+ * @returns The members of the report
+ */
+export function scopeAt<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	reported: Omit<Scope<T, O>, 'rule'>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	configured: Scope<T, O>,
+) {
+	return { scope: configured, line: reported.startLine, col: reported.startCol, raw: reported.raw };
+}
+
+/**
+ * The elements that come after another one of the list that is rendered with them, as far as the markup tells
+ * ({@link areRenderedTogether}). Two that one component renders by itself are wrong in the file of the component, which
+ * is judged on its own, so they are not compared with each other.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param elements - Elements of which a document may have one, in tree order
+ * @param withinComponent - Whether two that one component renders are compared too
+ * @returns The elements but the first one of each render
+ */
+export function getRepeatedElements<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	elements: readonly Element<T, O>[],
+	withinComponent = false,
+): Element<T, O>[] {
+	return elements.filter((el, index) =>
+		elements
+			.slice(0, index)
+			.some(
+				previous =>
+					areRenderedTogether(previous, el) && (withinComponent || !areRenderedByOneComponent(previous, el)),
+			),
+	);
+}
 
 /**
  * The element that a reference to the element resolves to. When the `template` that declares the element's shadow root
@@ -60,6 +162,22 @@ export function resolveForwardedReference<T extends RuleConfigValue, O extends P
 		current = next;
 	}
 	return null;
+}
+
+/**
+ * Whether the start tag closes the element: `<Footer />`, and `<path />` in an `svg`.
+ *
+ * The HTML parser takes the `/` for the end of an element of SVG and MathML, and ignores it on an element of HTML,
+ * so that `<div />` stays open. A language whose tags are those of XML (JSX, Vue, Svelte, Astro and MDX) ends any
+ * element with it.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
+ */
+export function isSelfClosed<T extends RuleConfigValue, O extends PlainData>(
+	el: Element<T, O>,
+	document: Document<T, O>,
+): boolean {
+	return (document.endTag === 'xml' || el.isForeignElement) && el.tagCloseChar.startsWith('/');
 }
 
 /**
@@ -226,26 +344,9 @@ export function querySelectorAllInTree<T extends RuleConfigValue, O extends Plai
 }
 
 /**
- * Whether the markup tells that a render has both: one of them is always rendered where the other is. When each may be
- * left out where the other is, they may be a choice, as in `{a ? <input /> : <textarea />}`, or in
- * `{a && <input />}{!a && <textarea />}`.
- *
- * @template T - The rule configuration value type
- * @template O - The rule options type
- * @param one - An element
- * @param other - Another element
- * @returns `true` if a rule may count them together
+ * A `null`/`undefined` condition means the attribute applies unconditionally. The condition is one of the
+ * specification, so it is asked of the element that is rendered (`MLElement#renderedMatchState`).
  */
-export function areRenderedTogether<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	one: Element<T, O>,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	other: Element<T, O>,
-): boolean {
-	return one.isRenderedWith(other) === 'always' || other.isRenderedWith(one) === 'always';
-}
-
-/** A `null`/`undefined` condition means the attribute applies unconditionally. */
 export function attrMatches<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: Element<T, O>,
@@ -258,13 +359,13 @@ export function attrMatches<T extends RuleConfigValue, O extends PlainData>(
 	// Multiple condition selectors are OR-ed: joined with ',' as a selector list, any match enables the attribute.
 	const condSelector = typeof condition === 'string' ? condition : condition.join(',');
 
-	return node.matches(condSelector);
+	return node.renderedMatchState(condSelector) === 'matched';
 }
 
 /**
  * Whether an attribute is in force on the element, as {@link attrMatches} asks, and whether the markup does not
  * decide it: a condition on a value that is known only when it is rendered, or on an attribute that a spread attribute
- * may set (`MLElement#matchState`). Such a condition must not be used to report a violation, nor to take the
+ * may set (`MLElement#renderedMatchState`). Such a condition must not be used to report a violation, nor to take the
  * attribute for one that does not apply.
  *
  * @template T - The rule configuration value type
@@ -281,7 +382,7 @@ export function attrMatchState<T extends RuleConfigValue, O extends PlainData>(
 	if (condition == null) {
 		return 'matched';
 	}
-	return node.matchState(typeof condition === 'string' ? condition : condition.join(','));
+	return node.renderedMatchState(typeof condition === 'string' ? condition : condition.join(','));
 }
 
 /**
@@ -649,10 +750,25 @@ function matchesExactly(type: Attribute['type']): boolean {
 }
 
 /**
+ * Whether the code of a block in braces gives nothing but white space: a comment, and `{' '}`, which JSX needs at the end
+ * of a line.
+ *
+ * @param raw - The source of the block
+ * @returns `true` if it renders no node but a text of white space
+ */
+export function isBlankCode(raw: string): boolean {
+	const code = raw.replace(/^\{/, '').replace(/\}$/, '').trim();
+	return /^(["'`])\s*\1$/.test(code) || code.replaceAll(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').trim() === '';
+}
+
+/**
  * Whether a child of an element may stand for children that are not known: a block of a preprocessor
- * that has no `blockBehavior` (an output such as `{value}` or an `include`), a `slot`, a `<template v-slot>`
+ * that is not read (`MLBlock#isUnread`: an output such as `{value}` or an `include`), a `slot`, a `<template v-slot>`
  * for a slot other than the default one, or a component whose output is not known
- * (`MLElement#isUnresolvedComponent`).
+ * (`MLElement#isUnresolvedComponent`). An expression that gives white space alone is none ({@link isBlankCode}). A
+ * fragment (`<>`), the body of a loop (`{#each}`, `<template v-for>`) and a `{#key}` of Svelte stand for the children
+ * that are written in them. The branches of a conditional block, those in a `case` of Pug included, are not looked into:
+ * the caller reads them (`getPureNodesOfBranches`).
  *
  * It is for a rule that asks which children an element has (the required children, the elements that
  * satisfy a query). It looks at the child alone: a descendant of the child is not a child of the
@@ -675,12 +791,28 @@ export function mayRenderUnknownChildren<T extends RuleConfigValue, O extends Pl
 	components = true,
 ): boolean {
 	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-		return !node.blockBehavior;
+		return node.isUnread
+			? !isBlankCode(node.raw)
+			: !isConditionalBlock(node) && someChildMayRenderUnknown(node, components);
+	}
+	if (!node.is(node.ELEMENT_NODE)) {
+		return false;
+	}
+	if (node.localName === 'slot' || isSlotTemplateOfOtherSlot(node) || (components && node.isUnresolvedComponent())) {
+		return true;
 	}
 	return (
-		node.is(node.ELEMENT_NODE) &&
-		(node.localName === 'slot' || isSlotTemplateOfOtherSlot(node) || (components && node.isUnresolvedComponent()))
+		(node.isFragment || (node.isRenderedAway && node.blockBehavior?.type === 'each')) &&
+		someChildMayRenderUnknown(node, components)
 	);
+}
+
+function someChildMayRenderUnknown<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode<T, O>,
+	components: boolean,
+): boolean {
+	return [...node.getPureChildNodes()].some(child => mayRenderUnknownChildren(child, components));
 }
 
 /**
@@ -739,7 +871,7 @@ export function mayHoldUnknownElement<T extends RuleConfigValue, O extends Plain
  * @param el - An element
  * @returns True for such a `template`
  */
-function isSlotTemplateOfOtherSlot<T extends RuleConfigValue, O extends PlainData>(
+export function isSlotTemplateOfOtherSlot<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 ): boolean {
@@ -754,9 +886,10 @@ export function accnameMayBeMutable(
 		return true;
 	}
 
-	return getLabels(el).some(
-		({ label }) => label.hasMutableAttributes() || label.hasMutableChildren(true, isSlotOfUnknownAssignment),
-	);
+	// A `label` that may label the element (`MLElement#getLabels`) may give it a name too
+	return el
+		.getLabels()
+		.some(({ label }) => label.hasMutableAttributes() || label.hasMutableChildren(true, isSlotOfUnknownAssignment));
 }
 
 /**
@@ -805,7 +938,7 @@ function isSlotOfUnknownAssignment(
  * Whether the accessible name of `el` may be rendered by content the pretender
  * does not know: an unknown entry (`{ dynamic: true }`) in the `contents` of
  * `el`, of a pretended descendant among the children the name computation
- * traverses, of an element `aria-labelledby` refers to, or of a label of `el`.
+ * traverses, of an element `aria-labelledby` refers to, or of a `label` of it.
  *
  * A reference to an element whose `id` the markup does not tell (`aria-labelledby={id}`, or a token that
  * refers to no element in a tree that has `<p id={id}>`), or to an element whose text the markup does not tell
@@ -835,7 +968,7 @@ export function accnameMayComeFromUnknownContent(
 		return true;
 	}
 
-	return getLabels(el).some(({ label }) => hasUnknownContent(label));
+	return el.getLabels().some(({ label }) => hasUnknownContent(label));
 }
 
 /**
@@ -847,16 +980,19 @@ export function accnameMayComeFromUnknownContent(
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param el - The element whose text is asked for
+ * @param except - An element whose text is left out: a `label` names a control in it by the rest of its text
  * @returns The text of every branch, concatenated
  */
 export function textContentOfEveryBranch<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	except?: Element<T, O>,
 ): string {
 	let text = '';
 	for (const child of getRenderedChildrenOfEveryBranch(el)) {
 		if (child.is(child.ELEMENT_NODE)) {
-			text += textContentOfEveryBranch(child);
+			text += child === except ? '' : textContentOfEveryBranch(child, except);
 		} else if (!child.is(child.COMMENT_NODE)) {
 			text += child.textContent ?? '';
 		}
@@ -922,8 +1058,6 @@ export function getKnownTextOfCode<T extends RuleConfigValue, O extends PlainDat
 	const pieces = code.renderedText;
 	return pieces?.every(piece => piece !== null) ? pieces.map(({ text }) => text).join('') : null;
 }
-
-export const labelable = ['button', 'input:not([type=hidden])', 'meter', 'output', 'progress', 'select', 'textarea'];
 
 /** `null`/`undefined` items are silently dropped on add. */
 export class Collection<T> {

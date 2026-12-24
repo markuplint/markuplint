@@ -79,7 +79,7 @@ export default createRule({
 				return;
 			}
 
-			if (!el.matches(HYPERLINK_SELECTOR)) {
+			if (el.renderedMatchState(HYPERLINK_SELECTOR) !== 'matched') {
 				return;
 			}
 

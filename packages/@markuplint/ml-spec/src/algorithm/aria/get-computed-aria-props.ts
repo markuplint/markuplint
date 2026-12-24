@@ -2,6 +2,7 @@ import type { ARIAProperty, ARIAVersion, MLMLSpec } from '../../types/index.js';
 import type { NamespaceURI } from '@markuplint/ml-ast';
 
 import { getAttrSpecs } from '../../utils/get-attr-specs-spec.js';
+import { matchesSpecSelector } from '../../utils/match-state.js';
 
 import { ariaSpecs as _ariaSpecs } from './aria-specs.js';
 
@@ -226,7 +227,7 @@ function equivalentOverAria(
 		return null;
 	}
 	const conditions = attrSpec.condition == null ? [] : [attrSpec.condition].flat();
-	if (conditions.length > 0 && !conditions.some(condition => el.matches(condition))) {
+	if (conditions.length > 0 && !conditions.some(condition => matchesSpecSelector(el, condition))) {
 		return null;
 	}
 	const value = equivalent.value ?? el.getAttribute(equivalent.htmlAttrName);

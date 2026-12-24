@@ -1,7 +1,7 @@
 import type { MLMLSpec, Attribute } from '../types/index.js';
 import type { NamespaceURI } from '@markuplint/ml-ast';
 
-import { resolveNamespace } from './resolve-namespace.js';
+import { getSpecName } from './get-spec-name.js';
 
 const cacheBySchema = new WeakMap<MLMLSpec, Map<string, readonly Attribute[] | null>>();
 
@@ -23,7 +23,10 @@ const cacheBySchema = new WeakMap<MLMLSpec, Map<string, readonly Attribute[] | n
  * @returns A sorted array of attribute specifications for the element, or null if the element is not found in the schema
  */
 export function getAttrSpecs(localName: string, namespace: NamespaceURI | null, schema: MLMLSpec) {
-	const { localNameWithNS } = resolveNamespace(localName, namespace ?? undefined);
+	const specName = getSpecName(localName, namespace);
+	if (specName === null) {
+		return null;
+	}
 
 	let cacheMap = cacheBySchema.get(schema);
 	if (!cacheMap) {
@@ -31,15 +34,15 @@ export function getAttrSpecs(localName: string, namespace: NamespaceURI | null, 
 		cacheBySchema.set(schema, cacheMap);
 	}
 
-	const cache = cacheMap.get(localNameWithNS);
+	const cache = cacheMap.get(specName);
 
 	if (cache !== undefined) {
 		return cache;
 	}
 
-	const elSpec = schema.specs.find(spec => spec.name === localNameWithNS);
+	const elSpec = schema.specs.find(spec => spec.name === specName);
 	if (!elSpec) {
-		cacheMap.set(localNameWithNS, null);
+		cacheMap.set(specName, null);
 		return null;
 	}
 
@@ -106,7 +109,7 @@ export function getAttrSpecs(localName: string, namespace: NamespaceURI | null, 
 		})
 		.toSorted(nameCompare);
 
-	cacheMap.set(localNameWithNS, attrList);
+	cacheMap.set(specName, attrList);
 	return attrList;
 }
 

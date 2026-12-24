@@ -211,6 +211,41 @@ test('[no-duplicate-aria-owns-018] an element whose id a spread after it may ove
 });
 
 test.each([
+	[
+		'<p id="x"></p><div aria-owns="x"></div><div aria-owns="x" class="x"></div>',
+		{ rule: false, nodeRule: [{ selector: '.x', rule: true }] },
+		[
+			{
+				severity: 'error',
+				message: 'The "x" ID is already referred to by the "aria-owns" of another element',
+				line: 1,
+				col: 56,
+				raw: 'x',
+			},
+		],
+	],
+	[
+		'<p id="x"></p><div aria-owns="x" class="y"></div><div aria-owns="x"></div><div aria-owns="x"></div>',
+		{ rule: true, nodeRule: [{ selector: '.y', rule: false }] },
+		[
+			{
+				severity: 'error',
+				message: 'The "x" ID is already referred to by the "aria-owns" of another element',
+				line: 1,
+				col: 91,
+				raw: 'x',
+			},
+		],
+	],
+])(
+	'[no-duplicate-aria-owns-019] nodeRules turn the rule on for the second one, or off for the first one: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
 	['vue', '<template><p><i v-if="a" aria-owns="x"></i><b v-else aria-owns="x"></b><i id="x"></i></p></template>'],
 	['jsx', 'const A = () => <i aria-owns="x" />; const B = () => <b aria-owns="x" />; const C = () => <i id="x" />;'],
 	[
@@ -218,14 +253,14 @@ test.each([
 		'const A = () => <p><i aria-owns="x" /><i id="x" /></p>; const B = () => <p><i aria-owns="x" /><i id="x" /></p>;',
 	],
 ])(
-	'[no-duplicate-aria-owns-019] two of which a render may have only one do not refer to an element at the same time (%s: %s)',
+	'[no-duplicate-aria-owns-020] two of which a render may have only one do not refer to an element at the same time (%s: %s)',
 	async (language, code) => {
 		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } });
 		expect(violations).toStrictEqual([]);
 	},
 );
 
-test('[no-duplicate-aria-owns-020] the first one that is rendered with another is the first referrer', async () => {
+test('[no-duplicate-aria-owns-021] the first one that is rendered with another is the first referrer', async () => {
 	const { violations } = await mlRuleTest(
 		rule,
 		'<template><p><i v-if="a" aria-owns="x"></i><b v-else aria-owns="x"></b><i aria-owns="x"></i><i id="x"></i></p></template>',

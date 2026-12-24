@@ -59,3 +59,30 @@ test('[meta-charset-position-005] the message is in Japanese with locale ja', as
 		},
 	]);
 });
+
+test.each([
+	[
+		`<!doctype html><!--${'a'.repeat(1024)}--><meta charset="utf-8" class="x">`,
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[],
+	],
+	[
+		`<!doctype html><!--${'a'.repeat(1024)}--><meta charset="utf-8" class="x">`,
+		{ rule: false, nodeRule: [{ selector: '.x', rule: { severity: 'info' as const } }] },
+		[
+			{
+				severity: 'info',
+				message: 'The character encoding declaration must be within the first 1024 bytes of the document',
+				line: 1,
+				col: 1047,
+				raw: '<meta charset="utf-8" class="x">',
+			},
+		],
+	],
+])(
+	'[meta-charset-position-006] nodeRules turn the rule off for the element that declares the encoding: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

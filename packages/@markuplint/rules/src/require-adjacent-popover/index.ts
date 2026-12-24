@@ -1,7 +1,7 @@
 import { createRule, isPretenderDeclaredElement } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION, mayBeFocusable } from '@markuplint/ml-spec';
 
-import { isAttrUnknown } from '../helpers.js';
+import { getReportScope, isAttrUnknown } from '../helpers.js';
 
 import meta from './meta.js';
 import { hasText } from '@markuplint/shared';
@@ -89,8 +89,12 @@ export default createRule({
 						// Text node has characters other than ASCII white space (a no-break space is one)
 						hasText(node.nodeValue))
 				) {
+					const scope = getReportScope(node, trigger);
+					if (!scope) {
+						continue;
+					}
 					report({
-						scope: node,
+						...scope,
 						message: t(
 							'Detected {0} between {1} and {2}',
 							t('perceptible nodes'),

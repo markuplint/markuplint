@@ -6,7 +6,7 @@ import { getSelectDisplaySize } from '@markuplint/ml-spec';
 import { getKnownTextContent, isAttrUnknown, mayRenderUnknownElement } from '../helpers.js';
 import {
 	getRenderedChildren,
-	getReportScope,
+	getReportedNode,
 	selectContentOwners,
 	tellsRenderedChildren,
 } from '../rendered-children.js';
@@ -34,7 +34,7 @@ type FirstOption =
  * > select element must have a placeholder label option.
  *
  * `needPlaceholderLabelOption` gates whether the requirement applies to this
- * `<select>`; `hasPlaceholderLabelOption` then decides whether an existing
+ * `<select>`; `mayHavePlaceholderLabelOption` then decides whether an existing
  * option already satisfies it.
  *
  * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-select-element
@@ -43,16 +43,16 @@ export default createRule<boolean>({
 	meta: meta,
 	verify({ document, report, t }) {
 		for (const select of selectContentOwners(document, 'select')) {
-			if (!needPlaceholderLabelOption(select)) {
+			if (select.rule.disabled || !needPlaceholderLabelOption(select)) {
 				continue;
 			}
 
-			if (hasPlaceholderLabelOption(select)) {
+			if (mayHavePlaceholderLabelOption(select)) {
 				continue;
 			}
 
 			report({
-				scope: getReportScope(select),
+				scope: getReportedNode(select),
 				message: t('need {0}', t('the {0}', 'placeholder label option')),
 			});
 		}
@@ -105,15 +105,16 @@ function needPlaceholderLabelOption(
  * placeholder label option to exist at all; an empty `<select>` therefore has
  * no placeholder label option and must be reported by `verify`.
  *
- * A `<select>` whose first option depends on a condition of the template needs one in every branch.
+ * It is true, too, when the markup does not tell the first option, or when the first option depends on a condition of the
+ * template and is the placeholder label option in some render.
  *
  * @see https://html.spec.whatwg.org/multipage/form-elements.html#placeholder-label-option
  */
-function hasPlaceholderLabelOption(
+function mayHavePlaceholderLabelOption(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	select: Element<boolean>,
 ) {
-	return firstOptionsOf(select, false).every(first => {
+	return firstOptionsOf(select, false).some(first => {
 		if (first === 'unknown') {
 			return true;
 		}
@@ -170,7 +171,10 @@ function firstOptionsOf(
 	parent: Element<boolean>,
 	insideOptgroup: boolean,
 ): readonly FirstOption[] {
-	return tellsRenderedChildren(parent) ? firstOptionsAmong(getRenderedChildren(parent), insideOptgroup) : ['unknown'];
+	if (!tellsRenderedChildren(parent)) {
+		return [insideOptgroup ? null : 'unknown'];
+	}
+	return firstOptionsAmong(getRenderedChildren(parent), insideOptgroup);
 }
 
 /**
@@ -226,7 +230,8 @@ function firstOptionsIn(
 	insideOptgroup: boolean,
 ): readonly FirstOption[] {
 	if (mayRenderUnknownElement(child)) {
-		return ['unknown'];
+		// What is in an `optgroup` is not the placeholder label option, whatever it is
+		return [insideOptgroup ? null : 'unknown'];
 	}
 	if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
 		return firstOptionsAmong(child.childNodes, insideOptgroup);

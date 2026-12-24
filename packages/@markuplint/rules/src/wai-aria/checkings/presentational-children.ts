@@ -1,4 +1,4 @@
-import { getDOMValue, isAriaAttr, isRoleUnknown, labelable, memoizeByObject, namespaceKeyOf } from '../../helpers.js';
+import { getDOMValue, isAriaAttr, isRoleUnknown, memoizeByObject, namespaceKeyOf } from '../../helpers.js';
 import { selectRenderedElements } from '../../rendered-children.js';
 import type { Options } from '../types.js';
 import type { Attr, AttrChecker, Document, Element } from '@markuplint/ml-core';
@@ -10,9 +10,11 @@ import {
 	getComposedParentElement,
 	getComputedRole,
 	getImplicitRole,
+	getLabelableState,
 	isAriaTrue,
 	isExposedAsPresentational,
 	isNativeEmbeddedControl,
+	LABELABLE_ELEMENTS,
 } from '@markuplint/ml-spec';
 import { asciiLowerCase, hasText, splitOnAsciiWhitespace } from '@markuplint/shared';
 
@@ -215,8 +217,13 @@ const getLabeledControls = memoizeByObject(
 		}
 		const forAttr = el.getAttributeNode('for');
 		const target = forAttr == null ? null : el.getReferencedElement(forAttr.value);
-		const controls = el.elementsInTreeOrder().filter(control => control.matches(labelable.join(', ')));
-		return [...(target ? [target] : []), ...controls];
+		const descendants = el
+			.elementsInTreeOrder()
+			.filter(descendant => descendant.matches([...LABELABLE_ELEMENTS].join(',')));
+		return [
+			...(target ? [target] : []),
+			...descendants.filter(descendant => getLabelableState(descendant) !== 'unmatched'),
+		];
 	},
 );
 

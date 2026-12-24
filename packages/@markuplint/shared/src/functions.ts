@@ -59,10 +59,24 @@ export function nonNullableFilter<T>(item: Nullable<T>): item is T {
 }
 
 /**
+ * The references that HTML and HTML 4 give different characters, with those of HTML. The range of the dependency
+ * admits versions of `html-entities` that have the characters of HTML 4 (U+2329 and U+232A) at its `html5` level. It
+ * can go, with the numbers that {@link decodeEntities} reads itself, once the range admits only versions without that.
+ *
+ * JSX does not read it: the two are U+2329 and U+232A in XHTML 1.0, whose names JSX has ({@link decodeXHTMLReference}).
+ *
+ * @see https://html.spec.whatwg.org/multipage/named-characters.html#named-character-references
+ */
+const ANGLE_BRACKETS: ReadonlyMap<string, string> = new Map([
+	['&lang;', '\u27E8'],
+	['&rang;', '\u27E9'],
+]);
+
+/**
  * Decodes the provided text by replacing HTML entities
  * with their corresponding characters.
  *
- * The decoding process uses the 'html5' (HTML Standard) level.
+ * The characters are those that the HTML Standard gives a reference, whichever version of `html-entities` is installed.
  *
  * Unknown entities are left as they are.
  *
@@ -70,24 +84,30 @@ export function nonNullableFilter<T>(item: Nullable<T>): item is T {
  * @returns The decoded text with HTML entities replaced by their corresponding characters.
  */
 export function decodeEntities(text: string) {
-	// A numeric character reference to a surrogate is U+FFFD (a surrogate-character-reference parse error), where
-	// `html-entities` would make a lone surrogate of it.
+	if (!text.includes('&')) {
+		return text;
+	}
+	// The numbers that a version of `html-entities` may read otherwise: a surrogate is U+FFFD, not a lone surrogate, and
+	// 0x10FFFF is a code point, as only a greater number is out of range.
 	// @see https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-end-state
-	const withoutSurrogates = text.includes('&#')
-		? text.replaceAll(/&#(x[\dA-F]+|\d+);?/gi, (reference, digits: string) => {
-				const code = /^x/i.test(digits) ? Number.parseInt(digits.slice(1), 16) : Number.parseInt(digits, 10);
-				// U+D800 to U+DFFF
-				return code >= 55_296 && code <= 57_343 ? '\uFFFD' : reference;
-			})
-		: text;
-	return decodeHtmlEntities(withoutSurrogates, { level: 'html5' });
+	const prepared = text
+		.replaceAll(/&#(x[\dA-F]+|\d+);?/gi, (reference, digits: string) => {
+			const code = /^x/i.test(digits) ? Number.parseInt(digits.slice(1), 16) : Number.parseInt(digits, 10);
+			// U+D800 to U+DFFF
+			if (code >= 55_296 && code <= 57_343) {
+				return '\uFFFD';
+			}
+			return code === 1_114_111 ? '\u{10FFFF}' : reference;
+		})
+		.replaceAll(/&[lr]ang;/g, reference => ANGLE_BRACKETS.get(reference) ?? reference);
+	return decodeHtmlEntities(prepared, { level: 'html5' });
 }
 
 /**
  * How the character references of an attribute value are decoded (`AttrValueDecoding` of `@markuplint/ml-ast`, which
  * this package does not depend on, says which language does which): `html` as the HTML tokenizer decodes an attribute
- * value, `jsx` as JSX decodes a string attribute (the XHTML set of names, a semicolon required), `mdx` as MDX does
- * (the HTML set of names, a semicolon required), and `none` not at all.
+ * value, `jsx` as JSX decodes a string attribute (the names of XHTML with their characters, a semicolon required),
+ * `mdx` as MDX does (those of HTML, a semicolon required), and `none` not at all.
  */
 export type AttrValueDecoding = 'html' | 'jsx' | 'mdx' | 'none';
 
@@ -355,34 +375,45 @@ function readReference(
 	if (!run) {
 		return null;
 	}
+	if (decoding !== 'html' && !run.endsWith(';')) {
+		return null;
+	}
+	if (decoding === 'jsx') {
+		const chars = decodeXHTMLReference(run);
+		return chars === run ? null : { chars, length: run.length };
+	}
+	// The longest name that the run starts with. In MDX, `parseEntities` looks for it as well when the name before the
+	// semicolon is unknown (`&copyx;` is `©x;`)
 	for (let length = run.length; length > 1; length--) {
 		const candidate = run.slice(0, length);
-		const hasSemicolon = candidate.endsWith(';');
-		if (decoding !== 'html') {
-			if (!hasSemicolon) {
-				continue;
-			}
-			// The XHTML set of JSX is the HTML 4 set and `apos`; MDX has the HTML set
-			const chars =
-				decoding === 'jsx' && candidate === '&apos;'
-					? "'"
-					: decodeEntity(candidate, { level: decoding === 'jsx' ? 'html4' : 'html5' });
-			if (chars !== candidate) {
-				return { chars, length };
-			}
-			continue;
-		}
-		const chars = decodeEntity(candidate, { level: 'html5' });
+		const chars = decodeHTMLReference(candidate);
 		if (chars === candidate) {
 			continue;
 		}
 		const next = raw[index + length] ?? '';
-		if (isInAttribute && !hasSemicolon && /^[\d=A-Z]$/i.test(next)) {
+		if (isInAttribute && decoding === 'html' && !candidate.endsWith(';') && /^[\d=A-Z]$/i.test(next)) {
 			return null;
 		}
 		return { chars, length };
 	}
 	return null;
+}
+
+/**
+ * @param reference - One named reference, as written
+ * @returns Its characters in the table of HTML, or the reference when the table does not have it
+ */
+function decodeHTMLReference(reference: string): string {
+	return ANGLE_BRACKETS.get(reference) ?? decodeEntity(reference, { level: 'html5' });
+}
+
+/**
+ * @param reference - One named reference, as written
+ * @returns Its characters in XHTML 1.0, or the reference when XHTML does not have it. The `html4` level has the names
+ *   of XHTML: those of HTML 4 and `apos`
+ */
+function decodeXHTMLReference(reference: string): string {
+	return decodeEntity(reference, { level: 'html4' });
 }
 
 /**

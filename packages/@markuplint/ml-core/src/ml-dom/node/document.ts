@@ -23,7 +23,7 @@ import type {
 	MLASTParseError,
 	TextReading,
 } from '@markuplint/ml-ast';
-import type { PlainData, Pretender, RuleCommonSettings, RuleConfigValue } from '@markuplint/ml-config';
+import type { AnyRule, PlainData, Pretender, RuleCommonSettings, RuleConfigValue } from '@markuplint/ml-config';
 import type { ARIAVersion, MLMLSpec } from '@markuplint/ml-spec';
 
 import { exchangeValueOnRule, mergeRule } from '@markuplint/ml-config';
@@ -3735,17 +3735,18 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 		if (!ruleset) {
 			return () => {};
 		}
-		const saved = new Map<MLNode<T, O>, Record<string, unknown>>();
+		const saved = new Map<MLNode<T, O>, Pick<MLNode<T, O>, 'rules' | 'selectedRuleNames'>>();
 		for (const node of [this, ...this.nodeList]) {
-			saved.set(node, { ...node.rules });
+			saved.set(node, { rules: { ...node.rules }, selectedRuleNames: node.selectedRuleNames });
 		}
 		this.#ruleMapping(ruleset, true);
 		return () => {
-			for (const [node, rules] of saved) {
+			for (const [node, { rules, selectedRuleNames }] of saved) {
 				for (const key of Object.keys(node.rules)) {
 					delete node.rules[key];
 				}
 				Object.assign(node.rules, rules);
+				node.selectedRuleNames = selectedRuleNames;
 			}
 		};
 	}
@@ -3802,6 +3803,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 		}
 
 		const ruleMapper = new RuleMapper(this);
+		const ruleNames = getRuleNames(ruleset);
 
 		// global rules to #document
 		for (const ruleName of Object.keys(ruleset.rules)) {
@@ -3875,7 +3877,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 
 					// Namespace wildcard (e.g., "a11y/*": false)
 					if (ruleName.endsWith('/*')) {
-						if (rule !== false) {
+						if (!turnsOff(rule)) {
 							pushMappingError(
 								new Error(
 									`Namespace wildcard "${ruleName}" only accepts false; use a specific rule name for options`,
@@ -3884,7 +3886,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 							continue;
 						}
 						const nsPrefix = ruleName.slice(0, -1); // "a11y/*" → "a11y/"
-						for (const key of Object.keys(ruleset.rules)) {
+						for (const key of ruleNames) {
 							if (key.startsWith(nsPrefix)) {
 								ruleMapper.set(node, key, {
 									from: 'nodeRules',
@@ -3936,7 +3938,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 					// non-false value would apply their semantics (e.g. a required attribute name) to
 					// every node this (unrelated) nodeRule matches, even where the virtual rule's own
 					// selector never matched — see issue #4023's fix history for the regression this caused.
-					if (convertedRule === false) {
+					if (turnsOff(convertedRule)) {
 						const scopedVirtualNames = ruleset.baseRuleToScopedVirtualNames.get(ruleName);
 						if (scopedVirtualNames) {
 							for (const vName of scopedVirtualNames) {
@@ -3956,8 +3958,8 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 			// overwrite rule to child node
 			if (selectorTarget && ruleset.childNodeRules.length > 0) {
 				const descendants: MLNode<T, O>[] = [];
-				const children = [...selectorTarget.childNodes];
-				syncWalk(children, childNode => {
+				const children = getRenderedChildren(selectorTarget.childNodes);
+				syncWalk([...selectorTarget.childNodes], childNode => {
 					descendants.push(childNode);
 				});
 
@@ -3997,7 +3999,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 
 						// Namespace wildcard (e.g., "a11y/*": false)
 						if (ruleName.endsWith('/*')) {
-							if (rule !== false) {
+							if (!turnsOff(rule)) {
 								pushMappingError(
 									new Error(
 										`Namespace wildcard "${ruleName}" only accepts false; use a specific rule name for options`,
@@ -4006,11 +4008,12 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 								continue;
 							}
 							const nsPrefix = ruleName.slice(0, -1); // "a11y/*" → "a11y/"
-							for (const key of Object.keys(ruleset.rules)) {
+							for (const key of ruleNames) {
 								if (key.startsWith(nsPrefix)) {
 									for (const descendant of targetDescendants) {
 										ruleMapper.set(descendant, key, {
 											from: 'childNodeRules',
+											parent: selectorTarget,
 											specificity: matches.specificity,
 											rule: false,
 										});
@@ -4034,6 +4037,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 						for (const descendant of targetDescendants) {
 							ruleMapper.set(descendant, ruleName, {
 								from: 'childNodeRules',
+								parent: selectorTarget,
 								specificity: matches.specificity,
 								rule: mergedRule,
 							});
@@ -4050,6 +4054,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 								for (const descendant of targetDescendants) {
 									ruleMapper.set(descendant, vName, {
 										from: 'childNodeRules',
+										parent: selectorTarget,
 										specificity: matches.specificity,
 										rule: vMergedRule,
 									});
@@ -4060,7 +4065,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 						// Propagate a disable to selector-scoped virtual rules. Limited to `false` —
 						// see the matching nodeRules propagation above for why a non-false value must
 						// not be forwarded to a virtual rule whose own selector didn't match.
-						if (convertedRule === false) {
+						if (turnsOff(convertedRule)) {
 							const scopedVirtualNames = ruleset.baseRuleToScopedVirtualNames.get(ruleName);
 							if (scopedVirtualNames) {
 								for (const vName of scopedVirtualNames) {
@@ -4069,6 +4074,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 									for (const descendant of targetDescendants) {
 										ruleMapper.set(descendant, vName, {
 											from: 'childNodeRules',
+											parent: selectorTarget,
 											specificity: matches.specificity,
 											rule: false,
 										});
@@ -4083,4 +4089,45 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 
 		ruleMapper.apply();
 	}
+}
+
+/**
+ * Whether a setting turns the rule off: `false`, and `{ value: false }`, which is `false` with a severity or a reason that
+ * says nothing then (`MLRule#optimizeOption` reads both so).
+ */
+function turnsOff(rule: AnyRule): boolean {
+	return rule === false || (typeof rule === 'object' && rule !== null && 'value' in rule && rule.value === false);
+}
+
+/**
+ * The names of all rules that a ruleset sets anywhere: those that `nodeRules` and `childNodeRules` alone have, the named
+ * ones of a selector (`{ selector, name, rules }`) among them, are not in `rules`.
+ */
+function getRuleNames(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	ruleset: Ruleset,
+): ReadonlySet<string> {
+	return new Set(
+		[
+			...Object.keys(ruleset.rules),
+			...[...ruleset.nodeRules, ...ruleset.childNodeRules].flatMap(({ rules }) => Object.keys(rules ?? {})),
+			...[...ruleset.baseRuleToScopedVirtualNames.values()].flat(),
+		].filter(name => !name.endsWith('/*')),
+	);
+}
+
+/**
+ * The nodes, each followed by those that are rendered in its place when it is not itself in the output: what is written
+ * in a block (`{#if}`), a fragment, or a `template` with `v-if`. They are children of the element that has the block as
+ * much as the block is.
+ */
+function getRenderedChildren<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: Iterable<MLNode<T, O>>,
+): MLNode<T, O>[] {
+	return [...nodes].flatMap(node =>
+		node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) || (node.is(node.ELEMENT_NODE) && node.isRenderedAway)
+			? [node, ...getRenderedChildren(node.childNodes)]
+			: [node],
+	);
 }

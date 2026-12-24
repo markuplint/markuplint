@@ -1,5 +1,6 @@
 import type { ChildNode, Element, Hints, MissingNodeReason, Mode, RepeatSign, Specs } from './types.js';
 import type {
+	ContentModel,
 	PermittedContentPattern,
 	PermittedContentChoice,
 	PermittedContentOneOrMore,
@@ -66,8 +67,9 @@ export function isModel(model: ReadonlyDeep<Model | PermittedContentPattern[]>):
  * selector engine. Returns whether the node matched and, if not, the deepest
  * unmatched descendant node for diagnostic purposes.
  *
- * In the `'origin'` mode a pretended element is matched as it is written
- * (`MLElement#asWritten`), by its `rawName` and its own attributes.
+ * When `mode === 'origin'`, the selector is matched with the element as it is
+ * written, not with the one that a pretender gives in its place
+ * (`MLElement#readAsWritten`).
  *
  * @param selector - The CSS selector string to test against.
  * @param node - The child node to test.
@@ -82,8 +84,17 @@ export function matches(
 	specs: Specs,
 	mode: Mode,
 ) {
-	const search = () => createSelector(selector, specs as MLMLSpec).search(node);
-	const selectorResult = mode === 'origin' && node.is(node.ELEMENT_NODE) ? node.asWritten(search) : search();
+	const match = () => matchesAsItIs(selector, node, specs);
+	return mode === 'origin' && node.is(node.ELEMENT_NODE) ? node.readAsWritten(match) : match();
+}
+
+function matchesAsItIs(
+	selector: string,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode,
+	specs: Specs,
+) {
+	const selectorResult = createSelector(selector, specs as MLMLSpec).search(node);
 
 	const matched = selectorResult.filter((r): r is SelectorMatchedResult => r.matched);
 
@@ -591,4 +602,24 @@ function patternLog(pattern: ReadonlyDeep<PermittedContentPattern>): string {
  */
 function markRepeat(pattern: string, repeat: RepeatSign) {
 	return repeat ? `(${pattern})${repeat}` : pattern;
+}
+
+/**
+ * Whether a content model takes nothing but text (`title`, `textarea`, `style`).
+ *
+ * @param contents - The content model
+ * @returns `true` if each of its entries is a text
+ */
+export function isTextOnly(contents: ReadonlyDeep<ContentModel['contents']>): boolean {
+	return (
+		Array.isArray(contents) &&
+		contents.length > 0 &&
+		contents.every(pattern => {
+			if (isChoice(pattern) || isTransparent(pattern)) {
+				return false;
+			}
+			const { model } = normalizeModel(pattern);
+			return isModel(model) && [model].flat().every(query => query === '#text' || query === '#nonEmptyText');
+		})
+	);
 }

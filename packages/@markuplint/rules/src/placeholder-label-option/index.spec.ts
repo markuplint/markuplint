@@ -410,6 +410,139 @@ test('[placeholder-label-option-027] a size that a spread may override is not ju
 	expect(violations).toStrictEqual([]);
 });
 
+test('[placeholder-label-option-028] nodeRules turn the rule off for a select', async () => {
+	const { violations } = await mlRuleTest(rule, '<select required class="x"></select><select required></select>', {
+		rule: true,
+		nodeRule: [{ selector: '.x', rule: false }],
+	});
+	expect(violations).toStrictEqual([
+		{ severity: 'error', message: 'Need the placeholder label option', line: 1, col: 37, raw: '<select required>' },
+	]);
+});
+
+test.each([
+	[
+		'<select required>{#if a}<option value="">a</option>{/if}<option value="b">b</option></select>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[],
+	],
+	[
+		'<select required>{#if a}<option value="a">a</option>{/if}<option value="">b</option></select>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[],
+	],
+	[
+		'<template><select required><option v-if="a" value="a">a</option><option value="">b</option></select></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[],
+	],
+	[
+		'<select required>{#if a}<option value="a">a</option>{/if}<option value="b">b</option></select>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'Need the placeholder label option',
+				line: 1,
+				col: 1,
+				raw: '<select required>',
+			},
+		],
+	],
+	[
+		'<select required><option value="a">a</option>{#if a}<option value="">b</option>{/if}</select>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'Need the placeholder label option',
+				line: 1,
+				col: 1,
+				raw: '<select required>',
+			},
+		],
+	],
+	[
+		'<select required>{#if a}<optgroup label="a"><option value="">a</option></optgroup>{/if}<option value="b">b</option></select>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'Need the placeholder label option',
+				line: 1,
+				col: 1,
+				raw: '<select required>',
+			},
+		],
+	],
+])(
+	'[placeholder-label-option-029] the first option in a conditional block may not be rendered: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	['<select required>{options}</select>', { rule: true, parser: { '.*': '@markuplint/jsx-parser' } }, []],
+	['<select required><Options /></select>', { rule: true, parser: { '.*': '@markuplint/jsx-parser' } }, []],
+	[
+		'<select required>{options}<option value="a">a</option></select>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[],
+	],
+	[
+		'<template><select required><slot></slot><option value="a">a</option></select></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[],
+	],
+	[
+		'<select required><option value="a">a</option>{options}</select>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'Need the placeholder label option',
+				line: 1,
+				col: 1,
+				raw: '<select required>',
+			},
+		],
+	],
+	[
+		'<select required><optgroup label="a">{options}</optgroup><option value="a">a</option></select>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'Need the placeholder label option',
+				line: 1,
+				col: 1,
+				raw: '<select required>',
+			},
+		],
+	],
+	[
+		'<select required>{list.map(a => <option value="a">a</option>)}</select>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'Need the placeholder label option',
+				line: 1,
+				col: 1,
+				raw: '<select required>',
+			},
+		],
+	],
+])(
+	'[placeholder-label-option-030] what may render the first option is not known: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
 const needsPlaceholder = (raw = '<select required>', col = 1) => [
 	{ severity: 'error', line: 1, col, message: 'Need the placeholder label option', raw },
 ];
@@ -422,7 +555,7 @@ test.each([
 	['vue', '<template><select required><slot></slot><option value="a">a</option></select></template>'],
 	['erb', '<select required><%= a %><option value="a">a</option></select>'],
 ])(
-	'[placeholder-label-option-028] what is given by code before the first option may be the placeholder (%s: %s)',
+	'[placeholder-label-option-031] what is given by code before the first option may be the placeholder (%s: %s)',
 	async (language, code) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
@@ -434,27 +567,28 @@ test.each([
 	['jsx', '<select required><><option value="a">a</option></></select>'],
 	['jsx', '<select required>{a.map(b => <option value="a">{b}</option>)}</select>'],
 	['erb', '<select required><%# a %><option value="a">a</option></select>'],
-	['svelte', '<select required>{#if a}<option value="">a</option>{:else}<option value="b">b</option>{/if}</select>'],
-	['svelte', '<select required>{#if a}<option value="">a</option>{/if}<option value="b">b</option></select>'],
+	['svelte', '<select required>{#if a}<option value="a">a</option>{:else}<option value="b">b</option>{/if}</select>'],
+	['svelte', '<select required>{#if a}<option value="a">a</option>{/if}<option value="b">b</option></select>'],
 ])(
-	'[placeholder-label-option-029] a render has a first option that is not the placeholder (%s: %s)',
+	'[placeholder-label-option-032] no render has a first option that is the placeholder (%s: %s)',
 	async (language, code) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(needsPlaceholder());
 	},
 );
 
-test('[placeholder-label-option-030] each branch of v-if and v-else is judged', async () => {
-	const code = (value: string) =>
-		`<template><select required><option v-if="a" value="">a</option><option v-else value="${value}">b</option></select></template>`;
+test('[placeholder-label-option-033] a branch of v-if and v-else may be the placeholder', async () => {
+	const code = (one: string, other: string) =>
+		`<template><select required><option v-if="a" value="${one}">a</option><option v-else value="${other}">b</option></select></template>`;
 	const parser = { '.*': '@markuplint/vue-parser' };
-	expect((await mlRuleTest(rule, code(''), { parser })).violations).toStrictEqual([]);
-	expect((await mlRuleTest(rule, code('b'), { parser })).violations).toStrictEqual(
+	expect((await mlRuleTest(rule, code('', ''), { parser })).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, code('', 'b'), { parser })).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, code('a', 'b'), { parser })).violations).toStrictEqual(
 		needsPlaceholder('<select required>', 11),
 	);
 });
 
-test('[placeholder-label-option-031] the options that a component renders by itself, and those given to it', async () => {
+test('[placeholder-label-option-034] the options that a component renders by itself, and those given to it', async () => {
 	const placeholder = { element: 'option', attrs: [{ name: 'value', value: '' }], contents: [{ text: 'a' }] };
 	const select = (contents: readonly PretenderContent[]) => ({
 		element: 'select',
@@ -480,7 +614,7 @@ test('[placeholder-label-option-031] the options that a component renders by its
 	expect(await violations(wrapped, [{ selector: 'Sel', rule: false }])).toStrictEqual([]);
 });
 
-test('[placeholder-label-option-032] a component that stands for the placeholder is one', async () => {
+test('[placeholder-label-option-035] a component that stands for the placeholder is one', async () => {
 	const { violations } = await mlRuleTest(rule, '<select required><Opt /><option value="a">a</option></select>', {
 		parser: { '.*': '@markuplint/jsx-parser' },
 		pretenders: [

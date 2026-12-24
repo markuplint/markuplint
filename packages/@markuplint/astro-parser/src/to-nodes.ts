@@ -27,7 +27,6 @@ export type Node =
 	| (Range & { readonly type: 'text' })
 	| (Range & { readonly type: 'comment' })
 	| (Range & SlotTarget & { readonly type: 'element'; readonly children: readonly Node[] })
-	| (Range & { readonly type: 'implicit-fragment'; readonly children: readonly Node[] })
 	| (Range &
 			SlotTarget & {
 				readonly type: 'expression';
@@ -62,9 +61,9 @@ interface Range {
  *   collected, and the code between them is reported as `text` nodes, which is the layout the
  *   parser relies on to split an expression into its opening and closing parts.
  * - An absent frontmatter is reported as an empty one.
- * - Several elements next to each other in an expression (`{ok && <dt /><dd />}`), which Astro renders with no element
- *   around them, are the children of a `JSXFragment` whose tags are empty. It is told apart from a `<>` that is
- *   written, as it has no start tag to read in the source.
+ * - Nodes that are written side by side in an expression (`{ok && <dt /><dd />}`), and a node with a comment beside it,
+ *   come in a `JSXFragment` that the source does not have. It has a range, but its opening tag is empty, and it is
+ *   replaced by its children.
  */
 export function toNodes(root: AstroRoot): Node[] {
 	const nodes: Node[] = [];
@@ -121,12 +120,9 @@ function convert(node: ConvertibleNode): readonly Node[] {
 		}
 		case 'JSXFragment': {
 			const children = node.children.flatMap(child => convert(child));
-			const { openingFragment } = node;
-			if (openingFragment.start < openingFragment.end) {
-				return [{ type: 'element', start, end, children }];
-			}
-			// The range of the fragment includes the closing brace of the expression when nothing is between them
-			return [{ type: 'implicit-fragment', start, end: children.at(-1)?.end ?? start, children }];
+			return isImplicitFragment(node)
+				? children.filter(child => child.type !== 'text')
+				: [{ type: 'element', start, end, children }];
 		}
 		case 'JSXExpressionContainer': {
 			const rendered = rendersChildNodes(node.expression);
@@ -155,10 +151,11 @@ function convert(node: ConvertibleNode): readonly Node[] {
  * The children of an expression container: the outermost JSX nodes of its expression, with
  * the (non-empty) code between them as `text`. The braces are not part of any child.
  *
- * Empty gaps produce no `text`, as the former compiler did. The parser cuts the opening part of
- * the expression at the end of the first child and the closing part at the start of the last
- * one, so an expression that ends with an element has that element's markup in its closing
- * part (`<input type={type} />}`). That layout is pinned by the `#739` spec in `parser.spec.ts`.
+ * Empty gaps produce no `text`: an expression that ends with an element
+ * (`{a && <b />}`) has no `text` for its closing part, which is the brace alone.
+ *
+ * What is between two nodes that are written side by side is white space and comments of JavaScript, as the compiler
+ * takes no other text there.
  */
 function expressionChildren(
 	container: Extract<JsxChild, { readonly type: 'JSXExpressionContainer' }>,
@@ -172,12 +169,13 @@ function expressionChildren(
 	// Skip the opening `{`
 	let cursor = container.start + 1;
 	for (const jsx of jsxNodes) {
-		if (jsx.start > cursor) {
-			children.push({ type: 'text', start: cursor, end: jsx.start });
+		for (const node of convert(jsx)) {
+			if (node.start > cursor) {
+				children.push({ type: 'text', start: cursor, end: node.start });
+			}
+			children.push(node);
+			cursor = node.end;
 		}
-		const nodes = convert(jsx);
-		children.push(...nodes);
-		cursor = nodes.at(-1)?.end ?? jsx.end;
 	}
 	// Stop before the closing `}`
 	const innerEnd = container.end - 1;
@@ -204,6 +202,11 @@ function collectJsx(value: unknown): (JsxElement | JsxFragment)[] {
 	return Object.entries(value).flatMap(([key, child]) => (key === 'parent' ? [] : collectJsx(child)));
 }
 
+/** Whether a node is the `JSXFragment` that stands for nodes written side by side, which the source does not have */
+function isImplicitFragment(node: JsxChild): node is JsxFragment {
+	return node.type === 'JSXFragment' && node.openingFragment.start === node.openingFragment.end;
+}
+
 /**
  * The slot that an element names by its `slot` attribute, as the compiler of Astro reads it: the first one, whose value
  * is taken as it is, an empty one included. One without a value stays an attribute of the element.
@@ -227,6 +230,8 @@ function getSlotName(element: JsxElement): string | null | undefined {
 /**
  * The slot that an expression is passed to. When one element of it names a slot, the compiler of Astro passes the whole
  * expression to it, the other elements included, and when several do, it passes each element to its own.
+ *
+ * Elements that are written side by side name none.
  *
  * @param jsxNodes - The outermost elements of the expression
  * @returns The name, `null` when it is not one for all of the elements, or `undefined` when none of them names one

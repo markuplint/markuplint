@@ -358,9 +358,7 @@ function createLanguage(doc: MLASTDocument): TemplateLanguage {
 
 	const getEnd = (node: MLASTChildNode): number => {
 		const endTag = node.type === 'starttag' && node.pairNodeUuid ? nodes.get(node.pairNodeUuid) : undefined;
-		// The elements next to each other in an expression are in a fragment that has no tags
-		const last = node.raw === '' && 'childNodes' in node ? node.childNodes.at(-1) : undefined;
-		return last ? getEnd(last) : (endTag ?? node).offset + (endTag ?? node).raw.length;
+		return (endTag ?? node).offset + (endTag ?? node).raw.length;
 	};
 
 	return {
@@ -382,16 +380,27 @@ function createLanguage(doc: MLASTDocument): TemplateLanguage {
 			}
 			const closing = next?.type === 'psblock' && next.nodeName === EXPRESSION && !next.isFragment ? next : node;
 			const code: string[] = [];
+			// What is written side by side is one value of the expression
+			const values: MLASTChildNode[][] = [];
 			let offset = node.offset + 1;
-			const children = node.childNodes.filter(child => child.type !== 'endtag');
-			for (const child of children) {
-				code.push(doc.raw.slice(offset, child.offset));
+			for (const child of node.childNodes) {
+				if (child.type === 'endtag') {
+					continue;
+				}
+				const between = doc.raw.slice(offset, child.offset);
+				const value = values.at(-1);
+				if (value && /^(?:\s|\/\*[\s\S]*?\*\/)*$/.test(between)) {
+					value.push(child);
+				} else {
+					code.push(between);
+					values.push([child]);
+				}
 				offset = getEnd(child);
 			}
 			code.push(doc.raw.slice(offset, getEnd(closing) - 1));
 			// An expression of which one element names a slot is passed to it as a whole
 			const isPassed = typeof node.slotTarget === 'string';
-			return [{ code, nodes: children.map(child => read([child], isPassed)) }];
+			return [{ code, nodes: values.map(value => read(value, isPassed)) }];
 		},
 	};
 }

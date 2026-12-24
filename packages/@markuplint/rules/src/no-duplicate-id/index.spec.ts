@@ -368,33 +368,147 @@ describe('an id that the markup does not tell', () => {
 	);
 });
 
+test.each([
+	[
+		'{#if a}<p id="a"></p>{:else}<p id="a"></p>{/if}',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[],
+	],
+	[
+		'<template><p v-if="a" id="a"></p><p v-else id="a"></p></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[],
+	],
+	['<div>{a ? <p id="a" /> : <p id="a" />}</div>', { rule: true, parser: { '.*': '@markuplint/jsx-parser' } }, []],
+	[
+		'{#if a}<p id="a"></p>{:else}<p id="a"></p>{/if}<p id="a"></p>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'The value of the "id" attribute is duplicated',
+				line: 1,
+				col: 51,
+				raw: 'id="a"',
+			},
+		],
+	],
+	[
+		'{#if a}<p id="a"></p>{/if}{#if b}<p id="a"></p>{/if}',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'The value of the "id" attribute is duplicated',
+				line: 1,
+				col: 37,
+				raw: 'id="a"',
+			},
+		],
+	],
+])(
+	'[no-duplicate-id-032] elements of different branches are not rendered together: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<p id="a"></p><p id="a" class="x"></p>',
+		{ rule: false, nodeRule: [{ selector: '.x', rule: true }] },
+		[
+			{
+				severity: 'error',
+				message: 'The value of the "id" attribute is duplicated',
+				line: 1,
+				col: 18,
+				raw: 'id="a"',
+			},
+		],
+	],
+	['<p id="a" class="x"></p><p id="a"></p>', { rule: false, nodeRule: [{ selector: '.x', rule: true }] }, []],
+	[
+		'<p id="a" class="y"></p><p id="a" class="x"></p>',
+		{ rule: true, nodeRule: [{ selector: '.y', rule: false }] },
+		[],
+	],
+])(
+	'[no-duplicate-id-033] nodeRules turn the rule on for the second one, or off for the first one: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	['div\n  if a\n    p#x a\n  else\n    p#x b', []],
+	['div\n  unless a\n    p#x a\n  else if b\n    p#x a\n\n  else\n\n    p#x b', []],
+	['div\n  case a\n    when 1\n      p#x a\n    when 2\n      p#x b\n    default\n      p#x c', []],
+	['div\n  each a in b\n    p= a\n  else\n    p#x a\n  p b', []],
+	['div\n  if a\n    p#x a\n    p#x b', [[4, 6]]],
+	['div\n  p#x a\n  if a\n    p#x b\n  else\n    p#x c', [[4, 6], [6, 6]]], // prettier-ignore
+	['div\n  if a\n    p#x a\n  if b\n    p#x b', [[5, 6]]],
+])('[no-duplicate-id-034] the branches of a condition of Pug are not rendered together: %j', async (code, places) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/pug-parser' } });
+	expect(violations).toStrictEqual(
+		places.map(([line, col]) => ({
+			severity: 'error',
+			message: 'The value of the "id" attribute is duplicated',
+			line,
+			col,
+			raw: '#x',
+		})),
+	);
+});
+
+test('[no-duplicate-id-035] the elements in a `block` of Pug are rendered together', async () => {
+	const { violations } = await mlRuleTest(rule, 'block a\n  p#x b\n  p#x c', {
+		parser: { '.*': '@markuplint/pug-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 3,
+			col: 4,
+			message: 'The value of the "id" attribute is duplicated',
+			raw: '#x',
+		},
+	]);
+});
+
 describe('two elements of which a render may have only one', () => {
 	const message = 'The value of the "id" attribute is duplicated';
 
 	test.each([
 		['svelte', '{#if a}<i id="x"></i>{:else}<b id="x"></b>{/if}'],
-		['svelte', '{#if a}<i id="x"></i>{/if}{#if b}<b id="x"></b>{/if}'],
+		['jsx', '<p>{a && <i id="x" />}{!a && <b id="x" />}</p>'],
 		['vue', '<template><p><i v-if="a" id="x"></i><b v-else id="x"></b></p></template>'],
 		['jsx', '<p>{a ? <i id="x" /> : <b id="x" />}</p>'],
 		['jsx', 'const A = () => <i id="x" />; const B = () => <b id="x" />;'],
 		['jsx', 'const A = () => { if (a) { return <i id="x" />; } return <b id="x" />; };'],
 		['erb', '<% if a %><i id="x"></i><% else %><b id="x"></b><% end %>'],
-	])('[no-duplicate-id-032] may share an id (%s: %s)', async (language, code) => {
+	])('[no-duplicate-id-036] may share an id (%s: %s)', async (language, code) => {
 		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } });
 		expect(violations).toStrictEqual([]);
 	});
 
 	test.each([
 		['svelte', '<i id="x"></i>{#if a}<b id="x"></b>{/if}', 25],
+		['svelte', '{#if a}<i id="x"></i>{/if}{#if b}<b id="x"></b>{/if}', 37],
 		['jsx', '<p>{a && <i id="x"></i>}<b id="x"></b></p>', 28],
 		['jsx', 'const A = () => <p><i id="x"></i><b id="x"></b></p>;', 37],
-	])('[no-duplicate-id-033] do not when one has the other in every render (%s: %s)', async (language, code, col) => {
-		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } });
-		expect(violations).toStrictEqual([{ severity: 'error', line: 1, col, message, raw: 'id="x"' }]);
-	});
+	])(
+		'[no-duplicate-id-037] do not when the markup tells no condition that leaves one of them out (%s: %s)',
+		async (language, code, col) => {
+			const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } });
+			expect(violations).toStrictEqual([{ severity: 'error', line: 1, col, message, raw: 'id="x"' }]);
+		},
+	);
 });
 
-test('[no-duplicate-id-034] an id that a component renders on a condition may not be there where it is used', async () => {
+test('[no-duplicate-id-038] an id that a component renders on a condition may not be there where it is used', async () => {
 	const options = {
 		parser: { '.*': '@markuplint/jsx-parser' },
 		pretenders: [
@@ -411,7 +525,7 @@ test('[no-duplicate-id-034] an id that a component renders on a condition may no
 	expect((await mlRuleTest(rule, '<><p id="note">a</p><Field /></>', options)).violations).toStrictEqual([]);
 });
 
-test('[no-duplicate-id-035] the wrapper of a slot and the declared elements in it are compared', async () => {
+test('[no-duplicate-id-039] the wrapper of a slot and the declared elements in it are compared', async () => {
 	const { violations } = await mlRuleTest(rule, '<><Heading>Q</Heading><i id="a" /><i id="b" /></>', {
 		parser: { '.*': '@markuplint/jsx-parser' },
 		pretenders: [
@@ -451,7 +565,7 @@ test.each<[string, string, readonly (readonly [line: number, col: number, raw: s
 	['astro', '<p>{b && <i id="a" /><i id="a" />}</p>', [[1, 25, 'id="a"']]],
 	['astro', '<p>{b ? <i id="a" /><i /> : <i id="a" />}</p>', []],
 ])(
-	'[no-duplicate-id-036] the elements that code renders together are compared, and those that are not are not (%s: %s)',
+	'[no-duplicate-id-040] the elements that code renders together are compared, and those that are not are not (%s: %s)',
 	async (language, code, expected) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		const { violations } = await mlRuleTest(rule, code, { parser });

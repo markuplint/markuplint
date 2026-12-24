@@ -237,7 +237,7 @@ describe('a component that stands for a fragment', () => {
 			['Foo', false],
 		]);
 		const pass = must(elements[1]);
-		expect(pass.asWritten(() => pass.isRenderedAway)).toBe(false);
+		expect(pass.readAsWritten(() => pass.isRenderedAway)).toBe(false);
 	});
 
 	test('stays a node of its parent', async () => {
@@ -384,7 +384,7 @@ describe('the children and the siblings of an element as it is rendered', () => 
 		const li = must(doc.querySelector('li'));
 		const pass = must(doc.nodeList.filter(node => node.is(node.ELEMENT_NODE)).find(el => el.rawName === 'Pass'));
 		expect(namesOf(must(li.treeSiblings))).toStrictEqual(['li', 'li']);
-		expect(pass.asWritten(() => namesOf(must(pass.treeSiblings)))).toStrictEqual(['li', 'Pass']);
+		expect(pass.readAsWritten(() => namesOf(must(pass.treeSiblings)))).toStrictEqual(['li', 'Pass']);
 		// What was read meanwhile is not kept
 		expect(namesOf(must(li.treeSiblings))).toStrictEqual(['li', 'li']);
 	});

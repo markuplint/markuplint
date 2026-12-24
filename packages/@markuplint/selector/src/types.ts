@@ -149,6 +149,29 @@ export interface SelectorElement extends SelectorNode {
 	 * An element of the SVG or MathML namespace has none: it keeps the case of its name.
 	 */
 	readonly tagNameKind?: 'component' | 'native' | 'unknown-html';
+	/**
+	 * Whether the element is a component that stands for another element (a pretender), so that it is matched as both:
+	 * `Card > p` and `section > p` match a `p` in a `Card` that renders a `section`. Absent means that it is not.
+	 */
+	readonly isPretending?: boolean;
+	/**
+	 * Reads the element as it is written, with the name and the attributes of the component, when it is one that
+	 * {@link SelectorElement#isPretending}.
+	 *
+	 * @param read - Reads the element
+	 * @returns What `read` returns
+	 */
+	readonly readAsWritten?: <R>(read: () => R) => R;
+	/**
+	 * Reads the element as it is rendered while a selector is matched with it as it is written: a component that is
+	 * rendered as another element (a pretender) is matched as both. A pseudo-class that asks what an element is (its
+	 * role, its name, its content model category …) reads through it, as that does not depend on which name the rest of
+	 * the selector has: `Button:role(button)`. Absent means the host has no such element (a plain DOM).
+	 *
+	 * @param read - Reads the element
+	 * @returns What `read` returns
+	 */
+	readonly readAsRendered?: <R>(read: () => R) => R;
 	readonly parentElement: SelectorElement | null;
 	/**
 	 * The parent element in the tree of the element, where `parentElement` is the one of the syntax tree.
@@ -178,24 +201,6 @@ export interface SelectorElement extends SelectorNode {
 	 * so that `:has()` does not look into them. Absent means they are not.
 	 */
 	readonly isHTMLTemplateElement?: boolean;
-	/**
-	 * Runs `read` while every element is what it is rendered as. A host in which a component stands for an element
-	 * (a pretender of `@markuplint/ml-core`) shows it as the component while it is matched with a selector of the
-	 * component name. A pseudo-class that asks what the element is (its role, its name, its content model category …)
-	 * reads it inside of this, as that does not depend on which name the rest of the selector has: `Button:role(button)`.
-	 * Absent means that every element is always what it is rendered as (a plain DOM).
-	 */
-	readonly asRendered?: <R>(read: () => R) => R;
-	/**
-	 * Whether the element is a component that stands for another element, so that it is matched as both: `Card > p` and
-	 * `section > p` match a `p` in a `Card` that renders a `section`. Absent means that it is not.
-	 */
-	readonly isPretending?: boolean;
-	/**
-	 * Runs `read` while the element, which {@link SelectorElement#isPretending}, is what is written: it has the name and
-	 * the attributes of the component.
-	 */
-	readonly asWritten?: <R>(read: () => R) => R;
 	readonly previousElementSibling: SelectorElement | null;
 	readonly nextElementSibling: SelectorElement | null;
 	readonly children: Iterable<SelectorElement>;
@@ -216,6 +221,13 @@ export interface SelectorElement extends SelectorNode {
 	 * and `previousElementSibling`, `nextElementSibling` and `previousSibling` are read.
 	 */
 	readonly treeSiblings?: Iterable<SelectorNode>;
+	/**
+	 * The elements whose `parentElement` is this one, in tree order, where `children` leaves some of them out: those in a
+	 * conditional block of a template language, of every branch. `:has()` looks into them, as `section b` matches a `b`
+	 * in a block of the `section`: for an element that is rendered away among them, and for all of them when the host does
+	 * not give {@link treeChildren}. Absent means that `children` has them all (a plain DOM).
+	 */
+	readonly childElementsOfEveryBranch?: Iterable<SelectorElement>;
 }
 
 /**

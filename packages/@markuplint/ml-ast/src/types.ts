@@ -148,6 +148,12 @@ export interface MLASTElement extends MLASTAbstractNode {
 	readonly namespace: NamespaceURI;
 	/** Whether the element is native HTML, a Web Component, or an authored component */
 	readonly elementType: ElementType;
+	/**
+	 * What the name of the element starts with, in lower case, when a template language gives the rest of it: `h` of
+	 * `<h<%= level %>>`, and an empty string of `<<%= tag %>>`. `nodeName` is the source of the name, and `elementType` is
+	 * `'authored'`, as what the element is is not known. `undefined` when the source has the name.
+	 */
+	readonly partialName?: string;
 	/** Whether this element acts as a fragment (no actual DOM node, e.g. a JSX fragment `<>` or a Vue `<template>` wrapper) */
 	readonly isFragment: boolean;
 	/** Attributes on this element */
@@ -417,22 +423,31 @@ export interface MLASTText extends MLASTAbstractNode {
 }
 
 /**
- * A node representing markup that could not be parsed correctly.
- * Always marked as bogus.
+ * A node representing markup that the parser of the language makes nothing of: an end tag that closes nothing, a start
+ * tag or a doctype that the tree construction ignores. Always marked as bogus.
  *
- * This is a recovery node: the parser captures unparsable content instead of
- * failing the whole parse. It is never preserved as-is in the DOM —
- * `ml-core` converts it to an `MLElement` named `x-invalid` (when `kind` is
- * `'starttag'`) or to an `MLText` (otherwise), so lint rules can still
- * operate on the content based on the parser's best guess.
+ * This is a recovery node: the source is kept instead of failing the whole parse. It has no counterpart in the DOM,
+ * so `ml-core` makes a bogus `MLText` of it whatever its `kind` is: an element would be there for the selectors and
+ * the content models, which the document does not have.
  */
 export interface MLASTInvalid extends MLASTAbstractNode {
 	readonly type: 'invalid';
 	readonly nodeName: '#invalid';
 	/** Nesting depth in the document tree */
 	readonly depth: number;
-	/** The kind of node this was intended to be before parsing failed */
-	readonly kind?: Exclude<MLASTChildNode['type'], 'invalid'>;
+	/**
+	 * The kind of node that the source is written as. A tag is a `text` when nothing tells that it is wrong: an end tag in
+	 * a tag that the source does not close (`<b class="c</p>`), one whose name is code of a template language
+	 * (`</<%= tag %>>`), and a tag that the parser drops though the Standard does not (`<span>` in an `option`).
+	 */
+	readonly kind?: Exclude<MLASTChildNode['type'], 'invalid'> | 'doctype';
+	/**
+	 * Whether the source ends in the tag (`<b class="c`): the tokenizer makes no tag of it, and what is after it is not
+	 * read. `undefined` is `false`.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#parse-error-eof-in-tag
+	 */
+	readonly isUnclosed?: boolean;
 	/** Invalid nodes are always bogus */
 	readonly isBogus: true;
 }
@@ -912,8 +927,8 @@ export interface MLParser {
  * - `"html"`: As the tokenizer of HTML decodes an attribute value, where a named reference without a semicolon
  *   before `=` or an ASCII alphanumeric is kept as written. The HTML syntax, and the templates of Vue (its tokenizer
  *   decodes an attribute value in the attribute mode of the HTML decoder), Svelte and Astro.
- * - `"jsx"`: As JSX decodes a string attribute: the XHTML set of names, with a semicolon.
- * - `"mdx"`: As MDX decodes a string attribute: the HTML set of names, with a semicolon.
+ * - `"jsx"`: As JSX decodes a string attribute: the names of XHTML with their characters, with a semicolon.
+ * - `"mdx"`: As MDX decodes a string attribute: the names of HTML with their characters, with a semicolon.
  * - `"none"`: Not at all: Astro passes a string attribute of a component and of a custom element to the component as
  *   it is written.
  *
@@ -1094,9 +1109,12 @@ export type ParserOptions = {
 	 * Override how the underlying HTML parser decides between full-document
 	 * and fragment parsing.
 	 *
-	 * - `'auto'` (default) — inspect the source: input starting with
-	 *   `<!doctype html>` or `<html>` is treated as a full document;
-	 *   anything else as a fragment. Backwards-compatible behaviour.
+	 * - `'auto'` (default) — inspect the source. It is a full document when
+	 *   a doctype or `<html>` comes before every other start tag (comments,
+	 *   text and blocks of a template language may come first), or when it
+	 *   has two of the parts that only a document has (a doctype, `<html>`,
+	 *   `<head>`, `<body>`), one of them a doctype or `<html>`. Anything
+	 *   else is a fragment.
 	 * - `'document'` — force full-document parsing. Use for sources that
 	 *   are complete HTML pages without an explicit doctype, so that
 	 *   document-level parse5 errors (`missing-doctype`, `misplaced-doctype`,
@@ -1106,11 +1124,9 @@ export type ParserOptions = {
 	 *   `<title>`, … as legitimate inserted chunks (parse5 should not emit
 	 *   `missing-doctype` for those).
 	 *
-	 * Template-engine parsers that internally re-invoke the HTML parser for
-	 * embedded HTML chunks (Markdown HTML blocks, Pug raw HTML output, …)
-	 * pass `'fragment'` to that internal call by default; users can still
-	 * override that via `parserOptions` when their template legitimately
-	 * carries a full document.
+	 * It has no effect on the HTML in another language (the HTML blocks of
+	 * Markdown, the HTML in the texts of Pug): the parser of that language
+	 * decides how it is read.
 	 */
 	readonly documentMode?: 'auto' | 'document' | 'fragment';
 };

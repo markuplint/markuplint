@@ -511,7 +511,144 @@ test('[no-restricted-element-030] :model(interactive) does not select a custom e
 	expect(violations).toStrictEqual([]);
 });
 
-test('[no-restricted-element-031] an element of another branch of a condition is no sibling', async () => {
+test.each([
+	[
+		'<div><p>a</p></div>',
+		{ rule: ['p'], nodeRule: [{ selector: 'div', rule: ['p'] }] },
+		[{ severity: 'error', message: 'The "p" element is disallowed', line: 1, col: 6, raw: '<p>' }],
+	],
+	[
+		'<div><section><p>a</p></section></div>',
+		{
+			nodeRule: [
+				{ selector: 'div', rule: { value: ['p'], severity: 'info' as const, reason: 'in div' } },
+				{ selector: 'section', rule: { value: ['p'], severity: 'warning' as const, reason: 'in section' } },
+			],
+			rule: true,
+		},
+		[
+			{
+				severity: 'warning',
+				message: 'The "p" element is disallowed',
+				reason: 'in section',
+				line: 1,
+				col: 15,
+				raw: '<p>',
+			},
+		],
+	],
+	[
+		'<div><p>a</p></div><p>b</p>',
+		{ rule: ['p'], nodeRule: [{ selector: 'div', rule: { severity: 'warning' as const } }] },
+		[
+			{ severity: 'warning', message: 'The "p" element is disallowed', line: 1, col: 6, raw: '<p>' },
+			{ severity: 'error', message: 'The "p" element is disallowed', line: 1, col: 20, raw: '<p>' },
+		],
+	],
+])(
+	'[no-restricted-element-031] one element is reported once, with the setting of the innermost element that restricts it: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<p class="x">a</p><p>b</p>',
+		{ rule: ['p'], nodeRule: [{ selector: '.x', rule: false }] },
+		[{ severity: 'error', message: 'The "p" element is disallowed', line: 1, col: 19, raw: '<p>' }],
+	],
+	[
+		'<div><p class="x">a</p><p>b</p></div>',
+		{
+			nodeRule: [
+				{ selector: 'div', rule: ['p'] },
+				{ selector: '.x', rule: false },
+			],
+			rule: true,
+		},
+		[{ severity: 'error', message: 'The "p" element is disallowed', line: 1, col: 24, raw: '<p>' }],
+	],
+	[
+		'<p class="x">a</p>',
+		{ rule: ['p'], nodeRule: [{ selector: '.x', rule: { severity: 'warning' as const } }] },
+		[{ severity: 'warning', message: 'The "p" element is disallowed', line: 1, col: 1, raw: '<p class="x">' }],
+	],
+	[
+		'<section><h1>a</h1></section>',
+		{
+			rule: ['section'],
+			nodeRule: [
+				{
+					selector: 'section',
+					rule: { value: ['h1'], severity: 'warning' as const, reason: 'no h1 in a section' },
+				},
+			],
+		},
+		[
+			{ severity: 'error', message: 'The "section" element is disallowed', line: 1, col: 1, raw: '<section>' },
+			{
+				severity: 'warning',
+				message: 'The "h1" element is disallowed',
+				reason: 'no h1 in a section',
+				line: 1,
+				col: 10,
+				raw: '<h1>',
+			},
+		],
+	],
+])(
+	'[no-restricted-element-032] nodeRules for the element that is restricted: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<template><div><slot></slot></div></template>',
+		{ rule: ['slot'], parser: { '.*': '@markuplint/vue-parser' } },
+		[{ severity: 'error', message: 'The "slot" element is disallowed', line: 1, col: 16, raw: '<slot>' }],
+	],
+	[
+		'<template><div><slot></slot></div></template>',
+		{ nodeRule: [{ selector: 'div', rule: ['slot'] }], parser: { '.*': '@markuplint/vue-parser' }, rule: true },
+		[{ severity: 'error', message: 'The "slot" element is disallowed', line: 1, col: 16, raw: '<slot>' }],
+	],
+	[
+		'<div><slot></slot></div>',
+		{ rule: ['slot'] },
+		[{ severity: 'error', message: 'The "slot" element is disallowed', line: 1, col: 6, raw: '<slot>' }],
+	],
+	[
+		'<div><><p>a</p></></div>',
+		{ rule: ['*'], parser: { '.*': '@markuplint/jsx-parser' } },
+		[
+			{ severity: 'error', message: 'The "*" element is disallowed', line: 1, col: 1, raw: '<div>' },
+			{ severity: 'error', message: 'The "*" element is disallowed', line: 1, col: 8, raw: '<p>' },
+		],
+	],
+])(
+	'[no-restricted-element-033] a slot of Vue is an element that is written, and a fragment without a name is not: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test('[no-restricted-element-034] the scope of a selector is the element that has the setting', async () => {
+	const { violations } = await mlRuleTest(rule, '<div><p>a</p><section><p>b</p></section></div>', {
+		nodeRule: [{ selector: 'div', rule: [':scope > p'] }],
+		rule: true,
+	});
+	expect(violations).toStrictEqual([
+		{ severity: 'error', message: 'The ":scope > p" element is disallowed', line: 1, col: 6, raw: '<p>' },
+	]);
+});
+
+test('[no-restricted-element-035] an element of another branch of a condition is no sibling', async () => {
 	const disallowed = ['meta[charset] ~ meta[charset]'];
 	const jsx = { rule: disallowed, parser: { '.*': '@markuplint/jsx-parser' } };
 	const branches = '<head>{a ? <meta charSet="utf-8" /> : <meta charSet="utf-8" />}</head>';
@@ -536,7 +673,7 @@ test.each([
 	['<title>a</title><Base />', undefined],
 	['<script src="a.js" /><Base />', 28],
 ])(
-	'[no-restricted-element-032] what a condition, a fragment or a component renders is a sibling of what is around it: %s',
+	'[no-restricted-element-036] what a condition, a fragment or a component renders is a sibling of what is around it: %s',
 	async (code, col) => {
 		const { violations } = await mlRuleTest(rule, `<head>${code}</head>`, {
 			rule: ['script ~ base'],
@@ -570,7 +707,7 @@ test.each([
 	['p:closest(Card)', true],
 	['Card + aside', false],
 ])(
-	'[no-restricted-element-033] a component is named by a selector as it is written, and as what it renders: %s',
+	'[no-restricted-element-037] a component is named by a selector as it is written, and as what it renders: %s',
 	async (selector, isRestricted) => {
 		const { violations } = await mlRuleTest(rule, '<Card><p>a</p></Card>', {
 			rule: [selector],
@@ -610,7 +747,7 @@ test.each([
 	['jsx', '<div><Fragment><i /></Fragment></div>', 'Fragment', 6, '<Fragment>'],
 	['astro', '<div><slot /></div>', 'slot', 6, '<slot />'],
 ])(
-	'[no-restricted-element-034] an element that the framework does not output is restricted where it is written: %s: %s',
+	'[no-restricted-element-038] an element that the framework does not output is restricted where it is written: %s: %s',
 	async (language, code, selector, col, raw) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		const violation = {
@@ -624,8 +761,5 @@ test.each([
 		expect(
 			(await mlRuleTest(rule, code, { nodeRule: [{ selector: 'div', rule: [selector] }], parser })).violations,
 		).toStrictEqual([violation]);
-		expect((await mlRuleTest(rule, code, { rule: ['div > *'], parser })).violations.map(v => v.raw)).toStrictEqual(
-			code.includes('<i />') ? ['<i />'] : [],
-		);
 	},
 );

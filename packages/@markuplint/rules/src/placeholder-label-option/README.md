@@ -13,6 +13,8 @@ Checking whether the `select` element needs the **placeholder label option**.
 
 Cite: [HTML Living Standard 4.10.7 The select element](https://html.spec.whatwg.org/multipage/form-elements.html#the-select-element:~:text=If%20a%20select%20element%20has,a%20placeholder%20label%20option.)
 
+The rule does not report when the markup does not tell which `option` is the first one: when an expression (`{options}`), a component or a `slot` comes before it, or when it is in a conditional block.
+
 <!-- prettier-ignore-end -->
 
 ❌ Examples of **incorrect** code for this rule

@@ -42,6 +42,8 @@ export interface Step<R extends Outcome> {
 	readonly names: 'element' | 'scope' | null;
 	/** Whether the compound selector takes every element there may be: `*` with no more */
 	readonly takesAny: boolean;
+	/** Whether the compound selector matches nothing but the scoping root: `:scope` with no more, implied or written */
+	readonly isScope: boolean;
 	/** Whether the compound selector, which matches the element, names a directive of it */
 	namesDirectiveOf(el: SelectorElement): boolean;
 	match(node: SelectorNode): R;
@@ -106,12 +108,60 @@ export function findByCombinator<R extends Outcome>(
 		}
 		case '~':
 		case ':has(~)': {
+			if (combinator === '~' && step.isScope && !namesDirective && currentAnchor?.el === scope) {
+				const isFollowing = isFollowingAnchor(el);
+				if (isFollowing !== null) {
+					return isFollowing ? findSibling([currentAnchor.el], el, step) : { match: null, unknown: false };
+				}
+			}
 			const side = combinator === '~' ? 'before' : 'after';
 			return orElse(findSibling(getSiblingElements(el, side), el, step), () =>
 				findWritten(getWrittenSiblingElements(el, side), el, namesDirective, step),
 			);
 		}
 	}
+}
+
+/**
+ * The element that the innermost `:has()` which is being matched is about, with the siblings after it. Every one of them
+ * is a candidate of `:has(~ …)`, and none has to look for the element among those before it. It is module-level as a match
+ * is synchronous, and the selectors in the argument, which are made once for every element, have no other way to it.
+ */
+let currentAnchor: { readonly el: SelectorElement; following: ReadonlySet<SelectorElement> | null } | null = null;
+
+/**
+ * @template R - What `match` returns
+ * @param el - The element that a `:has()` is about
+ * @param match - Matches the selectors in its argument, which must not be asynchronous
+ * @returns What `match` returns
+ */
+export function withAnchor<R>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	match: () => R,
+): R {
+	const outer = currentAnchor;
+	currentAnchor = { el, following: null };
+	try {
+		return match();
+	} finally {
+		currentAnchor = outer;
+	}
+}
+
+/**
+ * @returns Whether {@link currentAnchor} is before the element among its siblings, or `null` when one of the two is
+ *   rendered away: it has no siblings but those that it is written with, which only a walk from the element tells
+ */
+function isFollowingAnchor(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+): boolean | null {
+	if (!currentAnchor || currentAnchor.el.isRenderedAway || el.isRenderedAway) {
+		return null;
+	}
+	currentAnchor.following ??= new Set(getSiblingElements(currentAnchor.el, 'after'));
+	return currentAnchor.following.has(el);
 }
 
 /**
@@ -132,14 +182,14 @@ export function matchReached<R extends Outcome>(
 		return step.match(node);
 	}
 	const isThere = !written || (step.names && node.isRenderedAway);
-	const asRendered = isThere ? step.match(node) : null;
-	if (asRendered?.matched || step.names !== 'element' || !node.isPretending || !node.asWritten) {
-		return asRendered;
+	const ofRendered = isThere ? step.match(node) : null;
+	if (ofRendered?.matched || step.names !== 'element' || !node.isPretending || !node.readAsWritten) {
+		return ofRendered;
 	}
-	const asWritten = node.asWritten(() => step.match(node));
-	return asWritten.matched || !asRendered || (isUnknown(asWritten) && !isUnknown(asRendered))
-		? asWritten
-		: asRendered;
+	const ofWritten = node.readAsWritten(() => step.match(node));
+	return ofWritten.matched || !ofRendered || (isUnknown(ofWritten) && !isUnknown(ofRendered))
+		? ofWritten
+		: ofRendered;
 }
 
 /**
@@ -168,7 +218,7 @@ function reachRenderedAway(
 	if (!el.treeChildren) {
 		return [];
 	}
-	return [...el.children].flatMap(child =>
+	return [...(el.childElementsOfEveryBranch ?? el.children)].flatMap(child =>
 		child.isRenderedAway ? [...reachRenderedAway(child), { node: child, written: true }] : [],
 	);
 }

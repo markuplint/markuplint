@@ -124,14 +124,6 @@ class AstroParser extends Parser<Node> {
 					{ overwriteProps: getSlotTarget(originNode, parentNode) },
 				);
 			}
-			case 'implicit-fragment': {
-				// It has no tag in the source, so it is an omitted `<>`, as an omitted `<tbody>` is
-				return super.visitElement(
-					{ ...this.sliceFragment(offset, offset), depth, parentNode, nodeName: '#jsx-fragment' },
-					originNode.children,
-					{ overwriteProps: { isFragment: true } },
-				);
-			}
 			case 'expression': {
 				const firstChild = originNode.children.at(0);
 				const lastChild = originNode.children.at(-1);
@@ -145,14 +137,18 @@ class AstroParser extends Parser<Node> {
 				let closeExpressionLocation: Token | null = null;
 
 				if (firstChild && lastChild && firstChild !== lastChild) {
-					const startExpressionEndOffset = firstChild.end;
+					// The code before the first element is a text, unless it is `{` alone. So is the code after the last one.
+					const startExpressionEndOffset = firstChild.type === 'text' ? firstChild.end : firstChild.start;
 					const startExpressionLocation = this.sliceFragment(offset, startExpressionEndOffset);
 
 					startExpressionRaw = startExpressionLocation.raw;
 					startExpressionStartLine = startExpressionLocation.line;
 					startExpressionStartCol = startExpressionLocation.col;
 
-					closeExpressionLocation = this.sliceFragment(lastChild.start, endOffset);
+					closeExpressionLocation = this.sliceFragment(
+						lastChild.type === 'text' ? lastChild.start : lastChild.end,
+						endOffset,
+					);
 				}
 
 				const blockBehavior = detectBlockBehavior(startExpressionRaw);

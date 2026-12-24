@@ -2,8 +2,8 @@ import type { Element } from '@markuplint/ml-core';
 
 import { createRule, getMarkupPiece } from '@markuplint/ml-core';
 
-import { areRenderedTogether, isAttrUnknown } from '../helpers.js';
-import { areRenderedByOneComponent, getReportScope, selectRenderedElements } from '../rendered-children.js';
+import { getRepeatedElements, isAttrUnknown, isTurnedOff } from '../helpers.js';
+import { getReportedNode, selectRenderedElements } from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -24,11 +24,10 @@ export default createRule<boolean, null>({
 	defaultValue: true,
 	defaultOptions: null,
 	verify({ document, report, t }) {
-		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		const visibleMains: Element<boolean, null>[] = [];
+		const visibleMainsOfTree = new Map<object, Element<boolean, null>[]>();
 
 		for (const el of selectRenderedElements(document, '*')) {
-			if (el.localName !== 'main' || el.rule.disabled) {
+			if (el.localName !== 'main' || isTurnedOff(el)) {
 				continue;
 			}
 			const hidden = el.getAttributeNode('hidden');
@@ -39,20 +38,17 @@ export default createRule<boolean, null>({
 				continue;
 			}
 			const tree = getMarkupPiece(el);
-			if (
-				visibleMains.some(
-					main =>
-						getMarkupPiece(main) === tree &&
-						areRenderedTogether(main, el) &&
-						!areRenderedByOneComponent(main, el),
-				)
-			) {
-				report({
-					scope: getReportScope(el),
-					message: t('There must not be more than one visible "{0*}" element in a document', 'main'),
-				});
+			visibleMainsOfTree.set(tree, [...(visibleMainsOfTree.get(tree) ?? []), el]);
+		}
+
+		for (const el of [...visibleMainsOfTree.values()].flatMap(mains => getRepeatedElements(mains))) {
+			if (el.rule.disabled) {
+				continue;
 			}
-			visibleMains.push(el);
+			report({
+				scope: getReportedNode(el),
+				message: t('There must not be more than one visible "{0*}" element in a document', 'main'),
+			});
 		}
 	},
 });

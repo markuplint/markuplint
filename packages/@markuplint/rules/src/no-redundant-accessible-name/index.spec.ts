@@ -897,6 +897,90 @@ test('[no-redundant-accessible-name-084] a legend in the other branch of a condi
 	]);
 });
 
+test('[no-redundant-accessible-name-085] a label is a source only for the control that it labels', async () => {
+	expect((await mlRuleTest(rule, '<label>t<input aria-label="x"></label>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 9,
+			raw: '<input aria-label="x">',
+			message: 'The accessible name from "aria-label" overrides "label"',
+		},
+	]);
+	for (const html of [
+		'<label for="z">t<input aria-label="x"></label>',
+		'<label>t<input><input aria-label="x"></label>',
+	]) {
+		expect((await mlRuleTest(rule, html)).violations, html).toStrictEqual([]);
+	}
+	expect(
+		(
+			await mlRuleTest(rule, '<label htmlFor={id}>t<input aria-label="x" /></label>', {
+				parser: { '.*': '@markuplint/jsx-parser' },
+				specs: { '.*': '@markuplint/react-spec' },
+			})
+		).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-redundant-accessible-name-086] a label with no text but that of the control is not a source', async () => {
+	for (const html of [
+		'<label><input aria-label="x"></label>',
+		'<label><button aria-label="x"></button></label>',
+		'<label for="a"></label><input id="a" aria-label="x">',
+	]) {
+		expect((await mlRuleTest(rule, html)).violations, html).toStrictEqual([]);
+	}
+	// The alternative text of an image is a text of the label
+	expect(
+		(await mlRuleTest(rule, '<label><img src="a" alt="t"><input aria-label="x"></label>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 29,
+			raw: '<input aria-label="x">',
+			message: 'The accessible name from "aria-label" overrides "label"',
+		},
+	]);
+});
+
+test('[no-redundant-accessible-name-087] the content that a component does not render is not a source', async () => {
+	const pretenders = (slots?: null) => [
+		{ selector: 'x-a', as: { element: 'button', inheritAttrs: true, ...(slots === null ? { slots } : {}) } },
+	];
+	expect(
+		(await mlRuleTest(rule, '<x-a aria-label="a">a</x-a>', { pretenders: pretenders(null) })).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<x-a aria-label="a">a</x-a>', { pretenders: pretenders() })).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			raw: '<x-a aria-label="a">',
+			message: 'The accessible name from "aria-label" overrides "content"',
+		},
+	]);
+});
+
+test('[no-redundant-accessible-name-088] `placeholder` is a source only for a control that it applies to', async () => {
+	const options = { rule: { options: { checkPlaceholderFallback: true } } };
+	expect(
+		(await mlRuleTest(rule, '<input type="checkbox" aria-label="a" placeholder="b">', options)).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<input aria-label="a" placeholder="b">', options)).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			raw: '<input aria-label="a" placeholder="b">',
+			message: 'The accessible name from "aria-label" overrides "placeholder"',
+		},
+	]);
+});
+
 describe('a label is a source when it gives the element a text', () => {
 	const OVERRIDDEN = 'The accessible name from "aria-label" overrides "label"';
 
@@ -904,7 +988,7 @@ describe('a label is a source when it gives the element a text', () => {
 		'<label><input aria-label="n"></label>',
 		'<label for="x"></label><input id="x" aria-label="n">',
 		'<label><span aria-hidden="true">*</span><input aria-label="n"></label>',
-	])('[no-redundant-accessible-name-085] a label with no text is not a source: %s', async code => {
+	])('[no-redundant-accessible-name-089] a label with no text is not a source: %s', async code => {
 		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
 	});
 
@@ -912,11 +996,11 @@ describe('a label is a source when it gives the element a text', () => {
 		'<label>a<input type="checkbox"><input aria-label="n"></label>',
 		'<input id="x"><label for="x">a<input aria-label="n"></label>',
 		'<label for="x">a</label><input id="x"><input id="x" aria-label="n">',
-	])('[no-redundant-accessible-name-086] a label that names another control is not a source: %s', async code => {
+	])('[no-redundant-accessible-name-090] a label that names another control is not a source: %s', async code => {
 		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
 	});
 
-	test('[no-redundant-accessible-name-087] a text that a branch of a conditional block gives the label is a source', async () => {
+	test('[no-redundant-accessible-name-091] a text that a branch of a conditional block gives the label is a source', async () => {
 		expect(
 			(
 				await mlRuleTest(rule, '<label>{#if a}Name{/if}<input aria-label="n"></label>', {
@@ -928,7 +1012,7 @@ describe('a label is a source when it gives the element a text', () => {
 		]);
 	});
 
-	test('[no-redundant-accessible-name-088] a label names the control of each branch, and may not name one after a branch', async () => {
+	test('[no-redundant-accessible-name-092] a label names the control of each branch, and may not name one after a branch', async () => {
 		const parser = { '.*': '@markuplint/svelte-parser' };
 		const { violations } = await mlRuleTest(
 			rule,
@@ -948,7 +1032,7 @@ describe('a label is a source when it gives the element a text', () => {
 		).toStrictEqual([]);
 	});
 
-	test('[no-redundant-accessible-name-089] the text of a label around the control is a source beside an empty label that refers to it', async () => {
+	test('[no-redundant-accessible-name-093] the text of a label around the control is a source beside an empty label that refers to it', async () => {
 		expect(
 			(await mlRuleTest(rule, '<label for="x"></label><label>a<input id="x" aria-label="n"></label>')).violations,
 		).toStrictEqual([
@@ -958,7 +1042,7 @@ describe('a label is a source when it gives the element a text', () => {
 });
 
 describe('What gives the element no name', () => {
-	test('[no-redundant-accessible-name-090] the children that a component does not render are not overridden', async () => {
+	test('[no-redundant-accessible-name-094] the children that a component does not render are not overridden', async () => {
 		const pretenders = (slots: null | true) => ({
 			pretenders: [{ selector: 'x-a', as: { element: 'button', inheritAttrs: true, slots } }],
 		});
@@ -975,7 +1059,7 @@ describe('What gives the element no name', () => {
 		]);
 	});
 
-	test('[no-redundant-accessible-name-091] a placeholder of a control that is no text field is not overridden', async () => {
+	test('[no-redundant-accessible-name-095] a placeholder of a control that is no text field is not overridden', async () => {
 		const options = { rule: { options: { checkPlaceholderFallback: true } } };
 		const code = '<input type="checkbox" aria-label="a" placeholder="b">';
 		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);

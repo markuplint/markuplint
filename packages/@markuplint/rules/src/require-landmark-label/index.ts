@@ -4,10 +4,10 @@ import type { ARIAVersion, MLMLSpec } from '@markuplint/ml-spec';
 import { createRule } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
 
-import { isHeadingForLandmarkLabel } from '../heading-level.js';
+import { isHeadingForLandmarkLabel, mayBeHeadingOfUnknownName } from '../heading-level.js';
 import { areRenderedTogether } from '../helpers.js';
 import { computeLandmarkRolesOfEachTree } from '../landmark-roles/roles.js';
-import { getReportScope } from '../rendered-children.js';
+import { getReportedNode } from '../rendered-children.js';
 import meta from './meta.js';
 
 import type { Roles } from '../landmark-roles/roles.js';
@@ -20,7 +20,8 @@ import type { Roles } from '../landmark-roles/roles.js';
  * gated this check; disabling this rule entirely is how to opt out now.
  *
  * A descendant counts as a heading for the `aria-labelledby` labeling path when
- * its computed role is `heading` (native `h1`–`h6` and pretenders included).
+ * its computed role is `heading` (native `h1`–`h6` and pretenders included), or it may be one by the name that a template
+ * language gives it (`<h<%= level %>>`).
  *
  * Two landmarks of which a render may have only one (the branches of a condition) are not two of the document. One that
  * a component renders by itself is one of the document, and is reported on the component, as the file of the component
@@ -54,7 +55,7 @@ export default createRule<boolean>({
 
 					if (!hasLabel(el, document.specs, ariaVersion)) {
 						report({
-							scope: getReportScope(el),
+							scope: getReportedNode(el),
 							message: t('Require {0}', t('unique {0}', 'accessible name')),
 						});
 					}
@@ -85,7 +86,9 @@ function hasLabel(
 		.elementsInTreeOrder()
 		.some(
 			child =>
-				child.matches('h1, h2, h3, h4, h5, h6, [role]') && isHeadingForLandmarkLabel(child, specs, ariaVersion),
+				(child.matches('h1, h2, h3, h4, h5, h6, [role]') &&
+					isHeadingForLandmarkLabel(child, specs, ariaVersion)) ||
+				mayBeHeadingOfUnknownName(child),
 		);
 	if (hasHeading && el.mayMatch('[aria-labelledby]')) {
 		return true;

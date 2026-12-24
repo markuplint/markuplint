@@ -46,6 +46,16 @@ describe('MLElement#mayHaveUnknownAttribute', () => {
 		expect(must(doc.querySelector('section')).mayHaveUnknownAttribute(name)).toBe(expected);
 	});
 
+	// The name is keyed as the DOM keys it: the case of a name of SVG is kept, and `class` is what `className` sets
+	test.each([
+		['<svg {...p} viewBox="0 0 1 1" />', 'viewBox', false],
+		['<svg viewBox="0 0 1 1" {...p} />', 'viewBox', true],
+		['<svg {...p} viewBox="0 0 1 1" />', 'width', true],
+	])('JSX %s asked about %s is %s', async (code, name, expected) => {
+		const doc = await jsx(`const A = () => ${code};`);
+		expect(must(doc.querySelector('svg')).mayHaveUnknownAttribute(name)).toBe(expected);
+	});
+
 	test('a component that no pretender resolved renders what the markup does not show', async () => {
 		const doc = await jsx('const A = () => <Section>a</Section>;');
 		expect(must(doc.querySelector('Section')).mayHaveUnknownAttribute('headingoffset')).toBe(true);

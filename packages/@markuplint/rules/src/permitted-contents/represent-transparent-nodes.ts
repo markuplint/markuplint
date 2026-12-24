@@ -17,6 +17,43 @@ import { Collection, isComment, isTransparent, matches } from './utils.js';
 export const transparentMode = new Map<ChildNode, true>();
 
 /**
+ * The transparent elements whose children are all in {@link transparentMode}. A child counts once, so to look through
+ * the element again gives nothing. The patterns of an element, and of each transparent element in it, multiply, and
+ * each of them would look again.
+ */
+const lookedThrough = new Set<ChildNode>();
+
+/** Forgets the nodes that are tracked, before another element is evaluated. */
+export function clearTransparentMode(): void {
+	transparentMode.clear();
+	lookedThrough.clear();
+}
+
+/**
+ * Evaluates children that have been evaluated already, in another pattern: without the nodes that were tracked before
+ * it ({@link transparentMode} makes a node of a transparent element count only once), and leaving them as they were.
+ *
+ * @param evaluate - What evaluates them
+ * @returns What `evaluate` returns
+ */
+export function withoutTransparentMode<R>(evaluate: () => R): R {
+	const tracked = [...transparentMode.keys()];
+	const looked = [...lookedThrough];
+	clearTransparentMode();
+	try {
+		return evaluate();
+	} finally {
+		clearTransparentMode();
+		for (const node of tracked) {
+			transparentMode.set(node, true);
+		}
+		for (const node of looked) {
+			lookedThrough.add(node);
+		}
+	}
+}
+
+/**
  * Represents a possible resolution of transparent content model nodes,
  * containing the flattened list of child nodes to validate and any
  * errors detected during transparent model resolution.
@@ -112,9 +149,12 @@ export function representTransparentNodes(
 	// which is in no element there, is validated against the `template`
 	const [first] = childNodes;
 	const parentElement = (mode === 'pretended' ? first?.treeParentElement : null) ?? first?.parentElement;
-	const parentResults = parentElement
-		? representTransparentNodes([parentElement], rules, specs, options, mode)
-		: [{ nodes: [], errors: [] }];
+	// Only what is wrong in the parent is taken from it, and that is wrong in every pattern of the children
+	const parentErrors = new Set(
+		parentElement
+			? representTransparentNodes([parentElement], rules, specs, options, mode).flatMap(({ errors }) => errors)
+			: [],
+	);
 
 	let patterns: (ChildNode | Result)[][] = [[]];
 
@@ -175,25 +215,10 @@ export function representTransparentNodes(
 		}
 	}
 
-	const result = parentResults.flatMap<TransparentNode>(parentResult => {
-		const patternResults = patterns.map<TransparentNode>(pattern => {
-			const nodes = pattern.filter((node): node is ChildNode => 'nodeName' in node);
-			const errors = pattern.filter((node): node is Result => 'type' in node);
-			return {
-				nodes,
-				errors: [...parentResult.errors, ...errors],
-			};
-		});
-		if (patternResults.length === 0) {
-			return {
-				nodes: [],
-				errors: parentResult.errors,
-			};
-		}
-		return patternResults;
-	});
-
-	return result;
+	return patterns.map<TransparentNode>(pattern => ({
+		nodes: pattern.filter((node): node is ChildNode => 'nodeName' in node),
+		errors: [...parentErrors, ...pattern.filter((node): node is Result => 'type' in node)],
+	}));
 }
 
 /**
@@ -243,6 +268,11 @@ function transparentBranchGroups(
 	if (noTransparentModels.length === models.length) {
 		return null;
 	}
+
+	if (lookedThrough.has(childNode)) {
+		return [[]];
+	}
+	lookedThrough.add(childNode);
 
 	const childNodesPatterns = options.evaluateConditionalChildNodes
 		? childNode

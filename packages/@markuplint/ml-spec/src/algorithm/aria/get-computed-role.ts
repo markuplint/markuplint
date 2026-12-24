@@ -5,7 +5,7 @@ import { isPresentational } from './is-presentational.js';
 
 import { SVG_NAMESPACE } from '../../const/index.js';
 import { hasSvgAccessibleNameSource } from './accname/svg-helpers.js';
-import { hasUnknownARIACondition } from './get-aria.js';
+import { memoizeAnswer } from '../../utils/answer-memo.js';
 import { getAttrSpecs } from '../../utils/get-attr-specs.js';
 import { getComposedParentElement } from '../dom/tree-boundary.js';
 import { getOwningParentElement } from './aria-owns.js';
@@ -14,14 +14,13 @@ import { getImplicitRole } from './get-implicit-role.js';
 import { getNonPresentationalAncestor } from './get-non-presentational-ancestor.js';
 import { isRequiredOwnedElement } from './has-required-owned-elements.js';
 import { matchesContextRole, mayMatchContextRole } from './matches-context-role.js';
-import { areNamesUndecided, withNamesUndecided } from './undecided-names.js';
 import { mayBeFocusable } from '../html/may-be-focusable.js';
 
 /**
  * Module-level cache for computed role results.
  *
  * Uses WeakMap so entries are automatically garbage-collected
- * when the Element is released. Cache key format: `${version}:${assumeSingleNode}:${areNamesUndecided()}`.
+ * when the Element is released.
  *
  * Invariants:
  * - `specs` is always the same `MLMLSpec` instance within a document traversal,
@@ -32,7 +31,10 @@ import { mayBeFocusable } from '../html/may-be-focusable.js';
  *   resolves (`getOwningParentElement`). Circular references cannot occur
  *   because the ownership of `aria-owns.ts` has no cycle (it removes the
  *   references of a cycle until none is left); a change there that keeps a
- *   cycle makes these walks loop forever.
+ *   cycle makes these walks loop forever. The one way back is the name of the
+ *   element, which a condition such as `:aria(has name)` reads and which reads
+ *   roles in turn: the computation of the name ends it (`memoizeAnswer`), and a
+ *   role computed within it is not kept here.
  * - Cache entries become stale if an element's attributes are mutated after
  *   computation. This is acceptable because markuplint operates on a static
  *   document snapshot. External consumers that use the algorithm on a live
@@ -59,41 +61,14 @@ export function getComputedRole(
 	version: ARIAVersion,
 	assumeSingleNode = false,
 ): ComputedRole {
-	const cacheKey = `${version}:${assumeSingleNode}:${areNamesUndecided()}`;
-	const elCache = computedRoleCache.get(el);
-	if (elCache) {
-		const cached = elCache.get(cacheKey);
-		if (cached) {
-			return cached;
-		}
-	}
-
-	const result = computeRole(specs, el, version, assumeSingleNode);
-
-	const cache = elCache ?? new Map<string, ComputedRole>();
-	cache.set(cacheKey, result);
-	if (!elCache) {
+	let cache = computedRoleCache.get(el);
+	if (!cache) {
+		cache = new Map();
 		computedRoleCache.set(el, cache);
 	}
-	return result;
-}
-
-/**
- * The role of an element as the computation of an accessible name asks for it: a condition of the spec data on the
- * name of an element is not decided (the module comment of `undecided-names.ts` says why).
- *
- * @param specs - The full markup language specification
- * @param el - The DOM element to compute the role for
- * @param version - The ARIA specification version to use
- * @returns The computed role result, as {@link getComputedRole} gives it
- */
-export function getComputedRoleForName(
-	specs: MLMLSpec,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: Element,
-	version: ARIAVersion,
-): ComputedRole {
-	return withNamesUndecided(() => getComputedRole(specs, el, version));
+	return memoizeAnswer(cache, el, `role:${version}:${assumeSingleNode}`, () =>
+		computeRole(specs, el, version, assumeSingleNode),
+	);
 }
 
 function computeRole(
@@ -393,8 +368,6 @@ function someAncestors(
  * When the parent has an explicit role (e.g., `<table role="none">`) or
  * its computed role is `null` (cascaded from an ancestor override), the
  * context is NOT considered intact and the check should proceed.
- *
- * A parent that has a role only with a name (a `form`) may have it while the names are not decided.
  */
 function isNativeContextIntact(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -416,5 +389,5 @@ function isNativeContextIntact(
 		return false;
 	}
 	const parentComputed = getComputedRole(specs, parent, version);
-	return parentComputed.role !== null || (areNamesUndecided() && hasUnknownARIACondition(specs, parent));
+	return parentComputed.role !== null;
 }

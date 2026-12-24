@@ -14,14 +14,14 @@ import {
 /**
  * The elements to judge by what they hold: those that match a selector in every tree of the document, and among the
  * elements that a component renders the children given to it in (the innermost, and those around it). Those that the
- * rule is disabled for are left out, as `MLDocument#walkOn` does.
+ * rule is off for are among them: what an element holds may have a setting of its own (`getReportScope` of the helpers).
  *
  * What an element of the second kind holds is written where the component is used, so it is judged there as the element
  * that the component stands for is; no walk of the document meets it, as it is in no `nodeList`. The other elements that
  * a component renders hold nothing that the usage site writes, so they are judged in the file of the component. One that
  * may not be rendered there is left out ({@link isKnownToBeRendered}).
  *
- * What is wrong with one is reported on the component, whose setting of the rule it has ({@link getReportScope}).
+ * What is wrong with one is reported on the component, whose setting of the rule it has ({@link getReportedNode}).
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -35,9 +35,6 @@ export function selectContentOwners<T extends RuleConfigValue, O extends PlainDa
 	selector: string,
 ): readonly Element<T, O>[] {
 	return document.deepQuerySelectorAll('*').flatMap(el => {
-		if (el.rule.disabled) {
-			return [];
-		}
 		const owners = [el];
 		const context = el.pretenderContext;
 		if (context?.type === 'pretender') {
@@ -57,7 +54,7 @@ export function selectContentOwners<T extends RuleConfigValue, O extends PlainDa
  * others of its tree (the heading before a heading, a second `main`), as a page has them all. One of the second kind that
  * may not be rendered there is left out ({@link isKnownToBeRendered}).
  *
- * What is wrong with one of the second kind is reported on the component ({@link getReportScope}).
+ * What is wrong with one of the second kind is reported on the component ({@link getReportedNode}).
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -90,7 +87,7 @@ export function isKnownToBeRendered<T extends RuleConfigValue, O extends PlainDa
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 ): boolean {
-	const component = getReportScope(el);
+	const component = getReportedNode(el);
 	return (
 		component === el ||
 		el.isRenderedWith(component) === 'always' ||
@@ -223,15 +220,15 @@ export function withoutMovedToHead<T extends RuleConfigValue, O extends PlainDat
  * @param node - A node
  * @returns The node, or the component that renders it
  */
-export function getReportScope<T extends RuleConfigValue, O extends PlainData>(
+export function getReportedNode<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: Element<T, O>,
 ): Element<T, O>;
-export function getReportScope<T extends RuleConfigValue, O extends PlainData>(
+export function getReportedNode<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: ChildNode<T, O>,
 ): ChildNode<T, O>;
-export function getReportScope<T extends RuleConfigValue, O extends PlainData>(
+export function getReportedNode<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: ChildNode<T, O>,
 ): ChildNode<T, O> {
@@ -243,18 +240,18 @@ export function getReportScope<T extends RuleConfigValue, O extends PlainData>(
 
 /**
  * What a violation of an attribute is reported on: the attribute, or the component that renders the element of the
- * attribute by itself ({@link getReportScope}).
+ * attribute by itself ({@link getReportedNode}).
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param attr - An attribute
  * @returns The attribute, or the component
  */
-export function getReportScopeOfAttr<T extends RuleConfigValue, O extends PlainData>(
+export function getReportedAttr<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	attr: Attr<T, O>,
 ): Attr<T, O> | Element<T, O> {
-	const scope = getReportScope(attr.ownerElement);
+	const scope = getReportedNode(attr.ownerElement);
 	return scope === attr.ownerElement ? attr : scope;
 }
 
@@ -274,8 +271,8 @@ export function areRenderedByOneComponent<T extends RuleConfigValue, O extends P
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	other: Element<T, O>,
 ): boolean {
-	const component = getReportScope(one);
-	return component !== one && component !== other && component === getReportScope(other);
+	const component = getReportedNode(one);
+	return component !== one && component !== other && component === getReportedNode(other);
 }
 
 function isFragmentPretender<T extends RuleConfigValue, O extends PlainData>(

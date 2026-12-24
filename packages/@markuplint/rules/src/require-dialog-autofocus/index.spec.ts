@@ -382,6 +382,62 @@ test('[require-dialog-autofocus-030] an autofocus attribute that a component who
 	expect(violations).toStrictEqual([]);
 });
 
+test.each([
+	[
+		'<button command="show-modal" commandfor="a">a</button><dialog id="a" class="x"></dialog><button command="show-modal" commandfor="b">b</button><dialog id="b"></dialog>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[
+			{
+				severity: 'warning',
+				message:
+					'The "dialog" element referenced by a "show-modal" command requires an element with the "autofocus" attribute',
+				line: 1,
+				col: 143,
+				raw: '<dialog id="b">',
+			},
+		],
+	],
+	[
+		'<button command="show-modal" commandfor="a" class="x">a</button><dialog id="a"></dialog>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[],
+	],
+	[
+		'<button command="show-modal" commandfor="a" class="x">a</button><button command="show-modal" commandfor="a">b</button><dialog id="a"></dialog>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[
+			{
+				severity: 'warning',
+				message:
+					'The "dialog" element referenced by a "show-modal" command requires an element with the "autofocus" attribute',
+				line: 1,
+				col: 119,
+				raw: '<dialog id="a">',
+			},
+		],
+	],
+	[
+		'<button command="show-modal" commandfor="a">a</button><dialog id="a"></dialog>',
+		{ rule: false, nodeRule: [{ selector: 'button', rule: { severity: 'error' as const } }] },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "dialog" element referenced by a "show-modal" command requires an element with the "autofocus" attribute',
+				line: 1,
+				col: 55,
+				raw: '<dialog id="a">',
+			},
+		],
+	],
+])(
+	'[require-dialog-autofocus-031] nodeRules turn the rule off for the dialog or the button: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
 describe('a component in the dialog, or one that renders it', () => {
 	const options = {
 		parser: { '.*': '@markuplint/jsx-parser' },
@@ -417,7 +473,7 @@ describe('a component in the dialog, or one that renders it', () => {
 		'<dialog id="d"><Any /></dialog>',
 		'<SearchDialog id="d" />',
 		'<TextDialog id="d"><input autofocus /></TextDialog>',
-	])('[require-dialog-autofocus-031] has or may have the element with autofocus (%s)', async source => {
+	])('[require-dialog-autofocus-032] has or may have the element with autofocus (%s)', async source => {
 		const { violations } = await mlRuleTest(rule, `<>${trigger}${source}</>`, options);
 		expect(violations).toStrictEqual([]);
 	});
@@ -426,7 +482,7 @@ describe('a component in the dialog, or one that renders it', () => {
 		'<dialog id="d"><Text /></dialog>',
 		'<TextDialog id="d" />',
 		'<TextDialog id="d"><input /></TextDialog>',
-	])('[require-dialog-autofocus-032] is known to have none (%s)', async source => {
+	])('[require-dialog-autofocus-033] is known to have none (%s)', async source => {
 		const { violations } = await mlRuleTest(rule, `<>${trigger}${source}</>`, options);
 		expect(violations).toStrictEqual([
 			{
@@ -447,7 +503,7 @@ describe('a component in the dialog, or one that renders it', () => {
 		'<dialog id="d"><Unknown /></dialog>',
 		'<dialog id="d"><p><Unknown /></p></dialog>',
 		'<PanelDialog id="d" />',
-	])('[require-dialog-autofocus-033] what it holds is not told (%s)', async source => {
+	])('[require-dialog-autofocus-034] what it holds is not told (%s)', async source => {
 		const { violations } = await mlRuleTest(rule, `<>${trigger}${source}</>`, {
 			...options,
 			pretenders: [
@@ -465,7 +521,7 @@ describe('a component in the dialog, or one that renders it', () => {
 		'<dialog id="d">{\'text\'}</dialog>',
 		'<dialog id="d">{ok && <p>a</p>}</dialog>',
 		'<dialog id="d">{items.map(item => <p>a</p>)}</dialog>',
-	])('[require-dialog-autofocus-034] what the code gives is known to have none (%s)', async source => {
+	])('[require-dialog-autofocus-035] what the code gives is known to have none (%s)', async source => {
 		const { violations } = await mlRuleTest(rule, `<>${trigger}${source}</>`, options);
 		expect(violations).toStrictEqual([
 			{

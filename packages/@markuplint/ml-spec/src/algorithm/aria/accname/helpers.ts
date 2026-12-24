@@ -6,12 +6,14 @@ import { asciiLowerCase, hasText, splitOnAsciiWhitespace, trimAsciiWhitespace } 
 
 import {
 	ELEMENT_NODE,
-	NON_TEXT_INPUT_TYPES,
+	INPUT_TYPES_WITHOUT_PLACEHOLDER,
+	LABELABLE_ELEMENTS,
 	SVG_NAMESPACE,
 	TEXT_LIKE_INPUT_TYPES,
 	TEXT_NODE,
+	XHTML_NAMESPACE,
 } from '../../../const/index.js';
-import { isRenderedAway } from '../../dom/tree-boundary.js';
+import { getTreeParentElement, isRenderedAway } from '../../dom/tree-boundary.js';
 import { resolveAriaLabelledby } from './aria-steps.js';
 
 export { EMBEDDED_CONTROL_ROLES } from '../../../const/index.js';
@@ -353,7 +355,83 @@ export function findChildrenByLocalName(
 	return found;
 }
 
-export function getInputType(el: AccnameElement): string {
+/**
+ * The `label` elements whose labeled control is the element: in tree order when the resolver tells them
+ * (`AccnameResolver#getLabels`), or else those that refer to its ID (`AccnameResolver#getLabelsForId`), then its
+ * ancestors ({@link findAncestorLabels}).
+ *
+ * @see https://html.spec.whatwg.org/multipage/forms.html#dom-lfe-labels
+ *
+ * > Labelable elements and all input elements have a live NodeList object associated with them that represents the list of label elements, in tree order, whose labeled control is the element in question.
+ *
+ * @param el - The element
+ * @param resolver - The resolver of the environment
+ * @returns The labels, empty for an element that has none
+ */
+export function resolveLabel(el: AccnameElement, resolver: AccnameResolver): readonly AccnameElement[] {
+	if (resolver.getLabels) {
+		return resolver.getLabels(el);
+	}
+	const explicitLabels = el.id ? resolver.getLabelsForId(el.id) : [];
+	return [...explicitLabels, ...findAncestorLabels(el)];
+}
+
+/**
+ * The ancestor `label` elements whose labeled control is the element, from the outermost one, which is their tree
+ * order. The ancestors are those of its own tree, so a `label` that wraps a `template` element does not label a control
+ * in its content.
+ *
+ * @see https://html.spec.whatwg.org/multipage/forms.html#labeled-control
+ *
+ * > If the for attribute is not specified, but the label element has a labelable element descendant, then the first such descendant in tree order is the label element's labeled control.
+ *
+ * @param el - The element to start from
+ * @returns The labels, empty when the element is the labeled control of no ancestor
+ */
+export function findAncestorLabels(el: AccnameElement): AccnameElement[] {
+	const labels: AccnameElement[] = [];
+	let current = getTreeParentElement(el);
+	while (current) {
+		if (
+			current.localName === 'label' &&
+			!current.hasAttribute('for') &&
+			findFirstLabelableDescendant(current) === el
+		) {
+			labels.unshift(current);
+		}
+		current = getTreeParentElement(current);
+	}
+	return labels;
+}
+
+function findFirstLabelableDescendant(el: AccnameElement): AccnameElement | null {
+	for (const child of el.children) {
+		if (isLabelableElement(child)) {
+			return child;
+		}
+		const found = findFirstLabelableDescendant(child);
+		if (found) {
+			return found;
+		}
+	}
+	return null;
+}
+
+/**
+ * Whether the element is a labelable element. A form-associated custom element is one as well, which the markup does
+ * not tell of a custom element, so it is not taken as one.
+ *
+ * @see https://html.spec.whatwg.org/multipage/forms.html#category-label
+ */
+function isLabelableElement(el: AccnameElement): boolean {
+	return (
+		el.namespaceURI === XHTML_NAMESPACE &&
+		LABELABLE_ELEMENTS.has(el.localName) &&
+		!(el.localName === 'input' && getInputType(el) === 'hidden')
+	);
+}
+
+export function getInputType(el: Pick<AccnameElement, 'localName' | 'getAttribute'>): string {
 	if (el.localName !== 'input') {
 		return '';
 	}
@@ -361,19 +439,20 @@ export function getInputType(el: AccnameElement): string {
 }
 
 /**
- * Whether an element is a control that `placeholder` applies to: a `textarea`, or an `input` that is edited as a text. A
- * placeholder of any other control names nothing.
+ * Whether the `placeholder` attribute applies to the element: a `textarea`, and an `input` in a state that takes text.
+ * A `type` that is not a keyword, or is not known until it is rendered, is in the Text state as far as the markup
+ * tells.
  *
- * @param el - An element
- * @returns `true` if it is one. An `input` of an unknown type is, as its state is Text
  * @see https://html.spec.whatwg.org/multipage/input.html#attr-input-placeholder
+ * @see https://w3c.github.io/html-aam/#accessible-name-and-description-computation
+ *
+ * > If the accessible name is still empty: use the value of the control's placeholder attribute.
  */
-export function isTextField(el: AccnameElement): boolean {
-	if (el.localName !== 'input') {
-		return el.localName === 'textarea';
-	}
-	const type = getInputType(el);
-	return !NON_TEXT_INPUT_TYPES.has(type) && !['button', 'submit', 'reset', 'image', 'hidden'].includes(type);
+export function takesPlaceholder(el: Pick<AccnameElement, 'localName' | 'getAttribute'>): boolean {
+	return (
+		el.localName === 'textarea' ||
+		(el.localName === 'input' && !INPUT_TYPES_WITHOUT_PLACEHOLDER.has(getInputType(el)))
+	);
 }
 
 export function isSvgElement(el: AccnameElement): boolean {

@@ -140,6 +140,59 @@ test('[no-duplicate-autofocus-014] an ancestor that a component whose `as` attri
 	expect(violations).toStrictEqual([]);
 });
 
+test.each([
+	['{#if a}<input autofocus>{:else}<input autofocus>{/if}', []],
+	[
+		'{#if a}<input autofocus>{/if}<input autofocus>',
+		[
+			{
+				severity: 'error',
+				message: 'The "autofocus" attribute must be unique in the document',
+				line: 1,
+				col: 30,
+				raw: '<input autofocus>',
+			},
+		],
+	],
+])(
+	'[no-duplicate-autofocus-015] elements of different branches are not rendered together: %s',
+	async (code, expected) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			rule: true,
+			parser: { '.*': '@markuplint/svelte-parser' },
+		});
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<input autofocus><input autofocus class="x">',
+		{ rule: false, nodeRule: [{ selector: '.x', rule: true }] },
+		[
+			{
+				severity: 'error',
+				message: 'The "autofocus" attribute must be unique in the document',
+				line: 1,
+				col: 18,
+				raw: '<input autofocus class="x">',
+			},
+		],
+	],
+	['<input autofocus class="x"><input autofocus>', { rule: false, nodeRule: [{ selector: '.x', rule: true }] }, []],
+	[
+		'<input autofocus class="y"><input autofocus class="x">',
+		{ rule: true, nodeRule: [{ selector: '.y', rule: false }] },
+		[],
+	],
+])(
+	'[no-duplicate-autofocus-016] nodeRules turn the rule on for the second one, or off for the first one: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
 describe('Elements that are rendered', () => {
 	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
 	const message = 'The "autofocus" attribute must be unique in the document';
@@ -151,26 +204,26 @@ describe('Elements that are rendered', () => {
 		['jsx', '<p>{a ? <input autoFocus /> : <button autoFocus>b</button>}</p>'],
 		['jsx', 'const A = () => <input autoFocus />; const B = () => <button autoFocus>b</button>;'],
 	])(
-		'[no-duplicate-autofocus-015] two of which a render may have only one do not conflict (%s: %s)',
+		'[no-duplicate-autofocus-017] two of which a render may have only one do not conflict (%s: %s)',
 		async (language, code) => {
 			const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } });
 			expect(violations).toStrictEqual([]);
 		},
 	);
 
-	test('[no-duplicate-autofocus-016] one that a component renders by itself is reported on the component', async () => {
+	test('[no-duplicate-autofocus-018] one that a component renders by itself is reported on the component', async () => {
 		const pretenders = [{ selector: 'Field', as: { element: 'div', contents: [input] } }];
 		const { violations } = await mlRuleTest(rule, '<><input autoFocus /><Field /></>', { ...jsx, pretenders });
 		expect(violations).toStrictEqual([{ severity: 'error', line: 1, col: 22, message, raw: '<Field />' }]);
 	});
 
-	test('[no-duplicate-autofocus-017] two that one component renders are judged in its file', async () => {
+	test('[no-duplicate-autofocus-019] two that one component renders are judged in its file', async () => {
 		const pretenders = [{ selector: 'Fields', as: { element: 'div', contents: [input, input] } }];
 		const { violations } = await mlRuleTest(rule, '<Fields />', { ...jsx, pretenders });
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[no-duplicate-autofocus-018] a dialog that a component renders by itself is a scoping root', async () => {
+	test('[no-duplicate-autofocus-020] a dialog that a component renders by itself is a scoping root', async () => {
 		const pretenders = [
 			{ selector: 'Dialog', as: { element: 'div', contents: [{ element: 'dialog', contents: [input] }] } },
 		];

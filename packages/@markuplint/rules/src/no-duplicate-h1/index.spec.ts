@@ -172,11 +172,52 @@ test('[no-duplicate-h1-016] an h1 under a component that no pretender resolved i
 });
 
 test.each([
+	[
+		'<html><body><h1>a</h1><h1 class="x">b</h1></body></html>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[],
+	],
+	[
+		'<html><body><h1 class="x">a</h1><h1>b</h1></body></html>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[],
+	],
+	[
+		'<html><body><h1>a</h1><h1 class="x">b</h1><h1>c</h1></body></html>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[{ severity: 'warning', message: 'A heading of level 1 is duplicated', line: 1, col: 43, raw: '<h1>' }],
+	],
+	[
+		'<html><body><h1>a</h1><h1>b</h1></body></html>',
+		{ rule: false, nodeRule: [{ selector: 'h1', rule: { severity: 'error' as const } }] },
+		[{ severity: 'error', message: 'A heading of level 1 is duplicated', line: 1, col: 23, raw: '<h1>' }],
+	],
+])('[no-duplicate-h1-017] nodeRules turn the rule off for a heading: %s %j', async (code, config, expected) => {
+	const { violations } = await mlRuleTest(rule, code, config);
+	expect(violations).toStrictEqual(expected);
+});
+
+test.each([
+	['{#if a}<h1>a</h1>{:else}<h1>b</h1>{/if}', []],
+	['{#if a}<h1>a</h1>{/if}', []],
+	[
+		'{#if a}<h1>a</h1>{:else}<h1>b</h1>{/if}<h1>c</h1>',
+		[{ severity: 'warning', message: 'A heading of level 1 is duplicated', line: 1, col: 40, raw: '<h1>' }],
+	],
+])('[no-duplicate-h1-018] headings of different branches, and one heading in a block: %s', async (code, expected) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		rule: { options: { 'in-document-fragment': true } },
+		parser: { '.*': '@markuplint/svelte-parser' },
+	});
+	expect(violations).toStrictEqual(expected);
+});
+
+test.each([
 	['<x-hero></x-hero><h1>b</h1>', { col: 84, raw: '<h1>' }],
 	['<h1>b</h1><x-hero></x-hero>', { col: 77, raw: '<x-hero>' }],
 	['<x-hero></x-hero><x-hero></x-hero>', { col: 84, raw: '<x-hero>' }],
 ])(
-	'[no-duplicate-h1-017] an h1 that a component renders by itself is counted, and reported on the component (%s)',
+	'[no-duplicate-h1-019] an h1 that a component renders by itself is counted, and reported on the component (%s)',
 	async (body, expected) => {
 		const { violations } = await mlRuleTest(
 			rule,
@@ -189,7 +230,7 @@ test.each([
 	},
 );
 
-test('[no-duplicate-h1-018] two that one component renders are reported where it is used, unless its own file is judged', async () => {
+test('[no-duplicate-h1-020] two that one component renders are reported where it is used, unless its own file is judged', async () => {
 	const pretenders = [
 		{ selector: 'x-hero', as: { element: 'div', contents: [{ element: 'h1' }, { element: 'h1' }] } },
 	];
@@ -206,7 +247,7 @@ test('[no-duplicate-h1-018] two that one component renders are reported where it
 	]);
 });
 
-test('[no-duplicate-h1-019] the h1 of another branch is not counted', async () => {
+test('[no-duplicate-h1-021] the h1 of another branch is not counted', async () => {
 	const svelte = {
 		parser: { '.*': '@markuplint/svelte-parser' },
 		rule: { options: { 'in-document-fragment': true } },

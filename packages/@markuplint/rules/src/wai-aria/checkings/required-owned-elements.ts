@@ -272,7 +272,7 @@ function classifyChildren(
 				continue;
 			}
 			result.push([child, 'OTHER']);
-		} else if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+		} else if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && !child.rendersNothing) {
 			result.push([child, 'PB']);
 		} else {
 			result.push([null, 'NO_ELEMENT']);
@@ -529,10 +529,10 @@ function getShadowRootTemplate(
 	if (!shadowRoot) {
 		return null;
 	}
-	// A block without a behavior may be a marker of a language whose blocks the syntax tree does
+	// A block that is not read may be a marker of a language whose blocks the syntax tree does
 	// not nest (`{% if %}` … `{% endif %}`), so whether it encloses the `template` is not known.
 	for (const child of host.getPureChildNodes()) {
-		if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && !child.blockBehavior) {
+		if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && child.isUnread) {
 			return 'unknown';
 		}
 	}

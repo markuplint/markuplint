@@ -1,29 +1,19 @@
 import { createRule } from '@markuplint/ml-core';
+import { getLabelableState, LABELABLE_ELEMENTS } from '@markuplint/ml-spec';
 
-import { areRenderedTogether, isAttrUnknown, isPretenderAttrsUnknown, resolveForwardedReference } from '../helpers.js';
-import { getReportScope, selectContentOwners } from '../rendered-children.js';
+import {
+	getRepeatedElements,
+	getReportScope,
+	isAttrUnknown,
+	isPretenderAttrsUnknown,
+	isTurnedOff,
+	resolveForwardedReference,
+} from '../helpers.js';
+import { getReportedNode, selectContentOwners } from '../rendered-children.js';
 
 import meta from './meta.js';
 
-/**
- * Labelable elements per HTML LS §4.10.2 *Categories: Labelable elements*.
- * The set matches `label-for-references-labelable`; kept in sync to
- * classify the target of `for` consistently across both rules.
- *
- * An `input` in the Hidden state is not one of them, so a label may hold it
- * beside its control (`<label><input type="hidden"><input type="checkbox"></label>`).
- *
- * @see https://html.spec.whatwg.org/multipage/forms.html#category-label
- */
-const LABELABLE_SELECTOR = [
-	'button',
-	'input:not([type="hidden" i])',
-	'meter',
-	'output',
-	'progress',
-	'select',
-	'textarea',
-].join(',');
+const LABELABLE_SELECTOR = [...LABELABLE_ELEMENTS].join(',');
 
 /**
  * Enforce the descendant-control constraints on a `<label>` element.
@@ -43,7 +33,8 @@ const LABELABLE_SELECTOR = [
  * - Otherwise → at most one descendant form control; the first in tree
  *   order is the labeled control, any subsequent ones are excess. Controls
  *   of which the markup may render one or the other, such as those in the
- *   branches of a condition, are not counted together ({@link areRenderedTogether}).
+ *   branches of a condition, are not counted together (`areRenderedTogether` of
+ *   `@markuplint/ml-core`).
  *
  * ID existence itself is delegated to `no-refer-to-non-existent-id`;
  * `for` referencing a non-labelable element is delegated to
@@ -65,7 +56,9 @@ export default createRule<boolean, null>({
 			if (isPretenderAttrsUnknown(label)) continue;
 
 			const descendants = label.elementsInTreeOrder();
-			const controls = descendants.filter(descendant => descendant.matches(LABELABLE_SELECTOR));
+			const controls = descendants.filter(
+				descendant => descendant.matches(LABELABLE_SELECTOR) && getLabelableState(descendant) === 'matched',
+			);
 			if (controls.length === 0) continue;
 
 			const forAttr = label.getAttributeNode('for');
@@ -81,13 +74,15 @@ export default createRule<boolean, null>({
 				const resolved = resolveForwardedReference(target);
 				// Where it is not known, the external control is not either, and only what holds with or without it is reported
 				if (!resolved) return false;
-				return resolved.matches(LABELABLE_SELECTOR);
+				return getLabelableState(resolved) === 'matched';
 			})();
 
 			if (hasExternalLabeledControl) {
 				for (const control of controls) {
+					const scope = getReportScope(getReportedNode(control), label);
+					if (!scope) continue;
 					report({
-						scope: getReportScope(control),
+						...scope,
 						message: t(
 							'The "{0*}" element must not contain a form-control descendant when the "{1*}" attribute references an external labelable element',
 							'label',
@@ -98,12 +93,14 @@ export default createRule<boolean, null>({
 				continue;
 			}
 
-			for (const [index, control] of controls.entries()) {
-				if (!controls.slice(0, index).some(earlier => areRenderedTogether(earlier, control))) {
-					continue;
-				}
+			for (const control of getRepeatedElements(
+				controls.filter(control => !isTurnedOff(control)),
+				true,
+			)) {
+				const scope = getReportScope(getReportedNode(control), label);
+				if (!scope) continue;
 				report({
-					scope: getReportScope(control),
+					...scope,
 					message: t(
 						'The "{0*}" element may contain at most one form-control descendant ({1})',
 						'label',

@@ -37,3 +37,7 @@ Cite: [HTML Living Standard 4.5.14 The time element](https://html.spec.whatwg.or
 ## Details
 
 The rule does not check a `<time>` element when what its text is cannot be known: it contains a block of a preprocessor language such as an expression (`{value}`), or a component that no [pretender](/docs/guides/beyond-html#pretenders) resolved, such as `<FormattedDate />` in JSX. A component that a pretender resolved is the element it stands for, so its content is checked.
+
+When the content can be read as a date or a time, the message suggests the value, such as `datetime="2023-01-05"` for `1/5/2023`. It suggests none when a part of the content would be lost, or when `datetime` has no such value: a month or a day of the week alone (`May`, `Monday`), a time on a date without a year (`Dec 5, 10:00`), or more than one date (`Jan 5 and Jan 7`).
+
+Check the value before you use it. `1/5/2023` is January 5 in English and 1 May in French, and the order of the `langs` option decides between them. A relative date such as `Today` is read as of the day markuplint runs.

@@ -3,12 +3,13 @@ import type { Translator } from '@markuplint/i18n';
 
 import { createRule } from '@markuplint/ml-core';
 
-import { getReportScope } from '../rendered-children.js';
+import { isTurnedOff, scopeAt } from '../helpers.js';
+import { getReportedNode } from '../rendered-children.js';
 
 import { validateAroundGiven } from './around-given.js';
 import { contentModel, hasTagRule } from './content-model.js';
 import meta from './meta.js';
-import { transparentMode } from './represent-transparent-nodes.js';
+import { clearTransparentMode, transparentMode } from './represent-transparent-nodes.js';
 import { getContentOwner, hasMutableChildNodes, isContentMutable } from './slot-content.js';
 
 export default createRule<TagRule[], Options>({
@@ -29,6 +30,16 @@ export default createRule<TagRule[], Options>({
 			if (el.pretenderContext?.type === 'pretender' && el.rule.value.some(r => hasTagRule(el, r))) {
 				modes.push('origin');
 			}
+
+			/**
+			 * The setting is that of the node, then that of the element whose contents are checked. A node that is turned off
+			 * is reported all the same: that says nothing but that its own contents are not checked.
+			 */
+			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+			const scopeOf = (node: ChildNode) => {
+				const scope = getReportedNode(node);
+				return isTurnedOff(scope) || (el.selectedRule && !scope.selectedRule) ? scopeAt(scope, el) : { scope };
+			};
 
 			for (const mode of modes) {
 				const results = [
@@ -52,7 +63,7 @@ export default createRule<TagRule[], Options>({
 						}
 						case 'MISSING_NODE_ONE_OR_MORE': {
 							if (
-								scope.rule.options.ignoreHasMutableChildren &&
+								el.rule.options.ignoreHasMutableChildren &&
 								(!scope.is(scope.ELEMENT_NODE) ||
 									hasMutableChildNodes(scope, mode) ||
 									isContentMutable(el, mode))
@@ -69,14 +80,14 @@ export default createRule<TagRule[], Options>({
 									')';
 
 							report({
-								scope,
+								...scopeOf(scope),
 								message,
 							});
 							break;
 						}
 						case 'MISSING_NODE_REQUIRED': {
 							if (
-								scope.rule.options.ignoreHasMutableChildren &&
+								el.rule.options.ignoreHasMutableChildren &&
 								(!scope.is(scope.ELEMENT_NODE) ||
 									hasMutableChildNodes(scope, mode) ||
 									isContentMutable(el, mode))
@@ -93,7 +104,7 @@ export default createRule<TagRule[], Options>({
 									')';
 
 							report({
-								scope,
+								...scopeOf(scope),
 								message,
 							});
 							break;
@@ -117,7 +128,7 @@ export default createRule<TagRule[], Options>({
 										));
 
 							report({
-								scope: getReportScope(not),
+								...scopeOf(not),
 								message,
 							});
 							break;
@@ -127,7 +138,7 @@ export default createRule<TagRule[], Options>({
 							const tp = hint.transparent ?? el;
 
 							report({
-								scope: getReportScope(not),
+								...scopeOf(not),
 								message: t(
 									'{0} is {1} but {2}',
 									name(tp, t, mode),
@@ -153,7 +164,7 @@ export default createRule<TagRule[], Options>({
 				// Clear the per-element transparent-model tracker between passes so that
 				// errors reported in one mode do not carry the "through the transparent
 				// model" phrasing into the other mode's diagnostics.
-				transparentMode.clear();
+				clearTransparentMode();
 			}
 		});
 	},

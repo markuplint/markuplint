@@ -191,6 +191,36 @@ test('[require-landmark-label-011] a label that is known only when it is rendere
 	).toStrictEqual([]);
 });
 
+test('[require-landmark-label-012] the heading that names the landmark has a name that a template language gives', async () => {
+	const lint = async (code: string) =>
+		(await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } })).violations;
+	expect(
+		await lint(
+			'<!doctype html><html><head></head><body><nav aria-labelledby="a"><h<%= n %> id="a">c</h<%= n %>></nav><nav aria-labelledby="b"><h<%= n %> id="b">c</h<%= n %>></nav></body></html>',
+		),
+	).toStrictEqual([]);
+	expect(
+		await lint(
+			'<!doctype html><html><head></head><body><nav aria-labelledby="a"><p id="a">c</p></nav><nav aria-labelledby="b"><p id="b">c</p></nav></body></html>',
+		),
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 41,
+			message: 'Require unique accessible name',
+			raw: '<nav aria-labelledby="a">',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 87,
+			message: 'Require unique accessible name',
+			raw: '<nav aria-labelledby="b">',
+		},
+	]);
+});
+
 describe('a landmark that a component renders by itself', () => {
 	const pretenders = [
 		{ selector: 'x-menu', as: { element: 'div', contents: [{ element: 'nav' }] } },
@@ -207,7 +237,7 @@ describe('a landmark that a component renders by itself', () => {
 	const page = (body: string) => `<!doctype html><html lang="en"><body>${body}</body></html>`;
 	const message = 'Require unique accessible name';
 
-	test('[require-landmark-label-012] is counted, and reported on the component', async () => {
+	test('[require-landmark-label-013] is counted, and reported on the component', async () => {
 		expect(
 			(await mlRuleTest(rule, page('<nav>a</nav><x-menu></x-menu>'), { pretenders })).violations,
 		).toStrictEqual([
@@ -219,12 +249,12 @@ describe('a landmark that a component renders by itself', () => {
 		).toStrictEqual([{ severity: 'warning', line: 1, col: 38, message, raw: '<nav>' }]);
 	});
 
-	test('[require-landmark-label-013] is reported once for a component that renders two', async () => {
+	test('[require-landmark-label-014] is reported once for a component that renders two', async () => {
 		const { violations } = await mlRuleTest(rule, page('<x-menus></x-menus>'), { pretenders });
 		expect(violations).toStrictEqual([{ severity: 'warning', line: 1, col: 38, message, raw: '<x-menus>' }]);
 	});
 
-	test('[require-landmark-label-014] is not reported when the rule is disabled for the component', async () => {
+	test('[require-landmark-label-015] is not reported when the rule is disabled for the component', async () => {
 		const { violations } = await mlRuleTest(rule, page('<nav>a</nav><x-menu></x-menu>'), {
 			pretenders,
 			nodeRule: [{ selector: 'x-menu', rule: false }],
@@ -232,7 +262,7 @@ describe('a landmark that a component renders by itself', () => {
 		expect(violations).toStrictEqual([{ severity: 'warning', line: 1, col: 38, message, raw: '<nav>' }]);
 	});
 
-	test('[require-landmark-label-015] is labeled by a heading that a component in it renders', async () => {
+	test('[require-landmark-label-016] is labeled by a heading that a component in it renders', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			page(
@@ -244,7 +274,7 @@ describe('a landmark that a component renders by itself', () => {
 	});
 });
 
-test('[require-landmark-label-016] the landmarks of two branches are never in one document', async () => {
+test('[require-landmark-label-017] the landmarks of two branches are never in one document', async () => {
 	const erb = { parser: { '.*': '@markuplint/erb-parser' } };
 	const page = (body: string) => `<!doctype html><html lang="en"><body>${body}</body></html>`;
 	expect(
@@ -258,7 +288,7 @@ test('[require-landmark-label-016] the landmarks of two branches are never in on
 	);
 });
 
-test('[require-landmark-label-017] a landmark that a component renders on a condition is not counted', async () => {
+test('[require-landmark-label-018] a landmark that a component renders on a condition is not counted', async () => {
 	const { violations } = await mlRuleTest(rule, '<html><body><nav>a</nav><x-menu></x-menu></body></html>', {
 		pretenders: [{ selector: 'x-menu', as: { element: 'div', contents: [{ element: 'nav', optional: true }] } }],
 	});

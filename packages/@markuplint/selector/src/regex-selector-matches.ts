@@ -1,9 +1,9 @@
-import { regexParser } from '@markuplint/shared';
+import { InvalidRegexLiteralError, regexParser } from '@markuplint/shared';
 
 /**
  * The regular expression of each field, compiled once: a selector is matched for every node and
- * attribute of a document. The key is the field with `ignoreCase`. A literal that `RegExp` rejects is
- * not stored, so it throws on every call.
+ * attribute of a document. The key is the field with `ignoreCase`. What `RegExp` rejects is not stored, so
+ * it throws on every call.
  */
 const compiled = new Map<string, RegExp>();
 
@@ -17,10 +17,22 @@ function compile(reg: string, ignoreCase: boolean) {
 					literal.source,
 					ignoreCase && !literal.flags.includes('i') ? `${literal.flags}i` : literal.flags,
 				)
-			: new RegExp(`^${reg.trim()}$`, ignoreCase ? 'i' : undefined);
+			: compileWhole(reg, ignoreCase);
 		compiled.set(key, regex);
 	}
 	return regex;
+}
+
+function compileWhole(pattern: string, ignoreCase: boolean) {
+	try {
+		return new RegExp(`^${pattern.trim()}$`, ignoreCase ? 'i' : undefined);
+	} catch (error: unknown) {
+		// The fault of the configuration, as a literal that `regexParser` reads is: not a fatal error
+		if (error instanceof SyntaxError) {
+			throw new InvalidRegexLiteralError(pattern, { cause: error });
+		}
+		throw error;
+	}
 }
 
 /**
@@ -34,6 +46,7 @@ function compile(reg: string, ignoreCase: boolean) {
  * @param raw - The name or the value to match
  * @param ignoreCase - Whether to match without regard to case
  * @returns The captures (`$0`, `$1`, ... and the named groups), or `null` when it does not match
+ * @throws {InvalidRegexLiteralError} When the field is not a regular expression that `RegExp` accepts
  */
 export function regexSelectorMatches(reg: string | undefined, raw: string, ignoreCase: boolean) {
 	if (!reg) {

@@ -1,0 +1,10 @@
+{"line":2,"col":1,"raw":"<html lang=\"en\">","categories":[]}
+{"line":3,"col":2,"raw":"<head>","categories":[]}
+{"line":4,"col":3,"raw":"<meta charset=\"utf-8\" />","categories":["#metadata"]}
+{"line":5,"col":3,"raw":"<title>","categories":["#metadata"]}
+{"line":7,"col":2,"raw":"<body>","categories":[]}
+{"line":8,"col":3,"raw":"<h1>","categories":["#flow","#heading","#palpable"]}
+{"line":9,"col":3,"raw":"<p>","categories":["#flow","#palpable"]}
+{"line":10,"col":3,"raw":"<p title=\"a < b\">","categories":["#flow","#palpable"]}
+{"line":11,"col":3,"raw":"<p>","categories":["#flow","#palpable"]}
+{"line":12,"col":3,"raw":"<textarea aria-label=\"a < b\">","categories":["#flow","#interactive","#palpable","#phrasing"]}

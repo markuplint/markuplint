@@ -3,7 +3,7 @@ import type { Element } from '@markuplint/ml-core';
 import { createRule } from '@markuplint/ml-core';
 import { selectorAttrNames } from '@markuplint/ml-spec';
 
-import { isAttrUnknown } from '../helpers.js';
+import { getReportScope, isAttrUnknown, isTurnedOff } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -21,12 +21,20 @@ type NormalizedEntry = {
 	readonly attr?: string;
 };
 
+/**
+ * `base` is before every element that takes a URL (`link`, `script`):
+ *
+ * > A base element, if it has an href attribute, must come before any other elements in the tree that have attributes defined as taking URLs.
+ *
+ * @see https://html.spec.whatwg.org/multipage/semantics.html#the-base-element
+ */
 const DEFAULT_VALUE: Value = [
 	'meta[charset]',
 	'meta[http-equiv]',
 	'meta[name="viewport"]',
 	'title',
 	{ selector: 'meta', order: 'alphabetical', attr: 'name' },
+	'base',
 	'link',
 	'style',
 	'script',
@@ -47,6 +55,7 @@ type ElementInfo = {
 	readonly subKey: string | number;
 	readonly sourceIndex: number;
 	readonly elementText: string;
+	readonly startTag: string;
 	readonly localName: string;
 };
 
@@ -75,7 +84,8 @@ export default createRule<Value>({
 		if (known.length <= 1) {
 			return;
 		}
-		const fixable = known.length === children.length;
+		// Nor is it given when the place of a child is not to be checked: it would move that child as well
+		const fixable = known.length === children.length && !children.some(child => isTurnedOff(child));
 
 		// Use entries.length as the unmatched group index instead of Infinity
 		// to avoid potential Infinity arithmetic issues (e.g. Infinity - Infinity = NaN).
@@ -108,6 +118,7 @@ export default createRule<Value>({
 				subKey,
 				sourceIndex,
 				elementText,
+				startTag: el.raw,
 				localName: el.localName,
 			};
 		});
@@ -129,22 +140,33 @@ export default createRule<Value>({
 			return a.sourceIndex - b.sourceIndex;
 		});
 
+		// Two elements of the same name are told apart by what is written
+		const nameOf = (el: ElementInfo, other: ElementInfo) =>
+			el.localName === other.localName
+				? t('the "{0*}" {1}', el.startTag.replaceAll(/\s+/g, ' '), 'tag')
+				: t('the "{0*}" {1}', el.localName, 'element');
+
 		// Only the first violation carries a fix because it replaces
 		// the entire <head> content at once to reorder all elements.
-		const ms = head.rule.severity === 'error' ? 'must' : 'should';
 		let firstViolation = true;
 		for (let i = 0; i < blocks.length; i++) {
 			if (blocks[i]!.sourceIndex !== sorted[i]!.sourceIndex) {
 				const currentEl = known[i]!;
-				const expectedInfo = sorted[i]!;
 				const currentInfo = blocks[i]!;
+				const place = sorted.indexOf(currentInfo);
+				// It is to be after one that is after it, or before one that is before it
+				const [former, latter] =
+					i < place
+						? [blocks.findLast(block => sorted.indexOf(block) < place)!, currentInfo]
+						: [currentInfo, blocks.find(block => sorted.indexOf(block) > place)!];
+				const scope = getReportScope(currentEl, head);
+				if (!scope) {
+					continue;
+				}
+				const ms = scope.scope.rule.severity === 'error' ? 'must' : 'should';
 				report({
-					scope: currentEl,
-					message: t(
-						`{0} ${ms} be before {1}`,
-						t('the "{0*}" {1}', expectedInfo.localName, 'element'),
-						t('the "{0*}" {1}', currentInfo.localName, 'element'),
-					),
+					...scope,
+					message: t(`{0} ${ms} be before {1}`, nameOf(former, latter), nameOf(latter, former)),
 					fix:
 						firstViolation && fixable
 							? fixer => {

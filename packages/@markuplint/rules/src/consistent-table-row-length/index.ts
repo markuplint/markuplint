@@ -1,6 +1,9 @@
+import type { Row } from '../table-row-column-alignment/row-group.js';
+
 import { createRule } from '@markuplint/ml-core';
 
-import { getReportScope, getReportScopeOfAttr, selectContentOwners } from '../rendered-children.js';
+import { getReportScope } from '../helpers.js';
+import { getReportedNode, getReportedAttr, selectContentOwners } from '../rendered-children.js';
 import { getGrid, getIndexes } from '../table-row-column-alignment/grid.js';
 import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
 
@@ -42,72 +45,77 @@ export default createRule<boolean>({
 			}
 
 			for (const row of grid.getRows()) {
-				const { cells } = row;
-				if (cells.length === 0) {
+				const baseColLength = row.isEmpty ? null : grid.getExpectedColLength(row);
+
+				if (baseColLength === null) {
 					continue;
 				}
 
-				const baseColLength = grid.getExpectedColLength(row);
-				const colLength = row.slots.length;
+				const colLength = row.narrowest.slots.length;
+				const violation =
+					colLength > baseColLength
+						? getExtraColumns(row, baseColLength)
+						: row.mostSlots < baseColLength
+							? { at: getReportedNode(row.element), missing: baseColLength - row.mostSlots }
+							: null;
+				const scope = violation && getReportScope(violation.at, table);
 
-				if (
-					baseColLength === null ||
-					colLength === baseColLength ||
-					(row.knownColumns !== Number.POSITIVE_INFINITY && colLength < baseColLength)
-				) {
+				if (!scope) {
 					continue;
 				}
 
-				const indexes = getIndexes(row.slots);
-
-				if (colLength > baseColLength) {
-					const index = indexes.slice(baseColLength)[0];
-					const unexpected = typeof index === 'number' ? cells[index] : null;
-
-					if (!unexpected) {
-						// The overshoot starts inside a spanned cell, so the `colspan` is the culprit.
-						const spanStart = cells.findLast(
-							cell => (parseNonNegativeInteger(cell.getAttribute('colspan')) ?? 1) > 1,
-						);
-						const colSpan = spanStart?.getAttributeNode('colspan');
-						if (!colSpan) {
-							continue;
-						}
-						report({
-							scope: getReportScopeOfAttr(colSpan),
-							message: t('Exceeds the number of available {0}', 'columns'),
-						});
-
-						continue;
-					}
-
-					const diff = colLength - baseColLength;
-
+				if ('missing' in violation) {
 					report({
-						scope: getReportScope(unexpected),
+						...scope,
 						message: t(
-							'{0} extra {1} in {2}',
-							t(`${diff}`),
-							t(diff === 1 ? 'column' : 'columns'),
+							'{0} missing {1} in {2}',
+							t(`${violation.missing}`),
+							t(violation.missing === 1 ? 'column' : 'columns'),
 							t('a {0}', t('row')),
 						),
 					});
-
-					continue;
+				} else if ('extra' in violation) {
+					report({
+						...scope,
+						message: t(
+							'{0} extra {1} in {2}',
+							t(`${violation.extra}`),
+							t(violation.extra === 1 ? 'column' : 'columns'),
+							t('a {0}', t('row')),
+						),
+					});
+				} else {
+					report({ ...scope, message: t('Exceeds the number of available {0}', 'columns') });
 				}
-
-				const diff = baseColLength - colLength;
-
-				report({
-					scope: getReportScope(row.element),
-					message: t(
-						'{0} missing {1} in {2}',
-						t(`${diff}`),
-						t(diff === 1 ? 'column' : 'columns'),
-						t('a {0}', t('row')),
-					),
-				});
 			}
 		}
 	},
 });
+
+/**
+ * What a row that is too wide is reported for: the cell that the first extra column begins with, or the `colspan` that
+ * goes past the last column. It is the row when that is a cell that a render may leave out: the row is too wide in every
+ * render, whichever cells it has.
+ *
+ * @param row - The row
+ * @param baseColLength - The number of columns that it should have
+ */
+function getExtraColumns({ element, narrowest: { anchors, slots } }: Row, baseColLength: number) {
+	const cells = anchors.map(({ cell }) => cell);
+	const index = getIndexes(slots).slice(baseColLength)[0];
+	const extra = slots.length - baseColLength;
+	// Where no cell begins in the first extra column, it is in a spanned cell, so the `colspan` is the culprit
+	const culprit =
+		index == null
+			? cells.findLast(cell => (parseNonNegativeInteger(cell.getAttribute('colspan')) ?? 1) > 1)
+			: cells[index];
+
+	if (!culprit) {
+		return null;
+	}
+	if (culprit.isRenderedWith(element) !== 'always') {
+		return { at: getReportedNode(element), extra };
+	}
+	const colspan = index == null ? culprit.getAttributeNode('colspan') : null;
+	return colspan ? { at: getReportedAttr(colspan) } : { at: getReportedNode(culprit), extra };
+}

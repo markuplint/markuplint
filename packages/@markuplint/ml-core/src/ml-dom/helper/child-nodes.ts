@@ -95,9 +95,7 @@ function mayRenderMoreThan<T extends RuleConfigValue, O extends PlainData>(
 	inner: readonly MLChildNode<T, O>[],
 ): boolean {
 	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-		return (
-			(!node.blockBehavior && inner.length === 0) || !!node.rendersUnknownElement || !!node.renderedText?.length
-		);
+		return (node.isUnread && inner.length === 0) || !!node.rendersUnknownElement || !!node.renderedText?.length;
 	}
 	return node.is(node.ELEMENT_NODE) && node.localName === 'slot';
 }

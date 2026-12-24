@@ -22,9 +22,11 @@ import {
 	reachAncestors,
 	reachDescendants,
 	reachFollowing,
+	withAnchor,
 } from './combinator.js';
 import { compareSpecificity } from './compare-specificity.js';
 import { log as coreLog } from './debug.js';
+import { ofRenderedElement } from './extended-selector/of-rendered-element.js';
 import { foldAttrName } from './fold-attr-name.js';
 import { InvalidSelectorError } from './invalid-selector-error.js';
 import { isElement, isNonDocumentTypeChildNode, isPureHTMLElement } from './is.js';
@@ -289,14 +291,17 @@ class Ruleset {
 		const { sel: logEnabled } = readFlags();
 		const inside = this.#selectorGroup.filter(selector => !selector.isAboutSiblings);
 		const after = this.#selectorGroup.filter(selector => selector.isAboutSiblings);
-		return [
+		// What a relative selector matches is the element at its end, whatever is between it and the one it is relative to
+		const match = (selector: Readonly<StructuredSelector>, reached: Readonly<Reached>): SelectorResult => {
+			const result = selector.matchReached(reached, el, logEnabled);
+			return result.matched && isElement(reached.node) ? { ...result, nodes: [reached.node] } : result;
+		};
+		return withAnchor(el, () => [
 			...(inside.length > 0 ? reachDescendants(el) : []).flatMap(reached =>
-				inside.map(selector => selector.matchReached(reached, el, logEnabled)),
+				inside.map(selector => match(selector, reached)),
 			),
-			...after.flatMap(selector =>
-				reachFollowing(el, selector.isDeep).map(reached => selector.matchReached(reached, el, logEnabled)),
-			),
-		];
+			...after.flatMap(selector => reachFollowing(el, selector.isDeep).map(reached => match(selector, reached))),
+		]);
 	}
 
 	#match(
@@ -464,6 +469,22 @@ class SelectorTarget {
 		return this.#specificity;
 	}
 
+	/** See {@link Step#isScope}. What is before it would have to match as well, so it is not when there is any */
+	get isScope(): boolean {
+		if (this.#combinedFrom) {
+			return false;
+		}
+		return (
+			this.isAnchor ||
+			(!this.tag &&
+				this.id.length === 0 &&
+				this.class.length === 0 &&
+				this.attr.length === 0 &&
+				this.#pseudo.length === 1 &&
+				asciiLowerCase(this.#pseudo[0]!.node.value) === ':scope')
+		);
+	}
+
 	/** See {@link Step#names} */
 	get names(): Step<SelectorResult>['names'] {
 		return this.isAnchor ? 'scope' : this.#names;
@@ -564,6 +585,7 @@ class SelectorTarget {
 	toStep(scope: SelectorNode | null, count: number, logEnabled: boolean): Step<SelectorResult> {
 		return {
 			names: this.names,
+			isScope: this.isScope,
 			takesAny:
 				this.tag?.type === 'universal' && !this.tag._namespace && !this.#names && this.#pseudo.length === 0,
 			namesDirectiveOf: el => this.namesDirectiveOf(el),
@@ -572,7 +594,7 @@ class SelectorTarget {
 					return this.match(node, scope, count, logEnabled);
 				}
 				// Nothing is around or before such a scope
-				return node === scope && !this.#combinedFrom && (this.isAnchor || this.toString() === ':scope')
+				return node === scope && this.isScope
 					? { specificity: this.specificity, matched: true, nodes: [], has: [] }
 					: { specificity: this.specificity, matched: false };
 			},
@@ -832,7 +854,7 @@ function attrMatch(
 			dynamic = true;
 			continue;
 		}
-		if (attrValueMatch(attr, attrOfEl)) {
+		if (attrValueMatch(attr, attrOfEl, el)) {
 			return el.attributeMayBeSetByCode?.(attr.attribute) ? 'unknown' : true;
 		}
 	}
@@ -880,13 +902,26 @@ function isNamedBy(
 	);
 }
 
-function attrValueMatch(attr: ReadonlyDeep<parser.Attribute>, attrOfEl: Pick<SelectorAttr, 'value'>): boolean {
+/**
+ * Whether the value of an attribute is the one that a selector gives.
+ *
+ * > If "val" is the empty string then the selector does not represent anything.
+ *
+ * @param attr - The attribute selector
+ * @param attrOfEl - The attribute, whose value is known
+ * @param el - The element that has it
+ * @returns `true` if it is
+ * @see https://drafts.csswg.org/selectors-4/#attribute-substrings
+ */
+function attrValueMatch(
+	attr: ReadonlyDeep<parser.Attribute>,
+	attrOfEl: SelectorAttr,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+): boolean {
 	let value = attr.value ?? '';
 	let valueOfEl = attrOfEl.value;
-	// Unlike name matching, Selectors L4 puts attribute-value casing under
-	// author control: values are folded only when the `i` flag is set,
-	// regardless of the element's namespace.
-	if (attr.insensitive) {
+	if (ignoresValueCase(attr, attrOfEl, el)) {
 		// ASCII case-insensitively, as HTML compares an attribute value (the Kelvin sign is not `k`)
 		value = asciiLowerCase(value);
 		valueOfEl = asciiLowerCase(valueOfEl);
@@ -899,21 +934,98 @@ function attrValueMatch(attr: ReadonlyDeep<parser.Attribute>, attrOfEl: Pick<Sel
 			return splitOnAsciiWhitespace(valueOfEl).includes(value);
 		}
 		case '|=': {
-			return new RegExp(`^${value}(?:$|-)`).test(valueOfEl);
+			return valueOfEl === value || valueOfEl.startsWith(`${value}-`);
 		}
 		case '*=': {
-			return valueOfEl.includes(value);
+			return value !== '' && valueOfEl.includes(value);
 		}
 		case '^=': {
-			return valueOfEl.indexOf(value) === 0;
+			return value !== '' && valueOfEl.startsWith(value);
 		}
 		case '$=': {
-			return valueOfEl.lastIndexOf(value) === valueOfEl.length - value.length;
+			return value !== '' && valueOfEl.endsWith(value);
 		}
 		default: {
 			return true;
 		}
 	}
+}
+
+/**
+ * The attributes of HTML whose values a selector compares without regard to case.
+ *
+ * > Attribute selectors on an HTML element in an HTML document must treat the values of attributes with the following
+ * > names as ASCII case-insensitive:
+ *
+ * @see https://html.spec.whatwg.org/multipage/semantics-other.html#case-sensitivity-of-selectors
+ */
+const CASE_INSENSITIVE_VALUE_ATTRS: ReadonlySet<string> = new Set([
+	'accept',
+	'accept-charset',
+	'align',
+	'alink',
+	'axis',
+	'bgcolor',
+	'charset',
+	'checked',
+	'clear',
+	'codetype',
+	'color',
+	'compact',
+	'declare',
+	'defer',
+	'dir',
+	'direction',
+	'disabled',
+	'enctype',
+	'face',
+	'frame',
+	'hreflang',
+	'http-equiv',
+	'lang',
+	'language',
+	'link',
+	'media',
+	'method',
+	'multiple',
+	'nohref',
+	'noresize',
+	'noshade',
+	'nowrap',
+	'readonly',
+	'rel',
+	'rev',
+	'rules',
+	'scope',
+	'scrolling',
+	'selected',
+	'shape',
+	'target',
+	'text',
+	'type',
+	'valign',
+	'valuetype',
+	'vlink',
+]);
+
+/**
+ * Whether a selector compares the value of an attribute without regard to case: the `i` flag says so and the `s` flag
+ * says not, and with neither HTML decides ({@link CASE_INSENSITIVE_VALUE_ATTRS}). A prop of a component and an
+ * attribute of an SVG element are not attributes of an HTML element, which the case of the name tells as well
+ * (`SelectorAttr#nameCaseInsensitive`).
+ */
+function ignoresValueCase(
+	attr: ReadonlyDeep<parser.Attribute>,
+	attrOfEl: SelectorAttr,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+): boolean {
+	// The parser gives `true` for `i`, `false` for `s`, and `undefined` for neither
+	return (
+		attr.insensitive ??
+		(CASE_INSENSITIVE_VALUE_ATTRS.has(asciiLowerCase(attr.attribute)) &&
+			(attrOfEl.nameCaseInsensitive ?? isPureHTMLElement(el)))
+	);
 }
 
 /**
@@ -1262,7 +1374,7 @@ function compilePseudo(
 		case ':heading': {
 			const levels = readHeadingLevels(pseudo, selector);
 			return pseudoClass(
-				asRendered(el => {
+				ofRenderedElement(el => {
 					const possible = getPossibleHeadingLevels(headingHost(el));
 					if (possible === null) {
 						return simpleResult(el, false);
@@ -1306,7 +1418,7 @@ function compilePseudo(
 				// The parser splits the argument at each comma into a node of its own, and a node keeps the white
 				// space around it: joined by the commas, the argument is what the author wrote, so a handler rejects
 				// a list where its syntax has none (`:aria(has, name)`) and its message names what was written.
-				return pseudoClass(asRendered(hook(pseudo.nodes.map(node => node.toString()).join(','))));
+				return pseudoClass(ofRenderedElement(hook(pseudo.nodes.map(node => node.toString()).join(','))));
 			}
 			throw new InvalidSelectorError(selector, `Unsupported pseudo ${pseudo.toString()} selector.`);
 		}
@@ -1351,22 +1463,6 @@ function compileMatchesAny(
 			};
 		},
 	};
-}
-
-/**
- * A pseudo-class that asks what an element is, which is what it is rendered as (`SelectorElement#asRendered`).
- *
- * @param match - Matches the pseudo-class against an element
- * @returns The matcher
- */
-function asRendered(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	match: (el: SelectorElement) => SelectorResult,
-) {
-	return (
-		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		el: SelectorElement,
-	): SelectorResult => (el.asRendered ? el.asRendered(() => match(el)) : match(el));
 }
 
 /**
@@ -1558,7 +1654,9 @@ function hasScope(selector: ReadonlyDeep<parser.Selector>): boolean {
 	return selector.nodes.some(
 		node =>
 			node.type === 'pseudo' &&
-			(asciiLowerCase(node.value) === ':scope' || node.nodes.some(nested => hasScope(nested))),
+			(asciiLowerCase(node.value) === ':scope' ||
+				// The one in another `:has()` is the anchor of that one
+				(asciiLowerCase(node.value) !== ':has' && node.nodes.some(nested => hasScope(nested)))),
 	);
 }
 

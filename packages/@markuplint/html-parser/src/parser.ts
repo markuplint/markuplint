@@ -1,5 +1,14 @@
 import type { Node, SourceRange } from './types.js';
-import type { MLASTNodeTreeItem, MLASTParentNode, MLASTParseError, MLASTTag, NamespaceURI } from '@markuplint/ml-ast';
+import type { ParsedSource } from './implicit-end-tags.js';
+import type { SourceTag } from './source-tags.js';
+import type {
+	MLASTElement,
+	MLASTNodeTreeItem,
+	MLASTParentNode,
+	MLASTParseError,
+	MLASTTag,
+	NamespaceURI,
+} from '@markuplint/ml-ast';
 import type { ChildToken, ParseOptions, ParserOptions } from '@markuplint/parser-utils';
 import type { ParserError as Parse5ParserError } from 'parse5';
 
@@ -7,25 +16,25 @@ import { Parser } from '@markuplint/parser-utils';
 import { html } from 'parse5';
 
 import { findHtmlEndTagAfterFrameset } from './find-html-end-tag-after-frameset.js';
-import { parseWithImplicitEndTags } from './implicit-end-tags.js';
+import { parseSource } from './implicit-end-tags.js';
 import { isDocumentFragment } from './is-document-fragment.js';
 import { isProcessingInstructionAt } from './processing-instruction.js';
-import {
-	OriginalNames,
-	optimizeStartsHeadTagOrBodyTagResume,
-	optimizeStartsHeadTagOrBodyTagSetup,
-} from './optimize-starts-head-or-body.js';
+import { optimizeStartsHeadTagOrBodyTagSetup } from './optimize-starts-head-or-body.js';
 import { getEndPosition } from '@markuplint/parser-utils/location';
 
 type State = {
-	/** The names of the `<head>` and `<body>` tags, when the code starts with one of them */
-	originalNames: OriginalNames | null;
 	/** The offsets of the start tags that an element of this parse was made from. */
 	startTagOffsets: Set<number>;
-	/** Reads the end tag that parse5 processed for an element it inserted without a start tag (set by `tokenize`). */
-	implicitEndTag: ((node: Node) => SourceRange | null) | null;
-	/** The offsets of the end tags that an element of parse5's tree owns (set by `tokenize`). */
-	ownedEndTagOffsets: Set<number>;
+	/** What parse5 made of the source, and what is recorded beside its tree (set by `tokenize`) */
+	source: ParsedSource | null;
+	/** The tags and the doctypes that the tree construction ignored, in the order of the source (set by `tokenize`) */
+	ignoredTags: readonly SourceTag[];
+	/** The elements of this parse, by the element of parse5 that they are made from */
+	elements: Map<Node, MLASTElement>;
+	/** Whether the source is read as a fragment (set by `tokenize`) */
+	isFragment: boolean;
+	/** The depth of the nodes that have no parent (set by `tokenize`) */
+	rootDepth: number;
 	afterPosition: {
 		endOffset: number;
 		endLine: number;
@@ -33,19 +42,6 @@ type State = {
 		depth: number;
 	};
 };
-
-/**
- * The elements of the HTML namespace whose content the tokenizer reads as text (`style`, `script` and `xmp` are in
- * `rawTextElements` instead).
- */
-const TEXT_ONLY_ELEMENTS: ReadonlySet<string> = new Set([
-	'iframe',
-	'noembed',
-	'noframes',
-	'plaintext',
-	'textarea',
-	'title',
-]);
 
 type ExtendsOptions = Pick<ParserOptions, 'ignoreTags' | 'markupInCode' | 'maskChar'>;
 
@@ -55,23 +51,17 @@ type ExtendsOptions = Pick<ParserOptions, 'ignoreTags' | 'markupInCode' | 'maskC
  * and optimizations for `<head>` / `<body>` tag handling.
  */
 export class HtmlParser extends Parser<Node, State> {
-	/**
-	 * `xmp` is RAWTEXT in HTML, so its content must not be re-tokenized as
-	 * markup; a literal `</head>` there is plain text (#4180). It is listed here
-	 * rather than in the `Parser` default because Vue/Svelte/JSX treat
-	 * `Xmp`/`xmp` as an ordinary element whose children are parsed.
-	 *
-	 * @see https://html.spec.whatwg.org/multipage/parsing.html#rawtext-state
-	 */
 	constructor(options?: ExtendsOptions) {
 		super(
 			// parse5 takes a leading BOM for text (so `<html><head><body>` open implicitly)
-			{ ...options, rawTextElements: ['style', 'script', 'xmp'], leadingBom: 'mask' },
+			{ ...options, leadingBom: 'mask' },
 			{
-				originalNames: null,
 				startTagOffsets: new Set(),
-				implicitEndTag: null,
-				ownedEndTagOffsets: new Set(),
+				source: null,
+				ignoredTags: [],
+				elements: new Map(),
+				isFragment: false,
+				rootDepth: 0,
 				afterPosition: {
 					endOffset: 0,
 					endLine: 1,
@@ -89,12 +79,12 @@ export class HtmlParser extends Parser<Node, State> {
 	 * `non-conforming-doctype`, ...) on pages that omit the doctype, which
 	 * auto-detection would otherwise parse as a fragment and silence. Forcing
 	 * `'fragment'` exists for SSR / template partials that legitimately start
-	 * with `<head>`, `<meta>`, `<title>`, etc. Template-engine parsers that
-	 * delegate embedded HTML chunks to a private `HtmlParser` instance
-	 * (e.g. `@markuplint/markdown-parser`, `@markuplint/pug-parser`)
-	 * hard-set `'fragment'` on the embedded
-	 * call because the host syntax owns the document boundary; users cannot
-	 * override that.
+	 * with `<head>`, `<meta>`, `<title>`, etc. A parser that delegates the
+	 * HTML in its language to a private `HtmlParser` instance sets the mode of
+	 * that call itself, because the host syntax owns the document boundary:
+	 * `@markuplint/markdown-parser` always `'fragment'`, and
+	 * `@markuplint/pug-parser` `'document'` only when the HTML in its texts has
+	 * the `<html>` tag. Users cannot override that.
 	 *
 	 * The collected `parseErrors` are consumed by `@markuplint/ml-core`,
 	 * which reports them as violations with `ruleId: 'parse-error'`.
@@ -104,38 +94,48 @@ export class HtmlParser extends Parser<Node, State> {
 		const isFragment = mode === 'document' ? false : mode === 'fragment' ? true : isDocumentFragment(this.rawCode);
 		const collected: MLASTParseError[] = [];
 		const rawCode = this.rawCode;
-		const writtenCode = this.state.originalNames?.restore(rawCode, 0) ?? rawCode;
-		const { root: doc, getImplicitEndTag } = parseWithImplicitEndTags(rawCode, isFragment, {
-			scriptingEnabled: false,
-			sourceCodeLocationInfo: true,
-			onParseError(error: Parse5ParserError) {
-				// A processing instruction is not a parse error in the Standard, which parse5 does not know
-				if (
-					error.code === 'unexpected-question-mark-instead-of-tag-name' &&
-					isProcessingInstructionAt(rawCode, error.startOffset)
-				) {
-					return;
-				}
-				const startOffset = error.startOffset;
-				const endOffset = error.endOffset;
-				collected.push({
-					code: error.code,
-					startOffset,
-					startLine: error.startLine,
-					startCol: error.startCol,
-					endOffset,
-					endLine: error.endLine,
-					endCol: error.endCol,
-					raw: extractRawForParseError(writtenCode, startOffset, endOffset),
-				});
+		// The nodes are made from the source, and parse5 tells where they are: it can be given another code of the same length
+		const code = isFragment ? optimizeStartsHeadTagOrBodyTagSetup(rawCode).code : rawCode;
+		const source = parseSource(
+			code,
+			isFragment,
+			{
+				scriptingEnabled: false,
+				sourceCodeLocationInfo: true,
+				onParseError(error: Parse5ParserError) {
+					// A processing instruction is not a parse error in the Standard, which parse5 does not know
+					if (
+						error.code === 'unexpected-question-mark-instead-of-tag-name' &&
+						isProcessingInstructionAt(rawCode, error.startOffset)
+					) {
+						return;
+					}
+					const startOffset = error.startOffset;
+					const endOffset = error.endOffset;
+					collected.push({
+						code: error.code,
+						startOffset,
+						startLine: error.startLine,
+						startCol: error.startCol,
+						endOffset,
+						endLine: error.endLine,
+						endCol: error.endCol,
+						raw: extractRawForParseError(rawCode, startOffset, endOffset),
+					});
+				},
 			},
-		});
-		this.state.implicitEndTag = getImplicitEndTag;
-		this.state.ownedEndTagOffsets = collectEndTagOffsets(doc, getImplicitEndTag, rawCode);
-		const childNodes = doc.childNodes;
+			offset => {
+				const name = this.getTagNameWithBlock(offset);
+				return name?.hasBlock ? name : null;
+			},
+		);
+		this.state.source = source;
+		this.state.isFragment = isFragment;
+		this.state.ignoredTags = findIgnoredTags(source, rawCode);
+		this.state.rootDepth = options?.depth ?? 0;
 
 		return {
-			ast: childNodes,
+			ast: source.root.childNodes,
 			isFragment,
 			parseErrors: collected,
 		};
@@ -143,12 +143,8 @@ export class HtmlParser extends Parser<Node, State> {
 
 	beforeParse(rawCode: string, options?: ParseOptions) {
 		rawCode = super.beforeParse(rawCode, options);
-		const { code, heads, bodies } = optimizeStartsHeadTagOrBodyTagSetup(rawCode);
-		if (heads.length + bodies.length > 0) {
-			this.state.originalNames = new OriginalNames(rawCode);
-		}
-		if (code) {
-			return code;
+		if (rawCode) {
+			return rawCode;
 		}
 		this.state.afterPosition = {
 			endOffset: (options?.offsetOffset ?? 0) + this.state.afterPosition.endOffset,
@@ -160,12 +156,9 @@ export class HtmlParser extends Parser<Node, State> {
 	}
 
 	/**
-	 * parse5 makes no node for a source that has only end tags that nothing opens (`</div></body>`, the last part of a
-	 * page that is split into templates). `Parser` finds what the tree lacks in the gaps between nodes, and here there
-	 * are none, so the whole source is read as a text, which `Parser` divides into these tags.
-	 *
-	 * A source with a start tag that has no place in a fragment (`<frame>`) has no node either, and keeps none: it would
-	 * be left a text, whose `<` is not a character that the author forgot to escape.
+	 * parse5 makes no node for a source that has only tags that the tree construction ignores (`</div></body>`, the last
+	 * part of a page that is split into templates). `Parser` finds what the tree lacks in the gaps between nodes, and
+	 * here there are none, so the whole source is read as a gap.
 	 *
 	 * @param nodeList - The flat list of the nodes of the tree
 	 * @param options - Which of the nodes that the tree lacks are exposed
@@ -182,17 +175,12 @@ export class HtmlParser extends Parser<Node, State> {
 		if (nodeList.length > 0 || !this.rawCode) {
 			return super.afterFlattenNodes(nodeList, options);
 		}
-		const text = this.visitText({ ...this.sliceFragment(0), depth: 0, parentNode: null });
-		const exposed = super.afterFlattenNodes(text, options);
-		return exposed.every(node => node.type === 'invalid') ? exposed : [];
-	}
-
-	afterParse(nodeList: readonly MLASTNodeTreeItem[], options?: ParseOptions) {
-		nodeList = super.afterParse(nodeList, options);
-		if (this.state.originalNames) {
-			return optimizeStartsHeadTagOrBodyTagResume(this, nodeList, this.state.originalNames);
-		}
-		return nodeList;
+		const ignored = this.#visitGap({
+			...this.sliceFragment(0),
+			depth: this.state.rootDepth,
+			parentNode: null,
+		}).filter(node => node.type === 'invalid');
+		return ignored.length > 0 ? super.afterFlattenNodes(ignored, options) : [];
 	}
 
 	nodeize(
@@ -226,11 +214,16 @@ export class HtmlParser extends Parser<Node, State> {
 				});
 			}
 			case '#text': {
-				return this.visitText({
-					...token,
-					depth,
-					parentNode,
-				});
+				// The range that parse5 gives has in it what is between the characters: a tag that it ignored, the start
+				// tag of a table that the text is moved out of
+				const ranges = this.state.source?.getTextRanges(originNode) ?? [];
+				return ranges.flatMap(range =>
+					this.visitText({
+						...this.sliceFragment(range.startOffset, range.endOffset),
+						depth,
+						parentNode,
+					}),
+				);
 			}
 			case '#comment': {
 				return this.visitComment({
@@ -261,7 +254,8 @@ export class HtmlParser extends Parser<Node, State> {
 							: originNode.childNodes
 						: [];
 
-				return this.visitElement(
+				return this.#visitElementOf(
+					originNode,
 					{
 						...startTagToken,
 						depth,
@@ -297,6 +291,27 @@ export class HtmlParser extends Parser<Node, State> {
 	}
 
 	/**
+	 * `visitElement`, that also records which element of parse5 the element is made from: a tag that the tree
+	 * construction ignored is in the element that was open there (see `#visitGap`).
+	 *
+	 * @param originNode - The element of parse5
+	 * @param args - The arguments of `visitElement`
+	 * @returns The element and its descendants
+	 */
+	#visitElementOf(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		originNode: Node,
+		...args: Parameters<Parser<Node, State>['visitElement']>
+	) {
+		const nodes = this.visitElement(...args);
+		const element = nodes[0];
+		if (element?.type === 'starttag') {
+			this.state.elements.set(originNode, element);
+		}
+		return nodes;
+	}
+
+	/**
 	 * @param parentNode - The parent in the markuplint AST, or `null` at the top
 	 * @returns Whether it is a `template` element of the HTML namespace
 	 */
@@ -316,7 +331,7 @@ export class HtmlParser extends Parser<Node, State> {
 	 * Two kinds of element come here. One is an element that parse5 inserts implicitly, following the tree
 	 * construction of the HTML Standard (`<html>`, `<head>`, `<body>`, `<tbody>`, `<colgroup>`, …), which has no
 	 * `sourceCodeLocation`. The end tag of such an element that the source does have (`</body>` after an omitted
-	 * `<body>`) is paired with it, as parse5 processed it (see `parseWithImplicitEndTags`).
+	 * `<body>`) is paired with it, as parse5 processed it (see `parseSource`).
 	 *
 	 * The other is an element that the parser makes again where a formatting element is misnested (`<p><a href><div>`:
 	 * the `div` closes the `p`, and the `a` is made again inside the `div`), which has the location of the start tag
@@ -351,7 +366,8 @@ export class HtmlParser extends Parser<Node, State> {
 
 		const childNodes = 'childNodes' in originNode ? originNode.childNodes : [];
 
-		return this.visitElement(
+		return this.#visitElementOf(
+			originNode,
 			{
 				raw: '',
 				offset,
@@ -364,7 +380,7 @@ export class HtmlParser extends Parser<Node, State> {
 			childNodes,
 			{
 				createEndTagToken: () => {
-					const endTagLoc = findEndTag(originNode, this.state.implicitEndTag, this.rawCode);
+					const endTagLoc = findEndTag(originNode, this.state.source, this.rawCode);
 					if (!endTagLoc) {
 						return null;
 					}
@@ -394,34 +410,89 @@ export class HtmlParser extends Parser<Node, State> {
 	}
 
 	/**
-	 * The tokenizer emits no tags in the content of these elements (up to the end tag of the element itself, which
-	 * is not in the text), so `</p>` in `<noframes></p></noframes>` is a part of the text. Searching the text for tags
-	 * would split it into an end tag node, which `Parser` then turns into an `#invalid` node and
-	 * `no-orphaned-end-tag` reports.
-	 *
-	 * `rawTextElements` does not serve here: it drops the children of the element, and the text of `title` and
-	 * `textarea` is needed (character references in RCDATA are not decoded on that path, see
-	 * `Parser#parseCodeFragment`). `style`, `script` and `xmp` are listed there for their own reasons.
-	 *
-	 * Only the HTML namespace: `title` in `<svg>` is an ordinary element whose content is markup.
-	 *
-	 * @see https://html.spec.whatwg.org/multipage/parsing.html#generic-raw-text-element-parsing-algorithm
-	 * @see https://html.spec.whatwg.org/multipage/parsing.html#generic-rcdata-element-parsing-algorithm
-	 * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody (`plaintext` switches the tokenizer to the PLAINTEXT state)
+	 * The text of the tree has no tag in it: the tokenizer tells which `<b>` of the source is one, and where the tags
+	 * are is recorded (see `SourceRecordingParser`). So a text is never searched for tags (`</p>` in `<noframes></p>` is
+	 * text), and what is between two nodes is read from the record.
 	 *
 	 * @param token - The text and its parent
-	 * @returns The text node, or the nodes that the text holds when it is searched for tags
+	 * @param options - `Parser` gives `researchTags` for what is between two nodes
+	 * @returns The text node, or the nodes of what is between two nodes
 	 */
-	visitText(token: ChildToken) {
-		const parent = token.parentNode;
-		const isTextOnly =
-			parent?.type === 'starttag' &&
-			parent.namespace === html.NS.HTML &&
-			TEXT_ONLY_ELEMENTS.has(parent.nodeName.toLowerCase());
-		return super.visitText(token, {
-			researchTags: !isTextOnly,
-			invalidTagAsText: true,
-		});
+	visitText(token: ChildToken, options?: { readonly researchTags?: boolean }) {
+		return options?.researchTags ? this.#visitGap(token) : super.visitText(token);
+	}
+
+	/**
+	 * Reads a part of the source that no node of the tree is made from: the tags and the doctypes that the tree
+	 * construction ignored, and the characters that it dropped (the white space before `<html>`).
+	 *
+	 * @param token - The part of the source, and the parent of the node after it
+	 * @returns The nodes
+	 */
+	#visitGap(token: ChildToken): readonly MLASTNodeTreeItem[] {
+		const end = token.offset + token.raw.length;
+		const nodes: MLASTNodeTreeItem[] = [];
+		let offset = token.offset;
+		const pushText = (textEnd: number) => {
+			if (offset < textEnd) {
+				nodes.push(
+					...super.visitText({
+						...this.sliceFragment(offset, textEnd),
+						depth: token.depth,
+						parentNode: token.parentNode,
+					}),
+				);
+			}
+		};
+		for (const tag of this.state.ignoredTags) {
+			if (tag.startOffset < offset) {
+				continue;
+			}
+			if (tag.startOffset >= end) {
+				break;
+			}
+			pushText(tag.startOffset);
+			nodes.push(...this.#visitIgnoredTag(tag));
+			offset = tag.endOffset;
+		}
+		pushText(end);
+		return nodes;
+	}
+
+	/**
+	 * A tag that the source ends in goes on to the end of the source for the tokenizer: a quotation mark that is not
+	 * closed takes every tag after it. The end tags in it are nodes of their own, so that a slip in one tag does not
+	 * hide where the elements around it were to end. Their `kind` is `text`: they are characters of the tag, and none
+	 * that closes nothing.
+	 *
+	 * A `frame` and a `frameset` at the top of a fragment have no node: the fragment is a part of a page, and they are
+	 * elements of it when the page has it in a `frameset`, or in the place of the `body`.
+	 *
+	 * @param tag - A tag or a doctype that the tree construction ignored
+	 * @returns Its node, and the nodes of the end tags in it
+	 */
+	#visitIgnoredTag(tag: SourceTag): readonly MLASTNodeTreeItem[] {
+		if (
+			this.state.isFragment &&
+			tag.writtenIn === null &&
+			/^<\/?frame(?:set)?[\s/>]/i.test(this.rawCode.slice(tag.startOffset, tag.endOffset))
+		) {
+			return [];
+		}
+		const parentNode = (tag.writtenIn && this.state.elements.get(tag.writtenIn)) ?? null;
+		const place = { parentNode, depth: parentNode ? parentNode.depth + 1 : this.state.rootDepth };
+		const token = { ...this.sliceFragment(tag.startOffset, tag.endOffset), ...place };
+		if (tag.isCut) {
+			const parts = this.parseCodeFragment(token, { inPlacedText: true });
+			if (parts.every(part => part.type !== 'starttag')) {
+				return parts.flatMap((part, i) =>
+					i === 0
+						? this.visitInvalid({ ...part, ...place }, tag.kind, { isUnclosed: true })
+						: this.visitInvalid({ ...part, ...place }, 'text'),
+				);
+			}
+		}
+		return this.visitInvalid(token, tag.kind, { isUnclosed: tag.isCut });
 	}
 
 	visitSpreadAttr() {
@@ -429,15 +500,14 @@ export class HtmlParser extends Parser<Node, State> {
 	}
 
 	/**
-	 * An end tag in a text is one that an element of parse5's tree owns when its offset is that of the end tag that
-	 * parse5 recorded for an element: parse5 merges the text on both sides of an end tag that it processes without
-	 * closing anything into one text (`a</html>b`), and the end tag is already the element's.
+	 * `Parser` asks this of an end tag that it finds in source that it searches for tags, which is only what a tag that
+	 * the source ends in has in it here (see `#visitIgnoredTag`): the tokenizer made no tag of it.
 	 *
-	 * @param tag - An end tag found in the content of a text
-	 * @returns `true` if an element of the tree owns it
+	 * @param _tag - The end tag
+	 * @returns `false`
 	 */
-	isOwnedEndTag(tag: MLASTTag): boolean {
-		return this.state.ownedEndTagOffsets.has(tag.offset);
+	isOwnedEndTag(_tag: MLASTTag): boolean {
+		return false;
 	}
 }
 
@@ -446,37 +516,32 @@ export class HtmlParser extends Parser<Node, State> {
  * recorded for an element inserted without a start tag, or the `</html>` after a frameset.
  *
  * @param node - An element of parse5's tree
- * @param getImplicitEndTag - Reads the end tag recorded for an element inserted without a start tag
+ * @param source - What is recorded beside the tree
  * @param rawCode - The source
  * @returns The end tag, or null when the element has none
  */
-function findEndTag(
-	node: Node,
-	getImplicitEndTag: ((node: Node) => SourceRange | null) | null,
-	rawCode: string,
-): SourceRange | null {
+function findEndTag(node: Node, source: ParsedSource | null, rawCode: string): SourceRange | null {
 	const location = ('sourceCodeLocation' in node ? node.sourceCodeLocation : null) as {
 		readonly endTag?: SourceRange;
 	} | null;
-	return location?.endTag ?? getImplicitEndTag?.(node) ?? findHtmlEndTagAfterFrameset(rawCode, node);
+	return location?.endTag ?? source?.getImplicitEndTag(node) ?? findHtmlEndTagAfterFrameset(rawCode, node);
 }
 
 /**
- * @param root - The root of parse5's tree
- * @param getImplicitEndTag - Reads the end tag recorded for an element inserted without a start tag
+ * @param source - The tree, and what is recorded beside it
  * @param rawCode - The source
- * @returns The offsets of the end tags that the elements of the tree own
+ * @returns The tags and the doctypes that no node of the tree is made from, in the order of the source
  */
-function collectEndTagOffsets(
-	root: Node,
-	getImplicitEndTag: (node: Node) => SourceRange | null,
-	rawCode: string,
-): Set<number> {
-	const offsets = new Set<number>();
+function findIgnoredTags(source: ParsedSource, rawCode: string): readonly SourceTag[] {
+	const owned = new Set<number>();
 	const visit = (node: Node) => {
-		const endTag = findEndTag(node, getImplicitEndTag, rawCode);
+		const location = node.sourceCodeLocation;
+		if (location && node.nodeName !== '#text') {
+			owned.add(('startTag' in location ? location.startTag?.startOffset : null) ?? location.startOffset);
+		}
+		const endTag = findEndTag(node, source, rawCode);
 		if (endTag) {
-			offsets.add(endTag.startOffset);
+			owned.add(endTag.startOffset);
 		}
 		const children =
 			'content' in node && node.content ? node.content.childNodes : 'childNodes' in node ? node.childNodes : [];
@@ -484,8 +549,8 @@ function collectEndTagOffsets(
 			visit(child);
 		}
 	};
-	visit(root);
-	return offsets;
+	visit(source.root);
+	return source.getIgnoredTags(owned);
 }
 
 /**

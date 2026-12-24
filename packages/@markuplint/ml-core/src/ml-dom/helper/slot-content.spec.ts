@@ -11,7 +11,6 @@ import { describe, expect, test } from 'vitest';
 
 import { createTestDocument } from '../../test/index.js';
 
-import { getLabels } from './accname.js';
 import { getPretenderDeclaredElements, isPretenderDeclaredElement } from './declared-elements.js';
 import { hasUnknownContent } from './unknown-content.js';
 
@@ -794,7 +793,7 @@ describe('an id in what a component renders', () => {
 });
 
 describe('a label that a component renders', () => {
-	const labelsOf = (el: MLElement<any, any>) => getLabels(el).map(({ label, isKnown }) => [show([label]), isKnown]);
+	const labelsOf = (el: MLElement<any, any>) => el.getLabels().map(({ label, isKnown }) => [show([label]), isKnown]);
 
 	test('names a control given to it, which it renders in the label', async () => {
 		const doc = await load(

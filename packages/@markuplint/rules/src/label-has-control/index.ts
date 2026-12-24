@@ -3,7 +3,7 @@ import { createRule } from '@markuplint/ml-core';
 import { isPretenderAttrsUnknown } from '../helpers.js';
 import {
 	getRenderedChildrenOfEveryBranch,
-	getReportScope,
+	getReportedNode,
 	selectContentOwners,
 	tellsRenderedChildren,
 } from '../rendered-children.js';
@@ -40,7 +40,7 @@ export default createRule({
 	defaultSeverity: 'warning',
 	verify({ document, report, t }) {
 		for (const label of selectContentOwners(document, 'label')) {
-			if (isPretenderAttrsUnknown(label)) {
+			if (label.rule.disabled || isPretenderAttrsUnknown(label)) {
 				continue;
 			}
 
@@ -56,7 +56,7 @@ export default createRule({
 			);
 			if (!hasElementInSomeBranch) {
 				report({
-					scope: getReportScope(label),
+					scope: getReportedNode(label),
 					message: t(
 						'{0} should associate with {1}',
 						t('The "{0*}" {1}', 'label', 'element'),

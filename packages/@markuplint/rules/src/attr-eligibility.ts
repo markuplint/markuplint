@@ -87,7 +87,7 @@ export function resolveAttrEligibility<T extends RuleConfigValue, O extends Plai
 	if (isConditionalAttributeTypeArray(spec.type)) {
 		const matched = spec.type.filter(entry => {
 			const cond = typeof entry.condition === 'string' ? entry.condition : entry.condition.join(',');
-			return node.matches(cond);
+			return node.renderedMatchState(cond) === 'matched';
 		});
 		spec = { ...spec, type: combineMatchedConditionalTypes(matched) };
 	}

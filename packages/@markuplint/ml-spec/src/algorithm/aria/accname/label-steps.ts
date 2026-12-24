@@ -3,18 +3,20 @@
 import type { AccnameComputeFn, AccnameElement, AccnameResolver, AccnameResult, AccnameVisited } from './types.js';
 
 import { ELEMENT_NODE, TEXT_NODE } from '../../../const/index.js';
-import { getLabels } from '../../html/labeled-control.js';
-import { embeddedControlText, getChildNodes, isSvgDescriptiveElement } from './helpers.js';
+import { embeddedControlText, getChildNodes, isSvgDescriptiveElement, resolveLabel } from './helpers.js';
 import { flattenText, makeResult } from './result.js';
 
 /**
  * Part of AccName 1.2 §4.3.2 Step 2E — for labelable elements, the HTML label
  * association is checked before other element-specific rules.
  *
- * > if more than one label is associated; concatenate their subtrees by DOM order, delimited by spaces.
+ * A `label` whose text is being collected is not read again: two controls, each in the `label` of the other, would
+ * name each other without end.
  *
  * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2 Step 2E
- * @see https://www.w3.org/TR/html-aam/#button-element-accessible-name-computation
+ * @see https://w3c.github.io/html-aam/#accessible-name-and-description-computation
+ *
+ * > if more than one label is associated; concatenate their subtrees by DOM order, delimited by spaces.
  */
 export function resolveLabelText(
 	el: AccnameElement,
@@ -23,17 +25,24 @@ export function resolveLabelText(
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
-	const labels = getLabels(el, resolver)
-		.map(({ label }) => label)
-		.filter(label => !visited.has(label));
+	const labels = resolveLabel(el, resolver);
 	if (labels.length === 0) {
 		return null;
 	}
 
 	const parts: string[] = [];
 	for (const label of labels) {
-		const inLabel = new Set([...visited, label]);
-		const text = collectLabelText(label, el, resolver, inLabel, computeFn, inLabelledbyTraversal);
+		if (visited.has(label)) {
+			continue;
+		}
+		const text = collectLabelText(
+			label,
+			el,
+			resolver,
+			new Set([...visited, label]),
+			computeFn,
+			inLabelledbyTraversal,
+		);
 		if (text) {
 			parts.push(text);
 		}

@@ -359,6 +359,22 @@ describe('mergeConfig', () => {
 });
 
 describe('mergeRule', () => {
+	// A rule that is off is turned on by a setting without `value`: it takes the default value of the rule
+	test.each([
+		[false, { severity: 'info' }, { severity: 'info' }],
+		[false, { options: { a: 1 } }, { options: { a: 1 } }],
+		[false, { reason: 'because' }, { reason: 'because' }],
+		[false, { value: true, severity: 'info' }, { value: true, severity: 'info' }],
+		[{ value: false }, { severity: 'info' }, { severity: 'info' }],
+		[
+			{ value: false, severity: 'error', options: { a: 1 } },
+			{ severity: 'info', options: { b: 2 } },
+			{ severity: 'info', options: { a: 1, b: 2 } },
+		],
+	] as const)('%j and %j', (a, b, expected) => {
+		expect(mergeRule(a, b)).toStrictEqual(expected);
+	});
+
 	test('a is undefined returns b (shorthand)', () => {
 		expect(mergeRule(undefined, 'always')).toBe('always');
 	});

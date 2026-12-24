@@ -5,7 +5,7 @@ import type { MLNode } from '../node/node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { getMarkupPiece } from './markup-piece.js';
-import { getDOMValue, getReferenceForwardingHosts } from './tree-scope.js';
+import { getDOMValue } from './tree-scope.js';
 
 /**
  * @module
@@ -67,33 +67,41 @@ export function getReferencedElement<T extends RuleConfigValue, O extends PlainD
 }
 
 /**
- * The labels whose `for` refers to an element with the id where the element is, or to a shadow host that forwards the
- * reference to it. Whether the element is the first one that has the id is not asked.
+ * The elements that have an id and come before an element that has it too: a reference to the id is one to the first that
+ * is rendered.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param el - The element that has the id
  * @param id - The id, as the DOM has it
- * @returns The labels in tree order, those of a shadow host last
+ * @returns The elements of the tree, those of another piece of markup included
  */
-export function getLabelsForId<T extends RuleConfigValue, O extends PlainData>(
+export function getPrecedingElementsOfId<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<T, O>,
 	id: string,
 ): readonly MLElement<T, O>[] {
-	const labels = [...getLabelsOfTree(el, id)];
-	// A reference to a host resolves to the element that the reference target of its shadow root names, so a label
-	// of the host labels that element (a proposal, whatwg/html#10995)
-	for (const host of getReferenceForwardingHosts(el)) {
-		const hostId = getDOMValue(host.getAttributeNode('id'));
-		if (hostId && getReferencedElement(host, hostId) === host) {
-			labels.push(...getLabelsOfTree(host, hostId));
-		}
-	}
-	return labels;
+	const tree = getTree(el);
+	const byPiece = (tree && getElements(tree).get(id)) ?? new Map<MLNode<T, O>, readonly MLElement<T, O>[]>();
+	return [...byPiece.values()].flatMap(elements => {
+		const index = elements.indexOf(el);
+		return index === -1
+			? elements.filter(element => element.startOffset < el.startOffset)
+			: elements.slice(0, index);
+	});
 }
 
-function getLabelsOfTree<T extends RuleConfigValue, O extends PlainData>(
+/**
+ * The labels whose `for` refers to an element with the id where the element is. Whether the element is the first one that
+ * has the id is not asked ({@link getPrecedingElementsOfId}).
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - The element that has the id
+ * @param id - The id, as the DOM has it
+ * @returns The labels of the tree in tree order
+ */
+export function getLabelsForId<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<T, O>,
 	id: string,

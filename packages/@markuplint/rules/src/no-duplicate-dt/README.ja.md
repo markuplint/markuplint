@@ -8,6 +8,8 @@ description: '`<dl>`内の名前の重複禁止'
 
 `<dl>`内の名前の重複禁止
 
+条件の別々の分岐（Svelteの`{#if}`と`{:else}`、Vueの`v-if`と`v-else`、JSXとAstroの`a ? … : …`）にある名前は、同時に描画されないため、互いに比較しません。
+
 :::info
 
 いずれのプリセットにも含まれません。`markuplint:html-standard` は HTML LS の MUST に対応するルールのみを収容する方針で、このルールは SHOULD です。

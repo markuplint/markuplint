@@ -109,7 +109,7 @@ When `true`, the `title` attribute is included in the redundancy check. By defau
 Type: `boolean`
 Default: `false`
 
-When `true`, the `placeholder` attribute is included in the redundancy check. By default, `placeholder` is ignored because it is a last-resort fallback. It is a source for a `textarea` and an `input` that is a text field only.
+When `true`, the `placeholder` attribute is included in the redundancy check. By default, `placeholder` is ignored because it is a last-resort fallback. It is read only on a `textarea` and on the types of `input` that it applies to.
 
 ```json
 {

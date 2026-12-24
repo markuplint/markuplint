@@ -1,0 +1,89 @@
+import type { MLBlock } from './block.js';
+import type { MLElement } from './element.js';
+
+import * as ejsParser from '@markuplint/ejs-parser';
+import * as htmlParser from '@markuplint/html-parser';
+import * as jsxParser from '@markuplint/jsx-parser';
+import * as nunjucksParser from '@markuplint/nunjucks-parser';
+import * as pugParser from '@markuplint/pug-parser';
+import * as svelteParser from '@markuplint/svelte-parser';
+import { describe, expect, test } from 'vitest';
+
+import { createTestDocument } from '../../test/index.js';
+
+describe('MLElement#partialName', () => {
+	test.each([
+		['<h<%= n %>>x</h<%= n %>>', 'h', 'authored'],
+		['<H<%= n %>>x</H<%= n %>>', 'h', 'authored'],
+		['<<%= t %>>x</<%= t %>>', '', 'authored'],
+		['<div <%= a %>>x</div>', undefined, 'html'],
+	])('%s', (code, partialName, elementType) => {
+		const doc = createTestDocument(code, { parser: ejsParser });
+		const element = doc.nodeList[0] as MLElement<any, any>;
+		expect(element.partialName).toBe(partialName);
+		expect(element.elementType).toBe(elementType);
+	});
+});
+
+describe('MLBlock#rendersNothing', () => {
+	test.each([
+		[ejsParser, '<p><%# c %></p>', '<%# c %>', true],
+		[ejsParser, '<p><%= a %></p>', '<%= a %>', false],
+		[ejsParser, '<p><% a %></p>', '<% a %>', false],
+		[nunjucksParser, '<p>{# c #}</p>', '{# c #}', true],
+		[nunjucksParser, '<p>{{ a }}</p>', '{{ a }}', false],
+		[jsxParser, '<p>{/* a */ /* b */}</p>', '{/* a */ /* b */}', true],
+		[jsxParser, '<p>{// a\n}</p>', '{// a\n}', true],
+		[jsxParser, '<p>{/* a */ b}</p>', '{/* a */ b}', false],
+		[jsxParser, '<p>{/* a */ b /* c */}</p>', '{/* a */ b /* c */}', false],
+		[jsxParser, '<p>{"/* a */"}</p>', '{"/* a */"}', false],
+		[jsxParser, '<p>{}</p>', '{}', true],
+		[jsxParser, '<p>{" "}</p>', '{" "}', false],
+		[svelteParser, '<p>{#key a}{/key}</p>', '{/key}', true],
+	])('%#: %s', (parser, code, raw, expected) => {
+		const doc = createTestDocument(code, { parser });
+		expect((doc.nodeList.find(node => node.raw === raw) as MLBlock<any, any>).rendersNothing).toBe(expected);
+	});
+
+	test('many comments before the code', () => {
+		const code = `{${'/* a */\n'.repeat(1000)}b}`;
+		const doc = createTestDocument(`<p>${code}</p>`, { parser: jsxParser });
+		expect((doc.nodeList.find(node => node.raw === code) as MLBlock<any, any>).rendersNothing).toBe(false);
+	});
+
+	test('the front matter', () => {
+		const doc = createTestDocument('---\na: b\n---\n<p></p>', {
+			parser: htmlParser,
+			config: { parserOptions: { ignoreFrontMatter: true } },
+		});
+		const block = doc.nodeList[0] as MLBlock<any, any>;
+		expect(block.raw).toBe('---\na: b\n---\n');
+		expect(block.rendersNothing).toBe(true);
+	});
+});
+
+describe('MLBlock#isUnread', () => {
+	test.each([
+		// What is written in it, or nothing
+		[svelteParser, '<p>{#key a}b{/key}</p>', '{#key a}', false],
+		[svelteParser, '<p>{#key a}b{/key}</p>', '{/key}', false],
+		[svelteParser, '<p>{#if a}b{/if}</p>', '{#if a}', false],
+		[svelteParser, '<p>{#each a as b}b{/each}</p>', '{#each a as b}', false],
+		[pugParser, 'p\n  case a\n    when 1\n      b', 'case a', false],
+		[pugParser, 'p\n  if a\n    b', 'if a', false],
+		[jsxParser, '<p>{/* a */}</p>', '{/* a */}', false],
+		[ejsParser, '<p><%# a %></p>', '<%# a %>', false],
+		// What the code decides
+		[svelteParser, '<p>{a}</p>', '{a}', true],
+		[svelteParser, '<p>{@render a()}</p>', '{@render a()}', true],
+		[svelteParser, '<p>{#snippet a()}b{/snippet}</p>', '{#snippet a()}', true],
+		[pugParser, 'p\n  block a\n    b', 'block a', true],
+		[pugParser, 'p\n  +a\n    b', '+a', true],
+		[jsxParser, '<p>{a && <b />}</p>', '{a && <b />}', true],
+		[ejsParser, '<p><% if (a) { %>b<% } %></p>', '<% if (a) { %>', true],
+	])('%#: %j', (parser, code, raw, expected) => {
+		const doc = createTestDocument(code, { parser });
+		const block = doc.nodeList.find(node => node.raw === raw) as MLBlock<any, any>;
+		expect(block.isUnread).toBe(expected);
+	});
+});

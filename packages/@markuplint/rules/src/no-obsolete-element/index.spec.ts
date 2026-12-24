@@ -240,3 +240,23 @@ test('[no-obsolete-element-013] the menuitem element of the menu elements is not
 		(await mlRuleTest(rule, '<menu type="context"><menuitem label="x">x</menuitem></menu>')).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-obsolete-element-014] a prefix is a part of the name', async () => {
+	expect((await mlRuleTest(rule, '<html:font></html:font><foo:marquee></foo:marquee>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<font></font>')).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, message: 'The "font" element is obsolete', raw: '<font>' },
+	]);
+});
+
+test.each([
+	['the content of a while', 'div\n  while a\n    font b', 3, 5],
+	['the content of a while in one', 'div\n  while a\n    while b\n      font c', 4, 7],
+	['the else of an each', 'div\n  each a in b\n    p a\n  else\n    font b', 5, 5],
+	['the else of a condition, after a blank line', 'if a\n  p b\nelse\n\n  font c', 5, 3],
+	['an interpolation with one in it', 'p.\n  a #[b c #[font d]] e\n  f', 2, 13],
+])('[no-obsolete-element-015] in Pug, %s is checked: %j', async (_, code, line, col) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/pug-parser' } });
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line, col, message: 'The "font" element is obsolete', raw: 'font' },
+	]);
+});

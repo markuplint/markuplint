@@ -77,6 +77,55 @@ test.each(['<><main /><main {...p} /></>', '<><main {...p} /><main /></>'])(
 	},
 );
 
+test.each([
+	['{#if a}<main></main>{:else}<main></main>{/if}', []],
+	[
+		'{#if a}<main></main>{/if}<main></main>',
+		[
+			{
+				severity: 'error',
+				message: 'There must not be more than one visible "main" element in a document',
+				line: 1,
+				col: 26,
+				raw: '<main>',
+			},
+		],
+	],
+])(
+	'[no-duplicate-visible-main-009] elements of different branches are not rendered together: %s',
+	async (code, expected) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			rule: true,
+			parser: { '.*': '@markuplint/svelte-parser' },
+		});
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<main></main><main class="x"></main>',
+		{ rule: false, nodeRule: [{ selector: '.x', rule: true }] },
+		[
+			{
+				severity: 'error',
+				message: 'There must not be more than one visible "main" element in a document',
+				line: 1,
+				col: 14,
+				raw: '<main class="x">',
+			},
+		],
+	],
+	['<main class="x"></main><main></main>', { rule: false, nodeRule: [{ selector: '.x', rule: true }] }, []],
+	['<main class="y"></main><main class="x"></main>', { rule: true, nodeRule: [{ selector: '.y', rule: false }] }, []],
+])(
+	'[no-duplicate-visible-main-010] nodeRules turn the rule on for the second one, or off for the first one: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
 describe('a main that a component renders by itself', () => {
 	const options = {
 		parser: { '.*': '@markuplint/jsx-parser' },
@@ -105,7 +154,7 @@ describe('a main that a component renders by itself', () => {
 		['<><Layout /><main>b</main></>', { col: 13, raw: '<main>' }],
 		['<><main>b</main><Layout /></>', { col: 17, raw: '<Layout />' }],
 		['<><Layout /><Layout /></>', { col: 13, raw: '<Layout />' }],
-	])('[no-duplicate-visible-main-009] is counted, and reported on the component (%s)', async (source, expected) => {
+	])('[no-duplicate-visible-main-011] is counted, and reported on the component (%s)', async (source, expected) => {
 		const { violations } = await mlRuleTest(rule, source, options);
 		expect(violations).toStrictEqual([
 			{
@@ -118,14 +167,14 @@ describe('a main that a component renders by itself', () => {
 	});
 
 	test.each(['<Panes />', '<><Hidden /><main>b</main></>', '<><Toggled /><main>b</main></>'])(
-		'[no-duplicate-visible-main-010] is not counted with one of the same component, nor when it is or may be hidden (%s)',
+		'[no-duplicate-visible-main-012] is not counted with one of the same component, nor when it is or may be hidden (%s)',
 		async source => {
 			const { violations } = await mlRuleTest(rule, source, options);
 			expect(violations).toStrictEqual([]);
 		},
 	);
 
-	test('[no-duplicate-visible-main-011] is not counted when the rule is disabled for the component', async () => {
+	test('[no-duplicate-visible-main-013] is not counted when the rule is disabled for the component', async () => {
 		const { violations } = await mlRuleTest(rule, '<><main>b</main><Layout /></>', {
 			...options,
 			nodeRule: [{ selector: 'Layout', rule: false }],
@@ -134,7 +183,7 @@ describe('a main that a component renders by itself', () => {
 	});
 });
 
-test('[no-duplicate-visible-main-012] the mains of two branches are never in one document', async () => {
+test('[no-duplicate-visible-main-014] the mains of two branches are never in one document', async () => {
 	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
 	expect(
 		(await mlRuleTest(rule, '{#if a}<main>a</main>{:else}<main>b</main>{/if}', svelte)).violations,
@@ -150,7 +199,7 @@ test('[no-duplicate-visible-main-012] the mains of two branches are never in one
 	]);
 });
 
-test('[no-duplicate-visible-main-013] the content of a template is not in the document', async () => {
+test('[no-duplicate-visible-main-015] the content of a template is not in the document', async () => {
 	expect((await mlRuleTest(rule, '<main></main><template><main></main></template>')).violations).toStrictEqual([]);
 	expect((await mlRuleTest(rule, '<template><main></main><main></main></template>')).violations).toStrictEqual([
 		{
@@ -171,11 +220,11 @@ describe('two of which the markup does not tell whether a render has both', () =
 		'const A = () => { if (a) { return <main>a</main>; } return <main>b</main>; };',
 		'const A = () => a ? <main>a</main> : <main>b</main>;',
 		'<X icon={<main>a</main>}><main>b</main></X>',
-	])('[no-duplicate-visible-main-014] are not counted together (%s)', async code => {
+	])('[no-duplicate-visible-main-016] are not counted together (%s)', async code => {
 		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual([]);
 	});
 
-	test('[no-duplicate-visible-main-015] two of one component of the file are', async () => {
+	test('[no-duplicate-visible-main-017] two of one component of the file are', async () => {
 		const code = 'const A = () => <main>a</main>; const B = () => <><main>b</main><main>c</main></>;';
 		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual([
 			{
@@ -219,16 +268,16 @@ describe('a `main` that a component renders on a condition', () => {
 		'<><main>a</main><Page noMain>b</Page></>',
 		'<><Page>a</Page><Page noMain>b</Page></>',
 		'<><Panel /><main>a</main></>',
-	])('[no-duplicate-visible-main-016] is not counted, as the usage may not have it (%s)', async code => {
+	])('[no-duplicate-visible-main-018] is not counted, as the usage may not have it (%s)', async code => {
 		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
 	});
 
-	test('[no-duplicate-visible-main-017] is counted with what is given to the component when it is rendered in it, and nowhere else', async () => {
+	test('[no-duplicate-visible-main-019] is counted with what is given to the component when it is rendered in it, and nowhere else', async () => {
 		const { violations } = await mlRuleTest(rule, '<Panel><main>a</main></Panel>', options);
 		expect(violations).toStrictEqual([duplicated(8)]);
 	});
 
-	test('[no-duplicate-visible-main-018] what is given to a component is counted, in an element that it renders on a condition too', async () => {
+	test('[no-duplicate-visible-main-020] what is given to a component is counted, in an element that it renders on a condition too', async () => {
 		const { violations } = await mlRuleTest(rule, '<><Box><main>a</main></Box><main>b</main></>', options);
 		expect(violations).toStrictEqual([duplicated(28)]);
 	});

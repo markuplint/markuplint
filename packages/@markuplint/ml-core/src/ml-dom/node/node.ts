@@ -13,7 +13,7 @@ import { branchesToPatterns, UnexpectedCallError } from '@markuplint/shared';
 
 import { isSettled } from '../helper/as-written.js';
 import { isFlattened } from '../helper/child-nodes.js';
-import { isRenderedWith } from '../helper/conditional-block.js';
+import { getValuesOfExpression, isRenderedWith, isUnreadExpression } from '../helper/conditional-block.js';
 import { getHolder } from '../helper/rendered-children.js';
 import { getNodesOfComponent, isRenderedByComponent } from '../helper/slot-content.js';
 import { isRenderedAwayElement } from '../helper/tree-scope.js';
@@ -30,9 +30,12 @@ import { NodeStore } from './node-store.js';
  * markup written by hand has among the children of one element, and a rule that reads every pattern stays
  * fast. Past the limit the elements of the further chains are read as written, all rendered together, so a rule
  * may report the elements of a pair as if both were rendered: it can over-report there, where the cap of
- * `permitted-contents` for transparent elements under-reports.
+ * `permitted-contents` for transparent elements under-reports. The values of the expressions of JSX and Astro have the
+ * same limit, past which `getValuePatterns` under-reports instead.
  */
 const MAX_ALTERNATIVE_PATTERNS = 64;
+
+const NO_RULE_NAMES: ReadonlySet<string> = new Set();
 
 /**
  * Abstract base class for all markuplint DOM node wrappers.
@@ -206,6 +209,14 @@ export abstract class MLNode<
 	 * the `rule` getter recovers the typed `RuleInfo<T, O>` via a cast.
 	 */
 	readonly rules: Record<string, AnyRule> = {};
+
+	/**
+	 * The names in {@link rules} whose setting a selector gave (`nodeRules`, `childNodeRules`), and not `rules` of
+	 * the configuration. `RuleMapper` sets it. A rule reads {@link selectedRule}.
+	 *
+	 * @internal
+	 */
+	selectedRuleNames: ReadonlySet<string> = NO_RULE_NAMES;
 
 	protected _astToken: A;
 
@@ -597,6 +608,20 @@ export abstract class MLNode<
 	}
 
 	/**
+	 * The setting of the current rule that a selector (`nodeRules`, `childNodeRules`) gave this node, or `null` when it
+	 * has the one of `rules` or none. {@link rule} is the setting that the node has, wherever it comes from.
+	 *
+	 * A rule that examines one element and reports another (the rows of a `table`) reads both: what a user selects by
+	 * name says more than what holds for the whole document.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLNode`
+	 */
+	get selectedRule(): RuleInfo<T, O> | null {
+		const name = this.ownerMLDocument.currentRule?.name;
+		return name !== undefined && this.selectedRuleNames.has(name) ? this.rule : null;
+	}
+
+	/**
 	 * Returns a syntactical parent node
 	 *
 	 * ## HTML:
@@ -739,19 +764,26 @@ export abstract class MLNode<
 	 * is flattened as always-present rather than treated as an alternative
 	 * branch, even though a loop may render zero times.
 	 *
+	 * The values of an expression whose code is not read (`{a ? <img /> : <img />}` of JSX) are a choice of one as well.
+	 * Whether it may give none of them is not known, so there is no pattern of that.
+	 *
 	 * @returns An array of NodeLists representing the conditional child nodes.
 	 *
 	 * @experemental
 	 * @implements `@markuplint/ml-core` API: `MLNode`
 	 */
 	conditionalChildNodes(): NodeListOf<MLChildNode<T, O>>[] {
-		this.#conditionalChildNodes ??= this.#childNodePatterns(true);
+		this.#conditionalChildNodes ??=
+			this.#valuePatterns()?.map(nodes =>
+				toNodeList(nodes.filter(node => !(node.is(node.TEXT_NODE) && node.isWhitespace()))),
+			) ?? this.#childNodePatterns(true);
 		return this.#conditionalChildNodes;
 	}
 
 	/**
 	 * Returns an array of NodeLists representing the child nodes in each way that the elements of a chain of
-	 * `v-if`, `v-else-if` and `v-else` can be rendered, a chain being a choice of one of its elements.
+	 * `v-if`, `v-else-if` and `v-else` can be rendered, a chain being a choice of one of its elements, and each way that
+	 * the values of an expression of JSX (`{a ? <img /> : <img />}`) can be.
 	 * Unlike {@link MLNode.conditionalChildNodes} it expands nothing else: a preprocessor block and a
 	 * `template` that is rendered away stay nodes, and there is no pattern in which none of a chain is rendered,
 	 * so that an element without `v-else` is as written.
@@ -777,9 +809,24 @@ export abstract class MLNode<
 					!isRenderedAwayElement(child) &&
 					['if', 'if:elseif', 'if:else'].includes(child.blockBehavior?.type ?? ''),
 			);
-			this.#alternativeChildNodes = hasChain ? this.#childNodePatterns(false) : [childNodes];
+			this.#alternativeChildNodes = hasChain
+				? this.#childNodePatterns(false)
+				: (this.#valuePatterns()?.map(nodes => toNodeList(nodes)) ?? [childNodes]);
 		}
 		return this.#alternativeChildNodes;
+	}
+
+	/**
+	 * @returns The child nodes in each way that the values of the expressions among them are given, or `null` when no
+	 *   expression has more than one: the languages that have them have no chain and no block with a behavior
+	 */
+	#valuePatterns(): MLChildNode<T, O>[][] | null {
+		const nodes = [...this.getPureChildNodes()];
+		if (!nodes.some(node => isFlattened(node))) {
+			return null;
+		}
+		const patterns = getValuePatterns(nodes);
+		return patterns.length > 1 ? patterns : null;
 	}
 
 	/**
@@ -1059,6 +1106,7 @@ export abstract class MLNode<
 		if (this.is(this.DOCUMENT_NODE)) {
 			const childNodes: MLChildNode<T, O>[] = [];
 			for (const node of this.nodeList) {
+				// What a block at the top holds is a child of the block: `parentNode` walks through it
 				if (isChildNode(node) && node.syntacticalParentNode === this) {
 					childNodes.push(node);
 				}
@@ -1346,4 +1394,52 @@ export abstract class MLNode<
 	) {
 		this.#pureChildNodesCache = childNodes ?? this.#pureChildNodesCache;
 	}
+}
+
+/**
+ * The nodes in each way that the expressions among them give their values, a fragment (`<>`) being replaced by its
+ * children.
+ *
+ * The choices multiply. Past {@link MAX_ALTERNATIVE_PATTERNS} the patterns are only so many that each value is in one of
+ * them: the first of every expression, the second of every expression, and so on. Each is a way that they can be
+ * rendered, so what is wrong in one is wrong, but not every combination of the values is there.
+ */
+function getValuePatterns<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: Iterable<MLChildNode<T, O>>,
+): MLChildNode<T, O>[][] {
+	const parts: MLChildNode<T, O>[][][] = [];
+	let combinations = 1;
+	let mostChoices = 1;
+	for (const node of nodes) {
+		if (!isFlattened(node)) {
+			parts.push([[node]]);
+			continue;
+		}
+		const values = isUnreadExpression(node) ? getValuesOfExpression(node) : [[...node.getPureChildNodes()]];
+		const choices = values.flatMap(value => getValuePatterns(value));
+		if (choices.length > 0) {
+			parts.push(choices);
+			combinations = Math.min(combinations * choices.length, MAX_ALTERNATIVE_PATTERNS + 1);
+			mostChoices = Math.max(mostChoices, choices.length);
+		}
+	}
+
+	if (combinations > MAX_ALTERNATIVE_PATTERNS) {
+		return Array.from({ length: mostChoices }, (_, index) =>
+			parts.flatMap(choices => choices[index % choices.length]!),
+		);
+	}
+
+	let patterns: MLChildNode<T, O>[][] = [[]];
+	for (const choices of parts) {
+		if (choices.length === 1) {
+			for (const pattern of patterns) {
+				pattern.push(...choices[0]!);
+			}
+		} else {
+			patterns = patterns.flatMap(pattern => choices.map(choice => [...pattern, ...choice]));
+		}
+	}
+	return patterns;
 }

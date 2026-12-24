@@ -20,7 +20,7 @@ import { XHTML_NAMESPACE } from '../../const/dom.js';
  * Which helper a walk takes depends on what it follows:
  *
  * - {@link getTreeParentElement} follows a relation that the DOM defines in the tree, such as
- *   the ancestor `label` element of a labelable element (`getLabels`, the one walk of
+ *   the ancestor `label` elements of a labelable element (`findAncestorLabels`, the one walk of
  *   this package that does not follow the accessibility tree).
  * - {@link getComposedParentElement} follows what the accessibility tree is built from. Its
  *   content is the flat tree: the content of a shadow root is rendered in its host, so the

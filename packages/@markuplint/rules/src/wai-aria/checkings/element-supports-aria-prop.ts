@@ -3,7 +3,7 @@ import type { Options } from '../types.js';
 import type { AttrChecker } from '@markuplint/ml-core';
 import type { ARIAProperty, ARIARole } from '@markuplint/ml-spec';
 
-import { ARIA_RECOMMENDED_VERSION, getARIA, hasUnknownARIACondition } from '@markuplint/ml-spec';
+import { ARIA_RECOMMENDED_VERSION, getARIA, hasUnknownARIACondition, matchesSpecSelector } from '@markuplint/ml-spec';
 
 /**
  * Checks the ARIA in HTML element-specific `aria-*` restrictions: spec data
@@ -42,7 +42,7 @@ export const checkingElementSupportsAriaProp: AttrChecker<
 			attr.ownerElement.localName,
 			attr.ownerElement.namespaceURI,
 			ariaVersion,
-			attr.ownerElement.matches.bind(attr.ownerElement),
+			selector => matchesSpecSelector(attr.ownerElement, selector),
 		);
 
 		// Spec data may set `properties: false` to forbid every aria-* attribute on

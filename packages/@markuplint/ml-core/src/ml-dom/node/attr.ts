@@ -719,6 +719,13 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	}
 
 	/**
+	 * @implements `@markuplint/ml-core` API: `MLAttr`
+	 */
+	override get selectedRule() {
+		return this.ownerElement.selectedRule;
+	}
+
+	/**
 	 * @implements DOM API: `Attr`
 	 * @see https://dom.spec.whatwg.org/#dom-attr-specified
 	 */

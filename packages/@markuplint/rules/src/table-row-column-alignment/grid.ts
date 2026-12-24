@@ -1,6 +1,8 @@
 import type { CellType } from './types.js';
-import type { Anchor, Row, RowGroup } from './row-group.js';
+import type { Row, RowGroup, RowRender } from './row-group.js';
 import type { Element } from '@markuplint/ml-core';
+
+import { mayBeRenderedTogether } from '@markuplint/ml-core';
 
 import { areRenderedTogether } from '../helpers.js';
 
@@ -80,8 +82,10 @@ class Grid {
 	/** The number of slot columns in the table (spec: xwidth). */
 	readonly xwidth: number;
 
-	/** How many columns, from the left, the markup tells of whether a cell begins in them: `Infinity` for all. */
-	readonly knownColumns: number;
+	/** Whether the markup tells which elements establish the columns, and every row of the table. */
+	readonly #tellsRowsAndColumnMarkup: boolean;
+
+	readonly #table: Element<boolean>;
 
 	/** The number of columns that rows should have ({@link getExpectedColLength}), and the rows that decide it */
 	#base: { readonly colLength: number | null; readonly rows: readonly Row[] } | undefined;
@@ -95,6 +99,7 @@ class Grid {
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		table: Element<boolean>,
 	) {
+		this.#table = table;
 		this.columnMarkup = collectColumnMarkup(table);
 
 		// Column markup establishes the initial xwidth (spec: the *processing column groups* step).
@@ -112,7 +117,7 @@ class Grid {
 		this.xwidth = xwidth;
 
 		const [firstColumn, ...columns] = findChildren(table, 'colgroup, col');
-		const hasKnownMarkup =
+		this.#tellsRowsAndColumnMarkup =
 			!mayHaveUnknownChildren(table) &&
 			columns.every(
 				column =>
@@ -121,16 +126,6 @@ class Grid {
 			) &&
 			findChildren(table, 'colgroup').every(group => hasKnownChildren(group, 'col')) &&
 			findChildren(table, ROW_GROUPS).every(group => !mayHaveUnknownChildren(group));
-		let knownColumns = hasKnownMarkup ? Number.POSITIVE_INFINITY : 0;
-		for (const row of this.getRows()) {
-			knownColumns = Math.min(knownColumns, row.knownColumns);
-		}
-		this.knownColumns = knownColumns;
-	}
-
-	/** @returns Every cell anchored in the table of which the markup tells the slot, in document order. */
-	getAnchors() {
-		return this.rowGroups.flatMap(group => group.anchors);
 	}
 
 	/** @returns Every cell written in the table, in document order. */
@@ -159,7 +154,7 @@ class Grid {
 		const isInOneRender = (other: Row) => areRenderedTogether(other.renderedWith, row.renderedWith);
 		this.#base ??= decideColLength(this.rowGroups, () => true);
 		const { colLength, rows } = this.#base;
-		return rows.some(other => other.slots.length === colLength && isInOneRender(other))
+		return rows.some(other => other.mostSlots === colLength && isInOneRender(other))
 			? colLength
 			: decideColLength(this.rowGroups, isInOneRender).colLength;
 	}
@@ -169,33 +164,47 @@ class Grid {
 	 * neighbouring columns that the same element established into one range so a
 	 * `colspan` overshooting by four columns is reported once, not four times.
 	 *
-	 * A cell adds no column to a render that does not have it, so the slots of every row have to be told in one that does
-	 * ({@link Row.renderedWith}).
+	 * A cell adds no column to a render that does not have it, so the rows that count are those that a render may have with
+	 * it, and the slots of every row have to be told in one that does ({@link Row.renderedWith}). An element is answerable
+	 * when no such render has a cell that begins in the column. Of those that one render may have, the first is.
 	 *
 	 * @returns The offending ranges, in column order.
 	 */
 	getColumnsWithoutAnchor() {
-		const anchors = this.getAnchors();
-		const anchored = new Set(anchors.map(anchor => anchor.x));
+		if (!this.#tellsRowsAndColumnMarkup) {
+			return [];
+		}
+
 		const ranges: ColumnRange[] = [];
+		const rows = this.getRows();
+		const known = getAnchoredColumns(rows.filter(row => row.element.isRenderedWith(this.#table) === 'always'));
 
-		for (let x = 0; x < Math.min(this.xwidth, this.knownColumns); x++) {
-			if (anchored.has(x)) {
+		for (let x = 0; x < this.xwidth; x++) {
+			if (known.has(x)) {
 				continue;
 			}
 
-			const source = this.#findColumnSource(x, anchors);
-			if (!source || this.#hasRowOfOtherRender(source)) {
-				continue;
-			}
+			const anchoredRows = rows.filter(row => row.renders.some(render => mayAnchorCell(render, x)));
+			const sources: Element<boolean>[] = [];
 
-			const last = ranges.at(-1);
-			if (last && last.source === source && last.right === x) {
-				ranges[ranges.length - 1] = { source, left: last.left, right: x + 1 };
-				continue;
-			}
+			for (const source of this.#getColumnSources(x)) {
+				if (
+					sources.some(other => mayBeRenderedTogether(other, source)) ||
+					this.#hasRowOfOtherRender(source) ||
+					anchoredRows.some(row => mayHaveCellWith(row, x, source))
+				) {
+					continue;
+				}
 
-			ranges.push({ source, left: x, right: x + 1 });
+				sources.push(source);
+				const last = ranges.findLast(range => range.source === source);
+				if (last?.right === x) {
+					ranges[ranges.indexOf(last)] = { source, left: last.left, right: x + 1 };
+					continue;
+				}
+
+				ranges.push({ source, left: x, right: x + 1 });
+			}
 		}
 
 		return ranges;
@@ -226,23 +235,59 @@ class Grid {
 	}
 
 	/**
-	 * Resolves which element is answerable for a column: the column markup that
-	 * declared it, or else the cell whose `colspan` stretched the table over it.
+	 * Resolves which elements may be answerable for a column: the column markup that
+	 * declared it, or else the cells whose `colspan` stretched the table over it.
 	 *
 	 * @param x - The column index.
-	 * @param anchors - The anchors of the table.
-	 * @returns The element, or `null` when nothing covers the column.
+	 * @returns The elements, in document order.
 	 */
-	#findColumnSource(x: number, anchors: readonly Anchor[]) {
+	#getColumnSources(x: number): readonly Element<boolean>[] {
 		const markup = this.columnMarkup.find(range => range.left <= x && x < range.right);
 		if (markup) {
-			return markup.source;
+			return [markup.source];
 		}
 
-		const spanning = anchors.find(anchor => anchor.x < x && x < anchor.x + anchor.colspan);
+		const spanning = this.getRows().flatMap(row =>
+			row.renders.flatMap(({ anchors }) =>
+				anchors.filter(anchor => anchor.x < x && x < anchor.x + anchor.colspan),
+			),
+		);
 
-		return spanning?.cell ?? null;
+		return [...new Set(spanning.map(({ cell }) => cell))];
 	}
+}
+
+/** Whether a cell may begin in a column of a row, as far as the markup tells of one of its renders. */
+function mayAnchorCell({ anchors, knownColumns }: RowRender, x: number) {
+	return x >= knownColumns || anchors.some(anchor => anchor.x === x);
+}
+
+/** Whether a render that has an element may have a cell that begins in a column of a row. */
+function mayHaveCellWith(
+	{ element, renders }: Row,
+	x: number,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<boolean>,
+) {
+	if (!mayBeRenderedTogether(element, el)) {
+		return false;
+	}
+	const own = renders.filter(({ anchors }) => anchors.some(({ cell }) => cell === el));
+	return (own.length > 0 ? own : renders).some(render => mayAnchorCell(render, x));
+}
+
+/** The columns in which a cell of the rows begins in any case. */
+function getAnchoredColumns(rows: readonly Row[]): ReadonlySet<number> {
+	const columns = new Set<number>();
+	for (const { renders } of rows) {
+		const [render] = renders;
+		if (renders.length === 1 && render!.knownColumns === Number.POSITIVE_INFINITY) {
+			for (const { x } of render!.anchors) {
+				columns.add(x);
+			}
+		}
+	}
+	return columns;
 }
 
 /**
@@ -314,7 +359,7 @@ function decideColLength(rowGroups: readonly RowGroup[], isAsked: (row: Row) => 
 	const groups = rowGroups
 		.map(({ tagName, rows }) => ({
 			tagName,
-			rows: rows.filter(row => row.knownColumns === Number.POSITIVE_INFINITY && isAsked(row)),
+			rows: rows.filter(row => row.mostSlots === row.narrowest.slots.length && isAsked(row)),
 		}))
 		.filter(group => group.rows.length > 0);
 	const preferred =
@@ -334,20 +379,20 @@ function decideColLength(rowGroups: readonly RowGroup[], isAsked: (row: Row) => 
  */
 function getBaseColLength(rows: readonly Row[]) {
 	if (rows.length < 3) {
-		return rows[0]?.slots.length ?? 0;
+		return rows[0]?.mostSlots ?? 0;
 	}
 
 	let totalCols = 0;
 	for (const row of rows) {
-		totalCols += row.slots.length;
+		totalCols += row.mostSlots;
 	}
 
 	const average = Math.round(totalCols / rows.length);
 
-	let closest = rows[0]?.slots.length ?? 0;
+	let closest = rows[0]?.mostSlots ?? 0;
 	for (const row of rows) {
-		if (Math.abs(row.slots.length - average) < Math.abs(closest - average)) {
-			closest = row.slots.length;
+		if (Math.abs(row.mostSlots - average) < Math.abs(closest - average)) {
+			closest = row.mostSlots;
 		}
 	}
 

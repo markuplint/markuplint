@@ -2,8 +2,8 @@ import type { ChildNode, Element } from '@markuplint/ml-core';
 
 import { createRule, isPretenderDeclaredElement } from '@markuplint/ml-core';
 
-import { areRenderedTogether, getKnownTextOfCode } from '../helpers.js';
-import { areRenderedByOneComponent, getReportScope, selectRenderedElements } from '../rendered-children.js';
+import { areRenderedTogether, getKnownTextOfCode, isTurnedOff } from '../helpers.js';
+import { areRenderedByOneComponent, getReportedNode, selectRenderedElements } from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -65,11 +65,11 @@ export default createRule({
 				continue;
 			}
 			const preceding = getPrecedingBr(br);
-			if (!preceding || areRenderedByOneComponent(preceding, br)) {
+			if (!preceding || isTurnedOff(preceding) || areRenderedByOneComponent(preceding, br)) {
 				continue;
 			}
 			report({
-				scope: getReportScope(br),
+				scope: getReportedNode(br),
 				message: t('{0} detected', t('Consecutive {0}', t('"{0*}" {1}', 'br', 'elements'))),
 				fix: isPretenderDeclaredElement(br)
 					? undefined

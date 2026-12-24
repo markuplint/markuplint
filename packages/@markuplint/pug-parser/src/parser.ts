@@ -1,8 +1,13 @@
+import type { HoleDelimiters } from './compiled-html.js';
+import type { MappedNode } from './html-mapper.js';
+import type { ParsedPug } from './pug-parser/index.js';
+import type { SplitHtml } from './split-html.js';
 import type { ASTNode } from './types.js';
 import type {
 	MLASTAttr,
 	MLASTBlockBehavior,
 	MLASTElement,
+	MLASTInvalid,
 	MLASTNodeTreeItem,
 	MLASTParentNode,
 	MLASTPreprocessorSpecificBlock,
@@ -10,26 +15,44 @@ import type {
 import type { ChildToken, ParseOptions, Token } from '@markuplint/parser-utils';
 
 import { HtmlParser } from '@markuplint/html-parser';
-import { ParserError, Parser, AttrState, getNamespace, parseEmbedded } from '@markuplint/parser-utils';
+import { ParserError, Parser, AttrState, getNamespace } from '@markuplint/parser-utils';
+import { decodeEntities } from '@markuplint/shared';
 
+import { CompiledHtml, getHoleDelimiters } from './compiled-html.js';
+import { findDoctypes } from './doctypes.js';
+import { findIgnoredTags, mapToSource } from './html-mapper.js';
 import { PUG_LITERAL_VALUES } from './literal-values.js';
-import { pugParse } from './pug-parser/index.js';
+import { parsePug } from './pug-parser/index.js';
+import { findSplitHtml } from './split-html.js';
 
+/** The elements of HTML whose content is text, whatever is in it. The first two have character references in it. */
+const TEXT_ONLY_ELEMENTS: ReadonlySet<string> = new Set([
+	'title',
+	'textarea',
+	'xmp',
+	'iframe',
+	'noembed',
+	'noframes',
+	'plaintext',
+]);
+const ELEMENTS_WITH_CHARACTER_REFERENCES: ReadonlySet<string> = new Set(['title', 'textarea']);
+
+type State = {
+	/** What Pug outputs for the texts of the source (set by `tokenize`) */
+	texts: ParsedPug['texts'];
+	/** What it outputs between the nodes (set by `tokenize`) */
+	whiteSpaces: ParsedPug['whiteSpaces'];
+	/** Which nodes are read together, as an element of HTML is written in several of them (set by `tokenize`) */
+	splitHtml: SplitHtml;
+	/** What reads the HTML of the source (set at the first part that has HTML) */
+	htmlReader: { readonly parser: HtmlInPugParser; readonly delimiters: HoleDelimiters } | null;
+};
+
+/** The parser of the HTML that a part of the source is compiled to. What is not HTML in it is a block of `#ps:hole`. */
 class HtmlInPugParser extends HtmlParser {
-	constructor() {
+	constructor([start, end]: HoleDelimiters) {
 		super({
-			ignoreTags: [
-				/**
-				 * Tag Interpolation
-				 *
-				 * @see https://pugjs.org/language/interpolation.html#tag-interpolation
-				 */
-				{
-					type: 'tag-interpolation',
-					start: '#[',
-					end: ']',
-				},
-			],
+			ignoreTags: [{ type: 'hole', start, end }],
 		});
 	}
 }
@@ -46,9 +69,11 @@ function rendersChildNodes(
 ): MLASTPreprocessorSpecificBlock['rendersChildNodes'] {
 	switch (block.type) {
 		case 'Each':
+		case 'EachOf':
 		case 'Include':
 		case 'InterpolatedTag':
-		case 'NamedBlock': {
+		case 'NamedBlock':
+		case 'While': {
 			return 'always';
 		}
 		case 'Mixin': {
@@ -57,6 +82,7 @@ function rendersChildNodes(
 		// `- while (a)` and `- if (a)` take a block, as `if` does
 		case 'Code':
 		case 'Conditional':
+		case 'EachElse':
 		case 'When': {
 			return 'together';
 		}
@@ -73,27 +99,66 @@ function rendersChildNodes(
  * `#id` and `.class`), `&attributes` spread syntax, mixins, conditionals,
  * and other Pug-specific constructs. Uses pug-lexer and pug-parser for
  * initial tokenization before mapping to markuplint's node tree.
+ *
+ * The HTML in a text is read by the parser of HTML, from what Pug outputs for the text and not from the source: the
+ * source has the `|` and the indentation of the lines in it. A list of nodes that an element of HTML goes over
+ * (`<div>`, a tag of Pug, `</div>`) is compiled and read as one HTML, in which each tag of Pug stands for itself
+ * (see `CompiledHtml`). So the tree is the one that the parser of HTML makes of the output of Pug.
  */
-class PugParser extends Parser<ASTNode> {
+class PugParser extends Parser<ASTNode, State> {
 	constructor() {
-		super({
-			// Pug expresses nesting through indentation and never emits explicit closing tags.
-			endTagType: 'never',
-			// A value of `=` is JavaScript ("their values are just regular JavaScript")
-			attrExpressionLanguage: 'javascript',
-			literalValues: PUG_LITERAL_VALUES,
-			// pug-lexer strips a leading BOM itself, and a space in its place would be indentation
-			leadingBom: 'strip',
-		});
+		super(
+			{
+				// Pug expresses nesting through indentation and never emits explicit closing tags.
+				endTagType: 'never',
+				// A value of `=` is JavaScript ("their values are just regular JavaScript")
+				attrExpressionLanguage: 'javascript',
+				literalValues: PUG_LITERAL_VALUES,
+				// pug-lexer strips a leading BOM itself, and a space in its place would be indentation
+				leadingBom: 'strip',
+			},
+			{
+				texts: new Map(),
+				whiteSpaces: new Map(),
+				splitHtml: { lists: new Set(), expanded: new Set(), hasHtmlTag: false },
+				htmlReader: null,
+			},
+		);
 	}
 
 	tokenize(options?: ParseOptions) {
 		const offsetOffset = options?.offsetOffset ?? 0;
-		const ast = pugParse(this.rawCode, offsetOffset >= 1).nodes;
+		const pug = parsePug(this.rawCode, offsetOffset >= 1);
+		const nodes = [...pug.ast.nodes];
+		this.state.texts = pug.texts;
+		this.state.whiteSpaces = pug.whiteSpaces;
+		this.state.splitHtml = findSplitHtml(nodes, this.rawCode, pug);
 		return {
-			ast: [...ast],
+			ast: nodes,
 			isFragment: true,
 		};
+	}
+
+	/**
+	 * Reads the nodes one by one, or as one HTML when an element of HTML goes over them.
+	 *
+	 * @param originNodes - The nodes of Pug
+	 * @param parentNode - The parent of the nodes
+	 * @param depth - The depth of the nodes
+	 * @returns The nodes at the depth, and the ones that have no parent whatever the depth is (the doctype)
+	 */
+	traverse(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		originNodes: readonly ASTNode[],
+		parentNode: MLASTParentNode | null = null,
+		depth: number,
+	) {
+		if (!this.state.splitHtml.lists.has(originNodes)) {
+			return super.traverse(originNodes, parentNode, depth);
+		}
+		const nodes = this.#readHtml(originNodes, parentNode, depth);
+		const { siblings, ancestors } = this.afterNodeize(nodes, parentNode, depth);
+		return { childNodes: siblings, siblings: ancestors };
 	}
 
 	parseError(error: any) {
@@ -117,65 +182,15 @@ class PugParser extends Parser<ASTNode> {
 
 		switch (originNode.type) {
 			case 'Doctype': {
-				return this.visitDoctype({
-					...token,
-					depth,
-					parentNode,
-					name: originNode.raw ?? '',
-					// Pug doctypes use shorthand keywords (e.g. `doctype html`),
-					// so no public/system IDs exist in the source.
-					publicId: '',
-					systemId: '',
-				});
+				// Whether it is the one of the document is known when the nodes before it are (see `afterTraverse`)
+				return this.visitInvalid({ ...token, depth, parentNode }, 'doctype');
 			}
 			case 'Text': {
-				if (originNode.raw.trim() === '') {
-					return [];
+				const pieces = this.state.texts.get(originNode) ?? [];
+				if (!getTextOnlyElement(parentNode) && pieces.some(piece => piece.text.includes('<'))) {
+					return this.#readHtml([originNode], parentNode, depth);
 				}
-
-				if (!originNode.raw.includes('<') && !originNode.raw.includes('#[')) {
-					return this.visitText({
-						...token,
-						depth,
-						parentNode,
-					});
-				}
-
-				// The place of the token: the column of the node is one of the code that pug-lexer reads, where CRLF is LF
-				const htmlDoc = parseEmbedded(originNode.raw, token, (rawCode, offsets) =>
-					new HtmlInPugParser().parse(rawCode, {
-						...offsets,
-						depth,
-						// HTML emitted by a single Pug line is always a partial —
-						// Pug itself owns the document boundary (`doctype html`,
-						// `html(...)`, etc.). Force fragment parsing so parse5
-						// doesn't fire `missing-doctype` on every inline HTML
-						// chunk.
-						documentMode: 'fragment',
-					}),
-				);
-				// Surface tokenizer-level parse errors from the embedded
-				// HtmlInPugParser so users who opt in via
-				// `severity.parseError` see them on the outer Pug document.
-				this.accumulateParseErrors(htmlDoc.parseErrors);
-
-				const newNodeList: MLASTNodeTreeItem[] = [];
-				for (const node of htmlDoc.nodeList) {
-					if (node.nodeName === '#ps:tag-interpolation') {
-						// Remove `#[` and `]`
-						const raw = node.raw.slice(2, -1);
-						const place = { offset: node.offset + 2, line: node.line, col: node.col + 2 };
-						const innerNodes = parseEmbedded(raw, place, (rawCode, offsets) =>
-							new PugParser().parse(rawCode, { ...offsets, depth: node.depth }),
-						);
-						newNodeList.push(...innerNodes.nodeList);
-						continue;
-					}
-
-					newNodeList.push(node);
-				}
-
-				return newNodeList;
+				return this.#visitTextOf(pieces.map(piece => piece.text).join(''), { ...token, depth, parentNode });
 			}
 			case 'Comment': {
 				return this.visitComment(
@@ -282,25 +297,13 @@ class PugParser extends Parser<ASTNode> {
 					tokenIncludesFile = this.sliceFragment(originNode.offset, fileEndOffset);
 				}
 
-				let blockBehavior: MLASTBlockBehavior | null = null;
-
-				switch (originNode.type) {
-					case 'Each': {
-						blockBehavior = {
-							type: 'each',
-							expression: originNode.val,
-						};
-						break;
-					}
-				}
-
 				return this.visitPsBlock(
 					{
 						...tokenIncludesFile,
 						depth,
 						parentNode,
 						nodeName: originNode.type,
-						isFragment: true,
+						isFragment: !isBranch(originNode),
 						rendersChildNodes: rendersChildNodes(originNode),
 					},
 					'block' in originNode && originNode.block
@@ -308,10 +311,194 @@ class PugParser extends Parser<ASTNode> {
 						: 'nodes' in originNode
 							? originNode.nodes
 							: [],
-					blockBehavior,
+					getBlockBehavior(originNode),
 				);
 			}
 		}
+	}
+
+	/**
+	 * @param output - What Pug outputs for the text
+	 * @param token - Its source and its place
+	 * @returns The text. It has its data (`MLASTText#data`) when the output is not what the source has.
+	 */
+	#visitTextOf(output: string, token: ChildToken): readonly MLASTNodeTreeItem[] {
+		const nodes = this.visitText(token);
+		if (output !== token.raw) {
+			const element = getTextOnlyElement(token.parentNode);
+			const data = element && !ELEMENTS_WITH_CHARACTER_REFERENCES.has(element) ? output : decodeEntities(output);
+			for (const node of nodes) {
+				Object.assign(node, { data });
+			}
+		}
+		return nodes;
+	}
+
+	/**
+	 * Reads what Pug compiles a list of nodes to as HTML, and gives the nodes of it the places in the source.
+	 *
+	 * @param originNodes - A text, or a list of nodes that an element of HTML goes over
+	 * @param parentNode - The parent of the nodes
+	 * @param depth - The depth of the nodes
+	 * @returns The nodes at the depth, and the doctype
+	 */
+	#readHtml(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		originNodes: readonly ASTNode[],
+		parentNode: MLASTParentNode | null,
+		depth: number,
+	): readonly MLASTNodeTreeItem[] {
+		const { splitHtml } = this.state;
+		// `<html>` alone tells that the texts are of a document. The other parts of one (`doctype html`, `body`) are
+		// tags of Pug then, and the elements that a document has without a tag are not in a tree of Pug.
+		const isDocument = splitHtml.hasHtmlTag && splitHtml.lists.has(originNodes) && parentNode === null;
+		const namespace = getNamespace('g', parentNode);
+		const context =
+			namespace === 'http://www.w3.org/2000/svg'
+				? '<svg>'
+				: namespace === 'http://www.w3.org/1998/Math/MathML'
+					? '<math>'
+					: undefined;
+
+		if (!this.state.htmlReader) {
+			const delimiters = getHoleDelimiters(this.rawCode);
+			this.state.htmlReader = { parser: new HtmlInPugParser(delimiters), delimiters };
+		}
+		const { parser, delimiters } = this.state.htmlReader;
+
+		const holes = new Set<ASTNode>();
+		for (;;) {
+			const compiled = new CompiledHtml(originNodes, this.rawCode, this.state, {
+				expanded: splitHtml.expanded,
+				holes,
+				context,
+				isDocument,
+				delimiters,
+			});
+			const htmlDoc = parser.parse(compiled.html, {
+				// HTML emitted by a part of a Pug code is a partial — Pug itself owns the document boundary
+				// (`doctype html`, `html(...)`, etc.). Force fragment parsing so parse5 doesn't fire
+				// `missing-doctype` on every inline HTML chunk.
+				documentMode: isDocument ? 'document' : 'fragment',
+			});
+
+			const ignored = findIgnoredTags(compiled, htmlDoc.nodeList);
+			if (ignored.length > 0) {
+				// A tag of Pug that HTML ignores where it is (`tr` in a `<div>`) is an element in the tree of Pug
+				for (const node of ignored) {
+					holes.add(node);
+				}
+				continue;
+			}
+
+			const { nodes, parseErrors } = mapToSource(compiled, htmlDoc, (offset, endOffset) =>
+				this.sliceFragment(offset, endOffset),
+			);
+			// Surface tokenizer-level parse errors from the embedded HtmlInPugParser so users who opt in via
+			// `severity.parseError` see them on the outer Pug document.
+			this.accumulateParseErrors(parseErrors);
+			return this.#placeNodes(nodes, parentNode, depth);
+		}
+	}
+
+	/**
+	 * Puts the nodes that are read from HTML in the tree, with the nodes of Pug in the places that they are compiled to.
+	 *
+	 * @param nodes - The nodes that have one parent, in the order of the source
+	 * @param parentNode - The parent
+	 * @param depth - The depth of the nodes
+	 * @returns The nodes
+	 */
+	#placeNodes(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		nodes: readonly MappedNode[],
+		parentNode: MLASTParentNode | null,
+		depth: number,
+	): readonly MLASTNodeTreeItem[] {
+		const placed: MLASTNodeTreeItem[] = [];
+		for (let i = 0; i < nodes.length; i++) {
+			const { node, part, html, children } = nodes[i]!;
+			if (part?.kind === 'end-tag' || part?.kind === 'hole-end') {
+				continue;
+			}
+			const originNode = part?.node;
+			if (originNode) {
+				if (!this.state.splitHtml.expanded.has(originNode)) {
+					placed.push(...this.nodeize(originNode, parentNode, depth));
+					continue;
+				}
+				const pugNodes = this.nodeize(withoutChildren(originNode), parentNode, depth);
+				placed.push(...pugNodes);
+				let content = children;
+				if (part.kind === 'hole') {
+					const end = nodes.findIndex(
+						(after, j) => j > i && after.part?.kind === 'hole-end' && after.part.node === originNode,
+					);
+					// The block has no content when an element starts in it and ends out of it, or the other way around
+					content = end === -1 ? [] : nodes.slice(i + 1, end);
+					i = end === -1 ? i : end;
+				}
+				this.#placeChildren(pugNodes[0], content);
+				continue;
+			}
+			if (node.type === 'text') {
+				const { raw, offset, line, col } = node;
+				placed.push(...this.#visitTextOf(html, { raw, offset, line, col, depth, parentNode }));
+				continue;
+			}
+			Object.assign(node, { depth, parentNode, parentNodeUuid: parentNode?.uuid ?? null });
+			if ('childNodes' in node) {
+				Object.assign(node, { childNodes: [] });
+			}
+			placed.push(node);
+			this.#placeChildren(node, children);
+		}
+		return placed;
+	}
+
+	#placeChildren(
+		parentNode: MLASTNodeTreeItem | undefined,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		children: readonly MappedNode[],
+	) {
+		if (parentNode?.type !== 'starttag' && parentNode?.type !== 'psblock') {
+			return;
+		}
+		const nodes = this.#placeNodes(children, parentNode, parentNode.depth + 1);
+		this.appendChild(parentNode, ...nodes.filter(node => node.type !== 'doctype'));
+	}
+
+	afterTraverse(nodeTree: readonly MLASTNodeTreeItem[]) {
+		const doctypes = findDoctypes(nodeTree);
+		for (const { parentNode, uuid } of doctypes) {
+			if (parentNode) {
+				// A doctype is at the top of a tree, whatever is around it
+				Object.assign(parentNode, { childNodes: parentNode.childNodes.filter(child => child.uuid !== uuid) });
+			}
+		}
+		const invalidNodes = new Set<MLASTNodeTreeItem>(doctypes);
+		return super.afterTraverse([
+			...nodeTree.filter(node => !invalidNodes.has(node)),
+			...doctypes.flatMap(node => this.#visitDoctypeOf(node)),
+		]);
+	}
+
+	#visitDoctypeOf({ raw, offset, line, col }: MLASTInvalid): readonly MLASTNodeTreeItem[] {
+		const doctype = raw.startsWith('<')
+			? new HtmlParser().parse(raw, { documentMode: 'document' }).nodeList.find(node => node.type === 'doctype')
+			: null;
+		return this.visitDoctype({
+			raw,
+			offset,
+			line,
+			col,
+			depth: 0,
+			parentNode: null,
+			// A `doctype` of Pug has a shorthand keyword (`doctype html`), so no public or system ID is in the source
+			name: doctype?.name ?? raw,
+			publicId: doctype?.publicId ?? '',
+			systemId: doctype?.systemId ?? '',
+		});
 	}
 
 	afterFlattenNodes(nodeList: readonly MLASTNodeTreeItem[]) {
@@ -444,3 +631,68 @@ class PugParser extends Parser<ASTNode> {
 }
 
 export const parser = new PugParser();
+
+/**
+ * @param parentNode - The parent of a text
+ * @returns The name of the element whose content is text only that the text is in, or `null`
+ */
+function getTextOnlyElement(parentNode: MLASTParentNode | null | undefined): string | null {
+	while (parentNode?.type === 'psblock') {
+		parentNode = parentNode.parentNode;
+	}
+	const name = parentNode?.nodeName.toLowerCase();
+	return name &&
+		TEXT_ONLY_ELEMENTS.has(name) &&
+		(parentNode as MLASTElement).namespace === 'http://www.w3.org/1999/xhtml'
+		? name
+		: null;
+}
+
+/**
+ * Whether the node is a block that is one of the ways that a condition goes. Its content is not always rendered, so it is
+ * no fragment: the parent of the block does not have the content for its own.
+ */
+function isBranch(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ASTNode,
+) {
+	return node.type === 'Conditional' || node.type === 'When' || node.type === 'EachElse';
+}
+
+/** What a block does with its content, which tells the rules which elements are rendered together */
+function getBlockBehavior(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ASTNode,
+): MLASTBlockBehavior | null {
+	switch (node.type) {
+		case 'Conditional': {
+			// The keyword is what tells them apart: `unless` starts a condition as `if` does
+			const type = /^else\s+if\b/.test(node.raw) ? 'if:elseif' : node.raw.startsWith('else') ? 'if:else' : 'if';
+			return { type, expression: node.raw };
+		}
+		case 'When': {
+			return { type: node.expr === 'default' ? 'switch:default' : 'switch:case', expression: node.raw };
+		}
+		case 'Each':
+		case 'EachOf': {
+			return { type: 'each', expression: node.val };
+		}
+		case 'While': {
+			return { type: 'each', expression: node.test };
+		}
+		case 'EachElse': {
+			return { type: 'each:empty', expression: node.raw };
+		}
+		default: {
+			return null;
+		}
+	}
+}
+
+/** The node without its content, which is placed apart */
+function withoutChildren(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ASTNode,
+): ASTNode {
+	return node.type === 'NamedBlock' ? { ...node, nodes: [] } : ({ ...node, block: null } as ASTNode);
+}

@@ -227,6 +227,142 @@ test('[no-table-span-overflow-010] a rowspan that a spread after it may override
 	expect(violations).toStrictEqual([]);
 });
 
+test.each([
+	[
+		'<table><tr><td class="x" rowspan="2">a</td><td rowspan="2">b</td></tr></table>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[{ severity: 'error', message: 'Exceeds the number of available rows', line: 1, col: 48, raw: 'rowspan="2"' }],
+	],
+	[
+		'<table><tr><td rowspan="2">a</td></tr></table>',
+		{ rule: true, nodeRule: [{ selector: 'table', rule: false }] },
+		[],
+	],
+	[
+		'<table><tr><td rowspan="2">a</td></tr></table>',
+		{ rule: false, nodeRule: [{ selector: 'table', rule: { severity: 'info' as const } }] },
+		[{ severity: 'info', message: 'Exceeds the number of available rows', line: 1, col: 16, raw: 'rowspan="2"' }],
+	],
+])(
+	'[no-table-span-overflow-011] nodeRules turn the rule off for a cell or the table: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+describe('rows that the markup does not tell', () => {
+	const jsx = '@markuplint/jsx-parser';
+	const svelte = '@markuplint/svelte-parser';
+	const vue = '@markuplint/vue-parser';
+	const ejs = '@markuplint/ejs-parser';
+
+	test.each([
+		[jsx, '<table><tbody><tr><td rowSpan="2">a</td></tr>{rows}</tbody></table>'],
+		[jsx, '<table><tbody><tr><td rowSpan="2">a</td></tr><Row /></tbody></table>'],
+		[jsx, '<table><tbody><tr><td rowSpan="3">a</td></tr>{xs.map(x => <tr><td>{x}</td></tr>)}</tbody></table>'],
+		[svelte, '<table><tbody><tr><td rowspan="2">a</td></tr>{#if a}<tr><td>a</td></tr>{/if}</tbody></table>'],
+		[
+			svelte,
+			'<table><tbody><tr><td rowspan="3">a</td></tr>{#each a as b}<tr><td>a</td></tr>{/each}</tbody></table>',
+		],
+		[
+			vue,
+			'<template><table><tbody><tr v-for="(a, i) in b"><td v-if="i === 0" rowspan="3">a</td><td>b</td></tr></tbody></table></template>',
+		],
+		[ejs, '<table><tr><td rowspan="2">a</td></tr><%- rows %></table>'],
+	])('[no-table-span-overflow-012] a row that follows may take the span: %s %s', async (parser, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		// The last time that the loop repeats, no row follows
+		[
+			svelte,
+			'<table><tbody>{#each a as b}<tr><td rowspan="2">a</td></tr>{/each}</tbody></table>',
+			37,
+			'rowspan="2"',
+		],
+		[jsx, '<table><tbody>{rows}<tr><td rowSpan="2">a</td></tr></tbody></table>', 29, 'rowSpan="2"'],
+		[jsx, '<table><tbody><tr><td rowSpan="2">a</td></tr>{/* b */}</tbody></table>', 23, 'rowSpan="2"'],
+		// The rows of another row group are none that it can cover
+		[jsx, '<table><tbody><tr><td rowSpan="2">a</td></tr></tbody>{rows}</table>', 23, 'rowSpan="2"'],
+	])('[no-table-span-overflow-013] no row follows: %s %s', async (parser, code, col, raw) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+		expect(violations).toStrictEqual([
+			{ severity: 'error', message: 'Exceeds the number of available rows', line: 1, col, raw },
+		]);
+	});
+
+	test.each([
+		// Of the branches of one conditional, one is rendered
+		[
+			svelte,
+			'<tr><td rowspan="3">a</td></tr>{#if a}<tr><td>b</td></tr>{:else}<tr><td>c</td></tr>{/if}',
+			'rowspan="3"',
+		],
+		[svelte, '<tr><td rowspan="9">a</td></tr>{#if a}<tr><td>b</td></tr>{/if}', 'rowspan="9"'],
+		[svelte, '<tr><td rowspan="2">a</td></tr>{#if a}<script></script>{/if}', 'rowspan="2"'],
+		[
+			svelte,
+			'<tr><td rowspan="3">a</td></tr>{#await a}<tr><td>b</td></tr>{:then b}<tr><td>c</td></tr>{/await}',
+			'rowspan="3"',
+		],
+		[svelte, '<tr><td rowspan="3">a</td></tr>{#key a}<tr><td>b</td></tr>{/key}', 'rowspan="3"'],
+		[svelte, '<tr><td rowspan="2">a</td></tr>{#each a as b}<script></script>{/each}', 'rowspan="2"'],
+		[jsx, '<tr><td rowSpan="2">a</td></tr>{" "}', 'rowSpan="2"'],
+	])(
+		'[no-table-span-overflow-014] the branches after it have fewer rows than it spans: %s %s',
+		async (parser, rows, raw) => {
+			const { violations } = await mlRuleTest(rule, `<table><tbody>${rows}</tbody></table>`, {
+				parser: { '.*': parser },
+			});
+			expect(violations).toStrictEqual([
+				{ severity: 'error', message: 'Exceeds the number of available rows', line: 1, col: 23, raw },
+			]);
+		},
+	);
+
+	test.each([
+		[
+			svelte,
+			'<tr><td rowspan="3">a</td></tr>{#if a}<tr><td>b</td></tr>{:else}<tr><td>c</td></tr><tr><td>d</td></tr>{/if}',
+		],
+		[svelte, '<tr><td rowspan="3">a</td></tr>{#if a}<tr><td>b</td></tr>{/if}{#if c}<tr><td>d</td></tr>{/if}'],
+		[svelte, '<tr><td rowspan="3">a</td></tr><tr><td>b</td></tr>{#if a}<tr><td>c</td></tr>{/if}'],
+		[svelte, '<tr><td rowspan="2">a</td></tr>{#key a}<tr><td>b</td></tr>{/key}'],
+		[ejs, '<tr><td rowspan="2">a</td></tr><t<%= r %>><td>b</td></t<%= r %>>'],
+	])(
+		'[no-table-span-overflow-015] the branches after it may have as many rows as it spans: %s %s',
+		async (parser, rows) => {
+			const { violations } = await mlRuleTest(rule, `<table><tbody>${rows}</tbody></table>`, {
+				parser: { '.*': parser },
+			});
+			expect(violations).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		['<tr><td rowspan="3">a</td></tr><tr v-if="a"><td>b</td></tr><tr v-else><td>c</td></tr>', 33, 'rowspan="3"'],
+		['<tr v-if="a"><td rowspan="2">b</td></tr><tr v-else><td>c</td></tr>', 42, 'rowspan="2"'],
+	])(
+		'[no-table-span-overflow-016] the rows of `v-if` and `v-else` are not rendered together: %s',
+		async (rows, col, raw) => {
+			const { violations } = await mlRuleTest(
+				rule,
+				`<template><table><tbody>${rows}</tbody></table></template>`,
+				{
+					parser: { '.*': vue },
+				},
+			);
+			expect(violations).toStrictEqual([
+				{ severity: 'error', message: 'Exceeds the number of available rows', line: 1, col, raw },
+			]);
+		},
+	);
+});
+
 describe('Rows of a template', () => {
 	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
 	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
@@ -238,7 +374,7 @@ describe('Rows of a template', () => {
 		['<table><tbody><tr><td rowspan="2"></td></tr>{#if a}<tr><td></td></tr>{/if}</tbody></table>', svelte],
 		['<table><tbody><tr><td rowspan="3"></td></tr>{#each a as b}<tr><td></td></tr>{/each}</tbody></table>', svelte],
 		['<table><tbody>{#each a as b}<tr><td rowspan="2"></td></tr><tr><td></td></tr>{/each}</tbody></table>', svelte],
-	])('[no-table-span-overflow-011] there may be a row for the cell to span: %s', async (source, options) => {
+	])('[no-table-span-overflow-017] there may be a row for the cell to span: %s', async (source, options) => {
 		const { violations } = await mlRuleTest(rule, source, options);
 		expect(violations).toStrictEqual([]);
 	});
@@ -260,7 +396,7 @@ describe('Rows of a template', () => {
 			23,
 			'rowspan="3"',
 		],
-	])('[no-table-span-overflow-012] there are too few rows for the cell in any case: %s', async (source, col, raw) => {
+	])('[no-table-span-overflow-018] there are too few rows for the cell in any case: %s', async (source, col, raw) => {
 		const { violations } = await mlRuleTest(rule, source, svelte);
 		expect(violations).toStrictEqual([
 			{ severity: 'error', line: 1, col, message: 'Exceeds the number of available rows', raw },
@@ -282,7 +418,7 @@ describe('Rows of a template', () => {
 		],
 		['<table><tbody><tr>{cells}<td rowSpan="2" /></tr></tbody></table>', jsx, 30, 'rowSpan="2"'],
 	])(
-		'[no-table-span-overflow-013] a cell that may be left out or repeated, or whose column is not told, has too few rows: %s',
+		'[no-table-span-overflow-019] a cell that may be left out or repeated, or whose column is not told, has too few rows: %s',
 		async (source, options, col, raw) => {
 			const { violations } = await mlRuleTest(rule, source, options);
 			expect(violations).toStrictEqual([
@@ -307,7 +443,7 @@ describe('Rows of a template', () => {
 			'rowspan="2"',
 		],
 	])(
-		'[no-table-span-overflow-014] a cell of a row that is written in the table itself reaches past the rows before the next row group: %s',
+		'[no-table-span-overflow-020] a cell of a row that is written in the table itself reaches past the rows before the next row group: %s',
 		async (source, options, col, raw) => {
 			const { violations } = await mlRuleTest(rule, source, options);
 			expect(violations).toStrictEqual([
@@ -328,7 +464,7 @@ describe('Rows of a template', () => {
 			svelte,
 		],
 	])(
-		'[no-table-span-overflow-015] a cell of a row that is written in the table itself has enough rows, or may have: %s',
+		'[no-table-span-overflow-021] a cell of a row that is written in the table itself has enough rows, or may have: %s',
 		async (source, options) => {
 			const { violations } = await mlRuleTest(rule, source, options);
 			expect(violations).toStrictEqual([]);

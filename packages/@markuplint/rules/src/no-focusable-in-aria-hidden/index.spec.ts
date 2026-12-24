@@ -257,7 +257,49 @@ test('[no-focusable-in-aria-hidden-016] the fencedframe element is interactive c
 	]);
 });
 
-test('[no-focusable-in-aria-hidden-017] an element given to a component is in the elements that the component renders it in', async () => {
+test('[no-focusable-in-aria-hidden-017] a component is focusable by the attributes that it passes on', async () => {
+	const jsx = '<div aria-hidden="true"><Button tabindex="0"></Button></div>';
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	expect(
+		(await mlRuleTest(rule, jsx, { parser, pretenders: [{ selector: 'Button', as: 'div' }] })).violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(rule, jsx, {
+				parser,
+				pretenders: [{ selector: 'Button', as: { element: 'div', inheritAttrs: true } }],
+			})
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 25,
+			message: 'It may be focusable in spite of it has the ancestor that has aria-hidden=true',
+			raw: '<Button tabindex="0">',
+		},
+	]);
+});
+
+test('[no-focusable-in-aria-hidden-018] a component that has `aria-hidden` itself is told apart from one in a hidden element', async () => {
+	expect(
+		(
+			await mlRuleTest(rule, '<x-b aria-hidden="true" tabindex="0"></x-b>', {
+				pretenders: [{ selector: 'x-b', as: { element: 'button', inheritAttrs: true } }],
+			})
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			message: 'It may be focusable in spite of it has aria-hidden=true',
+			raw: '<x-b aria-hidden="true" tabindex="0">',
+		},
+	]);
+});
+
+test('[no-focusable-in-aria-hidden-019] an element given to a component is in the elements that the component renders it in', async () => {
 	const hidden = [{ name: 'aria-hidden', value: 'true' }];
 	const violations = async (contents: readonly PretenderContent[]) =>
 		(

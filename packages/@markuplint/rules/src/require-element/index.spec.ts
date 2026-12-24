@@ -480,6 +480,55 @@ test('[require-element-029] a child whose attribute is known only when it is ren
 	]);
 });
 
+test('[require-element-030] a severity alone gives the rule that is off its default value, which requires no element', async () => {
+	const { violations } = await mlRuleTest(rule, '<html><head></head><body></body></html>', {
+		rule: false,
+		nodeRule: [{ selector: 'head', rule: { severity: 'info' } }],
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-element-031] a sibling of a child of the document', async () => {
+	const { violations } = await mlRuleTest(rule, '<h1></h1><p></p>', { rule: [':scope > h1 + p', ':scope > p + h1'] });
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, raw: '<', message: 'Require the ":scope > p + h1" element' },
+	]);
+});
+
+describe('the required child of an element and the branches of a conditional block', () => {
+	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+	const vue = { parser: { '.*': '@markuplint/vue-parser' } };
+	const pug = { parser: { '.*': '@markuplint/pug-parser' } };
+	const nodeRule = [{ selector: 'main', rule: ['h1'] }];
+
+	test.each([
+		['<main>{#if a}<h1>a</h1>{:else}<h1>b</h1>{/if}</main>', svelte],
+		['<main>{#if a}{#if b}<h1>a</h1>{/if}{/if}</main>', svelte],
+		['<main>{#if a}{content}{/if}</main>', svelte],
+		['<main>{#each a as b}<h1>a</h1>{/each}</main>', svelte],
+		['<main>{#each a as b}{#if b}{@render c()}{/if}{/each}</main>', svelte],
+		['main\n  case a\n    when 1\n      p a\n    default\n      h1 b', pug],
+		['main\n  case a\n    when 1\n      p a\n    default\n      include b', pug],
+		['<template><main><template v-if="a"><h1>a</h1></template></main></template>', vue],
+	])('[require-element-032] a branch may render it: %s', async (code, config) => {
+		const { violations } = await mlRuleTest(rule, code, { ...config, nodeRule });
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		['<main>{#if a}<p>a</p>{/if}</main>', svelte, 1, '<main>'],
+		['<main>{#if a}<div><h1>a</h1></div>{/if}</main>', svelte, 1, '<main>'],
+		['<main>{#each a as b}{#if b}<p>a</p>{/if}{/each}</main>', svelte, 1, '<main>'],
+		['<template><main><template v-if="a"><p>a</p></template></main></template>', vue, 11, '<main>'],
+		['main\n  case a\n    when 1\n      p a\n    default\n      p b', pug, 1, 'main'],
+	])('[require-element-033] no branch renders it: %s', async (code, config, col, raw) => {
+		const { violations } = await mlRuleTest(rule, code, { ...config, nodeRule });
+		expect(violations).toStrictEqual([
+			{ severity: 'error', message: 'Require the "h1" element', line: 1, col, raw },
+		]);
+	});
+});
+
 describe('what a component renders by itself', () => {
 	const pretenders = [
 		{
@@ -506,7 +555,7 @@ describe('what a component renders by itself', () => {
 		'<Plain><track /></Plain>',
 		'<video><Tracks /></video>',
 		'<video><Any /></video>',
-	])('[require-element-030] is among the children of the element (%s)', async source => {
+	])('[require-element-034] is among the children of the element (%s)', async source => {
 		const { violations } = await mlRuleTest(rule, source, {
 			parser: { '.*': '@markuplint/jsx-parser' },
 			pretenders,
@@ -516,7 +565,7 @@ describe('what a component renders by itself', () => {
 	});
 
 	test.each(['<Plain />', '<Plain><source /></Plain>'])(
-		'[require-element-031] is reported when it has no required child, and none is given (%s)',
+		'[require-element-035] is reported when it has no required child, and none is given (%s)',
 		async source => {
 			const { violations } = await mlRuleTest(rule, source, {
 				parser: { '.*': '@markuplint/jsx-parser' },
@@ -529,7 +578,7 @@ describe('what a component renders by itself', () => {
 		},
 	);
 
-	test('[require-element-032] is an element of the document', async () => {
+	test('[require-element-036] is an element of the document', async () => {
 		const page = (body: string) => `<!doctype html><html lang="en"><body>${body}</body></html>`;
 		const options = {
 			rule: ['h1'],
@@ -557,12 +606,12 @@ describe('a child in a branch of a condition', () => {
 		'<video>{#if a}<track>{/if}</video>',
 		'<video>{#if a}<Unknown />{/if}</video>',
 		'<video>{#if a}{@render tracks()}{/if}</video>',
-	])('[require-element-033] is or may be the required one (%s)', async source => {
+	])('[require-element-037] is or may be the required one (%s)', async source => {
 		const { violations } = await mlRuleTest(rule, source, options);
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[require-element-034] is not the required one', async () => {
+	test('[require-element-038] is not the required one', async () => {
 		const { violations } = await mlRuleTest(rule, '<video>{#if a}<source>{/if}</video>', options);
 		expect(violations).toStrictEqual([
 			{ severity: 'error', line: 1, col: 1, message: 'Require the "track" element', raw: '<video>' },
@@ -570,7 +619,7 @@ describe('a child in a branch of a condition', () => {
 	});
 });
 
-test('[require-element-035] an expression that is known to render no element does not stand for the required child', async () => {
+test('[require-element-039] an expression that is known to render no element does not stand for the required child', async () => {
 	const options = {
 		parser: { '.*': '@markuplint/jsx-parser' },
 		nodeRule: [{ selector: 'video', rule: ['track'] }],
@@ -593,7 +642,7 @@ describe('an expression that holds elements', () => {
 		'<head>{tags.map(tag => (tag.a ? <meta name="description" /> : tag.b))}</head>',
 		'<head>{render(<meta name="description" />)}</head>',
 		'<head>{tags.map(tag => { return <meta charset="utf-8" />; })}</head>',
-	])('[require-element-036] renders or may render the required one (%s)', async source => {
+	])('[require-element-040] renders or may render the required one (%s)', async source => {
 		const { violations } = await mlRuleTest(rule, source, options);
 		expect(violations).toStrictEqual([]);
 	});
@@ -602,7 +651,7 @@ describe('an expression that holds elements', () => {
 		'<head>{a && <meta name="description" />}</head>',
 		'<head>{a ? <meta name="description" /> : <script />}</head>',
 		'<head>{tags.map(tag => <meta name="description" />)}</head>',
-	])('[require-element-037] does not render the required one (%s)', async source => {
+	])('[require-element-041] does not render the required one (%s)', async source => {
 		const { violations } = await mlRuleTest(rule, source, options);
 		expect(violations).toStrictEqual([
 			{ severity: 'error', line: 1, col: 1, message: 'Require the "meta[charset]" element', raw: '<head>' },

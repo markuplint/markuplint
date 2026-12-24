@@ -14,7 +14,7 @@ This rule enforces both branches. `for` referencing a non-labelable element is r
 
 When `for` references a host whose declarative shadow root has a `shadowrootreferencetarget` ([whatwg/html#10995](https://github.com/whatwg/html/pull/10995), a proposal), the labeled control is the element that the reference resolves to; where the markup does not tell it, the rule does not report.
 
-Controls of which one or the other may be rendered, such as those in two branches of a conditional block (`{a ? <input /> : <textarea />}` in JSX, `{#if}` and `{:else}` of Svelte), are not counted together.
+Controls in different branches of a condition (`{#if}` and `{:else}` of Svelte, `v-if` and `v-else` of Vue, `a ? … : …` of JSX and Astro) are never rendered together, so they are not counted together.
 
 ❌ Examples of **incorrect** code for this rule
 

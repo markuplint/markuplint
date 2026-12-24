@@ -1,7 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { isAttrUnknown } from '../helpers.js';
-import { getReportScopeOfAttr, selectContentOwners } from '../rendered-children.js';
+import { getReportScope, isAttrUnknown } from '../helpers.js';
+import { getReportedAttr, selectContentOwners } from '../rendered-children.js';
 import { getGrid } from '../table-row-column-alignment/grid.js';
 
 import meta from './meta.js';
@@ -35,8 +35,12 @@ export default createRule<boolean>({
 					if (!rowSpan || isAttrUnknown(rowSpan)) {
 						continue;
 					}
+					const scope = getReportScope(getReportedAttr(rowSpan), table);
+					if (!scope) {
+						continue;
+					}
 					report({
-						scope: getReportScopeOfAttr(rowSpan),
+						...scope,
 						message: t('Exceeds the number of available {0}', 'rows'),
 					});
 				}

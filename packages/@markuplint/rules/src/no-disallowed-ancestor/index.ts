@@ -5,7 +5,7 @@ import { createRule } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION, getSpecByTagName } from '@markuplint/ml-spec';
 
 import { isAttrUnknown } from '../helpers.js';
-import { getReportScope, selectRenderedElements } from '../rendered-children.js';
+import { getReportedNode, selectRenderedElements } from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -48,14 +48,16 @@ export default createRule({
 			const asksName = [...forbiddenAncestors, ...(permittedAncestors ?? [])].some(selector =>
 				/:aria\(/i.test(selector),
 			);
-			const scope = getReportScope(el);
+			const scope = getReportedNode(el);
 			for (const ancestor of ancestorsOf(el)) {
-				if (scope !== el && getReportScope(ancestor) === scope) {
+				if (scope !== el && getReportedNode(ancestor) === scope) {
 					continue;
 				}
 				const reads = asksName ? readingsOfName(ancestor) : [asIs];
 				if (
-					forbiddenAncestors.some(selector => reads.every(read => ancestor.matches(read(selector)))) ||
+					forbiddenAncestors.some(selector =>
+						reads.every(read => ancestor.renderedMatchState(read(selector)) === 'matched'),
+					) ||
 					(permittedAncestors &&
 						!permittedAncestors.some(selector =>
 							reads.some(read => matchesPermitted(ancestor, read(selector))),
@@ -122,7 +124,7 @@ function matchesPermitted<T extends RuleConfigValue, O extends PlainData>(
 	ancestor: Element<T, O>,
 	selector: string,
 ): boolean {
-	return selector === '#custom' ? ancestor.isCustomElement : ancestor.mayMatch(selector);
+	return selector === '#custom' ? ancestor.isCustomElement : ancestor.renderedMatchState(selector) !== 'unmatched';
 }
 
 const asIs = (selector: string) => selector;

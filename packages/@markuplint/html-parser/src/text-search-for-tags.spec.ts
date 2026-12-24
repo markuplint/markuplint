@@ -51,12 +51,13 @@ describe('The text of a script element is searched for tags, and no text makes t
 });
 
 describe('A start tag with a value that is not closed in a text', () => {
-	test('is text, and the end tags that the tokenizer drops with it are invalid nodes', () => {
+	test('is an invalid node, and so are the end tags that the tokenizer drops with it', () => {
 		expect(summarize('<svg><script> a<b c=" </script></svg>')).toStrictEqual({
 			nodes: [
 				'starttag:svg:"<svg>"@0',
 				'starttag:script:"<script>"@5',
-				'text:#text:" a<b c=\\" "@13',
+				'text:#text:" a"@13',
+				'invalid:#invalid:"<b c=\\" "@15',
 				'invalid:#invalid:"</script>"@22',
 				'invalid:#invalid:"</svg>"@31',
 			],
@@ -64,9 +65,14 @@ describe('A start tag with a value that is not closed in a text', () => {
 		});
 	});
 
-	test('is text in the content of an HTML element', () => {
+	test('is an invalid node in the content of an HTML element', () => {
 		expect(summarize('<div>a<b c=" d</div>')).toStrictEqual({
-			nodes: ['starttag:div:"<div>"@0', 'text:#text:"a<b c=\\" d"@5', 'invalid:#invalid:"</div>"@14'],
+			nodes: [
+				'starttag:div:"<div>"@0',
+				'text:#text:"a"@5',
+				'invalid:#invalid:"<b c=\\" d"@6',
+				'invalid:#invalid:"</div>"@14',
+			],
 			parseErrors: ['eof-in-tag'],
 		});
 	});

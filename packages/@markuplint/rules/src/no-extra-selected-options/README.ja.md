@@ -9,6 +9,8 @@ description: multiple属性を持たないselect要素の配下に、selected属
 
 ここでの "list of options" は、`<select>` の直接の `<option>` 子要素と、`<optgroup>` 子要素配下の `<option>` 要素のことです。
 
+条件の別々の分岐（Svelteの`{#if}`と`{:else}`、Vueの`v-if`と`v-else`、JSXとAstroの`a ? … : …`）にある`<option>`は、同時に描画されないため、互いに比較しません。
+
 ❌ このルールに適合しない**誤った**コードの例
 
 ```html

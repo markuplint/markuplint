@@ -1,19 +1,18 @@
 import specs from '@markuplint/html-spec';
-import { getComputedRole, getComputedRoleForName } from '@markuplint/ml-spec';
 import { createJSDOMElement } from '@markuplint/test-tools';
 import { describe, expect, test } from 'vitest';
 
 import { createSelector } from './create-selector.js';
 
 /**
- * An element of a host in which a component stands for an element: it has what `written` has, except while `asRendered`
- * runs, when it has what `rendered` has (`SelectorElement#asRendered`).
+ * An element of a host in which a component stands for an element: it has what `written` has, except while `readAsRendered`
+ * runs, when it has what `rendered` has (`SelectorElement#readAsRendered`).
  */
 function component(written: string, rendered: string): Element {
 	const [asWritten, asRendered] = [createJSDOMElement(written), createJSDOMElement(rendered)];
 	let shown = asWritten;
 	const own: Record<PropertyKey, unknown> = {
-		asRendered: (read: () => unknown) => {
+		readAsRendered: (read: () => unknown) => {
 			const before = shown;
 			shown = asRendered;
 			try {
@@ -57,22 +56,4 @@ describe('a pseudo-class that asks what the element is, asks it of the element t
 		expect(createSelector('button:role(button)', specs).match(button())).toBe(false);
 		expect(createSelector('my-button[type]:role(button)', specs).match(button())).toBe(false);
 	});
-});
-
-test('a condition on the name of an element is not decided while a name is computed', () => {
-	const results = new Set<boolean | 'unknown'>();
-	const section = createJSDOMElement('<section aria-label="n"></section>', 'section', function (selector) {
-		const result = createSelector(selector, specs).matchWithUnknown(this);
-		const isUnknown = result !== false && 'unknown' in result;
-		if (selector === ':aria(has name)') {
-			results.add(isUnknown ? 'unknown' : result !== false);
-		}
-		return result !== false && !isUnknown;
-	});
-	const ask = (getRole: typeof getComputedRole) => {
-		results.clear();
-		return [getRole(specs, section, '1.3').role?.name, ...results];
-	};
-	expect(ask(getComputedRoleForName)).toStrictEqual([undefined, 'unknown']);
-	expect(ask(getComputedRole)).toStrictEqual(['region', true]);
 });

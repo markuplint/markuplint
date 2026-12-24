@@ -9,6 +9,7 @@ import { describe, test, expect } from 'vitest';
 import { convertRuleset } from './convert-ruleset.js';
 import { MLCore } from './ml-core.js';
 import { createRule } from './ml-rule/create-test-rule.js';
+import { createTestDocument } from './test/index.js';
 
 /** A rule that reports every element */
 const rule = createRule<boolean>({
@@ -175,5 +176,40 @@ describe('a regex selector of `nodeRules` that the markup does not decide', () =
 		};
 		expect(await verify('<div data-k="y"></div>', config)).toStrictEqual(['<div data-k="y">']);
 		expect(await verify('<div data-k={k}></div>', config)).toStrictEqual([]);
+	});
+});
+
+test('the mapping that is restored has the settings that a selector gives as they were', () => {
+	const document = createTestDocument('<><p class={c} /><b class="x" /></>', {
+		parser,
+		config: { nodeRules: [{ selector: '.x', rules: { x: false } }] },
+	});
+	document.setRule(rule as never);
+	const selected = () => ['p', 'b'].map(name => document.querySelector(name)?.selectedRule?.disabled);
+	expect(selected()).toStrictEqual([undefined, true]);
+	const restore = document.applyUndecidedRuleSelectors();
+	expect(selected()).toStrictEqual([true, true]);
+	restore();
+	expect(selected()).toStrictEqual([undefined, true]);
+});
+
+describe('a setting turns off the named rules of a selector', () => {
+	const named = { selector: 'p', name: 'n/x', rules: { x: true } };
+
+	test.each([
+		['nodeRules, by the base rule', { nodeRules: [named, { selector: '.a', rules: { x: false } }] }],
+		['nodeRules, with a severity', { nodeRules: [named, { selector: '.a', rules: { x: { value: false } } }] }],
+		['nodeRules, by the namespace', { nodeRules: [named, { selector: '.a', rules: { 'n/*': false } }] }],
+		[
+			'childNodeRules, by the base rule',
+			{ nodeRules: [named], childNodeRules: [{ selector: 'div.b', rules: { x: { value: false } } }] },
+		],
+		[
+			'childNodeRules, by the namespace',
+			{ nodeRules: [named], childNodeRules: [{ selector: 'div.b', rules: { 'n/*': { value: false } } }] },
+		],
+	])('%s', async (_, config) => {
+		const code = '<><div class="b"><p class="a" /></div><p /></>';
+		expect(await verify(code, config as Config)).toStrictEqual(['<p />']);
 	});
 });

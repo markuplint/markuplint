@@ -47,6 +47,33 @@ test.each([
 	expect(decodeEntities(text)).toBe(decoded);
 });
 
+test.each([
+	['&lang;&rang;', '\u27E8\u27E9'],
+	['&langle;&rangle;', '\u27E8\u27E9'],
+	['&lang &rang', '&lang &rang'],
+	['&Lang;&LANG;', '\u27EA&LANG;'],
+	['&amp;lang;', '&lang;'],
+	['\u2329&#x2329;\u232A&#x232A;', '\u2329\u2329\u232A\u232A'],
+])('decodeEntities gives the characters of the table of HTML, not those of HTML 4: %j', (text, decoded) => {
+	expect(decodeEntities(text)).toBe(decoded);
+});
+
+test.each([
+	['&#x10FFFF;', '\u{10FFFF}'],
+	['&#X10ffffg', '\u{10FFFF}g'],
+	['&#1114111;', '\u{10FFFF}'],
+	['&#x10FFFE;', '\u{10FFFE}'],
+	['&#x110000;', '\uFFFD'],
+	['&#1114112;', '\uFFFD'],
+	['&#x0010FFFF;', '\u{10FFFF}'],
+	['&amp;#x10FFFF;', '&#x10FFFF;'],
+])(
+	'decodeEntities reads 0x10FFFF as the last code point, and only a greater number as out of range: %j',
+	(text, decoded) => {
+		expect(decodeEntities(text)).toBe(decoded);
+	},
+);
+
 test('branchesToPatterns', () => {
 	expect(branchesToPatterns([])).toStrictEqual([[]]);
 	expect(branchesToPatterns([1])).toStrictEqual([[1]]);
@@ -256,6 +283,10 @@ describe('decodeAttrValue', () => {
 		['&#xD800;', '\uFFFD'],
 		['a & b', 'a & b'],
 		['', ''],
+		['&lang;a&rang;', '\u27E8a\u27E9'],
+		['&lang=', '&lang='],
+		['&#x10FFFF;', '\u{10FFFF}'],
+		['&#x110000;', '\uFFFD'],
 	])('decodes %j as an HTML attribute value', (raw, value) => {
 		expect(decodeAttrValue(raw).value).toBe(value);
 	});
@@ -271,6 +302,8 @@ describe('decodeAttrValue', () => {
 		['&#x41;', 'A'],
 		['&#128;', '\u0080'],
 		['&#1114112;', '&#1114112;'],
+		['&lang;a&rang;', '\u2329a\u232A'],
+		['&#x10FFFF;', '\u{10FFFF}'],
 	])('decodes %j as a JSX string attribute', (raw, value) => {
 		expect(decodeAttrValue(raw, 'jsx').value).toBe(value);
 	});
@@ -288,6 +321,14 @@ describe('decodeAttrValue', () => {
 		['&#x110000;', '\uFFFD'],
 		['&#0;', '\uFFFD'],
 		['&#x41;', 'A'],
+		['&lang;a&rang;', '\u27E8a\u27E9'],
+		['&lang', '&lang'],
+		['&copyx;', '\u00A9x;'],
+		['&notit;', '\u00ACit;'],
+		['&copyx', '&copyx'],
+		['&copy=;', '&copy=;'],
+		['&langx;', '&langx;'],
+		['&#x10FFFF;', '\u{10FFFF}'],
 	])('decodes %j as an MDX string attribute', (raw, value) => {
 		expect(decodeAttrValue(raw, 'mdx').value).toBe(value);
 	});
@@ -301,6 +342,13 @@ describe('decodeAttrValue', () => {
 		expect(value).toBe('noopener bogus');
 		expect([offsets[9], offsets[14]]).toStrictEqual([14, 19]);
 		expect([offsets[0], offsets[1]]).toStrictEqual([0, 6]);
+	});
+
+	test('keeps where a reference to a character of two code units is', () => {
+		expect(decodeAttrValue('&lang;&#x10FFFF;a')).toStrictEqual({
+			value: '\u27E8\u{10FFFF}a',
+			offsets: [0, 6, 6, 16, 17],
+		});
 	});
 
 	test('maps a value without a reference to itself', () => {

@@ -9,6 +9,8 @@ Warns when a literal `<` appears unescaped in a text node or attribute value. [H
 
 A `&name;`-shaped sequence with an unrecognized name is [`no-malformed-character-reference`](/docs/rules/no-malformed-character-reference)'s concern, not this rule's — it mirrors parse5's own detection of that case.
 
+The text of an element that has no character references (`script`, `style`, `xmp`, `iframe`, `noembed`, `noframes`, `plaintext`) is not checked, as `&lt;` in it is shown as it is written. The text of `title` and `textarea` may have a `<` in it ([escapable raw text elements](https://html.spec.whatwg.org/multipage/syntax.html#escapable-raw-text-elements)), so one is reported only in strict mode. The elements of SVG and MathML that have one of these names are checked as any other, except for what is in a [CDATA section](https://html.spec.whatwg.org/multipage/syntax.html#cdata-sections) (`<![CDATA[a < b]]>`), where nothing is to be escaped.
+
 ❌ Examples of **incorrect** code for this rule
 
 <!-- prettier-ignore-start -->
@@ -33,7 +35,7 @@ A `&name;`-shaped sequence with an unrecognized name is [`no-malformed-character
 
 ### Setting `strict` option {#setting-strict-option}
 
-When `true`, also flags `>`, `"`, and every bare `&` (an entity-shaped sequence like `&amp;` is still exempt either way). Off by default.
+When `true`, also flags `>`, `"`, and every bare `&` (an entity-shaped sequence like `&amp;` is still exempt either way), and a `<` in the text of `title` and `textarea`. Off by default.
 
 ```json
 {

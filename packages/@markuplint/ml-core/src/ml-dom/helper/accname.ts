@@ -8,15 +8,13 @@ import type {
 	AccnameSource,
 	AccnameVisit,
 	ARIAVersion,
-	LabelOfElement,
 } from '@markuplint/ml-spec';
 
 import {
 	computeAccessibleName,
 	computeHostLanguageLabel,
 	computeReferencedTextAlternative,
-	getComputedRoleForName,
-	getLabels as getLabelsWith,
+	getComputedRole,
 	EMBEDDED_CONTROL_ROLES,
 	isAriaTrue,
 	isExposedAsPresentational,
@@ -26,7 +24,7 @@ import {
 import { log } from '../../debug.js';
 
 import { expandConditionalBlocks, mayBeAbsentWith } from './conditional-block.js';
-import { getLabelsForId, getReferencedElement } from './id-reference.js';
+import { getReferencedElement } from './id-reference.js';
 
 const accnameLog = log.extend('accname');
 
@@ -169,23 +167,6 @@ export function getHostLanguageLabelSource(
 	}
 }
 
-/**
- * The labels that name the element, or may name it: what the computation of its accessible name reads (`getLabels` of
- * `@markuplint/ml-spec`). A label of a shadow host that forwards its references to the element is one of them.
- *
- * @template T - The rule configuration value type
- * @template O - The rule options type
- * @param el - The element
- * @returns The labels in tree order, those of a shadow host last
- */
-export function getLabels<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: MLElement<T, O>,
-): readonly LabelOfElement<MLElement<T, O>>[] {
-	// TODO: Remove cast when AccnameResolver is generic (#3178)
-	return getLabelsWith(el, lookups) as readonly LabelOfElement<any>[];
-}
-
 function logFailure(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<any, any>,
@@ -280,12 +261,15 @@ export type RenderedChildNodesOptions = {
  * The ids the algorithm hands over are the values the DOM has (`MLElement#id` and a token of `aria-labelledby`, read
  * through `MLAttr#value`, which decodes the character references).
  */
-const lookups: Pick<AccnameResolver, 'getElementById' | 'getLabelsForId'> = {
+const lookups: Pick<AccnameResolver, 'getElementById' | 'getLabelsForId' | 'getLabels'> = {
 	// TODO: Remove cast when AccnameResolver is generic (#3178)
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	getElementById: (id: string, referrer: AccnameElement) => getReferencedElement(referrer as MLElement<any, any>, id),
+	// The interface requires it, and `getLabels`, which tells all labels in tree order, is read in its place
+	getLabelsForId: () => [],
+	// A `label` that may label the element may name it, so the element is not taken as one without a name.
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	getLabelsForId: (id: string, target: AccnameElement) => getLabelsForId(target as MLElement<any, any>, id),
+	getLabels: (target: AccnameElement) => (target as MLElement<any, any>).getLabels().map(({ label }) => label),
 };
 
 function createMLCoreResolver(
@@ -307,7 +291,7 @@ function createMLCoreResolver(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		allowsNameFromContent(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			const role = getComputedRoleForName(doc.specs, target as Element, version);
+			const role = getComputedRole(doc.specs, target as Element, version);
 			return !!role.role?.accessibleNameFromContent;
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -317,7 +301,7 @@ function createMLCoreResolver(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isEmbeddedControl(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			const role = getComputedRoleForName(doc.specs, target as Element, version);
+			const role = getComputedRole(doc.specs, target as Element, version);
 			if (role.role?.name) {
 				return EMBEDDED_CONTROL_ROLES.has(role.role.name);
 			}
@@ -326,7 +310,7 @@ function createMLCoreResolver(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isExposedAsPresentational(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			return isExposedAsPresentational(getComputedRoleForName(doc.specs, target as Element, version));
+			return isExposedAsPresentational(getComputedRole(doc.specs, target as Element, version));
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		getPrecomputedName(target: AccnameElement): string | null {

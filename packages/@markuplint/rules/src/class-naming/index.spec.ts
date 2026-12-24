@@ -542,3 +542,33 @@ test('[class-naming-017] a class name that holds U+00A0 is one class name', asyn
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test('[class-naming-018] a severity alone gives the rule that is off its default value, which has no pattern', async () => {
+	const { violations } = await mlRuleTest(rule, '<p class="a"></p>', {
+		rule: false,
+		nodeRule: [{ selector: 'p', rule: { severity: 'info' } }],
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	['<p id="a/b" class="a/b"></p>', []],
+	[
+		'<p id="a/b" class="a&#x2F;c"></p>',
+		[
+			{
+				severity: 'warning',
+				message: 'The "a/c" class name is unmatched with the below patterns: "a/b"',
+				line: 1,
+				col: 20,
+				raw: 'a&#x2F;c',
+			},
+		],
+	],
+])('[class-naming-019] a capture of regexSelector is inserted as it is: %s', async (code, expected) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		rule: false,
+		nodeRule: [{ regexSelector: { attrName: 'id', attrValue: '/^(?<v>.+)$/' }, rule: '{{ v }}' }],
+	});
+	expect(violations).toStrictEqual(expected);
+});

@@ -9,7 +9,7 @@ Warns when a `<th>` / `<td>`'s `rowspan` reaches past the last row of its `<thea
 
 Split out of the former `table-row-column-alignment` rule, alongside [`no-table-cell-overlap`](/docs/rules/no-table-cell-overlap), [`no-empty-table-track`](/docs/rules/no-empty-table-track), and [`consistent-table-row-length`](/docs/rules/consistent-table-row-length). This rule reports nothing on a table `no-table-cell-overlap` already reports on, since the row groups an overlapping table derives are no longer reliable.
 
-When a loop, an expression such as `{rows}` or a component that no [pretender](/docs/guides/beyond-html#pretenders) resolves may render more rows below the cell, there may be enough of them, so the cell is not reported. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
+A cell is not reported when as many rows as it covers may be rendered after it in the same row group. An expression (`{rows}`), a component that no [pretender](/docs/guides/beyond-html#pretenders) resolves (`<Row />`) and a loop may render any number of them, and a condition as many as the branch with the most rows has. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
 
 ❌ Examples of **incorrect** code for this rule
 

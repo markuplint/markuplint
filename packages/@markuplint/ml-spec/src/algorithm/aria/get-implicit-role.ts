@@ -1,9 +1,10 @@
 import type { ImplicitRole } from '../../types/aria.js';
 import type { ARIAVersion, ComputedRole, MLMLSpec } from '../../types/index.js';
+import type { NamespaceURI } from '@markuplint/ml-ast';
 
 import { getImplicitRole as _getImplicitRole } from './get-implicit-role-spec.js';
 import { getRoleSpec } from './get-role-spec.js';
-import { resolveNamespace } from '../../utils/resolve-namespace.js';
+import { matchesSpecSelector } from '../../utils/match-state.js';
 
 /**
  * Determines the implicit (native) ARIA role for an element based on its tag name,
@@ -28,8 +29,7 @@ export function getImplicitRole(
 			role: null,
 		};
 	}
-	const { namespaceURI } = resolveNamespace(el.localName, el.namespaceURI);
-	const spec = getRoleSpec(specs, implicitRole, namespaceURI, version);
+	const spec = getRoleSpec(specs, implicitRole, el.namespaceURI as NamespaceURI, version);
 	if (!spec) {
 		return {
 			el,
@@ -61,5 +61,7 @@ export function getImplicitRoleName(
 	version: ARIAVersion,
 	specs: MLMLSpec,
 ): ImplicitRole {
-	return _getImplicitRole(specs, el.localName, el.namespaceURI, version, el.matches.bind(el));
+	return _getImplicitRole(specs, el.localName, el.namespaceURI, version, selector =>
+		matchesSpecSelector(el, selector),
+	);
 }

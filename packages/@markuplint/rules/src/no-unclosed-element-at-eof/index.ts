@@ -1,6 +1,8 @@
 import { createRule } from '@markuplint/ml-core';
 import { isVoidElement } from '@markuplint/ml-spec';
 
+import { isSelfClosed } from '../helpers.js';
+
 import meta from './meta.js';
 import { hasText } from '@markuplint/shared';
 
@@ -84,19 +86,34 @@ export default createRule<boolean>({
 			return;
 		}
 
-		const eof = document.raw.length;
+		// A tag or a doctype that the parser ignores: what is open before it is still open after it
+		const ignoredTags = document.nodeList.filter(node => node.is(node.TEXT_NODE) && node.isBogus);
+
+		/**
+		 * What is written from the offset to the end of the file, without the tags that the parser ignores.
+		 */
+		function getRest(offset: number) {
+			let rest = '';
+			for (const tag of ignoredTags) {
+				if (offset <= tag.startOffset) {
+					rest += document.raw.slice(offset, tag.startOffset);
+					offset = tag.endOffset;
+				}
+			}
+			return rest + document.raw.slice(offset);
+		}
 
 		await document.walkOn('Element', el => {
 			if (el.isOmitted) return;
 			if (isVoidElement(el)) return;
 			if (el.closeTag != null) return;
+			if (isSelfClosed(el, document)) return;
 			if (EOF_EXEMPT_NAMES.has(el.localName)) return;
 
 			// Only the case where nothing but whitespace follows is the EOF
 			// case this rule targets — content implicitly closing the element
 			// mid-document (e.g. a sibling autoclosing it) is out of scope.
-			const contentEnd = deepEndOffset(el);
-			if (hasText(document.raw.slice(contentEnd, eof))) return;
+			if (hasText(getRest(deepEndOffset(el)))) return;
 
 			report({
 				scope: el,

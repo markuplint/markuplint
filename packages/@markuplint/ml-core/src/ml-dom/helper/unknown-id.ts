@@ -34,8 +34,8 @@ import { rendersUnknownNode } from './unknown-content.js';
  *   `contents` at any depth) that is one of the above: an `id` that is `{ dynamic: true }`, a spread attribute that
  *   the component writes on it (`dynamicAttrs`) or that is taken over from the usage site (`inheritAttrs`), a
  *   component name, something among its children that is not known;
- * - a block of a template language or an expression (`{children}`, `{cond && <i />}`) that has no
- *   `blockBehavior`, which can output any element. What a block that has one holds is a node of the tree
+ * - a block of a template language or an expression (`{children}`, `{cond && <i />}`) that is not read
+ *   (`MLBlock#isUnread`), which can output any element. What any other block holds is a node of the tree
  *   itself, so it is read as any other;
  * - the `slot` of a framework (`MLParser#slotElement` is `'framework'`: Vue, Svelte, Astro), which renders
  *   what the component is given. The HTML `slot` places the nodes of the tree of its shadow host, so it
@@ -99,7 +99,7 @@ function mayBringUnknownId<T extends RuleConfigValue, O extends PlainData>(
 	node: MLNode<T, O>,
 ): boolean {
 	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-		return !node.blockBehavior;
+		return node.isUnread;
 	}
 	if (!node.is(node.ELEMENT_NODE)) {
 		return false;

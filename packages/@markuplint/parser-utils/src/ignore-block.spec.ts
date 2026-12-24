@@ -412,6 +412,7 @@ describe('ignoreBlock: a block without room for a bogus comment', () => {
 		['white space and its line break in content', 'a{\n', 'a \n'],
 		['characters of a name in a start tag', '<p {}>', '<p @@>'],
 		['characters of a value in a start tag', '<p a={} b="{}">', '<p a=@@ b="@@">'],
+		['characters of a value when a bogus comment would have none of the mask', '<p b="{a}">{a}', '<p b="@@@"><!>'],
 		['the end of what only looks like a start tag', '<p>a<b {}</p>', '<p>a<b @></p>'],
 		['the end of what only looks like a start tag, after a name', '<p>a<b{}</p>', '<p>a<b@></p>'],
 		['characters of a name when it has no room for the end of the tag', 'a<b {', 'a<b @'],
@@ -458,6 +459,23 @@ describe('ignoreBlock: a block without room for a bogus comment', () => {
 			'#ps:braces {}@1',
 			'#text b@3',
 		]);
+	});
+});
+
+describe('ignoreBlock: a block in the name of a tag, or directly after it', () => {
+	const braces = [{ type: 'braces', start: '{', end: '}' }];
+
+	test.each([
+		['the mask in a name', '<h{n}>a</h{n}>', '<h@@@>a</h@@@>'],
+		['the mask in a name that the source does not close', '<h{n} <p>', '<h@@@ <p>'],
+		['a letter and the mask when it is all of a name', '<{n}>a</{n}>', '<x@@>a</x@@>'],
+		['white space and the mask when it stands for attributes', '<li{n}>a</li>', '<li @@>a</li>'],
+		['each as what it is in a name and after it', '<{n}{a}>a</{n}>', '<x@@ @@>a</x@@>'],
+		['the end of what only looks like a tag', '<p>a<b{abc}</p>', '<p>a<b<!@@></p>'],
+		['the mask in an unquoted value that the source does not close', '<a href=x{n}</p>', '<a href=x@@@</p>'],
+		['the mask where an unquoted value starts', '<a href={n}</p>', '<a href=@@@</p>'],
+	])('is %s', (_, source, replaced) => {
+		expect(ignoreBlock(source, braces, '@').replaced).toBe(replaced);
 	});
 });
 

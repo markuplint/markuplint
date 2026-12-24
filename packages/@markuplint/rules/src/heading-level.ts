@@ -160,3 +160,22 @@ export function isHeadingForLandmarkLabel<T extends RuleConfigValue, O extends P
 ): boolean {
 	return getComputedRole(specs, el, ariaVersion).role?.name === 'heading';
 }
+
+/**
+ * Whether an element may be a heading whose name a template language gives (`<h<%= level %>>`, `<<%= tag %>>`).
+ *
+ * @param el - An element
+ * @param level - A level that it may have; any one by default
+ * @returns Whether the name that the source has of it is how the name of such a heading starts
+ */
+export function mayBeHeadingOfUnknownName(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<any, any>,
+	level?: 1 | 2 | 3 | 4 | 5 | 6,
+): boolean {
+	const { partialName } = el;
+	return (
+		partialName !== undefined &&
+		(level === undefined ? /^(?:h[1-6]?)?$/ : new RegExp(`^(?:h${level}?)?$`)).test(partialName)
+	);
+}

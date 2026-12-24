@@ -1,14 +1,10 @@
 import type { Element } from '@markuplint/ml-core';
 
 import { createRule } from '@markuplint/ml-core';
+import { getSpec } from '@markuplint/ml-spec';
 
-import { areRenderedTogether, isAttrUnknown } from '../helpers.js';
-import {
-	areRenderedByOneComponent,
-	getRenderedSiblings,
-	getReportScope,
-	selectRenderedElements,
-} from '../rendered-children.js';
+import { getRepeatedElements, isAttrUnknown, isTurnedOff } from '../helpers.js';
+import { getRenderedSiblings, getReportedNode, selectRenderedElements } from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -38,8 +34,7 @@ export default createRule({
 	meta: meta,
 	verify({ document, report, t }) {
 		for (const el of selectRenderedElements(document, '*')) {
-			const elSpec = document.specs.specs.find(s => s.name === el.localName);
-			const uniqueAttrs = elSpec?.contentModel?.uniqueAttrs;
+			const uniqueAttrs = getSpec(el, document.specs.specs)?.contentModel?.uniqueAttrs;
 			if (!uniqueAttrs || uniqueAttrs.length === 0 || el.rule.disabled) {
 				continue;
 			}
@@ -48,20 +43,16 @@ export default createRule({
 					continue;
 				}
 				// Only report on the second (and subsequent) element that has the attribute
-				const siblings = getRenderedSiblings(el);
-				const hasPrecedingDuplicate = siblings
-					.slice(0, siblings.indexOf(el))
-					.some(
-						sibling =>
-							sibling.is(sibling.ELEMENT_NODE) &&
-							sibling.localName === el.localName &&
-							hasKnownAttribute(sibling, attrName) &&
-							areRenderedTogether(sibling, el) &&
-							!areRenderedByOneComponent(sibling, el),
-					);
-				if (hasPrecedingDuplicate) {
+				const elements = getRenderedSiblings(el).filter(
+					sibling =>
+						sibling.is(sibling.ELEMENT_NODE) &&
+						sibling.localName === el.localName &&
+						hasKnownAttribute(sibling, attrName) &&
+						!isTurnedOff(sibling),
+				) as Element<any, any>[];
+				if (getRepeatedElements(elements).includes(el)) {
 					report({
-						scope: getReportScope(el),
+						scope: getReportedNode(el),
 						message: t(
 							'The "{0*}" attribute must not appear on more than one "{1*}" element within the same parent',
 							attrName,

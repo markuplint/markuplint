@@ -1,12 +1,13 @@
 import type { Pretender } from '@markuplint/ml-config';
-import type { MLMLSpec } from '@markuplint/ml-spec';
+import type { ExtendedSpec, MLMLSpec } from '@markuplint/ml-spec';
 
 import { parser } from '@markuplint/html-parser';
 import spec from '@markuplint/html-spec';
-import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
+import { ARIA_RECOMMENDED_VERSION, schemaToSpec } from '@markuplint/ml-spec';
 import { describe, test, expect } from 'vitest';
 
 import { convertRuleset } from '../../convert-ruleset.js';
+import { createTestDocument } from '../../test/index.js';
 
 import { MLDocument } from './document.js';
 
@@ -74,5 +75,54 @@ describe('a prop of a pretender and the attribute at the usage site of a compone
 		expect(labelOf('<x-comp mylabel="Hi"></x-comp>', false)).toBe('Hi');
 		expect(labelOf('<x-comp my-label="Hi"></x-comp>', false)).toBeNull();
 		expect(labelOf('<x-comp my-label="Hi"></x-comp>', false, 'my-label')).toBe('Hi');
+	});
+});
+
+describe('an attribute that is not inherited is left out however it is written', () => {
+	async function attrsOf(language: 'vue' | 'react', code: string, as: Pretender['as']) {
+		const extended = (await import(`@markuplint/${language}-spec`)).default as ExtendedSpec;
+		const document = createTestDocument(code, {
+			parser: await import(language === 'vue' ? '@markuplint/vue-parser' : '@markuplint/jsx-parser'),
+			specs: schemaToSpec([spec as unknown as MLMLSpec, extended]),
+			pretenders: [{ selector: 'Btn', as }],
+		});
+		const el = document.querySelector('Btn');
+		expect(el?.pretenderContext?.type).toBe('pretender');
+		return Array.from(el!.attributes, attr => attr.raw);
+	}
+
+	test.each([
+		['as="button"', []],
+		[`:as="'button'"`, []],
+		[`v-bind:as="'button'"`, []],
+		['asa="a"', ['asa="a"']],
+	])('Vue: the prop that names the element, %s', async (attr, expected) => {
+		expect(
+			await attrsOf('vue', `<template><Btn type="button" ${attr} /></template>`, {
+				element: 'div',
+				elementFromAttr: 'as',
+				inheritAttrs: true,
+			}),
+		).toStrictEqual(['type="button"', ...expected]);
+	});
+
+	test('Vue: `omitInheritedAttrs`', async () => {
+		expect(
+			await attrsOf('vue', '<template><Btn type="button" :size="s" size="a" v-bind="p" /></template>', {
+				element: 'button',
+				inheritAttrs: true,
+				omitInheritedAttrs: ['size'],
+			}),
+		).toStrictEqual(['type="button"', 'v-bind="p"']);
+	});
+
+	test.each([['className'], ['class']])('React: `omitInheritedAttrs` of %s', async name => {
+		expect(
+			await attrsOf('react', '<Btn type="button" className="a" {...p} />', {
+				element: 'button',
+				inheritAttrs: true,
+				omitInheritedAttrs: [name],
+			}),
+		).toStrictEqual(['type="button"', '{...p}']);
 	});
 });

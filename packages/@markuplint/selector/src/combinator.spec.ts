@@ -73,7 +73,7 @@ class Host implements SelectorElement {
 		return this.isRenderedAway ? undefined : (this.treeParentElement?.treeChildren ?? [this]);
 	}
 
-	asWritten<R>(read: () => R): R {
+	readAsWritten<R>(read: () => R): R {
 		this.#isShownAsWritten = true;
 		try {
 			return read();

@@ -163,6 +163,8 @@ The scope selector narrows suppression to a specific part of the document. It is
 
 A tag name, a class name and an `id` are written as an identifier of CSS (the way [`CSS.escape()`](https://drafts.csswg.org/cssom/#serialize-an-identifier) serializes one): a character that is not a letter, a digit, `-`, `_` or a non-ASCII letter has a `\` before it (`Tabs\.Root` for `<Tabs.Root>`, `div.py-1\.5` for `class="py-1.5"`, `div.hover\:bg-x` for `class="hover:bg-x"`, `#a\ \>\ b` for `id="a > b"`), and a digit at the start is written as a hex escape (`div.\32 xl\:flex` for `class="2xl:flex"`), so that a name is not read as the syntax of a scope. A scope is read with the escapes of CSS: a `\` is followed by 1 to 6 hex digits (and one whitespace that ends them) or by the character itself. A scope in the file that has no `\` is still read as it was written. A `role` or `type` value that holds a `"` or `>` is not used for the scope.
 
+The tag name of an element with a prefix is written as a whole (`th\:block` for `<th:block>`). A scope that an earlier version wrote without the prefix (`block`) matches no element any longer: run `--suppress` again over those files to have it written anew.
+
 If the scope cannot be narrowed (e.g., violations span the entire document, or a violation is reported at a position that belongs to no element), the suppression applies to the whole file.
 
 When a scope selector no longer matches any element (e.g., after refactoring), the suppression remains active and `--prune-suppressions` will recommend cleanup. **Broken scopes never cause new violations to be hidden.**

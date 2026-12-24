@@ -3,7 +3,7 @@ import type { Options } from '../types.js';
 import type { AttrChecker } from '@markuplint/ml-core';
 import type { ARIAProperty, ARIARole } from '@markuplint/ml-spec';
 
-import { ARIA_RECOMMENDED_VERSION, getARIA } from '@markuplint/ml-spec';
+import { ARIA_RECOMMENDED_VERSION, getARIA, matchesSpecSelector } from '@markuplint/ml-spec';
 import { hasText } from '@markuplint/shared';
 
 /**
@@ -73,7 +73,7 @@ export const checkingProhibitedNaming: AttrChecker<
 			attr.ownerElement.localName,
 			attr.ownerElement.namespaceURI,
 			ariaVersion,
-			attr.ownerElement.matches.bind(attr.ownerElement),
+			selector => matchesSpecSelector(attr.ownerElement, selector),
 		);
 
 		const isAutonomousCustomElement =

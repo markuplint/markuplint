@@ -182,7 +182,7 @@ describe('toNodes', () => {
 			]);
 		});
 
-		test('elements next to each other are in a fragment that has no tag, and one in a fragment that is written is not', () => {
+		test('elements next to each other are children of the expression with the code between them, and one in a fragment is not', () => {
 			expect(nodes('<p>{a ? <b></b> <i></i> : <><u></u></>}</p>')).toStrictEqual([
 				{
 					type: 'element',
@@ -195,16 +195,9 @@ describe('toNodes', () => {
 							end: 39,
 							children: [
 								{ type: 'text', start: 4, end: 8 },
-								{
-									type: 'implicit-fragment',
-									start: 8,
-									end: 23,
-									children: [
-										{ type: 'element', start: 8, end: 15, children: [] },
-										{ type: 'text', start: 15, end: 16 },
-										{ type: 'element', start: 16, end: 23, children: [] },
-									],
-								},
+								{ type: 'element', start: 8, end: 15, children: [] },
+								{ type: 'text', start: 15, end: 16 },
+								{ type: 'element', start: 16, end: 23, children: [] },
 								{ type: 'text', start: 23, end: 26 },
 								{
 									type: 'element',
@@ -219,7 +212,7 @@ describe('toNodes', () => {
 			]);
 		});
 
-		test('a fragment without a tag ends with its last element, whatever follows it', () => {
+		test('the last of the elements next to each other has no code after it before the closing brace', () => {
 			const [p] = nodes('<p>{<b></b><i></i>}</p>');
 			expect(p).toStrictEqual({
 				type: 'element',
@@ -232,15 +225,8 @@ describe('toNodes', () => {
 						end: 19,
 						rendersChildNodes: 'always',
 						children: [
-							{
-								type: 'implicit-fragment',
-								start: 4,
-								end: 18,
-								children: [
-									{ type: 'element', start: 4, end: 11, children: [] },
-									{ type: 'element', start: 11, end: 18, children: [] },
-								],
-							},
+							{ type: 'element', start: 4, end: 11, children: [] },
+							{ type: 'element', start: 11, end: 18, children: [] },
 						],
 					},
 				],

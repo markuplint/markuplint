@@ -1,5 +1,7 @@
 import type { MLMLSpec } from '../../types/index.js';
 
+import { matchesSpecSelector } from '../../utils/match-state.js';
+
 /**
  * Exposable content models and elements
  *
@@ -63,7 +65,5 @@ export function isPalpableElement(
 		conditions.push(exposableElementsThatAreNoBelongingAModel.join(','));
 	}
 
-	return conditions.some(condition => {
-		return el.matches(condition);
-	});
+	return conditions.some(condition => matchesSpecSelector(el, condition));
 }

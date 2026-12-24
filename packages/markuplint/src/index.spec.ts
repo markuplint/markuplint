@@ -89,6 +89,12 @@ describe('basic test', () => {
 			'The value of the "id" attribute is duplicated',
 			'Orphaned end tag detected',
 			'Orphaned end tag detected',
+			'Orphaned end tag detected',
+			'Orphaned end tag detected',
+			'A stray "html" start tag detected',
+			'Content after the end tag of the "html" element is not allowed',
+			'Content after the end tag of the "html" element is not allowed',
+			'Content after the end tag of the "html" element is not allowed',
 			'Content after the end tag of the "html" element is not allowed',
 			'The "div" element is not closed at the end of the file',
 			'The "font" element is not allowed in the "body" element in this context',
@@ -116,8 +122,8 @@ describe('basic test', () => {
 			'Attribute names of HTML elements should be lowercase',
 			'Tag names of HTML elements should be lowercase',
 			'Tag names of HTML elements should be lowercase',
-			'The "meta" element should be before the "meta" element',
-			'The "meta" element should be before the "meta" element',
+			'The "<meta http-equiv = "X-UA-Compatible" content=ie=edge>" tag should be before the "<meta name =viewport content = "width=device-width, initial-scale=1.0">" tag',
+			'The "<meta http-equiv = "X-UA-Compatible" content=ie=edge>" tag should be before the "<meta name =viewport content = "width=device-width, initial-scale=1.0">" tag',
 		]);
 	});
 

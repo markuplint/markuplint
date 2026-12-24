@@ -2,9 +2,10 @@ import type { AccnameElement, AccnameResolver } from './accname/types.js';
 import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
 
 import { computeAccessibleName } from './accname/compute.js';
-import { EMBEDDED_CONTROL_ROLES, escapeCSS } from './accname/helpers.js';
+import { EMBEDDED_CONTROL_ROLES, escapeCSS, findAncestorLabels } from './accname/helpers.js';
 import { isNativeEmbeddedControl } from '../../const/index.js';
-import { getComputedRoleForName } from './get-computed-role.js';
+import { memoizeAnswer } from '../../utils/answer-memo.js';
+import { getComputedRole } from './get-computed-role.js';
 import { isExposedAsPresentational } from './is-presentational.js';
 import { isAriaTrue } from './is-aria-true.js';
 
@@ -14,6 +15,11 @@ import { isAriaTrue } from './is-aria-true.js';
  * This is the public facade that bridges the pure AccName algorithm (in `accname/compute.ts`)
  * with the DOM environment. It creates a DOM-based `AccnameResolver` and delegates to
  * `computeAccessibleName`.
+ *
+ * **Reentrance**: a condition of the ARIA spec may ask for the name of the element whose name is being
+ * computed (`getAccname` → `getComputedRole` → `getARIA` → `matches(':aria(has name)')` → `getAccname`).
+ * That question gets no name, and what was computed from it is not kept (`memoizeAnswer`). The name itself
+ * is not kept either: the element may be one of a live DOM.
  *
  * @param el - The DOM element to compute the accessible name for
  * @param specs - The ML specification data for role resolution
@@ -27,14 +33,20 @@ export function getAccname(
 	specs: MLMLSpec,
 	version: ARIAVersion,
 ): string {
-	return computeAccessibleName(el, createDomResolver(el, specs, version)).name;
+	return memoizeAnswer(
+		null,
+		el,
+		`accname:${version}`,
+		() => computeAccessibleName(el, createDomResolver(el, specs, version)).name,
+		() => '',
+	);
 }
 
 /**
  * Creates an `AccnameResolver` from a DOM Element's owner document.
  *
  * [Implementation-specific] This resolver bridges the pure AccName algorithm
- * with the DOM API. It uses `getComputedRoleForName` for spec-driven role resolution
+ * with the DOM API. It uses `getComputedRole` for spec-driven role resolution
  * (determining `allowsNameFromContent` and `isEmbeddedControl`) instead of
  * hardcoded role lists, ensuring accuracy across ARIA versions.
  */
@@ -56,10 +68,23 @@ function createDomResolver(
 			const labels = root.querySelectorAll(`label[for="${escapeCSS(id)}"]`);
 			return [...labels];
 		},
+		getLabels(target: AccnameElement): readonly AccnameElement[] {
+			// Of two elements that have the ID, a `for` refers to the first
+			const isReferred = target.id !== '' && this.getElementById(target.id, target) === target;
+			const labels = new Set([
+				...(isReferred ? this.getLabelsForId(target.id) : []),
+				...findAncestorLabels(target),
+			]);
+			if (labels.size < 2) {
+				return [...labels];
+			}
+			// In tree order, whichever way each label refers to the element
+			return [...root.querySelectorAll('label')].filter(label => labels.has(label));
+		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		allowsNameFromContent(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			const role = getComputedRoleForName(specs, target as Element, version);
+			const role = getComputedRole(specs, target as Element, version);
 			return !!role.role?.accessibleNameFromContent;
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -88,7 +113,7 @@ function createDomResolver(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isEmbeddedControl(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			const role = getComputedRoleForName(specs, target as Element, version);
+			const role = getComputedRole(specs, target as Element, version);
 			if (role.role?.name && EMBEDDED_CONTROL_ROLES.has(role.role.name)) {
 				return true;
 			}
@@ -98,7 +123,7 @@ function createDomResolver(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isExposedAsPresentational(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			return isExposedAsPresentational(getComputedRoleForName(specs, target as Element, version));
+			return isExposedAsPresentational(getComputedRole(specs, target as Element, version));
 		},
 	};
 }

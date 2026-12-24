@@ -80,6 +80,27 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 	readonly slotTarget: string | null | undefined;
 
 	/**
+	 * Whether it is known that the block renders nothing and has no part in what is around it: a comment of the
+	 * template language (its parser names it `…-comment`), an expression that has nothing but comments, the front matter,
+	 * or the end of a block that {@link MLBlock.isUnread} names.
+	 */
+	readonly rendersNothing: boolean;
+
+	/**
+	 * Whether what the block renders is not known from the markup: a value (`{name}`), an `include`, an expression that
+	 * may give what is written in it or not (`{a && <br />}`), or a marker of a language whose blocks the syntax tree does
+	 * not nest (`<% if (a) { %>`).
+	 *
+	 * It is `false` for a block with a {@link MLBlock.blockBehavior}, for one that {@link MLBlock.rendersNothing}, and for
+	 * one that renders what is written in it and nothing else: `{#key}` of Svelte, which renders it anew when a value
+	 * changes, and `case` of Pug, whose `when`s have the behavior.
+	 *
+	 * @see https://svelte.dev/docs/svelte/key
+	 * @see https://pugjs.org/language/case.html
+	 */
+	readonly isUnread: boolean;
+
+	/**
 	 * Creates a new MLBlock instance.
 	 *
 	 * @param astNode - The AST preprocessor block node to wrap
@@ -99,6 +120,12 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 		this.rendersUnknownElement = astNode.rendersUnknownElement;
 		this.rendersChildNodes = astNode.rendersChildNodes;
 		this.slotTarget = astNode.slotTarget;
+		this.rendersNothing =
+			['#ps:front-matter', '#ps:/key'].includes(astNode.nodeName) ||
+			astNode.nodeName.endsWith('-comment') ||
+			hasOnlyComments(astNode.raw);
+		this.isUnread =
+			!astNode.blockBehavior && !this.rendersNothing && !['#ps:key', '#ps:Case'].includes(astNode.nodeName);
 	}
 
 	/**
@@ -155,4 +182,16 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 	): void {
 		replaceWith(this, ...nodes);
 	}
+}
+
+/** Whether the code is an expression in braces that has nothing in it but comments: `{/* a *\/}` of JSX */
+function hasOnlyComments(raw: string): boolean {
+	return (
+		raw.startsWith('{') &&
+		raw.endsWith('}') &&
+		raw
+			.slice(1, -1)
+			.replaceAll(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')
+			.trim() === ''
+	);
 }

@@ -488,7 +488,7 @@ describe('Issue', () => {
 			'  [18:60]>[18:61](360,361)eQ: }',
 			'  isDirective: false',
 			'  isDynamicValue: true',
-			'[18:43]>[18:65](343,365)#ps:MustacheTag: <input␣type={type}␣/>}',
+			'[18:64]>[18:65](364,365)#ps:MustacheTag: }',
 			'[18:65]>[19:4](365,369)#text: ⏎→→→',
 			'[19:4]>[19:12](369,377)label: </label>',
 			'[19:12]>[21:3](377,384)#ps:MustacheTag: ⏎→→)⏎→}',

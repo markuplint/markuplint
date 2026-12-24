@@ -9,6 +9,10 @@ Per [HTML Living Standard §13.2.6.4.7 (the "in body" insertion mode, "An end-of
 
 Every name in that exception list has its own optional-tag-omission rule elsewhere in the spec, so leaving one of them open at the end of the file is normal, well-formed markup. Anything else — `<picture>` is a common case, since it has no such omission rule — must have an explicit end tag.
 
+An end tag that closes nothing is ignored, as the HTML parser ignores it: in `<picture><img></span>`, the `picture` is still open at the end of the file.
+
+A self-closing tag closes an SVG or MathML element (`<svg />`), and any element or component in JSX, Vue, Svelte, Astro, and MDX (`<Footer />`). The HTML parser ignores the `/` on an HTML element, so in an HTML file `<div />` is still open.
+
 ❌ Examples of **incorrect** code for this rule
 
 <!-- prettier-ignore -->

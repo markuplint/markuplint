@@ -1,5 +1,5 @@
 import { parser } from '@markuplint/html-parser';
-import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
+import { ARIA_RECOMMENDED_VERSION, getComputedRole } from '@markuplint/ml-spec';
 import { test, expect } from 'vitest';
 
 import { convertRuleset } from '../../index.js';
@@ -30,6 +30,26 @@ test('Get accessible name', () => {
 	expect(getAccname(c('<img alt="alternative-text" />'), '1.2')).toBe('alternative-text');
 	expect(getAccname(c('<img title="title" />'), '1.2')).toBe('title');
 	expect(getAccname(c('<div><label for="a">label</label><input id="a" /></div>').children[1]!, '1.2')).toBe('label');
+});
+
+// The role of these elements depends on their names (`:aria(has name)` of the spec), and the name on the role
+test.each([
+	['<img src="a" alt="b">', 'b'],
+	['<img src="a" alt="">', ''],
+	['<img src="a">', ''],
+	['<section aria-label="a"></section>', 'a'],
+	['<section>a</section>', ''],
+	['<form aria-label="a"></form>', 'a'],
+])('the computation of %s ends', (code, name) => {
+	const doc = createTestDocument(code);
+	const el = doc.nodeList[0] as MLElement<any, any>;
+	// The name first, and the role first
+	expect(el.getAccessibleName('1.2')).toBe(name);
+	expect(el.matches(':aria(has name)')).toBe(name !== '');
+	const other = createTestDocument(code).nodeList[0] as MLElement<any, any>;
+	const role = getComputedRole(doc.specs, other, '1.2').role?.name;
+	expect(getComputedRole(doc.specs, el, '1.2').role?.name).toBe(role);
+	expect(other.getAccessibleName('1.2')).toBe(name);
 });
 
 test('Invisible element', () => {

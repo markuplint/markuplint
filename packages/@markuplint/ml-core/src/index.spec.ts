@@ -250,7 +250,7 @@ div#hoge.foo.bar
 				parser: await import('@markuplint/pug-parser'),
 			},
 		);
-		const a = el.childNodes[0];
+		const a = el.childNodes[0].childNodes[0];
 		expect(el.matches('*')).toBeTruthy();
 		expect(el.matches('div')).toBeTruthy();
 		expect(el.matches('div#hoge')).toBeTruthy();

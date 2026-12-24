@@ -4,6 +4,7 @@ import { createRule, getAttrSpecs } from '@markuplint/ml-core';
 
 import { attrMatchState, attrMatches, match } from '../helpers.js';
 import { noTranslate } from '../no-translate.js';
+import { hasAttributeOfStrayTag } from '../stray-tags.js';
 
 import meta from './meta.js';
 
@@ -47,6 +48,7 @@ export default createRule<RequiredAttributes, Options>({
 			const attrSpec = getAttrSpecs(el, document.specs);
 			const ignoreAttrs = el.rule.options.ignoreAttrs ?? [];
 			const isIgnored = (name: string) => ignoreAttrs.some(ignored => el.isSameAttrName(ignored, name));
+			const hasAttribute = (name: string) => el.hasAttribute(name) || hasAttributeOfStrayTag(el, name);
 			/**
 			 * Whether an alternative of `requiredEither` counts here: only where its own `condition` holds, as an
 			 * attribute that does not apply to the element can neither satisfy the requirement nor be asked for
@@ -113,7 +115,7 @@ export default createRule<RequiredAttributes, Options>({
 					if (spec.requiredEither) {
 						const activeCandidates = spec.requiredEither.filter(n => !isIgnored(n) && appliesHere(n));
 						if (activeCandidates.length > 0) {
-							const invalid = !activeCandidates.some(attrName => el.hasAttribute(attrName));
+							const invalid = !activeCandidates.some(attrName => hasAttribute(attrName));
 							if (invalid) {
 								const sortedCandidate = activeCandidates.toSorted();
 								const expects =
@@ -139,7 +141,7 @@ export default createRule<RequiredAttributes, Options>({
 					continue;
 				}
 
-				const didntHave = !el.hasAttribute(spec.name);
+				const didntHave = !hasAttribute(spec.name);
 
 				const candidate: string[] = [spec.name];
 
@@ -149,12 +151,11 @@ export default createRule<RequiredAttributes, Options>({
 					candidate.push(...spec.requiredEither.filter(appliesHere));
 
 					const activeCandidates = candidate.filter(n => !isIgnored(n));
-					invalid = !activeCandidates.some(attrName => el.hasAttribute(attrName));
+					invalid = !activeCandidates.some(attrName => hasAttribute(attrName));
 				} else if (spec.required === true) {
 					invalid = attrMatches(el, spec.condition) && didntHave;
 				} else if (spec.required != null && spec.required !== false) {
-					const selector = typeof spec.required === 'string' ? spec.required : spec.required.join(',');
-					invalid = el.matches(selector) && didntHave;
+					invalid = attrMatches(el, spec.required) && didntHave;
 				}
 
 				const sortedCandidate = candidate.filter(n => !isIgnored(n)).toSorted();

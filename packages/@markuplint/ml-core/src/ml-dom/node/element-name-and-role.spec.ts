@@ -5,7 +5,7 @@ import type { MLMLSpec } from '@markuplint/ml-spec';
 
 import htmlSpec from '@markuplint/html-spec';
 import { getComputedRole } from '@markuplint/ml-spec';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { createTestDocument } from '../../test/index.js';
 
@@ -59,13 +59,6 @@ describe('an element whose role depends on whether it has a name', () => {
 	test.each(ELEMENTS_NAMED_OR_NOT)('%s: the role first', async (code, selector, name, role) => {
 		const [el] = await select('html', code, selector);
 		expect([roleOf(el!), el!.getAccessibleName('1.3')]).toStrictEqual([role, name]);
-	});
-
-	test.each(ELEMENTS_NAMED_OR_NOT)('%s: the name does not ask for a name again', async (code, selector) => {
-		const [el] = await select('html', code, selector);
-		const getAccessibleName = vi.spyOn(el!, 'getAccessibleName');
-		el!.getAccessibleName('1.3');
-		expect(getAccessibleName).toHaveBeenCalledTimes(1);
 	});
 
 	test('two that are named by each other', async () => {

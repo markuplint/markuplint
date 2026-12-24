@@ -2,8 +2,8 @@ import type { Element } from '@markuplint/ml-core';
 
 import { createRule, getMarkupPiece } from '@markuplint/ml-core';
 
-import { areRenderedTogether, isAttrUnknown } from '../helpers.js';
-import { areRenderedByOneComponent, getReportScope, selectRenderedElements } from '../rendered-children.js';
+import { getRepeatedElements, isAttrUnknown, isTurnedOff } from '../helpers.js';
+import { getReportedNode, selectRenderedElements } from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -61,24 +61,26 @@ export default createRule<boolean, null>({
 		for (const el of selectRenderedElements(document, '*')) {
 			const autofocus = el.getAttributeNode('autofocus');
 			// An autofocus that the markup does not tell is not known to be there
-			if (!autofocus || !el.hasAttribute('autofocus') || isAttrUnknown(autofocus)) {
+			if (!autofocus || !el.hasAttribute('autofocus') || isAttrUnknown(autofocus) || isTurnedOff(el)) {
 				continue;
 			}
-			const scopingRoot = el.rule.disabled ? null : getAutofocusScopingRoot(el);
+			const scopingRoot = getAutofocusScopingRoot(el);
 			// Which autofocus it conflicts with is not known
 			if (!scopingRoot) {
 				continue;
 			}
 
-			const others = elementsOfScopingRoot.get(scopingRoot) ?? [];
-			elementsOfScopingRoot.set(scopingRoot, others);
-			if (others.some(other => areRenderedTogether(other, el) && !areRenderedByOneComponent(other, el))) {
-				report({
-					scope: getReportScope(el),
-					message: t('The "{0*}" attribute must be unique in the document', 'autofocus'),
-				});
+			elementsOfScopingRoot.set(scopingRoot, [...(elementsOfScopingRoot.get(scopingRoot) ?? []), el]);
+		}
+
+		for (const el of [...elementsOfScopingRoot.values()].flatMap(elements => getRepeatedElements(elements))) {
+			if (el.rule.disabled) {
+				continue;
 			}
-			others.push(el);
+			report({
+				scope: getReportedNode(el),
+				message: t('The "{0*}" attribute must be unique in the document', 'autofocus'),
+			});
 		}
 	},
 });

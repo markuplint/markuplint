@@ -43,6 +43,7 @@ export const checkTimeString: CustomSyntaxChecker = () =>
 			datetimeTokenCheck.second,
 			datetimeTokenCheck.decimalPointOrEnd,
 			datetimeTokenCheck.secondFractionalPart,
+			datetimeTokenCheck.extra,
 		);
 
 		if (!res.matched && log.enabled) {

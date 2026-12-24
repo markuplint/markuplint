@@ -23,6 +23,13 @@ export type TokenEachCheck = (
 ) => Result | void;
 
 export class TokenCollection extends Array<Token> {
+	/**
+	 * Splits the value into one token per pattern, in the order of the patterns, and the rest into a last token.
+	 *
+	 * A pattern takes the text at the current position. A match further on is no match: its token is empty, and the text
+	 * stays for the next pattern. Skipping to the match would drop the text before it, and a checker, which sees only
+	 * the tokens, would accept the value.
+	 */
 	static fromPatterns(
 		value: Readonly<Token> | string,
 		patterns: readonly Readonly<RegExp>[],
@@ -49,20 +56,13 @@ export class TokenCollection extends Array<Token> {
 			isBroken = false;
 			for (const pattern of patterns) {
 				const res = pattern.exec(strings);
-				let value: string;
+				const isMatched = res?.index === 0;
 
-				if (res) {
-					if (res.index === 0) {
-						value = res[0] ?? '';
-					} else {
-						value = strings.slice(res.index + res[0].length);
-					}
-				} else {
+				if (!isMatched) {
 					isBroken = true;
-					value = '';
 				}
 
-				const token = addToken(value);
+				const token = addToken(isMatched ? res[0] : '');
 
 				// @ts-ignore
 				token._ = pattern;

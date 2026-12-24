@@ -13,6 +13,12 @@ import { isPlainObject } from 'is-plain-object';
 import mustache from 'mustache';
 
 /**
+ * Mustache escapes a variable for HTML by default. A template of a configuration is not HTML: the value is compared
+ * with names and patterns, or printed, so it is inserted as it is.
+ */
+const renderConfig = { escape: (text: string) => text };
+
+/**
  * Renders a Mustache template with the provided data.
  *
  * Returns `undefined` if the template contains variables but none of them
@@ -28,8 +34,8 @@ export function provideValue(template: string, data: Readonly<Record<string, str
 		// It doesn't have a variable
 		return template;
 	}
-	const noDataResult = mustache.render(template, {});
-	const result = mustache.render(template, data);
+	const noDataResult = mustache.render(template, {}, undefined, renderConfig);
+	const result = mustache.render(template, data, undefined, renderConfig);
 	// Assume variables are empty in the template if it matched.
 	if (noDataResult === result) {
 		return;

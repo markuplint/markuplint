@@ -1,6 +1,6 @@
 import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
 
-import { getMatchState } from '../../utils/match-state.js';
+import { matchesSpecSelector } from '../../utils/match-state.js';
 
 import { getUnknownARIAConditions } from './get-aria.js';
 import { getPermittedRoles as _getPermittedRoles } from './get-permitted-roles-spec.js';
@@ -20,7 +20,9 @@ export function getPermittedRoles(
 	version: ARIAVersion,
 	specs: MLMLSpec,
 ) {
-	return _getPermittedRoles(specs, el.localName, el.namespaceURI, version, el.matches.bind(el));
+	return _getPermittedRoles(specs, el.localName, el.namespaceURI, version, selector =>
+		matchesSpecSelector(el, selector),
+	);
 }
 
 /**
@@ -54,7 +56,7 @@ export function getPermittedRolesUnderAnyCondition(
 	for (const alone of getUnknownARIAConditions(specs, el)) {
 		add(
 			_getPermittedRoles(specs, el.localName, el.namespaceURI, version, selector =>
-				selector === alone ? true : getMatchState(el, selector) === 'matched',
+				selector === alone ? true : matchesSpecSelector(el, selector),
 			),
 		);
 	}

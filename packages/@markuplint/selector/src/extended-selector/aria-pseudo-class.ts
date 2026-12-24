@@ -1,15 +1,14 @@
-import type { SelectorElement, SelectorResult } from '../types.js';
 import type { ARIAVersion, MLMLSpec } from '@markuplint/ml-spec';
 
 import {
 	validateAriaVersion,
 	ARIA_RECOMMENDED_VERSION,
-	areNamesUndecided,
 	getAccname,
 	labelledbyMayReferToUnknownId,
 } from '@markuplint/ml-spec';
 
 import { InvalidSelectorError } from '../invalid-selector-error.js';
+import { ofRenderedElement } from './of-rendered-element.js';
 
 /**
  * Version syntax is parsed but not yet used for filtering.
@@ -34,10 +33,6 @@ import { InvalidSelectorError } from '../invalid-selector-error.js';
  * cannot know (`labelledbyMayReferToUnknownId` of `@markuplint/ml-spec`, which `mayHaveAccessibleName()`
  * reads too).
  *
- * While a name is computed, whether an element has one is not decided, and the result is unknown
- * (`SelectorUnmatchedResult#unknown`): the role of an element that the computation asks for may have a condition on
- * the name (`undecided-names.ts` of `@markuplint/ml-spec`).
- *
  * For elements that do **not** have the method (e.g. plain DOM `Element`
  * instances in unit tests), the function falls back to the stateless
  * `getAccname()` from `@markuplint/ml-spec`.
@@ -45,18 +40,7 @@ import { InvalidSelectorError } from '../invalid-selector-error.js';
 export function ariaPseudoClass(specs: MLMLSpec) {
 	return (content: string) => {
 		const aria = ariaPseudoClassParser(content);
-		return (
-			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			el: SelectorElement,
-		): SelectorResult => {
-			if (areNamesUndecided()) {
-				return {
-					specificity: [0, 1, 0],
-					matched: false,
-					unknown: true,
-				};
-			}
-
+		return ofRenderedElement(el => {
 			const version = aria.version ?? ARIA_RECOMMENDED_VERSION;
 
 			// Prefer MLElement.getAccessibleName() (cached) over ml-spec's
@@ -111,7 +95,7 @@ export function ariaPseudoClass(specs: MLMLSpec) {
 					};
 				}
 			}
-		};
+		});
 	};
 }
 

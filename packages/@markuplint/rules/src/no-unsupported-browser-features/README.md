@@ -34,6 +34,8 @@ Reads the project's browserslist configuration and checks whether each HTML elem
 | `browserslistEnv`    | `string`             | -       | Browserslist environment name (e.g., `"production"`). |
 | `ignoreFeatures`     | `string[]`           | `[]`    | Features to ignore.                                   |
 
+In `nodeRules` and `childNodeRules`, the options apply to the elements that the selector matches, the `browserslist*` ones too.
+
 ### `ignoreFeatures` Format
 
 A key names a feature, not a node, so it is not a selector: it is the name of an element (`dialog`), or an attribute of an element (`input[list]`). A value that looks like a selector, such as `input[type=text]`, `.foo` or `a b`, names no feature and is an error: the rule reports it as an error of the file instead of ignoring it silently. Write `input[type]` for the `type` attribute on `<input>` (not `input[type=text]`), or, to turn the rule off for the nodes that a selector picks, use `nodeRules`.

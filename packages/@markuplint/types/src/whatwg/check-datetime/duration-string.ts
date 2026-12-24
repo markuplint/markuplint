@@ -7,6 +7,13 @@ import { TokenCollection } from '../../token/index.js';
 import { datetimeTokenCheck } from './datetime-tokens.js';
 
 /**
+ * `\s` also matches Unicode white space such as U+3000, which does not separate the parts of a component.
+ *
+ * @see https://infra.spec.whatwg.org/#ascii-whitespace
+ */
+const ASCII_WHITESPACES = /[\t\n\f\r ]*/;
+
+/**
  * @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#durations
  */
 export const checkDurationISO8601LikeString: CustomSyntaxChecker = () =>
@@ -31,6 +38,8 @@ export const checkDurationISO8601LikeString: CustomSyntaxChecker = () =>
 			log('Duration ISO8601: "%s" => %O', tokens.value, tokens);
 		}
 
+		let hasDate = false;
+
 		const res = tokens.eachCheck(
 			p => {
 				if (!p || !p.value) {
@@ -52,6 +61,8 @@ export const checkDurationISO8601LikeString: CustomSyntaxChecker = () =>
 				if (!d || !d.value) {
 					return;
 				}
+
+				hasDate = true;
 
 				const [num, sign, extra] = TokenCollection.fromPatterns(d, [/\d+/, /./]);
 
@@ -93,7 +104,12 @@ export const checkDurationISO8601LikeString: CustomSyntaxChecker = () =>
 					});
 				}
 			},
-			t => {
+			(t, time) => {
+				// The part that starts with T is one of the "one or more" subcomponents, so days alone are a duration
+				if (hasDate && !t?.value && !time.value) {
+					return matched();
+				}
+
 				if (!t || !t.value) {
 					return unmatched('', 'missing-token', {
 						expects: [{ type: 'const', value: 'T' }],
@@ -231,6 +247,14 @@ export const checkDurationISO8601LikeString: CustomSyntaxChecker = () =>
 						});
 					}
 
+					if (dpfp?.value && sign.matches(['H', 'M'], false)) {
+						return sign.unmatched({
+							reason: 'unexpected-token',
+							expects: [{ type: 'const', value: 'S' }],
+							partName: 'time',
+						});
+					}
+
 					if (specified.has('M') && sign.matches('H', false)) {
 						return sign.unmatched({
 							reason: 'unexpected-token',
@@ -281,7 +305,7 @@ export const checkDurationComponentListString: CustomSyntaxChecker = () =>
 
 		const patterns = [
 			// 1. Zero or more ASCII whitespace.
-			/\s*/,
+			ASCII_WHITESPACES,
 			// 2. One or more ASCII digits, representing a number of time units,
 			// scaled by the duration time component scale specified (see below)
 			// to represent a number of seconds.
@@ -291,12 +315,12 @@ export const checkDurationComponentListString: CustomSyntaxChecker = () =>
 			// one, two, or three ASCII digits, representing a fraction of a second.
 			/(\.\d*)?/,
 			// 4. Zero or more ASCII whitespace.
-			/\s*/,
+			ASCII_WHITESPACES,
 			// 5. One of the following characters, representing the duration time component scale
 			// of the time unit used in the numeric part of the duration time component:
 			/\D/,
 			// 6. Zero or more ASCII whitespace.
-			/\s*/,
+			ASCII_WHITESPACES,
 		];
 
 		const tokens = TokenCollection.fromPatterns(value, patterns, { repeat: true });
@@ -399,7 +423,7 @@ export const checkDurationComponentListString: CustomSyntaxChecker = () =>
 						});
 					}
 
-					if (dpfp && dpfp.value && unit.matches(['w', 'd', 'h', 'm'])) {
+					if (dpfp && dpfp.value && unit.matches(['w', 'd', 'h', 'm'], true)) {
 						return unit.unmatched({
 							reason: 'unexpected-token',
 							expects: [{ type: 'const', value: 's' }],
@@ -407,7 +431,7 @@ export const checkDurationComponentListString: CustomSyntaxChecker = () =>
 						});
 					}
 
-					if (!unit.matches(['w', 'd', 'h', 'm', 's'])) {
+					if (!unit.matches(['w', 'd', 'h', 'm', 's'], true)) {
 						return unit.unmatched({
 							reason: 'unexpected-token',
 							expects,

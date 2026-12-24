@@ -34,6 +34,9 @@ export default createRule({
 		const ariaVersion = document.ruleCommonSettings?.ariaVersion ?? ARIA_RECOMMENDED_VERSION;
 		const headings = document.deepQuerySelectorAll('h1, h2, h3, h4, h5, h6');
 		for (const heading of headings) {
+			if (heading.rule.disabled) {
+				continue;
+			}
 			const htmlLevels = getHtmlHeadingLevels(heading);
 			if (htmlLevels === null) {
 				continue;

@@ -7,7 +7,7 @@ import {
 	withPretenderDeclaredElements,
 } from '@markuplint/ml-core';
 
-import { areRenderedTogether, getDOMValue, isAttrUnknown } from '../helpers.js';
+import { areRenderedTogether, getDOMValue, isAttrUnknown, isTurnedOff } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -37,9 +37,15 @@ export default createRule({
 		);
 		const elementsOfTree = new Map<object, Map<string, Element<any, any>[]>>();
 		const elements: Element<any, any>[] = [];
-		await document.walkOn('Element', node => {
-			elements.push(node);
-		});
+		await document.walkOn(
+			'Element',
+			node => {
+				if (!isTurnedOff(node)) {
+					elements.push(node);
+				}
+			},
+			false,
+		);
 		for (const node of withPretenderDeclaredElements(elements)) {
 			// A declared element is not in the source: it is reported where the component is written
 			const context = node.pretenderContext;
@@ -60,7 +66,7 @@ export default createRule({
 			elementsOfTree.set(tree, elementsOfId);
 			const others = elementsOfId.get(id) ?? [];
 			elementsOfId.set(id, others);
-			if (others.some(other => areRenderedTogether(other, node))) {
+			if (!node.rule.disabled && others.some(other => areRenderedTogether(other, node))) {
 				report(
 					origin
 						? { scope: origin, message }

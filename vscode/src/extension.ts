@@ -5,7 +5,7 @@ import type { LanguageClientOptions, ServerOptions } from 'vscode-languageclient
 import path from 'node:path';
 
 import { window, workspace, StatusBarAlignment, commands } from 'vscode';
-import { RevealOutputChannelOn, LanguageClient, TransportKind } from 'vscode-languageclient/node';
+import { RevealOutputChannelOn, LanguageClient, State, TransportKind } from 'vscode-languageclient/node';
 
 import {
 	COMMAND_NAME_OPEN_LOG_COMMAND,
@@ -54,7 +54,20 @@ export function activate(
 		}
 		try {
 			void window.showInformationMessage('Restarting Markuplint language server...');
-			await client.stop();
+			const server = client.serverProcess;
+			const closed = server && new Promise(resolve => server.once('close', resolve));
+			try {
+				await client.stop();
+			} catch (error) {
+				if (client.state !== State.Stopped) {
+					throw error;
+				}
+				// A server that hangs does not answer the request to stop, and the client ends its process two seconds
+				// after it has given it up. Were another server started by then, the client would take the end of that
+				// connection for the end of the new one
+				logger.log(`The language server is ended, as it did not stop: ${String(error)}`, 'warn');
+				await closed;
+			}
 			await client.start();
 			void window.showInformationMessage('Markuplint language server restarted successfully.');
 		} catch (error) {

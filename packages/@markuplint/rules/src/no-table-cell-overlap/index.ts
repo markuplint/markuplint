@@ -1,6 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { getReportScope, selectContentOwners } from '../rendered-children.js';
+import { getReportedNode, selectContentOwners } from '../rendered-children.js';
 import { getGrid } from '../table-row-column-alignment/grid.js';
 import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
 import { noTranslate } from '../no-translate.js';
@@ -21,6 +21,10 @@ export default createRule<boolean>({
 	meta,
 	verify({ document, report, t }) {
 		for (const table of selectContentOwners(document, 'table')) {
+			if (table.rule.disabled) {
+				continue;
+			}
+
 			const grid = getGrid(table);
 
 			// The grid reads every span as it is written
@@ -30,7 +34,7 @@ export default createRule<boolean>({
 
 			if (grid.hasOverlapped()) {
 				report({
-					scope: getReportScope(table),
+					scope: getReportedNode(table),
 					message: t(
 						//
 						'{0} are causing {1}',

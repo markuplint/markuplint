@@ -34,7 +34,6 @@ describe('getChildNodesWithUnknownOutput', () => {
 		// An expression that holds no element
 		['jsx', '<ul>{items}<li /></ul>', ['{items}', '<li />']],
 		['jsx', "<ul>{' '}<li /></ul>", ["{' '}", '<li />']],
-		['jsx', '<ul>{/* c */}</ul>', ['{/* c */}']],
 		['jsx', '<ul><>{items}</></ul>', ['{items}']],
 		['svelte', '<ul>{@render items()}<li /></ul>', ['{@render items()}', '<li />']],
 		['astro', '<ul>{items}<li /></ul>', ['{items}', '<li />']],
@@ -53,6 +52,8 @@ describe('getChildNodesWithUnknownOutput', () => {
 	test.each<[Language, string, readonly string[]]>([
 		['html', '<ul>\n<li></li></ul>', ['\n', '<li>']],
 		['jsx', '<ul><><li /></></ul>', ['<li />']],
+		['jsx', '<ul>{/* c */}</ul>', []],
+		['svelte', '<ul>{#key a}<li />{/key}</ul>', ['<li />']],
 		[
 			'jsx',
 			'<ul>{a && <li />}{a ? <li id="b" /> : <li id="c" />}</ul>',

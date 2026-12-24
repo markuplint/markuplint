@@ -442,7 +442,30 @@ test('[label-for-references-labelable-035] an attribute that a spread after it m
 	expect(violations).toStrictEqual([]);
 });
 
-test('[label-for-references-labelable-036] an id is looked for in the component of the label first, and in the others of the file when it has none', async () => {
+test.each([
+	[
+		'<label for="a">b</label><svg><button id="a"></button></svg>',
+		{ rule: true },
+		[
+			{
+				severity: 'error',
+				message: 'The "for" attribute of the "label" element must reference a labelable element',
+				line: 1,
+				col: 13,
+				raw: 'a',
+			},
+		],
+	],
+	['<label for="a">b</label><button id="a"></button>', { rule: true }, []],
+])(
+	'[label-for-references-labelable-036] an element of SVG that has the name of a control is not labelable: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test('[label-for-references-labelable-037] an id is looked for in the component of the label first, and in the others of the file when it has none', async () => {
 	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
 	const other = 'const A = () => <div id="d" />;';
 	expect(

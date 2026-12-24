@@ -497,3 +497,52 @@ test('[no-restricted-attr-020] a prop of a component that its `as` attribute mak
 	expect((await mlRuleTest(rule, '<p title="a">t</p>', config)).violations.length).toBe(1);
 	expect((await mlRuleTest(rule, '<Box title="a" as="p">t</Box>', config)).violations).toStrictEqual([]);
 });
+
+test.each([
+	['html', '&lang;', '\u27E8', '\u2329'],
+	['html', '&rang;', '\u27E9', '\u232A'],
+	['html', '&#x10FFFF;', '\u{10FFFF}', '\uFFFD'],
+	['mdx', '&lang;', '\u27E8', '\u2329'],
+	['mdx', '&rang;', '\u27E9', '\u232A'],
+	['mdx', '&#x10FFFF;', '\u{10FFFF}', '\uFFFD'],
+	// JSX has the characters of XHTML 1.0
+	['jsx', '&lang;', '\u2329', '\u27E8'],
+	['jsx', '&rang;', '\u232A', '\u27E9'],
+	['jsx', '&#x10FFFF;', '\u{10FFFF}', '\uFFFD'],
+])(
+	'[no-restricted-attr-021] in %s, the value %s is the character that the language gives it',
+	async (language, reference, character, other) => {
+		const lintWith = async (value: string) => {
+			const { violations } = await mlRuleTest(rule, `<p title="${reference}"></p>`, {
+				parser: { '.*': `@markuplint/${language}-parser` },
+				rule: { options: { disallowAttrs: [{ name: 'title', value: { enum: [value] } }] } },
+			});
+			return violations;
+		};
+
+		expect(await lintWith(character)).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 11,
+				message: `The "title" attribute is disallowed to accept the following values: "${character}"`,
+				raw: reference,
+			},
+		]);
+		expect(await lintWith(other)).toStrictEqual([]);
+	},
+);
+
+test('[no-restricted-attr-022] `raw` is the value as it is written', async () => {
+	const value: { enum: [string] } = { enum: ['a&b'] };
+	const config = { rule: { options: { disallowAttrs: [{ name: 'title', value }] } } };
+	const message = 'The "title" attribute is disallowed to accept the following values: "a&b"';
+
+	expect((await mlRuleTest(rule, '<p title="a&amp;b"></p>', config)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 11, message, raw: 'a&amp;b' },
+	]);
+	expect(
+		(await mlRuleTest(rule, '<p title={"a&b"} />', { ...config, parser: { '.*': '@markuplint/jsx-parser' } }))
+			.violations,
+	).toStrictEqual([{ severity: 'error', line: 1, col: 11, message, raw: '"a&b"' }]);
+});

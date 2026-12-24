@@ -1,6 +1,7 @@
 import { JSDOM } from 'jsdom';
 import { beforeEach, describe, expect, test } from 'vitest';
 
+import { matchSelector } from './match-selector.js';
 import { Selector } from './selector.js';
 
 beforeEach(() => {
@@ -45,5 +46,10 @@ describe('a selector of an attribute', () => {
 	test('does not match an attribute that another of its name overrides', () => {
 		expect(new Selector('[role=b]').match(el)).toBe(false);
 		expect(new Selector('[role$=b]').match(el)).toBe(false);
+	});
+
+	test('neither does a regular expression selector', () => {
+		expect(matchSelector(el, { attrName: 'role', attrValue: 'a' }).matched).toBe(true);
+		expect(matchSelector(el, { attrName: 'role', attrValue: 'b' }).matched).toBe(false);
 	});
 });

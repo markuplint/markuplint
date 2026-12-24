@@ -1,5 +1,7 @@
 import type { MLMLSpec } from '../../types/index.js';
 
+import { matchesSpecSelector } from '../../utils/match-state.js';
+
 import { getSelectorsByContentModelCategory } from './get-selectors-by-content-model-category.js';
 
 /**
@@ -37,7 +39,7 @@ export function mayBeFocusable(
 			'[contenteditable=""]',
 			'[contenteditable="true" i]',
 			'[contenteditable="plaintext-only" i]',
-		].some(selector => el.matches(selector)) || hasDynamicContentEditable(el)
+		].some(selector => matchesSpecSelector(el, selector)) || hasDynamicContentEditable(el)
 	);
 }
 

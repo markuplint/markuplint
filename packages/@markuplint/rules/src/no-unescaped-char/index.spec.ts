@@ -121,3 +121,180 @@ test('[no-unescaped-char-011] a literal in {…} is code, in which a character i
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([
+	[
+		'<p>😀 < b</p>',
+		[
+			{
+				severity: 'error',
+				message: 'Illegal characters must escape in character reference',
+				line: 1,
+				col: 7,
+				raw: '<',
+			},
+		],
+	],
+	[
+		'<p>a\n😀😀 < b < 😀 < c</p>',
+		[
+			{
+				severity: 'error',
+				message: 'Illegal characters must escape in character reference',
+				line: 2,
+				col: 6,
+				raw: '<',
+			},
+			{
+				severity: 'error',
+				message: 'Illegal characters must escape in character reference',
+				line: 2,
+				col: 10,
+				raw: '<',
+			},
+			{
+				severity: 'error',
+				message: 'Illegal characters must escape in character reference',
+				line: 2,
+				col: 15,
+				raw: '<',
+			},
+		],
+	],
+	[
+		'<p title="😀 < b">a</p>',
+		[
+			{
+				severity: 'error',
+				message: 'Illegal characters must escape in character reference',
+				line: 1,
+				col: 14,
+				raw: '<',
+			},
+		],
+	],
+])('[no-unescaped-char-012] the column counts UTF-16 code units: %s', async (code, expected) => {
+	const { violations } = await mlRuleTest(rule, code, { rule: true });
+	expect(violations).toStrictEqual(expected);
+});
+
+test.each([
+	'<style><b>',
+	'<style>a < b</style>',
+	'<xmp>a < b & c</xmp>',
+	'<iframe>a < b</iframe>',
+	'<noembed>a < b</noembed>',
+	'<noframes>a < b</noframes>',
+	'<plaintext>a < b',
+])('[no-unescaped-char-013] a character reference is none in the content of the element: %s', async code => {
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, code, { rule: { options: { strict: true } } })).violations).toStrictEqual([]);
+});
+
+test.each(['title', 'textarea'])('[no-unescaped-char-014] a "<" is a character as any other in: %s', async name => {
+	const code = `<${name}>a < b <i>c</i></${name}>`;
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	const { violations } = await mlRuleTest(rule, `<${name}>a < b</${name}>`, { rule: { options: { strict: true } } });
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: name.length + 5,
+			message: 'Illegal characters must escape in character reference',
+			raw: '<',
+		},
+	]);
+});
+
+test('[no-unescaped-char-015] the elements of SVG with those names have markup', async () => {
+	const { violations } = await mlRuleTest(rule, '<svg><title>a < b</title><style>c < d</style></svg>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 15,
+			message: 'Illegal characters must escape in character reference',
+			raw: '<',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 35,
+			message: 'Illegal characters must escape in character reference',
+			raw: '<',
+		},
+	]);
+});
+
+test.each([
+	'<div>a<td>b</div>',
+	'<form>a<form>b</form></form>',
+	'<p>a<!doctype html>b</p>',
+	'<p>a<b class="c',
+	'<div>a</b><table>b</table></div>',
+	'a</>b',
+])('[no-unescaped-char-016] a tag that the parser ignores is not a "<" of the text: %s', async code => {
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+});
+
+test('[no-unescaped-char-017] a "<" before a block of a template language', async () => {
+	const { violations } = await mlRuleTest(rule, '<p>Under <<%= price %>px</p>', {
+		parser: { '.*': '@markuplint/ejs-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 10,
+			message: 'Illegal characters must escape in character reference',
+			raw: '<',
+		},
+	]);
+});
+
+test('[no-unescaped-char-018] a "</" that the file ends in is an end tag that is not finished', async () => {
+	expect((await mlRuleTest(rule, '<p>a</')).violations).toStrictEqual([]);
+	const { violations } = await mlRuleTest(rule, '<p>a < b</');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'Illegal characters must escape in character reference',
+			raw: '<',
+		},
+	]);
+});
+
+test.each([
+	'<select><button><selectedcontent></selectedcontent></button><option>b</option></select>',
+	'<select><option><span>a</span><img src="a" alt=""></option></select>',
+	'<select><div><option>a</option></div></select>',
+])('[no-unescaped-char-019] a tag that `select` can have is not text: %s', async code => {
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+});
+
+test('[no-unescaped-char-020] a CDATA section of foreign content has its characters as they are', async () => {
+	const strict = { rule: { options: { strict: true } } };
+	const code = '<svg><style><![CDATA[a > b { c: "<" }]]></style><text><![CDATA[a\n<b>]]>c</text></svg>';
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, code, strict)).violations).toStrictEqual([]);
+	// The text around it, and a section that is not closed
+	const { violations } = await mlRuleTest(rule, '<svg><text>a<<![CDATA[\n<]]> <<![CDATA[<</text></svg>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 13,
+			message: 'Illegal characters must escape in character reference',
+			raw: '<',
+		},
+		{
+			severity: 'error',
+			line: 2,
+			col: 6,
+			message: 'Illegal characters must escape in character reference',
+			raw: '<',
+		},
+	]);
+});

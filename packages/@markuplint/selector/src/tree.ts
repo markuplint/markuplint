@@ -32,7 +32,7 @@ export function getChildElements(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
 ): readonly SelectorElement[] {
-	return [...(el.treeChildren ?? el.children)];
+	return [...(el.treeChildren ?? el.childElementsOfEveryBranch ?? el.children)];
 }
 
 /**

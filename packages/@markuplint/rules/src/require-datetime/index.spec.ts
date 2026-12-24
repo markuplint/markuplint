@@ -160,6 +160,269 @@ test('[require-datetime-015] the content is read with its character references d
 	expect((await mlRuleTest(rule, '<time>2024&#x2D;01&#x2D;01</time>')).violations).toStrictEqual([]);
 });
 
+/**
+ * The value that the message suggests is one that `datetime` accepts and that represents the whole text, or there is
+ * none. A time zone is left out where `datetime` has no place for it (`10:00 PDT`).
+ *
+ * > The datetime attribute may be present. If present, its value must be a representation of the element's contents in a machine-readable format.
+ *
+ * @see https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-time-element
+ */
+describe('the suggested value', () => {
+	const violation = (message: string) => [{ severity: 'error', line: 1, col: 1, raw: '<time>', message }];
+	const violations = async (text: string, options?: Readonly<{ langs: ('en' | 'fr')[] }>) =>
+		(await mlRuleTest(rule, `<time>${text}</time>`, options && { rule: { options } })).violations;
+
+	test.each([
+		['Jan 5', '01-05'],
+		['July 4th', '07-04'],
+		['5 janvier', '01-05'],
+		['1月5日', '01-05'],
+		['12/25', '12-25'],
+		['Tuesday, 5 May', '05-05'],
+		['8月10日(土)', '08-10'],
+		// Of a leap year, whatever year it is now
+		['Feb 29', '02-29'],
+		['2月29日', '02-29'],
+	])('[require-datetime-016] a date without a year has its month and its day: %s', async (text, value) => {
+		expect(await violations(text)).toStrictEqual(violation(`Need datetime="${value}"`));
+	});
+
+	test.each([
+		// A month or a day of the week alone
+		'Monday',
+		'水曜日',
+		'last weekend',
+		'5月',
+		// `datetime` has no value for a time on a date without a year, or on a day of the week
+		'Dec 5, 10:00',
+		'12月5日 10:00',
+		'Monday, 10:00',
+		'Montag | 10:00',
+		// The day of the week is not one of the month
+		'Monday, May 2024',
+		// A length of time, not the time that its first characters are
+		'3時間',
+		'1時間前',
+	])('[require-datetime-017] no value is suggested when `datetime` has none for the text: %s', async text => {
+		expect(await violations(text)).toStrictEqual(violation('Need the "datetime" attribute'));
+	});
+
+	test.each([
+		['10:00 PDT', '10:00'],
+		['10:00 GMT-9', '10:00'],
+		['10:00:00 PDT', '10:00:00'],
+		['2024-01-05 JST', '2024-01-05'],
+		['5 May 2024 at 5pm JST', '2024-05-05T17:00+0900'],
+		['2024-01-05T10:00:00-05', '2024-01-05T10:00:00-0500'],
+		['2024-01-05 10:00:00-05', '2024-01-05T10:00:00-0500'],
+		['2024-01-05 10:30-05', '2024-01-05T10:30-0500'],
+		['2024/1/5 10:00-0500', '2024-01-05T10:00-0500'],
+		['2024/1/5 10:00+5', '2024-01-05T10:00+0500'],
+		['2024/1/5 10:30:00Z', '2024-01-05T10:30:00+0000'],
+		['Updated 2024-01-05 10:30Z', '2024-01-05T10:30+0000'],
+	])('[require-datetime-018] only a date with a time has a time-zone offset: %s', async (text, value) => {
+		expect(await violations(text)).toStrictEqual(violation(`Need datetime="${value}"`));
+	});
+
+	test.each([
+		// English reads the time alone
+		['2024年1月5日(金) 10:30', '2024-01-05T10:30'],
+		['Freitag, 5. Januar 2024, 10:30 Uhr', '2024-01-05T10:30'],
+		['5 января 2024, 10:30', '2024-01-05T10:30'],
+		// English reads the date alone, with the month first
+		['05/01/2024 à 10h30', '2024-01-05T10:30'],
+		// `10h` is not English, and French and German have the day first
+		['1/5/2024 10h', '2024-05-01T10:00'],
+		// English reads the day as the hour
+		['10. August 2012', '2012-08-10'],
+	])('[require-datetime-019] the language that reads the most of the text is taken: %s', async (text, value) => {
+		expect(await violations(text)).toStrictEqual(violation(`Need datetime="${value}"`));
+	});
+
+	test.each([
+		['2024-01-05 (Fri)', '2024-01-05'],
+		['[Fri] 2024-01-05', '2024-01-05'],
+		['2024-01-05, Friday', '2024-01-05'],
+		['2024年1月5日 星期五', '2024-01-05'],
+		// It tells the order of the day and the month
+		['05.01.2024 (Freitag)', '2024-01-05'],
+		['01/05/2024 (Wed)', '2024-05-01'],
+		['Wednesday 01/05/2024', '2024-05-01'],
+		// The date is taken as it is written when no language reads it otherwise
+		['Thu, Jan 5, 2024', '2024-01-05'],
+		['2024/1/5(土)', '2024-01-05'],
+		// `do` and `So` are a day of the week in Dutch and in German
+		['Due 1/5/2024 (do not miss)', '2024-01-05'],
+		['What to do on 1/5/2024', '2024-01-05'],
+		['So we met on 1/5/2024', '2024-01-05'],
+	])('[require-datetime-020] a day of the week is the one of the date beside it: %s', async (text, value) => {
+		expect(await violations(text)).toStrictEqual(violation(`Need datetime="${value}"`));
+	});
+
+	test.each([
+		'Jan 5 and Jan 7',
+		'Jan 5 and 7, 2024',
+		'5 and 7 January 2024',
+		'Jan 5 & 7',
+		'1/5〜7',
+		'2024年1月5日〜7日',
+		'２０２４年１月５日〜７日',
+		'一月五日至七日',
+		'2024/1/5-7',
+		// The end of the range is read as a time-zone offset, and the time as well
+		'2024/1/5 10:00-12',
+		'2024/1/5-10:30',
+		'08:30-0930',
+		'9:00 AM-5',
+		'2024/1/5(金)〜(日)',
+		'5. Januar 2024 (Freitag) bis Sonntag',
+		'1/5/2024 - Sunday',
+		'2024-01-05 (Fri) (Sat)',
+		'Friday | 2024-01-05',
+		// February 29 is a date in a common year too
+		'Feb 28 – Feb 29',
+		'Feb 29 – Mar 5',
+		'Jan 5 to Feb 29',
+	])('[require-datetime-021] no value is suggested for a part of a list or a range: %s', async text => {
+		expect(await violations(text)).toStrictEqual(violation('Need the "datetime" attribute'));
+	});
+
+	test.each([
+		['v5.11.0 (2024-01-05)', '2024-01-05'],
+		['5.11.0 - 2024-01-05', '2024-01-05'],
+		['Chapter 3: Jan 5, 2024', '2024-01-05'],
+		['Top 10 of Jan 5, 2024', '2024-01-05'],
+		['No. 12, January 5, 2024', '2024-01-05'],
+		['Windows 11 released Oct 5, 2021', '2021-10-05'],
+		['第3号 2024年1月5日', '2024-01-05'],
+		['5 January 2024, 3 min read', '2024-01-05'],
+		['2024-01-05 1.5 MB', '2024-01-05'],
+		// French reads 3 o'clock, and the day first
+		['1/5/2024, 3 min read', '2024-01-05'],
+		['1/5/2024 3 comments', '2024-01-05'],
+		// English reads ten o'clock, and Portuguese the 10 as the day and the 5 as the year
+		['Room 10, Jan 5', '01-05'],
+		['Top 10 5 January 2024', '2024-01-05'],
+	])('[require-datetime-022] a number that is not of the date is left out: %s', async (text, value) => {
+		expect(await violations(text)).toStrictEqual(violation(`Need datetime="${value}"`));
+	});
+
+	test.each([
+		'1月5日 2024年',
+		'Fall 2024 term: Jan 5',
+		"Jan 5 '24",
+		'2024-01-05 1030',
+		'Jan 5, 2024 | 10 Uhr',
+		'2024年1月5日 | 30分',
+		// The number is read as the year
+		'Jan 15, 24 min read',
+		'10 de janeiro, 5 min de leitura',
+	])('[require-datetime-023] no value is suggested when a number may be of the date: %s', async text => {
+		expect(await violations(text)).toStrictEqual(violation('Need the "datetime" attribute'));
+	});
+
+	test.each([
+		['西暦794年10月22日', '0794-10-22'],
+		['1000年1月5日', '1000-01-05'],
+		['10 August 234 AD', '0234-08-10'],
+		['5 января 2024 до нашей встречи', '2024-01-05'],
+		['名前 2024年1月5日', '2024-01-05'],
+	])('[require-datetime-024] a year of the common era is taken: %s', async (text, value) => {
+		expect(await violations(text)).toStrictEqual(violation(`Need datetime="${value}"`));
+	});
+
+	test.each([
+		'10 August 234 BCE',
+		'15 March 44 B.C.',
+		'5 mai 44 avant J.-C.',
+		'15. März 44 vor Christus',
+		'15 de março de 44 antes de Cristo',
+		'紀元前2000年3月15日',
+		// The number is the year of an era, or is cut to its last two digits
+		'令和六年一月五日',
+		'令和元年五月一日',
+		'R6年1月5日',
+		'民國113年1月5日',
+		'皇紀2684年1月5日',
+		'24年1月5日',
+	])('[require-datetime-025] no value is suggested for the year of another era: %s', async text => {
+		expect(await violations(text)).toStrictEqual(violation('Need the "datetime" attribute'));
+	});
+
+	test.each([
+		['2012/8/10 10:20:30.5', '2012-08-10T10:20:30.500'],
+		['2012/8/10 10：20：30.05', '2012-08-10T10:20:30.050'],
+		['2012-08-10T10:20:30.123456Z', '2012-08-10T10:20:30.123+0000'],
+	])('[require-datetime-026] the fraction of a second has three digits: %s', async (text, value) => {
+		expect(await violations(text)).toStrictEqual(violation(`Need datetime="${value}"`));
+	});
+
+	test('[require-datetime-027] the option `langs` has the languages in the order of priority', async () => {
+		expect(await violations('1/2/2011')).toStrictEqual(violation('Need datetime="2011-01-02"'));
+		expect(await violations('1/2/2011', { langs: ['fr', 'en'] })).toStrictEqual(
+			violation('Need datetime="2011-02-01"'),
+		);
+		expect(await violations('5 janvier 2024', { langs: ['en'] })).toStrictEqual(
+			violation('Need the "datetime" attribute'),
+		);
+	});
+
+	test.each([
+		['10 am, January 5, 2024', '2024-01-05T10:00'],
+		['3 pm on May 5, 2024', '2024-05-05T15:00'],
+		['10 PM 2024-01-05', '2024-01-05T22:00'],
+		['10 Uhr, 5. Januar 2024', '2024-01-05T10:00'],
+		['2024 Jan 5 10:00', '2024-01-05T10:00'],
+	])('[require-datetime-028] a number with the unit of an hour is a time: %s', async (text, value) => {
+		expect(await violations(text)).toStrictEqual(violation(`Need datetime="${value}"`));
+	});
+
+	test.each([
+		// 20:00, which is read as 08:00
+		'夜8時',
+		'2024年1月5日 夜8時',
+		"8 uur 's avonds",
+		'5 января 2024 в 3 часа дня',
+		// 10:15, of which 10:01 is read
+		'2024年1月5日 上午10点一刻',
+		// The date alone is read
+		'Jan 5, 2024 at half past 10',
+		'5 janvier 2024 à dix heures',
+		// `et` is read as Eastern Time
+		'5 janvier 2024 à 10h et quart',
+	])('[require-datetime-029] no value is suggested when the words of a time are lost: %s', async text => {
+		expect(await violations(text)).toStrictEqual(violation('Need the "datetime" attribute'));
+	});
+
+	test.each([
+		'昨年の1月5日',
+		'来年の1月5日',
+		// It is read as this year
+		'同年1月5日',
+		'January 5 of that year',
+		"5 janvier de l'an dernier",
+		'5. Januar dieses Jahres',
+	])('[require-datetime-030] no value is suggested when the words of a year are lost: %s', async text => {
+		expect(await violations(text)).toStrictEqual(violation('Need the "datetime" attribute'));
+	});
+});
+
+test('[require-datetime-031] nodeRules turn the rule off for a time', async () => {
+	const { violations } = await mlRuleTest(rule, '<time class="x">a</time><time>b</time>', {
+		rule: true,
+		nodeRule: [{ selector: '.x', rule: false }],
+	});
+	expect(violations).toStrictEqual([
+		{ severity: 'error', message: 'Need the "datetime" attribute', line: 1, col: 25, raw: '<time>' },
+	]);
+});
+
+test('[require-datetime-032] an element whose name has a prefix is not a time', async () => {
+	const { violations } = await mlRuleTest(rule, '<x:time>a</x:time>');
+	expect(violations).toStrictEqual([]);
+});
+
 const needsDatetime = (raw: string, message = 'Need the "datetime" attribute') => [
 	{ severity: 'error', line: 1, col: 1, message, raw },
 ];
@@ -167,7 +430,7 @@ const needsDatetime = (raw: string, message = 'Need the "datetime" attribute') =
 test.each([
 	['jsx', '<time>{"a"}</time>'],
 	['erb', '<time>a<%# b %></time>'],
-])('[require-datetime-031] code whose text is known is read (%s: %s)', async (language, code) => {
+])('[require-datetime-033] code whose text is known is read (%s: %s)', async (language, code) => {
 	const parser = { '.*': `@markuplint/${language}-parser` };
 	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(needsDatetime('<time>'));
 });
@@ -182,14 +445,14 @@ test.each([
 	['svelte', '<time>{@html a}</time>'],
 	['vue', '<template><time><slot></slot></time></template>'],
 ])(
-	'[require-datetime-032] a text that the markup does not tell may be the date and time (%s: %s)',
+	'[require-datetime-034] a text that the markup does not tell may be the date and time (%s: %s)',
 	async (language, code) => {
 		const parser = { '.*': `@markuplint/${language}-parser` };
 		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
 	},
 );
 
-test('[require-datetime-033] the text that a component renders by itself, and what is given to it', async () => {
+test('[require-datetime-035] the text that a component renders by itself, and what is given to it', async () => {
 	const time = (contents: readonly PretenderContent[]) => ({ element: 'time', contents });
 	const violations = async (
 		code: string,

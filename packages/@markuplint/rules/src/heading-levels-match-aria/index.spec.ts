@@ -127,3 +127,20 @@ test('[heading-levels-match-aria-012] a heading of a document with no unknown of
 		},
 	]);
 });
+
+test('[heading-levels-match-aria-013] nodeRules turn the rule off for a heading', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<section headingoffset="1"><h1 class="x">a</h1><h1>b</h1></section>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'The HTML heading level and the accessibility heading level do not match',
+			line: 1,
+			col: 48,
+			raw: '<h1>',
+		},
+	]);
+});

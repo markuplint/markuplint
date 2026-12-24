@@ -1,5 +1,7 @@
 import type { ARIAProperty } from '../../types/index.js';
 
+import { matchesSpecSelector } from '../../utils/match-state.js';
+
 import { isValidAriaValue } from './is-valid-aria-value.js';
 
 /**
@@ -36,7 +38,7 @@ export function getNativeStateValue(
 		spec.name === 'aria-checked' &&
 		el.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
 		el.localName === 'input' &&
-		el.matches("[type='checkbox' i][defaultindeterminate]:not([switch])") &&
+		matchesSpecSelector(el, "[type='checkbox' i][defaultindeterminate]:not([switch])") &&
 		isValidAriaValue(spec, 'mixed', role)
 	) {
 		return 'mixed';

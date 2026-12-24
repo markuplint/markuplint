@@ -11,7 +11,7 @@ The order is defined by an array of CSS selectors. Elements are sorted by the po
 
 You can also specify alphabetical sorting within a group by using an object entry with `"order": "alphabetical"` and an `"attr"` key.
 
-A child of `head` whose place the markup does not tell is left out of the comparison: an attribute that a selector reads is not known (its value is known only when it is rendered, or a spread attribute may set it) or may be taken for itself by a framework component written with a bare `as` attribute, or the attribute that orders its group alphabetically is not known. The other children are still judged, but no automatic fix is given for such a `head`, as the fix would move the left-out child to a place the markup does not tell.
+A child of `head` whose place the markup does not tell is left out of the comparison: an attribute that a selector reads is not known (its value is known only when it is rendered, or a spread attribute may set it) or may be taken for itself by a framework component written with a bare `as` attribute, or the attribute that orders its group alphabetically is not known. The other children are still judged, but no automatic fix is given for such a `head`, as the fix would move the left-out child to a place the markup does not tell. Nor is a fix given when the rule is turned off for a child of the `head`, as the fix would move that child too.
 
 ❌ Examples of **incorrect** code for this rule
 
@@ -46,6 +46,7 @@ A child of `head` whose place the markup does not tell is left out of the compar
   "meta[name=\"viewport\"]",
   "title",
   { "selector": "meta", "order": "alphabetical", "attr": "name" },
+  "base",
   "link",
   "style",
   "script"
@@ -59,6 +60,7 @@ A child of `head` whose place the markup does not tell is left out of the compar
 - **`meta[name="viewport"]`** controls the initial viewport layout on mobile devices. Placing it before `<title>` avoids a potential layout shift during page load.
 - **`title`** is required for accessibility and SEO, and commonly placed after critical meta elements.
 - **`meta`** (remaining) such as `description`, `author`, etc. are sorted alphabetically by the `name` attribute for consistency.
+- **`base`** must come before every element that takes a URL (`link`, `script`) when it has an `href` attribute, [as the HTML specification requires](https://html.spec.whatwg.org/multipage/semantics.html#the-base-element).
 - **`link`**, **`style`**, **`script`** follow the metadata elements. This matches the widely used convention in style guides and frameworks.
 
 ### Custom value
@@ -71,6 +73,7 @@ A child of `head` whose place the markup does not tell is left out of the compar
     "meta[name=\"viewport\"]",
     "title",
     { "selector": "meta", "order": "alphabetical", "attr": "name" },
+    "base",
     "link[rel=\"preconnect\"]",
     "link[rel=\"stylesheet\"]",
     "link",

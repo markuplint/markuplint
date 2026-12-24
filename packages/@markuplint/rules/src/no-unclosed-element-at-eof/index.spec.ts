@@ -109,3 +109,155 @@ test('[no-unclosed-element-at-eof-009] an element after the end of foreign conte
 		},
 	]);
 });
+
+test.each([
+	[
+		'<div>xx</b>',
+		[
+			{
+				severity: 'error',
+				message: 'The "div" element is not closed at the end of the file',
+				line: 1,
+				col: 1,
+				raw: '<div>',
+			},
+		],
+	],
+	[
+		'<div>xx</b></i>\n',
+		[
+			{
+				severity: 'error',
+				message: 'The "div" element is not closed at the end of the file',
+				line: 1,
+				col: 1,
+				raw: '<div>',
+			},
+		],
+	],
+	[
+		'<div>xx </b> yy </i> ',
+		[
+			{
+				severity: 'error',
+				message: 'The "div" element is not closed at the end of the file',
+				line: 1,
+				col: 1,
+				raw: '<div>',
+			},
+		],
+	],
+	[
+		'<div></b>',
+		[
+			{
+				severity: 'error',
+				message: 'The "div" element is not closed at the end of the file',
+				line: 1,
+				col: 1,
+				raw: '<div>',
+			},
+		],
+	],
+	[
+		'<div><span>a</b>',
+		[
+			{
+				severity: 'error',
+				message: 'The "div" element is not closed at the end of the file',
+				line: 1,
+				col: 1,
+				raw: '<div>',
+			},
+			{
+				severity: 'error',
+				message: 'The "span" element is not closed at the end of the file',
+				line: 1,
+				col: 6,
+				raw: '<span>',
+			},
+		],
+	],
+	[
+		'<div>xx</b><!-- a -->',
+		[
+			{
+				severity: 'error',
+				message: 'The "div" element is not closed at the end of the file',
+				line: 1,
+				col: 1,
+				raw: '<div>',
+			},
+		],
+	],
+	['<div><span>a</b></div>', []],
+	['<div>xx</b></div>', []],
+	['<div><p>a</b><p>b</div></b>', []],
+])(
+	'[no-unclosed-element-at-eof-010] an orphaned end tag at the end of the file closes nothing: %s',
+	async (code, expected) => {
+		const { violations } = await mlRuleTest(rule, code, { rule: true });
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test('[no-unclosed-element-at-eof-011] an element after an orphaned end tag is a child of the element that is open', async () => {
+	const { violations } = await mlRuleTest(rule, '<div>xx</b><i>a</i>', { rule: true });
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			message: 'The "div" element is not closed at the end of the file',
+			line: 1,
+			col: 1,
+			raw: '<div>',
+		},
+	]);
+});
+
+test.each([
+	['html', '<svg />'],
+	['html', '<p>a</p><math />\n'],
+	['jsx', '<Footer />'],
+	['jsx', '<div />'],
+	['svelte', '<h1>a</h1>\n<Footer />\n'],
+	['svelte', '<div />\n'],
+	['astro', '<Layout />\n'],
+	['mdx', '# a\n\n<Footer />\n'],
+	['vue', '<template><Footer /></template>'],
+])('[no-unclosed-element-at-eof-012] an element that its own tag closes is not open: %s %j', async (language, code) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		rule: true,
+		parser: { '.*': `@markuplint/${language}-parser` },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	['<div />', 'div', 1, '<div />'],
+	['<my-element />', 'my-element', 1, '<my-element />'],
+	['<svg><path />', 'svg', 1, '<svg>'],
+	['<div><svg />', 'div', 1, '<div>'],
+])(
+	'[no-unclosed-element-at-eof-013] the HTML parser ignores the `/` of an HTML element, and closes a foreign one alone: %s',
+	async (code, name, col, raw) => {
+		const { violations } = await mlRuleTest(rule, code, { rule: true });
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				message: `The "${name}" element is not closed at the end of the file`,
+				line: 1,
+				col,
+				raw,
+			},
+		]);
+	},
+);
+
+test('[no-unclosed-element-at-eof-014] a component that a pretender stands for is closed by its own tag', async () => {
+	const { violations } = await mlRuleTest(rule, '<SubmitButton />', {
+		rule: true,
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: { data: [{ selector: 'SubmitButton', as: 'button' }] },
+	});
+	expect(violations).toStrictEqual([]);
+});

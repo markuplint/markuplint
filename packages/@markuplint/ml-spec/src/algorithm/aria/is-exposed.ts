@@ -6,9 +6,8 @@ import { ariaSpecs } from './aria-specs.js';
 import { hasDisplayNoneOrVisibilityHiddenStyle } from '../dom/inline-style.js';
 import { getComposedParentElement, isNotRendered } from '../dom/tree-boundary.js';
 import { getSpecByTagName } from '../../utils/get-spec-by-tag-name.js';
-import { getMatchState } from '../../utils/match-state.js';
+import { getMatchState, matchesSpecSelector } from '../../utils/match-state.js';
 import { isPresentational } from './is-presentational.js';
-import { resolveNamespace } from '../../utils/resolve-namespace.js';
 
 import { getComputedRole } from './get-computed-role.js';
 import { isAriaTrue } from './is-aria-true.js';
@@ -45,8 +44,7 @@ export function isExposed(
 	}
 
 	// Return true if the element is unknown, deprecated, or obsolete.
-	const { localName, namespace } = resolveNamespace(el.localName, el.namespaceURI);
-	const spec = getSpecByTagName(specs.specs, localName, namespace);
+	const spec = getSpecByTagName(specs.specs, el.localName, el.namespaceURI);
 	if (!spec || spec.deprecated || spec.obsolete != null) {
 		return true;
 	}
@@ -249,7 +247,7 @@ function isExposedElement(
 ) {
 	const svgRenderedConditions = specs.def['#contentModels']['#SVGRenderable']?.join(',');
 
-	if (svgRenderedConditions && el.matches(svgRenderedConditions)) {
+	if (svgRenderedConditions && matchesSpecSelector(el, svgRenderedConditions)) {
 		return true;
 	}
 

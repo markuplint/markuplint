@@ -3,6 +3,7 @@ import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
 
 import { splitOnAsciiWhitespace } from '@markuplint/shared';
 
+import { memoizeAnswer } from '../../utils/answer-memo.js';
 import { isWrittenAttrUnknown, mayAttrBeSetByCode } from '../dom/has-unknown-id.js';
 import { hasDisplayNoneOrVisibilityHiddenStyle } from '../dom/inline-style.js';
 import {
@@ -16,7 +17,6 @@ import { getImplicitRole } from './get-implicit-role.js';
 import { getElementsInTreeOrder, getQueryableRoot, getReferencedElement } from './id-reference.js';
 import { isPresentational } from './is-presentational.js';
 import { isAriaTrue } from './is-aria-true.js';
-import { withNamesUndecided } from './undecided-names.js';
 
 /**
  * @module
@@ -118,7 +118,7 @@ type Ownership = {
 type OwnersOf = ReadonlyMap<Element, readonly Element[]>;
 
 const writtenOfRoot = new WeakMap<QueryableRoot, WrittenReferences>();
-const ownershipOfRoot = new WeakMap<QueryableRoot, WeakMap<MLMLSpec, Map<ARIAVersion, Ownership>>>();
+const ownershipOfRoot = new WeakMap<QueryableRoot, WeakMap<MLMLSpec, Map<string, Ownership>>>();
 
 /**
  * The element whose `aria-owns` makes `el` its accessibility child, or `null` when no `aria-owns`
@@ -394,18 +394,13 @@ function getOwnership(
 		ofSpecs = new WeakMap();
 		ownershipOfRoot.set(root, ofSpecs);
 	}
-	let ofVersion = ofSpecs.get(specs);
-	if (!ofVersion) {
-		ofVersion = new Map();
-		ofSpecs.set(specs, ofVersion);
+	let cache = ofSpecs.get(specs);
+	if (!cache) {
+		cache = new Map();
+		ofSpecs.set(specs, cache);
 	}
-	let ownership = ofVersion.get(version);
-	if (!ownership) {
-		// The computation of a name may be what asks first, and the answer is kept for everyone
-		ownership = withNamesUndecided(() => computeOwnership(written, specs, version));
-		ofVersion.set(version, ownership);
-	}
-	return ownership;
+	// The computation of a name may be what asks first: the role of an owner may depend on that name
+	return memoizeAnswer(cache, root, `ownership:${version}`, () => computeOwnership(written, specs, version));
 }
 
 function computeWrittenReferences(root: QueryableRoot): WrittenReferences {

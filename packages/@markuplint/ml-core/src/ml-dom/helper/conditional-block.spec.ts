@@ -9,12 +9,15 @@ import { createTestDocument } from '../../test/index.js';
 
 import { getChildNodesWithUnknownOutput } from './child-nodes.js';
 import {
+	areRenderedTogether,
 	expandConditionalBlocks,
 	isConditionalBlock,
 	isRenderedWith,
 	mayBeAbsentWith,
 	mayBeLeftOut,
+	mayBeRenderedTogether,
 	mayBeRepeatedWith,
+	mayRepeat,
 } from './conditional-block.js';
 
 async function svelte(code: string) {
@@ -255,17 +258,17 @@ describe('isRenderedWith', () => {
 
 	describe('an expression may render one of the elements in it, or none', () => {
 		test.each<Case>([
-			['jsx', '<p>{a ? <i /> : <b />}</p>', 'maybe', 'maybe'],
+			['jsx', '<p>{a ? <i /> : <b />}</p>', 'never', 'never'],
 			['jsx', '<p>{a && <i />}<b /></p>', 'maybe', 'always'],
 			['jsx', '<p><i />{a && <b />}</p>', 'always', 'maybe'],
 			['jsx', '<p>{a && <i />}{b && <b />}</p>', 'maybe', 'maybe'],
 			['jsx', '<p>{a && <><i /><b /></>}</p>', 'always', 'always'],
 			['jsx', '<p>{a && <s><i /><b /></s>}</p>', 'always', 'always'],
 			['jsx', '<p>{xs.map(x => <i />)}<b /></p>', 'maybe', 'always'],
-			['jsx', '<p>{xs.map(x => (x ? <i /> : <b />))}</p>', 'maybe', 'maybe'],
+			['jsx', '<p>{xs.map(x => (x ? <i /> : <b />))}</p>', 'never', 'never'],
 			['jsx', '<p>{xs.map(x => <><i /><b /></>)}</p>', 'always', 'always'],
-			['astro', '<p>{a ? <i /> : <b />}</p>', 'maybe', 'maybe'],
-			['pug', 'p\n  if a\n    i\n  else\n    b', 'maybe', 'maybe'],
+			['astro', '<p>{a ? <i /> : <b />}</p>', 'never', 'never'],
+			['pug', 'p\n  if a\n    i\n  else\n    b', 'never', 'never'],
 			// It holds neither of them
 			['jsx', '<p>{a}<i />{a}<b />{a}</p>', 'always', 'always'],
 			['svelte', '<p>{a}<i></i>{a}<b></b>{a}</p>', 'always', 'always'],
@@ -312,7 +315,7 @@ describe('isRenderedWith', () => {
 			['pug', 'mixin a\n  i\nb', 'maybe', 'always'],
 			['pug', 'p\n  if a\n    i\n    b', 'always', 'always'],
 			['pug', 'p\n  case a\n    when 1\n      i\n      b', 'always', 'always'],
-			['pug', 'p\n  case a\n    when 1\n      i\n    when 2\n      b', 'maybe', 'maybe'],
+			['pug', 'p\n  case a\n    when 1\n      i\n    when 2\n      b', 'never', 'never'],
 			['pug', 'p\n  if a\n    i\n  b', 'maybe', 'always'],
 			['jsx', '<p>{a && [<i key="a" />, <b key="b" />]}</p>', 'always', 'always'],
 			['jsx', '<p>{a && [<i key="a" />]}<b /></p>', 'maybe', 'always'],
@@ -321,8 +324,10 @@ describe('isRenderedWith', () => {
 			// Nodes that follow each other are one template
 			['astro', '<p>{a && <i /><b />}</p>', 'always', 'always'],
 			['astro', '<p>{a ? <u /> : <i /> <b />}</p>', 'always', 'always'],
+			['astro', '<p>{a ? <u /> : <i /><s /> <b />}</p>', 'always', 'always'],
+			['astro', '<p>{a ? <i /> <!-- c --> <b /> : <u />}</p>', 'always', 'always'],
 			['astro', '<p>{xs.map(x => <i /><b />)}</p>', 'always', 'always'],
-			['astro', '<p>{a ? <i /><u /> : <b />}</p>', 'maybe', 'maybe'],
+			['astro', '<p>{a ? <i /><u /> : <b />}</p>', 'never', 'never'],
 		])('%s: %s', async (...args) => {
 			await check(args);
 		});
@@ -462,6 +467,8 @@ describe('mayBeRepeatedWith', () => {
 		// Code that may be a loop
 		['jsx', '<p>{xs.flatMap(x => <i />)}<b /></p>', true, false],
 		['jsx', '<p>{xs.map(x => (x ? <i /> : <b />))}</p>', true, true],
+		['jsx', '<p>{Array(3).fill(<i />)}<b /></p>', true, false],
+		['astro', '<p>{xs.flatMap(x => (x ? <i /><b /> : <u />))}</p>', false, false],
 		['pug', 'p\n  each x in xs\n    i\n  b', true, false],
 		['erb', '<p><% xs.each do |x| %><i></i><% end %><b></b></p>', true, false],
 		['liquid', '<p>{% for x in xs %}<i></i>{% endfor %}<b></b></p>', true, false],
@@ -474,6 +481,10 @@ describe('mayBeRepeatedWith', () => {
 		['svelte', '{#key a}<i></i>{/key}<b></b>', false, false],
 		['pug', '+a\n  i\nb', false, false],
 		['jsx', '<p>{[<i key="a" />]}<b /></p>', false, false],
+		// An expression that calls nothing with the element
+		['jsx', '<p>{a && <i />}<b /></p>', false, false],
+		['jsx', '<p>{a ? <i /> : (<b />)}</p>', false, false],
+		['jsx', '<p>{xs.some(x => f(x)) && <i />}<b /></p>', false, false],
 		// A component may be used any number of times
 		['jsx', 'const A = () => <i />; const B = () => <b />;', true, true],
 	])('%s: %s', async (language, code, iWithB, bWithI) => {
@@ -490,5 +501,187 @@ describe('mayBeRepeatedWith', () => {
 			false,
 			false,
 		]);
+	});
+});
+
+describe('mayBeRenderedTogether', () => {
+	const parsers = {
+		svelte: () => import('@markuplint/svelte-parser'),
+		vue: () => import('@markuplint/vue-parser'),
+		jsx: () => import('@markuplint/jsx-parser'),
+		astro: () => import('@markuplint/astro-parser'),
+	};
+
+	test.each<[keyof typeof parsers, string, boolean]>([
+		['svelte', '<i></i><u></u>', true],
+		['svelte', '{#if a}<i></i>{:else}<u></u>{/if}', false],
+		['svelte', '{#if a}<i></i>{:else if b}<b></b>{:else}<u></u>{/if}', false],
+		['svelte', '{#if a}<i></i>{:else if b}<u></u>{/if}', false],
+		['svelte', '{#if a}<b><i></i></b>{:else}<b><u></u></b>{/if}', false],
+		['svelte', '{#if a}{#if b}<i></i>{/if}{:else}<u></u>{/if}', false],
+		['svelte', '{#if a}<i></i><u></u>{/if}', true],
+		['svelte', '{#if a}<i></i>{/if}<u></u>', true],
+		['svelte', '<i></i>{#if a}<u></u>{/if}', true],
+		['svelte', '{#if a}<i></i>{/if}{#if b}<u></u>{/if}', true],
+		['svelte', '{#if a}<i></i>{:else}<b></b>{/if}{#if b}<b></b>{:else}<u></u>{/if}', true],
+		['svelte', '{#if a}<i></i>{#if b}<u></u>{/if}{/if}', true],
+		['svelte', '{#each xs as x}<i></i><u></u>{/each}', true],
+		['svelte', '{#each xs as x}<i></i>{:else}<u></u>{/each}', false],
+		['svelte', '{#await p}<i></i>{:then v}<u></u>{/await}', false],
+		['svelte', '{#await p then v}<i></i>{/await}{#await q then w}<u></u>{/await}', true],
+		['svelte', '{#key k}<i></i><u></u>{/key}', true],
+		['vue', '<i v-if="a"></i><u v-else></u>', false],
+		['vue', '<i v-if="a"></i> <!-- c --> <u v-else></u>', false],
+		['vue', '<i v-if="a"></i><b v-else-if="b"></b><u v-else></u>', false],
+		['vue', '<i v-if="a"></i><u v-if="b"></u>', true],
+		['vue', '<i v-if="a"></i><u></u>', true],
+		['vue', '<template v-if="a"><i></i></template><template v-else><u></u></template>', false],
+		['vue', '<template v-if="a"><i></i><u></u></template>', true],
+		['jsx', '{a ? <i></i> : <u></u>}', false],
+		['jsx', '{a ? <i></i> : b ? <b></b> : <u></u>}', false],
+		['jsx', '{a ? <><i></i><u></u></> : null}', true],
+		['jsx', '{a ? <><i></i></> : <><u></u></>}', false],
+		['jsx', '{[<i></i>, <u></u>]}', true],
+		['jsx', '{[<i></i>, /* c */ <u></u>]}', true],
+		['jsx', '{[\n<i></i>, // c, or "d"\n<u></u>,\n]}', true],
+		['jsx', '{[(<i></i>), (<u></u>)]}', true],
+		['jsx', '{[<i></i>, <b></b>, <u></u>]}', true],
+		['jsx', '{[<i></i>, a && <u></u>]}', true],
+		['jsx', '{[<i></i>, ...(a ? [<u></u>] : [])]}', true],
+		['jsx', '{[a ? <i></i> : <b></b>, <u></u>]}', true],
+		['jsx', '{f(<i></i>, { b: <u></u> })}', true],
+		['jsx', '{[xs.map(x => <i></i>), <u></u>]}', true],
+		['jsx', '{a ? (<i></i>) : (<u></u>)}', false],
+		['jsx', '{a /* , */ ? <i></i> /* , */ : <u></u>}', false],
+		['jsx', '{a ? [<i></i>, <b></b>] : [<u></u>]}', false],
+		['jsx', '{a ? [<i></i>] : [<b></b>, <u></u>]}', false],
+		['jsx', '{a ? f(<i></i>, 1) : <u></u>}', false],
+		['jsx', '{a ? <i></i> : b === "," ? null : <u></u>}', false],
+		['jsx', '{a ? <i></i> : b === "it\\"s, " ? null : <u></u>}', false],
+		['astro', '{xs.map(a => { if (a) { return <i></i>; } const b = 1, c = 2; return <u></u>; })}', false],
+		['astro', '{xs.map(a => { if (a) return <i></i>\nreturn (0, <u></u>) })}', false],
+		['astro', '{xs.map(a => { switch (a) { case 1: return <i></i>\ncase f(1, 2): return <u></u> } })}', false],
+		['jsx', '{a && <i></i>}{b && <u></u>}', true],
+		['jsx', '{xs.map(x => <><i></i><u></u></>)}', true],
+		['astro', '{a ? <i></i> : <u></u>}', false],
+		['astro', '{xs.map(x => (x.a ? <i></i> : <u></u>))}', false],
+		// A property and a string are no statement and no comment
+		['jsx', '{{ header: <i />, default: <u /> }}', true],
+		['jsx', '{{ header: <i />, return: <u /> }}', true],
+		['jsx', '{[<i />, theme.default, <u />]}', true],
+		['jsx', '{[<i />, theme.return, <u />]}', true],
+		['jsx', '{[a ? <i /> : "https://example.com/", <u />]}', true],
+		['jsx', '{[<i /> /* " */, <u />]}', true],
+		['jsx', '{[<i />, // "\n<u />]}', true],
+		['jsx', '{a ? <i /> : b ? "/*" : <u />}', false],
+		['astro', '{xs.map(x => [<i></i>, <u></u>])}', true],
+	])('%s: %s', async (name, code, expected) => {
+		const content = `<div>${code}</div>`;
+		const doc = createTestDocument(name === 'vue' ? `<template>${content}</template>` : content, {
+			parser: await parsers[name](),
+		});
+		const i = must(doc.querySelector('i'));
+		const u = must(doc.querySelector('u'));
+		expect(mayBeRenderedTogether(i, u)).toBe(expected);
+		expect(mayBeRenderedTogether(u, i)).toBe(expected);
+	});
+
+	test('a node with itself, and with one that holds it', async () => {
+		const doc = await svelte('{#if a}<div><i></i></div>{/if}');
+		const div = must(doc.querySelector('div'));
+		const i = must(doc.querySelector('i'));
+		expect(mayBeRenderedTogether(i, i)).toBe(true);
+		expect(mayBeRenderedTogether(div, i)).toBe(true);
+		expect(mayBeRenderedTogether(i, div)).toBe(true);
+	});
+});
+
+describe('areRenderedTogether', () => {
+	const parsers = {
+		svelte: () => import('@markuplint/svelte-parser'),
+		vue: () => import('@markuplint/vue-parser'),
+		jsx: () => import('@markuplint/jsx-parser'),
+		ejs: () => import('@markuplint/ejs-parser'),
+	};
+
+	test.each<[keyof typeof parsers, string, boolean]>([
+		['svelte', '<i></i><b></b>', true],
+		['svelte', '<i></i>{#if a}<b></b>{/if}', true],
+		['svelte', '{#if a}<i></i>{:else}<b></b>{/if}', false],
+		['svelte', '{#if a}<i></i>{/if}{#if b}<b></b>{/if}', true],
+		['svelte', '{#each xs as x}<i></i>{/each}{#if b}<b></b>{/if}', true],
+		['svelte', '{#if a}{#if b}<i></i>{/if}{#if c}<b></b>{/if}{/if}', true],
+		['vue', '<i v-if="a"></i><b v-if="b"></b>', true],
+		['vue', '<i v-if="a"></i><b v-else></b>', false],
+		['jsx', '{a && <i></i>}<b></b>', true],
+		['jsx', '{a && <i></i>}{!a && <b></b>}', false],
+		['jsx', '{a ? <i></i> : <b></b>}', false],
+		['jsx', '{a && <><i></i><b></b></>}', true],
+		['ejs', '<% if (a) { %><i></i><% } %><b></b>', true],
+		['ejs', '<% if (a) { %><i></i><% } %><% if (!a) { %><b></b><% } %>', false],
+	])('%s: %s', async (name, code, expected) => {
+		const content = `<div>${code}</div>`;
+		const doc = createTestDocument(name === 'vue' ? `<template>${content}</template>` : content, {
+			parser: await parsers[name](),
+		});
+		const i = must(doc.querySelector('i'));
+		const b = must(doc.querySelector('b'));
+		expect(areRenderedTogether(i, b)).toBe(expected);
+		expect(areRenderedTogether(b, i)).toBe(expected);
+	});
+
+	test('what a component renders on a condition and what is given to it are not known to be', () => {
+		const doc = createTestDocument('<x-a><b></b></x-a>', {
+			pretenders: [
+				{
+					selector: 'x-a',
+					as: { element: 'div', contents: [{ element: 'i', optional: true }, { slot: true }] },
+				},
+			],
+		});
+		const given = must(doc.querySelector('b'));
+		const declared = must(
+			must(doc.querySelector('x-a'))
+				.elementsInTreeOrder()
+				.find(el => el.localName === 'i'),
+		);
+		expect(areRenderedTogether(declared, given)).toBe(false);
+		expect(areRenderedTogether(given, declared)).toBe(false);
+	});
+});
+
+describe('mayRepeat', () => {
+	const parsers = {
+		svelte: () => import('@markuplint/svelte-parser'),
+		vue: () => import('@markuplint/vue-parser'),
+		jsx: () => import('@markuplint/jsx-parser'),
+		astro: () => import('@markuplint/astro-parser'),
+	};
+
+	test.each<[keyof typeof parsers, string, boolean]>([
+		['svelte', '{#each xs as x}<i></i>{/each}', true],
+		['svelte', '{#if xs.some(x => x)}<i></i>{/if}', false],
+		['svelte', '<b><i></i></b>', false],
+		['vue', '<template v-for="x in xs"><i></i></template>', true],
+		['vue', '<template v-if="x"><i></i></template>', false],
+		['jsx', '{xs.map(x => <i></i>)}', true],
+		['jsx', '{a ? <b></b> : xs.map(x => <i></i>)}', true],
+		['jsx', '{a ? <i></i> : <u></u>}', false],
+		['jsx', '{a && <i title="=>" onClick={() => b}><u></u></i>}', false],
+		['jsx', '{a === "=>" /* function */ ? <i></i> : null}', false],
+		['jsx', '{xs.some(x => x) ? <i></i> : null}', false],
+		['jsx', '{functions[0] ? <i></i> : null}', false],
+		['jsx', '<><i></i></>', false],
+		['astro', '{xs.map(x => <i></i>)}', true],
+		['astro', '{Array.from(xs, x => <i></i>)}', true],
+		['astro', '{f(xs, function (x) { return <i></i> })}', true],
+		['astro', '{a ? <i></i> : <u></u>}', false],
+	])('%s: %s', async (name, code, expected) => {
+		const content = `<div>${code}</div>`;
+		const doc = createTestDocument(name === 'vue' ? `<template>${content}</template>` : content, {
+			parser: await parsers[name](),
+		});
+		const node = must(doc.querySelector('div')).getPureChildNodes()[0];
+		expect(mayRepeat(must(node))).toBe(expected);
 	});
 });

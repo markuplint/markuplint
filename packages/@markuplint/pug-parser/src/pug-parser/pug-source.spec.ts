@@ -41,6 +41,39 @@ describe('PugSource', () => {
 		expect(source.tokenAt(2, 2)).toBeNull();
 	});
 
+	test('tokenAt gives a token that a node starts with before the ones of the lines, unless a type is given', () => {
+		expect(describeToken(source.tokenAt(3, 1))).toBe('tag@3:1');
+		expect(describeToken(source.tokenAt(3, 1, ['outdent']))).toBe('outdent@3:1');
+		expect(describeToken(source.tokenAt(2, 1))).toBe('indent@2:1');
+	});
+
+	test('previousOf and nextOf give the tokens around one', () => {
+		const token = source.tokenAt(2, 3)!;
+		expect(describeToken(source.previousOf(token))).toBe('indent@2:1');
+		expect(describeToken(source.nextOf(token))).toBe('class@2:3');
+		expect(source.previousOf(source.tokenAt(1, 1)!)).toBeNull();
+		expect(source.nextOf(source.tokenAt(4, 1)!)).toBeNull();
+	});
+
+	test('rangeOf and placeOf tell where a token and an offset are', () => {
+		expect(source.rangeOf(source.tokenAt(2, 3)!)).toStrictEqual({ offset: 4, endOffset: 5 });
+		expect(source.placeOf(4)).toStrictEqual({ line: 2, column: 3 });
+	});
+
+	test('isInTextBlock tells the tokens between the start and the end of a block of text', () => {
+		const tokens = createTokens([
+			['tag', 1, 1],
+			['start-pipeless-text', 1, 3],
+			['text', 2, 3],
+			['end-pipeless-text', 2, 4],
+			['text', 3, 1],
+		]);
+		const withTextBlock = new PugSource('p.\n  a\nb', tokens);
+		expect(
+			tokens.filter(token => withTextBlock.isInTextBlock(token)).map(token => describeToken(token)),
+		).toStrictEqual(['start-pipeless-text@1:3', 'text@2:3']);
+	});
+
 	test('tokenOnLine gives the first token of a type on a line', () => {
 		expect(describeToken(source.tokenOnLine('tag', 2))).toBe('tag@2:3');
 		expect(source.tokenOnLine('else', 2)).toBeNull();

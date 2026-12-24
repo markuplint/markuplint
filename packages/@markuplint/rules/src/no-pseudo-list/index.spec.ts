@@ -181,3 +181,56 @@ test.each([
 		]);
 	},
 );
+
+test.each([
+	[
+		'<p class="x">・a</p><p>・b</p>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[{ severity: 'warning', message: 'Use the "li" element', line: 1, col: 23, raw: '・b' }],
+	],
+	[
+		'<p><>- a</></p>',
+		{ rule: true, nodeRule: [{ selector: 'p', rule: false }], parser: { '.*': '@markuplint/jsx-parser' } },
+		[],
+	],
+	[
+		'<p>・a</p><div>・b</div>',
+		{ rule: false, nodeRule: [{ selector: 'p', rule: true }] },
+		[{ severity: 'warning', message: 'Use the "li" element', line: 1, col: 4, raw: '・a' }],
+	],
+	[
+		'<p class="x">・a</p><p>・b</p>',
+		{ rule: false, nodeRule: [{ selector: '.x', rule: { severity: 'error' as const } }] },
+		[{ severity: 'error', message: 'Use the "li" element', line: 1, col: 14, raw: '・a' }],
+	],
+])('[no-pseudo-list-013] nodeRules for the element that has the text: %s %j', async (code, config, expected) => {
+	const { violations } = await mlRuleTest(rule, code, config);
+	expect(violations).toStrictEqual(expected);
+});
+
+test.each([
+	[
+		'<p>🔴 a</p>',
+		{ rule: ['🔴'] },
+		[{ severity: 'warning', message: 'Use the "li" element', line: 1, col: 4, raw: '🔴 a' }],
+	],
+	['<p>🔴</p>', { rule: ['🔴'] }, []],
+	[
+		'<p>😀 a<br>😀 b</p>',
+		{ rule: { value: ['😀'], options: { spaceNeededBullets: ['😀'] } } },
+		[
+			{ severity: 'warning', message: 'Use the "li" element', line: 1, col: 4, raw: '😀 a' },
+			{ severity: 'warning', message: 'Use the "li" element', line: 1, col: 12, raw: '😀 b' },
+		],
+	],
+	['<p>🔴🔴 a</p>', { rule: ['🔴'] }, []],
+	['<p>🔴a</p>', { rule: { value: ['🔴'], options: { spaceNeededBullets: ['🔴'] } } }, []],
+	[
+		'<p>🔴 a</p>',
+		{ rule: { value: ['🔴'], options: { spaceNeededBullets: ['🔴'] } } },
+		[{ severity: 'warning', message: 'Use the "li" element', line: 1, col: 4, raw: '🔴 a' }],
+	],
+])('[no-pseudo-list-014] a character outside the Basic Multilingual Plane: %s %j', async (code, config, expected) => {
+	const { violations } = await mlRuleTest(rule, code, config);
+	expect(violations).toStrictEqual(expected);
+});

@@ -16,6 +16,8 @@ It is possible to make the structure robust by setting element relationships on 
 
 A few related structural constraints are separate rules: an element appearing as a descendant of a forbidden ancestor, or with an ancestor outside those its content model limits it to, is [`no-disallowed-ancestor`](/docs/rules/no-disallowed-ancestor)'s concern (e.g., `<address>` inside `<address>`, `<main>` inside `<section>`), a missing required ancestor is [`require-ancestor`](/docs/rules/require-ancestor)'s (e.g., `<area>` outside `<map>`), and a sibling-unique attribute repeated on multiple elements of the same type is [`no-duplicate-sibling-attr`](/docs/rules/no-duplicate-sibling-attr)'s (e.g., multiple `<track default>`).
 
+The setting of an element is about the contents of that element. To allow a child that is reported, turn the rule off for its parent (`ul` for the `p` of `<ul><p></p></ul>`), not for the child.
+
 ❌ Examples of **incorrect** code for this rule
 
 <!-- prettier-ignore-start -->
@@ -238,7 +240,13 @@ When a tag rule is written for the element, the components are checked by the na
 
 ### Conditional child nodes
 
-The branches of a block of a template language (`{#if}`) and the content of a `<template v-if>` are read as one unknown child unless `evaluateConditionalChildNodes` is `true`; with it, each way that they can be rendered is checked: the nodes of a branch are rendered together, a chain that ends with `else` (or `default`) renders one of its branches, and the next `if` starts another chain. Vue's `<template v-for>` is not a branch: its body is a child of the element above, as the body of an `{#each}` block is.
+The branches of a block of a template language (`{#if}` of Svelte, `if` and `case` of Pug) and the content of a `<template v-if>` are read as one unknown child unless `evaluateConditionalChildNodes` is `true`; with it, each way that they can be rendered is checked: the nodes of a branch are rendered together, a chain that ends with `else` (or `default`) renders one of its branches, and the next `if` starts another chain. Vue's `<template v-for>` is not a branch: its body is a child of the element above, as the body of an `{#each}` block is.
+
+With the option off, a required child that is missing is reported only when it is missing whichever branch is rendered (with more than six conditions among the children, only when no branch has it). With the option on, it is reported when one of the ways that they can be rendered lacks it. A loop may render another branch each time it repeats, so what is in any of its branches is not missing: `{xs.map(x => (x.a ? <dt /> : <dd />))}` has both.
+
+What a template language writes in an element that takes only text (`title`, `textarea`) is text, so it is one content with the text beside it: `<title>{page} - Site</title>`.
+
+The values of an expression are a choice of one, too: `{a ? <img /> : <img />}` of JSX and Astro is not two images. The items of an array (`{[<img />, <img />]}`) are rendered together.
 
 The elements of a chain of `v-if`, `v-else-if` and `v-else` are a choice of one whether or not the option is on, so `<caption v-if>` and `<caption v-else>` are not two captions. A comment or whitespace between them does not end the chain. A parent that has many chains (more than six pairs of `v-if` and `v-else`) reads the elements of the further chains as written, all rendered together, so the elements of such a pair can be reported as if both were rendered.
 

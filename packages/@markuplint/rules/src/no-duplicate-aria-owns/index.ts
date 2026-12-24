@@ -3,7 +3,7 @@ import type { Element } from '@markuplint/ml-core';
 import { createRule, getSpec } from '@markuplint/ml-core';
 import { getAriaOwnsTarget, getFirstKnownAriaOwnsReferrer } from '@markuplint/ml-spec';
 
-import { areRenderedTogether, isAttrUnknown } from '../helpers.js';
+import { areRenderedTogether, isAttrUnknown, isTurnedOff } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -70,8 +70,11 @@ export default createRule<boolean>({
 				if (!idAttr || isAttrUnknown(idAttr)) {
 					continue;
 				}
-				const first = getFirstKnownAriaOwnsReferrer(target, referrer =>
-					areRenderedTogether(referrer as Element<boolean, any>, el),
+				const first = getFirstKnownAriaOwnsReferrer(
+					target,
+					referrer =>
+						!isTurnedOff(referrer as Element<boolean, any>) &&
+						areRenderedTogether(referrer as Element<boolean, any>, el),
 				);
 				if (!first || first === el) {
 					continue;

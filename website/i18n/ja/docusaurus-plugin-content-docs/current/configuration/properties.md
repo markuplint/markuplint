@@ -184,7 +184,7 @@ interface Config {
 
 #### `ignoreFrontMatter`
 
-`true`を設定すると、パーサはソースコードの[Front Matter](https://jekyllrb.com/docs/front-matter/)フォーマット部分を無視します。デフォルトは`false`です。
+`true`を設定すると、パーサはソースコードの[Front Matter](https://jekyllrb.com/docs/front-matter/)フォーマット部分を無視します。デフォルトは`false`です。そのときHTMLのフロントマターはテキストとして読まれるので、DOCTYPEや`<head>`など、テキストの後ろに置けないものをルールが報告します。
 
 ```html
 ---
@@ -363,7 +363,7 @@ interface Config {
 
 #### `value`
 
-省略可能です。省略した場合は、各ルールが持つ**デフォルト値**として評価されます。
+省略可能です。省略した場合は、各ルールが持つ**デフォルト値**として評価されます。そのため、`severity`や`options`だけの設定はルールを有効にします。結合する元の設定（`extends`など）が`false`でも同じです。ルールを無効にするには`"rule-name": false`と書きます。
 
 #### `severity`
 
@@ -815,7 +815,7 @@ type RegexSelector = {
 
 ### `childNodeRules`
 
-特定の要素の子孫に何らかのルールを適用させたい場合、このプロパティで指定します。[`inheritance`](#inheritance)フィールドに`true`を指定すると、対象要素の**すべての子孫ノードに適用**され、指定しなければ**子ノードのみに適用**されます。値が配列であることに注意してください。
+特定の要素の子孫に何らかのルールを適用させたい場合、このプロパティで指定します。[`inheritance`](#inheritance)フィールドに`true`を指定すると、対象要素の**すべての子孫ノードに適用**され、指定しなければ**子ノードのみに適用**されます。ノードには、テキストとコメントも含まれます。値が配列であることに注意してください。
 
 :::note
 

@@ -9,7 +9,7 @@ export default createRule<Value>({
 	meta: meta,
 	defaultValue: 'always',
 	verify({ document, report, t }) {
-		if (document.isFragment) {
+		if (document.rule.disabled || document.isFragment) {
 			return;
 		}
 

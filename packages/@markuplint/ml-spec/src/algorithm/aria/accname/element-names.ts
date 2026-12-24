@@ -15,8 +15,8 @@ import {
 	getInputType,
 	getTextContent,
 	isSvgElement,
-	isTextField,
 	resolveNameFromContent,
+	takesPlaceholder,
 } from './helpers.js';
 import { resolveLabelText } from './label-steps.js';
 import { makeResult } from './result.js';
@@ -106,7 +106,7 @@ export function getElementSpecificName(
 }
 
 /**
- * HTML-AAM §3.5.76 (textarea, and the `input` that is a text field).
+ * HTML-AAM §3.5.76 (textarea, and the `input` that takes a `placeholder`, {@link takesPlaceholder}).
  * Name sources: label → title → placeholder → aria-placeholder.
  * @see https://www.w3.org/TR/html-aam/#el-input-text
  */
@@ -185,7 +185,7 @@ function handleInput(
 		return makeResult('', null);
 	}
 
-	return isTextField(el)
+	return takesPlaceholder(el)
 		? handleTextField(el, resolver, visited, computeFn, inLabelledbyTraversal)
 		: handleLabelable(el, resolver, visited, computeFn, inLabelledbyTraversal);
 }

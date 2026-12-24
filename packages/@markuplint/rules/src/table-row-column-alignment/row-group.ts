@@ -26,27 +26,36 @@ export type Anchor = {
 	readonly rowspan: number;
 };
 
-/** One row of slots, paired with the `<tr>` that established it. */
-export type Row = {
-	/** The `<tr>` element. */
-	readonly element: Element<boolean>;
+/** The cells of a row in one of the ways that a render has them. */
+export type RowRender = {
+	/** The cells of which the markup tells the slot, in document order. */
+	readonly anchors: readonly Anchor[];
 	/**
 	 * The slots the row occupies. Its length is the row's width, which mirrors
 	 * nu-validator's insertion point at the end of the row: the cells anchored in
 	 * the row plus the run of slots that spans from earlier rows continue into.
-	 * Where the markup does not tell them, they are those of the render that has the fewest: the row is at least that
-	 * wide.
+	 * Where the markup does not tell all of them, the row is at least that wide.
 	 */
 	readonly slots: readonly CellType[];
-	/** The cells that are anchored in these slots, in document order. */
-	readonly cells: readonly Element<boolean>[];
-	/** Whether the row has no cell in any render. */
-	readonly isEmpty: boolean;
 	/**
 	 * How many columns, from the left, the markup tells of whether a cell of the row begins in them and what occupies
 	 * their slots. `Infinity` when it tells everything of the row.
 	 */
 	readonly knownColumns: number;
+};
+
+/** One row of slots, paired with the `<tr>` that established it. */
+export type Row = {
+	/** The `<tr>` element. */
+	readonly element: Element<boolean>;
+	/** Each way that a render has its cells, one at least. */
+	readonly renders: readonly RowRender[];
+	/** The one of them that has the fewest slots: the row is at least that wide. */
+	readonly narrowest: RowRender;
+	/** The most slots that a render has. `Infinity` when the markup does not tell. */
+	readonly mostSlots: number;
+	/** Whether the row has no cell in any render. */
+	readonly isEmpty: boolean;
 	/**
 	 * The row that every render has in which the slots are occupied like that: the row itself, or one above it in a
 	 * condition or a loop.
@@ -62,8 +71,6 @@ export type RowGroup = {
 	readonly rows: readonly Row[];
 	/** Every cell written in the group, in document order. */
 	readonly cells: readonly Element<boolean>[];
-	/** The cells of which the markup tells the slot they are anchored to, in document order. */
-	readonly anchors: readonly Anchor[];
 	/**
 	 * The cells whose `rowspan` reaches past the last row of the group, whichever of its rows are rendered. HTML LS
 	 * §4.9.12 forbids this ("A cell cannot cover slots that are from two or more
@@ -78,6 +85,8 @@ export type RowGroup = {
 type RowGroupSource = {
 	/** See {@link RowGroup.tagName} */
 	readonly tagName: string;
+	/** The element that holds it: the row group, or the table for the rows that are in none. */
+	readonly holder: Element<boolean>;
 	/** What is rendered in it, in every branch of a condition. */
 	readonly nodes: readonly ChildNode<boolean>[];
 	/** Whether the pretenders tell every node. */
@@ -140,6 +149,7 @@ export function readRowGroups(
 		if (isRowGroup(child)) {
 			groups.push({
 				tagName: child.localName,
+				holder: child,
 				nodes: getRenderedChildrenOfEveryBranch(child),
 				tellsNodes: tellsRenderedChildren(child),
 			});
@@ -148,7 +158,7 @@ export function readRowGroups(
 			}
 		} else if (!rows && child.is(child.ELEMENT_NODE) && child.matches('tr')) {
 			rows = [];
-			groups.push({ tagName: 'tbody', nodes: rows, tellsNodes: tellsRenderedChildren(table) });
+			groups.push({ tagName: 'tbody', holder: table, nodes: rows, tellsNodes: tellsRenderedChildren(table) });
 		}
 		rows?.push(child);
 	}
@@ -176,13 +186,12 @@ function isRowGroup(
  * @returns The modelled row group and the xwidth the group grew the table to.
  */
 export function processRowGroup(
-	{ tagName, nodes, tellsNodes }: RowGroupSource,
+	{ tagName, holder, nodes, tellsNodes }: RowGroupSource,
 	initialXwidth: number,
 ): { readonly rowGroup: RowGroup; readonly xwidth: number } {
 	const placed: Placed[] = [];
 	const rows: Row[] = [];
 	const cells: Element<boolean>[] = [];
-	const anchors: Anchor[] = [];
 	let hasOverlap = false;
 	let xwidth = initialXwidth;
 
@@ -205,8 +214,8 @@ export function processRowGroup(
 		const fromAbove = isWithPrevious ? passDown(previous.spans!) : findSpansFromAbove(node, placed);
 		const row = placeCells(node, fromAbove);
 		const own = [
-			...row.anchors.filter(({ rowspan }) => rowspan > 1),
-			...(row.unknownReach > 1 ? [{ x: row.knownColumns, colspan: null, rowspan: row.unknownReach }] : []),
+			...row.common.filter(({ rowspan }) => rowspan > 1),
+			...(row.unknownReach > 1 ? [{ x: row.commonColumns, colspan: null, rowspan: row.unknownReach }] : []),
 		];
 
 		placed.push({
@@ -217,58 +226,73 @@ export function processRowGroup(
 		});
 		rows.push({
 			element: node,
-			slots: row.slots,
-			cells: row.cells,
+			renders: row.renders,
+			narrowest: row.narrowest,
+			mostSlots: row.mostSlots,
 			isEmpty: row.isEmpty,
-			knownColumns: row.knownColumns,
 			renderedWith: fromAbove.findLast(span => span.renderedWith)?.renderedWith ?? node,
 		});
 		cells.push(...findChildren(node, 'th, td'));
-		anchors.push(...row.anchors);
 		hasOverlap ||= row.hasOverlap;
-		xwidth = Math.max(xwidth, ...row.anchors.map(({ x, colspan }) => x + colspan));
+		for (const { anchors } of row.renders) {
+			xwidth = Math.max(xwidth, ...anchors.map(({ x, colspan }) => x + colspan));
+		}
 	}
 
-	const overflows = tellsNodes ? findOverflows(placed) : [];
-	return { rowGroup: { tagName, rows, cells, anchors, overflows, hasOverlap }, xwidth };
+	const overflows = tellsNodes ? findOverflows(placed, holder) : [];
+	return { rowGroup: { tagName, rows, cells, overflows, hasOverlap }, xwidth };
 }
 
 /**
  * Places the cells of a row in the slots that the cells of the rows above leave free (Steps 6 to 14).
  *
- * In which slot a cell is depends on the cells before it, so it is told up to the first that the row does not have in
- * every render, or that has other spans in another branch, and up to the first slot of which it is not told whether a cell
- * of a row above covers it.
+ * In which slot a cell is depends on the cells before it, so it is told up to the first place where any number of cells may
+ * be, and up to the first slot of which it is not told whether a cell of a row above covers it. What the rows below are
+ * read with is what every render of the row has: the cells before the first that is in another slot, or that has other
+ * spans, in another branch.
  */
 function placeCells(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	row: Element<boolean>,
 	fromAbove: readonly Span[],
 ) {
-	const renders = readRowItems(row);
-	const known = countCommonItems(renders);
-	const isKnown = renders.length === 1 && known === renders[0]!.length;
+	const items = readRowItems(row);
+	const [first] = items;
+	const commonItems = countCommonItems(items);
+	const isKnown = items.length === 1 && commonItems === first!.length;
 	const limit = Math.min(
 		Number.POSITIVE_INFINITY,
 		...fromAbove.flatMap(({ x, colspan }) => (colspan === null ? [x] : [])),
 	);
 
-	const placements = renders.map(items => fillSlots(items, fromAbove));
-	const [narrowest] = placements.toSorted((one, other) => one.slots.length - other.slots.length);
-	const anchors = placements[0]!.anchors.slice(0, known).filter(({ x }) => x < limit);
+	const renders = items.map<RowRender>(cells => {
+		const place = cells.findIndex(({ cell }) => !cell);
+		return {
+			...fillSlots(cells, fromAbove),
+			knownColumns:
+				place === -1 ? limit : Math.min(limit, fillSlots(cells.slice(0, place), fromAbove).slots.length),
+		};
+	});
+	const [narrowest] = renders.toSorted((one, other) => one.slots.length - other.slots.length);
+	const common = renders[0]!.anchors.slice(0, commonItems).filter(({ x }) => x < limit);
 
 	return {
-		anchors,
-		cells: narrowest!.anchors.map(({ cell }) => cell),
-		slots: narrowest!.slots,
-		isEmpty: isKnown && known === 0,
-		knownColumns: isKnown ? limit : Math.min(limit, fillSlots(renders[0]!.slice(0, known), fromAbove).slots.length),
-		/** The largest `rowspan` of the cells of which it is not told in which slots they are. */
-		unknownReach: Math.max(
-			1,
-			...renders.flatMap(items => items.slice(anchors.length).map(({ rowspan }) => rowspan)),
+		renders,
+		narrowest: narrowest!,
+		mostSlots: Math.max(
+			...renders.map(({ slots, knownColumns }) =>
+				knownColumns === Number.POSITIVE_INFINITY ? slots.length : Number.POSITIVE_INFINITY,
+			),
 		),
-		hasOverlap: anchors.some(({ x, colspan }) =>
+		isEmpty: isKnown && commonItems === 0,
+		common,
+		/** How many columns, from the left, are the same in every render. */
+		commonColumns: isKnown
+			? limit
+			: Math.min(limit, fillSlots(first!.slice(0, commonItems), fromAbove).slots.length),
+		/** The largest `rowspan` of the cells of which it is not told in which slots they are. */
+		unknownReach: Math.max(1, ...items.flatMap(cells => cells.slice(common.length).map(({ rowspan }) => rowspan))),
+		hasOverlap: common.some(({ x, colspan }) =>
 			fromAbove.some(span => span.colspan !== null && x < span.x + span.colspan && span.x < x + colspan),
 		),
 	};
@@ -402,30 +426,55 @@ function findSpansFromAbove(
 }
 
 /** The cells for whose `rowspan` the rows below are too few, those that may be left out included. */
-function findOverflows(placed: readonly Placed[]): readonly Element<boolean>[] {
+function findOverflows(
+	placed: readonly Placed[],
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	holder: Element<boolean>,
+): readonly Element<boolean>[] {
+	if ((placed.at(-1)?.reach ?? 1) === 1) {
+		return [];
+	}
+	const mostRowsBelow = countMostRowsBelow(placed);
 	return placed.flatMap(({ node, spans }, i) => {
 		if (!spans || !node.is(node.ELEMENT_NODE)) {
 			return [];
 		}
 		return findChildren(node, 'th, td').filter(cell => {
 			const rowspan = parseRowspan(cell.getAttribute('rowspan'));
-			let missing = rowspan === Number.POSITIVE_INFINITY ? 0 : rowspan - 1;
-			let isAvailable = true;
-			for (let j = i + 1; missing > 0 && j < placed.length; j++) {
-				const below = placed[j]!;
-				if (!below.isWithPrevious) {
-					const relation = below.node.isRenderedWith(cell);
-					if (below.endsRows && relation === 'always') {
-						return true;
-					}
-					isAvailable = relation !== 'never';
-					if (isAvailable && (!below.spans || mayBeRepeatedWith(below.node, cell))) {
-						return false;
-					}
-				}
-				missing -= isAvailable ? 1 : 0;
-			}
-			return missing > 0;
+			return (
+				rowspan !== Number.POSITIVE_INFINITY &&
+				rowspan > 1 + mostRowsBelow[i]! &&
+				// One that not every repetition of the row has (`<td v-if="i === 0">`) may cover the other repetitions
+				(cell.isRenderedWith(node) === 'always' || !mayBeRepeatedWith(node, holder))
+			);
 		});
 	});
+}
+
+/**
+ * Counts the rows that may be below each row in its group, in the render that has the most: of two branches of a condition,
+ * the one with more rows. It is `Infinity` where something may render any number of them.
+ *
+ * A row in a loop is followed by what is written after it only, the last time that the loop repeats, so the loop that the
+ * row is in does not count.
+ */
+function countMostRowsBelow(placed: readonly Placed[]): readonly number[] {
+	const counts: number[] = placed.map(() => 0);
+	for (const [i, { node }] of [...placed.entries()].toReversed()) {
+		for (let j = i + 1; j < placed.length; j++) {
+			const below = placed[j]!;
+			const relation = j === i + 1 && below.isWithPrevious ? 'always' : below.node.isRenderedWith(node);
+			if (relation === 'never') {
+				continue;
+			}
+			if (!below.endsRows) {
+				const isRow = !!below.spans && !mayBeRepeatedWith(below.node, node);
+				counts[i] = Math.max(counts[i]!, isRow ? 1 + counts[j]! : Number.POSITIVE_INFINITY);
+			}
+			if (relation === 'always' || counts[i] === Number.POSITIVE_INFINITY) {
+				break;
+			}
+		}
+	}
+	return counts;
 }

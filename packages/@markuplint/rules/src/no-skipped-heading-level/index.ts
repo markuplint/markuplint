@@ -1,11 +1,13 @@
 import type { Element } from '@markuplint/ml-core';
 
-import { createRule, getMarkupPiece } from '@markuplint/ml-core';
+import { createRule, getPossiblePrecedingElements } from '@markuplint/ml-core';
 
-import { getHtmlHeadingLevelPairs } from '../heading-level.js';
+import { getHtmlHeadingLevelPairs, mayBeHeadingOfUnknownName } from '../heading-level.js';
 import { areRenderedTogether } from '../helpers.js';
-import { areRenderedByOneComponent, getReportScope, selectRenderedElements } from '../rendered-children.js';
+import { areRenderedByOneComponent, getReportedNode, selectRenderedElements } from '../rendered-children.js';
 import meta from './meta.js';
+
+const HEADINGS = 'h1, h2, h3, h4, h5, h6';
 
 /**
  * Rule that warns when a heading skips a level relative to the previous
@@ -31,9 +33,9 @@ import meta from './meta.js';
  * `<h1 /><Section><h3 /></Section>` skips no level when `Section` renders an `h2` before its children. Two that one
  * component renders are judged in the file of the component.
  *
- * The heading lead of one in a branch of a condition is not one of another branch, which is never rendered with it.
- * Where the markup does not tell whether a render has both (`{a ? <h2 /> : <h4 />}`), the heading before them may be
- * the lead as well, and a skip is reported when it holds for each that may be the lead, up to one that is.
+ * Which heading is the lead may depend on a condition (`<h1 />{#if a}<h2 />{/if}<h3 />`): a skip is reported when it
+ * holds for each that may be the lead (`getPossiblePrecedingElements` of `@markuplint/ml-core`), and the markup tells that
+ * a render has one of them with the heading.
  *
  * @see https://html.spec.whatwg.org/multipage/sections.html#headings-and-outlines-2
  * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level
@@ -45,41 +47,37 @@ export default createRule<boolean, null>({
 		// The content of a `template` element and a declarative shadow root are trees of their own, and
 		// where they are inserted is not known from the markup, nor where a component of a file that has two is: the
 		// headings of each tree are the sequence that the heading lead is judged in, as the headings of the document are.
-		const headingsOfTree = new Map<object, Element<boolean, null>[]>();
-		for (const heading of selectRenderedElements(document, 'h1, h2, h3, h4, h5, h6')) {
-			const tree = getMarkupPiece(heading);
-			const preceding = headingsOfTree.get(tree) ?? [];
-			headingsOfTree.set(tree, preceding);
-			if (skipsLevel(heading, preceding)) {
+		for (const heading of selectRenderedElements(document, HEADINGS)) {
+			if (heading.rule.disabled) {
+				continue;
+			}
+			// Which heading is the lead depends on the branch of a conditional block that is rendered.
+			const leads = getPossiblePrecedingElements(
+				heading,
+				el => el.matches(HEADINGS) || mayBeHeadingOfUnknownName(el),
+			);
+			if (
+				leads.some(lead => areRenderedTogether(lead, heading)) &&
+				leads.every(lead => skipsLevel(lead, heading) && !areRenderedByOneComponent(lead, heading))
+			) {
 				report({
-					scope: getReportScope(heading),
+					scope: getReportedNode(heading),
 					message: t('{0} must not be skipped', t('Heading levels')),
 				});
 			}
-			preceding.push(heading);
 		}
 	},
 });
 
+/**
+ * Whether the heading skips a level after the lead for every level that the two may have together.
+ */
 function skipsLevel(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	lead: Element<boolean, null>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	heading: Element<boolean, null>,
-	preceding: readonly Element<boolean, null>[],
 ): boolean {
-	for (const lead of preceding.toReversed()) {
-		if (lead.isRenderedWith(heading) === 'never') {
-			continue;
-		}
-		// The selector is only h1–h6; null is a defensive guard if a non-heading matched.
-		const pairs = getHtmlHeadingLevelPairs(lead, heading);
-		// A skip that holds for every level the two may have together
-		const skips = pairs?.every(([leadLevel, level]) => leadLevel + 1 < level) ?? false;
-		if (!skips || areRenderedByOneComponent(lead, heading)) {
-			return false;
-		}
-		if (areRenderedTogether(lead, heading)) {
-			return true;
-		}
-	}
-	return false;
+	// `null` is a lead whose name a template language gives (`<h<%= level %>>`): its level is not known.
+	return !!getHtmlHeadingLevelPairs(lead, heading)?.every(([leadLevel, level]) => leadLevel + 1 < level);
 }

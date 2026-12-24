@@ -45,8 +45,9 @@ describe('MLElement#getReferencedElement', () => {
 			['1', '2', '1'],
 		],
 		['vue', '<template><p v-if="a"><b></b></p><i v-else id="x" class="1"></i></template>', [null]],
+		['jsx', '<>{a ? <i id="x" class="1" /> : <b />}</>', [null]],
 		// Whether a render has both is not known
-		['jsx', '<>{a ? <i id="x" class="1" /> : <b />}</>', ['1']],
+		['jsx', '<>{a && <i id="x" class="1" />}{b && <b />}</>', ['1']],
 	])('is not in a branch that is never rendered with the element: %s: %s', async (language, code, expected) => {
 		expect(await referencesOf(language, code)).toStrictEqual(expected);
 	});

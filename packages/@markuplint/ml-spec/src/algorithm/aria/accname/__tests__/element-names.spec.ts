@@ -528,7 +528,7 @@ describe('element-specific name computation (HTML-AAM §4.1, and the specificati
 			expect(result.source).toBe('label');
 		});
 
-		test('select has no name from placeholder', () => {
+		test('select has no placeholder fallback', () => {
 			const el = element('select', {
 				attrs: { placeholder: 'Choose...' },
 			});

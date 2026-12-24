@@ -3,9 +3,9 @@ import type { MLElement } from '../node/element.js';
 import type { PretenderContextPretender } from '../node/types.js';
 
 /**
- * The elements that `MLElement#asWritten` shows as they are written at this moment, with what each pretends to be.
+ * The elements that `MLElement#readAsWritten` shows as they are written at this moment, with what each pretends to be.
  *
- * It is module-level on purpose: `MLElement#asRendered` is asked of any element, whichever one is shown so.
+ * It is module-level on purpose: `MLElement#readAsRendered` is asked of any element, whichever one is shown so.
  */
 export const elementsAsWritten: {
 	readonly el: MLElement<any, any>;

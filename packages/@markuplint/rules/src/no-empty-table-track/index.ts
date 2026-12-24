@@ -1,7 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { isAttrUnknown } from '../helpers.js';
-import { getReportScope, getReportScopeOfAttr, selectContentOwners } from '../rendered-children.js';
+import { getReportScope, isAttrUnknown } from '../helpers.js';
+import { getReportedNode, getReportedAttr, selectContentOwners } from '../rendered-children.js';
 import { getGrid } from '../table-row-column-alignment/grid.js';
 import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
 
@@ -50,8 +50,12 @@ export default createRule<boolean>({
 			for (const range of columnsAreKnown ? grid.getColumnsWithoutAnchor() : []) {
 				const count = range.right - range.left;
 				const colspan = range.source.getAttributeNode('colspan');
+				const scope = getReportScope(colspan ? getReportedAttr(colspan) : getReportedNode(range.source), table);
+				if (!scope) {
+					continue;
+				}
 				report({
-					scope: colspan ? getReportScopeOfAttr(colspan) : getReportScope(range.source),
+					...scope,
 					message:
 						count === 1
 							? t('{0} {1} has no cells beginning in it', t('1'), t('column'))
@@ -60,9 +64,10 @@ export default createRule<boolean>({
 			}
 
 			for (const row of grid.getRows()) {
-				if (row.isEmpty) {
+				const scope = row.isEmpty ? getReportScope(getReportedNode(row.element), table) : null;
+				if (scope) {
 					report({
-						scope: getReportScope(row.element),
+						...scope,
 						message: t('{0} {1} has no cells beginning in it', t('1'), t('row')),
 					});
 				}

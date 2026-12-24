@@ -163,6 +163,7 @@ class SelectorTarget {
 		const { nodeName, attrName, attrValue } = this.#selector;
 		return {
 			names: attrName || attrValue || (nodeName && !matchesAnyName(nodeName)) ? 'element' : null,
+			isScope: false,
 			takesAny: !nodeName && !attrName && !attrValue,
 			namesDirectiveOf: el => this.namesDirectiveOf(el),
 			match: node => this.match(node),
@@ -267,8 +268,9 @@ function uncombinedRegexSelect(el: SelectorNode, selector: RegexSelectorWithoutC
 	if (selector.attrName || selector.attrValue) {
 		const matchedAttrList: MatchedAttr[] = [...el.attributes]
 			.map<MatchedAttr | null>(attr => {
-				// An attribute that the framework does not output is not an attribute of the DOM
-				if (attr.absent) {
+				// An attribute that the framework does not output, or that another of its name overrides, is not an
+				// attribute of the DOM
+				if (attr.absent || attr.overridden) {
 					return null;
 				}
 				const matchedAttrName = matchAttrName(selector.attrName, attr, el);

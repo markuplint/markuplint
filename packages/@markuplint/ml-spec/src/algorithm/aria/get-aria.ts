@@ -4,9 +4,9 @@ import type { ReadonlyDeep } from 'type-fest';
 
 import { isFatalError } from '@markuplint/shared';
 
+import { memoizeAnswer } from '../../utils/answer-memo.js';
 import { getSpecByTagName } from '../../utils/get-spec-by-tag-name.js';
 import { getTreeParentElement, rendersUnknownElement } from '../dom/tree-boundary.js';
-import { areNamesUndecided } from './undecided-names.js';
 import { getMatchState } from '../../utils/match-state.js';
 import { selectorAttrNames } from '../../utils/selector-attr-names.js';
 import { resolveVersion } from '../../utils/resolve-version.js';
@@ -121,7 +121,7 @@ function isInUnknownElement(
 	return false;
 }
 
-const unknownConditionCache = new WeakMap<Element, readonly string[]>();
+const unknownConditionCache = new WeakMap<Element, Map<string, readonly string[]>>();
 
 const ARIA_VERSIONS = ['1.1', '1.2', '1.3'] as const;
 
@@ -143,9 +143,7 @@ const ARIA_VERSIONS = ['1.1', '1.2', '1.3'] as const;
  * otherwise, for a parent that few of them have.
  *
  * The answer is kept per element: it holds as long as the element and its attributes are the ones it was asked of (a
- * verification parses its document anew, so a fix pass asks new elements). While the names of the elements are not
- * decided (`undecided-names.ts`), a condition on the name is one more that the markup does not decide, and the answer is
- * not kept.
+ * verification parses its document anew, so a fix pass asks new elements).
  *
  * @param specs - The full markup language specification
  * @param el - The DOM element
@@ -156,11 +154,19 @@ export function getUnknownARIAConditions(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 ): readonly string[] {
-	const keeps = !areNamesUndecided();
-	const cached = keeps ? unknownConditionCache.get(el) : undefined;
-	if (cached !== undefined) {
-		return cached;
+	let cache = unknownConditionCache.get(el);
+	if (!cache) {
+		cache = new Map();
+		unknownConditionCache.set(el, cache);
 	}
+	return memoizeAnswer(cache, el, 'unknown-aria-conditions', () => findUnknownARIAConditions(specs, el));
+}
+
+function findUnknownARIAConditions(
+	specs: MLMLSpec,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): readonly string[] {
 	const aria = getSpecByTagName(specs.specs, el.localName, el.namespaceURI)?.aria;
 	const unknown: string[] = [];
 	if (aria) {
@@ -193,9 +199,6 @@ export function getUnknownARIAConditions(
 				throw error;
 			}
 		}
-	}
-	if (keeps) {
-		unknownConditionCache.set(el, unknown);
 	}
 	return unknown;
 }

@@ -5,7 +5,7 @@ import { hasText } from '@markuplint/shared';
 import { getKnownTextOfCode } from '../helpers.js';
 import {
 	getRenderedChildren,
-	getReportScope,
+	getReportedNode,
 	selectContentOwners,
 	tellsRenderedChildren,
 } from '../rendered-children.js';
@@ -77,7 +77,7 @@ export default createRule<boolean, Options>({
 	},
 	verify({ document, report, t }) {
 		for (const el of selectContentOwners(document, '*')) {
-			if (allowedElements.has(el.localName)) {
+			if (el.rule.disabled || allowedElements.has(el.localName)) {
 				continue;
 			}
 
@@ -121,7 +121,7 @@ export default createRule<boolean, Options>({
 
 			if (isEmpty) {
 				report({
-					scope: getReportScope(el),
+					scope: getReportedNode(el),
 					message: t('{0} should not {1}', t('the {0}', 'element'), 'empty'),
 				});
 			}

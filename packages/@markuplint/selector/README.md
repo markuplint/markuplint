@@ -71,14 +71,14 @@ An argument given to `:scope`, `:root` or `:first-child`, which take none, and a
 Per HTML LS / Selectors Level 4 — Case sensitivity, names are matched
 according to the element's namespace:
 
-| Match target    | HTML namespace                                                                                            | SVG / MathML / custom elements                  |
-| --------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Tag name        | ASCII case-insensitive (`DIV` matches `div`)                                                              | Case-sensitive                                  |
-| Attribute name  | ASCII case-insensitive (`[CHARSET]` matches `<meta CHARSET>` and `<meta charset>`)                        | Case-sensitive (e.g. SVG `viewBox` ≠ `viewbox`) |
-| Attribute value | Case-sensitive by default; use the `i` flag (e.g. `[lang="en" i]`) for case-insensitive value comparisons | Same                                            |
-| Pseudo-class    | ASCII case-insensitive (`:NOT(div)` matches like `:not(div)`)                                             | Same                                            |
+| Match target    | HTML namespace                                                                                                                                                                                                                                                                                      | SVG / MathML                                    |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Tag name        | ASCII case-insensitive (`DIV` matches `div`); case-sensitive for a custom element                                                                                                                                                                                                                   | Case-sensitive                                  |
+| Attribute name  | ASCII case-insensitive (`[CHARSET]` matches `<meta CHARSET>` and `<meta charset>`)                                                                                                                                                                                                                  | Case-sensitive (e.g. SVG `viewBox` ≠ `viewbox`) |
+| Attribute value | ASCII case-insensitive for [the attributes that HTML lists](https://html.spec.whatwg.org/multipage/semantics-other.html#case-sensitivity-of-selectors) (`type`, `rel`, `lang`, …), case-sensitive for the others; the `i` flag (`[title="a" i]`) and the `s` flag (`[type="text" s]`) override both | Case-sensitive; the `i` flag overrides it       |
+| Pseudo-class    | ASCII case-insensitive (`:NOT(div)` matches like `:not(div)`)                                                                                                                                                                                                                                       | Same                                            |
 
-The `i` flag scopes to attribute **values** only — it does not affect
+The `i` and `s` flags scope to attribute **values** only — they do not affect
 attribute name matching, which is governed by the namespace rules above.
 
 ## Extended Selector
@@ -87,7 +87,7 @@ The below is selectors that are extended by markuplint:
 
 An argument that the pseudo-class does not accept (`:aria(foo)`, `:role(button|9.9)`, `:display-size(> a)`, a `:model()` category the specification does not define, or, created with `specs`, a `:role()` role that the version of WAI-ARIA does not define or that is abstract) throws `InvalidSelectorError` when the selector is created, not when it meets an element. Created without `specs`, a selector checks the arguments that need none, and throws `InvalidSelectorError` when it is matched.
 
-These pseudo-classes and `:heading` ask what an element is in the page. An element that the host matches as it is written instead, such as a component of `@markuplint/ml-core` that stands for an element, is asked through `SelectorElement#asRendered`.
+These pseudo-classes and `:heading` ask what an element is in the page. An element that the host matches as it is written instead, such as a component of `@markuplint/ml-core` that stands for an element, is asked through `SelectorElement#readAsRendered`.
 
 A combinator goes by the elements around an element in the page as well. A host whose markup is a template of a framework tells them by the optional members of `SelectorElement` (`treeParentElement`, `treeChildren`, `treeSiblings`, `isRenderedAway`, `isRenderedWith`, `rendersUnknownElement`); a plain DOM needs none of them. Under an element that has `rendersUnknownElement` (a component whose output the markup does not tell), the parent is not known: `div > p` is not decided for what the element holds, unless the left side names the element itself.
 

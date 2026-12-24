@@ -2,7 +2,7 @@ import type { ContentModelResult, Element, Mode, Options, Specs, TagRule } from 
 import type { ContentModel, MLMLSpec } from '@markuplint/ml-spec';
 import type { ReadonlyDeep } from 'type-fest';
 
-import { getAlternativeContentModels, getContentModel, getMatchState } from '@markuplint/ml-spec';
+import { getAlternativeContentModels, getContentModel } from '@markuplint/ml-spec';
 
 import { isKnownToBeRendered } from '../rendered-children.js';
 
@@ -220,7 +220,7 @@ function alternativeContentsOfTagRule(
 ): readonly ReadonlyDeep<ContentModel['contents']>[] {
 	const alternatives: ReadonlyDeep<ContentModel['contents']>[] = [];
 	for (const { condition, contents } of rule.conditional ?? []) {
-		const state = getMatchState(el, condition);
+		const state = el.matchState(condition);
 		if (state === 'matched') {
 			break;
 		}
