@@ -5,6 +5,7 @@ import type {
 	MLASTElement,
 	MLASTNodeTreeItem,
 	MLASTParentNode,
+	MLASTPreprocessorSpecificBlock,
 } from '@markuplint/ml-ast';
 import type { ChildToken, ParseOptions, Token } from '@markuplint/parser-utils';
 
@@ -30,6 +31,38 @@ class HtmlInPugParser extends HtmlParser {
 				},
 			],
 		});
+	}
+}
+
+/**
+ * Which of the nodes in a block of Pug a render has. A `case` renders one of the `when` blocks in it. What a mixin
+ * renders stands where the mixin is called.
+ *
+ * @see https://pugjs.org/language/mixins.html
+ */
+function rendersChildNodes(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	block: ASTNode,
+): MLASTPreprocessorSpecificBlock['rendersChildNodes'] {
+	switch (block.type) {
+		case 'Each':
+		case 'Include':
+		case 'InterpolatedTag':
+		case 'NamedBlock': {
+			return 'always';
+		}
+		case 'Mixin': {
+			return block.call ? 'always' : 'together';
+		}
+		// `- while (a)` and `- if (a)` take a block, as `if` does
+		case 'Code':
+		case 'Conditional':
+		case 'When': {
+			return 'together';
+		}
+		default: {
+			return undefined;
+		}
 	}
 }
 
@@ -268,6 +301,7 @@ class PugParser extends Parser<ASTNode> {
 						parentNode,
 						nodeName: originNode.type,
 						isFragment: true,
+						rendersChildNodes: rendersChildNodes(originNode),
 					},
 					'block' in originNode && originNode.block
 						? originNode.block.nodes
