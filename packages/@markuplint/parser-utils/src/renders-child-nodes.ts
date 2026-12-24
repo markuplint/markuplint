@@ -18,6 +18,87 @@ export function rendersChildNodes(expression: unknown): RendersChildNodes {
 	return read(expression) ?? undefined;
 }
 
+/**
+ * Whether an expression renders nothing but the elements that are written in it, for a language that writes them in
+ * JavaScript as JSX does. `null`, `undefined`, `false` and an empty string render nothing in each of them.
+ *
+ * What is before `&&` is rendered when it is falsy (`0`). It is before every element of its side, and is not looked at:
+ * the answer is about what follows an element.
+ *
+ * @param expression - The syntax tree of the expression, in which `JSXElement` and `JSXFragment` are the elements
+ * @returns `false` when it renders something else as well, or may
+ */
+export function rendersOnlyElements(expression: unknown): boolean {
+	if (!isNode(expression)) {
+		// A hole of an array
+		return expression === null;
+	}
+	switch (expression.type) {
+		case 'JSXElement':
+		case 'JSXFragment': {
+			return true;
+		}
+		case 'Literal': {
+			return expression.raw === 'null' || expression.value === false || expression.value === '';
+		}
+		case 'Identifier': {
+			return expression.name === 'undefined';
+		}
+		case 'ChainExpression':
+		case 'ParenthesizedExpression':
+		case 'TSAsExpression':
+		case 'TSNonNullExpression':
+		case 'TSSatisfiesExpression': {
+			return rendersOnlyElements(expression.expression);
+		}
+		case 'ArrayExpression': {
+			return Array.isArray(expression.elements) && expression.elements.every(rendersOnlyElements);
+		}
+		case 'ConditionalExpression': {
+			return rendersOnlyElements(expression.consequent) && rendersOnlyElements(expression.alternate);
+		}
+		case 'LogicalExpression': {
+			return (
+				(expression.operator === '&&' || rendersOnlyElements(expression.left)) &&
+				rendersOnlyElements(expression.right)
+			);
+		}
+		case 'CallExpression': {
+			const args = Array.isArray(expression.arguments) ? expression.arguments.map(unwrap) : [];
+			const fn = isMap(expression.callee) ? args.find(isFunction) : unwrap(expression.callee);
+			return isFunction(fn) && !fn.async && !fn.generator && getResults(fn).every(rendersOnlyElements);
+		}
+	}
+	return false;
+}
+
+/** What a function gives: its body, or what its `return` statements have */
+function getResults({ body }: ESTreeNode): readonly unknown[] {
+	return isNode(body) && body.type === 'BlockStatement' ? findReturned(body) : [body];
+}
+
+function findReturned(value: unknown): readonly unknown[] {
+	if (Array.isArray(value)) {
+		return value.flatMap(findReturned);
+	}
+	if (typeof value !== 'object' || value === null) {
+		return [];
+	}
+	if (isNode(value)) {
+		if (value.type === 'ReturnStatement') {
+			return [value.argument ?? null];
+		}
+		if (/Function|^Class/.test(value.type)) {
+			return [];
+		}
+	}
+	return Object.entries(value).flatMap(([key, child]) => (key === 'parent' ? [] : findReturned(child)));
+}
+
+function isFunction(node: unknown): node is ESTreeNode {
+	return isNode(node) && (node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression');
+}
+
 /** `null` is for code that no element is written in. */
 function read(node: unknown): RendersChildNodes | null {
 	if (!isNode(node)) {
@@ -51,7 +132,8 @@ function read(node: unknown): RendersChildNodes | null {
 				: readBranches([node.left, node.right]);
 		}
 		case 'CallExpression': {
-			const { callee, arguments: args } = node;
+			const { arguments: args } = node;
+			const callee = unwrap(node.callee);
 			if (isArrowFunction(callee) && !holdsElement(args)) {
 				return read(callee.body);
 			}
@@ -114,6 +196,11 @@ function holdsElement(value: unknown): boolean {
 		return true;
 	}
 	return Object.entries(value).some(([key, child]) => key !== 'parent' && holdsElement(child));
+}
+
+/** Some parsers keep the parentheses around an expression as a node (`(() => <b />)()`) */
+function unwrap(node: unknown): unknown {
+	return isNode(node) && node.type === 'ParenthesizedExpression' ? unwrap(node.expression) : node;
 }
 
 function isNode(value: unknown): value is ESTreeNode {

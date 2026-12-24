@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 
-import type { MLASTElement } from '@markuplint/ml-ast';
+import type { MLASTElement, MLASTPreprocessorSpecificBlock } from '@markuplint/ml-ast';
 
 import { getChildNamespace, getNamespace, getNamespaceBelow } from './get-namespace.js';
 
@@ -146,6 +146,20 @@ describe('getNamespace', () => {
 			attributes: [],
 		} as unknown as MLASTElement;
 		expect(getNamespace('div', title)).toBe(HTML);
+	});
+
+	test('what is in a block is in the element around it', () => {
+		const inBlock = (parentNode: MLASTElement) =>
+			({
+				type: 'psblock',
+				nodeName: '#ps:if',
+				parentNode: { type: 'psblock', nodeName: '#ps:each', parentNode },
+			}) as unknown as MLASTPreprocessorSpecificBlock;
+		const svg = (nodeName: string) => ({ nodeName, namespace: SVG, attributes: [] }) as unknown as MLASTElement;
+		expect(getNamespace('rect', inBlock(svg('g')))).toBe(SVG);
+		expect(getNamespace('div', inBlock(svg('foreignObject')))).toBe(HTML);
+		expect(getNamespace('div', inBlock(annotationXml('encoding', 'text/html')))).toBe(HTML);
+		expect(getNamespace('div', inBlock(svg('foreignObject')), 'foreign-object')).toBe(HTML);
 	});
 });
 

@@ -109,6 +109,27 @@ export type TemplateLanguage = {
 	readonly trimsTexts?: boolean;
 };
 
+/** A language, and where the nodes that are read stand. */
+type Context = TemplateLanguage & {
+	/** Whether the white space is a part of the text, as in a `pre`: the languages leave it as it is written there */
+	readonly isPreformatted?: true;
+};
+
+/**
+ * The elements in which HTML keeps the white space.
+ *
+ * @see https://html.spec.whatwg.org/multipage/rendering.html#flow-content-3
+ * @see https://html.spec.whatwg.org/multipage/rendering.html#form-controls
+ */
+const PREFORMATTED: ReadonlySet<string> = new Set(['listing', 'plaintext', 'pre', 'textarea', 'xmp']);
+
+/**
+ * The elements whose first line break is not in the document, when it is the first character after the start tag.
+ *
+ * @see https://html.spec.whatwg.org/multipage/syntax.html#element-restrictions
+ */
+const IGNORES_FIRST_LINE_BREAK: ReadonlySet<string> = new Set(['listing', 'pre', 'textarea']);
+
 const ONLY_WHITE_SPACE = /^[\t\n\f\r ]*$/;
 const WHITE_SPACES = /[\t\n\f\r ]+/g;
 
@@ -126,7 +147,7 @@ const CHAINS: readonly (readonly MLASTBlockBehaviorType[])[] = [
  *
  * White space alone is dropped at the ends of what an element, a branch or a slot holds, also where the language keeps
  * it: there it is next to the tag of what holds it, and a component that is written on several lines would else hold a
- * text.
+ * text. All of it is kept in an element that shows it (`pre`).
  *
  * @param doc - The syntax tree of the file
  * @param language - How the language writes it
@@ -139,6 +160,9 @@ export function readTemplate(doc: MLASTDocument, language: TemplateLanguage): re
 
 /**
  * Whether one of the roots of a template, in whichever branch, is an element that has a name.
+ *
+ * @param roots - What the roots of the template are ({@link readTemplate})
+ * @returns `false` if there is no element, or code gives the names of all
  */
 export function hasNamedRoot(roots: readonly TemplateNode[]): boolean {
 	return roots.some(root => {
@@ -158,11 +182,7 @@ export function hasNamedRoot(roots: readonly TemplateNode[]): boolean {
 	});
 }
 
-function readNodes(
-	nodes: readonly MLASTChildNode[],
-	isPassed: boolean,
-	language: TemplateLanguage,
-): readonly TemplateNode[] {
+function readNodes(nodes: readonly MLASTChildNode[], isPassed: boolean, language: Context): readonly TemplateNode[] {
 	const result: TemplateNode[] = [];
 	const siblings = nodes.filter(node => node.type !== 'endtag');
 	let chain: Chain | null = null;
@@ -218,7 +238,8 @@ function readNodes(
 	}
 	closeChain();
 
-	return trim(result, language.trimsTexts ?? false);
+	const trimsTexts = language.trimsTexts ?? false;
+	return language.isPreformatted ? result.filter(node => !isEmptyText(node)) : trim(result, trimsTexts);
 }
 
 type Chain = {
@@ -240,7 +261,7 @@ function toNode({ kind, branches }: Chain): TemplateNode {
 /**
  * What a branch of a chain renders: the element that the condition is written on, or what is in the block.
  */
-function readBranch(node: MLASTElement | Block, language: TemplateLanguage): readonly TemplateNode[] {
+function readBranch(node: MLASTElement | Block, language: Context): readonly TemplateNode[] {
 	if (node.type === 'starttag') {
 		const contents = readElement(node, language);
 		return node.blockBehavior?.type !== 'each' && language.isRepeated?.(node) ? [{ repeated: contents }] : contents;
@@ -248,7 +269,7 @@ function readBranch(node: MLASTElement | Block, language: TemplateLanguage): rea
 	return inScope(node, readNodes(node.childNodes, false, language), language);
 }
 
-function readNode(node: MLASTElement | Block, language: TemplateLanguage): readonly TemplateNode[] {
+function readNode(node: MLASTElement | Block, language: Context): readonly TemplateNode[] {
 	if (node.type === 'starttag') {
 		return readElement(node, language);
 	}
@@ -260,10 +281,10 @@ function readNode(node: MLASTElement | Block, language: TemplateLanguage): reado
 		: [{ dynamic: true }];
 }
 
-function readElement(node: MLASTElement, language: TemplateLanguage): readonly TemplateNode[] {
+function readElement(node: MLASTElement, language: Context): readonly TemplateNode[] {
 	const isSlot = node.nodeName === 'slot';
 	const isReplaced = language.replacesContents(node);
-	const children = isReplaced ? [{ dynamic: true as const }] : readNodes(node.childNodes, false, language);
+	const children = isReplaced ? [{ dynamic: true as const }] : readChildren(node, language);
 	if (node.renderedAway || (node.isFragment && !isSlot)) {
 		return inScope(node, children, language);
 	}
@@ -295,11 +316,23 @@ function readElement(node: MLASTElement, language: TemplateLanguage): readonly T
 	);
 }
 
+function readChildren({ nodeName, childNodes }: MLASTElement, language: Context): readonly TemplateNode[] {
+	const isPreformatted = PREFORMATTED.has(nodeName);
+	const contents = readNodes(childNodes, false, isPreformatted ? { ...language, isPreformatted } : language);
+	const [first, ...rest] = contents;
+	if (!first || !('text' in first) || childNodes[0]?.type !== 'text' || !IGNORES_FIRST_LINE_BREAK.has(nodeName)) {
+		return contents;
+	}
+	const text = first.text.replace(/^\r?\n/, '');
+	return text === '' ? rest : [{ text }, ...rest];
+}
+
 /**
  * The place of what is given to a slot.
  *
  * @param slot - The name of the slot, `null` when code gives it
  * @param fallback - What is rendered when nothing is given to it
+ * @returns The place, for the list of nodes that it is among
  */
 export function toSlot(slot: string | null, fallback: readonly TemplateNode[]): TemplateNode {
 	return { slot, ...(fallback.length > 0 ? { fallback } : {}) };
@@ -328,12 +361,20 @@ function readText(
 	{ raw, data }: MLASTText,
 	previous: MLASTChildNode | undefined,
 	next: MLASTChildNode | undefined,
-	{ removesWhiteSpace }: TemplateLanguage,
+	{ isPreformatted, removesWhiteSpace }: Context,
 ): string {
+	const text = data ?? decodeEntities(raw);
+	if (isPreformatted) {
+		return text;
+	}
 	if (previous && next && ONLY_WHITE_SPACE.test(raw) && removesWhiteSpace?.(raw, previous, next)) {
 		return '';
 	}
-	return (data ?? decodeEntities(raw)).replaceAll(WHITE_SPACES, ' ');
+	return text.replaceAll(WHITE_SPACES, ' ');
+}
+
+function isEmptyText(node: TemplateNode): boolean {
+	return 'text' in node && node.text === '';
 }
 
 /**
@@ -341,7 +382,7 @@ function readText(
  */
 function trim(nodes: readonly TemplateNode[], trimsTexts: boolean): readonly TemplateNode[] {
 	const isBlank = (node: TemplateNode | undefined) => !!node && 'text' in node && ONLY_WHITE_SPACE.test(node.text);
-	const trimmed = nodes.filter(node => !('text' in node) || node.text !== '');
+	const trimmed = nodes.filter(node => !isEmptyText(node));
 	while (isBlank(trimmed[0])) {
 		trimmed.shift();
 	}

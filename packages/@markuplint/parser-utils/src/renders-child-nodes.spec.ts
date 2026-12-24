@@ -1,9 +1,9 @@
 import { parse } from '@typescript-eslint/typescript-estree';
 import { describe, expect, test } from 'vitest';
 
-import { rendersChildNodes } from './renders-child-nodes.js';
+import { rendersChildNodes, rendersOnlyElements } from './renders-child-nodes.js';
 
-function read(expression: string) {
+function toExpression(expression: string) {
 	const [statement] = parse(`<>${expression}</>`, { jsx: true }).body;
 	if (statement?.type !== 'ExpressionStatement' || statement.expression.type !== 'JSXFragment') {
 		throw new Error(`${expression} is no child of a fragment`);
@@ -12,7 +12,11 @@ function read(expression: string) {
 	if (container?.type !== 'JSXExpressionContainer') {
 		throw new Error(`${expression} is no expression`);
 	}
-	return rendersChildNodes(container.expression);
+	return container.expression;
+}
+
+function read(expression: string) {
+	return rendersChildNodes(toExpression(expression));
 }
 
 describe('all of the elements that are written in the expression are rendered', () => {
@@ -94,4 +98,46 @@ test.each([
 	['{a.map(b => b)}'],
 ])('%s: no element is written in it', expression => {
 	expect(read(expression)).toBeUndefined();
+});
+
+describe('whether something else than the elements is rendered after one of them', () => {
+	test.each([
+		['{<i />}'],
+		['{a && <i />}'],
+		['{a ? <i /> : null}'],
+		['{a ? <i /> : undefined}'],
+		["{a ? <i /> : ''}"],
+		['{a ? <i /> : false}'],
+		['{null ?? <i />}'],
+		['{[<i />, , <b />]}'],
+		['{(<i /> as Item)!}'],
+		['{a?.map(b => <i />)}'],
+		['{a.flatMap(b => [<i />, <b />])}'],
+		['{React.Children.map(a, b => <i />)}'],
+		['{a.map(b => { const c = () => b; if (b) { return <i />; } return; })}'],
+		['{(function () { return <i />; })()}'],
+	])('nothing is for %s', expression => {
+		expect(rendersOnlyElements(toExpression(expression))).toBe(true);
+	});
+
+	test.each([
+		['{a}'],
+		['{a.b}'],
+		['{a || <i />}'],
+		['{a ? <i /> : b}'],
+		['{a ? <i /> : 0}'],
+		['{a ? <i /> : true}'],
+		["{a ? <i /> : 'b'}"],
+		['{[<i />, a]}'],
+		['{[<i />, ...a]}'],
+		['{a.map(b => b.c)}'],
+		['{a.map(render)}'],
+		['{a.map(b => { if (b) { return <i />; } return b; })}'],
+		['{a.map(async b => <i />)}'],
+		['{(function* () { return <i />; })()}'],
+		['{a.filter(b => <i />)}'],
+		['{render(<i />)}'],
+	])('something may be for %s', expression => {
+		expect(rendersOnlyElements(toExpression(expression))).toBe(false);
+	});
 });

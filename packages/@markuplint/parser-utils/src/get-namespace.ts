@@ -7,6 +7,9 @@ import { asciiLowerCase, decodeAttrValue } from '@markuplint/shared';
  * Handles namespace transitions between HTML, SVG, and MathML
  * (e.g., entering `<svg>` switches to SVG namespace, `<foreignObject>` switches back to HTML).
  *
+ * A preprocessor block (`{#if}`, `{…}` of JSX) is no element of the output, so what is in one is a child of the element
+ * around it.
+ *
  * @param currentNodeName - The tag name of the current node, or null for anonymous nodes and
  *   for an authored element (a component), which does not enter a namespace by its name
  * @param parentNode - The parent node in the AST, or null for root-level nodes
@@ -18,14 +21,16 @@ export function getNamespace(
 	parentNode: MLASTParentNode | null,
 	integrationPoints: IntegrationPoints = 'html',
 ): NamespaceURI {
+	let holder = parentNode;
+	while (holder?.type === 'psblock') {
+		holder = holder.parentNode ?? null;
+	}
 	return getChildNamespace(
 		currentNodeName,
-		getParentNamespace(parentNode),
+		getParentNamespace(holder),
 		// A component (`<Title>`, `<ForeignObject>`) is no integration point, whatever its name
-		parentNode && 'elementType' in parentNode && parentNode.elementType === 'authored'
-			? null
-			: (parentNode?.nodeName ?? null),
-		getEncoding(parentNode),
+		holder && 'elementType' in holder && holder.elementType === 'authored' ? null : (holder?.nodeName ?? null),
+		getEncoding(holder),
 		integrationPoints,
 	);
 }
