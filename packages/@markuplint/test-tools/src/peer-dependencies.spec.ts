@@ -1,3 +1,8 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { globSync } from 'glob';
+import ts from 'typescript';
 import { describe, test, expect } from 'vitest';
 
 import { isInternal, readWorkspaceManifests } from './workspace-manifests.js';
@@ -11,6 +16,10 @@ import { isInternal, readWorkspaceManifests } from './workspace-manifests.js';
  * pin would be left behind at the next release and make the install fail for whoever has the newer
  * package next to it. The version the repository itself tests against is the exact `devDependencies` pin,
  * which `lerna version` does rewrite.
+ *
+ * An optional peer is not there for who does not need it, and neither are its types: a declaration file that
+ * imports it fails a type check without `skipLibCheck` (TS2307). That check reads the built output, so
+ * `yarn build` must have run.
  */
 
 const EXACT_PATTERN = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
@@ -37,6 +46,15 @@ function isAtMost(lower: readonly number[], version: readonly number[]) {
 	return true;
 }
 
+/** The modules that the declaration files of a package import, whichever of them. */
+function importedByDeclarations(name: string): readonly string[] {
+	const files = globSync('lib/**/*.d.ts', { cwd: path.join(packagesDir, name), absolute: true });
+	return files.flatMap(file =>
+		ts.preProcessFile(readFileSync(file, 'utf8')).importedFiles.map(({ fileName }) => fileName),
+	);
+}
+
+const packagesDir = path.resolve(import.meta.dirname, '../../..');
 const manifests = readWorkspaceManifests();
 
 const peers = manifests
@@ -78,6 +96,12 @@ describe('peerDependencies on a package of this repository', () => {
 
 	test.each(peers)('$pkg.name: $dep is optional', ({ pkg, dep }) => {
 		expect(pkg.peerDependenciesMeta?.[dep]?.optional).toBe(true);
+	});
+
+	test.each(peers)('$pkg.name: the types do not need $dep', ({ pkg, dep }) => {
+		const imported = importedByDeclarations(pkg.name);
+		expect(imported).not.toStrictEqual([]);
+		expect(imported.filter(name => name === dep || name.startsWith(`${dep}/`))).toStrictEqual([]);
 	});
 
 	test.each(peers)('$pkg.name: $dep is not also a dependency of the same package', ({ pkg, dep }) => {

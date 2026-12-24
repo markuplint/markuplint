@@ -198,6 +198,22 @@ export function markElementAsMayHaveUnknownAttribute(
 }
 
 /**
+ * Makes a DOM element answer as `MLElement` of `@markuplint/ml-core` does for a component: one that renders an element
+ * that the markup does not tell (`MLElement#rendersUnknownElement`), or one that the language says renders what it is
+ * given (`MLElement#isPassThroughComponent`). A DOM `Element` has no such property.
+ *
+ * @param el - The element
+ * @param kind - What the component renders
+ */
+export function markElementAsComponent(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	kind: 'unknown' | 'pass-through',
+): void {
+	Object.defineProperty(el, kind === 'unknown' ? 'rendersUnknownElement' : 'isPassThroughComponent', { value: true });
+}
+
+/**
  * Makes the tree that an element is in answer as the `MLDocument` of `@markuplint/ml-core` does for a file that is
  * a part of a page (`isFragment` is `true`). A DOM tree has no such property.
  *
