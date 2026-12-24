@@ -64,6 +64,7 @@ export * from './algorithm/html/content-model-category-to-tag-names.js';
 export * from './algorithm/html/get-selectors-by-content-model-category.js';
 export * from './algorithm/html/is-nothing-content-model.js';
 export * from './algorithm/html/is-palpable-elements.js';
+export * from './algorithm/html/has-no-character-reference.js';
 export * from './algorithm/html/is-void-element.js';
 export { getSelectDisplaySize, parseNonNegativeInteger } from './algorithm/html/select-display-size.js';
 export {
