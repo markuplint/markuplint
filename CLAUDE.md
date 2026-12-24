@@ -23,19 +23,20 @@ The root `skills/` directory is not for this repository's development — it con
 
 Two major lines are developed in parallel:
 
-| Branch | Line | Role                                                                                                   |
-| ------ | ---- | ------------------------------------------------------------------------------------------------------ |
-| `main` | —    | Released stable. Releases of the stable line are cut here, never from `dev`.                           |
-| `dev`  | v5   | `stable`: the current stable major.                                                                    |
-| `v6`   | v6   | `experimental`: the next major. Adds a Rust workspace under `crates/`, governed by `crates/CLAUDE.md`. |
-| `v4`   | v4   | `lts`: the previous major; vulnerability fixes only, released from `v4` itself.                        |
+| Branch | Line | Role                                                                                                          |
+| ------ | ---- | ------------------------------------------------------------------------------------------------------------- |
+| `main` | —    | Released stable. Releases of the stable line are cut here, never from `dev`.                                  |
+| `dev`  | v5   | `stable`: the current stable major.                                                                           |
+| `v6`   | v6   | `experimental`: the next major. Its core is in Rust: `@markuplint/core` and the crates that it is built from. |
+| `v4`   | v4   | `lts`: the previous major; vulnerability fixes only, released from `v4` itself.                               |
 
 What each role receives (dependency updates, release reminders) and how the roles rotate when a new major is released: module JSDoc of `scripts/release-lines/lines.ts`, the single definition of the lines; `consistency.spec.ts` beside it fails when a configuration that names a branch disagrees with it. The rotation itself is the `major-rotation` skill.
 
 - Merges go `dev` → `v6` only; `v6` is never merged into `dev`.
 - `Fixes #N` closes the issue only when the PR merges into the default branch (`dev`). After a PR into `v6` merges, check each linked issue with `gh issue view <n> --json state` and close the open ones by hand with `gh issue close <n> --reason completed`. Add `--comment "Fixed by #<PR> (merged into v6)."` only when someone other than the maintainer filed the issue — the same condition the `merged` skill applies to its post-merge report. A v6 PR is not done until its issues are closed.
+- Tell a checkout's line by `packages/@markuplint/core/package.json`, which only `v6` has (`.commitlintrc.js` does). `crates/` is on both lines.
 - The lines have diverged in which linters run, what the test gate covers, and which packages exist. Read the current branch's `package.json` before stating any of these; a fact from the other branch is not evidence.
-- Guidance that applies to both lines lives in a shared file, worded with its condition explicit so it stays true on both. Guidance for one line lives in a file only that line has (`crates/CLAUDE.md`). Divergent copies of the same paragraph conflict on every `dev` → `v6` merge, so do not create them.
+- Guidance that applies to both lines lives in a shared file, worded with its condition explicit so it stays true on both. Guidance for one line lives in a file only that line has (`crates/markuplint-rules/CLAUDE.md` on `v6`). Divergent copies of the same paragraph conflict on every `dev` → `v6` merge, so do not create them.
 
 # Verification Commands
 
@@ -46,7 +47,7 @@ What each role receives (dependency updates, release reminders) and how the role
 - Specs a change can affect: `yarn test:affected` (build first, and commit: it diffs the commits against `--base`, `origin/dev` by default and `origin/v6` on the v6 line). This is what a pull request runs in CI; the reasoning, and what makes it run everything, are in the module JSDoc of `scripts/affected-tests/classify.ts`
 - Do not use `npx lerna run test`, `yarn test --scope @markuplint/*`, or other variants
 - Do not use `npx tsc --noEmit` against the root `tsconfig.json` — it does not work in this monorepo (no root `include`; `composite` conflicts with `--noEmit` in build mode). The spec check goes through `yarn test:types`, whose `tsconfig.spec.json` sets its own `include` and `noEmit`
-- `yarn test` covers the TypeScript workspace only; a branch with `crates/` has a separate gate in `crates/CLAUDE.md`
+- `yarn test` covers the TypeScript workspace only; `crates/` has a separate gate in `crates/CLAUDE.md`
 - A pull request runs one Linux / Node.js 26 job with the specs a change can affect, so a green pull request says nothing of Node.js 24, macOS and Windows (`vitest.cross-os.config.ts`), Bun, Deno, the package-manager sandboxes (isolated-env) or the Docker image build (a pull request builds it only when it touches what the image is made from: `docker` in `test.yml`), and neither does a green local `yarn test`: `.github/workflows/nightly.yml` runs them daily on `dev` and opens an Issue when it fails. The merge queue, which every merge into `dev` goes through (a repository admin can bypass it), runs the whole suite on Linux / Node.js 26
 - A failure on the 10 s `testTimeout` (`vitest.config.ts`) is not evidence by itself: the CLI specs spawn processes, and the first run after `yarn install` / `yarn build` loads the Vue / Svelte / Astro scanners cold, so a loaded machine pushes them past the limit. Check `uptime`, re-run the failed spec alone, and confirm the change is on that spec's code path before concluding anything. Still suspect the current change first; load is the explanation only once the isolated re-run passes
 
@@ -82,7 +83,7 @@ The harness cuts a new worktree from the default branch (`dev`). For v6 work, re
 
   A plain `yarn build` from a worktree nested inside the main checkout resolves the Nx workspace root to the main checkout: it reports success while `packages/*/lib/` stays empty in the worktree.
 
-- A branch may need more than `yarn install` (submodules, a native addon). Check for path-scoped `CLAUDE.md` files the branch introduces (`crates/CLAUDE.md`) before building.
+- A branch that has `packages/@markuplint/core/package.json` needs more than `yarn install` (submodules, a native addon): follow its `crates/CLAUDE.md` before building.
 - Husky hooks run in worktrees once `yarn install` has run (`core.hooksPath` is relative; the install recreates `.husky/_`). Exception: `git commit --amend` during an interactive rebase can fail hook resolution — only then is `--no-verify` acceptable, followed by a manual `yarn lint`.
 - Run `cd` standalone (not `cd dir && cmd`), do not chain commands with `&&`, and do not use `git -C <path>` — each command is separate so permission prompts stay per-command.
 - Bring a topic branch up to date with `git fetch origin <base>` then `git merge origin/<base>`. Never rebase: `git commit --amend` inside a rebase breaks husky's hook resolution in a worktree, and merge keeps the branch's history reviewable as-is.

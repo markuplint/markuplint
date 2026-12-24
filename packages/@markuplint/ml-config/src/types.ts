@@ -728,9 +728,10 @@ export interface PretenderScanOptions {
 	 * watches them to learn when to scan again (#4065).
 	 *
 	 * Recorded: the files given to the scan; the source files the TypeScript
-	 * program reaches from them through relative imports (it follows none
-	 * under `autoScan`, which has collected the files itself, within its
-	 * depth); the files read to resolve an imported component (barrels and the
+	 * program reaches from them through relative imports and the names of
+	 * workspace packages, those by their real paths (it follows none under
+	 * `autoScan`, which has collected the files itself, within its depth);
+	 * the files read to resolve an imported component (barrels and the
 	 * files they re-export from); and the `tsconfig.json` the imports were
 	 * resolved with, with the configs it `extends`.
 	 *
@@ -738,14 +739,15 @@ export interface PretenderScanOptions {
 	 * resolution of the config:
 	 *
 	 * - Declaration files, and anything under `node_modules`
-	 *   (`package.json` `exports` included).
+	 *   (`package.json` `exports` included), also a `.ts` / `.tsx` source of an
+	 *   installed package, which a plain `scan()` reads.
 	 * - Files that do not exist yet: a candidate of an import specifier, a
 	 *   nearer `tsconfig.json`, a new file matching a `scan` glob. A file that
 	 *   was removed and comes back is one of them: once the result no longer
 	 *   reads it, it is no longer reported.
 	 * - Files that a plain `scan()` could reach only through a `paths` alias —
-	 *   the TypeScript program the JSX scanner builds reads no `tsconfig.json`
-	 *   and follows relative imports only (`autoScan` resolves aliases itself).
+	 *   the TypeScript program the JSX scanner builds reads no `tsconfig.json`,
+	 *   so it knows no alias (`autoScan` resolves aliases itself).
 	 *
 	 * The scan only adds; the caller owns the set.
 	 */

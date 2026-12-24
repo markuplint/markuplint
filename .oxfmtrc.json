@@ -39,6 +39,8 @@
 		"packages/@markuplint/ml-spec/src/types/attributes.ts",
 		"packages/@markuplint/ml-spec/src/types/permitted-structures.ts",
 		"packages/@markuplint/types/src/types.schema.ts",
+		// A formatter that writes them otherwise would change what the records beside them are about
+		"scripts/jsx-baseline/fixtures/**",
 		"vscode/out/"
 	]
 }

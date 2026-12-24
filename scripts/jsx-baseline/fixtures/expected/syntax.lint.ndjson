@@ -1,0 +1,630 @@
+{"input":"<div>a</div>","of":"lint"}
+{"input":"<div>a</div>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<><b/></>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":3,"message":"The element should not empty","severity":"warning"}]
+{"input":"<><b/></>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a.b.c/>","of":"lint"}
+{"input":"<a.b.c/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<svg:rect/>","of":"lint"}
+{"input":"<svg:rect/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a:b.c/>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":5,"message":"Identifier expected.","severity":"error"}]
+{"input":"<a:b.c/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<my-el/>","of":"lint"}
+{"input":"<my-el/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<div {...a}/>","of":"lint"}
+{"input":"<div {...a}/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<div>{...a}</div>","of":"lint"}
+{"input":"<div>{...a}</div>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<div>{}</div>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<div>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+{"input":"<div>{}</div>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<div a={}/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<div a={}/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"a","line":1,"col":6,"message":"The \"a\" attribute is disallowed","severity":"error"}]
+{"input":"<div a={}/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<div a=<b/>/>","of":"lint"}
+[{"ruleId":"attr-value-quotes","raw":"a=<b/","line":1,"col":6,"message":"Attribute value must be quoted with double quotation marks","severity":"warning"}]
+[{"ruleId":"no-empty-palpable-content","raw":"<div a=<b/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":8,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unescaped-char","raw":"<","line":1,"col":8,"message":"Illegal characters must escape in character reference","severity":"error"}]
+[{"ruleId":"no-unknown-attr","raw":"a","line":1,"col":6,"message":"The \"a\" attribute is disallowed","severity":"error"}]
+[{"ruleId":"require-end-tag","raw":"<div a=<b/>","line":1,"col":1,"message":"Missing the end tag","severity":"warning"}]
+{"input":"<div a=<b/>/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":1,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<div a={<b/>}/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<div a={<b/>}/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":9,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"a","line":1,"col":6,"message":"The \"a\" attribute is disallowed","severity":"error"}]
+{"input":"<div a={<b/>}/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<div a=\"&quot;&copy;&#x1F600;&bogus;&amp\"/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<div a=\"&quot;&copy;&#x1F600;&bogus;&amp\"/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"a","line":1,"col":6,"message":"The \"a\" attribute is disallowed","severity":"error"}]
+{"input":"<div a=\"&quot;&copy;&#x1F600;&bogus;&amp\"/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<div>a > b</div>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":8,"message":"Unexpected token. Did you mean `{'>'}` or `&gt;`?","severity":"error"}]
+{"input":"<div>a > b</div>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<div>a } b</div>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":8,"message":"Unexpected token. Did you mean `{'}'}` or `&rbrace;`?","severity":"error"}]
+{"input":"<div>a } b</div>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<div","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":5,"message":"'/' expected.","severity":"error"}]
+{"input":"<div","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<div>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":2,"message":"JSX element 'div' has no corresponding closing tag.","severity":"error"}]
+{"input":"<div>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<div></span>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":8,"message":"Expected corresponding JSX closing tag for 'div'.","severity":"error"}]
+{"input":"<div></span>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"</div>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":1,"message":"Declaration or statement expected.","severity":"error"}]
+{"input":"</div>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<div/><div/>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":1,"message":"JSX expressions must have one parent element.","severity":"error"}]
+{"input":"<div/><div/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<div a a/>","of":"lint"}
+[{"ruleId":"no-duplicate-attr","raw":"a","line":1,"col":8,"message":"The attribute name is duplicated","severity":"error"}]
+[{"ruleId":"no-empty-palpable-content","raw":"<div a a/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"a","line":1,"col":6,"message":"The \"a\" attribute is disallowed","severity":"error"}]
+[{"ruleId":"no-unknown-attr","raw":"a","line":1,"col":8,"message":"The \"a\" attribute is disallowed","severity":"error"}]
+{"input":"<div a a/>","of":"lint fix"}
+[{"name":"fix","fixedCode":"<div a/>","summary":{"finalPassViolations":[{"ruleId":"no-empty-palpable-content","raw":"<div a/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"},{"ruleId":"no-unknown-attr","raw":"a","line":1,"col":6,"message":"The \"a\" attribute is disallowed","severity":"error"}],"firstPassEdits":[{"range":[6,8],"text":""}],"passCount":1,"reachedMaxPasses":false,"totalApplied":1,"totalSkipped":0}}]
+{"input":"<div a=\"1\" a=\"2\"/>","of":"lint"}
+[{"ruleId":"no-duplicate-attr","raw":"a","line":1,"col":12,"message":"The attribute name is duplicated","severity":"error"}]
+[{"ruleId":"no-empty-palpable-content","raw":"<div a=\"1\" a=\"2\"/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"a","line":1,"col":6,"message":"The \"a\" attribute is disallowed","severity":"error"}]
+[{"ruleId":"no-unknown-attr","raw":"a","line":1,"col":12,"message":"The \"a\" attribute is disallowed","severity":"error"}]
+{"input":"<div a=\"1\" a=\"2\"/>","of":"lint fix"}
+[{"name":"fix","fixedCode":"<div a=\"1\"/>","summary":{"finalPassViolations":[{"ruleId":"no-empty-palpable-content","raw":"<div a=\"1\"/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"},{"ruleId":"no-unknown-attr","raw":"a","line":1,"col":6,"message":"The \"a\" attribute is disallowed","severity":"error"}],"firstPassEdits":[{"range":[10,16],"text":""}],"passCount":1,"reachedMaxPasses":false,"totalApplied":1,"totalSkipped":0}}]
+{"input":"<div>{/* c */}</div>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<div>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+{"input":"<div>{/* c */}</div>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<div /* c */ a // x\n b/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<div         a     \n b/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"a","line":1,"col":14,"message":"The \"a\" attribute is disallowed","severity":"error"}]
+[{"ruleId":"no-unknown-attr","raw":"b","line":2,"col":2,"message":"The \"b\" attribute is disallowed","severity":"error"}]
+{"input":"<div /* c */ a // x\n b/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<div // </div>\n/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<div          \n/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+{"input":"<div // </div>\n/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<div>// t</div>","of":"lint"}
+{"input":"<div>// t</div>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<T,>(x: T) => x","of":"lint"}
+{"input":"<T,>(x: T) => x","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<T>(x: T) => x","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":12,"message":"Unexpected token. Did you mean `{'>'}` or `&gt;`?","severity":"error"}]
+{"input":"<T>(x: T) => x","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"const a = <T extends unknown>(x: T) => x","of":"lint"}
+{"input":"const a = <T extends unknown>(x: T) => x","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<string>foo","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":2,"message":"JSX element 'string' has no corresponding closing tag.","severity":"error"}]
+{"input":"<string>foo","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"let a = <any>b;","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":10,"message":"JSX element 'any' has no corresponding closing tag.","severity":"error"}]
+{"input":"let a = <any>b;","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"a as const","of":"lint"}
+{"input":"a as const","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"a satisfies B","of":"lint"}
+{"input":"a satisfies B","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"enum E {A = <b/>}","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":13,"message":"The element should not empty","severity":"warning"}]
+{"input":"enum E {A = <b/>}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"namespace N { export const a = <b/> }","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":32,"message":"The element should not empty","severity":"warning"}]
+{"input":"namespace N { export const a = <b/> }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"declare module \"x\" {}","of":"lint"}
+{"input":"declare module \"x\" {}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"abstract class A { abstract x: string }","of":"lint"}
+{"input":"abstract class A { abstract x: string }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"import a = require(\"a\")","of":"lint"}
+{"input":"import a = require(\"a\")","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"export = a","of":"lint"}
+{"input":"export = a","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"type A = { a: string }","of":"lint"}
+{"input":"type A = { a: string }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"interface A {}","of":"lint"}
+{"input":"interface A {}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"function f(this: A) {}","of":"lint"}
+{"input":"function f(this: A) {}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"class A { constructor(private a: B) {} }","of":"lint"}
+{"input":"class A { constructor(private a: B) {} }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"class A { @dec() m() { return <b/> } }","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":31,"message":"The element should not empty","severity":"warning"}]
+{"input":"class A { @dec() m() { return <b/> } }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"@dec class A {}","of":"lint"}
+{"input":"@dec class A {}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"@dec export class A {}","of":"lint"}
+{"input":"@dec export class A {}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"export @dec class A {}","of":"lint"}
+{"input":"export @dec class A {}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"class A { accessor x = 1 }","of":"lint"}
+{"input":"class A { accessor x = 1 }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"class A { #a; static { this.x = <b/> } }","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":33,"message":"The element should not empty","severity":"warning"}]
+{"input":"class A { #a; static { this.x = <b/> } }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"return <b/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":8,"message":"The element should not empty","severity":"warning"}]
+{"input":"return <b/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"await x","of":"lint"}
+{"input":"await x","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"yield 1","of":"lint"}
+{"input":"yield 1","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"for await (const a of b) {}","of":"lint"}
+{"input":"for await (const a of b) {}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"with (a) { <b/> }","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":12,"message":"The element should not empty","severity":"warning"}]
+{"input":"with (a) { <b/> }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"var let = 1","of":"lint"}
+{"input":"var let = 1","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"let let = 1","of":"lint"}
+{"input":"let let = 1","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"\"use strict\"; with(a){}","of":"lint"}
+{"input":"\"use strict\"; with(a){}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"import a from \"a\" with { type: \"json\" }","of":"lint"}
+{"input":"import a from \"a\" with { type: \"json\" }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"import defer * as a from \"a\"","of":"lint"}
+{"input":"import defer * as a from \"a\"","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"import.meta.x","of":"lint"}
+{"input":"import.meta.x","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"new.target","of":"lint"}
+{"input":"new.target","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"a ?? b || c","of":"lint"}
+{"input":"a ?? b || c","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"a ** -b","of":"lint"}
+{"input":"a ** -b","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"-a ** b","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":1,"message":"An unary expression with the '-' operator is not allowed in the left-hand side of an exponentiation expression. Consider enclosing the expression in parentheses.","severity":"error"}]
+{"input":"-a ** b","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"delete a","of":"lint"}
+{"input":"delete a","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"08","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":1,"message":"Decimals with leading zeros are not allowed.","severity":"error"}]
+{"input":"08","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"\"\\08\"","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":2,"message":"Octal escape sequences are not allowed. Use the syntax '\\x00'.","severity":"error"}]
+{"input":"\"\\08\"","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"0b12","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":4,"message":"';' expected.","severity":"error"}]
+{"input":"0b12","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"1_000_","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":6,"message":"Numeric separators are not allowed here.","severity":"error"}]
+{"input":"1_000_","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"a?.b = 1","of":"lint"}
+{"input":"a?.b = 1","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"({a = 1})","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":5,"message":"Did you mean to use a ':'? An '=' can only follow a property name when the containing object literal is part of a destructuring pattern.","severity":"error"}]
+{"input":"({a = 1})","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"({a, a} = b)","of":"lint"}
+{"input":"({a, a} = b)","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"let a; let a;","of":"lint"}
+{"input":"let a; let a;","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const a;","of":"lint"}
+{"input":"const a;","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const {a};","of":"lint"}
+{"input":"const {a};","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"for (const a in b) <c/>","of":"lint"}
+{"input":"for (const a in b) <c/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"break","of":"lint"}
+{"input":"break","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"continue","of":"lint"}
+{"input":"continue","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"x: x: 1","of":"lint"}
+{"input":"x: x: 1","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"import {a} from \"a\"; import {a} from \"b\"","of":"lint"}
+{"input":"import {a} from \"a\"; import {a} from \"b\"","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"export {a}","of":"lint"}
+{"input":"export {a}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"export default <b/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":16,"message":"The element should not empty","severity":"warning"}]
+{"input":"export default <b/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"export default function() { return <b/> }","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":36,"message":"The element should not empty","severity":"warning"}]
+{"input":"export default function() { return <b/> }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"super.a","of":"lint"}
+{"input":"super.a","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"class A extends B { constructor() { super(); } }","of":"lint"}
+{"input":"class A extends B { constructor() { super(); } }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"class A { constructor(){} constructor(){} }","of":"lint"}
+{"input":"class A { constructor(){} constructor(){} }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"function f(a, a) { \"use strict\" }","of":"lint"}
+{"input":"function f(a, a) { \"use strict\" }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"async () => { await <b/> }","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":21,"message":"The element should not empty","severity":"warning"}]
+{"input":"async () => { await <b/> }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"async function* f() { yield <b/> }","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":29,"message":"The element should not empty","severity":"warning"}]
+{"input":"async function* f() { yield <b/> }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"using a = b","of":"lint"}
+{"input":"using a = b","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"await using a = b","of":"lint"}
+{"input":"await using a = b","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"function f(a?: string, b: string) {}","of":"lint"}
+{"input":"function f(a?: string, b: string) {}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"let a!: string","of":"lint"}
+{"input":"let a!: string","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"a!","of":"lint"}
+{"input":"a!","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"a!.b","of":"lint"}
+{"input":"a!.b","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<b>{a!}</b>","of":"lint"}
+{"input":"<b>{a!}</b>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"/[/","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":1,"message":"Unterminated regular expression literal.","severity":"error"}]
+{"input":"/[/","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"/(?<a>x)(?<a>y)/","of":"lint"}
+{"input":"/(?<a>x)(?<a>y)/","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"/a/gg","of":"lint"}
+{"input":"/a/gg","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"`${<b/>}`","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":4,"message":"The element should not empty","severity":"warning"}]
+{"input":"`${<b/>}`","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"a`${<b/>}`","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":5,"message":"The element should not empty","severity":"warning"}]
+{"input":"a`${<b/>}`","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"#!/usr/bin/env node\n<b/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":2,"col":1,"message":"The element should not empty","severity":"warning"}]
+{"input":"#!/usr/bin/env node\n<b/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"﻿<b/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":2,"message":"The element should not empty","severity":"warning"}]
+{"input":"﻿<b/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<b>\ud800</b>","of":"lint"}
+{"input":"<b>\ud800</b>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<b a=\"\ud800\"/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b a=\"\ud800\"/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"a","line":1,"col":4,"message":"The \"a\" attribute is disallowed","severity":"error"}]
+{"input":"<b a=\"\ud800\"/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"\"\\u{110000}\"","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":5,"message":"An extended Unicode escape value must be between 0x0 and 0x10FFFF inclusive.","severity":"error"}]
+{"input":"\"\\u{110000}\"","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<b>&#xD800;</b>","of":"lint"}
+{"input":"<b>&#xD800;</b>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<b> </b>","of":"lint"}
+{"input":"<b> </b>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<b>\r\n</b>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+{"input":"<b>\r\n</b>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<!-- x\n<b/>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":1,"message":"Expression expected.","severity":"error"}]
+{"input":"<!-- x\n<b/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<b/> --> x","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":6,"message":"';' expected.","severity":"error"}]
+{"input":"<b/> --> x","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"/* a","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":5,"message":"'*/' expected.","severity":"error"}]
+{"input":"/* a","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"`a","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":3,"message":"Unterminated template literal.","severity":"error"}]
+{"input":"`a","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"\"a\n\"","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":3,"message":"Unterminated string literal.","severity":"error"}]
+{"input":"\"a\n\"","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<b a=\"x\ny\"/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b a=\"x\ny\"/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"a","line":1,"col":4,"message":"The \"a\" attribute is disallowed","severity":"error"}]
+{"input":"<b a=\"x\ny\"/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<b a='&apos;'/>","of":"lint"}
+[{"ruleId":"attr-value-quotes","raw":"a='&apos;'","line":1,"col":4,"message":"Attribute value must be quoted with double quotation marks","severity":"warning"}]
+[{"ruleId":"no-empty-palpable-content","raw":"<b a='&apos;'/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"a","line":1,"col":4,"message":"The \"a\" attribute is disallowed","severity":"error"}]
+{"input":"<b a='&apos;'/>","of":"lint fix"}
+[{"name":"fix","fixedCode":"<b a=\"&apos;\"/>","summary":{"finalPassViolations":[{"ruleId":"no-empty-palpable-content","raw":"<b a=\"&apos;\"/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"},{"ruleId":"no-unknown-attr","raw":"a","line":1,"col":4,"message":"The \"a\" attribute is disallowed","severity":"error"}],"firstPassEdits":[{"range":[5,6],"text":"\""},{"range":[12,13],"text":"\""}],"passCount":1,"reachedMaxPasses":false,"totalApplied":1,"totalSkipped":0}}]
+{"input":"<Éa/>","of":"lint"}
+{"input":"<Éa/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<$a/>","of":"lint"}
+{"input":"<$a/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<_a/>","of":"lint"}
+{"input":"<_a/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a-1/>","of":"lint"}
+{"input":"<a-1/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<1a/>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":1,"message":"Expression expected.","severity":"error"}]
+{"input":"<1a/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<a- b/>","of":"lint"}
+{"input":"<a- b/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a -b/>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":4,"message":"Identifier expected.","severity":"error"}]
+{"input":"<a -b/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<a b-/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<a b-/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"b-","line":1,"col":4,"message":"The \"b-\" attribute is disallowed","severity":"error"}]
+{"input":"<a b-/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a b:c=\"d\"/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<a b:c=\"d\"/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"b:c","line":1,"col":4,"message":"The \"b:c\" attribute is disallowed","severity":"error"}]
+{"input":"<a b:c=\"d\"/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a b:c:d/>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":7,"message":"Identifier expected.","severity":"error"}]
+{"input":"<a b:c:d/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<a {b}/>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":5,"message":"'...' expected.","severity":"error"}]
+{"input":"<a {b}/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<a>{a b}</a>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":7,"message":"'}' expected.","severity":"error"}]
+{"input":"<a>{a b}</a>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<a>{a;}</a>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":6,"message":"'}' expected.","severity":"error"}]
+{"input":"<a>{a;}</a>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<a b={1,2}/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<a b={1,2}/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"b","line":1,"col":4,"message":"The \"b\" attribute is disallowed","severity":"error"}]
+{"input":"<a b={1,2}/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a>{1,2}</a>","of":"lint"}
+{"input":"<a>{1,2}</a>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a b={...c}/>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":7,"message":"Expression expected.","severity":"error"}]
+{"input":"<a b={...c}/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<this/>","of":"lint"}
+{"input":"<this/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<this.a/>","of":"lint"}
+{"input":"<this.a/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a.b-c/>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":5,"message":"Identifier expected.","severity":"error"}]
+{"input":"<a.b-c/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<a.b:c/>","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":5,"message":"Identifier expected.","severity":"error"}]
+{"input":"<a.b:c/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"<A<string> b/>","of":"lint"}
+[{"ruleId":"require-end-tag","raw":"<A<string>","line":1,"col":1,"message":"Missing the end tag","severity":"warning"}]
+{"input":"<A<string> b/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<A<B>>c</A>","of":"lint"}
+{"input":"<A<B>>c</A>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"f<A>(b)","of":"lint"}
+{"input":"f<A>(b)","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"f<A>;","of":"lint"}
+{"input":"f<A>;","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"a < b > c","of":"lint"}
+{"input":"a < b > c","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"if (a) <b/>; else <c/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":8,"message":"The element should not empty","severity":"warning"}]
+{"input":"if (a) <b/>; else <c/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"let x = {get a(){return <b/>}, set a(v){}}","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":25,"message":"The element should not empty","severity":"warning"}]
+{"input":"let x = {get a(){return <b/>}, set a(v){}}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"let x = {get a(b){}}","of":"lint"}
+{"input":"let x = {get a(b){}}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"function f() { arguments = 1 }","of":"lint"}
+{"input":"function f() { arguments = 1 }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"eval = 1","of":"lint"}
+{"input":"eval = 1","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"\"use strict\"; eval = 1","of":"lint"}
+{"input":"\"use strict\"; eval = 1","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"label: function f(){}","of":"lint"}
+{"input":"label: function f(){}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"if (a) function f(){}","of":"lint"}
+{"input":"if (a) function f(){}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"while (1) function f(){}","of":"lint"}
+{"input":"while (1) function f(){}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"class A { a: string; b?: number; c!: string; readonly d = <b/> }","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b/>","line":1,"col":59,"message":"The element should not empty","severity":"warning"}]
+{"input":"class A { a: string; b?: number; c!: string; readonly d = <b/> }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"type A = B extends infer C ? C : never","of":"lint"}
+{"input":"type A = B extends infer C ? C : never","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"let a: typeof import(\"a\")","of":"lint"}
+{"input":"let a: typeof import(\"a\")","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"export type { A } from \"a\"","of":"lint"}
+{"input":"export type { A } from \"a\"","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"export * as ns from \"a\"","of":"lint"}
+{"input":"export * as ns from \"a\"","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"export { default } from \"a\"","of":"lint"}
+{"input":"export { default } from \"a\"","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"import type A, {B} from \"a\"","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":8,"message":"A type-only import can specify a default import or named bindings, but not both.","severity":"error"}]
+{"input":"import type A, {B} from \"a\"","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"function f<const T>(a: T) {}","of":"lint"}
+{"input":"function f<const T>(a: T) {}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"class A<in out T> {}","of":"lint"}
+{"input":"class A<in out T> {}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"function assert(a): asserts a {}","of":"lint"}
+{"input":"function assert(a): asserts a {}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"let a: unique symbol","of":"lint"}
+{"input":"let a: unique symbol","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"declare global {}","of":"lint"}
+{"input":"declare global {}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"declare let a = 1","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":13,"message":"Initializers are not permitted in ambient contexts.","severity":"error"}]
+{"input":"declare let a = 1","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"throw","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":6,"message":"Expression expected.","severity":"error"}]
+{"input":"throw","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"try {}","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":7,"message":"'catch' or 'finally' expected.","severity":"error"}]
+{"input":"try {}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"switch(a){default: default:}","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":1,"message":"A 'default' clause cannot appear more than once in a 'switch' statement.","severity":"error"}]
+{"input":"switch(a){default: default:}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"async (a, a) => {}","of":"lint"}
+{"input":"async (a, a) => {}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"(a, a) => {}","of":"lint"}
+{"input":"(a, a) => {}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"({__proto__: a, __proto__: b})","of":"lint"}
+{"input":"({__proto__: a, __proto__: b})","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"class A { get constructor(){} }","of":"lint"}
+{"input":"class A { get constructor(){} }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"import.source(\"a\")","of":"lint"}
+[{"ruleId":"parse-error","raw":"","line":1,"col":1,"message":"'source' is not a valid meta-property for keyword 'import'.","severity":"error"}]
+{"input":"import.source(\"a\")","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":null}]
+{"input":"let a = async <T,>(x) => x","of":"lint"}
+{"input":"let a = async <T,>(x) => x","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"({ async *[a]() {} })","of":"lint"}
+{"input":"({ async *[a]() {} })","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"a = b ? (c) : d => e","of":"lint"}
+{"input":"a = b ? (c) : d => e","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"a ? (b) : c => d","of":"lint"}
+{"input":"a ? (b) : c => d","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"a ? (b, c) : <d/>","of":"lint"}
+{"input":"a ? (b, c) : <d/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a>{}{\" \"}{'x'}</a>","of":"lint"}
+{"input":"<a>{}{\" \"}{'x'}</a>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]

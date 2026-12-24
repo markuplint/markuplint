@@ -12,9 +12,20 @@ name: Test
 # so the whole suite on Linux / Node.js 26 is what a change has to pass before it reaches `dev`. A
 # repository admin can bypass the ruleset from the page of the pull request.
 #
+# The Rust gate, `rust.yml` and `cargo-deny.yml`, is part of a pull request and of the queue: `rust`
+# and `cargo-deny` below call them as reusable workflows when the change touches what they gate
+# (`changes`, which decides for these two), and `ci-ok` needs them.
+#
 # There is no `paths:` filter: a workflow that a filter skips leaves its checks pending, which
 # blocks a required check, and `merge_group` does not take one. What a change touches is decided
-# inside the job, and `ci-ok` is the one check to require.
+# in a job (`changes`, and the first steps of `test` and `docker` for themselves), and a job skipped
+# by its `if:` reports success. `ci-ok` is the one check to require, so a check outside it cannot
+# block a merge: `rust.yml` and `cargo-deny.yml` have no `pull_request` trigger of their own, as a red
+# result there would not gate anything. Run by themselves they trigger on a push only, and
+# `cargo-deny.yml` also on a schedule.
+permissions:
+    contents: read
+
 on:
     pull_request:
         branches:
@@ -88,6 +99,68 @@ jobs:
 
             - name: Format (oxfmt)
               run: yarn lint-check:format
+
+    # Whether the change touches what `rust.yml` and `cargo-deny.yml` gate (`scripts/ci-gate`, whose
+    # JSDoc has the list). A file outside it that matters to them is a miss that shows only at the
+    # next change to a file of the list: the push runs go by the same one. A push is not called for
+    # (see the jobs below).
+    #
+    # What the change is: a pull request is checked out as the merge of its head into the base, so
+    # the first parent is the base and `HEAD^1 HEAD` is the pull request, with two commits fetched
+    # and not the history; a merge group is `merge_group.base_sha HEAD`. When there is nothing to
+    # diff against (a checkout that is not a merge, an event without a base) both say "yes".
+    # `--no-renames` lists a file moved out of `crates/` under its old path too, and `pipefail`
+    # fails the job, and `ci-ok` with it, when `git diff` cannot run, rather than reading it as
+    # "nothing touched".
+    changes:
+        if: ${{ github.event_name != 'push' }}
+        runs-on: ubuntu-latest
+        outputs:
+            rust: ${{ steps.diff.outputs.rust }}
+            cargo_deny: ${{ steps.diff.outputs.cargo_deny }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: ${{ github.event_name == 'pull_request' && '2' || '0' }}
+
+            - name: Use Node.js ${{ env.NODE_BUILD_VERSION }}
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: ${{ env.NODE_BUILD_VERSION }}
+
+            - name: List what the change touches
+              id: diff
+              env:
+                  EVENT_NAME: ${{ github.event_name }}
+                  MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+              run: |
+                  set -euo pipefail
+                  base=''
+                  if [ "$EVENT_NAME" = pull_request ] && git rev-parse --verify --quiet 'HEAD^2' > /dev/null; then
+                      base='HEAD^1'
+                  elif [ "$EVENT_NAME" = merge_group ] && [ -n "$MERGE_GROUP_BASE_SHA" ]; then
+                      base="$MERGE_GROUP_BASE_SHA"
+                  fi
+                  if [ -n "$base" ]; then
+                      git diff -z --name-only --no-renames "$base" HEAD | node --experimental-strip-types scripts/ci-gate/index.ts >> "$GITHUB_OUTPUT"
+                  else
+                      echo "Nothing to diff against ($EVENT_NAME): running both."
+                      printf 'rust=true\ncargo_deny=true\n' >> "$GITHUB_OUTPUT"
+                  fi
+                  cat "$GITHUB_OUTPUT"
+
+    # The Rust gate and the licence check, run by the workflows of the same names. They are skipped
+    # (a success for `ci-ok`) when `changes` says the change does not touch them, and on a push,
+    # where each workflow runs by itself.
+    rust:
+        needs: changes
+        if: ${{ needs.changes.outputs.rust == 'true' }}
+        uses: ./.github/workflows/rust.yml
+
+    cargo-deny:
+        needs: changes
+        if: ${{ needs.changes.outputs.cargo_deny == 'true' }}
+        uses: ./.github/workflows/cargo-deny.yml
 
     # A pull request and the merge queue. One job does it all (restore the caches, build, check the
     # types, run the specs), so that nothing waits for a job of its own.
@@ -329,14 +402,19 @@ jobs:
 
     # The check that the ruleset requires on `dev`, on a pull request and in the queue. It passes when
     # every job above passed or was skipped on purpose (`test` and `docker` on a push, `build`
-    # elsewhere), and fails on any other result: why the results that fail are not listed is in the
-    # comment of `report` in `nightly.yml`, which has the same lines for its verdict. `always()`
-    # makes it run after a failure. Without it the job would be skipped then, and a required check
-    # that is skipped does not block the merge.
+    # elsewhere, `rust` and `cargo-deny` when the change does not touch what they gate), and fails on
+    # any other result: why the results that fail are not listed is in the comment of `report` in
+    # `nightly.yml`, which has the same lines for its verdict. `always()` makes it run after a
+    # failure. Without it the job would be skipped then, and a required check that is skipped does not
+    # block the merge. A job that is not in `needs` can be red while this is green:
+    # `ci-gate/ci-ok.spec.ts` fails when one is left out.
     ci-ok:
         if: ${{ always() }}
         needs:
             - lint
+            - changes
+            - rust
+            - cargo-deny
             - test
             - build
             - docker

@@ -98,14 +98,15 @@ const CHILD = fileURLToPath(new URL('perf-child.ts', import.meta.url));
 /**
  * Runs one scenario in a new process.
  *
- * @param scenario - The name of a scenario of `perf-child.ts`
+ * @param scenario - The name of a scenario of the child
  * @param options - What the scenario is given
+ * @param child - The script that has the scenarios: `perf-child.ts`, or that of another baseline
  * @returns What it measured
  */
-export function runChild(scenario: string, options: ChildOptions): Measurement[] {
+export function runChild(scenario: string, options: object, child: string = CHILD): Measurement[] {
 	const output = execFileSync(
 		process.execPath,
-		['--expose-gc', '--experimental-strip-types', '--no-warnings', CHILD, scenario, JSON.stringify(options)],
+		['--expose-gc', '--experimental-strip-types', '--no-warnings', child, scenario, JSON.stringify(options)],
 		{ encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] },
 	);
 	return parseChildOutput(output);
@@ -312,9 +313,11 @@ export const LINT_ITERATIONS = 3;
 export const LINT_GENERATED = { count: 3, elements: 2000, depth: 30 } as const;
 
 /** What {@link runPerf} runs. */
-export interface PerfPlan {
-	readonly scenarios: Readonly<Record<string, { readonly processes: number; readonly options: ChildOptions }>>;
+export interface PerfPlan<Options extends object = ChildOptions> {
+	readonly scenarios: Readonly<Record<string, { readonly processes: number; readonly options: Options }>>;
 	readonly seed: number;
+	/** The script that has the scenarios, when it is not `perf-child.ts` of this directory. */
+	readonly child?: string;
 }
 
 /**
@@ -324,7 +327,10 @@ export interface PerfPlan {
  * @param onRun - Called before each process, for progress
  * @returns The series of each name
  */
-export function runPerf(plan: PerfPlan, onRun?: (scenario: string, index: number, total: number) => void): Result {
+export function runPerf<Options extends object>(
+	plan: PerfPlan<Options>,
+	onRun?: (scenario: string, index: number, total: number) => void,
+): Result {
 	const counts = Object.fromEntries(Object.entries(plan.scenarios).map(([name, { processes }]) => [name, processes]));
 	const order = interleave(counts, plan.seed);
 	const outputs: Measurement[][] = [];
@@ -332,7 +338,7 @@ export function runPerf(plan: PerfPlan, onRun?: (scenario: string, index: number
 		onRun?.(name, index, order.length);
 		const scenario = plan.scenarios[name];
 		if (scenario) {
-			outputs.push(runChild(name, scenario.options));
+			outputs.push(runChild(name, scenario.options, plan.child));
 		}
 	}
 	return collect(outputs);

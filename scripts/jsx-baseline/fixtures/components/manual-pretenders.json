@@ -1,0 +1,28 @@
+{
+	"version": "1",
+	"data": [
+		{ "selector": "Button", "as": { "element": "button", "inheritAttrs": true } },
+		{ "selector": "OtherButton", "as": "a" },
+		{
+			"selector": "LinkButton, Lazy",
+			"as": {
+				"element": "a",
+				"inheritAttrs": true,
+				"attrs": [{ "name": "href", "value": { "fromAttr": "href" } }]
+			}
+		},
+		{
+			"selector": "Card",
+			"as": { "element": "section", "slots": null, "aria": { "name": { "fromAttr": "title" } } }
+		},
+		{
+			"selector": "Item[label]",
+			"as": { "element": "li", "attrs": [{ "name": "title", "value": { "fromAttr": "label" } }] }
+		},
+		{ "selector": "Slots", "as": { "element": "figure", "slots": [{ "element": "div" }] } },
+		{
+			"selector": "Props\\.RestAfter",
+			"as": { "element": "a", "inheritAttrs": true, "omitInheritedAttrs": ["label"] }
+		}
+	]
+}

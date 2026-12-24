@@ -33,6 +33,9 @@ const files: Record<string, string> = {
 	'scripts/spec-citations/check.spec.ts': '',
 	'scripts/spec-citations/discover.spec.ts': '',
 	'scripts/spec-citations/cli.spec.ts': "const child = spawnSync('node', []);",
+	'scripts/jsx-baseline/record-lint.spec.ts': '',
+	'scripts/jsx-baseline/record-parse.spec.ts': '',
+	'scripts/jsx-baseline/record-pretenders.spec.ts': '',
 	'tests/external/bench/xref-issue.spec.ts': '',
 	'vscode/scripts/build.spec.ts': '',
 	// Run with a preset by its prefix, and with the pretenders package by its name, without being
@@ -136,8 +139,7 @@ describe('a setup file of the default vitest config', () => {
 	});
 });
 
-// `crates/` is a directory of the v6 line, which no rule is written for: that it makes the plan
-// full is the same fact as for any directory that nobody thought of.
+// `crates/` is the Rust workspace, which no rule is written for: that it makes the plan full is the same fact as for any directory that nobody thought of.
 describe('a file that no rule recognises', () => {
 	test.each(['crates/core/src/lib.rs', 'unknown-dir/file.txt', 'new-root-file.json'])(
 		'%s makes the plan full',
@@ -448,6 +450,18 @@ describe('a file at the root that a spec reads', () => {
 		expect(affected(modified('test/isolated-env/ts/pnpm-workspace.yaml'))).toContain(
 			'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts',
 		);
+	});
+
+	test.each([
+		'scripts/jsx-baseline/fixtures/components/page.tsx',
+		'scripts/jsx-baseline/fixtures/expected/flags.ndjson',
+		'packages/@markuplint/pretenders/test/fixtures/001.tsx',
+		'test/fixture/jsx/001.jsx',
+	])('an input of the JSX records runs the specs that hold them: %s', path => {
+		const targets = affected(modified(path));
+		expect(targets).toContain('scripts/jsx-baseline/record-parse.spec.ts');
+		expect(targets).toContain('scripts/jsx-baseline/record-pretenders.spec.ts');
+		expect(targets).toContain('scripts/jsx-baseline/record-lint.spec.ts');
 	});
 
 	test('the config schema runs its spec', () => {

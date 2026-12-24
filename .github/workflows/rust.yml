@@ -1,0 +1,86 @@
+name: Rust
+
+permissions:
+    contents: read
+
+# A pull request gets this workflow through `test.yml`, whose `ci-ok` is the one required check:
+# a `pull_request` trigger of its own would be a check outside `ci-ok`, whose red result blocks
+# nothing. Whether the pull request touches `crates/` is decided by the `changes` job of
+# `test.yml`. A push runs it here, with the `paths:` filter, because no `changes` job runs on a push.
+on:
+    workflow_call:
+    push:
+        branches:
+            - dev
+        paths:
+            - '.github/workflows/rust.yml'
+            - 'crates/**'
+
+env:
+    # Nothing is built twice in a run, and what it would keep for the next build doubles the cache
+    CARGO_INCREMENTAL: 0
+
+jobs:
+    fmt-clippy-test:
+        # Ubuntu only: Rust layer is pure computation (string processing, data
+        # transformation) with no platform-dependent I/O, path handling, or
+        # system calls. Cross-platform concerns (file paths, line endings,
+        # Unicode normalization) are handled by the Node.js/TS layer.
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Install Rust
+              id: rust
+              # dtolnay/rust-toolchain has no tags; `@stable` is a mutable
+              # branch ref, not an immutable release. Pin a commit from the
+              # master branch's history instead (master's action.yml requires
+              # `toolchain` as an explicit input with no default — omitting it
+              # fails the step).
+              uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master (2026-08-05)
+              with:
+                  toolchain: stable
+                  components: rustfmt, clippy
+
+            # Saved on `dev` only, where a pull request finds it too: the entry of each pull request
+            # would take the room of the caches that every job restores (the limit is one for the
+            # repository). The version of Rust is in the key, as what another version built is of no use.
+            - name: Restore cargo
+              id: cargo
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: |
+                      ~/.cargo/registry
+                      ~/.cargo/git
+                      crates/target
+                  key: ${{ runner.os }}-cargo-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('crates/Cargo.lock') }}
+                  restore-keys: ${{ runner.os }}-cargo-${{ steps.rust.outputs.cachekey }}-
+
+            # cargo fmt has no --locked flag (it doesn't touch dependency
+            # resolution), so lockfile integrity is verified here instead,
+            # before any other cargo invocation in this job.
+            - name: Verify Cargo.lock
+              working-directory: crates
+              run: cargo metadata --locked --format-version 1 > /dev/null
+
+            - name: Check formatting
+              working-directory: crates
+              run: cargo fmt --check
+
+            - name: Clippy
+              working-directory: crates
+              run: cargo clippy --locked -- -D warnings
+
+            - name: Test
+              working-directory: crates
+              run: cargo test --locked
+
+            - name: Save cargo
+              if: ${{ github.event_name == 'push' && steps.cargo.outputs.cache-hit != 'true' }}
+              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: |
+                      ~/.cargo/registry
+                      ~/.cargo/git
+                      crates/target
+                  key: ${{ steps.cargo.outputs.cache-primary-key }}

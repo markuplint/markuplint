@@ -6,9 +6,8 @@
  * bypass it), and on every platform and runtime in the nightly tests (`nightly.yml`), so this
  * module is allowed to be an approximation, but never in the direction of
  * running too little for a file it cannot place: **a path that no rule below recognises makes the
- * plan `full`**, as does a deleted file and, on a branch that has `crates/` (the v6 line), anything
- * under it: no rule here is written for the Rust workspace, and adding one is how that line gets a
- * faster pull request.
+ * plan `full`**, as does a deleted file and anything under `crates/`: no rule here is written for the
+ * Rust workspace, and adding one is how a change to it gets a faster pull request.
  *
  * What the selection is built on, and where it stops:
  *
@@ -270,10 +269,11 @@ export const ROOT_INPUTS: readonly {
 		],
 	},
 	{
-		// The configurations that name a branch, checked against the release lines.
+		// The configurations that name a branch, checked against the release lines; and every workflow edit also
+		// runs the specs of `scripts/ci-gate/`, which read them.
 		pattern:
 			/^(?:\.github\/(?:renovate\.json|labeler\.yml|workflows\/[^/]+\.ya?ml)|\.husky\/pre-commit|CLAUDE\.md|SECURITY\.md|website\/community\/support-policy\.mdx|website\/i18n\/ja\/docusaurus-plugin-content-docs-community\/current\/support-policy\.mdx)$/,
-		specs: () => ['scripts/release-lines/consistency.spec.ts'],
+		specs: probe => ['scripts/release-lines/consistency.spec.ts', ...specsUnder(probe, 'scripts/ci-gate')],
 	},
 	{
 		// Every workflow, read so that none starts Vitest through `npx`, each gets Yarn through the setup-yarn action, one that caches Nx tells Nx where the cache is, and a verdict on the results of the jobs names those that pass (`test.yml` is a full trigger, so the row matters for the others).
@@ -300,6 +300,13 @@ export const ROOT_INPUTS: readonly {
 		// The workflow whose pull request job greps the report for the heading of a table that cannot be read.
 		pattern: /^\.github\/workflows\/spec-citation-watch\.yml$/,
 		specs: () => ['scripts/spec-citations/index-check.spec.ts'],
+	},
+	{
+		// The files that the records of `scripts/jsx-baseline` are made from: its own, which are sources that no spec
+		// imports, and those of other specs.
+		pattern:
+			/^(?:scripts\/jsx-baseline\/fixtures|packages\/@markuplint\/pretenders\/test\/fixtures|test\/fixture\/jsx)\//,
+		specs: probe => specsUnder(probe, 'scripts/jsx-baseline'),
 	},
 	{
 		pattern: /^config\.schema\.json$/,

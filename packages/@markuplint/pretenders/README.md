@@ -462,9 +462,9 @@ Results are cached per entry path, keyed on `sourceCode` and `options.depth` equ
 
 ### Dependencies
 
-`scan`, `autoScan` and `disambiguatePretenders` take an optional `dependencies` set and add to it the normalized (`/`-delimited) absolute paths of the files their result depends on: the files given to the scan, the source files the TypeScript program reaches from them through relative imports, the files read to resolve an imported component (barrels and what they re-export from), and the `tsconfig.json` the imports were resolved with, together with the configs it `extends`. A watch-mode host watches them to learn when to resolve again.
+`scan`, `autoScan` and `disambiguatePretenders` take an optional `dependencies` set and add to it the normalized (`/`-delimited) absolute paths of the files their result depends on: the files given to the scan, the source files the TypeScript program reaches from them through relative imports and the names of workspace packages (a package that is linked into `node_modules` is recorded by its real path), the files read to resolve an imported component (barrels and what they re-export from), and the `tsconfig.json` the imports were resolved with, together with the configs it `extends`. A watch-mode host watches them to learn when to resolve again.
 
-Not recorded: declaration files and anything under `node_modules`; files that do not exist yet (a candidate of an import, a nearer `tsconfig.json`, a new match of a glob); files that a plain `scan()` could reach only through a `paths` alias, because the JSX scanner's TypeScript program reads no `tsconfig.json` and follows relative imports only (`autoScan` resolves aliases itself).
+Not recorded: declaration files and anything under `node_modules`, also the `.ts` / `.tsx` source of an installed package, which a plain `scan()` reads and `autoScan` does not; files that do not exist yet (a candidate of an import, a nearer `tsconfig.json`, a new match of a glob); files that a plain `scan()` could reach only through a `paths` alias, because the JSX scanner's TypeScript program reads no `tsconfig.json` and so knows no alias (`autoScan` resolves aliases itself).
 
 ### `clearPretenderCaches()`
 

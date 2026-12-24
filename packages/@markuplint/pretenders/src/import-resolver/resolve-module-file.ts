@@ -54,26 +54,41 @@ const DEFAULT_COMPILER_OPTIONS: ts.CompilerOptions = {
 };
 
 /** What the caches below are made from, which it records. */
-const host: ts.ModuleResolutionHost & ts.ParseConfigHost = { ...ts.sys, ...recordLookups(ts.sys) };
+const host: ts.ModuleResolutionHost & ts.ParseConfigHost = {
+	...ts.sys,
+	...recordLookups(ts.sys),
+	readDirectory: (...args) => ts.sys.readDirectory(...args),
+};
+
+/**
+ * What of a file system the parsing of a config needs when nobody asks for the files of the project: all but the walk
+ * through the directories of `include`, which takes a second in a large project.
+ */
+const HOST_WITHOUT_LISTING: ts.ParseConfigHost = { ...host, readDirectory: () => [] };
 
 type ParsedConfig = {
-	/** When the files of the project were listed. One that is made later is not in the list */
-	readonly listedAt: number;
-	readonly parsed: ts.ParsedCommandLine | null;
+	/** Without the files of the project: see {@link listProjectFiles}. */
+	readonly parsed: Pick<ts.ParsedCommandLine, 'options' | 'projectReferences'> | null;
 	/**
 	 * The config file and everything it `extends`, kept with the parsed result
 	 * so a cache hit can still report them (see {@link resolveModuleFile}).
 	 */
 	readonly files: readonly string[];
-	/** The {@link pathKey} of each file of the project, made when it is first asked whether a file is one of them */
-	members?: ReadonlySet<string>;
+};
+
+type ProjectFiles = {
+	/** When the files were listed. One that is made later is not among them */
+	readonly listedAt: number;
+	/** The {@link pathKey} of each file */
+	readonly members: ReadonlySet<string>;
 };
 
 const parsedConfigCache = new Map<string, ParsedConfig>();
+const projectFilesCache = new Map<string, ProjectFiles>();
 const moduleResolutionCacheByConfig = new Map<string, ts.ModuleResolutionCache>();
 
 /**
- * Clears the module-level tsconfig/module-resolution caches. Neither cache
+ * Clears the module-level tsconfig/module-resolution caches. None of them
  * expires on its own, so a long-running host (a watch-mode lint run, an
  * editor extension) that keeps calling `resolveModuleFile()` across file
  * edits must call this whenever it re-resolves without cache (e.g. after a
@@ -88,6 +103,7 @@ const moduleResolutionCacheByConfig = new Map<string, ts.ModuleResolutionCache>(
  */
 export function clearModuleResolutionCaches() {
 	parsedConfigCache.clear();
+	projectFilesCache.clear();
 	moduleResolutionCacheByConfig.clear();
 }
 
@@ -139,35 +155,63 @@ function getParsedConfig(configPath: string): ParsedConfig {
 		return cached;
 	}
 
-	const listedAt = Date.now();
-	const configFile = ts.readConfigFile(configPath, filePath => host.readFile(filePath));
-	let entry: ParsedConfig;
-	if (configFile.error) {
-		entry = { listedAt, parsed: null, files: [configPath] };
-	} else {
-		// `parseJsonConfigFileContent` is given no source file here, so it does not
-		// report `extendedSourceFiles`; the extended-config cache lists every file of
-		// the `extends` chain, nested ones included. Its keys are lower-cased on a
-		// case-insensitive file system, hence the files are read from the values.
-		const extendedConfigCache = new Map<string, ts.ExtendedConfigCacheEntry>();
-		const parsed = ts.parseJsonConfigFileContent(
-			configFile.config as unknown,
-			host,
-			path.dirname(configPath),
-			undefined,
-			configPath,
-			undefined,
-			TEMPLATE_EXTRA_FILE_EXTENSIONS,
-			extendedConfigCache,
-		);
-		entry = {
-			listedAt,
-			parsed,
-			files: [configPath, ...[...extendedConfigCache.values()].map(extended => extended.extendedResult.fileName)],
-		};
-	}
+	// `parseJsonConfigFileContent` is given no source file, so it does not
+	// report `extendedSourceFiles`; the extended-config cache lists every file of
+	// the `extends` chain, nested ones included. Its keys are lower-cased on a
+	// case-insensitive file system, hence the files are read from the values.
+	const extendedConfigCache = new Map<string, ts.ExtendedConfigCacheEntry>();
+	const entry: ParsedConfig = {
+		parsed: parseConfig(configPath, HOST_WITHOUT_LISTING, extendedConfigCache),
+		files: [configPath, ...[...extendedConfigCache.values()].map(extended => extended.extendedResult.fileName)],
+	};
 	parsedConfigCache.set(configPath, entry);
 	return entry;
+}
+
+/**
+ * Lists the files that the `files`, `include` and `exclude` of a config stand for. Only a config that is referenced
+ * needs them, to tell whether it governs an importer; the nearest config governs without a look at them.
+ */
+function listProjectFiles(configPath: string): ProjectFiles {
+	const listedAt = Date.now();
+	const members = new Set(parseConfig(configPath, host)?.fileNames.map(fileName => pathKey(fileName)));
+	const files = { listedAt, members };
+	projectFilesCache.set(configPath, files);
+	return files;
+}
+
+/**
+ * Whether a file is one of a project (template extensions included via {@link TEMPLATE_EXTRA_FILE_EXTENSIONS}). The
+ * project is listed again for a file that was made after it was listed.
+ */
+function isInProject(configPath: string, filePath: string): boolean {
+	const key = pathKey(filePath);
+	const files = projectFilesCache.get(configPath) ?? listProjectFiles(configPath);
+	return (
+		files.members.has(key) ||
+		(isMadeSince(filePath, files.listedAt) && listProjectFiles(configPath).members.has(key))
+	);
+}
+
+function parseConfig(
+	configPath: string,
+	parseHost: ts.ParseConfigHost,
+	extendedConfigCache?: Map<string, ts.ExtendedConfigCacheEntry>,
+): ts.ParsedCommandLine | null {
+	const configFile = ts.readConfigFile(configPath, filePath => parseHost.readFile(filePath));
+	if (configFile.error) {
+		return null;
+	}
+	return ts.parseJsonConfigFileContent(
+		configFile.config as unknown,
+		parseHost,
+		path.dirname(configPath),
+		undefined,
+		configPath,
+		undefined,
+		TEMPLATE_EXTRA_FILE_EXTENSIONS,
+		extendedConfigCache,
+	);
 }
 
 function getModuleResolutionCache(configPath: string, compilerOptions: ts.CompilerOptions): ts.ModuleResolutionCache {
@@ -244,18 +288,11 @@ function loadCompilerOptions(importerAbsPath: string, dependencies: Set<string> 
 			null;
 		for (const reference of references) {
 			const absoluteRef = ts.resolveProjectReferencePath(reference);
-			let refEntry = getParsedConfig(absoluteRef);
-			if (
-				!projectContainsImporter(refEntry, importerAbsPath) &&
-				isMadeSince(importerAbsPath, refEntry.listedAt)
-			) {
-				parsedConfigCache.delete(absoluteRef);
-				refEntry = getParsedConfig(absoluteRef);
-			}
+			const refEntry = getParsedConfig(absoluteRef);
 			for (const file of refEntry.files) {
 				recordDependency(dependencies, file);
 			}
-			if (!refEntry.parsed || !projectContainsImporter(refEntry, importerAbsPath)) {
+			if (!refEntry.parsed || !isInProject(absoluteRef, importerAbsPath)) {
 				continue;
 			}
 			const score = specificityScore(absoluteRef, importerAbsPath);
@@ -285,15 +322,6 @@ function loadCompilerOptions(importerAbsPath: string, dependencies: Set<string> 
 		unresolvedProjectReferences: false,
 		projectReferences: undefined,
 	};
-}
-
-/**
- * Whether `importerAbsPath` is among the project's expanded `fileNames`
- * (template extensions included via {@link TEMPLATE_EXTRA_FILE_EXTENSIONS}).
- */
-function projectContainsImporter(config: ParsedConfig, importerAbsPath: string): boolean {
-	config.members ??= new Set(config.parsed?.fileNames.map(fileName => pathKey(fileName)));
-	return config.members.has(pathKey(importerAbsPath));
 }
 
 /**
