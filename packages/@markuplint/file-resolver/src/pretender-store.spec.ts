@@ -108,6 +108,22 @@ describe('the components that several files have', () => {
 		expect([readsOf(read, 'a/A.tsx'), readsOf(read, 'b/A.tsx')]).toStrictEqual([1, 1]);
 	});
 
+	test('are those of the working directory, which a relative path is of', async () => {
+		await write({ 'a/A.tsx': component('A', 'p'), 'b/A.tsx': component('A', 'b') });
+		wait();
+		const store = createPretenderStore();
+		const cwd = vi.spyOn(process, 'cwd');
+		const config = { scan: [{ files: './*.tsx' }] };
+		for (const [directory, element] of [
+			['a', 'p'],
+			['b', 'b'],
+			['a', 'p'],
+		] as const) {
+			cwd.mockReturnValue(at(directory));
+			expect(await elementsOf(store, config, 'page.html', '')).toStrictEqual([['A', element]]);
+		}
+	});
+
 	test('are not held for more files than a limit', async () => {
 		await write({ 'ui/A.tsx': component('A', 'p') });
 		wait();
