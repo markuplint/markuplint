@@ -69,7 +69,9 @@ export function createTestDocument<T extends RuleConfigValue = any, O extends Pl
 			componentDuplicateAttrPrecedence: usedParser.componentDuplicateAttrPrecedence,
 			attrValueDecoding: usedParser.attrValueDecoding,
 			componentAttrValueDecoding: usedParser.componentAttrValueDecoding,
+			textReading: usedParser.textReading,
 			integrationPoints: usedParser.integrationPoints,
+			markupInCode: usedParser.markupInCode,
 			...(options?.pretenders ? { pretenders: options.pretenders } : {}),
 		},
 	);

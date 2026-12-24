@@ -1,3 +1,4 @@
+import type { PretenderContent } from '@markuplint/ml-config';
 import type { ARIAVersion, MLMLSpec } from '@markuplint/ml-spec';
 
 import htmlSpec from '@markuplint/html-spec';
@@ -448,6 +449,21 @@ describe('a declarative shadow root', () => {
 
 		test('that puts the children in a slot wrapper is not known to take one', async () => {
 			expect(await attachment({ slots: [{ element: 'span' }] })).toBe('unknown');
+		});
+
+		test('that stands for a fragment leaves it to the element around, when it renders the children in its place', async () => {
+			const { parser } = await import('@markuplint/svelte-parser');
+			const attachments = (contents: readonly PretenderContent[]) => {
+				const doc = createTestDocument(`<section>${code}</section>`, {
+					parser,
+					pretenders: [{ selector: 'Foo', as: { element: '#fragment', contents } }],
+				});
+				const template = must(doc.deepQuerySelectorAll('template')[0]);
+				const host = must(doc.querySelector('section'));
+				return [template.declarativeShadowRootAttachment, template.content === host.declarativeShadowRoot];
+			};
+			expect(attachments([{ element: 'i' }, { slot: true }])).toStrictEqual(['attached', true]);
+			expect(attachments([{ element: 'div', contents: [{ slot: true }] }])).toStrictEqual(['unknown', false]);
 		});
 	});
 

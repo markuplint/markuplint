@@ -4,12 +4,19 @@ import type { MLDocumentFragment } from './document-fragment.js';
 import type { MLDocument } from './document.js';
 import type { MLElement } from './element.js';
 import type { MarkuplintPreprocessorBlockType, NodeType, NodeTypeOf } from './types.js';
+import type { RenderedWith } from '../helper/conditional-block.js';
 import type { RuleInfo } from '../../index.js';
 import type { MLASTChildNode, MLASTElementCloseTag, MLASTInvalid, MLASTNode } from '@markuplint/ml-ast';
 import type { AnyRule, PlainData, Rule, RuleConfigValue } from '@markuplint/ml-config';
 
 import { branchesToPatterns, UnexpectedCallError } from '@markuplint/shared';
 
+import { isSettled } from '../helper/as-written.js';
+import { isFlattened } from '../helper/child-nodes.js';
+import { isRenderedWith } from '../helper/conditional-block.js';
+import { getHolder } from '../helper/rendered-children.js';
+import { getNodesOfComponent, isRenderedByComponent } from '../helper/slot-content.js';
+import { isRenderedAwayElement } from '../helper/tree-scope.js';
 import { MLToken } from '../token/token.js';
 
 import { isChildNode } from './child-node.js';
@@ -252,21 +259,9 @@ export abstract class MLNode<
 	 * @see https://dom.spec.whatwg.org/#ref-for-dom-node-childnodes%E2%91%A0
 	 */
 	get childNodes(): NodeListOf<MLChildNode<T, O>> {
-		const pureChildNodes = [...this.getPureChildNodes()];
-
-		const childNodes = pureChildNodes.flatMap(node => {
-			if (
-				node.isFragment ||
-				(node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) &&
-					['each', 'end'].includes(node.blockBehavior?.type ?? '')) ||
-				(node.is(node.ELEMENT_NODE) && node.blockBehavior?.type === 'each' && node.isRenderedAway)
-			) {
-				return [...node.childNodes];
-			}
-			return [node];
-		});
-
-		return toNodeList(childNodes);
+		return toNodeList(
+			[...this.getPureChildNodes()].flatMap(node => (isFlattened(node) ? [...node.childNodes] : [node])),
+		);
 	}
 
 	/**
@@ -310,7 +305,7 @@ export abstract class MLNode<
 	 * @implements `@markuplint/ml-core` API: `MLNode`
 	 */
 	get nextNode(): MLNode<T, O> | null {
-		const siblings = [...(this.syntacticalParentNode?.childNodes ?? this.#ownerDocument.nodeList)];
+		const siblings = this.#getSiblings();
 		const index = siblings.findIndex(node => node.uuid === this.uuid);
 		return siblings[index + 1] ?? null;
 	}
@@ -324,11 +319,7 @@ export abstract class MLNode<
 	get nextSibling(): MLChildNode<T, O> | null {
 		let nextNode = this.nextNode;
 		while (nextNode) {
-			if (
-				isChildNode(nextNode) &&
-				((this.parentNode === null && nextNode.parentNode === null) ||
-					this.parentNode?.uuid === nextNode.parentNode?.uuid)
-			) {
+			if (isChildNode(nextNode) && this.#isSiblingOf(nextNode)) {
 				return nextNode;
 			}
 			nextNode = nextNode.nextNode;
@@ -419,21 +410,29 @@ export abstract class MLNode<
 	 * content of a `template` in a `section`. {@link MLNode.parentElement} does not stop at that
 	 * boundary because the content model of a `template` element is validated against what is in it.
 	 *
-	 * `getTreeParentElement` of `@markuplint/ml-spec`, which cannot use this getter, derives the same
-	 * answer from `getRootNode()` for the algorithms of that package: a change of the boundary here
-	 * belongs to it too.
+	 * For a child that is given to a component, it is the element that the component renders the child in
+	 * (`PretenderSlotContent#wrapper`), when the pretender tells it: {@link MLNode.parentElement} is the
+	 * component, as it is written. So `tbody > tr` matches a `tr` given to a component that renders
+	 * `<div><table><tbody>{children}</tbody></table></div>`, and `div > tr` does not.
+	 *
+	 * An element that is rendered away (`MLElement#isRenderedAway`) is no parent, but passed through: the parent
+	 * of the `li` in `<ul><><li /></></ul>` is the `ul`.
+	 *
+	 * The other direction is `MLElement#treeChildren`, and `MLElement#treeSiblings` are those that have the same parent.
+	 *
+	 * The algorithms of `@markuplint/ml-spec` read it by `getTreeParentElement` of that package.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLNode`
 	 */
 	get treeParentElement(): MLElement<T, O> | null {
-		const parent = this.parentElement;
-		if (!parent || parent.isHTMLTemplateElement) {
+		const holder = getHolder(this);
+		if (!holder || holder.isHTMLTemplateElement) {
 			return null;
 		}
 		if (this.is(this.ELEMENT_NODE) && this.isInNoTree) {
 			return null;
 		}
-		return parent;
+		return holder.isRenderedAway ? holder.treeParentElement : holder;
 	}
 
 	/**
@@ -514,7 +513,7 @@ export abstract class MLNode<
 	 * @implements `@markuplint/ml-core` API: `MLNode`
 	 */
 	get prevNode(): MLNode<T, O> | null {
-		const siblings = [...(this.syntacticalParentNode?.childNodes ?? this.#ownerDocument.nodeList)];
+		const siblings = this.#getSiblings();
 		const index = siblings.findIndex(node => node.uuid === this.uuid);
 		return siblings[index - 1] ?? null;
 	}
@@ -565,11 +564,7 @@ export abstract class MLNode<
 	get previousSibling(): MLChildNode<T, O> | null {
 		let prevNode = this.prevNode;
 		while (prevNode) {
-			if (
-				isChildNode(prevNode) &&
-				((this.parentNode === null && prevNode.parentNode === null) ||
-					this.parentNode?.uuid === prevNode.parentNode?.uuid)
-			) {
+			if (isChildNode(prevNode) && this.#isSiblingOf(prevNode)) {
 				return prevNode;
 			}
 			prevNode = prevNode.prevNode;
@@ -779,7 +774,7 @@ export abstract class MLNode<
 			const hasChain = [...childNodes].some(
 				child =>
 					child.is(child.ELEMENT_NODE) &&
-					!child.isRenderedAway &&
+					!isRenderedAwayElement(child) &&
 					['if', 'if:elseif', 'if:else'].includes(child.blockBehavior?.type ?? ''),
 			);
 			this.#alternativeChildNodes = hasChain ? this.#childNodePatterns(false) : [childNodes];
@@ -848,12 +843,12 @@ export abstract class MLNode<
 			const isExpandable =
 				expandBlocks &&
 				(child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) ||
-					(!!behaviorType && child.is(child.ELEMENT_NODE) && child.isRenderedAway));
+					(!!behaviorType && child.is(child.ELEMENT_NODE) && isRenderedAwayElement(child)));
 			const isChained =
 				!isExpandable &&
 				(behaviorType === 'if' || behaviorType === 'if:elseif' || behaviorType === 'if:else') &&
 				child.is(child.ELEMENT_NODE) &&
-				!child.isRenderedAway;
+				!isRenderedAwayElement(child);
 
 			if (isExpandable || isChained) {
 				const nextFamily = behaviorType?.split(':')[0] ?? '';
@@ -1029,8 +1024,33 @@ export abstract class MLNode<
 	}
 
 	/**
+	 * The nodes that this node is one of. A node that a component renders by itself is among the nodes that the
+	 * component renders; a child given to the component is among the ones written at the usage site.
+	 */
+	#getSiblings(): readonly MLNode<T, O>[] {
+		const parent = this.syntacticalParentNode;
+		if (parent?.is(parent.ELEMENT_NODE) && isRenderedByComponent(this)) {
+			return getNodesOfComponent(parent);
+		}
+		return [...(parent?.childNodes ?? this.#ownerDocument.nodeList)];
+	}
+
+	/**
+	 * Whether a node of {@link #getSiblings} has the parent of this node. The children given to a component are siblings
+	 * of a node that it renders in the same place, though their `parentNode` is the component.
+	 */
+	#isSiblingOf(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		node: MLNode<T, O>,
+	): boolean {
+		return isRenderedByComponent(this) || this.parentNode?.uuid === node.parentNode?.uuid;
+	}
+
+	/**
+	 * The child nodes as they are written: the nodes whose {@link syntacticalParentNode} this node is. A preprocessor
+	 * block and a fragment are among them, against {@link childNodes}, which puts what some of them hold in their place.
 	 *
-	 * @implements DOM API: `MLNode`
+	 * @implements `@markuplint/ml-core` API: `MLNode`
 	 */
 	getPureChildNodes(): NodeListOf<MLChildNode<T, O>> {
 		if (this.#pureChildNodesCache != null) {
@@ -1039,7 +1059,7 @@ export abstract class MLNode<
 		if (this.is(this.DOCUMENT_NODE)) {
 			const childNodes: MLChildNode<T, O>[] = [];
 			for (const node of this.nodeList) {
-				if (isChildNode(node) && (node.parentNode === this || node.parentNode === null)) {
+				if (isChildNode(node) && node.syntacticalParentNode === this) {
 					childNodes.push(node);
 				}
 			}
@@ -1105,8 +1125,11 @@ export abstract class MLNode<
 		if (this.#treeRoot) {
 			return this.#treeRoot;
 		}
-		this.#treeRoot = this.#findTreeRoot();
-		return this.#treeRoot;
+		const root = this.#findTreeRoot();
+		if (isSettled(this.ownerMLDocument)) {
+			this.#treeRoot = root;
+		}
+		return root;
 	}
 
 	#findTreeRoot(): MLNode<T, O> {
@@ -1207,6 +1230,22 @@ export abstract class MLNode<
 	 */
 	isInFragmentDocument(): boolean {
 		return this.ownerMLDocument.isFragment;
+	}
+
+	/**
+	 * Whether this node is rendered where another one is, as far as the markup tells (`isRenderedWith` of
+	 * `conditional-block.ts`). `@markuplint/ml-spec` and `@markuplint/selector`, which cannot import the function, ask
+	 * the node.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLNode`
+	 * @param other - The node that is rendered
+	 * @returns Whether a render that has `other` has this node
+	 */
+	isRenderedWith(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		other: MLNode<T, O>,
+	): RenderedWith {
+		return isRenderedWith(this, other);
 	}
 
 	/**

@@ -2,13 +2,14 @@ import type { MLElement } from './element.js';
 import type { MLASTNode } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
-import { withPretenderDeclaredElements } from '../helper/declared-elements.js';
+import { getPretenderDeclaredElements, withPretenderDeclaredElements } from '../helper/declared-elements.js';
 import { getDOMValue } from '../helper/tree-scope.js';
-import { walkTree } from '../helper/walkers.js';
+import { walkTree, walkWrittenTree } from '../helper/walkers.js';
 import { getChildren } from '../manipulations/get-children.js';
 
 import { toNodeList } from './node-list.js';
 import { MLNode } from './node.js';
+import { createSelector } from '@markuplint/selector';
 import { UnexpectedCallError } from '@markuplint/shared';
 
 /**
@@ -111,6 +112,9 @@ export abstract class MLParentNode<
 	 * Selects the descendants in the tree order, within the tree of this node: not the elements in
 	 * the content of an HTML `template` element, which belong to a tree of their own.
 	 *
+	 * What the output has no element for (a fragment, the `slot` of Vue) is no element of the tree, so `*` does not select
+	 * it. A selector that names it does, as a combinator finds it by its name (`combinator.ts` of `@markuplint/selector`).
+	 *
 	 * @implements DOM API: `Element`, `Document`, `DocumentFragment`
 	 * @see https://dom.spec.whatwg.org/#dom-parentnode-queryselectorall
 	 */
@@ -120,13 +124,8 @@ export abstract class MLParentNode<
 			return selected;
 		}
 
-		const elements = toNodeList(
-			this._descendantsToArray<MLElement<T, O>>(node => {
-				if (node.is(node.ELEMENT_NODE) && node.matches(selectors, this)) {
-					return node;
-				}
-			}),
-		);
+		const isTemplate = this.is(this.ELEMENT_NODE) && this.isHTMLTemplateElement;
+		const elements = toNodeList(isTemplate ? [] : this.#select(selectors, false));
 
 		this.#selectedElements.set(selectors, elements);
 		return elements;
@@ -152,25 +151,36 @@ export abstract class MLParentNode<
 			return selected;
 		}
 
-		const elements: MLElement<T, O>[] = [];
-		walkTree(
-			[...this.childNodes],
-			node => {
-				if (node.is(node.ELEMENT_NODE) && node.matches(selectors, this)) {
-					elements.push(node);
-				}
-			},
-			true,
-		);
-		const result = Object.freeze(elements);
+		const result = Object.freeze(this.#select(selectors, true));
 		this.#deepSelectedElements.set(selectors, result);
 		return result;
 	}
 
+	#select(selectors: string, across: boolean): MLElement<T, O>[] {
+		const elements: MLElement<T, O>[] = [];
+		walkWrittenTree(
+			this.getPureChildNodes(),
+			(node, flattened) => {
+				if (!node.is(node.ELEMENT_NODE)) {
+					return;
+				}
+				const isFound = flattened
+					? createSelector(selectors, this.ownerMLDocument.specs).findsRenderedAway(node, this)
+					: node.matches(selectors, this);
+				if (isFound) {
+					elements.push(node);
+				}
+			},
+			across,
+		);
+		return elements;
+	}
+
 	/**
 	 * The descendant elements in tree order, within the tree of this node, with the elements that a pretender
-	 * declares put in where the component renders them (`withPretenderDeclaredElements`): what an algorithm that
-	 * looks the tree up by an id reads (`getElementById`, the ownership of `aria-owns` of `@markuplint/ml-spec`).
+	 * declares put in where the component renders them (`withPretenderDeclaredElements`), those of this node too: what
+	 * an algorithm that looks the tree up by an id reads (`getElementById`, the ownership of `aria-owns` of
+	 * `@markuplint/ml-spec`), and one that looks for a control in a label.
 	 * Computed once, as the tree does not change while it is linted.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLParentNode`
@@ -178,15 +188,17 @@ export abstract class MLParentNode<
 	 */
 	elementsInTreeOrder(): readonly MLElement<T, O>[] {
 		if (!this.#elementsInTreeOrder) {
-			this.#elementsInTreeOrder = Object.freeze(
-				withPretenderDeclaredElements(
-					this._descendantsToArray<MLElement<T, O>>(node => {
-						if (node.is(node.ELEMENT_NODE)) {
-							return node;
-						}
-					}),
-				),
-			);
+			const descendants = this._descendantsToArray<MLElement<T, O>>(node => {
+				if (node.is(node.ELEMENT_NODE)) {
+					return node;
+				}
+			});
+			const declared = this.is(this.ELEMENT_NODE) ? getPretenderDeclaredElements(this) : null;
+			this.#elementsInTreeOrder = Object.freeze([
+				...(declared?.before ?? []),
+				...withPretenderDeclaredElements(descendants),
+				...(declared?.after ?? []),
+			]);
 		}
 		return this.#elementsInTreeOrder;
 	}

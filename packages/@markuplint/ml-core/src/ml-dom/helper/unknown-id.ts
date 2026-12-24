@@ -3,6 +3,7 @@ import type { MLNode } from '../node/node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { getPretenderDeclaredElements } from './declared-elements.js';
+import { rendersUnknownNode } from './unknown-content.js';
 
 /**
  * @module
@@ -27,12 +28,12 @@ import { getPretenderDeclaredElements } from './declared-elements.js';
  * - a custom element name (`<my-comp>`) in a language that resolves it to a component unless the project says
  *   it is a custom element (`MLElement#tagNameKind` is `component`: Vue, whose `compilerOptions.isCustomElement`
  *   markuplint does not know). A component or a custom element, what it renders is not known from the markup;
- * - a pretender whose content is not known (`PretenderSlotContent#mutable`), which has no declarative shadow
- *   root in its place: the entries of `contents` that are elements are known, so what they declare stays
- *   decidable (see the next item for an entry that is not);
+ * - a pretender that renders something that is not known (`rendersUnknownNode`): the entries of `contents` that are
+ *   elements are known, so what they declare stays decidable (see the next item for an entry that is not);
  * - an element that a pretender declares (`getPretenderDeclaredElements`: a slot wrapper, an entry of
- *   `contents`) that is one of the above: an `id` that is `{ dynamic: true }`, an attribute taken over from the
- *   usage site (`inheritAttrs`) that is a spread, a component name;
+ *   `contents` at any depth) that is one of the above: an `id` that is `{ dynamic: true }`, a spread attribute that
+ *   the component writes on it (`dynamicAttrs`) or that is taken over from the usage site (`inheritAttrs`), a
+ *   component name, something among its children that is not known;
  * - a block of a template language or an expression (`{children}`, `{cond && <i />}`) that has no
  *   `blockBehavior`, which can output any element. What a block that has one holds is a node of the tree
  *   itself, so it is read as any other;
@@ -127,8 +128,7 @@ function mayBringUnknownId<T extends RuleConfigValue, O extends PlainData>(
 		return true;
 	}
 
-	const context = node.pretenderContext;
-	if (context?.type === 'pretender' && context.slotContent?.mutable && !node.declarativeShadowRoot) {
+	if (rendersUnknownNode(node)) {
 		return true;
 	}
 

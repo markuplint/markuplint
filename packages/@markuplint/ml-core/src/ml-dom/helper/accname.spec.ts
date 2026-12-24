@@ -110,6 +110,16 @@ test.each([
 	expect(getHostLanguageLabelSource(c(html), '1.2')).toBe(source);
 });
 
+test('the host language label source in the branches of a condition is read when it is asked for', async () => {
+	const doc = createTestDocument('<label for="x">{#if a}Name{/if}</label><input id="x">', {
+		parser: await import('@markuplint/svelte-parser'),
+	});
+	const input = doc.querySelector('input')!;
+	expect(input.getHostLanguageLabelSource('1.2')).toBe(null);
+	expect(input.getHostLanguageLabelSource('1.2', true)).toBe('label');
+	expect(input.getHostLanguageLabelSource('1.2')).toBe(null);
+});
+
 test('the name that the user agent gives install stays under a presentational role, which a focusable element ignores', () => {
 	expect(getAccname(c('<install role="none">Get</install>'), '1.2')).toBe('Install');
 });
@@ -232,6 +242,17 @@ test('a hidden node that a slot takes is not the name, as a hidden child is not'
 			'<div role="button"><template shadowrootmode="open"><slot></slot></template><span hidden>X</span>Save</div>',
 		),
 	).toBe('Save');
+});
+
+test('an id in a shadow tree is resolved there, also for the name of the host', () => {
+	const inner = '<b id="n">Inner</b><button aria-labelledby="n"></button>';
+	expect(
+		nameOf(`<i id="n">Outer</i><div role="button"><template shadowrootmode="open">${inner}</template></div>`),
+	).toBe('Inner Inner');
+	const outer = '<button aria-labelledby="n"></button>';
+	expect(
+		nameOf(`<i id="n">Outer</i><div role="button"><template shadowrootmode="open">${outer}</template></div>`),
+	).toBe('');
 });
 
 test('a template that a slot takes contributes nothing to the name', () => {

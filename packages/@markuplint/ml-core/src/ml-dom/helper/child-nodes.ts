@@ -1,0 +1,103 @@
+import type { MLChildNode } from '../node/child-node.js';
+import type { MLNode } from '../node/node.js';
+import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
+
+import { isRenderedAwayElement } from './tree-scope.js';
+
+/**
+ * Whether `MLNode#childNodes` lists what a node holds in the place of the node: a fragment, the body of a loop, and a
+ * `template` that Vue renders away for `v-for`. The reason is told there.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - A child node
+ * @returns `true` if the node itself is no child node of its parent
+ */
+export function isFlattened<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLChildNode<T, O>,
+): boolean {
+	return (
+		node.isFragment ||
+		(node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && ['each', 'end'].includes(node.blockBehavior?.type ?? '')) ||
+		(node.is(node.ELEMENT_NODE) && node.blockBehavior?.type === 'each' && isRenderedAwayElement(node))
+	);
+}
+
+/**
+ * The nodes of `MLNode#childNodes`, with those that are not among them though they may render something else than the
+ * nodes that they hold, which are after them:
+ *
+ * - An expression that holds no node (`{cells}` of JSX and Astro, `{@html cells}` of Svelte), which its parser makes a
+ *   fragment, or that may render a text or an unknown element besides those that it holds (`{a ? <td /> : cells}`)
+ * - A `slot` that the language renders away (Vue, Astro), which renders the nodes that it holds when it is given none
+ *
+ * What takes the lack of a child for one of the element reads these nodes: `childNodes` of `<tr>{cells}</tr>` is empty,
+ * as the one of `<tr></tr>` is.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - A node
+ * @returns The nodes, in the order that they are written in
+ */
+export function getChildNodesWithUnknownOutput<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+): MLChildNode<T, O>[] {
+	return flattenChildNodes(node.getPureChildNodes());
+}
+
+/**
+ * The nodes of {@link getChildNodesWithUnknownOutput}, for the child nodes as they are written.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param nodes - Nodes of `MLNode#getPureChildNodes`
+ * @returns The nodes, in the order that they are written in
+ */
+export function flattenChildNodes<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: Iterable<MLChildNode<T, O>>,
+): MLChildNode<T, O>[] {
+	return [...nodes].flatMap(child => {
+		if (!isFlattened(child)) {
+			return [child];
+		}
+		const inner = getChildNodesWithUnknownOutput(child);
+		return mayRenderMoreThan(child, inner) ? [child, ...inner] : inner;
+	});
+}
+
+/**
+ * Whether a node is something that the output has: no comment, no white space, and no code that is known to render
+ * nothing.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - A child node
+ * @returns `true` if it is an element, a text, or code that may render one
+ */
+export function rendersSomething<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLChildNode<T, O>,
+): boolean {
+	if (node.is(node.TEXT_NODE)) {
+		return !node.isWhitespace();
+	}
+	return (
+		!node.is(node.COMMENT_NODE) && !(node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.renderedText?.length === 0)
+	);
+}
+
+function mayRenderMoreThan<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLChildNode<T, O>,
+	inner: readonly MLChildNode<T, O>[],
+): boolean {
+	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+		return (
+			(!node.blockBehavior && inner.length === 0) || !!node.rendersUnknownElement || !!node.renderedText?.length
+		);
+	}
+	return node.is(node.ELEMENT_NODE) && node.localName === 'slot';
+}

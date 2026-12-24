@@ -48,6 +48,38 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 	readonly isTransparent: boolean;
 
 	/**
+	 * The text that the block renders, as far as its code tells: nothing, a text, or parts of one with a `null` for
+	 * what is not told. `undefined` when no text is told. See `MLASTPreprocessorSpecificBlock#renderedText`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	readonly renderedText: MLASTPreprocessorSpecificBlock['renderedText'];
+
+	/**
+	 * Whether the block may render an element that is not one of its child nodes. `undefined` when the parser does not
+	 * say. See `MLASTPreprocessorSpecificBlock#rendersUnknownElement`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	readonly rendersUnknownElement: boolean | undefined;
+
+	/**
+	 * Which of its child nodes the block renders: all of them, all of them or none, or `undefined` when the parser does
+	 * not say. See `MLASTPreprocessorSpecificBlock#rendersChildNodes`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	readonly rendersChildNodes: MLASTPreprocessorSpecificBlock['rendersChildNodes'];
+
+	/**
+	 * The slot of the component that the block is written in, to which what the block renders is passed; `null` when its
+	 * name is not known, and `undefined` when the block tells none. See `MLASTPreprocessorSpecificBlock#slotTarget`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	readonly slotTarget: string | null | undefined;
+
+	/**
 	 * Creates a new MLBlock instance.
 	 *
 	 * @param astNode - The AST preprocessor block node to wrap
@@ -63,6 +95,10 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 		// `each` and `end`; see the class comment.
 		this.isTransparent = true;
 		this.blockBehavior = astNode.blockBehavior;
+		this.renderedText = astNode.renderedText;
+		this.rendersUnknownElement = astNode.rendersUnknownElement;
+		this.rendersChildNodes = astNode.rendersChildNodes;
+		this.slotTarget = astNode.slotTarget;
 	}
 
 	/**

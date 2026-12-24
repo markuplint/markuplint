@@ -540,7 +540,9 @@ export class MLCore {
 				componentDuplicateAttrPrecedence: this.#parser.componentDuplicateAttrPrecedence,
 				attrValueDecoding: this.#parser.attrValueDecoding,
 				componentAttrValueDecoding: this.#parser.componentAttrValueDecoding,
+				textReading: this.#parser.textReading,
 				integrationPoints: this.#parser.integrationPoints,
+				markupInCode: this.#parser.markupInCode,
 				pretenders: this.#pretenders,
 			});
 			// Collect errors from rule mapping (e.g., invalid wildcard usage).

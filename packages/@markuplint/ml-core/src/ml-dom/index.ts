@@ -10,8 +10,9 @@ export type { MLChildNode as ChildNode } from './node/child-node.js';
 export type { MLShadowRoot as ShadowRoot } from './node/shadow-root.js';
 export type { DeclarativeShadowRootAttachment } from './helper/tree-scope.js';
 export { getDOMValue, getReferenceForwardingHosts } from './helper/tree-scope.js';
-export { getRenderedChildNodes } from './helper/accname.js';
-export { hasUnknownContent } from './helper/unknown-content.js';
+export { getLabels, getRenderedChildNodes } from './helper/accname.js';
+export { getChildNodesWithUnknownOutput, rendersSomething } from './helper/child-nodes.js';
+export { hasUnknownContent, rendersUnknownNode, tellsChildren } from './helper/unknown-content.js';
 export {
 	getPretenderDeclaredElements,
 	isPretenderDeclaredElement,
@@ -22,6 +23,17 @@ export {
 	isConditionalBlock,
 	mayBeAbsentWith,
 	mayBeLeftOut,
+	mayBeRepeatedWith,
 } from './helper/conditional-block.js';
+
+export { getMarkupPiece } from './helper/markup-piece.js';
+export { isUnknownWrapper } from './helper/slot-content.js';
+export type { RenderedChoice, RenderedPart } from './helper/rendered-children.js';
+export {
+	getRenderedChildren,
+	getRenderedChildrenOfEveryBranch,
+	getRenderedParts,
+	wrapGivenChildren,
+} from './helper/rendered-children.js';
 
 export { MLDocument as Document } from './node/document.js';

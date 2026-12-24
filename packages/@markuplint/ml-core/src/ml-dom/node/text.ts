@@ -1,12 +1,12 @@
 import type { MLElement } from './element.js';
-import type { TextNodeType } from './types.js';
-import type { MLASTText } from '@markuplint/ml-ast';
+import type { PretenderContextPretended, TextNodeType } from './types.js';
+import type { MLASTText, MLASTTextPiece } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { getAssignedSlot, getFlatTreeSlot } from '../helper/slot-assignment.js';
 
 import { MLCharacterData } from './character-data.js';
-import { UnexpectedCallError, decodeEntities, hasText } from '@markuplint/shared';
+import { UnexpectedCallError, decodeEntities, hasText, readText } from '@markuplint/shared';
 
 /**
  * Raw text elements
@@ -57,6 +57,14 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 	implements Text
 {
 	/**
+	 * The component that renders the text, when a pretender declares it (`{ text }` in `contents`): the text is in no
+	 * source and in no `nodeList`, and a report on it is one on the component. `null` for a text of the markup.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLText`
+	 */
+	pretenderContext: PretenderContextPretended<MLElement<T, O>, T, O> | null = null;
+
+	/**
 	 * The slot of an open declarative shadow root that this text is assigned to, or `null` when no
 	 * slot takes it, the root is closed (the DOM does not expose it), or the assignment is not known.
 	 *
@@ -104,10 +112,53 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 		) {
 			return this.raw;
 		}
-		if (parent && parent.namespaceURI !== 'http://www.w3.org/1999/xhtml' && this.raw.includes(CDATA_OPEN)) {
-			return readForeignText(this.raw);
+		if (this.#hasCDATASection()) {
+			return textOf(readForeignText(this.raw));
 		}
 		return decode(this.raw);
+	}
+
+	/**
+	 * What the text renders, piece by piece, each with the part of `raw` that gives it, so that a character can be found
+	 * again in the source. The white space that a style sheet collapses is in it.
+	 *
+	 * The pieces have the characters of {@link MLText.data}, but for a text of JSX: the compiler joins its lines
+	 * (`TextReading`), so that the indentation, which `data` has, is not in the DOM.
+	 *
+	 * Where the parser hands over the data and it is not what HTML would make of the source (a backslash escape of
+	 * Markdown), the only thing known is that the whole source gives the whole data: it is one piece.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLText`
+	 */
+	get renderedText(): readonly MLASTTextPiece[] {
+		this.#renderedText ??= this.#readRenderedText();
+		return this.#renderedText;
+	}
+
+	#renderedText: readonly MLASTTextPiece[] | undefined;
+
+	#readRenderedText(): readonly MLASTTextPiece[] {
+		const { data, raw } = this;
+		if (this.ownerMLDocument.textReading === 'jsx' && !this.pretenderContext) {
+			return readText(raw, 'jsx');
+		}
+		if (data === '') {
+			return [];
+		}
+		if (data !== raw) {
+			const pieces = this.#hasCDATASection() ? readForeignText(raw) : readText(raw);
+			if (textOf(pieces) === data) {
+				return pieces;
+			}
+		}
+		return [{ text: data, start: 0, end: raw.length }];
+	}
+
+	#hasCDATASection() {
+		const parent = this.parentElement;
+		return (
+			parent !== null && parent.namespaceURI !== 'http://www.w3.org/1999/xhtml' && this.raw.includes(CDATA_OPEN)
+		);
 	}
 
 	/**
@@ -204,6 +255,10 @@ function decode(raw: string) {
 	return raw.includes('&') ? decodeEntities(raw) : raw;
 }
 
+function textOf(pieces: readonly MLASTTextPiece[]) {
+	return pieces.map(({ text }) => text).join('');
+}
+
 /**
  * The characters of a text of foreign content that has CDATA sections: a section is its characters as written,
  * without its delimiters, up to the end of the source when it is not closed; the text around the sections is
@@ -213,24 +268,34 @@ function decode(raw: string) {
  * @param raw - The source of the text
  * @returns Its characters
  */
-function readForeignText(raw: string) {
-	let data = '';
+function readForeignText(raw: string): readonly MLASTTextPiece[] {
+	const pieces: MLASTTextPiece[] = [];
+	const appendText = (start: number, end: number) => {
+		for (const piece of readText(raw.slice(start, end))) {
+			pieces.push({ ...piece, start: start + piece.start, end: start + piece.end });
+		}
+	};
+	const appendSection = (start: number, end: number) => {
+		if (start < end) {
+			pieces.push({ text: raw.slice(start, end), start, end });
+		}
+	};
 	let index = 0;
 	while (index < raw.length) {
 		const open = raw.indexOf(CDATA_OPEN, index);
 		if (open === -1) {
-			data += decode(raw.slice(index));
+			appendText(index, raw.length);
 			break;
 		}
-		data += decode(raw.slice(index, open));
+		appendText(index, open);
 		const start = open + CDATA_OPEN.length;
 		const close = raw.indexOf(CDATA_CLOSE, start);
 		if (close === -1) {
-			data += raw.slice(start);
+			appendSection(start, raw.length);
 			break;
 		}
-		data += raw.slice(start, close);
+		appendSection(start, close);
 		index = close + CDATA_CLOSE.length;
 	}
-	return data;
+	return pieces;
 }

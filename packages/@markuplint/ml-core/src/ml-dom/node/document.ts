@@ -6,8 +6,8 @@ import type { MLNode } from './node.js';
 import type { MLText } from './text.js';
 import type { AccessibilityProperties, DocumentNodeType } from './types.js';
 import type { MLRule } from '../../ml-rule/index.js';
-import type { Ruleset } from '../../ruleset/index.js';
 import type { MLSchema } from '../../types.js';
+import type { PretenderFinder } from '../helper/pretender-finder.js';
 import type { Walker } from '../helper/walkers.js';
 import type { MLToken } from '../token/token.js';
 import type {
@@ -21,6 +21,7 @@ import type {
 	MLASTDocument,
 	MLASTNodeTreeItem,
 	MLASTParseError,
+	TextReading,
 } from '@markuplint/ml-ast';
 import type { PlainData, Pretender, RuleCommonSettings, RuleConfigValue } from '@markuplint/ml-config';
 import type { ARIAVersion, MLMLSpec } from '@markuplint/ml-spec';
@@ -41,10 +42,14 @@ import { ConfigParserError, isComponentName } from '@markuplint/parser-utils';
 import { InvalidSelectorError } from '@markuplint/selector';
 
 import { log as coreLog } from '../../debug.js';
+import { Ruleset } from '../../ruleset/index.js';
 import { searchNodeAtLocation } from '../../utils/search-node-at-location.js';
+import { isSettled } from '../helper/as-written.js';
 import { createNode } from '../helper/create-node.js';
 import { mayBeLeftOut } from '../helper/conditional-block.js';
 import { nodeListToDebugMaps } from '../helper/debug.js';
+import { getPretenderDeclaredElements } from '../helper/declared-elements.js';
+import { createPretenderFinder } from '../helper/pretender-finder.js';
 import { sequentialWalker, syncWalk } from '../helper/walkers.js';
 
 import { nodeListToHTMLCollection, toHTMLCollection } from './node-list.js';
@@ -146,17 +151,28 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	#hasConditionalNode: boolean | undefined;
 	#ruleset: Ruleset | undefined;
 	#undecidedRuleSelector = false;
+	#hasPretended = false;
 
 	/**
 	 * Whether the document has a node that a conditional render may leave out ({@link mayBeLeftOut}): a
 	 * conditional block, a loop, or an element that carries such a behavior (Vue's `v-if`). Without one, every
 	 * node is rendered, and what depends on reading every branch (`MLElement#mayHaveAccessibleName`, apart
 	 * from its answer for an `aria-labelledby` that may refer to an element of unknown id) is what the
-	 * markup as written says. The document does not change after it is built.
+	 * markup as written says. An element that a component renders by itself on a condition is such a node. The document
+	 * does not change after it is built.
 	 */
 	get hasConditionalNode(): boolean {
-		this.#hasConditionalNode ??= this.nodeList.some(node => mayBeLeftOut(node));
-		return this.#hasConditionalNode;
+		if (this.#hasConditionalNode !== undefined) {
+			return this.#hasConditionalNode;
+		}
+		const found = this.nodeList.some(node => {
+			const declared = node.is(node.ELEMENT_NODE) ? getPretenderDeclaredElements(node) : null;
+			return [node, ...(declared?.before ?? []), ...(declared?.after ?? [])].some(mayBeLeftOut);
+		});
+		if (isSettled(this)) {
+			this.#hasConditionalNode = found;
+		}
+		return found;
 	}
 
 	readonly ontouchcancel?:
@@ -307,10 +323,22 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	readonly componentAttrValueDecoding: AttrValueDecoding;
 
 	/**
+	 * How the text between the tags is read (`MLParser#textReading`, see `TextReading`). `"html"` when the parser does
+	 * not say.
+	 */
+	readonly textReading: TextReading;
+
+	/**
 	 * Which integration points of SVG and MathML the language follows (`MLParser#integrationPoints`, see
 	 * `IntegrationPoints`). `"html"` when the parser does not say.
 	 */
 	readonly integrationPoints: IntegrationPoints;
+
+	/**
+	 * Whether the document is code that holds its markup in pieces (`MLParser#markupInCode`). `getMarkupPiece` gives the
+	 * piece of a node.
+	 */
+	readonly markupInCode: boolean;
 
 	/**
 	 * Common settings applied globally to all rules, such as the ARIA version.
@@ -349,8 +377,10 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 			readonly componentDuplicateAttrPrecedence?: DuplicateAttrPrecedence;
 			readonly attrValueDecoding?: AttrValueDecoding;
 			readonly componentAttrValueDecoding?: AttrValueDecoding;
+			readonly textReading?: TextReading;
 			readonly integrationPoints?: IntegrationPoints;
-			readonly pretenders?: readonly Pretender[];
+			readonly markupInCode?: boolean;
+			readonly pretenders?: readonly Pretender[] | PretenderFinder;
 		},
 	) {
 		// @ts-ignore
@@ -377,7 +407,9 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 			options?.componentDuplicateAttrPrecedence ?? this.duplicateAttrPrecedence;
 		this.attrValueDecoding = options?.attrValueDecoding ?? 'html';
 		this.componentAttrValueDecoding = options?.componentAttrValueDecoding ?? this.attrValueDecoding;
+		this.textReading = options?.textReading ?? 'html';
 		this.integrationPoints = options?.integrationPoints ?? 'html';
+		this.markupInCode = options?.markupInCode ?? false;
 		this.ruleCommonSettings = ruleCommonSettings;
 
 		// Build UUID → AST node map for cross-reference lookups (e.g., pairNodeUuid)
@@ -398,7 +430,21 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 		// A selector of the configuration is matched here, by a pretender and by a rule, so an
 		// invalid one is the fault of the configuration in both.
 		try {
-			this.#pretending(options?.pretenders);
+			const pretenders = options?.pretenders ?? [];
+			if (docLog.enabled) {
+				docLog('Pretending: %O', pretenders);
+			}
+			this.#pretending(
+				typeof pretenders === 'function'
+					? pretenders
+					: createPretenderFinder(pretenders, find => {
+							new MLDocument(ast, new Ruleset({}), schemas, ruleCommonSettings, {
+								...options,
+								pretenders: find,
+							});
+						}),
+			);
+			this.#hasPretended = true;
 			this.#ruleset = ruleset;
 			this.#ruleMapping(ruleset, false);
 		} catch (error: unknown) {
@@ -3643,17 +3689,24 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	}
 
 	/**
+	 * Whether every element is what it pretends to be: `false` while the elements begin to pretend one after another, when
+	 * the selectors of the pretenders are matched.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLDocument`
+	 */
+	get hasPretended(): boolean {
+		return this.#hasPretended;
+	}
+
+	/**
 	 * Must run before `#ruleMapping`: rule selectors (e.g. a `nodeRules`
 	 * entry targeting `button`) are matched against the pretender identity,
 	 * so the pretender link has to exist when rules are mapped.
 	 */
-	#pretending(pretenders?: readonly Pretender[]) {
-		if (docLog.enabled) {
-			docLog('Pretending: %O', pretenders);
-		}
+	#pretending(findPretender: PretenderFinder) {
 		for (const node of this.nodeList) {
 			if (node.is(node.ELEMENT_NODE)) {
-				node.pretending(pretenders);
+				node.pretending(findPretender);
 			}
 		}
 	}

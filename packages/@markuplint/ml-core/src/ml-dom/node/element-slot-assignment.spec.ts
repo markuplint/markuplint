@@ -1,5 +1,6 @@
 import type { MLElement } from './element.js';
 import type { MLParser } from '@markuplint/ml-ast';
+import type { PretenderContent } from '@markuplint/ml-config';
 
 import { HtmlParser } from '@markuplint/html-parser';
 import { describe, test, expect } from 'vitest';
@@ -304,6 +305,31 @@ describe('MLElement#getFlatTreeSlot', () => {
 			{ parser: await jsxParser() },
 		);
 		expect(must(doc.querySelector('p')).getFlatTreeSlot()?.localName).toBe('slot');
+	});
+
+	test('is the slot for a light child in a component that stands for a fragment, and for what the component renders', async () => {
+		const host = async (contents: readonly PretenderContent[]) =>
+			createTestDocument(
+				'<div><template shadowrootmode="open"><slot></slot></template><Foo><p>a</p></Foo></div>',
+				{
+					parser: await jsxParser(),
+					pretenders: [{ selector: 'Foo', as: { element: '#fragment', contents } }],
+				},
+			);
+		const doc = await host([{ element: 'i' }, { slot: true }]);
+		const slot = must(doc.deepQuerySelectorAll('slot')[0]);
+		expect(must(slot.getAssignedNodes()).map(node => describeNode(node))).toStrictEqual(['i', 'p']);
+		expect(must(doc.querySelector('p')).getFlatTreeSlot()).toBe(slot);
+
+		// The component wraps what it is given, so that the host has the wrapper
+		const wrapped = await host([{ element: 'b', contents: [{ slot: true }] }]);
+		const assigned = must(must(wrapped.deepQuerySelectorAll('slot')[0]).getAssignedNodes());
+		expect(assigned.map(node => describeNode(node))).toStrictEqual(['b']);
+		expect(must(wrapped.querySelector('p')).getFlatTreeSlot()).toBeUndefined();
+
+		// What else it renders may carry any `slot` attribute
+		const mutable = await host([{ dynamic: true }, { slot: true }]);
+		expect(must(mutable.deepQuerySelectorAll('slot')[0]).getAssignedNodes()).toBeNull();
 	});
 
 	test('is undefined for an element in the shadow root', () => {
