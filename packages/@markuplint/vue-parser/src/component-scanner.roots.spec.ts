@@ -161,6 +161,25 @@ describe('texts', () => {
 	});
 });
 
+describe('the texts in an element that keeps its white space', () => {
+	test.each([
+		['<pre>\n a\n  b\n</pre>', [{ text: ' a\n  b\n' }]],
+		['<pre>\n\n</pre>', [{ text: '\n' }]],
+		[
+			'<pre> <b> a </b>\n<i v-if="x"> c </i>\n</pre>',
+			[
+				{ text: ' ' },
+				{ element: 'b', contents: [{ text: ' a ' }] },
+				{ text: '\n' },
+				{ branches: [[{ element: 'i', contents: [{ text: ' c ' }] }], []] },
+				{ text: '\n' },
+			],
+		],
+	])('%j', (template, contents) => {
+		expect(roots(template)).toStrictEqual([{ element: 'pre', contents }]);
+	});
+});
+
 describe('a component without a root that is an element in every render', () => {
 	test('several roots are all reported, beside the first one', () => {
 		expect(scan('<a /><b />')).toMatchObject({ rootElement: 'a', roots: [{ element: 'a' }, { element: 'b' }] });
