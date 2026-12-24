@@ -27,5 +27,14 @@ export {
 	mayRepeat,
 } from './helper/conditional-block.js';
 
-export { getPossiblePrecedingElements } from './helper/preceding-elements.js';
+export type { FlatBranch, FlatPart } from './helper/flat-branches.js';
+export {
+	areWrittenInOtherFlatBranches,
+	endsInAnotherFlatBranch,
+	getFlatBranchesIn,
+	groupByFlatStatement,
+	rendersOneOf,
+} from './helper/flat-branches.js';
+export { findPossiblePrecedingElements, getPossiblePrecedingElements } from './helper/preceding-elements.js';
 export { MLDocument as Document } from './node/document.js';
+export { keepsLastDuplicateAttr } from './node/named-node-map.js';
