@@ -4,6 +4,7 @@ import type {
 	MLASTChildNode,
 	MLASTNodeTreeItem,
 	MLASTParentNode,
+	MLASTPreprocessorSpecificBlock,
 	MLASTTextPiece,
 } from '@markuplint/ml-ast';
 import type { ChildToken, Token } from '@markuplint/parser-utils';
@@ -12,6 +13,7 @@ import {
 	Parser,
 	ParserError,
 	PositionFinder,
+	getNamespace,
 	isPotentialCustomElementName,
 	rendersChildNodes,
 } from '@markuplint/parser-utils';
@@ -25,7 +27,12 @@ import { rendersUnknownElement } from './unknown-element.js';
 type State = {
 	/** In the order of the code */
 	comments: readonly JSXComment[];
+	/** The psblocks by the id of the element that they are in, each list in the order of the code */
+	blocks: Map<number | null, MLASTPreprocessorSpecificBlock[]>;
 };
+
+/** Which integration points React follows ({@link JSXParser}) */
+const INTEGRATION_POINTS = 'foreign-object';
 
 /**
  * ECMAScript `IdentifierStart`, as `JSXIdentifier` starts (https://react.github.io/jsx/#prod-JSXIdentifier).
@@ -60,11 +67,12 @@ class JSXParser extends Parser<JSXNode, State> {
 				textReading: 'jsx',
 				// React makes an element in the namespace of its parent, and one in `foreignObject` in the HTML namespace
 				// @see https://github.com/facebook/react/blob/main/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js#getChildHostContextProd
-				integrationPoints: 'foreign-object',
+				integrationPoints: INTEGRATION_POINTS,
 				markupInCode: true,
 			},
 			{
 				comments: [],
+				blocks: new Map(),
 			},
 		);
 	}
@@ -251,6 +259,11 @@ class JSXParser extends Parser<JSXNode, State> {
 					};
 				}
 
+				// `afterTraverse()` puts the element in the block that it is written in, which is too late for what is
+				// read by its namespace
+				const block = parentNode ? null : this.#findBlockAround(originNode);
+				const nameOfElement = this.detectElementType(nodeName) === 'authored' ? null : nodeName;
+
 				const nodes = this.visitElement(
 					{
 						...token,
@@ -261,9 +274,12 @@ class JSXParser extends Parser<JSXNode, State> {
 					originNode.children,
 					{
 						namelessFragment: true,
-						// `<React.Fragment>` and `<Fragment>` are the long forms of `<>`: React renders no element for them
-						// @see https://react.dev/reference/react/Fragment
-						overwriteProps: /^(?:React\.)?Fragment$/.test(nodeName) ? { isFragment: true } : undefined,
+						overwriteProps: {
+							// `<React.Fragment>` and `<Fragment>` are the long forms of `<>`: React renders no element for them
+							// @see https://react.dev/reference/react/Fragment
+							...(/^(?:React\.)?Fragment$/.test(nodeName) ? { isFragment: true } : {}),
+							...(block ? { namespace: getNamespace(nameOfElement, block, INTEGRATION_POINTS) } : {}),
+						},
 						createEndTagToken: () => {
 							const closeTag = isFragment ? originNode.closingFragment : originNode.closingElement;
 
@@ -331,9 +347,37 @@ class JSXParser extends Parser<JSXNode, State> {
 					this.#parentIdMap.set(node, originNode.__parentId ?? null);
 				}
 
+				const [block] = nodes;
+				if (block?.type === 'psblock') {
+					const parentId = originNode.__parentId ?? null;
+					const blocks = this.state.blocks.get(parentId) ?? [];
+					blocks.push(block);
+					this.state.blocks.set(parentId, blocks);
+				}
+
 				return nodes;
 			}
 		}
+	}
+
+	/**
+	 * The psblock that an element is written in, when that is not another element: the last of those of the element
+	 * around it that starts before it, when it does not end before it too (an element in an attribute is in none).
+	 */
+	#findBlockAround({ range, __parentId }: JSXNode): MLASTPreprocessorSpecificBlock | null {
+		const blocks = this.state.blocks.get(__parentId ?? null) ?? [];
+		let low = 0;
+		let high = blocks.length;
+		while (low < high) {
+			const middle = Math.floor((low + high) / 2);
+			if (blocks[middle]!.offset < range[0]) {
+				low = middle + 1;
+			} else {
+				high = middle;
+			}
+		}
+		const block = blocks[low - 1];
+		return block && range[0] < block.offset + block.raw.length ? block : null;
 	}
 
 	afterFlattenNodes(nodeList: readonly MLASTNodeTreeItem[]) {

@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/types';
 
 import { AST_NODE_TYPES, parse } from '@typescript-eslint/typescript-estree';
 
-import { getReturnStatements, isFunction } from './function-result.js';
+import { getFunctionOfResult, getReturnStatements } from './function-result.js';
 
 type JSXChild = TSESTree.JSXChild;
 type JSXElement = TSESTree.JSXElement;
@@ -248,14 +248,14 @@ function recursiveSearchJSXElements(
 				continue;
 			}
 			case AST_NODE_TYPES.CallExpression: {
-				// A function that is called where it is written renders what it returns in that place. Of the elements in
-				// any other code that is called (`[<b />].map(…)`), it is not told where they are rendered.
-				const calledInPlace = isFunction(node.callee) ? node.callee : null;
-				for (const statement of calledInPlace ? getReturnStatements(calledInPlace) : []) {
+				// What the function returns is rendered in the place of the call. Of the elements in any other code that is
+				// called (`[<b />].map(…)`), it is not told where they are rendered.
+				const fn = getFunctionOfResult(node);
+				for (const statement of fn ? getReturnStatements(fn) : []) {
 					parentIdsOfReturned.set(statement, parentId);
 				}
 				jsxList.push(
-					...recursiveSearchJSXElements([node.callee], calledInPlace ? parentId : null),
+					...recursiveSearchJSXElements([node.callee], fn === node.callee ? parentId : null),
 					...recursiveSearchJSXElements(node.arguments, parentId),
 				);
 				continue;

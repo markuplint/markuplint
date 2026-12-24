@@ -576,6 +576,34 @@ key
 		expect(doc.nodeList[2].namespace).toBe('http://www.w3.org/2000/svg');
 	});
 
+	test.each([
+		['a condition', '<svg>{a && <rect />}</svg>', ['svg', 'svg']],
+		['a ternary', '<svg>{a ? <rect /> : <g><path /></g>}</svg>', ['svg', 'svg', 'svg', 'svg']],
+		['a fragment', '<svg>{a && <><rect /></>}</svg>', ['svg', 'svg', 'svg']],
+		['a function', '<svg>{(() => { return <rect />; })()}</svg>', ['svg', 'svg']],
+		['an expression in an expression', '<svg>{a && <g>{b && <rect />}</g>}</svg>', ['svg', 'svg', 'svg']],
+		['the second expression', '<svg>{a}{b && <rect />}{c}</svg>', ['svg', 'svg']],
+		['foreignObject', '<svg><foreignObject>{a && <b />}</foreignObject></svg>', ['svg', 'svg', 'xhtml']],
+		[
+			'a list in foreignObject',
+			'<svg><foreignObject>{a.map(b => <b />)}</foreignObject></svg>',
+			['svg', 'svg', 'xhtml'],
+		],
+		[
+			'an svg in an expression',
+			'<div>{a && <svg><rect /></svg>}{b && <i />}</div>',
+			['xhtml', 'svg', 'svg', 'xhtml'],
+		],
+		[
+			'a prop, of which it is not told where it is rendered',
+			'<svg><Icon a={<b />}>{a}</Icon></svg>',
+			['svg', 'svg', 'xhtml'],
+		],
+	])('the namespace of an element in %s', (_, code, namespaces) => {
+		const elements = parse(code).nodeList.filter(node => node.type === 'starttag');
+		expect(elements.map(node => node.namespace.split('/').at(-1))).toStrictEqual(namespaces);
+	});
+
 	test('a component named like svg or math does not enter the namespace', () => {
 		const math = parse('<div><Math><b /></Math></div>');
 		expect(math.nodeList[1].nodeName).toBe('Math');

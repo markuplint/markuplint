@@ -31,6 +31,9 @@ const ESCAPED: Readonly<Record<string, string>> = {
  * Only a string that is itself the result is read: one that is compared, that is a key, or that a function is given
  * (`t('key')`, a callback of `map`) may never be rendered as it is. Nothing is evaluated.
  *
+ * The scan of components reads the same of the syntax tree of TypeScript (`src/jsx/get-contents.ts` of
+ * `@markuplint/pretenders`), so a change of what counts as rendered here is one there.
+ *
  * @see https://react.dev/learn/conditional-rendering
  * @param container - The expression in braces
  * @param source - The code that the ranges of the nodes are of
@@ -46,12 +49,11 @@ export function readRenderedText(
 	const piece = (text: string, start: number, end: number): Pieces =>
 		text === '' ? [] : [{ text, start: start - offset, end: end - offset }];
 
-	/** Reads what is between the delimiters of a string literal, or of a part of a template literal. */
-	const readString = (start: number, end: number, value: string | null): Pieces => {
-		// Only a tagged template, which is not read, can have an escape that is not one
-		if (value === null) {
-			return [null];
-		}
+	/**
+	 * Reads what is between the delimiters of a string literal, or of a part of a template literal. Every escape is a valid
+	 * one of a strict script: the parser throws for another one, and a tagged template, which may have some, is not read.
+	 */
+	const readString = (start: number, end: number): Pieces => {
 		const raw = source.slice(start, end);
 		const pieces: (MLASTTextPiece | null)[] = [];
 		let runStart = 0;
@@ -61,8 +63,7 @@ export function readRenderedText(
 			pieces.push(...piece(charsOf(escape), start + index, start + runStart));
 		}
 		pieces.push(...piece(raw.slice(runStart), start + runStart, end));
-		// An octal escape sequence, which only a script that is not strict has, is not read here
-		return pieces.map(part => part?.text).join('') === value ? pieces : piece(value, start, end);
+		return pieces;
 	};
 
 	/**
@@ -82,7 +83,7 @@ export function readRenderedText(
 				const { value, raw } = expression;
 				const [start, end] = expression.range;
 				if (typeof value === 'string') {
-					return readString(start + 1, end - 1, value);
+					return readString(start + 1, end - 1);
 				}
 				if (typeof value === 'number') {
 					return piece(String(value), start, end);
@@ -93,11 +94,11 @@ export function readRenderedText(
 				return !isInString && expression.name === 'undefined' ? [] : [null];
 			}
 			case 'TemplateLiteral': {
-				return expression.quasis.flatMap(({ range: [start, end], tail, value }, i) => {
+				return expression.quasis.flatMap(({ range: [start, end], tail }, i) => {
 					const substitution = expression.expressions[i];
 					return [
 						// The range has the delimiters in it: "`" or "}" before the characters, "`" or "${" after them
-						...readString(start + 1, end - (tail ? 1 : 2), value.cooked),
+						...readString(start + 1, end - (tail ? 1 : 2)),
 						...(substitution ? read(substitution, true) : []),
 					];
 				});

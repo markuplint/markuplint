@@ -57,7 +57,7 @@ describe('the elements in the expressions of one element', () => {
 	});
 });
 
-describe('the elements of a function that is called where it is written', () => {
+describe('the elements of a function whose result is rendered where it is written', () => {
 	/** The raw of the children of the expression, and of the elements that are in no element */
 	function read(expression: string) {
 		const { nodeList } = parser.parse(`<p>${expression}</p>`);
@@ -80,6 +80,9 @@ describe('the elements of a function that is called where it is written', () => 
 		['{(() => { for (const b of a) { try { return <b/>; } finally { c(); } } })()}', ['<b/>']],
 		['{(() => { return a.map(b => <b/>); })()}', ['<b/>']],
 		['{a && (() => { return (() => { return <b/>; })(); })()}', ['<b/>']],
+		['{a.map(b => { return <b/>; })}', ['<b/>']],
+		['{a.map(function (b) { if (b) { return <b/>; } return <i/>; })}', ['<b/>', '<i/>']],
+		['{React.Children.map(a, b => { return <b/>; })}', ['<b/>']],
 	])('are children of the expression when it returns them: %s', (expression, children) => {
 		expect(read(expression)).toStrictEqual({ children, others: [] });
 	});
@@ -87,6 +90,8 @@ describe('the elements of a function that is called where it is written', () => 
 	test.each([
 		['{(() => { const b = <b/>; return <i/>; })()}', ['<i/>'], ['<b/>']],
 		['{(() => { const c = () => { return <b/>; }; return c(); })()}', [], ['<b/>']],
+		['{a.filter(b => { return <b/>; })}', [], ['<b/>']],
+		['{a.map(b => { const c = <b/>; return <i/>; })}', ['<i/>'], ['<b/>']],
 	])('are in no element when it does something else with them: %s', (expression, children, others) => {
 		expect(read(expression)).toStrictEqual({ children, others });
 	});

@@ -2,11 +2,39 @@ import type { TSESTree } from '@typescript-eslint/types';
 
 type FunctionInPlace = TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression;
 
-export function isFunction(
+/**
+ * Whether a node is a function that is written in place, of which the code tells what it returns
+ * ({@link getReturnStatements}).
+ *
+ * @param node - A node of the code
+ * @returns `true` for a function expression
+ */
+function isFunction(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: TSESTree.Node,
 ): node is FunctionInPlace {
 	return node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression';
+}
+
+/**
+ * The function that is written in place and whose result a call renders where the call is: the one that is called, or the
+ * callback of `map` and `flatMap` (`React.Children.map` takes it after the children). Of any other one that a call is given
+ * it is not told what becomes of the result.
+ *
+ * @param call - A call
+ * @returns The function, or `null` when there is none, or when it gives an object that something else makes the nodes of
+ *   (a promise, an iterator)
+ */
+export function getFunctionOfResult(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	{ callee, arguments: args }: TSESTree.CallExpression,
+): FunctionInPlace | null {
+	const isMap =
+		callee.type === 'MemberExpression' &&
+		callee.property.type === 'Identifier' &&
+		['map', 'flatMap'].includes(callee.property.name);
+	const fn = isFunction(callee) ? callee : isMap ? args.slice(0, 2).find(arg => isFunction(arg)) : null;
+	return fn && !fn.async && !fn.generator ? fn : null;
 }
 
 /**

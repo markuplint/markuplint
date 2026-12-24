@@ -1,6 +1,6 @@
 import type { TSESTree } from '@typescript-eslint/types';
 
-import { getReturnStatements, isFunction } from './function-result.js';
+import { getFunctionOfResult, getReturnStatements } from './function-result.js';
 
 type Expression = TSESTree.Expression | TSESTree.JSXEmptyExpression | TSESTree.PrivateIdentifier;
 
@@ -8,7 +8,7 @@ type Expression = TSESTree.Expression | TSESTree.JSXEmptyExpression | TSESTree.P
  * Whether code in braces may render an element that is not written in it
  * (`MLASTPreprocessorSpecificBlock#rendersUnknownElement`). What a variable holds, and what a function that is not written
  * in place returns, are not told. The elements that are written in the code are its child nodes, whichever of them it
- * renders.
+ * renders. The scan of components asks the same (see `readRenderedText`).
  *
  * @see https://react.dev/learn/conditional-rendering
  * @param code - The code in braces
@@ -72,28 +72,17 @@ function mayGiveUnknownElement(
 }
 
 /**
- * What a call gives is told by a function that is written in place: the one that is called, and the callback of `map` and
- * `flatMap` (`React.Children.map` takes it after the children). The elements that a callback with a block returns are
- * not children of the code (`jsx.ts`).
+ * What a call gives is told by the function whose result it renders ({@link getFunctionOfResult}).
  */
 function mayCallGiveUnknownElement(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	{ callee, arguments: args }: TSESTree.CallExpression,
+	call: TSESTree.CallExpression,
 ): boolean {
-	const isMap =
-		callee.type === 'MemberExpression' &&
-		callee.property.type === 'Identifier' &&
-		['map', 'flatMap'].includes(callee.property.name);
-	const called = isFunction(callee) ? callee : isMap ? args.slice(0, 2).find(arg => isFunction(arg)) : undefined;
-	// A promise and an iterator are objects that something else makes the nodes of
-	if (!called || called.async || called.generator) {
+	const fn = getFunctionOfResult(call);
+	if (!fn) {
 		return true;
 	}
-	if (called.body.type !== 'BlockStatement') {
-		return mayGiveUnknownElement(called.body);
-	}
-	return (
-		called !== callee ||
-		getReturnStatements(called).some(({ argument }) => argument && mayGiveUnknownElement(argument))
-	);
+	return fn.body.type === 'BlockStatement'
+		? getReturnStatements(fn).some(({ argument }) => argument && mayGiveUnknownElement(argument))
+		: mayGiveUnknownElement(fn.body);
 }
