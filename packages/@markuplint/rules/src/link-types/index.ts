@@ -78,7 +78,7 @@ export default createRule<boolean, Options>({
 						scope: el,
 						line: tokenInfo.startLine,
 						col: tokenInfo.startCol,
-						raw: keyword,
+						raw: tokenInfo.raw,
 						message,
 					});
 				}
