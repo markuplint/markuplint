@@ -1954,6 +1954,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@isaacs/nonrecursive-glob-match@npm:^1.1.4":
+  version: 1.1.4
+  resolution: "@isaacs/nonrecursive-glob-match@npm:1.1.4"
+  checksum: 10c0/e8a66fa2c131a376e0709fa1cca94569383cf4569bd6c4b13f7ce67c3ee3e517e92813736096c62889f33a1521d43a6df241da51788477767dd9415dbef4d911
+  languageName: node
+  linkType: hard
+
 "@isaacs/string-locale-compare@npm:^1.1.0":
   version: 1.1.0
   resolution: "@isaacs/string-locale-compare@npm:1.1.0"
@@ -2198,7 +2205,7 @@ __metadata:
     ignore: "npm:^7.0.18"
     import-meta-resolve: "npm:^4.2.0"
     jsonc: "npm:^3.0.0"
-    minimatch: "npm:^11.0.13"
+    minimatch: "npm:^11.0.14"
   peerDependencies:
     "@markuplint/pretenders": ^5.4.0
   peerDependenciesMeta:
@@ -12406,6 +12413,16 @@ __metadata:
     "@isaacs/nonrecursive-glob-match": "npm:^1.1.0"
     brace-expansion: "npm:^5.0.12"
   checksum: 10c0/4f6e8c5f2a0832c24827452e30006566542ee799146badf286fb15981ba2569d215c42cf975514730b93328a13a172c24d1a6362af3ae09244899efc6edfe308
+  languageName: node
+  linkType: hard
+
+"minimatch@npm:^11.0.14":
+  version: 11.0.15
+  resolution: "minimatch@npm:11.0.15"
+  dependencies:
+    "@isaacs/nonrecursive-glob-match": "npm:^1.1.4"
+    brace-expansion: "npm:^5.0.12"
+  checksum: 10c0/483b97f53905c57b547bb61057acba67beb8b5f5e57a62313448452a1b2e61aa2a380e0b0759d08e2802e4f667aa2a6f4d94e329d36fd3bf02e05964e92af4d3
   languageName: node
   linkType: hard
 
