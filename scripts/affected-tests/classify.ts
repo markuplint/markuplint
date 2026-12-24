@@ -94,11 +94,11 @@ const FULL_TRIGGERS: readonly RegExp[] = [
 /**
  * Outside `packages/`, files that no spec reads, checked after `FULL_TRIGGERS` (which holds
  * `test.yml`). The workflows are in `ROOT_INPUTS`, which is checked first: the specs that read their
- * text are selected, but `nightly.yml` runs on a schedule and none of its jobs run in a pull
- * request. So a pull request that edits it, or
- * `vitest.cross-os.config.ts` (which `nightly.yml` runs, and which the full trigger for
+ * text are selected (one of them runs the lines that judge the results of the jobs), but
+ * `nightly.yml` runs on a schedule and none of its jobs run in a pull request. So a pull request that
+ * edits it, or `vitest.cross-os.config.ts` (which `nightly.yml` runs, and which the full trigger for
  * `vitest*.config.ts` answers with the default suite, a run that does not use it), exercises none
- * of that before the merge; the workflow can be started on the branch (`workflow_dispatch`).
+ * of its jobs before the merge; the workflow can be started on the branch (`workflow_dispatch`).
  */
 const IGNORED: readonly RegExp[] = [
 	/^\.claude\//,
@@ -276,9 +276,10 @@ export const ROOT_INPUTS: readonly {
 		specs: () => ['scripts/release-lines/consistency.spec.ts'],
 	},
 	{
-		// Every workflow, read so that none starts Vitest through `npx`, each gets Yarn through the setup-yarn action, and one that caches Nx tells Nx where the cache is (`test.yml` is a full trigger, so the row matters for the others).
+		// Every workflow, read so that none starts Vitest through `npx`, each gets Yarn through the setup-yarn action, one that caches Nx tells Nx where the cache is, and a verdict on the results of the jobs names those that pass (`test.yml` is a full trigger, so the row matters for the others).
 		pattern: /^\.github\/workflows\/[^/]+\.ya?ml$/,
 		specs: () => [
+			'packages/@markuplint/test-tools/src/workflow-job-results.spec.ts',
 			'packages/@markuplint/test-tools/src/workflow-nx-cache.spec.ts',
 			'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts',
 			'packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts',
