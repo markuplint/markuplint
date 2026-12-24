@@ -12,7 +12,14 @@
  * of a `paths:` filter), any other is a file.
  */
 export const RUST_GATES = {
-	rust: ['crates/', '.github/workflows/rust.yml'],
+	rust: [
+		'crates/',
+		'.github/workflows/rust.yml',
+		// What `crates/markuplint-jsx-parser/tests/records.rs` reads
+		'packages/@markuplint/pretenders/test/fixtures/',
+		'scripts/jsx-baseline/fixtures/',
+		'test/fixture/jsx/',
+	],
 	cargo_deny: ['crates/', 'deny.toml', 'scripts/vendored-crates/', '.github/workflows/cargo-deny.yml'],
 } as const;
 

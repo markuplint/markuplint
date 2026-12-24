@@ -38,6 +38,10 @@
  * 4. Write the release of Oxc in `crates/vendor/Cargo.toml` and in the manifests of our crates, compare the rest of the
  *    first one with the `[workspace.*]` tables of the root manifest of the React Compiler, and run the checks of
  *    `crates/CLAUDE.md`. The fixtures of the React Compiler are among them.
+ * 5. Compare `src/diagnostics.rs` of `oxc_parser` between the two releases. What is new there, and what the parser goes on
+ *    after for a source that `typescript-estree` reads, belongs in `ACCEPTED_CODES` or `ACCEPTED_MESSAGES` of
+ *    `crates/markuplint-jsx-parser/src/syntax_error.rs`: until then a file that has it is not linted. The tests there
+ *    only find a diagnostic that is gone or worded in another way.
  *
  * Commit the files as upstream has them first and our changes after, so that the second commit is the whole difference.
  *
