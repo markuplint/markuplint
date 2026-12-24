@@ -413,8 +413,8 @@ export type OriginalNode = {
 	 *
 	 * - `true` or omitted: the outermost element (`element`).
 	 * - An array with exactly one {@link Slot}: that slot's `element`.
-	 * - An array with two or more slots: the children are not validated,
-	 *   because the wrapper each child belongs to is unknown.
+	 * - An array with two or more slots: the children are not validated
+	 *   against any of them, because the wrapper each child belongs to is unknown.
 	 * - `null`: there is no slot position, so {@link OriginalNode.contents}
 	 *   is the whole content and given children are appended after it.
 	 *   The accessible name computation does not use the given children,
@@ -425,33 +425,48 @@ export type OriginalNode = {
 	readonly slots?: null | true | readonly Slot[];
 
 	/**
-	 * The static direct children of the element that wraps the slot
-	 * (the outermost element when `slots` is `true` or `null`,
-	 * otherwise each {@link Slot}), in document order.
+	 * What the component renders in the outermost element, in document order: the elements with what they hold,
+	 * the text, and the position of the children given at the usage site.
 	 *
-	 * Permitted-content style rules evaluate the children at the usage site as
-	 * this list with the given children substituted for the `{ slot: true }` entry.
-	 * That is what lets `<details>{children}</details>` still require a `summary`
-	 * while `<picture>{children}<img /></picture>` does not report a missing `img`.
+	 * Content rules evaluate the children at the usage site as this list with the given children
+	 * substituted for the `{ slot: true }` entry. That is what lets `<details>{children}</details>` still
+	 * require a `summary` while `<picture>{children}<img /></picture>` does not report a missing `img`.
 	 *
 	 * When omitted, the given children are the whole content.
 	 *
-	 * Known limitation: `permitted-contents`, `require-owned-elements`, `label-has-control`,
-	 * `label-no-multiple-controls`, `no-extra-selected-options` and the accessible
-	 * name computation (name from content, `legend`, `caption`, and label text) read it. Other rules that
-	 * look at the children of the element, and the `title` of an SVG and the `option`s
-	 * of a `select` in the name computation, still see only the children given at the
-	 * usage site. In the name computation, `{ dynamic: true }` is not a source of
-	 * a name, so a component that renders only an expression is unnamed;
-	 * `require-accessible-name` does not report it because the expression may
+	 * When an inner element wraps the children, that element is the entry that holds `{ slot: true }`:
+	 *
+	 * ```jsx
+	 * const Field = ({ children }) => (
+	 *   <p>
+	 *     <b>Note:</b> <span>{children}</span>
+	 *   </p>
+	 * );
+	 * ```
+	 *
+	 * ```json
+	 * [
+	 *   { "element": "b", "contents": [{ "text": "Note:" }] },
+	 *   { "text": " " },
+	 *   { "element": "span", "contents": [{ "slot": true }] }
+	 * ]
+	 * ```
+	 *
+	 * `slots` names that wrapper as well (`[{ "element": "span" }]`). With an array of `slots` and no
+	 * `{ slot: true }` in this list, only the wrappers are known and this list is not read: the `contents` of
+	 * a {@link Slot} are what is in it, and what the component renders beside it is not declared.
+	 *
+	 * What is given to a slot other than the default one (`<template #head>` of Vue, `slot="head"` of Astro) has
+	 * no place in this list. It is taken to be where the list does not tell what is rendered (`{ dynamic: true }`, or an
+	 * element without its own `contents`), or at any place of the component when the list tells everything.
+	 *
+	 * `{ dynamic: true }` is not a source of an accessible name, so a component that renders only an
+	 * expression is unnamed; `require-accessible-name` does not report it because the expression may
 	 * be the name.
 	 *
 	 * The id of an element declared here (and of a slot wrapper) is resolved as the id of an element
 	 * of the tree the component is in, and `no-duplicate-id` counts it: a reference to it is not
-	 * reported by `no-refer-to-non-existent-id`, and a landmark that refers to it has a name. What the
-	 * element holds is not declared, so `require-accessible-name` does not report a name that comes
-	 * from a reference to it, and `require-adjacent-popover`, `require-dialog-autofocus` and
-	 * `no-redundant-accessible-name` do not judge against it.
+	 * reported by `no-refer-to-non-existent-id`, and a landmark that refers to it has a name.
 	 *
 	 * @experimental
 	 */
@@ -522,17 +537,59 @@ export type OriginalNode = {
 export type Slot = Omit<OriginalNode, 'slots' | 'elementFromAttr' | 'omitInheritedAttrs'>;
 
 /**
- * A static direct child of the element that wraps the slot.
+ * Something that a component renders in the element that it stands for, or in an element in it.
  *
  * @experimental
  */
 export type PretenderContent =
 	| {
 			/**
-			 * A native element that the component always renders there.
+			 * An element that the component renders there.
 			 */
 			readonly element: string;
 			readonly attrs?: readonly PretenderAttr[];
+
+			/**
+			 * As {@link OriginalNode.inheritAttrs}: the element has the attributes written at the usage site.
+			 */
+			readonly inheritAttrs?: boolean;
+
+			/**
+			 * As {@link OriginalNode.omitInheritedAttrs}.
+			 */
+			readonly omitInheritedAttrs?: readonly string[];
+
+			/**
+			 * `true` when the element may have attributes that are not declared: the component spreads an
+			 * object that is not its props (`<img {...getImageProps()} />`).
+			 */
+			readonly dynamicAttrs?: boolean;
+
+			/**
+			 * `true` when the component renders the element only in some of its renders: the element is in a condition
+			 * or in a loop. When it holds the position of the children given at the usage site, they are taken to be
+			 * rendered in it.
+			 *
+			 * ```jsx
+			 * const Card = ({ children }) => <div>{children && <p>{children}</p>}</div>;
+			 * ```
+			 */
+			readonly optional?: boolean;
+
+			/**
+			 * What the element holds, in document order. An empty list declares that it holds nothing.
+			 *
+			 * When omitted, what it holds is not declared: it is no source of a name for the component, and a rule
+			 * does not judge the element by the lack of anything in it.
+			 */
+			readonly contents?: readonly PretenderContent[];
+	  }
+	| {
+			/**
+			 * A text that the component always renders there, as it is rendered: with the character references decoded,
+			 * and without the white space that the language of the component removes.
+			 */
+			readonly text: string;
 	  }
 	| {
 			/**

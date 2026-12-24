@@ -533,6 +533,37 @@
 							"items": {
 								"$ref": "#/definitions/pretenderAttr"
 							}
+						},
+						"inheritAttrs": {
+							"type": "boolean"
+						},
+						"omitInheritedAttrs": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						},
+						"dynamicAttrs": {
+							"type": "boolean"
+						},
+						"optional": {
+							"type": "boolean"
+						},
+						"contents": {
+							"type": "array",
+							"items": {
+								"$ref": "#/definitions/pretenderContent"
+							}
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["text"],
+					"properties": {
+						"text": {
+							"type": "string"
 						}
 					}
 				},

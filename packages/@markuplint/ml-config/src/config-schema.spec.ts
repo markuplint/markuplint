@@ -66,6 +66,31 @@ describe('config.schema.json', () => {
 		expect(slot?.properties).not.toHaveProperty('omitInheritedAttrs');
 	});
 
+	test('an entry of `contents` is an element that may hold entries, a text, the slot or something that is not known', () => {
+		const { pretenderContent } = schema.definitions as unknown as Record<
+			string,
+			{ readonly oneOf: SchemaObject[] }
+		>;
+		const variants = pretenderContent!.oneOf;
+
+		expect(variants.map(variant => variant.required)).toStrictEqual([['element'], ['text'], ['slot'], ['dynamic']]);
+		expect(variants.every(variant => variant.additionalProperties === false)).toBe(true);
+		expect(Object.keys(variants[0]?.properties ?? {})).toStrictEqual([
+			'element',
+			'attrs',
+			'inheritAttrs',
+			'omitInheritedAttrs',
+			'dynamicAttrs',
+			'optional',
+			'contents',
+		]);
+		expect(variants[0]?.properties?.contents).toStrictEqual({
+			type: 'array',
+			items: { $ref: '#/definitions/pretenderContent' },
+		});
+		expect(variants[1]?.properties).toStrictEqual({ text: { type: 'string' } });
+	});
+
 	test('pretender accepts every property of `Pretender`, the ones the scanner writes included (issue #4289)', () => {
 		const pretender = schema.definitions.pretender;
 
