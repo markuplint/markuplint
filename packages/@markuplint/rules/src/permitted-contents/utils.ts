@@ -245,6 +245,27 @@ export function isTransparent(
 }
 
 /**
+ * The queries of the entries of a content model, those in a choice and in a nested model included, without the
+ * condition of a transparent entry, which is asked of the children of a transparent element
+ * (`representTransparentNodes`).
+ *
+ * @param contents - The content model definition
+ * @returns The queries, in the order they are written
+ */
+export function getQueries(contents: ReadonlyDeep<PermittedContentPattern[]>): readonly string[] {
+	return contents.flatMap(entry => {
+		if (isTransparent(entry)) {
+			return [];
+		}
+		if (isChoice(entry)) {
+			return entry.choice.flatMap(entries => getQueries(entries));
+		}
+		const { model } = normalizeModel(entry);
+		return isModel(model) ? [model].flat() : getQueries(model);
+	});
+}
+
+/**
  * Normalizes a quantified content model pattern (require, optional, oneOrMore, or zeroOrMore)
  * into a uniform representation with the inner model, minimum count, maximum count,
  * a regex-like repeat sign for debug display, and the appropriate missing-node error type.

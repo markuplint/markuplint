@@ -3,6 +3,8 @@ import type { ChildNode, Element, Mode, Options, Result, Specs, TagRule } from '
 import { isUnknownWrapper } from '@markuplint/ml-core';
 import { isInterElementWhitespace } from '@markuplint/selector';
 
+import { standsForBranch } from '../render-patterns.js';
+
 import { resolveContentModel } from './content-model.js';
 import { cmLog } from './debug.js';
 import { order } from './order.js';
@@ -297,6 +299,12 @@ function transparentBranchGroups(
 
 		let unmatched: ChildNode[];
 
+		const transparent = models.find(m => isTransparent(m));
+
+		if (!transparent || !isTransparent(transparent)) {
+			throw new Error('Unreachable code');
+		}
+
 		if (noTransparentModels.length > 0) {
 			const result = order(
 				noTransparentModels,
@@ -307,15 +315,20 @@ function transparentBranchGroups(
 				Number.POSITIVE_INFINITY,
 				mode,
 			);
-			unmatched = result.unmatched;
+			// Any entry accepts a `<template v-if>`, but none takes what the transparent one excludes at any depth, such as
+			// the `audio` in `<video><template v-if="a"><audio>`
+			unmatched = [
+				...result.unmatched,
+				...branchChildNodes.filter(
+					child =>
+						child.is(child.ELEMENT_NODE) &&
+						standsForBranch(child) &&
+						!result.unmatched.includes(child) &&
+						!matches(transparent.transparent, child, specs, mode).matched,
+				),
+			];
 		} else {
 			unmatched = collection.unmatched;
-		}
-
-		const transparent = models.find(m => isTransparent(m));
-
-		if (!transparent || !isTransparent(transparent)) {
-			throw new Error('Unreachable code');
 		}
 
 		const branchChildren: (ChildNode | Result)[] = [];

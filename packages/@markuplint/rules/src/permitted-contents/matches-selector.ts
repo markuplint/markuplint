@@ -255,6 +255,26 @@ export function matchesSelector(
 }
 
 /**
+ * Whether a content model query does not take a node for what it is, or has in it, by what the query excludes
+ * (`:not(a, :has(a))`), and not only because the node is of another kind than the query takes.
+ *
+ * @param query - The content model query string
+ * @param node - The child node to test
+ * @param specs - The resolved spec data for category-to-tag-name expansion
+ * @param mode - The identity of the element to evaluate
+ * @returns `true` if the query excludes the node or one in it
+ */
+export function isExcluded(
+	query: string,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode,
+	specs: Specs,
+	mode: Mode,
+): boolean {
+	return !!matches(optCondition(query, specs).selector, node, specs, mode).not;
+}
+
+/**
  * Whether an element is accepted by the `#custom` entry of a content model
  * category without being checked against that category's tag list.
  *

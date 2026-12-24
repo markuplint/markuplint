@@ -6392,3 +6392,63 @@ test.each([
 		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
 	},
 );
+
+test.each([
+	['<button><template v-if="a"><a href="/">b</a></template></button>', 'a', 'button'],
+	['<button><template v-if="a">b<span><a href="/">c</a></span></template></button>', 'a', 'button'],
+	['<button><template v-if="a"><template v-if="b"><a href="/">c</a></template></template></button>', 'a', 'button'],
+	['<select><option><template v-if="a"><button>b</button></template></option></select>', 'button', 'option'],
+	['<header><template v-if="a"><footer>b</footer></template></header>', 'footer', 'header'],
+	['<form><p>a</p><template v-if="a"><form>b</form></template></form>', 'form', 'form'],
+	['<table><tr><th><template v-if="a"><h1>b</h1></template></th></tr></table>', 'h1', 'th'],
+])(
+	'[permitted-contents-407] what the element excludes at any depth is not allowed in a template of v-if (%s)',
+	async (code, name, owner) => {
+		const { violations } = await mlRuleTest(rule, `<template>${code}</template>`, {
+			parser: { '.*': '@markuplint/vue-parser' },
+		});
+		expect(violations.map(({ message, raw }) => [message, raw])).toStrictEqual([
+			[
+				`The "${name}" element is not allowed in the "${owner}" element in this context`,
+				name === 'a' ? '<a href="/">' : `<${name}>`,
+			],
+		]);
+	},
+);
+
+test.each([
+	['<a href="/"><template v-if="a"><button>b</button></template></a>', 'a', 'button', '<button>'],
+	['<video><template v-if="a"><audio src="b"></audio></template></video>', 'video', 'audio', '<audio src="b">'],
+	[
+		'<video><source src="a"><template v-if="a"><p><audio src="b"></audio></p></template></video>',
+		'video',
+		'audio',
+		'<audio src="b">',
+	],
+])(
+	'[permitted-contents-408] nor what a transparent element excludes, whatever it takes before its transparent content (%s)',
+	async (code, owner, name, raw) => {
+		const { violations } = await mlRuleTest(rule, `<template><div>${code}</div></template>`, {
+			parser: { '.*': '@markuplint/vue-parser' },
+		});
+		expect(violations.map(violation => [violation.message, violation.raw])).toStrictEqual([
+			[
+				`The "${owner}" element is a transparent model but also disallows the "${name}" element in this context`,
+				raw,
+			],
+		]);
+	},
+);
+
+test.each([
+	['<button><template v-if="a"><a>b</a></template></button>'],
+	['<button><template v-if="a"><a v-bind="b">c</a></template></button>'],
+	['<button><template v-if="a"><X /></template></button>'],
+	['<ruby><template v-if="a"><ruby>a<rt>b</rt></ruby></template><rt>c</rt></ruby>'],
+	['<video><template v-if="a"><source src="b"><track src="c"><p>d</p></template></video>'],
+])('[permitted-contents-409] what it does not exclude is allowed there (%s)', async code => {
+	const { violations } = await mlRuleTest(rule, `<template><div>${code}</div></template>`, {
+		parser: { '.*': '@markuplint/vue-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

@@ -17,11 +17,11 @@ import {
 } from '../render-patterns.js';
 
 import { fits } from './fits.js';
-import { matchesSelector } from './matches-selector.js';
+import { isExcluded, matchesSelector } from './matches-selector.js';
 import { order } from './order.js';
 import { representTransparentNodes, withoutTransparentMode } from './represent-transparent-nodes.js';
 import { expandChildren } from './slot-content.js';
-import { isNotRendered, isTextOnly } from './utils.js';
+import { getQueries, isNotRendered, isTextOnly } from './utils.js';
 
 /**
  * Entry point for validating an element's child nodes against a content model definition.
@@ -81,6 +81,7 @@ export function start(
 
 	const hasTextOnly = isTextOnly(contents);
 	let nodesOfLoops: readonly ChildNode[] | null = null;
+	let queries: readonly string[] | null = null;
 
 	let found = evaluatePatterns(givenPatterns, options).filter(
 		result => !(el.isCutByBranch && isMissing(result)) && !mayBeApart(result.scope, el),
@@ -203,7 +204,9 @@ export function start(
 			expanded.some(child => isIgnoredComponent(child)),
 		);
 		const childNodesPatterns = expandedPatterns.map(expanded => {
-			const written = expanded.filter(child => !isNotRendered(child) && !isIgnoredComponent(child));
+			const written = expanded
+				.flatMap(child => [child, ...getExcludedNodes(child)])
+				.filter(child => !isNotRendered(child) && !isIgnoredComponent(child));
 			const children = hasTextOnly ? joinTexts(written) : written;
 			return options.evaluateConditionalChildNodes
 				? [...children]
@@ -216,6 +219,29 @@ export function start(
 			);
 			// The components that are left out may render the child that is missing
 			return hasIgnoredComponents[index] ? results.filter(result => !isMissing(result)) : results;
+		});
+	}
+
+	/**
+	 * What the content of a `<template v-if>` has that the model excludes at any depth: the `a` in
+	 * `<button><template v-if="a"><a href="/">`. The rest of a branch is not read, but this has no place in any render that
+	 * has the branch, so it is a child beside the `template`, which any entry accepts.
+	 */
+	function getExcludedNodes(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		child: ChildNode,
+	): readonly ChildNode[] {
+		if (typeof contents === 'boolean' || !child.is(child.ELEMENT_NODE) || !standsForBranch(child)) {
+			return [];
+		}
+		queries ??= getQueries(contents);
+		return [...child.childNodes].flatMap(node => {
+			if (standsForBranch(node)) {
+				return getExcludedNodes(node);
+			}
+			return node.is(node.ELEMENT_NODE) && queries?.some(query => isExcluded(query, node, specs, mode))
+				? [node]
+				: [];
 		});
 	}
 
