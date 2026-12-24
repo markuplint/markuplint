@@ -8,8 +8,9 @@ const DEFAULT = '“”‘’';
  * The marks of the languages that have others than {@link DEFAULT}, by the four of them. A key with a script or with a
  * region is of the texts of the language that are in the one or for the other.
  *
- * It is the data of the CLDR, version 48, as the table of Firefox has it. The regions of `pt` are those whose parent is
- * `pt-PT` in the CLDR (`parentLocales`), which that table leaves out.
+ * It is the data of the CLDR, version 48, as the table of Firefox has it. That table leaves out what has the marks of
+ * another one that is its parent in the CLDR (`parentLocales`): the regions of `pt` whose parent is `pt-PT`, `nb` and `nn`,
+ * whose parent is `no`, and `ht`, whose parent is `fr-HT`.
  *
  * @see https://github.com/mozilla-firefox/firefox/blob/main/intl/locale/cldr-quotes.inc
  */
@@ -24,11 +25,11 @@ const LANGUAGES: Readonly<Record<string, string>> = {
 	'„“„“': 'bg lt sgs',
 	'„“‚‘': 'bs-Cyrl cs de dsb et hr hsb is lb luy mk sk sl',
 	'„”‘’': 'bs',
-	'«»‘’': 'dua ksf no rw',
+	'«»‘’': 'dua ksf nb nn no rw',
 	'“”«»': 'eo',
 	'””’’': 'fi he lag rn sn sv',
 	'«»”“': 'fr-CA',
-	'«»«»': 'fr hy yav',
+	'«»«»': 'fr ht hy yav',
 	'„”»«': 'hu',
 	'‘’“”': 'ia ti-ER tn',
 	'「」『』': 'ja yue zh-Hant',

@@ -17,6 +17,12 @@ describe('the marks of a language', () => {
 		['pt-PT', '«»', '“”'],
 		['bs', '„”', '‘’'],
 		['bs-Cyrl', '„“', '‚‘'],
+		// Those of the language that is its parent
+		['no', '«»', '‘’'],
+		['nb', '«»', '‘’'],
+		['nb-NO', '«»', '‘’'],
+		['nn', '«»', '‘’'],
+		['ht', '«»', '«»'],
 		// A region tells the script
 		['zh', '“”', '‘’'],
 		['zh-CN', '“”', '‘’'],
