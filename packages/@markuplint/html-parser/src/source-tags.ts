@@ -1,4 +1,5 @@
 import type { Node, SourceRange } from './types.js';
+import type { DefaultTreeAdapterMap } from 'parse5';
 
 import { html, InsertionMode, Token } from 'parse5';
 
@@ -12,6 +13,12 @@ export type SourceTag = SourceRange & {
 	readonly writtenIn: Node | null;
 	/** Whether the source ends in the tag (the parse error `eof-in-tag`) */
 	readonly isCut: boolean;
+};
+
+/** An element of the stack of open elements */
+export type OpenElement = {
+	readonly element: DefaultTreeAdapterMap['parentNode'];
+	readonly tagID: html.TAG_ID;
 };
 
 /** What is known of the name of a tag that a template language gives a part of (`h` of `<h<%= level %>>`) */
@@ -233,6 +240,34 @@ export class SourceRecordingParser extends ContentPatchingParser {
 		return ranges;
 	}
 
+	/**
+	 * Records an end tag that the tree construction is not given, as it is for no element that is open.
+	 *
+	 * @param range - Where the end tag is
+	 */
+	protected recordEndTag(range: SourceRange) {
+		this.#record('endtag', range);
+	}
+
+	/**
+	 * @param token - An end tag
+	 * @returns The name of the elements that it closes, which is not the one in the source where a part of that is code
+	 */
+	protected getNameOfEndTag(token: Token.TagToken): string {
+		const name = token.location && this.#getUnknownName(token.location.startOffset);
+		return name ? this.#nameOf(name) : token.tagName;
+	}
+
+	/** The stack of open elements, from the root. A slot of the stack of parse5 may be free, or have a closed element. */
+	protected getOpenElements(): readonly OpenElement[] {
+		const { openElements } = this;
+		const elements: OpenElement[] = [];
+		for (let slot = openElements.stackTop; slot !== -1; slot = openElements.slotBelow(slot)) {
+			elements.push({ element: openElements.items[slot]!, tagID: openElements.tagIDs[slot]! });
+		}
+		return elements.toReversed();
+	}
+
 	override onStartTag(token: Token.TagToken) {
 		if (this.#isNew(token)) {
 			const name = token.location && this.#getUnknownName(token.location.startOffset);
@@ -253,10 +288,10 @@ export class SourceRecordingParser extends ContentPatchingParser {
 			const name = token.location && this.#getUnknownName(token.location.startOffset);
 			if (name) {
 				token.tagName = this.#nameOf(name);
-				const index = this.openElements.items.findLastIndex(
-					element => 'tagName' in element && element.tagName === token.tagName,
+				const open = this.getOpenElements().findLast(
+					({ element }) => 'tagName' in element && element.tagName === token.tagName,
 				);
-				token.tagID = this.openElements.tagIDs[index] ?? TAG_ID.UNKNOWN;
+				token.tagID = open?.tagID ?? TAG_ID.UNKNOWN;
 			}
 			this.#record(this.#closesKept(token) ? 'text' : 'endtag', token.location);
 		}
