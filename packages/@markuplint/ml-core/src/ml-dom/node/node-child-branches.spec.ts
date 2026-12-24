@@ -373,7 +373,8 @@ describe('a block that has no behavior and is no expression renders all that is 
 
 	test.each([
 		['pug', 'ul\n  block a\n    li b\n    li c', [['li:b', 'li:c']]],
-		['pug', 'ul\n  +a\n    li b\n    li c', [['li:b', 'li:c']]],
+		// A call of a mixin is an element, as what the mixin renders around them is not told
+		['pug', 'ul\n  +a\n    li b\n    li c', [['+a:bc']]],
 		['svelte', '<ul>{#key a}<li>b</li><li>c</li>{/key}</ul>', [['li:b', 'li:c']]],
 		['pug', 'ul\n  case a\n    when 1\n      li b\n    default\n      li c', [['li:b'], ['li:c']]],
 		['pug', 'ul\n  case a\n    when 1\n      li b\n    when 2\n      li c', [['li:b'], ['li:c'], []]],

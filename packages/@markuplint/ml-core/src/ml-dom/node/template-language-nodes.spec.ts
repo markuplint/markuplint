@@ -23,6 +23,18 @@ describe('MLElement#partialName', () => {
 		expect(element.partialName).toBe(partialName);
 		expect(element.elementType).toBe(elementType);
 	});
+
+	test.each([
+		[svelteParser, '<svelte:element this={t}>x</svelte:element>', '', 'authored'],
+		[svelteParser, '<svelte:component this={C}>x</svelte:component>', undefined, 'authored'],
+		[pugParser, '#{t} x', '', 'authored'],
+		[pugParser, '+a x', undefined, 'authored'],
+	])('of a language that has a syntax for it, %#: %s', (parser, code, partialName, elementType) => {
+		const element = createTestDocument(code, { parser }).nodeList[0] as MLElement<any, any>;
+		expect(element.partialName).toBe(partialName);
+		expect(element.elementType).toBe(elementType);
+		expect(element.isUnresolvedComponent()).toBe(true);
+	});
 });
 
 describe('MLBlock#rendersNothing', () => {
@@ -78,7 +90,8 @@ describe('MLBlock#isUnread', () => {
 		[svelteParser, '<p>{@render a()}</p>', '{@render a()}', true],
 		[svelteParser, '<p>{#snippet a()}b{/snippet}</p>', '{#snippet a()}', true],
 		[pugParser, 'p\n  block a\n    b', 'block a', true],
-		[pugParser, 'p\n  +a\n    b', '+a', true],
+		// It is an element, which has none
+		[pugParser, 'p\n  +a\n    b', '+a', undefined],
 		[jsxParser, '<p>{a && <b />}</p>', '{a && <b />}', true],
 		[ejsParser, '<p><% if (a) { %>b<% } %></p>', '<% if (a) { %>', true],
 	])('%#: %j', (parser, code, raw, expected) => {

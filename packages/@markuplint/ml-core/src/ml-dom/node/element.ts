@@ -120,9 +120,10 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	readonly elementType: ElementType;
 
 	/**
-	 * What the name of the element starts with, in lower case, when a template language gives the rest of it: `h` of
-	 * `<h<%= level %>>`, and an empty string of `<<%= tag %>>`. What the element is is not known (`elementType` is `'authored'`), but a rule can tell what it
-	 * cannot be. `undefined` when the source has the name.
+	 * What the name of the element starts with, in lower case, when code gives the rest of it: `h` of
+	 * `<h<%= level %>>`, and an empty string of `<<%= tag %>>` and `<svelte:element this={tag}>`. What the element is is
+	 * not known (`elementType` is `'authored'`), but a rule can tell what it cannot be. `undefined` when the source has
+	 * the name.
 	 */
 	readonly partialName: string | undefined;
 	#getChildElementsAndTextNodeWithoutWhitespacesCache: (MLElement<T, O> | MLText<T, O>)[] | null = null;
