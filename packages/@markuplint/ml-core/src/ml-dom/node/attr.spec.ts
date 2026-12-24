@@ -1,7 +1,9 @@
 import { describe, test, expect } from 'vitest';
 
+import { HtmlParser } from '@markuplint/html-parser';
 import spec from '@markuplint/html-spec';
 import type { MLMLSpec } from '@markuplint/ml-spec';
+import type { Token } from '@markuplint/parser-utils';
 
 import { createTestElement } from '../../test/index.js';
 
@@ -127,6 +129,67 @@ describe('parser-set potentialName takes precedence', () => {
 		expect(attr).toBeDefined();
 		expect(attr!.name).toBe('data-foo');
 		expect(attr!.isDirective).toBeUndefined();
+	});
+});
+
+describe('a name that the language only writes in another way', () => {
+	/** Reads `'a'` as `a`, as a parser does that sets `isValueOfPotentialName`. */
+	class QuotedNameParser extends HtmlParser {
+		get booleanish() {
+			return true;
+		}
+
+		visitAttr(token: Token) {
+			const attr = super.visitAttr(token);
+			if (attr.type === 'attr' && /^'.+'$/.test(attr.name.raw)) {
+				this.updateAttr(attr, { potentialName: attr.name.raw.slice(1, -1), isValueOfPotentialName: true });
+			}
+			return attr;
+		}
+	}
+	const parser = new QuotedNameParser();
+	const attrOf = (code: string) =>
+		createTestElement(code, { parser, specs: { ...spec, acceptedAttrNames: 'idl' } }).attributes[0]!;
+
+	test.each([
+		['tabindex', 'tabindex', 'tabIndex'],
+		['tabIndex', 'tabindex', undefined],
+		['xlink:href', 'xlink:href', 'xlinkHref'],
+		['className', 'class', undefined],
+		['data-a', 'data-a', undefined],
+	])('%s is resolved as written', (written, name, candidate) => {
+		for (const nameNode of [`'${written}'`, written]) {
+			const attr = attrOf(`<div ${nameNode}="0"></div>`);
+			expect(attr.nameNode?.raw).toBe(nameNode);
+			expect(attr.name).toBe(name);
+			expect(attr.candidate).toBe(candidate);
+		}
+	});
+
+	test.each([
+		["div('className'='b')", 'div(className="b")', 'class', undefined],
+		["label('htmlFor'='b')", 'label(htmlFor="b")', 'for', undefined],
+		["div('tabindex'='0')", 'div(tabindex="0")', 'tabindex', 'tabIndex'],
+	])('%s of Pug is resolved as %s', async (quoted, plain, name, candidate) => {
+		const options = {
+			parser: await import('@markuplint/pug-parser'),
+			specs: { ...spec, acceptedAttrNames: 'idl' as const },
+		};
+		for (const code of [quoted, plain]) {
+			const attr = createTestElement(code, options).attributes[0]!;
+			expect(attr.name).toBe(name);
+			expect(attr.candidate).toBe(candidate);
+		}
+	});
+
+	test('the character references of the value are decoded', () => {
+		expect(attrOf('<div \'title\'="&#97;"></div>').value).toBe('a');
+	});
+
+	test.each(["'aria-hidden'", 'aria-hidden'])('%s without a value is true where the language says so', name => {
+		const attr = attrOf(`<div ${name}></div>`);
+		expect(attr.value).toBe('true');
+		expect(attr.isDynamicValue).toBeUndefined();
 	});
 });
 
