@@ -7,7 +7,7 @@ import { AttrState, Parser, ParserError, isPotentialCustomElementName } from '@m
 import { astroParse } from './astro-parser.js';
 import { detectBlockBehavior } from './detect-block-behavior.js';
 import { ASTRO_LITERAL_VALUES } from './literal-values.js';
-import { extractSpreadAttribute } from './spread-attr.js';
+import { extractSpreadAttribute, splitTemplateLiteralAttribute } from './spread-attr.js';
 import { toNodes } from './to-nodes.js';
 
 /**
@@ -28,6 +28,8 @@ class AstroParser extends Parser<Node> {
 			endTagType: 'xml',
 			// Accepts both HTML void elements and XML-style self-closing (`<Component />`).
 			selfCloseType: 'html+xml',
+			spaceInSelfClosing: true,
+			commentsInTag: true,
 			// Distinguishes components (`<MyComp>`) from HTML elements (`<div>`).
 			tagNameCaseSensitive: true,
 			// A value in `{…}` is JavaScript
@@ -322,22 +324,25 @@ class AstroParser extends Parser<Node> {
 			}
 		}
 
-		const attr = super.visitAttr(token, {
-			quoteSet: [
-				{ start: '"', end: '"', type: 'string' },
-				{ start: "'", end: "'", type: 'string' },
-				{ start: '{', end: '}', type: 'script' },
-			],
-			startState:
-				// is shorthand attribute
-				token.raw.trim().startsWith('{') ? AttrState.BeforeValue : AttrState.BeforeName,
-		});
+		const templateLiteralAttr = this.#visitTemplateLiteralAttr(token);
+		const attr =
+			templateLiteralAttr ??
+			super.visitAttr(token, {
+				quoteSet: [
+					{ start: '"', end: '"', type: 'string' },
+					{ start: "'", end: "'", type: 'string' },
+					{ start: '{', end: '}', type: 'script' },
+				],
+				startState:
+					// is shorthand attribute
+					token.raw.trim().startsWith('{') ? AttrState.BeforeValue : AttrState.BeforeName,
+			});
 
 		if (attr.type === 'spread') {
 			return attr;
 		}
 
-		const isDynamicValue = attr.startQuote.raw === '{' || undefined;
+		const isDynamicValue = templateLiteralAttr !== null || attr.startQuote.raw === '{' || undefined;
 
 		let potentialName: string | undefined;
 		let isDirective: true | undefined;
@@ -392,6 +397,36 @@ class AstroParser extends Parser<Node> {
 			isDuplicatable,
 			potentialName,
 			...(isInnerHTML ? { isInnerHTML } : {}),
+		};
+	}
+
+	/**
+	 * Visits an attribute whose value is a template literal (`` class=`a ${b}` ``), which the compiler reads to its end:
+	 * white space, `>` and quotes are a part of it. The backticks belong to the value, as it is code and they are not quotes
+	 * around it.
+	 *
+	 * @param token - The token representing the attribute
+	 * @returns The attribute, or `null` when its value is not a template literal
+	 */
+	#visitTemplateLiteralAttr(token: Token) {
+		const split = splitTemplateLiteralAttribute(token.raw);
+		if (!split) {
+			return null;
+		}
+		const { head, literal, leftover } = split;
+		// A value without quotes ends at white space, so the literal is put in the place of an empty one
+		const attr = super.visitAttr({ ...token, raw: `${head}\`\`` });
+		if (attr.type === 'spread') {
+			return null;
+		}
+		const { offset } = attr.value;
+		const endOffset = offset + literal.length;
+		return {
+			...attr,
+			...this.sliceFragment(attr.offset, endOffset),
+			value: this.createToken(this.sliceFragment(offset, endOffset)),
+			endQuote: this.createToken(this.sliceFragment(endOffset, endOffset)),
+			...(leftover ? { __rightText: leftover } : {}),
 		};
 	}
 

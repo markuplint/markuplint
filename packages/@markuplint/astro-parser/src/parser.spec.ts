@@ -1236,3 +1236,28 @@ test('says that a component and a custom element get the last of two attributes 
 	expect(parser.duplicateAttrPrecedence).toBe('first');
 	expect([parser.attrValueDecoding, parser.componentAttrValueDecoding]).toStrictEqual(['html', 'none']);
 });
+
+test('white space can be between the solidus and the `>` that close a tag', () => {
+	const { nodeList } = parse('<Foo a="b" / ><p>x</p>');
+	expect(
+		nodeList.map(node => [node.raw, node.tagCloseChar, nodeList.find(n => n.uuid === node.parentNodeUuid)?.raw]),
+	).toStrictEqual([
+		['<Foo a="b" / >', '/ >', undefined],
+		['<p>', '>', undefined],
+		['x', undefined, '<p>'],
+		['</p>', '>', undefined],
+	]);
+	expect(nodeList[0].attributes.map(attr => attr.raw)).toStrictEqual(['a="b"']);
+});
+
+test.each([
+	['<a /* b=`c */ d=`e`>f</a>', ['d=`e`'], '<a /* b=`c */ d=`e`>'],
+	['<a // b="c\n d="e">f</a>', ['d="e"'], '<a // b="c\n d="e">'],
+	['<a x/* > */d="e">f</a>', ['x', 'd="e"'], '<a x/* > */d="e">'],
+	['<a href=//b.example/c d="e">f</a>', ['href=//b.example/c', 'd="e"'], '<a href=//b.example/c d="e">'],
+	['<br /* a */ />', [], '<br /* a */ />'],
+])('a comment between the attributes is not one of them: %j', (code, attrs, raw) => {
+	const [el] = parse(code).nodeList;
+	expect(el.attributes.map(attr => attr.raw)).toStrictEqual(attrs);
+	expect(el.raw).toBe(raw);
+});
