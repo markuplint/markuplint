@@ -1,11 +1,11 @@
 {"line":2,"col":1,"raw":"<html lang=\"en\">","categories":[]}
 {"line":3,"col":2,"raw":"<head>","categories":[]}
-{"line":3,"col":8,"raw":"","categories":[]}
 {"line":4,"col":3,"raw":"<meta charset=\"utf-8\" />","categories":["#metadata"]}
 {"line":5,"col":3,"raw":"<title>","categories":["#metadata"]}
 {"line":6,"col":3,"raw":"<noscript>","categories":["#flow","#metadata","#phrasing"]}
 {"line":6,"col":13,"raw":"<link rel=\"stylesheet\" href=\"a.css\" />","categories":["#flow","#metadata","#phrasing"]}
 {"line":7,"col":3,"raw":"<noscript>","categories":["#flow","#metadata","#phrasing"]}
+{"line":7,"col":13,"raw":"","categories":[]}
 {"line":7,"col":13,"raw":"<p>","categories":["#flow","#palpable"]}
 {"line":10,"col":3,"raw":"<h1>","categories":["#flow","#heading","#palpable"]}
 {"line":13,"col":3,"raw":"<p>","categories":["#flow","#palpable"]}
