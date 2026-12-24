@@ -12,6 +12,10 @@
 			"import": "./lib/index.js",
 			"types": "./lib/index.d.ts"
 		},
+		"./disk-clock": {
+			"import": "./lib/disk-clock.js",
+			"types": "./lib/disk-clock.d.ts"
+		},
 		"./translator-templates": {
 			"import": "./lib/translator-templates.js",
 			"types": "./lib/translator-templates.d.ts"

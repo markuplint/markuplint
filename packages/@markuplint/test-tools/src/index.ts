@@ -7,7 +7,8 @@
  *
  * The reader of the messages that a source file passes to the translator (the locale guards of
  * `@markuplint/rules` and `@markuplint/language-server`) is the subpath export `./translator-templates`,
- * kept out of this entry point because it loads the TypeScript compiler.
+ * kept out of this entry point because it loads the TypeScript compiler. So is `./disk-clock`, for the specs that write
+ * files and need none of what this one loads.
  */
 
 export * from './count-tokenized-characters.js';
