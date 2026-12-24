@@ -1357,6 +1357,24 @@ describe('Issues', () => {
 });
 
 // The top-level `<style>` is the CSS of the component: Svelte compiles it, so it is not markup.
+describe('<svelte:options>', () => {
+	test.each([
+		['before a script', '<svelte:options runes />\n<script>let a;</script>\n<p></p>', '<svelte:options runes />'],
+		[
+			'after a script',
+			'<script>let a;</script>\n<svelte:options runes={true} />\n<p></p>',
+			'<svelte:options runes={true} />',
+		],
+		['with an end tag', '<p></p><svelte:options></svelte:options>', '<svelte:options></svelte:options>'],
+	])('%s is a block that renders nothing', (_, code, raw) => {
+		const { nodeList } = parse(code);
+		expect(nodeList.filter(node => node.nodeName === '#ps:SvelteOptions')).toStrictEqual([
+			expect.objectContaining({ raw, renderedText: [] }),
+		]);
+		expect(nodeList.filter(node => node.type === 'text').every(node => node.raw.trim() === '')).toBe(true);
+	});
+});
+
 // "There can only be one top-level <style> tag per component. However, it is possible to have a <style> tag
 // nested inside other elements or logic blocks. In that case, the <style> tag will be inserted as-is into the
 // DOM; no scoping or processing will be done on the <style> tag."
@@ -1369,6 +1387,14 @@ describe('a <style> in the component', () => {
 		const { nodeList } = parse(code);
 		expect(nodeList.map(node => node.nodeName)).toStrictEqual(['#ps:Style', '#text', 'div', 'div']);
 		expect(nodeList[0].raw).toBe('<style lang="scss">// c\n$c: red;</style>');
+	});
+
+	test('the top-level one renders nothing, as a top-level <script> does not', () => {
+		const { nodeList } = parse('<script>let a = 1;</script><style>p{}</style>');
+		expect(nodeList).toStrictEqual([
+			expect.objectContaining({ nodeName: '#ps:Script', renderedText: [] }),
+			expect.objectContaining({ nodeName: '#ps:Style', renderedText: [] }),
+		]);
 	});
 
 	test('the top-level one after an element is a code block too', () => {
