@@ -213,6 +213,20 @@ export interface MLASTElement extends MLASTAbstractNode {
 	 * Use {@link pairNodeUuid} instead.
 	 */
 	readonly pairNode?: MLASTElementCloseTag | null;
+	/**
+	 * Whether the end tag of the element is that of the element in its place in another branch of a flat statement
+	 * ({@link MLASTDocument.flatStatements}): the first `div` of
+	 * `<% if (a) { %><div class="a"><% } else { %><div><% } %>…</div>`. {@link pairNodeUuid} is `null`, as the end tag is
+	 * paired with the other one, and what is between the two is in the other one.
+	 */
+	readonly sharesEndTag?: boolean;
+	/**
+	 * Whether what is after a flat statement ({@link MLASTDocument.flatStatements}) is in an element of another branch, though
+	 * the element is open at the end of its own branch: the first `div` of
+	 * `<% if (a) { %><div class="a"><% } else { %><div><% } %>…</div>`. Its children are those in its branch only, so what
+	 * else it has is not known.
+	 */
+	readonly isCutByBranch?: boolean;
 	/** The characters that open this tag (usually `"<"`) */
 	readonly tagOpenChar: string;
 	/** The characters that close this tag (usually `">"`) */
@@ -238,13 +252,22 @@ export interface MLASTElementCloseTag extends MLASTAbstractNode {
 	readonly type: 'endtag';
 	/** Nesting depth in the document tree */
 	readonly depth: number;
-	/** UUID of the matching opening element tag */
+	/**
+	 * UUID of the matching opening element tag. The element may be paired with another end tag: it has one for each branch
+	 * of a flat statement that closes it (`<% if (a) { %></div><% } else { %></div><% } %>`), and is paired with one of them.
+	 */
 	readonly pairNodeUuid: string | null;
 	/**
 	 * @internal Temporary object reference set during parsing and removed by post-processing.
 	 * Use {@link pairNodeUuid} instead.
 	 */
 	readonly pairNode?: MLASTElement;
+	/**
+	 * Whether the end tag closes nothing when another branch of a flat statement ({@link MLASTDocument.flatStatements}) is
+	 * rendered than the one that its element is in: the `</section>` of
+	 * `<% if (a) { %><div><% } else { %><section><div><% } %>…</div></section>`.
+	 */
+	readonly isOrphanedInBranch?: boolean;
 	/** The characters that open this tag (usually `"</"`) */
 	readonly tagOpenChar: string;
 	/** The characters that close this tag (usually `">"`) */
@@ -273,10 +296,19 @@ export interface MLASTPreprocessorSpecificBlock extends MLASTAbstractNode {
 	readonly isFragment: boolean;
 	/** Direct child nodes within this block */
 	readonly childNodes: readonly MLASTChildNode[];
-	/** Block behavior associated with this block, or `null` when the block has no control-flow semantic (e.g. a pure expression output like `<%= expr %>` in EJS) */
+	/**
+	 * Block behavior associated with this block, or `null` when the block has no control-flow semantic (e.g. a pure expression
+	 * output like `<%= expr %>` in EJS). It is `null` for a tag of {@link MLASTDocument.flatStatements} as well: the content of the
+	 * statement is beside the block, not in it.
+	 */
 	readonly blockBehavior: MLASTBlockBehavior | null;
 	/** Whether this block is bogus (unparsable or malformed) */
 	readonly isBogus: boolean;
+	/**
+	 * Whether the code of the block renders nothing itself: it has nothing but tags of {@link MLASTDocument.flatStatements}
+	 * (`<% } else { %>`), or it only holds the branches that do (`case` of Pug).
+	 */
+	readonly rendersNothing?: boolean;
 }
 
 /**
@@ -293,7 +325,7 @@ export interface MLASTPreprocessorSpecificBlock extends MLASTAbstractNode {
 export interface MLASTBlockBehavior {
 	/** The kind of block behavior (e.g. `'if'`, `'each'`, `'await'`) */
 	readonly type: MLASTBlockBehaviorType;
-	/** The source expression associated with this block */
+	/** The source expression associated with this block. That of an `unless` is negated: `!(a)` */
 	readonly expression: string;
 }
 
@@ -652,6 +684,35 @@ export interface MLASTDocument {
 	 * files) rely on it.
 	 */
 	readonly parseErrors?: readonly MLASTParseError[];
+	/**
+	 * The conditionals and the loops whose tags are blocks beside their content, in the order in which they start:
+	 * `<% if (a) { %>…<% } else { %>…<% } %>`. Absent when there is none, and for a language whose blocks hold their
+	 * content (`{#if}` of Svelte), which have {@link MLASTPreprocessorSpecificBlock.blockBehavior}.
+	 *
+	 * The content is no child of the blocks, because the tags of the elements need not be nested in those of the
+	 * statement: in `<% if (a) { %><div class="a"><% } else { %><div><% } %>…</div>`, each branch has a start tag, and
+	 * the end tag is after them. What is in a branch is told by its place in the source. The place can be in a tag
+	 * (`<div <% if (a) { %>class="b"<% } %>>`).
+	 */
+	readonly flatStatements?: readonly MLASTFlatStatement[];
+}
+
+/**
+ * A statement of {@link MLASTDocument.flatStatements}. At most one of its branches is rendered at a time.
+ */
+export interface MLASTFlatStatement {
+	/** The branches, in the order of the source. There is one at least. */
+	readonly branches: readonly MLASTFlatBranch[];
+}
+
+/**
+ * A branch of a {@link MLASTFlatStatement}, or the body of a loop.
+ */
+export interface MLASTFlatBranch extends MLASTBlockBehavior {
+	/** Where the content starts: the end of the block before it */
+	readonly startOffset: number;
+	/** Where the content ends: the start of the block after it */
+	readonly endOffset: number;
 }
 
 /**
