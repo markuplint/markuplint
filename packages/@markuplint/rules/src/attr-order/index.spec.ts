@@ -969,3 +969,107 @@ test('[attr-order-082] the prop that names the element of a component is not one
 		).toStrictEqual([]);
 	}
 });
+
+describe('what is between the attributes', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const ejs = { parser: { '.*': '@markuplint/ejs-parser' } };
+	const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+	const fix = async (code: string, config: object) =>
+		(await mlRuleTest(rule, code, { rule: true, ...config }, true)).fixedCode;
+
+	test.each([
+		['<a title="t" {...props} id="x" className="y" />', '<a title="t" {...props} className="y" id="x" />', jsx],
+		['<a title="t" id="i" {...props} className="y" />', '<a id="i" title="t" {...props} className="y" />', jsx],
+		['<a title="t" {...props} id="x" />', '<a title="t" {...props} id="x" />', jsx],
+		[
+			'<template><a title="t" id="i" v-bind="props" class="y"></a></template>',
+			'<template><a id="i" title="t" v-bind="props" class="y"></a></template>',
+			vue,
+		],
+		['<a title="t" <%- attrs %> id="x" class="y"></a>', '<a title="t" <%- attrs %> class="y" id="x"></a>', ejs],
+	])('[attr-order-083] a fix moves no attribute over a spread attribute: %s', async (code, fixed, config) => {
+		expect(await fix(code, config)).toBe(fixed);
+	});
+
+	test.each([
+		['<a <% if (a) { %> id="x" <% } %> class="y"></a>', '<a <% if (a) { %> id="x" <% } %> class="y"></a>'],
+		[
+			'<a <% if (a) { %> title="t" id="x" <% } %> class="y"></a>',
+			'<a <% if (a) { %> id="x" title="t" <% } %> class="y"></a>',
+		],
+		[
+			'<a title="t" <% if (a) { %> id="x" <% } else { %> lang="z" <% } %> class="y"></a>',
+			'<a class="y" <% if (a) { %> id="x" <% } else { %> lang="z" <% } %> title="t"></a>',
+		],
+	])('[attr-order-084] a fix moves no attribute into or out of a branch: %s', async (code, fixed) => {
+		expect(await fix(code, ejs)).toBe(fixed);
+	});
+
+	test('[attr-order-085] a fix keeps the white space and the comments', async () => {
+		expect(await fix('<a\n\ttitle="t"\n\t/* a */\n\tid = "x"   className="y"\n/>', jsx)).toBe(
+			'<a\n\tclassName="y"\n\t/* a */\n\tid = "x"   title="t"\n/>',
+		);
+	});
+
+	test('[attr-order-086] attributes of two branches are in no order', async () => {
+		const code = '<a <% if (a) { %> id="x" <% } else { %> class="y" <% } %>></a>';
+		expect((await mlRuleTest(rule, code, { rule: true, ...ejs })).violations).toStrictEqual([]);
+	});
+
+	test('[attr-order-087] attributes of a branch are in one order with the ones around it', async () => {
+		const code = '<a <% if (a) { %> id="x" <% } %> class="y"></a>';
+		expect((await mlRuleTest(rule, code, { rule: true, ...ejs })).violations).toStrictEqual([
+			{ severity: 'warning', line: 1, col: 34, message: '"class" should be before "id"', raw: 'class' },
+		]);
+	});
+
+	test('[attr-order-088] a spread attribute has a place only when the configuration has the group of them', async () => {
+		const code = '<a id="x" {...props} title="t" />';
+		const lint = async (value: true | (string | { group: 'spread' })[]) =>
+			(await mlRuleTest(rule, code, { rule: value, ...jsx })).violations;
+		expect(await lint(true)).toStrictEqual([]);
+		expect(await lint(['id', 'title'])).toStrictEqual([]);
+		expect(await lint([{ group: 'spread' }, 'id', 'title'])).toStrictEqual([
+			{ severity: 'warning', line: 1, col: 11, message: '"#spread" should be before "id"', raw: '{...props}' },
+		]);
+	});
+
+	test.each([
+		[
+			'<a title="t" <% if (a) { %> id="x" <% } %> id="y" class="z"></a>',
+			'<a class="z" <% if (a) { %> id="x" <% } %> id="y" title="t"></a>',
+		],
+		[
+			'<a title="t" id="y" <% if (a) { %> lang="z" id="x" <% } %> class="z"></a>',
+			'<a class="z" id="y" <% if (a) { %> lang="z" id="x" <% } %> title="t"></a>',
+		],
+	])('[attr-order-089] a fix keeps the order of two attributes of one name: %s', async (code, fixed) => {
+		expect(await fix(code, ejs)).toBe(fixed);
+	});
+
+	test('[attr-order-090] a fix does not move an attribute that holds the tag of a condition', async () => {
+		const code = '<a title="t" id=x<% if (a) { %> lang="z" <% } %> class="y"></a>';
+		expect(await fix(code, ejs)).toBe('<a class="y" id=x<% if (a) { %> lang="z" <% } %> title="t"></a>');
+	});
+
+	test.each([
+		['<a title="t"class=x id=i></a>', '<a class=x id=i title="t"></a>'],
+		['<input type="a"disabled required>', '<input disabled required type="a">'],
+		['<img src=a alt="b"/>', '<img alt="b" src=a />'],
+		['<a title="t"class="x"></a>', '<a class="x"title="t"></a>'],
+	])('[attr-order-091] a fix does not join an attribute with what is after it: %s', async (code, fixed) => {
+		expect(await fix(code, {})).toBe(fixed);
+	});
+
+	test('[attr-order-092] a fix keeps the commas and the parentheses of Pug', async () => {
+		const pug = { parser: { '.*': '@markuplint/pug-parser' } };
+		expect(await fix('input(type=a,disabled)', pug)).toBe('input(disabled,type=a)');
+	});
+
+	test('[attr-order-093] a fix moves an attribute over a spread that overrides it wherever it is written', async () => {
+		const alpine = { specs: { '.*': '@markuplint/alpine-spec' } };
+		expect(await fix('<a title="t" x-bind="props" id="x"></a>', alpine)).toBe(
+			'<a id="x" title="t" x-bind="props"></a>',
+		);
+	});
+});

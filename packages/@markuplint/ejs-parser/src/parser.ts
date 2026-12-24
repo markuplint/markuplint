@@ -1,21 +1,19 @@
 import { HtmlParser } from '@markuplint/html-parser';
 
+import { readStatements } from './statements.js';
+
 /**
  * Parser for EJS (Embedded JavaScript) templates that extends the standard HTML parser.
  *
- * Configures the HTML parser to recognize all EJS tag variants as opaque blocks:
+ * Configures the HTML parser to recognize all EJS tag variants as blocks, whose code is
+ * not parsed, and reads which of them start and end a condition or a loop (`readStatements`):
  * - `<%_ ... %>` (whitespace-slurping scriptlets)
  * - `<%= ... %>` (escaped output)
  * - `<%- ... %>` (unescaped output)
  * - `<%# ... %>` (comments)
  * - `<% ... %>` (plain scriptlets)
  *
- * Known limitation: EJS expressions inside unquoted attribute values
- * (e.g. `<div attr=<%= value %>>`) are not supported; quoted attribute
- * values work. This limitation is shared by all template engine parsers.
- *
- * @see https://github.com/markuplint/markuplint/issues/240
- * @see https://markuplint.dev/docs/guides/besides-html
+ * @see https://markuplint.dev/docs/guides/beyond-html
  */
 class EJSParser extends HtmlParser {
 	constructor() {
@@ -29,6 +27,7 @@ class EJSParser extends HtmlParser {
 					type: 'ejs-whitespace-slurping',
 					start: '<%_',
 					end: '%>',
+					readStatements,
 				},
 				{
 					type: 'ejs-output-value',
@@ -51,6 +50,7 @@ class EJSParser extends HtmlParser {
 					// escape sequence, which must remain a literal text node.
 					start: /<%(?!%)/,
 					end: '%>',
+					readStatements,
 				},
 			],
 		});

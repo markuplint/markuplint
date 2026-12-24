@@ -1,3 +1,4 @@
+export * from './brace-statements.js';
 export * from './debugger.js';
 export * from './decision.js';
 export * from './enums.js';

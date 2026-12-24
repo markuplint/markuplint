@@ -1,10 +1,10 @@
-import type { FixToken, PlainData } from '@markuplint/ml-config';
-import type { Attr, RuleConfigValue } from '@markuplint/ml-core';
+import type { FixToken } from '@markuplint/ml-config';
+import type { Attr, FlatBranch } from '@markuplint/ml-core';
 
-import { createRule } from '@markuplint/ml-core';
+import { createRule, endsInAnotherFlatBranch, getFlatBranchesIn, mayBeRenderedTogether } from '@markuplint/ml-core';
 import { regexParser } from '@markuplint/shared';
 
-import { matchesNamePattern, namePatternOf, namespaceKeyOf } from '../helpers.js';
+import { isEndOfAttr, matchesNamePattern, namePatternOf, namespaceKeyOf } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -44,19 +44,22 @@ interface AttrToken {
  * lower-case names; the name as written for the prop of a component, which `nameKey` camelizes in
  * Vue), and whether a name of the configuration is this attribute (`isNamedBy`).
  */
-type NamedAttr = Pick<Attr<RuleConfigValue, PlainData>, 'name' | 'nameKey' | 'isNamedBy'> & {
+type NamedAttr = Pick<Attr<Value, Options>, 'name' | 'nameKey' | 'isNamedBy'> & {
 	readonly ownerElement: { readonly elementType: string };
 };
 
 interface AttrInfo {
-	readonly attr: NamedAttr;
+	readonly attr: Attr<Value, Options>;
 	readonly name: string;
 	readonly index: number;
 	readonly isSpread: boolean;
-	readonly spacing: string;
-	readonly content: string;
-	readonly tokens: AttrToken;
-	readonly scopeNode: { readonly startLine: number; readonly startCol: number; readonly raw: string } | null;
+	/** `null` for a spread attribute, which has no name */
+	readonly written: ReturnType<typeof getWritten>;
+	/** Whether which one wins depends on the order of it and another attribute */
+	readonly isOrderSensitive: boolean;
+	/** The innermost branch of a template language that it is in and the element is not */
+	readonly branch: FlatBranch | null;
+	readonly scopeNode: { readonly startLine: number; readonly startCol: number; readonly raw: string };
 }
 
 function compareStrings(a: string, b: string): number {
@@ -69,8 +72,13 @@ function compareStrings(a: string, b: string): number {
 	return 0;
 }
 
-function buildAttrContent(attr: AttrToken): string {
-	const parts: (FixToken | null)[] = [
+/**
+ * The attribute as it is written, from its name to the end of its value.
+ *
+ * @returns The place and the text, or `null` for a spread attribute, which has no name
+ */
+function getWritten(attr: AttrToken): { readonly startOffset: number; readonly raw: string } | null {
+	const tokens = [
 		attr.nameNode,
 		attr.spacesBeforeEqual,
 		attr.equal,
@@ -78,36 +86,81 @@ function buildAttrContent(attr: AttrToken): string {
 		attr.startQuote,
 		attr.valueNode,
 		attr.endQuote,
-	];
-	return parts.map(p => p?.raw ?? '').join('');
+	].filter(token => token !== null && token.raw !== '');
+	const first = tokens[0];
+	return first ? { startOffset: first.startOffset, raw: tokens.map(token => token!.raw).join('') } : null;
 }
 
-function getAttrRange(attrs: readonly AttrInfo[]): readonly [number, number] | null {
-	if (attrs.length === 0) {
+/**
+ * Whether one of two attributes of one name is in a branch that the other is not in. Which one the element gets depends on
+ * their order, so neither is moved (`<% if (a) { %> id="a" <% } %> id="b"`).
+ */
+function isRepeatedInAnotherBranch(info: AttrInfo, attrs: readonly AttrInfo[]) {
+	const key = info.attr.duplicateKey;
+	return key !== null && attrs.some(other => other.branch !== info.branch && other.attr.duplicateKey === key);
+}
+
+/**
+ * Sorts the attributes as far as it does not change what the element has. What is between them (white space, a comment,
+ * the code of a template language) stays, and so does an attribute that would go over a spread attribute, as the later of
+ * the two wins (`{...props} id="a"`), or into or out of a branch of a template language
+ * (`<% if (a) { %> id="a" <% } %>`). Two attributes of one name keep their order.
+ *
+ * @param source - The source of the document
+ * @param attrs - The attributes, in the order of the source
+ * @param sorted - The attributes in the order of the rule
+ * @returns The range to replace and its text, or `null` when no attribute can be moved
+ */
+function rearrange(
+	source: string,
+	attrs: readonly AttrInfo[],
+	sorted: readonly AttrInfo[],
+): { readonly range: readonly [number, number]; readonly text: string } | null {
+	const placeOf = new Map(
+		attrs.map((info, index) => {
+			const spreads = attrs.slice(0, index).filter(({ isOrderSensitive }) => isOrderSensitive).length;
+			return [info, { spreads, branch: info.branch }] as const;
+		}),
+	);
+	const isFixed = (info: AttrInfo) =>
+		!info.written ||
+		info.isOrderSensitive ||
+		isRepeatedInAnotherBranch(info, attrs) ||
+		endsInAnotherFlatBranch(info.attr);
+	const rest = sorted.filter(info => !isFixed(info));
+	const arranged = attrs.map(info => {
+		if (isFixed(info)) {
+			return info;
+		}
+		const place = placeOf.get(info)!;
+		const index = rest.findIndex(other => {
+			const otherPlace = placeOf.get(other)!;
+			return otherPlace.spreads === place.spreads && otherPlace.branch === place.branch;
+		});
+		return rest.splice(index, 1)[0]!;
+	});
+
+	const first = arranged.findIndex((info, index) => info !== attrs[index]);
+	if (first === -1) {
 		return null;
 	}
-	const first = attrs[0]!;
-	const last = attrs.at(-1)!;
-
-	const firstToken = first.tokens.spacesBeforeName ?? first.tokens.nameNode;
-	const lastAttr = last.tokens;
-	const lastTokens: (FixToken | null)[] = [
-		lastAttr.endQuote,
-		lastAttr.valueNode,
-		lastAttr.startQuote,
-		lastAttr.spacesAfterEqual,
-		lastAttr.equal,
-		lastAttr.spacesBeforeEqual,
-		lastAttr.nameNode,
-		lastAttr.spacesBeforeName,
-	];
-	const lastToken = lastTokens.find(t => t != null && t.raw.length > 0);
-
-	if (!firstToken || !lastToken) {
-		return null;
+	const last = arranged.findLastIndex((info, index) => info !== attrs[index]);
+	const start = attrs[first]!.written!.startOffset;
+	let offset = start;
+	let text = '';
+	for (let index = first; index <= last; index++) {
+		const { written } = attrs[index]!;
+		if (written) {
+			const { attr, written: moved } = arranged[index]!;
+			text += source.slice(offset, written.startOffset) + moved!.raw;
+			offset = written.startOffset + written.raw.length;
+			// Only a quotation mark ends an attribute without white space (`<img src=a alt="b"/>`)
+			if (arranged[index] !== attrs[index] && !attr.endQuote?.raw && !isEndOfAttr(attr.ownerElement, offset)) {
+				text += ' ';
+			}
+		}
 	}
-
-	return [firstToken.startOffset, lastToken.startOffset + lastToken.raw.length];
+	return { range: [start, offset], text };
 }
 
 /**
@@ -260,6 +313,10 @@ function compileEntries(
 	});
 }
 
+function ordersSpread(entries: readonly OrderEntry[]) {
+	return entries.some(entry => typeof entry === 'object' && entry.group === 'spread');
+}
+
 function matchEntry(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	compiledEntries: readonly CompiledEntry[],
@@ -346,8 +403,8 @@ export default createRule<Value, Options>({
 
 		await document.walkOn('Element', node => {
 			// An attribute that a pretender made is not in the source, so it has no place in the order of it
-			const attrs = node.getAttributeTokens().filter(attr => !attr.isPretended);
-			if (attrs.length <= 1) {
+			const allAttrs = node.getAttributeTokens().filter(attr => !attr.isPretended);
+			if (allAttrs.length <= 1) {
 				return;
 			}
 
@@ -368,19 +425,18 @@ export default createRule<Value, Options>({
 				cachedCompiled = compiledEntries;
 			}
 
-			const attrInfos: AttrInfo[] = attrs.map((attr, i) => {
-				const nameNode = attr.nameNode;
-				return {
-					attr,
-					name: attr.name,
-					index: i,
-					isSpread: nameNode == null,
-					spacing: attr.spacesBeforeName?.raw ?? '',
-					content: buildAttrContent(attr),
-					tokens: attr,
-					scopeNode: nameNode ?? attr.spacesBeforeName,
-				};
-			});
+			const all: AttrInfo[] = allAttrs.map((attr, i) => ({
+				attr,
+				name: attr.name,
+				index: i,
+				isSpread: attr.nameNode == null,
+				written: attr.nameNode ? getWritten(attr) : null,
+				isOrderSensitive: attr.isSpread === true && !attr.spreadOverridesWritten,
+				branch: getFlatBranchesIn(attr, node).at(-1) ?? null,
+				scopeNode: attr.nameNode ?? attr,
+			}));
+			// The order of a spread attribute, which has no name, is only what the configuration says of it
+			const attrInfos = ordersSpread(entries) ? all : all.filter(({ isSpread }) => !isSpread);
 
 			const sorted = isAlphabeticalOnly
 				? alphabetical
@@ -388,44 +444,30 @@ export default createRule<Value, Options>({
 					: attrInfos
 				: sortAttrs(attrInfos, compiledEntries, alphabetical);
 
-			// Find first violation
-			for (let i = 0; i < attrInfos.length; i++) {
-				if (attrInfos[i] !== sorted[i]) {
-					const actual = attrInfos[i]!;
-					const expected = sorted[i]!;
-					const scope = expected.scopeNode;
-					if (!scope) {
-						continue;
-					}
-
-					report({
-						scope: {
-							rule: node.rule,
-							startLine: scope.startLine,
-							startCol: scope.startCol,
-							raw: scope.raw,
-						},
-						message: t(
-							`{0} ${ms} be before {1}`,
-							`"${expected.name || '(spread)'}"`,
-							`"${actual.name || '(spread)'}"`,
-						),
-						fix: fixer => {
-							const range = getAttrRange(attrInfos);
-							if (!range) {
-								return [];
-							}
-							const newText = sorted
-								.map((info, j) => {
-									const spacing = attrInfos[j]!.spacing;
-									return spacing + info.content;
-								})
-								.join('');
-							return fixer.replaceRange(range, newText);
-						},
-					});
-					break;
+			const position = new Map(sorted.map((info, i) => [info, i]));
+			for (const actual of attrInfos) {
+				// The first of those after it that should be before it, in the same render
+				const expected = attrInfos
+					.slice(attrInfos.indexOf(actual) + 1)
+					.filter(
+						info =>
+							position.get(info)! < position.get(actual)! &&
+							(info.branch === actual.branch || mayBeRenderedTogether(info.attr, actual.attr)),
+					)
+					.toSorted((a, b) => position.get(a)! - position.get(b)!)[0];
+				if (!expected) {
+					continue;
 				}
+				const { startLine, startCol, raw } = expected.scopeNode;
+				report({
+					scope: { rule: node.rule, startLine, startCol, raw },
+					message: t(`{0} ${ms} be before {1}`, `"${expected.name}"`, `"${actual.name}"`),
+					fix: fixer => {
+						const arranged = rearrange(document.raw, all, sorted);
+						return arranged ? fixer.replaceRange(arranged.range, arranged.text) : [];
+					},
+				});
+				break;
 			}
 		});
 	},

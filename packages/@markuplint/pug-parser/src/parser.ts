@@ -3,15 +3,8 @@ import type { MappedNode } from './html-mapper.js';
 import type { ParsedPug } from './pug-parser/index.js';
 import type { SplitHtml } from './split-html.js';
 import type { ASTNode } from './types.js';
-import type {
-	MLASTAttr,
-	MLASTBlockBehavior,
-	MLASTElement,
-	MLASTInvalid,
-	MLASTNodeTreeItem,
-	MLASTParentNode,
-} from '@markuplint/ml-ast';
-import type { ChildToken, ParseOptions, Token } from '@markuplint/parser-utils';
+import type { MLASTAttr, MLASTElement, MLASTInvalid, MLASTNodeTreeItem, MLASTParentNode } from '@markuplint/ml-ast';
+import type { ChildToken, ParseOptions, StatementEvent, Token } from '@markuplint/parser-utils';
 
 import { HtmlParser } from '@markuplint/html-parser';
 import { ParserError, Parser, AttrState, getNamespace } from '@markuplint/parser-utils';
@@ -23,6 +16,7 @@ import { findIgnoredTags, mapToSource } from './html-mapper.js';
 import { PUG_LITERAL_VALUES } from './literal-values.js';
 import { parsePug } from './pug-parser/index.js';
 import { findSplitHtml } from './split-html.js';
+import { getBlockBehavior, isBranch } from './statements.js';
 
 /** The elements of HTML whose content is text, whatever is in it. The first two have character references in it. */
 const TEXT_ONLY_ELEMENTS: ReadonlySet<string> = new Set([
@@ -49,10 +43,30 @@ type State = {
 
 /** The parser of the HTML that a part of the source is compiled to. What is not HTML in it is a block of `#ps:hole`. */
 class HtmlInPugParser extends HtmlParser {
+	readonly #reader: { compiled: CompiledHtml | null };
+
 	constructor([start, end]: HoleDelimiters) {
+		const reader: { compiled: CompiledHtml | null } = { compiled: null };
 		super({
-			ignoreTags: [{ type: 'hole', start, end }],
+			ignoreTags: [
+				{
+					type: 'hole',
+					start,
+					end,
+					readStatements: (id): readonly StatementEvent[] => reader.compiled?.eventsOf(Number(id)) ?? [],
+				},
+			],
 		});
+		this.#reader = reader;
+	}
+
+	/**
+	 * @param compiled - The HTML, with the statements of Pug that it is written in the branches of
+	 * @param options - The options of the parser
+	 */
+	parseCompiled(compiled: CompiledHtml, options: ParseOptions) {
+		this.#reader.compiled = compiled;
+		return this.parse(compiled.html, options);
 	}
 }
 
@@ -338,7 +352,7 @@ class PugParser extends Parser<ASTNode, State> {
 				isDocument,
 				delimiters,
 			});
-			const htmlDoc = parser.parse(compiled.html, {
+			const htmlDoc = parser.parseCompiled(compiled, {
 				// HTML emitted by a part of a Pug code is a partial — Pug itself owns the document boundary
 				// (`doctype html`, `html(...)`, etc.). Force fragment parsing so parse5 doesn't fire
 				// `missing-doctype` on every inline HTML chunk.
@@ -360,8 +374,58 @@ class PugParser extends Parser<ASTNode, State> {
 			// Surface tokenizer-level parse errors from the embedded HtmlInPugParser so users who opt in via
 			// `severity.parseError` see them on the outer Pug document.
 			this.accumulateParseErrors(parseErrors);
-			return this.#placeNodes(nodes, parentNode, depth);
+			return this.#placeNodes(nodes, parentNode, depth, this.#findFlatBlocks(compiled, nodes));
 		}
+	}
+
+	/**
+	 * Finds the statements that an element of HTML starts in a branch of and ends out of it, or the other way around. The
+	 * blocks of such a statement have no content: what the branches have is beside them (`MLASTDocument#flatStatements`).
+	 *
+	 * @param compiled - The HTML
+	 * @param nodes - The nodes that are read from it
+	 * @returns The blocks of the statements
+	 */
+	#findFlatBlocks(
+		compiled: CompiledHtml,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		nodes: readonly MappedNode[],
+	): ReadonlySet<ASTNode> {
+		const closed = new Set<ASTNode>();
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		const findClosed = (siblings: readonly MappedNode[]) => {
+			const holes = new Set<ASTNode | null>();
+			for (const { part, children } of siblings) {
+				if (part?.kind === 'hole') {
+					holes.add(part.node);
+				} else if (part?.kind === 'hole-end' && holes.has(part.node)) {
+					closed.add(part.node!);
+				}
+				findClosed(children);
+			}
+		};
+		findClosed(nodes);
+
+		const flat = new Set<ASTNode>();
+		for (const branches of compiled.statements) {
+			if (branches.every(({ node, isEmpty }) => isEmpty || closed.has(node))) {
+				continue;
+			}
+			for (const { node } of branches) {
+				flat.add(node);
+			}
+			const statement = {
+				branches: branches.map(({ node, startOffset, endOffset }) => ({
+					...getBlockBehavior(node)!,
+					startOffset,
+					endOffset,
+				})),
+			};
+			this.flatStatements = [...this.flatStatements, statement].toSorted(
+				(a, b) => a.branches[0]!.startOffset - b.branches[0]!.startOffset,
+			);
+		}
+		return flat;
 	}
 
 	/**
@@ -370,6 +434,7 @@ class PugParser extends Parser<ASTNode, State> {
 	 * @param nodes - The nodes that have one parent, in the order of the source
 	 * @param parentNode - The parent
 	 * @param depth - The depth of the nodes
+	 * @param flatBlocks - The blocks whose content is beside them
 	 * @returns The nodes
 	 */
 	#placeNodes(
@@ -377,6 +442,7 @@ class PugParser extends Parser<ASTNode, State> {
 		nodes: readonly MappedNode[],
 		parentNode: MLASTParentNode | null,
 		depth: number,
+		flatBlocks: ReadonlySet<ASTNode>,
 	): readonly MLASTNodeTreeItem[] {
 		const placed: MLASTNodeTreeItem[] = [];
 		for (let i = 0; i < nodes.length; i++) {
@@ -392,6 +458,14 @@ class PugParser extends Parser<ASTNode, State> {
 				}
 				const pugNodes = this.nodeize(withoutChildren(originNode), parentNode, depth);
 				placed.push(...pugNodes);
+				if (flatBlocks.has(originNode)) {
+					Object.assign(pugNodes[0]!, { blockBehavior: null, rendersNothing: true });
+					continue;
+				}
+				if (originNode.type === 'Case') {
+					// The keyword renders nothing, whether its content is in it or beside it
+					Object.assign(pugNodes[0]!, { rendersNothing: true });
+				}
 				let content = children;
 				if (part.kind === 'hole') {
 					const end = nodes.findIndex(
@@ -401,7 +475,7 @@ class PugParser extends Parser<ASTNode, State> {
 					content = end === -1 ? [] : nodes.slice(i + 1, end);
 					i = end === -1 ? i : end;
 				}
-				this.#placeChildren(pugNodes[0], content);
+				this.#placeChildren(pugNodes[0], content, flatBlocks);
 				continue;
 			}
 			if (node.type === 'text') {
@@ -414,7 +488,7 @@ class PugParser extends Parser<ASTNode, State> {
 				Object.assign(node, { childNodes: [] });
 			}
 			placed.push(node);
-			this.#placeChildren(node, children);
+			this.#placeChildren(node, children, flatBlocks);
 		}
 		return placed;
 	}
@@ -423,11 +497,12 @@ class PugParser extends Parser<ASTNode, State> {
 		parentNode: MLASTNodeTreeItem | undefined,
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		children: readonly MappedNode[],
+		flatBlocks: ReadonlySet<ASTNode>,
 	) {
 		if (parentNode?.type !== 'starttag' && parentNode?.type !== 'psblock') {
 			return;
 		}
-		const nodes = this.#placeNodes(children, parentNode, parentNode.depth + 1);
+		const nodes = this.#placeNodes(children, parentNode, parentNode.depth + 1, flatBlocks);
 		this.appendChild(parentNode, ...nodes.filter(node => node.type !== 'doctype'));
 	}
 
@@ -609,47 +684,6 @@ function getTextOnlyElement(parentNode: MLASTParentNode | null | undefined): str
 		(parentNode as MLASTElement).namespace === 'http://www.w3.org/1999/xhtml'
 		? name
 		: null;
-}
-
-/**
- * Whether the node is a block that is one of the ways that a condition goes. Its content is not always rendered, so it is
- * no fragment: the parent of the block does not have the content for its own.
- */
-function isBranch(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	node: ASTNode,
-) {
-	return node.type === 'Conditional' || node.type === 'When' || node.type === 'EachElse';
-}
-
-/** What a block does with its content, which tells the rules which elements are rendered together */
-function getBlockBehavior(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	node: ASTNode,
-): MLASTBlockBehavior | null {
-	switch (node.type) {
-		case 'Conditional': {
-			// The keyword is what tells them apart: `unless` starts a condition as `if` does
-			const type = /^else\s+if\b/.test(node.raw) ? 'if:elseif' : node.raw.startsWith('else') ? 'if:else' : 'if';
-			return { type, expression: node.raw };
-		}
-		case 'When': {
-			return { type: node.expr === 'default' ? 'switch:default' : 'switch:case', expression: node.raw };
-		}
-		case 'Each':
-		case 'EachOf': {
-			return { type: 'each', expression: node.val };
-		}
-		case 'While': {
-			return { type: 'each', expression: node.test };
-		}
-		case 'EachElse': {
-			return { type: 'each:empty', expression: node.raw };
-		}
-		default: {
-			return null;
-		}
-	}
 }
 
 /** The node without its content, which is placed apart */

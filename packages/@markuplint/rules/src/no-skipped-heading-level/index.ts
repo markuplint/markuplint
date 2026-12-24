@@ -1,6 +1,6 @@
 import type { Element } from '@markuplint/ml-core';
 
-import { createRule, getPossiblePrecedingElements } from '@markuplint/ml-core';
+import { createRule, findPossiblePrecedingElements } from '@markuplint/ml-core';
 
 import { getHtmlHeadingLevelPairs, mayBeHeadingOfUnknownName } from '../heading-level.js';
 import meta from './meta.js';
@@ -42,11 +42,17 @@ export default createRule<boolean, null>({
 			if (heading.rule.disabled) {
 				continue;
 			}
-			const leads = getPossiblePrecedingElements(
+			let isSkipped = false;
+			for (const lead of findPossiblePrecedingElements(
 				heading,
 				el => el.matches(HEADINGS) || mayBeHeadingOfUnknownName(el),
-			);
-			if (leads.length > 0 && leads.every(lead => skipsLevel(lead, heading))) {
+			)) {
+				isSkipped = skipsLevel(lead, heading);
+				if (!isSkipped) {
+					break;
+				}
+			}
+			if (isSkipped) {
 				report({
 					scope: heading,
 					message: t('{0} must not be skipped', t('Heading levels')),

@@ -9,8 +9,8 @@ test('[no-malformed-character-reference-001] reports the malformed named referen
 		{
 			severity: 'error',
 			line: 1,
-			col: 54,
-			raw: 'x25BC;',
+			col: 48,
+			raw: '&x25BC;',
 			message: 'The character reference is unknown-named-character-reference',
 		},
 	]);
@@ -73,9 +73,9 @@ test('[no-malformed-character-reference-010] the message is in Japanese with loc
 		{
 			severity: 'error',
 			line: 1,
-			col: 16,
+			col: 6,
 			message: '文字参照はcharacter-reference-outside-unicode-rangeです',
-			raw: '#x110000;',
+			raw: '&#x110000;',
 		},
 	]);
 });
@@ -87,9 +87,9 @@ test('[no-malformed-character-reference-011] another error code is in Japanese w
 		{
 			severity: 'error',
 			line: 1,
-			col: 10,
+			col: 6,
 			message: '文字参照はnull-character-referenceです',
-			raw: '#0;',
+			raw: '&#0;',
 		},
 	]);
 });
@@ -103,8 +103,8 @@ test.each([
 				severity: 'error',
 				message: 'The character reference is absence-of-digits-in-numeric-character-reference',
 				line: 1,
-				col: 26,
-				raw: '#;',
+				col: 24,
+				raw: '&#;',
 			},
 		],
 	],
@@ -116,8 +116,8 @@ test.each([
 				severity: 'error',
 				message: 'The character reference is absence-of-digits-in-numeric-character-reference',
 				line: 1,
-				col: 43,
-				raw: '#;',
+				col: 41,
+				raw: '&#;',
 			},
 		],
 	],
@@ -129,8 +129,8 @@ test.each([
 				severity: 'error',
 				message: 'The character reference is absence-of-digits-in-numeric-character-reference',
 				line: 1,
-				col: 12,
-				raw: '#;',
+				col: 10,
+				raw: '&#;',
 			},
 		],
 	],
@@ -142,8 +142,8 @@ test.each([
 				severity: 'info',
 				message: 'The character reference is absence-of-digits-in-numeric-character-reference',
 				line: 1,
-				col: 6,
-				raw: '#;',
+				col: 4,
+				raw: '&#;',
 			},
 		],
 	],
@@ -154,3 +154,32 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test.each([
+	['<a href="?a=1&b;c">a</a>', '&b;', 14, 'unknown-named-character-reference'],
+	['<p title="&notit;">a</p>', '&notit;', 11, 'unknown-named-character-reference'],
+	['<p>&ampfoo</p>', '&amp', 4, 'missing-semicolon-after-character-reference'],
+	['<p>&#x1FFFE;x</p>', '&#x1FFFE;', 4, 'noncharacter-character-reference'],
+])('[no-malformed-character-reference-013] reports the reference itself: %s', async (code, raw, col, name) => {
+	const { violations } = await mlRuleTest(rule, code);
+	expect(violations).toStrictEqual([
+		{ severity: 'error', message: `The character reference is ${name}`, line: 1, col, raw },
+	]);
+});
+
+test('[no-malformed-character-reference-014] does not report a number that a template language gives', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<p title="&#x<%= a %>;">&#<%= a %>; &#38<%= a %>; <%= a %></p><p>&xyz;</p>',
+		{ parser: { '.*': '@markuplint/ejs-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			message: 'The character reference is unknown-named-character-reference',
+			line: 1,
+			col: 66,
+			raw: '&xyz;',
+		},
+	]);
+});

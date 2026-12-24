@@ -19,6 +19,7 @@ import { log as coreLog } from './debug.js';
 import { foldAttrName } from './fold-attr-name.js';
 import { InvalidSelectorError } from './invalid-selector-error.js';
 import { isElement, isNonDocumentTypeChildNode, isPureHTMLElement } from './is.js';
+import { getElementSibling, getElementSiblings } from './siblings.js';
 import { typeNameMatches } from './type-name.js';
 
 const selLog = coreLog.extend('selector');
@@ -1114,7 +1115,7 @@ function compilePseudo(
 		 * element does not stop it from being the first child. An element without a parent
 		 * matches as well, as the Level 4 definition no longer requires one.
 		 *
-		 * Siblings are those `previousElementSibling` gives, as for the sibling combinators,
+		 * Siblings are those `getElementSiblings` gives, as for the sibling combinators,
 		 * so whether an element inside a template block before it is one depends on how the
 		 * parser places the content of the block. A content model category counts text as
 		 * well (`isContentModelFirstChild`).
@@ -1123,7 +1124,7 @@ function compilePseudo(
 		 */
 		case ':first-child': {
 			assertNoArgument(pseudo, selector);
-			return el => simpleResult(el, el.previousElementSibling == null);
+			return el => simpleResult(el, getElementSibling(el, 'previousElementSibling') == null);
 		}
 		/**
 		 * `:heading` matches the `h1`–`h6` elements, and `:heading(<integer>#)` those whose heading level is one of
@@ -1463,17 +1464,14 @@ function* reachedBy(
 			return;
 		}
 		case '+': {
-			if (el.previousElementSibling) {
-				yield el.previousElementSibling;
+			const sibling = getElementSibling(el, 'previousElementSibling');
+			if (sibling) {
+				yield sibling;
 			}
 			return;
 		}
 		case '~': {
-			let sibling = el.previousElementSibling;
-			while (sibling) {
-				yield sibling;
-				sibling = sibling.previousElementSibling;
-			}
+			yield* getElementSiblings(el, 'previousElementSibling');
 			return;
 		}
 		// `assertSupportedCombinator` rejects any other combinator when the selector is created
@@ -1526,6 +1524,15 @@ let currentAnchor: Anchor | null = null;
  * Whether `~` reaches the anchor from the element, by the same siblings as {@link reachedBy}.
  */
 function isAfterAnchor(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	anchor: Anchor,
+): boolean {
+	return isWrittenAfterAnchor(el, anchor) && (el.mayBeRenderedWith?.(anchor.el) ?? true);
+}
+
+function isWrittenAfterAnchor(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types

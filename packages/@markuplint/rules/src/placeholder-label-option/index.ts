@@ -1,6 +1,6 @@
 import type { Block, Element } from '@markuplint/ml-core';
 
-import { createRule, mayBeLeftOut } from '@markuplint/ml-core';
+import { createRule, findPossiblePrecedingElements, mayBeAbsentWith } from '@markuplint/ml-core';
 import { getSelectDisplaySize } from '@markuplint/ml-spec';
 
 import { isAttrUnknown, mayRenderUnknownChildren } from '../helpers.js';
@@ -96,7 +96,7 @@ function mayHavePlaceholderLabelOption(
 	// > the first option element in the select element's list of options (if any)
 	// No first option → no placeholder label option exists.
 	const candidates: FirstOption[] = [];
-	if (collectFirstOptions(select, false, candidates) === 'unknown') {
+	if (collectFirstOptions(select, select, false, candidates) === 'unknown') {
 		return true;
 	}
 
@@ -146,19 +146,25 @@ type FirstOption = { readonly option: Element<boolean>; readonly insideOptgroup:
  */
 function collectFirstOptions(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	select: Element<boolean>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	parent: Element<boolean> | Block<boolean>,
 	insideOptgroup: boolean,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	found: FirstOption[],
 ): 'found' | 'none' | 'unknown' {
+	// The options that code gives may be values that exclude each other (`{a ? <option /> : <option />}`)
+	const isCode = parent.is(parent.MARKUPLINT_PREPROCESSOR_BLOCK) && parent.isUnread;
 	for (const child of parent.getPureChildNodes()) {
 		const isBlock = child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK);
 		if (!isBlock && !child.is(child.ELEMENT_NODE)) {
 			continue;
 		}
 		if (!isBlock && child.localName === 'option') {
-			found.push({ option: child, insideOptgroup });
-			if (mayBeLeftOut(child)) {
+			if (mayBeFirst(child, select, found)) {
+				found.push({ option: child, insideOptgroup });
+			}
+			if (isCode || mayBeAbsentWith(child, parent)) {
 				continue;
 			}
 			return 'found';
@@ -170,7 +176,7 @@ function collectFirstOptions(
 		const isCodeWithElements = isBlock && [...child.getPureChildNodes()].some(node => node.is(node.ELEMENT_NODE));
 		if (!isCodeWithElements && mayRenderUnknownChildren(child)) {
 			// What is in an `optgroup` is not the placeholder label option, whatever it is
-			if (insideOptgroup) {
+			if (insideOptgroup || !mayBeFirst(child, select, found)) {
 				continue;
 			}
 			return 'unknown';
@@ -179,12 +185,28 @@ function collectFirstOptions(
 		if (isOptgroup && insideOptgroup) {
 			continue;
 		}
-		const result = collectFirstOptions(child, insideOptgroup || isOptgroup, found);
-		if (result === 'unknown' || (result === 'found' && !isBlock && !mayBeLeftOut(child))) {
+		const result = collectFirstOptions(select, child, insideOptgroup || isOptgroup, found);
+		if (result === 'unknown' || (result === 'found' && !isBlock && !mayBeAbsentWith(child, parent))) {
 			return result;
 		}
 	}
 	return 'none';
+}
+
+/**
+ * Whether some render has none of the options before a node: not the second one of `{#if a}<option>…<option>…{/if}`, nor one
+ * after a conditional that has an option in every branch.
+ */
+function mayBeFirst(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: Element<boolean> | Block<boolean>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	select: Element<boolean>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	found: readonly FirstOption[],
+): boolean {
+	const options = new Set<Element<boolean>>(found.map(({ option }) => option));
+	return findPossiblePrecedingElements(node, el => el === select || options.has(el)).some(el => el === select);
 }
 
 /**

@@ -46,8 +46,13 @@ export function findFosterParented(document: MarkupDocument): ReadonlyMap<Markup
 	for (const node of document.nodeList) {
 		const isTable = node.is(node.ELEMENT_NODE) && node.localName === 'table';
 		let current = tables.at(-1);
-		// A table that is written directly in another one ends that one
-		while (current && (current.end <= node.startOffset || (isTable && isOutside(node, current.table)))) {
+		// A table that is written directly in another one ends that one, and so does the end of a branch that has only the start
+		// tag of it (`<% if (a) { %><table class="a"><% } else { %><table><% } %>`)
+		while (
+			current &&
+			(current.end <= node.startOffset ||
+				((isTable || current.table.isCutByBranch) && isOutside(node, current.table)))
+		) {
 			tables.pop();
 			current = tables.at(-1);
 		}

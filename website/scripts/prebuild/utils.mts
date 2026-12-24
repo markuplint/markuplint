@@ -82,10 +82,11 @@ export async function importFileData(filePath: string): Promise<any> {
 }
 
 /**
- * Async Glob
+ * @param pattern - A pattern, or a path that has one: `resolve()` separates it with backslashes on Windows, which are
+ *   escapes in a pattern
  */
-export function glob(dir: string): Promise<string[]> {
-	return asyncGlob(dir);
+export function glob(pattern: string): Promise<string[]> {
+	return asyncGlob(pattern.split(sep).join('/'));
 }
 
 /**

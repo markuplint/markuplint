@@ -305,3 +305,23 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test('[no-content-after-body-023] the end tag of the body in each branch of a template language', async () => {
+	const lint = async (code: string) =>
+		(
+			await mlRuleTest(rule, `<html><head></head><body>${code}`, {
+				parser: { '.*': '@markuplint/ejs-parser' },
+			})
+		).violations;
+	const code = '<% if (a) { %><p>b</p></body></html><% } else { %><p>c</p></body></html><% } %>';
+	expect(await lint(code)).toStrictEqual([]);
+	expect(await lint(`${code}<p>d</p>`)).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 105,
+			message: 'Content after the end tag of the "body" element is not allowed',
+			raw: '<p>',
+		},
+	]);
+});

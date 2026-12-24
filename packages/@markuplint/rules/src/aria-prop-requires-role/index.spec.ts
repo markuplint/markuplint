@@ -83,3 +83,12 @@ describe('an element in a template that Vue renders away', () => {
 		expect(violations).toStrictEqual([]);
 	});
 });
+
+test.each([
+	['ejs', '<td <% if (a) { %>role="checkbox" aria-checked="true"<% } %>>b</td>'],
+	['jsx', '<td {...props} aria-checked="true">b</td>'],
+	['jsx', '<td role={a} aria-checked="true">b</td>'],
+])('[aria-prop-requires-role-009] a role that is not known may have the property: %s %s', async (parser, code) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
+	expect(violations).toStrictEqual([]);
+});

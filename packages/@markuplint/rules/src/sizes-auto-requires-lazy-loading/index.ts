@@ -2,7 +2,12 @@ import { createRule } from '@markuplint/ml-core';
 import { specifiesSourceSizeAuto } from '@markuplint/types';
 
 import { hasSizesAuto } from '../srcset-sizes-constraint/parse-srcset.js';
-import { findFollowingImg, isAutoSizes, isLazyLoading } from '../srcset-sizes-constraint/sibling-helpers.js';
+import {
+	allowsAutoSizes,
+	findFollowingImgs,
+	isAutoSizes,
+	isLazyLoading,
+} from '../srcset-sizes-constraint/sibling-helpers.js';
 
 import meta from './meta.js';
 
@@ -57,6 +62,11 @@ export default createRule<boolean>({
 				return;
 			}
 
+			// Which of them a render has is not known when one is written in a branch of a template language
+			if (['srcset', 'sizes', 'loading'].some(name => el.attributeMayBeSetByCode(name))) {
+				return;
+			}
+
 			if (!el.getAttributeNode('srcset')) {
 				return;
 			}
@@ -99,10 +109,11 @@ export default createRule<boolean>({
 				!sizesIsDynamic &&
 				specifiesSourceSizeAuto(sizesValue)
 			) {
-				const img = findFollowingImg(el);
-				const lazy = img ? isLazyLoading(img) : false;
-				const auto = img ? isAutoSizes(img) : false;
-				if (lazy === false || auto === false) {
+				const imgs = findFollowingImgs(el);
+				const img = imgs.find(img => allowsAutoSizes(img) === false);
+				if (imgs.length === 0 || img) {
+					const lazy = img ? isLazyLoading(img) : false;
+					const auto = img ? isAutoSizes(img) : false;
 					// Say everything that is missing at once, so that fixing
 					// one does not reveal the other.
 					const missing = [lazy === false && 'loading="lazy"', auto === false && 'sizes="auto"'].filter(

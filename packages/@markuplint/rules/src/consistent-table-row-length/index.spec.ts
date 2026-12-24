@@ -1064,3 +1064,41 @@ describe('rows and blocks of a template language', () => {
 		expect(violations).toStrictEqual([]);
 	});
 });
+
+describe('the branches of a template language', () => {
+	const lint = async (rows: string) =>
+		(
+			await mlRuleTest(rule, `<table><tbody>${rows}</tbody></table>`, {
+				parser: { '.*': '@markuplint/ejs-parser' },
+			})
+		).violations;
+	const two = '<tr><td>1</td><td>2</td></tr>';
+
+	test.each([
+		`<% if (a) { %>${two}<% } else { %><tr><td colspan="2">b</td></tr><% } %>${two}`,
+		`<tr><% if (a) { %><td>b</td><% } else { %><td>c</td><% } %><td>d</td></tr>${two}`,
+		`<tr><% if (a) { %><td class="b"><% } else { %><td><% } %>c</td><td>d</td></tr>${two}`,
+		`<tr><td>a</td><% if (a) { %><td>b</td><% } %></tr>${two}`,
+		`<tr><% for (const a of b) { %><td>c</td><% } %></tr>${two}`,
+	])('[consistent-table-row-length-041] each render may have rows of one length: %s', async rows => {
+		expect(await lint(rows)).toStrictEqual([]);
+	});
+
+	test('[consistent-table-row-length-042] a row that is shorter whichever branch is rendered', async () => {
+		expect(await lint(`${two}<tr><% if (a) { %><td>b</td><% } else { %><td>c</td><% } %></tr>`)).toStrictEqual([
+			{ severity: 'warning', message: 'One missing column in a row', line: 1, col: 44, raw: '<tr>' },
+		]);
+	});
+});
+
+test('[consistent-table-row-length-043] rows that are children of the table, and those of a `tbody` after them', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><tr><td>1</td><td>2</td></tr><tr><td>3</td></tr><tbody><tr><td>4</td></tr></tbody></table>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{ severity: 'warning', message: 'One missing column in a row', line: 1, col: 37, raw: '<tr>' },
+		{ severity: 'warning', message: 'One missing column in a row', line: 1, col: 63, raw: '<tr>' },
+	]);
+});

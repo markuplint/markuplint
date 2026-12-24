@@ -135,7 +135,8 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 			);
 		}
 		endBlock();
-		isCutBefore = isCut;
+		// The last thing in an element that is cut by a branch is the tag of the next branch
+		isCutBefore = element.isCutByBranch ? always : isCut;
 	};
 
 	const contextInBlock = (element: MarkupElement): TextContext => {

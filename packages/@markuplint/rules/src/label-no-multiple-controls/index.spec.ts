@@ -388,3 +388,36 @@ test.each([
 	const { violations } = await mlRuleTest(rule, code, config);
 	expect(violations).toStrictEqual(expected);
 });
+
+test.each([
+	['<label>a <% if (a) { %><input name="b"><% } else { %><input name="c"><% } %></label>', []],
+	[
+		'<label>a <% if (a) { %><input name="b"><% } %><input></label>',
+		[
+			{
+				severity: 'error',
+				message:
+					'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)',
+				line: 1,
+				col: 47,
+				raw: '<input>',
+			},
+		],
+	],
+	[
+		'<% if (a) { %><label class="b"><% } else { %><label><% } %>c <input name="d"><input></label>',
+		[
+			{
+				severity: 'error',
+				message:
+					'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)',
+				line: 1,
+				col: 78,
+				raw: '<input>',
+			},
+		],
+	],
+])('[label-no-multiple-controls-028] controls in the branches of a template language: %s', async (code, expected) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual(expected);
+});

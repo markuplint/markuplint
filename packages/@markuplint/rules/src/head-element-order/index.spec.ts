@@ -730,3 +730,37 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test('[head-element-order-046] children in the branches of a template language', async () => {
+	const lint = async (content: string, fix = false) =>
+		await mlRuleTest(
+			rule,
+			`<html><head>${content}</head><body></body></html>`,
+			{ parser: { '.*': '@markuplint/ejs-parser' } },
+			fix,
+		);
+	const title = '<title>a</title>';
+	const charset = '<meta charset="utf-8">';
+
+	// Those of two branches are in no order
+	expect((await lint(`<% if (a) { %>${title}<% } else { %>${charset}<% } %>`)).violations).toStrictEqual([]);
+	// No fix is given, as it would take the child out of its branch
+	const code = `${title}<% if (a) { %>${charset}<% } %>`;
+	expect((await lint(code)).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 13,
+			message: 'The "meta" element should be before the "title" element',
+			raw: '<title>',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 43,
+			message: 'The "meta" element should be before the "title" element',
+			raw: '<meta charset="utf-8">',
+		},
+	]);
+	expect((await lint(code, true)).fixedCode).toBe(`<html><head>${code}</head><body></body></html>`);
+});

@@ -1544,3 +1544,39 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test.each([
+	['<img src="x" <% if (a) { %> alt="b" <% } %>>', []],
+	['<img src="x" <% if (a) { %> alt="b" <% } else { %> alt="c" <% } %>>', []],
+	[
+		'<img src="x" <% if (a) { %> class="b" <% } %>>',
+		[
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message: 'The "img" element expects the "alt" attribute',
+				raw: '<img src="x" <% if (a) { %> class="b" <% } %>>',
+			},
+		],
+	],
+	[
+		'<img src="x" <%# alt="b" %>>',
+		[
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message: 'The "img" element expects the "alt" attribute',
+				raw: '<img src="x" <%# alt="b" %>>',
+			},
+		],
+	],
+	['<img <%- a %>>', []],
+])('[require-attr-078] the branches of a template language: %s', async (code, expected) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		nodeRule: [{ selector: 'img', rule: 'alt' }],
+		parser: { '.*': '@markuplint/ejs-parser' },
+	});
+	expect(violations).toStrictEqual(expected);
+});

@@ -4,7 +4,7 @@ import { createRule, getAttrSpecs } from '@markuplint/ml-core';
 
 import { attrMatchState } from '../helpers.js';
 import { parseSrcset } from '../srcset-sizes-constraint/parse-srcset.js';
-import { allowsAutoSizes, findFollowingImg, isLazyLoading } from '../srcset-sizes-constraint/sibling-helpers.js';
+import { allowsAutoSizes, findFollowingImgs, isLazyLoading } from '../srcset-sizes-constraint/sibling-helpers.js';
 
 import meta from './meta.js';
 
@@ -72,6 +72,11 @@ export default createRule<boolean>({
 				return;
 			}
 
+			// Which of the two a render has is not known when one is written in a branch of a template language
+			if (['srcset', 'sizes', 'imagesrcset', 'imagesizes'].some(name => el.attributeMayBeSetByCode(name))) {
+				return;
+			}
+
 			if (localName === 'link') {
 				verifyLink(el);
 				return;
@@ -112,15 +117,16 @@ export default createRule<boolean>({
 			//
 			// @see https://html.spec.whatwg.org/multipage/embedded-content.html#allows-auto-sizes
 			if (parsed && parsed.hasWidth && !sizesAttr) {
-				// For `<source>`, `findFollowingImg` may return null (malformed
+				// For `<source>`, `findFollowingImgs` may return none (malformed
 				// <picture> with no img): an absent img cannot supply
 				// auto-sizes, so sizes is required (fail-closed). A dynamic
 				// `loading` / `sizes` on the img is not known → not reported.
-				const img = localName === 'source' ? findFollowingImg(el) : null;
-				if (!img || allowsAutoSizes(img) === false) {
+				const imgs = localName === 'source' ? findFollowingImgs(el) : [];
+				const notAutoSized = imgs.find(img => allowsAutoSizes(img) === false);
+				if (imgs.length === 0 || notAutoSized) {
 					// A lazy img that is not auto-sized is the case a reader
 					// least expects to be rejected: name what would allow it.
-					const needsImgSizes = img != null && isLazyLoading(img) === true;
+					const needsImgSizes = notAutoSized !== undefined && isLazyLoading(notAutoSized) === true;
 					report({
 						scope: el,
 						message: needsImgSizes

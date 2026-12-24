@@ -12,15 +12,23 @@ import type {
 import type { ChildToken, ParseOptions, ParserOptions } from '@markuplint/parser-utils';
 import type { ParserError as Parse5ParserError } from 'parse5';
 
-import { Parser } from '@markuplint/parser-utils';
+import { Parser, PositionFinder } from '@markuplint/parser-utils';
 import { html } from 'parse5';
 
+import { ELEMENTS_OF_DOCUMENT } from './branches.js';
 import { findHtmlEndTagAfterFrameset } from './find-html-end-tag-after-frameset.js';
 import { parseSource } from './implicit-end-tags.js';
 import { isDocumentFragment } from './is-document-fragment.js';
 import { isProcessingInstructionAt } from './processing-instruction.js';
 import { optimizeStartsHeadTagOrBodyTagSetup } from './optimize-starts-head-or-body.js';
+import { findParseErrorRange, isUnfinishedNumber } from './parse-errors.js';
 import { getEndPosition } from '@markuplint/parser-utils/location';
+
+/** A tag or a doctype that no node of the tree is made from */
+type IgnoredTag = SourceTag & {
+	/** The element that it is an end tag of, which has another one in another branch of a statement, or `null` */
+	readonly closes: Node | null;
+};
 
 type State = {
 	/** The offsets of the start tags that an element of this parse was made from. */
@@ -28,7 +36,7 @@ type State = {
 	/** What parse5 made of the source, and what is recorded beside its tree (set by `tokenize`) */
 	source: ParsedSource | null;
 	/** The tags and the doctypes that the tree construction ignored, in the order of the source (set by `tokenize`) */
-	ignoredTags: readonly SourceTag[];
+	ignoredTags: readonly IgnoredTag[];
 	/** The elements of this parse, by the element of parse5 that they are made from */
 	elements: Map<Node, MLASTElement>;
 	/** Whether the source is read as a fragment (set by `tokenize`) */
@@ -41,6 +49,8 @@ type State = {
 		endCol: number;
 		depth: number;
 	};
+	/** The node that `afterPosition` is the end of */
+	afterNode: MLASTNodeTreeItem | null;
 };
 
 type ExtendsOptions = Pick<ParserOptions, 'ignoreTags' | 'maskChar'>;
@@ -68,6 +78,7 @@ export class HtmlParser extends Parser<Node, State> {
 					endCol: 1,
 					depth: 0,
 				},
+				afterNode: null,
 			},
 		);
 	}
@@ -96,13 +107,14 @@ export class HtmlParser extends Parser<Node, State> {
 		const rawCode = this.rawCode;
 		// The nodes are made from the source, and parse5 tells where they are: it can be given another code of the same length
 		const code = isFragment ? optimizeStartsHeadTagOrBodyTagSetup(rawCode).code : rawCode;
+		const positions = new PositionFinder(rawCode);
 		const source = parseSource(
 			code,
 			isFragment,
 			{
 				scriptingEnabled: false,
 				sourceCodeLocationInfo: true,
-				onParseError(error: Parse5ParserError) {
+				onParseError: (error: Parse5ParserError) => {
 					// A processing instruction is not a parse error in the Standard, which parse5 does not know
 					if (
 						error.code === 'unexpected-question-mark-instead-of-tag-name' &&
@@ -110,23 +122,37 @@ export class HtmlParser extends Parser<Node, State> {
 					) {
 						return;
 					}
-					const startOffset = error.startOffset;
-					const endOffset = error.endOffset;
+					const code = error.code as MLASTParseError['code'];
+					const range = findParseErrorRange(rawCode, code, error);
+					const { startOffset, endOffset } = range;
+					if (error.startOffset === error.endOffset) {
+						// The mask of a block of a template language is not in the source, and the digits that a block gives
+						// a character reference (`&#<%= code %>;`) are not known
+						const next = isUnfinishedNumber(rawCode, code, range) ? 1 : 0;
+						if (this.hasBlockIn(startOffset, endOffset + next)) {
+							return;
+						}
+					}
+					const raw = rawCode.slice(startOffset, endOffset);
+					// The lines of parse5 are not used: it counts the line break after a `&` twice, and it takes a CR for one,
+					// as no node here does
+					const { line, col } = positions.at(startOffset);
 					collected.push({
-						code: error.code,
+						code,
 						startOffset,
-						startLine: error.startLine,
-						startCol: error.startCol,
-						endOffset,
-						endLine: error.endLine,
-						endCol: error.endCol,
-						raw: extractRawForParseError(rawCode, startOffset, endOffset),
+						startLine: line,
+						startCol: col,
+						...getEndPosition(raw, startOffset, line, col),
+						raw,
 					});
 				},
 			},
-			offset => {
-				const name = this.getTagNameWithBlock(offset);
-				return name?.hasBlock ? name : null;
+			{
+				statements: this.flatStatements,
+				getUnknownName: offset => {
+					const name = this.getTagNameWithBlock(offset);
+					return name?.hasBlock ? name : null;
+				},
 			},
 		);
 		this.state.source = source;
@@ -307,6 +333,24 @@ export class HtmlParser extends Parser<Node, State> {
 		const element = nodes[0];
 		if (element?.type === 'starttag') {
 			this.state.elements.set(originNode, element);
+			if (this.state.source?.sharesEndTag(originNode)) {
+				Object.assign(element, { sharesEndTag: true });
+			}
+			if (this.state.source?.isCutByBranch(originNode)) {
+				Object.assign(element, { isCutByBranch: true });
+			}
+		}
+		return this.#markOrphans(nodes);
+	}
+
+	/**
+	 * Marks the end tags that close nothing in a page with another branch than their element is in.
+	 */
+	#markOrphans(nodes: readonly MLASTNodeTreeItem[]) {
+		for (const node of nodes) {
+			if (node.type === 'endtag' && this.state.source?.isOrphanedInBranch(node.offset)) {
+				Object.assign(node, { isOrphanedInBranch: true });
+			}
 		}
 		return nodes;
 	}
@@ -356,7 +400,9 @@ export class HtmlParser extends Parser<Node, State> {
 	) {
 		const afterNode =
 			this.state.afterPosition.depth === depth
-				? this.state.afterPosition
+				? this.state.afterNode
+					? getEndOfContent(this.state.afterNode)
+					: this.state.afterPosition
 				: parentNode
 					? getEndPosition(parentNode.raw, parentNode.offset, parentNode.line, parentNode.col)
 					: null;
@@ -404,6 +450,7 @@ export class HtmlParser extends Parser<Node, State> {
 				...endPos,
 				depth,
 			};
+			this.state.afterNode = prevNode;
 		}
 
 		return after;
@@ -468,10 +515,18 @@ export class HtmlParser extends Parser<Node, State> {
 	 * A `frame` and a `frameset` at the top of a fragment have no node: the fragment is a part of a page, and they are
 	 * elements of it when the page has it in a `frameset`, or in the place of the `body`.
 	 *
+	 * An end tag that closes an element in another branch than the end tag of the element does is one of that element.
+	 *
 	 * @param tag - A tag or a doctype that the tree construction ignored
 	 * @returns Its node, and the nodes of the end tags in it
 	 */
-	#visitIgnoredTag(tag: SourceTag): readonly MLASTNodeTreeItem[] {
+	#visitIgnoredTag(tag: IgnoredTag): readonly MLASTNodeTreeItem[] {
+		const element = tag.closes && this.state.elements.get(tag.closes);
+		if (element) {
+			return this.#markOrphans(
+				this.visitEndTagOfBranch(this.sliceFragment(tag.startOffset, tag.endOffset), element),
+			);
+		}
 		if (
 			this.state.isFragment &&
 			tag.writtenIn === null &&
@@ -512,6 +567,22 @@ export class HtmlParser extends Parser<Node, State> {
 }
 
 /**
+ * The end of what a node has in the source: that of its end tag, or else that of its last child. An element whose start
+ * tag is omitted has nothing but its content, so one after it would start where it does.
+ */
+function getEndOfContent(node: MLASTNodeTreeItem): ReturnType<typeof getEndPosition> {
+	let last = node;
+	for (;;) {
+		const next: MLASTNodeTreeItem | undefined =
+			last.type === 'starttag' ? (last.pairNode ?? last.childNodes.at(-1)) : undefined;
+		if (!next || next.offset < last.offset) {
+			return getEndPosition(last.raw, last.offset, last.line, last.col);
+		}
+		last = next;
+	}
+}
+
+/**
  * The end tag of an element of parse5's tree: the one that parse5 recorded for it (`ElementLocation#endTag`), the one
  * recorded for an element inserted without a start tag, or the `</html>` after a frameset.
  *
@@ -532,8 +603,10 @@ function findEndTag(node: Node, source: ParsedSource | null, rawCode: string): S
  * @param rawCode - The source
  * @returns The tags and the doctypes that no node of the tree is made from, in the order of the source
  */
-function findIgnoredTags(source: ParsedSource, rawCode: string): readonly SourceTag[] {
+function findIgnoredTags(source: ParsedSource, rawCode: string): readonly IgnoredTag[] {
 	const owned = new Set<number>();
+	/** The elements of which a document has one, whose end is recorded once (see `ImplicitEndTagParser`) */
+	const endsOfDocument: { readonly node: Node; readonly offset: number }[] = [];
 	const visit = (node: Node) => {
 		const location = node.sourceCodeLocation;
 		if (location && node.nodeName !== '#text') {
@@ -542,6 +615,9 @@ function findIgnoredTags(source: ParsedSource, rawCode: string): readonly Source
 		const endTag = findEndTag(node, source, rawCode);
 		if (endTag) {
 			owned.add(endTag.startOffset);
+			if (ELEMENTS_OF_DOCUMENT.has(node.nodeName)) {
+				endsOfDocument.push({ node, offset: endTag.startOffset });
+			}
 		}
 		const children =
 			'content' in node && node.content ? node.content.childNodes : 'childNodes' in node ? node.childNodes : [];
@@ -550,42 +626,17 @@ function findIgnoredTags(source: ParsedSource, rawCode: string): readonly Source
 		}
 	};
 	visit(source.root);
-	return source.getIgnoredTags(owned);
+	return source.getIgnoredTags(owned).map(tag => {
+		const [, name] = /^<\/([a-z]+)/i.exec(rawCode.slice(tag.startOffset, tag.endOffset)) ?? [];
+		const end = endsOfDocument.find(
+			({ node, offset }) =>
+				node.nodeName === name?.toLowerCase() && source.areAlternatives(offset, tag.startOffset),
+		);
+		return { ...tag, closes: source.getElementClosedBy(tag.startOffset) ?? end?.node ?? null };
+	});
 }
 
 /**
  * Default singleton instance of the HTML parser.
  */
 export const parser = new HtmlParser();
-
-/**
- * parse5 frequently reports parse errors at zero-width positions
- * (e.g., `duplicate-attribute` fires at the `=` between the attribute name
- * and its value, not over the name itself). A bare `rawCode.slice(start, end)`
- * on these positions yields the empty string, which leaves the reporter with
- * no excerpt to show the user.
- *
- * If the span is empty, fall back to the **token-shaped** substring around
- * `startOffset` — the run of non-whitespace, non-`<>"'/=` characters that
- * sits at that position. This is a best-effort heuristic: it surfaces the
- * attribute name, tag-name fragment, or character-reference body that
- * triggered the error, without claiming any specific spec semantics.
- *
- * Capped at 32 chars so a runaway slice (e.g., on `unexpected-null-character`
- * pointing into a long text node) does not bloat reporter output.
- */
-export function extractRawForParseError(rawCode: string, startOffset: number, endOffset: number): string {
-	if (endOffset > startOffset) {
-		return rawCode.slice(startOffset, endOffset);
-	}
-	let begin = startOffset;
-	while (begin > 0 && !/[\s<>"'/=&]/.test(rawCode[begin - 1] ?? '')) {
-		begin--;
-	}
-	let end = startOffset;
-	const max = Math.min(rawCode.length, startOffset + 32);
-	while (end < max && !/[\s<>"'/=&]/.test(rawCode[end] ?? '')) {
-		end++;
-	}
-	return rawCode.slice(begin, end);
-}

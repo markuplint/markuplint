@@ -11,10 +11,12 @@ export interface LocatedToken {
 
 /**
  * A node with its source range. The range of an element is its start tag; its
- * end tag, which is not in a document's node list, is `closeTag`.
+ * end tag, which is not in a document's node list, is `closeTag`, and the ones that
+ * other branches have in its place are `otherCloseTags`.
  */
 export interface LocatedNode extends LocatedToken {
 	readonly closeTag?: LocatedToken | null;
+	readonly otherCloseTags?: readonly LocatedToken[];
 }
 
 /**
@@ -48,7 +50,11 @@ export function searchNodeAtLocation<N extends LocatedNode>(
 		if (isBefore(line, col, node)) {
 			break;
 		}
-		if (holdsLocation(node, line, col) || (node.closeTag != null && holdsLocation(node.closeTag, line, col))) {
+		if (
+			holdsLocation(node, line, col) ||
+			(node.closeTag != null && holdsLocation(node.closeTag, line, col)) ||
+			node.otherCloseTags?.some(tag => holdsLocation(tag, line, col))
+		) {
 			found = node;
 		}
 	}

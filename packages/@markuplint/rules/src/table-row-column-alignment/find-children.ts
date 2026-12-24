@@ -1,4 +1,4 @@
-import type { Element } from '@markuplint/ml-core';
+import type { ChildNode, Element } from '@markuplint/ml-core';
 
 /**
  * Cache for `findChildren` results, by element and then by selector.
@@ -38,4 +38,17 @@ export function findChildren(
 
 	bySelector.set(selector, children);
 	return children;
+}
+
+/**
+ * @param nodes - Nodes
+ * @param selector - The CSS selector to match them against
+ * @returns The elements among them that match
+ */
+export function filterElements(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: Iterable<ChildNode<boolean>>,
+	selector: string,
+): Element<boolean>[] {
+	return [...nodes].filter((node): node is Element<boolean> => node.is(node.ELEMENT_NODE) && node.matches(selector));
 }

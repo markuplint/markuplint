@@ -1,7 +1,7 @@
 import type { CellType } from './types.js';
-import type { Element } from '@markuplint/ml-core';
+import type { ChildNode, Element } from '@markuplint/ml-core';
 
-import { findChildren } from './find-children.js';
+import { filterElements, findChildren } from './find-children.js';
 import { parseNonNegativeInteger } from '@markuplint/ml-spec';
 
 /**
@@ -45,26 +45,35 @@ export type ColumnRange = {
 	readonly right: number;
 };
 
-/** A row group of a table, and the rows of it that one render has. */
-export type RowGroupSource = {
-	/** The `<thead>` / `<tbody>` / `<tfoot>` element. */
-	readonly element: Element<boolean>;
-	/** The `<tr>` elements, in document order. */
-	readonly rows: readonly Element<boolean>[];
-};
-
-/** One row of slots, paired with the `<tr>` that established it. */
-export type Row = {
+/** A row of a table, and the children of it that one render has. */
+export type RowSource = {
 	/** The `<tr>` element. */
 	readonly element: Element<boolean>;
+	/** The child nodes, in document order, of which the `<th>` and the `<td>` are the cells. */
+	readonly nodes: readonly ChildNode<boolean>[];
+};
+
+/** A row group of a table, and the rows of it that one render has. */
+export type RowGroupSource = {
+	/**
+	 * The `<thead>` / `<tbody>` / `<tfoot>` element, or the `<table>` for rows that are its children: a language that makes the DOM
+	 * itself (JSX, Vue) inserts no `<tbody>`.
+	 */
+	readonly element: Element<boolean>;
+	/** The rows, in document order. */
+	readonly rows: readonly RowSource[];
+};
+
+/** One row of slots, with the `<tr>` that established it. */
+export type Row = RowSource & {
+	/** The `<th>` and `<td>` elements that are anchored in it. */
+	readonly cells: readonly Element<boolean>[];
 	/**
 	 * The slots the row occupies. Its length is the row's width, which mirrors
 	 * nu-validator's insertion point at the end of the row: the cells anchored in
 	 * the row plus the run of slots that spans from earlier rows continue into.
 	 */
 	readonly slots: readonly CellType[];
-	/** How many cells are anchored in this row (spec Step 20 counts rows by this). */
-	readonly anchorCount: number;
 };
 
 /** One row group — `<thead>`, `<tbody>`, `<tfoot>`, or the implicit group parse5 inserts. */
@@ -410,8 +419,9 @@ export function getRowspan(
  * @param initialXwidth - The table's xwidth before this group is processed.
  * @returns The modelled row group and the xwidth the group grew the table to.
  */
-function processRowGroup({ element: groupElement, rows: rowElements }: RowGroupSource, initialXwidth: number) {
-	const rowCount = rowElements.length;
+function processRowGroup({ element: groupElement, rows: rowSources }: RowGroupSource, initialXwidth: number) {
+	const rowCount = rowSources.length;
+	const cellsOf = rowSources.map(({ nodes }) => filterElements(nodes, 'th, td'));
 
 	/** The anchor covering each slot, keyed by `"row:column"`. */
 	const covered = new Map<string, Anchor>();
@@ -420,15 +430,13 @@ function processRowGroup({ element: groupElement, rows: rowElements }: RowGroupS
 	const anchors: Anchor[] = [];
 	const overflows: Anchor[] = [];
 	const widths: number[] = [];
-	const anchorCounts: number[] = [];
 
 	let xwidth = initialXwidth;
 
-	for (const [y, rowElement] of rowElements.entries()) {
+	for (const [y, cells] of cellsOf.entries()) {
 		let xcurrent = 0;
-		let anchorCount = 0;
 
-		for (const cell of findChildren(rowElement, 'th, td')) {
+		for (const cell of cells) {
 			const colspan = getColspan(cell);
 			const declaredRowspan = getRowspan(cell);
 			const growsDownward = declaredRowspan === 0;
@@ -449,7 +457,6 @@ function processRowGroup({ element: groupElement, rows: rowElements }: RowGroupS
 
 			const anchor: Anchor = { cell, x: xcurrent, y, colspan, rowspan, growsDownward };
 			anchors.push(anchor);
-			anchorCount += 1;
 
 			// Steps 13 and 14. The bottom is clipped to the row group per *ending a row group*.
 			const bottom = Math.min(y + rowspan, rowCount);
@@ -477,10 +484,9 @@ function processRowGroup({ element: groupElement, rows: rowElements }: RowGroupS
 		}
 
 		widths[y] = xcurrent;
-		anchorCounts[y] = anchorCount;
 	}
 
-	const rows: Row[] = rowElements.map((element, y) => {
+	const rows: Row[] = rowSources.map((source, y) => {
 		const slots: CellType[] = [];
 
 		for (let x = 0; x < (widths[y] ?? 0); x++) {
@@ -507,7 +513,7 @@ function processRowGroup({ element: groupElement, rows: rowElements }: RowGroupS
 			);
 		}
 
-		return { element, slots, anchorCount: anchorCounts[y] ?? 0 };
+		return { ...source, slots, cells: cellsOf[y]! };
 	});
 
 	return {

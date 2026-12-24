@@ -228,3 +228,28 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test('[case-sensitive-tag-name-021] the end tag in each branch of a template language', async () => {
+	const code = '<p><% if (a) { %>b</P><% } else { %>c</P><% } %>';
+	const parser = { '.*': '@markuplint/ejs-parser' };
+	const { violations } = await mlRuleTest(rule, code, { parser });
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 19,
+			message: 'Tag names of HTML elements should be lowercase',
+			raw: '</P>',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 38,
+			message: 'Tag names of HTML elements should be lowercase',
+			raw: '</P>',
+		},
+	]);
+	expect((await mlRuleTest(rule, code, { rule: true, parser }, true)).fixedCode).toBe(
+		'<p><% if (a) { %>b</p><% } else { %>c</p><% } %>',
+	);
+});

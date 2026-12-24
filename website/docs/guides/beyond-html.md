@@ -94,6 +94,31 @@ If it doesn't nest by quotations.
 
 :::
 
+### Conditions and loops of template languages {#branches}
+
+In PHP, Smarty, eRuby, EJS, Mustache, Handlebars, Nunjucks and Liquid, the tags of a condition or a loop are beside its content. Markuplint reads which branch each part of the source is in, and checks the branches as they are rendered: one of them at a time.
+
+<!-- prettier-ignore -->
+```php
+<?php if ($wide): ?>
+  <div id="main" class="wide">
+<?php else: ?>
+  <div id="main">
+<?php endif; ?>
+    <p <?php if ($note): ?> class="note" <?php endif; ?>>text</p>
+  </div>
+```
+
+- What is in two branches of one statement is not rendered together, so the `id` above is not a duplicate.
+- A start tag, or an end tag, can be in each branch. What follows the statement is in the element of the last branch.
+- An attribute can be in a branch. Leave white space between it and the tags of the condition: `<p <?php if ($note): ?>class="note"<?php endif; ?>>` is read as an element with attributes that are not known.
+- A start tag can be in one statement and its end tag in another one, as long as the conditions are written the same, or one is the negation of the other: `<?php if ($a): ?><div><?php endif; ?>…<?php if ($a): ?></div><?php endif; ?>`.
+
+What is not read:
+
+- Apart from that, the conditions are not compared with each other. `<?php if ($a): ?>…<?php endif; ?><?php if (!$a): ?>…<?php endif; ?>` are two statements that may both be rendered. Write one with `else` instead. The two sections `{{#a}}…{{/a}}{{^a}}…{{/a}}` of Mustache are the exception, as they are the `else` of the language.
+- A statement is read only when all of its tags are in the file and Markuplint knows each of them. The content of any other (a tag or a helper of your project, a function that a template is given to) is read as if there were no statement. A helper of Handlebars is one with branches when it has an `{{else}}`.
+
 ## Applying plugins
 
 Specify the plugin in the `parser` property of your [configuration file](/docs/configuration). If the syntax has a spec plugin, add it to the `specs` property as well. Use a regular expression as the key to match target file names.

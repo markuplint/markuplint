@@ -696,3 +696,20 @@ test.each([
 		expect(violations).toStrictEqual(reports);
 	},
 );
+
+test.each([
+	['<h1>a</h1><% if (a) { %><h2>b</h2><% } else { %><h2>c</h2><% } %><h3>d</h3>', []],
+	[
+		'<h1>a</h1><% if (a) { %><h2>b</h2><% } else { %><h3>c</h3><% } %>',
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 49, raw: '<h3>' }],
+	],
+	['<h1>a</h1><% if (a) { %><h2>b</h2><% } else { %><p>c</p><% } %><h3>d</h3>', []],
+	['<h1>a</h1><% if (a) { %><h2 class="b"><% } else { %><h2><% } %>c</h2><h3>d</h3>', []],
+	[
+		'<% if (a) { %><h1>b</h1><% } else { %><h2>c</h2><% } %><h4>d</h4>',
+		[{ severity: 'error', message: 'Heading levels must not be skipped', line: 1, col: 56, raw: '<h4>' }],
+	],
+])('[no-skipped-heading-level-045] headings in the branches of a template language: %s', async (code, expected) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual(expected);
+});

@@ -43,6 +43,7 @@ class MDXParser extends MarkdownAwareParser {
 	constructor() {
 		super({
 			endTagType: 'xml',
+			spaceInSelfClosing: true,
 			booleanish: true,
 			// A value in `{…}` is JavaScript
 			attrExpressionLanguage: 'javascript',
@@ -252,7 +253,7 @@ class MDXParser extends MarkdownAwareParser {
 		parentNode: MLASTParentNode | null,
 	): readonly MLASTNodeTreeItem[] {
 		const children = originNode.children;
-		const isSelfClosing = token.raw.trimEnd().endsWith('/>');
+		const isSelfClosing = /\/\s*>\s*$/.test(token.raw);
 
 		if (isSelfClosing || children.length === 0) {
 			const parsedNodes = this.parseCodeFragment(

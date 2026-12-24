@@ -1,6 +1,6 @@
 import type { Element } from '@markuplint/ml-core';
 
-import { createRule } from '@markuplint/ml-core';
+import { createRule, getFlatBranchesIn, mayBeRenderedTogether } from '@markuplint/ml-core';
 import { selectorAttrNames } from '@markuplint/ml-spec';
 
 import { getReportScope, isAttrUnknown, isTurnedOff } from '../helpers.js';
@@ -79,13 +79,16 @@ export default createRule<Value>({
 
 		// A child whose place is not known is not compared with the others, and the order of the others is judged.
 		// The fix rewrites the whole content, so it is not given when there is such a child: it would put that
-		// child somewhere that the markup does not tell.
+		// child somewhere that the markup does not tell. Nor is it given when a child is in a branch whose tags are beside
+		// it (`<% if (a) { %>`): it would take the child out of the branch.
 		const known = children.filter(el => !isPlaceUnknown(el, entries));
 		if (known.length <= 1) {
 			return;
 		}
 		// Nor is it given when the place of a child is not to be checked: it would move that child as well
-		const fixable = known.length === children.length && !children.some(child => isTurnedOff(child));
+		const fixable =
+			known.length === children.length &&
+			!children.some(child => isTurnedOff(child) || getFlatBranchesIn(child, head).length > 0);
 
 		// Use entries.length as the unmatched group index instead of Infinity
 		// to avoid potential Infinity arithmetic issues (e.g. Infinity - Infinity = NaN).
@@ -155,10 +158,20 @@ export default createRule<Value>({
 				const currentInfo = blocks[i]!;
 				const place = sorted.indexOf(currentInfo);
 				// It is to be after one that is after it, or before one that is before it
+				const isBesideIt = (j: number) => mayBeRenderedTogether(known[j]!, currentEl);
 				const [former, latter] =
 					i < place
-						? [blocks.findLast(block => sorted.indexOf(block) < place)!, currentInfo]
-						: [currentInfo, blocks.find(block => sorted.indexOf(block) > place)!];
+						? [
+								blocks.findLast((block, j) => j > i && sorted.indexOf(block) < place && isBesideIt(j)),
+								currentInfo,
+							]
+						: [
+								currentInfo,
+								blocks.find((block, j) => j < i && sorted.indexOf(block) > place && isBesideIt(j)),
+							];
+				if (!former || !latter) {
+					continue;
+				}
 				const scope = getReportScope(currentEl, head);
 				if (!scope) {
 					continue;

@@ -131,3 +131,46 @@ test('[no-stray-head-or-body-tag-012] the setting of the element that the tag is
 		{ severity: 'error', line: 1, col: 29, message: 'A duplicate "body" start tag detected', raw: '<body>' },
 	]);
 });
+
+test('[no-stray-head-or-body-tag-013] a `body` tag in each branch of a template language', async () => {
+	const lint = async (code: string) =>
+		(
+			await mlRuleTest(rule, `<!doctype html><html><head></head>${code}</body></html>`, {
+				parser: { '.*': '@markuplint/ejs-parser' },
+			})
+		).violations;
+	const branches = '<% if (a) { %><body class="b"><% } else { %><body><% } %>';
+	expect(await lint(`${branches}c`)).toStrictEqual([]);
+	expect(await lint(`${branches}c<body>`)).toStrictEqual([
+		{ severity: 'error', line: 1, col: 93, message: 'A duplicate "body" start tag detected', raw: '<body>' },
+	]);
+});
+
+test.each([
+	['<html><% if (a) { %><p>b<% } else { %><body><% } %></body></html>', [[39, '<body>']]],
+	[
+		'<html><head></head><body><% if (a) { %><body class="b"><% } else { %><body class="c"><% } %></body></html>',
+		[
+			[40, '<body class="b">'],
+			[70, '<body class="c">'],
+		],
+	],
+	[
+		'<html><head></head><% if (a) { %><body class="b"><body class="c"><% } else { %><body class="d"><body class="e"><% } %></body></html>',
+		[
+			[50, '<body class="c">'],
+			[96, '<body class="e">'],
+		],
+	],
+] as const)('[no-stray-head-or-body-tag-014] a branch that has a `body` before the tag: %s', async (code, reports) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual(
+		reports.map(([col, raw]) => ({
+			severity: 'error',
+			line: 1,
+			col,
+			message: 'A duplicate "body" start tag detected',
+			raw,
+		})),
+	);
+});

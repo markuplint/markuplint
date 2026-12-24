@@ -24,6 +24,12 @@ export class MLElementCloseTag<T extends RuleConfigValue, O extends PlainData = 
 > {
 	readonly pair: MLElement<T, O>;
 
+	/**
+	 * Whether the end tag closes nothing when another branch is rendered than the one that its element is in: the
+	 * `</section>` of `<% if (a) { %><div><% } else { %><section><div><% } %>…</div></section>`.
+	 */
+	readonly isOrphanedInBranch: boolean;
+
 	constructor(
 		astNode: MLASTElementCloseTag,
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -33,6 +39,7 @@ export class MLElementCloseTag<T extends RuleConfigValue, O extends PlainData = 
 	) {
 		super(astNode, document);
 		this.pair = pair;
+		this.isOrphanedInBranch = astNode.isOrphanedInBranch ?? false;
 	}
 
 	/**

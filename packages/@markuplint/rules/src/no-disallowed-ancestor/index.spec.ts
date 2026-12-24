@@ -697,3 +697,19 @@ test('[no-disallowed-ancestor-065] an aria-labelledby that is not written but a 
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test('[no-disallowed-ancestor-066] an element whose start tag is in each branch of a template language', async () => {
+	const lint = async (code: string) =>
+		(await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } })).violations;
+	const start = '<% if (a) { %><header class="b"><% } else { %><header><% } %>';
+	expect(await lint(`${start}c</header><main>d</main>`)).toStrictEqual([]);
+	expect(await lint(`${start}<main>d</main></header>`)).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 62,
+			message: 'The "main" element must not appear as a descendant of the "header" element',
+			raw: '<main>',
+		},
+	]);
+});

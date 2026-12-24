@@ -362,3 +362,54 @@ describe('rows that the markup does not tell', () => {
 		},
 	);
 });
+
+test.each([
+	['<tr><td rowspan="2">1</td></tr><% if (a) { %><tr></tr><% } %>', []],
+	['<tr><td rowspan="2">1</td></tr><% for (const a of b) { %><tr></tr><% } %>', []],
+	[
+		'<tr><td rowspan="3">1</td></tr><% if (a) { %><tr></tr><% } else { %><tr></tr><% } %>',
+		[
+			{
+				severity: 'error',
+				message: 'Exceeds the number of available rows',
+				line: 1,
+				col: 23,
+				raw: 'rowspan="3"',
+			},
+		],
+	],
+	[
+		'<% if (a) { %><tr><td rowspan="2">1</td></tr><% } else { %><tr></tr><% } %>',
+		[
+			{
+				severity: 'error',
+				message: 'Exceeds the number of available rows',
+				line: 1,
+				col: 37,
+				raw: 'rowspan="2"',
+			},
+		],
+	],
+])('[no-table-span-overflow-017] rows in the branches of a template language: %s', async (rows, expected) => {
+	const { violations } = await mlRuleTest(rule, `<table><tbody>${rows}</tbody></table>`, {
+		parser: { '.*': '@markuplint/ejs-parser' },
+	});
+	expect(violations).toStrictEqual(expected);
+});
+
+test('[no-table-span-overflow-018] rows that are children of the table end at a row group', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table><tr><td rowspan="2">1</td></tr><tr></tr><tr><td rowspan="2">2</td></tr><tbody><tr><td>3</td></tr></tbody></table>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			message: 'Exceeds the number of available rows',
+			line: 1,
+			col: 56,
+			raw: 'rowspan="2"',
+		},
+	]);
+});

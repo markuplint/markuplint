@@ -211,3 +211,24 @@ test.each([
 	});
 	expect(violations).toStrictEqual(expected);
 });
+
+test.each([
+	['<% if (a) { %><h1>b</h1><% } else { %><h1>c</h1><% } %>', []],
+	['<% if (a) { %><h1 class="b"><% } else { %><h1><% } %>c</h1>', []],
+	['<% if (a) { %><h1>b</h1><% } else { %><h1>c</h1><% } %><h1>d</h1>', [56]],
+	['<% if (a) { %><h1>b</h1><% } %><% if (c) { %><h1>d</h1><% } %>', [46]],
+])('[no-duplicate-h1-019] headings in the branches of a template language: %s', async (code, cols) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		rule: { options: { 'in-document-fragment': true } },
+		parser: { '.*': '@markuplint/ejs-parser' },
+	});
+	expect(violations).toStrictEqual(
+		cols.map(col => ({
+			severity: 'warning',
+			message: 'A heading of level 1 is duplicated',
+			line: 1,
+			col,
+			raw: '<h1>',
+		})),
+	);
+});

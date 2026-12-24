@@ -914,3 +914,14 @@ describe('the position of a syntax error', () => {
 		expect(() => parse(code)).toThrow(expect.objectContaining({ line, col }));
 	});
 });
+
+test.each([
+	['const a = <div / >;', '<div / >', '/ >'],
+	['const a = <div a="b" /\n>;', '<div a="b" /\n>', '/\n>'],
+	['const a = <><Foo.Bar / ><p>x</p></>;', '<Foo.Bar / >', '/ >'],
+])('white space can be between the solidus and the `>` that close a tag: %j', (code, raw, tagCloseChar) => {
+	const { nodeList } = parser.parse(code);
+	const tag = nodeList.find(node => node.raw === raw);
+	expect([tag.type, tag.tagCloseChar, tag.pairNodeUuid]).toStrictEqual(['starttag', tagCloseChar, null]);
+	expect(nodeList.filter(node => node.parentNodeUuid === tag.uuid)).toStrictEqual([]);
+});

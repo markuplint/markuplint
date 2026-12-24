@@ -118,6 +118,10 @@ Each selector in the list of `:has()` starts from the element, by the combinator
 
 `:has()` looks into every branch of a conditional block of a framework, such as `{#if}` of Svelte.
 
+### Branches of a condition
+
+Elements in different branches of a condition (`{#if}` and `{:else}` of Svelte, `v-if` and `v-else` of Vue, `<% if %>` and `<% else %>` of a [template language](/docs/guides/beyond-html#branches)) are never rendered together, so they are not siblings. `a + b` and `a ~ b` pass over the elements that are never rendered with the `b`, and `:first-child` matches an element when no element before it in its parent may be rendered with it.
+
 ### Selectors that the markup does not decide
 
 A selector has three outcomes, not two: it holds, it does not, or the markup does not decide it. The markup does not decide a condition on the value of an attribute whose value is known only when it is rendered (`type={t}` of a framework: its code is not its value), nor a condition on an attribute that a spread attribute (`{...props}`) may set when the element does not write it. `[type="module"]` on `<script type={t}>` is not decided, and neither is `:not([type="module"])`. A condition on whether the attribute is written holds as written: `[type]` holds on `<script type={t}>`. A compound selector fails when any part fails, whatever the others are; `:not()` of a selector that is not decided is not decided; a selector list, `:is()`, `:where()`, `:has()` and `:closest()` hold when any item holds.

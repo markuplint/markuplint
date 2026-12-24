@@ -127,7 +127,8 @@ const XML_NAMESPACED = /^(?:xlink|xml|xmlns):/;
 
 /**
  * An attribute whose value is an expression (`type={kind}`, the shorthand `{type}`, or a
- * template literal) is an attribute the element has, and it is `dynamic`. The directives
+ * template literal) is an attribute the element has, and it is `dynamic`. A template literal without braces
+ * (`` id=`a-${b}` ``) has no `expression`. The directives
  * (`class:list`, `set:html`, `client:load`, and so on) are not attributes by name and are left out.
  */
 function extractAttrs(el: MLASTElement): ComponentScanAttr[] {
@@ -147,12 +148,12 @@ function extractAttrs(el: MLASTElement): ComponentScanAttr[] {
 			continue;
 		}
 		const value = attr.value.raw;
-		if (attr.isDynamicValue) {
+		if (attr.isDynamicValue && attr.startQuote.raw === '' && value.startsWith('`')) {
+			addAttr(attrs, { name: attr.nodeName, dynamic: true });
+		} else if (attr.isDynamicValue) {
 			// An expression that the parser kept apart from its quotes is `potentialValue`
 			const expression = (attr.potentialValue ?? value).trim();
 			addAttr(attrs, { name: attr.nodeName, dynamic: true, ...(expression === '' ? {} : { expression }) });
-		} else if (/^`.*`$/s.test(value)) {
-			addAttr(attrs, { name: attr.nodeName, dynamic: true });
 		} else if (value === '') {
 			addAttr(attrs, { name: attr.nodeName });
 		} else {
