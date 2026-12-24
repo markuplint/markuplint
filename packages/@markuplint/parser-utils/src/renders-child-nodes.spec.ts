@@ -59,6 +59,12 @@ describe('one of them may be rendered without another', () => {
 		['{a ? <i /> : b ? <b /> : null}'],
 		['{(a && <i />) || <b />}'],
 		['{[a && <i />, <b />]}'],
+		// The array renders one of the two, which does not depend on what is around the array
+		['{[a ? <i /> : <b />]}'],
+		['{a ? [b ? <i /> : <b />] : <u />}'],
+		['{a ? [b ? <i /> : <b />] : null}'],
+		['{[[a ? <i /> : <b />], <u />]}'],
+		['{a.map(b => [b ? <i /> : <b />])}'],
 		['{[<i />, ...a.map(b => <b />)]}'],
 		['{a(<i />) && <b />}'],
 		['{a(<i />) ? <b /> : null}'],

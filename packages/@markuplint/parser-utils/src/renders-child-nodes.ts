@@ -37,7 +37,10 @@ function read(node: unknown): RendersChildNodes | null {
 		}
 		case 'ArrayExpression': {
 			const items = readAll(node.elements);
-			return items.length > 1 && items.some(item => item !== 'always') ? undefined : (items[0] ?? null);
+			if (items.length === 0) {
+				return null;
+			}
+			return items.length > 1 && items.some(item => item !== 'always') ? undefined : items[0];
 		}
 		case 'ConditionalExpression': {
 			return readBranches([node.consequent, node.alternate], node.test);
