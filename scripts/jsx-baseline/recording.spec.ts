@@ -64,13 +64,12 @@ describe('recordError', () => {
 		expect(recordError(error)).toStrictEqual({ line: 2, col: 3, raw: '<', name: 'TypeError', message: 'm' });
 	});
 
-	test('has the fields of an error of JavaScriptCore, which are not enumerable', () => {
-		const error = Object.defineProperties(new TypeError('m'), {
-			line: { value: 2 },
-			column: { value: 3 },
-			sourceURL: { value: 'a.js' },
-		});
-		expect(recordError(error)).toStrictEqual({ line: 2, name: 'TypeError', message: 'm' });
+	test('has the line of a parser error of JavaScriptCore, and not the one that every error has there', () => {
+		const givenByItself = { line: { value: 2 }, column: { value: 3 }, sourceURL: { value: 'a.js' } };
+		const error = Object.defineProperties(new TypeError('m'), givenByItself);
+		expect(recordError(error)).toStrictEqual({ name: 'TypeError', message: 'm' });
+		const parserError = Object.assign(Object.defineProperties(new TypeError('m'), givenByItself), { col: 4 });
+		expect(recordError(parserError)).toStrictEqual({ line: 2, col: 4, name: 'TypeError', message: 'm' });
 	});
 
 	test('records what is thrown and is not an error', () => {
