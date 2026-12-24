@@ -9,7 +9,8 @@ use crate::parse::parse_with_oxc;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyntaxError {
     pub message: String,
-    /// The place to look at, in bytes.
+    /// The place to look at, in the unit of what was read: bytes for [`SourceTree::read`](crate::SourceTree::read), and
+    /// UTF-16 code units for [`mlast::read`](crate::mlast::read).
     pub offset: usize,
 }
 

@@ -96,11 +96,11 @@ impl<'a> Visit<'a> for Operators {
 }
 
 /// More than a byte of the source takes in a debug build, which takes several times what a release build does.
-const STACK_FOR_A_BYTE: usize = 8 * 1024;
+pub(crate) const STACK_FOR_A_BYTE: usize = 8 * 1024;
 const LEAST_STACK: usize = 1024 * 1024;
 
 /// It has no limit but the address space, because it is only reserved: what the source does not use costs nothing.
-fn stack_for(source: &str) -> usize {
+pub(crate) fn stack_for(source: &str) -> usize {
     source
         .len()
         .saturating_mul(STACK_FOR_A_BYTE)
