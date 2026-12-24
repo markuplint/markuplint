@@ -9,6 +9,8 @@ description: テーブル内で2つのセルが同じスロットを覆うよう
 
 旧`table-row-column-alignment`ルールから、[`no-table-span-overflow`](/docs/rules/no-table-span-overflow)、[`no-empty-table-track`](/docs/rules/no-empty-table-track)、[`consistent-table-row-length`](/docs/rules/consistent-table-row-length)とともに分割されました。テーブルにセルの重複があると、この3つの姉妹ルールが導出するグリッドは信頼できなくなるため、このルールが報告するテーブルに対してはこの3つは何も報告しません。
 
+一緒に描画されることのない行（`<tr v-if>`と`<tr v-else>`、`{a ? <tr>…</tr> : <tr>…</tr>}`）は、一度に1つだけを読みます。そのセルがあるどの描画のしかたでも誤りになるものだけを報告します。描画のしかたが64通りを超えるテーブルは判定しません。
+
 ❌ 間違ったコード例
 
 ```html

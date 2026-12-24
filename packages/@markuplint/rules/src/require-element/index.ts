@@ -1,6 +1,9 @@
-import { createRule } from '@markuplint/ml-core';
+import type { ChildNode } from '@markuplint/ml-core';
+
+import { createRule, expandConditionalBlocks } from '@markuplint/ml-core';
 
 import { mayRenderUnknownChildren, someDescendantMayMatch } from '../helpers.js';
+import { getPureNodesOfBranches } from '../render-patterns.js';
 
 import meta from './meta.js';
 
@@ -57,16 +60,21 @@ export default createRule<string[], Options>({
 			if (el.rule.value === document.rule.value) {
 				return;
 			}
+			// Which branch of a conditional is rendered is not known, so the child in any of them may be the required one
+			const children = expandConditionalBlocks(el.childNodes) as ChildNode<string[], Options>[];
 			// What a descendant renders is not a child of the element that has to have the required one
 			if (
 				el.rule.options.ignoreHasMutableContents &&
-				[...el.getPureChildNodes()].some(child => mayRenderUnknownChildren(child))
+				getPureNodesOfBranches(el).some(child => mayRenderUnknownChildren(child))
 			) {
 				return;
 			}
 			for (const query of el.rule.value) {
-				const exists = [...el.children].find(
-					child => !(el.rule.options.ignoreOmittedElements && child.isOmitted) && child.mayMatch(query),
+				const exists = children.find(
+					child =>
+						child.is(child.ELEMENT_NODE) &&
+						!(el.rule.options.ignoreOmittedElements && child.isOmitted) &&
+						child.mayMatch(query),
 				);
 				if (!exists) {
 					const message = t('Require {0}', t('the "{0*}" {1}', query, 'element'));

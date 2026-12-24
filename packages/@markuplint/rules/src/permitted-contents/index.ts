@@ -7,7 +7,7 @@ import { isTurnedOff, scopeAt } from '../helpers.js';
 
 import { contentModel, hasTagRule } from './content-model.js';
 import meta from './meta.js';
-import { transparentMode } from './represent-transparent-nodes.js';
+import { clearTransparentMode, transparentMode } from './represent-transparent-nodes.js';
 import { getContentOwner, getWrittenNode, hasMutableChildNodes, isContentMutable } from './slot-content.js';
 
 export default createRule<TagRule[], Options>({
@@ -158,7 +158,7 @@ export default createRule<TagRule[], Options>({
 				// Clear the per-element transparent-model tracker between passes so that
 				// errors reported in one mode do not carry the "through the transparent
 				// model" phrasing into the other mode's diagnostics.
-				transparentMode.clear();
+				clearTransparentMode();
 			}
 		});
 	},

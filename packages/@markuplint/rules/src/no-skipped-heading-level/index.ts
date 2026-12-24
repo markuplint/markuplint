@@ -2,7 +2,7 @@ import type { Element } from '@markuplint/ml-core';
 
 import { createRule, getPossiblePrecedingElements } from '@markuplint/ml-core';
 
-import { getHtmlHeadingLevelPairs } from '../heading-level.js';
+import { getHtmlHeadingLevelPairs, mayBeHeadingOfUnknownName } from '../heading-level.js';
 import meta from './meta.js';
 
 const HEADINGS = 'h1, h2, h3, h4, h5, h6';
@@ -42,7 +42,10 @@ export default createRule<boolean, null>({
 			if (heading.rule.disabled) {
 				continue;
 			}
-			const leads = getPossiblePrecedingElements(heading, HEADINGS);
+			const leads = getPossiblePrecedingElements(
+				heading,
+				el => el.matches(HEADINGS) || mayBeHeadingOfUnknownName(el),
+			);
 			if (leads.length > 0 && leads.every(lead => skipsLevel(lead, heading))) {
 				report({
 					scope: heading,
@@ -62,6 +65,6 @@ function skipsLevel(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	heading: Element<boolean, null>,
 ): boolean {
-	// The selector is only h1–h6; null is a defensive guard if a non-heading matched.
+	// `null` is a lead whose name a template language gives (`<h<%= level %>>`): its level is not known.
 	return !!getHtmlHeadingLevelPairs(lead, heading)?.every(([leadLevel, level]) => leadLevel + 1 < level);
 }

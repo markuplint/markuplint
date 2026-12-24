@@ -16,6 +16,8 @@ description: ドキュメント内にレベル1の見出しがなければ警告
 
 必要なのはドキュメントのレベル1の見出しです。`template`要素の内容と宣言的シャドウルートは独立したツリーで、どこに挿入されるかはマークアップからはわからないため、その中の見出しでは満たされません。ReactとVueでは、ディレクティブのない`template`要素の子要素はドキュメントのツリーにあります。
 
+テンプレート言語が名前を出力する要素（`<h<%= level %>>`）は`h1`かもしれないため、それがあるドキュメントは報告しません。
+
 旧`required-h1`ルールから、[`no-duplicate-h1`](/docs/rules/no-duplicate-h1)とともに分割されました。
 
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->

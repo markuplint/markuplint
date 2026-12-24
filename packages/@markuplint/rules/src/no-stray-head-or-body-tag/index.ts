@@ -1,28 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
+import { getStrayTags } from '../stray-tags.js';
 import meta from './meta.js';
-
-/**
- * Content whose element is one of these has RAWTEXT, RCDATA or PLAINTEXT parsing
- * (HTML LS "generic raw text element parsing algorithm", "generic RCDATA element
- * parsing algorithm", and the PLAINTEXT state of `plaintext`): the tokenizer never
- * reads tag-shaped substrings inside it as tags, so a literal `<body` or `</head`
- * there is ordinary text, not a candidate for either check below.
- */
-const RAW_TEXT_CONTAINERS = new Set([
-	'script',
-	'style',
-	'title',
-	'textarea',
-	'xmp',
-	'iframe',
-	'noembed',
-	'noframes',
-	'plaintext',
-]);
-
-const STRAY_HEAD_END_TAG = /<\/head(?=[\s/>])/i;
-const DUPLICATE_BODY_START_TAG = /<body(?=[\s/>])/i;
 
 /**
  * HTML LS "in body" insertion mode:
@@ -46,34 +25,33 @@ const DUPLICATE_BODY_START_TAG = /<body(?=[\s/>])/i;
  * pops an implicitly-invalid element out of head carries no "parse error"
  * wording) — they fire only when the *source* still contains a literal
  * `</head>` or `<body>` token that arrives once the parser has moved on.
- * `@markuplint/html-parser`'s `nodeize` folds a token the tree constructor
- * discards into the surrounding text node's `raw` span rather than
- * dropping the bytes, so a genuinely-consumed stray/duplicate tag survives
- * as plain text content — this rule looks for exactly that residue.
+ * `@markuplint/html-parser` makes an invalid node (`MLASTInvalid`) of a tag
+ * that the tree constructor discards. It is a bogus text in the document,
+ * which is what this rule reads (`getStrayTags`).
  *
  * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody
  */
 export default createRule<boolean>({
 	meta: meta,
-	async verify({ document, report, t }) {
-		await document.walkOn('Text', text => {
-			const parent = text.parentNode;
-			const parentLocalName = parent && 'localName' in parent ? parent.localName : '';
-			if (RAW_TEXT_CONTAINERS.has(parentLocalName)) return;
+	verify({ document, report, t }) {
+		for (const { node, kind, name, isUnclosed, isUncertain } of getStrayTags(document)) {
+			if (node.rule.disabled || isUnclosed || isUncertain) {
+				continue;
+			}
 
-			if (STRAY_HEAD_END_TAG.test(text.raw)) {
+			if (kind === 'endtag' && name === 'head') {
 				report({
-					scope: text,
+					scope: node,
 					message: t('{0} detected', t('a stray "{0*}" end tag', 'head')),
 				});
 			}
 
-			if (DUPLICATE_BODY_START_TAG.test(text.raw)) {
+			if (kind === 'starttag' && name === 'body') {
 				report({
-					scope: text,
+					scope: node,
 					message: t('{0} detected', t('a duplicate "{0*}" start tag', 'body')),
 				});
 			}
-		});
+		}
 	},
 });

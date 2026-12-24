@@ -9,6 +9,10 @@ description: セルのrowspanが行グループの末尾を越えている場合
 
 旧`table-row-column-alignment`ルールから、[`no-table-cell-overlap`](/docs/rules/no-table-cell-overlap)、[`no-empty-table-track`](/docs/rules/no-empty-table-track)、[`consistent-table-row-length`](/docs/rules/consistent-table-row-length)とともに分割されました。`no-table-cell-overlap`が既に報告しているテーブルに対しては、行グループの導出が信頼できなくなるため、このルールは何も報告しません。
 
+同じ行グループの中で、セルが覆うだけの数の行が後に描画される可能性があるときは報告しません。コード（`{rows}`、`<Row />`）とループは何行でも描画する可能性があるものとして、条件は行が最も多い分岐の行数で数えます。
+
+一緒に描画されることのない行（`<tr v-if>`と`<tr v-else>`、`{a ? <tr>…</tr> : <tr>…</tr>}`）は、一度に1つだけを読みます。そのセルがあるどの描画のしかたでも誤りになるものだけを報告します。描画のしかたが64通りを超えるテーブルは判定しません。
+
 ❌ 間違ったコード例
 
 ```html

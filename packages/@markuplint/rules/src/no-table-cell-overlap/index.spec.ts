@@ -253,3 +253,28 @@ test('[no-table-cell-overlap-012] nodeRules turn the rule off for a table', asyn
 		},
 	]);
 });
+
+test.each([
+	// The cells that would overlap are in rows that are not rendered together
+	[
+		'<tr v-if="a"><td>1</td><td rowspan="2">2</td></tr><tr v-else><td>1</td><td>2</td></tr><tr v-if="b"><td colspan="2">3</td></tr><tr v-else><td>3</td></tr>',
+		[],
+	],
+	[
+		'<tr><td>1</td><td rowspan="2">2</td></tr><tr v-if="a"><td>3</td></tr><tr v-else><td colspan="2">3</td></tr>',
+		[
+			{
+				severity: 'error',
+				message: '"rowspan" and "colspan" are causing cell overlap',
+				line: 1,
+				col: 11,
+				raw: '<table>',
+			},
+		],
+	],
+])('[no-table-cell-overlap-013] each render has rows of its own: %s', async (rows, expected) => {
+	const { violations } = await mlRuleTest(rule, `<template><table><tbody>${rows}</tbody></table></template>`, {
+		parser: { '.*': '@markuplint/vue-parser' },
+	});
+	expect(violations).toStrictEqual(expected);
+});

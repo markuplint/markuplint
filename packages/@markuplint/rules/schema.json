@@ -273,6 +273,9 @@
 				"no-stray-head-or-body-tag": {
 					"$ref": "https://raw.githubusercontent.com/markuplint/markuplint/main/packages/%40markuplint/rules/src/no-stray-head-or-body-tag/schema.json"
 				},
+				"no-stray-start-tag-or-doctype": {
+					"$ref": "https://raw.githubusercontent.com/markuplint/markuplint/main/packages/%40markuplint/rules/src/no-stray-start-tag-or-doctype/schema.json"
+				},
 				"no-table-cell-overlap": {
 					"$ref": "https://raw.githubusercontent.com/markuplint/markuplint/main/packages/%40markuplint/rules/src/no-table-cell-overlap/schema.json"
 				},

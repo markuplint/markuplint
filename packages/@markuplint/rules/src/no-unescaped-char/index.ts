@@ -2,6 +2,9 @@ import type { Scope } from '@markuplint/ml-config';
 
 import { createRule, getLocationFromChars } from '@markuplint/ml-core';
 
+import { END_TAG_OPEN, isTextOfUnclosedEndTag } from '../stray-tags.js';
+import { getRawWithoutCDATA, getTextKind } from '../text-content-elements.js';
+
 import meta from './meta.js';
 
 /**
@@ -15,6 +18,8 @@ import meta from './meta.js';
  * only checks `<`; `strict` restores the pre-split behavior of also flagging
  * `>`, `"`, and every bare `&` (entity-shaped sequences still exempted, so
  * `&amp;` is never flagged even in strict mode).
+ *
+ * In `title` and `textarea` of HTML a `<` is flagged by `strict` only, as nothing prohibits it there.
  */
 
 /** Characters that must always be escaped, regardless of `strict`. */
@@ -36,12 +41,6 @@ type Option = {
 	strict?: boolean;
 };
 
-/**
- * Parent elements whose text content is exempt from character reference checks
- * because their content is not parsed as HTML.
- */
-const ignoreParentElement = new Set(['script', 'style']);
-
 export default createRule<boolean, Option>({
 	meta: meta,
 	defaultOptions: {},
@@ -52,15 +51,19 @@ export default createRule<boolean, Option>({
 			col: number;
 			raw: string;
 			message: string;
+			/** Whether a `<` in it is a character as any other */
+			isEscapableRawText?: boolean;
 		}[] = [];
 
 		await document.walkOn('Text', node => {
 			if (node.isBogus) {
 				return;
 			}
-			if (node.parentNode && ignoreParentElement.has(node.parentNode.nodeName.toLowerCase())) {
+			const kind = getTextKind(node);
+			if (kind === 'raw') {
 				return;
 			}
+			const raw = getRawWithoutCDATA(node);
 			const severity = node.rule.severity;
 			const ms = severity === 'error' ? 'must' : 'should';
 			const message = t(`{0} ${ms} {1}`, 'Illegal characters', 'escape in character reference');
@@ -68,8 +71,10 @@ export default createRule<boolean, Option>({
 				scope: node,
 				line: node.startLine,
 				col: node.startCol,
-				raw: node.raw,
+				// An end tag that is not finished is not to be escaped; `no-orphaned-end-tag` reports it
+				raw: isTextOfUnclosedEndTag(node) ? raw.slice(0, -END_TAG_OPEN.length) : raw,
 				message,
+				isEscapableRawText: kind === 'escapable',
 			});
 		});
 
@@ -97,6 +102,9 @@ export default createRule<boolean, Option>({
 
 		for (const targetNode of targetNodes) {
 			const strict = targetNode.scope.rule.options?.strict ?? false;
+			if (targetNode.isEscapableRawText && !strict) {
+				continue;
+			}
 			const chars = strict ? strictChars : defaultChars;
 			// Entity-shaped sequences (`&name;`, `&#123;`, `&#x1A;`) are never
 			// flagged, valid name or not — an unrecognized name is

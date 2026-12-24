@@ -190,3 +190,33 @@ test('[require-landmark-label-011] a label that is known only when it is rendere
 			.violations,
 	).toStrictEqual([]);
 });
+
+test('[require-landmark-label-012] the heading that names the landmark has a name that a template language gives', async () => {
+	const lint = async (code: string) =>
+		(await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } })).violations;
+	expect(
+		await lint(
+			'<!doctype html><html><head></head><body><nav aria-labelledby="a"><h<%= n %> id="a">c</h<%= n %>></nav><nav aria-labelledby="b"><h<%= n %> id="b">c</h<%= n %>></nav></body></html>',
+		),
+	).toStrictEqual([]);
+	expect(
+		await lint(
+			'<!doctype html><html><head></head><body><nav aria-labelledby="a"><p id="a">c</p></nav><nav aria-labelledby="b"><p id="b">c</p></nav></body></html>',
+		),
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 41,
+			message: 'Require unique accessible name',
+			raw: '<nav aria-labelledby="a">',
+		},
+		{
+			severity: 'warning',
+			line: 1,
+			col: 87,
+			message: 'Require unique accessible name',
+			raw: '<nav aria-labelledby="b">',
+		},
+	]);
+});

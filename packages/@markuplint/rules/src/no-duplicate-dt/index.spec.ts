@@ -228,3 +228,13 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test('[no-duplicate-dt-012] the branches of a condition of Pug are not rendered together', async () => {
+	const config = { rule: true, parser: { '.*': '@markuplint/pug-parser' } };
+	expect((await mlRuleTest(rule, 'dl\n  if a\n    dt x\n  else\n    dt x\n  dd y', config)).violations).toStrictEqual(
+		[],
+	);
+	expect((await mlRuleTest(rule, 'dl\n  dt x\n  if a\n    dt x\n  dd y', config)).violations).toStrictEqual([
+		{ severity: 'warning', message: 'The name duplicated', line: 4, col: 5, raw: 'dt' },
+	]);
+});

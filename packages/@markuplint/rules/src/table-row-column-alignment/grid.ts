@@ -45,6 +45,14 @@ export type ColumnRange = {
 	readonly right: number;
 };
 
+/** A row group of a table, and the rows of it that one render has. */
+export type RowGroupSource = {
+	/** The `<thead>` / `<tbody>` / `<tfoot>` element. */
+	readonly element: Element<boolean>;
+	/** The `<tr>` elements, in document order. */
+	readonly rows: readonly Element<boolean>[];
+};
+
 /** One row of slots, paired with the `<tr>` that established it. */
 export type Row = {
 	/** The `<tr>` element. */
@@ -111,14 +119,19 @@ export class Grid {
 	/** The number of slot columns in the table (spec: xwidth). */
 	readonly xwidth: number;
 
+	/** The rows and the cells that are in the grid. */
+	readonly #parts: ReadonlySet<Element<boolean>>;
+
 	/**
 	 * Constructs a grid model from a `<table>` element.
 	 *
 	 * @param table - The table element to model.
+	 * @param rowGroupSources - The row groups that one render of the table has.
 	 */
 	constructor(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		table: Element<boolean>,
+		rowGroupSources: readonly RowGroupSource[],
 	) {
 		this.columnMarkup = collectColumnMarkup(table);
 
@@ -127,14 +140,31 @@ export class Grid {
 
 		const rowGroups: RowGroup[] = [];
 
-		for (const groupElement of findChildren(table, 'thead, tbody, tfoot')) {
-			const group = processRowGroup(groupElement, xwidth);
+		for (const source of rowGroupSources) {
+			const group = processRowGroup(source, xwidth);
 			xwidth = group.xwidth;
 			rowGroups.push(group.rowGroup);
 		}
 
 		this.rowGroups = rowGroups;
 		this.xwidth = xwidth;
+		this.#parts = new Set([
+			...this.getRows().map(row => row.element),
+			...this.getAnchors().map(anchor => anchor.cell),
+		]);
+	}
+
+	/**
+	 * Whether the render of the table that the grid models has the element.
+	 *
+	 * @param el - A row, a cell, or the markup of the columns, which every render has.
+	 * @returns `false` for a row or a cell that is not in the grid.
+	 */
+	has(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		el: Element<boolean>,
+	) {
+		return this.#parts.has(el) || !el.matches('tr, th, td');
 	}
 
 	/** @returns Every cell anchored in the table, in document order. */
@@ -153,15 +183,20 @@ export class Grid {
 	 * A row narrower than the column markup is caught by the Step 20 column scan
 	 * instead, which reports the `<col>` that no cell ever starts in.
 	 *
-	 * @returns The base number of columns that rows should have.
+	 * @param widthOf - The number of columns of a row, or `null` for a row whose width is not known: it does not
+	 *   declare one.
+	 * @returns The base number of columns that rows should have, or `null` when no row declares one.
 	 */
-	getBaseColLength() {
+	getBaseColLength(widthOf: (row: Row) => number | null) {
+		const groups = this.rowGroups
+			.map(({ tagName, rows }) => ({ tagName, widths: rows.map(widthOf).filter(width => width !== null) }))
+			.filter(({ widths }) => widths.length > 0);
 		const preferred =
-			this.rowGroups.find(group => group.tagName === 'thead' && group.rows.length > 0) ??
-			this.rowGroups.find(group => group.tagName === 'tfoot' && group.rows.length > 0) ??
-			this.rowGroups.find(group => group.rows.length > 0);
+			groups.find(({ tagName }) => tagName === 'thead') ??
+			groups.find(({ tagName }) => tagName === 'tfoot') ??
+			groups[0];
 
-		return preferred ? getBaseColLength(preferred.rows) : 0;
+		return preferred ? getBaseColLength(preferred.widths) : null;
 	}
 
 	/**
@@ -296,25 +331,26 @@ function collectColumnMarkup(
  * For groups with 3 or more rows, uses the row width closest to the average so a
  * single malformed row does not become the baseline. Otherwise uses the first row.
  *
- * @param rows - The rows of a row group.
+ * @param widths - The widths of the rows of a row group, of which there is at least one.
  * @returns The base number of columns.
  */
-function getBaseColLength(rows: readonly Row[]) {
-	if (rows.length < 3) {
-		return rows[0]?.slots.length ?? 0;
+function getBaseColLength(widths: readonly number[]) {
+	const [first = 0] = widths;
+	if (widths.length < 3) {
+		return first;
 	}
 
 	let totalCols = 0;
-	for (const row of rows) {
-		totalCols += row.slots.length;
+	for (const width of widths) {
+		totalCols += width;
 	}
 
-	const average = Math.round(totalCols / rows.length);
+	const average = Math.round(totalCols / widths.length);
 
-	let closest = rows[0]?.slots.length ?? 0;
-	for (const row of rows) {
-		if (Math.abs(row.slots.length - average) < Math.abs(closest - average)) {
-			closest = row.slots.length;
+	let closest = first;
+	for (const width of widths) {
+		if (Math.abs(width - average) < Math.abs(closest - average)) {
+			closest = width;
 		}
 	}
 
@@ -346,18 +382,35 @@ function parseSpan(value: string | null | undefined, fallback: number, min: numb
 }
 
 /**
+ * @param cell - A `th` or `td` element
+ * @returns The number of columns that the cell spans, as written
+ */
+export function getColspan(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	cell: Element<boolean>,
+) {
+	return parseSpan(cell.getAttribute('colspan'), 1, 1, MAX_COLSPAN);
+}
+
+/**
+ * @param cell - A `th` or `td` element
+ * @returns The number of rows that the cell spans, as written: `0` is to the end of the row group
+ */
+export function getRowspan(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	cell: Element<boolean>,
+) {
+	return parseSpan(cell.getAttribute('rowspan'), 1, 0, MAX_ROWSPAN);
+}
+
+/**
  * Runs the spec's *algorithm for processing rows* over one row group.
  *
- * @param groupElement - The `<thead>` / `<tbody>` / `<tfoot>` element.
+ * @param source - The row group.
  * @param initialXwidth - The table's xwidth before this group is processed.
  * @returns The modelled row group and the xwidth the group grew the table to.
  */
-function processRowGroup(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	groupElement: Element<boolean>,
-	initialXwidth: number,
-) {
-	const rowElements = findChildren(groupElement, 'tr');
+function processRowGroup({ element: groupElement, rows: rowElements }: RowGroupSource, initialXwidth: number) {
 	const rowCount = rowElements.length;
 
 	/** The anchor covering each slot, keyed by `"row:column"`. */
@@ -376,8 +429,8 @@ function processRowGroup(
 		let anchorCount = 0;
 
 		for (const cell of findChildren(rowElement, 'th, td')) {
-			const colspan = parseSpan(cell.getAttribute('colspan'), 1, 1, MAX_COLSPAN);
-			const declaredRowspan = parseSpan(cell.getAttribute('rowspan'), 1, 0, MAX_ROWSPAN);
+			const colspan = getColspan(cell);
+			const declaredRowspan = getRowspan(cell);
 			const growsDownward = declaredRowspan === 0;
 			const rowspan = growsDownward ? Math.max(rowCount - y, 1) : declaredRowspan;
 

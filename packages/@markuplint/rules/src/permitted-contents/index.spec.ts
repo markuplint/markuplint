@@ -572,15 +572,7 @@ describe('verify', () => {
 				<div><!-- Parse Error --></div>
 			</select>`,
 		);
-		expect(violations7).toStrictEqual([
-			{
-				severity: 'error',
-				line: 1,
-				col: 9,
-				message: 'The text node is not allowed in the "select" element in this context',
-				raw: '\n\t\t\t\t<div>',
-			},
-		]);
+		expect(violations7).toStrictEqual([]);
 
 		const { violations: violations8 } = await mlRuleTest(
 			rule,
@@ -590,15 +582,7 @@ describe('verify', () => {
 				</optgroup>
 			</select>`,
 		);
-		expect(violations8).toStrictEqual([
-			{
-				severity: 'error',
-				line: 2,
-				col: 15,
-				message: 'The text node is not allowed in the "optgroup" element in this context',
-				raw: '\n\t\t\t\t\t<div>',
-			},
-		]);
+		expect(violations8).toStrictEqual([]);
 	});
 
 	test('[permitted-contents-011] script', async () => {
@@ -5598,4 +5582,391 @@ test('[permitted-contents-348] an element of SVG that code makes has no prefix',
 		parser: { '.*': '@markuplint/jsx-parser' },
 	});
 	expect(violations).toStrictEqual([]);
+});
+
+describe('a required child and the branches of a conditional block', () => {
+	const svelte = '@markuplint/svelte-parser';
+	const vue = '@markuplint/vue-parser';
+	const ejs = '@markuplint/ejs-parser';
+	const jsx = '@markuplint/jsx-parser';
+
+	test.each([
+		[svelte, '<picture><source srcset="a">{#if a}<img src="a" alt="">{:else}<img src="b" alt="">{/if}</picture>'],
+		[svelte, '<dl><dt>a</dt>{#if a}<dd>a</dd>{:else}<dd>b</dd>{/if}</dl>'],
+		[svelte, '<ruby>a{#if a}<rt>b</rt>{/if}</ruby>'],
+		[svelte, '<picture><source srcset="a">{#if a}{#if b}<img src="a" alt="">{/if}{/if}</picture>'],
+		[svelte, '<picture><source srcset="a">{#if a}{@render image()}{/if}</picture>'],
+		[svelte, '<picture><source srcset="a">{#if a}<Image />{/if}</picture>'],
+		[svelte, `<picture>${'{#if a}<source srcset="a">{/if}'.repeat(7)}{#if a}<img src="a" alt="">{/if}</picture>`],
+		[
+			vue,
+			'<template><picture><source srcset="a"><template v-if="a"><img src="a" alt=""></template><template v-else><img src="b" alt=""></template></picture></template>',
+		],
+		[ejs, '<dl><dt>a</dt><% if (a) { %><dd>a</dd><% } %></dl>'],
+	])('[permitted-contents-349] a branch may render the required child: %s %s', async (parser, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		[svelte, '<picture><source srcset="a">{#if a}<source srcset="b">{/if}</picture>', 1, '<picture>'],
+		[svelte, '<picture><source srcset="a">{#if a}{:else}<source srcset="b">{/if}</picture>', 1, '<picture>'],
+		[
+			vue,
+			'<template><picture><source srcset="a"><template v-if="a"><source srcset="b"></template></picture></template>',
+			11,
+			'<picture>',
+		],
+	])('[permitted-contents-350] no branch renders the required child: %s %s', async (parser, code, col, raw) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+		expect(violations).toStrictEqual([
+			{ severity: 'error', message: 'Require an element. (Need "img")', line: 1, col, raw },
+		]);
+	});
+
+	test.each([
+		[jsx, '<picture><source srcSet="a" />{/* the image */}</picture>'],
+		[ejs, '<picture><source srcset="a"><%# the image %></picture>'],
+	])('[permitted-contents-351] a comment is not a child that is not known: %s %s', async (parser, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+		expect(violations).toStrictEqual([
+			{ severity: 'error', message: 'Require an element. (Need "img")', line: 1, col: 1, raw: '<picture>' },
+		]);
+	});
+});
+
+describe('the values of one expression are not rendered together', () => {
+	const jsx = '@markuplint/jsx-parser';
+	const astro = '@markuplint/astro-parser';
+
+	test.each([
+		[jsx, '<picture>{a ? <img src="a" alt="" /> : <img src="b" alt="" />}</picture>'],
+		[astro, '<picture>{a ? <img src="a" alt="" /> : <img src="b" alt="" />}</picture>'],
+		[jsx, '<picture>{a ? <img src="a" alt="" /> : b ? <img src="b" alt="" /> : <img src="c" alt="" />}</picture>'],
+		[jsx, '<picture>{a ? <><source srcSet="a" /><img src="a" alt="" /></> : <img src="b" alt="" />}</picture>'],
+		[
+			jsx,
+			'<picture>{a ? <>{b ? <img src="a" alt="" /> : <img src="b" alt="" />}</> : <img src="c" alt="" />}</picture>',
+		],
+		[jsx, '<picture><>{a ? <img src="a" alt="" /> : <img src="b" alt="" />}</></picture>'],
+		[jsx, '<details>{a ? <summary>a</summary> : <summary>b</summary>}<p>c</p></details>'],
+		[jsx, '<dl>{xs.map(x => (x.t ? <dt>a</dt> : <dd>b</dd>))}</dl>'],
+	])('[permitted-contents-352] %s %s', async (parser, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+		expect(violations).toStrictEqual([]);
+		const { violations: conditional } = await mlRuleTest(rule, code, {
+			parser: { '.*': parser },
+			rule: { options: { evaluateConditionalChildNodes: true } },
+		});
+		expect(conditional).toStrictEqual([]);
+	});
+
+	test.each([
+		// The items of an array are rendered together
+		['<picture>{[<img src="a" alt="" />, <img src="b" alt="" />]}</picture>', 36, '<img src="b" alt="" />'],
+		// So are the values of two expressions
+		['<picture>{a && <img src="a" alt="" />}{b && <img src="b" alt="" />}</picture>', 45, '<img src="b" alt="" />'],
+		[
+			'<picture>{a ? <img src="a" alt="" /> : <img src="b" alt="" />}<img src="c" alt="" /></picture>',
+			63,
+			'<img src="c" alt="" />',
+		],
+	])('[permitted-contents-353] what is rendered together is reported: %s', async (code, col, raw) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': jsx } });
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message: 'The "img" element is not allowed in the "picture" element in this context',
+				raw,
+			},
+		]);
+	});
+});
+
+test('[permitted-contents-369] code between two comments may be the content', async () => {
+	const { violations } = await mlRuleTest(rule, '<title>{/* a */ b /* c */}</title>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+describe('an element whose name a block of a template language gives', () => {
+	const config = { parser: { '.*': '@markuplint/ejs-parser' } };
+
+	test.each([
+		'<div><h<%= n %>>x</h<%= n %>></div>',
+		'<p>a<<%= t %>>b</<%= t %>></p>',
+		'<ul><<%= li %>>a</<%= li %>></ul>',
+		'<ul><l<%= li %>>a</l<%= li %>></ul>',
+		'<select><<%= o %>>a</<%= o %>></select>',
+		'<table><tr><t<%= h %>>a</t<%= h %>><td>b</td></tr></table>',
+		'<table><t<%= b %>><tr><td>a</td></tr></t<%= b %>></table>',
+		'<dl><<%= dt %>>a</<%= dt %>><dd>b</dd></dl>',
+	])('[permitted-contents-354] it may be what its parent needs: %s', async code => {
+		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-355] the others beside it are checked', async () => {
+		const { violations } = await mlRuleTest(rule, '<ul><<%= li %>>a</<%= li %>><div></div></ul>', config);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 29,
+				message: 'The "div" element is not allowed in the "ul" element in this context',
+				raw: '<div>',
+			},
+		]);
+	});
+});
+
+describe('Pug', () => {
+	const config = { rule: true, parser: { '.*': '@markuplint/pug-parser' } };
+
+	test.each([
+		['the branches of a condition', 'head\n  if a\n    title a\n  else\n    title b'],
+		['the branches of a case', 'head\n  case a\n    when 1\n      title a\n    default\n      title c'],
+		['an element of HTML around a tag', '<ul>\nli a\n</ul>'],
+		['one over a block', '<ul>\neach a in b\n  li= a\n</ul>'],
+		['one that a block starts', 'ul\n  if a\n    <li>\n  else\n    <li class="b">\n  | c\n  | </li>'],
+		['a tag in the text of an element of text', 'textarea <b>\ntitle a <b>c</b>'],
+	])('[permitted-contents-356] %s: %j', async (_, code) => {
+		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-357] what an element of HTML has is checked, whatever it is written in', async () => {
+		expect((await mlRuleTest(rule, '<ul>\nli a\ndiv b\n</ul>', config)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 3,
+				col: 1,
+				message: 'The "div" element is not allowed in the "ul" element in this context',
+				raw: 'div',
+			},
+		]);
+		const evaluated = { ...config, rule: { options: { evaluateConditionalChildNodes: true } } };
+		expect(
+			(await mlRuleTest(rule, 'head\n  if a\n    title a\n  else\n    title b', evaluated)).violations,
+		).toStrictEqual([]);
+		expect((await mlRuleTest(rule, 'head\n  if a\n    title a\n  title b', evaluated)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 4,
+				col: 3,
+				message: 'The "title" element is not allowed in the "head" element in this context',
+				raw: 'title',
+			},
+		]);
+	});
+});
+
+describe('a loop may render another branch each time it repeats', () => {
+	const parserOf = (name: string) => ({ parser: { '.*': `@markuplint/${name}-parser` } });
+	const evaluated = { evaluateConditionalChildNodes: true };
+
+	test.each([
+		['astro', '<dl>{xs.map(x => x.a ? <dt>1</dt> : <dd>2</dd>)}</dl>'],
+		['astro', '<dl>{xs.map(x => x.a ? <dd>1</dd> : <dt>2</dt>)}</dl>'],
+		['astro', '<dl><dt>a</dt><dd>b</dd>{xs.map(x => x.a ? <dt>1</dt> : <dd>2</dd>)}</dl>'],
+		['astro', '<picture>{xs.map(x => x.a ? <source srcset="a" /> : <img src="a" alt="" />)}</picture>'],
+		['jsx', '<dl>{xs.map(x => x.a ? <dt>1</dt> : <dd>2</dd>)}</dl>'],
+		['jsx', '<dl>{xs.map(x => <>{x.a ? <dt>1</dt> : <dd>2</dd>}</>)}</dl>'],
+		['jsx', '<dl>{xs.map(function (x) { if (x.a) { return <dt>1</dt>; } return <dd>2</dd>; })}</dl>'],
+		['svelte', '<dl>{#each xs as x}{#if x}<dt>1</dt>{:else}<dd>2</dd>{/if}{/each}</dl>'],
+		[
+			'svelte',
+			'<picture>{#each xs as x}{#if x}<source srcset="a">{:else}<img src="a" alt="">{/if}{/each}</picture>',
+		],
+		[
+			'vue',
+			'<template><dl><template v-for="x in xs"><dt v-if="x">1</dt><dd v-else>2</dd></template></dl></template>',
+		],
+		['pug', 'dl\n  each x in xs\n    if x\n      dt 1\n    else\n      dd 2'],
+	])('[permitted-contents-358] what is in one of its branches is not missing: %s %s', async (parser, code) => {
+		for (const options of [{}, evaluated, { ignoreHasMutableChildren: false, ...evaluated }]) {
+			const { violations } = await mlRuleTest(rule, code, { ...parserOf(parser), rule: { options } });
+			expect(violations).toStrictEqual([]);
+		}
+	});
+
+	const missing = (name: string) => ({
+		severity: 'error',
+		line: 1,
+		col: 1,
+		message: `Require one or more elements. (Need "${name}")`,
+		raw: '<dl>',
+	});
+
+	test.each([
+		['jsx', '<dl>{xs.map(x => x.a ? <dt>1</dt> : <dt>2</dt>)}</dl>', [missing('dd')]],
+		['vue', '<template><dl><dt v-for="x in xs">1</dt></dl></template>', [{ ...missing('dd'), col: 11 }]],
+		// These are not loops: one of the two is rendered, once
+		['jsx', '<dl>{a ? <dt>1</dt> : <dd>2</dd>}</dl>', [missing('dd'), missing('dt')]],
+		['jsx', '<dl>{a ? <dt title="=>">1</dt> : <dd onClick={() => b}>2</dd>}</dl>', [missing('dd'), missing('dt')]],
+		['jsx', '<dl>{a === "=>" /* function */ ? <dt>1</dt> : <dd>2</dd>}</dl>', [missing('dd'), missing('dt')]],
+	])('[permitted-contents-359] what is in none of its branches is missing: %s %s', async (parser, code, expected) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			...parserOf(parser),
+			rule: { options: { ignoreHasMutableChildren: false } },
+		});
+		expect(violations).toStrictEqual(expected);
+	});
+});
+
+describe('an element that has text only', () => {
+	test.each([
+		['php', '<title>a <?= $b ?></title>'],
+		['ejs', '<title><%= a %> | <%= b %></title>'],
+		['svelte', '<title>{a} - {b}</title>'],
+		['svelte', '<title>{#if a}b{:else}c{/if} d</title>'],
+		['svelte', '<textarea>a {b} c</textarea>'],
+		['svelte', '<select><option>a {b} c</option></select>'],
+		['vue', '<template><textarea>a {{ b }} c</textarea></template>'],
+		['pug', 'title a #{b} c'],
+	])('[permitted-contents-360] text and code beside it are one content: %s %s', async (parser, code) => {
+		for (const evaluateConditionalChildNodes of [false, true]) {
+			const { violations } = await mlRuleTest(rule, code, {
+				parser: { '.*': `@markuplint/${parser}-parser` },
+				rule: { options: { evaluateConditionalChildNodes } },
+			});
+			expect(violations).toStrictEqual([]);
+		}
+	});
+
+	test('[permitted-contents-361] an element in it is reported', async () => {
+		const { violations } = await mlRuleTest(rule, '<title>a {b} <b>c</b> d</title>', {
+			parser: { '.*': '@markuplint/svelte-parser' },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 14,
+				message: 'The "b" element is not allowed in the "title" element in this context',
+				raw: '<b>',
+			},
+		]);
+	});
+});
+
+describe('more conditions than can be read in each way that they are rendered', () => {
+	const config = { parser: { '.*': '@markuplint/svelte-parser' }, rule: true };
+
+	test.each([6, 7, 20])('[permitted-contents-362] a child that no branch has is missing: %d conditions', async n => {
+		const code = `<dl><dt>1</dt>${'{#if a}<dt>2</dt>{/if}'.repeat(n)}</dl>`;
+		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message: 'Require one or more elements. (Need "dd")',
+				raw: '<dl>',
+			},
+		]);
+	});
+
+	test.each([
+		`<dl><dt>1</dt>${'{#if a}<dt>2</dt>{/if}'.repeat(7)}{#if b}<dd>3</dd>{/if}</dl>`,
+		`<dl><dt>1</dt>${'{#if a}<dt>2</dt>{/if}'.repeat(7)}{@render b()}</dl>`,
+		`<details>${'{#if a}<p>1</p>{/if}'.repeat(7)}{#if b}<ins><summary>2</summary></ins>{/if}</details>`,
+	])('[permitted-contents-363] a child that may be in one is not: %s', async code => {
+		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([]);
+	});
+});
+
+describe('a block that renders what is written in it', () => {
+	test.each([
+		// Each branch of the `case` has the `dd`
+		['pug', 'dl\n  dt a\n  case b\n    when 1\n      dd c\n    default\n      dd d'],
+		// The branches after a `dt` that is always there may render a `dd`
+		['pug', 'dl\n  dt a\n  case b\n    when 1\n      dd c\n    when 2\n      dt d'],
+		['pug', 'figure\n  case a\n    when 1\n      figcaption b\n    default\n      figcaption c\n  p d'],
+		['svelte', '<dl><dt>a</dt>{#key b}<dd>c</dd>{/key}</dl>'],
+	])('[permitted-contents-364] a child that it has is not missing, nor repeated: %s %j', async (parser, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		[
+			'pug',
+			'head\n  block a\n    title b\n    title c',
+			{
+				line: 4,
+				col: 5,
+				message: 'The "title" element is not allowed in the "head" element in this context',
+				raw: 'title',
+			},
+		],
+		[
+			'pug',
+			'figure\n  block a\n    figcaption b\n    p c\n    figcaption d',
+			{
+				line: 5,
+				col: 5,
+				message: 'The "figcaption" element is not allowed in the "figure" element in this context',
+				raw: 'figcaption',
+			},
+		],
+		[
+			'pug',
+			'fieldset\n  +a\n    legend b\n    p c\n    legend d',
+			{
+				line: 5,
+				col: 5,
+				message: 'The "legend" element is not allowed in the "fieldset" element in this context',
+				raw: 'legend',
+			},
+		],
+		[
+			'svelte',
+			'<ul>{#key a}<p>b</p>{/key}</ul>',
+			{
+				line: 1,
+				col: 13,
+				message: 'The "p" element is not allowed in the "ul" element in this context',
+				raw: '<p>',
+			},
+		],
+		[
+			'svelte',
+			'<picture>{#key a}<source srcset="b">{/key}</picture>',
+			{ line: 1, col: 1, message: 'Require an element. (Need "img")', raw: '<picture>' },
+		],
+	])('[permitted-contents-365] its children are rendered together: %s %j', async (parser, code, violation) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
+		expect(violations).toStrictEqual([{ severity: 'error', ...violation }]);
+	});
+});
+
+describe('expressions of JSX that have more ways to render than are read', () => {
+	const config = { parser: { '.*': '@markuplint/jsx-parser' }, rule: true };
+	const values = '{a ? <b>1</b> : <i>2</i>}'.repeat(7);
+
+	test('[permitted-contents-366] a value that is not allowed is reported', async () => {
+		const code = `<span>${values}{a ? <b>3</b> : <p>4</p>}</span>`;
+		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 198,
+				message: 'The "p" element is not allowed in the "span" element in this context',
+				raw: '<p>',
+			},
+		]);
+	});
+
+	test('[permitted-contents-367] the values of one expression are not rendered together', async () => {
+		const legends = '{a ? <legend>1</legend> : <legend>2</legend>}';
+		const code = `<fieldset>${legends}<p>${values}</p>${values}</fieldset>`;
+		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-368] what is wrong in nested transparent elements is reported once', async () => {
+		const code = `<span>${values}<a>${values}<ins>${values}<del>${values}{a ? <b>3</b> : <p>4</p>}</del></ins></a></span>`;
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations.map(({ col, raw }) => [col, raw])).toStrictEqual([[code.indexOf('<p>') + 1, '<p>']]);
+	});
 });

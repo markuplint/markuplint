@@ -1,8 +1,12 @@
+import type { Row } from '../table-row-column-alignment/grid.js';
+
 import { createRule } from '@markuplint/ml-core';
 
 import { getReportScope } from '../helpers.js';
 import { findChildren } from '../table-row-column-alignment/find-children.js';
-import { Grid, getIndexes } from '../table-row-column-alignment/grid.js';
+import { checkGrids } from '../table-row-column-alignment/check-grids.js';
+import { getIndexes } from '../table-row-column-alignment/grid.js';
+import { readCells } from '../table-row-column-alignment/unknown-cells.js';
 import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
 
 import meta from './meta.js';
@@ -23,6 +27,10 @@ import { parseNonNegativeInteger } from '@markuplint/ml-spec';
  * Skips a table whose width the markup does not tell, too: a cell whose `colspan` or `rowspan` is known only
  * when it is rendered, is a prop that a component may take for itself, or may be set or overridden by a spread
  * (`hasUnknownSpan`) makes the width of every row it reaches unknown.
+ *
+ * A row may have cells that the markup does not tell: cells in a branch of a conditional (`{#if}`, `v-if`), in a loop, or
+ * that a component or an expression renders (`readCells`). Such a row does not declare how many columns the others need,
+ * and is reported only when it has too few or too many whatever is rendered.
  */
 export default createRule<boolean>({
 	meta,
@@ -31,88 +39,101 @@ export default createRule<boolean>({
 		const tables = document.deepQuerySelectorAll('table');
 
 		for (const table of tables) {
-			const grid = new Grid(table);
-
-			if (grid.hasOverlapped()) {
-				continue;
-			}
-
-			if (grid.getAnchors().some(anchor => hasUnknownSpan(anchor.cell))) {
-				continue;
-			}
-
-			const baseColLength = grid.getBaseColLength();
-
-			for (const row of grid.getRows()) {
-				if (row.anchorCount === 0) {
-					continue;
+			const violations = checkGrids(table, grid => {
+				if (grid.hasOverlapped() || grid.getAnchors().some(anchor => hasUnknownSpan(anchor.cell))) {
+					return [];
 				}
 
-				const colLength = row.slots.length;
-
-				if (colLength === baseColLength) {
-					continue;
+				const cellsOf = new Map(grid.getRows().map(row => [row, readCells(row.element)]));
+				if ([...cellsOf.values()].some(cells => cells.mayReachBelow)) {
+					return [];
 				}
 
-				const indexes = getIndexes(row.slots);
-				const cells = findChildren(row.element, 'th, td');
+				/** The least and the greatest width of a row: its own cells, and those of the rows above that reach into it */
+				const widthOf = (row: Row) => {
+					const { written, min, max } = cellsOf.get(row)!;
+					const fromAbove = row.slots.length - written;
+					return { min: fromAbove + min, max: fromAbove + max };
+				};
 
-				if (colLength > baseColLength) {
-					const index = indexes.slice(baseColLength)[0];
-					const unexpected = typeof index === 'number' ? cells[index] : null;
+				const baseColLength = grid.getBaseColLength(row => {
+					const { min, max } = widthOf(row);
+					return min === max ? min : null;
+				});
 
-					if (!unexpected) {
-						// The overshoot starts inside a spanned cell, so the `colspan` is the culprit.
-						const spanStart = cells.findLast(
-							cell => (parseNonNegativeInteger(cell.getAttribute('colspan')) ?? 1) > 1,
-						);
-						const colSpan = spanStart?.getAttributeNode('colspan');
-						if (!colSpan) {
-							continue;
-						}
-						const scope = getReportScope(colSpan, table);
-						if (scope) {
-							report({ ...scope, message: t('Exceeds the number of available {0}', 'columns') });
-						}
+				if (baseColLength === null) {
+					return [];
+				}
 
-						continue;
-					}
-
-					const diff = colLength - baseColLength;
-					const scope = getReportScope(unexpected, table);
-					if (!scope) {
-						continue;
-					}
-
-					report({
-						...scope,
-						message: t(
-							'{0} extra {1} in {2}',
-							t(`${diff}`),
-							t(diff === 1 ? 'column' : 'columns'),
-							t('a {0}', t('row')),
-						),
+				return grid
+					.getRows()
+					.filter(row => cellsOf.get(row)!.max > 0)
+					.flatMap(row => {
+						const { min, max } = widthOf(row);
+						const violation =
+							min > baseColLength
+								? getExtraColumns(row, min, baseColLength)
+								: max < baseColLength
+									? { at: row.element, missing: baseColLength - max }
+									: null;
+						return violation ? [{ of: row.element, violation }] : [];
 					});
+			});
 
-					continue;
-				}
-
-				const diff = baseColLength - colLength;
-				const scope = getReportScope(row.element, table);
+			for (const violation of violations) {
+				const scope = getReportScope(violation.at, table);
 				if (!scope) {
 					continue;
 				}
 
-				report({
-					...scope,
-					message: t(
-						'{0} missing {1} in {2}',
-						t(`${diff}`),
-						t(diff === 1 ? 'column' : 'columns'),
-						t('a {0}', t('row')),
-					),
-				});
+				if ('missing' in violation) {
+					report({
+						...scope,
+						message: t(
+							'{0} missing {1} in {2}',
+							t(`${violation.missing}`),
+							t(violation.missing === 1 ? 'column' : 'columns'),
+							t('a {0}', t('row')),
+						),
+					});
+				} else if ('extra' in violation) {
+					report({
+						...scope,
+						message: t(
+							'{0} extra {1} in {2}',
+							t(`${violation.extra}`),
+							t(violation.extra === 1 ? 'column' : 'columns'),
+							t('a {0}', t('row')),
+						),
+					});
+				} else {
+					report({ ...scope, message: t('Exceeds the number of available {0}', 'columns') });
+				}
 			}
 		}
 	},
 });
+
+/**
+ * What a row that is too wide is reported for: the cell that the first extra column begins with, or the `colspan` that
+ * goes past the last column.
+ *
+ * @param row - The row
+ * @param width - The least number of columns that it has
+ * @param baseColLength - The number of columns that it should have
+ */
+function getExtraColumns(row: Row, width: number, baseColLength: number) {
+	const cells = findChildren(row.element, 'th, td');
+	const index = getIndexes(row.slots).slice(baseColLength)[0];
+	// The cells of a conditional block are not among those that are read
+	const unexpected = row.slots.length <= baseColLength ? row.element : index == null ? null : cells[index];
+
+	if (unexpected) {
+		return { at: unexpected, extra: width - baseColLength };
+	}
+
+	// The overshoot starts inside a spanned cell, so the `colspan` is the culprit.
+	const spanStart = cells.findLast(cell => (parseNonNegativeInteger(cell.getAttribute('colspan')) ?? 1) > 1);
+	const colSpan = spanStart?.getAttributeNode('colspan');
+	return colSpan ? { at: colSpan } : null;
+}

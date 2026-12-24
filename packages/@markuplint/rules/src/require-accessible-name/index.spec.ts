@@ -2447,3 +2447,39 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test.each([
+	'<h1><xmp>a</xmp></h1>',
+	'<a href="/"><xmp>a</xmp></a>',
+	'<button type="button"><xmp>a</xmp></button>',
+	'<label><xmp>a</xmp><input type="text"></label>',
+	'<h1><xmp><b></xmp></h1>',
+])('[require-accessible-name-169] the text of an `xmp` is a name: %s', async code => {
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+});
+
+test('[require-accessible-name-170] an `xmp` without a text gives no name', async () => {
+	expect((await mlRuleTest(rule, '<h1><xmp></xmp></h1>')).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<h1>' },
+	]);
+});
+
+test.each([
+	['svelte', '<button>{#key a}<img src="b">{/key}</button>', '<button>'],
+	['jsx', '<button>{/* a */}</button>', '<button>'],
+	['ejs', '<button><%# a %></button>', '<button>'],
+	['pug', 'button\n  case a\n    when 1\n      img(src="b")\n    default\n      img(src="c")', 'button'],
+])('[require-accessible-name-171] a block that is known to render no name: %s %j', async (parser, code, raw) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
+	expect(violations).toStrictEqual([{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw }]);
+});
+
+test.each([
+	['svelte', '<button>{#key a}{b}{/key}</button>'],
+	['svelte', '<button>{#key a}b{/key}</button>'],
+	['jsx', '<button>{/* a */ b}</button>'],
+	['pug', 'button\n  case a\n    when 1\n      | b\n    default\n      = c'],
+])('[require-accessible-name-172] a block that may render a name: %s %j', async (parser, code) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
+	expect(violations).toStrictEqual([]);
+});

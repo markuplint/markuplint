@@ -2,7 +2,7 @@ import type { ChildNode, Document, Element, RuleConfigValue } from '@markuplint/
 
 import { createRule, mayBeRenderedTogether } from '@markuplint/ml-core';
 
-import { isSlotTemplateOfOtherSlot, isTurnedOff, memoizeByObject } from '../helpers.js';
+import { isBlankCode, isSlotTemplateOfOtherSlot, isTurnedOff, memoizeByObject } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -119,9 +119,9 @@ function getUnknownBlocks(
 	node: ChildNode<RuleConfigValue>,
 ) {
 	const blocks: object[] = [];
-	let current = node.syntacticalParentNode;
+	let current: Document<RuleConfigValue>['nodeList'][number] | null = node.syntacticalParentNode;
 	while (current && !current.is(current.DOCUMENT_NODE)) {
-		if (current.is(current.MARKUPLINT_PREPROCESSOR_BLOCK) && !current.blockBehavior) {
+		if (current.is(current.MARKUPLINT_PREPROCESSOR_BLOCK) && current.isUnread) {
 			blocks.push(current);
 		}
 		current = current.syntacticalParentNode;
@@ -184,14 +184,6 @@ function getRenderedNodes(
 			return [node];
 		}
 		const children = getRenderedNodes(node.getPureChildNodes());
-		return children.length > 0 || node.blockBehavior || isBlankCode(node.raw) ? children : [node];
+		return children.length > 0 || !node.isUnread || isBlankCode(node.raw) ? children : [node];
 	});
-}
-
-/**
- * Whether the code in braces gives nothing but white space: `{' '}`, which JSX needs at the end of a line, and a comment.
- */
-function isBlankCode(raw: string): boolean {
-	const code = raw.replace(/^\{/, '').replace(/\}$/, '').trim();
-	return /^(["'`])\s*\1$/.test(code) || code.replaceAll(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').trim() === '';
 }

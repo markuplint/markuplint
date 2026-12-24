@@ -1485,3 +1485,62 @@ test('[require-attr-076] a severity alone turns on the rule that is off, with it
 		},
 	]);
 });
+
+test.each([
+	['<!doctype html><html><html lang="en"><head></head><body></body></html>', []],
+	['<!doctype html><html><head></head><body><HTML class="a" LANG=en></body></html>', []],
+	[
+		'<!doctype html><html><html class="a" title=" lang "><head></head><body></body></html>',
+		[
+			{
+				severity: 'error',
+				line: 1,
+				col: 16,
+				message: 'The "html" element expects the "lang" attribute',
+				raw: '<html>',
+			},
+		],
+	],
+	[
+		'<!doctype html><html><head></head><body><body lang="en"></body></html>',
+		[
+			{
+				severity: 'error',
+				line: 1,
+				col: 16,
+				message: 'The "html" element expects the "lang" attribute',
+				raw: '<html>',
+			},
+		],
+	],
+	[
+		'<!doctype html><html><head></head><body><template><p><html lang="en"></p></template></body></html>',
+		[
+			{
+				severity: 'error',
+				line: 1,
+				col: 16,
+				message: 'The "html" element expects the "lang" attribute',
+				raw: '<html>',
+			},
+		],
+	],
+	[
+		'<!doctype html><html><head></head><body><html lang="en" ',
+		[
+			{
+				severity: 'error',
+				line: 1,
+				col: 16,
+				message: 'The "html" element expects the "lang" attribute',
+				raw: '<html>',
+			},
+		],
+	],
+])(
+	'[require-attr-077] a second start tag gives the element the attributes that it lacks: %s',
+	async (code, expected) => {
+		const { violations } = await mlRuleTest(rule, code, { nodeRule: [{ selector: 'html', rule: 'lang' }] });
+		expect(violations).toStrictEqual(expected);
+	},
+);

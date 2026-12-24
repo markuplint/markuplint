@@ -852,3 +852,215 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+describe('a row whose cells the markup does not tell', () => {
+	const jsx = '@markuplint/jsx-parser';
+	const svelte = '@markuplint/svelte-parser';
+	const vue = '@markuplint/vue-parser';
+	const ejs = '@markuplint/ejs-parser';
+	const TWO = '<tr><td>x</td><td>y</td></tr>';
+
+	test.each([
+		// What the code renders is not known
+		[jsx, `<table><tbody><tr>{cells}</tr>${TWO}</tbody></table>`],
+		[jsx, `<table><tbody><tr><Cells /></tr>${TWO}</tbody></table>`],
+		[jsx, `<table><tbody><tr><td>a</td><>{cells}</></tr>${TWO}</tbody></table>`],
+		[jsx, `<table><tbody><tr><td>a</td>{b && <td>b</td>}</tr>${TWO}</tbody></table>`],
+		[jsx, `<table><tbody><tr>{a ? <td>a</td> : <td>b</td>}<td>c</td></tr>${TWO}</tbody></table>`],
+		[jsx, `<table><tbody><tr>{xs.map(x => <td>{x}</td>)}</tr>${TWO}</tbody></table>`],
+		[svelte, `<table><tbody><tr><td>a</td>{@render cells()}</tr>${TWO}</tbody></table>`],
+		[svelte, `<table><tbody><tr><td>a</td>{#if a}{@render cells()}{/if}</tr>${TWO}</tbody></table>`],
+		[ejs, `<table><tbody><tr><%- cells %></tr>${TWO}</tbody></table>`],
+		[
+			ejs,
+			`<table><tbody><tr><td>a</td><% if (b) { %><td>b</td><% } else { %><td>c</td><% } %></tr>${TWO}</tbody></table>`,
+		],
+		// What the element is is not known
+		[ejs, `<table><tbody>${TWO}<tr><td>a</td><td>b</td><t<%= c %>>c</t<%= c %>></tr></tbody></table>`],
+		[vue, `<template><table><tbody><tr><td>a</td><slot /></tr>${TWO}</tbody></table></template>`],
+		// How many times a loop repeats is not known
+		[svelte, `<table><tbody><tr>{#each a as b}<td>a</td>{/each}</tr>${TWO}</tbody></table>`],
+		[vue, `<template><table><tbody><tr><td v-for="a in b">a</td></tr>${TWO}</tbody></table></template>`],
+		[
+			vue,
+			`<template><table><tbody><tr><template v-for="a in b"><td>a</td></template></tr>${TWO}</tbody></table></template>`,
+		],
+		// One of the branches has as many as the other row
+		[svelte, `<table><tbody><tr><td>a</td>{#if a}<td>a</td>{:else}<td>b</td>{/if}</tr>${TWO}</tbody></table>`],
+		[svelte, `<table><tbody><tr><td>a</td>{#if a}<td>a</td>{/if}</tr>${TWO}</tbody></table>`],
+		[svelte, `<table><tbody><tr>{#if a}<td colspan="2">a</td>{:else}<td>b</td>{/if}</tr>${TWO}</tbody></table>`],
+		[
+			vue,
+			`<template><table><tbody><tr><td v-if="a">a</td><td v-else>b</td><td>c</td></tr>${TWO}</tbody></table></template>`,
+		],
+		[
+			vue,
+			`<template><table><tbody><tr><td v-if="a">a</td><td>b</td><td>c</td></tr>${TWO}</tbody></table></template>`,
+		],
+		// The cell above may not be there, and the row below it is as wide as the cells above it make it
+		[
+			vue,
+			`<template><table><tbody>${TWO}<tr><td v-if="a" rowspan="2">a</td><td>b</td><td>c</td></tr><tr><td>d</td></tr></tbody></table></template>`,
+		],
+		[
+			ejs,
+			`<table><tbody>${TWO}<tr><% if (a) { %><td rowspan="2">a</td><% } %><td>b</td></tr>${TWO}</tbody></table>`,
+		],
+		// How many columns the cell takes is not known
+		[
+			svelte,
+			'<table><tbody><tr><td>x</td><td>y</td><td>z</td></tr><tr>{#if a}<td colspan={n}>a</td>{/if}<td>b</td></tr></tbody></table>',
+		],
+	])('[consistent-table-row-length-036] it is not judged when it may have as many: %s %s', async (parser, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+		expect(violations).toStrictEqual([]);
+	});
+
+	const THREE = '<tr><td>x</td><td>y</td><td>z</td></tr>';
+	test.each([
+		// No branch has enough
+		[
+			svelte,
+			`<table><tbody>${THREE}<tr><td>a</td>{#if a}<td>a</td>{:else}<td>b</td>{/if}</tr></tbody></table>`,
+			'One missing column in a row',
+			54,
+			'<tr>',
+		],
+		[
+			svelte,
+			`<table><tbody>${THREE}<tr>{#if a}<td>a</td>{/if}</tr></tbody></table>`,
+			'Two missing columns in a row',
+			54,
+			'<tr>',
+		],
+		// What is certain is more than the other rows have
+		[
+			jsx,
+			'<table><tbody><tr><td>x</td></tr><tr><td>a</td><td>b</td>{cells}</tr></tbody></table>',
+			'One extra column in a row',
+			48,
+			'<td>',
+		],
+		[
+			svelte,
+			'<table><tbody><tr><td>x</td></tr><tr>{#if a}<td>a</td><td>b</td>{:else}<td>c</td><td>d</td>{/if}</tr></tbody></table>',
+			'One extra column in a row',
+			34,
+			'<tr>',
+		],
+		// A row whose cells are not known does not tell how many the others need
+		[
+			svelte,
+			`<table><thead><tr>{#each a as b}<th>a</th>{/each}</tr></thead><tbody>${TWO}<tr><td>a</td></tr></tbody></table>`,
+			'One missing column in a row',
+			99,
+			'<tr>',
+		],
+		// A comment and a conditional comment are no cells
+		[
+			jsx,
+			`<table><tbody>${TWO}<tr><td>a</td>{/* b */}</tr></tbody></table>`,
+			'One missing column in a row',
+			44,
+			'<tr>',
+		],
+	])(
+		'[consistent-table-row-length-037] it is judged when it cannot have as many: %s %s',
+		async (parser, code, message, col, raw) => {
+			const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+			expect(violations).toStrictEqual([{ severity: 'warning', message, line: 1, col, raw }]);
+		},
+	);
+});
+
+describe('rows and blocks of a template language', () => {
+	const jsx = '@markuplint/jsx-parser';
+	const pug = '@markuplint/pug-parser';
+	const svelte = '@markuplint/svelte-parser';
+	const vue = '@markuplint/vue-parser';
+
+	test.each([
+		[
+			vue,
+			'<template><table><tbody><tr v-if="a"><td>1</td></tr><tr v-else><td>1</td><td>2</td></tr></tbody></table></template>',
+		],
+		[
+			vue,
+			'<template><table><tbody v-if="a"><tr><td>1</td></tr></tbody><tbody v-else><tr><td>1</td><td>2</td></tr></tbody></table></template>',
+		],
+		// The span reaches one of the two rows
+		[
+			vue,
+			'<template><table><tbody><tr><td rowspan="2">1</td><td>2</td></tr><tr v-if="a"><td>3</td></tr><tr v-else><td>4</td></tr></tbody></table></template>',
+		],
+		[
+			jsx,
+			'<table><tbody><tr><td rowSpan="2">1</td><td>2</td></tr>{a ? <tr><td>3</td></tr> : <tr><td>4</td></tr>}</tbody></table>',
+		],
+		// The condition is the same one, which the markup does not tell
+		[
+			vue,
+			'<template><table><tbody><tr v-if="a"><td rowspan="2">1</td><td>2</td></tr><tr v-else><td>1</td><td>2</td></tr><tr v-if="a"><td>3</td></tr><tr v-else><td>3</td><td>4</td></tr></tbody></table></template>',
+		],
+		[
+			pug,
+			'table\n  tbody\n    tr\n      th a\n    tr\n      case b\n        when 1\n          td c\n        default\n          td d',
+		],
+	])('[consistent-table-row-length-038] rows that are not rendered together: %s %j', async (parser, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		// Whatever is rendered beside it
+		[
+			vue,
+			'<template><table><tbody><tr><td>1</td><td>2</td></tr><tr v-if="a"><td>3</td></tr><tr v-else><td>4</td><td>5</td></tr></tbody></table></template>',
+			{ message: 'One missing column in a row', line: 1, col: 54, raw: '<tr v-if="a">' },
+		],
+		[
+			jsx,
+			'<table><tbody><tr><td>1</td><td>2</td></tr>{a ? <tr><td>3</td></tr> : <tr><td>4</td><td>5</td></tr>}</tbody></table>',
+			{ message: 'One missing column in a row', line: 1, col: 49, raw: '<tr>' },
+		],
+		// The block renders what is written in it, once
+		[
+			svelte,
+			'<table><tbody><tr><td>1</td></tr><tr>{#key a}<td>2</td><td>3</td>{/key}</tr></tbody></table>',
+			{ message: 'One extra column in a row', line: 1, col: 56, raw: '<td>' },
+		],
+		[
+			svelte,
+			'<table><tbody><tr><td>1</td><td>2</td></tr><tr>{#key a}<td>3</td>{/key}</tr></tbody></table>',
+			{ message: 'One missing column in a row', line: 1, col: 44, raw: '<tr>' },
+		],
+		[
+			pug,
+			'table\n  tbody\n    tr\n      th a\n    tr\n      case b\n        when 1\n          td c\n          td d\n        default\n          td e\n          td f',
+			{ message: 'One extra column in a row', line: 5, col: 5, raw: 'tr' },
+		],
+	])(
+		'[consistent-table-row-length-039] a row that differs in every render: %s %j',
+		async (parser, code, violation) => {
+			const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+			expect(violations).toStrictEqual([{ severity: 'warning', ...violation }]);
+		},
+	);
+
+	test('[consistent-table-row-length-040] a table with more ways to render its rows than are read is not judged', async () => {
+		const pairs = (count: number) => '<tr v-if="a"><td>1</td></tr><tr v-else><td>1</td></tr>'.repeat(count);
+		const code = (count: number) =>
+			`<template><table><tbody><tr><td>1</td></tr><tr><td>1</td><td>2</td></tr>${pairs(count)}</tbody></table></template>`;
+		const config = { parser: { '.*': vue } };
+		expect((await mlRuleTest(rule, code(6), config)).violations).toStrictEqual([
+			{ severity: 'warning', message: 'One extra column in a row', line: 1, col: 58, raw: '<td>' },
+		]);
+		const tbody = (count: number) => `<tbody>${pairs(count)}</tbody>`;
+		const { violations } = await mlRuleTest(
+			rule,
+			`<template><table>${tbody(4)}${tbody(4)}<tbody><tr><td>1</td><td>2</td></tr></tbody></table></template>`,
+			config,
+		);
+		expect(violations).toStrictEqual([]);
+	});
+});
