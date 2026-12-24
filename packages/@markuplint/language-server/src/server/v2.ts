@@ -3,13 +3,16 @@ import type { Config, Log } from '../types.js';
 import type { MLEngine as _MLEngine } from 'markuplint';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
-import path from 'node:path';
-
 import { getFilePath } from '../utils/get-file-path.js';
 
 import { convertDiagnostics } from './convert-diagnostics.js';
+import { DocumentLint } from './document-lint.js';
 
-const engines = new Map<string, _MLEngine>();
+const lints = new Map<string, DocumentLint>();
+
+function consoleLog(message: string) {
+	console.log(message);
+}
 
 export async function onDidOpen(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -26,8 +29,7 @@ export async function onDidOpen(
 ) {
 	const key = document.uri;
 	console.log(`Opened: ${key}`);
-	const currentEngine = engines.get(key);
-	if (currentEngine) {
+	if (lints.has(key)) {
 		return;
 	}
 
@@ -38,27 +40,20 @@ export async function onDidOpen(
 
 	const absoluteFilePath = `${filePath.dirname}/${filePath.basename}`;
 
-	const sourceCode = document.getText();
-	// `name` must be the workspace-relative path (not just the basename), or
-	// MLFile.path collapses subdirectory files to workspace-root + basename —
-	// which breaks pretender import resolution, nested config discovery, and
-	// excludeFiles/overrides glob matching for anything outside the workspace root.
-	const relativeFilePath = path.relative(workspace, absoluteFilePath);
-	const file = await MLEngine.toMLFile({ sourceCode, name: relativeFilePath, workspace });
-
-	if (!file) {
-		console.warn(`File not found: ${filePath.basename}`);
-		return;
-	}
-
-	const engine = new MLEngine(file, {
+	const lint = await DocumentLint.open(document, absoluteFilePath, workspace, MLEngine, {
 		locale,
 		debug: config.debug,
 		defaultConfig: config.defaultConfig,
 		watch: true,
 	});
 
-	engines.set(key, engine);
+	if (!lint) {
+		console.warn(`File not found: ${filePath.basename}`);
+		return;
+	}
+
+	lints.set(key, lint);
+	const { engine } = lint;
 
 	engine.on('config', (filePath, configSet) => {
 		if (config.debug) {
@@ -79,6 +74,10 @@ export async function onDidOpen(
 	});
 
 	engine.on('lint', (filePath, sourceCode, violations, fixedCode, debug) => {
+		if (lint.isResultOutdated) {
+			return;
+		}
+
 		if (config.debug && debug) {
 			console.log(debug.join('\n'));
 		}
@@ -99,37 +98,15 @@ export async function onDidOpen(
 
 	console.log('exec (onDidOpen)');
 
-	engine.exec().catch((error: unknown) => notFoundParserError(error));
+	lint.start(consoleLog, notFoundParserError);
 }
-
-let debounceTimer: ReturnType<typeof setTimeout>;
 
 export function onDidChangeContent(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	document: TextDocument,
 	notFoundParserError: (e: unknown) => void,
 ) {
-	clearTimeout(debounceTimer);
-
-	const key = document.uri;
-	const engine = engines.get(key);
-
-	debounceTimer = setTimeout(async () => {
-		// The document may have been closed within the debounce delay.
-		if (!engine || engines.get(key) !== engine) {
-			return;
-		}
-
-		const code = document.getText();
-		try {
-			await engine.setCode(code);
-			console.log('exec (onDidChangeContent)');
-			engine.exec().catch((error: unknown) => notFoundParserError(error));
-		} catch (error) {
-			console.log(error);
-			// continue;
-		}
-	}, 300);
+	lints.get(document.uri)?.lintLater(consoleLog, notFoundParserError);
 }
 
 /**
@@ -138,10 +115,7 @@ export function onDidChangeContent(
  * @param uri - The URI of the closed document
  */
 export async function onDidClose(uri: string) {
-	const engine = engines.get(uri);
-	if (!engine) {
-		return;
-	}
-	engines.delete(uri);
-	await engine.close();
+	const lint = lints.get(uri);
+	lints.delete(uri);
+	await lint?.close();
 }

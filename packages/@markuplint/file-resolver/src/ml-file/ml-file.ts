@@ -45,6 +45,13 @@ export class MLFile {
 	}
 
 	/**
+	 * Whether {@link setCode} throws: the code is that of the file on the disk.
+	 */
+	get isReadonly() {
+		return this.#type === 'file-base';
+	}
+
+	/**
 	 * Normalized `MLFile.dirname`
 	 */
 	get nDirname() {
@@ -110,7 +117,7 @@ export class MLFile {
 	}
 
 	setCode(code: string) {
-		if (this.#type === 'file-base') {
+		if (this.isReadonly) {
 			throw new Error(`This file object is readonly (File-base: ${this.path})`);
 		}
 		this.#code = code;

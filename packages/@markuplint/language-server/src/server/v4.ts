@@ -7,18 +7,17 @@ import type { FixSummary, MLEngine as _MLEngine } from 'markuplint';
 import type { CodeActionParams, Position, TextDocumentIdentifier, CodeAction } from 'vscode-languageserver';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
-import path from 'node:path';
-
 import { t } from '../i18n.js';
 import { getFilePath } from '../utils/get-file-path.js';
 
 import { createQuickFixActions, createFixAllAction } from './code-actions.js';
 import { convertDiagnostics } from './convert-diagnostics.js';
+import { DocumentLint } from './document-lint.js';
 import { ariaPropLabel } from './aria-prop-label.js';
 import { getAccessibilityByLocation } from './get-accessibility-by-location.js';
 
 /**
- * Snapshot of the latest lint result for a document, used to produce Code Actions.
+ * Snapshot of the lint result of the text that a document has now, used to produce Code Actions.
  */
 export type FixState = {
 	readonly sourceCode: string;
@@ -27,7 +26,7 @@ export type FixState = {
 	readonly fixSummary: FixSummary | null;
 };
 
-const engines = new Map<string, _MLEngine>();
+const lints = new Map<string, DocumentLint>();
 const fixStates = new Map<string, FixState>();
 let moduleLog: Log | undefined;
 
@@ -35,7 +34,8 @@ let moduleLog: Log | undefined;
  * Returns the latest fix state for a document.
  *
  * @param uri - The document URI
- * @returns The fix state, or `undefined` if the document has not been linted yet
+ * @returns The fix state, or `undefined` while there is no result of the text that the document has now: before the
+ *   first lint, and from an edit until its result is published
  */
 export function getFixState(uri: string): FixState | undefined {
 	return fixStates.get(uri);
@@ -73,8 +73,7 @@ export async function onDidOpen(
 	moduleLog = log;
 	const key = document.uri;
 	log(`Opened: ${key}`, 'debug');
-	const currentEngine = engines.get(key);
-	if (currentEngine) {
+	if (lints.has(key)) {
 		return;
 	}
 
@@ -83,31 +82,24 @@ export async function onDidOpen(
 
 	const absoluteFilePath = `${filePath.dirname}/${filePath.basename}`;
 
-	const sourceCode = document.getText();
-	// `name` must be the workspace-relative path (not just the basename), or
-	// MLFile.path collapses subdirectory files to workspace-root + basename —
-	// which breaks pretender import resolution, nested config discovery, and
-	// excludeFiles/overrides glob matching for anything outside the workspace root.
-	const relativeFilePath = path.relative(workspace, absoluteFilePath);
-	const file = await MLEngine.toMLFile({ sourceCode, name: relativeFilePath, workspace });
-
-	if (!file) {
-		log(`File not found: ${filePath.basename}`, 'warn');
-		return;
-	}
-
-	const engine = new MLEngine(file, {
+	const lint = await DocumentLint.open(document, absoluteFilePath, workspace, MLEngine, {
 		locale,
 		debug: config.debug,
 		defaultConfig: config.defaultConfig,
 		watch: true,
 		fix: true,
 	});
+
+	if (!lint) {
+		log(`File not found: ${filePath.basename}`, 'warn');
+		return;
+	}
+
+	lints.set(key, lint);
+	const { engine } = lint;
 	log(`Engine created: ${key}`);
 
 	let configSet: ConfigSet | null = null;
-
-	engines.set(key, engine);
 
 	engine.on('config', (_, _configSet) => {
 		configSet = _configSet;
@@ -129,17 +121,12 @@ export async function onDidOpen(
 	});
 
 	engine.on('lint', (filePath, sourceCode, violations, fixedCode, debug, fixSummary) => {
-		clearTimeout(debounceTimer);
+		if (lint.isResultOutdated) {
+			return;
+		}
 		diagnosticsLog('', 'clear');
 
-		// Execute after 300ms from the last change.
-		debounceTimer = setTimeout(lint, 300);
-
-		function lint() {
-			// `onDidClose` cannot clear this timer: it is shared by every document.
-			if (engines.get(key) !== engine) {
-				return;
-			}
+		lint.publish(() => {
 			diagnosticsLog(`Lint: ${document.uri}`);
 
 			const errors = violations.filter(v => v.severity === 'error');
@@ -193,25 +180,19 @@ export async function onDidOpen(
 				uri: document.uri,
 				diagnostics,
 			});
-		}
+		});
 	});
 
 	log('Run `engine.exec()` in `onDidOpen`', 'debug');
 
-	engine.exec().catch((error: unknown) => {
-		log(String(error), 'error');
-		notFoundParserError(error);
-		throw error;
-	});
+	lint.start(log, notFoundParserError);
 }
-
-let debounceTimer: ReturnType<typeof setTimeout>;
 
 /**
  * Handles the `textDocument/didChangeContent` event by re-running the lint engine.
  *
  * Debounces execution so that rapid successive changes do not trigger
- * multiple lint passes.
+ * multiple lint passes. The fix state is dropped at once.
  *
  * @param document - The changed text document
  * @param log - Logger for messages
@@ -223,30 +204,9 @@ export function onDidChangeContent(
 	log: Log,
 	notFoundParserError: (e: unknown) => void,
 ) {
-	clearTimeout(debounceTimer);
-
-	const key = document.uri;
-	const engine = engines.get(key);
-
-	debounceTimer = setTimeout(async () => {
-		// The document may have been closed within the debounce delay.
-		if (!engine || engines.get(key) !== engine) {
-			return;
-		}
-
-		const code = document.getText();
-		try {
-			await engine.setCode(code);
-			log('Run `engine.exec()` in `onDidChangeContent`', 'debug');
-			engine.exec().catch((error: unknown) => notFoundParserError(error));
-		} catch (error: unknown) {
-			if (error instanceof Error) {
-				log(error.message, 'error');
-				return;
-			}
-			log(`UnknownError: ${error}`, 'error');
-		}
-	}, 300);
+	// The positions in the fix state are those of the text before the edit
+	fixStates.delete(document.uri);
+	lints.get(document.uri)?.lintLater(log, notFoundParserError);
 }
 
 /**
@@ -257,12 +217,9 @@ export function onDidChangeContent(
 export async function onDidClose(uri: string) {
 	fixStates.delete(uri);
 
-	const engine = engines.get(uri);
-	if (!engine) {
-		return;
-	}
-	engines.delete(uri);
-	await engine.close();
+	const lint = lints.get(uri);
+	lints.delete(uri);
+	await lint?.close();
 }
 
 /**
@@ -295,7 +252,7 @@ export async function getNodeWithAccessibilityProps(
 	| null
 > {
 	const key = textDocument.uri;
-	const engine = engines.get(key);
+	const engine = lints.get(key)?.engine;
 
 	if (!engine) {
 		return null;

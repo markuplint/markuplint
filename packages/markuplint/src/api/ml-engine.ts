@@ -181,7 +181,7 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 	#pretenderResolver: PretenderResolver | null = null;
 	/**
 	 * Counts `setCode()` calls so that, when they overlap, only the latest one
-	 * reaches the file and the core — `setCode()` awaits the pretender
+	 * reaches the file and the core, both at once — `setCode()` awaits the pretender
 	 * re-resolution, and an earlier call finishing later must not put its
 	 * older code back.
 	 */
@@ -357,11 +357,15 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 	 *
 	 * When calls overlap, only the latest one takes effect, and every call
 	 * settles only once that latest one has — so a host that runs
-	 * {@link exec} right after awaiting any of them (the VS Code extension
+	 * {@link exec} right after awaiting any of them (`@markuplint/language-server`
 	 * does) lints the document the file now holds, never the previous
 	 * document against the newer file. For the same reason a superseded call
 	 * rejects when the latest one fails: resolving would tell its caller the
 	 * latest code is in place when it is not.
+	 *
+	 * The code is kept when there is nothing to lint with (the config does not
+	 * load or excludes the file, or its parser is not found): a later lint that
+	 * has it, after a change of the config, lints this code.
 	 *
 	 * @param code - The new markup source code
 	 */
@@ -381,25 +385,40 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 	}
 
 	/**
-	 * The body of one {@link setCode} call. Two checks against the sequence
-	 * number: the one after setup spares a superseded call its resolution;
-	 * the one after resolution keeps a superseded call that was already
-	 * resolving from overwriting the newer result.
+	 * The body of one {@link setCode} call. A superseded one steps aside at each
+	 * check against the sequence number: before anything is done for it, after
+	 * the setup, and after the resolution, as neither the file nor the core may
+	 * get its older code.
+	 *
+	 * The file and the core get the code together, so that an {@link exec}
+	 * between two calls does not tell the violations of one code with the other.
 	 */
 	async #applyCode(code: string, seq: number) {
-		const core = await this.#setup();
+		if (seq !== this.#setCodeSeq) {
+			return;
+		}
+
+		let core: MLCore | null = null;
+		try {
+			core = await this.#setup();
+		} finally {
+			// Nothing to lint with: the core of a later setup is made from the file.
+			if (!core && seq === this.#setCodeSeq && !this.#file.isReadonly) {
+				this.#file.setCode(code);
+			}
+		}
 
 		if (!core || seq !== this.#setCodeSeq) {
 			return;
 		}
 
-		this.#file.setCode(code);
-		const { pretenders, dependencies } = await this.#resolvePretendersForCurrentCode();
+		const { pretenders, dependencies } = await this.#resolvePretendersOfCode(code);
 
 		if (seq !== this.#setCodeSeq) {
 			return;
 		}
 
+		this.#file.setCode(code);
 		core.setCode(code, { pretenders });
 		await this.#watchPretenderDependencies(dependencies);
 	}
@@ -954,7 +973,7 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 		// pretenders that depend on the config and the filesystem (files /
 		// imports / data / scan) are read. `setCode()` reuses it.
 		this.#pretenderResolver = createPretenderResolver(configSet.config.pretenders);
-		const { pretenders, dependencies } = await this.#resolvePretendersForCurrentCode();
+		const { pretenders, dependencies } = await this.#resolvePretendersOfCode();
 		await this.#watchPretenderDependencies(dependencies);
 		return pretenders;
 	}
@@ -964,10 +983,11 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 	 * resolution: it reads the target's import statements, so it is as
 	 * source-dependent as `auto` is.
 	 *
+	 * @param code - The code to resolve them for; that of the file when it is omitted
 	 * @returns The pretenders, and the files they were resolved from, which the
 	 *   caller watches once it has adopted this resolution (a superseded one is dropped).
 	 */
-	async #resolvePretendersForCurrentCode(): Promise<{
+	async #resolvePretendersOfCode(code?: string): Promise<{
 		readonly pretenders: readonly Pretender[];
 		readonly dependencies: ReadonlySet<string>;
 	}> {
@@ -976,7 +996,7 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 		if (!resolver) {
 			return { pretenders: [], dependencies };
 		}
-		const sourceCode = await this.#file.getCode();
+		const sourceCode = code ?? (await this.#file.getCode());
 		const pretenders = await resolver.resolve({ filePath: this.#file.path, sourceCode }, { dependencies });
 		const disambiguated = await disambiguatePretendersForFile(this.#file.path, sourceCode, pretenders, {
 			dependencies,

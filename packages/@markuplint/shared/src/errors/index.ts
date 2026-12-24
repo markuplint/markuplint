@@ -63,6 +63,10 @@
  * the regular expression literal reader (`regexParser` in `functions.ts` here, whose `catch` wraps
  * the one `new RegExp` call on the user's `/pattern/flags` alone and turns their `SyntaxError` into
  * the non-fatal `InvalidRegexLiteralError`, re-throwing any other error),
+ * the taking of an edited text (`DocumentLint` in `document-lint.ts` of `@markuplint/language-server`,
+ * whose `catch` wraps `MLEngine#setCode()` alone, of the markuplint and the parsers in the user's
+ * project, and logs the failure, as the text is being written and the server has other documents to
+ * lint),
  * and the spec citation monitor (`fetch.ts`, `collect.ts` and `csstree.ts` under
  * `scripts/spec-citations`, whose `catch` wraps the runtime's `fetch`,
  * `new URL` or `decodeURIComponent` call, or the read of a definition of css-tree, alone), where Tier-1-shaped errors

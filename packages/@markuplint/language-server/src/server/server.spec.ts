@@ -1,5 +1,5 @@
 import type { InitializationOptions } from '../types.js';
-import type { Diagnostic, InitializeResult } from 'vscode-languageserver';
+import type { CodeAction, Diagnostic, InitializeResult } from 'vscode-languageserver';
 
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -318,5 +318,82 @@ describe('hover and code actions for a client that sends no settings', () => {
 
 		expect(actions.map(action => action.kind)).toStrictEqual(['quickfix', 'source.fixAll.markuplint']);
 		expect(Object.keys(actions[0]!.edit.changes)).toStrictEqual([uri]);
+	});
+});
+
+describe('an edit', () => {
+	const ATTR_DUPLICATION = 'html-standard/attr-duplication';
+	const HTML_STANDARD = JSON.stringify({ extends: ['markuplint:html-standard'] });
+
+	function insertLineBreak(client: ReturnType<typeof startServer>['client'], uri: string) {
+		void client.sendNotification('textDocument/didChange', {
+			textDocument: { uri, version: 2 },
+			contentChanges: [
+				{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, text: '\n' },
+			],
+		});
+	}
+
+	/** The lines of the duplicate attribute in each of the published diagnostics that have it */
+	function getReportedLines(received: readonly Received[], uri: string): readonly number[] {
+		return received
+			.filter(m => m.method === 'textDocument/publishDiagnostics' && m.params.uri === uri)
+			.flatMap(m => m.params.diagnostics as Diagnostic[])
+			.filter(d => d.code === ATTR_DUPLICATION)
+			.map(d => d.range.start.line);
+	}
+
+	test('made before the first lint result moves the diagnostics', async () => {
+		// The first result comes shortly after the edit, while the edit waits for more of them
+		const root = createWorkspace({
+			'markuplint.config.mjs': `await new Promise(resolve => setTimeout(resolve, 150));\nexport default ${HTML_STANDARD};`,
+		});
+		const { client, received, uri } = await openDocument({ text: '<div id="a" id="a"></div>\n' }, root);
+		await waitFor(
+			() => received.find(m => m.method === 'window/logMessage' && /Engine created/.test(m.params.message)),
+			'the engine of the document',
+		);
+		insertLineBreak(client, uri);
+
+		await waitFor(() => getReportedLines(received, uri)[0], 'the duplicate attribute');
+
+		expect(getReportedLines(received, uri)).toStrictEqual([1]);
+	});
+
+	test('made right before the document is fixed on save is in the fix', async () => {
+		const root = createWorkspace({ '.markuplintrc': JSON.stringify({ rules: { 'attr-value-quotes': true } }) });
+		const { client, received, uri } = await openDocument({ text: '<p id=a>a</p>\n' }, root);
+		await waitForDiagnostics(received, uri);
+		insertLineBreak(client, uri);
+
+		const actions: CodeAction[] = await client.sendRequest('textDocument/codeAction', {
+			textDocument: { uri },
+			range: { start: { line: 0, character: 0 }, end: { line: 2, character: 0 } },
+			context: { diagnostics: [], only: ['source.fixAll.markuplint'] },
+		});
+
+		const quote = (character: number) => ({
+			range: { start: { line: 1, character }, end: { line: 1, character } },
+			newText: '"',
+		});
+		expect(actions.map(({ kind, edit }) => [kind, edit])).toStrictEqual([
+			['source.fixAll.markuplint', { changes: { [uri]: [quote(6), quote(7)] } }],
+		]);
+	});
+
+	test('made while the config does not load is in the diagnostics once it does', async () => {
+		const root = createWorkspace({ '.markuplintrc': '{ "rules": ' });
+		const { client, received, uri } = await openDocument({ text: '<div id="a" id="a"></div>\n' }, root);
+		await waitForDiagnostics(received, uri);
+		insertLineBreak(client, uri);
+		await waitFor(
+			() => received.filter(m => m.method === 'textDocument/publishDiagnostics' && m.params.uri === uri)[1],
+			'the diagnostics of the edited text',
+		);
+
+		writeFileSync(path.join(root, '.markuplintrc'), HTML_STANDARD);
+		await waitFor(() => getReportedLines(received, uri)[0], 'the duplicate attribute');
+
+		expect(getReportedLines(received, uri)).toStrictEqual([1]);
 	});
 });

@@ -45,7 +45,7 @@ export function bootServer(connection: Connection) {
 	documents.listen(connection);
 
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	let codeActionHandler: (params: CodeActionParams) => CodeAction[] = () => [];
+	let codeActionHandler: (params: CodeActionParams) => CodeAction[] | Promise<CodeAction[]> = () => [];
 
 	connection.onCodeAction(params => codeActionHandler(params));
 
