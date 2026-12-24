@@ -34,16 +34,19 @@ class EJSParser extends HtmlParser {
 					type: 'ejs-output-value',
 					start: '<%=',
 					end: '%>',
+					renderedText: [null],
 				},
 				{
 					type: 'ejs-output-unescaped',
 					start: '<%-',
 					end: '%>',
+					renderedText: [null],
 				},
 				{
 					type: 'ejs-comment',
 					start: '<%#',
 					end: '%>',
+					renderedText: [],
 				},
 				{
 					type: 'ejs-scriptlet',

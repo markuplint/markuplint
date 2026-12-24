@@ -244,3 +244,14 @@ describe('parserOptions.documentMode propagation (#3844)', () => {
 		expect(codes).toContain('missing-doctype');
 	});
 });
+
+test.each([
+	['<%= a %>', [null]],
+	['<%- a %>', [null]],
+	['<%# a %>', []],
+	['<% a %>', undefined],
+	['<%_ a _%>', undefined],
+])('what a block renders, as far as its tag tells: %s', (code, renderedText) => {
+	const blocks = parse(code).nodeList.map(node => (node.type === 'psblock' ? node.renderedText : node.raw));
+	expect(blocks).toStrictEqual([renderedText]);
+});
