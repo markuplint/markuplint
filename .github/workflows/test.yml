@@ -327,11 +327,12 @@ jobs:
                       .nx/workspace-data/ci-*.db
                   key: nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
 
-    # The check that the ruleset requires on `dev`, on a pull request and in the queue. It fails when
-    # a job above failed or was cancelled and
-    # passes when one was skipped on purpose (`test` and `docker` on a push, `build` elsewhere). `always()`
-    # makes it run after a failure, which would otherwise skip it and leave the required check
-    # pending.
+    # The check that the ruleset requires on `dev`, on a pull request and in the queue. It passes when
+    # every job above passed or was skipped on purpose (`test` and `docker` on a push, `build`
+    # elsewhere), and fails on any other result: why the results that fail are not listed is in the
+    # comment of `report` in `nightly.yml`, which has the same lines for its verdict. `always()`
+    # makes it run after a failure. Without it the job would be skipped then, and a required check
+    # that is skipped does not block the merge.
     ci-ok:
         if: ${{ always() }}
         needs:
@@ -354,6 +355,16 @@ jobs:
                   elif [ "$EVENT_NAME" = push ]; then
                       echo 'A push to dev only builds, to fill the caches. The specs ran on the pull request, and the nightly tests run the rest.' >> "$GITHUB_STEP_SUMMARY"
                   fi
-                  case " $RESULTS " in
-                      *" failure "* | *" cancelled "*) exit 1 ;;
-                  esac
+                  failed=true
+                  for result in $RESULTS; do
+                      case "$result" in
+                          success | skipped) failed=false ;;
+                          *)
+                              failed=true
+                              break
+                              ;;
+                      esac
+                  done
+                  if [ "$failed" = true ]; then
+                      exit 1
+                  fi
