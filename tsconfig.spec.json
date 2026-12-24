@@ -19,7 +19,9 @@
 		"packages/**/*.spec.ts",
 		"vscode/scripts/**/*.spec.ts",
 		"tests/external/bench/*.spec.ts",
-		"scripts/**/*.spec.ts"
+		"scripts/**/*.spec.ts",
+		// What `vitest.rust-jsx.config.ts` runs beside the specs
+		"scripts/rust-jsx/*.ts"
 	],
 	"exclude": [
 		"**/node_modules/**",
