@@ -1,7 +1,7 @@
 import type { MLASTChildNode, MLASTDocument, MLASTElement, NamespaceURI } from '@markuplint/ml-ast';
 
-import type { NamespaceSubject } from '@markuplint/parser-utils';
-import { getEncoding, getNamespaceBelow } from '@markuplint/parser-utils';
+import type { NamespaceSubject, TemplateLanguage, TemplateNode } from '@markuplint/parser-utils';
+import { getEncoding, getNamespaceBelow, hasNamedRoot, readTemplate } from '@markuplint/parser-utils';
 
 import { parser } from './parser.js';
 
@@ -14,6 +14,7 @@ export interface ComponentScanResult {
 	readonly hasSlots: boolean;
 	readonly slotWrappers?: readonly ComponentScanSlotWrapper[];
 	readonly rootContents?: readonly ComponentScanContent[];
+	readonly roots?: readonly TemplateNode[];
 	readonly scriptSource?: ComponentScanScriptSource;
 	readonly spreads?: readonly string[];
 	readonly namespace?: 'svg';
@@ -115,7 +116,23 @@ function detectSlots(doc: MLASTDocument): boolean {
 }
 
 function findRoot(doc: MLASTDocument): MLASTElement | undefined {
-	return doc.nodeList.find((n): n is MLASTElement => n.type === 'starttag' && n.depth === 0 && !n.isFragment);
+	return doc.nodeList.find(
+		(n): n is MLASTElement => n.type === 'starttag' && n.depth === 0 && !n.isFragment && !isBundled(n),
+	);
+}
+
+/**
+ * Whether Astro bundles an element with those of other components, so that it is no part of what the component renders
+ * where it is used: a style sheet, and a script that has no other attribute than `src`.
+ *
+ * @see https://docs.astro.build/en/reference/directives-reference/#isinline
+ * @see https://docs.astro.build/en/guides/client-side-scripts/#script-processing
+ */
+function isBundled({ nodeName, attributes }: MLASTElement): boolean {
+	const names = attributes.map(attr => (attr.type === 'attr' ? attr.nodeName : null));
+	return nodeName === 'style'
+		? !names.includes('is:inline')
+		: nodeName === 'script' && names.every(name => name === 'src');
 }
 
 function isElement(n: MLASTChildNode): n is MLASTElement {
@@ -324,6 +341,63 @@ function scanSlotContent(doc: MLASTDocument): Pick<ComponentScanResult, 'slotWra
 	};
 }
 
+/**
+ * What a component is whose first root is in a block, or is one that code gives the name of: `roots` tell it, and there
+ * is no `rootElement` for a reader that does not know them.
+ */
+function toUnnamedInfo(doc: MLASTDocument, roots: readonly TemplateNode[]): ReturnType<typeof extractComponentInfo> {
+	const first = doc.nodeList.find(n => n.type === 'starttag' && !n.isFragment);
+	return first && hasNamedRoot(roots) ? { rootElement: null, attrs: [], line: first.line, col: first.col } : null;
+}
+
+/**
+ * How Astro writes what a component renders.
+ */
+function createLanguage(doc: MLASTDocument): TemplateLanguage {
+	const nodes = new Map(doc.nodeList.map(node => [node.uuid, node]));
+
+	const getEnd = (node: MLASTChildNode): number => {
+		const endTag = node.type === 'starttag' && node.pairNodeUuid ? nodes.get(node.pairNodeUuid) : undefined;
+		// The elements next to each other in an expression are in a fragment that has no tags
+		const last = node.raw === '' && 'childNodes' in node ? node.childNodes.at(-1) : undefined;
+		return last ? getEnd(last) : (endTag ?? node).offset + (endTag ?? node).raw.length;
+	};
+
+	return {
+		getAttrs: extractAttrs,
+		getSpreads: extractSpreads,
+		isComponent: el => el.elementType === 'authored',
+		replacesContents: el =>
+			el.attributes.some(attr => attr.type === 'attr' && (attr.isInnerHTML || attr.isTextContent)),
+		readNode(node, next, read) {
+			if (node.type === 'starttag') {
+				return isBundled(node) ? [] : undefined;
+			}
+			if (node.nodeName !== EXPRESSION) {
+				return;
+			}
+			if (!node.isFragment) {
+				// The rest of the expression that is before it
+				return [];
+			}
+			const closing = next?.type === 'psblock' && next.nodeName === EXPRESSION && !next.isFragment ? next : node;
+			const code: string[] = [];
+			let offset = node.offset + 1;
+			const children = node.childNodes.filter(child => child.type !== 'endtag');
+			for (const child of children) {
+				code.push(doc.raw.slice(offset, child.offset));
+				offset = getEnd(child);
+			}
+			code.push(doc.raw.slice(offset, getEnd(closing) - 1));
+			// An expression of which one element names a slot is passed to it as a whole
+			const isPassed = typeof node.slotTarget === 'string';
+			return [{ code, nodes: children.map(child => read([child], isPassed)) }];
+		},
+	};
+}
+
+const EXPRESSION = '#ps:MustacheTag';
+
 function extractAstroFrontmatter(source: string): ComponentScanScriptSource | null {
 	const re = /^(?:\s*\n)?---\r?\n/;
 	const startMatch = re.exec(source);
@@ -364,7 +438,8 @@ export const componentScanner = {
 			throw error;
 		}
 
-		const info = extractComponentInfo(doc);
+		const roots = readTemplate(doc, createLanguage(doc));
+		const info = extractComponentInfo(doc) ?? toUnnamedInfo(doc, roots);
 		if (!info) {
 			return null;
 		}
@@ -372,7 +447,7 @@ export const componentScanner = {
 		const hasSlots = detectSlots(doc);
 		const scriptSource = extractAstroFrontmatter(sourceCode) ?? undefined;
 
-		return { ...info, hasSlots, ...scanSlotContent(doc), scriptSource };
+		return { ...info, hasSlots, ...scanSlotContent(doc), roots, scriptSource };
 	},
 
 	extractScriptSource(sourceCode: string): ComponentScanScriptSource | null {

@@ -1,4 +1,7 @@
+import type { MLASTPreprocessorSpecificBlock } from '@markuplint/ml-ast';
 import type { ParseTemplateResult } from 'astro-eslint-parser';
+
+import { rendersChildNodes } from '@markuplint/parser-utils';
 
 /**
  * The root `astro-eslint-parser` produces for a template.
@@ -15,15 +18,27 @@ type JsxChild = JsxElement['children'][number];
  * its kind, its source range (UTF-16 offsets, `end` exclusive) and the nodes it contains.
  *
  * Attributes are deliberately absent: the parser re-tokenizes the start tag from the
- * source text, so no attribute information is read from the Astro AST.
+ * source text, so no attribute information is read from the Astro AST, but the name of
+ * the slot, which an expression has as well.
  */
 export type Node =
 	| (Range & { readonly type: 'frontmatter' })
 	| (Range & { readonly type: 'doctype'; readonly value: string })
 	| (Range & { readonly type: 'text' })
 	| (Range & { readonly type: 'comment' })
-	| (Range & { readonly type: 'element'; readonly children: readonly Node[] })
-	| (Range & { readonly type: 'expression'; readonly children: readonly Node[] });
+	| (Range & SlotTarget & { readonly type: 'element'; readonly children: readonly Node[] })
+	| (Range & { readonly type: 'implicit-fragment'; readonly children: readonly Node[] })
+	| (Range &
+			SlotTarget & {
+				readonly type: 'expression';
+				readonly rendersChildNodes?: MLASTPreprocessorSpecificBlock['rendersChildNodes'];
+				readonly children: readonly Node[];
+			});
+
+interface SlotTarget {
+	/** The slot that the node is passed to if it is written directly in a component (`MLASTElement#slotTarget`) */
+	readonly slotTarget?: string | null;
+}
 
 interface Range {
 	readonly start: number;
@@ -47,6 +62,9 @@ interface Range {
  *   collected, and the code between them is reported as `text` nodes, which is the layout the
  *   parser relies on to split an expression into its opening and closing parts.
  * - An absent frontmatter is reported as an empty one.
+ * - Several elements next to each other in an expression (`{ok && <dt /><dd />}`), which Astro renders with no element
+ *   around them, are the children of a `JSXFragment` whose tags are empty. It is told apart from a `<>` that is
+ *   written, as it has no start tag to read in the source.
  */
 export function toNodes(root: AstroRoot): Node[] {
 	const nodes: Node[] = [];
@@ -88,6 +106,7 @@ function convert(node: ConvertibleNode): readonly Node[] {
 					type: 'element',
 					start,
 					end,
+					...toSlotTarget(getSlotName(node)),
 					children: node.children.flatMap(child => {
 						if (child.type !== 'AstroScript') {
 							return convert(child);
@@ -101,10 +120,27 @@ function convert(node: ConvertibleNode): readonly Node[] {
 			];
 		}
 		case 'JSXFragment': {
-			return [{ type: 'element', start, end, children: node.children.flatMap(child => convert(child)) }];
+			const children = node.children.flatMap(child => convert(child));
+			const { openingFragment } = node;
+			if (openingFragment.start < openingFragment.end) {
+				return [{ type: 'element', start, end, children }];
+			}
+			// The range of the fragment includes the closing brace of the expression when nothing is between them
+			return [{ type: 'implicit-fragment', start, end: children.at(-1)?.end ?? start, children }];
 		}
 		case 'JSXExpressionContainer': {
-			return [{ type: 'expression', start, end, children: expressionChildren(node) }];
+			const rendered = rendersChildNodes(node.expression);
+			const jsxNodes = collectJsx(node.expression).toSorted((a, b) => a.start - b.start);
+			return [
+				{
+					type: 'expression',
+					start,
+					end,
+					...(rendered ? { rendersChildNodes: rendered } : {}),
+					...toSlotTarget(getSlotNameOfExpression(jsxNodes)),
+					children: expressionChildren(node, jsxNodes),
+				},
+			];
 		}
 		default: {
 			// Exhaustive: a node type that `astro-eslint-parser` adds fails the build here
@@ -124,8 +160,10 @@ function convert(node: ConvertibleNode): readonly Node[] {
  * one, so an expression that ends with an element has that element's markup in its closing
  * part (`<input type={type} />}`). That layout is pinned by the `#739` spec in `parser.spec.ts`.
  */
-function expressionChildren(container: Extract<JsxChild, { readonly type: 'JSXExpressionContainer' }>): Node[] {
-	const jsxNodes = collectJsx(container.expression).toSorted((a, b) => a.start - b.start);
+function expressionChildren(
+	container: Extract<JsxChild, { readonly type: 'JSXExpressionContainer' }>,
+	jsxNodes: readonly (JsxElement | JsxFragment)[],
+): Node[] {
 	if (jsxNodes.length === 0) {
 		return [];
 	}
@@ -137,8 +175,9 @@ function expressionChildren(container: Extract<JsxChild, { readonly type: 'JSXEx
 		if (jsx.start > cursor) {
 			children.push({ type: 'text', start: cursor, end: jsx.start });
 		}
-		children.push(...convert(jsx));
-		cursor = jsx.end;
+		const nodes = convert(jsx);
+		children.push(...nodes);
+		cursor = nodes.at(-1)?.end ?? jsx.end;
 	}
 	// Stop before the closing `}`
 	const innerEnd = container.end - 1;
@@ -163,4 +202,41 @@ function collectJsx(value: unknown): (JsxElement | JsxFragment)[] {
 		return [value as JsxElement | JsxFragment];
 	}
 	return Object.entries(value).flatMap(([key, child]) => (key === 'parent' ? [] : collectJsx(child)));
+}
+
+/**
+ * The slot that an element names by its `slot` attribute, as the compiler of Astro reads it: the first one, whose value
+ * is taken as it is, an empty one included. One without a value stays an attribute of the element.
+ *
+ * @param element - An element or a component
+ * @returns The name, `null` when it is written as code, or `undefined` when the element names none
+ */
+function getSlotName(element: JsxElement): string | null | undefined {
+	for (const attr of element.openingElement.attributes) {
+		if (attr.type === 'JSXSpreadAttribute' || attr.name.type !== 'JSXIdentifier' || attr.name.name !== 'slot') {
+			continue;
+		}
+		const value = attr.value?.type === 'JSXExpressionContainer' ? attr.value.expression : attr.value;
+		if (value) {
+			return value.type === 'Literal' && 'value' in value && typeof value.value === 'string' ? value.value : null;
+		}
+	}
+	return undefined;
+}
+
+/**
+ * The slot that an expression is passed to. When one element of it names a slot, the compiler of Astro passes the whole
+ * expression to it, the other elements included, and when several do, it passes each element to its own.
+ *
+ * @param jsxNodes - The outermost elements of the expression
+ * @returns The name, `null` when it is not one for all of the elements, or `undefined` when none of them names one
+ */
+function getSlotNameOfExpression(jsxNodes: readonly (JsxElement | JsxFragment)[]): string | null | undefined {
+	const names = jsxNodes.map(node => (node.type === 'JSXElement' ? getSlotName(node) : undefined));
+	const given = names.filter(name => name !== undefined);
+	return given.length > 1 && names.some(name => name !== given[0]) ? null : given[0];
+}
+
+function toSlotTarget(slotTarget: string | null | undefined): SlotTarget {
+	return slotTarget === undefined ? {} : { slotTarget };
 }

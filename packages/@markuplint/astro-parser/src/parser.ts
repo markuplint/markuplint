@@ -1,5 +1,5 @@
 import type { Node } from './to-nodes.js';
-import type { MLASTNodeTreeItem, MLASTParentNode } from '@markuplint/ml-ast';
+import type { MLASTElement, MLASTNodeTreeItem, MLASTParentNode } from '@markuplint/ml-ast';
 import type { ChildToken, Token } from '@markuplint/parser-utils';
 
 import { AttrState, Parser, ParserError, isPotentialCustomElementName } from '@markuplint/parser-utils';
@@ -83,6 +83,7 @@ class AstroParser extends Parser<Node> {
 					parentNode,
 					nodeName: 'Frontmatter',
 					isFragment: false,
+					renderedText: [],
 				});
 			}
 			case 'doctype': {
@@ -120,6 +121,15 @@ class AstroParser extends Parser<Node> {
 						parentNode,
 					},
 					originNode.children,
+					{ overwriteProps: getSlotTarget(originNode, parentNode) },
+				);
+			}
+			case 'implicit-fragment': {
+				// It has no tag in the source, so it is an omitted `<>`, as an omitted `<tbody>` is
+				return super.visitElement(
+					{ ...this.sliceFragment(offset, offset), depth, parentNode, nodeName: '#jsx-fragment' },
+					originNode.children,
+					{ overwriteProps: { isFragment: true } },
 				);
 			}
 			case 'expression': {
@@ -146,6 +156,7 @@ class AstroParser extends Parser<Node> {
 				}
 
 				const blockBehavior = detectBlockBehavior(startExpressionRaw);
+				const slotTarget = getSlotTarget(originNode, parentNode);
 
 				nodes.push(
 					...this.visitPsBlock(
@@ -158,6 +169,8 @@ class AstroParser extends Parser<Node> {
 							parentNode,
 							nodeName: 'MustacheTag',
 							isFragment: true,
+							rendersChildNodes: originNode.rendersChildNodes,
+							...slotTarget,
 						},
 						originNode.children,
 						blockBehavior,
@@ -170,6 +183,9 @@ class AstroParser extends Parser<Node> {
 									parentNode,
 									nodeName: 'MustacheTag',
 									isFragment: false,
+									// What is after the last element of the expression may be a text (`{a ? <b /> : name}`)
+									renderedText: [null],
+									...slotTarget,
 								},
 								[],
 								blockBehavior
@@ -214,12 +230,14 @@ class AstroParser extends Parser<Node> {
 	 *
 	 * @param token - The child token representing the element
 	 * @param childNodes - The child Astro AST nodes within the element
+	 * @param options - Only `overwriteProps` is read: the rest is told by the markup of the element
 	 * @returns An array of markuplint node tree items
 	 */
 	visitElement(
 		token: ChildToken,
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		childNodes: readonly Node[],
+		options?: Parameters<Parser<Node>['visitElement']>[2],
 	): readonly MLASTNodeTreeItem[] {
 		const parsedNodes = this.parseCodeFragment(token, {
 			// https://docs.astro.build/en/basics/astro-syntax/#fragments
@@ -238,7 +256,10 @@ class AstroParser extends Parser<Node> {
 			// Astro renders no element for `<Fragment>`, and `<slot>` is replaced with what is passed to it
 			// @see https://docs.astro.build/en/basics/astro-syntax/#fragments
 			// @see https://docs.astro.build/en/basics/astro-components/#slots
-			overwriteProps: /^(?:Fragment|slot)$/.test(startTagNode.nodeName) ? { isFragment: true } : undefined,
+			overwriteProps: {
+				...(/^(?:Fragment|slot)$/.test(startTagNode.nodeName) ? { isFragment: true } : {}),
+				...options?.overwriteProps,
+			},
 			createEndTagToken: () => {
 				if (startTagNode.tagCloseChar.startsWith('/')) {
 					return null;
@@ -356,6 +377,7 @@ class AstroParser extends Parser<Node> {
 		// The compiler merges `class:list` with a `class` of the element into one attribute, whichever comes first
 		let isDuplicatable = attr.isDuplicatable;
 		let isInnerHTML: true | undefined;
+		let isTextContent: true | undefined;
 		const [, directive, directiveName] = attr.name.raw.match(/^([^:]+):([^:]+)$/) ?? [];
 		if (directive) {
 			const lowerCaseDirectiveName = directive.toLowerCase();
@@ -368,6 +390,16 @@ class AstroParser extends Parser<Node> {
 			 */
 			if (lowerCaseDirectiveName === 'set' && directiveName?.toLowerCase() === 'html') {
 				isInnerHTML = true;
+			}
+			/**
+			 * `set:text` injects a text as the children of the element, which the template does not show.
+			 *
+			 * > Injects a text string into an element, similar to setting el.innerText.
+			 *
+			 * @see https://docs.astro.build/en/reference/directives-reference/#settext
+			 */
+			if (lowerCaseDirectiveName === 'set' && directiveName?.toLowerCase() === 'text') {
+				isTextContent = true;
 			}
 			switch (lowerCaseDirectiveName) {
 				case 'class': {
@@ -388,6 +420,7 @@ class AstroParser extends Parser<Node> {
 			isDuplicatable,
 			potentialName,
 			...(isInnerHTML ? { isInnerHTML } : {}),
+			...(isTextContent ? { isTextContent } : {}),
 		};
 	}
 
@@ -414,6 +447,22 @@ class AstroParser extends Parser<Node> {
 	isComponentName(name: string): boolean {
 		return /^[A-Z]/.test(name) && !isPotentialCustomElementName(name);
 	}
+}
+
+/**
+ * A `slot` attribute passes the element to a slot only when it is written directly in a component, or in an expression
+ * that is, and the expression then has a target as well. A `<Fragment>` is no component: it has no slot to name.
+ */
+function getSlotTarget(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	{ slotTarget }: Extract<Node, { readonly type: 'element' | 'expression' }>,
+	parentNode: MLASTParentNode | null,
+): Pick<MLASTElement, 'slotTarget'> {
+	const isInComponent =
+		parentNode?.type === 'psblock'
+			? parentNode.slotTarget !== undefined
+			: parentNode?.elementType === 'authored' && !parentNode.isFragment;
+	return isInComponent && slotTarget !== undefined ? { slotTarget } : {};
 }
 
 export const parser = new AstroParser();

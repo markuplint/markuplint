@@ -45,6 +45,48 @@ describe('expressions that contain elements', () => {
 		]);
 	});
 
+	test('elements next to each other are in one fragment, which has no tag in the source', () => {
+		const { nodeList } = parser.parse('<p>{cond && <a></a> <b></b>}</p>');
+		expect(nodeListToDebugMaps(nodeList, false)).toEqual([
+			'[1:1]>[1:4](0,3)p: <p>',
+			'[1:4]>[1:13](3,12)#ps:MustacheTag: {cond␣&&␣',
+			'[1:13]>[1:13](12,12)#jsx-fragment(👻): ',
+			'[1:13]>[1:16](12,15)a: <a>',
+			'[1:13]>[1:29](12,28)#ps:MustacheTag: <a></a>␣<b></b>}',
+			'[1:16]>[1:20](15,19)a: </a>',
+			'[1:20]>[1:21](19,20)#text: ␣',
+			'[1:21]>[1:24](20,23)b: <b>',
+			'[1:24]>[1:28](23,27)b: </b>',
+			'[1:29]>[1:33](28,32)p: </p>',
+		]);
+		const fragment = nodeList.find(node => node.nodeName === '#jsx-fragment');
+		expect(fragment).toMatchObject({ isFragment: true, isGhost: true, pairNodeUuid: null });
+	});
+
+	test.each([
+		['{<a></a>}', 'always'],
+		['{<a></a><b></b>}', 'always'],
+		['{[<a></a>, <b></b>]}', 'always'],
+		['{cond && <a></a><b></b>}', 'together'],
+		['{items.map(item => [<a></a>, <b></b>])}', 'together'],
+		['{cond ? <a></a> : <b></b>}', undefined],
+		['{name}', undefined],
+	])('%s tells which of its elements are rendered', (code, rendersChildNodes) => {
+		const [block] = parser.parse(code).nodeList;
+		expect(block?.type === 'psblock' && [block.rendersChildNodes]).toStrictEqual([rendersChildNodes]);
+	});
+
+	test('the closing MustacheTag may render a text', () => {
+		const blocks = parser
+			.parse('<p>{cond ? <a></a> : name}</p>')
+			.nodeList.filter(node => node.type === 'psblock')
+			.map(block => [block.raw, block.renderedText]);
+		expect(blocks).toStrictEqual([
+			['{cond ? ', undefined],
+			[' : name}', [null]],
+		]);
+	});
+
 	test('fragment shorthand is a nameless fragment element', () => {
 		expect(map('<><b></b></>')).toEqual([
 			'[1:1]>[1:3](0,2)#jsx-fragment: <>',
