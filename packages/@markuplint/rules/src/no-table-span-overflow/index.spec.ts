@@ -226,3 +226,27 @@ test('[no-table-span-overflow-010] a rowspan that a spread after it may override
 	);
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([
+	[
+		'<table><tr><td class="x" rowspan="2">a</td><td rowspan="2">b</td></tr></table>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[{ severity: 'error', message: 'Exceeds the number of available rows', line: 1, col: 48, raw: 'rowspan="2"' }],
+	],
+	[
+		'<table><tr><td rowspan="2">a</td></tr></table>',
+		{ rule: true, nodeRule: [{ selector: 'table', rule: false }] },
+		[],
+	],
+	[
+		'<table><tr><td rowspan="2">a</td></tr></table>',
+		{ rule: false, nodeRule: [{ selector: 'table', rule: { severity: 'info' as const } }] },
+		[{ severity: 'info', message: 'Exceeds the number of available rows', line: 1, col: 16, raw: 'rowspan="2"' }],
+	],
+])(
+	'[no-table-span-overflow-011] nodeRules turn the rule off for a cell or the table: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

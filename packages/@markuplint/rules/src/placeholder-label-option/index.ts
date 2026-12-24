@@ -1,9 +1,9 @@
-import type { Element } from '@markuplint/ml-core';
+import type { Block, Element } from '@markuplint/ml-core';
 
-import { createRule } from '@markuplint/ml-core';
+import { createRule, mayBeLeftOut } from '@markuplint/ml-core';
 import { getSelectDisplaySize } from '@markuplint/ml-spec';
 
-import { isAttrUnknown } from '../helpers.js';
+import { isAttrUnknown, mayRenderUnknownChildren } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -15,7 +15,7 @@ import meta from './meta.js';
  * > select element must have a placeholder label option.
  *
  * `needPlaceholderLabelOption` gates whether the requirement applies to this
- * `<select>`; `hasPlaceholderLabelOption` then decides whether an existing
+ * `<select>`; `mayHavePlaceholderLabelOption` then decides whether an existing
  * option already satisfies it.
  *
  * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-select-element
@@ -24,11 +24,11 @@ export default createRule<boolean>({
 	meta: meta,
 	verify({ document, report, t }) {
 		for (const select of document.deepQuerySelectorAll('select')) {
-			if (!needPlaceholderLabelOption(select)) {
+			if (select.rule.disabled || !needPlaceholderLabelOption(select)) {
 				continue;
 			}
 
-			if (hasPlaceholderLabelOption(select)) {
+			if (mayHavePlaceholderLabelOption(select)) {
 				continue;
 			}
 
@@ -82,32 +82,35 @@ function needPlaceholderLabelOption(
  *
  * The conditions on the `<select>` itself (required, display size) are
  * `needPlaceholderLabelOption`'s, which `verify` asks first; this decides the
- * rest. The "(if any)" clause requires a first option to exist for the
+ * rest. It is true, too, when the markup does not tell the first option, or that option may be the placeholder label
+ * option in some render. The "(if any)" clause requires a first option to exist for the
  * placeholder label option to exist at all; an empty `<select>` therefore has
  * no placeholder label option and must be reported by `verify`.
  *
  * @see https://html.spec.whatwg.org/multipage/form-elements.html#placeholder-label-option
  */
-function hasPlaceholderLabelOption(
+function mayHavePlaceholderLabelOption(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	select: Element<boolean>,
 ) {
 	// > the first option element in the select element's list of options (if any)
 	// No first option → no placeholder label option exists.
-	const first = firstOption(select, false);
-	if (!first) {
-		return false;
+	const candidates: FirstOption[] = [];
+	if (collectFirstOptions(select, false, candidates) === 'unknown') {
+		return true;
 	}
 
-	// > does not have an ancestor optgroup in between itself and the select element
-	if (first.insideOptgroup) {
-		return false;
-	}
+	return candidates.some(first => {
+		// > does not have an ancestor optgroup in between itself and the select element
+		if (first.insideOptgroup) {
+			return false;
+		}
 
-	// > the value of [it] is the empty string
-	// An option whose value cannot be known (a template interpolation as its text) is not reported.
-	const value = optionValue(first.option);
-	return value === '' || value === null;
+		// > the value of [it] is the empty string
+		// An option whose value cannot be known (a template interpolation as its text) is not reported.
+		const value = optionValue(first.option);
+		return value === '' || value === null;
+	});
 }
 
 /**
@@ -128,56 +131,60 @@ function displaySize(
 	return getSelectDisplaySize(size?.value ?? null, select.hasAttribute('multiple'));
 }
 
+type FirstOption = { readonly option: Element<boolean>; readonly insideOptgroup: boolean };
+
 /**
- * The first option of a select's list of options, and whether an optgroup lies
- * between it and the select.
+ * Adds the options that may be the first one in the list of options of a `select`: one that is in a conditional block may
+ * not be rendered, and then the one after it is the first.
  *
- * Following the algorithm literally, an `option` found while descending is
- * appended and its subtree is skipped; so are the subtrees of a nested `select`,
- * `hr`, `datalist` or `selectedcontent`, and of an `optgroup` that has an `optgroup` ancestor below
- * the select. Any other element, such as the wrapper that a customizable select
- * allows, is looked through.
+ * It follows the algorithm of HTML for the list of options, which goes through the descendants in tree order and
+ * skips the subtree of `select`, `hr`, `datalist`, `selectedcontent` and an `optgroup` in an `optgroup`.
  *
+ * @returns `'found'` if one of them is always rendered, `'unknown'` if something before that may render an option that
+ *   the markup does not tell (`{options}`, a component, a `slot`), or `'none'`
  * @see https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-option-list
  */
-function firstOption(
+function collectFirstOptions(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	parent: Element<boolean>,
+	parent: Element<boolean> | Block<boolean>,
 	insideOptgroup: boolean,
-): { option: Element<boolean>; insideOptgroup: boolean } | null {
-	for (const child of parent.childNodes) {
-		if (!child.is(child.ELEMENT_NODE)) {
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	found: FirstOption[],
+): 'found' | 'none' | 'unknown' {
+	for (const child of parent.getPureChildNodes()) {
+		const isBlock = child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK);
+		if (!isBlock && !child.is(child.ELEMENT_NODE)) {
 			continue;
 		}
-		switch (child.localName) {
-			case 'option': {
-				return { option: child, insideOptgroup };
-			}
-			case 'select':
-			case 'hr':
-			case 'datalist':
-			case 'selectedcontent': {
+		if (!isBlock && child.localName === 'option') {
+			found.push({ option: child, insideOptgroup });
+			if (mayBeLeftOut(child)) {
 				continue;
 			}
-			case 'optgroup': {
-				if (insideOptgroup) {
-					continue;
-				}
-				const found = firstOption(child, true);
-				if (found) {
-					return found;
-				}
+			return 'found';
+		}
+		if (!isBlock && ['select', 'hr', 'datalist', 'selectedcontent'].includes(child.localName)) {
+			continue;
+		}
+		// The code of a block that has elements gives those
+		const isCodeWithElements = isBlock && [...child.getPureChildNodes()].some(node => node.is(node.ELEMENT_NODE));
+		if (!isCodeWithElements && mayRenderUnknownChildren(child)) {
+			// What is in an `optgroup` is not the placeholder label option, whatever it is
+			if (insideOptgroup) {
 				continue;
 			}
-			default: {
-				const found = firstOption(child, insideOptgroup);
-				if (found) {
-					return found;
-				}
-			}
+			return 'unknown';
+		}
+		const isOptgroup = !isBlock && child.localName === 'optgroup';
+		if (isOptgroup && insideOptgroup) {
+			continue;
+		}
+		const result = collectFirstOptions(child, insideOptgroup || isOptgroup, found);
+		if (result === 'unknown' || (result === 'found' && !isBlock && !mayBeLeftOut(child))) {
+			return result;
 		}
 	}
-	return null;
+	return 'none';
 }
 
 /**

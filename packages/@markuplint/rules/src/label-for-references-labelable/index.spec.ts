@@ -441,3 +441,26 @@ test('[label-for-references-labelable-035] an attribute that a spread after it m
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([
+	[
+		'<label for="a">b</label><svg><button id="a"></button></svg>',
+		{ rule: true },
+		[
+			{
+				severity: 'error',
+				message: 'The "for" attribute of the "label" element must reference a labelable element',
+				line: 1,
+				col: 13,
+				raw: 'a',
+			},
+		],
+	],
+	['<label for="a">b</label><button id="a"></button>', { rule: true }, []],
+])(
+	'[label-for-references-labelable-036] an element of SVG that has the name of a control is not labelable: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

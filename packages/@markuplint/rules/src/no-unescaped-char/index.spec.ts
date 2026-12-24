@@ -121,3 +121,59 @@ test('[no-unescaped-char-011] a literal in {…} is code, in which a character i
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([
+	[
+		'<p>😀 < b</p>',
+		[
+			{
+				severity: 'error',
+				message: 'Illegal characters must escape in character reference',
+				line: 1,
+				col: 7,
+				raw: '<',
+			},
+		],
+	],
+	[
+		'<p>a\n😀😀 < b < 😀 < c</p>',
+		[
+			{
+				severity: 'error',
+				message: 'Illegal characters must escape in character reference',
+				line: 2,
+				col: 6,
+				raw: '<',
+			},
+			{
+				severity: 'error',
+				message: 'Illegal characters must escape in character reference',
+				line: 2,
+				col: 10,
+				raw: '<',
+			},
+			{
+				severity: 'error',
+				message: 'Illegal characters must escape in character reference',
+				line: 2,
+				col: 15,
+				raw: '<',
+			},
+		],
+	],
+	[
+		'<p title="😀 < b">a</p>',
+		[
+			{
+				severity: 'error',
+				message: 'Illegal characters must escape in character reference',
+				line: 1,
+				col: 14,
+				raw: '<',
+			},
+		],
+	],
+])('[no-unescaped-char-012] the column counts UTF-16 code units: %s', async (code, expected) => {
+	const { violations } = await mlRuleTest(rule, code, { rule: true });
+	expect(violations).toStrictEqual(expected);
+});

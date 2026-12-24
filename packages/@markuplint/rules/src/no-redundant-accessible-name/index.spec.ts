@@ -896,3 +896,87 @@ test('[no-redundant-accessible-name-084] a legend in the other branch of a condi
 		},
 	]);
 });
+
+test('[no-redundant-accessible-name-085] a label is a source only for the control that it labels', async () => {
+	expect((await mlRuleTest(rule, '<label>t<input aria-label="x"></label>')).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 9,
+			raw: '<input aria-label="x">',
+			message: 'The accessible name from "aria-label" overrides "label"',
+		},
+	]);
+	for (const html of [
+		'<label for="z">t<input aria-label="x"></label>',
+		'<label>t<input><input aria-label="x"></label>',
+	]) {
+		expect((await mlRuleTest(rule, html)).violations, html).toStrictEqual([]);
+	}
+	expect(
+		(
+			await mlRuleTest(rule, '<label htmlFor={id}>t<input aria-label="x" /></label>', {
+				parser: { '.*': '@markuplint/jsx-parser' },
+				specs: { '.*': '@markuplint/react-spec' },
+			})
+		).violations,
+	).toStrictEqual([]);
+});
+
+test('[no-redundant-accessible-name-086] a label with no text but that of the control is not a source', async () => {
+	for (const html of [
+		'<label><input aria-label="x"></label>',
+		'<label><button aria-label="x"></button></label>',
+		'<label for="a"></label><input id="a" aria-label="x">',
+	]) {
+		expect((await mlRuleTest(rule, html)).violations, html).toStrictEqual([]);
+	}
+	// The alternative text of an image is a text of the label
+	expect(
+		(await mlRuleTest(rule, '<label><img src="a" alt="t"><input aria-label="x"></label>')).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 29,
+			raw: '<input aria-label="x">',
+			message: 'The accessible name from "aria-label" overrides "label"',
+		},
+	]);
+});
+
+test('[no-redundant-accessible-name-087] the content that a component does not render is not a source', async () => {
+	const pretenders = (slots?: null) => [
+		{ selector: 'x-a', as: { element: 'button', inheritAttrs: true, ...(slots === null ? { slots } : {}) } },
+	];
+	expect(
+		(await mlRuleTest(rule, '<x-a aria-label="a">a</x-a>', { pretenders: pretenders(null) })).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<x-a aria-label="a">a</x-a>', { pretenders: pretenders() })).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			raw: '<x-a aria-label="a">',
+			message: 'The accessible name from "aria-label" overrides "content"',
+		},
+	]);
+});
+
+test('[no-redundant-accessible-name-088] `placeholder` is a source only for a control that it applies to', async () => {
+	const options = { rule: { options: { checkPlaceholderFallback: true } } };
+	expect(
+		(await mlRuleTest(rule, '<input type="checkbox" aria-label="a" placeholder="b">', options)).violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<input aria-label="a" placeholder="b">', options)).violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 1,
+			raw: '<input aria-label="a" placeholder="b">',
+			message: 'The accessible name from "aria-label" overrides "placeholder"',
+		},
+	]);
+});

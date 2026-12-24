@@ -218,7 +218,7 @@ function expandFragment<T extends RuleConfigValue, O extends PlainData>(
  * A violation on an element that only the pretender renders (`contents`) is reported
  * on the component that renders it: the element does not exist in the source.
  */
-export function getReportScope<T extends RuleConfigValue, O extends PlainData>(
+export function getWrittenNode<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: ChildNode<T, O>,
 ): ChildNode<T, O> {

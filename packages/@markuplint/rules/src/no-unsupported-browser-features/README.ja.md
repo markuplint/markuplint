@@ -35,6 +35,8 @@ description: ターゲットブラウザでサポートされていないHTML要
 | `browserslistEnv`    | `string`             | -          | browserslist 環境名（例: `"production"`） |
 | `ignoreFeatures`     | `string[]`           | `[]`       | 無視する機能                              |
 
+`nodeRules`と`childNodeRules`に書いたオプションは、セレクターが一致した要素に適用されます。`browserslist*`のオプションも同じです。
+
 ### `ignoreFeatures` の形式
 
 キーが指すのはノードではなく機能なので、セレクターではありません。要素の名前（`dialog`）か、要素の属性（`input[list]`）を書きます。`input[type=text]`、`.foo`、`a b` のようにセレクターに見える値は機能を指さないため、黙って無視せず、そのファイルのエラーとして報告します。`<input>` の `type` 属性は `input[type=text]` ではなく `input[type]` と書きます。セレクターで選んだノードでルールを無効にするには `nodeRules` を使います。

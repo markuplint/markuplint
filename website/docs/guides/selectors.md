@@ -98,6 +98,10 @@ A type selector compares tag names case-insensitively for HTML elements, as CSS 
 
 A Vue template has its own rule, as Vue resolves a tag to a component by any spelling of its name ([Component Name Casing](https://vuejs.org/guide/components/registration.html#component-name-casing)). A type selector of a component stands for each spelling: `FooBar`, `fooBar` and `foo-bar` match `<FooBar>`, `<fooBar>` and `<foo-bar>` alike, and none of them matches `<foobar>`. A selector of one word is the name as written or capitalized, so `Transition` matches `<transition>`. An HTML element is told by its name in lower case: `button` matches `<button>` but not `<Button>`, and `Button` matches `<Button>` but not `<button>`. What is an HTML element is Vue's own list of native tags: a tag that the list does not hold, such as `<marquee>` or `<search>`, resolves to a component, so `Marquee` matches `<marquee>` too. A regular expression selector is not normalized and is matched with the name as it is written.
 
+### Names with a prefix
+
+In HTML, a name with a colon is one name, so the type selector is the whole of it: `th\:block` matches `<th:block>`, and `block` does not. In JSX and Vue, an SVG or MathML element with a prefix is matched by the name after it, as the DOM has it: `rect` matches `<svg:rect>`. `nodeName` of a [regular expression selector](#regular-expression-selector) is matched with the same name.
+
 ### Case of attribute names
 
 An attribute selector compares the name as the browser's DOM does, so a selector follows what the page has and not how the source spells it. On an HTML element and on a custom element the case is ignored: `[role]` matches `<div ROLE>` and `[DATA-VALUE]` matches `<div data-value>`. On an SVG or MathML element the name the DOM gives the attribute is compared exactly, as CSS does. Where the HTML parser reads the name (HTML, Pug, Astro, and the static attributes of Svelte), the DOM has the spelling of the specification: `[viewBox]` matches `<svg VIEWBOX>`, and `[viewbox]` does not. Where code sets the name through the DOM API (JSX, MDX, Vue, and the dynamic attributes of Svelte), an SVG or MathML element keeps the name as written: `[ROLE]` matches `<svg ROLE>`, and `[role]` does not. The props of a component are compared as written; in Vue, `[my-label]` and `[myLabel]` are one prop. A [regular expression selector](#regular-expression-selector) for the name of an attribute is matched with the name the DOM gives it (a Vue prop, with either spelling), and ignores case where an attribute selector does.
@@ -105,6 +109,14 @@ An attribute selector compares the name as the browser's DOM does, so a selector
 ### Attribute values
 
 An attribute selector compares the value the DOM has. A value written in the markup has its character references decoded, as the HTML parser decodes them (JSX and MDX by their own rules), so `[title="a&b"]` matches `<div title="a&amp;b">`; Astro passes the attributes of a component as written. Of two attributes of one name, an element has one, and only that one is matched: the first in HTML (the HTML parser drops the second), the last in JSX and MDX, and on an Astro component or custom element (a props object, where a later key replaces an earlier one). An attribute that the framework merges with another of its name (`:class` of Vue, `class:list` of Astro) is matched as well.
+
+The case of a value is significant, as it is in CSS, with the exception that HTML makes: on an HTML element and on a custom element, the values of [the attributes that HTML lists](https://html.spec.whatwg.org/multipage/semantics-other.html#case-sensitivity-of-selectors) (`type`, `rel`, `lang`, `method` and others) are compared case-insensitively, so `[type=text]` matches `<input type="TEXT">`. The props of a component and the attributes of an SVG or MathML element are compared as written. `[type=text s]` compares the case on every element, and `[title=a i]` ignores it.
+
+### `:has()`
+
+Each selector in the list of `:has()` starts from the element, by the combinator it is written with, or else as a descendant: `li:has(a, + li)` matches an `<li>` that has an `<a>` in it, or that an `<li>` follows. `li:has(+ li a)` matches an `<li>` when the next `<li>` has an `<a>` in it. The elements that a selector passes through are inside the element too: `div:has(section p)` does not match a `<div>` that is in a `<section>`. To name an element outside, use `:is()`: `div:has(:is(section p))`.
+
+`:has()` looks into every branch of a conditional block of a framework, such as `{#if}` of Svelte.
 
 ### Selectors that the markup does not decide
 
@@ -118,7 +130,7 @@ The content of a `<template>` element and a declarative shadow root (a `<templat
 
 ## Specificity
 
-Markuplint applies **specificity** the same way as **CSS Selectors**, allowing you to control the priority of rule application.
+Markuplint applies **specificity** the same way as **CSS Selectors**, allowing you to control the priority of rule application. It is computed from the selector as it is written, whatever the element is: `:is()`, `:not()`, `:has()` and `:closest()` count as the most specific selector in their list, `:where()` counts as nothing, and each other [extended selector](#extended-selectors) counts as a pseudo-class. Of a selector list (`h1, #id`), the most specific selector that matches the element counts.
 
 ```json class=config title="Control priority"
 {

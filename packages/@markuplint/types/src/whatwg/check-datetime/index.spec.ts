@@ -1,6 +1,6 @@
 // @ts-nocheck
 
-import { test, expect } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { checkDateString } from './date-string.js';
 import { getMaxWeekNum } from './datetime-tokens.js';
@@ -250,6 +250,12 @@ test('time-zone-offset', () => {
 	expect(isTimeZoneOffset('+0000:').reason).toBe('extra-token');
 });
 
+test.each(['-00:00', '-0000'])('time-zone-offset-string: an offset of zero is not negative: %s', value => {
+	expect(isTimeZoneOffset(value).reason).toBe('unexpected-token');
+	expect(isGlobalDateAndTime(`2000-01-01T00:00${value}`).reason).toBe('unexpected-token');
+	expect(isTimeZoneOffset(value.replace(/.$/, '1')).matched).toBe(true);
+});
+
 test('global-date-and-time-string', () => {
 	expect(isGlobalDateAndTime('2000-01-01').reason).toBe('missing-token');
 	expect(isGlobalDateAndTime('2000-01-01T00:00').reason).toBe('missing-token');
@@ -305,7 +311,7 @@ test('duration-string (IS08601 like)', () => {
 	expect(isDurationISO8601Like('a').reason).toBe('unexpected-token');
 	expect(isDurationISO8601Like('P').reason).toBe('missing-token');
 	expect(isDurationISO8601Like('P0').reason).toBe('missing-token');
-	expect(isDurationISO8601Like('P0D').reason).toBe('missing-token');
+	expect(isDurationISO8601Like('P0D').matched).toBe(true);
 	expect(isDurationISO8601Like('P0H').reason).toBe('unexpected-token');
 	expect(isDurationISO8601Like('P0Dt').reason).toBe('unexpected-token');
 	expect(isDurationISO8601Like('P0DT').reason).toBe('missing-token');
@@ -388,4 +394,93 @@ test('date-time', () => {
 	expect(isDateTime('2001-02-28T00:0').reason).toStrictEqual({ gte: 2, lte: 2, type: 'out-of-range-length-digit' });
 	expect(isDateTime('2000-01-01T00:00:00.000+0000a').reason).toBe('extra-token');
 	expect(isDateTime('P0DT0M0H').reason).toBe('unexpected-token');
+});
+
+describe('the value is one of the formats as a whole', () => {
+	test.each([
+		['10:00:00.123x', { reason: 'extra-token', raw: 'x', offset: 12 }],
+		['10:00:00.123 junk', { reason: 'extra-token', raw: ' junk', offset: 12 }],
+		['10:00:00.123Z', { reason: 'extra-token', raw: 'Z', offset: 12 }],
+		['10:00:00.12:3', { reason: 'extra-token', raw: ':3', offset: 11 }],
+		['1wxy2d 3h 4m 5.5s', { matched: false }],
+		['xx1w 2d 3h 4m 5.5s', { matched: false }],
+		// Unicode white space that is not ASCII white space
+		['1w\u00A02d', { matched: false }],
+		['1w\u30002d', { matched: false }],
+	])('%j', (value, expected) => {
+		expect(isDateTime(value)).toMatchObject({ matched: false, ...expected });
+	});
+
+	test.each([
+		['2024-01-05 10:00:00.1.23+09:00', '.23', 21],
+		['2024-01-05T10:00:00.123.Z', '.', 23],
+	])('the seconds are followed by the time zone: %s', (value, raw, offset) => {
+		expect(isGlobalDateAndTime(value)).toMatchObject({ matched: false, reason: 'extra-token', raw, offset });
+	});
+
+	// > Optionally, a U+002E FULL STOP character (.) followed by one, two, or three ASCII digits, representing a fraction of a second
+	// @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#durations
+	test.each([
+		['PT1.5H', 'H', 5],
+		['PT4H1.8M3S', 'M', 7],
+	])('only the seconds of a duration have a fraction: %s', (value, raw, offset) => {
+		expect(isDurationISO8601Like(value)).toMatchObject({
+			matched: false,
+			reason: 'unexpected-token',
+			expects: [{ type: 'const', value: 'S' }],
+			raw,
+			offset,
+		});
+	});
+
+	test('a component of a duration is followed by the next one', () => {
+		expect(isDurationComponentList('1w2d')).toMatchObject({ matched: true });
+		expect(isDurationComponentList('1wxy2d 3h 4m 5.5s')).toMatchObject({
+			matched: false,
+			reason: 'unexpected-token',
+			offset: 2,
+		});
+	});
+
+	test('a time is followed by nothing', () => {
+		expect(isTimeString('10:00:00.123').matched).toBe(true);
+		expect(isTimeString('10:00:00.123x')).toMatchObject({ reason: 'extra-token', raw: 'x', offset: 12 });
+	});
+});
+
+describe('valid values', () => {
+	// > Optionally, two U+002D HYPHEN-MINUS characters (-)
+	// @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#yearless-dates
+	test.each(['--01-05', '--02-29'])('a yearless date with the two hyphens: %s', value => {
+		expect(isYearlessDate(value).matched).toBe(true);
+		expect(isDateTime(value).matched).toBe(true);
+	});
+
+	test.each(['-01-05', '---01-05', '--1-5', '--01-32', '--13-01', '--01-05x', '--'])(
+		'not a yearless date: %s',
+		value => {
+			expect(isDateTime(value).matched).toBe(false);
+		},
+	);
+
+	// > A literal U+0050 LATIN CAPITAL LETTER P character followed by one or more of the following subcomponents
+	// @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#durations
+	test.each(['P1D', 'P10D'])('a duration of days alone: %s', value => {
+		expect(isDurationISO8601Like(value).matched).toBe(true);
+		expect(isDateTime(value).matched).toBe(true);
+	});
+
+	test.each(['P', 'PD', 'P1', 'P1DT', 'P1Dx', 'P1D2H', 'P1H', 'PT', 'p1D', 'P1d'])('not a duration: %s', value => {
+		expect(isDateTime(value).matched).toBe(false);
+	});
+
+	// > One of the following characters, representing the duration time component scale
+	test.each(['1W 2D 3H 4M 5.5S', '4H 18M 3S', '4h 18M', '3S'])('a unit in upper case: %s', value => {
+		expect(isDurationComponentList(value).matched).toBe(true);
+		expect(isDateTime(value).matched).toBe(true);
+	});
+
+	test.each(['1.5H', '1.5D', '1H 2h', '1S 2.5s'])('not a list of duration time components: %s', value => {
+		expect(isDateTime(value).matched).toBe(false);
+	});
 });

@@ -32,19 +32,7 @@ export default createRule<boolean, Options>({
 	defaultSeverity: 'warning',
 	defaultOptions: {},
 	async verify({ document, report, t }) {
-		const options = document.rule.options;
-		const targetBrowsers = resolveTargetBrowsers(document.filename, {
-			browserslist: options.browserslist,
-			browserslistConfig: options.browserslistConfig,
-			browserslistEnv: options.browserslistEnv,
-		});
-
-		// Without a browserslist configuration, there is nothing to check against.
-		if (targetBrowsers == null || targetBrowsers.length === 0) {
-			return;
-		}
-
-		const ignored = createIgnoreFeaturesLookup(document.tagNameCaseSensitive, options.ignoreFeatures);
+		const ignored = createIgnoreFeaturesLookup(document.tagNameCaseSensitive, document.rule.options.ignoreFeatures);
 
 		await document.walkOn('Element', async el => {
 			// Web components and authored elements (JSX/Vue/Svelte) reach this rule
@@ -54,6 +42,12 @@ export default createRule<boolean, Options>({
 				el.namespaceURI !== 'http://www.w3.org/1999/xhtml' ||
 				(el.elementType !== 'html' && el.pretenderContext?.type !== 'pretender')
 			) {
+				return;
+			}
+
+			// Without a browserslist configuration, there is nothing to check against.
+			const targetBrowsers = resolveTargetBrowsers(document.filename, el.rule.options);
+			if (targetBrowsers == null || targetBrowsers.length === 0) {
 				return;
 			}
 

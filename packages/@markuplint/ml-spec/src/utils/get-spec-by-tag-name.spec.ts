@@ -83,3 +83,18 @@ test('svg:svg', () => {
 	});
 	expect(getSpecByTagName(specs, 'svg', null)).toBe(null);
 });
+
+test('a prefix tells no namespace: it is a part of the name', () => {
+	const svg = 'http://www.w3.org/2000/svg';
+	const html = 'http://www.w3.org/1999/xhtml';
+	expect(getSpecByTagName(specs, 'foo:div', html)).toBe(null);
+	expect(getSpecByTagName(specs, 'html:div', html)).toBe(null);
+	expect(getSpecByTagName(specs, 'svg:rect', html)).toBe(null);
+	expect(getSpecByTagName(specs, 'svg:rect', null)).toBe(null);
+	expect(getSpecByTagName(specs, 'mml:mi', html)).toBe(null);
+	expect(getSpecByTagName(specs, 'svg:rect', svg)).toBe(null);
+	// Neither does what was asked before change the answer
+	expect(getSpecByTagName(specs, 'rect', svg)?.name).toBe('svg:rect');
+	expect(getSpecByTagName(specs, 'svg:rect', html)).toBe(null);
+	expect(getSpecByTagName(specs, 'link', svg)).toBe(null);
+});

@@ -46,6 +46,14 @@ export interface AccnameElement extends AccnameNode {
 export interface AccnameResolver {
 	getElementById(id: string): AccnameElement | null;
 	getLabelsForId(id: string): readonly AccnameElement[];
+	/**
+	 * The `label` elements that name the element, or may name it as far as the markup tells, in tree order. Used by
+	 * ml-core, whose tree has what the DOM has not: a `for` or an `id` that is not known until it is rendered, a
+	 * component that may render a control, and branches of which one is rendered.
+	 * Absent, they are those that `getLabelsForId` gives, then the ancestors that the HTML Standard makes the labels of
+	 * the element.
+	 */
+	getLabels?(el: AccnameElement): readonly AccnameElement[];
 	allowsNameFromContent(el: AccnameElement): boolean;
 	isHidden(el: AccnameElement): boolean;
 	/**
@@ -99,6 +107,13 @@ export interface AccnameResolver {
 }
 
 /**
+ * What the computation has gone through on its way to the current node and does not read again: the ids that an
+ * `aria-labelledby` referred to, and the `label` elements whose text it is collecting. A control may be in the `label`
+ * of another control whose `label` holds the first one, and a `label` may refer to a control in itself.
+ */
+export type AccnameVisited = ReadonlySet<string | AccnameElement>;
+
+/**
  * The recursive entry of the computation (`computeAccessibleNameInternal`),
  * handed to the steps that compute the text alternative of another node.
  */
@@ -106,7 +121,7 @@ export type AccnameComputeFn = (
 	el: AccnameElement,
 	resolver: AccnameResolver,
 	inLabelledbyTraversal: boolean,
-	visited: ReadonlySet<string>,
+	visited: AccnameVisited,
 ) => AccnameResult;
 
 /**
@@ -159,5 +174,5 @@ export interface AccnameResult {
 
 export interface AccnameOptions {
 	readonly inLabelledbyTraversal?: boolean;
-	readonly visited?: ReadonlySet<string>;
+	readonly visited?: AccnameVisited;
 }

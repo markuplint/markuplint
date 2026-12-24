@@ -14,6 +14,8 @@ description: HTML LS §4.10.4 が定める `label` 要素の子孫コントロ�
 
 `for` が、`shadowrootreferencetarget` を持つ宣言的シャドウルート([whatwg/html#10995](https://github.com/whatwg/html/pull/10995)、提案)のホストを参照しているときは、参照が解決される先の要素が labeled control です。マークアップから分からないときは報告しません。
 
+条件の別々の分岐（Svelteの`{#if}`と`{:else}`、Vueの`v-if`と`v-else`、JSXとAstroの`a ? … : …`）にあるコントロールは、同時に描画されないため、合わせて数えません。
+
 ❌ このルールに適合しない**誤った**コードの例
 
 ```html

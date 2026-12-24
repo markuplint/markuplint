@@ -124,6 +124,16 @@ export interface SelectorElement extends SelectorNode {
 	 * An element of the SVG or MathML namespace has none: it keeps the case of its name.
 	 */
 	readonly tagNameKind?: 'component' | 'native' | 'unknown-html';
+	/**
+	 * Reads the element as it is rendered while a selector is matched with it as it is written: a component that is
+	 * rendered as another element (a pretender) is matched as both. What the role and the name of an element are is a
+	 * question about the rendered one, so `:role()` and `:aria()` read through it. Absent means the host has no such
+	 * element (a plain DOM).
+	 *
+	 * @param read - Reads the element
+	 * @returns What `read` returns
+	 */
+	readonly readAsRendered?: <R>(read: () => R) => R;
 	readonly parentElement: SelectorElement | null;
 	/**
 	 * The parent element in the tree of the element, where `parentElement` is the one of the syntax tree.
@@ -134,6 +144,11 @@ export interface SelectorElement extends SelectorNode {
 	 */
 	readonly treeParentElement?: SelectorElement | null;
 	/**
+	 * Whether the element is not in the rendered document, which has its children in its place: a fragment of JSX, a
+	 * `<template v-if>` of Vue. The child combinator reaches the element around it as well. Absent means it is not.
+	 */
+	readonly isRenderedAway?: boolean;
+	/**
 	 * Whether the children of the element are in a tree of their own (the content of an HTML `<template>`),
 	 * so that `:has()` does not look into them. Absent means they are not.
 	 */
@@ -141,6 +156,12 @@ export interface SelectorElement extends SelectorNode {
 	readonly previousElementSibling: SelectorElement | null;
 	readonly nextElementSibling: SelectorElement | null;
 	readonly children: Iterable<SelectorElement>;
+	/**
+	 * The elements whose `parentElement` is this one, in tree order, where `children` leaves some of them out: those in a
+	 * conditional block of a template language, of every branch. `:has()` looks into them, as `section b` matches a `b`
+	 * in a block of the `section`. Absent means that `children` has them all (a plain DOM).
+	 */
+	readonly childElementsOfEveryBranch?: Iterable<SelectorElement>;
 }
 
 /**

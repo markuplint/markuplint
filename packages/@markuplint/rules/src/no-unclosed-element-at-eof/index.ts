@@ -84,7 +84,22 @@ export default createRule<boolean>({
 			return;
 		}
 
-		const eof = document.raw.length;
+		// An end tag that closes nothing. The parser ignores it, so what is open before it is still open after it
+		const orphanedEndTags = document.nodeList.filter(node => node.is(node.TEXT_NODE) && node.isBogus);
+
+		/**
+		 * What is written from the offset to the end of the file, without the orphaned end tags.
+		 */
+		function getRest(offset: number) {
+			let rest = '';
+			for (const tag of orphanedEndTags) {
+				if (offset <= tag.startOffset) {
+					rest += document.raw.slice(offset, tag.startOffset);
+					offset = tag.endOffset;
+				}
+			}
+			return rest + document.raw.slice(offset);
+		}
 
 		await document.walkOn('Element', el => {
 			if (el.isOmitted) return;
@@ -95,8 +110,7 @@ export default createRule<boolean>({
 			// Only the case where nothing but whitespace follows is the EOF
 			// case this rule targets — content implicitly closing the element
 			// mid-document (e.g. a sibling autoclosing it) is out of scope.
-			const contentEnd = deepEndOffset(el);
-			if (hasText(document.raw.slice(contentEnd, eof))) return;
+			if (hasText(getRest(deepEndOffset(el)))) return;
 
 			report({
 				scope: el,

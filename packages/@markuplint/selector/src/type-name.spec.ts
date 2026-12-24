@@ -1,5 +1,6 @@
 import type { SelectorElement } from './types.js';
 
+import { JSDOM } from 'jsdom';
 import { describe, expect, test } from 'vitest';
 
 import { createSelector } from './create-selector.js';
@@ -93,5 +94,23 @@ describe('a document that does not resolve a component by any spelling of its na
 		expect(createSelector('FooBar').match(mockElement('foobar', 'unknown-html'))).toBe(false);
 		expect(createSelector('foo-bar').match(mockElement('FooBar', 'component'))).toBeTruthy();
 		expect(createSelector('button').match(mockElement('Button', 'component'))).toBe(false);
+	});
+});
+
+describe('an element that the DOM API makes of a name with a prefix', () => {
+	const make = (namespaceURI: string, name: string) =>
+		new JSDOM().window.document.createElementNS(namespaceURI, name) as unknown as SelectorElement;
+
+	test.each([
+		// SVG tells the case apart
+		['rect', 'http://www.w3.org/2000/svg', 'svg:rect', true],
+		['rect', 'http://www.w3.org/2000/svg', 'svg:Rect', false],
+		['Rect', 'http://www.w3.org/2000/svg', 'svg:rect', false],
+		['clipPath', 'http://www.w3.org/2000/svg', 'svg:clippath', false],
+		// HTML does not
+		['DIV', 'http://www.w3.org/1999/xhtml', 'h:div', true],
+		['div', 'http://www.w3.org/1999/xhtml', 'div', true],
+	])('%s in %s of %s: %s', (selectorName, namespaceURI, name, expected) => {
+		expect(typeNameMatches(selectorName, make(namespaceURI, name))).toBe(expected);
 	});
 });

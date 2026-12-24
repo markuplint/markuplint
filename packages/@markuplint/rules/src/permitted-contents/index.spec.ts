@@ -5443,3 +5443,159 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test('[permitted-contents-344] a severity alone turns on the rule that is off, with its default value', async () => {
+	const { violations } = await mlRuleTest(rule, '<ul class="x"><p>a</p></ul><ul><p>a</p></ul>', {
+		rule: false,
+		nodeRule: [{ selector: '.x', rule: { severity: 'info' as const } }],
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'info',
+			message: 'The "p" element is not allowed in the "ul" element in this context',
+			line: 1,
+			col: 15,
+			raw: '<p>',
+		},
+	]);
+});
+
+test.each([
+	[
+		'<ul class="x"><p>a</p></ul><ul><p>a</p></ul>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: { severity: 'info' as const, reason: 'the reason' } }] },
+		[
+			{
+				severity: 'info',
+				message: 'The "p" element is not allowed in the "ul" element in this context',
+				reason: 'the reason',
+				line: 1,
+				col: 15,
+				raw: '<p>',
+			},
+			{
+				severity: 'error',
+				message: 'The "p" element is not allowed in the "ul" element in this context',
+				line: 1,
+				col: 32,
+				raw: '<p>',
+			},
+		],
+	],
+	[
+		'<ul class="x"><p>a</p></ul>',
+		{
+			rule: true,
+			nodeRule: [
+				{ selector: '.x', rule: { severity: 'info' as const } },
+				{ selector: 'p', rule: { severity: 'warning' as const } },
+			],
+		},
+		[
+			{
+				severity: 'warning',
+				message: 'The "p" element is not allowed in the "ul" element in this context',
+				line: 1,
+				col: 15,
+				raw: '<p>',
+			},
+		],
+	],
+	[
+		'<ul class="x"><p>a</p></ul>',
+		{ rule: { severity: 'warning' as const }, nodeRule: [{ selector: 'p', rule: false }] },
+		[
+			{
+				severity: 'warning',
+				message: 'The "p" element is not allowed in the "ul" element in this context',
+				line: 1,
+				col: 15,
+				raw: '<p>',
+			},
+		],
+	],
+	[
+		'<ruby class="x">a</ruby>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: { severity: 'info' as const } }] },
+		[
+			{
+				severity: 'info',
+				message: 'Require one or more elements. (Need "rt")',
+				line: 1,
+				col: 1,
+				raw: '<ruby class="x">',
+			},
+		],
+	],
+])(
+	'[permitted-contents-345] the setting of a violation is that of the node, then that of the element whose contents are checked: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<ul class="x">a</ul><ul>a</ul>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[
+			{
+				severity: 'error',
+				message: 'The text node is not allowed in the "ul" element in this context',
+				line: 1,
+				col: 25,
+				raw: 'a',
+			},
+		],
+	],
+	[
+		'<ul class="x">a</ul><ul>a</ul>',
+		{ rule: false, nodeRule: [{ selector: '.x', rule: true }] },
+		[
+			{
+				severity: 'error',
+				message: 'The text node is not allowed in the "ul" element in this context',
+				line: 1,
+				col: 15,
+				raw: 'a',
+			},
+		],
+	],
+])('[permitted-contents-346] the text has the setting of its parent: %s %j', async (code, config, expected) => {
+	const { violations } = await mlRuleTest(rule, code, config);
+	expect(violations).toStrictEqual(expected);
+});
+
+test.each([
+	['<p><foo:div></foo:div></p>', undefined, 'foo:div', 'p', 4, '<foo:div>'],
+	['<p><foo></foo></p>', undefined, 'foo', 'p', 4, '<foo>'],
+	['<svg><svg:rect /></svg>', undefined, 'svg:rect', 'svg', 6, '<svg:rect />'],
+	['<svg><svg:Rect /></svg>', '@markuplint/jsx-parser', 'Rect', 'svg', 6, '<svg:Rect />'],
+	[
+		'<template><svg><svg:clippath /></svg></template>',
+		'@markuplint/vue-parser',
+		'clippath',
+		'svg',
+		16,
+		'<svg:clippath />',
+	],
+])('[permitted-contents-347] a name with a prefix: %s %s', async (code, parser, name, parent, col, raw) => {
+	const { violations } = await mlRuleTest(rule, code, parser ? { parser: { '.*': parser } } : {});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			message: `The "${name}" element is not allowed in the "${parent}" element in this context`,
+			line: 1,
+			col,
+			raw,
+		},
+	]);
+});
+
+test('[permitted-contents-348] an element of SVG that code makes has no prefix', async () => {
+	const { violations } = await mlRuleTest(rule, '<svg><svg:rect /><svg:clipPath /></svg>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

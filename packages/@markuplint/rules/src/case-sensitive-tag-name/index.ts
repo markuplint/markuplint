@@ -25,7 +25,8 @@ export default createRule<Value>({
 				t('{0} of {1}', 'tag names', 'HTML elements'),
 				`${el.rule.value}case`,
 			);
-			if (deny.test(el.rawName)) {
+			// The start tag of an element that the parser inserted has no name in the source
+			if (!el.isOmitted && deny.test(el.rawName)) {
 				const loc = el.getNameLocation();
 				const nameOffset = loc.offset + el.tagOpenChar.length;
 				report({

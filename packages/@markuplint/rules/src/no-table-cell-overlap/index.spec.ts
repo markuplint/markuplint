@@ -236,3 +236,20 @@ test('[no-table-cell-overlap-011] a table with a cell whose span is not written 
 	);
 	expect(violations).toStrictEqual([]);
 });
+
+test('[no-table-cell-overlap-012] nodeRules turn the rule off for a table', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<table class="x"><tr><td></td><td rowspan="2"></td></tr><tr><td colspan="2"></td></tr></table><table><tr><td></td><td rowspan="2"></td></tr><tr><td colspan="2"></td></tr></table>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			message: '"rowspan" and "colspan" are causing cell overlap',
+			line: 1,
+			col: 95,
+			raw: '<table>',
+		},
+	]);
+});

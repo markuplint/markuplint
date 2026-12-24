@@ -31,7 +31,7 @@ export { getAttrSpecs as getAttrSpecsByNames } from './utils/get-attr-specs-spec
 export * from './utils/aria-version.js';
 
 // Constants
-export { EMBEDDED_CONTROL_ROLES, isNativeEmbeddedControl } from './const/index.js';
+export { EMBEDDED_CONTROL_ROLES, LABELABLE_ELEMENTS, isNativeEmbeddedControl } from './const/index.js';
 
 // ARIA algorithms
 export * from './algorithm/aria/accname/index.js';
@@ -58,6 +58,7 @@ export * from './algorithm/dom/tree-boundary.js';
 
 // HTML algorithms
 export * from './algorithm/html/get-content-model.js';
+export * from './algorithm/html/get-labelable-state.js';
 export * from './algorithm/html/may-be-focusable.js';
 export * from './algorithm/html/content-model-category-to-tag-names.js';
 export * from './algorithm/html/get-selectors-by-content-model-category.js';
@@ -74,6 +75,7 @@ export {
 export type { PossibleHeadingLevelsOptions } from './algorithm/html/computed-heading-level.js';
 
 // Shared utilities
+export { memoizeAnswer } from './utils/answer-memo.js';
 export * from './utils/get-attr-specs.js';
 export * from './utils/match-state.js';
 export * from './utils/selector-attr-names.js';

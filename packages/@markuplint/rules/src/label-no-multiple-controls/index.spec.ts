@@ -285,3 +285,106 @@ test('[label-no-multiple-controls-024] a control that the pretender declares in 
 		},
 	]);
 });
+
+test.each([
+	[
+		'<label><input><input class="x"><input></label>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)',
+				line: 1,
+				col: 32,
+				raw: '<input>',
+			},
+		],
+	],
+	['<label><input><input></label>', { rule: true, nodeRule: [{ selector: 'label', rule: false }] }, []],
+	[
+		'<label><input><input></label>',
+		{ rule: false, nodeRule: [{ selector: 'label', rule: { severity: 'info' as const } }] },
+		[
+			{
+				severity: 'info',
+				message:
+					'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)',
+				line: 1,
+				col: 15,
+				raw: '<input>',
+			},
+		],
+	],
+	[
+		'<input id="a"><label for="a"><input class="x"><input></label>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "label" element must not contain a form-control descendant when the "for" attribute references an external labelable element',
+				line: 1,
+				col: 47,
+				raw: '<input>',
+			},
+		],
+	],
+])(
+	'[label-no-multiple-controls-025] nodeRules turn the rule off for a control or the label: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<label>{#if a}<input>{:else}<select></select>{/if}</label>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[],
+	],
+	['<label>{a ? <input /> : <select />}</label>', { rule: true, parser: { '.*': '@markuplint/jsx-parser' } }, []],
+	[
+		'<label>{#if a}<input>{/if}<select></select></label>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)',
+				line: 1,
+				col: 27,
+				raw: '<select>',
+			},
+		],
+	],
+])(
+	'[label-no-multiple-controls-026] controls of different branches are not rendered together: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	['<label>a<input type="hidden"><input></label>', { rule: true }, []],
+	['<label>a<svg><button></button></svg><input></label>', { rule: true }, []],
+	[
+		'<label><input><svg><button></button></svg><input></label>',
+		{ rule: true },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)',
+				line: 1,
+				col: 43,
+				raw: '<input>',
+			},
+		],
+	],
+])('[label-no-multiple-controls-027] what is not labelable is not counted: %s %j', async (code, config, expected) => {
+	const { violations } = await mlRuleTest(rule, code, config);
+	expect(violations).toStrictEqual(expected);
+});

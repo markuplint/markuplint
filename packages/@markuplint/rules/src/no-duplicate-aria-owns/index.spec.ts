@@ -209,3 +209,38 @@ test('[no-duplicate-aria-owns-018] an element whose id a spread after it may ove
 	);
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([
+	[
+		'<p id="x"></p><div aria-owns="x"></div><div aria-owns="x" class="x"></div>',
+		{ rule: false, nodeRule: [{ selector: '.x', rule: true }] },
+		[
+			{
+				severity: 'error',
+				message: 'The "x" ID is already referred to by the "aria-owns" of another element',
+				line: 1,
+				col: 56,
+				raw: 'x',
+			},
+		],
+	],
+	[
+		'<p id="x"></p><div aria-owns="x" class="y"></div><div aria-owns="x"></div><div aria-owns="x"></div>',
+		{ rule: true, nodeRule: [{ selector: '.y', rule: false }] },
+		[
+			{
+				severity: 'error',
+				message: 'The "x" ID is already referred to by the "aria-owns" of another element',
+				line: 1,
+				col: 91,
+				raw: 'x',
+			},
+		],
+	],
+])(
+	'[no-duplicate-aria-owns-019] nodeRules turn the rule on for the second one, or off for the first one: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

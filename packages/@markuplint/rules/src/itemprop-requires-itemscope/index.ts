@@ -77,6 +77,9 @@ export default createRule<boolean, null>({
 
 		const itempropEls = document.deepQuerySelectorAll('[itemprop]');
 		for (const el of itempropEls) {
+			if (el.rule.disabled) {
+				continue;
+			}
 			// An ancestor, not the element itself: its own `itemscope` makes it an item, not a property of one
 			const parent = el.treeParentElement;
 			const hasAncestorScope = !!parent && closestMayMatch(parent, '[itemscope]');

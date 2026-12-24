@@ -4,6 +4,7 @@ import { createRule } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
 
 import { isTopHeading } from '../heading-level.js';
+import { getRepeatedElements, isTurnedOff } from '../helpers.js';
 import meta from './meta.js';
 
 /**
@@ -36,19 +37,14 @@ export default createRule<boolean, Options>({
 		'in-document-fragment': false,
 	},
 	verify({ document, report, t }) {
-		if (document.nodeList.length === 0) {
-			return;
-		}
-
-		if (!document.rule.options['in-document-fragment'] && document.isFragment) {
-			return;
-		}
-
 		const ariaVersion = document.ruleCommonSettings?.ariaVersion ?? ARIA_RECOMMENDED_VERSION;
 		// Top headings are counted by tree: the content of a `template` element and a declarative
 		// shadow root are trees of their own
 		const topsOfTree = new Map<object, Element<boolean, Options>[]>();
 		for (const el of document.deepQuerySelectorAll('h1, h2, h3, h4, h5, h6, [role]')) {
+			if (isTurnedOff(el) || (document.isFragment && !el.rule.options['in-document-fragment'])) {
+				continue;
+			}
 			// A heading that may be a top heading (`null`) is not counted: the markup does not tell that it is a second one
 			if (
 				isTopHeading(el, document.specs, ariaVersion, {
@@ -61,14 +57,11 @@ export default createRule<boolean, Options>({
 			topsOfTree.set(root, [...(topsOfTree.get(root) ?? []), el]);
 		}
 		for (const stack of topsOfTree.values()) {
-			const duplicated = stack[1];
+			const duplicated = getRepeatedElements(stack).find(el => !el.rule.disabled);
 			if (duplicated) {
-				const message = t('{0} is {1:c}', t('a heading of level {0*}', '1'), 'duplicated');
 				report({
-					message,
-					line: duplicated.startLine,
-					col: duplicated.startCol,
-					raw: duplicated.raw,
+					scope: duplicated,
+					message: t('{0} is {1:c}', t('a heading of level {0*}', '1'), 'duplicated'),
 				});
 			}
 		}

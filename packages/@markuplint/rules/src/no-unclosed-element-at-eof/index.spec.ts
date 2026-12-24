@@ -109,3 +109,107 @@ test('[no-unclosed-element-at-eof-009] an element after the end of foreign conte
 		},
 	]);
 });
+
+test.each([
+	[
+		'<div>xx</b>',
+		[
+			{
+				severity: 'error',
+				message: 'The "div" element is not closed at the end of the file',
+				line: 1,
+				col: 1,
+				raw: '<div>',
+			},
+		],
+	],
+	[
+		'<div>xx</b></i>\n',
+		[
+			{
+				severity: 'error',
+				message: 'The "div" element is not closed at the end of the file',
+				line: 1,
+				col: 1,
+				raw: '<div>',
+			},
+		],
+	],
+	[
+		'<div>xx </b> yy </i> ',
+		[
+			{
+				severity: 'error',
+				message: 'The "div" element is not closed at the end of the file',
+				line: 1,
+				col: 1,
+				raw: '<div>',
+			},
+		],
+	],
+	[
+		'<div></b>',
+		[
+			{
+				severity: 'error',
+				message: 'The "div" element is not closed at the end of the file',
+				line: 1,
+				col: 1,
+				raw: '<div>',
+			},
+		],
+	],
+	[
+		'<div><span>a</b>',
+		[
+			{
+				severity: 'error',
+				message: 'The "div" element is not closed at the end of the file',
+				line: 1,
+				col: 1,
+				raw: '<div>',
+			},
+			{
+				severity: 'error',
+				message: 'The "span" element is not closed at the end of the file',
+				line: 1,
+				col: 6,
+				raw: '<span>',
+			},
+		],
+	],
+	[
+		'<div>xx</b><!-- a -->',
+		[
+			{
+				severity: 'error',
+				message: 'The "div" element is not closed at the end of the file',
+				line: 1,
+				col: 1,
+				raw: '<div>',
+			},
+		],
+	],
+	['<div><span>a</b></div>', []],
+	['<div>xx</b></div>', []],
+	['<div><p>a</b><p>b</div></b>', []],
+])(
+	'[no-unclosed-element-at-eof-010] an orphaned end tag at the end of the file closes nothing: %s',
+	async (code, expected) => {
+		const { violations } = await mlRuleTest(rule, code, { rule: true });
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test('[no-unclosed-element-at-eof-011] an element after an orphaned end tag is a child of the element that is open', async () => {
+	const { violations } = await mlRuleTest(rule, '<div>xx</b><i>a</i>', { rule: true });
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			message: 'The "div" element is not closed at the end of the file',
+			line: 1,
+			col: 1,
+			raw: '<div>',
+		},
+	]);
+});

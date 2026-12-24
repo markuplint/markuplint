@@ -30,7 +30,12 @@ export default createRule({
 			if (!parse5CharacterReferenceCodes.has(pe.code)) {
 				continue;
 			}
+			const node = document.searchNodeByLocation(pe.startLine, pe.startCol) ?? document;
+			if (node.rule.disabled) {
+				continue;
+			}
 			report({
+				scope: node,
 				line: pe.startLine,
 				col: pe.startCol,
 				raw: pe.raw,

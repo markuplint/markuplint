@@ -405,3 +405,18 @@ describe('the suggested value', () => {
 		expect(await violations(text)).toStrictEqual(violation('Need the "datetime" attribute'));
 	});
 });
+
+test('[require-datetime-031] nodeRules turn the rule off for a time', async () => {
+	const { violations } = await mlRuleTest(rule, '<time class="x">a</time><time>b</time>', {
+		rule: true,
+		nodeRule: [{ selector: '.x', rule: false }],
+	});
+	expect(violations).toStrictEqual([
+		{ severity: 'error', message: 'Need the "datetime" attribute', line: 1, col: 25, raw: '<time>' },
+	]);
+});
+
+test('[require-datetime-032] an element whose name has a prefix is not a time', async () => {
+	const { violations } = await mlRuleTest(rule, '<x:time>a</x:time>');
+	expect(violations).toStrictEqual([]);
+});

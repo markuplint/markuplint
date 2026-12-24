@@ -371,3 +371,77 @@ describe('an id that the markup does not tell', () => {
 		},
 	);
 });
+
+test.each([
+	[
+		'{#if a}<p id="a"></p>{:else}<p id="a"></p>{/if}',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[],
+	],
+	[
+		'<template><p v-if="a" id="a"></p><p v-else id="a"></p></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[],
+	],
+	['<div>{a ? <p id="a" /> : <p id="a" />}</div>', { rule: true, parser: { '.*': '@markuplint/jsx-parser' } }, []],
+	[
+		'{#if a}<p id="a"></p>{:else}<p id="a"></p>{/if}<p id="a"></p>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'The value of the "id" attribute is duplicated',
+				line: 1,
+				col: 51,
+				raw: 'id="a"',
+			},
+		],
+	],
+	[
+		'{#if a}<p id="a"></p>{/if}{#if b}<p id="a"></p>{/if}',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'The value of the "id" attribute is duplicated',
+				line: 1,
+				col: 37,
+				raw: 'id="a"',
+			},
+		],
+	],
+])(
+	'[no-duplicate-id-032] elements of different branches are not rendered together: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<p id="a"></p><p id="a" class="x"></p>',
+		{ rule: false, nodeRule: [{ selector: '.x', rule: true }] },
+		[
+			{
+				severity: 'error',
+				message: 'The value of the "id" attribute is duplicated',
+				line: 1,
+				col: 18,
+				raw: 'id="a"',
+			},
+		],
+	],
+	['<p id="a" class="x"></p><p id="a"></p>', { rule: false, nodeRule: [{ selector: '.x', rule: true }] }, []],
+	[
+		'<p id="a" class="y"></p><p id="a" class="x"></p>',
+		{ rule: true, nodeRule: [{ selector: '.y', rule: false }] },
+		[],
+	],
+])(
+	'[no-duplicate-id-033] nodeRules turn the rule on for the second one, or off for the first one: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

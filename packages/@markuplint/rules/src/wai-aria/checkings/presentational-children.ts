@@ -3,7 +3,6 @@ import {
 	getElementByIdInTree,
 	isAriaAttr,
 	isRoleUnknown,
-	labelable,
 	memoizeByObject,
 	namespaceKeyOf,
 } from '../../helpers.js';
@@ -17,9 +16,11 @@ import {
 	getComposedParentElement,
 	getComputedRole,
 	getImplicitRole,
+	getLabelableState,
 	isAriaTrue,
 	isExposedAsPresentational,
 	isNativeEmbeddedControl,
+	LABELABLE_ELEMENTS,
 } from '@markuplint/ml-spec';
 import { asciiLowerCase, hasText, splitOnAsciiWhitespace } from '@markuplint/shared';
 
@@ -229,7 +230,11 @@ const getLabeledControls = memoizeByObject(
 		}
 		const forAttr = el.getAttributeNode('for');
 		const target = forAttr == null ? null : getElementByIdInTree(el, forAttr.value);
-		return [...(target ? [target] : []), ...el.querySelectorAll(labelable.join(', '))];
+		const descendants = [...el.querySelectorAll([...LABELABLE_ELEMENTS].join(','))];
+		return [
+			...(target ? [target] : []),
+			...descendants.filter(descendant => getLabelableState(descendant) !== 'unmatched'),
+		];
 	},
 );
 

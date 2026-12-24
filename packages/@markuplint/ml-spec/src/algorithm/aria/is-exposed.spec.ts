@@ -126,3 +126,16 @@ describe('an element of the light DOM of a shadow host', () => {
 		);
 	});
 });
+
+test.each(['link', 'base', 'title', 'template', 'noscript', 'script'])(
+	'an element of MathML that has a name of HTML (%s) is not the metadata of HTML',
+	name => {
+		expect(x(`<math><${name}></${name}></math>`, name)).toBe(true);
+		expect(x(`<${name}></${name}>`, name)).toBe(false);
+	},
+);
+
+test('an element of SVG that has a name of HTML is not the metadata of HTML', () => {
+	expect(x('<svg><link /></svg>', 'link')).toBe(true);
+	expect(x('<svg><template></template></svg>', 'template')).toBe(true);
+});

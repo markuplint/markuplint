@@ -32,10 +32,10 @@ export default createRule({
 			}
 
 			// A condition on a value that is known only when it is rendered (`dur={media}`, `type={t}`) or on an attribute
-			// that a spread attribute may set is not known to hold, and `matches()` reads it as not matched
+			// that a spread attribute may set is not known to hold
 			const ineffectiveConditions = toNoEmptyStringArrayFromStringOrArray(spec.ineffective);
 
-			if (ineffectiveConditions.some(selector => attr.ownerElement.matches(selector))) {
+			if (ineffectiveConditions.some(selector => attr.ownerElement.renderedMatchState(selector) === 'matched')) {
 				report({
 					scope: attr,
 					message:

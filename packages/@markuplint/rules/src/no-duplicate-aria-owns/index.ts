@@ -3,7 +3,7 @@ import type { Element } from '@markuplint/ml-core';
 import { createRule, getSpec } from '@markuplint/ml-core';
 import { getAriaOwnsTarget, getFirstKnownAriaOwnsReferrer } from '@markuplint/ml-spec';
 
-import { isAttrUnknown } from '../helpers.js';
+import { isAttrUnknown, isTurnedOff } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -41,9 +41,16 @@ export default createRule<boolean>({
 
 		// The elements in tree order, to find the first referrer that the markup tells
 		const elements: Element<boolean, any>[] = [];
-		await document.walkOn('Element', el => {
-			elements.push(el);
-		});
+		await document.walkOn(
+			'Element',
+			el => {
+				if (!isTurnedOff(el)) {
+					elements.push(el);
+				}
+			},
+			false,
+		);
+		const referrers = new Map<Element<boolean, any>, Element<boolean, any>>();
 
 		for (const el of elements) {
 			const attr = el.getAttributeNode('aria-owns');
@@ -69,8 +76,13 @@ export default createRule<boolean>({
 				if (!idAttr || isAttrUnknown(idAttr)) {
 					continue;
 				}
-				const first = getFirstKnownAriaOwnsReferrer(target) as Element<boolean, any> | null;
-				if (!first || first === el) {
+				const referrer = getFirstKnownAriaOwnsReferrer(target) as Element<boolean, any> | null;
+				// One that the rule is turned off for does not count: the first is the next one
+				const first = referrer && isTurnedOff(referrer) ? referrers.get(target) : referrer;
+				if (!referrers.has(target)) {
+					referrers.set(target, el);
+				}
+				if (!first || first === el || el.rule.disabled) {
 					continue;
 				}
 				reported.add(id);

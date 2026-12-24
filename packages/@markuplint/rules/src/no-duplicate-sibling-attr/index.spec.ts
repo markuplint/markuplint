@@ -80,3 +80,190 @@ test.each([
 		expect(violations).toStrictEqual([]);
 	},
 );
+
+test.each([
+	[
+		'<video>{#if a}<track default><track default>{/if}</video>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "default" attribute must not appear on more than one "track" element within the same parent',
+				line: 1,
+				col: 30,
+				raw: '<track default>',
+			},
+		],
+	],
+	[
+		'<video><track default>{#if a}<track default>{/if}</video>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "default" attribute must not appear on more than one "track" element within the same parent',
+				line: 1,
+				col: 30,
+				raw: '<track default>',
+			},
+		],
+	],
+	[
+		'<video>{#if a}<track default>{/if}<track default></video>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "default" attribute must not appear on more than one "track" element within the same parent',
+				line: 1,
+				col: 35,
+				raw: '<track default>',
+			},
+		],
+	],
+	[
+		'<video>{#if a}<track default>{/if}<track default><track></video>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "default" attribute must not appear on more than one "track" element within the same parent',
+				line: 1,
+				col: 35,
+				raw: '<track default>',
+			},
+		],
+	],
+	[
+		'<video>{#if a}<track default>{:else}<track default>{/if}</video>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[],
+	],
+	[
+		'<video><track default /><><track default /></></video>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "default" attribute must not appear on more than one "track" element within the same parent',
+				line: 1,
+				col: 27,
+				raw: '<track default />',
+			},
+		],
+	],
+	[
+		'<template><video><track default><template v-if="a"><track default></template></video></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "default" attribute must not appear on more than one "track" element within the same parent',
+				line: 1,
+				col: 52,
+				raw: '<track default>',
+			},
+		],
+	],
+])(
+	'[no-duplicate-sibling-attr-007] siblings of a conditional block and of a fragment: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test('[no-duplicate-sibling-attr-008] an element of SVG that has the name of the HTML one is not it', async () => {
+	const { violations } = await mlRuleTest(rule, '<svg><track default /><track default /></svg>');
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'<template><C><template #a><track default></template><template #b><track default></template></C></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[],
+	],
+	[
+		'<template><C><template #a><track default><track default></template></C></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "default" attribute must not appear on more than one "track" element within the same parent',
+				line: 1,
+				col: 42,
+				raw: '<track default>',
+			},
+		],
+	],
+	[
+		'<template><C><track default><template #b><track default></template><track default></C></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "default" attribute must not appear on more than one "track" element within the same parent',
+				line: 1,
+				col: 68,
+				raw: '<track default>',
+			},
+		],
+	],
+	[
+		'<template><video><track default><slot><track default></slot></video></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "default" attribute must not appear on more than one "track" element within the same parent',
+				line: 1,
+				col: 39,
+				raw: '<track default>',
+			},
+		],
+	],
+])(
+	'[no-duplicate-sibling-attr-009] the content of another slot has a parent of its own: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<video><track class="x" default><track default></video>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[],
+	],
+	[
+		'<video><track class="x" default><track default><track default></video>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[
+			{
+				severity: 'error',
+				message:
+					'The "default" attribute must not appear on more than one "track" element within the same parent',
+				line: 1,
+				col: 48,
+				raw: '<track default>',
+			},
+		],
+	],
+])(
+	'[no-duplicate-sibling-attr-010] an element that nodeRules turn the rule off for makes no other one a duplicate: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

@@ -407,3 +407,136 @@ test('[placeholder-label-option-027] a size that a spread may override is not ju
 	);
 	expect(violations).toStrictEqual([]);
 });
+
+test('[placeholder-label-option-028] nodeRules turn the rule off for a select', async () => {
+	const { violations } = await mlRuleTest(rule, '<select required class="x"></select><select required></select>', {
+		rule: true,
+		nodeRule: [{ selector: '.x', rule: false }],
+	});
+	expect(violations).toStrictEqual([
+		{ severity: 'error', message: 'Need the placeholder label option', line: 1, col: 37, raw: '<select required>' },
+	]);
+});
+
+test.each([
+	[
+		'<select required>{#if a}<option value="">a</option>{/if}<option value="b">b</option></select>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[],
+	],
+	[
+		'<select required>{#if a}<option value="a">a</option>{/if}<option value="">b</option></select>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[],
+	],
+	[
+		'<template><select required><option v-if="a" value="a">a</option><option value="">b</option></select></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[],
+	],
+	[
+		'<select required>{#if a}<option value="a">a</option>{/if}<option value="b">b</option></select>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'Need the placeholder label option',
+				line: 1,
+				col: 1,
+				raw: '<select required>',
+			},
+		],
+	],
+	[
+		'<select required><option value="a">a</option>{#if a}<option value="">b</option>{/if}</select>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'Need the placeholder label option',
+				line: 1,
+				col: 1,
+				raw: '<select required>',
+			},
+		],
+	],
+	[
+		'<select required>{#if a}<optgroup label="a"><option value="">a</option></optgroup>{/if}<option value="b">b</option></select>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'Need the placeholder label option',
+				line: 1,
+				col: 1,
+				raw: '<select required>',
+			},
+		],
+	],
+])(
+	'[placeholder-label-option-029] the first option in a conditional block may not be rendered: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	['<select required>{options}</select>', { rule: true, parser: { '.*': '@markuplint/jsx-parser' } }, []],
+	['<select required><Options /></select>', { rule: true, parser: { '.*': '@markuplint/jsx-parser' } }, []],
+	[
+		'<select required>{options}<option value="a">a</option></select>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[],
+	],
+	[
+		'<template><select required><slot></slot><option value="a">a</option></select></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[],
+	],
+	[
+		'<select required><option value="a">a</option>{options}</select>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'Need the placeholder label option',
+				line: 1,
+				col: 1,
+				raw: '<select required>',
+			},
+		],
+	],
+	[
+		'<select required><optgroup label="a">{options}</optgroup><option value="a">a</option></select>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'Need the placeholder label option',
+				line: 1,
+				col: 1,
+				raw: '<select required>',
+			},
+		],
+	],
+	[
+		'<select required>{list.map(a => <option value="a">a</option>)}</select>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[
+			{
+				severity: 'error',
+				message: 'Need the placeholder label option',
+				line: 1,
+				col: 1,
+				raw: '<select required>',
+			},
+		],
+	],
+])(
+	'[placeholder-label-option-030] what may render the first option is not known: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

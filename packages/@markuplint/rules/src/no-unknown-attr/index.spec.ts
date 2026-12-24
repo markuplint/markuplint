@@ -2031,3 +2031,20 @@ test.each([
 		]);
 	},
 );
+
+test.each(['<foo:div href="a"></foo:div>', '<svg:rect href="a"></svg:rect>', '<foo href="a"></foo>'])(
+	'[no-unknown-attr-110] the attributes of an element that no specification has are not known: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	['<svg><svg:rect href="a" /></svg>', '@markuplint/jsx-parser', 16],
+	['<template><svg><svg:rect href="a" /></svg></template>', '@markuplint/vue-parser', 26],
+])('[no-unknown-attr-111] an element of SVG that code makes has no prefix: %s %s', async (code, parser, col) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col, message: 'The "href" attribute is disallowed', raw: 'href' },
+	]);
+});

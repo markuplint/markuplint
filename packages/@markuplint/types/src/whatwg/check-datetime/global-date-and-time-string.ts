@@ -73,6 +73,7 @@ export const checkGlobalDateAndTimeString: CustomSyntaxChecker = () =>
 					datetimeTokenCheck.second,
 					datetimeTokenCheck.decimalPointOrEnd,
 					datetimeTokenCheck.secondFractionalPart,
+					datetimeTokenCheck.extra,
 				);
 
 				if (!res.matched) {

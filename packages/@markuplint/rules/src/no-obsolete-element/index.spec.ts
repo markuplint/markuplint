@@ -240,3 +240,10 @@ test('[no-obsolete-element-013] the menuitem element of the menu elements is not
 		(await mlRuleTest(rule, '<menu type="context"><menuitem label="x">x</menuitem></menu>')).violations,
 	).toStrictEqual([]);
 });
+
+test('[no-obsolete-element-014] a prefix is a part of the name', async () => {
+	expect((await mlRuleTest(rule, '<html:font></html:font><foo:marquee></foo:marquee>')).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<font></font>')).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, message: 'The "font" element is obsolete', raw: '<font>' },
+	]);
+});

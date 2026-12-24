@@ -1,5 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
+import { getReportScope } from '../helpers.js';
 import { findChildren } from '../table-row-column-alignment/find-children.js';
 import { Grid, getIndexes } from '../table-row-column-alignment/grid.js';
 import { hasUnknownSpan } from '../table-row-column-alignment/unknown-span.js';
@@ -69,18 +70,22 @@ export default createRule<boolean>({
 						if (!colSpan) {
 							continue;
 						}
-						report({
-							scope: colSpan,
-							message: t('Exceeds the number of available {0}', 'columns'),
-						});
+						const scope = getReportScope(colSpan, table);
+						if (scope) {
+							report({ ...scope, message: t('Exceeds the number of available {0}', 'columns') });
+						}
 
 						continue;
 					}
 
 					const diff = colLength - baseColLength;
+					const scope = getReportScope(unexpected, table);
+					if (!scope) {
+						continue;
+					}
 
 					report({
-						scope: unexpected,
+						...scope,
 						message: t(
 							'{0} extra {1} in {2}',
 							t(`${diff}`),
@@ -93,9 +98,13 @@ export default createRule<boolean>({
 				}
 
 				const diff = baseColLength - colLength;
+				const scope = getReportScope(row.element, table);
+				if (!scope) {
+					continue;
+				}
 
 				report({
-					scope: row.element,
+					...scope,
 					message: t(
 						'{0} missing {1} in {2}',
 						t(`${diff}`),

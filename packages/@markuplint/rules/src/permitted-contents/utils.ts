@@ -66,13 +66,9 @@ export function isModel(model: ReadonlyDeep<Model | PermittedContentPattern[]>):
  * selector engine. Returns whether the node matched and, if not, the deepest
  * unmatched descendant node for diagnostic purposes.
  *
- * When `mode === 'origin'` and the node has an active pretender context, the
- * context is temporarily suppressed so that the selector engine reads the
- * element's original AST identity (`rawName` / original attrs) instead of the
- * pretender target. The mutation mirrors the pattern already used by
- * `MLElement.matchMLSelector` and is safe because the selector engine runs
- * synchronously — the original context is restored in `finally` before the
- * call returns.
+ * When `mode === 'origin'`, the selector is matched with the element as it is
+ * written, not with the one that a pretender gives in its place
+ * (`MLElement#readAsWritten`).
  *
  * @param selector - The CSS selector string to test against.
  * @param node - The child node to test.
@@ -87,77 +83,43 @@ export function matches(
 	specs: Specs,
 	mode: Mode,
 ) {
-	let savedPretenderContext: ReturnType<typeof suppressPretender> = null;
-	if (mode === 'origin') {
-		savedPretenderContext = suppressPretender(node);
-	}
-	try {
-		const selectorResult = createSelector(selector, specs as MLMLSpec).search(node);
+	const match = () => matchesAsItIs(selector, node, specs);
+	return mode === 'origin' && node.is(node.ELEMENT_NODE) ? node.readAsWritten(match) : match();
+}
 
-		const matched = selectorResult.filter((r): r is SelectorMatchedResult => r.matched);
+function matchesAsItIs(
+	selector: string,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode,
+	specs: Specs,
+) {
+	const selectorResult = createSelector(selector, specs as MLMLSpec).search(node);
 
-		if (matched.length > 0) {
-			return {
-				matched: true,
-			};
-		}
+	const matched = selectorResult.filter((r): r is SelectorMatchedResult => r.matched);
 
-		// What the markup does not decide (a value known only when it is rendered, an attribute that a spread attribute
-		// may set) is not known to be disallowed: the child is taken as one that the model permits
-		if (selectorResult.some(r => !r.matched && r.unknown)) {
-			return {
-				matched: true,
-			};
-		}
-
-		const not = selectorResult
-			.flatMap(r => (r.matched ? [] : (r.not ?? [])))
-			.flatMap(descendants)
-			.shift();
-
+	if (matched.length > 0) {
 		return {
-			matched: false,
-			not,
+			matched: true,
 		};
-	} finally {
-		if (savedPretenderContext) {
-			restorePretender(node, savedPretenderContext);
-		}
 	}
-}
 
-/**
- * Temporarily hides the pretender context on an element so that selector
- * matching sees its original AST identity. Returns the saved context for
- * later restoration, or `null` if the node is not an element with an active
- * pretender.
- */
-function suppressPretender(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	node: ChildNode,
-) {
-	if (!node.is(node.ELEMENT_NODE)) {
-		return null;
+	// What the markup does not decide (a value known only when it is rendered, an attribute that a spread attribute
+	// may set) is not known to be disallowed: the child is taken as one that the model permits
+	if (selectorResult.some(r => !r.matched && r.unknown)) {
+		return {
+			matched: true,
+		};
 	}
-	const pretenderContext = node.pretenderContext;
-	if (pretenderContext?.type !== 'pretender') {
-		return null;
-	}
-	node.pretenderContext = null;
-	return pretenderContext;
-}
 
-/**
- * Restores a pretender context previously saved by {@link suppressPretender}.
- */
-function restorePretender(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	node: ChildNode,
-	saved: NonNullable<ReturnType<typeof suppressPretender>>,
-) {
-	if (node.is(node.ELEMENT_NODE)) {
-		node.pretenderContext = saved;
-	}
+	const not = selectorResult
+		.flatMap(r => (r.matched ? [] : (r.not ?? [])))
+		.flatMap(descendants)
+		.shift();
+
+	return {
+		matched: false,
+		not,
+	};
 }
 
 /**

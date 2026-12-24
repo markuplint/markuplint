@@ -249,3 +249,11 @@ describe('an attribute that MDN listed with nothing but its name', () => {
 		},
 	);
 });
+
+test('a prefix of the name tells no namespace', () => {
+	const html = 'http://www.w3.org/1999/xhtml';
+	expect(getAttrSpecs('foo:div', html, htmlSpec)).toBe(null);
+	expect(getAttrSpecs('svg:rect', html, htmlSpec)).toBe(null);
+	expect(getAttrSpecs('rect', 'http://www.w3.org/2000/svg', htmlSpec)?.length).toBeGreaterThan(0);
+	expect(getAttrSpecs('svg:rect', html, htmlSpec)).toBe(null);
+});

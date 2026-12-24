@@ -1,36 +1,20 @@
 import { createRule } from '@markuplint/ml-core';
+import { getLabelableState, LABELABLE_ELEMENTS } from '@markuplint/ml-spec';
 
-import { getElementByIdInTree, isAttrUnknown, isPretenderAttrsUnknown, resolveForwardedReference } from '../helpers.js';
+import {
+	getElementByIdInTree,
+	getRepeatedElements,
+	getReportScope,
+	isAttrUnknown,
+	isPretenderAttrsUnknown,
+	isTurnedOff,
+	resolveForwardedReference,
+} from '../helpers.js';
 import { getDeclaredContent, querySelectorAllOf } from '../permitted-contents/slot-content.js';
 
 import meta from './meta.js';
 
-/**
- * The HTML LS list of form-control descendants that may appear under a
- * `<label>` element. Per the spec only one of these may exist per label,
- * and only when the label is not already bound to an external labeled
- * control via `for`.
- *
- * @see https://html.spec.whatwg.org/multipage/forms.html#the-label-element
- */
-const FORM_CONTROL_SELECTOR = ['button', 'input', 'meter', 'output', 'progress', 'select', 'textarea'].join(',');
-
-/**
- * Labelable elements per HTML LS §4.10.2 *Categories: Labelable elements*.
- * The set matches `label-for-references-labelable`; kept in sync to
- * classify the target of `for` consistently across both rules.
- *
- * @see https://html.spec.whatwg.org/multipage/forms.html#category-label
- */
-const LABELABLE_SELECTOR = [
-	'button',
-	'input:not([type="hidden" i])',
-	'meter',
-	'output',
-	'progress',
-	'select',
-	'textarea',
-].join(',');
+const FORM_CONTROL_SELECTOR = [...LABELABLE_ELEMENTS].join(',');
 
 /**
  * Enforce the descendant-control constraints on a `<label>` element.
@@ -64,18 +48,20 @@ export default createRule<boolean, null>({
 	meta: meta,
 	defaultValue: true,
 	defaultOptions: null,
-	async verify({ document, report, t }) {
-		await document.walkOn('Element', el => {
-			if (el.localName !== 'label') return;
+	verify({ document, report, t }) {
+		for (const el of document.deepQuerySelectorAll('label')) {
+			if (el.localName !== 'label') continue;
 
-			if (isPretenderAttrsUnknown(el)) return;
+			if (isPretenderAttrsUnknown(el)) continue;
 
 			// What the pretender declares that the component renders around the children (`contents`) is content too
 			const declared = getDeclaredContent(el);
-			const controls = declared
-				? querySelectorAllOf(declared, FORM_CONTROL_SELECTOR)
-				: [...el.querySelectorAll(FORM_CONTROL_SELECTOR)];
-			if (controls.length === 0) return;
+			const controls = (
+				declared
+					? querySelectorAllOf(declared, FORM_CONTROL_SELECTOR)
+					: [...el.querySelectorAll(FORM_CONTROL_SELECTOR)]
+			).filter(control => getLabelableState(control) === 'matched');
+			if (controls.length === 0) continue;
 
 			const forAttr = el.getAttributeNode('for');
 			const hasExternalLabeledControl = (() => {
@@ -90,13 +76,15 @@ export default createRule<boolean, null>({
 				const resolved = resolveForwardedReference(target);
 				// Where it is not known, the external control is not either, and only what holds with or without it is reported
 				if (!resolved) return false;
-				return resolved.matches(LABELABLE_SELECTOR);
+				return getLabelableState(resolved) === 'matched';
 			})();
 
 			if (hasExternalLabeledControl) {
 				for (const control of controls) {
+					const scope = getReportScope(control, el);
+					if (!scope) continue;
 					report({
-						scope: control,
+						...scope,
 						message: t(
 							'The "{0*}" element must not contain a form-control descendant when the "{1*}" attribute references an external labelable element',
 							'label',
@@ -104,14 +92,14 @@ export default createRule<boolean, null>({
 						),
 					});
 				}
-				return;
+				continue;
 			}
 
-			if (controls.length <= 1) return;
-
-			for (const control of controls.slice(1)) {
+			for (const control of getRepeatedElements(controls.filter(control => !isTurnedOff(control)))) {
+				const scope = getReportScope(control, el);
+				if (!scope) continue;
 				report({
-					scope: control,
+					...scope,
 					message: t(
 						'The "{0*}" element may contain at most one form-control descendant ({1})',
 						'label',
@@ -119,6 +107,6 @@ export default createRule<boolean, null>({
 					),
 				});
 			}
-		});
+		}
 	},
 });

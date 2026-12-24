@@ -27,6 +27,8 @@ import { NodeStore } from './node-store.js';
  */
 const MAX_ALTERNATIVE_PATTERNS = 64;
 
+const NO_RULE_NAMES: ReadonlySet<string> = new Set();
+
 /**
  * Abstract base class for all markuplint DOM node wrappers.
  * Extends `MLToken` with DOM `Node` interface compliance, tree traversal,
@@ -199,6 +201,14 @@ export abstract class MLNode<
 	 * the `rule` getter recovers the typed `RuleInfo<T, O>` via a cast.
 	 */
 	readonly rules: Record<string, AnyRule> = {};
+
+	/**
+	 * The names in {@link rules} whose setting a selector gave (`nodeRules`, `childNodeRules`), and not `rules` of
+	 * the configuration. `RuleMapper` sets it. A rule reads {@link selectedRule}.
+	 *
+	 * @internal
+	 */
+	selectedRuleNames: ReadonlySet<string> = NO_RULE_NAMES;
 
 	protected _astToken: A;
 
@@ -599,6 +609,20 @@ export abstract class MLNode<
 		}
 
 		return rule;
+	}
+
+	/**
+	 * The setting of the current rule that a selector (`nodeRules`, `childNodeRules`) gave this node, or `null` when it
+	 * has the one of `rules` or none. {@link rule} is the setting that the node has, wherever it comes from.
+	 *
+	 * A rule that examines one element and reports another (the rows of a `table`) reads both: what a user selects by
+	 * name says more than what holds for the whole document.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLNode`
+	 */
+	get selectedRule(): RuleInfo<T, O> | null {
+		const name = this.ownerMLDocument.currentRule?.name;
+		return name !== undefined && this.selectedRuleNames.has(name) ? this.rule : null;
 	}
 
 	/**
@@ -1039,7 +1063,8 @@ export abstract class MLNode<
 		if (this.is(this.DOCUMENT_NODE)) {
 			const childNodes: MLChildNode<T, O>[] = [];
 			for (const node of this.nodeList) {
-				if (isChildNode(node) && (node.parentNode === this || node.parentNode === null)) {
+				// What a block at the top holds is a child of the block: `parentNode` walks through it
+				if (isChildNode(node) && node.syntacticalParentNode === this) {
 					childNodes.push(node);
 				}
 			}

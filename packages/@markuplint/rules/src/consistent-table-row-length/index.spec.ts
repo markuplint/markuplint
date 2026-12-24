@@ -783,3 +783,72 @@ test('[consistent-table-row-length-033] a colspan that is known only when it is 
 	);
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([
+	[
+		'<table><tr><td>a</td><td>b</td></tr><tr><td>a</td><td>b</td></tr><tr><td>a</td><td>b</td></tr><tr class="x"><td>a</td></tr><tr><td>a</td></tr></table>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[{ severity: 'warning', message: 'One missing column in a row', line: 1, col: 124, raw: '<tr>' }],
+	],
+	[
+		'<table><tr><td>a</td><td>b</td></tr><tr><td>a</td><td>b</td></tr><tr><td>a</td><td>b</td></tr><tr class="x"><td>a</td></tr><tr><td>a</td></tr></table>',
+		{ rule: true, nodeRule: [{ selector: 'table', rule: false }] },
+		[],
+	],
+	[
+		'<table><tr><td>a</td></tr><tr><td>a</td></tr><tr><td>a</td></tr><tr><td>a</td><td class="x">b</td></tr><tr><td>a</td><td>b</td></tr></table>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[{ severity: 'warning', message: 'One extra column in a row', line: 1, col: 118, raw: '<td>' }],
+	],
+])(
+	'[consistent-table-row-length-034] nodeRules turn the rule off for a row, a cell, or the table: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<table><tr><td>a</td><td>b</td></tr><tr><td>a</td><td>b</td></tr><tr><td>a</td><td>b</td></tr><tr class="x"><td>a</td></tr><tr><td>a</td></tr></table>',
+		{ rule: false, nodeRule: [{ selector: 'table', rule: { severity: 'error' as const, reason: 'the reason' } }] },
+		[
+			{
+				severity: 'error',
+				message: 'One missing column in a row',
+				reason: 'the reason',
+				line: 1,
+				col: 95,
+				raw: '<tr class="x">',
+			},
+			{
+				severity: 'error',
+				message: 'One missing column in a row',
+				reason: 'the reason',
+				line: 1,
+				col: 124,
+				raw: '<tr>',
+			},
+		],
+	],
+	[
+		'<table><tr><td>a</td><td>b</td></tr><tr><td>a</td><td>b</td></tr><tr><td>a</td><td>b</td></tr><tr class="x"><td>a</td></tr><tr><td>a</td></tr></table>',
+		{
+			rule: true,
+			nodeRule: [
+				{ selector: 'table', rule: { severity: 'error' as const } },
+				{ selector: '.x', rule: { severity: 'info' as const } },
+			],
+		},
+		[
+			{ severity: 'info', message: 'One missing column in a row', line: 1, col: 95, raw: '<tr class="x">' },
+			{ severity: 'error', message: 'One missing column in a row', line: 1, col: 124, raw: '<tr>' },
+		],
+	],
+])(
+	'[consistent-table-row-length-035] nodeRules for the table alone apply to its rows, with their severity and reason: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

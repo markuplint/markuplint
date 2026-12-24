@@ -148,3 +148,83 @@ test('[case-sensitive-tag-name-018] of two end tags of `body`, the second one is
 	const { violations } = await mlRuleTest(rule, '<!doctype html><html><head></head><body></body></BODY></html>');
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([
+	'<TABLE><TR><TD>a</TD></TR></TABLE>',
+	'<HTML><BODY>a</BODY></HTML>',
+	'<!DOCTYPE HTML><TITLE>a</TITLE><P>b</P>',
+	'<TITLE>a</TITLE><P>b</P></body></HTML>',
+])('[case-sensitive-tag-name-019] the start tag that is omitted has no name to report: %s', async code => {
+	const { violations, fixedCode } = await mlRuleTest(rule, code, { rule: 'upper' as const }, true);
+	expect(violations).toStrictEqual([]);
+	expect(fixedCode).toBe(code);
+});
+
+test.each([
+	[
+		'<div><p></p></div>',
+		{ rule: 'lower' as const, childNodeRule: [{ selector: '*', rule: 'upper' as const }] },
+		[
+			{
+				severity: 'warning',
+				message: 'Tag names of HTML elements should be uppercase',
+				line: 1,
+				col: 7,
+				raw: 'p',
+			},
+			{
+				severity: 'warning',
+				message: 'Tag names of HTML elements should be uppercase',
+				line: 1,
+				col: 9,
+				raw: '</p>',
+			},
+		],
+	],
+	[
+		'<div><p></p></div>',
+		{ rule: 'lower' as const, childNodeRule: [{ selector: 'div', rule: 'upper' as const }] },
+		[
+			{
+				severity: 'warning',
+				message: 'Tag names of HTML elements should be uppercase',
+				line: 1,
+				col: 7,
+				raw: 'p',
+			},
+			{
+				severity: 'warning',
+				message: 'Tag names of HTML elements should be uppercase',
+				line: 1,
+				col: 9,
+				raw: '</p>',
+			},
+		],
+	],
+	[
+		'<div><p></p></div>',
+		{ rule: 'lower' as const, childNodeRule: [{ selector: ':where(div)', rule: 'upper' as const }] },
+		[
+			{
+				severity: 'warning',
+				message: 'Tag names of HTML elements should be uppercase',
+				line: 1,
+				col: 7,
+				raw: 'p',
+			},
+			{
+				severity: 'warning',
+				message: 'Tag names of HTML elements should be uppercase',
+				line: 1,
+				col: 9,
+				raw: '</p>',
+			},
+		],
+	],
+])(
+	'[case-sensitive-tag-name-020] childNodeRules win over rules whatever the selector is: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

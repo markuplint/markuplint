@@ -2,7 +2,7 @@ import type { Element } from '@markuplint/ml-core';
 
 import { createRule } from '@markuplint/ml-core';
 
-import { isAttrUnknown } from '../helpers.js';
+import { getRepeatedElements, isAttrUnknown, isTurnedOff } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -49,15 +49,19 @@ export default createRule<boolean, null>({
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		const autofocusElements: Element<boolean, null>[] = [];
 
-		await document.walkOn('Element', el => {
-			const autofocus = el.getAttributeNode('autofocus');
-			// An autofocus that the markup does not tell is not known to be there
-			if (autofocus && el.hasAttribute('autofocus') && !isAttrUnknown(autofocus)) {
-				autofocusElements.push(el);
-			}
-		});
+		await document.walkOn(
+			'Element',
+			el => {
+				const autofocus = el.getAttributeNode('autofocus');
+				// An autofocus that the markup does not tell is not known to be there
+				if (autofocus && el.hasAttribute('autofocus') && !isAttrUnknown(autofocus) && !isTurnedOff(el)) {
+					autofocusElements.push(el);
+				}
+			},
+			false,
+		);
 
-		const seenScopingRoots = new Set<Element<boolean, null> | null>();
+		const elementsOfScopingRoot = new Map<Element<boolean, null> | null, Element<boolean, null>[]>();
 
 		for (const el of autofocusElements) {
 			const scopingRoot = getAutofocusScopingRoot(el);
@@ -66,15 +70,17 @@ export default createRule<boolean, null>({
 				continue;
 			}
 
-			if (seenScopingRoots.has(scopingRoot)) {
-				report({
-					scope: el,
-					message: t('The "{0*}" attribute must be unique in the document', 'autofocus'),
-				});
+			elementsOfScopingRoot.set(scopingRoot, [...(elementsOfScopingRoot.get(scopingRoot) ?? []), el]);
+		}
+
+		for (const el of [...elementsOfScopingRoot.values()].flatMap(elements => getRepeatedElements(elements))) {
+			if (el.rule.disabled) {
 				continue;
 			}
-
-			seenScopingRoots.add(scopingRoot);
+			report({
+				scope: el,
+				message: t('The "{0*}" attribute must be unique in the document', 'autofocus'),
+			});
 		}
 	},
 });

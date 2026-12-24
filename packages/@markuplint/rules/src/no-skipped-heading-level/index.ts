@@ -1,7 +1,11 @@
-import { createRule } from '@markuplint/ml-core';
+import type { Element } from '@markuplint/ml-core';
+
+import { createRule, getPossiblePrecedingElements } from '@markuplint/ml-core';
 
 import { getHtmlHeadingLevelPairs } from '../heading-level.js';
 import meta from './meta.js';
+
+const HEADINGS = 'h1, h2, h3, h4, h5, h6';
 
 /**
  * Rule that warns when a heading skips a level relative to the previous
@@ -33,22 +37,13 @@ export default createRule<boolean, null>({
 		// The content of a `template` element and a declarative shadow root are trees of their own, and
 		// where they are inserted is not known from the markup: the headings of each tree are the
 		// sequence that the heading lead is judged in, as the headings of the document are.
-		const headings = document.deepQuerySelectorAll('h1, h2, h3, h4, h5, h6');
-		const prevHeadingOfTree = new Map<object, (typeof headings)[number]>();
-		for (const heading of headings) {
-			const root = heading.getRootNode();
-			const lead = prevHeadingOfTree.get(root);
-			prevHeadingOfTree.set(root, heading);
-			if (!lead) {
+		// Which heading is the lead depends on the branch of a conditional block that is rendered.
+		for (const heading of document.deepQuerySelectorAll(HEADINGS)) {
+			if (heading.rule.disabled) {
 				continue;
 			}
-			// The selector is only h1–h6; null is a defensive guard if a non-heading matched.
-			const pairs = getHtmlHeadingLevelPairs(lead, heading);
-			if (pairs === null) {
-				continue;
-			}
-			// A skip that holds for every level the two may have together
-			if (pairs.every(([leadLevel, level]) => leadLevel + 1 < level)) {
+			const leads = getPossiblePrecedingElements(heading, HEADINGS);
+			if (leads.length > 0 && leads.every(lead => skipsLevel(lead, heading))) {
 				report({
 					scope: heading,
 					message: t('{0} must not be skipped', t('Heading levels')),
@@ -57,3 +52,16 @@ export default createRule<boolean, null>({
 		}
 	},
 });
+
+/**
+ * Whether the heading skips a level after the lead for every level that the two may have together.
+ */
+function skipsLevel(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	lead: Element<boolean, null>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	heading: Element<boolean, null>,
+): boolean {
+	// The selector is only h1–h6; null is a defensive guard if a non-heading matched.
+	return !!getHtmlHeadingLevelPairs(lead, heading)?.every(([leadLevel, level]) => leadLevel + 1 < level);
+}

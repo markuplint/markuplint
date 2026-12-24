@@ -5600,3 +5600,83 @@ test.each([
 ])('[no-invalid-attr-value-398] a list of MathML 3 takes its keywords: %s', async html => {
 	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
 });
+
+test.each([
+	[
+		'10:00:00.123x',
+		'Found extra token "x". The "datetime" attribute expects the date time format (https://html.spec.whatwg.org/multipage/text-level-semantics.html#datetime-value)',
+		29,
+		'x',
+	],
+	[
+		'10:00:00.123 junk',
+		'Found extra token " junk". The "datetime" attribute expects the date time format (https://html.spec.whatwg.org/multipage/text-level-semantics.html#datetime-value)',
+		29,
+		' junk',
+	],
+	[
+		'10:00:00.123Z',
+		'Found extra token "Z". The "datetime" attribute expects the date time format (https://html.spec.whatwg.org/multipage/text-level-semantics.html#datetime-value)',
+		29,
+		'Z',
+	],
+	[
+		'1wxy2d 3h 4m 5.5s',
+		'Missing the time-zone part. The time-zone part of the "datetime" attribute needs either "Z", "+", "-" (https://html.spec.whatwg.org/multipage/text-level-semantics.html#datetime-value)',
+		17,
+		'1wxy2d 3h 4m 5.5s',
+	],
+	[
+		'xx1w 2d 3h 4m 5.5s',
+		'The time-zone part includes unexpected characters. It expects either "+", "-" (https://html.spec.whatwg.org/multipage/text-level-semantics.html#datetime-value)',
+		17,
+		'x',
+	],
+	[
+		'10:00:00x',
+		'The second part includes unexpected characters (https://html.spec.whatwg.org/multipage/text-level-semantics.html#datetime-value)',
+		23,
+		'00x',
+	],
+	[
+		'2024-01-05T10:00:00.123x',
+		'Found extra token "x". The "datetime" attribute expects the date time format (https://html.spec.whatwg.org/multipage/text-level-semantics.html#datetime-value)',
+		40,
+		'x',
+	],
+	[
+		'1wxy2d',
+		'Missing the time-zone part. The time-zone part of the "datetime" attribute needs either "Z", "+", "-" (https://html.spec.whatwg.org/multipage/text-level-semantics.html#datetime-value)',
+		17,
+		'1wxy2d',
+	],
+])(
+	'[no-invalid-attr-value-399] what is beside a time or a duration is reported: %s',
+	async (value, message, col, raw) => {
+		const { violations } = await mlRuleTest(rule, `<time datetime="${value}"></time>`);
+		expect(violations).toStrictEqual([{ severity: 'error', line: 1, col, message, raw }]);
+	},
+);
+
+test.each(['10:00:00.123', '2024-01-05T10:00:00.123Z', '1w 2d 3h 4m 5.5s', '4H 18M 3S', 'P1D', '--01-05'])(
+	'[no-invalid-attr-value-400] a time, a date and a duration that are valid: %s',
+	async value => {
+		expect((await mlRuleTest(rule, `<time datetime="${value}"></time>`)).violations).toStrictEqual([]);
+	},
+);
+
+test('[no-invalid-attr-value-401] an offset of zero is not negative', async () => {
+	const { violations } = await mlRuleTest(rule, '<time datetime="2024-01-05T10:00-00:00"></time>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 31,
+			message:
+				'The minute part includes unexpected characters (https://html.spec.whatwg.org/multipage/text-level-semantics.html#datetime-value)',
+			raw: '00-00',
+		},
+	]);
+	const { violations: valid } = await mlRuleTest(rule, '<time datetime="2024-01-05T10:00+00:00"></time>');
+	expect(valid).toStrictEqual([]);
+});

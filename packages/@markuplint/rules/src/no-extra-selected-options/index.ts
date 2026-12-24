@@ -1,7 +1,13 @@
-import { createRule } from '@markuplint/ml-core';
+import { createRule, expandConditionalBlocks } from '@markuplint/ml-core';
 
 import meta from './meta.js';
-import { isPretenderAttrsUnknown } from '../helpers.js';
+import {
+	getChildElementsOfEveryBranch,
+	getRepeatedElements,
+	getReportScope,
+	isPretenderAttrsUnknown,
+	isTurnedOff,
+} from '../helpers.js';
 import { getDeclaredContent } from '../permitted-contents/slot-content.js';
 
 /**
@@ -16,32 +22,26 @@ export default createRule<boolean, null>({
 	meta: meta,
 	defaultValue: true,
 	defaultOptions: null,
-	async verify({ document, report, t }) {
-		await document.walkOn('Element', el => {
-			if (el.localName !== 'select') return;
-			if (isPretenderAttrsUnknown(el)) return;
-			if (el.hasAttribute('multiple') || el.attributeMayBeSetByCode('multiple')) return;
+	verify({ document, report, t }) {
+		for (const el of document.deepQuerySelectorAll('select')) {
+			if (el.localName !== 'select') continue;
+			if (isPretenderAttrsUnknown(el)) continue;
+			if (el.hasAttribute('multiple') || el.attributeMayBeSetByCode('multiple')) continue;
 
 			// What the pretender declares that the component renders around the children (`contents`) is content too
 			const declared = getDeclaredContent(el);
-			const selected = declared
-				? declared.flatMap(node =>
-						node.is(node.ELEMENT_NODE)
-							? node.localName === 'option'
-								? node.hasAttribute('selected')
-									? [node]
-									: []
-								: node.localName === 'optgroup'
-									? [...node.querySelectorAll(':scope > option[selected]')]
-									: []
-							: [],
-					)
-				: [...el.querySelectorAll(':scope > option[selected], :scope > optgroup > option[selected]')];
-			if (selected.length <= 1) return;
+			const children = declared
+				? expandConditionalBlocks(declared).filter(node => node.is(node.ELEMENT_NODE))
+				: getChildElementsOfEveryBranch(el);
+			const selected = children
+				.flatMap(child => (child.localName === 'optgroup' ? getChildElementsOfEveryBranch(child) : [child]))
+				.filter(child => child.localName === 'option' && child.hasAttribute('selected') && !isTurnedOff(child));
 
-			for (const opt of selected.slice(1)) {
+			for (const opt of getRepeatedElements(selected)) {
+				const scope = getReportScope(opt, el);
+				if (!scope) continue;
 				report({
-					scope: opt,
+					...scope,
 					message: t(
 						'The "{0*}" element cannot have more than one selected "{1*}" descendant unless the "{2*}" attribute is specified',
 						'select',
@@ -50,6 +50,6 @@ export default createRule<boolean, null>({
 					),
 				});
 			}
-		});
+		}
 	},
 });

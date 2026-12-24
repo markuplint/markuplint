@@ -1,4 +1,3 @@
-import type { SelectorElement, SelectorResult } from '../types.js';
 import type { ARIAVersion, MLMLSpec } from '@markuplint/ml-spec';
 
 import {
@@ -11,6 +10,7 @@ import {
 
 import { foldAttrName } from '../fold-attr-name.js';
 import { InvalidSelectorError } from '../invalid-selector-error.js';
+import { ofRenderedElement } from './of-rendered-element.js';
 
 /**
  * `:role(<role>)` and `:role(<role>|<ARIA version>)`: the elements whose computed role is the role.
@@ -25,6 +25,9 @@ import { InvalidSelectorError } from '../invalid-selector-error.js';
  * `input` whose `type` is known only when it is rendered) is not decided to have, or not to have, the role: the
  * result is unknown (`SelectorUnmatchedResult#unknown`).
  *
+ * The role is the one of the element that is rendered, also for a selector that a component is matched with as it is
+ * written (`X:role(button)`).
+ *
  * @param specs - The specs that list the roles of each ARIA version
  * @returns The handler of the pseudo-class
  * @see https://w3c.github.io/aria/#abstract_roles
@@ -33,10 +36,7 @@ export function ariaRolePseudoClass(specs: MLMLSpec) {
 	return (content: string) => {
 		const aria = ariaRolePseudoClassParser(content);
 		assertRoleIsDefined(specs, aria.role, aria.version ?? ARIA_RECOMMENDED_VERSION, content);
-		return (
-			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			el: SelectorElement,
-		): SelectorResult => {
+		return ofRenderedElement(el => {
 			// The role that is computed is the one of the markup as written. The markup does not decide it when the `role`
 			// attribute is known only when it is rendered or may be set by code, or, when no `role` is written, when an
 			// attribute that decides the implicit role is (`input[type={t}]`): the role that is computed is then one of
@@ -74,7 +74,7 @@ export function ariaRolePseudoClass(specs: MLMLSpec) {
 				specificity: [0, 1, 0],
 				matched: false,
 			};
-		};
+		});
 	};
 }
 

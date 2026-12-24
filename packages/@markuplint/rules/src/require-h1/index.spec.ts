@@ -143,3 +143,18 @@ test('[require-h1-014] an h1 under a component that no pretender resolved may be
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([
+	[
+		'<html><body><p>a</p></body></html>',
+		{ rule: true, nodeRule: [{ selector: 'p', rule: false }] },
+		[{ severity: 'warning', message: 'Require a heading of level 1', line: 1, col: 1, raw: '<' }],
+	],
+	['<html><body><p>a</p></body></html>', { rule: false, nodeRule: [{ selector: 'p', rule: true }] }, []],
+])(
+	'[require-h1-015] the setting of the document decides, not that of an element: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

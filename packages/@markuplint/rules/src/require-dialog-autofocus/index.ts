@@ -1,6 +1,6 @@
 import { createRule, isPretenderDeclaredElement } from '@markuplint/ml-core';
 
-import { getElementByIdInTree, isAttrUnknown, someDescendantMayMatch } from '../helpers.js';
+import { getElementByIdInTree, getReportScope, isAttrUnknown, someDescendantMayMatch } from '../helpers.js';
 
 import meta from './meta.js';
 
@@ -72,9 +72,14 @@ export default createRule({
 				continue;
 			}
 
+			const scope = getReportScope(target, trigger);
+			if (!scope) {
+				continue;
+			}
+
 			reportedDialogs.add(target);
 			report({
-				scope: target,
+				...scope,
 				message: t(
 					'The "{0*}" element referenced by a "{1*}" command requires an element with the "{2*}" attribute',
 					'dialog',

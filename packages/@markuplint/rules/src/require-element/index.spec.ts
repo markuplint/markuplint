@@ -479,3 +479,18 @@ test('[require-element-029] a child whose attribute is known only when it is ren
 		{ severity: 'error', line: 1, col: 7, raw: '<head>', message: 'Require the "meta[charset="UTF-8"]" element' },
 	]);
 });
+
+test('[require-element-030] a severity alone gives the rule that is off its default value, which requires no element', async () => {
+	const { violations } = await mlRuleTest(rule, '<html><head></head><body></body></html>', {
+		rule: false,
+		nodeRule: [{ selector: 'head', rule: { severity: 'info' } }],
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[require-element-031] a sibling of a child of the document', async () => {
+	const { violations } = await mlRuleTest(rule, '<h1></h1><p></p>', { rule: [':scope > h1 + p', ':scope > p + h1'] });
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, raw: '<', message: 'Require the ":scope > p + h1" element' },
+	]);
+});

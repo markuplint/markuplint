@@ -130,3 +130,101 @@ test('[no-duplicate-dt-007] a no-break space is a character of the name, not whi
 	const { violations } = await mlRuleTest(rule, '<dl><dt>&nbsp;a</dt><dd>x</dd><dt>a</dt><dd>y</dd></dl>');
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([
+	[
+		'<dl><dt>a</dt><dd>a</dd><dt class="x">a</dt><dd>a</dd><dt>a</dt><dd>a</dd></dl>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[{ severity: 'warning', message: 'The name duplicated', line: 1, col: 55, raw: '<dt>' }],
+	],
+	[
+		'<dl><dt>a</dt><dd>a</dd><dt>a</dt><dd>a</dd></dl>',
+		{ rule: true, nodeRule: [{ selector: 'dl', rule: false }] },
+		[],
+	],
+	[
+		'<dl><dt>a</dt><dd>a</dd><dt>a</dt><dd>a</dd></dl>',
+		{ rule: false, nodeRule: [{ selector: 'dl', rule: { severity: 'error' as const, reason: 'the reason' } }] },
+		[{ severity: 'error', message: 'The name duplicated', reason: 'the reason', line: 1, col: 25, raw: '<dt>' }],
+	],
+])(
+	'[no-duplicate-dt-008] nodeRules turn the rule off for a term or the list: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<dl>{#if a}<dt>a</dt>{:else}<dt>a</dt>{/if}<dd>b</dd></dl>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[],
+	],
+	[
+		'<dl>{#if a}<div><dt>a</dt></div>{:else}<div><dt>a</dt></div>{/if}</dl>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[],
+	],
+	[
+		'<template><dl><dt v-if="a">a</dt><dt v-else>a</dt><dd>b</dd></dl></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[],
+	],
+	[
+		'<dl>{a ? <dt>a</dt> : <dt>a</dt>}<dd>b</dd></dl>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[],
+	],
+	[
+		'<dl>{#if a}<dt>a</dt>{/if}{#if b}<dt>a</dt>{/if}<dd>b</dd></dl>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'warning', message: 'The name duplicated', line: 1, col: 34, raw: '<dt>' }],
+	],
+	[
+		'<dl>{#if a}<dt>a</dt>{:else}<dt>a</dt>{/if}<dd>b</dd><dt>a</dt><dd>b</dd></dl>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'warning', message: 'The name duplicated', line: 1, col: 54, raw: '<dt>' }],
+	],
+])(
+	'[no-duplicate-dt-009] terms of different branches are not rendered together: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	[
+		'<dl><dt>a</dt><dd>b</dd><><dt>a</dt><dd>c</dd></></dl>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[{ severity: 'warning', message: 'The name duplicated', line: 1, col: 27, raw: '<dt>' }],
+	],
+	[
+		'<dl><div><><dt>a</dt></></div><div><dt>a</dt></div></dl>',
+		{ rule: true, parser: { '.*': '@markuplint/jsx-parser' } },
+		[{ severity: 'warning', message: 'The name duplicated', line: 1, col: 36, raw: '<dt>' }],
+	],
+	[
+		'<template><dl><dt>a</dt><template v-if="a"><dt>a</dt></template></dl></template>',
+		{ rule: true, parser: { '.*': '@markuplint/vue-parser' } },
+		[{ severity: 'warning', message: 'The name duplicated', line: 1, col: 44, raw: '<dt>' }],
+	],
+])('[no-duplicate-dt-010] a term in a fragment is a child of the list: %s %j', async (code, config, expected) => {
+	const { violations } = await mlRuleTest(rule, code, config);
+	expect(violations).toStrictEqual(expected);
+});
+
+test.each([
+	[
+		'<dl>{#if a}<dt>x</dt>{:else}<dt>x</dt><dt>x</dt>{/if}<dd>b</dd></dl>',
+		{ rule: true, parser: { '.*': '@markuplint/svelte-parser' } },
+		[{ severity: 'warning', message: 'The name duplicated', line: 1, col: 39, raw: '<dt>' }],
+	],
+])(
+	'[no-duplicate-dt-011] a term is compared with each one before it, not with the first one alone: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

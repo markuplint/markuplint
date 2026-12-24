@@ -406,3 +406,28 @@ describe('a span that the markup does not tell', () => {
 		expect(violations).toStrictEqual([]);
 	});
 });
+
+test.each([
+	[
+		'<table><tr><td>a</td></tr><tr class="x"></tr><tr></tr></table>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[{ severity: 'error', message: 'One row has no cells beginning in it', line: 1, col: 46, raw: '<tr>' }],
+	],
+	[
+		'<table><colgroup><col><col class="x"><col></colgroup><tr><td>a</td></tr></table>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[{ severity: 'error', message: 'One column has no cells beginning in it', line: 1, col: 38, raw: '<col>' }],
+	],
+	['<table><tr><td>a</td></tr><tr></tr></table>', { rule: true, nodeRule: [{ selector: 'table', rule: false }] }, []],
+	[
+		'<table><tr><td>a</td></tr><tr></tr></table>',
+		{ rule: false, nodeRule: [{ selector: 'table', rule: { severity: 'info' as const } }] },
+		[{ severity: 'info', message: 'One row has no cells beginning in it', line: 1, col: 27, raw: '<tr>' }],
+	],
+])(
+	'[no-empty-table-track-020] nodeRules turn the rule off for a row or a column: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

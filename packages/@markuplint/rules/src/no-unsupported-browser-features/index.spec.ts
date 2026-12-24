@@ -383,3 +383,19 @@ test('[no-unsupported-browser-features-024] a key of ignoreFeatures with a famil
 	});
 	expect(ignored.violations).toStrictEqual([]);
 });
+
+test('[no-unsupported-browser-features-025] nodeRules give the browsers for an element', async () => {
+	const { violations } = await mlRuleTest(rule, '<dialog class="x"></dialog><dialog></dialog>', {
+		nodeRule: [{ selector: '.x', rule: { options: { browserslist: 'ie 11' } } }],
+		rule: true,
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			message: 'The "dialog" element is not supported in Internet Explorer (not supported)',
+			line: 1,
+			col: 1,
+			raw: '<dialog class="x">',
+		},
+	]);
+});

@@ -13,6 +13,8 @@ Cite: [HTML Living Standard 13.1.2 Elements](https://html.spec.whatwg.org/multip
 
 Also, Markuplint's HTML parser does not distinguish case of custom element tag names, but this rule works like HTML standard element. But originally you can not define a name that contains uppercase alphabets in custom elements. We recommend that you consider when setting rules.
 
+A tag that the source omits (`<tbody>`, for example) is not reported.
+
 ❌ Examples of **incorrect** code for this rule
 
 <!-- prettier-ignore-start -->

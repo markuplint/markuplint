@@ -396,7 +396,7 @@ Otherwise, you can specify details by **Object**:
 
 #### `value`
 
-It's optional. It evaluates as the **default value** each rule has if omit it.
+It's optional. It evaluates as the **default value** each rule has if omit it. So a setting of only the `severity` or the `options` turns the rule on, also over a `false` that it is merged with (from `extends`, for example). To turn a rule off, write `"rule-name": false`.
 
 #### `severity`
 
@@ -857,7 +857,7 @@ type RegexSelector = {
 
 If you want any specific element's descendants to apply some rule, you can specify by this property.
 If specifies true to the [`inheritance`](#inheritance) field, **affects all descendant nodes** of the target element,
-if not, **affects only child nodes**. Be careful to the value is an array.
+if not, **affects only child nodes**. The nodes include texts and comments. Be careful to the value is an array.
 
 :::note
 

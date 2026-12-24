@@ -16,6 +16,8 @@ It is possible to make the structure robust by setting element relationships on 
 
 A few related structural constraints are separate rules: an element appearing as a descendant of a forbidden ancestor, or with an ancestor outside those its content model limits it to, is [`no-disallowed-ancestor`](/docs/rules/no-disallowed-ancestor)'s concern (e.g., `<address>` inside `<address>`, `<main>` inside `<section>`), a missing required ancestor is [`require-ancestor`](/docs/rules/require-ancestor)'s (e.g., `<area>` outside `<map>`), and a sibling-unique attribute repeated on multiple elements of the same type is [`no-duplicate-sibling-attr`](/docs/rules/no-duplicate-sibling-attr)'s (e.g., multiple `<track default>`).
 
+The setting of an element is about the contents of that element. To allow a child that is reported, turn the rule off for its parent (`ul` for the `p` of `<ul><p></p></ul>`), not for the child.
+
 ❌ Examples of **incorrect** code for this rule
 
 <!-- prettier-ignore-start -->

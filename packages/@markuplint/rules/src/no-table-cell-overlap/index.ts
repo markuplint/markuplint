@@ -22,6 +22,10 @@ export default createRule<boolean>({
 		const tables = document.deepQuerySelectorAll('table');
 
 		for (const table of tables) {
+			if (table.rule.disabled) {
+				continue;
+			}
+
 			const grid = new Grid(table);
 
 			// The grid reads every span as it is written

@@ -77,11 +77,15 @@ const sink: number[] = [];
 (globalThis as { __sink?: number[] }).__sink = sink;
 
 async function loadSpecs() {
-	const [{ schemaToSpec, getSpecByTagName, contentModelCategoryToTagNames }, specModule] = await Promise.all([
-		import('@markuplint/ml-spec'),
-		import('@markuplint/html-spec'),
-	]);
-	return { schemaToSpec, getSpecByTagName, contentModelCategoryToTagNames, spec: specModule.default };
+	const [{ schemaToSpec, getSpecByTagName, contentModelCategoryToTagNames, resolveNamespace }, specModule] =
+		await Promise.all([import('@markuplint/ml-spec'), import('@markuplint/html-spec')]);
+	return {
+		schemaToSpec,
+		getSpecByTagName,
+		contentModelCategoryToTagNames,
+		resolveNamespace,
+		spec: specModule.default,
+	};
 }
 
 async function load(options: ChildOptions): Promise<Measurement[]> {
@@ -116,7 +120,8 @@ async function load(options: ChildOptions): Promise<Measurement[]> {
 }
 
 async function query(options: ChildOptions): Promise<Measurement[]> {
-	const { schemaToSpec, getSpecByTagName, contentModelCategoryToTagNames, spec } = await loadSpecs();
+	const { schemaToSpec, getSpecByTagName, contentModelCategoryToTagNames, resolveNamespace, spec } =
+		await loadSpecs();
 	const merged = schemaToSpec([spec as never]);
 	const layout = buildLayout(spec as never);
 	const questions = questionsOf(layout);
@@ -131,7 +136,12 @@ async function query(options: ChildOptions): Promise<Measurement[]> {
 			}
 			const name = layout.elements[question.element] ?? '';
 			if (question.kind === 'flag') {
-				const element = getSpecByTagName(merged.specs, name, null) as Record<string, unknown> | null;
+				// The data names an element of SVG and MathML with its prefix (`svg:a`)
+				const { localName, namespaceURI } = resolveNamespace(name);
+				const element = getSpecByTagName(merged.specs, localName, namespaceURI) as Record<
+					string,
+					unknown
+				> | null;
 				answers[i] = element?.[FLAG_NAMES[question.flag] ?? ''] === true ? 1 : 0;
 			} else {
 				const category = layout.categories[question.category] ?? '';

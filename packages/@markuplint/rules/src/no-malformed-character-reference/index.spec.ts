@@ -93,3 +93,64 @@ test('[no-malformed-character-reference-011] another error code is in Japanese w
 		},
 	]);
 });
+
+test.each([
+	[
+		'<p class="x">&#;</p><p>&#;</p>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[
+			{
+				severity: 'error',
+				message: 'The character reference is absence-of-digits-in-numeric-character-reference',
+				line: 1,
+				col: 26,
+				raw: '#;',
+			},
+		],
+	],
+	[
+		'<p title="&#;" class="x">a</p><p title="&#;">b</p>',
+		{ rule: true, nodeRule: [{ selector: '.x', rule: false }] },
+		[
+			{
+				severity: 'error',
+				message: 'The character reference is absence-of-digits-in-numeric-character-reference',
+				line: 1,
+				col: 43,
+				raw: '#;',
+			},
+		],
+	],
+	[
+		'<p>&#;<b>&#;</b></p>',
+		{ rule: true, nodeRule: [{ selector: 'p', rule: false }] },
+		[
+			{
+				severity: 'error',
+				message: 'The character reference is absence-of-digits-in-numeric-character-reference',
+				line: 1,
+				col: 12,
+				raw: '#;',
+			},
+		],
+	],
+	[
+		'<p>&#;</p><b>&#;</b>',
+		{ rule: false, nodeRule: [{ selector: 'p', rule: { severity: 'info' as const } }] },
+		[
+			{
+				severity: 'info',
+				message: 'The character reference is absence-of-digits-in-numeric-character-reference',
+				line: 1,
+				col: 6,
+				raw: '#;',
+			},
+		],
+	],
+])(
+	'[no-malformed-character-reference-012] nodeRules turn the rule off for the element that has the character reference: %s %j',
+	async (code, config, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(expected);
+	},
+);

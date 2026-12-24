@@ -29,6 +29,16 @@ test('provideValue', () => {
 	).toBe('No variable');
 });
 
+test('provideValue inserts the text as it is', () => {
+	const value = `a/b & <c> "d" 'e' \`f\` =g`;
+	expect(provideValue('{{ v }}', { v: value })).toBe(value);
+	expect(provideValue('{{{ v }}}', { v: value })).toBe(value);
+	expect(provideValue('{{& v }}', { v: value })).toBe(value);
+	expect(provideValue('pre-{{ v }}-{{ missing }}', { v: '/' })).toBe('pre-/-');
+	// The text of the template itself is kept, too
+	expect(provideValue('<a/b> {{ v }}', { v: '/' })).toBe('<a/b> /');
+});
+
 describe('isRuleConfigValue', () => {
 	test('string is true', () => {
 		expect(isRuleConfigValue('always')).toBe(true);
