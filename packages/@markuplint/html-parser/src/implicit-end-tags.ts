@@ -1,9 +1,10 @@
+import type { SourceTag, UnknownName } from './source-tags.js';
 import type { Document, DocumentFragment, Node, SourceRange } from './types.js';
 import type { DefaultTreeAdapterMap, ParserOptions, Token, TreeAdapter, Parser } from 'parse5';
 
 import { defaultTreeAdapter, html } from 'parse5';
 
-import { ContentPatchingParser } from './content-patching.js';
+import { SourceRecordingParser } from './source-tags.js';
 
 /**
  * The elements whose start tag the HTML Standard lets the author omit, and which the parsing algorithm inserts when
@@ -46,9 +47,10 @@ const ENDED_MORE_THAN_ONCE: ReadonlySet<string> = new Set(['html', 'body']);
  * `html` of a document whose body is a `frameset` is closed in the after frameset insertion mode, which sets no end
  * tag even for an element with a location; `findHtmlEndTagAfterFrameset` finds that one.
  *
+ * @param onText - Told the text node that a location is given to
  * @returns The adapter and a function that reads what it recorded
  */
-function createImplicitEndTagAdapter(): {
+function createImplicitEndTagAdapter(onText: (node: Node) => void): {
 	readonly adapter: TreeAdapter<DefaultTreeAdapterMap>;
 	readonly getImplicitEndTag: (node: Node) => SourceRange | null;
 } {
@@ -76,7 +78,16 @@ function createImplicitEndTagAdapter(): {
 			}
 			return defaultTreeAdapter.getNodeSourceCodeLocation(node);
 		},
+		setNodeSourceCodeLocation(node, location) {
+			if (defaultTreeAdapter.isTextNode(node)) {
+				onText(node);
+			}
+			defaultTreeAdapter.setNodeSourceCodeLocation(node, location);
+		},
 		updateNodeSourceCodeLocation(node, location) {
+			if (defaultTreeAdapter.isTextNode(node)) {
+				onText(node);
+			}
 			if (isImplicit(node)) {
 				const record = records.get(node) ?? {};
 				records.set(node, { ...record, ...location });
@@ -128,9 +139,10 @@ function createImplicitEndTagAdapter(): {
  * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-afterbody
  * @see https://html.spec.whatwg.org/multipage/parsing.html#the-after-after-body-insertion-mode
  *
- * It extends `ContentPatchingParser`, which patches the content of `<template for>`: the parser has the two layers.
+ * It extends `SourceRecordingParser`, which records the tokens of the source, and which extends `ContentPatchingParser`,
+ * which patches the content of `<template for>`: the parser has the three layers.
  */
-class ImplicitEndTagParser extends ContentPatchingParser {
+class ImplicitEndTagParser extends SourceRecordingParser {
 	readonly #ended = new WeakSet<object>();
 
 	override _setEndLocation(
@@ -154,11 +166,24 @@ class ImplicitEndTagParser extends ContentPatchingParser {
 	}
 }
 
+/** What {@link parseSource} reads of a source: the tree of parse5, and what is recorded beside it */
+export type ParsedSource = {
+	/** The root node: a document or a fragment */
+	readonly root: Document | DocumentFragment;
+	/** Reads the end tag recorded for an element that the parser inserted without a start tag */
+	readonly getImplicitEndTag: (node: Node) => SourceRange | null;
+	/** See {@link SourceRecordingParser.getIgnoredTags} */
+	readonly getIgnoredTags: (owned: ReadonlySet<number>) => readonly SourceTag[];
+	/** See {@link SourceRecordingParser.getTextRanges} */
+	readonly getTextRanges: (node: Node) => readonly SourceRange[];
+};
+
 /**
- * Parses with parse5 as `parse` / `parseFragment` do, and also records the end tag of every element that the parser
- * inserted without a start tag (see {@link createImplicitEndTagAdapter}). The parser is the one that patches the
- * content of `<template for>` (see `ContentPatchingParser`), which reads the markers from the source: the source is
- * given to it here.
+ * Parses with parse5 as `parse` / `parseFragment` do, and also records what the tree of parse5 does not tell: the end
+ * tag of every element that the parser inserted without a start tag (see {@link createImplicitEndTagAdapter}), the
+ * tags that the tree construction ignored and the parts of the source of a text (see {@link SourceRecordingParser}). The
+ * parser is the one that patches the content of `<template for>` (see `ContentPatchingParser`), which reads the
+ * markers from the source: the source is given to it here.
  *
  * `Parser` is an `@internal` export of parse5, which its semver does not cover; that is why `package.json` takes
  * parse5 with a tilde range (see `findHtmlEndTagAfterFrameset`). The body of this function is that of `parse` and
@@ -168,25 +193,40 @@ class ImplicitEndTagParser extends ContentPatchingParser {
  * @param rawCode - The source
  * @param isFragment - Parses as a fragment, with no `html`, `head` and `body` of its own
  * @param options - The options of parse5; `treeAdapter` is taken by this function
- * @returns The root node (a document or a fragment), and a function that reads the end tag recorded for an element
+ * @param getUnknownName - Tells whether the name of the tag at an offset is one that a template language gives
+ * @returns The root node and what is recorded
  */
-export function parseWithImplicitEndTags(
+export function parseSource(
 	rawCode: string,
 	isFragment: boolean,
 	options: Omit<ParserOptions<DefaultTreeAdapterMap>, 'treeAdapter'>,
-): { readonly root: Document | DocumentFragment; readonly getImplicitEndTag: (node: Node) => SourceRange | null } {
-	const { adapter, getImplicitEndTag } = createImplicitEndTagAdapter();
-	const opts = { ...options, treeAdapter: adapter };
-	if (isFragment) {
-		// `getFragmentParser` makes the parser with `new this(...)`, so it is the one of this class
-		const parser = ImplicitEndTagParser.getFragmentParser(null, opts) as ImplicitEndTagParser;
-		parser.setSource(rawCode);
-		parser.tokenizer.write(rawCode, true);
-		return { root: parser.getFragment(), getImplicitEndTag };
+	getUnknownName?: (offset: number) => UnknownName | null,
+): ParsedSource {
+	let parser: ImplicitEndTagParser | null = null;
+	const { adapter, getImplicitEndTag } = createImplicitEndTagAdapter(node => parser?.recordText(node));
+	const opts: ParserOptions<DefaultTreeAdapterMap> = {
+		...options,
+		treeAdapter: adapter,
+		onParseError(error) {
+			parser?.recordError(error.code, error.startOffset);
+			options.onParseError?.(error);
+		},
+	};
+	// `getFragmentParser` makes the parser with `new this(...)`, so it is the one of this class. For a document, it is
+	// what `parse` of parse5 does.
+	const created = isFragment
+		? (ImplicitEndTagParser.getFragmentParser(null, opts) as ImplicitEndTagParser)
+		: new ImplicitEndTagParser(opts);
+	parser = created;
+	created.setSource(rawCode);
+	if (getUnknownName) {
+		created.setUnknownNames(getUnknownName);
 	}
-	// What `parse` of parse5 does, with the source given to the parser
-	const parser = new ImplicitEndTagParser(opts);
-	parser.setSource(rawCode);
-	parser.tokenizer.write(rawCode, true);
-	return { root: parser.document, getImplicitEndTag };
+	created.tokenizer.write(rawCode, true);
+	return {
+		root: isFragment ? created.getFragment() : created.document,
+		getImplicitEndTag,
+		getIgnoredTags: owned => created.getIgnoredTags(owned),
+		getTextRanges: node => created.getTextRanges(node),
+	};
 }

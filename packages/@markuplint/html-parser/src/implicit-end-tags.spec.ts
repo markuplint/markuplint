@@ -3,7 +3,7 @@ import type { MLASTElement, MLASTNodeTreeItem } from '@markuplint/ml-ast';
 import { parse as parse5, parseFragment as parseFragment5, serialize } from 'parse5';
 import { describe, expect, test } from 'vitest';
 
-import { parseWithImplicitEndTags } from './implicit-end-tags.js';
+import { parseSource } from './implicit-end-tags.js';
 import { parser } from './index.js';
 
 const parse = parser.parse.bind(parser);
@@ -216,16 +216,14 @@ describe('the parse of parse5 that records the end tag of an implicit element', 
 		'',
 	])('builds the same tree as `parse` of parse5: %j', code => {
 		const options = { scriptingEnabled: false, sourceCodeLocationInfo: true } as const;
-		expect(serialize(parseWithImplicitEndTags(code, false, options).root)).toBe(serialize(parse5(code, options)));
+		expect(serialize(parseSource(code, false, options).root)).toBe(serialize(parse5(code, options)));
 	});
 
 	test.each(['<table><tr><td>x</td></tr></tbody></table>', '<td>x</td>', '<title>t</title><p>x', ''])(
 		'builds the same tree as `parseFragment` of parse5: %j',
 		code => {
 			const options = { scriptingEnabled: false, sourceCodeLocationInfo: true } as const;
-			expect(serialize(parseWithImplicitEndTags(code, true, options).root)).toBe(
-				serialize(parseFragment5(code, options)),
-			);
+			expect(serialize(parseSource(code, true, options).root)).toBe(serialize(parseFragment5(code, options)));
 		},
 	);
 });

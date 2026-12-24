@@ -83,7 +83,8 @@ const treeOfMarkuplint = (code: string) =>
  * Inputs whose tree differed from the one that the HTML parsing algorithm builds: the content of `style` and `script`
  * of SVG and MathML, which is markup there; the namespace of what is in an integration point; the text after an
  * orphaned end tag; a second `</html>`; the white space after the end of `body`; the end tag of an element that the
- * parser makes again for a misnested formatting element; content after the end of `body` in an element still open.
+ * parser makes again for a misnested formatting element; content after the end of `body` in an element still open; the
+ * tags that the parser ignores where they are; a tag that the source ends in.
  */
 const INPUTS = [
 	'<!doctype html><body><svg><style>a <g></g> b</style></svg></body>',
@@ -105,6 +106,14 @@ const INPUTS = [
 	'<!doctype html><body><p><b>x <div>y</div> z</b></p></body>',
 	'<!doctype html><body><div></body><p>x</p>',
 	'<!doctype html><body><div></html><p>z</p>',
+	'<!doctype html><body><div>a<td class="b">b</td>c<p>d</p></div></body>',
+	'<!doctype html><body><div><tr><td>a</td></tr><p>b</p></div></body>',
+	'<!doctype html><body><form><form><input></form>a</form></body>',
+	'<!doctype html><body><p>a</p><!doctype html><head><title>b</title></head></body>',
+	'<!doctype html><html><head></head><body>a<html lang="en"><body class="b">c</body></html>',
+	'<!doctype html><body><svg><g>a</b>b</g></svg></p></body>',
+	'<!doctype html><body><p>a</>b</p></body>',
+	'<!doctype html><body><p>a<b class="c</p></body>',
 ];
 
 describe('the tree is the one that parse5 builds', () => {
@@ -163,6 +172,43 @@ describe('the tree of a few of the inputs, written out', () => {
 			'  body html',
 			'    p html',
 			'      #text "ab"',
+		]);
+	});
+});
+
+describe('what a `table` puts before itself', () => {
+	// The parent is the one of parse5, and the nodes are in the order of the source
+	test('a text, with an orphaned end tag', () => {
+		expect(
+			treeOfMarkuplint('<!doctype html><body><div>a<table>b</b><tr><td>d</td></tr></table></div></body>'),
+		).toStrictEqual([
+			'html html',
+			'  head html',
+			'  body html',
+			'    div html',
+			'      #text "a"',
+			'      table html',
+			'        tbody html',
+			'          tr html',
+			'            td html',
+			'              #text "d"',
+			'      #text "b"',
+		]);
+	});
+
+	test('the texts on both sides of a comment', () => {
+		expect(
+			treeOfMarkuplint('<!doctype html><body><table>a<!--c-->b<tr><td>d</td></tr></table></body>'),
+		).toStrictEqual([
+			'html html',
+			'  head html',
+			'  body html',
+			'    table html',
+			'      tbody html',
+			'        tr html',
+			'          td html',
+			'            #text "d"',
+			'    #text "ab"',
 		]);
 	});
 });
