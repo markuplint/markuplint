@@ -302,6 +302,13 @@ export const ROOT_INPUTS: readonly {
 		specs: () => ['scripts/spec-citations/index-check.spec.ts'],
 	},
 	{
+		// The files that the records of `scripts/jsx-baseline` are made from: its own, which are sources that no spec
+		// imports, and those of other specs.
+		pattern:
+			/^(?:scripts\/jsx-baseline\/fixtures|packages\/@markuplint\/pretenders\/test\/fixtures|test\/fixture\/jsx)\//,
+		specs: probe => specsUnder(probe, 'scripts/jsx-baseline'),
+	},
+	{
 		pattern: /^config\.schema\.json$/,
 		specs: () => ['packages/@markuplint/ml-config/src/config-schema.spec.ts'],
 	},

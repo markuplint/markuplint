@@ -1,0 +1,116 @@
+{"input":"const a=(()=><x-a/>)()","of":"lint"}
+{"input":"const a=(()=><x-a/>)()","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"x(<x-a/>).y()","of":"lint"}
+{"input":"x(<x-a/>).y()","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"f(<x-a/>)(1)","of":"lint"}
+{"input":"f(<x-a/>)(1)","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"function f(a=<x-a/>){}","of":"lint"}
+{"input":"function f(a=<x-a/>){}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"(a=<x-a/>)=>1","of":"lint"}
+{"input":"(a=<x-a/>)=>1","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const {a=<x-a/>}=p","of":"lint"}
+{"input":"const {a=<x-a/>}=p","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"function f({a=<x-a/>}){}","of":"lint"}
+{"input":"function f({a=<x-a/>}){}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"({[g(<x-a/>)]:1})","of":"lint"}
+{"input":"({[g(<x-a/>)]:1})","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"class A extends f(<x-a/>){}","of":"lint"}
+{"input":"class A extends f(<x-a/>){}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"@d(<x-a/>) class A{}","of":"lint"}
+{"input":"@d(<x-a/>) class A{}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"class A{@d(<x-a/>) m(){}}","of":"lint"}
+{"input":"class A{@d(<x-a/>) m(){}}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"for(const {a=<x-a/>} of b){}","of":"lint"}
+{"input":"for(const {a=<x-a/>} of b){}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"new F(<x-a/>)","of":"lint"}
+{"input":"new F(<x-a/>)","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"`${<x-a/>}`","of":"lint"}
+{"input":"`${<x-a/>}`","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<b c={<x-a/>}/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<b c={<x-a/>}/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"c","line":1,"col":4,"message":"The \"c\" attribute is disallowed","severity":"error"}]
+{"input":"<b c={<x-a/>}/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<b {...{c:<x-a/>}}/>","of":"lint"}
+{"input":"<b {...{c:<x-a/>}}/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"a?.b(<x-a/>)","of":"lint"}
+{"input":"a?.b(<x-a/>)","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"(<x-a/>) as any","of":"lint"}
+{"input":"(<x-a/>) as any","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"(<x-a/>) satisfies any","of":"lint"}
+{"input":"(<x-a/>) satisfies any","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"function*f(){yield <x-a/>}","of":"lint"}
+{"input":"function*f(){yield <x-a/>}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"async()=>{await f(<x-a/>)}","of":"lint"}
+{"input":"async()=>{await f(<x-a/>)}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"switch(1){case 1: f(<x-a/>)}","of":"lint"}
+{"input":"switch(1){case 1: f(<x-a/>)}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"class A{static{f(<x-a/>)}}","of":"lint"}
+{"input":"class A{static{f(<x-a/>)}}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"class A{a=<x-a/>}","of":"lint"}
+{"input":"class A{a=<x-a/>}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"a: f(<x-a/>)","of":"lint"}
+{"input":"a: f(<x-a/>)","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"export default <x-a/>","of":"lint"}
+{"input":"export default <x-a/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"import(f(<x-a/>))","of":"lint"}
+{"input":"import(f(<x-a/>))","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"enum A{b=f(<x-a/>)}","of":"lint"}
+{"input":"enum A{b=f(<x-a/>)}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"namespace A{f(<x-a/>)}","of":"lint"}
+{"input":"namespace A{f(<x-a/>)}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"export = <x-a/>","of":"lint"}
+{"input":"export = <x-a/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"function f(){if(false)return <x-a/>}","of":"lint"}
+{"input":"function f(){if(false)return <x-a/>}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"a[f(<x-a/>)]=1","of":"lint"}
+{"input":"a[f(<x-a/>)]=1","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"typeof <x-a/>","of":"lint"}
+{"input":"typeof <x-a/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"t`${<x-a/>}`","of":"lint"}
+{"input":"t`${<x-a/>}`","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"using a=f(<x-a/>)","of":"lint"}
+{"input":"using a=f(<x-a/>)","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"class A{constructor(@d(<x-a/>) b){}}","of":"lint"}
+{"input":"class A{constructor(@d(<x-a/>) b){}}","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"({get a(){return <x-a/>}})","of":"lint"}
+{"input":"({get a(){return <x-a/>}})","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"({a=<x-a/>}=p)","of":"lint"}
+{"input":"({a=<x-a/>}=p)","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]

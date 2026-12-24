@@ -24,6 +24,7 @@
 		"packages/@markuplint/ml-spec/src/types/permitted-structures.ts",
 		"packages/@markuplint/pretenders/test/fixtures/**",
 		"packages/@markuplint/types/src/types.schema.ts",
+		"scripts/jsx-baseline/fixtures/**",
 		"vscode/test/suite/*.js",
 		"website/build/**/*",
 		"website/.docusaurus/**/*"

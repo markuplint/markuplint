@@ -1,6 +1,10 @@
 # The inputs and the expected records of `scripts/spec-baseline` hold text that a record compares byte by byte (a `raw`
-# with a line break in it), so a checkout must not turn the line breaks into CRLF.
+# with a line break in it), so a checkout must not turn the line breaks into CRLF. So do those of `scripts/jsx-baseline`,
+# which also reads the fixtures of the specs of Pretenders and of the command.
 scripts/spec-baseline/fixtures/** text eol=lf
+scripts/jsx-baseline/fixtures/** text eol=lf
+packages/@markuplint/pretenders/test/fixtures/** text eol=lf
+test/fixture/jsx/** text eol=lf
 
 # A script that is run by its first line (`#!/usr/bin/env node`) must not get a CR from a Windows
 # checkout with `core.autocrlf`: `node\r` is not a command. The Docker image's ENTRYPOINT is one
@@ -10,3 +14,6 @@ scripts/spec-baseline/fixtures/** text eol=lf
 
 # Sources of another repository, byte for byte: `scripts/vendored-crates` compares their hashes with upstream's.
 crates/vendor/** -text linguist-vendored
+
+# Written by the specs, and read with `yarn jsx-baseline compare` rather than as a diff.
+scripts/jsx-baseline/fixtures/expected/** linguist-generated

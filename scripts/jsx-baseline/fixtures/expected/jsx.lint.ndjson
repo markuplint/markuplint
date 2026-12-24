@@ -1,0 +1,43 @@
+{"input":"001.jsx","of":"lint"}
+[{"ruleId":"attr-order","raw":"aria-label","line":4,"col":53,"message":"\"aria-label\" should be before \"class\"","severity":"warning"}]
+[{"ruleId":"attr-order","raw":"aria-label","line":5,"col":53,"message":"\"aria-label\" should be before \"class\"","severity":"warning"}]
+[{"ruleId":"no-duplicate-attr","raw":"tabindex","line":4,"col":39,"message":"The attribute name is duplicated","severity":"error"}]
+[{"ruleId":"no-duplicate-attr","raw":"tabindex","line":5,"col":39,"message":"The attribute name is duplicated","severity":"error"}]
+[{"ruleId":"no-empty-palpable-content","raw":"<div className=\"foo\" tabIndex=\"-1\" tabindex=\"-1\" aria-label=\"accname\">","line":4,"col":4,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"tabindex","line":4,"col":39,"message":"The \"tabindex\" attribute is disallowed. Did you mean \"tabIndex\"?","severity":"error"}]
+[{"ruleId":"no-unknown-attr","raw":"tabindex","line":5,"col":39,"message":"The \"tabindex\" attribute is disallowed. Did you mean \"tabIndex\"?","severity":"error"}]
+[{"ruleId":"require-attr","raw":"<img className=\"foo\" tabIndex=\"-1\" tabindex=\"-1\" aria-label=\"accname\" />","line":5,"col":4,"message":"The \"img\" element expects the \"src\" or the \"srcset\" attribute","severity":"error"}]
+[{"ruleId":"role-supports-aria-prop","raw":"aria-label=\"accname\"","line":4,"col":53,"message":"The \"aria-label\" ARIA property is disallowed on the \"generic\" role","severity":"error"}]
+{"input":"001.jsx","of":"lint fix"}
+[{"name":"fix","fixedCode":"const Component = () => {\n\treturn (\n\t\t<>\n\t\t\t<div aria-label=\"accname\" className=\"foo\" tabIndex=\"-1\"></div>\n\t\t\t<img aria-label=\"accname\" className=\"foo\" tabIndex=\"-1\" />\n\t\t</>\n\t);\n};\n\nmodule.exports = Component;\n","summary":{"finalPassViolations":[{"ruleId":"no-empty-palpable-content","raw":"<div aria-label=\"accname\" className=\"foo\" tabIndex=\"-1\">","line":4,"col":4,"message":"The element should not empty","severity":"warning"},{"ruleId":"require-attr","raw":"<img aria-label=\"accname\" className=\"foo\" tabIndex=\"-1\" />","line":5,"col":4,"message":"The \"img\" element expects the \"src\" or the \"srcset\" attribute","severity":"error"},{"ruleId":"role-supports-aria-prop","raw":"aria-label=\"accname\"","line":4,"col":9,"message":"The \"aria-label\" ARIA property is disallowed on the \"generic\" role","severity":"error"}],"firstPassEdits":[{"range":[48,113],"text":" aria-label=\"accname\" className=\"foo\" tabIndex=\"-1\" tabindex=\"-1\""},{"range":[128,193],"text":" aria-label=\"accname\" className=\"foo\" tabIndex=\"-1\" tabindex=\"-1\""}],"passCount":2,"reachedMaxPasses":false,"totalApplied":4,"totalSkipped":2}}]
+{"input":"002.jsx","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<li key={item}>","line":5,"col":5,"message":"The element should not empty","severity":"warning"}]
+{"input":"002.jsx","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"003.jsx","of":"lint"}
+[{"ruleId":"permitted-contents","raw":"<authoredcomponent>","line":5,"col":5,"message":"The \"authoredcomponent\" element is not allowed in the \"div\" element in this context","severity":"error"}]
+[{"ruleId":"permitted-contents","raw":"<authoredcomponent2>","line":8,"col":5,"message":"The \"authoredcomponent2\" element is not allowed in the \"div\" element in this context","severity":"error"}]
+{"input":"003.jsx","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"004.jsx","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<authored-component as=\"div\">","line":11,"col":5,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"as","line":4,"col":9,"message":"The \"as\" attribute is disallowed. Did you mean \"is\"?","severity":"error"}]
+[{"ruleId":"permitted-contents","raw":"<authoredcomponent as=\"div\">","line":5,"col":5,"message":"The \"authoredcomponent\" element is not allowed in the \"div\" element in this context","severity":"error"}]
+[{"ruleId":"permitted-contents","raw":"<authoredcomponent2 as=\"div\">","line":8,"col":5,"message":"The \"authoredcomponent2\" element is not allowed in the \"div\" element in this context","severity":"error"}]
+[{"ruleId":"permitted-contents","raw":"<AuthoredComponent as=\"div\">","line":14,"col":5,"message":"The \"div\" element is not allowed in the \"span\" element in this context","severity":"error"}]
+{"input":"004.jsx","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"005.jsx","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<p id={id}>","line":5,"col":4,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-empty-palpable-content","raw":"<li key={item.key}>","line":12,"col":6,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-hardcoded-id","raw":"id=\"hard-coded\"","line":8,"col":5,"message":"It is hard-coded","severity":"warning"}]
+{"input":"005.jsx","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"006.jsx","of":"lint"}
+[{"ruleId":"attr-order","raw":"content","line":7,"col":39,"message":"\"content\" should be before \"http-equiv\"","severity":"warning"}]
+[{"ruleId":"head-element-order","raw":"<title>","line":5,"col":5,"message":"The \"meta\" element should be before the \"title\" element","severity":"warning"}]
+[{"ruleId":"head-element-order","raw":"<meta charSet=\"UTF-8\" />","line":6,"col":5,"message":"The \"meta\" element should be before the \"title\" element","severity":"warning"}]
+[{"ruleId":"head-element-order","raw":"<meta httpEquiv=\"x-ua-compatible\" content=\"ie=edge\" />","line":7,"col":5,"message":"The \"meta\" element should be before the \"title\" element","severity":"warning"}]
+[{"ruleId":"no-empty-palpable-content","raw":"<body>","line":9,"col":4,"message":"The element should not empty","severity":"warning"}]
+{"input":"006.jsx","of":"lint fix"}
+[{"name":"fix","fixedCode":"export const Component = () => {\n\treturn (\n\t\t<html lang=\"en\">\n\t\t\t<head>\n\t\t\t\t<meta charSet=\"UTF-8\" />\n\t\t\t\t<meta content=\"ie=edge\" httpEquiv=\"x-ua-compatible\" />\n\t\t\t\t<title>Test</title>\n\t\t\t</head>\n\t\t\t<body></body>\n\t\t</html>\n\t);\n};\n","summary":{"finalPassViolations":[{"ruleId":"no-empty-palpable-content","raw":"<body>","line":9,"col":4,"message":"The element should not empty","severity":"warning"}],"firstPassEdits":[{"range":[71,187],"text":"\n\t\t\t\t<meta charSet=\"UTF-8\" />\n\t\t\t\t<meta httpEquiv=\"x-ua-compatible\" content=\"ie=edge\" />\n\t\t\t\t<title>Test</title>\n\t\t\t"}],"passCount":2,"reachedMaxPasses":false,"totalApplied":2,"totalSkipped":1}}]

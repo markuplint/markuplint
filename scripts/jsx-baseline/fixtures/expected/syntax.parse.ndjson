@@ -1,0 +1,411 @@
+{"input":"<div>a</div>","of":"mlast"}
+[{"type":"starttag","nodeName":"div","raw":"<div>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":["#1"],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":"#2","parentNodeUuid":null,"renderedRawText":"a","tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"text","nodeName":"#text","raw":"a","offset":5,"line":1,"col":6,"data":"a","depth":1,"parentNodeUuid":"#0"}]
+[{"type":"endtag","nodeName":"div","raw":"</div>","offset":6,"line":1,"col":7,"depth":0,"pairNodeUuid":"#0","parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"</"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<><b/></>","of":"mlast"}
+[{"type":"starttag","nodeName":"#jsx-fragment","raw":"<>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":["#1"],"depth":0,"elementType":"html","isFragment":true,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":"#2","parentNodeUuid":null,"renderedRawText":null,"tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":2,"line":1,"col":3,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":1,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":"#0","tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"endtag","nodeName":"#jsx-fragment","raw":"</>","offset":6,"line":1,"col":7,"depth":0,"pairNodeUuid":"#0","parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"</"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<a.b.c/>","of":"mlast"}
+[{"type":"starttag","nodeName":"a.b.c","raw":"<a.b.c/>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"authored","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<svg:rect/>","of":"mlast"}
+[{"type":"starttag","nodeName":"svg:rect","raw":"<svg:rect/>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<a:b.c/>","of":"mlast","error":{"col":5,"line":1,"name":"ParserError","raw":"","message":"Identifier expected."}}
+{"input":"<my-el/>","of":"mlast"}
+[{"type":"starttag","nodeName":"my-el","raw":"<my-el/>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<div {...a}/>","of":"mlast"}
+[{"type":"starttag","nodeName":"div","raw":"<div {...a}/>","offset":0,"line":1,"col":1,"attributes":[{"type":"spread","nodeName":"#spread","raw":"{...a}","offset":5,"line":1,"col":6}],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<div>{...a}</div>","of":"mlast"}
+[{"type":"starttag","nodeName":"div","raw":"<div>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":["#1"],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":"#2","parentNodeUuid":null,"renderedRawText":null,"tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"psblock","nodeName":"#ps:JSXSpreadChild","raw":"{...a}","offset":5,"line":1,"col":6,"blockBehavior":null,"childNodes":[],"depth":1,"isBogus":false,"isFragment":true,"parentNodeUuid":"#0"}]
+[{"type":"endtag","nodeName":"div","raw":"</div>","offset":11,"line":1,"col":12,"depth":0,"pairNodeUuid":"#0","parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"</"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<div>{}</div>","of":"mlast"}
+[{"type":"starttag","nodeName":"div","raw":"<div>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":["#1"],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":"#2","parentNodeUuid":null,"renderedRawText":"","tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"psblock","nodeName":"#ps:JSXExpressionContainer","raw":"{}","offset":5,"line":1,"col":6,"blockBehavior":null,"childNodes":[],"depth":1,"isBogus":false,"isFragment":true,"parentNodeUuid":"#0"}]
+[{"type":"endtag","nodeName":"div","raw":"</div>","offset":7,"line":1,"col":8,"depth":0,"pairNodeUuid":"#0","parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"</"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<div a={}/>","of":"mlast"}
+[{"type":"starttag","nodeName":"div","raw":"<div a={}/>","offset":0,"line":1,"col":1,"attributes":[{"type":"attr","nodeName":"a","name":["a",5,1,6],"raw":"a={}","offset":5,"line":1,"col":6,"endQuote":["}",8,1,9],"equal":["=",6,1,7],"isDuplicatable":false,"isDynamicValue":true,"spacesAfterEqual":["",7,1,8],"spacesBeforeEqual":["",6,1,7],"spacesBeforeName":[" ",4,1,5],"startQuote":["{",7,1,8],"value":["",8,1,9]}],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<div a=<b/>/>","of":"mlast"}
+[{"type":"starttag","nodeName":"div","raw":"<div a=<b/>","offset":0,"line":1,"col":1,"attributes":[{"type":"attr","nodeName":"a","name":["a",5,1,6],"raw":"a=<b/","offset":5,"line":1,"col":6,"endQuote":["",10,1,11],"equal":["=",6,1,7],"isDuplicatable":false,"spacesAfterEqual":["",7,1,8],"spacesBeforeEqual":["",6,1,7],"spacesBeforeName":[" ",4,1,5],"startQuote":["",7,1,8],"value":["<b/",7,1,8]}],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":7,"line":1,"col":8,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<div a={<b/>}/>","of":"mlast"}
+[{"type":"starttag","nodeName":"div","raw":"<div a={<b/>}/>","offset":0,"line":1,"col":1,"attributes":[{"type":"attr","nodeName":"a","name":["a",5,1,6],"raw":"a={<b/>}","offset":5,"line":1,"col":6,"endQuote":["}",12,1,13],"equal":["=",6,1,7],"isDuplicatable":false,"isDynamicValue":true,"spacesAfterEqual":["",7,1,8],"spacesBeforeEqual":["",6,1,7],"spacesBeforeName":[" ",4,1,5],"startQuote":["{",7,1,8],"value":["<b/>",8,1,9]}],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":8,"line":1,"col":9,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<div a=\"&quot;&copy;&#x1F600;&bogus;&amp\"/>","of":"mlast"}
+[{"type":"starttag","nodeName":"div","raw":"<div a=\"&quot;&copy;&#x1F600;&bogus;&amp\"/>","offset":0,"line":1,"col":1,"attributes":[{"type":"attr","nodeName":"a","name":["a",5,1,6],"raw":"a=\"&quot;&copy;&#x1F600;&bogus;&amp\"","offset":5,"line":1,"col":6,"endQuote":["\"",40,1,41],"equal":["=",6,1,7],"isDuplicatable":false,"spacesAfterEqual":["",7,1,8],"spacesBeforeEqual":["",6,1,7],"spacesBeforeName":[" ",4,1,5],"startQuote":["\"",7,1,8],"value":["&quot;&copy;&#x1F600;&bogus;&amp",8,1,9]}],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<div>a > b</div>","of":"mlast","error":{"col":8,"line":1,"name":"ParserError","raw":"","message":"Unexpected token. Did you mean `{'>'}` or `&gt;`?"}}
+{"input":"<div>a } b</div>","of":"mlast","error":{"col":8,"line":1,"name":"ParserError","raw":"","message":"Unexpected token. Did you mean `{'}'}` or `&rbrace;`?"}}
+{"input":"<div","of":"mlast","error":{"col":5,"line":1,"name":"ParserError","raw":"","message":"'/' expected."}}
+{"input":"<div>","of":"mlast","error":{"col":2,"line":1,"name":"ParserError","raw":"","message":"JSX element 'div' has no corresponding closing tag."}}
+{"input":"<div></span>","of":"mlast","error":{"col":8,"line":1,"name":"ParserError","raw":"","message":"Expected corresponding JSX closing tag for 'div'."}}
+{"input":"</div>","of":"mlast","error":{"col":1,"line":1,"name":"ParserError","raw":"","message":"Declaration or statement expected."}}
+{"input":"<div/><div/>","of":"mlast","error":{"col":1,"line":1,"name":"ParserError","raw":"","message":"JSX expressions must have one parent element."}}
+{"input":"<div a a/>","of":"mlast"}
+[{"type":"starttag","nodeName":"div","raw":"<div a a/>","offset":0,"line":1,"col":1,"attributes":[{"type":"attr","nodeName":"a","name":["a",5,1,6],"raw":"a","offset":5,"line":1,"col":6,"endQuote":["",6,1,7],"equal":["",6,1,7],"isDuplicatable":false,"spacesAfterEqual":["",6,1,7],"spacesBeforeEqual":["",6,1,7],"spacesBeforeName":[" ",4,1,5],"startQuote":["",6,1,7],"value":["",6,1,7]},{"type":"attr","nodeName":"a","name":["a",7,1,8],"raw":"a","offset":7,"line":1,"col":8,"endQuote":["",8,1,9],"equal":["",8,1,9],"isDuplicatable":false,"spacesAfterEqual":["",8,1,9],"spacesBeforeEqual":["",8,1,9],"spacesBeforeName":[" ",6,1,7],"startQuote":["",8,1,9],"value":["",8,1,9]}],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<div a=\"1\" a=\"2\"/>","of":"mlast"}
+[{"type":"starttag","nodeName":"div","raw":"<div a=\"1\" a=\"2\"/>","offset":0,"line":1,"col":1,"attributes":[{"type":"attr","nodeName":"a","name":["a",5,1,6],"raw":"a=\"1\"","offset":5,"line":1,"col":6,"endQuote":["\"",9,1,10],"equal":["=",6,1,7],"isDuplicatable":false,"spacesAfterEqual":["",7,1,8],"spacesBeforeEqual":["",6,1,7],"spacesBeforeName":[" ",4,1,5],"startQuote":["\"",7,1,8],"value":["1",8,1,9]},{"type":"attr","nodeName":"a","name":["a",11,1,12],"raw":"a=\"2\"","offset":11,"line":1,"col":12,"endQuote":["\"",15,1,16],"equal":["=",12,1,13],"isDuplicatable":false,"spacesAfterEqual":["",13,1,14],"spacesBeforeEqual":["",12,1,13],"spacesBeforeName":[" ",10,1,11],"startQuote":["\"",13,1,14],"value":["2",14,1,15]}],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<div>{/* c */}</div>","of":"mlast"}
+[{"type":"starttag","nodeName":"div","raw":"<div>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":["#1"],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":"#3","parentNodeUuid":null,"renderedRawText":"","tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"psblock","nodeName":"#ps:JSXExpressionContainer","raw":"{/* c */}","offset":5,"line":1,"col":6,"blockBehavior":null,"childNodes":[],"depth":1,"isBogus":false,"isFragment":true,"parentNodeUuid":"#0"}]
+[{"type":"comment","nodeName":"#comment","raw":"/* c */","offset":6,"line":1,"col":7,"depth":0,"isBogus":false,"parentNodeUuid":null}]
+[{"type":"endtag","nodeName":"div","raw":"</div>","offset":14,"line":1,"col":15,"depth":0,"pairNodeUuid":"#0","parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"</"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<div /* c */ a // x\n b/>","of":"mlast"}
+[{"type":"starttag","nodeName":"div","raw":"<div         a     \n b/>","offset":0,"line":1,"col":1,"attributes":[{"type":"attr","nodeName":"a","name":["a",13,1,14],"raw":"a","offset":13,"line":1,"col":14,"endQuote":["",14,1,15],"equal":["",14,1,15],"isDuplicatable":false,"spacesAfterEqual":["",14,1,15],"spacesBeforeEqual":["",14,1,15],"spacesBeforeName":["         ",4,1,5],"startQuote":["",14,1,15],"value":["",14,1,15]},{"type":"attr","nodeName":"b","name":["b",21,2,2],"raw":"b","offset":21,"line":2,"col":2,"endQuote":["",22,2,3],"equal":["",22,2,3],"isDuplicatable":false,"spacesAfterEqual":["",22,2,3],"spacesBeforeEqual":["",22,2,3],"spacesBeforeName":["     \n ",14,1,15],"startQuote":["",22,2,3],"value":["",22,2,3]}],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"comment","nodeName":"#comment","raw":"/* c */","offset":5,"line":1,"col":6,"depth":0,"isBogus":false,"parentNodeUuid":null}]
+[{"type":"comment","nodeName":"#comment","raw":"// x","offset":15,"line":1,"col":16,"depth":0,"isBogus":false,"parentNodeUuid":null}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<div // </div>\n/>","of":"mlast"}
+[{"type":"starttag","nodeName":"div","raw":"<div          \n/>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"comment","nodeName":"#comment","raw":"// </div>","offset":5,"line":1,"col":6,"depth":0,"isBogus":false,"parentNodeUuid":null}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<div>// t</div>","of":"mlast"}
+[{"type":"starttag","nodeName":"div","raw":"<div>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":["#1"],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":"#2","parentNodeUuid":null,"renderedRawText":"// t","tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"text","nodeName":"#text","raw":"// t","offset":5,"line":1,"col":6,"data":"// t","depth":1,"parentNodeUuid":"#0"}]
+[{"type":"endtag","nodeName":"div","raw":"</div>","offset":9,"line":1,"col":10,"depth":0,"pairNodeUuid":"#0","parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"</"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<T,>(x: T) => x","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<T>(x: T) => x","of":"mlast","error":{"col":12,"line":1,"name":"ParserError","raw":"","message":"Unexpected token. Did you mean `{'>'}` or `&gt;`?"}}
+{"input":"const a = <T extends unknown>(x: T) => x","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<string>foo","of":"mlast","error":{"col":2,"line":1,"name":"ParserError","raw":"","message":"JSX element 'string' has no corresponding closing tag."}}
+{"input":"let a = <any>b;","of":"mlast","error":{"col":10,"line":1,"name":"ParserError","raw":"","message":"JSX element 'any' has no corresponding closing tag."}}
+{"input":"a as const","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"a satisfies B","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"enum E {A = <b/>}","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":12,"line":1,"col":13,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"namespace N { export const a = <b/> }","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":31,"line":1,"col":32,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"declare module \"x\" {}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"abstract class A { abstract x: string }","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"import a = require(\"a\")","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"export = a","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"type A = { a: string }","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"interface A {}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"function f(this: A) {}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"class A { constructor(private a: B) {} }","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"class A { @dec() m() { return <b/> } }","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":30,"line":1,"col":31,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"@dec class A {}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"@dec export class A {}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"export @dec class A {}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"class A { accessor x = 1 }","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"class A { #a; static { this.x = <b/> } }","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":32,"line":1,"col":33,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"return <b/>","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":7,"line":1,"col":8,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"await x","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"yield 1","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"for await (const a of b) {}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"with (a) { <b/> }","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":11,"line":1,"col":12,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"var let = 1","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"let let = 1","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"\"use strict\"; with(a){}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"import a from \"a\" with { type: \"json\" }","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"import defer * as a from \"a\"","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"import.meta.x","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"new.target","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"a ?? b || c","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"a ** -b","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"-a ** b","of":"mlast","error":{"col":1,"line":1,"name":"ParserError","raw":"","message":"An unary expression with the '-' operator is not allowed in the left-hand side of an exponentiation expression. Consider enclosing the expression in parentheses."}}
+{"input":"delete a","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"08","of":"mlast","error":{"col":1,"line":1,"name":"ParserError","raw":"","message":"Decimals with leading zeros are not allowed."}}
+{"input":"\"\\08\"","of":"mlast","error":{"col":2,"line":1,"name":"ParserError","raw":"","message":"Octal escape sequences are not allowed. Use the syntax '\\x00'."}}
+{"input":"0b12","of":"mlast","error":{"col":4,"line":1,"name":"ParserError","raw":"","message":"';' expected."}}
+{"input":"1_000_","of":"mlast","error":{"col":6,"line":1,"name":"ParserError","raw":"","message":"Numeric separators are not allowed here."}}
+{"input":"a?.b = 1","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"({a = 1})","of":"mlast","error":{"col":5,"line":1,"name":"ParserError","raw":"","message":"Did you mean to use a ':'? An '=' can only follow a property name when the containing object literal is part of a destructuring pattern."}}
+{"input":"({a, a} = b)","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"let a; let a;","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"const a;","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"const {a};","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"for (const a in b) <c/>","of":"mlast"}
+[{"type":"starttag","nodeName":"c","raw":"<c/>","offset":19,"line":1,"col":20,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"break","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"continue","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"x: x: 1","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"import {a} from \"a\"; import {a} from \"b\"","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"export {a}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"export default <b/>","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":15,"line":1,"col":16,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"export default function() { return <b/> }","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":35,"line":1,"col":36,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"super.a","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"class A extends B { constructor() { super(); } }","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"class A { constructor(){} constructor(){} }","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"function f(a, a) { \"use strict\" }","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"async () => { await <b/> }","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":20,"line":1,"col":21,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"async function* f() { yield <b/> }","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":28,"line":1,"col":29,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"using a = b","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"await using a = b","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"function f(a?: string, b: string) {}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"let a!: string","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"a!","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"a!.b","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<b>{a!}</b>","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":["#1"],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":"#2","parentNodeUuid":null,"renderedRawText":null,"tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"psblock","nodeName":"#ps:JSXExpressionContainer","raw":"{a!}","offset":3,"line":1,"col":4,"blockBehavior":null,"childNodes":[],"depth":1,"isBogus":false,"isFragment":true,"parentNodeUuid":"#0"}]
+[{"type":"endtag","nodeName":"b","raw":"</b>","offset":7,"line":1,"col":8,"depth":0,"pairNodeUuid":"#0","parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"</"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"/[/","of":"mlast","error":{"col":1,"line":1,"name":"ParserError","raw":"","message":"Unterminated regular expression literal."}}
+{"input":"/(?<a>x)(?<a>y)/","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"/a/gg","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"`${<b/>}`","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":3,"line":1,"col":4,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"a`${<b/>}`","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":4,"line":1,"col":5,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"#!/usr/bin/env node\n<b/>","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":20,"line":2,"col":1,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"﻿<b/>","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":1,"line":1,"col":2,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<b>\ud800</b>","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":["#1"],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":"#2","parentNodeUuid":null,"renderedRawText":"\ud800","tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"text","nodeName":"#text","raw":"\ud800","offset":3,"line":1,"col":4,"data":"\ud800","depth":1,"parentNodeUuid":"#0"}]
+[{"type":"endtag","nodeName":"b","raw":"</b>","offset":4,"line":1,"col":5,"depth":0,"pairNodeUuid":"#0","parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"</"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<b a=\"\ud800\"/>","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b a=\"\ud800\"/>","offset":0,"line":1,"col":1,"attributes":[{"type":"attr","nodeName":"a","name":["a",3,1,4],"raw":"a=\"\ud800\"","offset":3,"line":1,"col":4,"endQuote":["\"",7,1,8],"equal":["=",4,1,5],"isDuplicatable":false,"spacesAfterEqual":["",5,1,6],"spacesBeforeEqual":["",4,1,5],"spacesBeforeName":[" ",2,1,3],"startQuote":["\"",5,1,6],"value":["\ud800",6,1,7]}],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"\"\\u{110000}\"","of":"mlast","error":{"col":5,"line":1,"name":"ParserError","raw":"","message":"An extended Unicode escape value must be between 0x0 and 0x10FFFF inclusive."}}
+{"input":"<b>&#xD800;</b>","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":["#1"],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":"#2","parentNodeUuid":null,"renderedRawText":"\ud800","tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"text","nodeName":"#text","raw":"&#xD800;","offset":3,"line":1,"col":4,"data":"\ud800","depth":1,"parentNodeUuid":"#0"}]
+[{"type":"endtag","nodeName":"b","raw":"</b>","offset":11,"line":1,"col":12,"depth":0,"pairNodeUuid":"#0","parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"</"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<b> </b>","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":["#1"],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":"#2","parentNodeUuid":null,"renderedRawText":" ","tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"text","nodeName":"#text","raw":" ","offset":3,"line":1,"col":4,"data":" ","depth":1,"parentNodeUuid":"#0"}]
+[{"type":"endtag","nodeName":"b","raw":"</b>","offset":4,"line":1,"col":5,"depth":0,"pairNodeUuid":"#0","parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"</"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<b>\r\n</b>","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":["#1"],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":"#2","parentNodeUuid":null,"renderedRawText":"","tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"text","nodeName":"#text","raw":"\r\n","offset":3,"line":1,"col":4,"data":"\r\n","depth":1,"parentNodeUuid":"#0"}]
+[{"type":"endtag","nodeName":"b","raw":"</b>","offset":5,"line":2,"col":1,"depth":0,"pairNodeUuid":"#0","parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"</"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<!-- x\n<b/>","of":"mlast","error":{"col":1,"line":1,"name":"ParserError","raw":"","message":"Expression expected."}}
+{"input":"<b/> --> x","of":"mlast","error":{"col":6,"line":1,"name":"ParserError","raw":"","message":"';' expected."}}
+{"input":"/* a","of":"mlast","error":{"col":5,"line":1,"name":"ParserError","raw":"","message":"'*/' expected."}}
+{"input":"`a","of":"mlast","error":{"col":3,"line":1,"name":"ParserError","raw":"","message":"Unterminated template literal."}}
+{"input":"\"a\n\"","of":"mlast","error":{"col":3,"line":1,"name":"ParserError","raw":"","message":"Unterminated string literal."}}
+{"input":"<b a=\"x\ny\"/>","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b a=\"x\ny\"/>","offset":0,"line":1,"col":1,"attributes":[{"type":"attr","nodeName":"a","name":["a",3,1,4],"raw":"a=\"x\ny\"","offset":3,"line":1,"col":4,"endQuote":["\"",9,2,2],"equal":["=",4,1,5],"isDuplicatable":false,"spacesAfterEqual":["",5,1,6],"spacesBeforeEqual":["",4,1,5],"spacesBeforeName":[" ",2,1,3],"startQuote":["\"",5,1,6],"value":["x\ny",6,1,7]}],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<b a='&apos;'/>","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b a='&apos;'/>","offset":0,"line":1,"col":1,"attributes":[{"type":"attr","nodeName":"a","name":["a",3,1,4],"raw":"a='&apos;'","offset":3,"line":1,"col":4,"endQuote":["'",12,1,13],"equal":["=",4,1,5],"isDuplicatable":false,"spacesAfterEqual":["",5,1,6],"spacesBeforeEqual":["",4,1,5],"spacesBeforeName":[" ",2,1,3],"startQuote":["'",5,1,6],"value":["&apos;",6,1,7]}],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<Éa/>","of":"mlast"}
+[{"type":"starttag","nodeName":"Éa","raw":"<Éa/>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"authored","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<$a/>","of":"mlast"}
+[{"type":"starttag","nodeName":"$a","raw":"<$a/>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"authored","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<_a/>","of":"mlast"}
+[{"type":"starttag","nodeName":"_a","raw":"<_a/>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"authored","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<a-1/>","of":"mlast"}
+[{"type":"starttag","nodeName":"a-1","raw":"<a-1/>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<1a/>","of":"mlast","error":{"col":1,"line":1,"name":"ParserError","raw":"","message":"Expression expected."}}
+{"input":"<a- b/>","of":"mlast"}
+[{"type":"starttag","nodeName":"a-","raw":"<a- b/>","offset":0,"line":1,"col":1,"attributes":[{"type":"attr","nodeName":"b","name":["b",4,1,5],"raw":"b","offset":4,"line":1,"col":5,"endQuote":["",5,1,6],"equal":["",5,1,6],"isDuplicatable":false,"spacesAfterEqual":["",5,1,6],"spacesBeforeEqual":["",5,1,6],"spacesBeforeName":[" ",3,1,4],"startQuote":["",5,1,6],"value":["",5,1,6]}],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<a -b/>","of":"mlast","error":{"col":4,"line":1,"name":"ParserError","raw":"","message":"Identifier expected."}}
+{"input":"<a b-/>","of":"mlast"}
+[{"type":"starttag","nodeName":"a","raw":"<a b-/>","offset":0,"line":1,"col":1,"attributes":[{"type":"attr","nodeName":"b-","name":["b-",3,1,4],"raw":"b-","offset":3,"line":1,"col":4,"endQuote":["",5,1,6],"equal":["",5,1,6],"isDuplicatable":false,"spacesAfterEqual":["",5,1,6],"spacesBeforeEqual":["",5,1,6],"spacesBeforeName":[" ",2,1,3],"startQuote":["",5,1,6],"value":["",5,1,6]}],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<a b:c=\"d\"/>","of":"mlast"}
+[{"type":"starttag","nodeName":"a","raw":"<a b:c=\"d\"/>","offset":0,"line":1,"col":1,"attributes":[{"type":"attr","nodeName":"b:c","name":["b:c",3,1,4],"raw":"b:c=\"d\"","offset":3,"line":1,"col":4,"endQuote":["\"",9,1,10],"equal":["=",6,1,7],"isDuplicatable":false,"spacesAfterEqual":["",7,1,8],"spacesBeforeEqual":["",6,1,7],"spacesBeforeName":[" ",2,1,3],"startQuote":["\"",7,1,8],"value":["d",8,1,9]}],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<a b:c:d/>","of":"mlast","error":{"col":7,"line":1,"name":"ParserError","raw":"","message":"Identifier expected."}}
+{"input":"<a {b}/>","of":"mlast","error":{"col":5,"line":1,"name":"ParserError","raw":"","message":"'...' expected."}}
+{"input":"<a>{a b}</a>","of":"mlast","error":{"col":7,"line":1,"name":"ParserError","raw":"","message":"'}' expected."}}
+{"input":"<a>{a;}</a>","of":"mlast","error":{"col":6,"line":1,"name":"ParserError","raw":"","message":"'}' expected."}}
+{"input":"<a b={1,2}/>","of":"mlast"}
+[{"type":"starttag","nodeName":"a","raw":"<a b={1,2}/>","offset":0,"line":1,"col":1,"attributes":[{"type":"attr","nodeName":"b","name":["b",3,1,4],"raw":"b={1,2}","offset":3,"line":1,"col":4,"endQuote":["}",9,1,10],"equal":["=",4,1,5],"isDuplicatable":false,"isDynamicValue":true,"spacesAfterEqual":["",5,1,6],"spacesBeforeEqual":["",4,1,5],"spacesBeforeName":[" ",2,1,3],"startQuote":["{",5,1,6],"value":["1,2",6,1,7]}],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<a>{1,2}</a>","of":"mlast"}
+[{"type":"starttag","nodeName":"a","raw":"<a>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":["#1"],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":"#2","parentNodeUuid":null,"renderedRawText":null,"tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"psblock","nodeName":"#ps:JSXExpressionContainer","raw":"{1,2}","offset":3,"line":1,"col":4,"blockBehavior":null,"childNodes":[],"depth":1,"isBogus":false,"isFragment":true,"parentNodeUuid":"#0"}]
+[{"type":"endtag","nodeName":"a","raw":"</a>","offset":8,"line":1,"col":9,"depth":0,"pairNodeUuid":"#0","parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"</"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<a b={...c}/>","of":"mlast","error":{"col":7,"line":1,"name":"ParserError","raw":"","message":"Expression expected."}}
+{"input":"<this/>","of":"mlast"}
+[{"type":"starttag","nodeName":"this","raw":"<this/>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<this.a/>","of":"mlast"}
+[{"type":"starttag","nodeName":"this.a","raw":"<this.a/>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"authored","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<a.b-c/>","of":"mlast","error":{"col":5,"line":1,"name":"ParserError","raw":"","message":"Identifier expected."}}
+{"input":"<a.b:c/>","of":"mlast","error":{"col":5,"line":1,"name":"ParserError","raw":"","message":"Identifier expected."}}
+{"input":"<A<string> b/>","of":"mlast"}
+[{"type":"starttag","nodeName":"A<string","raw":"<A<string>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"authored","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<A<B>>c</A>","of":"mlast"}
+[{"type":"starttag","nodeName":"A<B","raw":"<A<B>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":["#1"],"depth":0,"elementType":"authored","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":"#2","parentNodeUuid":null,"renderedRawText":"c","tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"text","nodeName":"#text","raw":"c","offset":6,"line":1,"col":7,"data":"c","depth":1,"parentNodeUuid":"#0"}]
+[{"type":"endtag","nodeName":"A","raw":"</A>","offset":7,"line":1,"col":8,"depth":0,"pairNodeUuid":"#0","parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"</"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"f<A>(b)","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"f<A>;","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"a < b > c","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"if (a) <b/>; else <c/>","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":7,"line":1,"col":8,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"starttag","nodeName":"c","raw":"<c/>","offset":18,"line":1,"col":19,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"let x = {get a(){return <b/>}, set a(v){}}","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":24,"line":1,"col":25,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"let x = {get a(b){}}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"function f() { arguments = 1 }","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"eval = 1","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"\"use strict\"; eval = 1","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"label: function f(){}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"if (a) function f(){}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"while (1) function f(){}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"class A { a: string; b?: number; c!: string; readonly d = <b/> }","of":"mlast"}
+[{"type":"starttag","nodeName":"b","raw":"<b/>","offset":58,"line":1,"col":59,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"type A = B extends infer C ? C : never","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"let a: typeof import(\"a\")","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"export type { A } from \"a\"","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"export * as ns from \"a\"","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"export { default } from \"a\"","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"import type A, {B} from \"a\"","of":"mlast","error":{"col":8,"line":1,"name":"ParserError","raw":"","message":"A type-only import can specify a default import or named bindings, but not both."}}
+{"input":"function f<const T>(a: T) {}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"class A<in out T> {}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"function assert(a): asserts a {}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"let a: unique symbol","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"declare global {}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"declare let a = 1","of":"mlast","error":{"col":13,"line":1,"name":"ParserError","raw":"","message":"Initializers are not permitted in ambient contexts."}}
+{"input":"throw","of":"mlast","error":{"col":6,"line":1,"name":"ParserError","raw":"","message":"Expression expected."}}
+{"input":"try {}","of":"mlast","error":{"col":7,"line":1,"name":"ParserError","raw":"","message":"'catch' or 'finally' expected."}}
+{"input":"switch(a){default: default:}","of":"mlast","error":{"col":1,"line":1,"name":"ParserError","raw":"","message":"A 'default' clause cannot appear more than once in a 'switch' statement."}}
+{"input":"async (a, a) => {}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"(a, a) => {}","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"({__proto__: a, __proto__: b})","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"class A { get constructor(){} }","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"import.source(\"a\")","of":"mlast","error":{"col":1,"line":1,"name":"ParserError","raw":"","message":"'source' is not a valid meta-property for keyword 'import'."}}
+{"input":"let a = async <T,>(x) => x","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"({ async *[a]() {} })","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"a = b ? (c) : d => e","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"a ? (b) : c => d","of":"mlast"}
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"a ? (b, c) : <d/>","of":"mlast"}
+[{"type":"starttag","nodeName":"d","raw":"<d/>","offset":13,"line":1,"col":14,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
+{"input":"<a>{}{\" \"}{'x'}</a>","of":"mlast"}
+[{"type":"starttag","nodeName":"a","raw":"<a>","offset":0,"line":1,"col":1,"attributes":[],"blockBehavior":null,"childNodes":["#1","#2","#3"],"depth":0,"elementType":"html","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":"#4","parentNodeUuid":null,"renderedRawText":" x","tagCloseChar":">","tagOpenChar":"<"}]
+[{"type":"psblock","nodeName":"#ps:JSXExpressionContainer","raw":"{}","offset":3,"line":1,"col":4,"blockBehavior":null,"childNodes":[],"depth":1,"isBogus":false,"isFragment":true,"parentNodeUuid":"#0"}]
+[{"type":"psblock","nodeName":"#ps:JSXExpressionContainer","raw":"{\" \"}","offset":5,"line":1,"col":6,"blockBehavior":null,"childNodes":[],"depth":1,"isBogus":false,"isFragment":true,"parentNodeUuid":"#0"}]
+[{"type":"psblock","nodeName":"#ps:JSXExpressionContainer","raw":"{'x'}","offset":10,"line":1,"col":11,"blockBehavior":null,"childNodes":[],"depth":1,"isBogus":false,"isFragment":true,"parentNodeUuid":"#0"}]
+[{"type":"endtag","nodeName":"a","raw":"</a>","offset":15,"line":1,"col":16,"depth":0,"pairNodeUuid":"#0","parentNodeUuid":null,"tagCloseChar":">","tagOpenChar":"</"}]
+[{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
