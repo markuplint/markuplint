@@ -15,6 +15,7 @@ export function vueParse(vueTemplate: string): VueTokens {
 }
 
 export type VElement = VueESLintParser.AST.VElement;
+export type VDirective = VueESLintParser.AST.VDirective;
 export type VText = VueESLintParser.AST.VText;
 export type VExpressionContainer = VueESLintParser.AST.VExpressionContainer;
 

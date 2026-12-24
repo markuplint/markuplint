@@ -1,4 +1,4 @@
-import type { ASTNode, ASTComment, VElement } from './vue-parser/index.js';
+import type { ASTNode, ASTComment, VDirective, VElement } from './vue-parser/index.js';
 import type {
 	MLASTBlockBehavior,
 	MLASTBlockBehaviorType,
@@ -65,40 +65,46 @@ const CONDITIONAL_DIRECTIVES: ReadonlyMap<string, MLASTBlockBehaviorType> = new 
 const RENDERED_AWAY_DIRECTIVES: ReadonlySet<string> = new Set([...CONDITIONAL_DIRECTIVES.keys(), 'slot']);
 
 /**
- * What the parser says of whether Vue renders a `<template>` away (`MLASTElement#renderedAway`), and
- * for a `v-slot` the slot that its children are passed to (`MLASTElement#slotTarget`). An element that is
+ * What the parser says of whether Vue renders a `<template>` away (`MLASTElement#renderedAway`). An element that is
  * not a `<template>` says nothing. `rawName` is what tells a `<template>` from a component named
  * `<Template>` (see {@link isIgnoredSideEffectTag}).
  *
  * @param element - The element of the template
  * @returns The properties to overwrite on the element
  */
-function detectRenderedAway(element: VElement): { renderedAway?: boolean; slotTarget?: string | null } {
+function detectRenderedAway(element: VElement): { renderedAway?: boolean } {
 	if (element.name !== 'template') {
 		return {};
 	}
 	// The parser lower-cases `name`: a component that is written `<Template>` is no `template`, and Vue renders it
-	if (element.rawName !== 'template') {
-		return { renderedAway: false };
+	return {
+		renderedAway:
+			element.rawName === 'template' &&
+			element.startTag.attributes.some(
+				attr => attr.directive && RENDERED_AWAY_DIRECTIVES.has(attr.key.name.name),
+			),
+	};
+}
+
+/**
+ * The slot that the children of an element are passed to by its `v-slot`: a slot of the component around a
+ * `<template>` (`MLASTElement#slotTarget`), and of the component itself for any other element
+ * (`MLASTElement#childrenSlotTarget`).
+ *
+ * @param element - The element of the template
+ * @returns The properties to overwrite on the element
+ */
+function detectSlotTarget(element: VElement): { slotTarget?: string | null; childrenSlotTarget?: string | null } {
+	const directive = element.startTag.attributes.find(
+		(attr): attr is VDirective => attr.directive && attr.key.name.name === 'slot',
+	);
+	if (!directive) {
+		return {};
 	}
-	let renderedAway = false;
-	let slotTarget: string | null | undefined;
-	for (const attr of element.startTag.attributes) {
-		if (!attr.directive) {
-			continue;
-		}
-		const name = attr.key.name.name;
-		if (!RENDERED_AWAY_DIRECTIVES.has(name)) {
-			continue;
-		}
-		renderedAway = true;
-		if (name === 'slot') {
-			// `v-slot` without an argument is the default slot; a dynamic argument (`#[name]`) is not known
-			const argument = attr.key.argument;
-			slotTarget = argument === null ? 'default' : argument.type === 'VIdentifier' ? argument.name : null;
-		}
-	}
-	return { renderedAway, ...(slotTarget === undefined ? {} : { slotTarget }) };
+	// `v-slot` without an argument is the default slot; a dynamic argument (`#[name]`) is not known
+	const { argument } = directive.key;
+	const target = argument === null ? 'default' : argument.type === 'VIdentifier' ? argument.name : null;
+	return element.rawName === 'template' ? { slotTarget: target } : { childrenSlotTarget: target };
 }
 
 /**
@@ -313,6 +319,7 @@ class VueParser extends Parser<ASTNode, State> {
 						overwriteProps: {
 							...(originNode.name === 'slot' ? { isFragment: true } : {}),
 							...detectRenderedAway(originNode),
+							...detectSlotTarget(originNode),
 							blockBehavior: this.#detectBlockBehavior(originNode),
 						},
 						createEndTagToken: () => {
