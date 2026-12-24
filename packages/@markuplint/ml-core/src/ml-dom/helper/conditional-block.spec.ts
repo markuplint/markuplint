@@ -1,7 +1,7 @@
 import type { MLDocument } from '../node/document.js';
 import type { MLNode } from '../node/node.js';
-import type { RenderedWith } from './conditional-block.js';
 import type { OriginalNode, PretenderContent } from '@markuplint/ml-config';
+import type { RenderedWith } from '@markuplint/selector';
 
 import { describe, test, expect } from 'vitest';
 

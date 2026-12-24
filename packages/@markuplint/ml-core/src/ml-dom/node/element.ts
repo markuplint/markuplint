@@ -4468,8 +4468,14 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		}
 		// Which element this is does not depend on the attribute, and the heading walk asks it for every ancestor of
 		// every heading
-		this.#rendersUnknownElement ??= this.rendersUnknownElement;
-		return this.#rendersUnknownElement;
+		if (this.#rendersUnknownElement !== undefined) {
+			return this.#rendersUnknownElement;
+		}
+		const answer = this.rendersUnknownElement;
+		if (isSettled(this.ownerMLDocument)) {
+			this.#rendersUnknownElement = answer;
+		}
+		return answer;
 	}
 
 	/**

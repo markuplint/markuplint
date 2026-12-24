@@ -4,10 +4,10 @@ import type { MLDocumentFragment } from './document-fragment.js';
 import type { MLDocument } from './document.js';
 import type { MLElement } from './element.js';
 import type { MarkuplintPreprocessorBlockType, NodeType, NodeTypeOf } from './types.js';
-import type { RenderedWith } from '../helper/conditional-block.js';
 import type { RuleInfo } from '../../index.js';
 import type { MLASTChildNode, MLASTElementCloseTag, MLASTInvalid, MLASTNode } from '@markuplint/ml-ast';
 import type { AnyRule, PlainData, Rule, RuleConfigValue } from '@markuplint/ml-config';
+import type { RenderedWith } from '@markuplint/selector';
 
 import { branchesToPatterns, UnexpectedCallError } from '@markuplint/shared';
 
@@ -1294,6 +1294,16 @@ export abstract class MLNode<
 		other: MLNode<T, O>,
 	): RenderedWith {
 		return isRenderedWith(this, other);
+	}
+
+	/**
+	 * Whether what is read of this node and of its tree stays so (`isSettled` of `helper/as-written.ts`), so that
+	 * `@markuplint/selector` may keep what it finds.
+	 *
+	 * @implements `SelectorNode#isSettled` of `@markuplint/selector`
+	 */
+	get isSettled(): boolean {
+		return isSettled(this.ownerMLDocument);
 	}
 
 	/**

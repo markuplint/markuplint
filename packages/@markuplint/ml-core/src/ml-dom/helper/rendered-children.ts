@@ -117,6 +117,12 @@ export type RenderedChoice<T extends RuleConfigValue, O extends PlainData = unde
 	readonly isExhaustive: boolean;
 };
 
+/**
+ * A part of what an element renders ({@link getRenderedParts}): a node, or a choice between branches.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ */
 export type RenderedPart<T extends RuleConfigValue, O extends PlainData = undefined> =
 	| MLChildNode<T, O>
 	| RenderedChoice<T, O>;

@@ -262,7 +262,6 @@ export type RenderedChildNodesOptions = {
  * through `MLAttr#value`, which decodes the character references).
  */
 const lookups: Pick<AccnameResolver, 'getElementById' | 'getLabelsForId' | 'getLabels'> = {
-	// TODO: Remove cast when AccnameResolver is generic (#3178)
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	getElementById: (id: string, referrer: AccnameElement) => getReferencedElement(referrer as MLElement<any, any>, id),
 	// The interface requires it, and `getLabels`, which tells all labels in tree order, is read in its place

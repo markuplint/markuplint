@@ -3,6 +3,7 @@ import type { MLChildNode } from '../node/child-node.js';
 import type { MLNode } from '../node/node.js';
 import type { MLASTBlockBehaviorType } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
+import type { RenderedWith } from '@markuplint/selector';
 
 import { areInOneMarkupPiece } from './markup-piece.js';
 import { getSlotWrapper, isRenderedByComponent, isUnknownWrapper } from './slot-content.js';
@@ -87,13 +88,9 @@ export function mayBeLeftOut<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
- * Whether a node is rendered where another one is, as far as the markup tells: in every render that has the other one,
- * in none of them, or it may be left out of one.
- */
-export type RenderedWith = 'always' | 'maybe' | 'never';
-
-/**
- * Whether `node` is rendered where `other` is:
+ * Whether `node` is rendered where `other` is. A rule that reports when two nodes are there together asks
+ * {@link areRenderedTogether}, and one that reports when a node is not there asks {@link mayBeAbsentWith}. The answers
+ * are:
  *
  * - `never`: they are in different branches of one chain, such as an `if` and its `else`, or are different values of one
  *   expression ({@link relateValues}). A loop is read as rendered once: that the items of a list may be
@@ -127,10 +124,13 @@ export function isRenderedWith<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
- * Whether a rule may count two nodes together, as far as the markup tells ({@link isRenderedWith}): one of them is always
- * rendered where the other is, or each is in a block of its own (`{#if a}…{/if}{#if b}…{/if}`). The conditions of two
- * blocks are taken as independent of each other: a language that has a block for a condition has an `else` for the ones
- * that are not.
+ * Whether a rule may count two nodes together, as far as the markup tells ({@link isRenderedWith}). It is the question of
+ * a rule that reports the two: {@link mayBeRenderedTogether} is `true` as well when the code may choose one of them, which
+ * is no evidence against either.
+ *
+ * It is `true` when one of them is always rendered where the other is, or each is in a block of its own
+ * (`{#if a}…{/if}{#if b}…{/if}`). The conditions of two blocks are taken as independent of each other: a language that has
+ * a block for a condition has an `else` for the ones that are not.
  *
  * Two that are on code each may be a choice of one, as in `{a ? <input /> : null}{!a && <textarea />}`, and so may be
  * what a component renders by itself on a condition: they are not known to be rendered together.
@@ -249,9 +249,10 @@ export function mayBeAbsentWith<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
- * Whether some render may have both nodes, as far as the markup tells ({@link isRenderedWith}). It is what a rule asks
- * that compares elements with each other (a name that is used twice). {@link mayBeAbsentWith} is another question: an
- * element in an `if` without an `else` may be absent with the one after the block, and may be rendered with it.
+ * Whether some render may have both nodes, as far as the markup tells ({@link isRenderedWith}). A `false` tells that the
+ * two have nothing to do with each other; a `true` is not enough to report them together, for which a rule asks
+ * {@link areRenderedTogether}. {@link mayBeAbsentWith} is another question: an element in an `if` without an `else` may
+ * be absent with the one after the block, and may be rendered with it.
  *
  * Two blocks that follow each other (`{#if a}…{/if}{#if b}…{/if}`) may both be rendered, whatever their conditions are.
  *
@@ -407,8 +408,8 @@ function areBranchesOfOneChain(
 
 /**
  * Whether the node is an expression in braces, which may give one of several nodes that are written in it, as its code
- * decides. A block of another syntax that has no behavior (`{#key}` of Svelte, `block` and `case` of Pug) gives all that is
- * written in it.
+ * decides. A block of another syntax that has no behavior (`{#key}` of Svelte, `block` of Pug) gives all that is written
+ * in it, or its parser tells what it gives (`case` of Pug, `MLBlock#rendersChildNodes`).
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -495,7 +496,8 @@ function joinCode(parts: readonly string[], operand = '_'): string {
 }
 
 /**
- * Whether what is in the node may be rendered more than once: a loop (`{#each}`, `<template v-for>`), or an expression
+ * Whether what is in the node may be rendered more than once ({@link mayBeRepeatedWith} asks it of a node, against
+ * another one that is rendered once): a loop (`{#each}`, `<template v-for>`), or an expression
  * that has a function around the nodes in it, which may be called any number of times (`{xs.map(x => <a />)}`). Each time,
  * another branch of a conditional in it may be rendered.
  *
@@ -659,8 +661,13 @@ const writtenChildrenOf = new WeakMap<MLNode<any, any>, WrittenChildren>();
 /**
  * The child nodes of a node as they are written. They are kept, as whether a node is rendered with another one is asked
  * for every two of them.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param parent - The node that holds them
+ * @returns The nodes, with where each of them is
  */
-function getWrittenChildren<T extends RuleConfigValue, O extends PlainData>(
+export function getWrittenChildren<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	parent: MLNode<T, O>,
 ): WrittenChildren {

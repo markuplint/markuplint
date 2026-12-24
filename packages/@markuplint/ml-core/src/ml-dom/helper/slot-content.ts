@@ -28,7 +28,7 @@ export const UNKNOWN_ELEMENT = '#unknown';
  * @template T - The rule configuration value type
  * @template O - The rule options type
  */
-export type DeclaredNodeFactory<T extends RuleConfigValue, O extends PlainData> = {
+type DeclaredNodeFactory<T extends RuleConfigValue, O extends PlainData> = {
 	/**
 	 * @param definition - The definition of the element
 	 * @param id - What tells the node from the others that the component declares
@@ -379,7 +379,7 @@ export function isRenderedByComponent<T extends RuleConfigValue, O extends Plain
  * (`noMain ? children : <main>{children}</main>`), so none is taken to be rendered in every case.
  */
 function getWrappersAlone({ slots, contents }: OriginalNode): readonly DeclaredElement[] | undefined {
-	if (slots == null || slots === true || slots.length === 0 || (contents && holdsSlot(contents))) {
+	if (!slots || slots === true || !slots[0] || (contents && holdsSlot(contents))) {
 		return undefined;
 	}
 	return slots.map(slot => {
@@ -428,8 +428,8 @@ function hasUnknownPlace(contents: readonly PretenderContent[]): boolean {
  *
  * @param definition - The definition of the element
  * @param tellsAll - Whether the `contents` of the element tell all that it holds. Those of a slot wrapper that stands
- *   alone may leave out a text, as the scanners did before they recorded it, and any may leave out what is given to a slot
- *   whose place is not told.
+ *   alone may leave out a text, as a scanner that does not record texts writes them, and any may leave out what is given
+ *   to a slot whose place is not told.
  */
 function countKnownChildren({ element, contents }: DeclaredElement, tellsAll: boolean): KnownChildren | undefined {
 	if (!contents) {

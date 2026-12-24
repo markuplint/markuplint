@@ -5,9 +5,11 @@ import type { RegexSelector, RegexSelectorCombinator } from '@markuplint/selecto
 
 import htmlSpec from '@markuplint/html-spec';
 import { schemaToSpec } from '@markuplint/ml-spec';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { createTestDocument } from '../../test/index.js';
+
+import { MLNode } from './node.js';
 
 const parsers = {
 	astro: () => import('@markuplint/astro-parser'),
@@ -333,5 +335,39 @@ describe('closest()', () => {
 		const doc = await load(language, code);
 		const li = doc.nodeList.find(node => node.is(node.ELEMENT_NODE) && node.raw.includes(' n="1"'));
 		expect(li?.is(li.ELEMENT_NODE) && li.closest(selector)?.raw).toBe(expected ?? undefined);
+	});
+});
+
+describe('siblings that are all in conditions', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	/** How many times two nodes are asked whether they are rendered together, for all the elements of a list */
+	async function countQuestions(length: number, selector: string) {
+		const items = Array.from({ length }, (_, i) => `{#if a${i}}<li>a</li>{:else}<li>b</li>{/if}`);
+		const doc = await load('svelte', `<ul>${items.join('')}</ul>`);
+		const asked = vi.spyOn(MLNode.prototype, 'isRenderedWith');
+		for (const node of doc.nodeList) {
+			if (node.is(node.ELEMENT_NODE)) {
+				node.matches(selector);
+			}
+		}
+		const count = asked.mock.calls.length;
+		asked.mockRestore();
+		return count;
+	}
+
+	test.each([
+		'li + li + li',
+		'li + li + li + li',
+		'p + li + li',
+		'li ~ li ~ li',
+		'li:has(+ li)',
+		'li:has(+ li + li)',
+	])('%s asks of each two of them a number of times that does not grow with the list', async selector => {
+		const [short, long] = [await countQuestions(10, selector), await countQuestions(20, selector)];
+		// Twice the elements make four times the pairs
+		expect(long / short).toBeLessThan(5);
 	});
 });

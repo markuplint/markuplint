@@ -418,9 +418,9 @@ describe('the three properties tell one tree', () => {
 			const parent = el.treeParentElement;
 			const siblings = siblingElementsOf(el);
 			expect(siblings).toContain(el);
-			if (parent) {
-				expect([...parent.treeChildren]).toStrictEqual(siblings);
-			}
+			expect(
+				parent ? [...parent.treeChildren] : siblings.filter(sibling => !sibling.treeParentElement),
+			).toStrictEqual(siblings);
 			for (const sibling of siblings) {
 				expect(sibling.treeParentElement === parent).toBe(true);
 			}

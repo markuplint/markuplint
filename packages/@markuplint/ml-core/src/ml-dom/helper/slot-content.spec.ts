@@ -279,6 +279,12 @@ describe('how much is told of what a component renders', () => {
 		expect(slotContentOf(must(doc.querySelector('X'))).knownChildren).toBe(knownChildren);
 	});
 
+	test('a definition whose `slots` is no list, which the schema of the configuration refuses, says nothing of a wrapper', async () => {
+		const as = { element: 'div', slots: { element: 'p' } } as unknown as OriginalNode;
+		const doc = await load('<X>a</X>', x(as));
+		expect(contextOf(must(doc.querySelector('X'))).slotContent).toBeUndefined();
+	});
+
 	test('of the elements of a component that has several for the children', async () => {
 		const as = {
 			element: 'div',

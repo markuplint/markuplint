@@ -2,7 +2,13 @@ import type { MLElement } from '../node/element.js';
 import type { MLNode } from '../node/node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
-import { getBehaviorType, getParentInRender, isRenderedWith } from './conditional-block.js';
+import {
+	getBehaviorType,
+	getParentInRender,
+	getWrittenChildren,
+	isRenderedWith,
+	mayBeLeftOut,
+} from './conditional-block.js';
 import { getMarkupPiece } from './markup-piece.js';
 
 /**
@@ -33,18 +39,20 @@ export function getPossiblePrecedingElements<T extends RuleConfigValue, O extend
 	const piece = getMarkupPiece(el);
 	const elements = root.elementsInTreeOrder();
 	const found: MLElement<T, O>[] = [];
+	const renders = new RendersThatHaveOne(el);
 	for (let index = elements.indexOf(el) - 1; index >= 0; index--) {
 		const candidate = elements[index]!;
 		if (
 			!isTarget(candidate) ||
 			getMarkupPiece(candidate) !== piece ||
 			isRenderedWith(candidate, el) === 'never' ||
-			everyRenderHasOne(found, candidate)
+			renders.haveOneWith(candidate)
 		) {
 			continue;
 		}
 		found.push(candidate);
-		if (everyRenderHasOne(found, el)) {
+		renders.add(candidate);
+		if (renders.haveOneWithTheElement) {
 			break;
 		}
 	}
@@ -52,39 +60,86 @@ export function getPossiblePrecedingElements<T extends RuleConfigValue, O extend
 }
 
 /**
- * Whether every render that has a node has one of the elements: one of them is rendered wherever the node is, or each
- * branch of a conditional that always renders one has one of them.
+ * The renders that have one of the elements that are found: one of them is rendered wherever a node is, or each branch of
+ * a conditional that always renders one has one of them.
+ *
+ * It keeps what the elements before told, as a document may have a lot of headings in conditions, each of which has all
+ * those before it to look at.
  */
-function everyRenderHasOne<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	elements: readonly MLElement<T, O>[],
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	rendered: MLNode<T, O>,
-): boolean {
+class RendersThatHaveOne<T extends RuleConfigValue, O extends PlainData> {
+	/** Whether every render that has the element that is asked about has one of those that are added */
+	haveOneWithTheElement = false;
+	readonly #el: MLElement<T, O>;
 	/** The nodes that have one of the elements, or are one, whenever they are rendered */
-	const having = new Set<MLNode<T, O>>();
-	return elements.some(el => {
+	readonly #having = new Set<MLNode<T, O>>();
+	/**
+	 * Those that code may leave out of what holds them, by what holds them, in the order they are added. What is
+	 * rendered with one of them is told by what is between the two. One that a block leaves out is not here: nothing
+	 * outside the block is known to be rendered with it.
+	 */
+	readonly #onCode = new Map<MLNode<T, O>, MLNode<T, O>[]>();
+
+	constructor(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		el: MLElement<T, O>,
+	) {
+		this.#el = el;
+	}
+
+	/**
+	 * @param found - An element that is before all those that are added
+	 */
+	add(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		found: MLElement<T, O>,
+	) {
 		/** What is rendered wherever `current` is */
-		let inside: MLNode<T, O> = el;
-		for (let current: MLNode<T, O> | null = el; current && !having.has(current);) {
-			having.add(current);
-			if (isRenderedWith(inside, rendered) === 'always') {
-				return true;
-			}
+		let inside: MLNode<T, O> = found;
+		this.haveOneWithTheElement ||= isRenderedWith(inside, this.#el) === 'always';
+		for (let current: MLNode<T, O> = found; !this.#having.has(current);) {
+			this.#having.add(current);
 			const parent: MLNode<T, O> | null = getParentInRender(current);
 			if (!parent) {
-				return false;
+				return;
 			}
 			if (isRenderedWith(inside, parent) !== 'always') {
-				if (!isEveryBranchIn(current, parent, having)) {
-					return false;
+				if (!isEveryBranchIn(current, parent, this.#having)) {
+					if (!mayBeLeftOut(current)) {
+						const others = this.#onCode.get(parent) ?? [];
+						others.push(inside);
+						this.#onCode.set(parent, others);
+					}
+					return;
 				}
 				inside = parent;
+				this.haveOneWithTheElement ||= isRenderedWith(inside, this.#el) === 'always';
 			}
 			current = parent;
 		}
+	}
+
+	/**
+	 * @param candidate - An element that is before all those that are added
+	 * @returns Whether every render that has the candidate has one of those that are added
+	 */
+	haveOneWith(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		candidate: MLElement<T, O>,
+	): boolean {
+		for (let current: MLNode<T, O> | null = candidate; current; current = getParentInRender(current)) {
+			if (this.#having.has(current)) {
+				return true;
+			}
+			const others = this.#onCode.get(current) ?? [];
+			// In an expression each value is on its own. Of the nodes between the code of a template engine, the nearest
+			// one tells for all: the code that is before it is before the others too
+			const told = current.is(current.MARKUPLINT_PREPROCESSOR_BLOCK) ? others : others.slice(-1);
+			if (told.some(other => isRenderedWith(other, candidate) === 'always')) {
+				return true;
+			}
+		}
 		return false;
-	});
+	}
 }
 
 /**
@@ -97,40 +152,52 @@ function isEveryBranchIn<T extends RuleConfigValue, O extends PlainData>(
 	parent: MLNode<T, O>,
 	having: ReadonlySet<MLNode<T, O>>,
 ): boolean {
-	const siblings: readonly MLNode<T, O>[] = [...parent.getPureChildNodes()];
-	const branches = getBranches(siblings, siblings.indexOf(node));
+	const branches = getBranches(node, parent);
 	return rendersOneOf(branches) && branches.every(branch => having.has(branch));
 }
 
 /**
- * The branches of the conditional that has the node at the index. It is empty when the node there is no branch.
+ * The branches of the conditional that a node is a branch of, in the order they are written. It is empty when the node
+ * is no branch.
  */
 function getBranches<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	siblings: readonly MLNode<T, O>[],
-	index: number,
+	node: MLNode<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parent: MLNode<T, O>,
 ): readonly MLNode<T, O>[] {
-	const family = siblings[index] && getBehaviorType(siblings[index])?.split(':')[0];
-	if (!family || family === 'end') {
+	const family = getBehaviorType(node)?.split(':')[0];
+	const { nodes, indexes } = getWrittenChildren(parent);
+	const at = indexes.get(node);
+	if (!family || family === 'end' || at === undefined) {
 		return [];
 	}
-	let branches: MLNode<T, O>[] = [];
-	for (const [i, node] of siblings.entries()) {
-		const type = getBehaviorType(node);
-		if (type === undefined && !node.is(node.ELEMENT_NODE)) {
-			// White space and comments between `v-if` and `v-else`
-			continue;
+	let start = at;
+	while (nodes[start] && getBehaviorType(nodes[start]!) !== family) {
+		if (!mayContinue(nodes[start]!, family)) {
+			return [];
 		}
-		if (type?.startsWith(`${family}:`) && branches.length > 0) {
-			branches.push(node);
-			continue;
+		start--;
+	}
+	const branches: MLNode<T, O>[] = [];
+	for (let index = start; nodes[index] && (index === start || mayContinue(nodes[index]!, family)); index++) {
+		if (getBehaviorType(nodes[index]!)) {
+			branches.push(nodes[index]!);
 		}
-		if (i > index) {
-			break;
-		}
-		branches = type === family ? [node] : [];
 	}
 	return branches;
+}
+
+/**
+ * Whether the conditional of a family goes on at a node: it is another branch, or white space or a comment between
+ * `v-if` and `v-else`.
+ */
+function mayContinue(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<any, any>,
+	family: string,
+): boolean {
+	return getBehaviorType(node)?.startsWith(`${family}:`) ?? !node.is(node.ELEMENT_NODE);
 }
 
 /**

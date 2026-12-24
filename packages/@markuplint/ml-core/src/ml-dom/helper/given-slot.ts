@@ -23,7 +23,7 @@ import { getDOMValue, keepsLightChildren } from './tree-scope.js';
  * @template T - The rule configuration value type
  * @template O - The rule options type
  */
-export type GivenNodes<T extends RuleConfigValue, O extends PlainData> = {
+type GivenNodes<T extends RuleConfigValue, O extends PlainData> = {
 	/** What the default slot renders */
 	readonly toDefaultSlot: readonly MLChildNode<T, O>[];
 	/** What each other slot renders. Two names that are written as code are taken for two slots, as they may be. */

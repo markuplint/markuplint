@@ -12,7 +12,7 @@ export type { DeclarativeShadowRootAttachment } from './helper/tree-scope.js';
 export type { LabelOfControl } from './helper/labels.js';
 export { getDOMValue, getReferenceForwardingHosts } from './helper/tree-scope.js';
 export { getRenderedChildNodes } from './helper/accname.js';
-export { getChildNodesWithUnknownOutput, rendersSomething } from './helper/child-nodes.js';
+export { rendersSomething } from './helper/child-nodes.js';
 export { hasUnknownContent, rendersUnknownNode, tellsChildren } from './helper/unknown-content.js';
 export {
 	getPretenderDeclaredElements,
