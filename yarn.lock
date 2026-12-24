@@ -2466,6 +2466,7 @@ __metadata:
     "@markuplint/html-parser": "npm:5.11.0"
     "@markuplint/ml-ast": "npm:5.10.0"
     "@markuplint/parser-utils": "npm:5.11.0"
+    "@markuplint/shared": "npm:5.9.0"
     pug-lexer: "npm:^5.0.1"
     pug-parser: "npm:^6.0.0"
   languageName: unknown

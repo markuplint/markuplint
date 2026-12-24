@@ -19,6 +19,8 @@ export type ASTNode =
 	| ASTWhen
 	| ASTWhile
 	| ASTEach
+	| ASTEachOf
+	| ASTEachElse
 	| ASTMixin
 	| ASTMixinBlock
 	| ASTYieldBlock
@@ -44,7 +46,10 @@ export type ASTBlockComment = Omit<PugAST.Comments.BlockComment, 'block'> & {
 	block: ASTBlock | null;
 } & AdditionalASTData;
 
-export type ASTText = PugAST.Text & AdditionalASTData;
+export type ASTText = Omit<PugAST.Text, 'filename'> & {
+	/** A text that is joined from several ones has none */
+	filename?: string | null;
+} & AdditionalASTData;
 
 export type ASTTag = Omit<PugAST.Tag, 'attrs' | 'block'> & {
 	attrs: readonly ASTAttr[];
@@ -71,10 +76,25 @@ export type ASTWhen = Omit<PugAST.CodeHelpers.CaseWhen.When, 'block'> & {
 	block: ASTBlock | null;
 } & AdditionalASTData;
 
-export type ASTWhile = PugAST.While & AdditionalASTData;
+export type ASTWhile = Omit<PugAST.While, 'block'> & {
+	block: ASTBlock | null;
+} & AdditionalASTData;
 
 export type ASTEach = Omit<PugAST.Each, 'block' | 'alternate'> & {
 	block: ASTBlock | null;
+} & AdditionalASTData;
+
+export type ASTEachOf = Omit<PugAST.EachOf, 'block'> & {
+	block: ASTBlock | null;
+} & AdditionalASTData;
+
+/** The `else` of an `each`, which is rendered when there is nothing to loop over. pug-parser has it in the `Each`. */
+export type ASTEachElse = {
+	type: 'EachElse';
+	block: ASTBlock | null;
+	line: number;
+	column: number | null;
+	filename: string | null;
 } & AdditionalASTData;
 
 export type ASTMixin = Omit<PugAST.Mixin, 'block'> & {
@@ -220,6 +240,9 @@ export namespace PugAST {
 	 */
 	export interface Text extends AbstractNodeTypes.ValueNode {
 		type: 'Text';
+
+		// Extended
+		isHtml?: boolean; // whether it is lines that start with `<`, which are joined with line breaks
 	}
 
 	/**
@@ -308,7 +331,7 @@ export namespace PugAST {
 	 *
 	 * @see https://github.com/pugjs/pug-ast-spec/blob/master/parser.md#while
 	 */
-	export interface While extends _Node {
+	export interface While extends AbstractNodeTypes.BlockNode {
 		type: 'While';
 		test: AbstractNodeTypes.JavaScriptExpression;
 	}
@@ -323,7 +346,18 @@ export namespace PugAST {
 		obj: AbstractNodeTypes.JavaScriptExpression; // the object or array that is being looped
 		val: AbstractNodeTypes.JavaScriptIdentifier; // the variable name of the value of a specific object property or array member
 		key: AbstractNodeTypes.JavaScriptIdentifier | null; // the variable name, if any, of the object property name or array index of `val`
-		alternate: Block | null; // the else expression
+		alternate?: Block | null; // the else expression
+	}
+
+	/**
+	 * EachOf (`each a of b`), which the specification of the AST does not have
+	 *
+	 * @see https://github.com/pugjs/pug/blob/master/packages/pug-parser/index.js
+	 */
+	export interface EachOf extends AbstractNodeTypes.BlockNode {
+		type: 'EachOf';
+		obj: AbstractNodeTypes.JavaScriptExpression; // the iterable that is being looped
+		val: string; // the variable that has the value (`a`), or the two of a destructuring (`[k, v]`)
 	}
 
 	/**
@@ -444,6 +478,7 @@ export namespace PugAST {
 		| CodeHelpers.CaseWhen.When
 		| While
 		| Each
+		| EachOf
 		| Mixin
 		| MixinBlock
 		| YieldBlock
