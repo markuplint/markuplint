@@ -455,12 +455,68 @@ describe('specificity', () => {
 		expect(createSelector(':where(div, #foo, .bar)').match(el)).toStrictEqual([0, 0, 0]);
 		expect(createSelector(':where(div, #foo.bar)').match(el)).toStrictEqual([0, 0, 0]);
 	});
+
+	test.each([
+		['<section><p class="c"></p></section>', 'section', 'section:has(> p.c)', [0, 1, 2]],
+		['<section><div><p class="c"></p></div></section>', 'section', 'section:has(div p.c)', [0, 1, 3]],
+		['<section><p></p></section>', 'section', 'section:has(#b, p)', [1, 0, 1]],
+		['<ul><li></li><li></li></ul>', 'li', 'li:has(+ li)', [0, 0, 2]],
+		['<ul><li></li><li></li></ul>', 'li', 'li:has(~ li)', [0, 0, 2]],
+		['<div id="x"><i id="y"><p></p></i></div>', 'p', 'div#x p', [1, 0, 2]],
+		['<ul><li class="a"></li><li id="b"></li><li></li></ul>', 'li:not([class], [id])', 'li.a ~ li', [0, 1, 2]],
+		['<div class="a"><i><p></p></i></div>', 'p', 'p:closest(div.a)', [0, 1, 2]],
+		['<div class="a"><i><p></p></i></div>', 'p', 'p:not(div.b p)', [0, 1, 3]],
+		['<div class="a"><i><p></p></i></div>', 'p', 'p:is(div.a p, b)', [0, 1, 3]],
+	])('is of the selector, whatever element it is matched through: %s %s: %s', (html, el, selector, expected) => {
+		expect(createSelector(selector).match(createTestElement(html, el))).toStrictEqual(expected);
+	});
+
+	test('of a selector list is that of the most specific one that matches', () => {
+		const h1 = createTestElement('<h1 id="a" class="b"></h1>');
+		expect(createSelector('h1, #a, .b').match(h1)).toStrictEqual([1, 0, 0]);
+		expect(createSelector('h1, #c, .b').match(h1)).toStrictEqual([0, 1, 0]);
+	});
 });
 
 describe('search', () => {
 	test('search', () => {
 		const el = createTestElement('<a><div><button></button></div></a>');
 		expect(createSelector(':has(button)').search(el)[0].has?.[0].nodes?.[0].nodeName).toBe('BUTTON');
+	});
+});
+
+describe('the relative selectors of `:has()`', () => {
+	test.each([
+		['<section><div><b><p></p></b></div></section>', 'div:has(b p)', true],
+		['<section><div><b><p></p></b></div></section>', 'div:has(> p)', false],
+		['<section><div><p></p></div></section>', 'div:has(section p)', false],
+		['<section><div><p></p></div></section>', 'div:has(div p)', false],
+		['<section><div><p></p></div></section>', 'div:has(:scope > p)', true],
+		['<section><div><p></p></div></section>', 'div:has(:is(:scope) > p)', true],
+		['<section><div><b><p></p></b></div></section>', 'div:has(:scope > p)', false],
+		['<section><div></div><b><p></p></b></section>', 'div:has(+ b p)', true],
+		['<section><div></div><b><i><p></p></i></b></section>', 'div:has(+ b > p)', false],
+		['<section><div></div><i></i><b></b></section>', 'div:has(+ b)', false],
+		['<section><div></div><i></i><b></b></section>', 'div:has(+ b, ~ b)', true],
+		['<section><div></div><i></i><b></b></section>', 'div:has(p, + i)', true],
+		['<section><div><b></b></div></section>', 'div:has(+ b)', false],
+		['<section><div></div><b></b></section>', 'div:has(+ i, b)', false],
+	])(
+		'are about what is in the element, or after it if they begin with a sibling combinator: %s: %s',
+		(html, selector, expected) => {
+			expect(createSelector(selector).match(createTestElement(html, 'div')) !== false).toBe(expected);
+		},
+	);
+
+	test('tell the elements that are found, each after what it holds', () => {
+		const div = createTestElement('<div><b id="1"><b id="2"></b></b><i id="3"></i><b id="4"></b></div>');
+		const find = (selector: string) =>
+			createSelector(selector)
+				.search(div)
+				.flatMap(result => result.has.flatMap(has => has.nodes.map(el => el.id)));
+		expect(find('div:has(b, i)')).toStrictEqual(['2', '1', '3', '4']);
+		expect(find('div:has(> b)')).toStrictEqual(['1', '4']);
+		expect(find('div:has(i + b)')).toStrictEqual(['3']);
 	});
 });
 

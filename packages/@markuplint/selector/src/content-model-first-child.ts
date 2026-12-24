@@ -1,5 +1,8 @@
 import type { SelectorElement } from './types.js';
 
+import { areTogether } from './combinator.js';
+import { getPrecedingNodes } from './tree.js';
+
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
 
@@ -32,10 +35,10 @@ export function isInterElementWhitespace(data: string): boolean {
  * Only a text node counts besides elements. A preprocessor block node (a template
  * expression such as `{{ msg }}`) does not: what it outputs is known only at run
  * time, and the content model check accepts a block for the same reason. Text and
- * elements inside a conditional block count wherever the parser leaves them among
- * the siblings, as the content of the block is taken as present. A host that does
- * not give `previousSibling` (optional in {@link SelectorElement}) is judged by the
- * elements alone.
+ * elements inside a conditional block count, as the content of the block is taken as
+ * present, unless they are not known to be there with the element ({@link areTogether}).
+ * A host that does not give `previousSibling` (optional in {@link SelectorElement}) is
+ * judged by the elements alone.
  *
  * This sees the element's own parent, also inside a transparent element: the
  * content model of a transparent element is derived from its parent's, and the
@@ -57,18 +60,16 @@ export function isContentModelFirstChild(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
 ): boolean {
-	if (el.previousSibling === undefined) {
+	if (!el.treeSiblings && el.previousSibling === undefined) {
 		return el.previousElementSibling == null;
 	}
-	let prev = el.previousSibling;
-	while (prev) {
-		if (prev.nodeType === ELEMENT_NODE) {
+	for (const prev of getPrecedingNodes(el)) {
+		const counts =
+			prev.nodeType === ELEMENT_NODE ||
+			(prev.nodeType === TEXT_NODE && !isInterElementWhitespace(prev.nodeValue ?? ''));
+		if (counts && areTogether(el, prev) === 'always') {
 			return false;
 		}
-		if (prev.nodeType === TEXT_NODE && !isInterElementWhitespace(prev.nodeValue ?? '')) {
-			return false;
-		}
-		prev = prev.previousSibling ?? null;
 	}
 	return true;
 }
