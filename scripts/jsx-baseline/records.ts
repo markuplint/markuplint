@@ -2,7 +2,8 @@
  * The records of `fixtures/expected`: which file holds what, and how it is made.
  *
  * The specs hold an implementation to them, and `yarn jsx-baseline compare` sorts what an implementation gives now
- * against them; both make them from this one list.
+ * against them; both make them from this one list. `crates/markuplint-jsx-parser/tests/records.rs` reads those of the
+ * parser as well.
  *
  * @module
  */

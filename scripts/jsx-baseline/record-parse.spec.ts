@@ -5,6 +5,7 @@
  * change of the parser that is meant to change them is accepted by writing them again after reading what the
  * differences are: `yarn build`, `yarn jsx-baseline compare`, which sorts them, then
  * `npx vitest run scripts/jsx-baseline -u`. Without the build, all of it is about the parser as it was built last.
+ * Then `cargo test` in `crates/`: `markuplint-jsx-parser` is held to the same records (its `tests/records.rs`).
  */
 import { join } from 'node:path';
 
