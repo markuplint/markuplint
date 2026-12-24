@@ -11,7 +11,7 @@ import type {
 	Model,
 	MLMLSpec,
 } from '@markuplint/ml-spec';
-import type { SelectorMatchedResult } from '@markuplint/selector';
+import type { SelectorMatchedResult, SelectorResult } from '@markuplint/selector';
 import type { ReadonlyDeep } from 'type-fest';
 
 import { createSelector } from '@markuplint/selector';
@@ -75,7 +75,7 @@ export function isModel(model: ReadonlyDeep<Model | PermittedContentPattern[]>):
  * @param node - The child node to test.
  * @param specs - The spec data passed to the selector engine for attribute resolution.
  * @param mode - Which identity to match against (`'pretended'` is the default view).
- * @returns An object with `matched: true` if the node matches, or `matched: false` with an optional `not` node.
+ * @returns An object with `matched: true` if the node matches, or `matched: false` with the first node in it that makes it not match, when one does (`not`).
  */
 export function matches(
 	selector: string,
@@ -112,10 +112,7 @@ function matchesAsItIs(
 		};
 	}
 
-	const not = selectorResult
-		.flatMap(r => (r.matched ? [] : (r.not ?? [])))
-		.flatMap(descendants)
-		.shift();
+	const [not] = collectDisallowed(selectorResult).toSorted((a, b) => a.startOffset - b.startOffset);
 
 	return {
 		matched: false,
@@ -125,7 +122,7 @@ function matchesAsItIs(
 
 /**
  * The nodes for which an element does not match a CSS selector: the element itself, when it is disallowed as it is, and
- * every descendant that is (`:not(:has(a[href]))`). {@link matches} tells the first of them.
+ * every descendant that is (`:not(:has(a[href]))`). {@link matches} tells the first of them that is written.
  *
  * @param selector - The CSS selector string to test against.
  * @param node - The element to test.
@@ -143,9 +140,14 @@ export function getDisallowedNodes(
 	if (results.some(result => result.matched || result.unknown)) {
 		return null;
 	}
+	return collectDisallowed(results);
+}
+
+/** The nodes for which selectors do not match: those that a `:not()` takes, or, when it asks `:has()`, those in them. */
+function collectDisallowed(results: ReadonlyDeep<SelectorResult[]>): readonly ChildNode[] {
 	const collect = (result: ReadonlyDeep<SelectorMatchedResult>): readonly ChildNode[] =>
-		(result.has.length === 0 ? result.nodes : result.has.flatMap(inner => collect(inner))) as readonly ChildNode[];
-	return results.flatMap(result => (result.matched ? [] : (result.not ?? []).flatMap(not => collect(not))));
+		(result.has.length === 0 ? result.nodes : result.has.flatMap(collect)) as readonly ChildNode[];
+	return results.flatMap(result => (result.matched ? [] : (result.not ?? []).flatMap(collect)));
 }
 
 /**
@@ -156,34 +158,6 @@ export function getDisallowedNodes(
  */
 export function toModelSelector(query: string): string | null {
 	return /^#(?:text|nonEmptyText|custom)$/.test(query) ? null : query.replace(/^#([a-z-]+)/, ':model($1)');
-}
-
-/**
- * Traverses a chain of nested `:has()` selector results to find the deepest
- * descendant nodes that caused a selector mismatch. Used to provide precise
- * error reporting by identifying the actual offending node in nested selectors.
- *
- * @param selectorResult - A matched selector result that may contain nested `:has()` results.
- * @returns The deepest descendant child nodes from the nested selector chain.
- */
-function descendants(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	selectorResult: SelectorMatchedResult,
-): ChildNode[] {
-	let nodes: ChildNode[] = [...selectorResult.nodes] as ChildNode[];
-	while (selectorResult.has.length > 0) {
-		for (const dep of selectorResult.has) {
-			if (dep.has.length === 0) {
-				nodes = dep.nodes as ChildNode[];
-				continue;
-			}
-			// eslint-disable-next-line no-useless-assignment
-			selectorResult = dep;
-			continue;
-		}
-		break;
-	}
-	return nodes;
 }
 
 /**

@@ -8,7 +8,7 @@ import { ARIA_RECOMMENDED_VERSION, isExposed, matchesSpecSelector, takesPlacehol
 import { hasText, splitOnAsciiWhitespace } from '@markuplint/shared';
 
 import { accnameMayBeMutable, labelledbyTargetGivesKnownText, textContentOfEveryBranch } from '../helpers.js';
-import { getRenderedChildrenOfEveryBranch } from '../rendered-children.js';
+import { getUnmovedChildrenOfEveryBranch } from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -225,7 +225,7 @@ function hasFirstLegendWithText<V extends RuleConfigValue, O extends PlainData>(
 	el: Element<V, O>,
 ): boolean {
 	const earlier: Element<V, O>[] = [];
-	for (const child of getRenderedChildrenOfEveryBranch(el)) {
+	for (const child of getUnmovedChildrenOfEveryBranch(el)) {
 		if (!child.is(child.ELEMENT_NODE) || child.localName !== 'legend') {
 			continue;
 		}
@@ -242,7 +242,7 @@ function hasChildWithText<V extends RuleConfigValue, O extends PlainData>(
 	el: Element<V, O>,
 	localName: string,
 ): boolean {
-	for (const child of getRenderedChildrenOfEveryBranch(el)) {
+	for (const child of getUnmovedChildrenOfEveryBranch(el)) {
 		if (child.is(child.ELEMENT_NODE) && child.localName === localName && hasText(textContentOfEveryBranch(child))) {
 			return true;
 		}

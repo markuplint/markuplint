@@ -595,3 +595,19 @@ test.each([
 		]);
 	},
 );
+
+test('[no-duplicate-id-042] an id that a callback of `map` returns is one of the page', async () => {
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	const { violations } = await mlRuleTest(rule, '<><i id="a" />{b.map(c => { return <i id="a" />; })}</>', {
+		parser,
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 39,
+			message: 'The value of the "id" attribute is duplicated',
+			raw: 'id="a"',
+		},
+	]);
+});

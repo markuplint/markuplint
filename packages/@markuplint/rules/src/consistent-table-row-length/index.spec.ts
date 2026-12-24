@@ -1309,3 +1309,13 @@ describe('Rows and cells of a template', () => {
 		expect((await mlRuleTest(rule, source, jsx)).violations).toStrictEqual(violations);
 	});
 });
+
+test('[consistent-table-row-length-047] a row without a cell does not decide how many columns the others have', async () => {
+	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+	const source = '<table><tbody>{#if a}<tr><td></td></tr><tr></tr>{:else}<tr></tr>{/if}</tbody></table>';
+	expect((await mlRuleTest(rule, source, svelte)).violations).toStrictEqual([]);
+	const html = '<table><tr></tr><tr></tr><tr></tr><tr><td></td><td></td></tr><tr><td></td></tr></table>';
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 62, message: 'One missing column in a row', raw: '<tr>' },
+	]);
+});

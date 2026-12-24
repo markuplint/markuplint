@@ -554,11 +554,18 @@ test('[require-parent-role-041] an element that a component renders may own thro
 			},
 		},
 	] as const;
-	const code = '<><List /><div id="i" role="listitem">a</div></>';
+	const code = '<section><List /><div id="i" role="listitem">a</div></section>';
 	expect((await mlRuleTest(rule, code, { parser, pretenders })).violations).toStrictEqual([]);
 
-	// Without the component the parent of the listitem is not known: a fragment is no element, and nothing is above it
-	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 36,
+			message: 'The "listitem" role requires an accessibility parent with one of the roles: "directory", "list"',
+			raw: 'listitem',
+		},
+	]);
 });
 
 test('[require-parent-role-042] an explicit menuitem role needs a menu or menubar parent, the menuitem element has one', async () => {

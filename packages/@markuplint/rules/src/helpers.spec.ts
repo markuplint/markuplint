@@ -742,7 +742,7 @@ test('mayMatchContextRole agrees with getComputedRole where no ancestor has a ro
 				return [
 					{
 						source,
-						matches: mayMatchContextRole(el, required, document.specs, version),
+						matches: mayMatchContextRole(required, el, document.specs, version),
 						accepted: getComputedRole(document.specs, el, version).role !== null,
 					},
 				];

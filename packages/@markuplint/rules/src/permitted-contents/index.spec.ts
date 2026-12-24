@@ -4940,9 +4940,9 @@ test.each([
 });
 
 test.each([
-	['<canvas><form drawable><label for="name">name:</label> <input id="name"></form></canvas>', 56],
-	['<canvas content="fallback"><form drawable><label for="name">name:</label> <input id="name"></form></canvas>', 75],
-	['<canvas content="x"><form drawable><label for="name">name:</label> <input id="name"></form></canvas>', 68],
+	['<canvas><form drawable><label for="name">name:</label> <input id="name"></form></canvas>', 24],
+	['<canvas content="fallback"><form drawable><label for="name">name:</label> <input id="name"></form></canvas>', 43],
+	['<canvas content="x"><form drawable><label for="name">name:</label> <input id="name"></form></canvas>', 36],
 ])(
 	'[permitted-contents-329] a canvas whose content is not drawable takes no interactive content: %s',
 	async (html, col) => {
@@ -4952,8 +4952,8 @@ test.each([
 				line: 1,
 				col,
 				message:
-					'The "canvas" element is a transparent model but also disallows the "input" element in this context',
-				raw: '<input id="name">',
+					'The "canvas" element is a transparent model but also disallows the "label" element in this context',
+				raw: '<label for="name">',
 			},
 		]);
 	},
@@ -5895,64 +5895,47 @@ describe('a block that renders what is written in it', () => {
 		[
 			'pug',
 			'head\n  block a\n    title b\n    title c',
-			[
-				{
-					severity: 'error',
-					line: 4,
-					col: 5,
-					message: 'The "title" element is not allowed in the "head" element in this context',
-					raw: 'title',
-				},
-			],
+			{
+				line: 4,
+				col: 5,
+				message: 'The "title" element is not allowed in the "head" element in this context',
+				raw: 'title',
+			},
 		],
 		[
 			'pug',
 			'figure\n  block a\n    figcaption b\n    p c\n    figcaption d',
-			[
-				{
-					severity: 'error',
-					line: 5,
-					col: 5,
-					message: 'The "figcaption" element is not allowed in the "figure" element in this context',
-					raw: 'figcaption',
-				},
-			],
+			{
+				line: 5,
+				col: 5,
+				message: 'The "figcaption" element is not allowed in the "figure" element in this context',
+				raw: 'figcaption',
+			},
 		],
 		[
 			'pug',
-			// What the mixin renders around them is not told
 			'fieldset\n  +a\n    legend b\n    p c\n    legend d',
-			[],
+			// What the mixin renders around them is not told
+			null,
 		],
 		[
 			'svelte',
 			'<ul>{#key a}<p>b</p>{/key}</ul>',
-			[
-				{
-					severity: 'error',
-					line: 1,
-					col: 13,
-					message: 'The "p" element is not allowed in the "ul" element in this context',
-					raw: '<p>',
-				},
-			],
+			{
+				line: 1,
+				col: 13,
+				message: 'The "p" element is not allowed in the "ul" element in this context',
+				raw: '<p>',
+			},
 		],
 		[
 			'svelte',
 			'<picture>{#key a}<source srcset="b">{/key}</picture>',
-			[
-				{
-					severity: 'error',
-					line: 1,
-					col: 1,
-					message: 'Require an element. (Need "img")',
-					raw: '<picture>',
-				},
-			],
+			{ line: 1, col: 1, message: 'Require an element. (Need "img")', raw: '<picture>' },
 		],
-	])('[permitted-contents-365] its children are rendered together: %s %j', async (parser, code, expected) => {
+	])('[permitted-contents-365] its children are rendered together: %s %j', async (parser, code, violation) => {
 		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
-		expect(violations).toStrictEqual(expected);
+		expect(violations).toStrictEqual(violation ? [{ severity: 'error', ...violation }] : []);
 	});
 });
 
@@ -5988,10 +5971,49 @@ describe('expressions of JSX that have more ways to render than are read', () =>
 
 test.each([
 	['<List><Item /></List>', 'List', 'Item:role(listitem)', []],
-	['<List><Item /></List>', 'List', 'Item:not(:role(listitem))', ['<List>']],
-	['<List><Item /></List>', 'List', 'Item:model(flow)', ['<List>']],
+	[
+		'<List><Item /></List>',
+		'List',
+		'Item:not(:role(listitem))',
+		[
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message: 'Require one or more elements. (Need "Item:not(:role(listitem))")',
+				raw: '<List>',
+			},
+		],
+	],
+	[
+		'<List><Item /></List>',
+		'List',
+		'Item:model(flow)',
+		[
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message: 'Require one or more elements. (Need "Item:model(flow)")',
+				raw: '<List>',
+			},
+		],
+	],
 	['<Box><Mark /></Box>', 'Box', 'Mark:model(flow)', []],
-	['<Box><Mark /></Box>', 'Box', 'Mark:not(:model(phrasing))', ['<Box>']],
+	[
+		'<Box><Mark /></Box>',
+		'Box',
+		'Mark:not(:model(phrasing))',
+		[
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message: 'Require one or more elements. (Need "Mark:not(:model(phrasing))")',
+				raw: '<Box>',
+			},
+		],
+	],
 ])(
 	'[permitted-contents-370] a model for a component asks the role and the categories of the element that a component in it stands for: %s of %s: %s',
 	async (code, tag, selector, expected) => {
@@ -6005,7 +6027,7 @@ test.each([
 			],
 			rule: [{ tag, contents: [{ oneOrMore: selector }] }],
 		});
-		expect(violations.map(({ raw }) => raw)).toStrictEqual(expected);
+		expect(violations).toStrictEqual(expected);
 	},
 );
 
@@ -6109,3 +6131,134 @@ test('[permitted-contents-390] what an element of a name that is not known holds
 		{ severity: 'error', line: 3, col: 5, message, raw: 'a(href="/")' },
 	]);
 });
+
+test.each([
+	['jsx', '<svg>{a && <rect />}</svg>'],
+	['jsx', '<svg><g>{a ? <circle /> : <><path /></>}</g></svg>'],
+	['jsx', '<svg><foreignObject>{a.map(b => <div>{b}</div>)}</foreignObject></svg>'],
+	['astro', '<svg><foreignObject>{a && <div>b</div>}</foreignObject></svg>'],
+	['svelte', '<svg><foreignObject>{#if a}<div>b</div>{/if}</foreignObject></svg>'],
+])('[permitted-contents-391] an element in a block of an svg is one of the svg (%s: %s)', async (language, code) => {
+	const parser = { '.*': `@markuplint/${language}-parser` };
+	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
+});
+
+test.each<readonly [string, readonly object[]]>([
+	['<ul>{a.map(b => { return <li>{b}</li>; })}</ul>', []],
+	['<ul>{a.map(b => { if (b) { return <li>{b}</li>; } return null; })}</ul>', []],
+	[
+		'<ul>{a.map(b => { return <p>{b}</p>; })}</ul>',
+		[
+			{
+				severity: 'error',
+				line: 1,
+				col: 26,
+				message: 'The "p" element is not allowed in the "ul" element in this context',
+				raw: '<p>',
+			},
+		],
+	],
+])(
+	'[permitted-contents-392] what a callback of `map` returns is in the element around the expression: %s',
+	async (code, expected) => {
+		expect((await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } })).violations).toStrictEqual(
+			expected,
+		);
+	},
+);
+
+test.each([
+	['<svg><template v-if="a"><rect /></template><template v-else><circle /></template></svg>'],
+	['<svg><g><template v-if="a"><rect /></template></g></svg>'],
+	['<math><template v-if="a"><mi>b</mi></template></math>'],
+])('[permitted-contents-393] a template with `v-if` is not an element of its parent: %s', async html => {
+	const parser = { '.*': '@markuplint/vue-parser' };
+	const { violations } = await mlRuleTest(rule, `<template>${html}</template>`, { parser });
+	expect(violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-394] a template without a directive is an element of its parent', async () => {
+	const parser = { '.*': '@markuplint/vue-parser' };
+	const { violations } = await mlRuleTest(rule, '<template><svg><template><rect /></template></svg></template>', {
+		parser,
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 16,
+			message: 'The "template" element is not allowed in the "svg" element in this context',
+			raw: '<template>',
+		},
+	]);
+});
+
+test.each([
+	['svelte', '<figure>{#if a}<p>b</p>{/if}<figcaption>c</figcaption></figure>'],
+	['svelte', '<figure>{a}<figcaption>c</figcaption></figure>'],
+	['svelte', '<dl>{#if a}<div><dt>b</dt><dd>c</dd></div>{/if}<div><dt>b</dt><dd>c</dd></div></dl>'],
+	['vue', '<template><details><template v-if="a"><summary>b</summary></template>c</details></template>'],
+	['astro', '<figure><p>b</p>{a && <figcaption>c</figcaption>}</figure>'],
+	['ejs', '<figure><%- a %><figcaption>c</figcaption></figure>'],
+	['ejs', '<dl><%- a %><div><dt>b</dt><dd>c</dd></div></dl>'],
+])(
+	'[permitted-contents-395] what comes after code has a place whatever the code renders (%s: %s)',
+	async (language, code) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	[
+		'svelte',
+		'<figure>{#if a}<figcaption>b</figcaption>{/if}<p>c</p><figcaption>d</figcaption></figure>',
+		55,
+		'figcaption',
+		'figure',
+	],
+	['svelte', '<figure><figcaption>b</figcaption>{a}<figcaption>d</figcaption></figure>', 38, 'figcaption', 'figure'],
+	['svelte', '<details>{a}b<summary>c</summary></details>', 14, 'summary', 'details'],
+	['ejs', '<table><%- a %><tbody></tbody><thead></thead></table>', 31, 'thead', 'table'],
+])(
+	'[permitted-contents-396] an element that has no place whatever the code before it renders is not allowed (%s: %s)',
+	async (language, code, col, name, parent) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message: `The "${name}" element is not allowed in the "${parent}" element in this context`,
+				raw: `<${name}>`,
+			},
+		]);
+	},
+);
+
+test.each([
+	['svelte', '<picture>{#if a}<source srcset="b.png">{/if}<source srcset="c.png"></picture>', 1, 'an element', 'img'],
+	['svelte', '<details>{#if a}<p>b</p>{:else}<p>c</p>{/if}</details>', 1, 'an element', 'summary'],
+	['svelte', '<ruby>{#if a}b{/if}c</ruby>', 1, 'one or more elements', 'rt'],
+	[
+		'vue',
+		'<template><details><template v-if="a"><p>b</p></template></details></template>',
+		11,
+		'an element',
+		'summary',
+	],
+])(
+	'[permitted-contents-397] an element that no branch has is missing (%s: %s)',
+	async (language, code, col, required, name) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message: `Require ${required}. (Need "${name}")`,
+				raw: code.slice(col - 1, code.indexOf('>', col) + 1),
+			},
+		]);
+	},
+);

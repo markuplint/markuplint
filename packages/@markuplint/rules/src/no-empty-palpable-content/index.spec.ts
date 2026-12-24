@@ -320,3 +320,20 @@ test('[no-empty-palpable-content-022] an element that a component renders on a c
 		{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<Text />' },
 	]);
 });
+
+test.each([
+	['jsx', '<p>{a.map(b => <> </>)}</p>', true],
+	['astro', '<p>{a.map(b => <> </>)}</p>', true],
+	['astro', '<p>{a.map(b => (b ? <> </> : c))}</p>', false],
+])(
+	'[no-empty-palpable-content-023] a loop that renders white space alone is no content (%s: %s)',
+	async (language, code, isEmpty) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		const { violations } = await mlRuleTest(rule, code, { parser });
+		expect(violations).toStrictEqual(
+			isEmpty
+				? [{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }]
+				: [],
+		);
+	},
+);

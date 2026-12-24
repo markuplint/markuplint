@@ -1393,9 +1393,16 @@ describe('a role that is expected with what it owns (`rowgroup > row`)', () => {
 			},
 		]);
 		const other = '<table role="grid"><tbody><Pass><div role="button">a</div></Pass></tbody></table>';
-		expect((await mlRuleTest(rule, other, { parser, pretenders })).violations).toContainEqual(
+		expect((await mlRuleTest(rule, other, { parser, pretenders })).violations).toStrictEqual([
 			grid('<table role="grid">'),
-		);
+			{
+				severity: 'error',
+				line: 1,
+				col: 20,
+				message: 'The "rowgroup" role expects the "row" role',
+				raw: '<tbody>',
+			},
+		]);
 	});
 });
 
@@ -1450,6 +1457,57 @@ test('[require-owned-elements-116] what a slot that the pretender does not tell 
 			col: 1,
 			message: 'The child element requires the "listitem" role. Or, require aria-busy="true"',
 			raw: '<X>',
+		},
+	]);
+});
+
+test.each([
+	['<ul>{a.map(b => <p>c</p>)}</ul>', '<ul>'],
+	['<ul>{a.map(b => { return <p>c</p>; })}</ul>', '<ul>'],
+	['<div role="list">{a.map(b => (<p>c</p>))}</div>', '<div role="list">'],
+])('[require-owned-elements-117] what a loop of Astro renders is all that the element owns: %s', async (code, raw) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/astro-parser' } });
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, message: 'The "list" role expects the "listitem" role', raw },
+	]);
+});
+
+test.each([
+	['<ul>{a.map(b => <li>{b}</li>)}</ul>'],
+	['<ul>{a.map(b => (b ? <p>{b}</p> : c))}</ul>'],
+	['<ul>{a && <p>{b}</p>}</ul>'],
+])('[require-owned-elements-118] an expression of Astro may render what the element has to own: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/astro-parser' } });
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	['jsx', '<tr><td>a</td></tr>'],
+	['jsx', '<><tr><th>a</th></tr></>'],
+	['astro', '<><tr><td>a</td></tr></>'],
+	['jsx', '<tbody><tr><td>a</td></tr></tbody>'],
+	['jsx', '<Table><tr><td>a</td></tr></Table>'],
+	['html', '<template><tr><td>a</td></tr></template>'],
+])(
+	'[require-owned-elements-119] a row whose table is not in the markup may own a cell (%s: %s)',
+	async (language, code) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	['jsx', '<><tr><p>a</p></tr></>', 3],
+	['jsx', '<div><tr><td>a</td></tr></div>', 6],
+])('[require-owned-elements-120] a row that has no cell of a table (%s: %s)', async (language, code, col) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } });
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col,
+			message: 'The "row" role expects the roles: "cell", "columnheader", "gridcell", "rowheader"',
+			raw: '<tr>',
 		},
 	]);
 });

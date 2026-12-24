@@ -557,7 +557,15 @@ describe('Pretender slot content: what the elements around the given children di
 			const list = { element: 'dl', contents: [{ dynamic: true }] };
 			expect(await lint('<X><div slot="b"><dt>a</dt><dd>c</dd></div></X>', list, svelte)).toStrictEqual([]);
 			expect(await lint('<X><rt slot="b">a</rt></X>', 'ruby', svelte)).toStrictEqual([]);
-			expect(await lint('<X><b>a</b></X>', 'ruby', svelte)).toHaveLength(1);
+			expect(await lint('<X><b>a</b></X>', 'ruby', svelte)).toStrictEqual([
+				{
+					severity: 'error',
+					line: 1,
+					col: 1,
+					raw: '<X>',
+					message: 'Require one or more elements. (Need "rt")',
+				},
+			]);
 		});
 
 		test('[permitted-contents-383] an element that disallows any content disallows it', async () => {
@@ -621,15 +629,18 @@ describe('A condition on the parent of an element', () => {
 		// `dl > div`
 		expect(await violations('<Unknown><div><dt>a</dt><dd>b</dd></div></Unknown>')).toStrictEqual([]);
 		expect(await violations('<Unknown><div><p>a</p></div></Unknown>')).toStrictEqual([]);
-		expect(await violations('<b><div><dt>a</dt><dd>b</dd></div></b>')).toHaveLength(2);
-		// Both content models disallow something: the same child, or not
-		const disallowed = (col: number, name: string) => ({
+		const disallowed = (col: number, name: string, parent = 'div') => ({
 			severity: 'error',
 			line: 1,
 			col,
 			raw: `<${name}>`,
-			message: `The "${name}" element is not allowed in the "div" element in this context`,
+			message: `The "${name}" element is not allowed in the "${parent}" element in this context`,
 		});
+		expect(await violations('<b><div><dt>a</dt><dd>b</dd></div></b>')).toStrictEqual([
+			disallowed(4, 'div', 'b'),
+			disallowed(9, 'dt'),
+		]);
+		// Both content models disallow something: the same child, or not
 		expect(await violations('<Unknown><div><li>a</li></div></Unknown>')).toStrictEqual([disallowed(15, 'li')]);
 		expect(await violations('<Unknown><div><p>a</p><li>b</li></div></Unknown>')).toStrictEqual([
 			disallowed(23, 'li'),
@@ -649,7 +660,15 @@ describe('A custom element in an element that disallows a descendant', () => {
 				message: 'The "a" element is not allowed in the "button" element in this context',
 			},
 		]);
-		expect((await mlRuleTest(rule, '<label>a<my-el><label>b</label></my-el></label>')).violations).toHaveLength(1);
+		expect((await mlRuleTest(rule, '<label>a<my-el><label>b</label></my-el></label>')).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 16,
+				raw: '<label>',
+				message: 'The "label" element is not allowed in the "label" element in this context',
+			},
+		]);
 		expect((await mlRuleTest(rule, '<button><my-el><b>b</b></my-el></button>')).violations).toStrictEqual([]);
 		expect(
 			(await mlRuleTest(rule, '<div><audio><my-el><video></video></my-el></audio></div>')).violations,

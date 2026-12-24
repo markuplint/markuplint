@@ -45,6 +45,7 @@ const UNIT_SPECS: ReadonlySet<string> = new Set([
 	'permitted-contents/content-model.cache.spec.ts',
 	'permitted-contents/count-pattern.spec.ts',
 	'permitted-contents/debug.spec.ts',
+	'permitted-contents/fits.spec.ts',
 	'permitted-contents/matches-selector.spec.ts',
 	'permitted-contents/order.spec.ts',
 	'permitted-contents/recursive-branch.spec.ts',

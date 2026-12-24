@@ -804,3 +804,11 @@ test.each([
 		expect(violations).toStrictEqual([]);
 	},
 );
+
+test('[no-skipped-heading-level-054] a heading that a callback of `map` returns comes after those before the expression', async () => {
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	const { violations } = await mlRuleTest(rule, '<><h1>a</h1>{b.map(c => { return <h3>{c}</h3>; })}</>', { parser });
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 34, message: 'Heading levels must not be skipped', raw: '<h3>' },
+	]);
+});

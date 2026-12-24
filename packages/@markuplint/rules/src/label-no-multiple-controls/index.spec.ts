@@ -433,7 +433,16 @@ test.each([
 ])('[label-no-multiple-controls-030] two controls that a render has together (%s: %s)', async (language, code, raw) => {
 	const parser = { '.*': `@markuplint/${language}-parser` };
 	const { violations } = await mlRuleTest(rule, code, { parser });
-	expect(violations.map(violation => violation.raw)).toStrictEqual([raw]);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: code.indexOf(raw) + 1,
+			message:
+				'The "label" element may contain at most one form-control descendant (button, input, meter, output, progress, select, or textarea)',
+			raw,
+		},
+	]);
 });
 
 test('[label-no-multiple-controls-031] the controls in the label that a component renders its children in are counted', async () => {

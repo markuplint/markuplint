@@ -1,11 +1,11 @@
-import type { ChildNode, Element } from '@markuplint/ml-core';
+import type { Block, ChildNode, Element } from '@markuplint/ml-core';
 
-import { createRule } from '@markuplint/ml-core';
+import { createRule, mayBeAbsentWith } from '@markuplint/ml-core';
 import { getSelectDisplaySize } from '@markuplint/ml-spec';
 
-import { getKnownTextContent, isAttrUnknown, mayRenderUnknownElement } from '../helpers.js';
+import { getKnownTextContent, hasTextInEveryRender, isAttrUnknown, mayRenderUnknownElement } from '../helpers.js';
 import {
-	getRenderedChildren,
+	getUnmovedChildren,
 	getReportedNode,
 	selectContentOwners,
 	tellsRenderedChildren,
@@ -131,9 +131,10 @@ function mayHavePlaceholderLabelOption(
 		}
 
 		// > the value of [it] is the empty string
-		// An option whose value cannot be known (a template interpolation as its text) is not reported.
+		// An option whose value cannot be known (a template interpolation as its text) is not reported, unless a text
+		// that is written beside it makes the value one that is not empty (`Choose {name}`).
 		const value = optionValue(first.option);
-		return value === '' || value === null;
+		return value === '' || (value === null && !(isValueText(first.option) && hasTextInEveryRender(first.option)));
 	});
 }
 
@@ -174,17 +175,20 @@ function firstOptionsOf(
 	if (!tellsRenderedChildren(parent)) {
 		return [insideOptgroup ? null : 'unknown'];
 	}
-	return firstOptionsAmong(getRenderedChildren(parent), insideOptgroup);
+	return firstOptionsAmong(getUnmovedChildren(parent), parent, insideOptgroup);
 }
 
 /**
- * A chain of branches (`if` with its `else`, whether they are blocks or the directives of an element) has the first
- * option when each of its branches has one and one of them is always rendered; what comes after it may have it otherwise.
- * A loop is read as rendered, as `MLNode#childNodes` reads it.
+ * What comes after an option may have the first one when the option may not be rendered: it is in a condition, in a loop
+ * (of a list that may be empty) or in an expression. A chain of branches (`if` with its `else`, whether they are blocks
+ * or the directives of an element) has the first option when each of its branches has one and one of them is always
+ * rendered.
  */
 function firstOptionsAmong(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	children: Iterable<ChildNode<boolean>>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parent: Element<boolean> | Block<boolean>,
 	insideOptgroup: boolean,
 ): readonly FirstOption[] {
 	const found: FirstOption[] = [];
@@ -195,7 +199,11 @@ function firstOptionsAmong(
 			continue;
 		}
 		const inChild = firstOptionsIn(child, insideOptgroup);
-		found.push(...inChild.filter(first => first !== null));
+		for (const first of inChild) {
+			if (first !== null && !found.some(former => isAlwaysBefore(former, first))) {
+				found.push(first);
+			}
+		}
 
 		const [chain = '', clause] = getCondition(child)?.split(':') ?? [];
 		if (!clause || chain !== openChain) {
@@ -203,14 +211,25 @@ function firstOptionsAmong(
 		}
 		openChain = chain;
 		foundInChain.push(...inChild);
-		if (
-			(!chain || clause === 'else' || clause === 'default' || clause === 'then') &&
-			!foundInChain.includes(null)
-		) {
+		const isRendered = chain
+			? clause === 'else' || clause === 'default' || clause === 'then'
+			: !mayBeAbsentWith(child, parent);
+		if (isRendered && !foundInChain.includes(null)) {
 			return found;
 		}
 	}
 	return [...found, null];
+}
+
+/** Whether every render that has the latter option has the former one before it */
+function isAlwaysBefore(former: FirstOption, latter: FirstOption): boolean {
+	return (
+		former !== null &&
+		former !== 'unknown' &&
+		latter !== null &&
+		latter !== 'unknown' &&
+		!mayBeAbsentWith(former.option, latter.option)
+	);
 }
 
 function getCondition(
@@ -234,7 +253,7 @@ function firstOptionsIn(
 		return [insideOptgroup ? null : 'unknown'];
 	}
 	if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-		return firstOptionsAmong(child.childNodes, insideOptgroup);
+		return firstOptionsAmong(child.childNodes, child, insideOptgroup);
 	}
 	if (!child.is(child.ELEMENT_NODE)) {
 		return [null];
@@ -288,6 +307,14 @@ function optionValue(
 	}
 	const text = getKnownTextContent(option);
 	return text === null ? null : stripAndCollapseAsciiWhitespace(text);
+}
+
+/** Whether the value of an option is its text: it has no `value`, and code does not set one. */
+function isValueText(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	option: Element<boolean>,
+): boolean {
+	return !option.getAttributeNode('value') && !option.attributeMayBeSetByCode('value');
 }
 
 /** ASCII whitespace only: `trim()` would also strip a no-break space, which is part of the text. */

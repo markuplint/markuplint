@@ -260,3 +260,17 @@ test('[input-list-references-datalist-021] an id is looked for in the component 
 		},
 	]);
 });
+
+test.each([
+	['svelte', '<input list="x" /><svelte:element this={tag} id="x" />'],
+	['pug', 'input(list="x")\n+options(id="x")'],
+	['jsx', '<><input list="x" /><Options id="x" /></>'],
+])(
+	'[input-list-references-datalist-022] an element or a component whose element is not told may be a datalist: %s: %s',
+	async (language, code) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${language}-parser` },
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);

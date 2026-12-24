@@ -349,7 +349,8 @@ function collectColumnMarkup(
 }
 
 /**
- * Finds the rows of the row group that decides how many columns a row should have, and that number.
+ * Finds the rows of the row group that decides how many columns a row should have, and that number. A row without a cell
+ * decides nothing: that it has none is what is wrong with it.
  *
  * @param rowGroups - The row groups of the table.
  * @param isAsked - Which of their rows are asked.
@@ -359,7 +360,7 @@ function decideColLength(rowGroups: readonly RowGroup[], isAsked: (row: Row) => 
 	const groups = rowGroups
 		.map(({ tagName, rows }) => ({
 			tagName,
-			rows: rows.filter(row => row.mostSlots === row.narrowest.slots.length && isAsked(row)),
+			rows: rows.filter(row => !row.isEmpty && row.mostSlots === row.narrowest.slots.length && isAsked(row)),
 		}))
 		.filter(group => group.rows.length > 0);
 	const preferred =

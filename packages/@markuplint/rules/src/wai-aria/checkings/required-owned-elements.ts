@@ -13,8 +13,8 @@ import {
 } from '@markuplint/ml-spec';
 import { hasText } from '@markuplint/shared';
 
-import { isRoleUnknown } from '../../helpers.js';
-import { getRenderedChildren, hasUnknownFragment } from '../../rendered-children.js';
+import { getKnownTextOfCode, isRoleUnknown } from '../../helpers.js';
+import { getUnmovedChildren, hasUnknownFragment } from '../../rendered-children.js';
 import { noTranslate } from '../../no-translate.js';
 
 /**
@@ -23,7 +23,8 @@ import { noTranslate } from '../../no-translate.js';
  * - `REQUIRED`: the child fulfills one of the role's required owned element roles.
  * - `BUSY`: the child has `aria-busy="true"`, indicating content is still loading.
  * - `OTHER`: the child is an element but does not satisfy any required owned role.
- * - `PB`: the child is a preprocessor block (template syntax), which may produce required elements.
+ * - `PB`: the child is a preprocessor block (template syntax), which may produce required elements. One that is known to
+ *   render a text or nothing is `NO_ELEMENT`.
  * - `UNKNOWN`: an element whose rendered children cannot be known, such as a pretended component that renders
  *   something its pretender does not tell.
  * - `NO_ELEMENT`: the child is not an element node (e.g., text or comment).
@@ -272,7 +273,11 @@ function classifyChildren(
 				continue;
 			}
 			result.push([child, 'OTHER']);
-		} else if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && !child.rendersNothing) {
+		} else if (
+			child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) &&
+			!child.rendersNothing &&
+			getKnownTextOfCode(child) === null
+		) {
 			result.push([child, 'PB']);
 		} else {
 			result.push([null, 'NO_ELEMENT']);
@@ -285,7 +290,7 @@ function classifyChildren(
  * Classifies what an element that the framework renders away (Vue's `<template v-if>` and `<template v-slot>`,
  * see `MLElement#isRenderedAway`) renders in its own place. It is no element of the accessibility tree, so what
  * is written in it is owned by what is above it, as if it were written there. A component that stands for a fragment is
- * met only in such an element: `getRenderedChildren` gives what it renders in its place.
+ * met only in such an element: `getUnmovedChildren` gives what it renders in its place.
  *
  * Which of the branches of `v-if` and `v-else` is rendered is not known, as for a block of template syntax:
  * `UNKNOWN`. A `v-for` is not looked at here: `MLNode#childNodes` flattens its body into the parent, as it does
@@ -310,7 +315,7 @@ function classifyRenderedAway(
 	if (template.blockBehavior || (template.slotTarget !== undefined && template.slotTarget !== 'default')) {
 		return [[template, 'UNKNOWN']];
 	}
-	return classifyChildren(owner, getRenderedChildren(template), expected, version);
+	return classifyChildren(owner, getUnmovedChildren(template), expected, version);
 }
 
 /**
@@ -363,7 +368,7 @@ function classifySlot(
  * The child nodes that `el` owns as the page renders them.
  *
  * For a pretended component this is what the component renders, not what is written
- * at the usage site (`getRenderedChildren`): the nodes it renders itself (`contents`), at any depth,
+ * at the usage site (`getUnmovedChildren`): the nodes it renders itself (`contents`), at any depth,
  * with the nodes given to it in the element that wraps them. Several slot wrappers leave the owner of
  * each given node unknown, so `null` is returned and nothing is claimed about the element.
  *
@@ -436,14 +441,14 @@ function getFlatChildNodes(
 		return null;
 	}
 	if (shadowRootTemplate) {
-		return getRenderedChildren(shadowRootTemplate);
+		return getUnmovedChildren(shadowRootTemplate);
 	}
 
 	const context = el.pretenderContext;
 	if (context?.type === 'pretender' && context.slotContent?.wrapper === null) {
 		return null;
 	}
-	return getRenderedChildren(el);
+	return getUnmovedChildren(el);
 }
 
 /**

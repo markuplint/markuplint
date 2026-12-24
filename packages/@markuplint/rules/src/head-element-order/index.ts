@@ -193,8 +193,9 @@ export default createRule<Value>({
  * Whether the markup does not tell where a child of `head` goes: an entry before the one it matches may match it,
  * as the selector reads an attribute that code may set (`MLElement#matchState`); the entry it matches reads an
  * attribute that a component whose `as` attribute names the element may take for itself (`MLAttr#mayBeConsumed`);
- * or the attribute that orders the entry alphabetically is not known (`isAttrUnknown`) or is not written but code
- * may set it (`MLElement#attributeMayBeSetByCode`).
+ * the attribute that orders the entry alphabetically is not known (`isAttrUnknown`) or is not written but code
+ * may set it (`MLElement#attributeMayBeSetByCode`); or no entry names it, and which element it renders is not told
+ * (`MLElement#rendersUnknownElement`).
  *
  * @param el - A child of `head`
  * @param entries - The entries of the configuration
@@ -222,7 +223,7 @@ function isPlaceUnknown(
 		}
 		return false;
 	}
-	return false;
+	return el.rendersUnknownElement;
 }
 
 function getElementEndOffset(el: {

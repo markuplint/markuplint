@@ -484,3 +484,20 @@ test('[label-for-references-labelable-037] an id is looked for in the component 
 		},
 	]);
 });
+
+test.each([
+	['svelte', '<label for="x">a</label><svelte:element this={multiline ? "textarea" : "input"} id="x" />'],
+	['svelte', '<label for="x">a</label><svelte:component this={Field} id="x" />'],
+	['pug', 'label(for="x") a\n#{multiline ? "textarea" : "input"}#x'],
+	['pug', 'label(for="x") a\n+field(id="x")'],
+	['jsx', '<><label htmlFor="x">a</label><Field id="x" /></>'],
+	['vue', '<template><label for="x">a</label><MyField id="x" /></template>'],
+])(
+	'[label-for-references-labelable-038] an element or a component whose element is not told may be a labelable one: %s: %s',
+	async (language, code) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${language}-parser` },
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);

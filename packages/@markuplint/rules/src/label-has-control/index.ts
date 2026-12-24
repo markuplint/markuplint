@@ -2,7 +2,7 @@ import { createRule } from '@markuplint/ml-core';
 
 import { isPretenderAttrsUnknown } from '../helpers.js';
 import {
-	getRenderedChildrenOfEveryBranch,
+	getUnmovedChildrenOfEveryBranch,
 	getReportedNode,
 	selectContentOwners,
 	tellsRenderedChildren,
@@ -26,7 +26,7 @@ import meta from './meta.js';
  *
  * `childNodes` does not list that element, because a conditional block is not
  * flattened into it. This rule still treats any element among the children
- * or in a branch (`getRenderedChildrenOfEveryBranch`) as enough; it does not
+ * or in a branch (`getUnmovedChildrenOfEveryBranch`) as enough; it does not
  * check that the element is labelable. For a component the children are the ones that it
  * renders, so one that it is given and does not render is not enough.
  *
@@ -51,7 +51,7 @@ export default createRule({
 			if (!tellsRenderedChildren(label)) {
 				continue;
 			}
-			const hasElementInSomeBranch = getRenderedChildrenOfEveryBranch(label).some(node =>
+			const hasElementInSomeBranch = getUnmovedChildrenOfEveryBranch(label).some(node =>
 				node.is(node.ELEMENT_NODE),
 			);
 			if (!hasElementInSomeBranch) {

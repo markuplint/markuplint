@@ -1,7 +1,7 @@
 import type { Element } from '@markuplint/ml-core';
 
 import { mayRenderUnknownElement } from '../helpers.js';
-import { getRenderedChildrenOfEveryBranch, tellsRenderedChildren } from '../rendered-children.js';
+import { getUnmovedChildrenOfEveryBranch, tellsRenderedChildren } from '../rendered-children.js';
 
 /**
  * Cache for `findChildren` results, by element and then by selector.
@@ -14,7 +14,7 @@ const findCache = new WeakMap<Element<boolean>, Map<string, Element<boolean>[]>>
 
 /**
  * Finds the children that an element is rendered with, those in every branch of a condition included
- * ({@link getRenderedChildrenOfEveryBranch}), and that match the given CSS selector, with caching.
+ * ({@link getUnmovedChildrenOfEveryBranch}), and that match the given CSS selector, with caching.
  *
  * Results are cached by element and selector to avoid redundant DOM traversals
  * when the same element/selector combination is queried multiple times.
@@ -38,7 +38,7 @@ export function findChildren(
 		return cached;
 	}
 
-	const children = getRenderedChildrenOfEveryBranch(el).filter(
+	const children = getUnmovedChildrenOfEveryBranch(el).filter(
 		(child): child is Element<boolean> => child.is(child.ELEMENT_NODE) && child.matches(selector),
 	);
 
@@ -58,7 +58,7 @@ export function mayHaveUnknownChildren(
 	el: Element<boolean>,
 ): boolean {
 	return (
-		!tellsRenderedChildren(el) || getRenderedChildrenOfEveryBranch(el).some(child => mayRenderUnknownElement(child))
+		!tellsRenderedChildren(el) || getUnmovedChildrenOfEveryBranch(el).some(child => mayRenderUnknownElement(child))
 	);
 }
 

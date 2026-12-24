@@ -4,6 +4,8 @@ import type { Category } from '@markuplint/ml-spec';
 import { contentModelCategoryToTagNames } from '@markuplint/ml-spec';
 import { contentModelFirstChildBase, isContentModelFirstChild, isInterElementWhitespace } from '@markuplint/selector';
 
+import { standsForBranch } from '../render-patterns.js';
+
 import { depthLog } from './debug.js';
 import { cleanObject, matches, toModelSelector } from './utils.js';
 
@@ -160,7 +162,8 @@ export function matchesSelector(
 		};
 	}
 
-	if (childNode.is(childNode.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+	// Vue renders the content of `<template v-if>` in the place of the element, as a block renders that of a branch
+	if (childNode.is(childNode.MARKUPLINT_PREPROCESSOR_BLOCK) || standsForBranch(childNode)) {
 		if (nodeEnabled) {
 			nodeLog('%s.matches(%s) => PBlock', childNode.raw, query);
 		}

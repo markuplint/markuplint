@@ -415,3 +415,16 @@ test.each<[string, string, readonly (readonly [col: number, raw: string])[]]>([
 		expect(violations).toStrictEqual(expected.flatMap(([col, raw]) => consecutive(col, raw)));
 	},
 );
+
+test.each<[string, readonly (readonly [col: number, raw: string])[]]>([
+	['<p>a{b && <br />}<br />c</p>', [[18, '<br />']]],
+	['<p>a{b ? <br /> : <br />}<br />c</p>', [[26, '<br />']]],
+	['<p>a{b.map(c => (<br />))}<br />d</p>', [[27, '<br />']]],
+	['<p>a{b ? <br /> : c}<br />d</p>', []],
+])(
+	'[no-consecutive-br-024] the end of an expression of Astro separates them when it may render something: %s',
+	async (code, expected) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/astro-parser' } });
+		expect(violations).toStrictEqual(expected.flatMap(([col, raw]) => consecutive(col, raw)));
+	},
+);

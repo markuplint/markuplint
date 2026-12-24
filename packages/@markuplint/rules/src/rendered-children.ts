@@ -3,8 +3,8 @@ import type { Attr, ChildNode, Document, Element, RuleConfigValue } from '@marku
 
 import {
 	expandConditionalBlocks,
-	getRenderedChildren as getRenderedChildrenOf,
-	getRenderedChildrenOfEveryBranch as getRenderedChildrenOfEveryBranchOf,
+	getRenderedChildren,
+	getRenderedChildrenOfEveryBranch,
 	isPretenderDeclaredElement,
 	rendersSomething,
 	tellsChildren,
@@ -107,15 +107,15 @@ export function isKnownToBeRendered<T extends RuleConfigValue, O extends PlainDa
  * @param el - An element of the markup, or one that a pretender declares
  * @returns The child nodes
  */
-export function getRenderedChildren<T extends RuleConfigValue, O extends PlainData>(
+export function getUnmovedChildren<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 ): readonly ChildNode<T, O>[] {
-	return withoutMovedToHead(el, getRenderedChildrenOf(el));
+	return withoutMovedToHead(el, getRenderedChildren(el));
 }
 
 /**
- * The nodes of {@link getRenderedChildren}, with those of every branch of a conditional block in the place of the
+ * The nodes of {@link getUnmovedChildren}, with those of every branch of a conditional block in the place of the
  * block, as if every branch were rendered at once (`getRenderedChildrenOfEveryBranch` of `@markuplint/ml-core`).
  *
  * @template T - The rule configuration value type
@@ -123,11 +123,11 @@ export function getRenderedChildren<T extends RuleConfigValue, O extends PlainDa
  * @param el - An element of the markup, or one that a pretender declares
  * @returns The nodes, none of which is a conditional block
  */
-export function getRenderedChildrenOfEveryBranch<T extends RuleConfigValue, O extends PlainData>(
+export function getUnmovedChildrenOfEveryBranch<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 ): readonly ChildNode<T, O>[] {
-	return withoutMovedToHead(el, getRenderedChildrenOfEveryBranchOf(el));
+	return withoutMovedToHead(el, getRenderedChildrenOfEveryBranch(el));
 }
 
 /**
@@ -151,7 +151,7 @@ export function getRenderedSiblings<T extends RuleConfigValue, O extends PlainDa
 }
 
 /**
- * Whether the pretenders tell every child that {@link getRenderedChildrenOfEveryBranch} gives, those of a fragment
+ * Whether the pretenders tell every child that {@link getUnmovedChildrenOfEveryBranch} gives, those of a fragment
  * pretender among them included. A block of template syntax is a child itself, and is not asked for here.
  *
  * @template T - The rule configuration value type

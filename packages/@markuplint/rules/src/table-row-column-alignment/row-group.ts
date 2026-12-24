@@ -5,7 +5,7 @@ import type { ChildNode, Element } from '@markuplint/ml-core';
 import { mayBeRepeatedWith } from '@markuplint/ml-core';
 
 import { mayRenderUnknownElement } from '../helpers.js';
-import { getRenderedChildrenOfEveryBranch, tellsRenderedChildren } from '../rendered-children.js';
+import { getUnmovedChildrenOfEveryBranch, tellsRenderedChildren } from '../rendered-children.js';
 
 import { findChildren } from './find-children.js';
 import { parseRowspan } from './parse-span.js';
@@ -145,12 +145,12 @@ export function readRowGroups(
 ): readonly RowGroupSource[] {
 	const groups: RowGroupSource[] = [];
 	let rows: ChildNode<boolean>[] | null = null;
-	for (const child of getRenderedChildrenOfEveryBranch(table)) {
+	for (const child of getUnmovedChildrenOfEveryBranch(table)) {
 		if (isRowGroup(child)) {
 			groups.push({
 				tagName: child.localName,
 				holder: child,
-				nodes: getRenderedChildrenOfEveryBranch(child),
+				nodes: getUnmovedChildrenOfEveryBranch(child),
 				tellsNodes: tellsRenderedChildren(child),
 			});
 			if (child.isRenderedWith(table) === 'always') {

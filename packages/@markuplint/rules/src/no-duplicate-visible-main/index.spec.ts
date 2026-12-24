@@ -294,3 +294,19 @@ test.each([
 		expect(violations).toStrictEqual([]);
 	},
 );
+
+test('[no-duplicate-visible-main-022] a main that a callback of `map` returns is one of the page', async () => {
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	const { violations } = await mlRuleTest(rule, '<><main>a</main>{b.map(c => { return <main>{c}</main>; })}</>', {
+		parser,
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 38,
+			message: 'There must not be more than one visible "main" element in a document',
+			raw: '<main>',
+		},
+	]);
+});

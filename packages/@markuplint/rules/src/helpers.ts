@@ -15,8 +15,8 @@ import { asciiLowerCase, regexParser, trimAsciiWhitespace } from '@markuplint/sh
 
 import {
 	areRenderedByOneComponent,
-	getRenderedChildren,
-	getRenderedChildrenOfEveryBranch,
+	getUnmovedChildren,
+	getUnmovedChildrenOfEveryBranch,
 	tellsRenderedChildren,
 } from './rendered-children.js';
 
@@ -127,9 +127,10 @@ export function getRepeatedElements<T extends RuleConfigValue, O extends PlainDa
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param el - The referenced element
- * @returns `el` when its shadow root has no reference target; the element it is forwarded to; or `null` when it is
- *   forwarded and the markup does not tell where (a dynamic value, an ID that no element of the shadow root has, a
- *   `template` that may attach the shadow root)
+ * @returns `el` when its shadow root has no reference target; the element it is forwarded to; or `null` when the markup
+ *   does not tell which element that is: it is forwarded and where to is not told (a dynamic value, an ID that no element
+ *   of the shadow root has, a `template` that may attach the shadow root), or it is what renders an element that is not
+ *   known (`MLElement#rendersUnknownElement`: a component, `<svelte:element this={tag}>`)
  * @see https://github.com/whatwg/html/pull/10995
  */
 export function resolveForwardedReference<T extends RuleConfigValue, O extends PlainData>(
@@ -139,6 +140,9 @@ export function resolveForwardedReference<T extends RuleConfigValue, O extends P
 	let current = el;
 	// A chain ends at the first element without a reference target; a bound keeps a cycle of IDs from looping
 	for (let depth = 0; depth < 32; depth++) {
+		if (current.rendersUnknownElement) {
+			return null;
+		}
 		const shadowRoot = current.declarativeShadowRoot;
 		if (!shadowRoot) {
 			// A `template` that asks for a reference target but whose shadow root is not known to attach (its
@@ -228,7 +232,7 @@ export function getRawTextContent<T extends RuleConfigValue, O extends PlainData
  * A component that its `as` attribute names with no pretender given for it is not one: its props are the attributes
  * of the element, and what of them is not known is told by `MLAttr#mayBeConsumed` and
  * `MLElement#attributeMayBeSetByCode`. The content of a pretended component is the children given at the usage site,
- * or what the pretender declares around them (`PretenderContextPretender#slotContent`, `getRenderedChildren`).
+ * or what the pretender declares around them (`PretenderContextPretender#slotContent`, `getUnmovedChildren`).
  *
  * An element that the component renders the children in is one when the pretender only names it
  * (`slots: [{ element: 'label' }]`, `PretenderContextPretended#knownChildren`), for the same reason.
@@ -842,7 +846,7 @@ export function mayRenderUnknownElement<T extends RuleConfigValue, O extends Pla
  * Whether an element may hold, at any depth, an element that the markup does not tell: what a component, an expression
  * or a `slot` renders, or what a pretender does not tell of an element.
  *
- * What it holds is what is rendered in it ({@link getRenderedChildrenOfEveryBranch}). The content of a `template` is a
+ * What it holds is what is rendered in it ({@link getUnmovedChildrenOfEveryBranch}). The content of a `template` is a
  * tree of its own, which it does not hold.
  *
  * @template T - The rule configuration value type
@@ -856,7 +860,7 @@ export function mayHoldUnknownElement<T extends RuleConfigValue, O extends Plain
 ): boolean {
 	return (
 		!tellsRenderedChildren(el) ||
-		getRenderedChildrenOfEveryBranch(el).some(
+		getUnmovedChildrenOfEveryBranch(el).some(
 			child =>
 				mayRenderUnknownElement(child) ||
 				(child.is(child.ELEMENT_NODE) && !child.isHTMLTemplateElement && mayHoldUnknownElement(child)),
@@ -973,7 +977,7 @@ export function accnameMayComeFromUnknownContent(
 
 /**
  * The text of an element as `Element#textContent` has it when it is rendered: with what a component renders itself
- * and with the branches of the conditional blocks read as one ({@link getRenderedChildrenOfEveryBranch}): which branch
+ * and with the branches of the conditional blocks read as one ({@link getUnmovedChildrenOfEveryBranch}): which branch
  * is rendered is not known from the markup, so a rule that must not report on what it cannot know reads every one of
  * them.
  *
@@ -990,7 +994,7 @@ export function textContentOfEveryBranch<T extends RuleConfigValue, O extends Pl
 	except?: Element<T, O>,
 ): string {
 	let text = '';
-	for (const child of getRenderedChildrenOfEveryBranch(el)) {
+	for (const child of getUnmovedChildrenOfEveryBranch(el)) {
 		if (child.is(child.ELEMENT_NODE)) {
 			text += child === except ? '' : textContentOfEveryBranch(child, except);
 		} else if (!child.is(child.COMMENT_NODE)) {
@@ -1019,7 +1023,7 @@ export function getKnownTextContent<T extends RuleConfigValue, O extends PlainDa
 		return null;
 	}
 	let text = '';
-	for (const child of getRenderedChildren(el)) {
+	for (const child of getUnmovedChildren(el)) {
 		const inner = mayBeAbsentWith(child, el) ? null : getKnownTextOfChild(child);
 		if (inner === null) {
 			return null;
@@ -1040,6 +1044,30 @@ function getKnownTextOfChild<T extends RuleConfigValue, O extends PlainData>(
 		return mayRenderUnknownChildren(child) ? null : getKnownTextContent(child);
 	}
 	return child.is(child.TEXT_NODE) ? child.data : '';
+}
+
+/**
+ * Whether the element has a text in every render that has the element, whatever else it holds that the markup does not
+ * tell ({@link getKnownTextContent} is `null` then): `Choose {name}`. ASCII white space alone is not one.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - The element whose text is asked for
+ * @returns `true` if the text is known not to be empty
+ */
+export function hasTextInEveryRender<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+): boolean {
+	return getUnmovedChildren(el).some(child => {
+		if (mayBeAbsentWith(child, el)) {
+			return false;
+		}
+		if (child.is(child.ELEMENT_NODE)) {
+			return !child.rendersUnknownElement && child.localName !== 'slot' && hasTextInEveryRender(child);
+		}
+		return /[^\t\n\f\r ]/.test(getKnownTextOfChild(child) ?? '');
+	});
 }
 
 /**

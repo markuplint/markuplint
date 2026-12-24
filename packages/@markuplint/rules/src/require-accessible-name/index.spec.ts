@@ -2539,15 +2539,22 @@ describe('a label names one control', () => {
 	);
 
 	test.each([
-		['svelte', '<label>a<input type="checkbox">{#if b}<input type="text">{/if}</label>'],
-		['jsx', '<label>a<input type="checkbox"/>{b && <input type="text"/>}</label>'],
-		['erb', '<label>a<%= b %><input type="checkbox"><%= b %><input type="text"><%= b %></label>'],
+		['svelte', '<label>a<input type="checkbox">{#if b}<input type="text">{/if}</label>', 39, '<input type="text">'],
+		['jsx', '<label>a<input type="checkbox"/>{b && <input type="text"/>}</label>', 39, '<input type="text"/>'],
+		[
+			'erb',
+			'<label>a<%= b %><input type="checkbox"><%= b %><input type="text"><%= b %></label>',
+			48,
+			'<input type="text">',
+		],
 	])(
 		'[require-accessible-name-179] a control after one that is always rendered in the label has no name (%s: %s)',
-		async (language, code) => {
+		async (language, code, col, raw) => {
 			const parser = { '.*': `@markuplint/${language}-parser` };
 			const { violations } = await mlRuleTest(rule, code, { parser });
-			expect(violations.map(({ raw }) => raw.replace('/', ''))).toStrictEqual(['<input type="text">']);
+			expect(violations).toStrictEqual([
+				{ severity: 'error', line: 1, col, message: 'Require accessible name', raw },
+			]);
 		},
 	);
 });

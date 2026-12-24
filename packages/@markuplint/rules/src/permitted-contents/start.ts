@@ -5,9 +5,10 @@ import type { ReadonlyDeep } from 'type-fest';
 import { isUnknownWrapper } from '@markuplint/ml-core';
 import { isInterElementWhitespace } from '@markuplint/selector';
 
-import { mayRenderUnknownChildren } from '../helpers.js';
+import { getKnownTextOfCode, mayRenderUnknownChildren } from '../helpers.js';
 import { getNodesOfLoops, getPureNodesOfBranches, getRenderPatterns, standsForBranch } from '../render-patterns.js';
 
+import { fits } from './fits.js';
 import { matchesSelector } from './matches-selector.js';
 import { order } from './order.js';
 import { representTransparentNodes, withoutTransparentMode } from './represent-transparent-nodes.js';
@@ -24,9 +25,10 @@ import { isComment, isTextOnly } from './utils.js';
  * (e.g., from template directives) are evaluated independently. Otherwise the elements of a chain of
  * `v-if`, `v-else-if` and `v-else` are still a choice of one (`MLNode#alternativeChildNodes`), as the
  * elements of the chain are not siblings that are rendered together; the blocks stay opaque. An opaque block is
- * taken for one node that any entry of the model accepts, so a missing child may be in it: a missing child is kept only
- * when it is missing whichever branch is rendered. A loop may render another branch each time it repeats, so what one of
- * its branches has is not missing.
+ * taken for one node that any entry of the model accepts, so a missing child may be in it, or the block is taken for one
+ * that no branch has: a missing child is reported when, and only when, it is missing whichever branch is rendered. A loop may render another branch each time it repeats, so what one of
+ * its branches has is not missing. In the same way, a child that the model has no place for is kept only when a render
+ * has one ({@link fits}).
  *
  * A component that no pretender resolved (`MLElement#isUnresolvedComponent`) renders something that is
  * not known: it may be the element that the content model asks for, or stand for several. With
@@ -57,8 +59,9 @@ export function start(
 	const givenPatterns = (
 		options.evaluateConditionalChildNodes ? el.conditionalChildNodes() : el.alternativeChildNodes()
 	).map(childNodes => [...childNodes]);
-	const hasOpaqueBranches =
-		!options.evaluateConditionalChildNodes && [...el.childNodes].some(child => standsForBranch(child));
+	const children = [...el.childNodes];
+	const hasOpaqueBranches = !options.evaluateConditionalChildNodes && children.some(child => standsForBranch(child));
+	const hasUnknownCode = children.some(child => isUnknownCode(child));
 	// A model that is `false` does not allow a component either: what it renders may be anything
 	const ignoresComponents = ignoreUnresolvedComponents && contents !== false && contents !== true;
 	const isIgnoredComponent = (child: ChildNode) =>
@@ -68,12 +71,46 @@ export function start(
 	const hasTextOnly = isTextOnly(contents);
 	let nodesOfLoops: readonly ChildNode[] | null = null;
 
-	const found = evaluatePatterns(givenPatterns, options);
-	if (!hasOpaqueBranches || !found.some(result => isMissing(result))) {
-		return found;
+	let found = evaluatePatterns(givenPatterns, options);
+	if ((hasOpaqueBranches || hasUnknownCode) && found.some(result => isExtra(result)) && !mayHaveExtraNode()) {
+		found = found.filter(result => !isExtra(result));
 	}
-	const isMissingInEveryBranch = readEveryBranch();
-	return found.filter(result => !isMissing(result) || isMissingInEveryBranch(result));
+	if (hasOpaqueBranches && found.some(result => isMissing(result))) {
+		const isMissingInEveryBranch = readEveryBranch();
+		return found.filter(result => !isMissing(result) || isMissingInEveryBranch(result));
+	}
+	if (hasOpaqueBranches && found.every(result => isMatched(result))) {
+		const missing = findMissingInEveryBranch();
+		return missing ? [missing] : found;
+	}
+	return found;
+
+	/**
+	 * Whether a render has a child that the content model does not take, whatever the code renders whose output is not
+	 * known ({@link fits}). With more branches than can be read in each way that they are rendered, they are not known.
+	 */
+	function mayHaveExtraNode(): boolean {
+		if (typeof contents === 'boolean') {
+			return !contents;
+		}
+		const patterns = hasOpaqueBranches
+			? (getRenderPatterns(el) ?? [children.filter(child => !standsForBranch(child))])
+			: givenPatterns;
+		return withoutTransparentMode(() =>
+			patterns.some(pattern => {
+				const nodes = expandChildren(el, [...pattern], mode).filter(
+					child =>
+						!isComment(child) &&
+						!isIgnoredComponent(child) &&
+						!child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) &&
+						!(child.is(child.TEXT_NODE) && isInterElementWhitespace(child.data)),
+				);
+				return representTransparentNodes(nodes, rules, specs, options, mode).some(
+					represented => !fits(contents, represented.nodes, specs, mode),
+				);
+			}),
+		);
+	}
 
 	/**
 	 * Reads the branches of the opaque blocks for the children that are missing.
@@ -86,18 +123,33 @@ export function start(
 		if (nodes.some(child => mayRenderUnknownChildren(child))) {
 			return () => false;
 		}
-		const patterns = getRenderPatterns(el);
-		if (!patterns) {
+		if (!getRenderPatterns(el)) {
 			return result => !nodes.some(node => mayHaveMissingChild(node, result));
 		}
-		const isMissingInAll = withoutTransparentMode(() =>
-			patterns.every(pattern =>
-				evaluatePatterns([[...pattern]], { ...options, evaluateConditionalChildNodes: true }).some(result =>
-					isMissing(result),
-				),
-			),
-		);
+		const isMissingInAll = findMissingInEveryBranch() !== null;
 		return () => isMissingInAll;
+	}
+
+	/** The child that the first of the ways lacks in which the branches are rendered, when each of them lacks one */
+	function findMissingInEveryBranch(): ContentModelResult | null {
+		const patterns = getRenderPatterns(el);
+		if (!patterns || getPureNodesOfBranches(el).some(child => mayRenderUnknownChildren(child))) {
+			return null;
+		}
+		return withoutTransparentMode(() => {
+			let first: ContentModelResult | null = null;
+			for (const pattern of patterns) {
+				const missing = evaluatePatterns([[...pattern]], {
+					...options,
+					evaluateConditionalChildNodes: true,
+				}).find(result => isMissing(result));
+				if (!missing) {
+					return null;
+				}
+				first ??= missing;
+			}
+			return first;
+		});
 	}
 
 	/** Whether the node, or one in it, is the missing child or may render it */
@@ -128,7 +180,9 @@ export function start(
 			expanded.some(child => isIgnoredComponent(child)),
 		);
 		const childNodesPatterns = expandedPatterns.map(expanded => {
-			const written = expanded.filter(child => !isComment(child) && !isIgnoredComponent(child));
+			const written = expanded.filter(
+				child => !isComment(child) && !isCodeWithoutOutput(child) && !isIgnoredComponent(child),
+			);
 			const children = hasTextOnly ? joinTexts(written) : written;
 			return options.evaluateConditionalChildNodes
 				? [...children]
@@ -228,6 +282,31 @@ export function start(
  */
 function isMissing(result: ContentModelResult): boolean {
 	return result.type === 'MISSING_NODE_REQUIRED' || result.type === 'MISSING_NODE_ONE_OR_MORE';
+}
+
+function isMatched(result: ContentModelResult): boolean {
+	return result.type === 'MATCHED' || result.type === 'MATCHED_ZERO';
+}
+
+/** Whether the violation is a child that the content model has no place for. */
+function isExtra(result: ContentModelResult): boolean {
+	return result.type === 'UNEXPECTED_EXTRA_NODE';
+}
+
+/** Whether a child is code whose output the markup does not tell (`{name}`, `<%= name %>`) */
+function isUnknownCode(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	child: ChildNode,
+): boolean {
+	return child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && child.isUnread && getKnownTextOfCode(child) === null;
+}
+
+/** Whether a child is code that renders nothing: a comment of the template language, the end of an expression */
+function isCodeWithoutOutput(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	child: ChildNode,
+): boolean {
+	return child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && getKnownTextOfCode(child) === '';
 }
 
 /**

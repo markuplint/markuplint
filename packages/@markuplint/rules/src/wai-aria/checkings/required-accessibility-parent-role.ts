@@ -68,7 +68,7 @@ export const checkingRequiredAccessibilityParentRole: ElementChecker<
 			const parentRoles = roleSpec.requiredContextRole ?? roleSpec.requiredAccessibilityParentRole;
 			if (parentRoles && parentRoles.length > 0) {
 				// An ancestor whose role is not known until it is rendered may be the one that is required
-				if (mayMatchContextRole(el, parentRoles, el.ownerMLDocument.specs, ariaVersion)) {
+				if (mayMatchContextRole(parentRoles, el, el.ownerMLDocument.specs, ariaVersion)) {
 					return;
 				}
 				return {

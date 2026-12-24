@@ -181,3 +181,17 @@ test('[form-attr-references-form-016] an id is looked for in the component of th
 		},
 	]);
 });
+
+test.each([
+	['svelte', '<svelte:element this={tag} id="x"></svelte:element><input form="x" />'],
+	['pug', '+form(id="x")\ninput(form="x")'],
+	['jsx', '<><Form id="x" /><input form="x" /></>'],
+])(
+	'[form-attr-references-form-017] an element or a component whose element is not told may be a form: %s: %s',
+	async (language, code) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${language}-parser` },
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);

@@ -1,7 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
 import { mayRenderUnknownElement, someDescendantMayMatch } from '../helpers.js';
-import { getRenderedChildrenOfEveryBranch, tellsRenderedChildren } from '../rendered-children.js';
+import { getUnmovedChildrenOfEveryBranch, tellsRenderedChildren } from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -61,7 +61,7 @@ export default createRule<string[], Options>({
 			if (el.rule.value === document.rule.value) {
 				return;
 			}
-			const children = getRenderedChildrenOfEveryBranch(el);
+			const children = getUnmovedChildrenOfEveryBranch(el);
 			// What a descendant renders is not a child of the element that has to have the required one
 			if (
 				el.rule.options.ignoreHasMutableContents &&

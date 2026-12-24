@@ -4,7 +4,7 @@ import { hasText } from '@markuplint/shared';
 
 import { getKnownTextOfCode } from '../helpers.js';
 import {
-	getRenderedChildren,
+	getUnmovedChildren,
 	getReportedNode,
 	selectContentOwners,
 	tellsRenderedChildren,
@@ -111,7 +111,7 @@ export default createRule<boolean, Options>({
 
 			const isEmpty =
 				tellsRenderedChildren(el) &&
-				getRenderedChildren(el).every(node => {
+				getUnmovedChildren(el).every(node => {
 					if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
 						const text = getKnownTextOfCode(node);
 						return text !== null && !hasText(text);
