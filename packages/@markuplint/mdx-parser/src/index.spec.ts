@@ -1087,3 +1087,18 @@ describe('a leading BOM', () => {
 		expect(() => parse('\uFEFF<div>')).toThrow(expect.objectContaining({ line: 0, col: 0, raw: '\uFEFF<div>' }));
 	});
 });
+
+test('white space can be between the solidus and the `>` that close a tag', () => {
+	const { nodeList } = parse('a <Foo b="c" / > d');
+	expect(
+		nodeList.map(node => [
+			node.raw,
+			node.type === 'starttag' ? node.tagCloseChar : null,
+			nodeList.find(n => n.uuid === node.parentNodeUuid)?.raw,
+		]),
+	).toStrictEqual([
+		['a ', null, undefined],
+		['<Foo b="c" / >', '/ >', undefined],
+		[' d', null, undefined],
+	]);
+});
