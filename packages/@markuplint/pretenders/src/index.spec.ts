@@ -2,6 +2,7 @@ import { mkdir, writeFile, mkdtemp, rm, symlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { waitForNextTimeStamp } from '@markuplint/test-tools/disk-clock';
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { autoScan, clearPretenderCaches, disambiguatePretenders, jsxScanner, scan } from './index.js';
@@ -66,6 +67,7 @@ describe('the record that clearPretenderCaches gives (a host that cannot watch t
 	/** Writes the files of a project that is not touched while it is read, and starts the record. */
 	const start = async (files: Readonly<Record<string, string>>) => {
 		await write(files);
+		await waitForNextTimeStamp();
 		vi.setSystemTime(Date.now() + 10_000);
 		return clearPretenderCaches();
 	};

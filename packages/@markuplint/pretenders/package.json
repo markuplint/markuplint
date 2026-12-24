@@ -44,6 +44,7 @@
 		"@markuplint/jsx-parser": "5.11.0",
 		"@markuplint/mdx-parser": "5.11.0",
 		"@markuplint/svelte-parser": "5.11.0",
+		"@markuplint/test-tools": "5.11.0",
 		"@markuplint/vue-parser": "5.11.0"
 	},
 	"peerDependencies": {
