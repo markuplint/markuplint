@@ -19,7 +19,7 @@ import { toAttrs } from './slot-info.js';
 /**
  * What a template is read with: the language of it, and what its script says.
  */
-export type TemplateContext = {
+type TemplateContext = {
 	readonly framework: Framework;
 	readonly props: ScriptProps;
 	/** Whether the root of a render that has one gets the attributes of the usage site without a spread (Vue) */
@@ -35,7 +35,7 @@ type Reader = Omit<TemplateContext, 'fallsThrough'> & {
 
 const UNKNOWN: PretenderContent = { dynamic: true };
 const SLOT: PretenderContent = { slot: true };
-const WORD = /[\w$]+/g;
+const IDENTIFIER = /[$\p{ID_Continue}\u200C\u200D]+/gu;
 
 /**
  * Describes the component that a template is of, as the JSX scanner describes one of JSX: by the element that is its
@@ -43,7 +43,7 @@ const WORD = /[\w$]+/g;
  * number of times.
  *
  * A branch whose root is not known (a slot, a component that code names, nothing) does not decide which element the
- * component is.
+ * component is, except as {@link mergeDrafts} says of a slot.
  *
  * @param roots - The roots of the template
  * @param context - The language, and what the script says
@@ -60,7 +60,7 @@ export function describeTemplate(
 			? { ...draft, hasSpread: true, omitInheritedAttrs: toAttrNames(props.declared) }
 			: draft,
 	);
-	const merged = mergeDrafts(drafts);
+	const merged = mergeDrafts(drafts, () => readNodes(roots, reader));
 	return merged && createIdentity(merged, integrationPoints);
 }
 
@@ -144,7 +144,7 @@ function readNode(node: TemplateNode, reader: Reader): readonly PretenderContent
 	if ('code' in node) {
 		const [first = ''] = node.code;
 		if (reader.framework !== 'astro') {
-			return readInterpolation(first);
+			return readInterpolation(first, reader.framework);
 		}
 		const inCode = hide(findDeclared(node.code).join(' '), reader);
 		return readExpression(
@@ -312,7 +312,7 @@ function toAttrNames(props: readonly string[]): readonly string[] {
  * of the script. The code is that of a pattern, and is not parsed: a name in a default value of it is given up too.
  */
 function hide(code: string, reader: Reader): Reader {
-	const hidden = new Set([...reader.hidden, ...(code.match(WORD) ?? [])]);
+	const hidden = new Set([...reader.hidden, ...(code.match(IDENTIFIER) ?? [])]);
 	return {
 		...reader,
 		hidden,

@@ -3,7 +3,7 @@ import type { ScannedIdentity } from '../compose-identity.js';
 import type { IntegrationPoints } from '@markuplint/ml-ast';
 import type { PretenderAttr, PretenderContent } from '@markuplint/ml-config';
 
-import { findSlots, intersect, isTrivialContents, mergeAttrs, mergeBranches } from '../contents.js';
+import { findSlots, holdsSlot, intersect, isTrivialContents, mergeAttrs, mergeBranches } from '../contents.js';
 
 /**
  * What one render branch of a component says about the element it pretends to be,
@@ -39,6 +39,7 @@ export type Draft = Pick<SlotInfo, 'contents'> & {
  *
  * @param draft - The draft that is true for every branch
  * @param integrationPoints - Which integration points the language of the component follows
+ * @returns The identity, without the members that say nothing
  */
 export function createIdentity(draft: Draft, integrationPoints: IntegrationPoints): ScannedIdentity {
 	const { element, attrs, hasSpread, contents, elementFromAttr, omitInheritedAttrs, passed } = draft;
@@ -67,13 +68,30 @@ export function createIdentity(draft: Draft, integrationPoints: IntegrationPoint
  *   The spread only remains if every branch has it, and what it leaves out (`omitInheritedAttrs`) is what
  *   every branch leaves out: a prop that one branch passes on is passed on.
  * - What the element holds is what the branches have in common ({@link mergeBranches}).
+ *
+ * A branch that renders what is given to the component with nothing around it has no draft. When none of the drafts holds
+ * what is given either, they are what the component renders instead of it (`children ?? <p>none</p>`), and the
+ * component is a fragment: the element is not there when something is given.
+ *
+ * @param drafts - What each branch that has a root says
+ * @param readRendered - Reads what the component renders, in all of its branches
+ * @returns The draft
  */
-export function mergeDrafts(drafts: readonly Draft[]): Draft | undefined {
+export function mergeDrafts(
+	drafts: readonly Draft[],
+	readRendered: () => readonly PretenderContent[],
+): Draft | undefined {
 	const [first, ...rest] = drafts;
-	if (
-		!first ||
-		rest.some(draft => draft.element !== first.element || draft.elementFromAttr !== first.elementFromAttr)
-	) {
+	if (!first) {
+		return undefined;
+	}
+	if (!drafts.some(({ contents, passed }) => [contents, ...(passed?.values() ?? [])].some(holdsSlot))) {
+		const rendered = readRendered();
+		if (rendered.some(entry => 'slot' in entry)) {
+			return { element: '#fragment', attrs: [], hasSpread: false, contents: rendered };
+		}
+	}
+	if (rest.some(draft => draft.element !== first.element || draft.elementFromAttr !== first.elementFromAttr)) {
 		return undefined;
 	}
 

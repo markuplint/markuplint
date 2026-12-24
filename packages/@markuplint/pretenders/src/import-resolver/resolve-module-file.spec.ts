@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { writeFile, mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -336,6 +336,19 @@ describe('a project that has been listed (long-running processes)', () => {
 	test('has the files that are made later', async () => {
 		expect(resolveModuleFile(await write('src/Page.tsx', ''), '@/Button')).toBe(button());
 		expect(resolveModuleFile(await write('src/pages/Later.tsx', ''), '@/Button')).toBe(button());
+	});
+
+	test('has the files of a directory that is moved there later', async () => {
+		await write('outside/deep/a.tsx', '');
+		expect(resolveModuleFile(await write('src/Page.tsx', ''), '@/Button')).toBe(button());
+		await rename(path.join(tmpDir, 'outside'), path.join(tmpDir, 'src', 'inside'));
+		// What is moved keeps its time stamps, which are of long ago
+		const statSync = fs.statSync.bind(fs);
+		vi.spyOn(fs, 'statSync').mockImplementation(((...args: Parameters<typeof fs.statSync>) => {
+			const stats = statSync(...args);
+			return stats && String(args[0]).includes('inside') ? Object.assign(stats, { ctimeMs: 0 }) : stats;
+		}) as typeof fs.statSync);
+		expect(resolveModuleFile(path.join(tmpDir, 'src', 'inside', 'deep', 'a.tsx'), '@/Button')).toBe(button());
 	});
 
 	test('is not listed again for a file that was there and is not in it', async () => {

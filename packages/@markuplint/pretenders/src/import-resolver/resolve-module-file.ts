@@ -28,7 +28,7 @@ import path from 'node:path';
 
 import ts from 'typescript';
 
-import { recordAbsence, recordLookups, recordRead } from '../disk-record.js';
+import { TIME_STAMP_PRECISION, recordAbsence, recordLookups, recordRead } from '../disk-record.js';
 import { statOf } from '../stat-of.js';
 
 const TEMPLATE_EXTENSIONS = ['.vue', '.svelte', '.astro'];
@@ -77,7 +77,7 @@ type ParsedConfig = {
 };
 
 type ProjectFiles = {
-	/** When the files were listed. One that is made later is not among them */
+	/** When the files were listed. One that is made or moved there later is not among them */
 	readonly listedAt: number;
 	/** The {@link pathKey} of each file */
 	readonly members: ReadonlySet<string>;
@@ -182,14 +182,14 @@ function listProjectFiles(configPath: string): ProjectFiles {
 
 /**
  * Whether a file is one of a project (template extensions included via {@link TEMPLATE_EXTRA_FILE_EXTENSIONS}). The
- * project is listed again for a file that was made after it was listed.
+ * project is listed again for a file that may have come to its path after it was listed.
  */
 function isInProject(configPath: string, filePath: string): boolean {
 	const key = pathKey(filePath);
 	const files = projectFilesCache.get(configPath) ?? listProjectFiles(configPath);
 	return (
 		files.members.has(key) ||
-		(isMadeSince(filePath, files.listedAt) && listProjectFiles(configPath).members.has(key))
+		(mayBePlacedSince(filePath, configPath, files.listedAt) && listProjectFiles(configPath).members.has(key))
 	);
 }
 
@@ -325,11 +325,22 @@ function loadCompilerOptions(importerAbsPath: string, dependencies: Set<string> 
 }
 
 /**
- * Whether a file may have been made after a time. One that was changed after it is not told from one that was made.
+ * Whether a file may have come to its path after a time. One that was changed after it is not told from one that was
+ * made. When a directory is moved, what is in it keeps its time stamps, but the directory that it is moved to has a new
+ * one, so the directories of the file are asked too, up to the one that has the config.
  */
-function isMadeSince(filePath: string, time: number): boolean {
-	const stats = statOf(filePath);
-	return stats !== undefined && stats.ctimeMs >= time;
+function mayBePlacedSince(filePath: string, configPath: string, time: number): boolean {
+	const config = pathKey(configPath);
+	for (let target = filePath; ; target = path.dirname(target)) {
+		const stats = statOf(target);
+		if (stats && stats.ctimeMs >= time - TIME_STAMP_PRECISION) {
+			return true;
+		}
+		const key = pathKey(target);
+		if (config.startsWith(key.endsWith('/') ? key : `${key}/`)) {
+			return false;
+		}
+	}
 }
 
 /**

@@ -247,7 +247,7 @@ export function createTemplatePropResolver(_framework: Framework, props: ScriptP
 	};
 }
 
-const PATH = /^[$A-Z_][\w$]*(?:\.[$A-Z_][\w$]*)*$/i;
+const PATH = /^[$_\p{ID_Start}][$\p{ID_Continue}\u200C\u200D]*(?:\.[$_\p{ID_Start}][$\p{ID_Continue}\u200C\u200D]*)*$/u;
 
 type Collected = {
 	readonly locals: Map<string, string>;

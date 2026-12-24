@@ -18,7 +18,7 @@ import type {
 } from 'typescript';
 
 import { isVoidElement } from '@markuplint/ml-spec';
-import { readText } from '@markuplint/shared';
+import { decodeEntities, readText } from '@markuplint/shared';
 import ts from 'typescript';
 
 import { holdsSlot, intersect, isHolder, isIntrinsicName, joinTexts, mergeBranches, toOptional } from '../contents.js';
@@ -85,6 +85,14 @@ const SLOT: PretenderContent = { slot: true };
  * - What only some of the renders have is not known, but for an element that holds the given children
  *   (`mergeBranches`).
  * - Any other code is unknown content, or the position of the given children when it refers to them.
+ *
+ * `@markuplint/jsx-parser` answers a part of it for one file that is linted, of the syntax tree of ESTree and with a
+ * position for each character (`src/rendered-text.ts`, `src/unknown-element.ts`). What React renders is the same for
+ * both, so a change of what counts as rendered here is one there.
+ *
+ * @param root - What the component returns
+ * @param reader - What the names in the code stand for
+ * @returns The contents, in the order that they are rendered in
  */
 export function readRootContents(root: Root, reader: ContentReader): readonly PretenderContent[] {
 	return root.type === 'fragment'
@@ -135,7 +143,13 @@ function readChildrenOfAttributes(
 			return [UNKNOWN];
 		}
 		if (name === 'children') {
-			alternatives.push(readNode(attr.initializer, reader));
+			const { initializer } = attr;
+			alternatives.push(
+				initializer && isStringLiteral(initializer)
+					? // Its character references are decoded, as those of any attribute, and its white space is kept
+						[{ text: decodeEntities(initializer.text) }]
+					: readNode(initializer, reader),
+			);
 			break;
 		}
 	}
@@ -200,6 +214,10 @@ function readChildren(children: readonly JsxChild[], reader: ContentReader): rea
 
 /**
  * What a child of an element, or a value among its children, renders.
+ *
+ * @param node - The node of the code, or none (`{}`)
+ * @param reader - What the names in the code stand for
+ * @returns The contents, none for what React does not render (`null`, `false`)
  */
 export function readNode(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types

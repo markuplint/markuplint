@@ -148,27 +148,59 @@ function toTree(
 }
 
 /**
+ * How many entries {@link substitute} adds at most, but for `handed` in its first place. A component that renders its
+ * children in two places gives another one that does twice as many of them, and so on for each component in the chain.
+ */
+const MAX_ADDED = 1000;
+
+/**
  * Replaces each `{ slot: true }` in `contents`, at any depth, with `handed`, and each named slot with what is `passed` to
- * it. Of one that nothing is passed to, it is not known what is there: what the slot holds then, or nothing.
+ * it. Of one that nothing is passed to, it is not known what is there: what the slot holds then, or nothing. Neither is
+ * it told of one that there is no room for ({@link MAX_ADDED}).
  */
 function substitute(
 	contents: readonly PretenderContent[],
 	handed: readonly PretenderContent[],
 	passed?: PassedContents,
 ): readonly PretenderContent[] {
-	return joinTexts(
-		contents.flatMap(entry => {
-			if ('slot' in entry) {
-				return handed;
-			}
-			if (isNamedPlace(entry)) {
-				return passed?.get(entry.slotName) ?? UNKNOWN;
-			}
-			return 'element' in entry && entry.contents
-				? [{ ...entry, contents: substitute(entry.contents, handed, passed) }]
-				: [entry];
-		}),
-	);
+	let isHandedPlaced = false;
+	let room = MAX_ADDED;
+
+	const place = (given: readonly PretenderContent[]) => {
+		const added = countEntries(given) - 1;
+		if (added > room) {
+			return UNKNOWN;
+		}
+		room -= Math.max(added, 0);
+		return given;
+	};
+	const replace = (entries: readonly PretenderContent[]): readonly PretenderContent[] =>
+		joinTexts(
+			entries.flatMap(entry => {
+				if ('slot' in entry) {
+					if (isHandedPlaced) {
+						return place(handed);
+					}
+					isHandedPlaced = true;
+					return handed;
+				}
+				if (isNamedPlace(entry)) {
+					return place(passed?.get(entry.slotName) ?? UNKNOWN);
+				}
+				return 'element' in entry && entry.contents
+					? [{ ...entry, contents: replace(entry.contents) }]
+					: [entry];
+			}),
+		);
+	return replace(contents);
+}
+
+function countEntries(contents: readonly PretenderContent[]): number {
+	let count = contents.length;
+	for (const entry of contents) {
+		count += 'element' in entry && entry.contents ? countEntries(entry.contents) : 0;
+	}
+	return count;
 }
 
 const UNKNOWN: readonly PretenderContent[] = [{ dynamic: true }];

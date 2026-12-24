@@ -241,6 +241,8 @@ describe('where a component renders the children given to it', () => {
 		['props => { const { children: content } = props; return <p>{content}</p>; }', { element: 'p', slots: true }],
 		['({ children }) => <p children={children} />', { element: 'p', slots: true }],
 		['() => <p children="a" />', { element: 'p', slots: null, contents: [text('a')] }],
+		['() => <p children="a &amp;\n b" />', { element: 'p', slots: null, contents: [text('a &\n b')] }],
+		['() => <p children={"a &amp; b"} />', { element: 'p', slots: null, contents: [text('a &amp; b')] }],
 		['({ children }) => <p children={children}>a</p>', { element: 'p', slots: null, contents: [text('a')] }],
 		['({ children }) => <p>{render(children)}</p>', { element: 'p', slots: true }],
 		['({ children }) => <p>{Children.toArray(children).filter(Boolean)}</p>', { element: 'p', slots: true }],
@@ -417,6 +419,59 @@ describe('where a component renders the children given to it', () => {
 			{ element: 'ul', slots: null, contents: [dynamic] },
 		],
 	])('is in what a function makes of each of them: %s', async (code, as) => {
+		expect(await scan(code)).toStrictEqual(as);
+	});
+});
+
+describe('the element that the children are in', () => {
+	test('is told once when several branches of a condition have the same', async () => {
+		const optional = (element: string) => ({ element, optional: true, contents: [slot] });
+		expect(
+			await scan(
+				'({ a, children }) => <ul>{a ? <li>{children}</li> : b ? <b>{children}</b> : <li>{children}</li>}</ul>',
+			),
+		).toStrictEqual({
+			element: 'ul',
+			slots: [{ element: 'li' }, { element: 'b' }],
+			contents: [optional('li'), optional('b')],
+		});
+	});
+
+	test('has not all of the attributes when the component takes some for itself, which a slot cannot tell', async () => {
+		expect(
+			await scan('({ a, children, ...rest }) => <div><p {...rest}>{children}</p><b {...rest} /></div>'),
+		).toStrictEqual({
+			element: 'div',
+			slots: [{ element: 'p' }],
+			contents: [
+				{ element: 'p', inheritAttrs: true, omitInheritedAttrs: ['a'], contents: [slot] },
+				{ element: 'b', inheritAttrs: true, omitInheritedAttrs: ['a'], contents: [] },
+			],
+		});
+	});
+});
+
+describe('a component that has an element only when nothing is given to it', () => {
+	const passThrough: Case[1] = { element: '#fragment', slots: true, contents: [dynamic, slot] };
+
+	test.each<Case>([
+		['({ children }) => children ?? <p>a</p>', passThrough],
+		['({ children }) => children || <p>a</p>', passThrough],
+		['({ children }) => (children ? children : <p>a</p>)', passThrough],
+		['({ children }) => <>{children ?? <p>a</p>}</>', passThrough],
+		['function X({ children }) { if (children) { return children; } return <p>a</p>; }', passThrough],
+		['props => props.children ?? <p>a</p>', passThrough],
+		['({ children, a }) => children ?? (a ? <p>a</p> : <div>b</div>)', passThrough],
+	])('does not hold what is given in that element: %s', async (code, as) => {
+		expect(await scan(code)).toStrictEqual(as);
+	});
+
+	test.each<Case>([
+		['({ children, a }) => (a ? <p>{children}</p> : children)', { element: 'p', slots: true }],
+		['({ children }) => (children ? <p>{children}</p> : null)', { element: 'p', slots: true }],
+		['({ a }) => (a ? <p>a</p> : null)', { element: 'p', slots: null, contents: [text('a')] }],
+		['({ a }) => a ?? <p>a</p>', { element: 'p', slots: null, contents: [text('a')] }],
+	])('is the element when that holds what is given, or nothing does: %s', async (code, as) => {
 		expect(await scan(code)).toStrictEqual(as);
 	});
 });

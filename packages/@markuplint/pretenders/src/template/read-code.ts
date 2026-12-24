@@ -1,3 +1,4 @@
+import type { Framework } from './analyze-script.js';
 import type { ContentReader } from '../jsx/get-contents.js';
 import type { PretenderContent } from '@markuplint/ml-config';
 import type { Expression, Node } from 'typescript';
@@ -60,10 +61,15 @@ export function readExpression(
 }
 
 /**
- * What an expression renders in a language that makes a string of its value, whatever it is (Vue, Svelte).
+ * What an expression renders in a language that makes a string of its value, whatever it is (Vue, Svelte). Vue gives the
+ * code to a function, for which several expressions with a comma between them are not one value: they are not read.
+ *
+ * @param code - The code between the delimiters
+ * @param framework - The language
+ * @returns The text, or an unknown content when the code does not tell it
  */
-export function readInterpolation(code: string): readonly PretenderContent[] {
-	const { expression } = parseExpression(code);
+export function readInterpolation(code: string, framework: Framework): readonly PretenderContent[] {
+	const { expression, isAlone } = parseExpression(code);
 	const target = expression && skipWrappers(expression);
 	const isRead =
 		!target ||
@@ -72,12 +78,15 @@ export function readInterpolation(code: string): readonly PretenderContent[] {
 		isTemplateExpression(target) ||
 		isNumericLiteral(target) ||
 		target.kind === SyntaxKind.NullKeyword;
-	return isRead ? readExpression([code], []) : UNKNOWN;
+	return isRead && (isAlone || framework !== 'vue') ? readExpression([code], []) : UNKNOWN;
 }
 
 /**
  * Which of the markup in an expression is what the expression renders itself: by its number, and whether it is rendered
  * any number of times, as what a function given to a call returns is.
+ *
+ * @param code - The code before, between and after the pieces of markup
+ * @returns The pieces that are rendered, in the order of the code
  */
 export function findRendered(code: readonly string[]): readonly (readonly [index: number, isRepeated: boolean])[] {
 	const { expression } = parseExpression(joinCode(code));
@@ -109,6 +118,9 @@ export function findRendered(code: readonly string[]): readonly (readonly [index
 
 /**
  * The names that the functions in the code declare for what is in them (`item` of `items.map(item => …)`).
+ *
+ * @param code - The code before, between and after the pieces of markup
+ * @returns The names
  */
 export function findDeclared(code: readonly string[]): readonly string[] {
 	const { expression } = parseExpression(joinCode(code));
@@ -132,7 +144,8 @@ export function findDeclared(code: readonly string[]): readonly string[] {
  * The names by which a tag that renders what is given to the component calls it, in each of the alternatives that the
  * code has: `['children']` for `children?.()`, `['props', 'header']` for `props.header()`.
  *
- * @returns `null` for one that is not called by a name
+ * @param code - The code of the tag
+ * @returns The names of each alternative, `null` for one that is not called by a name
  */
 export function findCalled(code: string): readonly (readonly string[] | null)[] {
 	const { expression } = parseExpression(code);
@@ -190,12 +203,12 @@ function nameOf(index: number) {
 
 /**
  * The expression that the code is, or `undefined` when it has none (a comment). The code is read as what an array holds,
- * so that either is a valid script.
+ * so that either is a valid script. Of several with a comma between them, the last one is the value of the code.
  */
 function parseExpression(code: string) {
 	const sourceFile = createSourceFile('template.ts', `[${code}\n]`, ScriptTarget.Latest, false, ScriptKind.TS);
 	const [statement] = sourceFile.statements;
 	const array = statement && isExpressionStatement(statement) ? statement.expression : undefined;
-	const [expression] = array && isArrayLiteralExpression(array) ? array.elements : [];
-	return { expression, sourceFile };
+	const expressions = array && isArrayLiteralExpression(array) ? array.elements : [];
+	return { expression: expressions.at(-1), isAlone: expressions.length < 2, sourceFile };
 }

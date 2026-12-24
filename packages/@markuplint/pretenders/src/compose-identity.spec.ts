@@ -1,5 +1,6 @@
 import type { ScannedIdentity } from './compose-identity.js';
 import type { NamedPlace } from './contents.js';
+import type { Identity } from './types.js';
 
 import { describe, test, expect } from 'vitest';
 
@@ -13,6 +14,57 @@ describe('composeIdentity', () => {
 				element: 'picture',
 				slots: true,
 			});
+		});
+	});
+
+	describe('components that render their children in two places, each in the next', () => {
+		const twice = (element: string) => ({
+			element,
+			slots: true as const,
+			contents: [{ slot: true as const }, { element: 'b' }, { slot: true as const }],
+		});
+
+		test('the children are in all of the places of a short chain', () => {
+			const composed = composeIdentity(twice('B'), twice('div'));
+			expect(composed).toStrictEqual({
+				element: 'div',
+				slots: true,
+				contents: [
+					{ slot: true },
+					{ element: 'b' },
+					{ slot: true },
+					{ element: 'b' },
+					{ slot: true },
+					{ element: 'b' },
+					{ slot: true },
+				],
+			});
+		});
+
+		test('those of a long chain are in some of the places, and the others are not told', () => {
+			let composed: Identity = twice('X');
+			for (let i = 0; i < 40; i++) {
+				composed = composeIdentity(composed, twice('X'));
+			}
+			const { slots, contents = [] } = composed as Exclude<Identity, string>;
+			expect(slots).toBe(true);
+			expect(contents[0]).toStrictEqual({ slot: true });
+			expect(contents.at(-1)).toStrictEqual({ dynamic: true });
+			expect(contents.length).toBeLessThan(5000);
+		});
+
+		test('what is passed to named slots grows no more', () => {
+			const place = (slotName: string): NamedPlace => ({ dynamic: true, slotName });
+			const link = (): ScannedIdentity => ({
+				...twice('X'),
+				contents: [{ slot: true }, place('a')],
+				passed: new Map([['a', [{ slot: true }, place('a')]]]),
+			});
+			let composed: Identity = link();
+			for (let i = 0; i < 40; i++) {
+				composed = composeIdentity(composed, link());
+			}
+			expect((composed as Exclude<Identity, string>).contents!.length).toBeLessThan(50_000);
 		});
 	});
 

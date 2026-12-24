@@ -20,13 +20,13 @@ import type ts from 'typescript';
 
 import path from 'node:path';
 
-import { statOf } from './stat-of.js';
+import { isSymbolicLink, statOf } from './stat-of.js';
 
 /**
  * The coarsest time stamp of a file system in use, in milliseconds: FAT counts in 2 seconds. What has changed within it
  * can change again and keep its time stamp.
  */
-const TIME_STAMP_PRECISION = 2000;
+export const TIME_STAMP_PRECISION = 2000;
 
 type Kind = 'directory' | 'file';
 
@@ -121,7 +121,16 @@ export class DiskRecord {
 			absences = { stamp: stampOf(directory), directory: new Set(), file: new Set() };
 			this.#absences.set(directory, absences);
 		}
-		absences[kind].add(path.basename(filePath));
+		const name = path.basename(filePath);
+		if (absences[kind].has(name)) {
+			return;
+		}
+		if (isSymbolicLink(filePath)) {
+			// What it points to can be made without a change of this directory
+			this.recordRead(filePath);
+		} else {
+			absences[kind].add(name);
+		}
 	}
 
 	/** Ends the record. It is not current from here on. */

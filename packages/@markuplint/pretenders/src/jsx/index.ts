@@ -28,7 +28,7 @@ import { getPosition } from '@markuplint/parser-utils/location';
 import { regexParser } from '@markuplint/shared';
 import ts from 'typescript';
 
-import { intersect, isIntrinsicName } from '../contents.js';
+import { intersect, isIntrinsicName, mergeBranches } from '../contents.js';
 import { createScanner } from '../create-scanner.js';
 import { DEFAULT_LOCAL_NAME, wrappedIdentifier } from '../export-table.js';
 import { collectImportBindings } from '../import-resolver/analyze-jsx-imports.js';
@@ -41,7 +41,7 @@ import { createCachingCompilerHost } from './compiler-host.js';
 import { createIdentity, mergeDrafts } from './create-identify.js';
 import { finder } from './finder.js';
 import { getAttributes, toPretenderAttrs } from './get-attributes.js';
-import { readRootContents } from './get-contents.js';
+import { readNode, readRootContents } from './get-contents.js';
 import { createPropResolver, findPropsBindings } from './resolve-prop.js';
 
 const {
@@ -377,10 +377,12 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 					resolveProp: createPropResolver(fn),
 					bindings: findPropsBindings(fn),
 				};
+				const returned = collectReturnExpressions(fn);
 				const merged = mergeDrafts(
-					collectReturnExpressions(fn)
+					returned
 						.flatMap(expression => resolveRoots(expression, sourceFile, isFragmentTag))
 						.map(root => toDraft(root, reader)),
+					() => mergeBranches(returned.map(expression => readNode(expression, reader))),
 				);
 				if (merged) {
 					director.add(name, createIdentity(merged, 'foreign-object'), filePath, line, col, key, localName);

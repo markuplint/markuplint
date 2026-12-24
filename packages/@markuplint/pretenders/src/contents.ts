@@ -16,7 +16,7 @@ export type SlotInfo = {
 	 * wrap the children.
 	 *
 	 * It says nothing that `contents` does not when that has the position of the slot. It is there for a reader that
-	 * looks for the position in an array only: `@markuplint/ml-core` as it was before `contents` was a tree.
+	 * looks for the position in an array only: a release of `@markuplint/ml-core` that does not read `contents` as a tree.
 	 */
 	readonly slots: null | true | readonly Slot[];
 
@@ -46,6 +46,9 @@ export type ElementContent = Extract<PretenderContent, { readonly element: strin
 /**
  * `[]` and `[{ slot: true }]` mean "the given children are the whole content",
  * which is what omitting `contents` means, so scanners do not write them out.
+ *
+ * @param contents - What an element holds
+ * @returns `true` if `contents` can be left out
  */
 export function isTrivialContents(contents: readonly PretenderContent[]) {
 	const [first] = contents;
@@ -54,6 +57,9 @@ export function isTrivialContents(contents: readonly PretenderContent[]) {
 
 /**
  * Whether the position of the slot is among the contents, or in one of the elements of them.
+ *
+ * @param contents - What an element holds
+ * @returns `true` if the given children are somewhere in it
  */
 export function holdsSlot(contents: readonly PretenderContent[]): boolean {
 	return contents.some(isHolder);
@@ -61,6 +67,9 @@ export function holdsSlot(contents: readonly PretenderContent[]): boolean {
 
 /**
  * Whether an entry is the position of the slot, or an element that holds it at any depth.
+ *
+ * @param entry - An entry of `contents`
+ * @returns `true` if the given children are in it
  */
 export function isHolder(entry: PretenderContent): boolean {
 	return 'slot' in entry || ('element' in entry && !!entry.contents && holdsSlot(entry.contents));
@@ -104,6 +113,9 @@ export function findSlots(
 /**
  * Only a lowercase name is the one of a native (or custom) element;
  * `Foo`, `Foo.Bar`, and `ns:tag` are components.
+ *
+ * @param name - The name of a tag, as written
+ * @returns `true` for the name of an element
  */
 export function isIntrinsicName(name: string): boolean {
 	return /^[a-z][^.:]*$/.test(name);
@@ -111,6 +123,9 @@ export function isIntrinsicName(name: string): boolean {
 
 /**
  * Puts the texts that are next to each other together, as they are one text in the output.
+ *
+ * @param contents - The entries, in order
+ * @returns The entries, with no empty text and no two texts next to each other
  */
 export function joinTexts(contents: readonly PretenderContent[]): readonly PretenderContent[] {
 	const joined: PretenderContent[] = [];
@@ -169,6 +184,9 @@ export function mergeBranches(branches: readonly (readonly PretenderContent[])[]
 /**
  * Marks an element as one that the component does not render in every case. What is not an element says nothing of when
  * it is rendered.
+ *
+ * @param entry - An entry of `contents`
+ * @returns The marked element, or the entry as it is
  */
 export function toOptional(entry: PretenderContent): PretenderContent {
 	return 'element' in entry ? { ...entry, optional: true } : entry;
@@ -201,13 +219,22 @@ export function mergeAttrs(
 
 /**
  * The names that every one of the lists has.
+ *
+ * @param lists - The lists of names
+ * @returns The names, in the order of the first list
  */
 export function intersect(lists: readonly (readonly string[])[]): readonly string[] {
 	const [first = [], ...rest] = lists;
 	return first.filter(name => rest.every(list => list.includes(name)));
 }
 
-/** Whether two descriptions are the same, their keys written in the same order. */
+/**
+ * Whether two descriptions are the same, their keys written in the same order.
+ *
+ * @param a - A description, of plain data
+ * @param b - Another one
+ * @returns `true` if they are
+ */
 export function isSame(a: unknown, b: unknown): boolean {
 	return JSON.stringify(a) === JSON.stringify(b);
 }

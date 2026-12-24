@@ -70,6 +70,23 @@ describe('the root of the component', () => {
 	);
 
 	test.each([
+		['vue', vue('<slot v-if="$slots.default" /><p v-else>a</p>')],
+		['vue', vue('<p v-if="a">a</p><div v-else-if="b">b</div><slot v-else />')],
+		['svelte', svelte('{#if children}{@render children()}{:else}<p>a</p>{/if}', 'let { children } = $props();')],
+		['svelte', svelte('{#if a}<slot />{:else}<p>a</p>{/if}')],
+		['astro', astro('{Astro.slots.has("default") ? <slot /> : <p>a</p>}')],
+	] as const)(
+		'[%s] what is given is in no element of the component when only the other branches have one: %s',
+		async (ext, source) => {
+			expect(await scan(ext, source)).toStrictEqual({
+				element: '#fragment',
+				slots: true,
+				contents: [unknown, slot],
+			});
+		},
+	);
+
+	test.each([
 		['vue', vue('<dt>a</dt><dd><slot /></dd>'), []],
 		['svelte', svelte('<dt>a</dt> <dd><slot /></dd>'), [{ text: ' ' }]],
 		['astro', astro('<dt>a</dt> <dd><slot /></dd>'), [{ text: ' ' }]],
@@ -131,6 +148,8 @@ describe('texts and code', () => {
 		['vue', vue("<p>a {{ 'b' }}{{ `c` }}{{ null }} {{ 1 }}</p>"), [{ text: 'a bc 1' }]],
 		['svelte', svelte("<p>a {'b'}{`c`}{null} {1}</p>"), [{ text: 'a bc 1' }]],
 		['astro', astro("<p>a {'b'}{`c`}{null} {1}</p>"), [{ text: 'a bc 1' }]],
+		['svelte', svelte("<p>{'a', 'b'}</p>"), [{ text: 'b' }]],
+		['astro', astro("<p>{'a', 'b'}</p>"), [{ text: 'b' }]],
 	] as const)('[%s] a literal is the text that it renders', async (ext, source, contents) => {
 		expect(await scan(ext, source)).toMatchObject({ element: 'p', contents });
 	});
@@ -139,6 +158,7 @@ describe('texts and code', () => {
 		['vue', vue('<p>{{ a }}</p>')],
 		['vue', vue("<p>{{ a ? 'b' : 'c' }}</p>")],
 		['vue', vue('<p>{{ false }}</p>')],
+		['vue', vue("<p>{{ 'a', 'b' }}</p>")],
 		['vue', vue('<p v-html="a"></p>')],
 		['svelte', svelte('<p>{a}</p>')],
 		['svelte', svelte('<p>{true}</p>')],
@@ -239,6 +259,11 @@ describe('the children and the named slots', () => {
 	test.each([
 		['a variable of the script', '{@render children()}', 'const children = a;'],
 		['a parameter of a snippet', '{#snippet b(children)}{@render children()}{/snippet}{@render b(a)}', ''],
+		[
+			'a parameter with another letter than those of ASCII',
+			'{#snippet b(é)}{@render é()}{/snippet}{@render b(a)}',
+			'let { children: é } = $props();',
+		],
 		['an item of a loop', '{#each a as children}{@render children()}{/each}', ''],
 		['a call of a call', '{@render children()()}', ''],
 		['a member of the children', '{@render props.children.a()}', 'let props = $props();'],

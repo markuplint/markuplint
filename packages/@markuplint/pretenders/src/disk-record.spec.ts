@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rename, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rename, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -178,6 +178,17 @@ test('a directory that was looked for in vain, and is made', async () => {
 	recordAbsence(at('node_modules'), 'directory');
 	expect(record.isCurrent()).toBe(true);
 	await mkdir(at('node_modules'));
+	expect(record.isCurrent()).toBe(false);
+});
+
+test('a directory that was looked for in vain, and is made where a symbolic link of the name points to', async () => {
+	await mkdir(at('other'));
+	await symlink(at('other', 'target'), at('linked'), 'junction');
+	wait(10);
+	const record = startDiskRecord();
+	recordAbsence(at('linked'), 'directory');
+	expect(record.isCurrent()).toBe(true);
+	await mkdir(at('other', 'target'));
 	expect(record.isCurrent()).toBe(false);
 });
 

@@ -325,7 +325,7 @@ function collectDeclaredNames(
  * What an object that is the props of the component, or the rest of them, has of the attributes that the usage site
  * writes, when it is spread on an element.
  */
-export type PassedProps = {
+type PassedProps = {
 	/**
 	 * The names of the props that the pattern of a rest binding takes, which it does not hold
 	 * (`{ align, ...rest }`: `align`). `children` is not among them, as it is no attribute.
