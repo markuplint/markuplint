@@ -1,14 +1,16 @@
 import type { MLMLSpec } from '../../types/index.js';
 
 import { isWrittenAttrUnknown, mayAttrBeSetByCode } from '../dom/has-unknown-id.js';
-import { rendersUnknownElement } from '../dom/tree-boundary.js';
+import { getAccessibilityParentElement, rendersUnknownElement } from '../dom/tree-boundary.js';
+import { XHTML_NAMESPACE } from '../../const/dom.js';
 import { hasUnknownARIACondition } from './get-aria.js';
 
 /**
  * Whether the role of the element is not known until it is rendered: its `role` attribute has a value
  * that code gives (`role={props.role}`), a spread attribute (`{...props}`) comes after its `role`
  * attribute, or it has no `role` attribute but a spread attribute: the spread may carry or override one. And whether it
- * is a component whose output is not known, for which a `role` is a prop as any other.
+ * is a component whose output is not known, for which a `role` is a prop as any other, or a cell whose table is not in
+ * the markup ({@link isCellOfUnknownTable}).
  *
  * `getComputedRole` takes the code of such a value for a role that does not exist and falls back to
  * the implicit role, so a rule that judges what the role supports, deprecates or allows would judge
@@ -52,5 +54,26 @@ export function isRoleUnknown(
 	return el.getAttributeNode('role')
 		? isWrittenAttrUnknown(el, 'role')
 		: // The implicit role of an element is decided by conditions on its attributes (`input[type=checkbox]`)
-			mayAttrBeSetByCode(el, 'role') || hasUnknownARIACondition(specs, el);
+			mayAttrBeSetByCode(el, 'role') || hasUnknownARIACondition(specs, el) || isCellOfUnknownTable(el);
+}
+
+/**
+ * Whether the element is a cell of which the markup does not have the table: a component that renders a row
+ * (`<tr><td>`) is written without what it is placed in. The role of a cell is decided by that of its table, so it is not
+ * known, unless the row is in an element that is no part of a table.
+ *
+ * @see https://w3c.github.io/html-aam/#el-td
+ */
+function isCellOfUnknownTable(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): boolean {
+	if (el.namespaceURI !== XHTML_NAMESPACE || !['td', 'th'].includes(el.localName)) {
+		return false;
+	}
+	let parent = getAccessibilityParentElement<Element>(el);
+	while (parent && ['tr', 'tbody', 'thead', 'tfoot'].includes(parent.localName)) {
+		parent = getAccessibilityParentElement<Element>(parent);
+	}
+	return !parent || rendersUnknownElement(parent);
 }

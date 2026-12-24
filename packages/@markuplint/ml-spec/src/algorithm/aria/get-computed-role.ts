@@ -152,7 +152,7 @@ function computeRole(
 		const isMatched = matchesContextRole(conditions, el, specs, version);
 		if (
 			getOwningParentElement(el, specs, version) === null ||
-			(!isMatched && mayMatchContextRole(el, conditions, specs, version))
+			(!isMatched && mayMatchContextRole(conditions, el, specs, version))
 		) {
 			return {
 				...computedRole,

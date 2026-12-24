@@ -44,16 +44,16 @@ export function matchesContextRole(
  *
  * With no ancestor of an unknown role it returns what {@link matchesContextRole} returns.
  *
- * @param el - The element that has a role that requires a parent
  * @param conditions - The required parent roles, each a chain separated by ` > ` (`requiredContextRole`)
+ * @param el - The element that has a role that requires a parent
  * @param specs - The full markup language specification
  * @param version - The ARIA specification version
  * @returns `true` if the ancestors may satisfy any of the conditions
  */
 export function mayMatchContextRole(
+	conditions: readonly string[],
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
-	conditions: readonly string[],
 	specs: MLMLSpec,
 	version: ARIAVersion,
 ): boolean {

@@ -132,7 +132,7 @@ describe('mayMatchContextRole', () => {
 		['another parent is there', '<div role="group"><li></li></div>', ['list'], false],
 		['nothing is above the element', '<li></li>', ['list'], false],
 	])('%s', (_name, html, conditions, expected) => {
-		expect(mayMatchContextRole(_(html, 'li'), conditions, specs, '1.3')).toBe(expected);
+		expect(mayMatchContextRole(conditions, _(html, 'li'), specs, '1.3')).toBe(expected);
 	});
 
 	test.each([
@@ -154,7 +154,7 @@ describe('mayMatchContextRole', () => {
 	])('an ancestor whose role is written as code: %s', (_name, html, conditions, expected) => {
 		const el = _(html, 'li');
 		dynamicRole(el.closest('span')!);
-		expect(mayMatchContextRole(el, conditions, specs, '1.3')).toBe(expected);
+		expect(mayMatchContextRole(conditions, el, specs, '1.3')).toBe(expected);
 	});
 
 	test.each([
@@ -166,14 +166,14 @@ describe('mayMatchContextRole', () => {
 	])('a component whose output is not known: %s', (_name, html, conditions, expected) => {
 		const el = _(html, 'li');
 		unknown(el.closest('span')!);
-		expect(mayMatchContextRole(el, conditions, specs, '1.3')).toBe(expected);
+		expect(mayMatchContextRole(conditions, el, specs, '1.3')).toBe(expected);
 	});
 
 	test('a component that renders what it is given is passed through', () => {
 		const matchIn = (role: string) => {
 			const el = _(`<div role="${role}"><span><li></li></span></div>`, 'li');
 			markElementAsComponent(el.closest('span')!, 'pass-through');
-			return mayMatchContextRole(el, ['list'], specs, '1.3');
+			return mayMatchContextRole(['list'], el, specs, '1.3');
 		};
 		expect([matchIn('list'), matchIn('group')]).toStrictEqual([true, false]);
 	});
