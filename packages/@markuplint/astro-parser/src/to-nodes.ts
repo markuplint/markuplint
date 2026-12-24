@@ -119,10 +119,8 @@ function convert(node: ConvertibleNode): readonly Node[] {
  * The children of an expression container: the outermost JSX nodes of its expression, with
  * the (non-empty) code between them as `text`. The braces are not part of any child.
  *
- * Empty gaps produce no `text`, as the former compiler did. The parser cuts the opening part of
- * the expression at the end of the first child and the closing part at the start of the last
- * one, so an expression that ends with an element has that element's markup in its closing
- * part (`<input type={type} />}`). That layout is pinned by the `#739` spec in `parser.spec.ts`.
+ * Empty gaps produce no `text`: an expression that ends with an element
+ * (`{a && <b />}`) has no `text` for its closing part, which is the brace alone.
  */
 function expressionChildren(container: Extract<JsxChild, { readonly type: 'JSXExpressionContainer' }>): Node[] {
 	const jsxNodes = collectJsx(container.expression).toSorted((a, b) => a.start - b.start);
@@ -151,6 +149,10 @@ function expressionChildren(container: Extract<JsxChild, { readonly type: 'JSXEx
 /**
  * Finds the outermost `JSXElement` / `JSXFragment` nodes in an ESTree subtree. A node found
  * is not descended into: its own descendants are converted when the node itself is.
+ *
+ * Nodes that are written side by side (`{a && (<dt /><dd />)}`), and a node with a comment beside it, come in a
+ * `JSXFragment` that the source does not have. It has a range, but its opening tag is empty, and it is replaced by its
+ * children.
  */
 function collectJsx(value: unknown): (JsxElement | JsxFragment)[] {
 	if (typeof value !== 'object' || value === null) {
@@ -160,7 +162,11 @@ function collectJsx(value: unknown): (JsxElement | JsxFragment)[] {
 		return value.flatMap(item => collectJsx(item));
 	}
 	if ('type' in value && (value.type === 'JSXElement' || value.type === 'JSXFragment')) {
-		return [value as JsxElement | JsxFragment];
+		const node = value as JsxElement | JsxFragment;
+		if (node.type === 'JSXFragment' && node.openingFragment.start === node.openingFragment.end) {
+			return collectJsx(node.children);
+		}
+		return [node];
 	}
 	return Object.entries(value).flatMap(([key, child]) => (key === 'parent' ? [] : collectJsx(child)));
 }

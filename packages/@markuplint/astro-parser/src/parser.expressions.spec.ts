@@ -6,9 +6,8 @@ import { parser } from './parser.js';
 const map = (code: string) => nodeListToDebugMaps(parser.parse(code).nodeList);
 
 /**
- * Characterizes how an expression that contains elements is split. An expression that ends
- * with an element has that element's markup in its closing `MustacheTag` (`<b></b>}`), the same
- * layout the `#739` spec in `parser.spec.ts` pins down for `<input type={type} />}`.
+ * Characterizes how an expression that contains elements is split: the code before the first element and the code after
+ * the last one are a `MustacheTag` each, which may be a brace alone.
  */
 describe('expressions that contain elements', () => {
 	test('an expression that is only an element is a single MustacheTag around it', () => {
@@ -28,8 +27,8 @@ describe('expressions that contain elements', () => {
 			'[1:12]>[1:15](11,14)a: <a>',
 			'[1:15]>[1:19](14,18)a: </a>',
 			'[1:22]>[1:25](21,24)b: <b>',
-			'[1:22]>[1:30](21,29)#ps:MustacheTag: <b></b>}',
 			'[1:25]>[1:29](24,28)b: </b>',
+			'[1:29]>[1:30](28,29)#ps:MustacheTag: }',
 			'[1:30]>[1:34](29,33)p: </p>',
 		]);
 	});
@@ -39,11 +38,35 @@ describe('expressions that contain elements', () => {
 			'[1:1]>[1:4](0,3)p: <p>',
 			'[1:4]>[1:13](3,12)#ps:MustacheTag: {cond␣&&␣',
 			'[1:13]>[1:16](12,15)b: <b>',
-			'[1:13]>[1:21](12,20)#ps:MustacheTag: <b></b>}',
 			'[1:16]>[1:20](15,19)b: </b>',
+			'[1:20]>[1:21](19,20)#ps:MustacheTag: }',
 			'[1:21]>[1:25](20,24)p: </p>',
 		]);
 	});
+
+	test.each([
+		['<p>{a && (<b></b><i></i>)}</p>', ['p', '{a && (', 'b', '/b', 'i', '/i', ')}', '/p']],
+		['<p>{\n<b></b>\n<i></i>\n}</p>', ['p', '{\n', 'b', '/b', '\n', 'i', '/i', '\n}', '/p']],
+		['<p>{ <b></b> }</p>', ['p', '{ ', 'b', '/b', ' }', '/p']],
+		['<p>{ <b></b> /* c */ }</p>', ['p', '{ ', 'b', '/b', ' /* c */ }', '/p']],
+		['<p>{<b></b>/* c */}</p>', ['p', '{', 'b', '/b', '/* c */}', '/p']],
+		['<p>{a ? (<b></b><i></i>) : <u></u>}</p>', ['p', '{a ? (', 'b', '/b', 'i', '/i', 'u', '/u', '}', '/p']],
+	])(
+		'nodes side by side, and a node with a comment, are not in a fragment that the source does not have: %j',
+		(code, expected) => {
+			const { nodeList } = parser.parse(code);
+			expect(
+				nodeList.map(node =>
+					node.type === 'starttag' ? node.nodeName : node.type === 'endtag' ? `/${node.nodeName}` : node.raw,
+				),
+			).toStrictEqual(expected);
+			// No part of the source is in two nodes
+			const ranges = nodeList.map(node => [node.offset, node.offset + node.raw.length]);
+			expect(ranges.toSorted(([a = 0], [b = 0]) => a - b).flat()).toStrictEqual(
+				ranges.flat().toSorted((a, b) => a - b),
+			);
+		},
+	);
 
 	test('fragment shorthand is a nameless fragment element', () => {
 		expect(map('<><b></b></>')).toEqual([
