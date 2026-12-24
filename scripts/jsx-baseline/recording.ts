@@ -135,6 +135,9 @@ export function recordDocument(input: string, source: string, document: MLASTDoc
 	return { input, of: 'mlast', items: [...items, whole] };
 }
 
+/** The last two are of JavaScriptCore. */
+const PLACES_OF_THE_IMPLEMENTATION: ReadonlySet<string> = new Set(['stack', 'column', 'sourceURL']);
+
 /**
  * Records an error with every field that a rule or a reporter can read of it. The stack is left out: it names the
  * places of the implementation.
@@ -146,10 +149,17 @@ export function recordError(error: unknown): Item {
 	if (!(error instanceof Error)) {
 		return { thrown: String(error) };
 	}
+	// Not `Object.entries`: JavaScriptCore (Bun) gives every error a `line` that is not enumerable, and it stays so when a
+	// parser error sets it
 	const fields = Object.fromEntries(
-		Object.entries(error).filter(
-			([key, value]) => key !== 'stack' && ['string', 'number', 'boolean'].includes(typeof value),
-		),
+		Object.getOwnPropertyNames(error)
+			// It is added below, and comes last in the records
+			.filter(key => key !== 'message')
+			.map((key): [string, unknown] => [key, error[key as keyof Error]])
+			.filter(
+				([key, value]) =>
+					!PLACES_OF_THE_IMPLEMENTATION.has(key) && ['string', 'number', 'boolean'].includes(typeof value),
+			),
 	) as Record<string, Json>;
 	return { ...fields, name: error.name, message: error.message };
 }
