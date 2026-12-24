@@ -1,6 +1,5 @@
 mod assert_consistent_identifiers;
 mod assert_terminal_blocks_exist;
-mod assert_valid_block_nesting;
 pub mod default_module_type_provider;
 pub mod dominator;
 pub mod environment;
@@ -8,7 +7,6 @@ pub mod environment_config;
 pub mod globals;
 pub mod object_shape;
 pub mod raw;
-pub mod reactive;
 pub mod type_config;
 pub mod visitors;
 
@@ -41,11 +39,8 @@ pub use assert_consistent_identifiers::assert_consistent_identifiers;
 pub use assert_terminal_blocks_exist::{
     assert_terminal_preds_exist, assert_terminal_successors_exist,
 };
-pub use assert_valid_block_nesting::assert_valid_block_nesting;
 pub use raw::RawTypeCategory;
-pub use reactive::*;
 
-pub(crate) use assert_valid_block_nesting::{get_scopes, recursively_traverse_items};
 
 /// Sentinel value for generated/synthetic source locations (a node with no span).
 pub const GENERATED_SOURCE: Option<Span> = None;

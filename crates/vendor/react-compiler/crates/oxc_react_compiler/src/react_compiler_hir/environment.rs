@@ -12,7 +12,6 @@ use oxc_syntax::{reference::ReferenceId, symbol::SymbolId};
 
 use crate::{
     diagnostics::{self, ErrorCategory},
-    react_compiler::entrypoint::imports::UidTable,
     react_compiler_hir::{
         environment_config::EnvironmentConfig,
         globals::{self, Global, GlobalRegistry},
@@ -24,6 +23,13 @@ use crate::{
     },
     scope::ScopeResolver,
 };
+
+/// From `react_compiler/entrypoint/imports.rs`, whose other contents write the imports of the compiled file.
+#[derive(Default)]
+pub struct UidTable {
+    pub known_referenced_names: FxHashSet<CompactStr>,
+    pub next_counters: FxHashMap<String, u32>,
+}
 
 /// Output mode for the compiler, mirrored from the entrypoint's CompilerOutputMode.
 /// Stored on Environment so pipeline passes can access it.
@@ -128,7 +134,7 @@ impl EnvConfigRef {
 /// Shares `custom_hooks` and (optionally) pre-installed `module_type_provider`
 /// shapes across every function in a file. Because it retains no `&Allocator`
 /// after construction, it is `Send + Sync` and covariant in `'a`.
-pub(crate) struct CompiledEnvironmentTemplate<'a> {
+pub struct CompiledEnvironmentTemplate<'a> {
     config: Arc<EnvironmentConfig>,
     extra_shapes: Option<Arc<IdentHashMap<'a, ObjectShape<'a>>>>,
     extra_globals: Option<Arc<IdentHashMap<'a, Global<'a>>>>,
@@ -146,7 +152,7 @@ impl<'a> CompiledEnvironmentTemplate<'a> {
     /// Build a per-file template, optionally deferring `module_type_provider`
     /// installation to first-use on small files so unused provider modules cost
     /// zero work.
-    pub(crate) fn for_file(
+    pub fn for_file(
         config: EnvironmentConfig,
         allocator: &'a Allocator,
         preinstall_module_types: bool,
@@ -354,7 +360,7 @@ fn rebind_empty_vec<TFrom, TTo>(mut vec: Vec<TFrom>, max_cap: usize) -> Vec<TTo>
 /// [`CompilerWorkspace`]. All lifetime-bearing `Vec`s are stored empty at `'static`
 /// and rebound in place with zero `unsafe`.
 #[derive(Default)]
-pub(crate) struct EnvironmentBuffers {
+pub struct EnvironmentBuffers {
     identifiers: Vec<Identifier<'static>>,
     types: Vec<Type<'static>>,
     scopes: Vec<ReactiveScope<'static>>,
@@ -424,7 +430,7 @@ impl<'a> Environment<'a> {
     /// [`CompiledEnvironmentTemplate`] and reusing heap capacities from `buffers`
     /// without cloning `EnvironmentConfig` or rebuilding custom-hook / reanimated
     /// shapes per function.
-    pub(crate) fn from_template_and_buffers<'tpl: 'a>(
+    pub fn from_template_and_buffers<'tpl: 'a>(
         allocator: &'a Allocator,
         template: &CompiledEnvironmentTemplate<'tpl>,
         buffers: &mut EnvironmentBuffers,

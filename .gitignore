@@ -86,6 +86,9 @@ CLAUDE.local.md
 .yarn/install-state.gz
 .yarn/build-state.yml
 
+# Rust
+crates/target/
+
 # Worktrees
 .worktree/
 
