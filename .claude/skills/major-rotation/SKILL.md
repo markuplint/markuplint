@@ -45,10 +45,10 @@ Work through each item; search for the old branch names (`v<N-2>`, `vN` where it
 Workflows and scripts:
 
 - `test.yml`: the `vN` line's own copy has `base_ref == 'vN'` conditions (full shards, Rust jobs). Now that the line is on `dev`, turn them into the default path; keep the merge queue gate (`merge_group`, `ci-ok`) on `dev`.
-- `rust.yml`, `cargo-deny.yml`, `lint.yml` and other workflows that only the `vN` line has: retarget their `branches:` to `dev` (and `vN+1`).
+- `lint.yml` and other workflows that only the `vN` line has: retarget their `branches:` to `dev` (and `vN+1`). `rust.yml` and `cargo-deny.yml` are on both lines; the jobs that only the `vN` copy of `rust.yml` has stay.
 - `nightly.yml`, `spec-citation-watch.yml`, `website.yml`, `website-vrt.yml`, `test-vscode.yml`: hardcode `dev` as the stable line. They stay correct as long as `dev` is the stable line; check the Node.js / runtime matrices against the new stable's `engines`.
-- `scripts/affected-tests/`: the default `--base` and the `crates/` test for the next-major line (`classify.ts`).
-- `.commitlintrc.js`: `no-breaking-change-on-stable-line` tells the lines apart by `crates/Cargo.toml`; re-key it to what marks the `N+1` line before the first commit on the new `dev`.
+- `scripts/affected-tests/`: the default `--base`.
+- `.commitlintrc.js`: `no-breaking-change-on-stable-line` tells the lines apart by `packages/@markuplint/core/package.json`; re-key it to what marks the `N+1` line before the first commit on the new `dev`.
 - `.github/renovate.json`: rules that mention only one line (the Cargo rule names "v6"), and the lts rule's Node.js reason. The old lts branch keeps its own `renovate.json`; Renovate reads `dev`'s only.
 - The release reminder (`scripts/release-reminder/`) follows `lines.ts`; close the open `vN-2` reminder Issue with a comment that the line has ended.
 
@@ -62,7 +62,7 @@ Documentation and skills:
 - Migration guide `website/docs/migration/v<N-1>-to-vN/` (en and ja) and `website/sidebars.ts`.
 - `website/config.js` and the `NEXT_VERSION` preview, `website/docs/guides/ai.md` (`tree/dev/skills` link), `CONTRIBUTING.md` (base branches, nightly), `.github/ISSUE_TEMPLATE/*`.
 - `tests/external/bench/xref-issue.ts` links to `blob/dev/...`.
-- Skills and `CLAUDE.md` files that name a line: `release`, `git`, `pr`, `merged`, `issue`, `create-issue`, `product-manager`, `bench-*`, `.claude/rules/spec-files.md`, `packages/@markuplint/html-spec/CLAUDE.md`, and the line-only `crates/CLAUDE.md`, which now applies to `dev`. Also `CLAUDE.local.md` and the memory files outside the repository, if any name a line.
+- Skills and `CLAUDE.md` files that name a line: `release`, `git`, `pr`, `merged`, `issue`, `create-issue`, `product-manager`, `bench-*`, `.claude/rules/spec-files.md`, `packages/@markuplint/html-spec/CLAUDE.md`, and what only the `vN` line's `crates/CLAUDE.md` says, which now applies to `dev`. Also `CLAUDE.local.md` and the memory files outside the repository, if any name a line.
 
 # 5. Outside the repository
 
@@ -75,5 +75,5 @@ Confirm each with the user before doing it:
 
 # 6. Verify
 
-- `yarn lint-check`, `yarn build`, `yarn test` on the new `dev`; the line-only gates of the old `vN` line (`crates/CLAUDE.md`) now run on `dev`.
+- `yarn lint-check`, `yarn build`, `yarn test` on the new `dev`; the gates that only the old `vN` line had (the parts of `crates/CLAUDE.md` that its copy added) now run on `dev`.
 - After the merge: a PR into each line gets its label and the right workflows; Renovate's next run lists the three new base branches on the Dependency Dashboard and nothing for the ended line; the release reminder's dry run (`workflow_dispatch` with `dry-run`) covers the new `lts` and `stable` lines.

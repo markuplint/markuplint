@@ -35,18 +35,17 @@ export function noBreakingChangeOnStableLine(isStableLine) {
 }
 
 /**
- * The `crates/` directory exists only on the next-major line (`v6`): the criterion the root
- * `CLAUDE.md` tells the lines apart by. Its tracked `Cargo.toml` is what is looked up, not the
- * directory: switching a checkout from `v6` to `dev` leaves the ignored `crates/target/`
- * behind, and the directory alone would then pass for the next-major line. It is looked up
- * next to this file, so the answer is the same from every worktree and whichever directory
- * commitlint is run from.
+ * `@markuplint/core`, the package of the Rust core, exists only on the next-major line (`v6`): the criterion the root
+ * `CLAUDE.md` tells the lines apart by. Its tracked `package.json` is what is looked up, not the directory: switching a
+ * checkout from `v6` to `dev` leaves the ignored build output of the package behind, and the directory alone would then
+ * pass for the next-major line. It is looked up next to this file, so the answer is the same from every worktree and
+ * whichever directory commitlint is run from.
  *
- * The criterion holds only while `crates/` marks the next-major line. Once `v6` is released
- * and becomes the stable line, every checkout has it and the rule is silent everywhere: the
- * switch-over list of the `release` skill says to re-key it then.
+ * The criterion holds only while the package marks the next-major line. Once `v6` is released and becomes the stable
+ * line, every checkout has it and the rule is silent everywhere: the `major-rotation` skill says to re-key it then.
  */
-const isStableLine = () => !existsSync(path.join(import.meta.dirname, 'crates', 'Cargo.toml'));
+const isStableLine = () =>
+	!existsSync(path.join(import.meta.dirname, 'packages', '@markuplint', 'core', 'package.json'));
 
 export default {
 	extends: ['@commitlint/config-lerna-scopes', '@commitlint/config-conventional'],
@@ -67,7 +66,7 @@ export default {
 				[
 					...packages,
 					// Tags
-					// `crates` covers the Rust workspace on the v6 line: those crates are not
+					// `crates` covers the Rust workspace: those crates are not
 					// Lerna packages, and stripping the `markuplint-` prefix would collide with
 					// the JS package of the same name (`core`, `rules`, `types`, …).
 					'crates',
